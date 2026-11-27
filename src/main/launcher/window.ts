@@ -1,21 +1,41 @@
 import { BrowserWindow, screen } from 'electron';
 
+import {
+  clampPanelHeight,
+  PANEL_MIN_HEIGHT,
+  PANEL_WIDTH,
+} from '../../shared/launcher/size';
+import { LAUNCHER_IPC } from '../../shared/launcher/types';
+
 declare const LAUNCHER_WINDOW_WEBPACK_ENTRY: string;
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 
-/** The panel's width, and its height while it shows only the search row
- *  (the page resizes it once it has results). */
-const WIDTH = 750;
-const HEIGHT = 56;
+/** How long hiding waits for the page to clear itself (see hide below). */
+const HIDE_TIMEOUT_MS = 120;
+
+/**
+ * A hotkey press this soon after the panel hid on losing focus is ignored.
+ * Pressing the hotkey to close the panel can take focus from it first,
+ * hiding it, and the press would then show it again at once.
+ */
+const TOGGLE_AFTER_BLUR_MS = 150;
 
 /** The launcher panel, and how main shows and hides it. */
 export interface PanelControl {
   window: BrowserWindow;
   show(): void;
-  hide(): void;
+  /** Hides the panel once its page has cleared itself (see below);
+   *  resolves when it is hidden, or at once if it already was. */
+  hide(): Promise<void>;
   toggle(): void;
   isVisible(): boolean;
+  /** The page has cleared itself after `will-hide`: hide now. */
+  ready(): void;
+  /** Sets the panel's height, clamped; its top edge stays where it is. */
+  resize(height: unknown): void;
 }
+
+const isBuilt = () => LAUNCHER_WINDOW_WEBPACK_ENTRY.startsWith('file:');
 
 /**
  * The panel's page: the dev server's address, or app:// when built. Always
@@ -23,9 +43,15 @@ export interface PanelControl {
  * file with the main window's page (serveRenderer in ../index.ts).
  */
 const pageUrl = () =>
-  LAUNCHER_WINDOW_WEBPACK_ENTRY.startsWith('file:')
+  isBuilt()
     ? 'app://bundle/launcher_window/index.html'
     : LAUNCHER_WINDOW_WEBPACK_ENTRY;
+
+/** What every URL of the panel's page starts with, for IPC sender checks. */
+export const launcherOrigin = () =>
+  isBuilt()
+    ? 'app://bundle/launcher_window'
+    : LAUNCHER_WINDOW_WEBPACK_ENTRY.replace(/\/index\.html$/, '');
 
 /**
  * Creates the launcher's floating panel, hidden. It lives as long as the
@@ -56,8 +82,8 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
     vibrancy: 'popover',
     visualEffectState: 'active',
     backgroundColor: '#00000000',
-    width: WIDTH,
-    height: HEIGHT,
+    width: PANEL_WIDTH,
+    height: PANEL_MIN_HEIGHT,
     webPreferences: {
       preload: LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY,
       sandbox: true,
@@ -89,28 +115,109 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
 
   void window.loadURL(pageUrl());
 
+  /** The hide under way: waiting for the page's `ready`, or its timeout. */
+  let hiding: ReturnType<typeof setTimeout> | null = null;
+  /** Those waiting for the hide under way to end. */
+  const waiting: (() => void)[] = [];
+  const settle = () => {
+    for (const resolve of waiting.splice(0)) resolve();
+  };
+
+  const finishHide = () => {
+    if (hiding) clearTimeout(hiding);
+    hiding = null;
+    if (!window.isDestroyed()) window.hide();
+    settle();
+  };
+
   const show = () => {
+    // A show during a hide (the hotkey pressed again at once) cancels it.
+    if (hiding) {
+      clearTimeout(hiding);
+      hiding = null;
+      settle();
+    }
     // On the display the pointer is on, centred, a little above the middle.
     const { workArea } = screen.getDisplayNearestPoint(
       screen.getCursorScreenPoint(),
     );
     window.setBounds({
-      x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
+      x: Math.round(workArea.x + (workArea.width - PANEL_WIDTH) / 2),
       y: workArea.y + Math.round(workArea.height * 0.22),
-      width: WIDTH,
+      width: PANEL_WIDTH,
       height: window.getBounds().height,
     });
+    window.webContents.send(LAUNCHER_IPC.shown);
     window.show();
     window.focus();
   };
-  const hide = () => window.hide();
+
+  /**
+   * Hiding is a handshake, so the next show doesn't flash what was there
+   * before: Chromium shows a window's last frame when it comes back. The
+   * page is told it will hide, clears itself, waits for that to be drawn
+   * and says it is ready; then it hides. A page that doesn't answer within
+   * 120 ms is hidden anyway.
+   */
+  const hide = (): Promise<void> => {
+    if (!isVisible()) return Promise.resolve();
+    const done = new Promise<void>((resolve) => waiting.push(resolve));
+    if (hiding) return done;
+    hiding = setTimeout(() => {
+      console.warn(
+        `[launcher] The page didn't answer will-hide in ${HIDE_TIMEOUT_MS} ms; hiding anyway.`,
+      );
+      finishHide();
+    }, HIDE_TIMEOUT_MS);
+    window.webContents.send(LAUNCHER_IPC.willHide);
+    return done;
+  };
+
   const isVisible = () => !window.isDestroyed() && window.isVisible();
+
+  /** When the panel last hid on losing focus (see TOGGLE_AFTER_BLUR_MS). */
+  let blurHiddenAt = 0;
+
+  // Clicking anywhere else, or another app coming forward, hides it; except
+  // while its DevTools has the focus.
+  window.on('blur', () => {
+    if (!isVisible() || hiding) return;
+    if (window.webContents.isDevToolsFocused()) return;
+    blurHiddenAt = Date.now();
+    void hide();
+  });
+
+  // A display added, removed or rearranged may leave the panel off screen
+  // or on the wrong one: it hides, and shows on the right one next time.
+  const hideOnDisplayChange = () => void hide();
+  screen.on('display-added', hideOnDisplayChange);
+  screen.on('display-removed', hideOnDisplayChange);
+  screen.on('display-metrics-changed', hideOnDisplayChange);
+  window.on('closed', () => {
+    screen.off('display-added', hideOnDisplayChange);
+    screen.off('display-removed', hideOnDisplayChange);
+    screen.off('display-metrics-changed', hideOnDisplayChange);
+  });
 
   return {
     window,
     show,
     hide,
-    toggle: () => (isVisible() ? hide() : show()),
+    toggle: () => {
+      if (Date.now() - blurHiddenAt < TOGGLE_AFTER_BLUR_MS) return;
+      if (isVisible() && !hiding) void hide();
+      else show();
+    },
     isVisible,
+    ready: () => {
+      if (hiding) finishHide();
+    },
+    resize: (requested) => {
+      const bounds = window.getBounds();
+      const { workArea } = screen.getDisplayMatching(bounds);
+      const height = clampPanelHeight(requested, workArea.height);
+      if (height === null || height === bounds.height) return;
+      window.setBounds({ ...bounds, height });
+    },
   };
 }

@@ -291,6 +291,12 @@ export function AppShell() {
   );
   // Tool pages load on first use; this fetches them while the app is idle.
   useEffect(preloadPages, []);
+  // A tool picked in the launcher opens in a new tab. A route the tabs
+  // don't know is ignored, as any other would be.
+  useEffect(
+    () => window.app.onOpen(({ toolId }) => open(`/${toolId}`)),
+    [open],
+  );
   // The tab "New tab to the right" was picked on, so the new tab lands there.
   const newTabAfter = useRef<string | undefined>(undefined);
 

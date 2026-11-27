@@ -15,6 +15,7 @@ import type {
   ExternalToolsStatus,
 } from '../shared/externalTools';
 import { IPC, type IpcResult } from '../shared/ipc';
+import { APP_OPEN, type OpenRequest } from '../shared/launcher/types';
 import type { StorageApi } from '../shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
 import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
@@ -30,6 +31,16 @@ import type {
 
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 
+// Tools picked in the launcher, to open in a new tab. One can arrive before
+// the page is listening (a window just opened for it), so they wait here
+// until it is.
+const openRequests: OpenRequest[] = [];
+let openListener: ((request: OpenRequest) => void) | null = null;
+ipcRenderer.on(APP_OPEN, (_event, request: OpenRequest) => {
+  if (openListener) openListener(request);
+  else openRequests.push(request);
+});
+
 contextBridge.exposeInMainWorld('app', {
   // The window has macOS's sidebar material behind it (see the main process).
   vibrancy: process.platform === 'darwin',
@@ -39,6 +50,15 @@ contextBridge.exposeInMainWorld('app', {
   version: (): Promise<string> => ipcRenderer.invoke('app-version'),
   contextMenu: (lines: MenuLine[]): Promise<string | null> =>
     ipcRenderer.invoke('context-menu', lines),
+  /** A tool picked in the launcher; any that came before this is called
+   *  are passed on at once. Returns an unsubscribe. */
+  onOpen: (cb: (request: OpenRequest) => void): (() => void) => {
+    openListener = cb;
+    for (const request of openRequests.splice(0)) cb(request);
+    return () => {
+      if (openListener === cb) openListener = null;
+    };
+  },
 });
 
 /** Invokes a channel and unwraps the { ok, value | error } envelope. */

@@ -5,7 +5,6 @@ import {
   BrowserWindow,
   ipcMain,
   Menu,
-  MenuItem,
   type MenuItemConstructorOptions,
   shell,
   nativeTheme,
@@ -31,7 +30,8 @@ import { resolveBinaries, resolveFfmpeg } from './engine/binaries';
 import { setDemo } from './engine/demo';
 import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
-import { type Launcher, startLauncher } from './launcher';
+import { startLauncher } from './launcher';
+import { unregisterHotkeys } from './launcher/hotkey';
 import { Player } from './player';
 import { useMocks } from './mocks';
 import { fitPicture, previewFile } from './preview';
@@ -550,9 +550,14 @@ app.whenReady().then(() => {
   void player.clearCache();
   allowMicrophoneOnly();
   createWindow();
-  // The launcher's floating panel (./launcher), created hidden.
-  const launcher = startLauncher({ isQuitting: () => quitting });
-  if (launcher && !app.isPackaged) addLauncherDebugMenu(launcher);
+  // The launcher (./launcher): its floating panel, created hidden, and
+  // the ⌥Space hotkey that shows it.
+  startLauncher({
+    isQuitting: () => quitting,
+    externalTools,
+    getMainWindow: () => mainWindow,
+    createMainWindow: createWindow,
+  });
   manager.start();
   recordings.sweep();
   // Older sessions' History pictures, made again once at the larger size.
@@ -583,23 +588,6 @@ app.whenReady().then(() => {
     if (!mainWindow) createWindow();
   });
 });
-
-/**
- * Development builds only, until the launcher has its hotkey:
- * Debug › Show Launcher, added to Electron's default menu so every item
- * and shortcut there stays as it is.
- */
-function addLauncherDebugMenu(launcher: Launcher) {
-  const menu = Menu.getApplicationMenu();
-  if (!menu) return;
-  menu.append(
-    new MenuItem({
-      label: 'Debug',
-      submenu: [{ label: 'Show Launcher', click: () => launcher.panel.show() }],
-    }),
-  );
-  Menu.setApplicationMenu(menu);
-}
 
 /** Quitting: once before-quit has begun its steps, and once they are
  *  done (see below). */
@@ -644,6 +632,8 @@ app.on('before-quit', (event) => {
       console.error(`[quit] ${name} failed:`, error);
     }
   };
+  // The launcher's hotkey goes first, so other apps can have it at once.
+  step('hotkeys', unregisterHotkeys);
   // Toolkit installs stop, and start again on the next launch.
   step('toolkits', () => toolkits.suspendAll());
   // Tool jobs are cancelled outright; their unfinished outputs are deleted.

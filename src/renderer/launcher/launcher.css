@@ -19,3 +19,23 @@ body {
   -webkit-font-smoothing: antialiased;
   cursor: default;
 }
+
+/* Each showing, the page fades in and grows from just smaller, from its top
+   edge. With Reduce Motion on it simply appears. */
+@keyframes launcher-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.launcher-enter {
+  transform-origin: top center;
+  animation: launcher-enter 110ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher-enter {
+    animation: none;
+  }
+}

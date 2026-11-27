@@ -28,6 +28,11 @@ interface Window {
     setCanvasShown: (shown: boolean) => void;
     /** Shows a native menu at the pointer; resolves to the chosen id. */
     contextMenu: (lines: MenuLine[]) => Promise<string | null>;
+    /** Opens tools picked in the launcher (`toolId`), in a new tab each;
+     *  returns an unsubscribe. */
+    onOpen: (
+      cb: (request: import('../shared/launcher/types').OpenRequest) => void,
+    ) => () => void;
   };
   downloader: import('../shared/types').DownloaderApi;
   toolkits: import('../shared/toolkits').ToolkitsApi;
