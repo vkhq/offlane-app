@@ -106,6 +106,18 @@ const config: ForgeConfig = {
               config: preloadConfig,
             },
           },
+          // The launcher panel (src/main/launcher), with its own small
+          // preload. Main gets LAUNCHER_WINDOW_WEBPACK_ENTRY and
+          // LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY for it.
+          {
+            html: './src/renderer/launcher/index.html',
+            js: './src/renderer/launcher/index.tsx',
+            name: 'launcher_window',
+            preload: {
+              js: './src/preload/launcher.ts',
+              config: preloadConfig,
+            },
+          },
         ],
       },
     }),

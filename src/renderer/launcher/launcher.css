@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+@import '../theme.css';
+
+/* The panel's own material (macOS vibrancy) is behind the page, so the page
+   is clear down to it: only the rows it draws are painted. */
+html,
+body,
+#root {
+  height: 100%;
+  background-color: transparent;
+}
+
+body {
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}

@@ -1,7 +1,20 @@
 # Tests
 
 Tests for the main process, preload and renderer go here, mirroring the
-folders beside this one. No unit test runner is set up yet.
+folders beside this one.
+
+## Unit
+
+`unit/**/*.test.ts` are fast, pure tests, run by Node's built-in test runner
+through `tsx` (`node:test` and `node:assert/strict`):
+
+```sh
+npm run test:unit
+```
+
+They import only from `src/shared/**`, and from main modules that take their
+dependencies as arguments. They never import `electron`, so they run under
+plain Node with no app or window.
 
 ## Integration
 

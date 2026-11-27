@@ -5,6 +5,7 @@ import {
   BrowserWindow,
   ipcMain,
   Menu,
+  MenuItem,
   type MenuItemConstructorOptions,
   shell,
   nativeTheme,
@@ -30,6 +31,7 @@ import { resolveBinaries, resolveFfmpeg } from './engine/binaries';
 import { setDemo } from './engine/demo';
 import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
+import { type Launcher, startLauncher } from './launcher';
 import { Player } from './player';
 import { useMocks } from './mocks';
 import { fitPicture, previewFile } from './preview';
@@ -548,6 +550,9 @@ app.whenReady().then(() => {
   void player.clearCache();
   allowMicrophoneOnly();
   createWindow();
+  // The launcher's floating panel (./launcher), created hidden.
+  const launcher = startLauncher({ isQuitting: () => quitting });
+  if (launcher && !app.isPackaged) addLauncherDebugMenu(launcher);
   manager.start();
   recordings.sweep();
   // Older sessions' History pictures, made again once at the larger size.
@@ -571,14 +576,30 @@ app.whenReady().then(() => {
     .checkForUpdates()
     .catch((error) => console.error('[toolkits] update check failed:', error));
 
-  // On OS X it's common to re-create a window in the app when the
-  // dock icon is clicked and there are no other windows open.
+  // On macOS, clicking the Dock icon with the main window closed opens it
+  // again. Not by counting windows: the launcher's hidden panel is always
+  // one.
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
+    if (!mainWindow) createWindow();
   });
 });
+
+/**
+ * Development builds only, until the launcher has its hotkey:
+ * Debug › Show Launcher, added to Electron's default menu so every item
+ * and shortcut there stays as it is.
+ */
+function addLauncherDebugMenu(launcher: Launcher) {
+  const menu = Menu.getApplicationMenu();
+  if (!menu) return;
+  menu.append(
+    new MenuItem({
+      label: 'Debug',
+      submenu: [{ label: 'Show Launcher', click: () => launcher.panel.show() }],
+    }),
+  );
+  Menu.setApplicationMenu(menu);
+}
 
 /** Quitting: once before-quit has begun its steps, and once they are
  *  done (see below). */
