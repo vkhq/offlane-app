@@ -5,6 +5,7 @@ import type { LauncherItem } from '../../shared/launcher/types';
 import type { AppIcon } from '../components/icons';
 import { commandIcons } from './providers/commands';
 import { toolEntries } from './providers/tools';
+import { useIcons } from './useIcons';
 
 /** The id of a result's row, for the input's aria-activedescendant. */
 export const resultId = (index: number) => `launcher-result-${index}`;
@@ -45,6 +46,7 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
 const kindLabel: Record<LauncherItem['source'], string> = {
   tool: 'Tool',
   command: 'Command',
+  app: 'Application',
 };
 
 type ResultListProps = {
@@ -73,6 +75,7 @@ export function ResultList({
   // list changes while typing) must not take the selection: only a pointer
   // that really moves does.
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  const icons = useIcons(items);
 
   if (items.length === 0) return null;
   return (
@@ -91,6 +94,7 @@ export function ResultList({
         {items.map((item, index) => {
           const active = index === selected;
           const { Icon, tile } = lookOf(item);
+          const image = item.icon && icons.get(item.icon.key);
           return (
             <div
               key={item.id}
@@ -115,11 +119,26 @@ export function ResultList({
                 active ? 'bg-white/12' : ''
               }`}
             >
-              <span
-                className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${tile}`}
-              >
-                {Icon && <Icon size={14} className="text-white" />}
-              </span>
+              {item.icon ? (
+                // An app's own icon, drawn as it is (it has its own shape);
+                // an empty square of the same size until it comes.
+                <span className="size-5.5 shrink-0">
+                  {image && (
+                    <img
+                      src={image}
+                      alt=""
+                      draggable={false}
+                      className="size-full"
+                    />
+                  )}
+                </span>
+              ) : (
+                <span
+                  className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${tile}`}
+                >
+                  {Icon && <Icon size={14} className="text-white" />}
+                </span>
+              )}
               <span className="truncate text-white">{item.title}</span>
               {item.subtitle && (
                 <span className="shrink-0 text-white/50">{item.subtitle}</span>

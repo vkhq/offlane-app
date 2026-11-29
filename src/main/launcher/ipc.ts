@@ -18,6 +18,8 @@ export interface LauncherIpcDeps extends ActionDeps {
   externalTools: ExternalTools;
   /** What every URL of the launcher page starts with. */
   launcherOrigin: string;
+  /** Icons by key, as data URLs; `keys` is untrusted and checked. */
+  icons: (keys: unknown) => Promise<Record<string, string>>;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -93,6 +95,12 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   handle(LAUNCHER_IPC.actions, (request: unknown) =>
     listActions(request, deps),
   );
+  // Apps matching what was typed (or, for nothing typed, those used most),
+  // ranked as the page ranks its tools; each is kept in the item cache.
+  handle(LAUNCHER_IPC.search, (request: unknown) => deps.apps.search(request));
+  // Icons for the rows on screen, at most 30 a call, each an app in the
+  // index (see providers/icons.ts).
+  handle(LAUNCHER_IPC.icons, (keys: unknown) => deps.icons(keys));
   // Asked on every show: which hidden-until-enabled tools to list, and what
   // use has taught the launcher, for ranking.
   handle(LAUNCHER_IPC.state, (): LauncherState => {

@@ -1,0 +1,120 @@
+// What main searches for the launcher: the items only it knows (apps, so
+// far), ranked by the same rank() as the page's, so the page can merge the
+// two lists by score. Every item handed to the page is kept in an item
+// cache until the panel next hides; main acts only on items in it, so the
+// page names an app by id and never by a path. This is the pattern for
+// every later main-side source. No Electron import, so unit tests load it.
+import { ITEM_ACTIONS } from '../../shared/launcher/commands';
+import type { FrecencyTable } from '../../shared/launcher/frecency';
+import { rankScored, suggestScored } from '../../shared/launcher/rank';
+import type {
+  LauncherItem,
+  ScoredItem,
+  SearchResponse,
+} from '../../shared/launcher/types';
+import type { AppEntry } from './providers/apps';
+import { iconKey } from './providers/icons';
+
+/** At most this many apps in one answer: tools and commands keep room. */
+export const MAX_APPS = 6;
+/** Before anything is typed: at most this many used apps, as suggestions. */
+const MAX_SUGGESTED_APPS = 8;
+/** The longest query searched. */
+const MAX_QUERY = 1000;
+
+/** What use has taught the launcher (launcher.json), for ranking. */
+export interface Learnt {
+  frecency: FrecencyTable;
+  affinity: Record<string, FrecencyTable>;
+}
+
+/** An app as a launcher row. Its other names (Code, for Visual Studio
+ *  Code) are matched as keywords. */
+export function appItem(app: AppEntry): LauncherItem {
+  return {
+    id: `app:${app.bundleId}`,
+    source: 'app',
+    title: app.name,
+    keywords: app.altNames,
+    icon: { type: 'cached', key: iconKey(app) },
+    actions: [...ITEM_ACTIONS.app],
+  };
+}
+
+export class AppSearch {
+  /** The index's apps as rows, for the list last seen. */
+  private rows: {
+    apps: readonly AppEntry[];
+    items: LauncherItem[];
+    byId: Map<string, AppEntry>;
+  } | null = null;
+  /** Every app handed to the page since the panel last hid. */
+  private readonly returned = new Map<string, AppEntry>();
+
+  constructor(
+    private readonly listApps: () => readonly AppEntry[],
+    private readonly learnt: () => Learnt,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /**
+   * The apps matching a request from the page (untrusted, so checked), as
+   * rank() scores them; for an empty query, the apps used most, as
+   * suggest() scores them. Each is added to the item cache.
+   */
+  search(request: unknown): SearchResponse {
+    const { requestId, query } = checkSearch(request);
+    const { items, byId } = this.current();
+    const { frecency, affinity } = this.learnt();
+    const now = this.now();
+    const found: ScoredItem[] = query.trim()
+      ? rankScored(query, items, { frecency, affinity, now }, MAX_APPS)
+      : suggestScored(items, frecency, now, MAX_SUGGESTED_APPS);
+    for (const { item } of found) {
+      const app = byId.get(item.id);
+      if (app) this.returned.set(item.id, app);
+    }
+    return { requestId, items: found };
+  }
+
+  /** Whether main handed this app to the page since the panel last hid. */
+  has(itemId: string): boolean {
+    return this.returned.has(itemId);
+  }
+
+  /** The app behind an item main handed the page. */
+  lookup(itemId: string): AppEntry | undefined {
+    return this.returned.get(itemId);
+  }
+
+  /** Forgets what was handed out: the panel has hidden and its page has
+   *  cleared itself. */
+  clear(): void {
+    this.returned.clear();
+  }
+
+  private current() {
+    const apps = this.listApps();
+    if (this.rows?.apps !== apps) {
+      const pairs = apps.map((app) => [appItem(app), app] as const);
+      this.rows = {
+        apps,
+        items: pairs.map(([item]) => item),
+        byId: new Map(pairs.map(([item, app]) => [item.id, app])),
+      };
+    }
+    return this.rows;
+  }
+}
+
+/** A search request, checked: a whole-number id and a query of sane
+ *  length. Anything else is refused. */
+function checkSearch(request: unknown): { requestId: number; query: string } {
+  if (!request || typeof request !== 'object') throw new Error('Not a search');
+  const { requestId, query } = request as Record<string, unknown>;
+  if (!Number.isSafeInteger(requestId)) throw new Error('Not a search');
+  if (typeof query !== 'string' || query.length > MAX_QUERY) {
+    throw new Error('Not a search');
+  }
+  return { requestId: requestId as number, query };
+}

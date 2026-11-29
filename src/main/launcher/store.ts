@@ -78,6 +78,12 @@ export class LauncherStore {
     return structuredClone(this.data);
   }
 
+  /** What use has taught it, without a copy: for ranking in main, on
+   *  every keystroke. Read only. */
+  learnt(): Pick<LauncherData, 'frecency' | 'affinity'> {
+    return this.data;
+  }
+
   /** Writes any change at once: on quit. */
   flush(): void {
     this.file.flush();

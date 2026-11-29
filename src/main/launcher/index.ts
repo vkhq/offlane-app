@@ -1,4 +1,8 @@
-import { app, type BrowserWindow } from 'electron';
+import path from 'node:path';
+
+import { app, type BrowserWindow, nativeImage } from 'electron';
+
+import { brand } from '../../shared/brand';
 
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import type {
@@ -13,6 +17,14 @@ import {
   unregisterHotkey,
 } from './hotkey';
 import { registerLauncherIpc, registerLauncherSettingsIpc } from './ipc';
+import {
+  AppIndex,
+  DEFAULT_EXTRA_APPS,
+  defaultRoots,
+  scanApps,
+} from './providers/apps';
+import { IconCache, makeAppIcon } from './providers/icons';
+import { AppSearch } from './search';
 import { LauncherStore } from './store';
 import { createPanel, launcherOrigin, type PanelControl } from './window';
 
@@ -31,7 +43,8 @@ export interface LauncherDeps {
   manager: DownloadManager;
   /** Where downloads and tools save, for Show Save Folder. */
   getSaveFolder: () => string;
-  /** Where the launcher keeps what it remembers: userData/launcher.json. */
+  /** Where the launcher keeps what it remembers: userData/launcher.json.
+   *  Its caches go beside it, in userData/launcher/. */
   storeFile: string;
   /** What every URL of the main window's page starts with: only it may
    *  change the launcher's settings. */
@@ -42,6 +55,8 @@ export interface LauncherDeps {
 export interface Launcher {
   /** What it remembers of use (frecency) and its settings; flushed on quit. */
   store: LauncherStore;
+  /** The installed apps, while the launcher is on. */
+  apps: () => AppIndex | null;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -64,6 +79,36 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   let panel: PanelControl | null = null;
   /** The hotkey held now, and whether macOS gave it to us. */
   let held: { accelerator: string; ok: boolean } | null = null;
+  /** The installed apps, while the launcher is on. */
+  let apps: AppIndex | null = null;
+  const appsFile = path.join(
+    path.dirname(deps.storeFile),
+    'launcher',
+    'apps-index.json',
+  );
+  const roots = defaultRoots();
+  // The apps found for the page this show: forgotten each time it hides.
+  const appSearch = new AppSearch(
+    () => apps?.list() ?? [],
+    () => store.learnt(),
+  );
+  // Icons from each app's .icns; for the few with none, a Quick Look
+  // thumbnail, which macOS makes 256px whatever is asked, so it's made 64px.
+  const iconsDir = path.join(path.dirname(deps.storeFile), 'launcher', 'icons');
+  const quickLookIcon = async (appPath: string) =>
+    (
+      await nativeImage.createThumbnailFromPath(appPath, {
+        width: 64,
+        height: 64,
+      })
+    )
+      .resize({ width: 64, height: 64, quality: 'best' })
+      .toPNG();
+  const icons = new IconCache(
+    iconsDir,
+    () => apps?.list() ?? [],
+    (entry) => makeAppIcon(entry, iconsDir, quickLookIcon),
+  );
 
   // The page's messages are registered once, for the life of the app, so
   // they go through this stand-in, which forwards to the panel there is.
@@ -72,7 +117,12 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     hide: () => panel?.hide() ?? Promise.resolve(),
     toggle: () => panel?.toggle(),
     isVisible: () => panel?.isVisible() ?? false,
-    ready: () => panel?.ready(),
+    // The page has cleared itself after hiding: what main found for it
+    // this show is forgotten, so an old id can't be run.
+    ready: () => {
+      appSearch.clear();
+      panel?.ready();
+    },
     painted: () => panel?.painted(),
     resize: (height) => panel?.resize(height),
   };
@@ -85,6 +135,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     getSaveFolder: deps.getSaveFolder,
     store,
     launcherOrigin: launcherOrigin(),
+    icons: (keys) => icons.get(keys),
+    apps: appSearch,
   });
 
   /** Takes `accelerator` as the hotkey, letting go of any held before. */
@@ -101,15 +153,45 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     return ok;
   };
 
+  /** Runs `fn` a second after the main window's page has loaded (or now
+   *  plus a second, if it has), so a scan never slows the first paint. */
+  const afterFirstPaint = (fn: () => void) => {
+    const later = () => setTimeout(fn, 1000);
+    const contents = deps.getMainWindow()?.webContents;
+    if (contents?.isLoading()) contents.once('did-finish-load', later);
+    else later();
+  };
+
+  /** The app list: the cached one at once, scanned again in the
+   *  background, and again whenever an app folder changes. */
+  const startApps = () => {
+    const index = new AppIndex(appsFile, {
+      roots,
+      scan: (scanRoots) =>
+        scanApps(scanRoots, {
+          extraApps: DEFAULT_EXTRA_APPS,
+          excludeBundleIds: [brand.appBundleId],
+        }),
+    });
+    afterFirstPaint(() => {
+      void index.refresh();
+      index.watch();
+    });
+    return index;
+  };
+
   const turnOn = () => {
     if (hidden || panel) return;
     panel = createPanel(deps.isQuitting);
     holdHotkey(store.getSettings().hotkey);
+    apps = startApps();
   };
 
   const turnOff = () => {
     if (held) unregisterHotkey(held.accelerator);
     held = null;
+    apps?.close();
+    apps = null;
     // Gone for good (not just hidden): its page and memory are freed.
     panel?.window.destroy();
     panel = null;
@@ -164,7 +246,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   });
 
   if (store.getSettings().enabled) turnOn();
-  return { store };
+  return { store, apps: () => apps };
 }
 
 /** A settings change from the Settings page, which is untrusted: only

@@ -10,6 +10,8 @@ import {
   type LauncherState,
   type RunRequest,
   type RunResult,
+  type SearchRequest,
+  type SearchResponse,
 } from '../shared/launcher/types';
 
 /** Listens for a message from main; returns a function that stops it. */
@@ -46,6 +48,26 @@ const launcher = {
     const answer = (await ipcRenderer.invoke(LAUNCHER_IPC.actions, {
       itemId,
     })) as IpcResult<ActionDescriptor[]>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** The apps main finds for a query (an empty one: those used most),
+   *  scored to merge with the page's own results. */
+  search: async (request: SearchRequest): Promise<SearchResponse> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.search,
+      request,
+    )) as IpcResult<SearchResponse>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Icons by key (at most 30), as data: URLs; a key with no icon is
+   *  left out. */
+  icons: async (keys: string[]): Promise<Record<string, string>> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.icons,
+      keys,
+    )) as IpcResult<Record<string, string>>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },

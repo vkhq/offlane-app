@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, shell } from 'electron';
+import { app, type BrowserWindow, clipboard, shell } from 'electron';
 
 import {
   type CheckedRun,
@@ -17,6 +17,7 @@ import {
 import type { JobStatus } from '../../shared/types';
 import type { DownloadManager } from '../downloads/manager';
 import { loadRequirements } from '../tools/registry';
+import type { AppSearch } from './search';
 import type { LauncherStore } from './store';
 import type { PanelHandle } from './window';
 
@@ -33,6 +34,8 @@ export interface ActionDeps {
   getSaveFolder: () => string;
   /** What the launcher remembers: each run is recorded there. */
   store: LauncherStore;
+  /** The apps main handed the page this show: only those can be run. */
+  apps: AppSearch;
 }
 
 /** The tools main knows, by id: the same manifests the page lists. */
@@ -55,7 +58,7 @@ export async function runItem(
   request: unknown,
   deps: ActionDeps,
 ): Promise<RunResult> {
-  const run = checkRunRequest(request, toolIds);
+  const run = checkRunRequest(request, toolIds, deps.apps);
   if (!run) throw new Error('Unknown item or action');
   const { itemId } = run;
   if (run.action === 'reset-ranking') {
@@ -74,7 +77,9 @@ export async function runItem(
       ? await openInMainWindow(`/${run.toolId}`, deps, {
           background: run.action === 'open-background',
         })
-      : await runCommand(run, deps);
+      : run.kind === 'app'
+        ? await runApp(run, deps)
+        : await runCommand(run, deps);
   if (itemId !== 'command:quit') record();
   return result;
 }
@@ -82,15 +87,48 @@ export async function runItem(
 /** Every action for an item, for the ⌘K panel. Throws for an unknown id. */
 export function listActions(
   request: unknown,
-  _deps: ActionDeps,
+  deps: ActionDeps,
 ): ActionDescriptor[] {
   const itemId =
     request && typeof request === 'object' && 'itemId' in request
       ? request.itemId
       : undefined;
-  const item = checkItemId(itemId, toolIds);
+  const item = checkItemId(itemId, toolIds, deps.apps);
   if (!item) throw new Error('Unknown item');
   return describeActions(item);
+}
+
+/**
+ * Opens an app, shows it in Finder, or copies its path. The page named it
+ * by id only: its path comes from the item cache, which holds just what
+ * main itself found and handed out this show.
+ */
+async function runApp(
+  run: Extract<CheckedRun, { kind: 'app' }>,
+  deps: ActionDeps,
+): Promise<RunResult> {
+  const found = deps.apps.lookup(run.itemId);
+  if (!found) throw new Error('Unknown app');
+  switch (run.action) {
+    case 'open': {
+      await deps.panel.hide();
+      // An empty string is success; anything else is the reason it failed.
+      const problem = await shell.openPath(found.path);
+      if (problem) throw new Error(problem);
+      return { kind: 'done', hide: true };
+    }
+    case 'reveal':
+      await deps.panel.hide();
+      shell.showItemInFolder(found.path);
+      return { kind: 'done', hide: true };
+    case 'copy-path':
+      // Electron 44's clipboard is async: written before the panel goes.
+      await clipboard.writeText(found.path);
+      await deps.panel.hide();
+      return { kind: 'done', hide: true };
+    default:
+      throw new Error('Not an action for an app');
+  }
 }
 
 /** Runs an app command (see APP_COMMANDS). */

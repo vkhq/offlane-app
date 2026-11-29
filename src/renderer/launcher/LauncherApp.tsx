@@ -13,7 +13,12 @@ import { ActionPanel } from './ActionPanel';
 import { commandItems } from './providers/commands';
 import { featuredToolItems, listedToolItems } from './providers/tools';
 import { ResultList, RESULTS_ID, resultId } from './ResultList';
-import { type Learnt, useSearch, useSuggestions } from './useSearch';
+import {
+  type Learnt,
+  useMainResults,
+  useSearch,
+  useSuggestions,
+} from './useSearch';
 
 /** Runs `fn` after the next two animation frames: by then what React last
  *  rendered has been drawn. */
@@ -43,7 +48,9 @@ export function LauncherApp() {
     () => [...listedToolItems(enabledExternal), ...commandItems],
     [enabledExternal],
   );
-  const results = useSearch(query, items, learnt);
+  // Apps, which only main knows, ranked there and merged in by score.
+  const fromMain = useMainResults(query, learnt);
+  const results = useSearch(query, items, learnt, fromMain);
   // Before anything has been used: the pinned tools, then Settings.
   const defaults = useMemo(
     () => [
@@ -52,7 +59,7 @@ export function LauncherApp() {
     ],
     [enabledExternal],
   );
-  const suggestions = useSuggestions(items, learnt, defaults);
+  const suggestions = useSuggestions(items, learnt, defaults, fromMain);
   // Before anything is typed, the suggestions; then what matches.
   const searching = query.trim() !== '';
   const rows = searching ? results : suggestions;
@@ -178,7 +185,7 @@ export function LauncherApp() {
           aria-activedescendant={
             rows.length > 0 ? resultId(selected) : undefined
           }
-          placeholder="Search for tools…"
+          placeholder="Search for apps and tools…"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -251,7 +258,9 @@ export function LauncherApp() {
           </span>
           {rows[selected] && (
             <div className="flex h-8.5 shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/8 pr-1.5 pl-3.5 text-[14px] text-white">
-              <span>{actionTitle(rows[selected].actions[0])}</span>
+              <span>
+                {actionTitle(rows[selected].actions[0], rows[selected].source)}
+              </span>
               <Kbd>↵</Kbd>
               <span className="ml-1 border-l border-white/15 pl-3">
                 Actions
