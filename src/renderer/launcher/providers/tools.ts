@@ -1,4 +1,5 @@
 import type { ExternalToolId } from '../../../shared/externalTools';
+import { ITEM_ACTIONS } from '../../../shared/launcher/commands';
 import type { LauncherItem } from '../../../shared/launcher/types';
 import { groups } from '../../../tools/groups';
 import type { ToolManifest } from '../../toolkit/types';
@@ -17,6 +18,8 @@ const manifests = require.context(
 export interface ToolEntry {
   item: LauncherItem;
   manifest: ToolManifest;
+  /** Its group's id (src/tools/groups.ts), e.g. "video". */
+  group: string;
 }
 
 /**
@@ -48,8 +51,10 @@ function discover(): ToolEntry[] {
           title: manifest.name,
           subtitle: group.name,
           keywords: manifest.keywords,
+          actions: [...ITEM_ACTIONS.tool],
         },
         manifest,
+        group: group.id,
       });
     }
   }
@@ -58,9 +63,9 @@ function discover(): ToolEntry[] {
 
 const entries = discover();
 
-/** Each tool's manifest by its item id, for its icon. */
-export const toolManifests = new Map(
-  entries.map((entry) => [entry.item.id, entry.manifest]),
+/** Each tool by its item id: its manifest (for its icon) and group. */
+export const toolEntries = new Map(
+  entries.map((entry) => [entry.item.id, entry]),
 );
 
 /**
@@ -70,10 +75,24 @@ export const toolManifests = new Map(
 export function listedToolItems(
   enabledExternal: readonly ExternalToolId[],
 ): LauncherItem[] {
-  return entries
-    .filter(
-      ({ manifest }) =>
-        !manifest.enabledBy || enabledExternal.includes(manifest.enabledBy),
-    )
-    .map(({ item }) => item);
+  return listed(enabledExternal).map(({ item }) => item);
 }
+
+/**
+ * The tools the app pins (`featured`), by name: what the launcher suggests
+ * before anything is typed, until it has seen something used.
+ */
+export function featuredToolItems(
+  enabledExternal: readonly ExternalToolId[],
+): LauncherItem[] {
+  return listed(enabledExternal)
+    .filter(({ manifest }) => manifest.featured)
+    .map(({ item }) => item)
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+const listed = (enabledExternal: readonly ExternalToolId[]) =>
+  entries.filter(
+    ({ manifest }) =>
+      !manifest.enabledBy || enabledExternal.includes(manifest.enabledBy),
+  );

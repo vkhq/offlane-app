@@ -28,8 +28,8 @@ interface Window {
     setCanvasShown: (shown: boolean) => void;
     /** Shows a native menu at the pointer; resolves to the chosen id. */
     contextMenu: (lines: MenuLine[]) => Promise<string | null>;
-    /** Opens tools picked in the launcher (`toolId`), in a new tab each;
-     *  returns an unsubscribe. */
+    /** Opens pages picked in the launcher (`path`): a tool in a new tab,
+     *  History, Settings' modal. Returns an unsubscribe. */
     onOpen: (
       cb: (request: import('../shared/launcher/types').OpenRequest) => void,
     ) => () => void;
@@ -44,4 +44,6 @@ interface Window {
   /** The launcher panel's bridge (src/preload/launcher.ts); only the
    *  launcher page has it. */
   launcher: import('../preload/launcher').LauncherApi;
+  /** Settings › Launcher, in the main window; macOS only. */
+  launcherSettings?: import('../shared/launcher/types').LauncherSettingsApi;
 }

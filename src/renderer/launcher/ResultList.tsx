@@ -1,14 +1,55 @@
 import { useRef } from 'react';
 
+import type { CommandId } from '../../shared/launcher/commands';
 import type { LauncherItem } from '../../shared/launcher/types';
-import { toolManifests } from './providers/tools';
+import type { AppIcon } from '../components/icons';
+import { commandIcons } from './providers/commands';
+import { toolEntries } from './providers/tools';
 
 /** The id of a result's row, for the input's aria-activedescendant. */
 export const resultId = (index: number) => `launcher-result-${index}`;
 
 export const RESULTS_ID = 'launcher-results';
 
+/**
+ * Each group's tile colour behind its tools' icons, so tools read as apps
+ * do in a launcher, and a group is known at a glance. Whole class names, so
+ * Tailwind finds them.
+ */
+const tileColor: Record<string, string> = {
+  video: 'bg-rose-500',
+  audio: 'bg-amber-500',
+  images: 'bg-emerald-500',
+  pdf: 'bg-red-600',
+  text: 'bg-sky-500',
+  files: 'bg-violet-500',
+};
+
+/** A row's icon and the colour of the tile behind it: a tool's group
+ *  colour, or grey for Offlane's own commands. */
+function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
+  if (item.source === 'command') {
+    return {
+      Icon: commandIcons[item.id as CommandId],
+      tile: 'bg-neutral-500',
+    };
+  }
+  const entry = toolEntries.get(item.id);
+  return {
+    Icon: entry?.manifest.icon,
+    tile: (entry && tileColor[entry.group]) ?? 'bg-white/20',
+  };
+}
+
+/** What a row's item is, shown at its right edge. */
+const kindLabel: Record<LauncherItem['source'], string> = {
+  tool: 'Tool',
+  command: 'Command',
+};
+
 type ResultListProps = {
+  /** The heading over the rows: "Suggestions", "Tools"… */
+  heading: string;
   items: LauncherItem[];
   selected: number;
   onSelect: (index: number) => void;
@@ -17,10 +58,12 @@ type ResultListProps = {
 };
 
 /**
- * The results under the search row: 44px rows with the tool's icon, its
- * name and its group, styled as Quick Search's rows in the main window.
+ * The rows under the search field, under a heading: 38px rows with the
+ * tool's icon on its group's coloured tile, its name and group, and what
+ * kind of item it is at the right.
  */
 export function ResultList({
+  heading,
   items,
   selected,
   onSelect,
@@ -33,49 +76,61 @@ export function ResultList({
 
   if (items.length === 0) return null;
   return (
-    <div
-      id={RESULTS_ID}
-      role="listbox"
-      aria-label="Results"
-      className="border-t border-ink/10 px-2 py-1.5"
-    >
-      {items.map((item, index) => {
-        const active = index === selected;
-        const Icon = toolManifests.get(item.id)?.icon;
-        return (
-          <div
-            key={item.id}
-            id={resultId(index)}
-            role="option"
-            aria-selected={active}
-            // Keeps the arrow-key selection on screen.
-            ref={
-              active
-                ? (row) => row?.scrollIntoView({ block: 'nearest' })
-                : undefined
-            }
-            onMouseMove={(event) => {
-              const { clientX: x, clientY: y } = event;
-              const last = pointer.current;
-              pointer.current = { x, y };
-              if (last && last.x === x && last.y === y) return;
-              if (!active) onSelect(index);
-            }}
-            onClick={() => onRun(item)}
-            className={`flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] ${
-              active ? 'bg-ink/8' : ''
-            }`}
-          >
-            {Icon && <Icon size={19} className="shrink-0 text-ink-soft" />}
-            <span className="truncate">{item.title}</span>
-            {item.subtitle && (
-              <span className="shrink-0 text-[13px] text-ink-soft">
-                {item.subtitle}
+    <div className="px-2 pb-1">
+      <p
+        id={`${RESULTS_ID}-heading`}
+        className="px-2 pt-1 pb-1.5 text-[13px] font-medium text-white/50"
+      >
+        {heading}
+      </p>
+      <div
+        id={RESULTS_ID}
+        role="listbox"
+        aria-labelledby={`${RESULTS_ID}-heading`}
+      >
+        {items.map((item, index) => {
+          const active = index === selected;
+          const { Icon, tile } = lookOf(item);
+          return (
+            <div
+              key={item.id}
+              id={resultId(index)}
+              role="option"
+              aria-selected={active}
+              // Keeps the arrow-key selection on screen.
+              ref={
+                active
+                  ? (row) => row?.scrollIntoView({ block: 'nearest' })
+                  : undefined
+              }
+              onMouseMove={(event) => {
+                const { clientX: x, clientY: y } = event;
+                const last = pointer.current;
+                pointer.current = { x, y };
+                if (last && last.x === x && last.y === y) return;
+                if (!active) onSelect(index);
+              }}
+              onClick={() => onRun(item)}
+              className={`flex h-9.5 items-center gap-3 rounded-[10px] px-2 text-[15px] ${
+                active ? 'bg-white/12' : ''
+              }`}
+            >
+              <span
+                className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${tile}`}
+              >
+                {Icon && <Icon size={14} className="text-white" />}
               </span>
-            )}
-          </div>
-        );
-      })}
+              <span className="truncate text-white">{item.title}</span>
+              {item.subtitle && (
+                <span className="shrink-0 text-white/50">{item.subtitle}</span>
+              )}
+              <span className="ml-auto shrink-0 pl-3 text-white/50">
+                {kindLabel[item.source]}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

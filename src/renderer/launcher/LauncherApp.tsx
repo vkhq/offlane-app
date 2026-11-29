@@ -2,11 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { ExternalToolId } from '../../shared/externalTools';
-import type { LauncherItem } from '../../shared/launcher/types';
+import { actionTitle, SECONDARY_ACTION } from '../../shared/launcher/commands';
+import type {
+  ActionDescriptor,
+  ActionId,
+  LauncherItem,
+} from '../../shared/launcher/types';
 import { Search } from '../components/icons';
-import { listedToolItems } from './providers/tools';
+import { ActionPanel } from './ActionPanel';
+import { commandItems } from './providers/commands';
+import { featuredToolItems, listedToolItems } from './providers/tools';
 import { ResultList, RESULTS_ID, resultId } from './ResultList';
-import { useSearch } from './useSearch';
+import { type Learnt, useSearch, useSuggestions } from './useSearch';
 
 /** Runs `fn` after the next two animation frames: by then what React last
  *  rendered has been drawn. */
@@ -21,43 +28,98 @@ export function LauncherApp() {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const [enabledExternal, setEnabledExternal] = useState<ExternalToolId[]>([]);
+  const [learnt, setLearnt] = useState<Learnt>({ frecency: {}, affinity: {} });
+  /** The ⌘K panel, while open: for which item, and its actions. */
+  const [actionPanel, setActionPanel] = useState<{
+    item: LauncherItem;
+    actions: ActionDescriptor[];
+  } | null>(null);
+  /** A short note of what an action did, shown in the footer for a moment. */
+  const [toast, setToast] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const items = useMemo(
-    () => listedToolItems(enabledExternal),
+    () => [...listedToolItems(enabledExternal), ...commandItems],
     [enabledExternal],
   );
-  const results = useSearch(query, items);
+  const results = useSearch(query, items, learnt);
+  // Before anything has been used: the pinned tools, then Settings.
+  const defaults = useMemo(
+    () => [
+      ...featuredToolItems(enabledExternal),
+      ...commandItems.filter((item) => item.id === 'command:settings'),
+    ],
+    [enabledExternal],
+  );
+  const suggestions = useSuggestions(items, learnt, defaults);
+  // Before anything is typed, the suggestions; then what matches.
+  const searching = query.trim() !== '';
+  const rows = searching ? results : suggestions;
 
-  /** Opens the item in the main window (main hides the panel). */
-  const run = (item: LauncherItem | undefined) => {
-    if (!item) return;
+  /** Asks main to do `action` (by default what ↵ does) to an item. Most
+   *  actions hide the panel; one that doesn't (Reset Ranking) leaves a note,
+   *  and the list re-ranks with what main now knows. */
+  const run = (item: LauncherItem | undefined, action?: ActionId) => {
+    const chosen = action ?? item?.actions[0];
+    if (!item || !chosen) return;
+    setActionPanel(null);
     window.launcher
-      .run(item.id)
+      .run({ itemId: item.id, action: chosen, query })
+      .then((result) => {
+        if (result.hide) return;
+        if (result.toast) setToast(result.toast);
+        void refreshState();
+        inputRef.current?.focus();
+      })
       .catch((error) => console.error('[launcher] run failed:', error));
   };
 
+  /** Opens the ⌘K panel for the selected item, or closes it. */
+  const toggleActionPanel = () => {
+    if (actionPanel) {
+      setActionPanel(null);
+      inputRef.current?.focus();
+      return;
+    }
+    const item = rows[selected];
+    if (!item) return;
+    window.launcher
+      .actions(item.id)
+      .then((actions) => setActionPanel({ item, actions }))
+      .catch((error) => console.error('[launcher] actions failed:', error));
+  };
+
+  // A note fades after two seconds.
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  /** What main knows now: which hidden-until-enabled tools are on, and
+   *  what use has taught it, for ranking. */
+  const refreshState = () =>
+    window.launcher
+      .state()
+      .then((state) => {
+        setEnabledExternal(state.enabledExternal);
+        setLearnt({ frecency: state.frecency, affinity: state.affinity });
+      })
+      .catch((error) => console.error('[launcher] state failed:', error));
+
   // Which hidden-until-enabled tools to list: asked at start and on every
   // show, as they may have been turned on in Settings since.
+  // On start and on every show (refreshState only calls stable setters, so
+  // the first render's will do).
   useEffect(() => {
-    const refresh = () =>
-      window.launcher
-        .state()
-        .then((state) => setEnabledExternal(state.enabledExternal))
-        .catch((error) => console.error('[launcher] state failed:', error));
+    const refresh = refreshState;
     void refresh();
     return window.launcher.onShown(() => {
-      // Showing: the cursor goes to the search box, and the page fades and
-      // grows in (launcher.css; not with Reduce Motion on).
+      // Showing: the cursor goes to the search box. Main keeps the panel
+      // transparent until a fresh frame is drawn, then reveals it.
       inputRef.current?.focus();
-      const root = rootRef.current;
-      if (root) {
-        root.classList.remove('launcher-enter');
-        // Reading the layout restarts the animation for this showing.
-        void root.offsetWidth;
-        root.classList.add('launcher-enter');
-      }
+      afterPaint(() => window.launcher.painted());
       void refresh();
     });
   }, []);
@@ -70,6 +132,8 @@ export function LauncherApp() {
         flushSync(() => {
           setQuery('');
           setSelected(0);
+          setActionPanel(null);
+          setToast(null);
         });
         afterPaint(() => window.launcher.ready());
       }),
@@ -99,20 +163,22 @@ export function LauncherApp() {
   }, []);
 
   return (
-    <div ref={rootRef}>
-      <label className="flex h-14 shrink-0 items-center gap-3 pr-5 pl-5.5">
-        <Search size={19} className="shrink-0 text-ink-soft" />
+    // While the ⌘K panel is open the launcher is at least tall enough to
+    // hold it over the list.
+    <div ref={rootRef} className={`relative ${actionPanel ? 'min-h-72' : ''}`}>
+      <label className="flex h-16 shrink-0 items-center gap-3.5 pr-5 pl-5.5">
+        <Search size={22} className="shrink-0 text-white/55" />
         <input
           ref={inputRef}
           autoFocus
           aria-label="Search Offlane"
           role="combobox"
-          aria-expanded={results.length > 0}
+          aria-expanded={rows.length > 0}
           aria-controls={RESULTS_ID}
           aria-activedescendant={
-            results.length > 0 ? resultId(selected) : undefined
+            rows.length > 0 ? resultId(selected) : undefined
           }
-          placeholder="Search"
+          placeholder="Search for tools…"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -123,44 +189,100 @@ export function LauncherApp() {
             // Chinese) belong to it, not to the list.
             if (event.nativeEvent.isComposing) return;
             const step = keyStep(event);
+            const item = rows[selected];
+            const commandOnly =
+              event.metaKey && !event.ctrlKey && !event.altKey;
             if (step !== 0) {
               event.preventDefault();
-              const count = results.length;
+              const count = rows.length;
               if (count > 0) {
                 setSelected((current) => (current + step + count) % count);
               }
+            } else if (commandOnly && event.key === 'k') {
+              event.preventDefault();
+              toggleActionPanel();
+            } else if (commandOnly && /^[1-9]$/.test(event.key)) {
+              // ⌘1…⌘9: what ↵ does, on the Nth row.
+              event.preventDefault();
+              run(rows[Number(event.key) - 1]);
             } else if (event.key === 'Enter') {
               event.preventDefault();
-              run(results[selected]);
+              if (!item) return;
+              if (!event.metaKey) run(item);
+              else {
+                // ⌘↵: the item's secondary action, if it has one.
+                const secondary = SECONDARY_ACTION[item.source];
+                if (secondary) run(item, secondary);
+              }
             } else if (event.key === 'Escape') {
+              // Esc: the action panel first (handled there), then the
+              // query, then the launcher itself.
               event.preventDefault();
-              void window.launcher.hide();
+              if (query) {
+                setQuery('');
+                setSelected(0);
+              } else void window.launcher.hide();
             }
           }}
-          className="min-w-0 flex-1 bg-transparent text-[17px] caret-accent outline-none select-text placeholder:text-ink-faint"
+          className="min-w-0 flex-1 bg-transparent text-[19px] text-white caret-white outline-none select-text placeholder:text-white/40"
         />
       </label>
       <ResultList
-        items={results}
+        heading={searching ? 'Top Hits' : 'Suggestions'}
+        items={rows}
         selected={selected}
         onSelect={setSelected}
         onRun={run}
       />
-      {query.trim() !== '' && results.length === 0 && (
-        <p className="border-t border-ink/10 py-5 text-center text-[15px] text-ink-soft">
+      {searching && results.length === 0 && (
+        <p className="pt-3 pb-6 text-center text-[15px] text-white/50">
           No results
         </p>
       )}
-      {results[selected] && (
-        // What ↵ does with the selected item.
-        <div className="flex h-9 items-center justify-end gap-2 border-t border-ink/10 px-4 text-[13px] text-ink-soft">
-          <span>Open Tool</span>
-          <kbd className="rounded-md bg-ink/8 px-1.5 font-sans text-ink-soft">
-            ↵
-          </kbd>
+      {(rows[selected] || toast) && (
+        // A note of what an action did, at the left; what ↵ does with the
+        // selected item and the ⌘K panel, in a bar at the right.
+        <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2">
+          <span
+            role="status"
+            className="truncate pl-2.5 text-[13px] text-white/60"
+          >
+            {toast}
+          </span>
+          {rows[selected] && (
+            <div className="flex h-8.5 shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/8 pr-1.5 pl-3.5 text-[14px] text-white">
+              <span>{actionTitle(rows[selected].actions[0])}</span>
+              <Kbd>↵</Kbd>
+              <span className="ml-1 border-l border-white/15 pl-3">
+                Actions
+              </span>
+              <Kbd>⌘</Kbd>
+              <Kbd>K</Kbd>
+            </div>
+          )}
         </div>
       )}
+      {actionPanel && (
+        <ActionPanel
+          title={actionPanel.item.title}
+          actions={actionPanel.actions}
+          onRun={(action) => run(actionPanel.item, action.id)}
+          onClose={() => {
+            setActionPanel(null);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** A key, as the footer shows it. */
+function Kbd({ children }: { children: string }) {
+  return (
+    <kbd className="flex size-6 items-center justify-center rounded-md border border-white/25 font-sans text-[13px] text-white/80">
+      {children}
+    </kbd>
   );
 }
 

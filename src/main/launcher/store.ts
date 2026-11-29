@@ -1,0 +1,181 @@
+// What the launcher remembers between launches, in userData/launcher.json:
+// how often and how lately each item was used (frecency), and which items
+// each query prefix led to (affinity). Written debounced and atomically by
+// JsonFile; flushed on quit. No Electron import, so unit tests can load it.
+import {
+  affinityKeys,
+  AFFINITY_HALF_LIFE,
+  bump,
+  type FrecencyTable,
+  isEntry,
+  MAX_ENTRIES,
+  prune,
+} from '../../shared/launcher/frecency';
+import {
+  DEFAULT_HOTKEY,
+  isValidAccelerator,
+} from '../../shared/launcher/hotkey';
+import type { LauncherSettings } from '../../shared/launcher/types';
+import { JsonFile } from '../storage/json-file';
+
+/** launcher.json, version 1. */
+export interface LauncherData {
+  v: 1;
+  /** Item id → [score, time]. */
+  frecency: FrecencyTable;
+  /** Query prefix (1–4 characters) → item id → [score, time]. */
+  affinity: Record<string, FrecencyTable>;
+  /** The launcher's settings, as changed from their defaults. */
+  settings: Partial<LauncherSettings>;
+}
+
+const empty = (): LauncherData => ({
+  v: 1,
+  frecency: {},
+  affinity: {},
+  settings: {},
+});
+
+/** The longest item id kept: anything longer isn't one of ours. */
+const MAX_ID = 512;
+
+export class LauncherStore {
+  private readonly file: JsonFile<LauncherData>;
+  private data: LauncherData;
+
+  constructor(
+    filePath: string,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.file = new JsonFile(filePath, 1000);
+    this.data = clean(this.file.read(empty()));
+  }
+
+  /**
+   * Notes a use of `itemId`, typed as `query`: its frecency goes up by
+   * `weight` (1 for the main action), and each prefix of the query learns
+   * that it led here.
+   */
+  recordUse(itemId: string, query: string, weight = 1): void {
+    if (!itemId || itemId.length > MAX_ID) return;
+    const now = this.now();
+    const { frecency, affinity } = this.data;
+    frecency[itemId] = bump(frecency[itemId], now, weight);
+    for (const key of affinityKeys(query)) {
+      const table = (affinity[key] ??= {});
+      table[itemId] = bump(table[itemId], now, weight, AFFINITY_HALF_LIFE);
+    }
+    this.data = {
+      ...this.data,
+      frecency: prune(frecency, now),
+      affinity: pruneAffinity(affinity, now),
+    };
+    this.file.write(this.data);
+  }
+
+  /** A copy of what is remembered now, for ranking. */
+  snapshot(): LauncherData {
+    return structuredClone(this.data);
+  }
+
+  /** Writes any change at once: on quit. */
+  flush(): void {
+    this.file.flush();
+  }
+
+  /** Forgets one item's ranking: its frecency, and every query prefix that
+   *  learnt to lead to it (Reset Ranking). */
+  forget(itemId: string): void {
+    const { [itemId]: _gone, ...frecency } = this.data.frecency;
+    const affinity: Record<string, FrecencyTable> = {};
+    for (const [key, table] of Object.entries(this.data.affinity)) {
+      const { [itemId]: _left, ...rest } = table;
+      if (Object.keys(rest).length > 0) affinity[key] = rest;
+    }
+    this.data = { ...this.data, frecency, affinity };
+    this.file.write(this.data);
+  }
+
+  /** The settings, with defaults for any never changed: on, ⌥Space. */
+  getSettings(): LauncherSettings {
+    const { enabled = true, hotkey = DEFAULT_HOTKEY } = this.data.settings;
+    return { enabled, hotkey };
+  }
+
+  /** Changes settings; the caller has checked them. */
+  setSettings(patch: Partial<LauncherSettings>): void {
+    this.data = { ...this.data, settings: { ...this.data.settings, ...patch } };
+    this.file.write(this.data);
+  }
+
+  /** Forgets what use taught it (Settings › Launcher › Reset), keeping
+   *  the settings. */
+  clearLearning(): void {
+    this.data = { ...this.data, frecency: {}, affinity: {} };
+    this.file.write(this.data);
+  }
+
+  /** Forgets everything (for Settings › Storage). */
+  reset(): void {
+    this.data = empty();
+    this.file.write(this.data);
+  }
+}
+
+/**
+ * Each prefix's table pruned, prefixes left empty dropped, and at most
+ * 2,000 prefixes kept: those used most lately.
+ */
+function pruneAffinity(
+  affinity: Record<string, FrecencyTable>,
+  now: number,
+): Record<string, FrecencyTable> {
+  const kept = Object.entries(affinity)
+    .map(
+      ([key, table]) => [key, prune(table, now, AFFINITY_HALF_LIFE)] as const,
+    )
+    .filter(([, table]) => Object.keys(table).length > 0)
+    .sort(([, a], [, b]) => latest(b) - latest(a))
+    .slice(0, MAX_ENTRIES);
+  return Object.fromEntries(kept);
+}
+
+const latest = (table: FrecencyTable) =>
+  Math.max(...Object.values(table).map(([, time]) => time));
+
+/**
+ * What was read from disk, made safe to use: a file of another version, or
+ * not an object at all, starts fresh; entries that aren't [score, time]
+ * pairs are dropped. Never throws, so a bad file can't stop the launcher.
+ */
+function clean(read: unknown): LauncherData {
+  if (!isObject(read) || read.v !== 1) return empty();
+  const data = empty();
+  data.frecency = cleanTable(read.frecency);
+  if (isObject(read.settings)) {
+    const { enabled, hotkey } = read.settings;
+    if (typeof enabled === 'boolean') data.settings.enabled = enabled;
+    if (isValidAccelerator(hotkey)) data.settings.hotkey = hotkey;
+  }
+  if (isObject(read.affinity)) {
+    for (const [key, table] of Object.entries(read.affinity)) {
+      const cleaned = cleanTable(table);
+      if (key.length <= 4 && Object.keys(cleaned).length > 0) {
+        data.affinity[key] = cleaned;
+      }
+    }
+  }
+  return data;
+}
+
+function cleanTable(value: unknown): FrecencyTable {
+  if (!isObject(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([id, entry]) => id.length <= MAX_ID && isEntry(entry),
+    ),
+  ) as FrecencyTable;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -291,10 +291,14 @@ export function AppShell() {
   );
   // Tool pages load on first use; this fetches them while the app is idle.
   useEffect(preloadPages, []);
-  // A tool picked in the launcher opens in a new tab. A route the tabs
-  // don't know is ignored, as any other would be.
+  // A page picked in the launcher: Settings opens its modal; anything else
+  // opens as a link does (a tool in a new tab, History in its own tab, Home
+  // on the pinned tab). A route the tabs don't know is ignored.
   useEffect(
-    () => window.app.onOpen(({ toolId }) => open(`/${toolId}`)),
+    () =>
+      window.app.onOpen(({ path, background }) => {
+        if (!openSettingsPath(path)) open(path, background === true);
+      }),
     [open],
   );
   // The tab "New tab to the right" was picked on, so the new tab lands there.

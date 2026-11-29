@@ -15,7 +15,12 @@ import type {
   ExternalToolsStatus,
 } from '../shared/externalTools';
 import { IPC, type IpcResult } from '../shared/ipc';
-import { APP_OPEN, type OpenRequest } from '../shared/launcher/types';
+import {
+  APP_OPEN,
+  LAUNCHER_SETTINGS_IPC,
+  type LauncherSettingsApi,
+  type OpenRequest,
+} from '../shared/launcher/types';
 import type { StorageApi } from '../shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
 import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
@@ -31,7 +36,7 @@ import type {
 
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 
-// Tools picked in the launcher, to open in a new tab. One can arrive before
+// Pages picked in the launcher, to open here. One can arrive before
 // the page is listening (a window just opened for it), so they wait here
 // until it is.
 const openRequests: OpenRequest[] = [];
@@ -50,7 +55,7 @@ contextBridge.exposeInMainWorld('app', {
   version: (): Promise<string> => ipcRenderer.invoke('app-version'),
   contextMenu: (lines: MenuLine[]): Promise<string | null> =>
     ipcRenderer.invoke('context-menu', lines),
-  /** A tool picked in the launcher; any that came before this is called
+  /** A page picked in the launcher; any that came before this is called
    *  are passed on at once. Returns an unsubscribe. */
   onOpen: (cb: (request: OpenRequest) => void): (() => void) => {
     openListener = cb;
@@ -218,3 +223,16 @@ const storage: StorageApi = {
 
 contextBridge.exposeInMainWorld('toolkits', toolkits);
 contextBridge.exposeInMainWorld('storage', storage);
+
+// Settings › Launcher. The launcher is macOS only, so only there; the
+// Settings window shows the group only when this exists.
+if (process.platform === 'darwin') {
+  const launcherSettings: LauncherSettingsApi = {
+    get: () => call(LAUNCHER_SETTINGS_IPC.get),
+    set: (patch) => call(LAUNCHER_SETTINGS_IPC.set, patch),
+    startRecording: () => call(LAUNCHER_SETTINGS_IPC.startRecording),
+    stopRecording: () => call(LAUNCHER_SETTINGS_IPC.stopRecording),
+    resetLearning: () => call(LAUNCHER_SETTINGS_IPC.resetLearning),
+  };
+  contextBridge.exposeInMainWorld('launcherSettings', launcherSettings);
+}

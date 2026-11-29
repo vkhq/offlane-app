@@ -30,7 +30,7 @@ import { resolveBinaries, resolveFfmpeg } from './engine/binaries';
 import { setDemo } from './engine/demo';
 import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
-import { startLauncher } from './launcher';
+import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/hotkey';
 import { Player } from './player';
 import { useMocks } from './mocks';
@@ -552,11 +552,15 @@ app.whenReady().then(() => {
   createWindow();
   // The launcher (./launcher): its floating panel, created hidden, and
   // the ⌥Space hotkey that shows it.
-  startLauncher({
+  launcher = startLauncher({
     isQuitting: () => quitting,
     externalTools,
     getMainWindow: () => mainWindow,
     createMainWindow: createWindow,
+    manager,
+    getSaveFolder: () => settings.get().downloadDir,
+    storeFile: path.join(userData, 'launcher.json'),
+    appOrigin: pageOrigin,
   });
   manager.start();
   recordings.sweep();
@@ -588,6 +592,9 @@ app.whenReady().then(() => {
     if (!mainWindow) createWindow();
   });
 });
+
+/** The launcher, once started (null off macOS and in hidden test runs). */
+let launcher: Launcher | null = null;
 
 /** Quitting: once before-quit has begun its steps, and once they are
  *  done (see below). */
@@ -634,6 +641,8 @@ app.on('before-quit', (event) => {
   };
   // The launcher's hotkey goes first, so other apps can have it at once.
   step('hotkeys', unregisterHotkeys);
+  // What the launcher learnt this session, written now rather than lost.
+  step('launcher', () => launcher?.store.flush());
   // Toolkit installs stop, and start again on the next launch.
   step('toolkits', () => toolkits.suspendAll());
   // Tool jobs are cancelled outright; their unfinished outputs are deleted.

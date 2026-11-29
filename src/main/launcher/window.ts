@@ -13,12 +13,19 @@ declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 /** How long hiding waits for the page to clear itself (see hide below). */
 const HIDE_TIMEOUT_MS = 120;
 
+/** How long showing waits for the page's first fresh frame (see show). */
+const SHOW_TIMEOUT_MS = 150;
+
 /**
  * A hotkey press this soon after the panel hid on losing focus is ignored.
  * Pressing the hotkey to close the panel can take focus from it first,
  * hiding it, and the press would then show it again at once.
  */
 const TOGGLE_AFTER_BLUR_MS = 150;
+
+/** The panel without its window: what the rest of the launcher uses, so
+ *  it can stand for whichever panel exists (or none, while turned off). */
+export type PanelHandle = Omit<PanelControl, 'window'>;
 
 /** The launcher panel, and how main shows and hides it. */
 export interface PanelControl {
@@ -31,6 +38,8 @@ export interface PanelControl {
   isVisible(): boolean;
   /** The page has cleared itself after `will-hide`: hide now. */
   ready(): void;
+  /** The page has drawn its first frame since `shown`: reveal it. */
+  painted(): void;
   /** Sets the panel's height, clamped; its top edge stays where it is. */
   resize(height: unknown): void;
 }
@@ -77,9 +86,10 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
     hiddenInMissionControl: true,
     hasShadow: true,
     roundedCorners: true,
-    // macOS's popover material, kept active: the panel is shown while
-    // another app stays the active one.
-    vibrancy: 'popover',
+    // macOS's dark HUD material, translucent and blurring what lies
+    // behind: dark even while the rest of the app is light. Kept active, as
+    // the panel is shown while another app stays the active one.
+    vibrancy: 'hud',
     visualEffectState: 'active',
     backgroundColor: '#00000000',
     width: PANEL_WIDTH,
@@ -130,8 +140,26 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
     settle();
   };
 
+  /** A show waiting for the page's fresh frame, or its timeout. */
+  let revealing: ReturnType<typeof setTimeout> | null = null;
+
+  const reveal = () => {
+    if (revealing) clearTimeout(revealing);
+    revealing = null;
+    if (!window.isDestroyed()) window.setOpacity(1);
+  };
+
+  /**
+   * Showing waits for a fresh frame. While hidden, Chromium stops drawing
+   * the panel, and after a while drops what it last drew: shown at once,
+   * the panel would flash blank or stale before the page caught up. So it
+   * is shown fully transparent, taking the keys at once, and made opaque
+   * when the page says its first frame is drawn; or after 150 ms anyway.
+   */
   const show = () => {
-    // A show during a hide (the hotkey pressed again at once) cancels it.
+    // A show during a hide (the hotkey pressed again at once) cancels it;
+    // the panel is still on screen, so it needs no reveal.
+    const stillShown = isVisible();
     if (hiding) {
       clearTimeout(hiding);
       hiding = null;
@@ -147,6 +175,11 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
       width: PANEL_WIDTH,
       height: window.getBounds().height,
     });
+    if (!stillShown) {
+      window.setOpacity(0);
+      if (revealing) clearTimeout(revealing);
+      revealing = setTimeout(reveal, SHOW_TIMEOUT_MS);
+    }
     window.webContents.send(LAUNCHER_IPC.shown);
     window.show();
     window.focus();
@@ -209,6 +242,9 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
       else show();
     },
     isVisible,
+    painted: () => {
+      if (revealing) reveal();
+    },
     ready: () => {
       if (hiding) finishHide();
     },

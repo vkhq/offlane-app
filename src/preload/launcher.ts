@@ -4,7 +4,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 import type { IpcResult } from '../shared/ipc';
-import { LAUNCHER_IPC, type LauncherState } from '../shared/launcher/types';
+import {
+  type ActionDescriptor,
+  LAUNCHER_IPC,
+  type LauncherState,
+  type RunRequest,
+  type RunResult,
+} from '../shared/launcher/types';
 
 /** Listens for a message from main; returns a function that stops it. */
 function on(channel: string, cb: () => void): () => void {
@@ -23,12 +29,25 @@ const launcher = {
     ipcRenderer.send(LAUNCHER_IPC.resize, height),
   /** After will-hide: the page has cleared itself, and that is drawn. */
   ready: (): void => ipcRenderer.send(LAUNCHER_IPC.ready),
-  /** Runs an item (opens a tool), picked by its id; main does the rest. */
-  run: async (itemId: string): Promise<void> => {
-    const answer = (await ipcRenderer.invoke(LAUNCHER_IPC.run, {
-      itemId,
-    })) as IpcResult<void>;
+  /** After shown: the page's first fresh frame is drawn. */
+  painted: (): void => ipcRenderer.send(LAUNCHER_IPC.painted),
+  /** Does something to an item (opens a tool, runs a command), named by
+   *  its id; main checks it and does the rest. */
+  run: async (request: RunRequest): Promise<RunResult> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.run,
+      request,
+    )) as IpcResult<RunResult>;
     if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Every action for an item, for the ⌘K panel. */
+  actions: async (itemId: string): Promise<ActionDescriptor[]> => {
+    const answer = (await ipcRenderer.invoke(LAUNCHER_IPC.actions, {
+      itemId,
+    })) as IpcResult<ActionDescriptor[]>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
   },
   /** What to list now: which hidden-until-enabled tools are on. */
   state: async (): Promise<LauncherState> => {

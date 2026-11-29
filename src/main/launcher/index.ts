@@ -1,8 +1,19 @@
 import { app, type BrowserWindow } from 'electron';
 
+import { isValidAccelerator } from '../../shared/launcher/hotkey';
+import type {
+  LauncherSettings,
+  LauncherSettingsState,
+} from '../../shared/launcher/types';
+import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
-import { DEFAULT_HOTKEY, registerHotkey } from './hotkey';
-import { registerLauncherIpc } from './ipc';
+import {
+  registerHotkey,
+  setHotkeysSuspended,
+  unregisterHotkey,
+} from './hotkey';
+import { registerLauncherIpc, registerLauncherSettingsIpc } from './ipc';
+import { LauncherStore } from './store';
 import { createPanel, launcherOrigin, type PanelControl } from './window';
 
 /** What the launcher needs from the rest of main. */
@@ -16,40 +27,162 @@ export interface LauncherDeps {
   getMainWindow: () => BrowserWindow | null;
   /** Opens the main window again after it was closed. */
   createMainWindow: () => void;
+  /** Downloads, for the Pause and Resume All Downloads commands. */
+  manager: DownloadManager;
+  /** Where downloads and tools save, for Show Save Folder. */
+  getSaveFolder: () => string;
+  /** Where the launcher keeps what it remembers: userData/launcher.json. */
+  storeFile: string;
+  /** What every URL of the main window's page starts with: only it may
+   *  change the launcher's settings. */
+  appOrigin: string;
 }
 
 /** The running launcher. */
 export interface Launcher {
-  panel: PanelControl;
-  /** Whether the hotkey was registered; false when another app holds it. */
-  hotkeyOk: boolean;
+  /** What it remembers of use (frecency) and its settings; flushed on quit. */
+  store: LauncherStore;
 }
 
+/** How long recording a new hotkey may keep every hotkey suspended, at
+ *  most, should the Settings window never say it's done. */
+const MAX_RECORDING_MS = 60_000;
+
 /**
- * Starts the launcher: its panel, created hidden and kept for the life of
- * the app, its messages to and from the page, and the hotkey that shows
- * and hides it. macOS only for now, and
- * not in the tests' hidden mode (OFFLANE_HIDDEN=1), which runs with no
- * window on screen.
+ * Starts the launcher: what it remembers and its settings, its messages to
+ * and from the launcher page and Settings, and, while it is turned on, its
+ * panel and hotkey. macOS only for now. In the tests' hidden mode
+ * (OFFLANE_HIDDEN=1), which runs with no window on screen, it never shows,
+ * but Settings still works.
  */
 export function startLauncher(deps: LauncherDeps): Launcher | null {
   if (process.platform !== 'darwin') return null;
-  if (!app.isPackaged && process.env.OFFLANE_HIDDEN === '1') return null;
-  const panel = createPanel(deps.isQuitting);
+  const hidden = !app.isPackaged && process.env.OFFLANE_HIDDEN === '1';
+  const store = new LauncherStore(deps.storeFile);
+
+  /** The panel while the launcher is on; null while it's off. */
+  let panel: PanelControl | null = null;
+  /** The hotkey held now, and whether macOS gave it to us. */
+  let held: { accelerator: string; ok: boolean } | null = null;
+
+  // The page's messages are registered once, for the life of the app, so
+  // they go through this stand-in, which forwards to the panel there is.
+  const current: Omit<PanelControl, 'window'> = {
+    show: () => panel?.show(),
+    hide: () => panel?.hide() ?? Promise.resolve(),
+    toggle: () => panel?.toggle(),
+    isVisible: () => panel?.isVisible() ?? false,
+    ready: () => panel?.ready(),
+    painted: () => panel?.painted(),
+    resize: (height) => panel?.resize(height),
+  };
   registerLauncherIpc({
-    panel,
+    panel: current,
     externalTools: deps.externalTools,
     getMainWindow: deps.getMainWindow,
     createMainWindow: deps.createMainWindow,
+    manager: deps.manager,
+    getSaveFolder: deps.getSaveFolder,
+    store,
     launcherOrigin: launcherOrigin(),
   });
-  const { ok } = registerHotkey(DEFAULT_HOTKEY, () => panel.toggle());
-  // Until Settings can say so, the log is the only sign.
-  if (!ok) {
-    console.warn(
-      `[launcher] Couldn't register ${DEFAULT_HOTKEY}: another app holds it, ` +
-        'or macOS refused it. The launcher has no hotkey this session.',
-    );
+
+  /** Takes `accelerator` as the hotkey, letting go of any held before. */
+  const holdHotkey = (accelerator: string) => {
+    if (held) unregisterHotkey(held.accelerator);
+    const { ok } = registerHotkey(accelerator, () => current.toggle());
+    held = { accelerator, ok };
+    if (!ok) {
+      console.warn(
+        `[launcher] Couldn't register ${accelerator}: another app holds it, ` +
+          'or macOS refused it. Settings › Launcher offers another.',
+      );
+    }
+    return ok;
+  };
+
+  const turnOn = () => {
+    if (hidden || panel) return;
+    panel = createPanel(deps.isQuitting);
+    holdHotkey(store.getSettings().hotkey);
+  };
+
+  const turnOff = () => {
+    if (held) unregisterHotkey(held.accelerator);
+    held = null;
+    // Gone for good (not just hidden): its page and memory are freed.
+    panel?.window.destroy();
+    panel = null;
+  };
+
+  const state = (rejected?: string): LauncherSettingsState => ({
+    ...store.getSettings(),
+    hotkeyOk: held?.ok ?? true,
+    ...(rejected && { rejected }),
+  });
+
+  let recordingTimer: ReturnType<typeof setTimeout> | null = null;
+  const stopRecording = () => {
+    if (recordingTimer) clearTimeout(recordingTimer);
+    recordingTimer = null;
+    setHotkeysSuspended(false);
+  };
+
+  registerLauncherSettingsIpc({
+    appOrigin: deps.appOrigin,
+    get: () => state(),
+    set: (patch: unknown) => {
+      const { enabled, hotkey } = checkPatch(patch);
+      let rejected: string | undefined;
+      if (hotkey !== undefined && hotkey !== store.getSettings().hotkey) {
+        // While the launcher is on, a new hotkey is tried at once; one that
+        // can't be had is refused, and the one before is held again.
+        if (panel && held) {
+          const before = held.accelerator;
+          if (holdHotkey(hotkey)) store.setSettings({ hotkey });
+          else {
+            rejected = hotkey;
+            holdHotkey(before);
+          }
+        } else store.setSettings({ hotkey });
+      }
+      if (enabled !== undefined && enabled !== store.getSettings().enabled) {
+        store.setSettings({ enabled });
+        if (enabled) turnOn();
+        else turnOff();
+      }
+      return state(rejected);
+    },
+    startRecording: () => {
+      // The hotkey mustn't fire while the person presses a new one.
+      setHotkeysSuspended(true);
+      if (recordingTimer) clearTimeout(recordingTimer);
+      recordingTimer = setTimeout(stopRecording, MAX_RECORDING_MS);
+    },
+    stopRecording,
+    resetLearning: () => store.clearLearning(),
+  });
+
+  if (store.getSettings().enabled) turnOn();
+  return { store };
+}
+
+/** A settings change from the Settings page, which is untrusted: only
+ *  known fields, of the right type, are taken. */
+function checkPatch(patch: unknown): Partial<LauncherSettings> {
+  if (!patch || typeof patch !== 'object')
+    throw new Error('Not a settings change');
+  const { enabled, hotkey } = patch as Record<string, unknown>;
+  const checked: Partial<LauncherSettings> = {};
+  if (enabled !== undefined) {
+    if (typeof enabled !== 'boolean')
+      throw new Error('enabled is not on or off');
+    checked.enabled = enabled;
   }
-  return { panel, hotkeyOk: ok };
+  if (hotkey !== undefined) {
+    if (!isValidAccelerator(hotkey))
+      throw new Error('Not a hotkey the launcher can use');
+    checked.hotkey = hotkey;
+  }
+  return checked;
 }

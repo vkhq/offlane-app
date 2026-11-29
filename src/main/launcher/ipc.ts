@@ -2,13 +2,18 @@ import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 
 import type { ExternalToolId } from '../../shared/externalTools';
 import type { IpcResult } from '../../shared/ipc';
-import { LAUNCHER_IPC, type LauncherState } from '../../shared/launcher/types';
+import {
+  LAUNCHER_IPC,
+  LAUNCHER_SETTINGS_IPC,
+  type LauncherSettingsState,
+  type LauncherState,
+} from '../../shared/launcher/types';
 import type { ExternalTools } from '../engine/external';
-import { type ActionDeps, runItem } from './actions';
-import type { PanelControl } from './window';
+import { type ActionDeps, listActions, runItem } from './actions';
+import type { PanelHandle } from './window';
 
 export interface LauncherIpcDeps extends ActionDeps {
-  panel: PanelControl;
+  panel: PanelHandle;
   /** Programs the person installed (yt-dlp), and whether each is on. */
   externalTools: ExternalTools;
   /** What every URL of the launcher page starts with. */
@@ -24,14 +29,13 @@ const externalOn: Record<
 };
 
 /**
- * The launcher page's messages to main. As in ../ipc.ts, only the launcher
- * page may send them (checked by its URL), every request is answered with
- * an IpcResult and never throws across IPC, and every argument is checked
- * before use.
+ * Handlers that take messages only from pages whose URL starts with
+ * `origin`. As in ../ipc.ts, every request is answered with an IpcResult
+ * and never throws across IPC; arguments are checked by each handler.
  */
-export function registerLauncherIpc(deps: LauncherIpcDeps): void {
-  const fromLauncher = (event: IpcMainEvent | IpcMainInvokeEvent) =>
-    (event.senderFrame?.url ?? '').startsWith(deps.launcherOrigin);
+function fromOrigin(origin: string) {
+  const allowed = (event: IpcMainEvent | IpcMainInvokeEvent) =>
+    (event.senderFrame?.url ?? '').startsWith(origin);
 
   /** A request the page awaits: answered with an IpcResult. */
   function handle<A extends unknown[], R>(
@@ -44,7 +48,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
         event: IpcMainInvokeEvent,
         ...args: unknown[]
       ): Promise<IpcResult<Awaited<R>>> => {
-        if (!fromLauncher(event)) {
+        if (!allowed(event)) {
           return { ok: false, error: { message: 'Forbidden' } };
         }
         try {
@@ -64,7 +68,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   /** A one-way message: no answer, and anything not from the page ignored. */
   function on(channel: string, fn: (...args: unknown[]) => void) {
     ipcMain.on(channel, (event, ...args: unknown[]) => {
-      if (!fromLauncher(event)) return;
+      if (!allowed(event)) return;
       try {
         fn(...args);
       } catch (error) {
@@ -73,22 +77,59 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
     });
   }
 
+  return { handle, on };
+}
+
+/** The launcher page's messages to main; only the launcher page may send
+ *  them, checked by its URL. */
+export function registerLauncherIpc(deps: LauncherIpcDeps): void {
+  const { handle, on } = fromOrigin(deps.launcherOrigin);
+
   handle(LAUNCHER_IPC.hide, () => deps.panel.hide());
-  // Runs the item the page picked, named only by its id (see actions.ts).
-  handle(LAUNCHER_IPC.run, async (request: unknown) => {
-    const itemId =
-      request && typeof request === 'object' && 'itemId' in request
-        ? request.itemId
-        : undefined;
-    await runItem(itemId, deps);
-  });
-  // Asked on every show: which hidden-until-enabled tools to list.
+  // Runs what the page picked, named only by item id and action; checked
+  // before anything is done (see actions.ts).
+  handle(LAUNCHER_IPC.run, (request: unknown) => runItem(request, deps));
+  // Every action for the selected item, for the ⌘K panel; checked the same.
+  handle(LAUNCHER_IPC.actions, (request: unknown) =>
+    listActions(request, deps),
+  );
+  // Asked on every show: which hidden-until-enabled tools to list, and what
+  // use has taught the launcher, for ranking.
   handle(LAUNCHER_IPC.state, (): LauncherState => {
     const status = deps.externalTools.status();
     const ids = Object.keys(externalOn) as ExternalToolId[];
-    return { enabledExternal: ids.filter((id) => externalOn[id](status)) };
+    const { frecency, affinity } = deps.store.snapshot();
+    return {
+      enabledExternal: ids.filter((id) => externalOn[id](status)),
+      frecency,
+      affinity,
+    };
   });
   // Sent as the page's height changes: up to once an animation frame.
   on(LAUNCHER_IPC.resize, (height) => deps.panel.resize(height));
   on(LAUNCHER_IPC.ready, () => deps.panel.ready());
+  on(LAUNCHER_IPC.painted, () => deps.panel.painted());
+}
+
+/** What Settings › Launcher can do, as the launcher carries it out. */
+export interface LauncherSettingsDeps {
+  /** What every URL of the main window's page starts with. */
+  appOrigin: string;
+  get: () => LauncherSettingsState;
+  /** `patch` is untrusted: the launcher checks it. */
+  set: (patch: unknown) => LauncherSettingsState;
+  startRecording: () => void;
+  stopRecording: () => void;
+  resetLearning: () => void;
+}
+
+/** Settings › Launcher's messages to main; only the main window's page may
+ *  send them, checked by its URL. */
+export function registerLauncherSettingsIpc(deps: LauncherSettingsDeps): void {
+  const { handle } = fromOrigin(deps.appOrigin);
+  handle(LAUNCHER_SETTINGS_IPC.get, () => deps.get());
+  handle(LAUNCHER_SETTINGS_IPC.set, (patch: unknown) => deps.set(patch));
+  handle(LAUNCHER_SETTINGS_IPC.startRecording, () => deps.startRecording());
+  handle(LAUNCHER_SETTINGS_IPC.stopRecording, () => deps.stopRecording());
+  handle(LAUNCHER_SETTINGS_IPC.resetLearning, () => deps.resetLearning());
 }

@@ -1,9 +1,19 @@
 @import 'tailwindcss';
 @import '../theme.css';
 
-/* The panel's own material (macOS vibrancy) is behind the page, so the page
-   is clear down to it: only the rows it draws are painted. */
-html,
+/* The panel's own material (macOS vibrancy) blurs what lies behind it, and
+   the page tints it dark: the app is light only, so macOS draws even its HUD
+   material light. The tint is on the page itself, so it covers the whole
+   panel, never fades and is there from the first frame. */
+html {
+  height: 100%;
+  background-color: color-mix(
+    in srgb,
+    var(--color-neutral-900) 70%,
+    transparent
+  );
+}
+
 body,
 #root {
   height: 100%;
@@ -18,24 +28,4 @@ body {
   user-select: none;
   -webkit-font-smoothing: antialiased;
   cursor: default;
-}
-
-/* Each showing, the page fades in and grows from just smaller, from its top
-   edge. With Reduce Motion on it simply appears. */
-@keyframes launcher-enter {
-  from {
-    opacity: 0;
-    transform: scale(0.98);
-  }
-}
-
-.launcher-enter {
-  transform-origin: top center;
-  animation: launcher-enter 110ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .launcher-enter {
-    animation: none;
-  }
 }

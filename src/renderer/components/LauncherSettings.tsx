@@ -1,0 +1,180 @@
+import { useEffect, useRef, useState } from 'react';
+
+import {
+  acceleratorFromKey,
+  FALLBACK_HOTKEY,
+  formatAccelerator,
+} from '../../shared/launcher/hotkey';
+import type {
+  LauncherSettings as Settings,
+  LauncherSettingsState,
+} from '../../shared/launcher/types';
+import { Row, Section, softButton, Switch } from './settingsParts';
+
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * Settings › Launcher: turn the launcher on or off, change its hotkey, and
+ * forget what it learnt about which items you use. macOS only, as the
+ * launcher is; the Settings window shows this group only where
+ * `window.launcherSettings` exists.
+ */
+export function LauncherSettings() {
+  const api = window.launcherSettings;
+  const [state, setState] = useState<LauncherSettingsState | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  // Recording suspends every hotkey; this makes sure it ends if the window
+  // closes mid-recording.
+  const recordingRef = useRef(false);
+
+  useEffect(() => {
+    void api?.get().then(setState, (failure) => setError(errorText(failure)));
+    return () => {
+      if (recordingRef.current) void api?.stopRecording();
+    };
+  }, [api]);
+
+  if (!api || !state) return null;
+
+  const save = async (patch: Partial<Settings>) => {
+    setError('');
+    setNote('');
+    try {
+      const next = await api.set(patch);
+      setState(next);
+      if (next.rejected) {
+        setError(
+          `${formatAccelerator(next.rejected)} couldn't be set: another app is using it, or macOS refused it. ${formatAccelerator(next.hotkey)} still works.`,
+        );
+      }
+    } catch (failure) {
+      setError(errorText(failure));
+    }
+  };
+
+  const startRecording = async () => {
+    setError('');
+    setNote('');
+    recordingRef.current = true;
+    setRecording(true);
+    await api.startRecording();
+  };
+
+  const stopRecording = async () => {
+    if (!recordingRef.current) return;
+    recordingRef.current = false;
+    setRecording(false);
+    await api.stopRecording();
+  };
+
+  const hotkey = formatAccelerator(state.hotkey);
+  const blocked = state.enabled && !state.hotkeyOk;
+
+  return (
+    <>
+      <Section title="Launcher">
+        <Row
+          label="Enable Launcher"
+          note="Search Offlane's tools and commands from any app."
+        >
+          <Switch
+            label="Enable launcher"
+            checked={state.enabled}
+            onChange={(enabled) => save({ enabled })}
+          />
+        </Row>
+        <Row
+          label="Hotkey"
+          note={
+            recording
+              ? 'Press the new shortcut, with ⌘, ⌃ or ⌥. Esc cancels.'
+              : 'Opens the launcher from any app. Click to change it.'
+          }
+        >
+          <button
+            type="button"
+            aria-label={`Launcher hotkey: ${hotkey}`}
+            disabled={!state.enabled}
+            onClick={() => (recording ? stopRecording() : startRecording())}
+            onBlur={() => void stopRecording()}
+            onKeyDown={(event) => {
+              if (!recording) return;
+              event.preventDefault();
+              event.stopPropagation();
+              const plain =
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.altKey &&
+                !event.shiftKey;
+              if (event.key === 'Escape' && plain) {
+                void stopRecording();
+                return;
+              }
+              const accelerator = acceleratorFromKey(event);
+              if (!accelerator) return; // still holding modifiers
+              void stopRecording().then(() => save({ hotkey: accelerator }));
+            }}
+            className={`min-w-28 rounded-lg px-3 py-1 text-center font-sans text-[13px] font-medium disabled:opacity-40 ${
+              recording
+                ? 'bg-canvas text-ink-soft ring-2 ring-accent'
+                : 'bg-group text-ink'
+            }`}
+          >
+            {recording ? 'Press keys…' : hotkey}
+          </button>
+        </Row>
+        {blocked && (
+          <Row
+            label={
+              <span className="text-red-600">
+                {hotkey} is in use by another app
+              </span>
+            }
+            note="Pick another shortcut, or use the suggested one."
+          >
+            {state.hotkey !== FALLBACK_HOTKEY && (
+              <button
+                type="button"
+                onClick={() => save({ hotkey: FALLBACK_HOTKEY })}
+                className={softButton}
+              >
+                Use {formatAccelerator(FALLBACK_HOTKEY)}
+              </button>
+            )}
+          </Row>
+        )}
+      </Section>
+      <Section title="Learning">
+        <Row
+          label="Reset Learning"
+          note={
+            note ||
+            'Forget which tools and commands you use most, and what you type to find them. Results go back to their plain order.'
+          }
+        >
+          <button
+            type="button"
+            onClick={() =>
+              api.resetLearning().then(
+                () =>
+                  setNote('Forgotten. Results are back to their plain order.'),
+                (failure) => setError(errorText(failure)),
+              )
+            }
+            className={softButton}
+          >
+            Reset
+          </button>
+        </Row>
+      </Section>
+      {error && (
+        <p role="alert" className="px-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
