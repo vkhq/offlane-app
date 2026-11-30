@@ -301,7 +301,7 @@ export function AppShell() {
     () =>
       window.app.onOpen(({ path, background, items, link, start }) => {
         if (openSettingsPath(path)) return;
-        if (items) openSeeded(path, { items });
+        if (items) openSeeded(path, { items, opened: true });
         else if (link) openSeeded(path, { link, ...(start && { start }) });
         else open(path, background === true);
       }),

@@ -55,6 +55,8 @@ export function RunSection<O extends Options>({
   busy,
   notice,
   onRun,
+  shortcut,
+  focusAction,
   ids,
   media,
 }: {
@@ -75,6 +77,10 @@ export function RunSection<O extends Options>({
   busy: boolean;
   notice: string;
   onRun: () => void;
+  /** Its key, shown on the button: only a page's first stage has one. */
+  shortcut?: string;
+  /** The button takes the focus as it first shows, so ↵ runs it. */
+  focusAction?: boolean;
   /** Its runs, for the results. */
   ids: string[];
   /** The file its editor shows, for its preview (see StandardTool.preview). */
@@ -111,6 +117,8 @@ export function RunSection<O extends Options>({
               busy={busy || blocked !== null}
               disabled={locked}
               onRun={onRun}
+              shortcut={shortcut}
+              focusAction={focusAction}
               // What it will make, before the button that makes it; gone
               // once run, as the result then shows it.
               beforeAction={

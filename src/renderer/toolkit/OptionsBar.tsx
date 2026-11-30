@@ -36,6 +36,8 @@ export function OptionsBar<O extends Options>({
   onRun,
   busy = false,
   disabled = false,
+  shortcut,
+  focusAction = false,
   beforeAction,
 }: {
   options: O;
@@ -51,6 +53,10 @@ export function OptionsBar<O extends Options>({
   /** Holds the action while a run is starting. */
   busy?: boolean;
   disabled?: boolean;
+  /** The key that runs it, shown quietly on the button: "⌘↵". */
+  shortcut?: string;
+  /** The button takes the focus as it first shows. */
+  focusAction?: boolean;
   /** A step between the bar and the action, such as a preview of what it
    *  will make (see RunSection); it brings its own link from the bar. */
   beforeAction?: ReactNode;
@@ -59,6 +65,11 @@ export function OptionsBar<O extends Options>({
   const entries = Object.entries(options).filter(([key]) =>
     inBar(options, key, values),
   );
+  const button = useRef<HTMLButtonElement>(null);
+  // Without scrolling: the canvas shows what it wants in view itself.
+  useEffect(() => {
+    if (focusAction) button.current?.focus({ preventScroll: true });
+  }, [focusAction]);
 
   return (
     <div className="flex flex-col items-center">
@@ -85,12 +96,19 @@ export function OptionsBar<O extends Options>({
       {!disabled && (entries.length > 0 || beforeAction) && <FlowLink />}
       {!disabled && (
         <button
+          ref={button}
           type="button"
           disabled={busy}
           onClick={onRun}
-          className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:opacity-40"
+          aria-keyshortcuts={shortcut ? 'Meta+Enter' : undefined}
+          className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
         >
           {action}
+          {shortcut && (
+            <kbd aria-hidden className="font-sans font-medium opacity-50">
+              {shortcut}
+            </kbd>
+          )}
           <ArrowRight size={14} />
         </button>
       )}
@@ -406,7 +424,8 @@ function TimeField({
       }}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
-          event.preventDefault();
+          // ⌘↵ keeps what was typed and goes on to run the tool.
+          if (!event.metaKey) event.preventDefault();
           const parsed = commit();
           if (parsed !== null) type(clock(parsed));
         } else if (event.key === 'Escape') {

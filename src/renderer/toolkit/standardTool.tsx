@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect, useState } from 'react';
+import { type ComponentType, useEffect, useRef, useState } from 'react';
 
 import type { Options, OptionValues, SettingValue } from '../../shared/tools';
 import { summarizeOptions } from '../../shared/tools';
@@ -17,6 +17,13 @@ import { isToolJobGone, noteToolJobs, useAllJobs, useConnected } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, useRecording } from './Recorder';
+import {
+  focusRunOnOpen,
+  isRunKey,
+  mustChoose,
+  OVERLAYS,
+  RUN_SHORTCUT,
+} from './runKeys';
 import { ToolLayout } from './ToolLayout';
 import type { ToolPage } from './types';
 import { useToolForm } from './useToolForm';
@@ -213,8 +220,19 @@ export function standardTool<O extends Options>(
               ),
       );
 
+    /** A run being started: a second press, however it comes, waits. */
+    const starting = useRef(false);
     const run = async () => {
       if (!ready || locked || config.blocked?.(values)) return;
+      if (starting.current) return;
+      starting.current = true;
+      try {
+        await start();
+      } finally {
+        starting.current = false;
+      }
+    };
+    const start = async () => {
       const links =
         input.kind === 'link'
           ? [toLink(link)]
@@ -248,6 +266,44 @@ export function standardTool<O extends Options>(
         setBusy(false);
       }
     };
+
+    // ⌘↵ from anywhere on the page runs it, when its button would: only
+    // the page in front has a listener, as only its tab's page is there.
+    // The latest run, as this render sees it, so what was just typed in an
+    // option counts.
+    const runKey = useRef(run);
+    runKey.current = run;
+    const canRun = ready && !locked && !busy && !config.blocked?.(values);
+    useEffect(() => {
+      if (!canRun) return;
+      const onKey = (event: KeyboardEvent) => {
+        if (!isRunKey(event, document.querySelector(OVERLAYS) !== null)) {
+          return;
+        }
+        event.preventDefault();
+        void runKey.current();
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    }, [canRun]);
+
+    // Opened from the launcher with its files: if nothing is to be chosen
+    // first, the button takes the focus, so ↵ runs it. Once only: coming
+    // back to the tab leaves the focus be.
+    const [opened, setOpened] = useTabState('opened', false);
+    const [focusRun] = useState(() =>
+      focusRunOnOpen({
+        opened,
+        ready,
+        locked,
+        blocked: !!config.blocked?.(values),
+        editor: !!Editor,
+        choose: mustChoose(options, values),
+      }),
+    );
+    useEffect(() => {
+      if (opened) setOpened(false);
+    }, [opened, setOpened]);
 
     const startOver = () => {
       session.reset();
@@ -362,6 +418,8 @@ export function standardTool<O extends Options>(
             busy={busy}
             notice={notice}
             onRun={() => void run()}
+            shortcut={RUN_SHORTCUT}
+            focusAction={focusRun}
             ids={own}
             media={media}
           />
