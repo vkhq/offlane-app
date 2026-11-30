@@ -1,0 +1,72 @@
+import path from 'node:path';
+
+import { app, Menu, type MenuItemConstructorOptions, Tray } from 'electron';
+
+import { brand } from '../../shared/brand';
+import { SECOND, writeLeft } from '../../shared/launcher/timers';
+
+/** Black on transparent, and named …Template, so macOS draws it to suit the
+ *  menu bar; the @2x beside it is found by name. */
+const iconFile = () =>
+  path.join(
+    app.isPackaged
+      ? process.resourcesPath
+      : path.join(app.getAppPath(), 'assets', 'brand'),
+    'trayTemplate.png',
+  );
+
+/**
+ * The menu bar icon. Its menu is made each time it opens, so what it lists is
+ * never old.
+ */
+export function createTray(menu: () => MenuItemConstructorOptions[]): Tray {
+  const tray = new Tray(iconFile());
+  tray.setToolTip(brand.productName);
+  const open = () => tray.popUpContextMenu(Menu.buildFromTemplate(menu()));
+  tray.on('click', open);
+  tray.on('right-click', open);
+  return tray;
+}
+
+/** How long what couldn't be notified stays beside the icon. */
+const SAY_MS = 60_000;
+
+/** The time left of the timer that ends next, beside the menu bar icon. */
+export class TrayClock {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private said: { text: string; until: number } | null = null;
+
+  constructor(
+    private readonly tray: () => Tray | null,
+    /** When it ends; null for none. */
+    private readonly ends: () => number | null,
+  ) {}
+
+  /** Says something there for a while instead. */
+  say(text: string): void {
+    this.said = { text, until: Date.now() + SAY_MS };
+    this.update();
+  }
+
+  /** Draws it, and again as each second passes while there is one. */
+  update(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    const tray = this.tray();
+    if (!tray || tray.isDestroyed()) return;
+    const now = Date.now();
+    if (this.said && this.said.until <= now) this.said = null;
+    const ends = this.ends();
+    const left = ends === null ? null : ends - now;
+    const text = this.said?.text ?? (left === null ? '' : writeLeft(left));
+    // Clear of the icon.
+    tray.setTitle(text && ` ${text}`, { fontType: 'monospacedDigit' });
+    if (this.said) {
+      this.timer = setTimeout(() => this.update(), this.said.until - now);
+    } else if (left !== null) {
+      // Just after the next second, so none is skipped.
+      const wait = left > 0 ? left % SECOND || SECOND : SECOND;
+      this.timer = setTimeout(() => this.update(), wait + 5);
+    }
+  }
+}

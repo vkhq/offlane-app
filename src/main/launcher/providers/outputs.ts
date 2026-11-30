@@ -1,6 +1,6 @@
 // The files Offlane made lately: finished downloads, and what tools saved.
 // Main already knows them; nothing more is stored. No Electron import, so
-// unit tests can load it. Design plan §1.8.7.
+// unit tests can load it.
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 
@@ -19,6 +19,19 @@ export const outputItem = (file: FoundFile, home: string): LauncherItem => ({
   id: `output:${file.path}`,
   source: 'output',
 });
+
+/** The newest of these files, by when they last changed. */
+export function newestFiles(files: string[], count: number): FoundFile[] {
+  return files
+    .flatMap((path): (FoundFile & { mtime: number })[] => {
+      const info = statSync(path, { throwIfNoEntry: false });
+      return info?.isFile()
+        ? [{ path, mtime: info.mtimeMs, folder: false }]
+        : [];
+    })
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(0, count);
+}
 
 /** The recent outputs, looked up once each time the launcher shows. Those
  *  handed to the page are kept, so it names one by id. */
@@ -89,17 +102,8 @@ export class Outputs {
     return items;
   }
 
-  /** The newest, by when they last changed. */
   private list(): FoundFile[] {
-    this.recent ??= this.savedFiles()
-      .flatMap((path): (FoundFile & { mtime: number })[] => {
-        const info = statSync(path, { throwIfNoEntry: false });
-        return info?.isFile()
-          ? [{ path, mtime: info.mtimeMs, folder: false }]
-          : [];
-      })
-      .sort((a, b) => b.mtime - a.mtime)
-      .slice(0, MAX_OUTPUTS);
+    this.recent ??= newestFiles(this.savedFiles(), MAX_OUTPUTS);
     return this.recent;
   }
 }

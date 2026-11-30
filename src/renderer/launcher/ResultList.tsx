@@ -13,6 +13,7 @@ import {
   type AppIcon,
   Calculator,
   CircleArrowDown,
+  Clock,
   File,
   FileImage,
   FilePdf,
@@ -78,6 +79,9 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
       : Link2;
     return { Icon, tile: 'bg-indigo-500' };
   }
+  if (item.source === 'timer' || item.source === 'new-timer') {
+    return { Icon: Clock, tile: 'bg-orange-500' };
+  }
   if (item.source === 'calc') {
     return { Icon: Calculator, tile: 'bg-orange-500' };
   }
@@ -130,6 +134,8 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   calc: 'Calculation',
   quicklink: 'Quicklink',
   library: 'Quicklink',
+  timer: 'Timer',
+  'new-timer': 'Timer',
 };
 
 function labelOf(item: LauncherItem): string {

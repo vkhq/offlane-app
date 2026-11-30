@@ -33,6 +33,7 @@ import type { QuickJob } from '../../shared/launcher/quickJobs';
 import { parseScope } from '../../shared/launcher/query';
 import type { FormValues } from '../../shared/launcher/views';
 import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
+import { newTimerItem, readTimer } from '../../shared/launcher/timers';
 import { copiedLinkItem, offersLink } from '../../shared/launcher/urls';
 import { Search } from '../components/icons';
 import { ActionPanel } from './ActionPanel';
@@ -136,6 +137,11 @@ export function LauncherApp() {
     [scope, attached, query, quicklinks],
   );
   const calc = useCalculator(scope || attached || alias ? null : query, locale);
+  // "timer 25m": the row that starts it, first.
+  const timer = useMemo(
+    () => (scope || attached || alias ? null : readTimer(query, locale)),
+    [scope, attached, alias, query, locale],
+  );
   const results = useSearch({ scope, text }, items, learnt, fromMain);
   // Where main's apps don't fill the list: the pinned tools, then Settings.
   const defaults = useMemo(
@@ -186,7 +192,11 @@ export function LauncherApp() {
     // Whatever was typed can be used some other way. Not until files have
     // had their chance, if nothing else matches: the first row is selected.
     const ready =
-      calc !== null || hits.length > 0 || files.items.length > 0 || files.done;
+      timer !== null ||
+      calc !== null ||
+      hits.length > 0 ||
+      files.items.length > 0 ||
+      files.done;
     const fallbacks = {
       heading: `Use “${text.trim()}” with…`,
       items: ready ? fallbackItems : [],
@@ -195,6 +205,7 @@ export function LauncherApp() {
     return searching
       ? [
           { heading: 'Permission Needed', items: allow },
+          { heading: 'Timer', items: timer ? [newTimerItem(timer)] : [] },
           { heading: 'Calculator', items: calc ? [answerItem(calc)] : [] },
           { heading: 'Results', items: hits },
           // The first few: Search Files lists them all.
@@ -219,6 +230,7 @@ export function LauncherApp() {
     searching,
     results,
     suggestions,
+    timer,
     calc,
     alias,
     refused,

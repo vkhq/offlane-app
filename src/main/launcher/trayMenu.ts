@@ -1,0 +1,92 @@
+// What the menu bar icon's menu lists. No Electron import but its types, so
+// unit tests can load it.
+import path from 'node:path';
+
+import type { MenuItemConstructorOptions } from 'electron';
+
+import type { JobStatus } from '../../shared/types';
+
+/** How many of the files Offlane made lately are listed. */
+export const TRAY_OUTPUTS = 5;
+
+/** The longest file name shown whole. */
+const MAX_NAME = 40;
+
+/** Downloads being worked on; those waiting their turn aren't. */
+const RUNNING: readonly JobStatus[] = ['probing', 'downloading', 'processing'];
+
+export interface TrayState {
+  /** The launcher's hotkey; null if macOS didn't give it, so it isn't
+   *  shown as if it worked. */
+  hotkey: string | null;
+  /** The files Offlane made lately, the newest first. */
+  outputs: readonly string[];
+  downloads: readonly { status: JobStatus }[];
+  /** Those running. */
+  timers: readonly { id: string; name: string; ends: string }[];
+}
+
+export interface TrayActions {
+  openLauncher(): void;
+  reveal(file: string): void;
+  openDownloads(): void;
+  openSettings(): void;
+  cancelTimer(id: string): void;
+}
+
+/** A long name loses its middle, so its ending still tells what it is; and
+ *  menus take a single & for a shortcut key. */
+export function menuName(name: string): string {
+  const letters = [...name];
+  const half = Math.floor((MAX_NAME - 1) / 2);
+  const short =
+    letters.length > MAX_NAME
+      ? `${letters.slice(0, MAX_NAME - 1 - half).join('')}…${letters.slice(-half).join('')}`
+      : name;
+  return short.replaceAll('&', '&&');
+}
+
+export function trayMenu(
+  { hotkey, outputs, downloads, timers }: TrayState,
+  actions: TrayActions,
+): MenuItemConstructorOptions[] {
+  const running = downloads.filter(({ status }) =>
+    RUNNING.includes(status),
+  ).length;
+  return [
+    {
+      label: 'Open Launcher',
+      click: () => actions.openLauncher(),
+      // Only shown: the hotkey is held elsewhere.
+      ...(hotkey && { accelerator: hotkey, registerAccelerator: false }),
+    },
+    { type: 'separator' },
+    ...(timers.length === 0
+      ? []
+      : [
+          { type: 'header' as const, label: 'Timers' },
+          ...timers.map(({ id, name, ends }) => ({
+            label: `${menuName(name)}, ends at ${ends}`,
+            submenu: [
+              { label: 'Cancel Timer', click: () => actions.cancelTimer(id) },
+            ],
+          })),
+          { type: 'separator' as const },
+        ]),
+    { type: 'header', label: 'Recent Outputs' },
+    ...(outputs.length === 0
+      ? [{ label: 'None Yet', enabled: false }]
+      : outputs.slice(0, TRAY_OUTPUTS).map((file) => ({
+          label: menuName(path.basename(file)),
+          toolTip: 'Show in Finder',
+          click: () => actions.reveal(file),
+        }))),
+    { type: 'separator' },
+    {
+      label: `Downloads: ${running || 'None'} Running`,
+      click: () => actions.openDownloads(),
+    },
+    { type: 'separator' },
+    { label: 'Launcher Settings…', click: () => actions.openSettings() },
+  ];
+}

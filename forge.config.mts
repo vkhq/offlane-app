@@ -47,7 +47,12 @@ const config: ForgeConfig = {
     },
     // The GPL text travels with every build, at Resources/LICENSE (macOS)
     // or resources/LICENSE (Windows, Linux).
-    extraResource: ['LICENSE'],
+    // With it, the launcher's menu bar icon.
+    extraResource: [
+      'LICENSE',
+      'assets/brand/trayTemplate.png',
+      'assets/brand/trayTemplate@2x.png',
+    ],
     // No native programs are bundled: FFmpeg comes as a toolkit, downloaded
     // on demand into the user's data folder (see src/main/toolkits and
     // `npm run publish-toolkits`). yt-dlp is never shipped or downloaded;

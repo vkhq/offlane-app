@@ -1,7 +1,7 @@
 // What the launcher remembers between launches, in userData/launcher.json:
 // how often and how lately each item was used (frecency), which items each
-// query prefix led to (affinity), the last sums copied, the links saved, and items'
-// aliases and hotkeys. Written debounced and atomically by
+// query prefix led to (affinity), the last sums copied, the links saved, items'
+// aliases and hotkeys, and what is to be done at a time (timers). Written debounced and atomically by
 // JsonFile; flushed on quit. No Electron import, so unit tests can load it.
 import {
   type CalcAnswer,
@@ -34,6 +34,7 @@ import {
   DEFAULT_HOTKEY,
   isValidAccelerator,
 } from '../../shared/launcher/hotkey';
+import { type Job, readJobs } from '../../shared/launcher/timers';
 import type { LauncherSettings } from '../../shared/launcher/types';
 import { JsonFile } from '../storage/json-file';
 
@@ -53,6 +54,8 @@ export interface LauncherData {
   quicklinks: Quicklink[];
   /** The aliases and hotkeys given to items. */
   bindings: Bindings;
+  /** What is to be done at a time. */
+  jobs: Job[];
   /** The launcher's settings, as changed from their defaults. */
   settings: Partial<LauncherSettings>;
 }
@@ -65,6 +68,7 @@ const empty = (): LauncherData => ({
   calcHistory: [],
   quicklinks: [],
   bindings: {},
+  jobs: [],
   settings: {},
 });
 
@@ -186,6 +190,18 @@ export class LauncherStore {
     this.file.flush();
   }
 
+  /** What is to be done at a time. Read only. */
+  jobs(): readonly Job[] {
+    return this.data.jobs;
+  }
+
+  /** Keeps these instead. Written at once, so a timer outlives a crash. */
+  saveJobs(jobs: Job[]): void {
+    this.data = { ...this.data, jobs };
+    this.file.write(this.data);
+    this.file.flush();
+  }
+
   /** Deletes a link, and what use taught of it. */
   removeQuicklink(id: string): void {
     this.data = {
@@ -227,14 +243,15 @@ export class LauncherStore {
   }
 
   /** The settings, with defaults for any never changed: on, ⌥Space,
-   *  and Finder not asked. */
+   *  Finder not asked, and its icon in the menu bar. */
   getSettings(): LauncherSettings {
     const {
       enabled = true,
       hotkey = DEFAULT_HOTKEY,
       useFinderSelection = false,
+      showInMenuBar = true,
     } = this.data.settings;
-    return { enabled, hotkey, useFinderSelection };
+    return { enabled, hotkey, useFinderSelection, showInMenuBar };
   }
 
   /** Changes settings; the caller has checked them. */
@@ -295,7 +312,11 @@ function clean(read: unknown): LauncherData {
   const data = empty();
   data.frecency = cleanTable(read.frecency);
   if (isObject(read.settings)) {
-    const { enabled, hotkey, useFinderSelection } = read.settings;
+    const { enabled, hotkey, useFinderSelection, showInMenuBar } =
+      read.settings;
+    if (typeof showInMenuBar === 'boolean') {
+      data.settings.showInMenuBar = showInMenuBar;
+    }
     if (typeof useFinderSelection === 'boolean') {
       data.settings.useFinderSelection = useFinderSelection;
     }
@@ -321,6 +342,7 @@ function clean(read: unknown): LauncherData {
     read.bindings,
     data.quicklinks.flatMap(({ alias }) => alias ?? []),
   );
+  data.jobs = readJobs(read.jobs);
   if (Array.isArray(read.calcHistory)) {
     const seen = new Set<number>();
     for (const entry of read.calcHistory as unknown[]) {

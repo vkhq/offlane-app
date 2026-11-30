@@ -1,7 +1,7 @@
 // Which files are selected in Finder, asked of Finder itself through
 // AppleScript. macOS asks the person first, once, whether Offlane may; so
 // it's only done when they turned it on in Settings › Launcher. No Electron
-// import, so unit tests can load it. Design plan §1.8.6.
+// import, so unit tests can load it.
 import path from 'node:path';
 
 import { type FileKind, fileKindOf } from '../../../shared/fileKinds';

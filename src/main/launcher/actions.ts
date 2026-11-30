@@ -47,6 +47,7 @@ import type { ItemBindings } from './features/bindings';
 import type { QuickRuns } from './features/quickrun';
 import type { Quicklinks } from './features/quicklinks';
 import type { SystemCommands } from './features/system';
+import type { Timers } from './features/timers';
 import type { FileSearch, FoundFile } from './providers/files';
 import {
   type FinderSelection,
@@ -87,6 +88,8 @@ export interface ActionDeps {
   system: SystemCommands;
   /** The aliases and hotkeys given to items. */
   bindings: ItemBindings;
+  /** The timers running. */
+  timers: Timers;
   /** Runs tools on files with no window. */
   quickRuns: QuickRuns;
   /** And the files selected in Finder. */
@@ -148,6 +151,7 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     deps.finder.preview(id) !== null ||
     (id === AUTOMATION_REFUSED_ID && deps.system.refused()) ||
     deps.store.calcEntry(id) !== undefined ||
+    deps.timers.has(id) ||
     deps.quicklinks.get(quicklinkIdOf(id) ?? '') !== undefined,
 });
 
@@ -226,6 +230,9 @@ export async function runItem(
   if (run.kind === 'calc') return copyCalc(run, deps);
   // Its use is remembered once it opens, which may be after a form.
   if (run.kind === 'quicklink') return runQuicklink(run, deps);
+  // A timer's length says nothing of what is used.
+  if (run.kind === 'new-timer') return deps.timers.startTyped(run.query);
+  if (run.kind === 'timer') return deps.timers.cancelItem(run.itemId);
   if (run.kind === 'library') return deps.quicklinks.add(run.itemId);
   // Its use is remembered (frecency) once it has worked: fully for what ↵
   // does, a little less for other actions.
@@ -584,6 +591,10 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 
 Type one for its answer: \`20% of 80\`, \`1920x1080\`, \`45 mb in kb\`, \`2:30 at 30fps\`, \`16:9 of 1080\`, \`5pm london in sf\`, \`days until 25 dec\`. **↵** copies the answer, and **⌘↵** what was worked out. Calculator History keeps the last 50 copied.
 
+## Timers
+
+Type \`timer 25m\`, with a name after it if you like: \`timer 4 min tea\`. Start Pomodoro is 25 minutes, then a 5 minute break. The menu bar shows the time left, and Timers lists and cancels them. They go on after a restart, but ring only while Offlane is running.
+
 ## Quicklinks
 
 Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`yt cats\` and **↵** opens it with cats filled in. **⇥** asks for what a quicklink takes.
@@ -682,6 +693,12 @@ async function runCommand(
       return deps.quicklinks.editView();
     case 'command:quicklink-library':
       return deps.quicklinks.libraryView();
+    case 'command:start-timer':
+      return deps.timers.form();
+    case 'command:pomodoro':
+      return deps.timers.pomodoro();
+    case 'command:timers':
+      return deps.timers.view();
     case 'command:about-launcher':
       return aboutLauncher(deps);
     case 'command:open-offlane':
@@ -739,9 +756,9 @@ function countNote(jobs: readonly unknown[], verb: string, none: string) {
  * in a new tab, History, Settings' modal). Offlane comes to the front,
  * except for a background tab, which opens behind whatever you were doing.
  */
-async function openInMainWindow(
+export async function openInMainWindow(
   path: string,
-  deps: ActionDeps,
+  deps: Pick<ActionDeps, 'panel' | 'getMainWindow' | 'createMainWindow'>,
   {
     background = false,
     items,
@@ -758,6 +775,10 @@ async function openInMainWindow(
   }
   if (!window) return { kind: 'done', hide: true };
   if (!background) {
+    // A window just made brings the Dock icon back, and until macOS has done
+    // so the app can't come to the front.
+    await app.dock?.show();
+    if (window.isDestroyed()) return { kind: 'done', hide: true };
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();

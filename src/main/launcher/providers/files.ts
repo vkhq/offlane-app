@@ -2,7 +2,7 @@
 // section. mdfind gives each file's date and type with its path, so no file
 // is touched: a stat in Desktop, Documents or Downloads could make macOS ask
 // the person for permission while they type. No Electron import, so unit
-// tests can load it. Design plan §1.8.4.
+// tests can load it.
 import {
   type ChildProcess,
   execFile,

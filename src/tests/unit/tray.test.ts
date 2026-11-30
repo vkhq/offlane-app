@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import {
+  menuName,
+  TRAY_OUTPUTS,
+  trayMenu,
+  type TrayState,
+} from '../../main/launcher/trayMenu';
+
+const calls: string[] = [];
+const actions = {
+  openLauncher: () => void calls.push('launcher'),
+  reveal: (file: string) => void calls.push(`reveal ${file}`),
+  openDownloads: () => void calls.push('downloads'),
+  openSettings: () => void calls.push('settings'),
+  cancelTimer: (id: string) => void calls.push(`cancel ${id}`),
+};
+const menu = (state: Partial<TrayState> = {}) =>
+  trayMenu(
+    { hotkey: 'Alt+Space', outputs: [], downloads: [], timers: [], ...state },
+    actions,
+  );
+const labels = (state?: Partial<TrayState>) =>
+  menu(state).map(({ label, type }) => label ?? type);
+
+describe('trayMenu', () => {
+  test('lists everything, with nothing made or running', () => {
+    assert.deepEqual(labels(), [
+      'Open Launcher',
+      'separator',
+      'Recent Outputs',
+      'None Yet',
+      'separator',
+      'Downloads: None Running',
+      'separator',
+      'Launcher Settings…',
+    ]);
+  });
+
+  test('shows the hotkey only if it was given', () => {
+    assert.equal(menu()[0].accelerator, 'Alt+Space');
+    assert.equal(menu()[0].registerAccelerator, false);
+    assert.equal(menu({ hotkey: null })[0].accelerator, undefined);
+  });
+
+  test('the newest few outputs, by name', () => {
+    const outputs = Array.from({ length: 8 }, (_, i) => `/out/${i}.mp4`);
+    const listed = labels({ outputs }).filter((label) =>
+      label?.endsWith('.mp4'),
+    );
+    assert.equal(TRAY_OUTPUTS, 5);
+    assert.deepEqual(
+      listed,
+      outputs.slice(0, 5).map((file) => file.slice(5)),
+    );
+  });
+
+  test('counts downloads under way, not waiting, paused or done', () => {
+    const downloads = (
+      [
+        'queued',
+        'probing',
+        'downloading',
+        'processing',
+        'paused',
+        'completed',
+        'failed',
+        'canceled',
+      ] as const
+    ).map((status) => ({ status }));
+    assert.ok(labels({ downloads }).includes('Downloads: 3 Running'));
+  });
+
+  test('each item does its own thing', () => {
+    calls.length = 0;
+    for (const { click } of menu({ outputs: ['/out/a.mp4'] })) {
+      (click as (() => void) | undefined)?.();
+    }
+    assert.deepEqual(calls, [
+      'launcher',
+      'reveal /out/a.mp4',
+      'downloads',
+      'settings',
+    ]);
+  });
+});
+
+test('running timers, each with a way to cancel it', () => {
+  calls.length = 0;
+  const timers = [{ id: 'a', name: 'Tea & Cake', ends: '15:42' }];
+  const all = menu({ timers });
+  const row = all.find(({ label }) => label === 'Tea && Cake, ends at 15:42');
+  assert.ok(row);
+  const [cancel] = row.submenu as { label: string; click: () => void }[];
+  assert.equal(cancel.label, 'Cancel Timer');
+  cancel.click();
+  assert.deepEqual(calls, ['cancel a']);
+  assert.ok(!labels().includes('Timers'));
+});
+
+describe('menuName', () => {
+  test('a long name loses its middle, and keeps its ending', () => {
+    const name = menuName(`${'a'.repeat(60)}.mp4`);
+    assert.equal(name.length, 40);
+    assert.match(name, /^a+…a+\.mp4$/);
+    assert.equal(menuName('short.mp4'), 'short.mp4');
+  });
+
+  test('an & is shown as one', () => {
+    assert.equal(menuName('A & B.mp4'), 'A && B.mp4');
+  });
+});

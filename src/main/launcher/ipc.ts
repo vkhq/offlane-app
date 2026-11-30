@@ -173,6 +173,7 @@ export interface LauncherSettingsDeps {
   resetLearning: () => void;
   /** `itemId` is untrusted. */
   removeBinding: (itemId: unknown) => LauncherSettingsState;
+  openLoginItems: () => Promise<void>;
 }
 
 /** Settings › Launcher's messages to main; only the main window's page may
@@ -187,4 +188,5 @@ export function registerLauncherSettingsIpc(deps: LauncherSettingsDeps): void {
   handle(LAUNCHER_SETTINGS_IPC.removeBinding, (itemId: unknown) =>
     deps.removeBinding(itemId),
   );
+  handle(LAUNCHER_SETTINGS_IPC.openLoginItems, () => deps.openLoginItems());
 }

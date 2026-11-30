@@ -9,7 +9,9 @@ import {
   dialog,
   nativeImage,
   Notification,
+  powerMonitor,
   shell,
+  type Tray,
 } from 'electron';
 
 import { brand } from '../../shared/brand';
@@ -20,7 +22,7 @@ import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import {
   LAUNCHER_IPC,
   type LauncherContext,
-  type LauncherSettings,
+  type LauncherSettingsPatch,
   type LauncherSettingsState,
 } from '../../shared/launcher/types';
 import type { FilePreview } from '../../shared/types';
@@ -44,6 +46,7 @@ import {
   type ActionDeps,
   enabledExternal,
   nameOfItem,
+  openInMainWindow,
   reveal,
   runHotkey,
   toolsForFiles,
@@ -53,15 +56,20 @@ import { Quicklinks } from './features/quicklinks';
 import { recordQuickRun } from './features/quickHistory';
 import { QuickRuns } from './features/quickrun';
 import { SystemCommands } from './features/system';
+import { Timers } from './features/timers';
 import { CopiedLink } from './copiedLink';
+import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { FileSearch } from './providers/files';
 import { askForFinder, FinderSelection } from './providers/finder';
 import { ICON_PX, IconCache, makeAppIcon } from './providers/icons';
 import { drawWithScript, SystemIcons } from './providers/systemIcons';
-import { Outputs } from './providers/outputs';
+import { newestFiles, Outputs } from './providers/outputs';
 import { AppUsage } from './providers/usage';
 import { AppSearch } from './search';
+import { Scheduler } from './scheduler';
 import { LauncherStore } from './store';
+import { createTray, TrayClock } from './tray';
+import { TRAY_OUTPUTS, trayMenu } from './trayMenu';
 import { Views } from './views';
 import { createPanel, launcherOrigin, type PanelControl } from './window';
 
@@ -136,6 +144,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   let panel: PanelControl | null = null;
   /** The hotkey held now, and whether macOS gave it to us. */
   let held: { accelerator: string; ok: boolean } | null = null;
+  /** The menu bar icon, while the launcher is on and it is wanted. */
+  let tray: Tray | null = null;
   /** The installed apps, while the launcher is on. */
   let apps: AppIndex | null = null;
   const appsFile = path.join(
@@ -297,6 +307,34 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     hidePanel: () => current.hide(),
     quit: () => app.quit(),
   });
+  // What is to be done at a time.
+  const scheduler: Scheduler = new Scheduler({
+    load: () => store.jobs(),
+    save: (jobs) => store.saveJobs(jobs),
+    run: (job) => timers.ended(job),
+    changed: () => trayClock.update(),
+  });
+  const timers: Timers = new Timers({
+    scheduler,
+    views,
+    hidePanel: () => current.hide(),
+    seen: () => tray !== null,
+    tell: (title, body) =>
+      showNotification(title, body, undefined, () => {
+        // A timer nobody notices is none: it is said every other way.
+        shell.beep();
+        trayClock.say(`Time’s up: ${title}`);
+        const note = `${title}: ${body}`;
+        if (current.isVisible()) sendContext({ note });
+        else unsaid = note;
+      }),
+    locale: () => app.getSystemLocale(),
+  });
+  // The time left, beside the menu bar icon.
+  const trayClock = new TrayClock(
+    () => tray,
+    () => timers.list()[0]?.at ?? null,
+  );
   // Items' own aliases and hotkeys.
   const bindings: ItemBindings = new ItemBindings({
     store,
@@ -363,6 +401,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     quicklinks,
     system,
     bindings,
+    timers,
     quickRuns,
   };
 
@@ -450,6 +489,42 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     return index;
   };
 
+  /** Puts the icon in the menu bar, or takes it out, as it should be now. */
+  const syncTray = () => {
+    const wanted = panel !== null && store.getSettings().showInMenuBar;
+    if (!wanted) {
+      tray?.destroy();
+      tray = null;
+      return;
+    }
+    tray ??= createTray(() =>
+      trayMenu(
+        {
+          hotkey: held?.ok ? held.accelerator : null,
+          outputs: newestFiles(deps.savedFiles(), TRAY_OUTPUTS).map(
+            (file) => file.path,
+          ),
+          downloads: deps.manager.list(),
+          timers: timers.list().map((timer) => ({
+            id: timer.id,
+            name: timer.name,
+            ends: timers.endsAt(timer),
+          })),
+        },
+        {
+          openLauncher: () => current.show(),
+          reveal: (file) => void reveal(file),
+          // Those under way are listed there.
+          openDownloads: () => void openInMainWindow('/history', actionDeps),
+          openSettings: () =>
+            void openInMainWindow('/settings/launcher', actionDeps),
+          cancelTimer: (id) => void timers.cancel(id),
+        },
+      ),
+    );
+    trayClock.update();
+  };
+
   const turnOn = () => {
     if (hidden || panel) return;
     panel = createPanel(deps.isQuitting, () => {
@@ -463,6 +538,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     holdHotkey(store.getSettings().hotkey);
     bindings.sync();
     apps = startApps();
+    syncTray();
   };
 
   const turnOff = () => {
@@ -480,11 +556,13 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     panel?.window.destroy();
     panel = null;
     bindings.sync();
+    syncTray();
   };
 
   const state = (rejected?: string): LauncherSettingsState => ({
     ...store.getSettings(),
     hotkeyOk: held?.ok ?? true,
+    openAtLogin: openAtLogin(app),
     bindings: bindings.rows(),
     ...(rejected && { rejected }),
   });
@@ -506,7 +584,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     appOrigin: deps.appOrigin,
     get: () => state(),
     set: (patch: unknown) => {
-      const { enabled, hotkey, useFinderSelection } = checkPatch(patch);
+      const { enabled, hotkey, useFinderSelection, showInMenuBar, ...rest } =
+        checkPatch(patch);
       let rejected: string | undefined;
       if (hotkey !== undefined && hotkey !== store.getSettings().hotkey) {
         // While the launcher is on, a new hotkey is tried at once; one that
@@ -534,6 +613,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         // Turned on: macOS asks now, with Settings there to say why.
         if (useFinderSelection) void askForFinder();
       }
+      if (showInMenuBar !== undefined) {
+        store.setSettings({ showInMenuBar });
+        syncTray();
+      }
+      if (rest.openAtLogin !== undefined) setOpenAtLogin(app, rest.openAtLogin);
       return state(rejected);
     },
     startRecording,
@@ -543,6 +627,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       bindings.remove(itemId);
       return state();
     },
+    openLoginItems: () =>
+      shell.openExternal(
+        'x-apple.systempreferences:com.apple.LoginItems-Settings.extension',
+      ),
   });
 
   const reset = async () => {
@@ -550,16 +638,25 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     // The settings are the defaults now, so they are put into effect.
     const { enabled, hotkey } = store.getSettings();
     bindings.sync();
+    scheduler.arm();
     if (!enabled) turnOff();
     else if (panel) {
       if (held?.accelerator !== hotkey) holdHotkey(hotkey);
     } else turnOn();
+    syncTray();
+    trayClock.update();
     await icons.clear();
     if (apps) await apps.rebuild();
     else await rm(appsFile, { force: true });
+    if (openAtLogin(app) === 'on') setOpenAtLogin(app, false);
   };
 
   if (store.getSettings().enabled) turnOn();
+  if (!hidden) {
+    scheduler.arm();
+    // Its wait stands still while the Mac sleeps.
+    powerMonitor.on('resume', () => scheduler.arm());
+  }
   return {
     store,
     apps: () => apps,
@@ -625,14 +722,17 @@ function openInApp(appPath: string, target: string): Promise<void> {
 
 /** A settings change from the Settings page, which is untrusted: only
  *  known fields, of the right type, are taken. */
-function checkPatch(patch: unknown): Partial<LauncherSettings> {
+function checkPatch(patch: unknown): LauncherSettingsPatch {
   if (!patch || typeof patch !== 'object')
     throw new Error('Not a settings change');
-  const { enabled, hotkey, useFinderSelection } = patch as Record<
-    string,
-    unknown
-  >;
-  const checked: Partial<LauncherSettings> = {};
+  const {
+    enabled,
+    hotkey,
+    useFinderSelection,
+    showInMenuBar,
+    openAtLogin: login,
+  } = patch as Record<string, unknown>;
+  const checked: LauncherSettingsPatch = {};
   if (enabled !== undefined) {
     if (typeof enabled !== 'boolean')
       throw new Error('enabled is not on or off');
@@ -642,6 +742,16 @@ function checkPatch(patch: unknown): Partial<LauncherSettings> {
     if (typeof useFinderSelection !== 'boolean')
       throw new Error('useFinderSelection is not on or off');
     checked.useFinderSelection = useFinderSelection;
+  }
+  if (login !== undefined) {
+    if (typeof login !== 'boolean')
+      throw new Error('openAtLogin is not on or off');
+    checked.openAtLogin = login;
+  }
+  if (showInMenuBar !== undefined) {
+    if (typeof showInMenuBar !== 'boolean')
+      throw new Error('showInMenuBar is not on or off');
+    checked.showInMenuBar = showInMenuBar;
   }
   if (hotkey !== undefined) {
     if (!isValidAccelerator(hotkey))

@@ -7,6 +7,8 @@
 //   icon.png   Linux, 512px, full size.
 //   icon-macos.png  the padded macOS icon as a PNG, for the Dock in
 //              development (`npm start`), where there is no .icns.
+//   trayTemplate.png, trayTemplate@2x.png  the logo's white mark in black on
+//              transparent, 16pt, for the macOS menu bar.
 //
 //   npm run icons
 //
@@ -21,6 +23,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 
 const brand = path.resolve('assets/brand');
 const logo = path.join(brand, 'logo.png');
@@ -112,7 +115,84 @@ writeFileSync(
 // Linux.
 resized(512, path.join(brand, 'icon.png'));
 
+// The menu bar's. The mark is white on the brand colour, whose blue is low,
+// so how blue a pixel is says how much of it the mark covers.
+const bitmap = path.join(work, 'logo.bmp');
+sips('-s', 'format', 'bmp', logo, '--out', bitmap);
+const bmp = readFileSync(bitmap);
+const pixels = bmp.readUInt32LE(10);
+const width = bmp.readInt32LE(18);
+const height = Math.abs(bmp.readInt32LE(22));
+const bottomUp = bmp.readInt32LE(22) > 0;
+const bytes = bmp.readUInt16LE(28) / 8;
+const stride = Math.ceil((width * bytes) / 4) * 4;
+const blueAt = (x, y) =>
+  bmp[pixels + (bottomUp ? height - 1 - y : y) * stride + x * bytes];
+// Read just inside the middle of the top edge, clear of the mark.
+const ground = blueAt(width >> 1, Math.round(height / 20));
+const cover = (x, y) =>
+  Math.min(1, Math.max(0, (blueAt(x, y) - ground) / (255 - ground)));
+// The mark, without the icon's rounded corners.
+const inset = Math.round(width * 0.1);
+const box = { left: width, top: height, right: 0, bottom: 0 };
+for (let y = inset; y < height - inset; y += 1) {
+  for (let x = inset; x < width - inset; x += 1) {
+    if (cover(x, y) < 0.5) continue;
+    box.left = Math.min(box.left, x);
+    box.right = Math.max(box.right, x + 1);
+    box.top = Math.min(box.top, y);
+    box.bottom = Math.max(box.bottom, y + 1);
+  }
+}
+
+/** A PNG chunk: its length, name, data and checksum. */
+const chunk = (name, data) => {
+  const body = Buffer.concat([Buffer.from(name, 'latin1'), data]);
+  const ends = Buffer.alloc(8);
+  ends.writeUInt32BE(data.length, 0);
+  ends.writeUInt32BE(crc32(body), 4);
+  return Buffer.concat([ends.subarray(0, 4), body, ends.subarray(4)]);
+};
+
+/** The mark centred in `size` px square, as wide as it goes. */
+const trayIcon = (size) => {
+  const scale = Math.max(box.right - box.left, box.bottom - box.top) / size;
+  const left = (box.left + box.right - size * scale) / 2;
+  const top = (box.top + box.bottom - size * scale) / 2;
+  // Each row starts with its filter, 0; each pixel is grey 0 and an alpha.
+  const rows = Buffer.alloc(size * (1 + size * 2));
+  const steps = Math.ceil(scale);
+  for (let row = 0; row < size; row += 1) {
+    for (let column = 0; column < size; column += 1) {
+      let sum = 0;
+      for (let i = 0; i < steps; i += 1) {
+        for (let j = 0; j < steps; j += 1) {
+          const x = Math.floor(left + (column + (j + 0.5) / steps) * scale);
+          const y = Math.floor(top + (row + (i + 0.5) / steps) * scale);
+          const inside =
+            x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+          if (inside) sum += cover(x, y);
+        }
+      }
+      const at = row * (1 + size * 2) + 1 + column * 2;
+      rows[at + 1] = Math.round((sum / steps ** 2) * 255);
+    }
+  }
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(size, 0);
+  head.writeUInt32BE(size, 4);
+  head.set([8, 4, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
+    chunk('IHDR', head),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+};
+writeFileSync(path.join(brand, 'trayTemplate.png'), trayIcon(16));
+writeFileSync(path.join(brand, 'trayTemplate@2x.png'), trayIcon(32));
+
 rmSync(work, { recursive: true, force: true });
 console.log(
-  'Wrote assets/brand/icon.icns, icon.ico, icon.png and icon-macos.png.',
+  'Wrote assets/brand/icon.icns, icon.ico, icon.png, icon-macos.png and trayTemplate.png.',
 );

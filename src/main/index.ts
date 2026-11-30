@@ -33,6 +33,7 @@ import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
 import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/hotkey';
+import { startedAtLogin } from './launcher/loginItem';
 import { Player } from './player';
 import { useMocks } from './mocks';
 import { fitPicture, previewFile } from './preview';
@@ -571,10 +572,12 @@ registerIpc({
 // Started again: its window comes forward, or opens, if only the launcher
 // was running. Not when it was only to start in the background, or before
 // the first window is made.
-app.on('second-instance', (_event, argv) => {
+app.on('second-instance', async (_event, argv) => {
   if (hidden || quitting || !app.isReady() || argv.includes('--background'))
     return;
   if (!mainWindow) createWindow();
+  // Until the Dock icon is back, the app can't come to the front.
+  await app.dock?.show();
   if (!mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
@@ -601,7 +604,9 @@ app.whenReady().then(() => {
   void player.clearCache();
   allowMicrophoneOnly();
   // Started in the background: only the launcher, unless it can't be had.
-  const background = process.argv.includes('--background');
+  const background =
+    process.argv.includes('--background') ||
+    (process.platform === 'darwin' && startedAtLogin(app));
   if (!background) createWindow();
   // The launcher (./launcher): its floating panel, created hidden, and
   // the ⌥Space hotkey that shows it.

@@ -6,7 +6,7 @@ import {
   formatAccelerator,
 } from '../../shared/launcher/hotkey';
 import type {
-  LauncherSettings as Settings,
+  LauncherSettingsPatch,
   LauncherSettingsState,
 } from '../../shared/launcher/types';
 import { Row, Section, softButton, Switch } from './settingsParts';
@@ -31,15 +31,20 @@ export function LauncherSettings() {
   const recordingRef = useRef(false);
 
   useEffect(() => {
-    void api?.get().then(setState, (failure) => setError(errorText(failure)));
+    const load = () =>
+      void api?.get().then(setState, (failure) => setError(errorText(failure)));
+    load();
+    // Back from System Settings, where Login Items may have changed.
+    window.addEventListener('focus', load);
     return () => {
+      window.removeEventListener('focus', load);
       if (recordingRef.current) void api?.stopRecording();
     };
   }, [api]);
 
   if (!api || !state) return null;
 
-  const save = async (patch: Partial<Settings>) => {
+  const save = async (patch: LauncherSettingsPatch) => {
     setError('');
     setNote('');
     try {
@@ -146,6 +151,52 @@ export function LauncherSettings() {
             )}
           </Row>
         )}
+        <Row
+          label="Show in Menu Bar"
+          note="An icon that opens the launcher, and lists what Offlane made lately and the downloads under way."
+        >
+          <Switch
+            label="Show in menu bar"
+            checked={state.showInMenuBar}
+            onChange={(showInMenuBar) => save({ showInMenuBar })}
+          />
+        </Row>
+        <Row
+          label="Open at Login"
+          note={
+            state.openAtLogin === null ? (
+              'Only in the installed app, not in development.'
+            ) : state.openAtLogin === 'needs-approval' ? (
+              <span className="text-red-600">
+                macOS has it turned off. Turn Offlane on in System Settings ›
+                General › Login Items.
+              </span>
+            ) : (
+              'Starts Offlane with your Mac, with the launcher ready and no window.'
+            )
+          }
+        >
+          {state.openAtLogin === 'needs-approval' && (
+            <button
+              type="button"
+              onClick={() =>
+                api
+                  .openLoginItems()
+                  .catch((failure) => setError(errorText(failure)))
+              }
+              className={softButton}
+            >
+              Open Login Items
+            </button>
+          )}
+          {state.openAtLogin !== null && (
+            <Switch
+              label="Open at login"
+              checked={state.openAtLogin === 'on'}
+              onChange={(openAtLogin) => save({ openAtLogin })}
+            />
+          )}
+        </Row>
       </Section>
       <Section title="Aliases and Hotkeys">
         {state.bindings.length === 0 ? (
