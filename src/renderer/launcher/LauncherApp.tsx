@@ -387,7 +387,8 @@ export function LauncherApp() {
           // From its row: said in the footer.
           if (result.toast) setToast(result.toast);
           // Where the second ↵ goes, with ⌘K closed.
-          if (chosen === 'run') inputRef.current?.focus();
+          if (chosen === 'run' || chosen === 'run-script')
+            inputRef.current?.focus();
         } else settle(result);
       })
       .catch((error) => {

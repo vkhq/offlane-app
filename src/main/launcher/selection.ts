@@ -144,6 +144,11 @@ export class Selection {
     this.busy = true;
     this.deps.holdHistory(true);
     try {
+      // The panel has just gone: for the app to have the keys.
+      await this.wait(SETTLE_MS);
+      if (native.frontmostApp()?.pid !== front.pid || !this.ready()) {
+        return null;
+      }
       const saved = native.readItems(MAX_SAVED);
       const before = native.changeCount();
       if (!saved || !native.postKeys('cmd+c')) return null;
