@@ -58,6 +58,7 @@ function discover(): ToolEntry[] {
           title: manifest.name,
           subtitle: group.name,
           keywords: manifest.keywords,
+          description: manifest.description,
           actions: [...ITEM_ACTIONS.tool],
         },
         manifest,
@@ -138,7 +139,7 @@ export function finderItems(
   const rows = finder.tools.flatMap((toolId): LauncherItem[] => {
     const entry = toolEntries.get(`tool:${toolId}`);
     if (!entry) return [];
-    const { title, subtitle, keywords } = entry.item;
+    const { title, subtitle, keywords, description } = entry.item;
     return [
       {
         id: finderItemId(toolId),
@@ -146,6 +147,7 @@ export function finderItems(
         title,
         subtitle,
         keywords,
+        description,
         actions: [...ITEM_ACTIONS.context],
       },
     ];

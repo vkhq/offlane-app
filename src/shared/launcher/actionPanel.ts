@@ -31,13 +31,7 @@ export interface PanelList {
 /** How well an action matches what is typed, as the launcher's own list
  *  matches: by its title and the words it goes by. */
 const matchOf = (filter: string, action: ActionDescriptor) =>
-  matchQuality(filter, {
-    id: action.id,
-    source: 'command',
-    title: action.title,
-    keywords: action.keywords,
-    actions: [],
-  });
+  matchQuality(filter, { title: action.title, keywords: action.keywords });
 
 /**
  * The panel's list. With nothing typed: the actions by group, in the order

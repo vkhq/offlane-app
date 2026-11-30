@@ -23,11 +23,16 @@ function readTool(file: string): LauncherItem {
   const name = field('name');
   if (!id || !name) throw new Error(`No id or name in ${file}`);
   const keywords = /\bkeywords: \[([\s\S]*?)\]/.exec(source);
+  // On a line of its own, or the next, in single or double quotes.
+  const description = /\bdescription:\s*(['"])((?:(?!\1)[^\\]|\\.)*)\1/.exec(
+    source,
+  )?.[2];
   return {
     id: `tool:${id}`,
     source: 'tool',
     title: name,
     keywords: keywords ? strings(keywords[1]) : undefined,
+    description,
     actions: ['open'],
   };
 }

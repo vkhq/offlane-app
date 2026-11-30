@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { matches, named } from '../../shared/launcher/rank';
 import { ArrowRight } from '../components/icons';
 import { type Tool, toolGroups, tools } from '../tools';
 import { canvasMoveEvent } from './Canvas';
@@ -254,11 +255,9 @@ function NextToolsMenu({
   }, [anchor]);
 
   const needle = query.trim().toLowerCase();
-  const matching = offered.filter((tool) =>
-    [tool.name, tool.description, ...(tool.keywords ?? [])]
-      .join(' ')
-      .toLowerCase()
-      .includes(needle),
+  // As the launcher matches; in the order offered, ready tools first.
+  const matching = offered.filter(
+    (tool) => !needle || matches(needle, named(tool)),
   );
   // Under their categories (Video, Audio…), the likeliest first, as they
   // are offered.

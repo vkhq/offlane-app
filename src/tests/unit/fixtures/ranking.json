@@ -160,6 +160,22 @@
         "command:settings",
         "app:/System/Applications/System Settings.app"
       ]
+    },
+    {
+      "query": "shrink",
+      "expectTop": ["tool:compress-images", "tool:compress-video"]
+    },
+    {
+      "query": "hiss",
+      "expectTop": ["tool:clean-up-audio"]
+    },
+    {
+      "query": "proportions",
+      "expectTop": ["tool:resize-images"]
+    },
+    {
+      "query": "soundtrack",
+      "expectTop": ["tool:extract-audio", "tool:replace-audio"]
     }
   ],
   "learnt": [

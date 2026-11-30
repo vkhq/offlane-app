@@ -8,6 +8,7 @@ import {
 import { Link } from 'react-router-dom';
 
 import { useTabScroll, useTabState } from '../tabState';
+import { matches, named } from '../../shared/launcher/rank';
 import { useListedGroups } from '../externalTools';
 import { type Tool, type ToolGroup, toolGroups } from '../tools';
 import { hasModifier } from './keys';
@@ -88,14 +89,15 @@ export function HomePage() {
   }, []);
   const needle = query.trim().toLowerCase();
 
-  // Searching narrows every row to the tools whose name matches.
+  // Searching narrows every row to the tools that match, as the launcher
+  // matches them, in their order.
   // A tool waiting to be turned on in Settings isn't listed.
   const listed = useListedGroups(toolGroups);
   const groups = listed
     .map((group) => ({
       ...group,
-      tools: group.tools.filter((tool) =>
-        tool.name.toLowerCase().includes(needle),
+      tools: group.tools.filter(
+        (tool) => !needle || matches(needle, named(tool)),
       ),
     }))
     .filter((group) => group.tools.length > 0);

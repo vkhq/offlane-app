@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import { matchQuality, MIN_MATCH, named } from '../../shared/launcher/rank';
 import { useListedGroups } from '../externalTools';
 import { type ToolGroup, toolGroups } from '../tools';
 import { type AppIcon, ChevronRight, Ellipsis, Search } from './icons';
@@ -13,6 +14,8 @@ type LinkRow = {
   icon: AppIcon;
   /** Other words the row is found by, after its name. */
   keywords?: string[];
+  /** What it does: its words find it too, after the rest. */
+  description?: string;
   /** Draws a chevron at the end of the row. */
   more?: true;
 };
@@ -40,6 +43,7 @@ const rowsOf = (groups: ToolGroup[]): ToolRows =>
         name: tool.name,
         icon: tool.icon,
         keywords: tool.keywords,
+        description: tool.description,
       }),
     ),
   }));
@@ -64,25 +68,19 @@ function browse(toolRows: ToolRows, expanded: string[]): Section[] {
 }
 
 /**
- * Names that start with the query first, then names that contain it, then
- * rows with a keyword that contains it.
+ * The rows that match, best first, as the launcher matches (matchQuality):
+ * by name, then the words each goes by, then what a tool does. Equal ones
+ * stay in their order: pages, then tools by group.
  */
 function search(toolRows: ToolRows, needle: string): Section[] {
   const rows = [...pageRows, ...toolRows.flatMap((group) => group.rows)]
-    .map((row) => {
-      const name = row.name.toLowerCase();
-      // Names and keywords are searched, not groups or descriptions.
-      const rank = name.startsWith(needle)
-        ? 0
-        : name.includes(needle)
-          ? 1
-          : row.keywords?.some((word) => word.toLowerCase().includes(needle))
-            ? 2
-            : -1;
-      return { row, rank };
-    })
-    .filter((match) => match.rank >= 0)
-    .sort((a, b) => a.rank - b.rank)
+    .map((row, place) => ({
+      row,
+      place,
+      quality: matchQuality(needle, named(row)),
+    }))
+    .filter((match) => match.quality >= MIN_MATCH)
+    .sort((a, b) => b.quality - a.quality || a.place - b.place)
     .map((match) => match.row);
   return [{ heading: 'Results', rows }];
 }
