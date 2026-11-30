@@ -167,13 +167,17 @@ export interface LauncherSettingsDeps {
   appOrigin: string;
   get: () => LauncherSettingsState;
   /** `patch` is untrusted: the launcher checks it. */
-  set: (patch: unknown) => LauncherSettingsState;
+  set: (
+    patch: unknown,
+  ) => LauncherSettingsState | Promise<LauncherSettingsState>;
   startRecording: () => void;
   stopRecording: () => void;
   resetLearning: () => void;
   /** `itemId` is untrusted. */
   removeBinding: (itemId: unknown) => LauncherSettingsState;
   openLoginItems: () => Promise<void>;
+  /** Deletes clipboard history and starts it afresh. */
+  resetClipboard: () => Promise<LauncherSettingsState>;
 }
 
 /** Settings › Launcher's messages to main; only the main window's page may
@@ -189,4 +193,5 @@ export function registerLauncherSettingsIpc(deps: LauncherSettingsDeps): void {
     deps.removeBinding(itemId),
   );
   handle(LAUNCHER_SETTINGS_IPC.openLoginItems, () => deps.openLoginItems());
+  handle(LAUNCHER_SETTINGS_IPC.resetClipboard, () => deps.resetClipboard());
 }

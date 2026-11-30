@@ -515,6 +515,7 @@ const inventory = new StorageInventory({
     'unfinished-downloads': () => manager.discardUnfinished(),
     ...(process.platform === 'darwin' && {
       launcher: () => launcher?.reset(),
+      'clipboard-history': () => launcher?.clearClipboard(),
     }),
     settings: () => {
       settings.reset();

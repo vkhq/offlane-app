@@ -15,10 +15,19 @@ const actions = {
   openDownloads: () => void calls.push('downloads'),
   openSettings: () => void calls.push('settings'),
   cancelTimer: (id: string) => void calls.push(`cancel ${id}`),
+  pauseClipboard: () => void calls.push('pause clipboard'),
+  resumeClipboard: () => void calls.push('resume clipboard'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
   trayMenu(
-    { hotkey: 'Alt+Space', outputs: [], downloads: [], timers: [], ...state },
+    {
+      hotkey: 'Alt+Space',
+      outputs: [],
+      downloads: [],
+      timers: [],
+      clipboard: 'off',
+      ...state,
+    },
     actions,
   );
 const labels = (state?: Partial<TrayState>) =>
@@ -97,6 +106,20 @@ test('running timers, each with a way to cancel it', () => {
   cancel.click();
   assert.deepEqual(calls, ['cancel a']);
   assert.ok(!labels().includes('Timers'));
+});
+
+test('pauses clipboard history while it records, and resumes it', () => {
+  calls.length = 0;
+  const pause = menu({ clipboard: 'on' }).find(
+    ({ label }) => label === 'Pause Clipboard History for 5 Minutes',
+  );
+  pause?.click?.(undefined as never, undefined, undefined as never);
+  const resume = menu({ clipboard: 'paused' }).find(
+    ({ label }) => label === 'Resume Clipboard History',
+  );
+  resume?.click?.(undefined as never, undefined, undefined as never);
+  assert.deepEqual(calls, ['pause clipboard', 'resume clipboard']);
+  assert.ok(!labels().some((label) => label?.includes('Clipboard')));
 });
 
 describe('menuName', () => {

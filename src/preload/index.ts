@@ -236,6 +236,7 @@ if (process.platform === 'darwin') {
     removeBinding: (itemId) =>
       call(LAUNCHER_SETTINGS_IPC.removeBinding, itemId),
     openLoginItems: () => call(LAUNCHER_SETTINGS_IPC.openLoginItems),
+    resetClipboard: () => call(LAUNCHER_SETTINGS_IPC.resetClipboard),
   };
   contextBridge.exposeInMainWorld('launcherSettings', launcherSettings);
 }

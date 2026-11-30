@@ -24,6 +24,8 @@ export interface TrayState {
   downloads: readonly { status: JobStatus }[];
   /** Those running. */
   timers: readonly { id: string; name: string; ends: string }[];
+  /** Whether clipboard history is recording, paused, or neither. */
+  clipboard: 'off' | 'on' | 'paused';
 }
 
 export interface TrayActions {
@@ -32,6 +34,8 @@ export interface TrayActions {
   openDownloads(): void;
   openSettings(): void;
   cancelTimer(id: string): void;
+  pauseClipboard(): void;
+  resumeClipboard(): void;
 }
 
 /** A long name loses its middle, so its ending still tells what it is; and
@@ -47,7 +51,7 @@ export function menuName(name: string): string {
 }
 
 export function trayMenu(
-  { hotkey, outputs, downloads, timers }: TrayState,
+  { hotkey, outputs, downloads, timers, clipboard }: TrayState,
   actions: TrayActions,
 ): MenuItemConstructorOptions[] {
   const running = downloads.filter(({ status }) =>
@@ -86,6 +90,19 @@ export function trayMenu(
       label: `Downloads: ${running || 'None'} Running`,
       click: () => actions.openDownloads(),
     },
+    ...(clipboard === 'off'
+      ? []
+      : [
+          clipboard === 'paused'
+            ? {
+                label: 'Resume Clipboard History',
+                click: () => actions.resumeClipboard(),
+              }
+            : {
+                label: 'Pause Clipboard History for 5 Minutes',
+                click: () => actions.pauseClipboard(),
+              },
+        ]),
     { type: 'separator' },
     { label: 'Launcher Settings…', click: () => actions.openSettings() },
   ];

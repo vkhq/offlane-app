@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  isRetention,
+  RETENTION_DAYS,
+  type RetentionDays,
+} from '../../shared/launcher/clipboard';
+import {
   acceleratorFromKey,
   FALLBACK_HOTKEY,
   formatAccelerator,
@@ -9,6 +14,7 @@ import type {
   LauncherSettingsPatch,
   LauncherSettingsState,
 } from '../../shared/launcher/types';
+import { ChevronRight } from './icons';
 import { Row, Section, softButton, Switch } from './settingsParts';
 
 const errorText = (error: unknown) =>
@@ -255,6 +261,51 @@ export function LauncherSettings() {
           />
         </Row>
       </Section>
+      <Section title="Clipboard History">
+        <Row
+          label="Keep Clipboard History"
+          note="Keeps the text, links, colours and pictures you copy, for the time below, on this Mac only. They are encrypted with a key kept in your Keychain. Copies that password managers mark as secret or temporary are skipped, and nothing is read from the clipboard while this is off. In the launcher, type c and a space to search them."
+        >
+          <Switch
+            label="Keep clipboard history"
+            checked={state.clipboardHistory.enabled}
+            onChange={(enabled) => save({ clipboardHistory: { enabled } })}
+          />
+        </Row>
+        <Row
+          label="Keep Items For"
+          note="Older copies are deleted every hour. Pinned items are kept until you delete them."
+        >
+          <RetentionSelect
+            value={state.clipboardHistory.retentionDays}
+            onChange={(retentionDays) =>
+              save({ clipboardHistory: { retentionDays } })
+            }
+          />
+        </Row>
+        {state.clipboardProblem && (
+          <Row
+            label={
+              <span className="text-red-600">
+                Clipboard history can’t be opened
+              </span>
+            }
+            note={`${state.clipboardProblem} Resetting deletes what it kept and starts it afresh.`}
+          >
+            <button
+              type="button"
+              onClick={() =>
+                api
+                  .resetClipboard()
+                  .then(setState, (failure) => setError(errorText(failure)))
+              }
+              className={softButton}
+            >
+              Reset
+            </button>
+          </Row>
+        )}
+      </Section>
       <Section title="Learning">
         <Row
           label="Reset Learning"
@@ -284,5 +335,39 @@ export function LauncherSettings() {
         </p>
       )}
     </>
+  );
+}
+
+const retentionLabel = (days: RetentionDays) =>
+  days === 1 ? '1 Day' : `${days} Days`;
+
+/** How long clipboard history keeps a copy. */
+function RetentionSelect({
+  value,
+  onChange,
+}: {
+  value: RetentionDays;
+  onChange: (days: RetentionDays) => void;
+}) {
+  return (
+    <label className="relative flex min-w-0 items-center gap-1.5 pr-1 text-[13px] text-ink">
+      <span className="truncate">{retentionLabel(value)}</span>
+      <ChevronRight size={13} className="shrink-0 rotate-90 text-ink-soft" />
+      <select
+        aria-label="Keep items for"
+        value={value}
+        onChange={(event) => {
+          const days = Number(event.target.value);
+          if (isRetention(days)) onChange(days);
+        }}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        {RETENTION_DAYS.map((days) => (
+          <option key={days} value={days}>
+            {retentionLabel(days)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

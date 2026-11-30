@@ -10,6 +10,7 @@ import {
   nativeImage,
   Notification,
   powerMonitor,
+  safeStorage,
   shell,
   type Tray,
 } from 'electron';
@@ -17,6 +18,11 @@ import {
 import { brand } from '../../shared/brand';
 
 import { sameAlias } from '../../shared/launcher/bindings';
+import {
+  type ClipboardSettings,
+  isRetention,
+  THUMBNAIL_PX,
+} from '../../shared/launcher/clipboard';
 import { hostOf } from '../../shared/launcher/urls';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import {
@@ -51,7 +57,11 @@ import {
   runHotkey,
   toolsForFiles,
 } from './actions';
+import type { KeySealer } from './db';
 import { ItemBindings, ItemHotkeys } from './features/bindings';
+import { ClipboardFeature, SWEEP_JOB } from './features/clipboard/feature';
+import { ClipHistory } from './features/clipboard/history';
+import { ClipboardWatcher } from './features/clipboard/watcher';
 import { Quicklinks } from './features/quicklinks';
 import { recordQuickRun } from './features/quickHistory';
 import { QuickRuns } from './features/quickrun';
@@ -120,6 +130,9 @@ export interface Launcher {
   /** Forgets everything it keeps, settings too, and starts afresh (for
    *  Settings › Storage). */
   reset: () => Promise<void>;
+  /** Deletes clipboard history, and starts it afresh if it is on (for
+   *  Settings › Storage). */
+  clearClipboard: () => Promise<void>;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -148,11 +161,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   let tray: Tray | null = null;
   /** The installed apps, while the launcher is on. */
   let apps: AppIndex | null = null;
-  const appsFile = path.join(
-    path.dirname(deps.storeFile),
-    'launcher',
-    'apps-index.json',
-  );
+  /** Where its caches and its database are. */
+  const launcherDir = path.join(path.dirname(deps.storeFile), 'launcher');
+  const appsFile = path.join(launcherDir, 'apps-index.json');
   const roots = defaultRoots();
   // How much macOS says each app is used, to order those suggested.
   const usage = new AppUsage();
@@ -203,7 +214,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   );
   // Icons as macOS draws them. Failing that, from the app's .icns, or a Quick
   // Look thumbnail, which macOS makes 256px whatever is asked, so it's made 64px.
-  const iconsDir = path.join(path.dirname(deps.storeFile), 'launcher', 'icons');
+  const iconsDir = path.join(launcherDir, 'icons');
   const systemIcons = new SystemIcons(iconsDir, drawWithScript(ICON_PX));
   const quickLookIcon = async (appPath: string) =>
     (
@@ -311,9 +322,33 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   const scheduler: Scheduler = new Scheduler({
     load: () => store.jobs(),
     save: (jobs) => store.saveJobs(jobs),
-    run: (job) => timers.ended(job),
+    run: (job) =>
+      job.kind === SWEEP_JOB
+        ? void clipboardFeature.sweepDue()
+        : timers.ended(job),
     changed: () => trayClock.update(),
   });
+  // What was copied, kept encrypted with a key in the Keychain.
+  const history = new ClipHistory({ dir: launcherDir, sealer: keychain });
+  const clipboardFeature: ClipboardFeature = new ClipboardFeature({
+    history,
+    watcher: new ClipboardWatcher({
+      source: {
+        has: (format) => clipboard.has(format),
+        readText: () => clipboard.readText(),
+        readImage: readClipboardImage,
+      },
+      history,
+      thumbnail: makeThumbnail,
+    }),
+    scheduler,
+    settings: () => store.getSettings().clipboardHistory,
+  });
+  /** Watches the clipboard while it is turned on and the launcher is. */
+  const syncClipboard = () =>
+    clipboardFeature.sync(
+      !hidden && panel !== null && store.getSettings().clipboardHistory.enabled,
+    );
   const timers: Timers = new Timers({
     scheduler,
     views,
@@ -510,6 +545,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
             name: timer.name,
             ends: timers.endsAt(timer),
           })),
+          clipboard: clipboardFeature.menuState(),
         },
         {
           openLauncher: () => current.show(),
@@ -519,6 +555,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
           openSettings: () =>
             void openInMainWindow('/settings/launcher', actionDeps),
           cancelTimer: (id) => void timers.cancel(id),
+          pauseClipboard: () => clipboardFeature.pause(),
+          resumeClipboard: () => clipboardFeature.resume(),
         },
       ),
     );
@@ -539,6 +577,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     bindings.sync();
     apps = startApps();
     syncTray();
+    void syncClipboard();
   };
 
   const turnOff = () => {
@@ -557,15 +596,20 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     panel = null;
     bindings.sync();
     syncTray();
+    void syncClipboard();
   };
 
-  const state = (rejected?: string): LauncherSettingsState => ({
-    ...store.getSettings(),
-    hotkeyOk: held?.ok ?? true,
-    openAtLogin: openAtLogin(app),
-    bindings: bindings.rows(),
-    ...(rejected && { rejected }),
-  });
+  const state = (rejected?: string): LauncherSettingsState => {
+    const kept = history.state();
+    return {
+      ...store.getSettings(),
+      hotkeyOk: held?.ok ?? true,
+      openAtLogin: openAtLogin(app),
+      bindings: bindings.rows(),
+      ...(rejected && { rejected }),
+      ...(kept.state === 'failed' && { clipboardProblem: kept.message }),
+    };
+  };
 
   let recordingTimer: ReturnType<typeof setTimeout> | null = null;
   const stopRecording = () => {
@@ -583,9 +627,15 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   registerLauncherSettingsIpc({
     appOrigin: deps.appOrigin,
     get: () => state(),
-    set: (patch: unknown) => {
-      const { enabled, hotkey, useFinderSelection, showInMenuBar, ...rest } =
-        checkPatch(patch);
+    set: async (patch: unknown) => {
+      const {
+        enabled,
+        hotkey,
+        useFinderSelection,
+        showInMenuBar,
+        clipboardHistory: clip,
+        ...rest
+      } = checkPatch(patch);
       let rejected: string | undefined;
       if (hotkey !== undefined && hotkey !== store.getSettings().hotkey) {
         // While the launcher is on, a new hotkey is tried at once; one that
@@ -618,6 +668,13 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         syncTray();
       }
       if (rest.openAtLogin !== undefined) setOpenAtLogin(app, rest.openAtLogin);
+      if (clip) {
+        const before = store.getSettings().clipboardHistory;
+        store.setSettings({ clipboardHistory: { ...before, ...clip } });
+        // On, its database is opened before Settings hears back, so a
+        // problem with it is said at once.
+        await syncClipboard();
+      }
       return state(rejected);
     },
     startRecording,
@@ -631,7 +688,18 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       shell.openExternal(
         'x-apple.systempreferences:com.apple.LoginItems-Settings.extension',
       ),
+    resetClipboard: async () => {
+      await clearClipboard();
+      return state();
+    },
   });
+
+  /** Deletes clipboard history, its key too, and starts afresh if it is on. */
+  const clearClipboard = async () => {
+    await clipboardFeature.sync(false);
+    await history.erase(false);
+    await syncClipboard();
+  };
 
   const reset = async () => {
     store.reset();
@@ -639,6 +707,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     const { enabled, hotkey } = store.getSettings();
     bindings.sync();
     scheduler.arm();
+    if (!hidden) clipboardFeature.keepSweep();
+    // Clipboard history is off again, and what it kept is deleted.
+    await clearClipboard();
     if (!enabled) turnOff();
     else if (panel) {
       if (held?.accelerator !== hotkey) holdHotkey(hotkey);
@@ -654,6 +725,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   if (store.getSettings().enabled) turnOn();
   if (!hidden) {
     scheduler.arm();
+    clipboardFeature.keepSweep();
     // Its wait stands still while the Mac sleeps.
     powerMonitor.on('resume', () => scheduler.arm());
   }
@@ -667,7 +739,42 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       return showing;
     },
     reset,
+    clearClipboard,
   };
+}
+
+/** Wraps clipboard history's keys with a key macOS keeps in the Keychain. */
+const keychain: KeySealer = {
+  encrypt: (text) => safeStorage.encryptStringAsync(text),
+  decrypt: async (data) => (await safeStorage.decryptStringAsync(data)).result,
+};
+
+/** The picture on the clipboard, as PNG; one too big isn't read. */
+async function readClipboardImage(
+  max: number,
+): Promise<Buffer | 'too-big' | null> {
+  const items = await clipboard.read();
+  const item = items.find(({ types }) => types.includes('image/png'));
+  if (!item) return null;
+  const blob = await item.getType('image/png');
+  if (blob.size > max) return 'too-big';
+  return Buffer.from(await blob.arrayBuffer());
+}
+
+/** A picture's size, and its thumbnail, at most 160px a side. */
+async function makeThumbnail(png: Buffer) {
+  const image = nativeImage.createFromBuffer(png);
+  if (image.isEmpty()) throw new Error('Not a picture');
+  const { width, height } = image.getSize();
+  const scale = Math.min(1, THUMBNAIL_PX / Math.max(width, height));
+  const thumbnail = image
+    .resize({
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)),
+      quality: 'best',
+    })
+    .toPNG();
+  return { width, height, thumbnail };
 }
 
 /** What to do about something macOS won't let Offlane do. */
@@ -731,6 +838,7 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
     useFinderSelection,
     showInMenuBar,
     openAtLogin: login,
+    clipboardHistory,
   } = patch as Record<string, unknown>;
   const checked: LauncherSettingsPatch = {};
   if (enabled !== undefined) {
@@ -757,6 +865,31 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
     if (!isValidAccelerator(hotkey))
       throw new Error('Not a hotkey the launcher can use');
     checked.hotkey = hotkey;
+  }
+  if (clipboardHistory !== undefined) {
+    checked.clipboardHistory = checkClipboard(clipboardHistory);
+  }
+  return checked;
+}
+
+/** A change to clipboard history's settings: on or off, and for how long. */
+function checkClipboard(value: unknown): Partial<ClipboardSettings> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Not a clipboard history setting');
+  }
+  const { enabled, retentionDays } = value as Record<string, unknown>;
+  const checked: Partial<ClipboardSettings> = {};
+  if (enabled !== undefined) {
+    if (typeof enabled !== 'boolean') {
+      throw new Error('clipboardHistory.enabled is not on or off');
+    }
+    checked.enabled = enabled;
+  }
+  if (retentionDays !== undefined) {
+    if (!isRetention(retentionDays)) {
+      throw new Error('Not a time clipboard history can be kept for');
+    }
+    checked.retentionDays = retentionDays;
   }
   return checked;
 }

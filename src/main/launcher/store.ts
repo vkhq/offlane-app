@@ -31,6 +31,10 @@ import {
   prune,
 } from '../../shared/launcher/frecency';
 import {
+  DEFAULT_CLIPBOARD,
+  isRetention,
+} from '../../shared/launcher/clipboard';
+import {
   DEFAULT_HOTKEY,
   isValidAccelerator,
 } from '../../shared/launcher/hotkey';
@@ -243,15 +247,22 @@ export class LauncherStore {
   }
 
   /** The settings, with defaults for any never changed: on, ⌥Space,
-   *  Finder not asked, and its icon in the menu bar. */
+   *  Finder not asked, its icon in the menu bar, and no clipboard history. */
   getSettings(): LauncherSettings {
     const {
       enabled = true,
       hotkey = DEFAULT_HOTKEY,
       useFinderSelection = false,
       showInMenuBar = true,
+      clipboardHistory = DEFAULT_CLIPBOARD,
     } = this.data.settings;
-    return { enabled, hotkey, useFinderSelection, showInMenuBar };
+    return {
+      enabled,
+      hotkey,
+      useFinderSelection,
+      showInMenuBar,
+      clipboardHistory: { ...clipboardHistory },
+    };
   }
 
   /** Changes settings; the caller has checked them. */
@@ -312,8 +323,21 @@ function clean(read: unknown): LauncherData {
   const data = empty();
   data.frecency = cleanTable(read.frecency);
   if (isObject(read.settings)) {
-    const { enabled, hotkey, useFinderSelection, showInMenuBar } =
-      read.settings;
+    const {
+      enabled,
+      hotkey,
+      useFinderSelection,
+      showInMenuBar,
+      clipboardHistory: clipboard,
+    } = read.settings;
+    if (isObject(clipboard) && typeof clipboard.enabled === 'boolean') {
+      data.settings.clipboardHistory = {
+        enabled: clipboard.enabled,
+        retentionDays: isRetention(clipboard.retentionDays)
+          ? clipboard.retentionDays
+          : DEFAULT_CLIPBOARD.retentionDays,
+      };
+    }
     if (typeof showInMenuBar === 'boolean') {
       data.settings.showInMenuBar = showInMenuBar;
     }
