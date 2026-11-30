@@ -133,6 +133,33 @@
       "query": "zzz",
       "expectTop": [],
       "expectNone": true
+    },
+    {
+      "query": "mail",
+      "expectTop": ["app:/System/Applications/Mail.app"]
+    },
+    {
+      "query": "notes",
+      "expectTop": ["app:/System/Applications/Notes.app"]
+    },
+    {
+      "query": "music",
+      "expectTop": ["app:/System/Applications/Music.app"]
+    },
+    {
+      "query": "photos",
+      "expectTop": ["app:/System/Applications/Photos.app"]
+    },
+    {
+      "query": "trash",
+      "expectTop": ["command:system-empty-trash"]
+    },
+    {
+      "query": "settings",
+      "expectTop": [
+        "command:settings",
+        "app:/System/Applications/System Settings.app"
+      ]
     }
   ],
   "learnt": [

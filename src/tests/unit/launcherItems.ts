@@ -52,3 +52,21 @@ export const commandItems: LauncherItem[] = APP_COMMANDS.map((command) => ({
 }));
 
 export const allItems = [...toolItems, ...commandItems];
+
+/** A few apps every Mac has, as main lists them, so the ranking cases can
+ *  check that a tool's everyday words never put it above an app that is
+ *  named so. */
+export const appItems: LauncherItem[] = [
+  'Mail',
+  'Notes',
+  'Music',
+  'Photos',
+  'System Settings',
+  'QuickTime Player',
+  'Preview',
+].map((name) => ({
+  id: `app:/System/Applications/${name}.app`,
+  source: 'app',
+  title: name,
+  actions: ['open'],
+}));
