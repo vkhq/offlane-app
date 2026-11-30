@@ -333,11 +333,14 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     load: () => store.jobs(),
     save: (jobs) => store.saveJobs(jobs),
     run: (job) =>
-      job.kind === SWEEP_JOB
-        ? void clipboardFeature.sweepDue()
-        : timers.ended(job),
+      job.kind === SWEEP_JOB ? void sweepClipboard() : timers.ended(job),
     changed: () => trayClock.update(),
   });
+  /** Every hour: what has been kept too long, and the pictures written out. */
+  const sweepClipboard = async () => {
+    await clipboardFeature.sweepDue();
+    await removeOldImageFiles(clipboardImages);
+  };
   // What was copied, kept encrypted with a key in the Keychain.
   const history = new ClipHistory({ dir: launcherDir, sealer: keychain });
   const watcher = new ClipboardWatcher({
@@ -750,6 +753,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   const clearClipboard = async () => {
     await clipboardFeature.sync(false);
     await history.erase(false);
+    await removeOldImageFiles(clipboardImages, Date.now(), true);
     await syncClipboard();
   };
 

@@ -31,7 +31,7 @@ export interface ClipboardSource {
 
 export interface WatcherDeps {
   source: ClipboardSource;
-  history: Pick<ClipHistory, 'mac' | 'has' | 'addText' | 'addImage'>;
+  history: Pick<ClipHistory, 'mac' | 'addText' | 'addImage'>;
   /** A picture's size and its thumbnail; throws for what isn't one. */
   thumbnail: (png: Buffer) => Promise<Omit<CopiedImage, 'png'>>;
   clock?: Clock;
@@ -55,8 +55,8 @@ export class ClipboardWatcher {
   private last: string | null = null;
   /** Rises when Offlane itself copies: a look begun before is dropped. */
   private copies = 0;
-  /** The first look since it started: what is on the clipboard already, if
-   *  kept, is left where it is. */
+  /** The first look since it started, or since a pause: what is on the
+   *  clipboard by then was copied while it wasn't to be kept. */
   private first = true;
   /** Offlane copied a picture back: macOS may hand it back in other bytes,
    *  so the next picture read is taken to be that one. */
@@ -93,6 +93,7 @@ export class ClipboardWatcher {
 
   /** Keeps nothing for five minutes. */
   pause(ms = PAUSE_MS): void {
+    this.first = true;
     this.pausedUntil = this.clock.now() + ms;
   }
 
@@ -138,12 +139,17 @@ export class ClipboardWatcher {
     const session = this.session;
     const copies = this.copies;
     const current = () =>
-      this.running && session === this.session && copies === this.copies;
+      this.running &&
+      session === this.session &&
+      copies === this.copies &&
+      !this.isPaused();
     try {
-      if (await this.secret()) return;
-      // What is there as it starts, if kept, stays where it is.
       const first = this.first;
+      const secret = await this.secret();
+      // Stopped, paused or started again meanwhile: the next look is first.
+      if (!current()) return;
       this.first = false;
+      if (secret) return;
       const text = await this.deps.source.readText();
       if (text.trim()) {
         // Something else was copied since that picture.
@@ -178,6 +184,7 @@ export class ClipboardWatcher {
 
   /**
    * Whether what has this hash is to be kept: it is new since the last look,
+   * which the first one only takes note of,
    * no marker was put beside it meanwhile, and nothing has changed under the
    * look (stopped, or Offlane copied). Remembers it either way.
    */
@@ -191,8 +198,7 @@ export class ClipboardWatcher {
     if (await this.secret()) return false;
     if (!current()) return false;
     this.last = hash;
-    // Already there when it started (as after a restart): not copied now.
-    return !(first && this.deps.history.has(hash));
+    return !first;
   }
 
   /** Whether what is on the clipboard is marked not to be kept. If that

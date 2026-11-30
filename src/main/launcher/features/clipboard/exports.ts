@@ -1,7 +1,8 @@
 // A copied picture, written out so a tool can open it: tools take files, and
 // clipboard history keeps pictures only sealed. They go in a folder of their
 // own in the system's temporary folder, which on macOS is the person's own,
-// and those a day old are deleted as the launcher starts. No Electron import,
+// and those a day old are deleted as the launcher starts and every hour, or
+// all of them with clipboard history. No Electron import,
 // so unit tests can load it.
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -36,17 +37,20 @@ export async function writeImageFile(
   return file;
 }
 
-/** Deletes those older than a day. */
+/** Deletes those older than a day; with `all`, every one. Never throws. */
 export async function removeOldImageFiles(
   dir: string,
   now = Date.now(),
+  all = false,
 ): Promise<void> {
   const names = await readdir(dir).catch(() => [] as string[]);
   for (const name of names) {
     const file = path.join(dir, name);
     const info = await stat(file).catch(() => null);
-    if (info?.isFile() && now - info.mtimeMs > KEPT_MS) {
-      await rm(file, { force: true });
+    if (info?.isFile() && (all || now - info.mtimeMs > KEPT_MS)) {
+      await rm(file, { force: true }).catch((error) =>
+        console.error('[launcher] A picture stayed behind:', error),
+      );
     }
   }
 }
