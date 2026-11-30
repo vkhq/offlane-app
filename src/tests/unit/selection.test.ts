@@ -50,6 +50,8 @@ function make() {
     writeItems: put,
     frontmostApp: () => state.front,
     windowBounds: () => null,
+    filePaths: () => [],
+    dragState: () => ({ buttons: 0, dragCount: 0 }),
     activate: (pid) => {
       state.activated.push(pid);
       return true;
