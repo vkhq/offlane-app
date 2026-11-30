@@ -2,6 +2,7 @@
 // selected there. Both need Accessibility; without it, what was to be pasted
 // is only copied. No Electron import: what reaches outside is passed in, so
 // unit tests can load it.
+import { MAX_CURSOR_BACK } from '../../shared/launcher/snippets';
 import type { LauncherNative, PasteboardItems } from './native';
 
 /** What is put back afterwards is at most this much. */
@@ -67,9 +68,13 @@ export class Selection {
    * Pastes into the app in front once the panel is out of the way, and puts
    * the clipboard back as it was; unless something else has been copied
    * meanwhile. Whether it was pasted: if not, the clipboard is as it was, and
-   * the caller copies it instead.
+   * the caller copies it instead. With `cursorBack`, ← is then pressed that
+   * many times, to put the cursor where a snippet said.
    */
-  async paste(content: PasteContent): Promise<boolean> {
+  async paste(
+    content: PasteContent,
+    { cursorBack = 0 }: { cursorBack?: number } = {},
+  ): Promise<boolean> {
     const native = this.deps.native();
     if (!native || this.busy || !this.ready()) return false;
     const target = native.frontmostApp();
@@ -90,12 +95,27 @@ export class Selection {
       await this.wait(SETTLE_MS);
       if (native.secureInput() || !native.postKeys('cmd+v')) return false;
       await this.wait(PASTE_MS);
+      this.moveBack(native, target.pid, cursorBack);
       return true;
     } finally {
       if (saved && count !== null && native.changeCount() === count) {
         native.writeItems(saved);
       }
       this.busy = false;
+    }
+  }
+
+  /**
+   * Presses ← `count` times in the app that was pasted into: only while it
+   * is still in front and no password field has the keys, which are checked
+   * before each, and not at all for more than MAX_CURSOR_BACK.
+   */
+  private moveBack(native: LauncherNative, pid: number, count: number): void {
+    if (!Number.isSafeInteger(count) || count <= 0) return;
+    if (count > MAX_CURSOR_BACK) return;
+    for (let pressed = 0; pressed < count; pressed += 1) {
+      if (native.frontmostApp()?.pid !== pid || native.secureInput()) return;
+      if (!native.postKeys('left')) return;
     }
   }
 

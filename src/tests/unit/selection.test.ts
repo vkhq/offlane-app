@@ -31,6 +31,8 @@ function make() {
     copies: null as string | null,
     activated: [] as number[],
     tooBig: false,
+    /** How many times ← was pressed. */
+    lefts: 0,
     onPaste: () => {},
     onHide: () => {},
     onWait: () => {},
@@ -59,6 +61,8 @@ function make() {
         state.onPaste();
       } else if (keys === 'cmd+c' && state.copies !== null) {
         put([[[TEXT, Buffer.from(state.copies)]]]);
+      } else if (keys === 'left') {
+        state.lefts += 1;
       }
       return true;
     },
@@ -107,6 +111,39 @@ describe('pasting', () => {
     await selection.paste({ png: Buffer.from('png') });
     assert.ok(types.includes('public.png'));
     assert.ok(types.includes('org.nspasteboard.TransientType'));
+  });
+
+  test('then takes the cursor back, only in the same app, and not too far', async () => {
+    const { state, selection } = make();
+    assert.equal(
+      await selection.paste({ text: 'Dear , hi' }, { cursorBack: 5 }),
+      true,
+    );
+    assert.equal(state.lefts, 5);
+
+    const far = make();
+    await far.selection.paste({ text: 'x' }, { cursorBack: 501 });
+    assert.equal(far.state.lefts, 0);
+
+    // Another app came to the front once it was pasted.
+    const moved = make();
+    moved.state.onPaste = () => {
+      moved.state.front = {
+        pid: 99,
+        bundleId: 'com.example.other',
+        name: 'Other',
+      };
+    };
+    await moved.selection.paste({ text: 'x' }, { cursorBack: 3 });
+    assert.equal(moved.state.lefts, 0);
+
+    // A password field took the keys.
+    const secure = make();
+    secure.state.onPaste = () => {
+      secure.state.secure = true;
+    };
+    await secure.selection.paste({ text: 'x' }, { cursorBack: 3 });
+    assert.equal(secure.state.lefts, 0);
   });
 
   test('something copied meanwhile isn’t undone', async () => {

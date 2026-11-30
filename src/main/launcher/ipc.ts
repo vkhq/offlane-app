@@ -20,6 +20,7 @@ import {
   runJobAction,
 } from './actions';
 import { parseScope } from '../../shared/launcher/query';
+import { byScore } from '../../shared/launcher/rank';
 import { checkSearch } from './search';
 import type { PanelHandle } from './window';
 
@@ -118,9 +119,15 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
     if (scope === 'clipboard') {
       return { requestId, items: [], clips: deps.clipboard.search(text) };
     }
-    return only('apps')
-      ? { ...deps.apps.search({ requestId, query: text }), outputs }
-      : { requestId, items: [], outputs };
+    if (!only('apps')) return { requestId, items: [], outputs };
+    const found = deps.apps.search({ requestId, query: text });
+    // Snippets too, by name and keyword, ranked as the rest; not under "a ".
+    const snippets = scope === null ? deps.snippets.search(text) : [];
+    return {
+      ...found,
+      items: [...found.items, ...snippets].sort(byScore),
+      outputs,
+    };
   });
   on(LAUNCHER_IPC.cancel, () => deps.files.cancel());
   // Rows for a view that main searches; only one main opened this show.

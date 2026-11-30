@@ -47,6 +47,7 @@ import type { ItemBindings } from './features/bindings';
 import type { ClipboardView } from './features/clipboard/view';
 import type { QuickRuns } from './features/quickrun';
 import type { Quicklinks } from './features/quicklinks';
+import type { Snippets } from './features/snippets';
 import type { SystemCommands } from './features/system';
 import type { Timers } from './features/timers';
 import type { FileSearch, FoundFile } from './providers/files';
@@ -93,6 +94,8 @@ export interface ActionDeps {
   timers: Timers;
   /** Clipboard history, and the copies it handed the page this show. */
   clipboard: ClipboardView;
+  /** The person's snippets, and those handed the page this show. */
+  snippets: Snippets;
   /** Runs tools on files with no window. */
   quickRuns: QuickRuns;
   /** And the files selected in Finder. */
@@ -156,6 +159,7 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     deps.store.calcEntry(id) !== undefined ||
     deps.timers.has(id) ||
     deps.clipboard.has(id) ||
+    deps.snippets.has(id) ||
     deps.quicklinks.get(quicklinkIdOf(id) ?? '') !== undefined,
 });
 
@@ -240,6 +244,8 @@ export async function runItem(
   if (run.kind === 'library') return deps.quicklinks.add(run.itemId);
   // Nor a copy's: its id says nothing, and what it holds is kept apart.
   if (run.kind === 'clip') return deps.clipboard.run(run);
+  // A snippet's use is learnt by its id alone, once it is inserted.
+  if (run.kind === 'snippet') return deps.snippets.run(run);
   // Its use is remembered (frecency) once it has worked: fully for what ↵
   // does, a little less for other actions.
   const weight = run.action === ITEM_ACTIONS[run.kind][0] ? 1 : 0.7;
@@ -614,6 +620,10 @@ Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`y
 
 Turned on in Settings › Launcher, it keeps what you copy, encrypted on this Mac, and skips what password managers mark as secret. Clipboard History lists it: **↵** pastes one into the app you are in, once Accessibility is allowed in Settings › Launcher, and **⌘↵** copies it; **⌘K** opens a link, downloads its video, or opens a picture in a tool. **⌘P** shows one kind, **⌘⇧P** pins a copy so it is never deleted, and **⌃X** deletes one.
 
+## Snippets
+
+Create Snippet saves text to insert, with placeholders such as \`{clipboard}\`, \`{selection}\`, \`{date}\`, \`{cursor}\` for where the cursor goes after, or \`{argument name="to"}\` to fill in. Give one a keyword and type it alone to put it first. **↵** pastes it into the app you are in, once Accessibility is allowed in Settings › Launcher, and **⌘↵** copies it. Search Snippets lists them, and **⌘K** edits or deletes one. Import Snippets reads a JSON list of \`{ "name", "text", "keyword" }\`. They are kept on this Mac only, encrypted, names and keywords too.
+
 ## Aliases and hotkeys
 
 **⌘K** on an app, tool, command, setting or quicklink sets an alias, which typed alone puts it first, or a hotkey, which does what **↵** does from any app. Settings › Launcher lists them.
@@ -627,7 +637,7 @@ Turned on in Settings › Launcher, it keeps what you copy, encrypted on this Ma
 
 ## What it remembers
 
-How often you use each item, what you typed to find it, and the sums you copied, kept on this Mac only. Never which files. Settings › Launcher forgets it.
+How often you use each item, what you typed to find it, and the sums you copied, kept on this Mac only. Never which files, nor what you typed to find a snippet. Settings › Launcher forgets it.
 `;
 
 /** Opens a quicklink, asks what to fill it with, or changes or deletes it. */
@@ -713,6 +723,12 @@ async function runCommand(
       return deps.timers.view();
     case 'command:clipboard-history':
       return deps.clipboard.open();
+    case 'command:search-snippets':
+      return deps.snippets.view();
+    case 'command:create-snippet':
+      return deps.snippets.form();
+    case 'command:import-snippets':
+      return deps.snippets.importFile();
     case 'command:about-launcher':
       return aboutLauncher(deps);
     case 'command:open-offlane':

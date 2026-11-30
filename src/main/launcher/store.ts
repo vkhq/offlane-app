@@ -247,6 +247,17 @@ export class LauncherStore {
     this.file.write(this.data);
   }
 
+  /** Forgets the ranking of every item `which` picks: those gone. */
+  forgetWhere(which: (itemId: string) => boolean): void {
+    const gone = new Set(
+      [
+        ...Object.keys(this.data.frecency),
+        ...Object.values(this.data.affinity).flatMap(Object.keys),
+      ].filter(which),
+    );
+    for (const itemId of gone) this.forget(itemId);
+  }
+
   /** The settings, with defaults for any never changed: on, ⌥Space,
    *  Finder not asked, its icon in the menu bar, and no clipboard history. */
   getSettings(): LauncherSettings {

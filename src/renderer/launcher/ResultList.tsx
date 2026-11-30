@@ -27,6 +27,7 @@ import {
   Music,
   Search,
   SlidersHorizontal,
+  TextQuote,
   Type,
 } from '../components/icons';
 import { commandIcons } from './providers/commands';
@@ -91,6 +92,9 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
   if (item.source === 'clip') {
     return { Icon: clipIcons[item.clip ?? 'text'], tile: 'bg-teal-500' };
   }
+  if (item.source === 'snippet') {
+    return { Icon: TextQuote, tile: 'bg-violet-500' };
+  }
   if (item.id === COPIED_LINK_ID) {
     return { Icon: CircleArrowDown, tile: tileColor.video };
   }
@@ -143,6 +147,7 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   timer: 'Timer',
   'new-timer': 'Timer',
   clip: 'Text',
+  snippet: 'Snippet',
 };
 
 /** A copy's icon, by its kind; a picture and a colour show themselves. */
@@ -180,6 +185,13 @@ export function ClipSample({
     </svg>
   );
 }
+
+/** The alias a row goes by: one the person gave it, or its own (a
+ *  snippet's keyword). */
+const aliasOf = (
+  item: LauncherItem,
+  aliases: Readonly<Record<string, string>> | undefined,
+) => aliases?.[item.id] ?? item.alias;
 
 function labelOf(item: LauncherItem): string {
   if (item.source === 'clip') return CLIP_LABELS[item.clip ?? 'text'];
@@ -322,11 +334,12 @@ export function ResultList({
                       {item.subtitle}
                     </span>
                   )}
-                  {aliases?.[item.id] && aliases[item.id] !== item.title && (
-                    <span className="shrink-0 rounded-[5px] border border-launcher-line px-1.5 text-[11px] text-launcher-soft">
-                      {aliases[item.id]}
-                    </span>
-                  )}
+                  {aliasOf(item, aliases) &&
+                    aliasOf(item, aliases) !== item.title && (
+                      <span className="shrink-0 rounded-[5px] border border-launcher-line px-1.5 text-[11px] text-launcher-soft">
+                        {aliasOf(item, aliases)}
+                      </span>
+                    )}
                   <span className="ml-auto shrink-0 pl-3 text-launcher-soft">
                     {labelOf(item)}
                   </span>

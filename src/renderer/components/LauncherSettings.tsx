@@ -359,7 +359,7 @@ export function LauncherSettings() {
             }
             note={`${state.databaseProblem.message} ${
               state.databaseProblem.resets === 'all'
-                ? 'Resetting deletes everything kept in it, clipboard history among it, and starts afresh.'
+                ? 'Resetting deletes everything kept in it, your snippets and clipboard history, and starts afresh.'
                 : 'Resetting deletes clipboard history and starts it afresh.'
             }`}
           >

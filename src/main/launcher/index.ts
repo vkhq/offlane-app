@@ -29,6 +29,7 @@ import {
   MAX_EXCLUDED,
   THUMBNAIL_PX,
 } from '../../shared/launcher/clipboard';
+import { snippetIdOf } from '../../shared/launcher/snippets';
 import { hostOf } from '../../shared/launcher/urls';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import {
@@ -76,6 +77,7 @@ import { ClipHistory } from './features/clipboard/history';
 import { ClipboardView } from './features/clipboard/view';
 import { ClipboardWatcher } from './features/clipboard/watcher';
 import { Quicklinks } from './features/quicklinks';
+import { Snippets } from './features/snippets';
 import { recordQuickRun } from './features/quickHistory';
 import { QuickRuns } from './features/quickrun';
 import { SystemCommands } from './features/system';
@@ -275,6 +277,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       views.clear();
       system.clear();
       clipboardView.clear();
+      snippets.clear();
       quickRuns.closed();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
@@ -295,7 +298,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     aliasTaken: (alias) =>
       Object.values(store.bindings()).some((binding) =>
         sameAlias(binding.alias, alias),
-      ),
+      ) || snippetOwner(alias),
     home: app.getPath('home'),
     saveFolder: deps.getSaveFolder,
     locale: () => app.getSystemLocale(),
@@ -312,24 +315,33 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         icon: () => info.icon.resize({ width: 36, height: 36 }).toDataURL(),
       };
     },
-    chooseFile: async () => {
-      if (!panel || panel.window.isDestroyed()) return null;
-      current.hold(true);
-      try {
-        const { filePaths } = await dialog.showOpenDialog(panel.window, {
-          properties: ['openFile', 'openDirectory'],
-        });
-        return filePaths[0] ?? null;
-      } finally {
-        current.hold(false);
-      }
-    },
+    chooseFile: () =>
+      chooseInPanel({ properties: ['openFile', 'openDirectory'] }),
     hasHandler: (url) =>
       app.getApplicationInfoForProtocol(url).then(
         () => true,
         () => false,
       ),
   });
+  /** Has the person choose something in a dialog over the panel, which is
+   *  held while it is open. */
+  const chooseInPanel = async (
+    options: Electron.OpenDialogOptions,
+  ): Promise<string | null> => {
+    if (!panel || panel.window.isDestroyed()) return null;
+    current.hold(true);
+    try {
+      const { filePaths } = await dialog.showOpenDialog(panel.window, options);
+      return filePaths[0] ?? null;
+    } finally {
+      current.hold(false);
+    }
+  };
+  /** The snippet with this keyword, as what has an alias is said. */
+  const snippetOwner = (alias: string) => {
+    const name = snippets.keywordOwner(alias);
+    return name === null ? null : `The snippet “${name}”`;
+  };
   // The commands for the Mac itself.
   const system = new SystemCommands({
     hidePanel: () => current.hide(),
@@ -441,6 +453,38 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     clipboardFeature.sync(
       !hidden && panel !== null && store.getSettings().clipboardHistory.enabled,
     );
+  // Text the person saved, to insert.
+  const snippets: Snippets = new Snippets({
+    database,
+    views,
+    learnt: () => store.learnt(),
+    recordUse: (itemId) => store.recordUse(itemId, '', 1),
+    forget: (itemId) => store.forget(itemId),
+    aliasOwner: (alias) => {
+      const owner = Object.entries(bindings.aliases()).find(([, other]) =>
+        sameAlias(other, alias),
+      );
+      if (!owner) return null;
+      const name = bindings.nameOf(owner[0]);
+      return name ? `“${name}”` : 'Something else';
+    },
+    locale: () => app.getSystemLocale(),
+    use: {
+      pasteReady: () => selection.ready(),
+      paste: (content, back) => selection.paste(content, { cursorBack: back }),
+      selectedText: async () => (await selection.selectedText())?.text ?? null,
+      readClipboard: () => clipboard.readText(),
+      writeText: (text) => clipboard.writeText(text),
+      hidePanel: () => current.hide(),
+      tell: (title, body) => notify(title, body),
+      chooseImport: () =>
+        chooseInPanel({
+          buttonLabel: 'Import',
+          filters: [{ name: 'JSON', extensions: ['json'] }],
+          properties: ['openFile'],
+        }),
+    },
+  });
   const timers: Timers = new Timers({
     scheduler,
     views,
@@ -481,6 +525,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     }),
     on: () => panel !== null,
     nameOf: (itemId) => nameOfItem(itemId, { apps: appSearch, quicklinks }),
+    keywordOwner: snippetOwner,
   });
   // Quick conversions, shown under the panel's search field.
   const sendJobs = () => {
@@ -531,6 +576,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     timers,
     quickRuns,
     clipboard: clipboardView,
+    snippets,
   };
 
   /** Says something when the panel isn't there to; clicked, shows `file`. If
@@ -691,6 +737,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     apps = startApps();
     syncTray();
     void syncClipboard();
+    snippets
+      .start()
+      .catch((error) =>
+        console.error('[launcher] Snippets couldn’t be read:', error),
+      );
   };
 
   const turnOff = () => {
@@ -705,6 +756,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     views.clear();
     system.clear();
     clipboardView.clear();
+    snippets.stop();
     // Gone for good (not just hidden): its page and memory are freed.
     panel?.window.destroy();
     panel = null;
@@ -875,6 +927,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     await clipboardFeature.sync(false);
     try {
       await database.erase();
+      // What the launcher learnt of snippets that are gone.
+      store.forgetWhere((itemId) => snippetIdOf(itemId) !== null);
       await removeOldImageFiles(clipboardImages, Date.now(), true);
     } finally {
       await syncClipboard();

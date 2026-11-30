@@ -48,8 +48,9 @@ export interface QuicklinkDeps {
   views: Views;
   /** The installed apps, to open with. */
   apps: () => readonly AppEntry[];
-  /** Whether something that isn't a quicklink has an alias. */
-  aliasTaken?: (alias: string) => boolean;
+  /** Whether something that isn't a quicklink has an alias, or what has it
+   *  (a snippet, by its keyword). */
+  aliasTaken?: (alias: string) => boolean | string | null;
   home: string;
   saveFolder: () => string;
   locale: () => string;

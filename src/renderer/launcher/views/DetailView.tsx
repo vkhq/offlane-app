@@ -69,6 +69,12 @@ export function DetailView({ view, onBack }: DetailViewProps) {
           <Markdown components={components} disallowedElements={['img']}>
             {view.markdown}
           </Markdown>
+          {/* As it is: React shows it as text, so nothing in it is markup. */}
+          {view.text !== undefined && (
+            <pre className="my-2 overflow-x-auto rounded-lg bg-launcher-active p-3 font-mono text-[12px] leading-snug break-words whitespace-pre-wrap">
+              <code>{view.text}</code>
+            </pre>
+          )}
         </div>
         {view.metadata && view.metadata.length > 0 && (
           <dl className="w-52 shrink-0 overflow-y-auto border-l border-launcher-line px-4 pb-4 text-[12px]">

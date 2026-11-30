@@ -1,7 +1,9 @@
 // The launcher's own database, userData/launcher/launcher.db, for what it
-// keeps that is private: what was copied (clipboard history). Content is
-// encrypted before it is written, and only metadata (times, kinds, sizes, pin
-// flags, the app's name) is plain, so the file says nothing of what was copied.
+// keeps that is private: what was copied (clipboard history) and the person's
+// snippets. Content is encrypted before it is written, and only metadata
+// (times, kinds, sizes, pin flags, the app's name, counts) is plain, so the
+// file says nothing of what was copied or saved. A snippet's name and keyword
+// are sealed too, as they say as much as its text.
 //
 // Two keys are made at random the first time: one encrypts content
 // (AES-256-GCM), the other gives each item a keyed hash (HMAC-SHA256) to find
@@ -56,7 +58,7 @@ export const DB_PATHS = [
 ] as const;
 
 /** Bumped with each change to the tables. */
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 /** How sealed data starts, so a later format can be told apart. */
 const FORMAT = 1;
@@ -83,10 +85,10 @@ export type DbOpening =
   | { ok: false; problem: DbProblem; message: string };
 
 const MESSAGES: Record<DbProblem, string> = {
-  keys: 'Clipboard history is encrypted with a key in your Keychain, and that key couldn’t be read. It may have been deleted or reset.',
-  file: 'The clipboard history database couldn’t be read. It may be damaged.',
+  keys: 'Clipboard history and snippets are encrypted with a key in your Keychain, and that key couldn’t be read. It may have been deleted or reset.',
+  file: 'The database of clipboard history and snippets couldn’t be read. It may be damaged.',
   newer:
-    'Clipboard history was saved by a newer version of Offlane, and this one can’t read it.',
+    'Clipboard history and snippets were saved by a newer version of Offlane, and this one can’t read them.',
 };
 
 /**
@@ -120,7 +122,7 @@ export async function openLauncherDb(
       return failed('newer');
     }
     if (version === 0) createTables(sql);
-    else if (version < 2) addSourceApp(sql);
+    else if (version < SCHEMA) migrate(sql, version);
   } catch (error) {
     console.error('[launcher] The database couldn’t be opened:', error);
     sql?.close();
@@ -185,19 +187,41 @@ function createTables(sql: DatabaseSync): void {
         source_app TEXT
       );
       CREATE INDEX clip_by_use ON clip (pinned, last_used DESC);
+      ${SNIPPET_TABLE}
       INSERT INTO meta (key, value) VALUES ('schema', '${SCHEMA}');
     `),
   );
 }
 
-/** Version 2: the app each was copied in, by name. */
-function addSourceApp(sql: DatabaseSync): void {
-  inTransaction(sql, () =>
-    sql.exec(`
-      ALTER TABLE clip ADD COLUMN source_app TEXT;
-      UPDATE meta SET value = '2' WHERE key = 'schema';
-    `),
-  );
+/**
+ * Saved text to insert. Its name, keyword and text are sealed; a keyword is
+ * kept unique by its keyed hash (keyword_mac), of the form it is matched by,
+ * so that uniqueness can be checked without it being plain. Its id is random.
+ */
+const SNIPPET_TABLE = `
+  CREATE TABLE snippet (
+    id TEXT PRIMARY KEY,
+    name BLOB NOT NULL,
+    keyword BLOB,
+    keyword_mac TEXT UNIQUE,
+    body BLOB NOT NULL,
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0
+  );`;
+
+/** Brings a database of an older version up to this one, keeping all it
+ *  holds, in one transaction: all of it is done, or none. */
+function migrate(sql: DatabaseSync, version: number): void {
+  inTransaction(sql, () => {
+    // Version 2: the app each was copied in, by name.
+    if (version < 2) sql.exec('ALTER TABLE clip ADD COLUMN source_app TEXT;');
+    // Version 3: snippets.
+    if (version < 3) sql.exec(SNIPPET_TABLE);
+    sql
+      .prepare("UPDATE meta SET value = ? WHERE key = 'schema'")
+      .run(String(SCHEMA));
+  });
 }
 
 interface Keys {
@@ -235,7 +259,12 @@ async function unwrapKeys(
       return null;
     }
   }
-  if (sql.prepare('SELECT 1 FROM clip LIMIT 1').get()) return null;
+  if (
+    sql.prepare('SELECT 1 FROM clip LIMIT 1').get() ||
+    sql.prepare('SELECT 1 FROM snippet LIMIT 1').get()
+  ) {
+    return null;
+  }
   const keys = { data: randomBytes(KEY_BYTES), mac: randomBytes(KEY_BYTES) };
   try {
     const wrapped = await sealer.encrypt(

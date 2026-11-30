@@ -16,6 +16,18 @@ const PLACEHOLDERS = [
   { value: '{uuid}', label: 'Unique ID' },
 ];
 
+/** And what can be put in a snippet's text. */
+const TEXT_PLACEHOLDERS = [
+  { value: '{clipboard}', label: 'Copied Text' },
+  { value: '{selection}', label: 'Selected Text' },
+  { value: '{cursor}', label: 'Cursor Position' },
+  { value: '{argument name=""}', label: 'Argument' },
+  { value: '{date}', label: 'Date' },
+  { value: '{time}', label: 'Time' },
+  { value: '{datetime}', label: 'Date and Time' },
+  { value: '{uuid}', label: 'Unique ID' },
+];
+
 type TextFieldProps = {
   id: string;
   field: Extract<FormField, { kind: 'text' }>;
@@ -29,7 +41,8 @@ type TextFieldProps = {
   onChange: (value: string) => void;
 };
 
-/** A line of text; or, for a link, a tall box with what can be put in it. */
+/** A line of text; or, for a link or a snippet's text, a tall box with what
+ *  can be put in it. */
 export function TextField({
   id,
   field,
@@ -59,7 +72,7 @@ export function TextField({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [openPlaceholders]);
 
-  if (!field.link) {
+  if (!field.link && !field.multiline) {
     return (
       <div className={`${boxClass(invalid)} h-8.5`}>
         <input
@@ -102,10 +115,26 @@ export function TextField({
         autoComplete="off"
         aria-invalid={invalid}
         aria-describedby={described}
-        // A link is one line, however long it looks.
+        maxLength={field.maxLength}
+        // A link is one line, however long it looks; a text keeps its lines.
         onChange={(event) =>
-          onChange(event.target.value.replace(/\s*[\r\n]+\s*/g, ''))
+          onChange(
+            field.multiline
+              ? event.target.value
+              : event.target.value.replace(/\s*[\r\n]+\s*/g, ''),
+          )
         }
+        onKeyDown={(event) => {
+          // ↵ is a new line here, not the form sent: ⌘↵ sends it.
+          if (
+            field.multiline &&
+            event.key === 'Enter' &&
+            !event.metaKey &&
+            !event.nativeEvent.isComposing
+          ) {
+            event.stopPropagation();
+          }
+        }}
         className={`${inputClass} h-17 w-full resize-none px-3 pt-2 leading-snug select-text`}
       />
       <div className="absolute right-1.5 bottom-1.5 flex gap-1.5">
@@ -114,24 +143,26 @@ export function TextField({
             <InsertText size={16} />
           </BoxButton>
         </div>
-        <BoxButton
-          label="Choose File or Folder"
-          onClick={() => {
-            void onChooseFile().then((link) => {
-              if (link) onChange(link);
-              ref.current?.focus();
-            });
-          }}
-        >
-          <Folder size={16} />
-        </BoxButton>
+        {field.link && (
+          <BoxButton
+            label="Choose File or Folder"
+            onClick={() => {
+              void onChooseFile().then((link) => {
+                if (link) onChange(link);
+                ref.current?.focus();
+              });
+            }}
+          >
+            <Folder size={16} />
+          </BoxButton>
+        )}
       </div>
       {menu && insertRef.current && (
         <Menu
           id={`${id}-placeholders`}
           label="Placeholders"
           anchor={insertRef.current}
-          options={PLACEHOLDERS}
+          options={field.multiline ? TEXT_PLACEHOLDERS : PLACEHOLDERS}
           onPick={insert}
           onClose={(back) => {
             setMenu(false);

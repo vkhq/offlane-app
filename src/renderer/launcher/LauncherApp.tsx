@@ -195,7 +195,9 @@ export function LauncherApp() {
     }
     // What goes by just what is typed comes before even a copied link.
     const exact =
-      searching && list[0] && isAlias(query, learnt.aliases[list[0].id])
+      searching &&
+      list[0] &&
+      isAlias(query, learnt.aliases[list[0].id] ?? list[0].alias)
         ? [list[0]]
         : [];
     const named = alias ? [quicklinkItem(alias.link, alias.text)] : exact;
@@ -773,7 +775,12 @@ export function LauncherApp() {
 }
 
 /** Actions asked for twice from the ⌘K panel, which stays open for that. */
-const ASKS_TWICE: readonly ActionId[] = ['trash', 'delete', 'delete-all-clips'];
+const ASKS_TWICE: readonly ActionId[] = [
+  'trash',
+  'delete',
+  'delete-all-clips',
+  'delete-snippet',
+];
 
 /** The actions an item offers, of all there are, in its own order. */
 const offered = (

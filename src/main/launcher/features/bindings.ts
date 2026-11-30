@@ -75,6 +75,8 @@ export interface BindingsDeps {
   on: () => boolean;
   /** An item's name, if it is still there. */
   nameOf: (itemId: string) => string | null;
+  /** What has this as a snippet's keyword, which shares aliases' names. */
+  keywordOwner?: (alias: string) => string | null;
 }
 
 export class ItemBindings {
@@ -153,11 +155,14 @@ export class ItemBindings {
     this.need(itemId);
     const { store } = this.deps;
     if (alias) {
+      const keyword = this.deps.keywordOwner?.(alias);
       const wrong =
         aliasProblem(alias) ??
         (this.aliasTaken(alias, itemId)
           ? 'Something else has that alias'
-          : null);
+          : keyword
+            ? `${keyword} has that as its keyword`
+            : null);
       if (wrong) return { kind: 'errors', errors: { alias: wrong } };
     }
     const id = quicklinkIdOf(itemId);
