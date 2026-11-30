@@ -1,12 +1,16 @@
+import path from 'node:path';
+
 import { BrowserWindow, screen } from 'electron';
 
 import {
-  clampPanelHeight,
-  PANEL_MIN_HEIGHT,
+  PANEL_HEIGHT,
   PANEL_WIDTH,
+  panelHeight,
 } from '../../shared/launcher/size';
+import { PREVIEW_TICK_MS, PreviewWatch } from '../../shared/launcher/preview';
 import { LAUNCHER_IPC } from '../../shared/launcher/types';
 import { setDarkAppearance } from './appearance';
+import { quickLookState } from './quickLook';
 
 declare const LAUNCHER_WINDOW_WEBPACK_ENTRY: string;
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -37,12 +41,13 @@ export interface PanelControl {
   hide(): Promise<void>;
   toggle(): void;
   isVisible(): boolean;
+  /** Shows a file in Quick Look over the panel, or closes the preview that
+   *  is up. */
+  preview(file: string): void;
   /** The page has cleared itself after `will-hide`: hide now. */
   ready(): void;
   /** The page has drawn its first frame since `shown`: reveal it. */
   painted(): void;
-  /** Sets the panel's height, clamped; its top edge stays where it is. */
-  resize(height: unknown): void;
 }
 
 const isBuilt = () => LAUNCHER_WINDOW_WEBPACK_ENTRY.startsWith('file:');
@@ -71,7 +76,11 @@ export const launcherOrigin = () =>
  * the front, and stays on the current Space, full-screen ones included, with
  * plain show().
  */
-export function createPanel(isQuitting: () => boolean): PanelControl {
+export function createPanel(
+  isQuitting: () => boolean,
+  /** Called as it shows, once the page has been told. */
+  onShown: () => void = () => {},
+): PanelControl {
   const window = new BrowserWindow({
     type: 'panel',
     show: false,
@@ -94,7 +103,7 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
     visualEffectState: 'active',
     backgroundColor: '#00000000',
     width: PANEL_WIDTH,
-    height: PANEL_MIN_HEIGHT,
+    height: PANEL_HEIGHT,
     webPreferences: {
       preload: LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY,
       sandbox: true,
@@ -136,10 +145,71 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
     for (const resolve of waiting.splice(0)) resolve();
   };
 
+  /** The preview being watched, while one is up. */
+  let previewing: ReturnType<typeof setInterval> | null = null;
+  /** Whether it has been told to close, which it takes a moment to do. */
+  let closing = false;
+  const endPreview = () => {
+    if (previewing) clearInterval(previewing);
+    previewing = null;
+    closing = false;
+  };
+  const closePreview = () => {
+    closing = true;
+    window.closeFilePreview();
+  };
+
+  // While a preview is up, keys still come to the panel's page. Those that
+  // close a preview anywhere else close this one, and don't reach the page.
+  window.webContents.on('before-input-event', (event, input) => {
+    if (!previewing || input.type !== 'keyDown') return;
+    const closes =
+      input.key === 'Escape' ||
+      input.key === ' ' ||
+      (input.meta && input.key.toLowerCase() === 'y');
+    if (!closes) return;
+    event.preventDefault();
+    if (!closing && !input.isAutoRepeat) closePreview();
+  });
+
+  /**
+   * Quick Look takes the keyboard from the panel, with no event for it, nor
+   * for being closed. So the preview is watched: the keyboard is taken back
+   * as it opens; closed, the panel has the keyboard again by itself; and
+   * when another app takes it, the panel hides as it would on blur.
+   */
+  const preview = (file: string) => {
+    if (previewing) {
+      if (!closing) closePreview();
+      return;
+    }
+    // Unwatched, it could leave the panel stuck on screen.
+    if (!isVisible() || hiding) return;
+    if (!quickLookState()) throw new Error('Quick Look is unavailable');
+    const watch = new PreviewWatch();
+    previewing = setInterval(() => {
+      const now = quickLookState();
+      if (!now || !isVisible()) return endPreview();
+      const step = watch.tick({
+        open: now.open,
+        keyboard: closing || now.keyboard || window.isFocused(),
+      });
+      if (step === 'focus') window.focus();
+      else if (step === 'closed') endPreview();
+      else if (step === 'hide') void hide();
+    }, PREVIEW_TICK_MS);
+    window.previewFile(file, path.basename(file));
+  };
+
   const finishHide = () => {
     if (hiding) clearTimeout(hiding);
     hiding = null;
-    if (!window.isDestroyed()) window.hide();
+    if (!window.isDestroyed()) {
+      window.hide();
+      // After the panel: closing it first would hand the panel the keyboard.
+      if (previewing) window.closeFilePreview();
+    }
+    endPreview();
     settle();
   };
 
@@ -176,7 +246,7 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
       x: Math.round(workArea.x + (workArea.width - PANEL_WIDTH) / 2),
       y: workArea.y + Math.round(workArea.height * 0.22),
       width: PANEL_WIDTH,
-      height: window.getBounds().height,
+      height: panelHeight(workArea.height),
     });
     if (!stillShown) {
       window.setOpacity(0);
@@ -186,6 +256,7 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
     window.webContents.send(LAUNCHER_IPC.shown);
     window.show();
     window.focus();
+    onShown();
   };
 
   /**
@@ -218,6 +289,8 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
   // while its DevTools has the focus.
   window.on('blur', () => {
     if (!isVisible() || hiding) return;
+    // Perhaps only its preview taking the keyboard: the watch decides.
+    if (previewing) return;
     if (window.webContents.isDevToolsFocused()) return;
     blurHiddenAt = Date.now();
     void hide();
@@ -230,6 +303,7 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
   screen.on('display-removed', hideOnDisplayChange);
   screen.on('display-metrics-changed', hideOnDisplayChange);
   window.on('closed', () => {
+    endPreview();
     screen.off('display-added', hideOnDisplayChange);
     screen.off('display-removed', hideOnDisplayChange);
     screen.off('display-metrics-changed', hideOnDisplayChange);
@@ -245,18 +319,12 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
       else show();
     },
     isVisible,
+    preview,
     painted: () => {
       if (revealing) reveal();
     },
     ready: () => {
       if (hiding) finishHide();
-    },
-    resize: (requested) => {
-      const bounds = window.getBounds();
-      const { workArea } = screen.getDisplayMatching(bounds);
-      const height = clampPanelHeight(requested, workArea.height);
-      if (height === null || height === bounds.height) return;
-      window.setBounds({ ...bounds, height });
     },
   };
 }

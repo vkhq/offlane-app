@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { FrecencyTable } from '../../shared/launcher/frecency';
+import { normalize } from '../../shared/launcher/normalize';
+import { parseScope, type Scope } from '../../shared/launcher/query';
 import { byScore, rankScored, suggestScored } from '../../shared/launcher/rank';
 import type { LauncherItem, ScoredItem } from '../../shared/launcher/types';
 
@@ -10,62 +12,121 @@ export interface Learnt {
   affinity: Record<string, FrecencyTable>;
 }
 
-/** How many rows the panel shows. */
-const ROWS = 8;
+/** The most results listed; the list scrolls. */
+const MAX_RESULTS = 60;
+
+/** How many suggestions there are before anything is typed. */
+const SUGGESTIONS = 5;
+
+/** The Files section: what main has found so far. */
+export interface FileResults {
+  items: LauncherItem[];
+  /** Whether more may come. */
+  done: boolean;
+  /** Why there are none, if there is something to say. */
+  note?: string;
+}
+
+const noFiles: FileResults = { items: [], done: true };
 
 /**
  * What main finds for `query`: the apps that match, or with nothing typed
- * the apps used most (in the launcher, and on this Mac). Asked on every change of query, and again whenever
- * `learnt` changes (on each show, and after Reset Ranking). An answer to an
+ * the apps used most (in the launcher, and on this Mac); and the files that
+ * match, which follow as they are found. Or only one of these, for a query
+ * with a scope (parseScope). Asked on every change of query, and again
+ * whenever `learnt` changes (on each show, and after Reset Ranking). An answer to an
  * older request is dropped; until the new one comes, the last answer for
  * the same mode (typed or not) stands, so app rows don't blink out on each
- * keystroke.
+ * keystroke. Files found for the last query stay while they match the new
+ * one by name, for the same reason.
  */
-export function useMainResults(query: string, learnt: Learnt): ScoredItem[] {
+export function useMainResults(
+  query: string,
+  learnt: Learnt,
+): { apps: ScoredItem[]; files: FileResults; outputs: LauncherItem[] } {
   const [suggested, setSuggested] = useState<ScoredItem[]>([]);
   const [found, setFound] = useState<ScoredItem[]>([]);
+  const [outputs, setOutputs] = useState<LauncherItem[]>([]);
+  const [files, setFiles] = useState<FileResults & { query: string }>({
+    ...noFiles,
+    query: '',
+  });
   const latest = useRef(0);
   const typed = query.trim() !== '';
 
+  /** The query the latest request was for, for files that answer it. */
+  const asked = useRef('');
+
+  useEffect(
+    () =>
+      window.launcher.onResults((chunk) => {
+        if (chunk.requestId !== latest.current) return;
+        setFiles({
+          items: chunk.items.map(({ item }) => item),
+          done: chunk.done,
+          note: chunk.note,
+          query: asked.current,
+        });
+      }),
+    [],
+  );
+
   useEffect(() => {
     const requestId = ++latest.current;
+    asked.current = query;
     window.launcher
       .search({ requestId, query })
       .then((response) => {
         if (response.requestId !== latest.current) return;
         (typed ? setFound : setSuggested)(response.items);
+        setOutputs(response.outputs ?? []);
         // A new search starts with none: not the last one's.
         if (!typed) setFound([]);
       })
       .catch((error) => console.error('[launcher] search failed:', error));
   }, [query, typed, learnt]);
 
-  return typed ? found : suggested;
+  const shownFiles = useMemo((): FileResults => {
+    const { scope, text } = parseScope(query);
+    if (!typed || (scope && scope !== 'files')) return noFiles;
+    if (files.query === query) return files;
+    const needle = normalize(text);
+    return {
+      items: files.items.filter(({ title }) =>
+        normalize(title).includes(needle),
+      ),
+      done: false,
+    };
+  }, [files, query, typed]);
+
+  return { apps: typed ? found : suggested, files: shownFiles, outputs };
 }
 
-/** The items that match `query`, best first (see shared/launcher/rank.ts):
+/** The items that match `text`, best first (see shared/launcher/rank.ts):
  *  the page's tools and commands and main's apps, ranked by the same rule
  *  and merged by score, lifted by what was used often and lately, and what
- *  this query led to before. */
+ *  this query led to before. With a scope, only main's apps, or none. */
 export function useSearch(
-  query: string,
+  { scope, text }: { scope: Scope | null; text: string },
   items: readonly LauncherItem[],
   learnt: Learnt,
   fromMain: ScoredItem[],
 ): LauncherItem[] {
   return useMemo(() => {
-    const local = rankScored(query, items, { ...learnt, now: Date.now() });
-    return [...local, ...fromMain]
+    const local = scope
+      ? []
+      : rankScored(text, items, { ...learnt, now: Date.now() }, MAX_RESULTS);
+    return [...local, ...(scope && scope !== 'apps' ? [] : fromMain)]
       .sort(byScore)
-      .slice(0, ROWS)
+      .slice(0, MAX_RESULTS)
       .map(({ item }) => item);
-  }, [query, items, learnt, fromMain]);
+  }, [scope, text, items, learnt, fromMain]);
 }
 
 /**
  * What to show before anything is typed: the items used most (frecency),
  * main's apps among them, first; then `defaults` not already among them, up
- * to 8. Main fills the list with apps from the start, so with nothing used
+ * to 5. Main fills the list with apps from the start, so with nothing used
  * yet it is all apps, and a tool or command takes its place above them once
  * it is used; the defaults show only where there are no apps.
  */
@@ -76,12 +137,17 @@ export function useSuggestions(
   fromMain: ScoredItem[],
 ): LauncherItem[] {
   return useMemo(() => {
-    const local = suggestScored(items, learnt.frecency, Date.now(), ROWS);
+    const local = suggestScored(
+      items,
+      learnt.frecency,
+      Date.now(),
+      SUGGESTIONS,
+    );
     const used = [...local, ...fromMain]
       .sort((a, b) => b.score - a.score || byScore(a, b))
       .map(({ item }) => item);
     const shown = new Set(used.map((item) => item.id));
     const fill = defaults.filter((item) => !shown.has(item.id));
-    return [...used, ...fill].slice(0, ROWS);
+    return [...used, ...fill].slice(0, SUGGESTIONS);
   }, [items, learnt, defaults, fromMain]);
 }

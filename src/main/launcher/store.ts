@@ -25,6 +25,9 @@ export interface LauncherData {
   frecency: FrecencyTable;
   /** Query prefix (1–4 characters) → item id → [score, time]. */
   affinity: Record<string, FrecencyTable>;
+  /** File kind → tool id → [score, time]: what files of a kind are opened
+   *  in. Never which files. */
+  kindAffinity: Record<string, FrecencyTable>;
   /** The launcher's settings, as changed from their defaults. */
   settings: Partial<LauncherSettings>;
 }
@@ -33,6 +36,7 @@ const empty = (): LauncherData => ({
   v: 1,
   frecency: {},
   affinity: {},
+  kindAffinity: {},
   settings: {},
 });
 
@@ -73,6 +77,23 @@ export class LauncherStore {
     this.file.write(this.data);
   }
 
+  /** Notes that a file of this kind was opened in a tool. */
+  recordKind(kind: string, toolId: string): void {
+    const now = this.now();
+    const table = { ...this.data.kindAffinity[kind] };
+    table[toolId] = bump(table[toolId], now);
+    this.data = {
+      ...this.data,
+      kindAffinity: { ...this.data.kindAffinity, [kind]: prune(table, now) },
+    };
+    this.file.write(this.data);
+  }
+
+  /** What files of this kind are opened in. Read only. */
+  kindUse(kind: string): FrecencyTable {
+    return this.data.kindAffinity[kind] ?? {};
+  }
+
   /** A copy of what is remembered now, for ranking. */
   snapshot(): LauncherData {
     return structuredClone(this.data);
@@ -102,10 +123,15 @@ export class LauncherStore {
     this.file.write(this.data);
   }
 
-  /** The settings, with defaults for any never changed: on, ⌥Space. */
+  /** The settings, with defaults for any never changed: on, ⌥Space,
+   *  and Finder not asked. */
   getSettings(): LauncherSettings {
-    const { enabled = true, hotkey = DEFAULT_HOTKEY } = this.data.settings;
-    return { enabled, hotkey };
+    const {
+      enabled = true,
+      hotkey = DEFAULT_HOTKEY,
+      useFinderSelection = false,
+    } = this.data.settings;
+    return { enabled, hotkey, useFinderSelection };
   }
 
   /** Changes settings; the caller has checked them. */
@@ -117,7 +143,12 @@ export class LauncherStore {
   /** Forgets what use taught it (Settings › Launcher › Reset), keeping
    *  the settings. */
   clearLearning(): void {
-    this.data = { ...this.data, frecency: {}, affinity: {} };
+    this.data = {
+      ...this.data,
+      frecency: {},
+      affinity: {},
+      kindAffinity: {},
+    };
     this.file.write(this.data);
   }
 
@@ -125,6 +156,7 @@ export class LauncherStore {
   reset(): void {
     this.data = empty();
     this.file.write(this.data);
+    this.file.flush();
   }
 }
 
@@ -159,9 +191,20 @@ function clean(read: unknown): LauncherData {
   const data = empty();
   data.frecency = cleanTable(read.frecency);
   if (isObject(read.settings)) {
-    const { enabled, hotkey } = read.settings;
+    const { enabled, hotkey, useFinderSelection } = read.settings;
+    if (typeof useFinderSelection === 'boolean') {
+      data.settings.useFinderSelection = useFinderSelection;
+    }
     if (typeof enabled === 'boolean') data.settings.enabled = enabled;
     if (isValidAccelerator(hotkey)) data.settings.hotkey = hotkey;
+  }
+  if (isObject(read.kindAffinity)) {
+    for (const [kind, table] of Object.entries(read.kindAffinity)) {
+      const cleaned = cleanTable(table);
+      if (kind.length <= 8 && Object.keys(cleaned).length > 0) {
+        data.kindAffinity[kind] = cleaned;
+      }
+    }
   }
   if (isObject(read.affinity)) {
     for (const [key, table] of Object.entries(read.affinity)) {

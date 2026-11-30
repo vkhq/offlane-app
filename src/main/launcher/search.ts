@@ -10,14 +10,15 @@ import { rankScored, suggestScored } from '../../shared/launcher/rank';
 import type {
   LauncherItem,
   ScoredItem,
+  SearchRequest,
   SearchResponse,
 } from '../../shared/launcher/types';
 import type { AppEntry } from './providers/apps';
 import { iconKey } from './providers/icons';
 import { type AppUses, baselineScores } from './providers/usage';
 
-/** At most this many apps in one answer: tools and commands keep room. */
-export const MAX_APPS = 6;
+/** At most this many apps in one answer; the list scrolls. */
+export const MAX_APPS = 30;
 /** Before anything is typed: at most this many apps, as suggestions:
  *  enough to fill the list before any tool has been used. */
 const MAX_SUGGESTED_APPS = 8;
@@ -122,7 +123,7 @@ export class AppSearch {
 
 /** A search request, checked: a whole-number id and a query of sane
  *  length. Anything else is refused. */
-function checkSearch(request: unknown): { requestId: number; query: string } {
+export function checkSearch(request: unknown): SearchRequest {
   if (!request || typeof request !== 'object') throw new Error('Not a search');
   const { requestId, query } = request as Record<string, unknown>;
   if (!Number.isSafeInteger(requestId)) throw new Error('Not a search');

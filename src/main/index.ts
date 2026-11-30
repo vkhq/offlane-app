@@ -21,6 +21,7 @@ import { homedir, tmpdir, userInfo } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 import { brand, displayName } from '../shared/brand';
+import { setAppMenu } from './appMenu';
 import { contentSecurityPolicy } from '../shared/csp';
 
 import { IPC } from '../shared/ipc';
@@ -278,6 +279,32 @@ ipcMain.on('canvas-shown', (_event, shown: unknown) => {
   canvasShown = shown === true;
 });
 
+/**
+ * The Dock icon is the window's: without one the app has none, and only the
+ * launcher runs. It stays when the launcher couldn't be opened (turned off,
+ * or its hotkey taken), as there would be no way back to the app.
+ */
+const updateDock = (): void => {
+  if (process.platform !== 'darwin' || hidden || quitting) return;
+  if (!mainWindow && launcher?.reachable()) {
+    app.dock?.hide();
+  } else if (!app.dock?.isVisible()) {
+    void app.dock?.show().then(() => {
+      // macOS goes back to the app's own icon.
+      if (devIcon) app.dock?.setIcon(devIcon);
+    });
+  }
+};
+
+/** Cmd+Q, and Cmd+W with nothing left to close: the window goes, and the
+ *  launcher and any work under way carry on. Without the launcher, quits. */
+const closeToLauncher = (): void => {
+  // Pressed in the launcher, it only puts that away.
+  if (launcher?.dismiss()) return;
+  if (launcher?.reachable()) mainWindow?.close();
+  else app.quit();
+};
+
 const createWindow = (): void => {
   // In development (`npm start`) the window opens maximized, filling the
   // screen the pointer is on: created at that size, so it doesn't open small
@@ -323,6 +350,7 @@ const createWindow = (): void => {
     ...(hidden && { show: false, paintWhenInitiallyHidden: true }),
   });
   const window = mainWindow;
+  updateDock();
   if (fill) window.maximize();
 
   // Cmd+W (Ctrl+W elsewhere) belongs to the page, which closes a tab or, with
@@ -371,6 +399,7 @@ const createWindow = (): void => {
   });
   window.on('closed', () => {
     if (mainWindow === window) mainWindow = null;
+    updateDock();
   });
 
   window.loadURL(pageUrl);
@@ -480,6 +509,9 @@ const inventory = new StorageInventory({
     'download-list': () => manager.clearFinished(),
     'tool-results': () => tools.clearFinished(),
     'unfinished-downloads': () => manager.discardUnfinished(),
+    ...(process.platform === 'darwin' && {
+      launcher: () => launcher?.reset(),
+    }),
     settings: () => {
       settings.reset();
       externalTools.reset();
@@ -549,7 +581,9 @@ app.whenReady().then(() => {
   protocol.handle('media', (request) => player.handle(request));
   void player.clearCache();
   allowMicrophoneOnly();
-  createWindow();
+  // Started in the background: only the launcher, unless it can't be had.
+  const background = process.argv.includes('--background');
+  if (!background) createWindow();
   // The launcher (./launcher): its floating panel, created hidden, and
   // the ⌥Space hotkey that shows it.
   launcher = startLauncher({
@@ -559,9 +593,19 @@ app.whenReady().then(() => {
     createMainWindow: createWindow,
     manager,
     getSaveFolder: () => settings.get().downloadDir,
+    savedFiles,
+    sessions,
     storeFile: path.join(userData, 'launcher.json'),
     appOrigin: pageOrigin,
   });
+  if (process.platform === 'darwin') {
+    setAppMenu(displayName, {
+      close: closeToLauncher,
+      quit: () => app.quit(),
+    });
+  }
+  if (background && !launcher?.reachable()) createWindow();
+  updateDock();
   manager.start();
   recordings.sweep();
   // Older sessions' History pictures, made again once at the larger size.
@@ -658,8 +702,8 @@ app.on('before-quit', (event) => {
     });
 });
 
-// Cmd+W with only the pinned Home tab left quits outright, on macOS too.
-ipcMain.on('quit', () => app.quit());
+// Cmd+W with only the pinned Home tab left.
+ipcMain.on('quit', closeToLauncher);
 
 /**
  * The name of the person signed in to this computer, for the sidebar: their

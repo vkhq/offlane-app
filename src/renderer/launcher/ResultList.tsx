@@ -1,8 +1,25 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 
+import type { FileKind } from '../../shared/fileKinds';
 import type { CommandId } from '../../shared/launcher/commands';
+import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
+import { FINDER_REFUSED_ID, finderToolOf } from '../../shared/launcher/finder';
 import type { LauncherItem } from '../../shared/launcher/types';
-import type { AppIcon } from '../components/icons';
+import { COPIED_LINK_ID } from '../../shared/launcher/urls';
+import {
+  type AppIcon,
+  CircleArrowDown,
+  File,
+  FileImage,
+  FilePdf,
+  Film,
+  Folder,
+  FolderOpen,
+  Globe,
+  Music,
+  Search,
+  SlidersHorizontal,
+} from '../components/icons';
 import { commandIcons } from './providers/commands';
 import { toolEntries } from './providers/tools';
 import { useIcons } from './useIcons';
@@ -26,8 +43,22 @@ const tileColor: Record<string, string> = {
   files: 'bg-violet-500',
 };
 
+/** A file's icon, by its kind. */
+export const fileIcons: Record<FileKind, AppIcon> = {
+  video: Film,
+  audio: Music,
+  image: FileImage,
+  pdf: FilePdf,
+  file: File,
+};
+
+/** A file's row, or an output's: its name counts more than its folder,
+ *  which gives way to it. */
+const isFile = (item: LauncherItem) =>
+  item.source === 'file' || item.source === 'output';
+
 /** A row's icon and the colour of the tile behind it: a tool's group
- *  colour, or grey for Offlane's own commands. */
+ *  colour, or grey for Offlane's own commands and for files. */
 function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
   if (item.source === 'command') {
     return {
@@ -35,7 +66,33 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
       tile: 'bg-neutral-500',
     };
   }
-  const entry = toolEntries.get(item.id);
+  if (item.id === COPIED_LINK_ID) {
+    return { Icon: CircleArrowDown, tile: tileColor.video };
+  }
+  if (item.id === FINDER_REFUSED_ID) {
+    return { Icon: Folder, tile: 'bg-neutral-500' };
+  }
+  if (item.source === 'setting') {
+    return { Icon: SlidersHorizontal, tile: 'bg-neutral-500' };
+  }
+  if (item.id === SEARCH_FILES_ID) {
+    return { Icon: FolderOpen, tile: 'bg-sky-500' };
+  }
+  if (item.source === 'fallback') {
+    return {
+      Icon: item.id === 'fallback:define' ? Search : Globe,
+      tile: 'bg-neutral-500',
+    };
+  }
+  if (isFile(item)) {
+    return {
+      Icon: item.folder ? Folder : fileIcons[item.kind ?? 'file'],
+      tile: 'bg-white/15',
+    };
+  }
+  // A tool, or one offered for the files selected in Finder.
+  const toolId = finderToolOf(item.id);
+  const entry = toolEntries.get(toolId ? `tool:${toolId}` : item.id);
   return {
     Icon: entry?.manifest.icon,
     tile: (entry && tileColor[entry.group]) ?? 'bg-white/20',
@@ -47,12 +104,29 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   tool: 'Tool',
   command: 'Command',
   app: 'Application',
+  file: 'File',
+  output: 'Output',
+  setting: 'System Setting',
+  fallback: 'Quicklink',
+  context: '',
 };
 
-type ResultListProps = {
-  /** The heading over the rows: "Suggestions", "Tools"… */
+function labelOf(item: LauncherItem): string {
+  if (item.folder) return 'Folder';
+  if (item.id === COPIED_LINK_ID) return 'Copied Link';
+  if (item.id === SEARCH_FILES_ID) return 'Command';
+  return finderToolOf(item.id) ? 'Tool' : kindLabel[item.source];
+}
+
+/** A group of rows under a heading; one with no rows isn't shown. */
+export interface ResultSection {
   heading: string;
   items: LauncherItem[];
+}
+
+type ResultListProps = {
+  sections: ResultSection[];
+  /** Which row, counted across all sections. */
   selected: number;
   onSelect: (index: number) => void;
   /** Runs a row's item: clicking it, as ↵ does. */
@@ -60,13 +134,12 @@ type ResultListProps = {
 };
 
 /**
- * The rows under the search field, under a heading: 38px rows with the
+ * The rows under the search field, in sections under headings: 38px rows with the
  * tool's icon on its group's coloured tile, its name and group, and what
  * kind of item it is at the right.
  */
 export function ResultList({
-  heading,
-  items,
+  sections,
   selected,
   onSelect,
   onRun,
@@ -75,84 +148,105 @@ export function ResultList({
   // list changes while typing) must not take the selection: only a pointer
   // that really moves does.
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const icons = useIcons(items);
+  const all = useMemo(
+    () => sections.flatMap((section) => section.items),
+    [sections],
+  );
+  const icons = useIcons(all);
 
-  if (items.length === 0) return null;
+  if (all.length === 0) return null;
+  let first = 0;
   return (
-    <div className="px-2 pb-1">
-      <p
-        id={`${RESULTS_ID}-heading`}
-        className="flex h-8 items-end px-2 pb-1.5 text-[11px] font-medium text-launcher-soft"
-      >
-        {heading}
-      </p>
-      <div
-        id={RESULTS_ID}
-        role="listbox"
-        aria-labelledby={`${RESULTS_ID}-heading`}
-      >
-        {items.map((item, index) => {
-          const active = index === selected;
-          const { Icon, tile } = lookOf(item);
-          const image = item.icon && icons.get(item.icon.key);
-          return (
-            <div
-              key={item.id}
-              id={resultId(index)}
-              role="option"
-              aria-selected={active}
-              // Keeps the arrow-key selection on screen.
-              ref={
-                active
-                  ? (row) => row?.scrollIntoView({ block: 'nearest' })
-                  : undefined
-              }
-              onMouseMove={(event) => {
-                const { clientX: x, clientY: y } = event;
-                const last = pointer.current;
-                pointer.current = { x, y };
-                if (last && last.x === x && last.y === y) return;
-                if (!active) onSelect(index);
-              }}
-              onClick={() => onRun(item)}
-              className={`flex h-9.5 items-center gap-3 rounded-[10px] px-2 text-[13px] font-medium ${
-                active ? 'bg-launcher-active' : ''
-              }`}
+    <div
+      id={RESULTS_ID}
+      role="listbox"
+      aria-label="Results"
+      className="px-2 pb-1"
+    >
+      {sections.map(({ heading, items }, place) => {
+        if (items.length === 0) return null;
+        const start = first;
+        first += items.length;
+        const headingId = `${RESULTS_ID}-heading-${place}`;
+        return (
+          <div key={heading} role="group" aria-labelledby={headingId}>
+            <p
+              id={headingId}
+              className="flex h-8 items-end px-2 pb-1.5 text-[11px] font-medium text-launcher-soft"
             >
-              {item.icon ? (
-                // An app's own icon, drawn as it is (it has its own shape);
-                // an empty square of the same size until it comes. Bigger
-                // than a tile, as app icons have a clear margin all round.
-                <span className="-m-0.5 size-6.5 shrink-0">
-                  {image && (
-                    <img
-                      src={image}
-                      alt=""
-                      draggable={false}
-                      className="size-full"
-                    />
-                  )}
-                </span>
-              ) : (
-                <span
-                  className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${tile}`}
+              {heading}
+            </p>
+            {items.map((item, offset) => {
+              const index = start + offset;
+              const active = index === selected;
+              const { Icon, tile } = lookOf(item);
+              const image = item.icon && icons.get(item.icon.key);
+              return (
+                <div
+                  key={item.id}
+                  id={resultId(index)}
+                  role="option"
+                  aria-selected={active}
+                  // Keeps the arrow-key selection on screen.
+                  ref={
+                    active
+                      ? (row) => row?.scrollIntoView({ block: 'nearest' })
+                      : undefined
+                  }
+                  onMouseMove={(event) => {
+                    const { clientX: x, clientY: y } = event;
+                    const last = pointer.current;
+                    pointer.current = { x, y };
+                    if (last && last.x === x && last.y === y) return;
+                    if (!active) onSelect(index);
+                  }}
+                  onClick={() => onRun(item)}
+                  className={`flex h-9.5 items-center gap-3 rounded-[10px] px-2 text-[13px] font-medium ${
+                    active ? 'bg-launcher-active' : ''
+                  }`}
                 >
-                  {Icon && <Icon size={14} className="text-white" />}
-                </span>
-              )}
-              <span className="truncate text-white">{item.title}</span>
-              {item.subtitle && (
-                <span className="shrink-0 text-launcher-soft">
-                  {item.subtitle}
-                </span>
-              )}
-              <span className="ml-auto shrink-0 pl-3 text-launcher-soft">
-                {kindLabel[item.source]}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+                  {item.icon ? (
+                    // An app's own icon, drawn as it is (it has its own shape);
+                    // an empty square of the same size until it comes. Bigger
+                    // than a tile, as app icons have a clear margin all round.
+                    <span className="-m-0.5 size-6.5 shrink-0">
+                      {image && (
+                        <img
+                          src={image}
+                          alt=""
+                          draggable={false}
+                          className="size-full"
+                        />
+                      )}
+                    </span>
+                  ) : (
+                    <span
+                      className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${tile}`}
+                    >
+                      {Icon && <Icon size={14} className="text-white" />}
+                    </span>
+                  )}
+                  <span
+                    className={`truncate text-white ${isFile(item) ? 'max-w-[70%] shrink-0' : ''}`}
+                  >
+                    {item.title}
+                  </span>
+                  {item.subtitle && (
+                    <span
+                      className={`text-launcher-soft ${isFile(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
+                    >
+                      {item.subtitle}
+                    </span>
+                  )}
+                  <span className="ml-auto shrink-0 pl-3 text-launcher-soft">
+                    {labelOf(item)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }

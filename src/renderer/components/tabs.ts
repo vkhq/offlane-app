@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { clearTabState } from '../tabState';
+import { clearTabState, seedTab } from '../tabState';
 import { tools } from '../tools';
 import { pages } from './Sidebar';
 
@@ -302,6 +302,25 @@ export function useTabs() {
     [],
   );
 
+  /**
+   * Opens a page in a new tab that already holds `values` (by tab-state key),
+   * and shows it: a tool with a file added, say. As History fills a session's
+   * tab, the page finds them there when it is first shown.
+   */
+  const openSeeded = useCallback(
+    (to: string, values: Record<string, unknown>) => {
+      if (!isPage(to)) return;
+      const tab = createTab(to);
+      seedTab(tab.id, pagePath(to), values);
+      setState((current) => ({
+        ...current,
+        tabs: insertAfter(current.tabs, tab),
+        activeId: tab.id,
+      }));
+    },
+    [],
+  );
+
   /** A copy of the tab, history and all, opened and shown just after it. */
   const duplicate = useCallback((id: string) => {
     setState((current) => {
@@ -437,6 +456,7 @@ export function useTabs() {
     go,
     step,
     open,
+    openSeeded,
     select,
     close,
     reopen,

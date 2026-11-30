@@ -1,16 +1,21 @@
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import { app, type BrowserWindow, nativeImage } from 'electron';
+import { app, type BrowserWindow, clipboard, nativeImage } from 'electron';
 
 import { brand } from '../../shared/brand';
 
+import { hostOf } from '../../shared/launcher/urls';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
-import type {
-  LauncherSettings,
-  LauncherSettingsState,
+import {
+  LAUNCHER_IPC,
+  type LauncherContext,
+  type LauncherSettings,
+  type LauncherSettingsState,
 } from '../../shared/launcher/types';
 import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
+import type { SessionStore } from '../storage/sessions';
 import {
   registerHotkey,
   setHotkeysSuspended,
@@ -23,7 +28,12 @@ import {
   defaultRoots,
   scanApps,
 } from './providers/apps';
+import { enabledExternal, toolsForFiles } from './actions';
+import { CopiedLink } from './copiedLink';
+import { FileSearch } from './providers/files';
+import { askForFinder, FinderSelection } from './providers/finder';
 import { IconCache, makeAppIcon } from './providers/icons';
+import { Outputs } from './providers/outputs';
 import { AppUsage } from './providers/usage';
 import { AppSearch } from './search';
 import { LauncherStore } from './store';
@@ -44,6 +54,10 @@ export interface LauncherDeps {
   manager: DownloadManager;
   /** Where downloads and tools save, for Show Save Folder. */
   getSaveFolder: () => string;
+  /** Every file downloads and tools made that is still there. */
+  savedFiles: () => string[];
+  /** Keeps a file's path by a token, for opening it in a tool. */
+  sessions: SessionStore;
   /** Where the launcher keeps what it remembers: userData/launcher.json.
    *  Its caches go beside it, in userData/launcher/. */
   storeFile: string;
@@ -58,6 +72,14 @@ export interface Launcher {
   store: LauncherStore;
   /** The installed apps, while the launcher is on. */
   apps: () => AppIndex | null;
+  /** Whether it can be opened with no window: it is on, and macOS gave it
+   *  its hotkey. */
+  reachable: () => boolean;
+  /** Hides its panel; whether it was showing. */
+  dismiss: () => boolean;
+  /** Forgets everything it keeps, settings too, and starts afresh (for
+   *  Settings › Storage). */
+  reset: () => Promise<void>;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -97,6 +119,39 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     Date.now,
     () => usage.current(),
   );
+  // Files by name, sent to the page as Spotlight finds them.
+  const files = new FileSearch((chunk) => {
+    if (!panel || panel.window.isDestroyed()) return;
+    panel.window.webContents.send(LAUNCHER_IPC.results, chunk);
+  });
+  // The files Offlane made lately.
+  const outputs = new Outputs(deps.savedFiles);
+  const sendContext = (context: LauncherContext) => {
+    if (!panel || panel.window.isDestroyed()) return;
+    panel.window.webContents.send(LAUNCHER_IPC.context, context);
+  };
+  // What is selected in Finder, asked on each show if that is turned on.
+  const finder = new FinderSelection(
+    () => store.getSettings().useFinderSelection,
+    (kinds) =>
+      toolsForFiles(kinds, { externalTools: deps.externalTools, store }),
+    (selected) => sendContext({ finder: selected }),
+    async (image) =>
+      (
+        await nativeImage.createThumbnailFromPath(image, {
+          width: 64,
+          height: 64,
+        })
+      )
+        .resize({ height: 64, quality: 'best' })
+        .toDataURL(),
+  );
+  // A web link on the clipboard, looked for on each show.
+  const copiedLink = new CopiedLink(
+    () => clipboard.readText(),
+    () => enabledExternal(deps.externalTools).includes('ytdlp'),
+    (link) => sendContext({ clipboardHost: hostOf(link) }),
+  );
   // Icons from each app's .icns; for the few with none, a Quick Look
   // thumbnail, which macOS makes 256px whatever is asked, so it's made 64px.
   const iconsDir = path.join(path.dirname(deps.storeFile), 'launcher', 'icons');
@@ -124,14 +179,21 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     isVisible: () => panel?.isVisible() ?? false,
     // The page has cleared itself after hiding: what main found for it
     // this show is forgotten, so an old id can't be run.
+    // Not if the hotkey has shown it again meanwhile: what is there now was
+    // found for that show.
     ready: () => {
-      appSearch.clear();
       panel?.ready();
+      if (current.isVisible()) return;
+      appSearch.clear();
+      files.clear();
+      outputs.clear();
+      copiedLink.clear();
+      finder.clear();
       // For the next show, if it's been a while.
       if (panel) void usage.refresh();
     },
+    preview: (file) => panel?.preview(file),
     painted: () => panel?.painted(),
-    resize: (height) => panel?.resize(height),
   };
   registerLauncherIpc({
     panel: current,
@@ -144,6 +206,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     launcherOrigin: launcherOrigin(),
     icons: (keys) => icons.get(keys),
     apps: appSearch,
+    sessions: deps.sessions,
+    files,
+    outputs,
+    copiedLink,
+    finder,
   });
 
   /** Takes `accelerator` as the hotkey, letting go of any held before. */
@@ -190,7 +257,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
 
   const turnOn = () => {
     if (hidden || panel) return;
-    panel = createPanel(deps.isQuitting);
+    panel = createPanel(deps.isQuitting, () => {
+      outputs.refresh();
+      void copiedLink.look();
+      void finder.look();
+    });
     holdHotkey(store.getSettings().hotkey);
     apps = startApps();
   };
@@ -200,6 +271,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     held = null;
     apps?.close();
     apps = null;
+    files.clear();
+    outputs.clear();
+    copiedLink.clear();
+    finder.clear();
     // Gone for good (not just hidden): its page and memory are freed.
     panel?.window.destroy();
     panel = null;
@@ -222,7 +297,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     appOrigin: deps.appOrigin,
     get: () => state(),
     set: (patch: unknown) => {
-      const { enabled, hotkey } = checkPatch(patch);
+      const { enabled, hotkey, useFinderSelection } = checkPatch(patch);
       let rejected: string | undefined;
       if (hotkey !== undefined && hotkey !== store.getSettings().hotkey) {
         // While the launcher is on, a new hotkey is tried at once; one that
@@ -241,6 +316,14 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         if (enabled) turnOn();
         else turnOff();
       }
+      if (
+        useFinderSelection !== undefined &&
+        useFinderSelection !== store.getSettings().useFinderSelection
+      ) {
+        store.setSettings({ useFinderSelection });
+        // Turned on: macOS asks now, with Settings there to say why.
+        if (useFinderSelection) void askForFinder();
+      }
       return state(rejected);
     },
     startRecording: () => {
@@ -253,8 +336,31 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     resetLearning: () => store.clearLearning(),
   });
 
+  const reset = async () => {
+    store.reset();
+    // The settings are the defaults now, so they are put into effect.
+    const { enabled, hotkey } = store.getSettings();
+    if (!enabled) turnOff();
+    else if (panel) {
+      if (held?.accelerator !== hotkey) holdHotkey(hotkey);
+    } else turnOn();
+    await icons.clear();
+    if (apps) await apps.rebuild();
+    else await rm(appsFile, { force: true });
+  };
+
   if (store.getSettings().enabled) turnOn();
-  return { store, apps: () => apps };
+  return {
+    store,
+    apps: () => apps,
+    reachable: () => panel !== null && held?.ok === true,
+    dismiss: () => {
+      const showing = current.isVisible();
+      if (showing) void current.hide();
+      return showing;
+    },
+    reset,
+  };
 }
 
 /** A settings change from the Settings page, which is untrusted: only
@@ -262,12 +368,20 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
 function checkPatch(patch: unknown): Partial<LauncherSettings> {
   if (!patch || typeof patch !== 'object')
     throw new Error('Not a settings change');
-  const { enabled, hotkey } = patch as Record<string, unknown>;
+  const { enabled, hotkey, useFinderSelection } = patch as Record<
+    string,
+    unknown
+  >;
   const checked: Partial<LauncherSettings> = {};
   if (enabled !== undefined) {
     if (typeof enabled !== 'boolean')
       throw new Error('enabled is not on or off');
     checked.enabled = enabled;
+  }
+  if (useFinderSelection !== undefined) {
+    if (typeof useFinderSelection !== 'boolean')
+      throw new Error('useFinderSelection is not on or off');
+    checked.useFinderSelection = useFinderSelection;
   }
   if (hotkey !== undefined) {
     if (!isValidAccelerator(hotkey))

@@ -1,5 +1,11 @@
 import type { ExternalToolId } from '../../../shared/externalTools';
 import { ITEM_ACTIONS } from '../../../shared/launcher/commands';
+import {
+  FINDER_REFUSED_ID,
+  type FinderContext,
+  finderItemId,
+} from '../../../shared/launcher/finder';
+import { rank } from '../../../shared/launcher/rank';
 import type { LauncherItem } from '../../../shared/launcher/types';
 import { groups } from '../../../tools/groups';
 import type { ToolManifest } from '../../toolkit/types';
@@ -96,3 +102,43 @@ const listed = (enabledExternal: readonly ExternalToolId[]) =>
     ({ manifest }) =>
       !manifest.enabledBy || enabledExternal.includes(manifest.enabledBy),
   );
+
+/**
+ * The rows for the files attached from Finder: the tools that take them,
+ * best first, or those whose name matches what is typed. Or, if macOS
+ * refused, the one row that helps.
+ */
+export function finderItems(
+  finder: FinderContext | null,
+  query: string,
+): LauncherItem[] {
+  if (!finder) return [];
+  if (finder === 'refused') {
+    return query.trim()
+      ? []
+      : [
+          {
+            id: FINDER_REFUSED_ID,
+            source: 'context',
+            title: 'Allow Offlane to see Finder’s selection',
+            actions: [...ITEM_ACTIONS.context],
+          },
+        ];
+  }
+  const rows = finder.tools.flatMap((toolId): LauncherItem[] => {
+    const entry = toolEntries.get(`tool:${toolId}`);
+    if (!entry) return [];
+    const { title, subtitle, keywords } = entry.item;
+    return [
+      {
+        id: finderItemId(toolId),
+        source: 'context',
+        title,
+        subtitle,
+        keywords,
+        actions: [...ITEM_ACTIONS.context],
+      },
+    ];
+  });
+  return query.trim() ? rank(query, rows, undefined, rows.length) : rows;
+}

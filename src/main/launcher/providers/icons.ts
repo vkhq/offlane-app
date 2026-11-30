@@ -151,6 +151,12 @@ export class IconCache {
     return icons;
   }
 
+  /** Deletes every icon; each is made again when next asked for. */
+  async clear(): Promise<void> {
+    this.memory.clear();
+    await rm(this.dir, { recursive: true, force: true });
+  }
+
   private lookup(): Map<string, AppEntry> {
     const apps = this.listApps();
     if (this.byKey?.apps !== apps) {

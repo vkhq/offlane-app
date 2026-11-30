@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { normalize } from '../../shared/launcher/normalize';
-import type { ActionDescriptor } from '../../shared/launcher/types';
+import type { ActionDescriptor, ActionId } from '../../shared/launcher/types';
 
 type ActionPanelProps = {
   /** The selected item's name, as the panel's heading. */
   title: string;
   actions: ActionDescriptor[];
+  /** The destructive action awaiting its second ↵. */
+  confirming: ActionId | null;
   onRun: (action: ActionDescriptor) => void;
   /** Esc: closes this panel only; the launcher stays open. */
   onClose: () => void;
@@ -20,6 +22,7 @@ type ActionPanelProps = {
 export function ActionPanel({
   title,
   actions,
+  confirming,
   onRun,
   onClose,
 }: ActionPanelProps) {
@@ -28,6 +31,14 @@ export function ActionPanel({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => inputRef.current?.focus(), []);
+  // A file has an action for each tool that takes it: more than fit. The
+  // result isn't returned: it is a promise, which React would take for the
+  // effect's cleanup.
+  useEffect(() => {
+    document
+      .getElementById(`launcher-action-${selected}`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [selected, filter]);
 
   const needle = normalize(filter);
   const shown = needle
@@ -43,20 +54,34 @@ export function ActionPanel({
       <p className="truncate px-3.5 pt-2.5 pb-1 text-[11px] font-medium text-launcher-soft">
         {title}
       </p>
-      <div role="listbox" aria-label="Actions" className="px-1.5 pb-1.5">
+      <div
+        role="listbox"
+        aria-label="Actions"
+        className="max-h-60 overflow-y-auto overscroll-none px-1.5 pb-1.5"
+      >
         {shown.map((action, index) => (
           <div
-            key={action.id}
+            key={`${action.id}:${action.toolId ?? ''}`}
             id={`launcher-action-${index}`}
             role="option"
             aria-selected={index === selected}
-            onMouseMove={() => setSelected(index)}
-            onClick={() => onRun(action)}
-            className={`flex h-8.5 items-center gap-3 rounded-lg px-2.5 text-[13px] font-medium text-white ${
-              index === selected ? 'bg-launcher-active' : ''
-            }`}
+            // Only a pointer that really moves: not a list scrolled under it.
+            onMouseMove={(event) => {
+              if (event.movementX || event.movementY) setSelected(index);
+            }}
+            onClick={(event) => {
+              // Nor is a double click a second, deliberate one.
+              if (!(action.destructive && event.detail > 1)) onRun(action);
+            }}
+            className={`flex h-8.5 items-center gap-3 rounded-lg px-2.5 text-[13px] font-medium ${
+              action.destructive ? 'text-red-400' : 'text-white'
+            } ${index === selected ? 'bg-launcher-active' : ''}`}
           >
-            <span className="flex-1 truncate">{action.title}</span>
+            <span className="flex-1 truncate">
+              {confirming === action.id
+                ? `Press ↵ Again to ${action.title}`
+                : action.title}
+            </span>
             {action.shortcut && (
               <kbd className="font-sans text-[12px] text-launcher-soft">
                 {action.shortcut}
@@ -95,6 +120,11 @@ export function ActionPanel({
           } else if (event.key === 'Enter') {
             event.preventDefault();
             const action = shown[selected];
+            // Held down, ↵ repeats: not a second press.
+            if (action && !(action.destructive && event.repeat)) onRun(action);
+          } else if (event.key === 'y' && event.metaKey) {
+            event.preventDefault();
+            const action = actions.find(({ id }) => id === 'quick-look');
             if (action) onRun(action);
           } else if (
             event.key === 'Escape' ||

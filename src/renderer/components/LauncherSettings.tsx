@@ -78,7 +78,7 @@ export function LauncherSettings() {
       <Section title="Launcher">
         <Row
           label="Enable Launcher"
-          note="Search Offlane's tools and commands from any app."
+          note="Search apps, files and Offlane's tools from any app. It keeps running when Offlane's window is closed; ⌥⌘Q quits both."
         >
           <Switch
             label="Enable launcher"
@@ -146,6 +146,18 @@ export function LauncherSettings() {
             )}
           </Row>
         )}
+      </Section>
+      <Section title="Finder">
+        <Row
+          label="Use Finder Selection"
+          note="Opened from Finder, the launcher starts with the files you have selected there and lists the tools that take them. macOS will ask if Offlane may control Finder: that is how it learns what is selected, and it does nothing else there."
+        >
+          <Switch
+            label="Use Finder selection"
+            checked={state.useFinderSelection}
+            onChange={(useFinderSelection) => save({ useFinderSelection })}
+          />
+        </Row>
       </Section>
       <Section title="Learning">
         <Row

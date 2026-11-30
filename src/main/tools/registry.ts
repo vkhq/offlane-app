@@ -1,3 +1,6 @@
+import type { ExternalToolId } from '../../shared/externalTools';
+import type { FileKind } from '../../shared/fileKinds';
+import type { ToolInfo } from '../../shared/launcher/fileTools';
 import { isToolkitId, type ToolkitId } from '../../shared/toolkits';
 import type { ToolHandler } from './queue';
 
@@ -24,8 +27,8 @@ export function loadHandlers(): Map<string, ToolHandler> {
   return handlers;
 }
 
-// Each tool's manifest, reduced for the main build to its id and the
-// toolkits it requires (scripts/webpack/manifest-requires-loader.cjs).
+// Each tool's manifest, reduced for the main build to what main needs of it
+// (scripts/webpack/manifest-requires-loader.cjs).
 const manifests = require.context(
   '../../tools',
   true,
@@ -51,4 +54,46 @@ export function loadRequirements(): Map<string, readonly ToolkitId[]> {
     requirements.set(manifest.id, requires as ToolkitId[]);
   }
   return requirements;
+}
+
+const kinds: readonly string[] = [
+  'video',
+  'audio',
+  'image',
+  'pdf',
+  'file',
+] satisfies FileKind[];
+
+/** The tools that take files, with their names and the kinds each accepts,
+ *  by tool id. An unknown kind stops the app in development. */
+export function loadAccepts(): Map<string, ToolInfo> {
+  const tools = new Map<string, ToolInfo>();
+  for (const key of manifests.keys()) {
+    const manifest = manifests<{
+      default?: {
+        id?: string;
+        name?: string;
+        accepts?: string[];
+        enabledBy?: string;
+        oneFile?: boolean;
+      };
+    }>(key).default;
+    if (!manifest?.id || !manifest.name || !manifest.accepts?.length) continue;
+    const unknown = manifest.accepts.filter((kind) => !kinds.includes(kind));
+    if (unknown.length > 0) {
+      throw new Error(
+        `Tool ${manifest.id} accepts unknown kinds: ${unknown.join(', ')}`,
+      );
+    }
+    tools.set(manifest.id, {
+      id: manifest.id,
+      name: manifest.name,
+      accepts: manifest.accepts as FileKind[],
+      ...(manifest.oneFile && { oneFile: true }),
+      ...(manifest.enabledBy && {
+        enabledBy: manifest.enabledBy as ExternalToolId,
+      }),
+    });
+  }
+  return tools;
 }

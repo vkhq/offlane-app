@@ -5,7 +5,7 @@
 // No Electron import, so unit tests can load it.
 import { execFile } from 'node:child_process';
 import { type FSWatcher, watch } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -449,8 +449,14 @@ export class AppIndex {
   private scanning: Promise<void> | null = null;
   private again = false;
   private closed = false;
+  /** The cache was deleted: the next scan is saved even if it finds the
+   *  same apps. */
+  private unsaved = false;
 
-  constructor(filePath: string, options: AppIndexOptions = {}) {
+  constructor(
+    private readonly filePath: string,
+    options: AppIndexOptions = {},
+  ) {
     this.file = new JsonFile<AppIndexData>(filePath);
     this.roots = options.roots ?? defaultRoots();
     this.scan = options.scan ?? ((roots) => scanApps(roots));
@@ -481,7 +487,11 @@ export class AppIndex {
         try {
           const apps = await this.scan(this.roots);
           if (this.closed) return;
-          if (JSON.stringify(apps) !== JSON.stringify(this.apps)) {
+          if (
+            this.unsaved ||
+            JSON.stringify(apps) !== JSON.stringify(this.apps)
+          ) {
+            this.unsaved = false;
             this.apps = apps;
             this.file.write({ v: 1, apps });
             this.onChange?.(apps);
@@ -494,6 +504,16 @@ export class AppIndex {
       this.scanning = null;
     });
     return this.scanning;
+  }
+
+  /** Deletes the cache and makes it again. The list stays as it is until
+   *  the new scan is done. */
+  async rebuild(): Promise<void> {
+    // First, so that a write still waiting can't bring the old one back.
+    this.file.flush();
+    await rm(this.filePath, { force: true });
+    this.unsaved = true;
+    await this.refresh();
   }
 
   /** Re-scans a moment after anything changes in a root folder. The

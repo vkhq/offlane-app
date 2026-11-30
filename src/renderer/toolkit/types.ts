@@ -23,6 +23,11 @@ export type ToolManifest = {
    * out by tools that take links or recordings.
    */
   accepts?: FileKind[];
+  /**
+   * Its page works on one file at a time (it has an editor), so it isn't
+   * offered several at once.
+   */
+  oneFile?: boolean;
   /** The card image on Home: a `banner.webp` beside the manifest, made by `npm run banners`. */
   banner?: string;
   /** Offered first: in the sidebar's Pinned list. */

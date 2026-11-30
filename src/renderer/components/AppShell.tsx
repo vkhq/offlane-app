@@ -222,6 +222,7 @@ export function AppShell() {
     go,
     step,
     open,
+    openSeeded,
     select,
     close: closeNow,
     reopen,
@@ -293,13 +294,17 @@ export function AppShell() {
   useEffect(preloadPages, []);
   // A page picked in the launcher: Settings opens its modal; anything else
   // opens as a link does (a tool in a new tab, History in its own tab, Home
-  // on the pinned tab). A route the tabs don't know is ignored.
+  // on the pinned tab). One picked for a file or a link opens with it added. A
+  // route the tabs don't know is ignored.
   useEffect(
     () =>
-      window.app.onOpen(({ path, background }) => {
-        if (!openSettingsPath(path)) open(path, background === true);
+      window.app.onOpen(({ path, background, items, link }) => {
+        if (openSettingsPath(path)) return;
+        if (items) openSeeded(path, { items });
+        else if (link) openSeeded(path, { link });
+        else open(path, background === true);
       }),
-    [open],
+    [open, openSeeded],
   );
   // The tab "New tab to the right" was picked on, so the new tab lands there.
   const newTabAfter = useRef<string | undefined>(undefined);

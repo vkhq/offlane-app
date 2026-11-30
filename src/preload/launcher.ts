@@ -7,7 +7,9 @@ import type { IpcResult } from '../shared/ipc';
 import {
   type ActionDescriptor,
   LAUNCHER_IPC,
+  type LauncherContext,
   type LauncherState,
+  type ResultsChunk,
   type RunRequest,
   type RunResult,
   type SearchRequest,
@@ -26,9 +28,6 @@ const launcher = {
   hide: async (): Promise<void> => {
     await ipcRenderer.invoke(LAUNCHER_IPC.hide);
   },
-  /** Asks for the panel to be this many pixels tall; main clamps it. */
-  resize: (height: number): void =>
-    ipcRenderer.send(LAUNCHER_IPC.resize, height),
   /** After will-hide: the page has cleared itself, and that is drawn. */
   ready: (): void => ipcRenderer.send(LAUNCHER_IPC.ready),
   /** After shown: the page's first fresh frame is drawn. */
@@ -61,6 +60,15 @@ const launcher = {
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },
+  /** Files for a search, as main finds them; returns a function that stops
+   *  listening. */
+  onResults: (cb: (chunk: ResultsChunk) => void): (() => void) => {
+    const listener = (_event: unknown, chunk: ResultsChunk) => cb(chunk);
+    ipcRenderer.on(LAUNCHER_IPC.results, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.results, listener);
+  },
+  /** Stops the file search under way. */
+  cancel: (): void => ipcRenderer.send(LAUNCHER_IPC.cancel),
   /** Icons by key (at most 30), as data: URLs; a key with no icon is
    *  left out. */
   icons: async (keys: string[]): Promise<Record<string, string>> => {
@@ -81,6 +89,12 @@ const launcher = {
   },
   /** The panel is about to show. */
   onShown: (cb: () => void) => on(LAUNCHER_IPC.shown, cb),
+  /** Just after it: what main noticed, if anything (a copied link). */
+  onContext: (cb: (context: LauncherContext) => void): (() => void) => {
+    const listener = (_event: unknown, context: LauncherContext) => cb(context);
+    ipcRenderer.on(LAUNCHER_IPC.context, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.context, listener);
+  },
   /** The panel is about to hide: clear the page, then call ready(). */
   onWillHide: (cb: () => void) => on(LAUNCHER_IPC.willHide, cb),
 };

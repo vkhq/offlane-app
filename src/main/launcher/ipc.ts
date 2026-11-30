@@ -1,6 +1,5 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 
-import type { ExternalToolId } from '../../shared/externalTools';
 import type { IpcResult } from '../../shared/ipc';
 import {
   LAUNCHER_IPC,
@@ -8,27 +7,23 @@ import {
   type LauncherSettingsState,
   type LauncherState,
 } from '../../shared/launcher/types';
-import type { ExternalTools } from '../engine/external';
-import { type ActionDeps, listActions, runItem } from './actions';
+import {
+  type ActionDeps,
+  enabledExternal,
+  listActions,
+  runItem,
+} from './actions';
+import { parseScope } from '../../shared/launcher/query';
+import { checkSearch } from './search';
 import type { PanelHandle } from './window';
 
 export interface LauncherIpcDeps extends ActionDeps {
   panel: PanelHandle;
-  /** Programs the person installed (yt-dlp), and whether each is on. */
-  externalTools: ExternalTools;
   /** What every URL of the launcher page starts with. */
   launcherOrigin: string;
   /** Icons by key, as data URLs; `keys` is untrusted and checked. */
   icons: (keys: unknown) => Promise<Record<string, string>>;
 }
-
-/** For each program that can turn tools on, whether it is on now. */
-const externalOn: Record<
-  ExternalToolId,
-  (status: ReturnType<ExternalTools['status']>) => boolean
-> = {
-  ytdlp: (status) => status.ytdlp.enabled,
-};
 
 /**
  * Handlers that take messages only from pages whose URL starts with
@@ -97,24 +92,37 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   );
   // Apps matching what was typed (or, for nothing typed, those used most),
   // ranked as the page ranks its tools; each is kept in the item cache.
-  handle(LAUNCHER_IPC.search, (request: unknown) => deps.apps.search(request));
+  // Files take longer, and follow with `launcher:results`.
+  handle(LAUNCHER_IPC.search, (request: unknown) => {
+    const { requestId, query } = checkSearch(request);
+    const { scope, text } = parseScope(query);
+    const only = (one: typeof scope) => scope === null || scope === one;
+    // An empty search, if not asked for, still ends the one before.
+    deps.files.search({ requestId, query: only('files') ? text : '' });
+    const outputs =
+      scope === 'outputs'
+        ? deps.outputs.search(text)
+        : query.trim()
+          ? []
+          : deps.outputs.suggested();
+    return only('apps')
+      ? { ...deps.apps.search({ requestId, query: text }), outputs }
+      : { requestId, items: [], outputs };
+  });
+  on(LAUNCHER_IPC.cancel, () => deps.files.cancel());
   // Icons for the rows on screen, at most 30 a call, each an app in the
   // index (see providers/icons.ts).
   handle(LAUNCHER_IPC.icons, (keys: unknown) => deps.icons(keys));
   // Asked on every show: which hidden-until-enabled tools to list, and what
   // use has taught the launcher, for ranking.
   handle(LAUNCHER_IPC.state, (): LauncherState => {
-    const status = deps.externalTools.status();
-    const ids = Object.keys(externalOn) as ExternalToolId[];
     const { frecency, affinity } = deps.store.snapshot();
     return {
-      enabledExternal: ids.filter((id) => externalOn[id](status)),
+      enabledExternal: enabledExternal(deps.externalTools),
       frecency,
       affinity,
     };
   });
-  // Sent as the page's height changes: up to once an animation frame.
-  on(LAUNCHER_IPC.resize, (height) => deps.panel.resize(height));
   on(LAUNCHER_IPC.ready, () => deps.panel.ready());
   on(LAUNCHER_IPC.painted, () => deps.panel.painted());
 }
