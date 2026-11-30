@@ -193,6 +193,18 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
     }
   };
 
+  // Opened from the launcher's copied-link row: looked up once, as it first
+  // shows. The mark is taken off before, so coming back to the tab, or to
+  // the session from History, never looks it up again.
+  const [start, setStart] = useTabState('start', false);
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!start || begun.current) return;
+    begun.current = true;
+    setStart(false);
+    if (link.trim() && !found) void lookUp(link);
+  });
+
   const enqueue = async () => {
     if (!found || !lookup || !values) return;
     // Best, or "Best available" when there is nothing to choose, has no

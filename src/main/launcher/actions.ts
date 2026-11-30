@@ -244,7 +244,8 @@ export async function runItem(
     }
     const link = deps.copiedLink.lookup(run.itemId);
     if (!link) throw new Error('There’s no copied link');
-    return openInMainWindow('/download-video', deps, { link });
+    // Picked for that link alone: it is looked up at once.
+    return openInMainWindow('/download-video', deps, { link, start: true });
   }
   // Nor what is done with other text, which says nothing of what it finds.
   if (run.kind === 'fallback') {
@@ -838,7 +839,13 @@ export async function openInMainWindow(
     background = false,
     items,
     link,
-  }: { background?: boolean; items?: SavedFile[]; link?: string } = {},
+    start,
+  }: {
+    background?: boolean;
+    items?: SavedFile[];
+    link?: string;
+    start?: true;
+  } = {},
 ): Promise<RunResult> {
   // The panel goes first. Bringing the main window forward at the same
   // time would hold up the panel's page as it clears itself.
@@ -867,6 +874,7 @@ export async function openInMainWindow(
     ...(background && { background }),
     ...(items && { items }),
     ...(link && { link }),
+    ...(link && start && { start }),
   };
   const { webContents } = window;
   const send = () => webContents.send(APP_OPEN, request);

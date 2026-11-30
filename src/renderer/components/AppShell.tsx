@@ -294,14 +294,15 @@ export function AppShell() {
   useEffect(preloadPages, []);
   // A page picked in the launcher: Settings opens its modal; anything else
   // opens as a link does (a tool in a new tab, History in its own tab, Home
-  // on the pinned tab). One picked for a file or a link opens with it added. A
-  // route the tabs don't know is ignored.
+  // on the pinned tab). One picked for a file or a link opens with it added,
+  // and one picked to start does so as it first shows. A route the tabs
+  // don't know is ignored.
   useEffect(
     () =>
-      window.app.onOpen(({ path, background, items, link }) => {
+      window.app.onOpen(({ path, background, items, link, start }) => {
         if (openSettingsPath(path)) return;
         if (items) openSeeded(path, { items });
-        else if (link) openSeeded(path, { link });
+        else if (link) openSeeded(path, { link, ...(start && { start }) });
         else open(path, background === true);
       }),
     [open, openSeeded],
