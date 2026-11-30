@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import {
+  openInstead,
+  refusalNote,
+  splitByKind,
+} from '../../shared/acceptFiles';
+import type { ToolInfo } from '../../shared/launcher/fileTools';
+
+const name = (item: string) => (item.startsWith('http') ? null : item);
+
+describe('splitting files by kind', () => {
+  test('a tool for videos takes videos, whatever the case of the name', () => {
+    assert.deepEqual(
+      splitByKind(['a.mov', 'B.MOV', 'c.Mp4'], name, ['video']),
+      {
+        accepted: ['a.mov', 'B.MOV', 'c.Mp4'],
+        refused: [],
+      },
+    );
+  });
+
+  test('only refused', () => {
+    assert.deepEqual(splitByKind(['notes.pdf'], name, ['video']), {
+      accepted: [],
+      refused: ['notes.pdf'],
+    });
+  });
+
+  test('a mixture keeps the right ones, in order', () => {
+    assert.deepEqual(
+      splitByKind(['a.mov', 'notes.pdf', 'b.mp4', 'song.mp3'], name, ['video']),
+      { accepted: ['a.mov', 'b.mp4'], refused: ['notes.pdf', 'song.mp3'] },
+    );
+  });
+
+  test('any file, an unknown kind and a link are taken', () => {
+    assert.deepEqual(splitByKind(['notes.pdf'], name, ['file']).refused, []);
+    assert.deepEqual(splitByKind(['data.xyz'], name, ['video']).refused, []);
+    assert.deepEqual(
+      splitByKind(['https://a.example/v'], name, ['video']).refused,
+      [],
+    );
+  });
+
+  test('a tool that takes two kinds takes both', () => {
+    assert.deepEqual(
+      splitByKind(['a.mov', 'b.wav', 'c.png'], name, ['audio', 'video'])
+        .refused,
+      ['c.png'],
+    );
+  });
+});
+
+describe('what is said', () => {
+  test('one file, none added', () => {
+    assert.equal(
+      refusalNote('Trim Video', ['video'], ['notes.pdf'], 0),
+      'Trim Video takes videos. “notes.pdf” is a PDF.',
+    );
+  });
+
+  test('several of one kind, and of several', () => {
+    assert.equal(
+      refusalNote('Trim Video', ['video'], ['a.png', 'b.jpg'], 0),
+      'Trim Video takes videos. These 2 files are images.',
+    );
+    assert.equal(
+      refusalNote('Trim Video', ['video'], ['a.png', 'b.pdf'], 0),
+      'Trim Video takes videos. None of these 2 files is.',
+    );
+  });
+
+  test('some added: how many were left out', () => {
+    assert.equal(
+      refusalNote('Transcribe', ['audio', 'video'], ['a.png'], 2),
+      '“a.png” was left out: Transcribe takes sound files and videos.',
+    );
+    assert.equal(
+      refusalNote('Trim Video', ['video'], ['a.png', 'b.pdf'], 1),
+      '2 files were left out: Trim Video takes videos.',
+    );
+  });
+});
+
+describe('where else they could go', () => {
+  const tools: ToolInfo[] = [
+    { id: 'trim-video', name: 'Trim Video', accepts: ['video'] },
+    { id: 'compress-pdf', name: 'Compress PDF', accepts: ['pdf'] },
+    { id: 'merge-pdfs', name: 'Merge PDFs', accepts: ['pdf'] },
+    { id: 'split-pdf', name: 'Split PDF', accepts: ['pdf'] },
+    { id: 'sign-pdf', name: 'Sign PDF', accepts: ['pdf'], oneFile: true },
+    { id: 'delete-pages', name: 'Delete Pages', accepts: ['pdf'] },
+    { id: 'batch-rename', name: 'Batch Rename', accepts: ['file'] },
+    { id: 'extract-text', name: 'Extract Text', accepts: ['image', 'pdf'] },
+  ];
+  const all = new Set(tools.map(({ id }) => id));
+  const ids = (list: ToolInfo[]) => list.map(({ id }) => id);
+
+  test('ready tools for their kind, by name, three at most', () => {
+    assert.deepEqual(
+      ids(openInstead(['notes.pdf'], tools, all, [], 'trim-video')),
+      ['compress-pdf', 'delete-pages', 'extract-text'],
+    );
+  });
+
+  test('none that isn’t ready, nor the tool itself', () => {
+    const ready = new Set(['trim-video', 'merge-pdfs']);
+    assert.deepEqual(
+      ids(openInstead(['notes.pdf'], tools, ready, [], 'trim-video')),
+      ['merge-pdfs'],
+    );
+    assert.deepEqual(
+      ids(openInstead(['a.mov'], tools, all, [], 'trim-video')),
+      [],
+    );
+  });
+
+  test('several files: those that take them all at once', () => {
+    assert.deepEqual(
+      ids(openInstead(['a.pdf', 'b.png'], tools, all, [], 'trim-video')),
+      ['extract-text'],
+    );
+  });
+});

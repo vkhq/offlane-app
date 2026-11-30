@@ -8,7 +8,7 @@ import {
   useSessionRoute,
   useSessions,
 } from '../sessions';
-import { TabProvider } from '../tabState';
+import { OpenSeededContext, TabProvider } from '../tabState';
 import { pageOf, preloadPages, tools } from '../tools';
 import { HistoryPage } from './HistoryPage';
 import { HomePage } from './HomePage';
@@ -418,12 +418,14 @@ export function AppShell() {
           >
             <TabProvider id={active.id}>
               <OpenSessionContext value={openSession}>
-                <Routes location={pathOf(active)}>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/history" element={<HistoryPage />} />
-                  <Route path="/:toolId" element={<ToolRoute />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
+                <OpenSeededContext value={openSeeded}>
+                  <Routes location={pathOf(active)}>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/history" element={<HistoryPage />} />
+                    <Route path="/:toolId" element={<ToolRoute />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </OpenSeededContext>
               </OpenSessionContext>
             </TabProvider>
           </div>

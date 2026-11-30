@@ -101,6 +101,12 @@ export function seedTab(
 
 export const TabContext = createContext('');
 
+/** Opens a page in a new tab already holding `values`, by tab-state key
+ *  (see seedTab), and shows it: a tool with files added, say. */
+export const OpenSeededContext = createContext<
+  (path: string, values: Record<string, unknown>) => void
+>(() => {});
+
 /** Marks the page below as the tab `id`'s, for `useTabState`. */
 export function TabProvider({
   id,

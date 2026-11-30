@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 
+import { splitByKind } from '../../shared/acceptFiles';
 import type { SavedFile } from '../../shared/types';
 import { formatBytes } from '../downloads';
 import {
@@ -57,6 +58,10 @@ function keysOf(items: Item[]) {
   });
 }
 
+/** An item's name, by which its kind is told; none for a link. */
+export const nameOf = (item: Item) =>
+  typeof item === 'string' ? null : item.name;
+
 /** `items` with the one at `from` moved to `to`. */
 const moved = (items: Item[], from: number, to: number) => {
   const next = [...items];
@@ -93,10 +98,16 @@ export function DropZone({
   link,
   onLinkChange,
   onNotice,
+  accepts,
+  onRefused,
   locked = false,
   single = false,
 }: {
   input: DropInput;
+  /** The kinds of file the tool takes, if it checks them: others are
+   *  refused, and given to `onRefused` with how many were added. */
+  accepts?: readonly FileKind[];
+  onRefused?: (refused: Item[], added: number) => void;
   /** One file at a time: another added takes its place. */
   single?: boolean;
   items: Item[];
@@ -126,10 +137,16 @@ export function DropZone({
   };
   const picker = useRef<HTMLInputElement>(null);
 
-  const add = (added: Item[]) => {
-    if (added.length === 0) return;
-    onItemsChange(single ? added.slice(0, 1) : [...items, ...added]);
-    onNotice('');
+  const add = (given: Item[]) => {
+    const { accepted: added, refused } =
+      accepts && onRefused
+        ? splitByKind(given, nameOf, accepts)
+        : { accepted: given, refused: [] };
+    if (added.length > 0) {
+      onItemsChange(single ? added.slice(0, 1) : [...items, ...added]);
+      onNotice('');
+    }
+    if (refused.length > 0) onRefused?.(refused, added.length);
   };
 
   const addLink = (text: string) => {

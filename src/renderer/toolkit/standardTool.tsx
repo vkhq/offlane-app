@@ -2,12 +2,13 @@ import { type ComponentType, useEffect, useRef, useState } from 'react';
 
 import type { Options, OptionValues, SettingValue } from '../../shared/tools';
 import { summarizeOptions } from '../../shared/tools';
+import { refusalNote, splitByKind } from '../../shared/acceptFiles';
 import { addActivity } from '../history';
 import type { MediaRef, SavedFile, SessionStatus } from '../../shared/types';
 import { savedFileOf, useSession } from '../sessions';
 import { useTabState } from '../tabState';
 import { CloudUpload, Link2, Mic } from '../components/icons';
-import { DropZone, type Item } from './DropZone';
+import { DropZone, type Item, nameOf } from './DropZone';
 import { ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
 import type { Input } from './inputs';
 import { JobResults } from './JobList';
@@ -17,6 +18,7 @@ import { isToolJobGone, noteToolJobs, useAllJobs, useConnected } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, useRecording } from './Recorder';
+import { Refused } from './Refused';
 import {
   focusRunOnOpen,
   isRunKey,
@@ -143,6 +145,29 @@ export function standardTool<O extends Options>(
     const [notice, setNotice] = useTabState('notice', '');
     const [busy, setBusy] = useState(false);
     const [hints, setHints] = useState<OptionHints>({});
+    /** Files refused for their kind, with none added: said with where else
+     *  they could go. */
+    const [refusal, setRefusal] = useState<{
+      note: string;
+      files: Item[];
+    } | null>(null);
+    /** The kinds of file it takes: its manifest's, or its input's. */
+    const accepts =
+      tool.accepts ?? (input.kind === 'drop' ? [input.files] : []);
+    /** Some files it was given aren't of a kind it takes: said, and with
+     *  none added, where they could go instead. */
+    const refuse = (refused: Item[], added: number) => {
+      const note = refusalNote(
+        tool.name,
+        accepts,
+        refused.flatMap((item) => nameOf(item) ?? []),
+        added,
+      );
+      if (added > 0) {
+        setRefusal(null);
+        setNotice(note);
+      } else setRefusal({ note, files: refused });
+    };
     /** The runs started from this tab: the workflow's results. */
     const [own, setOwn] = useTabState<string[]>('jobs', []);
     const recording = useRecording();
@@ -302,10 +327,21 @@ export function standardTool<O extends Options>(
       }),
     );
     useEffect(() => {
-      if (opened) setOpened(false);
+      if (!opened) return;
+      setOpened(false);
+      // Files given it from elsewhere are checked as dropped ones are. A
+      // session opened again is never: what it ran on stays.
+      if (input.kind !== 'drop') return;
+      const { accepted, refused } = splitByKind(items, nameOf, accepts);
+      if (refused.length === 0) return;
+      setItems(accepted);
+      refuse(refused, accepted.length);
+      // Once, as it opens.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [opened, setOpened]);
 
     const startOver = () => {
+      setRefusal(null);
       session.reset();
       setItems([]);
       setLink('');
@@ -384,7 +420,10 @@ export function standardTool<O extends Options>(
               input={input}
               items={items}
               locked={locked}
+              accepts={accepts}
+              onRefused={refuse}
               onItemsChange={(next) => {
+                setRefusal(null);
                 setItems(next);
                 // Adding files starts the session, and puts it in the URL.
                 if (next.length > items.length) session.record();
@@ -397,7 +436,16 @@ export function standardTool<O extends Options>(
           {input.kind === 'record' && (
             <Recorder input={input} recording={recording} locked={locked} />
           )}
-          {!ready && <FlowNotice>{notice || recording.error}</FlowNotice>}
+          {!ready &&
+            (refusal ? (
+              <Refused
+                note={refusal.note}
+                files={refusal.files}
+                toolId={tool.id}
+              />
+            ) : (
+              <FlowNotice>{notice || recording.error}</FlowNotice>
+            ))}
         </FlowNode>
 
         {/* Its options, button and results: the same on every tool's page
