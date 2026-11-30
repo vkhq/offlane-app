@@ -30,6 +30,7 @@ import type {
 } from '../../shared/launcher/types';
 import { isAlias } from '../../shared/launcher/rank';
 import type { QuickJob } from '../../shared/launcher/quickJobs';
+import { CommandHold, rowOfKey } from '../../shared/launcher/commandHold';
 import { hideDelay, LaterHide } from '../../shared/launcher/laterHide';
 import { parseScope } from '../../shared/launcher/query';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
@@ -136,6 +137,9 @@ export function LauncherApp() {
   const [hideLater] = useState(
     () => new LaterHide(() => void window.launcher.hide()),
   );
+  /** ⌘ held alone a moment: the first nine rows show their ⌘1…⌘9. */
+  const [numbers, setNumbers] = useState(false);
+  const [commandHold] = useState(() => new CommandHold(setNumbers));
   /** Screens open over the search, which stays as it was beneath them. */
   const views = useViewStack();
   const { top: view, clear: clearViews } = views;
@@ -578,6 +582,7 @@ export function LauncherApp() {
       window.launcher.onWillHide(() => {
         window.launcher.cancel();
         hideLater.cancel();
+        commandHold.stop();
         flushSync(() => {
           setQuery('');
           setSelectedId(null);
@@ -595,8 +600,25 @@ export function LauncherApp() {
         });
         afterPaint(() => window.launcher.ready());
       }),
-    [clearViews, hideLater],
+    [clearViews, hideLater, commandHold],
   );
+
+  // ⌘ held alone, anywhere in the panel; put away by any other key,
+  // letting go, or the panel losing the keys.
+  useEffect(() => {
+    const onDown = (event: KeyboardEvent) =>
+      commandHold.down(event.key, event.repeat);
+    const onUp = (event: KeyboardEvent) => commandHold.up(event.key);
+    const onBlur = () => commandHold.stop();
+    window.addEventListener('keydown', onDown, true);
+    window.addEventListener('keyup', onUp, true);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onDown, true);
+      window.removeEventListener('keyup', onUp, true);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [commandHold]);
 
   // Anything done while a note is shown keeps the panel: a key, or moving
   // the pointer. Seen before any other handler, wherever the focus is.
@@ -725,10 +747,10 @@ export function LauncherApp() {
                   if (attached) previewAttached();
                   else if (item?.actions.includes('quick-look'))
                     run(item, 'quick-look');
-                } else if (commandOnly && /^[1-9]$/.test(event.key)) {
-                  // ⌘1…⌘9: what ↵ does, on the Nth row.
+                } else if (commandOnly && rowOfKey(event.key) !== null) {
+                  // ⌘1…⌘9: what ↵ does, on the Nth row, as numbered.
                   event.preventDefault();
-                  if (!event.repeat) run(rows[Number(event.key) - 1]);
+                  if (!event.repeat) run(rows[rowOfKey(event.key) ?? -1]);
                 } else if (event.key === 'Enter') {
                   event.preventDefault();
                   // Held down, ↵ repeats: not a second press.
@@ -781,6 +803,8 @@ export function LauncherApp() {
             <ResultList
               sections={sections}
               selected={selected}
+              numbered
+              numbers={numbers && !actionPanel}
               aliases={learnt.aliases}
               onSelect={select}
               onRun={(item) => run(item)}

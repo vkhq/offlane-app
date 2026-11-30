@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react';
 import type { FileKind } from '../../shared/fileKinds';
 import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
 import { CLIP_LABELS, type ClipKind } from '../../shared/launcher/clipboard';
+import { rowShortcut } from '../../shared/launcher/commandHold';
 import type { CommandId } from '../../shared/launcher/commands';
 import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
 import { FINDER_REFUSED_ID, finderToolOf } from '../../shared/launcher/finder';
@@ -230,6 +231,10 @@ type ResultListProps = {
   aliases?: Readonly<Record<string, string>>;
   /** Runs a row's item: clicking it, as ↵ does. */
   onRun: (item: LauncherItem) => void;
+  /** ⌘1…⌘9 run the first nine rows here. */
+  numbered?: boolean;
+  /** They show those keys, in place of what kind each row is (⌘ held). */
+  numbers?: boolean;
 };
 
 /**
@@ -243,6 +248,8 @@ export function ResultList({
   aliases,
   onSelect,
   onRun,
+  numbered = false,
+  numbers = false,
 }: ResultListProps) {
   // Where the pointer last was. A row moving under a still pointer (as the
   // list changes while typing) must not take the selection: only a pointer
@@ -283,12 +290,16 @@ export function ResultList({
               const image = item.icon && icons.get(item.icon.key);
               // The answer to what is typed: large, what it answers small.
               const answer = item.id === CALC_ANSWER_ID;
+              const shortcut = numbered ? rowShortcut(index) : null;
               return (
                 <div
                   key={item.id}
                   id={resultId(index)}
                   role="option"
                   aria-selected={active}
+                  aria-keyshortcuts={
+                    shortcut ? `Meta+${shortcut.slice(1)}` : undefined
+                  }
                   // Keeps the arrow-key selection on screen.
                   ref={
                     active
@@ -354,8 +365,22 @@ export function ResultList({
                         {aliasOf(item, aliases)}
                       </span>
                     )}
-                  <span className="ml-auto shrink-0 pl-3 text-launcher-soft">
-                    {labelOf(item)}
+                  {/* The kind, or with ⌘ held its key, in one cell, as wide as
+                      the wider, so the row never moves. */}
+                  <span className="ml-auto grid shrink-0 pl-3 text-launcher-soft">
+                    <span
+                      className={`col-start-1 row-start-1 ${numbers && shortcut ? 'invisible' : ''}`}
+                    >
+                      {labelOf(item)}
+                    </span>
+                    {numbers && shortcut && (
+                      <kbd
+                        aria-hidden
+                        className="col-start-1 row-start-1 text-right font-sans"
+                      >
+                        {shortcut}
+                      </kbd>
+                    )}
                   </span>
                 </div>
               );

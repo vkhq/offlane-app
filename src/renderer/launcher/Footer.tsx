@@ -1,4 +1,4 @@
-import { actionTitle } from '../../shared/launcher/commands';
+import { actionTitle, SECONDARY_ACTION } from '../../shared/launcher/commands';
 import type { LauncherItem } from '../../shared/launcher/types';
 
 type FooterProps = {
@@ -11,9 +11,14 @@ type FooterProps = {
 };
 
 /** The bar over the end of a list: a note of what an action did, at the
- *  left; what ↵ does with the selected item and the ⌘K panel, at the right. */
+ *  left; what ↵ and ⌘↵ do with the selected item, and the ⌘K panel, at the
+ *  right. */
 export function Footer({ item, toast, frontApp }: FooterProps) {
   const action = item?.actions[0];
+  // What ⌘↵ does, when the row has it.
+  const secondary = item && SECONDARY_ACTION[item.source];
+  const second =
+    item && secondary && item.actions.includes(secondary) ? secondary : null;
   if (!action && !toast) return null;
   return (
     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
@@ -31,6 +36,15 @@ export function Footer({ item, toast, frontApp }: FooterProps) {
               : actionTitle(action, item.source, item.id)}
           </span>
           <Kbd>↵</Kbd>
+          {second && (
+            <>
+              <span className="mr-1 ml-3 max-w-44 truncate text-launcher-soft">
+                {actionTitle(second, item.source, item.id)}
+              </span>
+              <Kbd>⌘</Kbd>
+              <Kbd>↵</Kbd>
+            </>
+          )}
           <span className="mr-1 ml-3 text-launcher-soft">Actions</span>
           <Kbd>⌘</Kbd>
           <Kbd>K</Kbd>
