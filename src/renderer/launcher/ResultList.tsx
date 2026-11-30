@@ -131,7 +131,13 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
   }
   // A tool, or one offered for the files selected in Finder.
   const toolId = finderToolOf(item.id);
-  const entry = toolEntries.get(toolId ? `tool:${toolId}` : item.id);
+  return toolLook(toolId ?? item.id.replace(/^tool:/, ''));
+}
+
+/** A tool's icon and its group's tile colour, by its id: as its row has
+ *  them, and the ⌘K panel's actions that open it. */
+export function toolLook(toolId: string): { Icon?: AppIcon; tile: string } {
+  const entry = toolEntries.get(`tool:${toolId}`);
   return {
     Icon: entry?.manifest.icon,
     tile: (entry && tileColor[entry.group]) ?? 'bg-white/20',

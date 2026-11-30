@@ -461,6 +461,7 @@ export function LauncherApp() {
                 {
                   id: 'open-in-tool',
                   title: `Open ${follow.title}`,
+                  group: 'tools',
                   toolId: calc?.tool,
                 },
               ]

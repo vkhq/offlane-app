@@ -20,6 +20,7 @@ import {
   type CheckedItem,
   type CheckedRun,
   describeActions,
+  orderActions,
 } from '../../../../shared/launcher/commands';
 import { Confirm } from '../../../../shared/launcher/confirm';
 import type {
@@ -279,11 +280,12 @@ export class ClipboardView {
         ({ id, name }): ActionDescriptor => ({
           id: 'open-in-tool',
           title: `Open in ${name}`,
+          group: 'tools',
           toolId: id,
         }),
       ),
     );
-    return actions;
+    return orderActions(actions);
   }
 
   /** Does what the page asked to a copy, by its id. */
