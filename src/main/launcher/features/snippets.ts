@@ -7,6 +7,7 @@
 // No Electron import: what reaches outside is passed in, so unit tests can
 // load it.
 import { randomBytes, randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
 import { open as openFile } from 'node:fs/promises';
 
 import { ITEM_ACTIONS } from '../../../shared/launcher/commands';
@@ -59,6 +60,9 @@ const FOUND = 20;
 const LISTED = 100;
 
 const MISSING = 'That snippet isn’t there any more';
+
+/** The most entries left out of an import that are each said. */
+const LISTED_LEFT_OUT = 100;
 
 /** One as it is known in memory: never its text. */
 interface Entry {
@@ -800,6 +804,8 @@ export class Snippets {
     for (const entry of added) this.entries.set(entry.id, entry);
     this.refresh();
     skipped.sort((a, b) => a.at - b.at);
+    const listed = skipped.slice(0, LISTED_LEFT_OUT);
+    const more = skipped.length - listed.length;
     const counts = [
       `- Added: ${added.length}`,
       `- Already there: ${duplicates}`,
@@ -810,12 +816,13 @@ export class Snippets {
       title: 'Import Snippets',
       markdown: `${counts}${skipped.length > 0 ? '\n\n## Left Out' : ''}`,
       ...(skipped.length > 0 && {
-        text: skipped
-          .map(
+        text: [
+          ...listed.map(
             ({ at, name, reason }) =>
               `${at}. ${name ? `${name}: ` : ''}${reason}`,
-          )
-          .join('\n'),
+          ),
+          ...(more > 0 ? [`And ${more.toLocaleString('en-GB')} more`] : []),
+        ].join('\n'),
       }),
     });
   }
@@ -824,7 +831,11 @@ export class Snippets {
 /** Reads a file to import: a regular file of at most MAX_IMPORT_BYTES, read
  *  through one handle, so what is measured is what is read. */
 async function readImport(file: string): Promise<string> {
-  const handle = await openFile(file, 'r');
+  // Without waiting: a named pipe chosen can't hold the launcher up.
+  const handle = await openFile(
+    file,
+    constants.O_RDONLY | constants.O_NONBLOCK,
+  );
   try {
     const info = await handle.stat();
     if (!info.isFile()) throw new Error('That isn’t a file');

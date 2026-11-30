@@ -970,8 +970,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       return state();
     },
     resetDatabase: async () => {
-      // Only what can't be read goes.
-      if (databaseProblem()?.resets === 'clipboard') await clearClipboard();
+      // Only what can't be read goes, and only while it can't be.
+      const problem = databaseProblem();
+      if (!problem) throw new Error('There is nothing to reset');
+      if (problem.resets === 'clipboard') await clearClipboard();
       else await eraseDatabase();
       return state();
     },

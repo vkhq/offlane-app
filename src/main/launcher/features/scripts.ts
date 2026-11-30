@@ -12,7 +12,7 @@
 // No Electron import, so unit tests can load it.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
-import { type FSWatcher, watch as watchFolder } from 'node:fs';
+import { constants, type FSWatcher, watch as watchFolder } from 'node:fs';
 import {
   type FileHandle,
   lstat,
@@ -68,6 +68,24 @@ const STREAM_MS = 50;
 const DRAIN_MS = 200;
 /** The most a partial escape code is held back to be whole. */
 const HELD_BACK = 256;
+
+/**
+ * How a script is opened: never through a link (it was found where it
+ * really is, and one put in its place since isn't followed), and without
+ * waiting, so a named pipe put in the folder can't hold the launcher up.
+ */
+const OPEN_FLAGS =
+  constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+
+/** A file's name, as it is shown when asking whether to trust it: one line,
+ *  with nothing in it that changes how the rest is shown, and not too long. */
+function shownName(name: string): string {
+  const plain = name
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.length > 60 ? `${plain.slice(0, 59)}…` : plain;
+}
 
 /** A script that is listed. */
 interface Script {
@@ -139,6 +157,9 @@ export class ScriptCommands {
   private readonly handed = new Set<string>();
   /** What is running, by script. */
   private readonly running = new Map<string, ChildProcess>();
+  /** Scripts being checked just before they start: taken at once, so two
+   *  asks at the same moment can't both start one. */
+  private readonly starting = new Set<string>();
   private readonly confirm: Confirm;
 
   constructor(private readonly deps: ScriptDeps) {
@@ -295,7 +316,7 @@ export class ScriptCommands {
   private async check(folder: string, name: string): Promise<Script | null> {
     const file = await realpath(path.join(folder, name));
     if (path.dirname(file) !== folder) return null;
-    const handle = await openFile(file, 'r');
+    const handle = await openFile(file, OPEN_FLAGS);
     try {
       const info = await handle.stat();
       if (this.fileProblem(info)) return null;
@@ -307,7 +328,7 @@ export class ScriptCommands {
       return {
         id: this.idOf(file),
         file,
-        name: path.basename(file),
+        name: shownName(path.basename(file)),
         meta,
         interpreter: interpreterOf(text),
       };
@@ -416,8 +437,7 @@ export class ScriptCommands {
   ): Promise<RunResult> {
     const script = this.need(run.id);
     const { title } = script.meta;
-    if (this.running.has(script.id))
-      throw new Error(`${title} is still running`);
+    if (this.busy(script.id)) throw new Error(`${title} is still running`);
     const now = await this.read(script);
     const before = this.deps.approved(script.file);
     if (before !== now.hash) {
@@ -429,7 +449,7 @@ export class ScriptCommands {
           kind: 'done',
           hide: false,
           confirm: true,
-          toast: `${script.name} ${before ? 'has changed' : 'is new'}: press ↵ again to trust it and run it`,
+          toast: `“${script.name}” ${before ? 'has changed' : 'is new'}: press ↵ again to trust it and run it`,
         };
       }
       this.deps.approve(script.file, now.hash);
@@ -438,6 +458,10 @@ export class ScriptCommands {
       return this.start(script, [], run.query);
     }
     return this.ask(script, run.query);
+  }
+
+  private busy(id: string): boolean {
+    return this.running.has(id) || this.starting.has(id);
   }
 
   private need(id: string): Script {
@@ -490,7 +514,7 @@ export class ScriptCommands {
     try {
       if ((await realpath(script.file)) !== script.file)
         throw new Error('moved');
-      handle = await openFile(script.file, 'r');
+      handle = await openFile(script.file, OPEN_FLAGS);
     } catch {
       throw new Error(`${script.meta.title} isn’t there any more`);
     }
@@ -535,8 +559,48 @@ export class ScriptCommands {
     query: string,
   ): Promise<RunResult> {
     const { title, mode } = script.meta;
-    if (this.running.has(script.id))
-      throw new Error(`${title} is still running`);
+    if (this.busy(script.id)) throw new Error(`${title} is still running`);
+    this.starting.add(script.id);
+    try {
+      await this.verify(script);
+    } catch (error) {
+      this.starting.delete(script.id);
+      throw error;
+    }
+    this.deps.recordUse(scriptItemId(script.id), query);
+    const folder = this.folderReal ?? '';
+    if (mode === 'full') return this.runInView(script, args, folder);
+    if (mode === 'silent') {
+      await this.deps.hidePanel();
+      // Turned off while the panel went.
+      if (this.folderReal !== folder) {
+        this.starting.delete(script.id);
+        throw new Error('Script commands were turned off');
+      }
+    }
+    const { output, ending, errors, dropped } = await this.launch(
+      script,
+      args,
+      folder,
+    );
+    const problem = this.whatWentWrong(script, ending, errors);
+    const said = problem ?? (lastLine(output) || null);
+    const note = dropped && !problem ? ' (output past 1 MB was dropped)' : '';
+    if (mode === 'silent' || !this.deps.visible()) {
+      if (said) this.deps.tell(title, `${said}${note}`);
+      return { kind: 'done', hide: mode === 'silent' };
+    }
+    return {
+      kind: 'done',
+      hide: false,
+      toast: said ? `${said}${note}` : `${title} is done`,
+    };
+  }
+
+  /** What runs must be what was approved, still the same file at the same
+   *  place in the folder: read and hashed again, just before. */
+  private async verify(script: Script): Promise<void> {
+    const { title } = script.meta;
     const read = await this.read(script);
     if (this.deps.approved(script.file) !== read.hash) {
       throw new Error(`${title} has changed. Run it again to approve it.`);
@@ -556,26 +620,6 @@ export class ScriptCommands {
     ) {
       throw new Error(`${title} changed as it was about to run. Run it again.`);
     }
-    this.deps.recordUse(scriptItemId(script.id), query);
-    if (mode === 'full') return this.runInView(script, args, folder);
-    if (mode === 'silent') await this.deps.hidePanel();
-    const { output, ending, errors, dropped } = await this.launch(
-      script,
-      args,
-      folder,
-    );
-    const problem = this.whatWentWrong(script, ending, errors);
-    const said = problem ?? (lastLine(output) || null);
-    const note = dropped && !problem ? ' (output past 1 MB was dropped)' : '';
-    if (mode === 'silent' || !this.deps.visible()) {
-      if (said) this.deps.tell(title, `${said}${note}`);
-      return { kind: 'done', hide: mode === 'silent' };
-    }
-    return {
-      kind: 'done',
-      hide: false,
-      toast: said ? `${said}${note}` : `${title} is done`,
-    };
   }
 
   /** Full output: a view, its text streamed into it. Leaving it doesn't stop
@@ -738,11 +782,13 @@ export class ScriptCommands {
           },
         });
       } catch (error) {
+        this.starting.delete(script.id);
         ending = { kind: 'spawn', code: codeOf(error) };
         finish();
         return;
       }
       this.running.set(script.id, child);
+      this.starting.delete(script.id);
       child.stdout?.on('data', (chunk: Buffer) => take(chunk, 'out'));
       child.stderr?.on('data', (chunk: Buffer) => take(chunk, 'err'));
       child.on('error', (error) => {
