@@ -1,6 +1,6 @@
 import type { ExternalToolId } from '../../shared/externalTools';
 import type { FileKind } from '../../shared/fileKinds';
-import type { ToolInfo } from '../../shared/launcher/fileTools';
+import type { ToolInfo, ToolReadiness } from '../../shared/launcher/fileTools';
 import { isToolkitId, type ToolkitId } from '../../shared/toolkits';
 import type { ToolHandler } from './queue';
 
@@ -66,6 +66,24 @@ export function loadNames(): Map<string, string> {
     if (manifest?.id && manifest.name) names.set(manifest.id, manifest.name);
   }
   return names;
+}
+
+/** Every tool, with the program it waits for if it waits for one. */
+export function loadReadiness(): ToolReadiness[] {
+  const tools: ToolReadiness[] = [];
+  for (const key of manifests.keys()) {
+    const manifest = manifests<{
+      default?: { id?: string; enabledBy?: string };
+    }>(key).default;
+    if (!manifest?.id) continue;
+    tools.push({
+      id: manifest.id,
+      ...(manifest.enabledBy && {
+        enabledBy: manifest.enabledBy as ExternalToolId,
+      }),
+    });
+  }
+  return tools;
 }
 
 const kinds: readonly string[] = [

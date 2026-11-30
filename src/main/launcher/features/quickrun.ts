@@ -40,6 +40,8 @@ export interface QuickNote {
 
 export interface QuickDeps {
   queue: QuickQueue;
+  /** Whether a tool is ready, as everywhere else in the launcher. */
+  ready: (toolId: string) => boolean;
   /** Whether the launcher is open, to show how it ended. */
   visible: () => boolean;
   /** What the launcher shows has changed. */
@@ -81,12 +83,9 @@ export class QuickRuns {
     });
   }
 
-  /** Whether a tool can be run so: listed, and its back end there. */
+  /** Whether a tool can be run so: listed, and ready. */
   can(toolId: string): boolean {
-    return (
-      Object.hasOwn(QUICK_TOOLS, toolId) &&
-      this.deps.queue.optionsOf(toolId) !== undefined
-    );
+    return Object.hasOwn(QUICK_TOOLS, toolId) && this.deps.ready(toolId);
   }
 
   /** Starts it, a job to a file, and answers with its id here. Throws what

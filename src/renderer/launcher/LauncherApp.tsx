@@ -80,6 +80,11 @@ export function LauncherApp() {
   /** The selected row's item; null, or one no longer listed, is the first. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [enabledExternal, setEnabledExternal] = useState<ExternalToolId[]>([]);
+  /** The tools that can do their work: none are listed until main says
+   *  which, as it does before the panel first shows. */
+  const [readyTools, setReadyTools] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [learnt, setLearnt] = useState<Learnt>({
     frecency: {},
     affinity: {},
@@ -135,12 +140,15 @@ export function LauncherApp() {
 
   const items = useMemo(
     () => [
-      ...listedToolItems(enabledExternal),
+      // A tool that isn't ready only while its alias is typed whole.
+      ...listedToolItems(enabledExternal, readyTools, (id) =>
+        isAlias(query, learnt.aliases[id]),
+      ),
       ...commands,
       ...settingItems,
       ...quicklinks.map((link) => quicklinkItem(link)),
     ],
-    [enabledExternal, quicklinks, commands],
+    [enabledExternal, readyTools, query, learnt.aliases, quicklinks, commands],
   );
   // Apps, which only main knows, ranked there and merged in by score; and
   // files, which follow in a section of their own.
@@ -168,10 +176,10 @@ export function LauncherApp() {
   // Where main's apps don't fill the list: the pinned tools, then Settings.
   const defaults = useMemo(
     () => [
-      ...featuredToolItems(enabledExternal),
+      ...featuredToolItems(enabledExternal, readyTools),
       ...commandItems.filter((item) => item.id === 'command:settings'),
     ],
-    [enabledExternal],
+    [enabledExternal, readyTools],
   );
   const suggestions = useSuggestions(items, learnt, defaults, fromMain);
   // Before anything is typed, the suggestions; then what matches.
@@ -247,9 +255,10 @@ export function LauncherApp() {
           made,
           {
             heading: 'Commands',
-            items: [...commands, ...listedToolItems(enabledExternal)].filter(
-              ({ id }) => !suggested.has(id),
-            ),
+            items: [
+              ...commands,
+              ...listedToolItems(enabledExternal, readyTools),
+            ].filter(({ id }) => !suggested.has(id)),
           },
         ];
   }, [
@@ -271,6 +280,7 @@ export function LauncherApp() {
     commands,
     text,
     enabledExternal,
+    readyTools,
     files.items,
     files.done,
   ]);
@@ -467,6 +477,13 @@ export function LauncherApp() {
       .state()
       .then((state) => {
         setEnabledExternal(state.enabledExternal);
+        // The same each time: kept as it is, so nothing re-renders for it.
+        setReadyTools((known) =>
+          known.size === state.ready.length &&
+          state.ready.every((id) => known.has(id))
+            ? known
+            : new Set(state.ready),
+        );
         setLocale(state.locale);
         setClipboardOn(state.clipboardHistory);
         setQuicklinks(state.quicklinks);

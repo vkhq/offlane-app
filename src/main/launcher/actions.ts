@@ -30,7 +30,11 @@ import {
 import { quickToolsFor } from '../../shared/launcher/quickTools';
 import { settingItems, settingUrl } from '../../shared/launcher/settingsPanes';
 import { commonKind } from '../../shared/launcher/finder';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
+import {
+  readyToolIds,
+  type ToolInfo,
+  toolsForKinds,
+} from '../../shared/launcher/fileTools';
 import {
   type ActionDescriptor,
   APP_OPEN,
@@ -41,7 +45,12 @@ import type { JobStatus, SavedFile } from '../../shared/types';
 import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
 import type { SessionStore } from '../storage/sessions';
-import { loadAccepts, loadNames, loadRequirements } from '../tools/registry';
+import {
+  loadAccepts,
+  loadNames,
+  loadReadiness,
+  loadRequirements,
+} from '../tools/registry';
 import type { CopiedLink } from './copiedLink';
 import type { ItemBindings } from './features/bindings';
 import type { ClipboardView } from './features/clipboard/view';
@@ -108,6 +117,9 @@ export interface ActionDeps {
   /** Keeps a file's path for the main window's page, which names it by a
    *  token. */
   sessions: SessionStore;
+  /** The tools that can do their work (readyToolIds): the only ones
+   *  offered. Any tool still opens by its id. */
+  ready: ReadonlySet<string>;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -134,14 +146,14 @@ function toolsFor(file: FoundFile | undefined, deps: ActionDeps): ToolInfo[] {
   return toolsForFiles([fileKindOf(path.basename(file.path))], deps);
 }
 
-/** The tools that take files of these kinds, all at once. */
+/** The ready tools that take files of these kinds, all at once. */
 export function toolsForFiles(
   kinds: FileKind[],
-  deps: Pick<ActionDeps, 'externalTools' | 'store'>,
+  deps: Pick<ActionDeps, 'externalTools' | 'store' | 'ready'>,
 ): ToolInfo[] {
   return toolsForKinds(
     kinds,
-    fileTools.values(),
+    [...fileTools.values()].filter(({ id }) => deps.ready.has(id)),
     enabledExternal(deps.externalTools),
     deps.store.kindUse(commonKind(kinds)),
     Date.now(),
@@ -177,6 +189,10 @@ const trashConfirm = new Confirm();
 
 /** The tools main knows, by id: the same manifests the page lists. */
 const toolIds = new Set(loadRequirements().keys());
+
+/** The tools that are ready, given those with a back end (`connected`). */
+export const readyTools = (connected: Iterable<string>): ReadonlySet<string> =>
+  new Set(readyToolIds(loadReadiness(), connected));
 
 /** Downloads that are under way, or waiting their turn: what Pause stops. */
 const ACTIVE: readonly JobStatus[] = [

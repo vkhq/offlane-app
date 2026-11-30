@@ -1,5 +1,6 @@
 import type { ExternalToolId } from '../../../shared/externalTools';
 import { ITEM_ACTIONS } from '../../../shared/launcher/commands';
+import { listsTool } from '../../../shared/launcher/fileTools';
 import {
   FINDER_REFUSED_ID,
   type FinderContext,
@@ -75,32 +76,41 @@ export const toolEntries = new Map(
 );
 
 /**
- * The tools to list: all of them, except one that waits for a program the
- * person installs (Download Video, on yt-dlp) until it is turned on.
+ * The tools to list: those that are ready (`ready`), except one that waits
+ * for a program the person installs (Download Video, on yt-dlp) until it is
+ * turned on. A tool that isn't ready is listed only while its alias is
+ * typed whole (`named`), so the alias still opens its page.
  */
 export function listedToolItems(
   enabledExternal: readonly ExternalToolId[],
+  ready: ReadonlySet<string>,
+  named: (itemId: string) => boolean = () => false,
 ): LauncherItem[] {
-  return listed(enabledExternal).map(({ item }) => item);
+  return listed(enabledExternal, ready, named).map(({ item }) => item);
 }
 
 /**
- * The tools the app pins (`featured`), by name: what the launcher suggests
- * before anything is typed, where apps and use leave room.
+ * The tools the app pins (`featured`), by name, of those that are ready:
+ * what the launcher suggests before anything is typed, where apps and use
+ * leave room.
  */
 export function featuredToolItems(
   enabledExternal: readonly ExternalToolId[],
+  ready: ReadonlySet<string>,
 ): LauncherItem[] {
-  return listed(enabledExternal)
+  return listed(enabledExternal, ready)
     .filter(({ manifest }) => manifest.featured)
     .map(({ item }) => item)
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-const listed = (enabledExternal: readonly ExternalToolId[]) =>
-  entries.filter(
-    ({ manifest }) =>
-      !manifest.enabledBy || enabledExternal.includes(manifest.enabledBy),
+const listed = (
+  enabledExternal: readonly ExternalToolId[],
+  ready: ReadonlySet<string>,
+  named: (itemId: string) => boolean = () => false,
+) =>
+  entries.filter(({ item, manifest }) =>
+    listsTool(manifest, ready, enabledExternal, named(item.id)),
   );
 
 /**

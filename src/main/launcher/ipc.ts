@@ -162,6 +162,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
     const { frecency, affinity } = deps.store.snapshot();
     return {
       enabledExternal: enabledExternal(deps.externalTools),
+      ready: [...deps.ready],
       frecency,
       affinity,
       aliases: deps.bindings.aliases(),

@@ -63,6 +63,7 @@ import {
   nameOfItem,
   openFilesInTool,
   openInMainWindow,
+  readyTools,
   reveal,
   runHotkey,
   toolsForFiles,
@@ -213,11 +214,14 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     if (!panel || panel.window.isDestroyed()) return;
     panel.window.webContents.send(LAUNCHER_IPC.context, context);
   };
+  // The tools that can do their work: the only ones offered anywhere in
+  // the launcher. Known at start, so its lists never change as it shows.
+  const ready = readyTools(deps.tools.connected());
   // What is selected in Finder, asked on each show if that is turned on.
   const finder = new FinderSelection(
     () => store.getSettings().useFinderSelection,
     (kinds) =>
-      toolsForFiles(kinds, { externalTools: deps.externalTools, store }),
+      toolsForFiles(kinds, { externalTools: deps.externalTools, store, ready }),
     (selected) => sendContext({ finder: selected }),
     async (image) =>
       (
@@ -417,6 +421,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     const tools = toolsForFiles(['image'], {
       externalTools: deps.externalTools,
       store,
+      ready,
     });
     return CLIP_IMAGE_TOOLS.flatMap(
       (id) => tools.find((tool) => tool.id === id) ?? [],
@@ -565,6 +570,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   };
   const quickRuns: QuickRuns = new QuickRuns({
     queue: deps.tools,
+    ready: (toolId) => ready.has(toolId),
     visible: () => current.isVisible(),
     changed: sendJobs,
     // If macOS won't show it, its card is there when the panel next opens.
@@ -609,6 +615,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     clipboard: clipboardView,
     snippets,
     scripts,
+    ready,
   };
 
   /** Says something when the panel isn't there to; clicked, shows `file`. If
