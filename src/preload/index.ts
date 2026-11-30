@@ -236,7 +236,7 @@ if (process.platform === 'darwin') {
     removeBinding: (itemId) =>
       call(LAUNCHER_SETTINGS_IPC.removeBinding, itemId),
     openLoginItems: () => call(LAUNCHER_SETTINGS_IPC.openLoginItems),
-    resetClipboard: () => call(LAUNCHER_SETTINGS_IPC.resetClipboard),
+    resetDatabase: () => call(LAUNCHER_SETTINGS_IPC.resetDatabase),
     addExcludedApp: () => call(LAUNCHER_SETTINGS_IPC.addExcludedApp),
     removeExcludedApp: (bundleId) =>
       call(LAUNCHER_SETTINGS_IPC.removeExcludedApp, bundleId),

@@ -346,20 +346,28 @@ export function LauncherSettings() {
             Add App…
           </button>
         </Row>
-        {state.clipboardProblem && (
+      </Section>
+      {state.databaseProblem && (
+        <Section title="Encrypted Data">
           <Row
             label={
               <span className="text-red-600">
-                Clipboard history can’t be opened
+                {state.databaseProblem.resets === 'all'
+                  ? 'The launcher’s encrypted data can’t be read'
+                  : 'Clipboard history can’t be read'}
               </span>
             }
-            note={`${state.clipboardProblem} Resetting deletes what it kept and starts it afresh.`}
+            note={`${state.databaseProblem.message} ${
+              state.databaseProblem.resets === 'all'
+                ? 'Resetting deletes everything kept in it, clipboard history among it, and starts afresh.'
+                : 'Resetting deletes clipboard history and starts it afresh.'
+            }`}
           >
             <button
               type="button"
               onClick={() =>
                 api
-                  .resetClipboard()
+                  .resetDatabase()
                   .then(setState, (failure) => setError(errorText(failure)))
               }
               className={softButton}
@@ -367,8 +375,8 @@ export function LauncherSettings() {
               Reset
             </button>
           </Row>
-        )}
-      </Section>
+        </Section>
+      )}
       <Section title="Permissions">
         {state.permissions.map(({ name, state: allowed }) => (
           <Row

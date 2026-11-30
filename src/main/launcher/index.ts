@@ -64,6 +64,7 @@ import {
   runHotkey,
   toolsForFiles,
 } from './actions';
+import { LauncherDatabase } from './database';
 import type { KeySealer } from './db';
 import { ItemBindings, ItemHotkeys } from './features/bindings';
 import {
@@ -347,8 +348,14 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     await clipboardFeature.sweepDue();
     await removeOldImageFiles(clipboardImages);
   };
-  // What was copied, kept encrypted with a key in the Keychain.
-  const history = new ClipHistory({ dir: launcherDir, sealer: keychain });
+  // The launcher's encrypted database, with a key in the Keychain: opened
+  // once for every feature that keeps something in it.
+  const database = new LauncherDatabase({
+    dir: launcherDir,
+    sealer: keychain,
+  });
+  // What was copied.
+  const history = new ClipHistory({ database });
   const watcher = new ClipboardWatcher({
     source: {
       has: (format) => clipboard.has(format),
@@ -706,8 +713,21 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     void syncClipboard();
   };
 
+  /** What can't be read, if anything, and what resetting it deletes: the
+   *  whole database, or only the copies in it that can't be decrypted. */
+  const databaseProblem = (): LauncherSettingsState['databaseProblem'] => {
+    const whole = database.state();
+    if (whole.state === 'failed') {
+      return { message: whole.message, resets: 'all' };
+    }
+    const copies = history.state();
+    return copies.state === 'failed'
+      ? { message: copies.message, resets: 'clipboard' }
+      : undefined;
+  };
+
   const state = (rejected?: string): LauncherSettingsState => {
-    const kept = history.state();
+    const problem = databaseProblem();
     return {
       ...store.getSettings(),
       hotkeyOk: held?.ok ?? true,
@@ -715,7 +735,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       bindings: bindings.rows(),
       permissions: permissions.list(),
       ...(rejected && { rejected }),
-      ...(kept.state === 'failed' && { clipboardProblem: kept.message }),
+      ...(problem && { databaseProblem: problem }),
     };
   };
 
@@ -827,18 +847,38 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       return state();
     },
     requestPermission: (name: unknown) => permissions.request(name),
-    resetClipboard: async () => {
-      await clearClipboard();
+    resetDatabase: async () => {
+      // Only what can't be read goes.
+      if (databaseProblem()?.resets === 'clipboard') await clearClipboard();
+      else await eraseDatabase();
       return state();
     },
   });
 
-  /** Deletes clipboard history, its key too, and starts afresh if it is on. */
+  /** Deletes every copy clipboard history kept, and the pictures written out
+   *  for tools, and starts afresh if it is on. The rest of the database, and
+   *  its key, stay. */
   const clearClipboard = async () => {
     await clipboardFeature.sync(false);
-    await history.erase(false);
-    await removeOldImageFiles(clipboardImages, Date.now(), true);
-    await syncClipboard();
+    try {
+      await history.clear();
+      await removeOldImageFiles(clipboardImages, Date.now(), true);
+    } finally {
+      await syncClipboard();
+    }
+  };
+
+  /** Deletes the whole database, its key too, with everything any feature
+   *  kept in it, and starts clipboard history afresh if it is on: for a
+   *  database that can't be read, and resetting the launcher. */
+  const eraseDatabase = async () => {
+    await clipboardFeature.sync(false);
+    try {
+      await database.erase();
+      await removeOldImageFiles(clipboardImages, Date.now(), true);
+    } finally {
+      await syncClipboard();
+    }
   };
 
   const reset = async () => {
@@ -848,8 +888,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     bindings.sync();
     scheduler.arm();
     if (!hidden) clipboardFeature.keepSweep();
-    // Clipboard history is off again, and what it kept is deleted.
-    await clearClipboard();
+    // Clipboard history is off again, and the database is deleted with all
+    // that was kept in it.
+    await eraseDatabase();
     if (!enabled) turnOff();
     else if (panel) {
       if (held?.accelerator !== hotkey) holdHotkey(hotkey);

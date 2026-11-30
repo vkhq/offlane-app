@@ -184,8 +184,9 @@ export interface LauncherSettingsDeps {
   /** `itemId` is untrusted. */
   removeBinding: (itemId: unknown) => LauncherSettingsState;
   openLoginItems: () => Promise<void>;
-  /** Deletes clipboard history and starts it afresh. */
-  resetClipboard: () => Promise<LauncherSettingsState>;
+  /** Deletes what in the launcher's database can't be read, and starts it
+   *  afresh. */
+  resetDatabase: () => Promise<LauncherSettingsState>;
   addExcludedApp: () => Promise<LauncherSettingsState>;
   /** `bundleId` is untrusted, and `name` below. */
   removeExcludedApp: (bundleId: unknown) => LauncherSettingsState;
@@ -205,7 +206,7 @@ export function registerLauncherSettingsIpc(deps: LauncherSettingsDeps): void {
     deps.removeBinding(itemId),
   );
   handle(LAUNCHER_SETTINGS_IPC.openLoginItems, () => deps.openLoginItems());
-  handle(LAUNCHER_SETTINGS_IPC.resetClipboard, () => deps.resetClipboard());
+  handle(LAUNCHER_SETTINGS_IPC.resetDatabase, () => deps.resetDatabase());
   handle(LAUNCHER_SETTINGS_IPC.addExcludedApp, () => deps.addExcludedApp());
   handle(LAUNCHER_SETTINGS_IPC.removeExcludedApp, (bundleId: unknown) =>
     deps.removeExcludedApp(bundleId),

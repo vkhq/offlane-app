@@ -1,30 +1,28 @@
 // What was copied, kept in the launcher's encrypted database (../../db.ts):
 // each copy's content sealed, its kind and times plain, and a picture's full
 // image in a sealed blob beside its thumbnail. Copying the same thing again
-// moves it to the top instead of keeping it twice. No Electron import, so
-// unit tests can load it.
+// moves it to the top instead of keeping it twice. The database is shared
+// (../../database.ts): turning clipboard history off lets go of it, and
+// clearing it deletes only copies. No Electron import, so unit tests can load
+// it.
 import {
   type ClipKind,
   MAX_CLIP_BYTES,
   MAX_CLIPS,
 } from '../../../../shared/launcher/clipboard';
-import { access } from 'node:fs/promises';
-import path from 'node:path';
 
-import {
-  DB_FILE,
-  eraseLauncherDb,
-  type KeySealer,
-  type LauncherDb,
-  openLauncherDb,
-  type SearchIndex,
-  openSearchIndex,
-} from '../../db';
+import type { LauncherDatabase } from '../../database';
+import { type LauncherDb, type SearchIndex, openSearchIndex } from '../../db';
 
 const DAY = 86_400_000;
 
 /** How much of a text is searched: its start, which is what is seen. */
 const INDEXED = 20_000;
+
+/** Its names as a user of the database: while it is on, and for a moment to
+ *  clear it. */
+const USER = 'clipboard';
+const CLEARING = 'clipboard-clear';
 
 /** Whether clipboard history can be used, and if not, why. */
 export type HistoryStatus =
@@ -86,10 +84,11 @@ const rowOf = (row: Row): ClipRow => ({
 });
 
 export interface HistoryDeps {
-  /** The launcher's folder, where the database is. */
-  dir: string;
-  /** Wraps the database's keys: safeStorage, in the app. */
-  sealer: KeySealer;
+  /** The launcher's database, which opens it for clipboard history. */
+  database: Pick<
+    LauncherDatabase,
+    'open' | 'release' | 'exists' | 'state' | 'onErase'
+  >;
   now?: () => number;
   /** The most kept, and the most space, pinned ones aside; for tests. */
   limits?: { clips: number; bytes: number };
@@ -98,11 +97,19 @@ export interface HistoryDeps {
 export class ClipHistory {
   private db: LauncherDb | null = null;
   private index: SearchIndex | null = null;
-  private status: HistoryStatus = { state: 'closed' };
+  /** Why it couldn't be opened, when the database could: its copies
+   *  couldn't be decrypted. */
+  private problem: string | null = null;
   /** Opening under way, so two callers share it. */
   private opening: Promise<boolean> | null = null;
 
-  constructor(private readonly deps: HistoryDeps) {}
+  constructor(private readonly deps: HistoryDeps) {
+    // Erased with everything else in the database: nothing read is kept.
+    deps.database.onErase(() => {
+      this.problem = null;
+      this.drop();
+    });
+  }
 
   private now(): number {
     return (this.deps.now ?? Date.now)();
@@ -110,11 +117,15 @@ export class ClipHistory {
 
   /** Whether it is open, or why it couldn't be. */
   state(): HistoryStatus {
-    return this.status;
+    if (this.db) return { state: 'open' };
+    if (this.problem) return { state: 'failed', message: this.problem };
+    const database = this.deps.database.state();
+    return database.state === 'failed' ? database : { state: 'closed' };
   }
 
-  /** Opens it, if it isn't; whether it is open. A database that can't be
-   *  read is left as it is, and its problem kept for Settings to show. */
+  /** Opens it, if it isn't, making the database if there is none; whether
+   *  it is open. A database that can't be read is left as it is, and its
+   *  problem kept for Settings to show. */
   open(): Promise<boolean> {
     if (this.db) return Promise.resolve(true);
     this.opening ??= this.openNow().finally(() => {
@@ -124,26 +135,19 @@ export class ClipHistory {
   }
 
   private async openNow(): Promise<boolean> {
-    const opened = await openLauncherDb(this.deps.dir, this.deps.sealer);
-    if (!opened.ok) {
-      this.status = { state: 'failed', message: opened.message };
-      return false;
-    }
-    const { db } = opened;
+    const db = await this.deps.database.open(USER, { create: true });
+    if (!db) return false;
     try {
       this.index = openSearchIndex(this.texts(db));
     } catch (error) {
       console.error('[launcher] Clipboard history couldn’t be read:', error);
-      db.close();
-      this.status = {
-        state: 'failed',
-        message:
-          'Clipboard history couldn’t be decrypted. It may be damaged, or its key replaced.',
-      };
+      this.deps.database.release(USER);
+      this.problem =
+        'Clipboard history couldn’t be decrypted. It may be damaged, or its key replaced.';
       return false;
     }
+    this.problem = null;
     this.db = db;
-    this.status = { state: 'open' };
     await this.removeOrphans(db);
     return true;
   }
@@ -174,31 +178,57 @@ export class ClipHistory {
   }
 
   /** Whether there is a database, open or not. */
-  async exists(): Promise<boolean> {
-    if (this.db) return true;
-    return access(path.join(this.deps.dir, DB_FILE)).then(
-      () => true,
-      () => false,
-    );
+  exists(): Promise<boolean> {
+    return this.deps.database.exists();
   }
 
+  /** Lets go of the database; it stays open while another feature uses it. */
   close(): void {
+    if (this.db) this.deps.database.release(USER);
+    this.drop();
+  }
+
+  /** Forgets what was read, and the database with it. */
+  private drop(): void {
     this.index?.close();
     this.index = null;
-    this.db?.close();
     this.db = null;
-    if (this.status.state === 'open') this.status = { state: 'closed' };
   }
 
-  /** Deletes everything kept, its keys too, and starts afresh: for a
-   *  database that can't be read, and Settings › Storage. Opens again if
-   *  `reopen`. */
-  async erase(reopen: boolean): Promise<void> {
+  /**
+   * Deletes every copy, pinned ones too, and every picture, and gives their
+   * space back. Whatever else the database keeps, and its keys, stay. Opens
+   * it for this if it is there but closed, without making one; throws if it
+   * can't be read. How many went.
+   */
+  async clear(): Promise<number> {
     await this.opening?.catch(() => false);
-    this.close();
-    await eraseLauncherDb(this.deps.dir);
-    this.status = { state: 'closed' };
-    if (reopen) await this.open();
+    const held = this.db;
+    if (!held && !(await this.exists())) return 0;
+    const db =
+      held ?? (await this.deps.database.open(CLEARING, { create: false }));
+    if (!db) {
+      const status = this.deps.database.state();
+      throw new Error(
+        status.state === 'failed'
+          ? `${status.message} Settings › Launcher can reset it.`
+          : 'Clipboard history couldn’t be opened. Try again.',
+      );
+    }
+    try {
+      const gone = await this.removeWhere(db, () =>
+        db.sql.prepare('SELECT id, blob FROM clip').all(),
+      );
+      // Pictures no row refers to, and any half-written, go too.
+      for (const name of await db.blobFiles()) await db.removeBlobFile(name);
+      this.index?.clear();
+      db.compact();
+      // What couldn't be decrypted is gone: it can be opened again.
+      this.problem = null;
+      return gone;
+    } finally {
+      if (!held) this.deps.database.release(CLEARING);
+    }
   }
 
   /** The keyed hash content is known by, or null while closed. */
