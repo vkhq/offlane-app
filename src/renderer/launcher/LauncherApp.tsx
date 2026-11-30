@@ -30,6 +30,7 @@ import type {
 } from '../../shared/launcher/types';
 import { isAlias } from '../../shared/launcher/rank';
 import type { QuickJob } from '../../shared/launcher/quickJobs';
+import { hideDelay, LaterHide } from '../../shared/launcher/laterHide';
 import { parseScope } from '../../shared/launcher/query';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import type { FormValues } from '../../shared/launcher/views';
@@ -63,9 +64,6 @@ import { useViewStack } from './views/useViewStack';
 
 /** How many files are listed among other results. */
 const INLINE_FILES = 5;
-
-/** How long a note that ends in hiding (Copied) is seen first. */
-const NOTE_THEN_HIDE_MS = 900;
 
 /** Runs `fn` after the next two animation frames: by then what React last
  *  rendered has been drawn. */
@@ -132,9 +130,12 @@ export function LauncherApp() {
   const [toast, setToast] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  /** Hides the panel once a note has been seen; called off if it hides
-   *  meanwhile, so a show soon after isn't cut short. */
-  const hideLater = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Hides the panel once a note has been seen; called off by a key or
+   *  the pointer, and if it hides meanwhile, so a show soon after isn't cut
+   *  short. */
+  const [hideLater] = useState(
+    () => new LaterHide(() => void window.launcher.hide()),
+  );
   /** Screens open over the search, which stays as it was beneath them. */
   const views = useViewStack();
   const { top: view, clear: clearViews } = views;
@@ -326,14 +327,11 @@ export function LauncherApp() {
       return;
     }
     if (result.hide) return;
-    if (result.thenHide) {
+    const delay = hideDelay(result);
+    if (delay !== null) {
       setActionPanel(null);
       setToast(result.toast ?? null);
-      if (hideLater.current) clearTimeout(hideLater.current);
-      hideLater.current = setTimeout(() => {
-        hideLater.current = null;
-        void window.launcher.hide();
-      }, NOTE_THEN_HIDE_MS);
+      hideLater.arm(delay);
       return;
     }
     if (result.refused) {
@@ -578,8 +576,7 @@ export function LauncherApp() {
     () =>
       window.launcher.onWillHide(() => {
         window.launcher.cancel();
-        if (hideLater.current) clearTimeout(hideLater.current);
-        hideLater.current = null;
+        hideLater.cancel();
         flushSync(() => {
           setQuery('');
           setSelectedId(null);
@@ -597,8 +594,22 @@ export function LauncherApp() {
         });
         afterPaint(() => window.launcher.ready());
       }),
-    [clearViews],
+    [clearViews, hideLater],
   );
+
+  // Anything done while a note is shown keeps the panel: a key, or moving
+  // the pointer. Seen before any other handler, wherever the focus is.
+  useEffect(() => {
+    const onKey = () => hideLater.key();
+    const onPointer = (event: MouseEvent) =>
+      hideLater.pointer(event.screenX, event.screenY);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('mousemove', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('mousemove', onPointer, true);
+    };
+  }, [hideLater]);
 
   return (
     <div className="relative flex h-screen flex-col">

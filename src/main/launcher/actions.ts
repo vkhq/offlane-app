@@ -790,21 +790,25 @@ async function runCommand(
         .list()
         .filter((job) => ACTIVE.includes(job.status));
       for (const job of jobs) deps.manager.pause(job.id);
-      await deps.panel.hide();
+      // The panel stays to say so, then hides by itself.
       return {
         kind: 'done',
-        hide: true,
+        hide: false,
         toast: countNote(jobs, 'Paused', 'No downloads to pause'),
+        thenHide: true,
+        slow: true,
       };
     }
     case 'command:resume-downloads': {
       const jobs = deps.manager.list().filter((job) => job.status === 'paused');
       for (const job of jobs) deps.manager.resume(job.id);
-      await deps.panel.hide();
+      // The panel stays to say so, then hides by itself.
       return {
         kind: 'done',
-        hide: true,
+        hide: false,
         toast: countNote(jobs, 'Resumed', 'No downloads to resume'),
+        thenHide: true,
+        slow: true,
       };
     }
     default: {

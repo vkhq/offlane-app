@@ -640,6 +640,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         if (!current.isVisible()) current.show();
         panel.window.webContents.send(LAUNCHER_IPC.pushView, { viewId, view });
       } else if (result.refused) notify(result.refused, openSettingsHint);
+      // A note for the panel to show before hiding: with a hotkey there is
+      // none to show it in, so the panel, if open, goes as it did.
+      else if (result.thenHide) await current.hide();
     } catch (error) {
       console.error(`[launcher] hotkey of ${itemId} failed:`, error);
       notify(
