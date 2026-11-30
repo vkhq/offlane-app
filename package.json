@@ -75,8 +75,10 @@
     "electron-squirrel-startup": "^1.0.1",
     "extract-zip": "^2.0.1",
     "fuzzysort": "4.0.2",
+    "mathjs": "15.3.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "react-markdown": "10.1.0",
     "react-router-dom": "^7.18.4"
   }
 }

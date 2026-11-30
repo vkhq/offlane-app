@@ -7,7 +7,8 @@ import {
   SEARCH_FILES_ID,
 } from '../../shared/launcher/fallbacks';
 import { settingItems } from '../../shared/launcher/settingsPanes';
-import { actionTitle, SECONDARY_ACTION } from '../../shared/launcher/commands';
+import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
+import { SECONDARY_ACTION } from '../../shared/launcher/commands';
 import { CONFIRM_MS } from '../../shared/launcher/confirm';
 import {
   FINDER_FILES_ID,
@@ -15,15 +16,30 @@ import {
   type FinderFiles,
   shortLabel,
 } from '../../shared/launcher/finder';
+import {
+  matchAlias,
+  quicklinkIdOf,
+  quicklinkItem,
+  type QuicklinkSummary,
+} from '../../shared/launcher/quicklinks';
 import type {
   ActionDescriptor,
   ActionId,
   LauncherItem,
+  RunResult,
 } from '../../shared/launcher/types';
+import { isAlias } from '../../shared/launcher/rank';
+import type { QuickJob } from '../../shared/launcher/quickJobs';
 import { parseScope } from '../../shared/launcher/query';
+import type { FormValues } from '../../shared/launcher/views';
+import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
 import { copiedLinkItem, offersLink } from '../../shared/launcher/urls';
 import { Search } from '../components/icons';
 import { ActionPanel } from './ActionPanel';
+import { Footer } from './Footer';
+import { focusJobs, JobCards } from './JobCards';
+import { keyStep } from './keys';
+import { answerItem, useCalculator } from './providers/calculator';
 import { commandItems } from './providers/commands';
 import {
   featuredToolItems,
@@ -37,6 +53,11 @@ import {
   useSearch,
   useSuggestions,
 } from './useSearch';
+
+import { DetailView } from './views/DetailView';
+import { FormView } from './views/FormView';
+import { ListView } from './views/ListView';
+import { useViewStack } from './views/useViewStack';
 
 /** How many files are listed among other results. */
 const INLINE_FILES = 5;
@@ -55,7 +76,15 @@ export function LauncherApp() {
   /** The selected row's item; null, or one no longer listed, is the first. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [enabledExternal, setEnabledExternal] = useState<ExternalToolId[]>([]);
-  const [learnt, setLearnt] = useState<Learnt>({ frecency: {}, affinity: {} });
+  const [learnt, setLearnt] = useState<Learnt>({
+    frecency: {},
+    affinity: {},
+    aliases: {},
+  });
+  /** The links the person saved. */
+  const [quicklinks, setQuicklinks] = useState<QuicklinkSummary[]>([]);
+  /** How macOS is set to write numbers. */
+  const [locale, setLocale] = useState<string>();
   /** The site of a web link on the clipboard, noticed as it showed. */
   const [copiedHost, setCopiedHost] = useState<string | null>(null);
   /** What is selected in Finder, if that is turned on. */
@@ -70,26 +99,43 @@ export function LauncherApp() {
     item: LauncherItem;
     actions: ActionDescriptor[];
   } | null>(null);
+  /** What macOS wouldn't let Offlane do, as a row that leads to where that
+   *  can be changed. */
+  const [refused, setRefused] = useState<string | null>(null);
+  /** Quick conversions, and the one just started, which takes the keys. */
+  const [jobs, setJobs] = useState<QuickJob[]>([]);
+  const [focusJob, setFocusJob] = useState<string | null>(null);
   /** The destructive action awaiting its second ↵ in the ⌘K panel. */
   const [confirming, setConfirming] = useState<ActionId | null>(null);
   /** A short note of what an action did, shown in the footer for a moment. */
   const [toast, setToast] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  /** Screens open over the search, which stays as it was beneath them. */
+  const views = useViewStack();
+  const { top: view, clear: clearViews } = views;
 
   const items = useMemo(
     () => [
       ...listedToolItems(enabledExternal),
       ...commandItems,
       ...settingItems,
+      ...quicklinks.map((link) => quicklinkItem(link)),
     ],
-    [enabledExternal],
+    [enabledExternal, quicklinks],
   );
   // Apps, which only main knows, ranked there and merged in by score; and
   // files, which follow in a section of their own.
   const { apps: fromMain, files, outputs } = useMainResults(query, learnt);
   // "o gif" searches only outputs for "gif"; and so on.
   const { scope, text } = parseScope(query);
+  // Not of only one kind of thing, nor with files attached.
+  // "yt cats": the quicklink that goes by yt, first, filled with cats.
+  const alias = useMemo(
+    () => (scope || attached ? null : matchAlias(query, quicklinks)),
+    [scope, attached, query, quicklinks],
+  );
+  const calc = useCalculator(scope || attached || alias ? null : query, locale);
   const results = useSearch({ scope, text }, items, learnt, fromMain);
   // Where main's apps don't fill the list: the pinned tools, then Settings.
   const defaults = useMemo(
@@ -116,10 +162,31 @@ export function LauncherApp() {
     if (scope === 'outputs') return [made];
     if (scope === 'files') return [found];
     if (scope === 'apps') return [{ heading: 'Apps', items: results }];
-    const hits = [...link, ...list];
+    // What goes by just what is typed comes before even a copied link.
+    const exact =
+      searching && list[0] && isAlias(query, learnt.aliases[list[0].id])
+        ? [list[0]]
+        : [];
+    const named = alias ? [quicklinkItem(alias.link, alias.text)] : exact;
+    const allow: LauncherItem[] = refused
+      ? [
+          {
+            id: AUTOMATION_REFUSED_ID,
+            source: 'context',
+            title: refused,
+            actions: ['open'],
+          },
+        ]
+      : [];
+    const hits = [
+      ...named,
+      ...link,
+      ...list.filter(({ id }) => id !== named[0]?.id),
+    ];
     // Whatever was typed can be used some other way. Not until files have
     // had their chance, if nothing else matches: the first row is selected.
-    const ready = hits.length > 0 || files.items.length > 0 || files.done;
+    const ready =
+      calc !== null || hits.length > 0 || files.items.length > 0 || files.done;
     const fallbacks = {
       heading: `Use “${text.trim()}” with…`,
       items: ready ? fallbackItems : [],
@@ -127,12 +194,15 @@ export function LauncherApp() {
     const suggested = new Set(list.map(({ id }) => id));
     return searching
       ? [
+          { heading: 'Permission Needed', items: allow },
+          { heading: 'Calculator', items: calc ? [answerItem(calc)] : [] },
           { heading: 'Results', items: hits },
           // The first few: Search Files lists them all.
           { heading: 'Files', items: files.items.slice(0, INLINE_FILES) },
           fallbacks,
         ]
       : [
+          { heading: 'Permission Needed', items: allow },
           { heading: 'Clipboard', items: link },
           { heading: 'Finder Selection', items: finderItems(finder, query) },
           { heading: 'Suggestions', items: list },
@@ -149,6 +219,10 @@ export function LauncherApp() {
     searching,
     results,
     suggestions,
+    calc,
+    alias,
+    refused,
+    learnt.aliases,
     copiedHost,
     finder,
     attached,
@@ -177,6 +251,45 @@ export function LauncherApp() {
     if (selected === 0) listRef.current?.scrollTo({ top: 0 });
   }, [selected, query]);
 
+  /** What comes of something done: a view, or a note of it. */
+  const settle = (result: RunResult) => {
+    setConfirming(null);
+    if (result.kind === 'push') {
+      setActionPanel(null);
+      views.push(result.viewId, result.view);
+      return;
+    }
+    if (result.hide) return;
+    if (result.refused) {
+      // First, and so selected.
+      setRefused(result.refused);
+      setSelectedId(null);
+    }
+    if (result.pop) views.pop();
+    setActionPanel(null);
+    if (result.job) {
+      setFocusJob(result.job);
+      return;
+    }
+    inputRef.current?.focus();
+    if (!result.toast) return;
+    setToast(result.toast);
+    void refreshState();
+  };
+
+  /** Sends a form; answers with what is wrong with it, by field. */
+  const submitForm = async (viewId: string, values: FormValues) => {
+    try {
+      const result = await window.launcher.submitForm(viewId, values);
+      if (result.kind === 'errors') return result.errors;
+      settle(result);
+    } catch (error) {
+      console.error('[launcher] form failed:', error);
+      setToast(error instanceof Error ? error.message : String(error));
+    }
+    return {};
+  };
+
   /** Asks main to do `action` (by default what ↵ does) to an item. Most
    *  actions hide the panel; one that doesn't (Reset Ranking) leaves a note,
    *  and the list re-ranks with what main now knows. A destructive one is
@@ -185,33 +298,46 @@ export function LauncherApp() {
     item: LauncherItem | undefined,
     action?: ActionId,
     toolId?: string,
+    /** What it was searched by: not the scope. */
+    typed = view ? view.query : text,
   ) => {
     const chosen = action ?? item?.actions[0];
     if (!item || !chosen) return;
+    // What follows from an answer: just that tool, opened.
+    if (item.id === CALC_ANSWER_ID && chosen === 'open-in-tool') {
+      const tool = items.find(({ id }) => id === `tool:${toolId}`);
+      if (tool) run(tool, 'open', undefined, '');
+      return;
+    }
     // Done here: the launcher itself searches files.
     if (item.id === SEARCH_FILES_ID) {
       setQuery(`f ${text.trim()}`);
       setSelectedId(null);
       return;
     }
-    if (chosen !== 'trash') setActionPanel(null);
+    // Filled with what follows its alias; only the alias is learnt from.
+    const fromAlias =
+      !view && alias && quicklinkIdOf(item.id) === alias.link.id ? alias : null;
+    if (chosen !== 'trash' && chosen !== 'delete') setActionPanel(null);
     window.launcher
       .run({
         itemId: item.id,
         action: chosen,
-        // What it was searched by: not the scope.
-        query: text,
-        ...(chosen === 'open-in-tool' && { toolId }),
+        query: fromAlias?.link.alias ?? typed,
+        ...(fromAlias && { args: fromAlias.args }),
+        ...((chosen === 'open-in-tool' || chosen === 'quick-run') && {
+          toolId,
+        }),
+        ...(item.id === CALC_ANSWER_ID && calc && { calc }),
       })
       .then((result) => {
-        if (result.hide) return;
-        setConfirming(result.confirm ? chosen : null);
-        if (result.confirm) return;
-        setActionPanel(null);
-        inputRef.current?.focus();
-        if (!result.toast) return;
-        setToast(result.toast);
-        void refreshState();
+        if (result.kind === 'done' && result.confirm) {
+          setConfirming(chosen);
+          // From its row: said in the footer.
+          if (result.toast) setToast(result.toast);
+          // Where the second ↵ goes, with ⌘K closed.
+          if (chosen === 'run') inputRef.current?.focus();
+        } else settle(result);
       })
       .catch((error) => {
         console.error('[launcher] run failed:', error);
@@ -232,18 +358,39 @@ export function LauncherApp() {
   };
 
   /** Opens the ⌘K panel for the selected item, or closes it. */
-  const toggleActionPanel = () => {
+  const toggleActionPanel = (item = rows[selected]) => {
     if (actionPanel) {
       setActionPanel(null);
       inputRef.current?.focus();
       return;
     }
-    const item = rows[selected];
     if (!item || item.actions.length === 0) return;
     if (item.id === SEARCH_FILES_ID) return;
     window.launcher
       .actions(item.id)
-      .then((actions) => setActionPanel({ item, actions }))
+      .then((all) => {
+        // In a list of them to change, only what it offers.
+        const actions =
+          view && item.source === 'quicklink' ? offered(item, all) : all;
+        // For an answer, the tool that does something about it.
+        const follow =
+          item.id === CALC_ANSWER_ID && calc?.tool
+            ? items.find(({ id }) => id === `tool:${calc.tool}`)
+            : undefined;
+        setActionPanel({
+          item,
+          actions: follow
+            ? [
+                ...actions,
+                {
+                  id: 'open-in-tool',
+                  title: `Open ${follow.title}`,
+                  toolId: calc?.tool,
+                },
+              ]
+            : actions,
+        });
+      })
       .catch((error) => console.error('[launcher] actions failed:', error));
   };
 
@@ -268,7 +415,13 @@ export function LauncherApp() {
       .state()
       .then((state) => {
         setEnabledExternal(state.enabledExternal);
-        setLearnt({ frecency: state.frecency, affinity: state.affinity });
+        setLocale(state.locale);
+        setQuicklinks(state.quicklinks);
+        setLearnt({
+          frecency: state.frecency,
+          affinity: state.affinity,
+          aliases: state.aliases,
+        });
       })
       .catch((error) => console.error('[launcher] state failed:', error));
 
@@ -294,6 +447,7 @@ export function LauncherApp() {
     () =>
       window.launcher.onContext((context) => {
         if (context.clipboardHost) setCopiedHost(context.clipboardHost);
+        if (context.note) setToast(context.note);
         const { finder: selection } = context;
         if (!selection || detached.current) return;
         // Not once typing has begun: that is a search of everything. What
@@ -303,6 +457,33 @@ export function LauncherApp() {
       }),
     [],
   );
+
+  useEffect(() => window.launcher.onJobs(setJobs), []);
+
+  // An item's hotkey has something to show.
+  const { push: pushView } = views;
+  useEffect(
+    () =>
+      window.launcher.onPushView(({ viewId, view: pushed }) => {
+        setActionPanel(null);
+        pushView(viewId, pushed);
+      }),
+    [pushView],
+  );
+
+  // Esc goes back from a view, wherever in it the keyboard is; the ⌘K panel
+  // takes it first (and stops it there).
+  const back = views.pop;
+  useEffect(() => {
+    if (!view) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      back();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [view, back]);
 
   // Hiding: clear the page first, and tell main once that is drawn, so the
   // next show never flashes the old query.
@@ -319,142 +500,198 @@ export function LauncherApp() {
           setFinder(null);
           detached.current = false;
           setToast(null);
+          setRefused(null);
+          setJobs([]);
+          setFocusJob(null);
+          clearViews();
         });
         afterPaint(() => window.launcher.ready());
       }),
-    [],
+    [clearViews],
   );
 
   return (
     <div className="relative flex h-screen flex-col">
-      <label className="flex h-16 shrink-0 items-center gap-3 px-4">
-        <Search size={22} className="shrink-0 text-white opacity-40" />
-        {attached && (
-          <Attachment files={attached} onPreview={previewAttached} />
-        )}
-        <input
-          ref={inputRef}
-          autoFocus
-          aria-label="Search Offlane"
-          role="combobox"
-          aria-expanded={rows.length > 0}
-          aria-controls={RESULTS_ID}
-          aria-activedescendant={
-            rows.length > 0 ? resultId(selected) : undefined
-          }
-          placeholder={attached ? 'Open in…' : 'Search for apps and commands…'}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setSelectedId(null);
-          }}
-          onKeyDown={(event) => {
-            // Keys that build a character in an input method (Japanese,
-            // Chinese) belong to it, not to the list.
-            if (event.nativeEvent.isComposing) return;
-            const step = keyStep(event);
-            const item = rows[selected];
-            const commandOnly =
-              event.metaKey && !event.ctrlKey && !event.altKey;
-            if (step !== 0) {
-              event.preventDefault();
-              const count = rows.length;
-              if (count > 0) select((selected + step + count) % count);
-            } else if (commandOnly && event.key === 'k') {
-              event.preventDefault();
-              toggleActionPanel();
-            } else if (commandOnly && event.key === 'y') {
-              // ⌘Y: Quick Look, for a file or what is attached.
-              event.preventDefault();
-              if (attached) previewAttached();
-              else if (item?.actions.includes('quick-look'))
-                run(item, 'quick-look');
-            } else if (commandOnly && /^[1-9]$/.test(event.key)) {
-              // ⌘1…⌘9: what ↵ does, on the Nth row.
-              event.preventDefault();
-              run(rows[Number(event.key) - 1]);
-            } else if (event.key === 'Enter') {
-              event.preventDefault();
-              if (!item) return;
-              if (!event.metaKey) run(item);
-              else {
-                // ⌘↵: the item's secondary action, if it has one.
-                const secondary = SECONDARY_ACTION[item.source];
-                if (secondary) run(item, secondary);
-              }
-            } else if (event.key === 'Backspace' && attached && !query) {
-              // Takes the files off. Not when held down to clear the text.
-              event.preventDefault();
-              if (event.repeat) return;
-              detached.current = true;
-              setFinder(null);
-              setSelectedId(null);
-            } else if (event.key === 'Escape') {
-              // Esc: the action panel first (handled there), then the
-              // query, then the launcher itself.
-              event.preventDefault();
-              if (query) {
-                setQuery('');
-                setSelectedId(null);
-              } else void window.launcher.hide();
+      {view?.view.type === 'detail' ? (
+        <DetailView key={view.viewId} view={view.view} onBack={back} />
+      ) : view?.view.type === 'form' ? (
+        <FormView
+          key={view.viewId}
+          viewId={view.viewId}
+          view={view.view}
+          kept={view.values}
+          toast={toast}
+          onKeep={views.keep}
+          onTool={async (tool) => {
+            try {
+              const result = await window.launcher.formTool(view.viewId, tool);
+              if (result?.kind === 'push') settle(result);
+              return result;
+            } catch (error) {
+              setToast(error instanceof Error ? error.message : String(error));
+              return null;
             }
           }}
-          className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-white caret-white outline-none select-text placeholder:text-launcher-faint"
+          onSubmit={(values) => submitForm(view.viewId, values)}
+          onBack={back}
         />
-      </label>
-      {/* The list runs on under the bar, fading out; a selected row always
+      ) : view?.view.type === 'list' ? (
+        <ListView
+          key={view.viewId}
+          viewId={view.viewId}
+          view={view.view}
+          query={view.query}
+          selectedId={view.selectedId}
+          inputRef={inputRef}
+          toast={toast}
+          aliases={learnt.aliases}
+          onQuery={views.setQuery}
+          onSelect={views.select}
+          onRun={(item, action) => run(item, action)}
+          onActions={(item) => toggleActionPanel(item)}
+          onBack={back}
+        />
+      ) : (
+        <>
+          <label className="flex h-16 shrink-0 items-center gap-3 px-4">
+            <Search size={22} className="shrink-0 text-white opacity-40" />
+            {attached && (
+              <Attachment files={attached} onPreview={previewAttached} />
+            )}
+            <input
+              ref={inputRef}
+              autoFocus
+              aria-label="Search Offlane"
+              role="combobox"
+              aria-expanded={rows.length > 0}
+              aria-controls={RESULTS_ID}
+              aria-activedescendant={
+                rows.length > 0 ? resultId(selected) : undefined
+              }
+              placeholder={
+                attached ? 'Open in…' : 'Search for apps and commands…'
+              }
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setSelectedId(null);
+              }}
+              onKeyDown={(event) => {
+                // Keys that build a character in an input method (Japanese,
+                // Chinese) belong to it, not to the list.
+                if (event.nativeEvent.isComposing) return;
+                const step = keyStep(event);
+                const item = rows[selected];
+                const commandOnly =
+                  event.metaKey && !event.ctrlKey && !event.altKey;
+                if (
+                  jobs.length > 0 &&
+                  ((step < 0 && selected === 0) ||
+                    (event.key === 'Tab' &&
+                      !event.shiftKey &&
+                      !item?.actions.includes('fill'))) &&
+                  focusJobs()
+                ) {
+                  // Up from the first row, or Tab: to the jobs' buttons.
+                  event.preventDefault();
+                } else if (step !== 0) {
+                  event.preventDefault();
+                  const count = rows.length;
+                  if (count > 0) select((selected + step + count) % count);
+                } else if (
+                  event.key === 'Tab' &&
+                  !event.shiftKey &&
+                  item?.actions.includes('fill')
+                ) {
+                  // Tab: fills in what a quicklink takes.
+                  event.preventDefault();
+                  run(item, 'fill');
+                } else if (commandOnly && event.key === 'k') {
+                  event.preventDefault();
+                  toggleActionPanel();
+                } else if (commandOnly && event.key === 'y') {
+                  // ⌘Y: Quick Look, for a file or what is attached.
+                  event.preventDefault();
+                  if (attached) previewAttached();
+                  else if (item?.actions.includes('quick-look'))
+                    run(item, 'quick-look');
+                } else if (commandOnly && /^[1-9]$/.test(event.key)) {
+                  // ⌘1…⌘9: what ↵ does, on the Nth row.
+                  event.preventDefault();
+                  if (!event.repeat) run(rows[Number(event.key) - 1]);
+                } else if (event.key === 'Enter') {
+                  event.preventDefault();
+                  // Held down, ↵ repeats: not a second press.
+                  if (!item || event.repeat) return;
+                  if (!event.metaKey) run(item);
+                  else {
+                    // ⌘↵: the item's secondary action, if it has one.
+                    const secondary = SECONDARY_ACTION[item.source];
+                    if (secondary) run(item, secondary);
+                  }
+                } else if (event.key === 'Backspace' && attached && !query) {
+                  // Takes the files off. Not when held down to clear the text.
+                  event.preventDefault();
+                  if (event.repeat) return;
+                  detached.current = true;
+                  setFinder(null);
+                  setSelectedId(null);
+                } else if (event.key === 'Escape') {
+                  // Esc: the action panel first (handled there), then the
+                  // query, then the launcher itself.
+                  event.preventDefault();
+                  if (query) {
+                    setQuery('');
+                    setSelectedId(null);
+                  } else void window.launcher.hide();
+                }
+              }}
+              className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-white caret-white outline-none select-text placeholder:text-launcher-faint"
+            />
+          </label>
+          <JobCards
+            jobs={jobs}
+            focusId={focusJob}
+            inputRef={inputRef}
+            onAction={(id, action) => {
+              window.launcher.jobAction(id, action).catch((error) => {
+                console.error('[launcher] job action failed:', error);
+                setToast(
+                  error instanceof Error ? error.message : String(error),
+                );
+              });
+            }}
+          />
+          {/* The list runs on under the bar, fading out; a selected row always
           stops clear of it. */}
-      <div
-        ref={listRef}
-        className="min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14"
-      >
-        <ResultList
-          sections={sections}
-          selected={selected}
-          onSelect={select}
-          onRun={(item) => run(item)}
-        />
-        {files.note && !attached && (
-          <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
-            {files.note}
-          </p>
-        )}
-        {searching &&
-          rows.length === 0 &&
-          (attached || (files.done && !files.note)) && (
-            <p className="pt-3 pb-6 text-center text-[13px] font-medium text-launcher-soft">
-              {scope === 'files' && text.trim().length < 2
-                ? 'Type part of a file’s name'
-                : 'No results'}
-            </p>
-          )}
-      </div>
-      {(rows[selected]?.actions[0] || toast) && (
-        // A note of what an action did, at the left; what ↵ does with the
-        // selected item and the ⌘K panel, in a bar at the right.
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
-          <span
-            role="status"
-            className="truncate pl-2.5 text-[12px] text-launcher-soft"
+          <div
+            ref={listRef}
+            className="min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14"
           >
-            {toast}
-          </span>
-          {rows[selected]?.actions[0] && (
-            <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">
-              <span className="mr-1">
-                {actionTitle(
-                  rows[selected].actions[0],
-                  rows[selected].source,
-                  rows[selected].id,
-                )}
-              </span>
-              <Kbd>↵</Kbd>
-              <span className="mr-1 ml-3 text-launcher-soft">Actions</span>
-              <Kbd>⌘</Kbd>
-              <Kbd>K</Kbd>
-            </div>
-          )}
-        </div>
+            <ResultList
+              sections={sections}
+              selected={selected}
+              aliases={learnt.aliases}
+              onSelect={select}
+              onRun={(item) => run(item)}
+            />
+            {files.note && !attached && (
+              <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
+                {files.note}
+              </p>
+            )}
+            {searching &&
+              rows.length === 0 &&
+              (attached || (files.done && !files.note)) && (
+                <p className="pt-3 pb-6 text-center text-[13px] font-medium text-launcher-soft">
+                  {scope === 'files' && text.trim().length < 2
+                    ? 'Type part of a file’s name'
+                    : 'No results'}
+                </p>
+              )}
+          </div>
+          <Footer item={rows[selected]} toast={toast} />
+        </>
       )}
       {actionPanel && (
         <ActionPanel
@@ -472,6 +709,17 @@ export function LauncherApp() {
     </div>
   );
 }
+
+/** The actions an item offers, of all there are, in its own order. */
+const offered = (
+  item: LauncherItem,
+  all: readonly ActionDescriptor[],
+): ActionDescriptor[] =>
+  item.actions.flatMap((id, index) => {
+    const action = all.find((one) => one.id === id);
+    if (!action) return [];
+    return [{ ...action, shortcut: index === 0 ? '↵' : undefined }];
+  });
 
 /** The files attached from Finder, in the search field before the cursor:
  *  an image as itself, anything else by its kind's icon, and its name.
@@ -511,28 +759,4 @@ function Attachment({
       {shortLabel(files.label)}
     </button>
   );
-}
-
-/** A key, as the footer shows it. */
-function Kbd({ children }: { children: string }) {
-  return (
-    <kbd className="flex size-4.5 items-center justify-center rounded-[5px] border border-launcher-line font-sans text-[11px] text-launcher-soft">
-      {children}
-    </kbd>
-  );
-}
-
-/** How far a key moves the selection: ↑/↓, or Ctrl-P/Ctrl-N as in Emacs and
- *  macOS text fields. Wraps around at either end. */
-function keyStep(event: React.KeyboardEvent): number {
-  const plain = !event.metaKey && !event.altKey && !event.shiftKey;
-  if (!plain) return 0;
-  if (event.ctrlKey) {
-    if (event.key === 'n') return 1;
-    if (event.key === 'p') return -1;
-    return 0;
-  }
-  if (event.key === 'ArrowDown') return 1;
-  if (event.key === 'ArrowUp') return -1;
-  return 0;
 }

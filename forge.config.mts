@@ -36,13 +36,14 @@ const config: ForgeConfig = {
     // logo by `npm run icons`.
     icon: 'assets/brand/icon',
     // macOS asks the person before Record Audio can use the microphone, and
-    // before the launcher can ask Finder what is selected, showing these
+    // before the launcher can ask Finder what is selected or have System
+    // Events restart the Mac, say, showing these
     // reasons; without one the app can't ask at all.
     extendInfo: {
       NSMicrophoneUsageDescription:
         'Offlane records from your microphone when you use Record Audio.',
       NSAppleEventsUsageDescription:
-        'Offlane asks Finder which files you have selected, so the launcher can open them in a tool.',
+        'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
     },
     // The GPL text travels with every build, at Resources/LICENSE (macOS)
     // or resources/LICENSE (Windows, Linux).

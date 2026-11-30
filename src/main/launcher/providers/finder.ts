@@ -2,7 +2,6 @@
 // AppleScript. macOS asks the person first, once, whether Offlane may; so
 // it's only done when they turned it on in Settings › Launcher. No Electron
 // import, so unit tests can load it. Design plan §1.8.6.
-import { execFile } from 'node:child_process';
 import path from 'node:path';
 
 import { type FileKind, fileKindOf } from '../../../shared/fileKinds';
@@ -16,6 +15,7 @@ import {
   finderToolOf,
   selectionLabel,
 } from '../../../shared/launcher/finder';
+import { isRefusal, runOsascript, type RunScript } from '../applescript';
 
 /** More than this isn't offered: opening them would be slow, and is hardly
  *  meant. */
@@ -40,23 +40,6 @@ repeat with one in chosen
 end repeat
 return out`;
 
-/** Runs a script: its output, and what it said if it failed. */
-export type RunScript = (
-  script: string,
-  timeout: number,
-) => Promise<{ stdout: string; failure: string | null }>;
-
-const runOsascript: RunScript = (script, timeout) =>
-  new Promise((resolve) =>
-    execFile(
-      '/usr/bin/osascript',
-      ['-e', script],
-      { encoding: 'utf8', timeout, maxBuffer: 4 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ stdout, failure: error ? stderr || error.message : null }),
-    ),
-  );
-
 /**
  * The selected files' paths, none unless Finder is in front; 'refused' if macOS won't let Offlane ask
  * Finder; null if Finder didn't answer. A selection with a folder or an app
@@ -67,7 +50,7 @@ export async function finderSelection(
   timeout = TIMEOUT_MS,
 ): Promise<string[] | 'refused' | null> {
   const { stdout, failure } = await run(SCRIPT, timeout);
-  if (failure) return /\(-1743\)/.test(failure) ? 'refused' : null;
+  if (failure) return isRefusal(failure) ? 'refused' : null;
   const paths = stdout
     .replace(/\n$/, '')
     .split('\0')

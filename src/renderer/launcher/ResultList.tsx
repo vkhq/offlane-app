@@ -1,13 +1,17 @@
 import { useMemo, useRef } from 'react';
 
 import type { FileKind } from '../../shared/fileKinds';
+import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
 import type { CommandId } from '../../shared/launcher/commands';
 import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
 import { FINDER_REFUSED_ID, finderToolOf } from '../../shared/launcher/finder';
+import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
+import { isQuicklinkIcon } from '../../shared/launcher/quicklinkIcons';
 import type { LauncherItem } from '../../shared/launcher/types';
 import { COPIED_LINK_ID } from '../../shared/launcher/urls';
 import {
   type AppIcon,
+  Calculator,
   CircleArrowDown,
   File,
   FileImage,
@@ -16,6 +20,7 @@ import {
   Folder,
   FolderOpen,
   Globe,
+  Link2,
   Music,
   Search,
   SlidersHorizontal,
@@ -23,6 +28,7 @@ import {
 import { commandIcons } from './providers/commands';
 import { toolEntries } from './providers/tools';
 import { useIcons } from './useIcons';
+import { quicklinkIcons } from './views/form/parts';
 
 /** The id of a result's row, for the input's aria-activedescendant. */
 export const resultId = (index: number) => `launcher-result-${index}`;
@@ -66,8 +72,20 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
       tile: 'bg-neutral-500',
     };
   }
+  if (item.source === 'quicklink' || item.source === 'library') {
+    const Icon = isQuicklinkIcon(item.symbol)
+      ? quicklinkIcons[item.symbol]
+      : Link2;
+    return { Icon, tile: 'bg-indigo-500' };
+  }
+  if (item.source === 'calc') {
+    return { Icon: Calculator, tile: 'bg-orange-500' };
+  }
   if (item.id === COPIED_LINK_ID) {
     return { Icon: CircleArrowDown, tile: tileColor.video };
+  }
+  if (item.id === AUTOMATION_REFUSED_ID) {
+    return { Icon: SlidersHorizontal, tile: 'bg-neutral-500' };
   }
   if (item.id === FINDER_REFUSED_ID) {
     return { Icon: Folder, tile: 'bg-neutral-500' };
@@ -109,6 +127,9 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   setting: 'System Setting',
   fallback: 'Quicklink',
   context: '',
+  calc: 'Calculation',
+  quicklink: 'Quicklink',
+  library: 'Quicklink',
 };
 
 function labelOf(item: LauncherItem): string {
@@ -129,6 +150,8 @@ type ResultListProps = {
   /** Which row, counted across all sections. */
   selected: number;
   onSelect: (index: number) => void;
+  /** The short names the person gave items, by id. */
+  aliases?: Readonly<Record<string, string>>;
   /** Runs a row's item: clicking it, as ↵ does. */
   onRun: (item: LauncherItem) => void;
 };
@@ -141,6 +164,7 @@ type ResultListProps = {
 export function ResultList({
   sections,
   selected,
+  aliases,
   onSelect,
   onRun,
 }: ResultListProps) {
@@ -181,6 +205,8 @@ export function ResultList({
               const active = index === selected;
               const { Icon, tile } = lookOf(item);
               const image = item.icon && icons.get(item.icon.key);
+              // The answer to what is typed: large, what it answers small.
+              const answer = item.id === CALC_ANSWER_ID;
               return (
                 <div
                   key={item.id}
@@ -200,8 +226,11 @@ export function ResultList({
                     if (last && last.x === x && last.y === y) return;
                     if (!active) onSelect(index);
                   }}
-                  onClick={() => onRun(item)}
-                  className={`flex h-9.5 items-center gap-3 rounded-[10px] px-2 text-[13px] font-medium ${
+                  onClick={(event) => {
+                    // A double click isn't a second, deliberate one.
+                    if (!(item.confirm && event.detail > 1)) onRun(item);
+                  }}
+                  className={`flex ${answer ? 'h-14' : 'h-9.5'} items-center gap-3 rounded-[10px] px-2 text-[13px] font-medium ${
                     active ? 'bg-launcher-active' : ''
                   }`}
                 >
@@ -227,15 +256,20 @@ export function ResultList({
                     </span>
                   )}
                   <span
-                    className={`truncate text-white ${isFile(item) ? 'max-w-[70%] shrink-0' : ''}`}
+                    className={`truncate text-white ${answer ? 'text-[22px]' : ''} ${isFile(item) || item.source === 'calc' ? 'max-w-[70%] shrink-0' : ''}`}
                   >
                     {item.title}
                   </span>
                   {item.subtitle && (
                     <span
-                      className={`text-launcher-soft ${isFile(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
+                      className={`text-launcher-soft ${isFile(item) || item.source === 'calc' ? 'min-w-0 truncate' : 'shrink-0'}`}
                     >
                       {item.subtitle}
+                    </span>
+                  )}
+                  {aliases?.[item.id] && aliases[item.id] !== item.title && (
+                    <span className="shrink-0 rounded-[5px] border border-launcher-line px-1.5 text-[11px] text-launcher-soft">
+                      {aliases[item.id]}
                     </span>
                   )}
                   <span className="ml-auto shrink-0 pl-3 text-launcher-soft">

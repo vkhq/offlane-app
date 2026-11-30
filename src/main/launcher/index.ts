@@ -1,10 +1,20 @@
+import { execFile } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import { app, type BrowserWindow, clipboard, nativeImage } from 'electron';
+import {
+  app,
+  type BrowserWindow,
+  clipboard,
+  dialog,
+  nativeImage,
+  Notification,
+  shell,
+} from 'electron';
 
 import { brand } from '../../shared/brand';
 
+import { sameAlias } from '../../shared/launcher/bindings';
 import { hostOf } from '../../shared/launcher/urls';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import {
@@ -13,9 +23,11 @@ import {
   type LauncherSettings,
   type LauncherSettingsState,
 } from '../../shared/launcher/types';
+import type { FilePreview } from '../../shared/types';
 import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
 import type { SessionStore } from '../storage/sessions';
+import type { ToolQueue } from '../tools/queue';
 import {
   registerHotkey,
   setHotkeysSuspended,
@@ -28,15 +40,29 @@ import {
   defaultRoots,
   scanApps,
 } from './providers/apps';
-import { enabledExternal, toolsForFiles } from './actions';
+import {
+  type ActionDeps,
+  enabledExternal,
+  nameOfItem,
+  reveal,
+  runHotkey,
+  toolsForFiles,
+} from './actions';
+import { ItemBindings, ItemHotkeys } from './features/bindings';
+import { Quicklinks } from './features/quicklinks';
+import { recordQuickRun } from './features/quickHistory';
+import { QuickRuns } from './features/quickrun';
+import { SystemCommands } from './features/system';
 import { CopiedLink } from './copiedLink';
 import { FileSearch } from './providers/files';
 import { askForFinder, FinderSelection } from './providers/finder';
-import { IconCache, makeAppIcon } from './providers/icons';
+import { ICON_PX, IconCache, makeAppIcon } from './providers/icons';
+import { drawWithScript, SystemIcons } from './providers/systemIcons';
 import { Outputs } from './providers/outputs';
 import { AppUsage } from './providers/usage';
 import { AppSearch } from './search';
 import { LauncherStore } from './store';
+import { Views } from './views';
 import { createPanel, launcherOrigin, type PanelControl } from './window';
 
 /** What the launcher needs from the rest of main. */
@@ -52,12 +78,18 @@ export interface LauncherDeps {
   createMainWindow: () => void;
   /** Downloads, for the Pause and Resume All Downloads commands. */
   manager: DownloadManager;
+  /** The tools' jobs, for quick conversions. */
+  tools: ToolQueue;
   /** Where downloads and tools save, for Show Save Folder. */
   getSaveFolder: () => string;
   /** Every file downloads and tools made that is still there. */
   savedFiles: () => string[];
   /** Keeps a file's path by a token, for opening it in a tool. */
   sessions: SessionStore;
+  /** A file's picture and length, for History. */
+  previewFile: (file: string) => Promise<FilePreview>;
+  /** History has changed. */
+  sessionsChanged: () => void;
   /** Where the launcher keeps what it remembers: userData/launcher.json.
    *  Its caches go beside it, in userData/launcher/. */
   storeFile: string;
@@ -98,6 +130,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   const hidden = !app.isPackaged && process.env.OFFLANE_HIDDEN === '1';
   const store = new LauncherStore(deps.storeFile);
 
+  /** What a notification couldn't say. */
+  let unsaid: string | null = null;
   /** The panel while the launcher is on; null while it's off. */
   let panel: PanelControl | null = null;
   /** The hotkey held now, and whether macOS gave it to us. */
@@ -113,9 +147,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // How much macOS says each app is used, to order those suggested.
   const usage = new AppUsage();
   // The apps found for the page this show: forgotten each time it hides.
-  const appSearch = new AppSearch(
+  const appSearch: AppSearch = new AppSearch(
     () => apps?.list() ?? [],
-    () => store.learnt(),
+    () => ({ ...store.learnt(), aliases: bindings.aliases() }),
     Date.now,
     () => usage.current(),
   );
@@ -123,6 +157,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   const files = new FileSearch((chunk) => {
     if (!panel || panel.window.isDestroyed()) return;
     panel.window.webContents.send(LAUNCHER_IPC.results, chunk);
+  });
+  // The views open in the panel.
+  const views = new Views((patch) => {
+    if (!panel || panel.window.isDestroyed()) return;
+    panel.window.webContents.send(LAUNCHER_IPC.viewPatch, patch);
   });
   // The files Offlane made lately.
   const outputs = new Outputs(deps.savedFiles);
@@ -152,9 +191,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     () => enabledExternal(deps.externalTools).includes('ytdlp'),
     (link) => sendContext({ clipboardHost: hostOf(link) }),
   );
-  // Icons from each app's .icns; for the few with none, a Quick Look
-  // thumbnail, which macOS makes 256px whatever is asked, so it's made 64px.
+  // Icons as macOS draws them. Failing that, from the app's .icns, or a Quick
+  // Look thumbnail, which macOS makes 256px whatever is asked, so it's made 64px.
   const iconsDir = path.join(path.dirname(deps.storeFile), 'launcher', 'icons');
+  const systemIcons = new SystemIcons(iconsDir, drawWithScript(ICON_PX));
   const quickLookIcon = async (appPath: string) =>
     (
       await nativeImage.createThumbnailFromPath(appPath, {
@@ -167,7 +207,13 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   const icons = new IconCache(
     iconsDir,
     () => apps?.list() ?? [],
-    (entry) => makeAppIcon(entry, iconsDir, quickLookIcon),
+    (entry) =>
+      makeAppIcon(
+        entry,
+        iconsDir,
+        (appPath) => systemIcons.get(appPath),
+        quickLookIcon,
+      ),
   );
 
   // The page's messages are registered once, for the life of the app, so
@@ -189,13 +235,117 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       outputs.clear();
       copiedLink.clear();
       finder.clear();
+      views.clear();
+      system.clear();
+      quickRuns.closed();
+      // Left in the middle of pressing one.
+      if (recordingTimer) stopRecording();
       // For the next show, if it's been a while.
       if (panel) void usage.refresh();
     },
+    hold: (on) => panel?.hold(on),
+    showMenu: () => panel?.showMenu(),
+    sizeMenu: (height) => panel?.sizeMenu(height),
     preview: (file) => panel?.preview(file),
     painted: () => panel?.painted(),
   };
-  registerLauncherIpc({
+  // The links the person saved.
+  const quicklinks = new Quicklinks({
+    store,
+    views,
+    apps: () => apps?.list() ?? [],
+    aliasTaken: (alias) =>
+      Object.values(store.bindings()).some((binding) =>
+        sameAlias(binding.alias, alias),
+      ),
+    home: app.getPath('home'),
+    saveFolder: deps.getSaveFolder,
+    locale: () => app.getSystemLocale(),
+    readClipboard: () => clipboard.readText(),
+    hidePanel: () => current.hide(),
+    openLink: (url) => shell.openExternal(url),
+    openPath: (target) => shell.openPath(target),
+    openIn: openInApp,
+    defaultApp: async (url) => {
+      const info = await app.getApplicationInfoForProtocol(url);
+      return {
+        name: info.name.replace(/\.app$/, ''),
+        path: info.path,
+        icon: () => info.icon.resize({ width: 36, height: 36 }).toDataURL(),
+      };
+    },
+    chooseFile: async () => {
+      if (!panel || panel.window.isDestroyed()) return null;
+      current.hold(true);
+      try {
+        const { filePaths } = await dialog.showOpenDialog(panel.window, {
+          properties: ['openFile', 'openDirectory'],
+        });
+        return filePaths[0] ?? null;
+      } finally {
+        current.hold(false);
+      }
+    },
+    hasHandler: (url) =>
+      app.getApplicationInfoForProtocol(url).then(
+        () => true,
+        () => false,
+      ),
+  });
+  // The commands for the Mac itself.
+  const system = new SystemCommands({
+    hidePanel: () => current.hide(),
+    quit: () => app.quit(),
+  });
+  // Items' own aliases and hotkeys.
+  const bindings: ItemBindings = new ItemBindings({
+    store,
+    views,
+    hotkeys: new ItemHotkeys({
+      // While they are suspended, as they are while one is pressed, none can
+      // be taken or let go of.
+      register: (accelerator, onPress) => {
+        stopRecording();
+        return registerHotkey(accelerator, onPress);
+      },
+      unregister: (accelerator) => {
+        stopRecording();
+        unregisterHotkey(accelerator);
+      },
+      onPress: (itemId) => void pressed(itemId),
+    }),
+    on: () => panel !== null,
+    nameOf: (itemId) => nameOfItem(itemId, { apps: appSearch, quicklinks }),
+  });
+  // Quick conversions, shown under the panel's search field.
+  const sendJobs = () => {
+    if (!panel || panel.window.isDestroyed() || !current.isVisible()) return;
+    panel.window.webContents.send(LAUNCHER_IPC.jobs, quickRuns.list());
+  };
+  const quickRuns: QuickRuns = new QuickRuns({
+    queue: deps.tools,
+    visible: () => current.isVisible(),
+    changed: sendJobs,
+    // If macOS won't show it, its card is there when the panel next opens.
+    notify: ({ title, body, outputs: [file] }) =>
+      showNotification(title, body, file, () => {}),
+    // The conversion goes on, whether or not it can be listed.
+    record: (run) =>
+      void recordQuickRun(run, {
+        sessions: deps.sessions,
+        preview: deps.previewFile,
+        aspectOf: (picture) => {
+          const { width, height } = nativeImage
+            .createFromDataURL(picture)
+            .getSize();
+          return height > 0 ? width / height : null;
+        },
+        changed: deps.sessionsChanged,
+      }).catch((error) =>
+        console.error('[launcher] History missed a run:', error),
+      ),
+  });
+  const actionDeps: ActionDeps = {
     panel: current,
     externalTools: deps.externalTools,
     getMainWindow: deps.getMainWindow,
@@ -203,19 +353,64 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     manager: deps.manager,
     getSaveFolder: deps.getSaveFolder,
     store,
-    launcherOrigin: launcherOrigin(),
-    icons: (keys) => icons.get(keys),
     apps: appSearch,
     sessions: deps.sessions,
     files,
     outputs,
     copiedLink,
     finder,
+    views,
+    quicklinks,
+    system,
+    bindings,
+    quickRuns,
+  };
+
+  /** Says something when the panel isn't there to; clicked, shows `file`. If
+   *  macOS won't show it, the panel says it when next opened. */
+  const notify = (title: string | null, body: string, file?: string) =>
+    showNotification(title ?? brand.productName, body, file, () => {
+      unsaid = title ?? body;
+    });
+
+  /** Items whose hotkey was pressed, and which are still at it. */
+  const running = new Set<string>();
+  /** An item's hotkey was pressed. What it has to show, if anything, is the
+   *  panel's; what went wrong, a notification's. */
+  const pressed = async (itemId: string) => {
+    if (running.has(itemId)) return;
+    running.add(itemId);
+    try {
+      const result = await runHotkey(itemId, actionDeps);
+      if (result.kind === 'push') {
+        const { viewId, view } = result;
+        if (!panel || panel.window.isDestroyed()) return;
+        if (!current.isVisible()) current.show();
+        panel.window.webContents.send(LAUNCHER_IPC.pushView, { viewId, view });
+      } else if (result.refused) notify(result.refused, openSettingsHint);
+    } catch (error) {
+      console.error(`[launcher] hotkey of ${itemId} failed:`, error);
+      notify(
+        bindings.nameOf(itemId),
+        error instanceof Error ? error.message : String(error),
+      );
+    } finally {
+      running.delete(itemId);
+    }
+  };
+
+  registerLauncherIpc({
+    ...actionDeps,
+    launcherOrigin: launcherOrigin(),
+    icons: (keys) => icons.get(keys),
+    recordHotkey: (recording) =>
+      recording ? startRecording() : stopRecording(),
   });
 
   /** Takes `accelerator` as the hotkey, letting go of any held before. */
   const holdHotkey = (accelerator: string) => {
-    if (held) unregisterHotkey(held.accelerator);
+    // One that wasn't given may be another's.
+    if (held?.ok) unregisterHotkey(held.accelerator);
     const { ok } = registerHotkey(accelerator, () => current.toggle());
     held = { accelerator, ok };
     if (!ok) {
@@ -261,13 +456,17 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       outputs.refresh();
       void copiedLink.look();
       void finder.look();
+      if (unsaid) sendContext({ note: unsaid });
+      unsaid = null;
+      sendJobs();
     });
     holdHotkey(store.getSettings().hotkey);
+    bindings.sync();
     apps = startApps();
   };
 
   const turnOff = () => {
-    if (held) unregisterHotkey(held.accelerator);
+    if (held?.ok) unregisterHotkey(held.accelerator);
     held = null;
     apps?.close();
     apps = null;
@@ -275,14 +474,18 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     outputs.clear();
     copiedLink.clear();
     finder.clear();
+    views.clear();
+    system.clear();
     // Gone for good (not just hidden): its page and memory are freed.
     panel?.window.destroy();
     panel = null;
+    bindings.sync();
   };
 
   const state = (rejected?: string): LauncherSettingsState => ({
     ...store.getSettings(),
     hotkeyOk: held?.ok ?? true,
+    bindings: bindings.rows(),
     ...(rejected && { rejected }),
   });
 
@@ -291,6 +494,12 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     if (recordingTimer) clearTimeout(recordingTimer);
     recordingTimer = null;
     setHotkeysSuspended(false);
+  };
+  const startRecording = () => {
+    // No hotkey may fire while the person presses a new one.
+    setHotkeysSuspended(true);
+    if (recordingTimer) clearTimeout(recordingTimer);
+    recordingTimer = setTimeout(stopRecording, MAX_RECORDING_MS);
   };
 
   registerLauncherSettingsIpc({
@@ -302,7 +511,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       if (hotkey !== undefined && hotkey !== store.getSettings().hotkey) {
         // While the launcher is on, a new hotkey is tried at once; one that
         // can't be had is refused, and the one before is held again.
-        if (panel && held) {
+        if (bindings.hotkeyTaken(hotkey)) rejected = hotkey;
+        else if (panel && held) {
           const before = held.accelerator;
           if (holdHotkey(hotkey)) store.setSettings({ hotkey });
           else {
@@ -326,20 +536,20 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       }
       return state(rejected);
     },
-    startRecording: () => {
-      // The hotkey mustn't fire while the person presses a new one.
-      setHotkeysSuspended(true);
-      if (recordingTimer) clearTimeout(recordingTimer);
-      recordingTimer = setTimeout(stopRecording, MAX_RECORDING_MS);
-    },
+    startRecording,
     stopRecording,
     resetLearning: () => store.clearLearning(),
+    removeBinding: (itemId: unknown) => {
+      bindings.remove(itemId);
+      return state();
+    },
   });
 
   const reset = async () => {
     store.reset();
     // The settings are the defaults now, so they are put into effect.
     const { enabled, hotkey } = store.getSettings();
+    bindings.sync();
     if (!enabled) turnOff();
     else if (panel) {
       if (held?.accelerator !== hotkey) holdHotkey(hotkey);
@@ -361,6 +571,56 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     },
     reset,
   };
+}
+
+/** What to do about something macOS won't let Offlane do. */
+const openSettingsHint =
+  'System Settings › Privacy & Security › Automation lists what Offlane may control.';
+
+/** Notifications that can still be clicked: one that is collected as garbage
+ *  no longer can. */
+const shown = new Set<Notification>();
+
+/** Shows a notification; clicked, shows `file` in Finder. */
+function showNotification(
+  title: string,
+  body: string,
+  file: string | undefined,
+  onRefused: () => void,
+): void {
+  const notification = new Notification({
+    title,
+    body,
+    ...(file && { actions: [{ type: 'button', text: 'Reveal' }] }),
+  });
+  shown.add(notification);
+  const gone = () => void shown.delete(notification);
+  const show = () => {
+    gone();
+    if (file) void reveal(file);
+  };
+  notification.on('click', show);
+  notification.on('action', show);
+  notification.on('close', gone);
+  // The person turned them off, or the app isn't signed.
+  notification.on('failed', (_event, error) => {
+    gone();
+    console.warn('[launcher] notification not shown:', error);
+    onRefused();
+  });
+  notification.show();
+}
+
+/** Opens a link or a file in one app; no shell, so nothing in it is run. */
+function openInApp(appPath: string, target: string): Promise<void> {
+  return new Promise((resolve, reject) =>
+    execFile(
+      '/usr/bin/open',
+      ['-a', appPath, target],
+      { timeout: 10_000 },
+      (error) => (error ? reject(error) : resolve()),
+    ),
+  );
 }
 
 /** A settings change from the Settings page, which is untrusted: only

@@ -47,7 +47,7 @@ export function LauncherSettings() {
       setState(next);
       if (next.rejected) {
         setError(
-          `${formatAccelerator(next.rejected)} couldn't be set: another app is using it, or macOS refused it. ${formatAccelerator(next.hotkey)} still works.`,
+          `${formatAccelerator(next.rejected)} couldn't be set: an item in the launcher or another app is using it, or macOS refused it. ${formatAccelerator(next.hotkey)} still works.`,
         );
       }
     } catch (failure) {
@@ -147,6 +147,51 @@ export function LauncherSettings() {
           </Row>
         )}
       </Section>
+      <Section title="Aliases and Hotkeys">
+        {state.bindings.length === 0 ? (
+          <Row
+            label="None Yet"
+            note="In the launcher, press ⌘K on an app, tool, command, setting or quicklink to give it an alias or a hotkey."
+          />
+        ) : (
+          state.bindings.map(({ itemId, title, alias, hotkey, hotkeyOk }) => (
+            <Row
+              key={itemId}
+              label={title}
+              note={
+                hotkey && !hotkeyOk ? (
+                  <span className="text-red-600">
+                    {formatAccelerator(hotkey)} is in use by another app
+                  </span>
+                ) : undefined
+              }
+            >
+              {alias && (
+                <span className="rounded-md bg-group px-2 py-0.5 text-xs text-ink-soft">
+                  {alias}
+                </span>
+              )}
+              {hotkey && (
+                <span className="rounded-md bg-group px-2 py-0.5 text-xs text-ink">
+                  {formatAccelerator(hotkey)}
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label={`Delete alias and hotkey of ${title}`}
+                onClick={() =>
+                  api
+                    .removeBinding(itemId)
+                    .then(setState, (failure) => setError(errorText(failure)))
+                }
+                className={softButton}
+              >
+                Delete
+              </button>
+            </Row>
+          ))
+        )}
+      </Section>
       <Section title="Finder">
         <Row
           label="Use Finder Selection"
@@ -164,7 +209,7 @@ export function LauncherSettings() {
           label="Reset Learning"
           note={
             note ||
-            'Forget which tools and commands you use most, and what you type to find them. Results go back to their plain order.'
+            'Forget which tools and commands you use most, what you type to find them, and Calculator History. Results go back to their plain order.'
           }
         >
           <button

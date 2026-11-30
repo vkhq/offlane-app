@@ -233,6 +233,8 @@ if (process.platform === 'darwin') {
     startRecording: () => call(LAUNCHER_SETTINGS_IPC.startRecording),
     stopRecording: () => call(LAUNCHER_SETTINGS_IPC.stopRecording),
     resetLearning: () => call(LAUNCHER_SETTINGS_IPC.resetLearning),
+    removeBinding: (itemId) =>
+      call(LAUNCHER_SETTINGS_IPC.removeBinding, itemId),
   };
   contextBridge.exposeInMainWorld('launcherSettings', launcherSettings);
 }

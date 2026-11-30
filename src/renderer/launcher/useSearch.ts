@@ -10,6 +10,8 @@ import type { LauncherItem, ScoredItem } from '../../shared/launcher/types';
 export interface Learnt {
   frecency: FrecencyTable;
   affinity: Record<string, FrecencyTable>;
+  /** The short names the person gave items, by id. */
+  aliases: Record<string, string>;
 }
 
 /** The most results listed; the list scrolls. */

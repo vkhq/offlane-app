@@ -3,15 +3,32 @@ import {
   type CommandId,
   ITEM_ACTIONS,
 } from '../../../shared/launcher/commands';
+import { isSystemCommand } from '../../../shared/launcher/systemCommands';
 import type { LauncherItem } from '../../../shared/launcher/types';
 import {
   type AppIcon,
+  Calculator,
+  CircleHalf,
   Clock,
+  Eject,
+  EyeOff,
   FolderOpen,
   House,
+  Info,
+  LayoutList,
+  Link2,
+  Lock,
+  LogOut,
+  Moon,
   Play,
+  Plus,
+  Power,
+  RotateCw,
   SlidersHorizontal,
   Square,
+  Trash,
+  Volume2,
+  VolumeX,
 } from '../../components/icons';
 
 // Offlane's app commands, as launcher items. The list itself is shared
@@ -26,6 +43,23 @@ export const commandIcons: Record<CommandId, AppIcon> = {
   'command:show-save-folder': FolderOpen,
   'command:pause-downloads': Square,
   'command:resume-downloads': Play,
+  'command:calc-history': Calculator,
+  'command:create-quicklink': Plus,
+  'command:edit-quicklinks': LayoutList,
+  'command:quicklink-library': Link2,
+  'command:about-launcher': Info,
+  'command:system-sleep': Moon,
+  'command:system-lock': Lock,
+  'command:system-empty-trash': Trash,
+  'command:system-eject': Eject,
+  'command:system-volume-up': Volume2,
+  'command:system-volume-down': Volume2,
+  'command:system-mute': VolumeX,
+  'command:system-dark-mode': CircleHalf,
+  'command:system-hidden-files': EyeOff,
+  'command:system-restart': RotateCw,
+  'command:system-shut-down': Power,
+  'command:system-log-out': LogOut,
 };
 
 /** The app commands, ranked alongside the tools. */
@@ -33,7 +67,8 @@ export const commandItems: LauncherItem[] = APP_COMMANDS.map((command) => ({
   id: command.id,
   source: 'command',
   title: command.title,
-  subtitle: 'Offlane',
+  subtitle: isSystemCommand(command.id) ? 'System' : 'Offlane',
   keywords: [...command.keywords],
   actions: [...ITEM_ACTIONS.command],
+  ...('confirm' in command && { confirm: command.confirm }),
 }));

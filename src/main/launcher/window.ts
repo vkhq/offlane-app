@@ -3,6 +3,7 @@ import path from 'node:path';
 import { BrowserWindow, screen } from 'electron';
 
 import {
+  MENU_FRAME,
   PANEL_HEIGHT,
   PANEL_WIDTH,
   panelHeight,
@@ -17,6 +18,10 @@ declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 
 /** How long hiding waits for the page to clear itself (see hide below). */
 const HIDE_TIMEOUT_MS = 120;
+
+/** How long after one window loses the keys it is seen which has them: the
+ *  panel's, its menu's, or none of them. */
+const FOCUS_SETTLE_MS = 40;
 
 /** How long showing waits for the page's first fresh frame (see show). */
 const SHOW_TIMEOUT_MS = 150;
@@ -44,6 +49,13 @@ export interface PanelControl {
   /** Shows a file in Quick Look over the panel, or closes the preview that
    *  is up. */
   preview(file: string): void;
+  /** While true, losing the keys doesn't hide it: a file is being chosen. */
+  hold(on: boolean): void;
+  /** The page has drawn in the menu window it opened: show it. */
+  showMenu(): void;
+  /** Makes the menu's window this tall, its top where it is; `height` is
+   *  from the page, and untrusted. */
+  sizeMenu(height: unknown): void;
   /** The page has cleared itself after `will-hide`: hide now. */
   ready(): void;
   /** The page has drawn its first frame since `shown`: reveal it. */
@@ -124,9 +136,83 @@ export function createPanel(
     skipTransformProcessType: true,
   });
 
-  // The panel's page never navigates or opens windows.
+  // The panel's page never navigates, and opens no window but a menu's.
   window.webContents.on('will-navigate', (event) => event.preventDefault());
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  /** The menu's window, while one is open. */
+  let menu: BrowserWindow | null = null;
+  // Blank, and drawn in by the panel's page, so it needs no preload: it can
+  // ask nothing of main itself.
+  window.webContents.setWindowOpenHandler(({ url, frameName }) =>
+    url === 'about:blank' &&
+    frameName.startsWith(`${MENU_FRAME}-`) &&
+    isVisible() &&
+    !hiding
+      ? {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            type: 'panel',
+            parent: window,
+            show: false,
+            frame: false,
+            resizable: false,
+            movable: false,
+            minimizable: false,
+            maximizable: false,
+            fullscreenable: false,
+            skipTaskbar: true,
+            hiddenInMissionControl: true,
+            hasShadow: true,
+            roundedCorners: true,
+            vibrancy: 'hud',
+            visualEffectState: 'active',
+            backgroundColor: '#00000000',
+            webPreferences: {
+              preload: undefined,
+              sandbox: true,
+              contextIsolation: true,
+              nodeIntegration: false,
+              spellcheck: false,
+            },
+          },
+        }
+      : { action: 'deny' },
+  );
+  window.webContents.on('did-create-window', (child) => {
+    // One at a time: this takes the place of any there was.
+    const before = menu;
+    menu = child;
+    before?.destroy();
+    setDarkAppearance(child);
+    child.setAlwaysOnTop(true, 'pop-up-menu');
+    child.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true,
+    });
+    child.webContents.on('will-navigate', (event) => event.preventDefault());
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    child.on('blur', settleFocus);
+    child.on('closed', () => {
+      if (menu !== child) return;
+      menu = null;
+      // Back to the panel, unless it is going too.
+      if (isVisible() && !hiding) window.focus();
+    });
+  });
+
+  /** One of the two windows has lost the keys. If neither has them, they went
+   *  to another app, and the panel hides; if the panel has, its menu goes. */
+  const settleFocus = () =>
+    setTimeout(() => {
+      if (!menu || menu.isDestroyed() || !isVisible() || hiding) return;
+      // Still to be shown: it hasn't had them yet.
+      if (!menu.isVisible() || menu.isFocused()) return;
+      if (window.isFocused()) menu.close();
+      else if (!window.webContents.isDevToolsFocused()) {
+        blurHiddenAt = Date.now();
+        void hide();
+      }
+    }, FOCUS_SETTLE_MS);
 
   // Closing (Cmd+W in the panel, say) hides it; only quitting closes it.
   window.on('close', (event) => {
@@ -203,6 +289,9 @@ export function createPanel(
 
   const finishHide = () => {
     if (hiding) clearTimeout(hiding);
+    // While it still counts as hiding: the keys don't come back to it.
+    if (menu && !menu.isDestroyed()) menu.destroy();
+    menu = null;
     hiding = null;
     if (!window.isDestroyed()) {
       window.hide();
@@ -282,13 +371,17 @@ export function createPanel(
 
   const isVisible = () => !window.isDestroyed() && window.isVisible();
 
+  /** A file is being chosen, in a window of its own. */
+  let held = false;
+
   /** When the panel last hid on losing focus (see TOGGLE_AFTER_BLUR_MS). */
   let blurHiddenAt = 0;
 
   // Clicking anywhere else, or another app coming forward, hides it; except
   // while its DevTools has the focus.
   window.on('blur', () => {
-    if (!isVisible() || hiding) return;
+    if (!isVisible() || hiding || held) return;
+    if (menu) return void settleFocus();
     // Perhaps only its preview taking the keyboard: the watch decides.
     if (previewing) return;
     if (window.webContents.isDevToolsFocused()) return;
@@ -319,7 +412,22 @@ export function createPanel(
       else show();
     },
     isVisible,
+    hold: (on) => {
+      held = on;
+      if (!on && isVisible()) window.focus();
+    },
     preview,
+    sizeMenu: (height) => {
+      if (!menu || menu.isDestroyed()) return;
+      if (!Number.isInteger(height)) return;
+      const tall = Math.min(Math.max(height as number, 40), 600);
+      menu.setBounds({ ...menu.getBounds(), height: tall });
+    },
+    showMenu: () => {
+      if (!menu || menu.isDestroyed() || !isVisible() || hiding) return;
+      menu.show();
+      menu.focus();
+    },
     painted: () => {
       if (revealing) reveal();
     },

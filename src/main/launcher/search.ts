@@ -29,6 +29,8 @@ const MAX_QUERY = 1000;
 export interface Learnt {
   frecency: FrecencyTable;
   affinity: Record<string, FrecencyTable>;
+  /** The short names the person gave items. */
+  aliases?: Readonly<Record<string, string>>;
 }
 
 /** An app as a launcher row. Its other names (Code, for Visual Studio
@@ -70,10 +72,10 @@ export class AppSearch {
   search(request: unknown): SearchResponse {
     const { requestId, query } = checkSearch(request);
     const { items, byId } = this.current();
-    const { frecency, affinity } = this.learnt();
+    const { frecency, affinity, aliases } = this.learnt();
     const now = this.now();
     const found: ScoredItem[] = query.trim()
-      ? rankScored(query, items, { frecency, affinity, now }, MAX_APPS)
+      ? rankScored(query, items, { frecency, affinity, aliases, now }, MAX_APPS)
       : this.suggested(frecency, now);
     for (const { item } of found) {
       const app = byId.get(item.id);
@@ -90,6 +92,19 @@ export class AppSearch {
   /** The app behind an item main handed the page. */
   lookup(itemId: string): AppEntry | undefined {
     return this.returned.get(itemId);
+  }
+
+  /** The app an item id names, found or not; it can then be acted on as one
+   *  handed out can. */
+  admit(itemId: string): AppEntry | undefined {
+    const app = this.find(itemId);
+    if (app) this.returned.set(itemId, app);
+    return app;
+  }
+
+  /** The app an item id names, in the index. */
+  find(itemId: string): AppEntry | undefined {
+    return this.current().byId.get(itemId);
   }
 
   /** Forgets what was handed out: the panel has hidden and its page has

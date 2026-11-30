@@ -1,6 +1,7 @@
 import { type ComponentType, useEffect, useState } from 'react';
 
 import type { Options, OptionValues, SettingValue } from '../../shared/tools';
+import { summarizeOptions } from '../../shared/tools';
 import { addActivity } from '../history';
 import type { MediaRef, SavedFile, SessionStatus } from '../../shared/types';
 import { savedFileOf, useSession } from '../sessions';
@@ -15,7 +16,6 @@ import { pastTense } from './verbs';
 import { isToolJobGone, noteToolJobs, useAllJobs, useConnected } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
-import { summarizeOptions } from './OptionsBar';
 import { Recorder, formatClock, useRecording } from './Recorder';
 import { ToolLayout } from './ToolLayout';
 import type { ToolPage } from './types';

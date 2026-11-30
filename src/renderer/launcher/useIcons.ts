@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { LauncherItem } from '../../shared/launcher/types';
 
@@ -13,36 +13,41 @@ const asked = new Set<string>();
 /** Keys main had no icon for: not asked again this session. */
 const none = new Set<string>();
 
-/**
- * The data: URL of each shown row's cached icon, by key. Rows are asked for
- * as they show (the list holds at most a screenful, all on screen), in one
- * call per 30; until an icon comes, its row keeps a plain tile.
- */
+/** The data: URL of each shown row's cached icon, by key: see useIconKeys. */
 export function useIcons(items: LauncherItem[]): ReadonlyMap<string, string> {
+  const keys = useMemo(
+    () => items.flatMap(({ icon }) => (icon ? [icon.key] : [])),
+    [items],
+  );
+  return useIconKeys(keys);
+}
+
+/**
+ * The data: URL of each icon, by key. They are asked for as they show, in
+ * one call per 30; until one comes, there is a plain tile in its place.
+ */
+export function useIconKeys(
+  keys: readonly string[],
+): ReadonlyMap<string, string> {
   // Bumped when icons arrive, to draw them.
   const [, setVersion] = useState(0);
 
   useEffect(() => {
     const missing = [
       ...new Set(
-        items.flatMap((item) =>
-          item.icon &&
-          !icons.has(item.icon.key) &&
-          !asked.has(item.icon.key) &&
-          !none.has(item.icon.key)
-            ? [item.icon.key]
-            : [],
+        keys.filter(
+          (key) => !icons.has(key) && !asked.has(key) && !none.has(key),
         ),
       ),
     ];
     if (missing.length === 0) return;
     for (let start = 0; start < missing.length; start += BATCH) {
-      const keys = missing.slice(start, start + BATCH);
-      for (const key of keys) asked.add(key);
+      const batch = missing.slice(start, start + BATCH);
+      for (const key of batch) asked.add(key);
       window.launcher
-        .icons(keys)
+        .icons(batch)
         .then((found) => {
-          for (const key of keys) {
+          for (const key of batch) {
             const url = found[key];
             if (url) icons.set(key, url);
             else none.add(key);
@@ -51,9 +56,9 @@ export function useIcons(items: LauncherItem[]): ReadonlyMap<string, string> {
         })
         // A failed call is asked again when the rows next change.
         .catch((error) => console.error('[launcher] icons failed:', error))
-        .finally(() => keys.forEach((key) => asked.delete(key)));
+        .finally(() => batch.forEach((key) => asked.delete(key)));
     }
-  }, [items]);
+  }, [keys]);
 
   return icons;
 }

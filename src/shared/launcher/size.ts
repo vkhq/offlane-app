@@ -13,3 +13,7 @@ export const PANEL_MAX_SHARE = 0.7;
  *  usual only where it wouldn't fit. */
 export const panelHeight = (workAreaHeight: number): number =>
   Math.min(PANEL_HEIGHT, Math.floor(workAreaHeight * PANEL_MAX_SHARE));
+
+/** What the name of a menu's window starts with: the only windows the page
+ *  may open. */
+export const MENU_FRAME = 'launcher-menu';

@@ -1,0 +1,46 @@
+import { actionTitle } from '../../shared/launcher/commands';
+import type { LauncherItem } from '../../shared/launcher/types';
+
+type FooterProps = {
+  /** The selected row's item, if any. */
+  item: LauncherItem | undefined;
+  /** A note of what an action did. */
+  toast: string | null;
+};
+
+/** The bar over the end of a list: a note of what an action did, at the
+ *  left; what ↵ does with the selected item and the ⌘K panel, at the right. */
+export function Footer({ item, toast }: FooterProps) {
+  const action = item?.actions[0];
+  if (!action && !toast) return null;
+  return (
+    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
+      <span
+        role="status"
+        className="truncate pl-2.5 text-[12px] text-launcher-soft"
+      >
+        {toast}
+      </span>
+      {item && action && (
+        <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">
+          <span className="mr-1">
+            {actionTitle(action, item.source, item.id)}
+          </span>
+          <Kbd>↵</Kbd>
+          <span className="mr-1 ml-3 text-launcher-soft">Actions</span>
+          <Kbd>⌘</Kbd>
+          <Kbd>K</Kbd>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A key, as the footer shows it. */
+export function Kbd({ children }: { children: string }) {
+  return (
+    <kbd className="flex size-4.5 items-center justify-center rounded-[5px] border border-launcher-line font-sans text-[11px] text-launcher-soft">
+      {children}
+    </kbd>
+  );
+}

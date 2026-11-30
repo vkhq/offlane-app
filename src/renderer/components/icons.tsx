@@ -258,6 +258,11 @@ export const Globe = makeIcon('Globe', {
   cut: 'M3.75 12h16.5M12 3.75C9.75 6.2 8.75 8.9 8.75 12s1 5.8 3.25 8.25M12 3.75c2.25 2.45 3.25 5.15 3.25 8.25s-1 5.8-3.25 8.25',
 });
 
+export const Calculator = makeIcon('Calculator', {
+  body: rect(5, 3, 14, 18, 2.5),
+  cut: 'M8.5 7.5h7M8.75 12h.01M12 12h.01M15.25 12h.01M8.75 16h.01M12 16h.01M15.25 16h.01',
+});
+
 export const Info = makeIcon('Info', {
   body: circle(12, 12, 8.5),
   cut: 'M12 11.25v4.75M12 8h.01',
@@ -478,6 +483,44 @@ export const Eraser = makeIcon('Eraser', {
 export const Tag = makeIcon('Tag', {
   body: 'M3.5 5.5v5.17a2 2 0 0 0 .59 1.41l7.83 7.83a2 2 0 0 0 2.83 0l5.17-5.17a2 2 0 0 0 0-2.83L12.08 4.09a2 2 0 0 0-1.41-.59H5.5a2 2 0 0 0-2 2Z',
   cutDots: 'M8 8h.01',
+});
+
+/** A text cursor in a box: something to be put in. */
+export const InsertText = makeIcon('InsertText', {
+  lines: rect(3.5, 3.5, 17, 17, 4.5) + 'M9.5 8h5M9.5 16h5M12 8v8',
+});
+
+export const Moon = makeIcon('Moon', {
+  body: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z',
+});
+
+export const CircleHalf = makeIcon('CircleHalf', {
+  lines: circle(12, 12, 8.5),
+  solid: 'M12 3.5a8.5 8.5 0 0 1 0 17Z',
+});
+
+export const Power = makeIcon('Power', {
+  lines: 'M12 3.5v8M7.2 6.6a8 8 0 1 0 9.6 0',
+});
+
+export const LogOut = makeIcon('LogOut', {
+  lines:
+    'M10 4H7a2.5 2.5 0 0 0-2.5 2.5v11A2.5 2.5 0 0 0 7 20h3M15.5 8l4 4-4 4M19 12h-9',
+});
+
+export const Eject = makeIcon('Eject', {
+  body: 'M12 5 5 13.5h14Z',
+  lines: 'M5.5 18.5h13',
+});
+
+export const EyeOff = makeIcon('EyeOff', {
+  lines:
+    'M4 4l16 16M9.9 6A8.6 8.6 0 0 1 12 5.75c5 0 8.5 4.5 9 6.25a11.5 11.5 0 0 1-2.4 3.4M6.6 7.6A11.5 11.5 0 0 0 3 12c.5 1.75 4 6.25 9 6.25 1.4 0 2.7-.35 3.8-.9',
+});
+
+export const Trash = makeIcon('Trash', {
+  body: 'M6 7.5h12l-.8 10.7a2.5 2.5 0 0 1-2.5 2.3H9.3a2.5 2.5 0 0 1-2.5-2.3Z',
+  lines: 'M4 7.5h16M9.5 4h5',
 });
 
 export const Lock = makeIcon('Lock', {

@@ -56,6 +56,18 @@ export function loadRequirements(): Map<string, readonly ToolkitId[]> {
   return requirements;
 }
 
+/** Every tool's name, by tool id. */
+export function loadNames(): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const key of manifests.keys()) {
+    const manifest = manifests<{ default?: { id?: string; name?: string } }>(
+      key,
+    ).default;
+    if (manifest?.id && manifest.name) names.set(manifest.id, manifest.name);
+  }
+  return names;
+}
+
 const kinds: readonly string[] = [
   'video',
   'audio',

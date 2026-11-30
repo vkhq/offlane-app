@@ -1,4 +1,9 @@
-import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import {
+  app,
+  ipcMain,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+} from 'electron';
 
 import type { IpcResult } from '../../shared/ipc';
 import {
@@ -12,6 +17,7 @@ import {
   enabledExternal,
   listActions,
   runItem,
+  runJobAction,
 } from './actions';
 import { parseScope } from '../../shared/launcher/query';
 import { checkSearch } from './search';
@@ -21,6 +27,8 @@ export interface LauncherIpcDeps extends ActionDeps {
   panel: PanelHandle;
   /** What every URL of the launcher page starts with. */
   launcherOrigin: string;
+  /** Stops every hotkey while a new one is pressed, or starts them again. */
+  recordHotkey: (recording: boolean) => void;
   /** Icons by key, as data URLs; `keys` is untrusted and checked. */
   icons: (keys: unknown) => Promise<Record<string, string>>;
 }
@@ -110,19 +118,45 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
       : { requestId, items: [], outputs };
   });
   on(LAUNCHER_IPC.cancel, () => deps.files.cancel());
+  // Rows for a view that main searches; only one main opened this show.
+  handle(LAUNCHER_IPC.viewSearch, (viewId: unknown, query: unknown) =>
+    deps.views.search(viewId, query),
+  );
+  // A form filled in; only one main opened this show.
+  handle(LAUNCHER_IPC.formSubmit, (viewId: unknown, values: unknown) =>
+    deps.views.submit(viewId, values),
+  );
+  handle(LAUNCHER_IPC.formResolve, (viewId: unknown, text: unknown) =>
+    deps.views.resolveForm(viewId, text),
+  );
+  handle(LAUNCHER_IPC.formTool, (viewId: unknown, tool: unknown) =>
+    deps.views.formTool(viewId, tool),
+  );
+  // A button of a quick conversion's card.
+  handle(LAUNCHER_IPC.jobAction, (id: unknown, action: unknown) =>
+    runJobAction(id, action, deps),
+  );
   // Icons for the rows on screen, at most 30 a call, each an app in the
   // index (see providers/icons.ts).
   handle(LAUNCHER_IPC.icons, (keys: unknown) => deps.icons(keys));
-  // Asked on every show: which hidden-until-enabled tools to list, and what
-  // use has taught the launcher, for ranking.
+  // Asked on every show: which hidden-until-enabled tools to list, what use
+  // has taught the launcher, for ranking, and how to write numbers.
   handle(LAUNCHER_IPC.state, (): LauncherState => {
     const { frecency, affinity } = deps.store.snapshot();
     return {
       enabledExternal: enabledExternal(deps.externalTools),
       frecency,
       affinity,
+      aliases: deps.bindings.aliases(),
+      quicklinks: deps.quicklinks.summaries(),
+      locale: app.getSystemLocale(),
     };
   });
+  on(LAUNCHER_IPC.recordHotkey, (recording) =>
+    deps.recordHotkey(recording === true),
+  );
+  on(LAUNCHER_IPC.menuHeight, (height) => deps.panel.sizeMenu(height));
+  on(LAUNCHER_IPC.menuReady, () => deps.panel.showMenu());
   on(LAUNCHER_IPC.ready, () => deps.panel.ready());
   on(LAUNCHER_IPC.painted, () => deps.panel.painted());
 }
@@ -137,6 +171,8 @@ export interface LauncherSettingsDeps {
   startRecording: () => void;
   stopRecording: () => void;
   resetLearning: () => void;
+  /** `itemId` is untrusted. */
+  removeBinding: (itemId: unknown) => LauncherSettingsState;
 }
 
 /** Settings › Launcher's messages to main; only the main window's page may
@@ -148,4 +184,7 @@ export function registerLauncherSettingsIpc(deps: LauncherSettingsDeps): void {
   handle(LAUNCHER_SETTINGS_IPC.startRecording, () => deps.startRecording());
   handle(LAUNCHER_SETTINGS_IPC.stopRecording, () => deps.stopRecording());
   handle(LAUNCHER_SETTINGS_IPC.resetLearning, () => deps.resetLearning());
+  handle(LAUNCHER_SETTINGS_IPC.removeBinding, (itemId: unknown) =>
+    deps.removeBinding(itemId),
+  );
 }

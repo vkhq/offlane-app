@@ -5,6 +5,7 @@ import path from 'node:path';
 import { app, type BrowserWindow, clipboard, shell } from 'electron';
 
 import {
+  type CheckedItem,
   type CheckedRun,
   checkItemId,
   checkRunRequest,
@@ -12,12 +13,22 @@ import {
   describeActions,
   ITEM_ACTIONS,
   type KnownIds,
+  mayHaveHotkey,
+  APP_COMMANDS,
 } from '../../shared/launcher/commands';
 import type { ExternalToolId } from '../../shared/externalTools';
 import { type FileKind, fileKindOf } from '../../shared/fileKinds';
+import { calcItemId } from '../../shared/launcher/calc/types';
 import { Confirm } from '../../shared/launcher/confirm';
+import { formatAccelerator } from '../../shared/launcher/hotkey';
 import { fallbackUrl } from '../../shared/launcher/fallbacks';
-import { settingUrl } from '../../shared/launcher/settingsPanes';
+import { quicklinkIdOf } from '../../shared/launcher/quicklinks';
+import {
+  AUTOMATION_REFUSED_ID,
+  isSystemCommand,
+} from '../../shared/launcher/systemCommands';
+import { quickToolsFor } from '../../shared/launcher/quickTools';
+import { settingItems, settingUrl } from '../../shared/launcher/settingsPanes';
 import { commonKind } from '../../shared/launcher/finder';
 import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
 import {
@@ -30,13 +41,22 @@ import type { JobStatus, SavedFile } from '../../shared/types';
 import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
 import type { SessionStore } from '../storage/sessions';
-import { loadAccepts, loadRequirements } from '../tools/registry';
+import { loadAccepts, loadNames, loadRequirements } from '../tools/registry';
 import type { CopiedLink } from './copiedLink';
+import type { ItemBindings } from './features/bindings';
+import type { QuickRuns } from './features/quickrun';
+import type { Quicklinks } from './features/quicklinks';
+import type { SystemCommands } from './features/system';
 import type { FileSearch, FoundFile } from './providers/files';
-import { type FinderSelection, kindsOf } from './providers/finder';
+import {
+  type FinderSelection,
+  finderSelection,
+  kindsOf,
+} from './providers/finder';
 import type { Outputs } from './providers/outputs';
 import type { AppSearch } from './search';
 import type { LauncherStore } from './store';
+import type { Views } from './views';
 import type { PanelHandle } from './window';
 
 /** What running an item needs from the rest of main. */
@@ -59,6 +79,16 @@ export interface ActionDeps {
   outputs: Outputs;
   /** And the web link on the clipboard, if any. */
   copiedLink: CopiedLink;
+  /** The views open in the panel. */
+  views: Views;
+  /** The links the person saved. */
+  quicklinks: Quicklinks;
+  /** The commands for the Mac itself. */
+  system: SystemCommands;
+  /** The aliases and hotkeys given to items. */
+  bindings: ItemBindings;
+  /** Runs tools on files with no window. */
+  quickRuns: QuickRuns;
   /** And the files selected in Finder. */
   finder: FinderSelection;
   /** Programs the person installed (yt-dlp), and whether each is on. */
@@ -115,14 +145,18 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     deps.outputs.has(id) ||
     deps.copiedLink.lookup(id) !== null ||
     deps.finder.lookup(id) !== null ||
-    deps.finder.preview(id) !== null,
+    deps.finder.preview(id) !== null ||
+    (id === AUTOMATION_REFUSED_ID && deps.system.refused()) ||
+    deps.store.calcEntry(id) !== undefined ||
+    deps.quicklinks.get(quicklinkIdOf(id) ?? '') !== undefined,
 });
 
 /** The file behind a file's or an output's row. */
 const fileOf = (itemId: string, deps: ActionDeps): FoundFile | undefined =>
   deps.files.lookup(itemId) ?? deps.outputs.lookup(itemId);
 
-/** The second ↵ Move to Trash needs: asked for here, not only by the page. */
+/** The second ↵ Move to Trash needs, and deleting a quicklink: asked for
+ *  here, not only by the page. */
 const trashConfirm = new Confirm();
 
 /** The tools main knows, by id: the same manifests the page lists. */
@@ -153,12 +187,17 @@ export async function runItem(
     // The panel stays open, so the list can be seen to change.
     return { kind: 'done', hide: false, toast: 'Ranking reset' };
   }
+  if (run.action === 'set-alias') return deps.bindings.aliasForm(itemId);
+  if (run.action === 'set-hotkey') return deps.bindings.hotkeyForm(itemId);
   // A file's use isn't remembered: files rank by name and date, and their
   // paths are best not kept.
   if (run.kind === 'file') return runFile(run, deps);
   // Nor a copied link's or Finder's selection's: they are offered whenever
   // there is one.
   if (run.kind === 'context') {
+    if (run.itemId === AUTOMATION_REFUSED_ID) {
+      return openAutomationSettings(deps);
+    }
     const attached = deps.finder.preview(run.itemId);
     if (attached) {
       deps.panel.preview(attached);
@@ -166,7 +205,11 @@ export async function runItem(
     }
     const selected = deps.finder.lookup(run.itemId);
     if (selected === 'refused') return openAutomationSettings(deps);
-    if (selected) return openFilesInTool(selected.tool, selected.paths, deps);
+    if (selected) {
+      return run.action === 'quick-run'
+        ? quickRun(run.inTool, selected.paths, deps)
+        : openFilesInTool(selected.tool, selected.paths, deps);
+    }
     const link = deps.copiedLink.lookup(run.itemId);
     if (!link) throw new Error('There’s no copied link');
     return openInMainWindow('/download-video', deps, { link });
@@ -179,6 +222,11 @@ export async function runItem(
     await shell.openExternal(url);
     return { kind: 'done', hide: true };
   }
+  // Kept as a calculation instead.
+  if (run.kind === 'calc') return copyCalc(run, deps);
+  // Its use is remembered once it opens, which may be after a form.
+  if (run.kind === 'quicklink') return runQuicklink(run, deps);
+  if (run.kind === 'library') return deps.quicklinks.add(run.itemId);
   // Its use is remembered (frecency) once it has worked: fully for what ↵
   // does, a little less for other actions.
   const weight = run.action === ITEM_ACTIONS[run.kind][0] ? 1 : 0.7;
@@ -192,8 +240,135 @@ export async function runItem(
         : run.kind === 'setting'
           ? await openSetting(run.itemId, deps)
           : await runCommand(run, deps);
+  // Not for only being asked, or refused.
+  if (result.kind === 'done' && (result.confirm || result.refused)) {
+    return result;
+  }
   deps.store.recordUse(itemId, run.query, weight);
   return result;
+}
+
+/** The files an item stands for, if it stands for any: a file, or a tool
+ *  offered for Finder's selection, and then only for that tool. */
+function pathsOf(
+  item: CheckedItem,
+  deps: ActionDeps,
+): { paths: readonly string[]; tool?: string } {
+  if (item.kind === 'file') {
+    const found = fileOf(item.itemId, deps);
+    return { paths: found && !found.folder ? [found.path] : [] };
+  }
+  const selected =
+    item.kind === 'context' ? deps.finder.lookup(item.itemId) : null;
+  return selected && selected !== 'refused'
+    ? { paths: selected.paths, tool: selected.tool.id }
+    : { paths: [] };
+}
+
+/** The tools that can be run on these files at once, by id. */
+function quickFor(
+  { paths, tool }: { paths: readonly string[]; tool?: string },
+  deps: ActionDeps,
+): string[] {
+  if (paths.length === 0) return [];
+  const ids = toolsForFiles(kindsOf(paths), deps).map(({ id }) => id);
+  return quickToolsFor(ids, paths).filter(
+    (id) => (tool === undefined || id === tool) && deps.quickRuns.can(id),
+  );
+}
+
+/** Runs a tool on files with its default options. The panel stays, to show
+ *  how it goes. */
+async function quickRun(
+  toolId: string | undefined,
+  paths: readonly string[],
+  deps: ActionDeps,
+): Promise<RunResult> {
+  if (!toolId || !quickFor({ paths }, deps).includes(toolId)) {
+    throw new Error('That can’t be done to this');
+  }
+  const job = deps.quickRuns.run(toolId, paths);
+  deps.store.recordKind(commonKind(kindsOf(paths)), toolId);
+  return { kind: 'done', hide: false, job };
+}
+
+const toolNames = loadNames();
+
+/** The name of an item that can have an alias or a hotkey, if it is there. */
+export function nameOfItem(
+  itemId: string,
+  { apps, quicklinks }: Pick<ActionDeps, 'apps' | 'quicklinks'>,
+): string | null {
+  const item = checkItemId(itemId, toolIds, {
+    has: (id) =>
+      apps.find(id) !== undefined ||
+      quicklinks.get(quicklinkIdOf(id) ?? '') !== undefined,
+  });
+  switch (item?.kind) {
+    case 'tool':
+      return toolNames.get(item.toolId) ?? null;
+    case 'command':
+      return APP_COMMANDS.find(({ id }) => id === item.id)?.title ?? null;
+    case 'app':
+      return apps.find(itemId)?.name ?? null;
+    case 'setting':
+      return settingItems.find(({ id }) => id === itemId)?.title ?? null;
+    case 'quicklink':
+      return quicklinks.get(item.id)?.name ?? null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Does what ↵ does to an item, for its hotkey: with no panel. A tool takes
+ * the files selected in Finder, if it can and that is turned on.
+ */
+export async function runHotkey(
+  itemId: string,
+  deps: ActionDeps,
+): Promise<RunResult> {
+  if (nameOfItem(itemId, deps) === null) {
+    throw new Error('What that hotkey was for isn’t there any more');
+  }
+  if (!mayHaveHotkey(itemId)) throw new Error('That can’t have a hotkey');
+  deps.apps.admit(itemId);
+  const item = checkItemId(itemId, toolIds, knownTo(deps));
+  if (!item) throw new Error('Unknown item');
+  if (item.kind === 'tool' && deps.store.getSettings().useFinderSelection) {
+    const paths = await finderSelection().catch(() => null);
+    if (Array.isArray(paths) && paths.length > 0) {
+      const tool = toolsForFiles(kindsOf(paths), deps).find(
+        ({ id }) => id === item.toolId,
+      );
+      if (tool) {
+        const result = await openFilesInTool(tool, paths, deps);
+        deps.store.recordUse(itemId, '', 1);
+        return result;
+      }
+    }
+  }
+  return runItem(
+    { itemId, action: ITEM_ACTIONS[item.kind][0], query: '' },
+    deps,
+  );
+}
+
+/** Does what a quick conversion's card was asked; its arguments, from the
+ *  page, are untrusted. */
+export async function runJobAction(
+  id: unknown,
+  action: unknown,
+  deps: ActionDeps,
+): Promise<void> {
+  const { action: asked, files } = deps.quickRuns.act(id, action);
+  if (asked === 'cancel' || asked === 'dismiss') return;
+  await deps.panel.hide();
+  const [first] = files;
+  if (!first || asked === 'background') return;
+  if (asked === 'reveal') return reveal(first);
+  const problem = await shell.openPath(first);
+  if (problem) throw new Error(problem);
 }
 
 /** Every action for an item, for the ⌘K panel. Throws for an unknown id. */
@@ -209,7 +384,18 @@ export function listActions(
   if (!item) throw new Error('Unknown item');
   const tools =
     item.kind === 'file' ? toolsFor(fileOf(item.itemId, deps), deps) : [];
-  return describeActions(item, tools);
+  const actions = describeActions(
+    item,
+    tools,
+    quickFor(pathsOf(item, deps), deps),
+  );
+  if (item.kind !== 'quicklink') return actions;
+  // Filling in is for one that takes something.
+  const { id } = item;
+  const takes = deps.quicklinks
+    .summaries()
+    .some((link) => link.id === id && link.arguments.length > 0);
+  return takes ? actions : actions.filter((action) => action.id !== 'fill');
 }
 
 /**
@@ -217,7 +403,7 @@ export function listActions(
  * Offlane the active app, and from there shell.showItemInFolder selects it
  * in a Finder that stays behind; `open -R` brings Finder forward.
  */
-function reveal(target: string): Promise<void> {
+export function reveal(target: string): Promise<void> {
   return new Promise((resolve) =>
     execFile('/usr/bin/open', ['-R', target], { timeout: 5000 }, (error) => {
       if (error) shell.showItemInFolder(target);
@@ -283,6 +469,9 @@ async function runFile(
       return { kind: 'done', hide: true };
     case 'open-in-tool':
       return openInTool(run.inTool, found, deps);
+    case 'quick-run':
+      if (found.folder) throw new Error('Not for a folder');
+      return quickRun(run.inTool, [found.path], deps);
     case 'quick-look':
       // The panel stays, behind the preview.
       deps.panel.preview(found.path);
@@ -366,13 +555,135 @@ async function openAutomationSettings(deps: ActionDeps): Promise<RunResult> {
   return { kind: 'done', hide: true };
 }
 
+/** What the launcher does and its keys, as a view. */
+function aboutLauncher(deps: ActionDeps): RunResult {
+  const { hotkey, useFinderSelection } = deps.store.getSettings();
+  return deps.views.push({
+    type: 'detail',
+    title: 'About Launcher',
+    markdown: ABOUT,
+    metadata: [
+      { label: 'Version', value: app.getVersion() },
+      { label: 'Hotkey', value: formatAccelerator(hotkey) },
+      { label: 'Finder Selection', value: useFinderSelection ? 'On' : 'Off' },
+    ],
+  });
+}
+
+const ABOUT = `Search apps, files, System Settings and Offlane's tools from anywhere.
+
+## Keys
+
+- **↵** does the main thing with the selected row, and **⌘↵** the second
+- **⌘K** lists everything that can be done with it
+- **⌘1** to **⌘9** run the first nine rows
+- **⌘Y** previews a file
+- **Esc** goes back, clears what was typed, then closes the launcher
+
+## Sums, units, times and dates
+
+Type one for its answer: \`20% of 80\`, \`1920x1080\`, \`45 mb in kb\`, \`2:30 at 30fps\`, \`16:9 of 1080\`, \`5pm london in sf\`, \`days until 25 dec\`. **↵** copies the answer, and **⌘↵** what was worked out. Calculator History keeps the last 50 copied.
+
+## Quicklinks
+
+Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`yt cats\` and **↵** opens it with cats filled in. **⇥** asks for what a quicklink takes.
+
+## Quick conversions
+
+**⌘K** on a video or a sound, or on a tool for what is selected in Finder, lists what can be done at once with the tool's default options, such as Mute or Convert to MP3. How it goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done.
+
+## Aliases and hotkeys
+
+**⌘K** on an app, tool, command, setting or quicklink sets an alias, which typed alone puts it first, or a hotkey, which does what **↵** does from any app. Settings › Launcher lists them.
+
+## Searching one kind of thing
+
+- \`f\` and a space: files
+- \`a\` and a space: apps
+- \`o\` and a space: what Offlane made lately
+
+## What it remembers
+
+How often you use each item, what you typed to find it, and the sums you copied, kept on this Mac only. Never which files. Settings › Launcher forgets it.
+`;
+
+/** Opens a quicklink, asks what to fill it with, or changes or deletes it. */
+function runQuicklink(
+  run: Extract<CheckedRun, { kind: 'quicklink' }>,
+  deps: ActionDeps,
+): RunResult | Promise<RunResult> {
+  const { quicklinks } = deps;
+  switch (run.action) {
+    case 'open':
+      return quicklinks.open(run.id, run.args ?? {}, run.query);
+    case 'fill':
+      return quicklinks.fillIn(run.id, run.args ?? {});
+    case 'edit':
+      return quicklinks.form(run.id);
+    case 'delete':
+      return trashConfirm.ask(`delete ${run.itemId}`)
+        ? quicklinks.remove(run.id)
+        : { kind: 'done', hide: false, confirm: true };
+    default:
+      throw new Error('Not an action for a quicklink');
+  }
+}
+
+/** Copies a calculation's answer, or the calculation. The one just typed is
+ *  kept; one from Calculator History already is. */
+async function copyCalc(
+  run: Extract<CheckedRun, { kind: 'calc' }>,
+  deps: ActionDeps,
+): Promise<RunResult> {
+  const answer = run.calc ?? deps.store.calcEntry(run.itemId);
+  if (!answer) throw new Error('Unknown calculation');
+  await clipboard.writeText(
+    run.action === 'copy-result' ? answer.copy : answer.expression,
+  );
+  if (run.calc) deps.store.recordCalc(run.calc);
+  await deps.panel.hide();
+  return { kind: 'done', hide: true };
+}
+
+/** The calculations kept, as a view. */
+function calcHistory(deps: ActionDeps): RunResult {
+  return deps.views.push({
+    type: 'list',
+    title: 'Calculator History',
+    sections: [
+      {
+        title: 'Copied Lately',
+        items: deps.store.calcHistory().map((entry) => ({
+          id: calcItemId(entry),
+          source: 'calc',
+          title: entry.result,
+          subtitle: entry.expression,
+          keywords: [entry.expression],
+          actions: [...ITEM_ACTIONS.calc],
+        })),
+      },
+    ],
+  });
+}
+
 /** Runs an app command (see APP_COMMANDS). */
 async function runCommand(
   run: Extract<CheckedRun, { kind: 'command' }>,
   deps: ActionDeps,
 ): Promise<RunResult> {
   const id: CommandId = run.id;
+  if (isSystemCommand(id)) return deps.system.run(id);
   switch (id) {
+    case 'command:calc-history':
+      return calcHistory(deps);
+    case 'command:create-quicklink':
+      return deps.quicklinks.form();
+    case 'command:edit-quicklinks':
+      return deps.quicklinks.editView();
+    case 'command:quicklink-library':
+      return deps.quicklinks.libraryView();
+    case 'command:about-launcher':
+      return aboutLauncher(deps);
     case 'command:open-offlane':
       return openInMainWindow('/', deps);
     case 'command:history':

@@ -62,6 +62,9 @@ if (started) {
 
 // Two instances would run two download queues over the same files.
 if (!app.requestSingleInstanceLock()) {
+  // Said, as otherwise `npm start` just ends: the one that is running may
+  // have no window, only the launcher.
+  console.error('Offlane is already running; it has been brought forward.');
   app.quit();
   process.exit(0);
 }
@@ -565,11 +568,27 @@ registerIpc({
   getMainWindow: () => mainWindow,
 });
 
-app.on('second-instance', () => {
+// Started again: its window comes forward, or opens, if only the launcher
+// was running. Not when it was only to start in the background, or before
+// the first window is made.
+app.on('second-instance', (_event, argv) => {
+  if (hidden || quitting || !app.isReady() || argv.includes('--background'))
+    return;
+  if (!mainWindow) createWindow();
   if (!mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.focus();
+  mainWindow.show();
+  app.focus({ steal: true });
 });
+
+// In development, `npm start` may go without telling the app (killed, say).
+// It would live on unseen, and keep the next `npm start` from starting.
+if (!app.isPackaged && process.platform !== 'win32' && process.ppid > 1) {
+  const startedBy = process.ppid;
+  setInterval(() => {
+    if (process.ppid !== startedBy && !quitting) app.quit();
+  }, 1000).unref();
+}
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
@@ -592,9 +611,13 @@ app.whenReady().then(() => {
     getMainWindow: () => mainWindow,
     createMainWindow: createWindow,
     manager,
+    tools,
     getSaveFolder: () => settings.get().downloadDir,
     savedFiles,
     sessions,
+    previewFile: (file) => previewFile(ffmpegTools(), file),
+    sessionsChanged: () =>
+      mainWindow?.webContents.send(IPC.sessionsChanged, null),
     storeFile: path.join(userData, 'launcher.json'),
     appOrigin: pageOrigin,
   });

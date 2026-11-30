@@ -1,5 +1,5 @@
-// App icons for the launcher's rows: each made once from its app bundle,
-// cached as a PNG in userData/launcher/icons/<bundleId>-<mtime>.png, and
+// App icons for the launcher's rows: each made once, as macOS draws it,
+// cached as a PNG in userData/launcher/icons/<bundleId>-<mtime>.<version>.png, and
 // sent to the page as data: URLs (its CSP allows data: images). Only apps
 // in the index can be asked for, so the page can't make main read any path.
 // No Electron import: the thumbnail maker is passed in, so unit tests can
@@ -25,20 +25,26 @@ export const MAX_ICON_KEYS = 30;
 export type MakeThumbnail = (app: AppEntry) => Promise<Buffer>;
 
 /** The size icons are kept at: sharp at 2× in a 22px tile. */
-const ICON_PX = 64;
+export const ICON_PX = 64;
 
 /**
- * An app's icon as a 64px PNG: from its .icns file, converted by sips, which
- * draws every app's real icon. An app with no .icns (its icon only in an
- * asset catalog), or one sips can't read, gets `fallback`'s. Quick Look
- * thumbnails can't be the first choice: for some apps (Safari) they give
- * a generic document icon.
+ * An app's icon as a 64px PNG: as macOS draws it (`system`). Failing that,
+ * from its .icns file, converted by sips, which is right for nearly every
+ * app but leaves a square one square; and failing that too, `fallback`'s.
+ * Quick Look thumbnails come last: for some apps (Safari) they give a
+ * generic document icon.
  */
 export async function makeAppIcon(
   app: AppEntry,
   workDir: string,
+  system: (appPath: string) => Promise<Buffer>,
   fallback: (appPath: string) => Promise<Buffer>,
 ): Promise<Buffer> {
+  try {
+    return await system(app.path);
+  } catch (error) {
+    console.warn(`[launcher] macOS gave no icon for ${app.path}:`, error);
+  }
   if (app.iconFile) {
     try {
       return await pngFromIcns(app.iconFile, workDir);
@@ -91,9 +97,12 @@ function filePrefix(bundleId: string): string {
     : createHash('sha1').update(bundleId).digest('hex');
 }
 
+/** Bumped when icons are made another way, to make each again. */
+const MADE = 'v3';
+
 /** The cached icon file for an app. */
 export const iconFileName = (app: Pick<AppEntry, 'bundleId' | 'mtime'>) =>
-  `${filePrefix(app.bundleId)}-${app.mtime}.png`;
+  `${filePrefix(app.bundleId)}-${app.mtime}.${MADE}.png`;
 
 /**
  * Icon keys the page asked for, checked: an array of at most MAX_ICON_KEYS
@@ -217,7 +226,7 @@ export class IconCache {
       if (
         other !== name &&
         other.startsWith(prefix) &&
-        /^\d+\.png$/.test(other.slice(prefix.length))
+        /^\d+(?:\.v\d+)?\.png$/.test(other.slice(prefix.length))
       ) {
         await rm(path.join(this.dir, other), { force: true });
       }

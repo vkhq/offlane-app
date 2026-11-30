@@ -1,7 +1,26 @@
 // What the launcher remembers between launches, in userData/launcher.json:
-// how often and how lately each item was used (frecency), and which items
-// each query prefix led to (affinity). Written debounced and atomically by
+// how often and how lately each item was used (frecency), which items each
+// query prefix led to (affinity), the last sums copied, the links saved, and items'
+// aliases and hotkeys. Written debounced and atomically by
 // JsonFile; flushed on quit. No Electron import, so unit tests can load it.
+import {
+  type CalcAnswer,
+  type CalcEntry,
+  calcItemId,
+  checkAnswer,
+  MAX_CALC_HISTORY,
+} from '../../shared/launcher/calc/types';
+import {
+  type Binding,
+  type Bindings,
+  readBindings,
+} from '../../shared/launcher/bindings';
+import {
+  MAX_QUICKLINKS,
+  type Quicklink,
+  quicklinkItemId,
+  readQuicklink,
+} from '../../shared/launcher/quicklinks';
 import {
   affinityKeys,
   AFFINITY_HALF_LIFE,
@@ -28,6 +47,12 @@ export interface LauncherData {
   /** File kind → tool id → [score, time]: what files of a kind are opened
    *  in. Never which files. */
   kindAffinity: Record<string, FrecencyTable>;
+  /** The last calculations whose answer was copied, the latest first. */
+  calcHistory: CalcEntry[];
+  /** The links the person saved, the oldest first. */
+  quicklinks: Quicklink[];
+  /** The aliases and hotkeys given to items. */
+  bindings: Bindings;
   /** The launcher's settings, as changed from their defaults. */
   settings: Partial<LauncherSettings>;
 }
@@ -37,6 +62,9 @@ const empty = (): LauncherData => ({
   frecency: {},
   affinity: {},
   kindAffinity: {},
+  calcHistory: [],
+  quicklinks: [],
+  bindings: {},
   settings: {},
 });
 
@@ -94,6 +122,81 @@ export class LauncherStore {
     return this.data.kindAffinity[kind] ?? {};
   }
 
+  /** Keeps a calculation; the same one again moves to the top. */
+  recordCalc(answer: CalcAnswer): void {
+    const { calcHistory } = this.data;
+    const others = calcHistory.filter(
+      ({ expression }) => expression !== answer.expression,
+    );
+    // Its time is its id, so no two are the same.
+    const at = Math.max(this.now(), (calcHistory[0]?.at ?? 0) + 1);
+    this.data = {
+      ...this.data,
+      calcHistory: [{ ...answer, at }, ...others].slice(0, MAX_CALC_HISTORY),
+    };
+    this.file.write(this.data);
+  }
+
+  /** The calculations kept, the latest first. Read only. */
+  calcHistory(): readonly CalcEntry[] {
+    return this.data.calcHistory;
+  }
+
+  /** The calculation kept as `itemId`, if it is still. */
+  calcEntry(itemId: string): CalcEntry | undefined {
+    return this.data.calcHistory.find((entry) => calcItemId(entry) === itemId);
+  }
+
+  /** The links saved. Read only. */
+  quicklinks(): readonly Quicklink[] {
+    return this.data.quicklinks;
+  }
+
+  /** Keeps a link: a new one, or in place of the one with its id. Written at
+   *  once, as it was made by hand. */
+  saveQuicklink(link: Quicklink): void {
+    const { quicklinks } = this.data;
+    const at = quicklinks.findIndex(({ id }) => id === link.id);
+    if (at < 0 && quicklinks.length >= MAX_QUICKLINKS) {
+      throw new Error(`There can be ${MAX_QUICKLINKS} quicklinks at most`);
+    }
+    this.data = {
+      ...this.data,
+      quicklinks: at < 0 ? [...quicklinks, link] : quicklinks.with(at, link),
+    };
+    this.file.write(this.data);
+    this.file.flush();
+  }
+
+  /** The aliases and hotkeys given to items. Read only. */
+  bindings(): Readonly<Bindings> {
+    return this.data.bindings;
+  }
+
+  /** Keeps an item's alias and hotkey, or forgets it if it has neither.
+   *  Written at once, as it was made by hand. */
+  saveBinding(itemId: string, { alias, hotkey }: Binding): void {
+    const { [itemId]: _before, ...rest } = this.data.bindings;
+    const binding = { ...(alias && { alias }), ...(hotkey && { hotkey }) };
+    this.data = {
+      ...this.data,
+      bindings: alias || hotkey ? { ...rest, [itemId]: binding } : rest,
+    };
+    this.file.write(this.data);
+    this.file.flush();
+  }
+
+  /** Deletes a link, and what use taught of it. */
+  removeQuicklink(id: string): void {
+    this.data = {
+      ...this.data,
+      quicklinks: this.data.quicklinks.filter((link) => link.id !== id),
+    };
+    this.saveBinding(quicklinkItemId(id), {});
+    this.forget(quicklinkItemId(id));
+    this.file.flush();
+  }
+
   /** A copy of what is remembered now, for ranking. */
   snapshot(): LauncherData {
     return structuredClone(this.data);
@@ -140,14 +243,15 @@ export class LauncherStore {
     this.file.write(this.data);
   }
 
-  /** Forgets what use taught it (Settings › Launcher › Reset), keeping
-   *  the settings. */
+  /** Forgets what use taught it, and the calculations kept (Settings ›
+   *  Launcher › Reset), keeping the settings. */
   clearLearning(): void {
     this.data = {
       ...this.data,
       frecency: {},
       affinity: {},
       kindAffinity: {},
+      calcHistory: [],
     };
     this.file.write(this.data);
   }
@@ -205,6 +309,31 @@ function clean(read: unknown): LauncherData {
         data.kindAffinity[kind] = cleaned;
       }
     }
+  }
+  if (Array.isArray(read.quicklinks)) {
+    for (const entry of read.quicklinks as unknown[]) {
+      if (data.quicklinks.length >= MAX_QUICKLINKS) break;
+      const link = readQuicklink(entry, data.quicklinks);
+      if (link) data.quicklinks.push(link);
+    }
+  }
+  data.bindings = readBindings(
+    read.bindings,
+    data.quicklinks.flatMap(({ alias }) => alias ?? []),
+  );
+  if (Array.isArray(read.calcHistory)) {
+    const seen = new Set<number>();
+    for (const entry of read.calcHistory as unknown[]) {
+      const answer = checkAnswer(entry);
+      const at = isObject(entry) ? entry.at : undefined;
+      if (!answer || typeof at !== 'number' || !Number.isSafeInteger(at)) {
+        continue;
+      }
+      if (seen.has(at) || data.calcHistory.length >= MAX_CALC_HISTORY) continue;
+      seen.add(at);
+      data.calcHistory.push({ ...answer, at });
+    }
+    data.calcHistory.sort((a, b) => b.at - a.at);
   }
   if (isObject(read.affinity)) {
     for (const [key, table] of Object.entries(read.affinity)) {

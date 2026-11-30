@@ -24,7 +24,8 @@ export {
   useRecording,
   useStopwatch,
 } from '../renderer/toolkit/Recorder';
-export { OptionsBar, summarizeOptions } from '../renderer/toolkit/OptionsBar';
+export { OptionsBar } from '../renderer/toolkit/OptionsBar';
+export { summarizeOptions } from '../shared/tools';
 export { useSession } from '../renderer/sessions';
 export { JobResults, runStatus } from '../renderer/toolkit/JobList';
 export { NextStepNode, NextSteps } from '../renderer/toolkit/NextSteps';

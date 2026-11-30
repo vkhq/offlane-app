@@ -4,6 +4,16 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 import type { IpcResult } from '../shared/ipc';
+import type {
+  FormOption,
+  FormResult,
+  FormToolResult,
+  FormValues,
+  LauncherView,
+  ViewPatch,
+  ViewSection,
+} from '../shared/launcher/views';
+import type { QuickJob, QuickJobAction } from '../shared/launcher/quickJobs';
 import {
   type ActionDescriptor,
   LAUNCHER_IPC,
@@ -66,6 +76,93 @@ const launcher = {
     const listener = (_event: unknown, chunk: ResultsChunk) => cb(chunk);
     ipcRenderer.on(LAUNCHER_IPC.results, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.results, listener);
+  },
+  /** Changes to an open view; returns a function that stops listening. */
+  onViewPatch: (cb: (patch: ViewPatch) => void): (() => void) => {
+    const listener = (_event: unknown, patch: ViewPatch) => cb(patch);
+    ipcRenderer.on(LAUNCHER_IPC.viewPatch, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.viewPatch, listener);
+  },
+  /** A view to show at once, for an item whose hotkey was pressed. */
+  onPushView: (
+    cb: (pushed: { viewId: string; view: LauncherView }) => void,
+  ): (() => void) => {
+    const listener = (
+      _event: unknown,
+      pushed: { viewId: string; view: LauncherView },
+    ) => cb(pushed);
+    ipcRenderer.on(LAUNCHER_IPC.pushView, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.pushView, listener);
+  },
+  /** How tall the menu's window is to be. */
+  menuHeight: (height: number): void =>
+    ipcRenderer.send(LAUNCHER_IPC.menuHeight, height),
+  /** A menu's window has been opened and drawn in: show it. */
+  menuReady: (): void => ipcRenderer.send(LAUNCHER_IPC.menuReady),
+  /** While a new hotkey is pressed, none fires. */
+  recordHotkey: (recording: boolean): void =>
+    ipcRenderer.send(LAUNCHER_IPC.recordHotkey, recording),
+  /** The quick conversions to show; returns a function that stops
+   *  listening. */
+  onJobs: (cb: (jobs: QuickJob[]) => void): (() => void) => {
+    const listener = (_event: unknown, jobs: QuickJob[]) => cb(jobs);
+    ipcRenderer.on(LAUNCHER_IPC.jobs, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.jobs, listener);
+  },
+  /** A button of one's card. */
+  jobAction: async (id: string, action: QuickJobAction): Promise<void> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.jobAction,
+      id,
+      action,
+    )) as IpcResult<void>;
+    if (!answer.ok) throw new Error(answer.error.message);
+  },
+  /** Rows for a view that main searches. */
+  viewSearch: async (viewId: string, query: string): Promise<ViewSection[]> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.viewSearch,
+      viewId,
+      query,
+    )) as IpcResult<ViewSection[]>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** The choices that follow from some text, for an open form, by field. */
+  resolveForm: async (
+    viewId: string,
+    text: string,
+  ): Promise<Record<string, FormOption>> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.formResolve,
+      viewId,
+      text,
+    )) as IpcResult<Record<string, FormOption>>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** One of an open form's buttons. */
+  formTool: async (viewId: string, tool: string): Promise<FormToolResult> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.formTool,
+      viewId,
+      tool,
+    )) as IpcResult<FormToolResult>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Sends a form that was filled in. */
+  submitForm: async (
+    viewId: string,
+    values: FormValues,
+  ): Promise<FormResult> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.formSubmit,
+      viewId,
+      values,
+    )) as IpcResult<FormResult>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
   },
   /** Stops the file search under way. */
   cancel: (): void => ipcRenderer.send(LAUNCHER_IPC.cancel),
