@@ -31,6 +31,7 @@ import type {
 import { isAlias } from '../../shared/launcher/rank';
 import type { QuickJob } from '../../shared/launcher/quickJobs';
 import { parseScope } from '../../shared/launcher/query';
+import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import type { FormValues } from '../../shared/launcher/views';
 import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
 import { newTimerItem, readTimer } from '../../shared/launcher/timers';
@@ -181,7 +182,22 @@ export function LauncherApp() {
     ],
     [enabledExternal, readyTools],
   );
-  const suggestions = useSuggestions(items, learnt, defaults, fromMain);
+  // Tools that can run, kept a place among the suggestions.
+  const suggestedTools = useMemo(
+    () =>
+      toolsToSuggest(
+        featuredToolItems(enabledExternal, readyTools),
+        listedToolItems(enabledExternal, readyTools),
+      ),
+    [enabledExternal, readyTools],
+  );
+  const suggestions = useSuggestions(
+    items,
+    learnt,
+    suggestedTools,
+    defaults,
+    fromMain,
+  );
   // Before anything is typed, the suggestions; then what matches.
   const searching = query.trim() !== '';
   // With files attached, the tools that take them. Otherwise a copied link

@@ -4,6 +4,7 @@ import type { FrecencyTable } from '../../shared/launcher/frecency';
 import { normalize } from '../../shared/launcher/normalize';
 import { parseScope, type Scope } from '../../shared/launcher/query';
 import { byScore, rankScored, suggestScored } from '../../shared/launcher/rank';
+import { mixSuggestions, SUGGESTIONS } from '../../shared/launcher/suggestions';
 import type { LauncherItem, ScoredItem } from '../../shared/launcher/types';
 
 /** What use has taught the launcher, as main sends it on each show. */
@@ -16,9 +17,6 @@ export interface Learnt {
 
 /** The most results listed; the list scrolls. */
 const MAX_RESULTS = 60;
-
-/** How many suggestions there are before anything is typed. */
-const SUGGESTIONS = 5;
 
 /** The Files section: what main has found so far. */
 export interface FileResults {
@@ -136,14 +134,15 @@ export function useSearch(
 
 /**
  * What to show before anything is typed: the items used most (frecency),
- * main's apps among them, first; then `defaults` not already among them, up
- * to 5. Main fills the list with apps from the start, so with nothing used
- * yet it is all apps, and a tool or command takes its place above them once
- * it is used; the defaults show only where there are no apps.
+ * main's apps among them, with room kept at the end for tools that can run
+ * (`tools`, best first) until use has put two there (mixSuggestions); then
+ * `defaults` not already among them, up to 5. Main fills the list with apps
+ * from the start, so the defaults show only where there are no apps.
  */
 export function useSuggestions(
   items: readonly LauncherItem[],
   learnt: Learnt,
+  tools: readonly LauncherItem[],
   defaults: LauncherItem[],
   fromMain: ScoredItem[],
 ): LauncherItem[] {
@@ -157,8 +156,6 @@ export function useSuggestions(
     const used = [...local, ...fromMain]
       .sort((a, b) => b.score - a.score || byScore(a, b))
       .map(({ item }) => item);
-    const shown = new Set(used.map((item) => item.id));
-    const fill = defaults.filter((item) => !shown.has(item.id));
-    return [...used, ...fill].slice(0, SUGGESTIONS);
-  }, [items, learnt, defaults, fromMain]);
+    return mixSuggestions(used, tools, defaults);
+  }, [items, learnt, tools, defaults, fromMain]);
 }
