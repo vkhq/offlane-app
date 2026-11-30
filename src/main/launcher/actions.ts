@@ -44,6 +44,7 @@ import type { SessionStore } from '../storage/sessions';
 import { loadAccepts, loadNames, loadRequirements } from '../tools/registry';
 import type { CopiedLink } from './copiedLink';
 import type { ItemBindings } from './features/bindings';
+import type { ClipboardView } from './features/clipboard/view';
 import type { QuickRuns } from './features/quickrun';
 import type { Quicklinks } from './features/quicklinks';
 import type { SystemCommands } from './features/system';
@@ -90,6 +91,8 @@ export interface ActionDeps {
   bindings: ItemBindings;
   /** The timers running. */
   timers: Timers;
+  /** Clipboard history, and the copies it handed the page this show. */
+  clipboard: ClipboardView;
   /** Runs tools on files with no window. */
   quickRuns: QuickRuns;
   /** And the files selected in Finder. */
@@ -152,6 +155,7 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     (id === AUTOMATION_REFUSED_ID && deps.system.refused()) ||
     deps.store.calcEntry(id) !== undefined ||
     deps.timers.has(id) ||
+    deps.clipboard.has(id) ||
     deps.quicklinks.get(quicklinkIdOf(id) ?? '') !== undefined,
 });
 
@@ -234,6 +238,8 @@ export async function runItem(
   if (run.kind === 'new-timer') return deps.timers.startTyped(run.query);
   if (run.kind === 'timer') return deps.timers.cancelItem(run.itemId);
   if (run.kind === 'library') return deps.quicklinks.add(run.itemId);
+  // Nor a copy's: its id says nothing, and what it holds is kept apart.
+  if (run.kind === 'clip') return deps.clipboard.run(run);
   // Its use is remembered (frecency) once it has worked: fully for what ↵
   // does, a little less for other actions.
   const weight = run.action === ITEM_ACTIONS[run.kind][0] ? 1 : 0.7;
@@ -389,6 +395,7 @@ export function listActions(
       : undefined;
   const item = checkItemId(itemId, toolIds, knownTo(deps));
   if (!item) throw new Error('Unknown item');
+  if (item.kind === 'clip') return deps.clipboard.actions(item);
   const tools =
     item.kind === 'file' ? toolsFor(fileOf(item.itemId, deps), deps) : [];
   const actions = describeActions(
@@ -603,6 +610,10 @@ Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`y
 
 **⌘K** on a video or a sound, or on a tool for what is selected in Finder, lists what can be done at once with the tool's default options, such as Mute or Convert to MP3. How it goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done.
 
+## Clipboard History
+
+Turned on in Settings › Launcher, it keeps what you copy, encrypted on this Mac, and skips what password managers mark as secret. Clipboard History lists it: **⌘P** shows one kind, **⌘⇧P** pins a copy so it is never deleted, and **⌃X** deletes one.
+
 ## Aliases and hotkeys
 
 **⌘K** on an app, tool, command, setting or quicklink sets an alias, which typed alone puts it first, or a hotkey, which does what **↵** does from any app. Settings › Launcher lists them.
@@ -612,6 +623,7 @@ Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`y
 - \`f\` and a space: files
 - \`a\` and a space: apps
 - \`o\` and a space: what Offlane made lately
+- \`c\` and a space: clipboard history, while it is on
 
 ## What it remembers
 
@@ -699,6 +711,8 @@ async function runCommand(
       return deps.timers.pomodoro();
     case 'command:timers':
       return deps.timers.view();
+    case 'command:clipboard-history':
+      return deps.clipboard.open();
     case 'command:about-launcher':
       return aboutLauncher(deps);
     case 'command:open-offlane':

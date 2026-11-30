@@ -1,0 +1,274 @@
+// Clipboard History in the launcher panel: a list of past copies, newest
+// first with pinned ones above, searched in main and narrowed by kind, with
+// the selected one's detail at the side. The page is handed only what it
+// shows: a row's title, the start of its text, a thumbnail. Everything else
+// is done by the row's id, which main looks up. No Electron import, so unit
+// tests can load it.
+import {
+  CLIP_FILTERS,
+  CLIP_LABELS,
+  clipItemId,
+  clipPreview,
+  clipTitle,
+  isClipKind,
+  writeBytes,
+} from '../../../../shared/launcher/clipboard';
+import {
+  type CheckedItem,
+  type CheckedRun,
+  describeActions,
+} from '../../../../shared/launcher/commands';
+import { Confirm } from '../../../../shared/launcher/confirm';
+import type {
+  ActionDescriptor,
+  ActionId,
+  LauncherItem,
+  RunResult,
+} from '../../../../shared/launcher/types';
+import type { ViewSection } from '../../../../shared/launcher/views';
+import type { Views } from '../../views';
+import type { ClipHistory, ClipRow } from './history';
+
+/** The most rows in each section of the view. */
+const LISTED = 100;
+/** The most rows for `c ` in the search. */
+const FOUND = 50;
+
+export interface ClipboardViewDeps {
+  history: Pick<
+    ClipHistory,
+    'state' | 'list' | 'body' | 'get' | 'setPinned' | 'remove' | 'removeAll'
+  >;
+  views: Pick<Views, 'push' | 'patch'>;
+  /** Whether clipboard history is turned on. */
+  enabled: () => boolean;
+  /** How dates are written, as macOS is set. */
+  locale: () => string;
+  now?: () => number;
+}
+
+export class ClipboardView {
+  /** The rows handed to the page this show: only those can be acted on. */
+  private readonly handed = new Set<string>();
+  /** The view open now, if any, to show changes in. */
+  private viewId: string | null = null;
+  /** Delete All's second ↵. */
+  private readonly confirm: Confirm;
+
+  constructor(private readonly deps: ClipboardViewDeps) {
+    this.confirm = new Confirm(deps.now);
+  }
+
+  /** Whether it can be listed: on, and open. Throws why not. */
+  private check(): void {
+    if (!this.deps.enabled()) {
+      throw new Error('Clipboard history is off. Turn it on in Settings.');
+    }
+    const status = this.deps.history.state();
+    if (status.state === 'failed') {
+      throw new Error(`${status.message} Settings › Launcher can reset it.`);
+    }
+    if (status.state !== 'open') {
+      throw new Error('Clipboard history is still opening. Try again.');
+    }
+  }
+
+  /** The Clipboard History view, for its command. */
+  open(): RunResult {
+    this.check();
+    const pushed = this.deps.views.push(
+      {
+        type: 'list',
+        title: 'Clipboard History',
+        searchPlaceholder: 'Search Clipboard History…',
+        search: 'main',
+        detail: 'side',
+        filter: { label: 'Type', options: CLIP_FILTERS, value: 'all' },
+        sections: this.sections('', 'all'),
+      },
+      (query, filter) => this.sections(query, filter ?? 'all'),
+    );
+    this.viewId = pushed.viewId;
+    return pushed;
+  }
+
+  /** Pinned copies, then the rest, of a kind (or all), matching `query`. */
+  private sections(query: string, filter: string): ViewSection[] {
+    const kinds = isClipKind(filter) ? [filter] : undefined;
+    const list = (pinned: boolean) =>
+      this.deps.history
+        .list({ pinned, kinds, text: query, limit: LISTED })
+        .map((row) => this.item(row));
+    return [
+      { title: 'Pinned', items: list(true) },
+      { title: query.trim() ? 'Results' : 'Recent', items: list(false) },
+    ];
+  }
+
+  /** Copies matching what follows `c ` in the search, pinned ones first;
+   *  none while it is off. */
+  search(text: string): LauncherItem[] {
+    if (!this.deps.enabled() || this.deps.history.state().state !== 'open') {
+      return [];
+    }
+    const list = (pinned: boolean) =>
+      this.deps.history.list({ pinned, text, limit: FOUND });
+    return [...list(true), ...list(false)]
+      .slice(0, FOUND)
+      .map((row) => this.item(row));
+  }
+
+  /** A copy's row: by its number, with what is shown of it. */
+  private item(row: ClipRow): LauncherItem {
+    const id = clipItemId(row.id);
+    this.handed.add(id);
+    const body = this.deps.history.body(row.id) ?? Buffer.alloc(0);
+    const text = row.kind === 'image' ? '' : body.toString();
+    const metadata = [
+      { label: 'Type', value: CLIP_LABELS[row.kind] },
+      { label: 'Copied', value: this.when(row.lastUsed) },
+      ...(row.created === row.lastUsed
+        ? []
+        : [{ label: 'First Copied', value: this.when(row.created) }]),
+      ...(row.kind === 'image'
+        ? [
+            { label: 'Dimensions', value: `${row.width} × ${row.height}` },
+            { label: 'Size', value: writeBytes(row.size) },
+          ]
+        : [{ label: 'Size', value: this.characters(text) }]),
+      ...(row.pinned ? [{ label: 'Pinned', value: 'Kept until deleted' }] : []),
+    ];
+    return {
+      id,
+      source: 'clip',
+      clip: row.kind,
+      title:
+        row.kind === 'image'
+          ? `Image (${row.width} × ${row.height})`
+          : clipTitle(text) || 'Blank Text',
+      actions: this.actionsOf(row),
+      detail:
+        row.kind === 'image'
+          ? {
+              image: `data:image/png;base64,${body.toString('base64')}`,
+              metadata,
+            }
+          : {
+              text: clipPreview(text),
+              ...(row.kind === 'colour' && { colour: text.trim() }),
+              metadata,
+            },
+    };
+  }
+
+  /** What can be done to a copy: Pin or Unpin, as it is. */
+  private actionsOf(row: ClipRow): ActionId[] {
+    return [row.pinned ? 'unpin' : 'pin', 'delete-clip', 'delete-all-clips'];
+  }
+
+  /** "Today at 14:05", as the Mac writes dates. */
+  private when(at: number): string {
+    const now = (this.deps.now ?? Date.now)();
+    const options: Intl.DateTimeFormatOptions = {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    };
+    let format: Intl.DateTimeFormat;
+    try {
+      format = new Intl.DateTimeFormat(this.deps.locale(), options);
+    } catch {
+      format = new Intl.DateTimeFormat('en-GB', options);
+    }
+    const day = (time: number) => new Date(time).toDateString();
+    const time = new Intl.DateTimeFormat(format.resolvedOptions().locale, {
+      timeStyle: 'short',
+    }).format(at);
+    if (day(at) === day(now)) return `Today at ${time}`;
+    if (day(at) === day(now - 86_400_000)) return `Yesterday at ${time}`;
+    return format.format(at);
+  }
+
+  private characters(text: string): string {
+    const count = [...text].length;
+    let written: string;
+    try {
+      written = count.toLocaleString(this.deps.locale());
+    } catch {
+      written = String(count);
+    }
+    return `${written} character${count === 1 ? '' : 's'}`;
+  }
+
+  /** Whether the page was handed this row this show. */
+  has(itemId: string): boolean {
+    return this.handed.has(itemId) && this.deps.enabled();
+  }
+
+  /** A copy's actions, for the ⌘K panel. */
+  actions(item: Extract<CheckedItem, { kind: 'clip' }>): ActionDescriptor[] {
+    const row = this.deps.history.get(item.id);
+    if (!row) throw new Error('That copy has been deleted');
+    const own = this.actionsOf(row);
+    return describeActions(item).filter(({ id }) => own.includes(id));
+  }
+
+  /** Does what the page asked to a copy, by its id. */
+  async run(run: Extract<CheckedRun, { kind: 'clip' }>): Promise<RunResult> {
+    this.check();
+    const row = this.deps.history.get(run.id);
+    if (!row) throw new Error('That copy has been deleted');
+    switch (run.action) {
+      case 'pin':
+      case 'unpin':
+        this.deps.history.setPinned(run.id, run.action === 'pin');
+        this.refresh();
+        return {
+          kind: 'done',
+          hide: false,
+          toast: run.action === 'pin' ? 'Pinned' : 'Unpinned',
+        };
+      case 'delete-clip':
+        await this.deps.history.remove(run.id);
+        this.refresh();
+        return { kind: 'done', hide: false, toast: 'Deleted' };
+      case 'delete-all-clips': {
+        if (!this.confirm.ask('delete all')) {
+          return {
+            kind: 'done',
+            hide: false,
+            confirm: true,
+            toast: 'Press ↵ again to delete every copy, pinned ones too',
+          };
+        }
+        const gone = await this.deps.history.removeAll();
+        this.refresh();
+        return {
+          kind: 'done',
+          hide: false,
+          toast: `Deleted ${gone} ${gone === 1 ? 'copy' : 'copies'}`,
+        };
+      }
+      default:
+        throw new Error('Not an action for a copy');
+    }
+  }
+
+  /** Shows a change in the open view; the page searches it again. */
+  private refresh(): void {
+    if (this.viewId === null) return;
+    if (
+      !this.deps.views.patch(this.viewId, {
+        op: 'set-items',
+        payload: this.sections('', 'all'),
+      })
+    ) {
+      this.viewId = null;
+    }
+  }
+
+  /** The panel has hidden: what was handed out is forgotten. */
+  clear(): void {
+    this.handed.clear();
+    this.viewId = null;
+  }
+}

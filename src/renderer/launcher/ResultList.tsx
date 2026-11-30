@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 
 import type { FileKind } from '../../shared/fileKinds';
 import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
+import { CLIP_LABELS, type ClipKind } from '../../shared/launcher/clipboard';
 import type { CommandId } from '../../shared/launcher/commands';
 import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
 import { FINDER_REFUSED_ID, finderToolOf } from '../../shared/launcher/finder';
@@ -21,10 +22,12 @@ import {
   Folder,
   FolderOpen,
   Globe,
+  Image,
   Link2,
   Music,
   Search,
   SlidersHorizontal,
+  Type,
 } from '../components/icons';
 import { commandIcons } from './providers/commands';
 import { toolEntries } from './providers/tools';
@@ -85,6 +88,9 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
   if (item.source === 'calc') {
     return { Icon: Calculator, tile: 'bg-orange-500' };
   }
+  if (item.source === 'clip') {
+    return { Icon: clipIcons[item.clip ?? 'text'], tile: 'bg-teal-500' };
+  }
   if (item.id === COPIED_LINK_ID) {
     return { Icon: CircleArrowDown, tile: tileColor.video };
   }
@@ -136,9 +142,47 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   library: 'Quicklink',
   timer: 'Timer',
   'new-timer': 'Timer',
+  clip: 'Text',
 };
 
+/** A copy's icon, by its kind; a picture and a colour show themselves. */
+const clipIcons: Record<ClipKind, AppIcon> = {
+  text: Type,
+  link: Link2,
+  colour: Type,
+  image: Image,
+};
+
+/** A copied picture's thumbnail, or a colour's swatch, in a row's tile. */
+export function ClipSample({
+  item,
+  className,
+}: {
+  item: LauncherItem;
+  className: string;
+}) {
+  const { image, colour } = item.detail ?? {};
+  if (image) {
+    return (
+      <img
+        src={image}
+        alt=""
+        draggable={false}
+        className={`${className} object-cover`}
+      />
+    );
+  }
+  if (!colour) return null;
+  // As SVG's fill: the colour is the copy's own, checked in main.
+  return (
+    <svg viewBox="0 0 1 1" aria-hidden className={className}>
+      <rect width="1" height="1" fill={colour} />
+    </svg>
+  );
+}
+
 function labelOf(item: LauncherItem): string {
+  if (item.source === 'clip') return CLIP_LABELS[item.clip ?? 'text'];
   if (item.folder) return 'Folder';
   if (item.id === COPIED_LINK_ID) return 'Copied Link';
   if (item.id === SEARCH_FILES_ID) return 'Command';
@@ -254,6 +298,11 @@ export function ResultList({
                         />
                       )}
                     </span>
+                  ) : item.detail?.image || item.detail?.colour ? (
+                    <ClipSample
+                      item={item}
+                      className="size-5.5 shrink-0 overflow-hidden rounded-md border border-launcher-line"
+                    />
                   ) : (
                     <span
                       className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${tile}`}

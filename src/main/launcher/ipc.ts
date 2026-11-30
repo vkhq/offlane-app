@@ -103,7 +103,9 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   // Files take longer, and follow with `launcher:results`.
   handle(LAUNCHER_IPC.search, (request: unknown) => {
     const { requestId, query } = checkSearch(request);
-    const { scope, text } = parseScope(query);
+    const { scope, text } = parseScope(query, {
+      clipboard: deps.store.getSettings().clipboardHistory.enabled,
+    });
     const only = (one: typeof scope) => scope === null || scope === one;
     // An empty search, if not asked for, still ends the one before.
     deps.files.search({ requestId, query: only('files') ? text : '' });
@@ -113,14 +115,19 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
         : query.trim()
           ? []
           : deps.outputs.suggested();
+    if (scope === 'clipboard') {
+      return { requestId, items: [], clips: deps.clipboard.search(text) };
+    }
     return only('apps')
       ? { ...deps.apps.search({ requestId, query: text }), outputs }
       : { requestId, items: [], outputs };
   });
   on(LAUNCHER_IPC.cancel, () => deps.files.cancel());
   // Rows for a view that main searches; only one main opened this show.
-  handle(LAUNCHER_IPC.viewSearch, (viewId: unknown, query: unknown) =>
-    deps.views.search(viewId, query),
+  handle(
+    LAUNCHER_IPC.viewSearch,
+    (viewId: unknown, query: unknown, filter: unknown) =>
+      deps.views.search(viewId, query, filter),
   );
   // A form filled in; only one main opened this show.
   handle(LAUNCHER_IPC.formSubmit, (viewId: unknown, values: unknown) =>
@@ -150,6 +157,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
       aliases: deps.bindings.aliases(),
       quicklinks: deps.quicklinks.summaries(),
       locale: app.getSystemLocale(),
+      clipboardHistory: deps.store.getSettings().clipboardHistory.enabled,
     };
   });
   on(LAUNCHER_IPC.recordHotkey, (recording) =>

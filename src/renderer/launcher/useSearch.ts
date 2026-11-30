@@ -45,10 +45,18 @@ const noFiles: FileResults = { items: [], done: true };
 export function useMainResults(
   query: string,
   learnt: Learnt,
-): { apps: ScoredItem[]; files: FileResults; outputs: LauncherItem[] } {
+  /** Whether clipboard history is on, and so `c ` a scope. */
+  clipboard: boolean,
+): {
+  apps: ScoredItem[];
+  files: FileResults;
+  outputs: LauncherItem[];
+  clips: LauncherItem[];
+} {
   const [suggested, setSuggested] = useState<ScoredItem[]>([]);
   const [found, setFound] = useState<ScoredItem[]>([]);
   const [outputs, setOutputs] = useState<LauncherItem[]>([]);
+  const [clips, setClips] = useState<LauncherItem[]>([]);
   const [files, setFiles] = useState<FileResults & { query: string }>({
     ...noFiles,
     query: '',
@@ -82,14 +90,15 @@ export function useMainResults(
         if (response.requestId !== latest.current) return;
         (typed ? setFound : setSuggested)(response.items);
         setOutputs(response.outputs ?? []);
+        setClips(response.clips ?? []);
         // A new search starts with none: not the last one's.
         if (!typed) setFound([]);
       })
       .catch((error) => console.error('[launcher] search failed:', error));
-  }, [query, typed, learnt]);
+  }, [query, typed, learnt, clipboard]);
 
   const shownFiles = useMemo((): FileResults => {
-    const { scope, text } = parseScope(query);
+    const { scope, text } = parseScope(query, { clipboard });
     if (!typed || (scope && scope !== 'files')) return noFiles;
     if (files.query === query) return files;
     const needle = normalize(text);
@@ -99,9 +108,9 @@ export function useMainResults(
       ),
       done: false,
     };
-  }, [files, query, typed]);
+  }, [files, query, typed, clipboard]);
 
-  return { apps: typed ? found : suggested, files: shownFiles, outputs };
+  return { apps: typed ? found : suggested, files: shownFiles, outputs, clips };
 }
 
 /** The items that match `text`, best first (see shared/launcher/rank.ts):

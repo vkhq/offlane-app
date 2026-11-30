@@ -26,6 +26,7 @@ export function useViewStack() {
       pop: () => dispatch({ type: 'pop' }),
       clear: () => dispatch({ type: 'clear' }),
       setQuery: (query: string) => dispatch({ type: 'query', query }),
+      setFilter: (filter: string) => dispatch({ type: 'filter', filter }),
       keep: (values: FormValues) => dispatch({ type: 'values', values }),
       select: (itemId: string | null) => dispatch({ type: 'select', itemId }),
     }),

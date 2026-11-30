@@ -18,9 +18,11 @@ import {
 /** The longest text a view is searched for. */
 const MAX_QUERY = 1000;
 
-/** Finds a list view's rows, for one that main searches. */
+/** Finds a list view's rows, for one that main searches: what is typed,
+ *  and its filter's choice, one it offered. */
 export type SearchView = (
   query: string,
+  filter?: string,
 ) => ViewSection[] | Promise<ViewSection[]>;
 
 /** One patch, without which view it is for. */
@@ -45,6 +47,8 @@ export interface FormExtras {
 
 interface Open {
   search?: SearchView;
+  /** The choices its filter offers. */
+  filters?: readonly string[];
   form?: FormExtras & {
     fields: FormView['fields'];
     submit: SubmitForm;
@@ -63,7 +67,11 @@ export class Views {
     search?: SearchView,
   ): Extract<RunResult, { kind: 'push' }> {
     const viewId = randomUUID();
-    this.open.set(viewId, { search });
+    const filters =
+      view.type === 'list'
+        ? view.filter?.options.map(({ value }) => value)
+        : [];
+    this.open.set(viewId, { search, filters });
     return { kind: 'push', viewId, view };
   }
 
@@ -135,13 +143,23 @@ export class Views {
   }
 
   /** Searches a view for the page, whose arguments are untrusted. */
-  async search(viewId: unknown, query: unknown): Promise<ViewSection[]> {
+  async search(
+    viewId: unknown,
+    query: unknown,
+    filter?: unknown,
+  ): Promise<ViewSection[]> {
     const view = typeof viewId === 'string' ? this.open.get(viewId) : undefined;
     if (!view?.search) throw new Error('Not a view that can be searched');
     if (typeof query !== 'string' || query.length > MAX_QUERY) {
       throw new Error('Not a search');
     }
-    return view.search(query);
+    if (
+      filter !== undefined &&
+      (typeof filter !== 'string' || !view.filters?.includes(filter))
+    ) {
+      throw new Error('Not one of its filters');
+    }
+    return view.search(query, filter);
   }
 
   /** The panel has hidden, and its page has dropped its views. */

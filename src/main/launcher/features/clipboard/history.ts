@@ -304,6 +304,98 @@ export class ClipHistory {
     return row ? rowOf(row) : null;
   }
 
+  /**
+   * Copies, newest first: pinned ones or the rest, of some kinds, matching
+   * what was typed (by the in-memory index), at most `limit`.
+   */
+  list({
+    pinned,
+    kinds,
+    text = '',
+    limit,
+  }: {
+    pinned: boolean;
+    kinds?: readonly ClipKind[];
+    text?: string;
+    limit: number;
+  }): ClipRow[] {
+    const db = this.db;
+    if (!db) return [];
+    const matching = this.index?.search(text) ?? null;
+    // Nothing found: no row is read.
+    if (matching?.size === 0) return [];
+    const rows = db.sql
+      .prepare(
+        `SELECT ${COLUMNS} FROM clip WHERE pinned = ?
+           ORDER BY last_used DESC, id DESC`,
+      )
+      .all(pinned ? 1 : 0) as Row[];
+    const found: ClipRow[] = [];
+    for (const row of rows) {
+      if (found.length >= limit) break;
+      if (kinds && !kinds.includes(row.kind as ClipKind)) continue;
+      if (matching && !matching.has(row.id)) continue;
+      found.push(rowOf(row));
+    }
+    return found;
+  }
+
+  /** A copy's text, or a picture's thumbnail, decrypted; null if gone. */
+  body(id: number): Buffer | null {
+    const db = this.db;
+    const row = db?.sql.prepare('SELECT body FROM clip WHERE id = ?').get(id) as
+      | { body: Uint8Array }
+      | undefined;
+    return db && row ? db.unseal(row.body) : null;
+  }
+
+  /** A picture's full image, decrypted; null if it isn't one. */
+  async image(id: number): Promise<Buffer | null> {
+    const db = this.db;
+    const row = db?.sql.prepare('SELECT blob FROM clip WHERE id = ?').get(id) as
+      | { blob: string | null }
+      | undefined;
+    return db && row?.blob ? db.readBlob(row.blob) : null;
+  }
+
+  /** The hash a copy is known by. */
+  hashOf(id: number): string | null {
+    const row = this.db?.sql
+      .prepare('SELECT hash FROM clip WHERE id = ?')
+      .get(id) as { hash: string } | undefined;
+    return row?.hash ?? null;
+  }
+
+  /** Pins or unpins one; whether it is kept. Pinned, it never expires. */
+  setPinned(id: number, pinned: boolean): boolean {
+    const { changes } =
+      this.db?.sql
+        .prepare('UPDATE clip SET pinned = ? WHERE id = ?')
+        .run(pinned ? 1 : 0, id) ?? {};
+    return Number(changes) > 0;
+  }
+
+  /** Deletes one; whether it was kept. */
+  async remove(id: number): Promise<boolean> {
+    const db = this.db;
+    if (!db) return false;
+    const gone = await this.removeWhere(db, () =>
+      db.sql.prepare('SELECT id, blob FROM clip WHERE id = ?').all(id),
+    );
+    return gone > 0;
+  }
+
+  /** Deletes every one, pinned ones too, and gives the space back. */
+  async removeAll(): Promise<number> {
+    const db = this.db;
+    if (!db) return 0;
+    const gone = await this.removeWhere(db, () =>
+      db.sql.prepare('SELECT id, blob FROM clip').all(),
+    );
+    db.compact();
+    return gone;
+  }
+
   /** How many are kept. */
   count(): number {
     const row = this.db?.sql.prepare('SELECT count(*) AS n FROM clip').get() as

@@ -61,6 +61,7 @@ import type { KeySealer } from './db';
 import { ItemBindings, ItemHotkeys } from './features/bindings';
 import { ClipboardFeature, SWEEP_JOB } from './features/clipboard/feature';
 import { ClipHistory } from './features/clipboard/history';
+import { ClipboardView } from './features/clipboard/view';
 import { ClipboardWatcher } from './features/clipboard/watcher';
 import { Quicklinks } from './features/quicklinks';
 import { recordQuickRun } from './features/quickHistory';
@@ -258,6 +259,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       finder.clear();
       views.clear();
       system.clear();
+      clipboardView.clear();
       quickRuns.closed();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
@@ -343,6 +345,13 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     }),
     scheduler,
     settings: () => store.getSettings().clipboardHistory,
+  });
+  // Clipboard History in the panel.
+  const clipboardView = new ClipboardView({
+    history,
+    views,
+    enabled: () => store.getSettings().clipboardHistory.enabled,
+    locale: () => app.getSystemLocale(),
   });
   /** Watches the clipboard while it is turned on and the launcher is. */
   const syncClipboard = () =>
@@ -438,6 +447,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     bindings,
     timers,
     quickRuns,
+    clipboard: clipboardView,
   };
 
   /** Says something when the panel isn't there to; clicked, shows `file`. If
@@ -591,6 +601,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     finder.clear();
     views.clear();
     system.clear();
+    clipboardView.clear();
     // Gone for good (not just hidden): its page and memory are freed.
     panel?.window.destroy();
     panel = null;

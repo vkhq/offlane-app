@@ -39,7 +39,7 @@ import { Search } from '../components/icons';
 import { ActionPanel } from './ActionPanel';
 import { Footer } from './Footer';
 import { focusJobs, JobCards } from './JobCards';
-import { keyStep } from './keys';
+import { keyedAction, keyStep } from './keys';
 import { answerItem, useCalculator } from './providers/calculator';
 import { commandItems } from './providers/commands';
 import {
@@ -86,6 +86,15 @@ export function LauncherApp() {
   const [quicklinks, setQuicklinks] = useState<QuicklinkSummary[]>([]);
   /** How macOS is set to write numbers. */
   const [locale, setLocale] = useState<string>();
+  /** Whether clipboard history is on: its command and `c ` are there. */
+  const [clipboardOn, setClipboardOn] = useState(false);
+  const commands = useMemo(
+    () =>
+      clipboardOn
+        ? commandItems
+        : commandItems.filter(({ id }) => id !== 'command:clipboard-history'),
+    [clipboardOn],
+  );
   /** The site of a web link on the clipboard, noticed as it showed. */
   const [copiedHost, setCopiedHost] = useState<string | null>(null);
   /** What is selected in Finder, if that is turned on. */
@@ -119,17 +128,22 @@ export function LauncherApp() {
   const items = useMemo(
     () => [
       ...listedToolItems(enabledExternal),
-      ...commandItems,
+      ...commands,
       ...settingItems,
       ...quicklinks.map((link) => quicklinkItem(link)),
     ],
-    [enabledExternal, quicklinks],
+    [enabledExternal, quicklinks, commands],
   );
   // Apps, which only main knows, ranked there and merged in by score; and
   // files, which follow in a section of their own.
-  const { apps: fromMain, files, outputs } = useMainResults(query, learnt);
+  const {
+    apps: fromMain,
+    files,
+    outputs,
+    clips,
+  } = useMainResults(query, learnt, clipboardOn);
   // "o gif" searches only outputs for "gif"; and so on.
-  const { scope, text } = parseScope(query);
+  const { scope, text } = parseScope(query, { clipboard: clipboardOn });
   // Not of only one kind of thing, nor with files attached.
   // "yt cats": the quicklink that goes by yt, first, filled with cats.
   const alias = useMemo(
@@ -168,6 +182,9 @@ export function LauncherApp() {
     if (scope === 'outputs') return [made];
     if (scope === 'files') return [found];
     if (scope === 'apps') return [{ heading: 'Apps', items: results }];
+    if (scope === 'clipboard') {
+      return [{ heading: 'Clipboard History', items: clips }];
+    }
     // What goes by just what is typed comes before even a copied link.
     const exact =
       searching && list[0] && isAlias(query, learnt.aliases[list[0].id])
@@ -220,10 +237,9 @@ export function LauncherApp() {
           made,
           {
             heading: 'Commands',
-            items: [
-              ...commandItems,
-              ...listedToolItems(enabledExternal),
-            ].filter(({ id }) => !suggested.has(id)),
+            items: [...commands, ...listedToolItems(enabledExternal)].filter(
+              ({ id }) => !suggested.has(id),
+            ),
           },
         ];
   }, [
@@ -241,6 +257,8 @@ export function LauncherApp() {
     query,
     scope,
     outputs,
+    clips,
+    commands,
     text,
     enabledExternal,
     files.items,
@@ -330,7 +348,8 @@ export function LauncherApp() {
     // Filled with what follows its alias; only the alias is learnt from.
     const fromAlias =
       !view && alias && quicklinkIdOf(item.id) === alias.link.id ? alias : null;
-    if (chosen !== 'trash' && chosen !== 'delete') setActionPanel(null);
+    // Asked for twice: the ⌘K panel stays for the second ↵.
+    if (!ASKS_TWICE.includes(chosen)) setActionPanel(null);
     window.launcher
       .run({
         itemId: item.id,
@@ -428,6 +447,7 @@ export function LauncherApp() {
       .then((state) => {
         setEnabledExternal(state.enabledExternal);
         setLocale(state.locale);
+        setClipboardOn(state.clipboardHistory);
         setQuicklinks(state.quicklinks);
         setLearnt({
           frecency: state.frecency,
@@ -553,11 +573,13 @@ export function LauncherApp() {
           viewId={view.viewId}
           view={view.view}
           query={view.query}
+          filter={view.filter}
           selectedId={view.selectedId}
           inputRef={inputRef}
           toast={toast}
           aliases={learnt.aliases}
           onQuery={views.setQuery}
+          onFilter={views.setFilter}
           onSelect={views.select}
           onRun={(item, action) => run(item, action)}
           onActions={(item) => toggleActionPanel(item)}
@@ -594,6 +616,7 @@ export function LauncherApp() {
                 if (event.nativeEvent.isComposing) return;
                 const step = keyStep(event);
                 const item = rows[selected];
+                const keyed = keyedAction(event, item);
                 const commandOnly =
                   event.metaKey && !event.ctrlKey && !event.altKey;
                 if (
@@ -618,6 +641,10 @@ export function LauncherApp() {
                   // Tab: fills in what a quicklink takes.
                   event.preventDefault();
                   run(item, 'fill');
+                } else if (keyed) {
+                  // ⌘⇧P pins a copy, ⌃X deletes one.
+                  event.preventDefault();
+                  if (!event.repeat) run(item, keyed);
                 } else if (commandOnly && event.key === 'k') {
                   event.preventDefault();
                   toggleActionPanel();
@@ -721,6 +748,9 @@ export function LauncherApp() {
     </div>
   );
 }
+
+/** Actions asked for twice from the ⌘K panel, which stays open for that. */
+const ASKS_TWICE: readonly ActionId[] = ['trash', 'delete', 'delete-all-clips'];
 
 /** The actions an item offers, of all there are, in its own order. */
 const offered = (

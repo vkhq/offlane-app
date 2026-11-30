@@ -118,12 +118,17 @@ const launcher = {
     )) as IpcResult<void>;
     if (!answer.ok) throw new Error(answer.error.message);
   },
-  /** Rows for a view that main searches. */
-  viewSearch: async (viewId: string, query: string): Promise<ViewSection[]> => {
+  /** Rows for a view that main searches, by what is typed and its filter. */
+  viewSearch: async (
+    viewId: string,
+    query: string,
+    filter?: string,
+  ): Promise<ViewSection[]> => {
     const answer = (await ipcRenderer.invoke(
       LAUNCHER_IPC.viewSearch,
       viewId,
       query,
+      filter,
     )) as IpcResult<ViewSection[]>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
