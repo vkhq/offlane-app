@@ -101,7 +101,7 @@ export function OptionsBar<O extends Options>({
           disabled={busy}
           onClick={onRun}
           aria-keyshortcuts={shortcut ? 'Meta+Enter' : undefined}
-          className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
+          className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:opacity-40"
         >
           {action}
           {shortcut && (

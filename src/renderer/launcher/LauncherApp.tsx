@@ -8,7 +8,7 @@ import {
 } from '../../shared/launcher/fallbacks';
 import { settingItems } from '../../shared/launcher/settingsPanes';
 import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
-import { SECONDARY_ACTION } from '../../shared/launcher/commands';
+import { orderActions, SECONDARY_ACTION } from '../../shared/launcher/commands';
 import { CONFIRM_MS } from '../../shared/launcher/confirm';
 import {
   FINDER_FILES_ID,
@@ -852,16 +852,19 @@ const ASKS_TWICE: readonly ActionId[] = [
   'delete-snippet',
 ];
 
-/** The actions an item offers, of all there are, in its own order. */
+/** The actions an item offers, of all there are, in its own order within
+ *  the panel's groups. */
 const offered = (
   item: LauncherItem,
   all: readonly ActionDescriptor[],
 ): ActionDescriptor[] =>
-  item.actions.flatMap((id, index) => {
-    const action = all.find((one) => one.id === id);
-    if (!action) return [];
-    return [{ ...action, shortcut: index === 0 ? '↵' : undefined }];
-  });
+  orderActions(
+    item.actions.flatMap((id, index) => {
+      const action = all.find((one) => one.id === id);
+      if (!action) return [];
+      return [{ ...action, shortcut: index === 0 ? '↵' : undefined }];
+    }),
+  );
 
 /** The files attached from Finder, in the search field before the cursor:
  *  an image as itself, anything else by its kind's icon, and its name.
