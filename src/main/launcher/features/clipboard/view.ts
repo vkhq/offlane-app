@@ -1,9 +1,11 @@
 // Clipboard History in the launcher panel: a list of past copies, newest
 // first with pinned ones above, searched in main and narrowed by kind, with
-// the selected one's detail at the side. The page is handed only what it
-// shows: a row's title, the start of its text, a thumbnail. Everything else
-// is done by the row's id, which main looks up. No Electron import, so unit
-// tests can load it.
+// the selected one's detail at the side; and what can be done with one: copy
+// it back, open a link or download its video, open a picture in a tool. The
+// page is handed only what it shows: a row's title, the start of its text, a
+// thumbnail. Everything else is done by the row's id, which main looks up.
+// No Electron import: what reaches outside is passed in, so unit tests can
+// load it.
 import {
   CLIP_FILTERS,
   CLIP_LABELS,
@@ -13,6 +15,7 @@ import {
   isClipKind,
   writeBytes,
 } from '../../../../shared/launcher/clipboard';
+import { asWebLink } from '../../../../shared/launcher/urls';
 import {
   type CheckedItem,
   type CheckedRun,
@@ -34,12 +37,42 @@ const LISTED = 100;
 /** The most rows for `c ` in the search. */
 const FOUND = 50;
 
+/** What reusing a copy needs from outside the database. */
+export interface ClipUse {
+  /** Put text, or a picture, on the clipboard. */
+  writeText(text: string): Promise<void>;
+  writeImage(png: Buffer): Promise<void>;
+  /** Tells the watcher that what Offlane copies back isn't a new copy. */
+  ownCopy(hash: string, kind: 'text' | 'image'): void;
+  hidePanel(): Promise<void>;
+  /** Opens a web link in the browser. */
+  openLink(link: string): Promise<void>;
+  /** Whether Download Video is turned on. */
+  canDownload(): boolean;
+  /** Opens Download Video with a link. */
+  downloadVideo(link: string): Promise<RunResult>;
+  /** The tools for pictures that are there, in order. */
+  imageTools(): readonly { id: string; name: string }[];
+  /** Opens a picture in one of them, written to a file for it first. */
+  openImageIn(toolId: string, png: Buffer): Promise<RunResult>;
+}
+
 export interface ClipboardViewDeps {
   history: Pick<
     ClipHistory,
-    'state' | 'list' | 'body' | 'get' | 'setPinned' | 'remove' | 'removeAll'
+    | 'state'
+    | 'list'
+    | 'body'
+    | 'image'
+    | 'hashOf'
+    | 'touch'
+    | 'get'
+    | 'setPinned'
+    | 'remove'
+    | 'removeAll'
   >;
   views: Pick<Views, 'push' | 'patch'>;
+  use: ClipUse;
   /** Whether clipboard history is turned on. */
   enabled: () => boolean;
   /** How dates are written, as macOS is set. */
@@ -161,9 +194,20 @@ export class ClipboardView {
     };
   }
 
-  /** What can be done to a copy: Pin or Unpin, as it is. */
+  /** What can be done to a copy: copied back, a link opened or its video
+   *  downloaded, and Pin or Unpin, as it is. */
   private actionsOf(row: ClipRow): ActionId[] {
-    return [row.pinned ? 'unpin' : 'pin', 'delete-clip', 'delete-all-clips'];
+    const link = row.kind === 'link';
+    return [
+      'copy-clip',
+      ...(link ? (['open-link'] as const) : []),
+      ...(link && this.deps.use.canDownload()
+        ? (['download-video'] as const)
+        : []),
+      row.pinned ? 'unpin' : 'pin',
+      'delete-clip',
+      'delete-all-clips',
+    ];
   }
 
   /** "Today at 14:05", as the Mac writes dates. */
@@ -209,7 +253,21 @@ export class ClipboardView {
     const row = this.deps.history.get(item.id);
     if (!row) throw new Error('That copy has been deleted');
     const own = this.actionsOf(row);
-    return describeActions(item).filter(({ id }) => own.includes(id));
+    const actions = describeActions(item).filter(({ id }) => own.includes(id));
+    if (row.kind !== 'image') return actions;
+    // After Copy: the tools a picture can be opened in.
+    actions.splice(
+      1,
+      0,
+      ...this.deps.use.imageTools().map(
+        ({ id, name }): ActionDescriptor => ({
+          id: 'open-in-tool',
+          title: `Open in ${name}`,
+          toolId: id,
+        }),
+      ),
+    );
+    return actions;
   }
 
   /** Does what the page asked to a copy, by its id. */
@@ -218,6 +276,30 @@ export class ClipboardView {
     const row = this.deps.history.get(run.id);
     if (!row) throw new Error('That copy has been deleted');
     switch (run.action) {
+      case 'copy-clip':
+        return this.copy(row);
+      case 'open-link': {
+        const link = this.linkOf(row);
+        await this.deps.use.hidePanel();
+        await this.deps.use.openLink(link);
+        return { kind: 'done', hide: true };
+      }
+      case 'download-video':
+        if (!this.deps.use.canDownload()) {
+          throw new Error('Download Video is off. Turn it on in Settings.');
+        }
+        return this.deps.use.downloadVideo(this.linkOf(row));
+      case 'open-in-tool': {
+        const tool = this.deps.use
+          .imageTools()
+          .find(({ id }) => id === run.inTool);
+        if (row.kind !== 'image' || !tool) {
+          throw new Error('That tool doesn’t take this copy');
+        }
+        const png = await this.deps.history.image(row.id);
+        if (!png) throw new Error('That picture has been deleted');
+        return this.deps.use.openImageIn(tool.id, png);
+      }
       case 'pin':
       case 'unpin':
         this.deps.history.setPinned(run.id, run.action === 'pin');
@@ -251,6 +333,44 @@ export class ClipboardView {
       default:
         throw new Error('Not an action for a copy');
     }
+  }
+
+  /**
+   * Puts a copy back on the clipboard, and moves it to the top. The watcher
+   * is told first, so it doesn't take it for a new copy. The panel says to
+   * paste, then hides.
+   */
+  private async copy(row: ClipRow): Promise<RunResult> {
+    const hash = this.deps.history.hashOf(row.id);
+    if (!hash) throw new Error('That copy has been deleted');
+    if (row.kind === 'image') {
+      const png = await this.deps.history.image(row.id);
+      if (!png) throw new Error('That picture has been deleted');
+      this.deps.use.ownCopy(hash, 'image');
+      await this.deps.use.writeImage(png);
+    } else {
+      const text = this.deps.history.body(row.id);
+      if (!text) throw new Error('That copy has been deleted');
+      this.deps.use.ownCopy(hash, 'text');
+      await this.deps.use.writeText(text.toString());
+    }
+    this.deps.history.touch(hash);
+    return {
+      kind: 'done',
+      hide: false,
+      toast: 'Copied: press ⌘V to paste',
+      thenHide: true,
+    };
+  }
+
+  /** A link's web address, checked again: only http and https open. */
+  private linkOf(row: ClipRow): string {
+    const link =
+      row.kind === 'link'
+        ? asWebLink(this.deps.history.body(row.id)?.toString() ?? '')
+        : null;
+    if (!link) throw new Error('Not a web link');
+    return link;
   }
 
   /** Shows a change in the open view; the page searches it again. */

@@ -63,6 +63,9 @@ import { useViewStack } from './views/useViewStack';
 /** How many files are listed among other results. */
 const INLINE_FILES = 5;
 
+/** How long a note that ends in hiding (Copied) is seen first. */
+const NOTE_THEN_HIDE_MS = 900;
+
 /** Runs `fn` after the next two animation frames: by then what React last
  *  rendered has been drawn. */
 const afterPaint = (fn: () => void) =>
@@ -121,6 +124,9 @@ export function LauncherApp() {
   const [toast, setToast] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  /** Hides the panel once a note has been seen; called off if it hides
+   *  meanwhile, so a show soon after isn't cut short. */
+  const hideLater = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Screens open over the search, which stays as it was beneath them. */
   const views = useViewStack();
   const { top: view, clear: clearViews } = views;
@@ -290,6 +296,16 @@ export function LauncherApp() {
       return;
     }
     if (result.hide) return;
+    if (result.thenHide) {
+      setActionPanel(null);
+      setToast(result.toast ?? null);
+      if (hideLater.current) clearTimeout(hideLater.current);
+      hideLater.current = setTimeout(() => {
+        hideLater.current = null;
+        void window.launcher.hide();
+      }, NOTE_THEN_HIDE_MS);
+      return;
+    }
     if (result.refused) {
       // First, and so selected.
       setRefused(result.refused);
@@ -523,6 +539,8 @@ export function LauncherApp() {
     () =>
       window.launcher.onWillHide(() => {
         window.launcher.cancel();
+        if (hideLater.current) clearTimeout(hideLater.current);
+        hideLater.current = null;
         flushSync(() => {
           setQuery('');
           setSelectedId(null);

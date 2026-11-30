@@ -1,11 +1,13 @@
 import { execFile } from 'node:child_process';
 import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
   app,
   type BrowserWindow,
   clipboard,
+  ClipboardItem,
   dialog,
   nativeImage,
   Notification,
@@ -19,6 +21,7 @@ import { brand } from '../../shared/brand';
 
 import { sameAlias } from '../../shared/launcher/bindings';
 import {
+  CLIP_IMAGE_TOOLS,
   type ClipboardSettings,
   isRetention,
   THUMBNAIL_PX,
@@ -52,6 +55,7 @@ import {
   type ActionDeps,
   enabledExternal,
   nameOfItem,
+  openFilesInTool,
   openInMainWindow,
   reveal,
   runHotkey,
@@ -59,6 +63,10 @@ import {
 } from './actions';
 import type { KeySealer } from './db';
 import { ItemBindings, ItemHotkeys } from './features/bindings';
+import {
+  removeOldImageFiles,
+  writeImageFile,
+} from './features/clipboard/exports';
 import { ClipboardFeature, SWEEP_JOB } from './features/clipboard/feature';
 import { ClipHistory } from './features/clipboard/history';
 import { ClipboardView } from './features/clipboard/view';
@@ -332,26 +340,59 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   });
   // What was copied, kept encrypted with a key in the Keychain.
   const history = new ClipHistory({ dir: launcherDir, sealer: keychain });
+  const watcher = new ClipboardWatcher({
+    source: {
+      has: (format) => clipboard.has(format),
+      readText: () => clipboard.readText(),
+      readImage: readClipboardImage,
+    },
+    history,
+    thumbnail: makeThumbnail,
+  });
   const clipboardFeature: ClipboardFeature = new ClipboardFeature({
     history,
-    watcher: new ClipboardWatcher({
-      source: {
-        has: (format) => clipboard.has(format),
-        readText: () => clipboard.readText(),
-        readImage: readClipboardImage,
-      },
-      history,
-      thumbnail: makeThumbnail,
-    }),
+    watcher,
     scheduler,
     settings: () => store.getSettings().clipboardHistory,
   });
   // Clipboard History in the panel.
+  /** The tools a copied picture can be opened in, as they are now. */
+  const imageTools = () => {
+    const tools = toolsForFiles(['image'], {
+      externalTools: deps.externalTools,
+      store,
+    });
+    return CLIP_IMAGE_TOOLS.flatMap(
+      (id) => tools.find((tool) => tool.id === id) ?? [],
+    );
+  };
   const clipboardView = new ClipboardView({
     history,
     views,
     enabled: () => store.getSettings().clipboardHistory.enabled,
     locale: () => app.getSystemLocale(),
+    use: {
+      writeText: (text) => clipboard.writeText(text),
+      writeImage: (png) =>
+        clipboard.write([
+          new ClipboardItem({
+            'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }),
+          }),
+        ]),
+      ownCopy: (hash, kind) => watcher.ownCopy(hash, kind),
+      hidePanel: () => current.hide(),
+      openLink: (link) => shell.openExternal(link),
+      canDownload: () => enabledExternal(deps.externalTools).includes('ytdlp'),
+      downloadVideo: (link) =>
+        openInMainWindow('/download-video', actionDeps, { link }),
+      imageTools,
+      openImageIn: async (toolId, png) => {
+        const tool = imageTools().find(({ id }) => id === toolId);
+        if (!tool) throw new Error('That tool isn’t there');
+        const file = await writeImageFile(clipboardImages, png);
+        return openFilesInTool(tool, [file], actionDeps);
+      },
+    },
   });
   /** Watches the clipboard while it is turned on and the launcher is. */
   const syncClipboard = () =>
@@ -737,6 +778,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   if (!hidden) {
     scheduler.arm();
     clipboardFeature.keepSweep();
+    // Pictures written out for tools a day or more ago.
+    void removeOldImageFiles(clipboardImages);
     // Its wait stands still while the Mac sleeps.
     powerMonitor.on('resume', () => scheduler.arm());
   }
@@ -753,6 +796,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     clearClipboard,
   };
 }
+
+/** Where a copied picture is written for a tool to open: the system's
+ *  temporary folder, which on macOS is the person's own. */
+const clipboardImages = path.join(tmpdir(), 'offlane-clipboard');
 
 /** Wraps clipboard history's keys with a key macOS keeps in the Keychain. */
 const keychain: KeySealer = {

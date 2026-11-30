@@ -527,7 +527,7 @@ async function openInTool(
 }
 
 /** The same, for several files in a tool that takes them all. */
-async function openFilesInTool(
+export async function openFilesInTool(
   tool: ToolInfo,
   paths: readonly string[],
   deps: ActionDeps,
@@ -612,7 +612,7 @@ Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`y
 
 ## Clipboard History
 
-Turned on in Settings › Launcher, it keeps what you copy, encrypted on this Mac, and skips what password managers mark as secret. Clipboard History lists it: **⌘P** shows one kind, **⌘⇧P** pins a copy so it is never deleted, and **⌃X** deletes one.
+Turned on in Settings › Launcher, it keeps what you copy, encrypted on this Mac, and skips what password managers mark as secret. Clipboard History lists it: **↵** copies one back, to paste with **⌘V**; **⌘K** opens a link, downloads its video, or opens a picture in a tool. **⌘P** shows one kind, **⌘⇧P** pins a copy so it is never deleted, and **⌃X** deletes one.
 
 ## Aliases and hotkeys
 
