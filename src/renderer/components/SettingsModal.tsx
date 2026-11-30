@@ -108,7 +108,7 @@ const navSections: { title: string; groups: Group[] }[] = [
               name: 'Launcher',
               icon: Search,
               keywords:
-                'launcher hotkey shortcut menu bar icon open at login startup search anywhere reset learning ranking clipboard history copy paste',
+                'launcher hotkey shortcut menu bar icon open at login startup search anywhere reset learning ranking clipboard history copy paste permissions accessibility automation display excluded apps',
               content: () => <LauncherSettings />,
             },
           ]

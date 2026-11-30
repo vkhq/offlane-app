@@ -33,6 +33,7 @@ import {
 import {
   DEFAULT_CLIPBOARD,
   isRetention,
+  readExcluded,
 } from '../../shared/launcher/clipboard';
 import {
   DEFAULT_HOTKEY,
@@ -254,6 +255,7 @@ export class LauncherStore {
       hotkey = DEFAULT_HOTKEY,
       useFinderSelection = false,
       showInMenuBar = true,
+      showOn = 'cursor',
       clipboardHistory = DEFAULT_CLIPBOARD,
     } = this.data.settings;
     return {
@@ -261,6 +263,7 @@ export class LauncherStore {
       hotkey,
       useFinderSelection,
       showInMenuBar,
+      showOn,
       clipboardHistory: { ...clipboardHistory },
     };
   }
@@ -328,6 +331,7 @@ function clean(read: unknown): LauncherData {
       hotkey,
       useFinderSelection,
       showInMenuBar,
+      showOn,
       clipboardHistory: clipboard,
     } = read.settings;
     if (isObject(clipboard) && typeof clipboard.enabled === 'boolean') {
@@ -336,7 +340,14 @@ function clean(read: unknown): LauncherData {
         retentionDays: isRetention(clipboard.retentionDays)
           ? clipboard.retentionDays
           : DEFAULT_CLIPBOARD.retentionDays,
+        // Those never changed are the ones there are to start with.
+        excludedApps: readExcluded(clipboard.excludedApps) ?? [
+          ...DEFAULT_CLIPBOARD.excludedApps,
+        ],
       };
+    }
+    if (showOn === 'cursor' || showOn === 'key-window') {
+      data.settings.showOn = showOn;
     }
     if (typeof showInMenuBar === 'boolean') {
       data.settings.showInMenuBar = showInMenuBar;

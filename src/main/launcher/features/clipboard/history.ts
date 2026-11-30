@@ -46,6 +46,8 @@ export interface ClipRow {
   /** A picture's. */
   width: number | null;
   height: number | null;
+  /** The app it was last copied in, if that could be told. */
+  app: string | null;
 }
 
 /** A picture, with the thumbnail made of it. */
@@ -65,10 +67,11 @@ type Row = {
   size: number;
   width: number | null;
   height: number | null;
+  source_app: string | null;
 };
 
 const COLUMNS =
-  'id, kind, created, last_used, pinned, size, width, height' as const;
+  'id, kind, created, last_used, pinned, size, width, height, source_app' as const;
 
 const rowOf = (row: Row): ClipRow => ({
   id: row.id,
@@ -79,6 +82,7 @@ const rowOf = (row: Row): ClipRow => ({
   size: row.size,
   width: row.width,
   height: row.height,
+  app: row.source_app,
 });
 
 export interface HistoryDeps {
@@ -214,21 +218,30 @@ export class ClipHistory {
     text: string,
     kind: Exclude<ClipKind, 'image'>,
     hash: string,
+    app: string | null = null,
   ): number | null {
     const db = this.db;
     if (!db) return null;
     const now = this.now();
     const id = db.transaction(() => {
-      const known = this.touchHash(db, hash, now);
+      const known = this.touchHash(db, hash, now, app);
       if (known !== null) return known;
       return Number(
         db.sql
           .prepare(
-            `INSERT INTO clip (kind, created, last_used, size, hash, body)
-             VALUES (?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO clip
+               (kind, created, last_used, size, hash, body, source_app)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
           )
-          .run(kind, now, now, Buffer.byteLength(text), hash, db.seal(text))
-          .lastInsertRowid,
+          .run(
+            kind,
+            now,
+            now,
+            Buffer.byteLength(text),
+            hash,
+            db.seal(text),
+            app,
+          ).lastInsertRowid,
       );
     });
     this.index?.set(id, text.slice(0, INDEXED));
@@ -238,10 +251,16 @@ export class ClipHistory {
 
   /** Keeps a copied picture, or moves it to the top if it is kept; its id.
    *  The image goes in a blob, written before its row. */
-  async addImage(image: CopiedImage, hash: string): Promise<number | null> {
+  async addImage(
+    image: CopiedImage,
+    hash: string,
+    app: string | null = null,
+  ): Promise<number | null> {
     const db = this.db;
     if (!db) return null;
-    const known = db.transaction(() => this.touchHash(db, hash, this.now()));
+    const known = db.transaction(() =>
+      this.touchHash(db, hash, this.now(), app),
+    );
     if (known !== null) return known;
     const blob = await db.writeBlob(image.png);
     // Closed meanwhile, or the same picture kept by another: the blob goes.
@@ -255,8 +274,9 @@ export class ClipHistory {
         db.sql
           .prepare(
             `INSERT INTO clip
-               (kind, created, last_used, size, width, height, hash, body, blob)
-             VALUES ('image', ?, ?, ?, ?, ?, ?, ?, ?)`,
+               (kind, created, last_used, size, width, height, hash, body, blob,
+                source_app)
+             VALUES ('image', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             now,
@@ -267,6 +287,7 @@ export class ClipHistory {
             hash,
             db.seal(image.thumbnail),
             blob,
+            app,
           ).lastInsertRowid,
       );
       this.trim();
@@ -285,14 +306,22 @@ export class ClipHistory {
       : null;
   }
 
-  private touchHash(db: LauncherDb, hash: string, now: number): number | null {
+  private touchHash(
+    db: LauncherDb,
+    hash: string,
+    now: number,
+    /** Where it was copied now; null when Offlane copied it back. */
+    app: string | null = null,
+  ): number | null {
     const row = db.sql
       .prepare('SELECT id FROM clip WHERE hash = ?')
       .get(hash) as { id: number } | undefined;
     if (!row) return null;
     db.sql
-      .prepare('UPDATE clip SET last_used = ? WHERE id = ?')
-      .run(now, row.id);
+      .prepare(
+        'UPDATE clip SET last_used = ?, source_app = coalesce(?, source_app) WHERE id = ?',
+      )
+      .run(now, app, row.id);
     return row.id;
   }
 

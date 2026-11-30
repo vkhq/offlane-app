@@ -100,6 +100,8 @@ export function LauncherApp() {
   );
   /** The site of a web link on the clipboard, noticed as it showed. */
   const [copiedHost, setCopiedHost] = useState<string | null>(null);
+  /** The app it was opened over, by name. */
+  const [frontApp, setFrontApp] = useState<string | null>(null);
   /** What is selected in Finder, if that is turned on. */
   const [finder, setFinder] = useState<FinderContext | null>(null);
   /** The files attached to the search field: then only their tools are
@@ -496,6 +498,7 @@ export function LauncherApp() {
       window.launcher.onContext((context) => {
         if (context.clipboardHost) setCopiedHost(context.clipboardHost);
         if (context.note) setToast(context.note);
+        if (context.frontApp) setFrontApp(context.frontApp);
         const { finder: selection } = context;
         if (!selection || detached.current) return;
         // Not once typing has begun: that is a search of everything. What
@@ -547,6 +550,7 @@ export function LauncherApp() {
           setActionPanel(null);
           setConfirming(null);
           setCopiedHost(null);
+          setFrontApp(null);
           setFinder(null);
           detached.current = false;
           setToast(null);
@@ -595,6 +599,7 @@ export function LauncherApp() {
           selectedId={view.selectedId}
           inputRef={inputRef}
           toast={toast}
+          frontApp={frontApp}
           aliases={learnt.aliases}
           onQuery={views.setQuery}
           onFilter={views.setFilter}
@@ -747,7 +752,7 @@ export function LauncherApp() {
                 </p>
               )}
           </div>
-          <Footer item={rows[selected]} toast={toast} />
+          <Footer item={rows[selected]} toast={toast} frontApp={frontApp} />
         </>
       )}
       {actionPanel && (

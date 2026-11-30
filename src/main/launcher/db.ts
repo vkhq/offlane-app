@@ -1,7 +1,7 @@
 // The launcher's own database, userData/launcher/launcher.db, for what it
 // keeps that is private: what was copied (clipboard history). Content is
 // encrypted before it is written, and only metadata (times, kinds, sizes, pin
-// flags) is plain, so the file says nothing of what was copied.
+// flags, the app's name) is plain, so the file says nothing of what was copied.
 //
 // Two keys are made at random the first time: one encrypts content
 // (AES-256-GCM), the other gives each item a keyed hash (HMAC-SHA256) to find
@@ -56,7 +56,7 @@ export const DB_PATHS = [
 ] as const;
 
 /** Bumped with each change to the tables. */
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 /** How sealed data starts, so a later format can be told apart. */
 const FORMAT = 1;
@@ -120,6 +120,7 @@ export async function openLauncherDb(
       return failed('newer');
     }
     if (version === 0) createTables(sql);
+    else if (version < 2) addSourceApp(sql);
   } catch (error) {
     console.error('[launcher] The database couldn’t be opened:', error);
     sql?.close();
@@ -180,10 +181,21 @@ function createTables(sql: DatabaseSync): void {
         height INTEGER,
         hash TEXT NOT NULL UNIQUE,
         body BLOB NOT NULL,
-        blob TEXT
+        blob TEXT,
+        source_app TEXT
       );
       CREATE INDEX clip_by_use ON clip (pinned, last_used DESC);
       INSERT INTO meta (key, value) VALUES ('schema', '${SCHEMA}');
+    `),
+  );
+}
+
+/** Version 2: the app each was copied in, by name. */
+function addSourceApp(sql: DatabaseSync): void {
+  inTransaction(sql, () =>
+    sql.exec(`
+      ALTER TABLE clip ADD COLUMN source_app TEXT;
+      UPDATE meta SET value = '2' WHERE key = 'schema';
     `),
   );
 }

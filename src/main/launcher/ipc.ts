@@ -186,6 +186,10 @@ export interface LauncherSettingsDeps {
   openLoginItems: () => Promise<void>;
   /** Deletes clipboard history and starts it afresh. */
   resetClipboard: () => Promise<LauncherSettingsState>;
+  addExcludedApp: () => Promise<LauncherSettingsState>;
+  /** `bundleId` is untrusted, and `name` below. */
+  removeExcludedApp: (bundleId: unknown) => LauncherSettingsState;
+  requestPermission: (name: unknown) => Promise<void>;
 }
 
 /** Settings › Launcher's messages to main; only the main window's page may
@@ -202,4 +206,11 @@ export function registerLauncherSettingsIpc(deps: LauncherSettingsDeps): void {
   );
   handle(LAUNCHER_SETTINGS_IPC.openLoginItems, () => deps.openLoginItems());
   handle(LAUNCHER_SETTINGS_IPC.resetClipboard, () => deps.resetClipboard());
+  handle(LAUNCHER_SETTINGS_IPC.addExcludedApp, () => deps.addExcludedApp());
+  handle(LAUNCHER_SETTINGS_IPC.removeExcludedApp, (bundleId: unknown) =>
+    deps.removeExcludedApp(bundleId),
+  );
+  handle(LAUNCHER_SETTINGS_IPC.requestPermission, (name: unknown) =>
+    deps.requestPermission(name),
+  );
 }

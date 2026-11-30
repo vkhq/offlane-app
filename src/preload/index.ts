@@ -237,6 +237,11 @@ if (process.platform === 'darwin') {
       call(LAUNCHER_SETTINGS_IPC.removeBinding, itemId),
     openLoginItems: () => call(LAUNCHER_SETTINGS_IPC.openLoginItems),
     resetClipboard: () => call(LAUNCHER_SETTINGS_IPC.resetClipboard),
+    addExcludedApp: () => call(LAUNCHER_SETTINGS_IPC.addExcludedApp),
+    removeExcludedApp: (bundleId) =>
+      call(LAUNCHER_SETTINGS_IPC.removeExcludedApp, bundleId),
+    requestPermission: (name) =>
+      call(LAUNCHER_SETTINGS_IPC.requestPermission, name),
   };
   contextBridge.exposeInMainWorld('launcherSettings', launcherSettings);
 }

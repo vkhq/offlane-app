@@ -53,7 +53,8 @@ const config: ForgeConfig = {
       'assets/brand/trayTemplate.png',
       'assets/brand/trayTemplate@2x.png',
     ],
-    // No native programs are bundled: FFmpeg comes as a toolkit, downloaded
+    // No native programs are bundled, only the launcher's small native parts
+    // (src/main/launcher/native_modules): FFmpeg comes as a toolkit, downloaded
     // on demand into the user's data folder (see src/main/toolkits and
     // `npm run publish-toolkits`). yt-dlp is never shipped or downloaded;
     // the app uses one only if the person installed it themselves.

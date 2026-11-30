@@ -29,6 +29,7 @@ import type {
   RunResult,
 } from '../../../../shared/launcher/types';
 import type { ViewSection } from '../../../../shared/launcher/views';
+import type { PasteContent } from '../../selection';
 import type { Views } from '../../views';
 import type { ClipHistory, ClipRow } from './history';
 
@@ -44,6 +45,14 @@ export interface ClipUse {
   writeImage(png: Buffer): Promise<void>;
   /** Tells the watcher that what Offlane copies back isn't a new copy. */
   ownCopy(hash: string, kind: 'text' | 'image'): void;
+  /** Whether pasting is possible on this Mac, and whether it can be done now:
+   *  Accessibility is allowed. */
+  canPaste(): boolean;
+  pasteReady(): boolean;
+  /** Pastes into the app in front, hiding the panel; whether it was. */
+  paste(content: PasteContent): Promise<boolean>;
+  /** Says something once the panel has hidden. */
+  tell(title: string, body: string): void;
   hidePanel(): Promise<void>;
   /** Opens a web link in the browser. */
   openLink(link: string): Promise<void>;
@@ -159,6 +168,7 @@ export class ClipboardView {
     const text = row.kind === 'image' ? '' : body.toString();
     const metadata = [
       { label: 'Type', value: CLIP_LABELS[row.kind] },
+      ...(row.app ? [{ label: 'Application', value: row.app }] : []),
       { label: 'Copied', value: this.when(row.lastUsed) },
       ...(row.created === row.lastUsed
         ? []
@@ -199,6 +209,7 @@ export class ClipboardView {
   private actionsOf(row: ClipRow): ActionId[] {
     const link = row.kind === 'link';
     return [
+      ...(this.deps.use.canPaste() ? (['paste-clip'] as const) : []),
       'copy-clip',
       ...(link ? (['open-link'] as const) : []),
       ...(link && this.deps.use.canDownload()
@@ -253,11 +264,16 @@ export class ClipboardView {
     const row = this.deps.history.get(item.id);
     if (!row) throw new Error('That copy has been deleted');
     const own = this.actionsOf(row);
-    const actions = describeActions(item).filter(({ id }) => own.includes(id));
+    const actions = describeActions(item)
+      .filter(({ id }) => own.includes(id))
+      .map((action, place) =>
+        place === 0 ? { ...action, shortcut: '↵' } : action,
+      );
+    const afterCopy = actions.findIndex(({ id }) => id === 'copy-clip') + 1;
     if (row.kind !== 'image') return actions;
     // After Copy: the tools a picture can be opened in.
     actions.splice(
-      1,
+      afterCopy,
       0,
       ...this.deps.use.imageTools().map(
         ({ id, name }): ActionDescriptor => ({
@@ -276,6 +292,8 @@ export class ClipboardView {
     const row = this.deps.history.get(run.id);
     if (!row) throw new Error('That copy has been deleted');
     switch (run.action) {
+      case 'paste-clip':
+        return this.paste(row);
       case 'copy-clip':
         return this.copy(row);
       case 'open-link': {
@@ -340,27 +358,56 @@ export class ClipboardView {
    * is told first, so it doesn't take it for a new copy. The panel says to
    * paste, then hides.
    */
-  private async copy(row: ClipRow): Promise<RunResult> {
-    const hash = this.deps.history.hashOf(row.id);
-    if (!hash) throw new Error('That copy has been deleted');
-    if (row.kind === 'image') {
-      const png = await this.deps.history.image(row.id);
-      if (!png) throw new Error('That picture has been deleted');
+  private async copy(
+    row: ClipRow,
+    toast = 'Copied: press ⌘V to paste',
+  ): Promise<RunResult> {
+    const { hash, content } = await this.contentOf(row);
+    if ('png' in content) {
       this.deps.use.ownCopy(hash, 'image');
-      await this.deps.use.writeImage(png);
+      await this.deps.use.writeImage(content.png);
     } else {
-      const text = this.deps.history.body(row.id);
-      if (!text) throw new Error('That copy has been deleted');
       this.deps.use.ownCopy(hash, 'text');
-      await this.deps.use.writeText(text.toString());
+      await this.deps.use.writeText(content.text);
     }
     this.deps.history.touch(hash);
-    return {
-      kind: 'done',
-      hide: false,
-      toast: 'Copied: press ⌘V to paste',
-      thenHide: true,
-    };
+    return { kind: 'done', hide: false, toast, thenHide: true };
+  }
+
+  /** Pastes a copy into the app in front, and moves it to the top. Copies it
+   *  instead, if that isn't allowed or can't be done. */
+  private async paste(row: ClipRow): Promise<RunResult> {
+    if (!this.deps.use.pasteReady()) {
+      return this.copy(
+        row,
+        'Copied: press ⌘V. To paste at once, allow Accessibility in Settings',
+      );
+    }
+    const { hash, content } = await this.contentOf(row);
+    if (await this.deps.use.paste(content)) {
+      this.deps.history.touch(hash);
+      return { kind: 'done', hide: true };
+    }
+    await this.copy(row);
+    await this.deps.use.hidePanel();
+    this.deps.use.tell('Copied', 'It couldn’t be pasted there. Press ⌘V.');
+    return { kind: 'done', hide: true };
+  }
+
+  private async contentOf(
+    row: ClipRow,
+  ): Promise<{ hash: string; content: PasteContent }> {
+    const { history } = this.deps;
+    const hash = history.hashOf(row.id);
+    if (!hash) throw new Error('That copy has been deleted');
+    if (row.kind === 'image') {
+      const png = await history.image(row.id);
+      if (!png) throw new Error('That picture has been deleted');
+      return { hash, content: { png } };
+    }
+    const text = history.body(row.id);
+    if (!text) throw new Error('That copy has been deleted');
+    return { hash, content: { text: text.toString() } };
   }
 
   /** A link's web address, checked again: only http and https open. */

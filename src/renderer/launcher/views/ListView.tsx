@@ -23,6 +23,7 @@ type ListViewProps = {
   selectedId: string | null;
   inputRef: RefObject<HTMLInputElement | null>;
   toast: string | null;
+  frontApp: string | null;
   aliases: Readonly<Record<string, string>>;
   onQuery: (query: string) => void;
   onFilter: (filter: string) => void;
@@ -44,6 +45,7 @@ export function ListView({
   selectedId,
   inputRef,
   toast,
+  frontApp,
   aliases,
   onQuery,
   onFilter,
@@ -180,7 +182,7 @@ export function ListView({
         </div>
         {view.detail === 'side' && <DetailPane item={item} />}
       </div>
-      <Footer item={item} toast={toast} />
+      <Footer item={item} toast={toast} frontApp={frontApp} />
     </>
   );
 }

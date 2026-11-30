@@ -6,6 +6,10 @@ import {
   type RetentionDays,
 } from '../../shared/launcher/clipboard';
 import {
+  PERMISSION_TEXT,
+  type PermissionRow,
+} from '../../shared/launcher/permissions';
+import {
   acceleratorFromKey,
   FALLBACK_HOTKEY,
   formatAccelerator,
@@ -158,6 +162,22 @@ export function LauncherSettings() {
           </Row>
         )}
         <Row
+          label="Show On"
+          note="Which display the launcher opens on, if you have several."
+        >
+          <Select
+            label="Show launcher on"
+            value={state.showOn}
+            options={[
+              { value: 'cursor', label: 'Display with the Pointer' },
+              { value: 'key-window', label: 'Display with the Front Window' },
+            ]}
+            onChange={(value) =>
+              save({ showOn: value === 'key-window' ? value : 'cursor' })
+            }
+          />
+        </Row>
+        <Row
           label="Show in Menu Bar"
           note="An icon that opens the launcher, and lists what Offlane made lately and the downloads under way."
         >
@@ -276,12 +296,55 @@ export function LauncherSettings() {
           label="Keep Items For"
           note="Older copies are deleted every hour. Pinned items are kept until you delete them."
         >
-          <RetentionSelect
-            value={state.clipboardHistory.retentionDays}
-            onChange={(retentionDays) =>
-              save({ clipboardHistory: { retentionDays } })
-            }
+          <Select
+            label="Keep items for"
+            value={String(state.clipboardHistory.retentionDays)}
+            options={RETENTION_DAYS.map((days) => ({
+              value: String(days),
+              label: retentionLabel(days),
+            }))}
+            onChange={(value) => {
+              const retentionDays = Number(value);
+              if (isRetention(retentionDays)) {
+                void save({ clipboardHistory: { retentionDays } });
+              }
+            }}
           />
+        </Row>
+        <Row
+          label="Excluded Apps"
+          note={
+            state.clipboardHistory.excludedApps.length === 0
+              ? 'Copies made in apps added here are never read.'
+              : `Copies made in these are never read: ${state.clipboardHistory.excludedApps.map(({ name }) => name).join(', ')}.`
+          }
+        >
+          {state.clipboardHistory.excludedApps.length > 0 && (
+            <Select
+              label="Remove an excluded app"
+              value=""
+              placeholder="Remove"
+              options={state.clipboardHistory.excludedApps.map(
+                ({ bundleId, name }) => ({ value: bundleId, label: name }),
+              )}
+              onChange={(bundleId) =>
+                api
+                  .removeExcludedApp(bundleId)
+                  .then(setState, (failure) => setError(errorText(failure)))
+              }
+            />
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              api
+                .addExcludedApp()
+                .then(setState, (failure) => setError(errorText(failure)))
+            }
+            className={softButton}
+          >
+            Add App…
+          </button>
         </Row>
         {state.clipboardProblem && (
           <Row
@@ -305,6 +368,36 @@ export function LauncherSettings() {
             </button>
           </Row>
         )}
+      </Section>
+      <Section title="Permissions">
+        {state.permissions.map(({ name, state: allowed }) => (
+          <Row
+            key={name}
+            label={PERMISSION_TEXT[name].label}
+            note={PERMISSION_TEXT[name].note}
+          >
+            <span
+              className={`shrink-0 text-xs ${allowed === 'denied' ? 'text-red-600' : 'text-ink-soft'}`}
+            >
+              {permissionLabel[allowed]}
+            </span>
+            {allowed !== 'granted' && (
+              <button
+                type="button"
+                onClick={() =>
+                  api
+                    .requestPermission(name)
+                    .catch((failure) => setError(errorText(failure)))
+                }
+                className={softButton}
+              >
+                {allowed === 'unasked' && name === 'finder'
+                  ? 'Allow…'
+                  : 'Open System Settings'}
+              </button>
+            )}
+          </Row>
+        ))}
       </Section>
       <Section title="Learning">
         <Row
@@ -341,30 +434,44 @@ export function LauncherSettings() {
 const retentionLabel = (days: RetentionDays) =>
   days === 1 ? '1 Day' : `${days} Days`;
 
-/** How long clipboard history keeps a copy. */
-function RetentionSelect({
+/** How a permission stands, in a word or two. */
+const permissionLabel: Record<PermissionRow['state'], string> = {
+  granted: 'Allowed',
+  denied: 'Not Allowed',
+  unasked: 'Not Asked Yet',
+  unknown: 'Unknown',
+};
+
+/** A choice, shown as its text with a small arrow. */
+function Select({
+  label,
   value,
+  options,
+  placeholder,
   onChange,
 }: {
-  value: RetentionDays;
-  onChange: (days: RetentionDays) => void;
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  /** Shown while nothing is chosen, as for a list to act on. */
+  placeholder?: string;
+  onChange: (value: string) => void;
 }) {
+  const chosen = options.find((option) => option.value === value);
   return (
-    <label className="relative flex min-w-0 items-center gap-1.5 pr-1 text-[13px] text-ink">
-      <span className="truncate">{retentionLabel(value)}</span>
+    <label className="relative flex shrink-0 items-center gap-1.5 pr-1 text-[13px] text-ink">
+      <span className="truncate">{chosen?.label ?? placeholder}</span>
       <ChevronRight size={13} className="shrink-0 rotate-90 text-ink-soft" />
       <select
-        aria-label="Keep items for"
+        aria-label={label}
         value={value}
-        onChange={(event) => {
-          const days = Number(event.target.value);
-          if (isRetention(days)) onChange(days);
-        }}
+        onChange={(event) => onChange(event.target.value)}
         className="absolute inset-0 cursor-pointer opacity-0"
       >
-        {RETENTION_DAYS.map((days) => (
-          <option key={days} value={days}>
-            {retentionLabel(days)}
+        {placeholder && <option value="">{placeholder}</option>}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
           </option>
         ))}
       </select>

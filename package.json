@@ -26,6 +26,7 @@
     "build:ffmpeg-mac": "scripts/build-ffmpeg-lgpl-mac.sh",
     "build:window-appearance": "scripts/build-window-appearance.sh",
     "build:quick-look": "scripts/build-quick-look.sh",
+    "build:launcher-native": "scripts/build-launcher-native.sh",
     "test:unit": "tsx --test \"src/tests/unit/**/*.test.ts\"",
     "test:integration": "tsx src/tests/integration.ts",
     "test:e2e": "node src/tests/e2e/tabs.mjs",

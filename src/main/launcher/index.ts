@@ -14,6 +14,7 @@ import {
   powerMonitor,
   safeStorage,
   shell,
+  systemPreferences,
   type Tray,
 } from 'electron';
 
@@ -23,7 +24,9 @@ import { sameAlias } from '../../shared/launcher/bindings';
 import {
   CLIP_IMAGE_TOOLS,
   type ClipboardSettings,
+  isBundleId,
   isRetention,
+  MAX_EXCLUDED,
   THUMBNAIL_PX,
 } from '../../shared/launcher/clipboard';
 import { hostOf } from '../../shared/launcher/urls';
@@ -78,6 +81,9 @@ import { SystemCommands } from './features/system';
 import { Timers } from './features/timers';
 import { CopiedLink } from './copiedLink';
 import { openAtLogin, setOpenAtLogin } from './loginItem';
+import { launcherNative } from './native';
+import { Permissions } from './permissions';
+import { Selection } from './selection';
 import { FileSearch } from './providers/files';
 import { askForFinder, FinderSelection } from './providers/finder';
 import { ICON_PX, IconCache, makeAppIcon } from './providers/icons';
@@ -348,9 +354,31 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       has: (format) => clipboard.has(format),
       readText: () => clipboard.readText(),
       readImage: readClipboardImage,
+      changeCount: () => launcherNative()?.changeCount() ?? null,
     },
     history,
     thumbnail: makeThumbnail,
+    frontApp: () => launcherNative()?.frontmostApp() ?? null,
+    excluded: (bundleId) =>
+      store
+        .getSettings()
+        .clipboardHistory.excludedApps.some((app) => app.bundleId === bundleId),
+  });
+  // Pasting into the app in front, and what macOS allows.
+  const trusted = (ask: boolean) =>
+    systemPreferences.isTrustedAccessibilityClient(ask);
+  const selection = new Selection({
+    native: launcherNative,
+    trusted: () => trusted(false),
+    readText: () => clipboard.readText(),
+    hidePanel: () => current.hide(),
+    holdHistory: (on) => watcher.hold(on),
+  });
+  const permissions = new Permissions({
+    native: launcherNative,
+    trusted,
+    askFinder: () => askForFinder(),
+    openUrl: (url) => shell.openExternal(url),
   });
   const clipboardFeature: ClipboardFeature = new ClipboardFeature({
     history,
@@ -383,6 +411,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
           }),
         ]),
       ownCopy: (hash, kind) => watcher.ownCopy(hash, kind),
+      canPaste: () => selection.available(),
+      pasteReady: () => selection.ready(),
+      paste: (content) => selection.paste(content),
+      tell: (title, body) => notify(title, body),
       hidePanel: () => current.hide(),
       openLink: (link) => shell.openExternal(link),
       canDownload: () => enabledExternal(deps.externalTools).includes('ytdlp'),
@@ -617,16 +649,36 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     trayClock.update();
   };
 
+  /** The middle of the window in front, if the panel is to show by it. */
+  const frontWindow = () => {
+    if (store.getSettings().showOn !== 'key-window') return null;
+    const native = launcherNative();
+    const front = native?.frontmostApp();
+    const bounds = front ? native?.windowBounds(front.pid) : null;
+    return bounds
+      ? {
+          x: Math.round(bounds.x + bounds.width / 2),
+          y: Math.round(bounds.y + bounds.height / 2),
+        }
+      : null;
+  };
+
   const turnOn = () => {
     if (hidden || panel) return;
-    panel = createPanel(deps.isQuitting, () => {
-      outputs.refresh();
-      void copiedLink.look();
-      void finder.look();
-      if (unsaid) sendContext({ note: unsaid });
-      unsaid = null;
-      sendJobs();
-    });
+    panel = createPanel(
+      deps.isQuitting,
+      () => {
+        const front = launcherNative()?.frontmostApp()?.name;
+        if (front) sendContext({ frontApp: front });
+        outputs.refresh();
+        void copiedLink.look();
+        void finder.look();
+        if (unsaid) sendContext({ note: unsaid });
+        unsaid = null;
+        sendJobs();
+      },
+      frontWindow,
+    );
     holdHotkey(store.getSettings().hotkey);
     bindings.sync();
     apps = startApps();
@@ -661,6 +713,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       hotkeyOk: held?.ok ?? true,
       openAtLogin: openAtLogin(app),
       bindings: bindings.rows(),
+      permissions: permissions.list(),
       ...(rejected && { rejected }),
       ...(kept.state === 'failed' && { clipboardProblem: kept.message }),
     };
@@ -688,6 +741,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         hotkey,
         useFinderSelection,
         showInMenuBar,
+        showOn,
         clipboardHistory: clip,
         ...rest
       } = checkPatch(patch);
@@ -722,6 +776,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         store.setSettings({ showInMenuBar });
         syncTray();
       }
+      if (showOn !== undefined) store.setSettings({ showOn });
       if (rest.openAtLogin !== undefined) setOpenAtLogin(app, rest.openAtLogin);
       if (clip) {
         const before = store.getSettings().clipboardHistory;
@@ -743,6 +798,35 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       shell.openExternal(
         'x-apple.systempreferences:com.apple.LoginItems-Settings.extension',
       ),
+    addExcludedApp: async () => {
+      const chosen = await chooseApp(deps.getMainWindow());
+      if (chosen) {
+        const clip = store.getSettings().clipboardHistory;
+        const others = clip.excludedApps.filter(
+          ({ bundleId }) => bundleId !== chosen.bundleId,
+        );
+        if (others.length >= MAX_EXCLUDED) {
+          throw new Error(`There can be ${MAX_EXCLUDED} apps at most`);
+        }
+        store.setSettings({
+          clipboardHistory: { ...clip, excludedApps: [...others, chosen] },
+        });
+      }
+      return state();
+    },
+    removeExcludedApp: (bundleId: unknown) => {
+      const clip = store.getSettings().clipboardHistory;
+      store.setSettings({
+        clipboardHistory: {
+          ...clip,
+          excludedApps: clip.excludedApps.filter(
+            (app) => app.bundleId !== bundleId,
+          ),
+        },
+      });
+      return state();
+    },
+    requestPermission: (name: unknown) => permissions.request(name),
     resetClipboard: async () => {
       await clearClipboard();
       return state();
@@ -799,6 +883,40 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     reset,
     clearClipboard,
   };
+}
+
+/** Has the person choose an app; null if they don't. */
+async function chooseApp(
+  window: BrowserWindow | null,
+): Promise<{ bundleId: string; name: string } | null> {
+  const options = {
+    defaultPath: '/Applications',
+    buttonLabel: 'Choose',
+    filters: [{ name: 'Applications', extensions: ['app'] }],
+    properties: ['openFile' as const],
+  };
+  const { filePaths } = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options);
+  const [chosen] = filePaths;
+  if (!chosen) return null;
+  const bundleId = await new Promise<string>((resolve) =>
+    execFile(
+      '/usr/bin/plutil',
+      [
+        '-extract',
+        'CFBundleIdentifier',
+        'raw',
+        '-o',
+        '-',
+        path.join(chosen, 'Contents', 'Info.plist'),
+      ],
+      { timeout: 5000 },
+      (error, stdout) => resolve(error ? '' : stdout.trim()),
+    ),
+  );
+  if (!isBundleId(bundleId)) throw new Error('That isn’t an app');
+  return { bundleId, name: path.basename(chosen, '.app') };
 }
 
 /** Where a copied picture is written for a tool to open: the system's
@@ -900,6 +1018,7 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
     useFinderSelection,
     showInMenuBar,
     openAtLogin: login,
+    showOn,
     clipboardHistory,
   } = patch as Record<string, unknown>;
   const checked: LauncherSettingsPatch = {};
@@ -912,6 +1031,11 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
     if (typeof useFinderSelection !== 'boolean')
       throw new Error('useFinderSelection is not on or off');
     checked.useFinderSelection = useFinderSelection;
+  }
+  if (showOn !== undefined) {
+    if (showOn !== 'cursor' && showOn !== 'key-window')
+      throw new Error('Not a display to show on');
+    checked.showOn = showOn;
   }
   if (login !== undefined) {
     if (typeof login !== 'boolean')
@@ -935,7 +1059,9 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
 }
 
 /** A change to clipboard history's settings: on or off, and for how long. */
-function checkClipboard(value: unknown): Partial<ClipboardSettings> {
+function checkClipboard(
+  value: unknown,
+): Partial<Omit<ClipboardSettings, 'excludedApps'>> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Not a clipboard history setting');
   }

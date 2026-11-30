@@ -6,11 +6,13 @@ type FooterProps = {
   item: LauncherItem | undefined;
   /** A note of what an action did. */
   toast: string | null;
+  /** The app it was opened over: what is pasted goes there. */
+  frontApp?: string | null;
 };
 
 /** The bar over the end of a list: a note of what an action did, at the
  *  left; what ↵ does with the selected item and the ⌘K panel, at the right. */
-export function Footer({ item, toast }: FooterProps) {
+export function Footer({ item, toast, frontApp }: FooterProps) {
   const action = item?.actions[0];
   if (!action && !toast) return null;
   return (
@@ -23,8 +25,10 @@ export function Footer({ item, toast }: FooterProps) {
       </span>
       {item && action && (
         <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">
-          <span className="mr-1">
-            {actionTitle(action, item.source, item.id)}
+          <span className="mr-1 max-w-60 truncate">
+            {action === 'paste-clip' && frontApp
+              ? `Paste into ${frontApp}`
+              : actionTitle(action, item.source, item.id)}
           </span>
           <Kbd>↵</Kbd>
           <span className="mr-1 ml-3 text-launcher-soft">Actions</span>

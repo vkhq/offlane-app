@@ -1,0 +1,268 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import type {
+  LauncherNative,
+  PasteboardItems,
+} from '../../main/launcher/native';
+import { Permissions } from '../../main/launcher/permissions';
+import { Selection } from '../../main/launcher/selection';
+
+const TEXT = 'public.utf8-plain-text';
+
+function make() {
+  const state = {
+    count: 1,
+    board: [
+      [
+        [TEXT, Buffer.from('mine')],
+        ['public.html', Buffer.from('<b>mine</b>')],
+      ],
+    ] as PasteboardItems,
+    front: { pid: 10, bundleId: 'com.example.notes', name: 'Notes' },
+    trusted: true,
+    secure: false,
+    selected: null as string | null,
+    hidden: 0,
+    held: [] as boolean[],
+    /** What the app in front pasted. */
+    pasted: [] as string[],
+    /** What ⌘C puts there. */
+    copies: null as string | null,
+    activated: [] as number[],
+    tooBig: false,
+    onPaste: () => {},
+    onHide: () => {},
+    onWait: () => {},
+  };
+  const put = (items: PasteboardItems) => {
+    state.board = items;
+    state.count += 1;
+    return state.count;
+  };
+  const text = () =>
+    state.board[0]?.find(([type]) => type === TEXT)?.[1].toString() ?? '';
+  const native: LauncherNative = {
+    changeCount: () => state.count,
+    readItems: () => (state.tooBig ? null : state.board),
+    writeItems: put,
+    frontmostApp: () => state.front,
+    windowBounds: () => null,
+    activate: (pid) => {
+      state.activated.push(pid);
+      return true;
+    },
+    selectedText: () => state.selected,
+    postKeys: (keys) => {
+      if (keys === 'cmd+v') {
+        state.pasted.push(text());
+        state.onPaste();
+      } else if (keys === 'cmd+c' && state.copies !== null) {
+        put([[[TEXT, Buffer.from(state.copies)]]]);
+      }
+      return true;
+    },
+    secureInput: () => state.secure,
+    automation: () => 'unknown',
+  };
+  let loaded: LauncherNative | null = native;
+  const selection = new Selection({
+    native: () => loaded,
+    trusted: () => state.trusted,
+    readText: async () => text(),
+    hidePanel: async () => {
+      state.hidden += 1;
+      state.onHide();
+    },
+    holdHistory: (on) => void state.held.push(on),
+    wait: async () => state.onWait(),
+  });
+  return {
+    state,
+    selection,
+    put,
+    text,
+    without: () => {
+      loaded = null;
+    },
+  };
+}
+
+describe('pasting', () => {
+  test('puts it in the app in front, and the clipboard back as it was', async () => {
+    const { state, selection } = make();
+    const before = state.board;
+    assert.equal(await selection.paste({ text: 'old copy' }), true);
+    assert.deepEqual(state.pasted, ['old copy']);
+    assert.equal(state.hidden, 1);
+    assert.equal(state.board, before);
+  });
+
+  test('what passes through is marked so that nothing keeps it', async () => {
+    const { state, selection } = make();
+    let types: string[] = [];
+    state.onPaste = () => {
+      types = state.board[0].map(([type]) => type);
+    };
+    await selection.paste({ png: Buffer.from('png') });
+    assert.ok(types.includes('public.png'));
+    assert.ok(types.includes('org.nspasteboard.TransientType'));
+  });
+
+  test('something copied meanwhile isn’t undone', async () => {
+    const { state, selection, put, text } = make();
+    state.onPaste = () => {
+      put([[[TEXT, Buffer.from('copied since')]]]);
+    };
+    assert.equal(await selection.paste({ text: 'x' }), true);
+    assert.equal(text(), 'copied since');
+  });
+
+  test('not if it isn’t allowed, can’t be, or a password field has the keys', async () => {
+    for (const refuse of [
+      (made: ReturnType<typeof make>) => {
+        made.state.trusted = false;
+      },
+      (made: ReturnType<typeof make>) => {
+        made.state.secure = true;
+      },
+      (made: ReturnType<typeof make>) => made.without(),
+    ]) {
+      const made = make();
+      refuse(made);
+      assert.equal(made.selection.ready(), false);
+      assert.equal(await made.selection.paste({ text: 'x' }), false);
+      assert.deepEqual(made.state.pasted, []);
+      assert.equal(made.state.count, 1);
+      assert.equal(made.state.hidden, 0);
+    }
+  });
+
+  test('never into an app that wasn’t in front', async () => {
+    const { state, selection, text } = make();
+    state.onHide = () => {
+      state.front = { pid: 99, bundleId: 'com.example.other', name: 'Other' };
+    };
+    assert.equal(await selection.paste({ text: 'x' }), false);
+    assert.deepEqual(state.pasted, []);
+    assert.deepEqual(state.activated, [10]);
+    assert.equal(text(), 'mine');
+  });
+
+  test('nor into a password field that takes the keys meanwhile', async () => {
+    const { state, selection, text } = make();
+    state.onHide = () => {
+      state.secure = true;
+    };
+    assert.equal(await selection.paste({ text: 'x' }), false);
+    assert.deepEqual(state.pasted, []);
+    assert.equal(text(), 'mine');
+  });
+
+  test('too much to put back is left as pasted', async () => {
+    const { state, selection, text } = make();
+    state.tooBig = true;
+    assert.equal(await selection.paste({ text: 'x' }), true);
+    assert.equal(text(), 'x');
+  });
+
+  test('one at a time', async () => {
+    const { state, selection } = make();
+    const [first, second] = await Promise.all([
+      selection.paste({ text: 'a' }),
+      selection.paste({ text: 'b' }),
+    ]);
+    assert.deepEqual([first, second], [true, false]);
+    assert.deepEqual(state.pasted, ['a']);
+  });
+});
+
+describe('what is selected', () => {
+  test('is asked of the app, and the clipboard left alone', async () => {
+    const { state, selection } = make();
+    state.selected = 'a word';
+    assert.deepEqual(await selection.selectedText(), {
+      text: 'a word',
+      via: 'ax',
+    });
+    assert.equal(state.count, 1);
+  });
+
+  test('nothing selected is nothing: ⌘C would take a whole line', async () => {
+    const { state, selection } = make();
+    state.selected = '';
+    state.copies = 'the whole line';
+    assert.equal(await selection.selectedText(), null);
+    assert.equal(state.count, 1);
+  });
+
+  test('is copied where the app doesn’t say, and the clipboard put back', async () => {
+    const { state, selection, text } = make();
+    state.copies = 'a word';
+    assert.deepEqual(await selection.selectedText(), {
+      text: 'a word',
+      via: 'copy',
+    });
+    assert.equal(text(), 'mine');
+    assert.deepEqual(state.held, [true, false]);
+  });
+
+  test('an app that doesn’t answer ⌘C gives nothing', async () => {
+    const { state, selection, text } = make();
+    assert.equal(await selection.selectedText(), null);
+    assert.equal(text(), 'mine');
+    assert.deepEqual(state.held, [true, false]);
+  });
+
+  test('not without Accessibility', async () => {
+    const { state, selection } = make();
+    state.trusted = false;
+    state.selected = 'a word';
+    assert.equal(await selection.selectedText(), null);
+  });
+});
+
+describe('permissions', () => {
+  function makePermissions(
+    trusted: boolean,
+    finder: ReturnType<LauncherNative['automation']>,
+  ) {
+    const calls: string[] = [];
+    const permissions = new Permissions({
+      native: () => ({ automation: () => finder }) as unknown as LauncherNative,
+      trusted: (ask) => {
+        if (ask) calls.push('ask accessibility');
+        return trusted;
+      },
+      askFinder: async () => void calls.push('ask finder'),
+      openUrl: async (url) => void calls.push(url.split('?')[1]),
+    });
+    return { permissions, calls };
+  }
+
+  test('are listed as macOS says, without asking', () => {
+    const { permissions, calls } = makePermissions(false, 'granted');
+    assert.deepEqual(permissions.list(), [
+      { name: 'accessibility', state: 'denied' },
+      { name: 'finder', state: 'granted' },
+      { name: 'system-events', state: 'granted' },
+    ]);
+    assert.deepEqual(calls, []);
+  });
+
+  test('are asked for, or shown where they can be changed', async () => {
+    const asked = makePermissions(false, 'unasked');
+    await asked.permissions.request('accessibility');
+    await asked.permissions.request('finder');
+    assert.deepEqual(asked.calls, [
+      'ask accessibility',
+      'Privacy_Accessibility',
+      'ask finder',
+    ]);
+    const denied = makePermissions(true, 'denied');
+    await denied.permissions.request('finder');
+    assert.deepEqual(denied.calls, ['Privacy_Automation']);
+    await assert.rejects(denied.permissions.request('root'), /Not a/);
+    await assert.rejects(denied.permissions.request(null), /Not a/);
+  });
+});

@@ -92,6 +92,8 @@ export function createPanel(
   isQuitting: () => boolean,
   /** Called as it shows, once the page has been told. */
   onShown: () => void = () => {},
+  /** Where the display to show on is; null for the pointer's. */
+  showAt: () => { x: number; y: number } | null = () => null,
 ): PanelControl {
   const window = new BrowserWindow({
     type: 'panel',
@@ -327,9 +329,10 @@ export function createPanel(
       hiding = null;
       settle();
     }
-    // On the display the pointer is on, centred, a little above the middle.
+    // On the display the pointer is on, or the front window, centred, a little
+    // above the middle.
     const { workArea } = screen.getDisplayNearestPoint(
-      screen.getCursorScreenPoint(),
+      showAt() ?? screen.getCursorScreenPoint(),
     );
     window.setBounds({
       x: Math.round(workArea.x + (workArea.width - PANEL_WIDTH) / 2),

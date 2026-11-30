@@ -1,6 +1,7 @@
-// Looks at the clipboard once a second while clipboard history is on, and
-// keeps what is new. Electron has no event for a change, nor the change
-// counter macOS keeps, so the content itself is compared, by its keyed hash.
+// Looks at the clipboard while clipboard history is on, and keeps what is new.
+// macOS counts its changes, which costs next to nothing to look at, so that is
+// done four times a second and the rest only when it has changed. Where the
+// count can't be had, the content is compared once a second, by its hash.
 //
 // Before anything is read, each time, the markers password managers put
 // beside a password are looked for; a copy with one is never read. Nothing
@@ -12,6 +13,7 @@ import {
   classify,
   MAX_CLIP_TEXT,
   MAX_IMAGE_BYTES,
+  COUNT_POLL_MS,
   PAUSE_MS,
   POLL_MS,
   SECRET_MARKERS,
@@ -27,6 +29,8 @@ export interface ClipboardSource {
   /** Its picture as PNG, if it holds one; 'too-big' for one over `max`
    *  bytes, which isn't read. */
   readImage(max: number): Promise<Buffer | 'too-big' | null>;
+  /** How often it has changed; null where that can't be had. */
+  changeCount?(): number | null;
 }
 
 export interface WatcherDeps {
@@ -34,6 +38,10 @@ export interface WatcherDeps {
   history: Pick<ClipHistory, 'mac' | 'addText' | 'addImage'>;
   /** A picture's size and its thumbnail; throws for what isn't one. */
   thumbnail: (png: Buffer) => Promise<Omit<CopiedImage, 'png'>>;
+  /** The app in front, where what is new was copied. */
+  frontApp?: () => { bundleId: string; name: string } | null;
+  /** Whether what is copied in an app isn't to be kept. */
+  excluded?: (bundleId: string) => boolean;
   clock?: Clock;
 }
 
@@ -62,6 +70,10 @@ export class ClipboardWatcher {
    *  so the next picture read is taken to be that one. */
   private ownImage = false;
   private pausedUntil = 0;
+  /** The change count at the last look; null before the first. */
+  private seen: number | null = null;
+  /** Offlane is using the clipboard for a moment. */
+  private held = false;
   /** The look under way, if any. */
   private looking: Promise<void> | null = null;
 
@@ -75,6 +87,7 @@ export class ClipboardWatcher {
     this.running = true;
     this.session += 1;
     this.first = true;
+    this.seen = null;
     this.next(0);
   }
 
@@ -94,6 +107,7 @@ export class ClipboardWatcher {
   /** Keeps nothing for five minutes. */
   pause(ms = PAUSE_MS): void {
     this.first = true;
+    this.seen = null;
     this.pausedUntil = this.clock.now() + ms;
   }
 
@@ -115,15 +129,35 @@ export class ClipboardWatcher {
     this.ownImage = kind === 'image';
   }
 
+  /** While Offlane uses the clipboard itself (to read what is selected), and
+   *  puts it back, nothing on it is new. */
+  hold(on: boolean): void {
+    this.held = on;
+    this.copies += 1;
+    if (!on) this.seen = this.count();
+  }
+
+  private count(): number | null {
+    return this.deps.source.changeCount?.() ?? null;
+  }
+
   /** Waits, then looks; the next wait begins only once a look is done, so
    *  a slow one never overlaps the next. */
   private next(ms: number): void {
     const session = this.session;
     this.callOff = this.clock.wait(ms, () => {
       this.callOff = null;
+      const count = this.count();
+      // Unchanged: nothing to look at.
+      if (count !== null && count === this.seen) {
+        this.next(COUNT_POLL_MS);
+        return;
+      }
       this.looking = this.look().finally(() => {
         this.looking = null;
-        if (this.running && session === this.session) this.next(POLL_MS);
+        if (this.running && session === this.session) {
+          this.next(count === null ? POLL_MS : COUNT_POLL_MS);
+        }
       });
     });
   }
@@ -135,13 +169,16 @@ export class ClipboardWatcher {
 
   /** One look at the clipboard. Exposed for tests. */
   async look(): Promise<void> {
-    if (!this.running || this.isPaused()) return;
+    if (!this.running || this.isPaused() || this.held) return;
+    // Before it is read: what changes meanwhile is looked at again.
+    this.seen = this.count();
     const session = this.session;
     const copies = this.copies;
     const current = () =>
       this.running &&
       session === this.session &&
       copies === this.copies &&
+      !this.held &&
       !this.isPaused();
     try {
       const first = this.first;
@@ -150,6 +187,8 @@ export class ClipboardWatcher {
       if (!current()) return;
       this.first = false;
       if (secret) return;
+      const app = this.deps.frontApp?.() ?? null;
+      if (app && this.deps.excluded?.(app.bundleId)) return;
       const text = await this.deps.source.readText();
       if (text.trim()) {
         // Something else was copied since that picture.
@@ -157,7 +196,7 @@ export class ClipboardWatcher {
         if (text.length > MAX_CLIP_TEXT) return;
         const hash = this.deps.history.mac('text', text);
         if (!hash || !(await this.isNew(hash, first, current))) return;
-        this.deps.history.addText(text, classify(text), hash);
+        this.deps.history.addText(text, classify(text), hash, app?.name);
         return;
       }
       const png = await this.deps.source.readImage(MAX_IMAGE_BYTES);
@@ -172,7 +211,7 @@ export class ClipboardWatcher {
       if (!(await this.isNew(hash, first, current))) return;
       const made = await this.deps.thumbnail(png);
       if (!current()) return;
-      await this.deps.history.addImage({ ...made, png }, hash);
+      await this.deps.history.addImage({ ...made, png }, hash, app?.name);
     } catch (error) {
       // Its message, never what was copied.
       console.error(
