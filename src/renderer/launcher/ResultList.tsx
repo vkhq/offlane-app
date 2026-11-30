@@ -82,7 +82,7 @@ export function ResultList({
     <div className="px-2 pb-1">
       <p
         id={`${RESULTS_ID}-heading`}
-        className="px-2 pt-1 pb-1.5 text-[13px] font-medium text-white/50"
+        className="flex h-8 items-end px-2 pb-1.5 text-[11px] font-medium text-launcher-soft"
       >
         {heading}
       </p>
@@ -115,14 +115,15 @@ export function ResultList({
                 if (!active) onSelect(index);
               }}
               onClick={() => onRun(item)}
-              className={`flex h-9.5 items-center gap-3 rounded-[10px] px-2 text-[15px] ${
-                active ? 'bg-white/12' : ''
+              className={`flex h-9.5 items-center gap-3 rounded-[10px] px-2 text-[13px] font-medium ${
+                active ? 'bg-launcher-active' : ''
               }`}
             >
               {item.icon ? (
                 // An app's own icon, drawn as it is (it has its own shape);
-                // an empty square of the same size until it comes.
-                <span className="size-5.5 shrink-0">
+                // an empty square of the same size until it comes. Bigger
+                // than a tile, as app icons have a clear margin all round.
+                <span className="-m-0.5 size-6.5 shrink-0">
                   {image && (
                     <img
                       src={image}
@@ -141,9 +142,11 @@ export function ResultList({
               )}
               <span className="truncate text-white">{item.title}</span>
               {item.subtitle && (
-                <span className="shrink-0 text-white/50">{item.subtitle}</span>
+                <span className="shrink-0 text-launcher-soft">
+                  {item.subtitle}
+                </span>
               )}
-              <span className="ml-auto shrink-0 pl-3 text-white/50">
+              <span className="ml-auto shrink-0 pl-3 text-launcher-soft">
                 {kindLabel[item.source]}
               </span>
             </div>

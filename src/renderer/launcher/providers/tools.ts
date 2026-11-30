@@ -80,7 +80,7 @@ export function listedToolItems(
 
 /**
  * The tools the app pins (`featured`), by name: what the launcher suggests
- * before anything is typed, until it has seen something used.
+ * before anything is typed, where apps and use leave room.
  */
 export function featuredToolItems(
   enabledExternal: readonly ExternalToolId[],

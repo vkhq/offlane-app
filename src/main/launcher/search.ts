@@ -14,10 +14,12 @@ import type {
 } from '../../shared/launcher/types';
 import type { AppEntry } from './providers/apps';
 import { iconKey } from './providers/icons';
+import { type AppUses, baselineScores } from './providers/usage';
 
 /** At most this many apps in one answer: tools and commands keep room. */
 export const MAX_APPS = 6;
-/** Before anything is typed: at most this many used apps, as suggestions. */
+/** Before anything is typed: at most this many apps, as suggestions:
+ *  enough to fill the list before any tool has been used. */
 const MAX_SUGGESTED_APPS = 8;
 /** The longest query searched. */
 const MAX_QUERY = 1000;
@@ -55,12 +57,14 @@ export class AppSearch {
     private readonly listApps: () => readonly AppEntry[],
     private readonly learnt: () => Learnt,
     private readonly now: () => number = Date.now,
+    /** How much macOS says each app is used. */
+    private readonly uses: () => AppUses = () => new Map(),
   ) {}
 
   /**
    * The apps matching a request from the page (untrusted, so checked), as
-   * rank() scores them; for an empty query, the apps used most, as
-   * suggest() scores them. Each is added to the item cache.
+   * rank() scores them; for an empty query, the apps used most,
+   * in the launcher and on this Mac, as suggest() scores them. Each is added to the item cache.
    */
   search(request: unknown): SearchResponse {
     const { requestId, query } = checkSearch(request);
@@ -69,7 +73,7 @@ export class AppSearch {
     const now = this.now();
     const found: ScoredItem[] = query.trim()
       ? rankScored(query, items, { frecency, affinity, now }, MAX_APPS)
-      : suggestScored(items, frecency, now, MAX_SUGGESTED_APPS);
+      : this.suggested(frecency, now);
     for (const { item } of found) {
       const app = byId.get(item.id);
       if (app) this.returned.set(item.id, app);
@@ -91,6 +95,15 @@ export class AppSearch {
    *  cleared itself. */
   clear(): void {
     this.returned.clear();
+  }
+
+  private suggested(frecency: FrecencyTable, now: number): ScoredItem[] {
+    const { apps, items, byId } = this.current();
+    const scores = baselineScores(apps, this.uses(), now);
+    return suggestScored(items, frecency, now, MAX_SUGGESTED_APPS, (item) => {
+      const app = byId.get(item.id);
+      return (app && scores.get(app.path)) ?? 0;
+    });
   }
 
   private current() {

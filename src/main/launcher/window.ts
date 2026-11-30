@@ -6,6 +6,7 @@ import {
   PANEL_WIDTH,
 } from '../../shared/launcher/size';
 import { LAUNCHER_IPC } from '../../shared/launcher/types';
+import { setDarkAppearance } from './appearance';
 
 declare const LAUNCHER_WINDOW_WEBPACK_ENTRY: string;
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -86,9 +87,9 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
     hiddenInMissionControl: true,
     hasShadow: true,
     roundedCorners: true,
-    // macOS's dark HUD material, translucent and blurring what lies
-    // behind: dark even while the rest of the app is light. Kept active, as
-    // the panel is shown while another app stays the active one.
+    // macOS's HUD material, translucent and blurring what lies behind, made
+    // dark below. Kept active, as the panel is shown while another app
+    // stays the active one.
     vibrancy: 'hud',
     visualEffectState: 'active',
     backgroundColor: '#00000000',
@@ -104,6 +105,8 @@ export function createPanel(isQuitting: () => boolean): PanelControl {
       spellcheck: false,
     },
   });
+  // Dark even while the rest of the app is light.
+  setDarkAppearance(window);
   // Above other apps' windows, full-screen ones included, on every Space;
   // skipTransformProcessType keeps the Dock icon from flickering.
   window.setAlwaysOnTop(true, 'pop-up-menu');

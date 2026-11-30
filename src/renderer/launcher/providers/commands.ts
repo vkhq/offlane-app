@@ -12,7 +12,6 @@ import {
   Play,
   SlidersHorizontal,
   Square,
-  X,
 } from '../../components/icons';
 
 // Offlane's app commands, as launcher items. The list itself is shared
@@ -27,7 +26,6 @@ export const commandIcons: Record<CommandId, AppIcon> = {
   'command:show-save-folder': FolderOpen,
   'command:pause-downloads': Square,
   'command:resume-downloads': Play,
-  'command:quit': X,
 };
 
 /** The app commands, ranked alongside the tools. */

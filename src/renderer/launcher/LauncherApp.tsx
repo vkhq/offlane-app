@@ -51,7 +51,7 @@ export function LauncherApp() {
   // Apps, which only main knows, ranked there and merged in by score.
   const fromMain = useMainResults(query, learnt);
   const results = useSearch(query, items, learnt, fromMain);
-  // Before anything has been used: the pinned tools, then Settings.
+  // Where main's apps don't fill the list: the pinned tools, then Settings.
   const defaults = useMemo(
     () => [
       ...featuredToolItems(enabledExternal),
@@ -173,8 +173,8 @@ export function LauncherApp() {
     // While the ⌘K panel is open the launcher is at least tall enough to
     // hold it over the list.
     <div ref={rootRef} className={`relative ${actionPanel ? 'min-h-72' : ''}`}>
-      <label className="flex h-16 shrink-0 items-center gap-3.5 pr-5 pl-5.5">
-        <Search size={22} className="shrink-0 text-white/55" />
+      <label className="flex h-16 shrink-0 items-center gap-3 px-4">
+        <Search size={22} className="shrink-0 text-white opacity-40" />
         <input
           ref={inputRef}
           autoFocus
@@ -231,7 +231,7 @@ export function LauncherApp() {
               } else void window.launcher.hide();
             }
           }}
-          className="min-w-0 flex-1 bg-transparent text-[19px] text-white caret-white outline-none select-text placeholder:text-white/40"
+          className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-white caret-white outline-none select-text placeholder:text-launcher-faint"
         />
       </label>
       <ResultList
@@ -242,7 +242,7 @@ export function LauncherApp() {
         onRun={run}
       />
       {searching && results.length === 0 && (
-        <p className="pt-3 pb-6 text-center text-[15px] text-white/50">
+        <p className="pt-3 pb-6 text-center text-[13px] font-medium text-launcher-soft">
           No results
         </p>
       )}
@@ -252,19 +252,17 @@ export function LauncherApp() {
         <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2">
           <span
             role="status"
-            className="truncate pl-2.5 text-[13px] text-white/60"
+            className="truncate pl-2.5 text-[12px] text-launcher-soft"
           >
             {toast}
           </span>
           {rows[selected] && (
-            <div className="flex h-8.5 shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/8 pr-1.5 pl-3.5 text-[14px] text-white">
-              <span>
+            <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-bar pr-2.5 pl-3.5 text-[12px] font-medium text-white">
+              <span className="mr-1">
                 {actionTitle(rows[selected].actions[0], rows[selected].source)}
               </span>
               <Kbd>↵</Kbd>
-              <span className="ml-1 border-l border-white/15 pl-3">
-                Actions
-              </span>
+              <span className="mr-1 ml-3 text-launcher-soft">Actions</span>
               <Kbd>⌘</Kbd>
               <Kbd>K</Kbd>
             </div>
@@ -289,7 +287,7 @@ export function LauncherApp() {
 /** A key, as the footer shows it. */
 function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="flex size-6 items-center justify-center rounded-md border border-white/25 font-sans text-[13px] text-white/80">
+    <kbd className="flex size-4.5 items-center justify-center rounded-[5px] border border-launcher-line font-sans text-[11px] text-launcher-soft">
       {children}
     </kbd>
   );

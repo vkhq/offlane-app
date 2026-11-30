@@ -24,6 +24,7 @@ import {
   scanApps,
 } from './providers/apps';
 import { IconCache, makeAppIcon } from './providers/icons';
+import { AppUsage } from './providers/usage';
 import { AppSearch } from './search';
 import { LauncherStore } from './store';
 import { createPanel, launcherOrigin, type PanelControl } from './window';
@@ -87,10 +88,14 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     'apps-index.json',
   );
   const roots = defaultRoots();
+  // How much macOS says each app is used, to order those suggested.
+  const usage = new AppUsage();
   // The apps found for the page this show: forgotten each time it hides.
   const appSearch = new AppSearch(
     () => apps?.list() ?? [],
     () => store.learnt(),
+    Date.now,
+    () => usage.current(),
   );
   // Icons from each app's .icns; for the few with none, a Quick Look
   // thumbnail, which macOS makes 256px whatever is asked, so it's made 64px.
@@ -122,6 +127,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     ready: () => {
       appSearch.clear();
       panel?.ready();
+      // For the next show, if it's been a while.
+      if (panel) void usage.refresh();
     },
     painted: () => panel?.painted(),
     resize: (height) => panel?.resize(height),
@@ -175,6 +182,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     });
     afterFirstPaint(() => {
       void index.refresh();
+      void usage.refresh();
       index.watch();
     });
     return index;

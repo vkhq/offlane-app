@@ -13,25 +13,17 @@ export interface Learnt {
 /** How many rows the panel shows. */
 const ROWS = 8;
 
-/** Main's answer, and whether it was for a query or for nothing typed. */
-interface MainAnswer {
-  typed: boolean;
-  items: ScoredItem[];
-}
-
 /**
  * What main finds for `query`: the apps that match, or with nothing typed
- * the apps used most. Asked on every change of query, and again whenever
+ * the apps used most (in the launcher, and on this Mac). Asked on every change of query, and again whenever
  * `learnt` changes (on each show, and after Reset Ranking). An answer to an
  * older request is dropped; until the new one comes, the last answer for
  * the same mode (typed or not) stands, so app rows don't blink out on each
  * keystroke.
  */
 export function useMainResults(query: string, learnt: Learnt): ScoredItem[] {
-  const [answer, setAnswer] = useState<MainAnswer>({
-    typed: false,
-    items: [],
-  });
+  const [suggested, setSuggested] = useState<ScoredItem[]>([]);
+  const [found, setFound] = useState<ScoredItem[]>([]);
   const latest = useRef(0);
   const typed = query.trim() !== '';
 
@@ -41,12 +33,14 @@ export function useMainResults(query: string, learnt: Learnt): ScoredItem[] {
       .search({ requestId, query })
       .then((response) => {
         if (response.requestId !== latest.current) return;
-        setAnswer({ typed, items: response.items });
+        (typed ? setFound : setSuggested)(response.items);
+        // A new search starts with none: not the last one's.
+        if (!typed) setFound([]);
       })
       .catch((error) => console.error('[launcher] search failed:', error));
   }, [query, typed, learnt]);
 
-  return answer.typed === typed ? answer.items : [];
+  return typed ? found : suggested;
 }
 
 /** The items that match `query`, best first (see shared/launcher/rank.ts):
@@ -71,8 +65,9 @@ export function useSearch(
 /**
  * What to show before anything is typed: the items used most (frecency),
  * main's apps among them, first; then `defaults` not already among them, up
- * to 8. With nothing used yet, that is just the defaults; after the first
- * few uses the panel isn't left nearly empty.
+ * to 8. Main fills the list with apps from the start, so with nothing used
+ * yet it is all apps, and a tool or command takes its place above them once
+ * it is used; the defaults show only where there are no apps.
  */
 export function useSuggestions(
   items: readonly LauncherItem[],

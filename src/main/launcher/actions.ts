@@ -67,11 +67,8 @@ export async function runItem(
     return { kind: 'done', hide: false, toast: 'Ranking reset' };
   }
   // Its use is remembered (frecency) once it has worked: fully for what ↵
-  // does, a little less for other actions. Quit's before, as the app is
-  // gone by then.
+  // does, a little less for other actions.
   const weight = run.action === ITEM_ACTIONS[run.kind][0] ? 1 : 0.7;
-  const record = () => deps.store.recordUse(itemId, run.query, weight);
-  if (itemId === 'command:quit') record();
   const result =
     run.kind === 'tool'
       ? await openInMainWindow(`/${run.toolId}`, deps, {
@@ -80,7 +77,7 @@ export async function runItem(
       : run.kind === 'app'
         ? await runApp(run, deps)
         : await runCommand(run, deps);
-  if (itemId !== 'command:quit') record();
+  deps.store.recordUse(itemId, run.query, weight);
   return result;
 }
 
@@ -173,10 +170,6 @@ async function runCommand(
         toast: countNote(jobs, 'Resumed', 'No downloads to resume'),
       };
     }
-    case 'command:quit':
-      await deps.panel.hide();
-      app.quit();
-      return { kind: 'done', hide: true };
     default: {
       // Every command is handled above; a new one must be added here.
       const unhandled: never = id;

@@ -122,10 +122,6 @@
       "expectTop": ["command:settings"]
     },
     {
-      "query": "quit",
-      "expectTop": ["command:quit"]
-    },
-    {
       "query": "save folder",
       "expectTop": ["command:show-save-folder"]
     },
