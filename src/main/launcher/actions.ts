@@ -47,6 +47,7 @@ import type { ItemBindings } from './features/bindings';
 import type { ClipboardView } from './features/clipboard/view';
 import type { QuickRuns } from './features/quickrun';
 import type { Quicklinks } from './features/quicklinks';
+import type { ScriptCommands } from './features/scripts';
 import type { Snippets } from './features/snippets';
 import type { SystemCommands } from './features/system';
 import type { Timers } from './features/timers';
@@ -96,6 +97,8 @@ export interface ActionDeps {
   clipboard: ClipboardView;
   /** The person's snippets, and those handed the page this show. */
   snippets: Snippets;
+  /** The person's scripts, and those handed the page this show. */
+  scripts: ScriptCommands;
   /** Runs tools on files with no window. */
   quickRuns: QuickRuns;
   /** And the files selected in Finder. */
@@ -160,6 +163,7 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     deps.timers.has(id) ||
     deps.clipboard.has(id) ||
     deps.snippets.has(id) ||
+    deps.scripts.has(id) ||
     deps.quicklinks.get(quicklinkIdOf(id) ?? '') !== undefined,
 });
 
@@ -246,6 +250,8 @@ export async function runItem(
   if (run.kind === 'clip') return deps.clipboard.run(run);
   // A snippet's use is learnt by its id alone, once it is inserted.
   if (run.kind === 'snippet') return deps.snippets.run(run);
+  // A script's use is learnt once it has started.
+  if (run.kind === 'script') return deps.scripts.run(run);
   // Its use is remembered (frecency) once it has worked: fully for what ↵
   // does, a little less for other actions.
   const weight = run.action === ITEM_ACTIONS[run.kind][0] ? 1 : 0.7;
@@ -316,12 +322,17 @@ const toolNames = loadNames();
 /** The name of an item that can have an alias or a hotkey, if it is there. */
 export function nameOfItem(
   itemId: string,
-  { apps, quicklinks }: Pick<ActionDeps, 'apps' | 'quicklinks'>,
+  {
+    apps,
+    quicklinks,
+    scripts,
+  }: Pick<ActionDeps, 'apps' | 'quicklinks' | 'scripts'>,
 ): string | null {
   const item = checkItemId(itemId, toolIds, {
     has: (id) =>
       apps.find(id) !== undefined ||
-      quicklinks.get(quicklinkIdOf(id) ?? '') !== undefined,
+      quicklinks.get(quicklinkIdOf(id) ?? '') !== undefined ||
+      scripts.titleOf(id) !== null,
   });
   switch (item?.kind) {
     case 'tool':
@@ -334,6 +345,8 @@ export function nameOfItem(
       return settingItems.find(({ id }) => id === itemId)?.title ?? null;
     case 'quicklink':
       return quicklinks.get(item.id)?.name ?? null;
+    case 'script':
+      return scripts.titleOf(itemId);
     default:
       return null;
   }
@@ -352,8 +365,16 @@ export async function runHotkey(
   }
   if (!mayHaveHotkey(itemId)) throw new Error('That can’t have a hotkey');
   deps.apps.admit(itemId);
+  deps.scripts.admit(itemId);
   const item = checkItemId(itemId, toolIds, knownTo(deps));
   if (!item) throw new Error('Unknown item');
+  // Only one that is approved runs from a hotkey: there is nowhere to ask.
+  if (item.kind === 'script') {
+    return deps.scripts.run(
+      { ...item, action: 'run-script', query: '' },
+      { hotkey: true },
+    );
+  }
   if (item.kind === 'tool' && deps.store.getSettings().useFinderSelection) {
     const paths = await finderSelection().catch(() => null);
     if (Array.isArray(paths) && paths.length > 0) {
@@ -624,9 +645,13 @@ Turned on in Settings › Launcher, it keeps what you copy, encrypted on this Ma
 
 Create Snippet saves text to insert, with placeholders such as \`{clipboard}\`, \`{selection}\`, \`{date}\`, \`{cursor}\` for where the cursor goes after, or \`{argument name="to"}\` to fill in. Give one a keyword and type it alone to put it first. **↵** pastes it into the app you are in, once Accessibility is allowed in Settings › Launcher, and **⌘↵** copies it. Search Snippets lists them, and **⌘K** edits or deletes one. Import Snippets reads a JSON list of \`{ "name", "text", "keyword" }\`. They are kept on this Mac only, encrypted, names and keywords too.
 
+## Script Commands
+
+Turned on in Settings › Launcher, your own scripts in one folder become commands. A script says what it is in a comment near its top: \`# @offlane.title Say Hello\`, and if you like \`# @offlane.mode silent\`, \`compact\` or \`full\`, \`# @offlane.argument1 {"placeholder": "Name"}\` (up to 3) and \`# @offlane.icon sparkles\`. Only files in that folder itself are listed, executable, yours, and changeable by you alone. The first time one runs, and whenever it has changed, **↵** says so and a second **↵** trusts it. It runs with no shell, for 30 seconds at most, and quitting Offlane stops it. Offlane never downloads scripts.
+
 ## Aliases and hotkeys
 
-**⌘K** on an app, tool, command, setting or quicklink sets an alias, which typed alone puts it first, or a hotkey, which does what **↵** does from any app. Settings › Launcher lists them.
+**⌘K** on an app, tool, command, setting, quicklink or script sets an alias, which typed alone puts it first, or a hotkey, which does what **↵** does from any app. Settings › Launcher lists them.
 
 ## Searching one kind of thing
 

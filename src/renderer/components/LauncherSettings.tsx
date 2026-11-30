@@ -347,6 +347,64 @@ export function LauncherSettings() {
           </button>
         </Row>
       </Section>
+      <Section title="Script Commands">
+        <Row
+          label="Scripts Folder"
+          note={
+            state.scriptsFolder === null
+              ? 'Off. Your own scripts in one folder become launcher commands. Open Folder makes one in Offlane’s own folder; or choose one.'
+              : `${state.scriptsFolder}: ${
+                  state.scripts.count === 1
+                    ? '1 script'
+                    : `${state.scripts.count} scripts`
+                } listed. Only files in the folder itself are listed: executable, yours, and changeable by you alone. Each is asked about before it first runs, and again when it changes. Turning this off forgets which you approved.`
+          }
+        >
+          <button
+            type="button"
+            onClick={() =>
+              api
+                .openScriptsFolder()
+                .then(setState, (failure) => setError(errorText(failure)))
+            }
+            className={softButton}
+          >
+            Open Folder
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              api
+                .chooseScriptsFolder()
+                .then(setState, (failure) => setError(errorText(failure)))
+            }
+            className={softButton}
+          >
+            Choose…
+          </button>
+          {state.scriptsFolder !== null && (
+            <button
+              type="button"
+              onClick={() =>
+                api
+                  .turnOffScripts()
+                  .then(setState, (failure) => setError(errorText(failure)))
+              }
+              className={softButton}
+            >
+              Turn Off
+            </button>
+          )}
+        </Row>
+        {state.scripts.problem && (
+          <Row
+            label={
+              <span className="text-red-600">Scripts can’t be listed</span>
+            }
+            note={state.scripts.problem}
+          />
+        )}
+      </Section>
       {state.databaseProblem && (
         <Section title="Encrypted Data">
           <Row

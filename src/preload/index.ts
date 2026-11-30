@@ -237,6 +237,9 @@ if (process.platform === 'darwin') {
       call(LAUNCHER_SETTINGS_IPC.removeBinding, itemId),
     openLoginItems: () => call(LAUNCHER_SETTINGS_IPC.openLoginItems),
     resetDatabase: () => call(LAUNCHER_SETTINGS_IPC.resetDatabase),
+    openScriptsFolder: () => call(LAUNCHER_SETTINGS_IPC.openScriptsFolder),
+    chooseScriptsFolder: () => call(LAUNCHER_SETTINGS_IPC.chooseScriptsFolder),
+    turnOffScripts: () => call(LAUNCHER_SETTINGS_IPC.turnOffScripts),
     addExcludedApp: () => call(LAUNCHER_SETTINGS_IPC.addExcludedApp),
     removeExcludedApp: (bundleId) =>
       call(LAUNCHER_SETTINGS_IPC.removeExcludedApp, bundleId),

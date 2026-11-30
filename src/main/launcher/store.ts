@@ -1,7 +1,8 @@
 // What the launcher remembers between launches, in userData/launcher.json:
 // how often and how lately each item was used (frecency), which items each
 // query prefix led to (affinity), the last sums copied, the links saved, items'
-// aliases and hotkeys, and what is to be done at a time (timers). Written debounced and atomically by
+// aliases and hotkeys, what is to be done at a time (timers), and which
+// scripts were approved to run. Written debounced and atomically by
 // JsonFile; flushed on quit. No Electron import, so unit tests can load it.
 import {
   type CalcAnswer,
@@ -61,6 +62,12 @@ export interface LauncherData {
   bindings: Bindings;
   /** What is to be done at a time. */
   jobs: Job[];
+  /** Scripts approved to run: by their real path, the SHA-256 of what was
+   *  approved. Anything else in the file isn't run without asking. */
+  scriptApprovals: Record<string, string>;
+  /** The key a script's id is a keyed hash of its path with, as base64:
+   *  made the first time it is needed. */
+  scriptKey?: string;
   /** The launcher's settings, as changed from their defaults. */
   settings: Partial<LauncherSettings>;
 }
@@ -74,8 +81,19 @@ const empty = (): LauncherData => ({
   quicklinks: [],
   bindings: {},
   jobs: [],
+  scriptApprovals: {},
   settings: {},
 });
+
+/** The most scripts' approvals kept. */
+const MAX_APPROVALS = 500;
+const SHA256 = /^[0-9a-f]{64}$/;
+/** A folder's or a file's path, as kept: absolute, and of sane length. */
+const isPath = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.startsWith('/') &&
+  value.length <= 1024 &&
+  !value.includes('\0');
 
 /** The longest item id kept: anything longer isn't one of ours. */
 const MAX_ID = 512;
@@ -207,6 +225,44 @@ export class LauncherStore {
     this.file.flush();
   }
 
+  /** The SHA-256 of what was approved of the script at `file`, if any. */
+  scriptApproval(file: string): string | undefined {
+    return Object.hasOwn(this.data.scriptApprovals, file)
+      ? this.data.scriptApprovals[file]
+      : undefined;
+  }
+
+  /** Approves what has this SHA-256 to run, at `file`. Written at once, as
+   *  the person said so. The oldest goes past the most kept. */
+  approveScript(file: string, hash: string): void {
+    if (!isPath(file) || !SHA256.test(hash)) return;
+    const { [file]: _before, ...rest } = this.data.scriptApprovals;
+    const kept = Object.entries(rest).slice(-(MAX_APPROVALS - 1));
+    this.data = {
+      ...this.data,
+      scriptApprovals: { ...Object.fromEntries(kept), [file]: hash },
+    };
+    this.file.write(this.data);
+    this.file.flush();
+  }
+
+  /** Forgets every approval: script commands were turned off, or another
+   *  folder chosen. */
+  forgetApprovals(): void {
+    this.data = { ...this.data, scriptApprovals: {} };
+    this.file.write(this.data);
+    this.file.flush();
+  }
+
+  /** The key scripts' ids are keyed hashes with; made the first time. */
+  scriptKey(make: () => string): string {
+    if (!this.data.scriptKey) {
+      this.data = { ...this.data, scriptKey: make() };
+      this.file.write(this.data);
+    }
+    return this.data.scriptKey ?? '';
+  }
+
   /** Deletes a link, and what use taught of it. */
   removeQuicklink(id: string): void {
     this.data = {
@@ -268,6 +324,7 @@ export class LauncherStore {
       showInMenuBar = true,
       showOn = 'cursor',
       clipboardHistory = DEFAULT_CLIPBOARD,
+      scriptsFolder = null,
     } = this.data.settings;
     return {
       enabled,
@@ -276,6 +333,7 @@ export class LauncherStore {
       showInMenuBar,
       showOn,
       clipboardHistory: { ...clipboardHistory },
+      scriptsFolder,
     };
   }
 
@@ -344,7 +402,9 @@ function clean(read: unknown): LauncherData {
       showInMenuBar,
       showOn,
       clipboardHistory: clipboard,
+      scriptsFolder,
     } = read.settings;
+    if (isPath(scriptsFolder)) data.settings.scriptsFolder = scriptsFolder;
     if (isObject(clipboard) && typeof clipboard.enabled === 'boolean') {
       data.settings.clipboardHistory = {
         enabled: clipboard.enabled,
@@ -389,6 +449,21 @@ function clean(read: unknown): LauncherData {
     data.quicklinks.flatMap(({ alias }) => alias ?? []),
   );
   data.jobs = readJobs(read.jobs);
+  if (isObject(read.scriptApprovals)) {
+    const approvals = Object.entries(read.scriptApprovals).filter(
+      ([file, hash]) =>
+        isPath(file) && typeof hash === 'string' && SHA256.test(hash),
+    );
+    data.scriptApprovals = Object.fromEntries(
+      approvals.slice(-MAX_APPROVALS),
+    ) as Record<string, string>;
+  }
+  if (
+    typeof read.scriptKey === 'string' &&
+    /^[A-Za-z0-9+/]{43}=$/.test(read.scriptKey)
+  ) {
+    data.scriptKey = read.scriptKey;
+  }
   if (Array.isArray(read.calcHistory)) {
     const seen = new Set<number>();
     for (const entry of read.calcHistory as unknown[]) {

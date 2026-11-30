@@ -659,3 +659,8 @@ export const ScanText = makeIcon('ScanText', {
   lines:
     'M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2m7 0h2A2.5 2.5 0 0 1 20 6.5v2m0 7v2a2.5 2.5 0 0 1-2.5 2.5h-2m-7 0h-2A2.5 2.5 0 0 1 4 17.5v-2M8.5 9h7m-7 3h7m-7 3h4',
 });
+
+export const SquareTerminal = makeIcon('SquareTerminal', {
+  body: rect(3, 4, 18, 16, 3.5),
+  cut: 'm7.5 9.25 2.75 2.75-2.75 2.75M12.75 14.75h3.75',
+});

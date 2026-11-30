@@ -716,6 +716,8 @@ app.on('before-quit', (event) => {
   step('hotkeys', unregisterHotkeys);
   // What the launcher learnt this session, written now rather than lost.
   step('launcher', () => launcher?.store.flush());
+  // Scripts it ran, and what they started, are stopped.
+  step('scripts', () => launcher?.stopScripts());
   // Toolkit installs stop, and start again on the next launch.
   step('toolkits', () => toolkits.suspendAll());
   // Tool jobs are cancelled outright; their unfinished outputs are deleted.

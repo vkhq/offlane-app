@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -29,6 +30,7 @@ import {
   MAX_EXCLUDED,
   THUMBNAIL_PX,
 } from '../../shared/launcher/clipboard';
+import { scriptIdOf } from '../../shared/launcher/scripts';
 import { snippetIdOf } from '../../shared/launcher/snippets';
 import { hostOf } from '../../shared/launcher/urls';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
@@ -77,6 +79,7 @@ import { ClipHistory } from './features/clipboard/history';
 import { ClipboardView } from './features/clipboard/view';
 import { ClipboardWatcher } from './features/clipboard/watcher';
 import { Quicklinks } from './features/quicklinks';
+import { ScriptCommands } from './features/scripts';
 import { Snippets } from './features/snippets';
 import { recordQuickRun } from './features/quickHistory';
 import { QuickRuns } from './features/quickrun';
@@ -151,6 +154,8 @@ export interface Launcher {
   /** Deletes clipboard history, and starts it afresh if it is on (for
    *  Settings › Storage). */
   clearClipboard: () => Promise<void>;
+  /** Stops every script running, and what each started: on quit. */
+  stopScripts: () => void;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -278,6 +283,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       system.clear();
       clipboardView.clear();
       snippets.clear();
+      scripts.clear();
       quickRuns.closed();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
@@ -485,6 +491,30 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         }),
     },
   });
+  // The person's own scripts, as commands.
+  const scripts: ScriptCommands = new ScriptCommands({
+    folder: () => store.getSettings().scriptsFolder,
+    key: () => store.scriptKey(() => randomBytes(32).toString('base64')),
+    approved: (file) => store.scriptApproval(file),
+    approve: (file, hash) => store.approveScript(file, hash),
+    views,
+    learnt: () => ({ ...store.learnt(), aliases: bindings.aliases() }),
+    recordUse: (itemId, query) => store.recordUse(itemId, query, 1),
+    hidePanel: () => current.hide(),
+    visible: () => current.isVisible(),
+    tell: (title, body) => notify(title, body),
+  });
+  /** Turns script commands on with this folder, or off with none. What was
+   *  approved in another folder, and learnt of its scripts, is forgotten. */
+  const useScriptsFolder = async (folder: string | null) => {
+    if (folder !== store.getSettings().scriptsFolder) {
+      store.forgetApprovals();
+      store.forgetWhere((itemId) => scriptIdOf(itemId) !== null);
+      store.setSettings({ scriptsFolder: folder });
+    }
+    if (panel && folder) await scripts.sync();
+    else scripts.stop();
+  };
   const timers: Timers = new Timers({
     scheduler,
     views,
@@ -524,7 +554,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       onPress: (itemId) => void pressed(itemId),
     }),
     on: () => panel !== null,
-    nameOf: (itemId) => nameOfItem(itemId, { apps: appSearch, quicklinks }),
+    nameOf: (itemId) =>
+      nameOfItem(itemId, { apps: appSearch, quicklinks, scripts }),
     keywordOwner: snippetOwner,
   });
   // Quick conversions, shown under the panel's search field.
@@ -577,6 +608,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     quickRuns,
     clipboard: clipboardView,
     snippets,
+    scripts,
   };
 
   /** Says something when the panel isn't there to; clicked, shows `file`. If
@@ -724,6 +756,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         const front = launcherNative()?.frontmostApp()?.name;
         if (front) sendContext({ frontApp: front });
         outputs.refresh();
+        scripts.refresh();
         void copiedLink.look();
         void finder.look();
         if (unsaid) sendContext({ note: unsaid });
@@ -742,6 +775,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       .catch((error) =>
         console.error('[launcher] Snippets couldn’t be read:', error),
       );
+    scripts
+      .sync()
+      .catch((error) =>
+        console.error('[launcher] The scripts folder couldn’t be read:', error),
+      );
   };
 
   const turnOff = () => {
@@ -757,6 +795,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     system.clear();
     clipboardView.clear();
     snippets.stop();
+    scripts.stop();
     // Gone for good (not just hidden): its page and memory are freed.
     panel?.window.destroy();
     panel = null;
@@ -786,6 +825,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       openAtLogin: openAtLogin(app),
       bindings: bindings.rows(),
       permissions: permissions.list(),
+      scripts: scripts.status(),
       ...(rejected && { rejected }),
       ...(problem && { databaseProblem: problem }),
     };
@@ -899,6 +939,36 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       return state();
     },
     requestPermission: (name: unknown) => permissions.request(name),
+    openScriptsFolder: async () => {
+      let folder = store.getSettings().scriptsFolder;
+      if (!folder) {
+        // Offlane's own, made now that it is asked for: only the person may
+        // read it or change what is in it.
+        folder = path.join(path.dirname(deps.storeFile), 'Scripts');
+        await mkdir(folder, { recursive: true, mode: 0o700 });
+        await useScriptsFolder(folder);
+      }
+      const problem = await shell.openPath(folder);
+      if (problem) throw new Error(problem);
+      return state();
+    },
+    chooseScriptsFolder: async () => {
+      const window = deps.getMainWindow();
+      const options: Electron.OpenDialogOptions = {
+        buttonLabel: 'Use Folder',
+        properties: ['openDirectory', 'createDirectory'],
+      };
+      const { filePaths } = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      const [chosen] = filePaths;
+      if (chosen) await useScriptsFolder(chosen);
+      return state();
+    },
+    turnOffScripts: async () => {
+      await useScriptsFolder(null);
+      return state();
+    },
     resetDatabase: async () => {
       // Only what can't be read goes.
       if (databaseProblem()?.resets === 'clipboard') await clearClipboard();
@@ -942,6 +1012,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     bindings.sync();
     scheduler.arm();
     if (!hidden) clipboardFeature.keepSweep();
+    // Script commands are off again, and nothing of theirs is left running.
+    scripts.stop();
     // Clipboard history is off again, and the database is deleted with all
     // that was kept in it.
     await eraseDatabase();
@@ -977,6 +1049,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     },
     reset,
     clearClipboard,
+    stopScripts: () => scripts.killAll(),
   };
 }
 

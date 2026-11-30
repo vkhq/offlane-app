@@ -121,11 +121,14 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
     }
     if (!only('apps')) return { requestId, items: [], outputs };
     const found = deps.apps.search({ requestId, query: text });
-    // Snippets too, by name and keyword, ranked as the rest; not under "a ".
-    const snippets = scope === null ? deps.snippets.search(text) : [];
+    // Snippets and scripts too, ranked as the rest; not under "a ".
+    const more =
+      scope === null
+        ? [...deps.snippets.search(text), ...deps.scripts.search(text)]
+        : [];
     return {
       ...found,
-      items: [...found.items, ...snippets].sort(byScore),
+      items: [...found.items, ...more].sort(byScore),
       outputs,
     };
   });
@@ -198,6 +201,9 @@ export interface LauncherSettingsDeps {
   /** `bundleId` is untrusted, and `name` below. */
   removeExcludedApp: (bundleId: unknown) => LauncherSettingsState;
   requestPermission: (name: unknown) => Promise<void>;
+  openScriptsFolder: () => Promise<LauncherSettingsState>;
+  chooseScriptsFolder: () => Promise<LauncherSettingsState>;
+  turnOffScripts: () => Promise<LauncherSettingsState>;
 }
 
 /** Settings › Launcher's messages to main; only the main window's page may
@@ -221,4 +227,11 @@ export function registerLauncherSettingsIpc(deps: LauncherSettingsDeps): void {
   handle(LAUNCHER_SETTINGS_IPC.requestPermission, (name: unknown) =>
     deps.requestPermission(name),
   );
+  handle(LAUNCHER_SETTINGS_IPC.openScriptsFolder, () =>
+    deps.openScriptsFolder(),
+  );
+  handle(LAUNCHER_SETTINGS_IPC.chooseScriptsFolder, () =>
+    deps.chooseScriptsFolder(),
+  );
+  handle(LAUNCHER_SETTINGS_IPC.turnOffScripts, () => deps.turnOffScripts());
 }

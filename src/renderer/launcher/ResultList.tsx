@@ -27,6 +27,7 @@ import {
   Music,
   Search,
   SlidersHorizontal,
+  SquareTerminal,
   TextQuote,
   Type,
 } from '../components/icons';
@@ -95,6 +96,12 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
   if (item.source === 'snippet') {
     return { Icon: TextQuote, tile: 'bg-violet-500' };
   }
+  if (item.source === 'script') {
+    const Icon = isQuicklinkIcon(item.symbol)
+      ? quicklinkIcons[item.symbol]
+      : SquareTerminal;
+    return { Icon, tile: 'bg-emerald-600' };
+  }
   if (item.id === COPIED_LINK_ID) {
     return { Icon: CircleArrowDown, tile: tileColor.video };
   }
@@ -148,6 +155,7 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   'new-timer': 'Timer',
   clip: 'Text',
   snippet: 'Snippet',
+  script: 'Script',
 };
 
 /** A copy's icon, by its kind; a picture and a colour show themselves. */
