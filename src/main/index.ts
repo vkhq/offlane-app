@@ -34,6 +34,10 @@ import { setDemo } from './engine/demo';
 import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
 import { registerToolSettingsIpc } from './toolSettingsIpc';
+import { fromOrigin } from './launcher/ipc';
+import { PdfDocs } from './pdf/docs';
+import { registerPdfIpc } from './pdf/ipc';
+import { pdfReader } from './pdf/reader';
 import { isInside } from './tools/outputFolder';
 import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/hotkey';
@@ -652,6 +656,16 @@ registerIpc({
 registerToolSettingsIpc({
   appOrigin: pageOrigin,
   all: () => toolSettings.all(),
+});
+
+// PDFs open on the main window's pages, named there by id (see pdf/docs.ts).
+// The reader that opens them starts on first use.
+registerPdfIpc({
+  handleFrom: fromOrigin(pageOrigin).handleFrom,
+  docs: new PdfDocs({
+    reader: pdfReader,
+    resolve: (token) => sessions.filePath(token),
+  }),
 });
 
 // Started again: its window comes forward, or opens, if only the launcher

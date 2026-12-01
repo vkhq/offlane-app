@@ -3,6 +3,7 @@ import {
   ipcMain,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
+  type WebContents,
 } from 'electron';
 
 import type { IpcResult } from '../../shared/ipc';
@@ -70,10 +71,11 @@ export function fromOrigin(origin: string) {
   const allowed = (event: IpcMainEvent | IpcMainInvokeEvent) =>
     (event.senderFrame?.url ?? '').startsWith(origin);
 
-  /** A request the page awaits: answered with an IpcResult. */
-  function handle<A extends unknown[], R>(
+  /** As `handle`, given first the page that asked, for answers that
+   *  belong to one window. */
+  function handleFrom<A extends unknown[], R>(
     channel: string,
-    fn: (...args: A) => R | Promise<R>,
+    fn: (sender: WebContents, ...args: A) => R | Promise<R>,
   ) {
     ipcMain.handle(
       channel,
@@ -85,7 +87,7 @@ export function fromOrigin(origin: string) {
           return { ok: false, error: { message: 'Forbidden' } };
         }
         try {
-          return { ok: true, value: await fn(...(args as A)) };
+          return { ok: true, value: await fn(event.sender, ...(args as A)) };
         } catch (error) {
           return {
             ok: false,
@@ -96,6 +98,14 @@ export function fromOrigin(origin: string) {
         }
       },
     );
+  }
+
+  /** A request the page awaits: answered with an IpcResult. */
+  function handle<A extends unknown[], R>(
+    channel: string,
+    fn: (...args: A) => R | Promise<R>,
+  ) {
+    handleFrom(channel, (_sender, ...args: A) => fn(...args));
   }
 
   /** A one-way message: no answer, and anything not from the page ignored. */
@@ -110,7 +120,7 @@ export function fromOrigin(origin: string) {
     });
   }
 
-  return { handle, on };
+  return { handle, handleFrom, on };
 }
 
 /** The launcher page's messages to main; only the launcher page may send

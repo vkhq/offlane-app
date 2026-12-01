@@ -1,7 +1,10 @@
-// Closes a PDF the reader has open.
+// Closes a PDF the reader has open, and forgets how to open it again.
 //
-// Listed in dispatch.ts; this file is where the work goes. Until it is
-// done, it says so, and nothing is read or written.
-import { type AskWork, notBuilt } from './context';
+// No Electron import.
+import type { AskWork } from './context';
+import { forget } from './open';
 
-export const answerClose: AskWork<'close'> = async () => notBuilt();
+export const answerClose: AskWork<'close'> = async (ask) => {
+  forget(ask.doc);
+  return null;
+};

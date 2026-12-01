@@ -46,6 +46,8 @@ interface Window {
   /** Files a tool page is given that main reads for it: a paste's, a
    *  dropped folder's. */
   pageInput: import('../shared/pageInput').PageInputApi;
+  /** PDFs a page works on, by token and then by id; never a path. */
+  pdf: import('../shared/pdf/types').PdfApi;
   /** The launcher panel's bridge (src/preload/launcher.ts); only the
    *  launcher page has it. */
   launcher: import('../preload/launcher').LauncherApi;

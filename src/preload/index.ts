@@ -22,6 +22,7 @@ import {
   type OpenRequest,
 } from '../shared/launcher/types';
 import { PAGE_INPUT_IPC, type PageInputApi } from '../shared/pageInput';
+import { PDF_IPC, type PdfApi } from '../shared/pdf/types';
 import type { StorageApi } from '../shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
 import { toolSettings } from './toolSettings';
@@ -225,6 +226,17 @@ const pageInput: PageInputApi = {
   },
 };
 
+// PDFs a page works on, named by a saved file's token and then by the id
+// main gives back; the page never gets the file's path or its bytes.
+const pdf: PdfApi = {
+  open: (token) => call(PDF_IPC.open, token),
+  close: (id) => {
+    // Nothing waits for a close; main lets go of it either way when the
+    // page goes.
+    call(PDF_IPC.close, id).catch(() => {});
+  },
+};
+
 const results: ResultsApi = {
   copy: (result) => call(RESULTS_IPC.copy, result),
   drag: (result) => call(RESULTS_IPC.drag, result),
@@ -232,6 +244,7 @@ const results: ResultsApi = {
 };
 
 contextBridge.exposeInMainWorld('results', results);
+contextBridge.exposeInMainWorld('pdf', pdf);
 contextBridge.exposeInMainWorld('downloader', downloader);
 contextBridge.exposeInMainWorld('pageInput', pageInput);
 contextBridge.exposeInMainWorld('sessions', sessions);

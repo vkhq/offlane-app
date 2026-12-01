@@ -107,7 +107,7 @@ describe('the worker’s handlers', () => {
     }
   });
 
-  test('every kind of ask is listed, and says it isn’t built yet', async () => {
+  test('every kind of ask is listed, and those not built say so', async () => {
     assert.deepEqual(
       asks.map((ask) => ask.do),
       ASK_KINDS,
@@ -119,14 +119,28 @@ describe('the worker’s handlers', () => {
     );
     asks.forEach((ask, at) => take({ type: 'ask', id: `ask-${at}`, ask }));
     await tick();
+    // Those built answer with values of their own.
+    const built: Partial<Record<ReaderAsk['do'], unknown>> = {
+      open: { state: 'failed', name: 'a.pdf', reason: 'gone' },
+      close: null,
+    };
     assert.deepEqual(
       got,
-      asks.map((_, at) => ({
-        type: 'failed',
-        id: `ask-${at}`,
-        message: NOT_BUILT,
-        memory: 42,
-      })),
+      asks.map((ask, at) =>
+        ask.do in built
+          ? {
+              type: 'answer',
+              id: `ask-${at}`,
+              value: built[ask.do],
+              memory: 42,
+            }
+          : {
+              type: 'failed',
+              id: `ask-${at}`,
+              message: NOT_BUILT,
+              memory: 42,
+            },
+      ),
     );
   });
 
@@ -168,11 +182,11 @@ describe('the worker’s handlers', () => {
       (message) => got.push(message as never),
       () => 1,
     );
-    take({ type: 'ask', id: 'ask-1', ask: asks[0] });
+    take({ type: 'ask', id: 'ask-1', ask: asks[3] });
     take({ type: 'ask', id: 'ask-2', ask: asks[7] });
     take({ type: 'cancel', id: 'ask-2' });
     // The same id again is not answered twice.
-    take({ type: 'ask', id: 'ask-1', ask: asks[0] });
+    take({ type: 'ask', id: 'ask-1', ask: asks[3] });
     take({ type: 'ask', id: 'ask-3', ask: { do: 'eval', doc } });
     await tick();
     assert.deepEqual(
@@ -236,7 +250,12 @@ describe('real worker processes', () => {
 
   test('the reader answers from a process of its own, kept until it is stopped', async () => {
     const reader = new PdfReader({ fork: () => realWorker('reader') });
-    await assert.rejects(reader.ask(asks[0]), new RegExp(NOT_BUILT));
+    // A file that isn't there is answered plainly, not as a failure.
+    assert.deepEqual(await reader.ask(asks[0]), {
+      state: 'failed',
+      name: 'a.pdf',
+      reason: 'gone',
+    });
     await assert.rejects(reader.ask(asks[7]), new RegExp(NOT_BUILT));
     assert.ok(reader.running);
     reader.stop();
