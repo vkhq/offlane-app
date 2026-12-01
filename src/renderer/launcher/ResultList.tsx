@@ -14,11 +14,13 @@ import {
 } from '../../shared/launcher/held';
 import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
 import { isQuicklinkIcon } from '../../shared/launcher/quicklinkIcons';
+import { ariaSelected, type Ticks } from '../../shared/launcher/multiSelect';
 import type { LauncherItem } from '../../shared/launcher/types';
 import { COPIED_LINK_ID } from '../../shared/launcher/urls';
 import {
   type AppIcon,
   Calculator,
+  Check,
   CircleArrowDown,
   Clock,
   File,
@@ -253,6 +255,10 @@ type ResultListProps = {
   numbered?: boolean;
   /** They show those keys, in place of what kind each row is (⌘ held). */
   numbers?: boolean;
+  /** File rows chosen together, each shown with a tick. */
+  ticks?: Ticks;
+  /** ⌘-click on a row: chooses it, or no longer. */
+  onToggle?: (item: LauncherItem) => void;
 };
 
 /**
@@ -268,6 +274,8 @@ export function ResultList({
   onRun,
   numbered = false,
   numbers = false,
+  ticks,
+  onToggle,
 }: ResultListProps) {
   // Where the pointer last was. A row moving under a still pointer (as the
   // list changes while typing) must not take the selection: only a pointer
@@ -286,6 +294,7 @@ export function ResultList({
       id={RESULTS_ID}
       role="listbox"
       aria-label="Results"
+      aria-multiselectable={(ticks?.ids.length ?? 0) > 0 || undefined}
       className="px-2 pb-1"
     >
       {sections.map(({ heading, items }, place) => {
@@ -309,12 +318,15 @@ export function ResultList({
               // The answer to what is typed: large, what it answers small.
               const answer = item.id === CALC_ANSWER_ID;
               const shortcut = numbered ? rowShortcut(index) : null;
+              const ticked = ticks?.ids.includes(item.id) ?? false;
               return (
                 <div
                   key={item.id}
                   id={resultId(index)}
                   role="option"
-                  aria-selected={active}
+                  aria-selected={
+                    ticks ? ariaSelected(item, active, ticks) : active
+                  }
                   aria-keyshortcuts={
                     shortcut ? `Meta+${shortcut.slice(1)}` : undefined
                   }
@@ -332,6 +344,8 @@ export function ResultList({
                     if (!active) onSelect(index);
                   }}
                   onClick={(event) => {
+                    // ⌘-click chooses a file, to hold several together.
+                    if (event.metaKey && onToggle) return onToggle(item);
                     // A double click isn't a second, deliberate one.
                     if (!(item.confirm && event.detail > 1)) onRun(item);
                   }}
@@ -359,10 +373,15 @@ export function ResultList({
                       className="size-5.5 shrink-0 overflow-hidden rounded-md border border-launcher-line"
                     />
                   ) : (
+                    // A file chosen with others shows a tick in its tile.
                     <span
-                      className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${tile}`}
+                      className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${ticked ? 'bg-brand' : tile}`}
                     >
-                      {Icon && <Icon size={14} className="text-white" />}
+                      {ticked ? (
+                        <Check size={14} className="text-white" />
+                      ) : (
+                        Icon && <Icon size={14} className="text-white" />
+                      )}
                     </span>
                   )}
                   <span

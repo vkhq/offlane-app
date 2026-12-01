@@ -41,6 +41,14 @@ import { isAlias } from '../../shared/launcher/rank';
 import type { QuickJob } from '../../shared/launcher/quickJobs';
 import { CommandHold, rowOfKey } from '../../shared/launcher/commandHold';
 import { hideDelay, LaterHide } from '../../shared/launcher/laterHide';
+import {
+  extendTicks,
+  NO_TICKS,
+  type Ticks,
+  tickable,
+  tickedInOrder,
+  toggleTick,
+} from '../../shared/launcher/multiSelect';
 import { parseScope } from '../../shared/launcher/query';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import type { FormValues } from '../../shared/launcher/views';
@@ -133,6 +141,10 @@ export function LauncherApp() {
   const detached = useRef(false);
   /** What was typed when ⇥ held a file: ⇧⇥ brings it back. */
   const searchBefore = useRef('');
+  /** File rows chosen together (⇧↓, ⌘-click), for ⇥ to hold. */
+  const [ticks, setTicks] = useState<Ticks>(NO_TICKS);
+  /** Searching for files to add to what is held (+, ⌘O). */
+  const [adding, setAdding] = useState(false);
   /** The ⌘K panel, while open: for which item, and its actions. */
   const [actionPanel, setActionPanel] = useState<{
     item: LauncherItem;
@@ -184,7 +196,11 @@ export function LauncherApp() {
     clips,
     // Nothing is searched for while something is held: only what can be
     // done with it is listed.
-  } = useMainResults(attached ? '' : query, learnt, clipboardOn);
+  } = useMainResults(
+    !attached ? query : adding && query.trim() ? `f ${query}` : '',
+    learnt,
+    clipboardOn,
+  );
   // "o gif" searches only outputs for "gif"; and so on.
   const { scope, text } = parseScope(query, { clipboard: clipboardOn });
   // Not of only one kind of thing, nor with files attached.
@@ -233,6 +249,12 @@ export function LauncherApp() {
     const link = item && offersLink(query, item) ? [item] : [];
     const list = searching ? results : suggestions;
     const found = { heading: 'Files', items: files.items };
+    // Files to add to what is held: those found, or the recent outputs.
+    if (attached && adding) {
+      return query.trim()
+        ? [{ heading: 'Files', items: files.items }]
+        : [{ heading: 'Recent Outputs', items: outputs }];
+    }
     if (attached) return heldSections(attached, query);
     const made = { heading: 'Recent Outputs', items: outputs };
     if (scope === 'outputs') return [made];
@@ -313,6 +335,7 @@ export function LauncherApp() {
     copiedHost,
     finder,
     attached,
+    adding,
     query,
     scope,
     outputs,
@@ -454,6 +477,7 @@ export function LauncherApp() {
       searchBefore.current = '';
       setHeld(null);
       setSelectedId(null);
+      setAdding(false);
     }
     window.launcher.release(last).catch((error) => {
       console.error('[launcher] letting go failed:', error);
@@ -465,14 +489,33 @@ export function LauncherApp() {
    *  refuse (a folder), and then the search is as it was. */
   const holdRows = (chosen: LauncherItem[]) => {
     const before = query;
-    searchBefore.current = before;
+    // Added to what is held, the search it was held from stays.
+    const add = adding && attached !== null;
+    if (!add) searchBefore.current = before;
     setQuery('');
     setSelectedId(null);
-    window.launcher.holdItems(chosen.map(({ id }) => id)).catch((error) => {
-      searchBefore.current = '';
-      setQuery(before);
-      setToast(error instanceof Error ? error.message : String(error));
-    });
+    setTicks(NO_TICKS);
+    setAdding(false);
+    window.launcher
+      .holdItems(
+        chosen.map(({ id }) => id),
+        add,
+      )
+      .catch((error) => {
+        if (!add) searchBefore.current = '';
+        setQuery(before);
+        setAdding(add);
+        setToast(error instanceof Error ? error.message : String(error));
+      });
+  };
+
+  /** Starts or stops searching for files to add to what is held. */
+  const toggleAdding = () => {
+    setAdding((now) => !now);
+    setQuery('');
+    setSelectedId(null);
+    setTicks(NO_TICKS);
+    inputRef.current?.focus();
   };
 
   /** ⇧⇥: lets go, and the search it was held from comes back. */
@@ -682,6 +725,8 @@ export function LauncherApp() {
           setHeld(null);
           detached.current = false;
           searchBefore.current = '';
+          setTicks(NO_TICKS);
+          setAdding(false);
           setToast(null);
           setRefused(null);
           setJobs([]);
@@ -775,6 +820,8 @@ export function LauncherApp() {
             {attached && (
               <HeldChip
                 held={attached}
+                adding={adding}
+                onAdd={toggleAdding}
                 onPreview={previewAttached}
                 onRelease={() => {
                   letGo();
@@ -793,14 +840,17 @@ export function LauncherApp() {
                 rows.length > 0 ? resultId(selected) : undefined
               }
               placeholder={
-                attached
-                  ? 'What do you want to do?'
-                  : 'Search for apps and commands…'
+                adding
+                  ? 'Search for files to add…'
+                  : attached
+                    ? 'What do you want to do?'
+                    : 'Search for apps and commands…'
               }
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
                 setSelectedId(null);
+                setTicks(NO_TICKS);
               }}
               onKeyDown={(event) => {
                 // Keys that build a character in an input method (Japanese,
@@ -823,18 +873,40 @@ export function LauncherApp() {
                   event.preventDefault();
                   const count = rows.length;
                   if (count > 0) select((selected + step + count) % count);
+                } else if (
+                  (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+                  event.shiftKey &&
+                  !event.metaKey &&
+                  !event.altKey &&
+                  !event.ctrlKey &&
+                  rows.some(tickable)
+                ) {
+                  // ⇧↓, ⇧↑: choose several files, to hold together.
+                  event.preventDefault();
+                  const moved = extendTicks(
+                    ticks,
+                    rows,
+                    selected,
+                    event.key === 'ArrowDown' ? 1 : -1,
+                  );
+                  setTicks(moved.ticks);
+                  select(moved.active);
                 } else if (event.key === 'Tab') {
                   // ⇥ fills in what a quicklink takes, holds a file, or goes
                   // to the job cards; ⇧⇥ lets go. The keys stay here.
                   event.preventDefault();
                   if (event.repeat) return;
+                  const chosen = tickedInOrder(ticks, rows);
                   const action = tabStep({
                     shift: event.shiftKey,
                     item,
-                    held: attached !== null,
+                    held: attached !== null && !adding,
                     jobs: jobs.length > 0,
+                    ticked: chosen.length,
                   });
                   if (action === 'fill' && item) run(item, 'fill');
+                  else if (action === 'hold' && chosen.length > 0)
+                    holdRows(chosen);
                   else if (action === 'hold' && item) holdRows([item]);
                   else if (action === 'jobs') focusJobs();
                   else if (action === 'let-go') letGoBack();
@@ -855,6 +927,10 @@ export function LauncherApp() {
                   // ⌘⇧P pins a copy, ⌃X deletes one.
                   event.preventDefault();
                   if (!event.repeat) run(item, keyed);
+                } else if (commandOnly && event.key === 'o' && attached) {
+                  // ⌘O: search for files to add to what is held.
+                  event.preventDefault();
+                  toggleAdding();
                 } else if (commandOnly && event.key === 'k') {
                   event.preventDefault();
                   toggleActionPanel();
@@ -872,6 +948,12 @@ export function LauncherApp() {
                   event.preventDefault();
                   // Held down, ↵ repeats: not a second press.
                   if (!item || event.repeat) return;
+                  // Several chosen: they are held with ⇥, not opened.
+                  const chosen = tickedInOrder(ticks, rows).length;
+                  if (chosen > 1) {
+                    setToast(`Press ⇥ to hold the ${chosen} files`);
+                    return;
+                  }
                   if (!event.metaKey) run(item);
                   else {
                     // ⌘↵: the item's secondary action, if it has one.
@@ -898,11 +980,14 @@ export function LauncherApp() {
                     inJobs: false,
                     text: query,
                     held: attached !== null,
+                    adding,
                   });
                   if (step === 'clear-text') {
                     setQuery('');
                     setSelectedId(null);
-                  } else if (step === 'let-go') letGo();
+                    setTicks(NO_TICKS);
+                  } else if (step === 'stop-adding') toggleAdding();
+                  else if (step === 'let-go') letGo();
                   else if (step === 'hide') void window.launcher.hide();
                 }
               }}
@@ -934,10 +1019,12 @@ export function LauncherApp() {
               numbered
               numbers={numbers && !actionPanel}
               aliases={learnt.aliases}
+              ticks={ticks}
               onSelect={select}
+              onToggle={(item) => setTicks((now) => toggleTick(now, item))}
               onRun={(item) => run(item)}
             />
-            {files.note && !attached && (
+            {files.note && (!attached || adding) && (
               <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
                 {files.note}
               </p>
@@ -949,9 +1036,9 @@ export function LauncherApp() {
             )}
             {searching &&
               rows.length === 0 &&
-              (attached || (files.done && !files.note)) && (
+              ((attached && !adding) || (files.done && !files.note)) && (
                 <p className="pt-3 pb-6 text-center text-[13px] font-medium text-launcher-soft">
-                  {attached
+                  {attached && !adding
                     ? nothingMatches(query, attached)
                     : scope === 'files' && text.trim().length < 2
                       ? 'Type part of a file’s name'
@@ -963,7 +1050,12 @@ export function LauncherApp() {
           <p aria-live="polite" className="sr-only">
             {attached ? heldAnnouncement(attached) : ''}
           </p>
-          <Footer item={rows[selected]} toast={toast} frontApp={frontApp} />
+          <Footer
+            item={rows[selected]}
+            toast={toast}
+            frontApp={frontApp}
+            ticked={tickedInOrder(ticks, rows).length}
+          />
         </>
       )}
       {actionPanel && (

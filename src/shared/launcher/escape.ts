@@ -76,6 +76,7 @@ export function tabStep({
   item,
   held,
   jobs,
+  ticked = 0,
 }: {
   shift: boolean;
   /** The selected row. */
@@ -83,8 +84,11 @@ export function tabStep({
   held: boolean;
   /** There are job cards to go to. */
   jobs: boolean;
+  /** How many file rows are chosen (⇧↓, ⌘-click): ⇥ holds them all. */
+  ticked?: number;
 }): 'fill' | 'hold' | 'jobs' | 'let-go' | 'stay' {
   if (shift) return held ? 'let-go' : 'stay';
+  if (ticked) return 'hold';
   if (item?.actions.includes('fill')) return 'fill';
   if (holdsFile(item)) return 'hold';
   return jobs ? 'jobs' : 'stay';
