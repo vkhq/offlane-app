@@ -70,6 +70,18 @@ const searchOf = (
 ): Promise<SearchPart> =>
   answerSearch({ do: 'search', doc, query, from, skip }, { signal });
 
+/** A whole search: every part, as a busy machine may need several. */
+const allOf = async (doc: PdfId, query: string, from = 0) => {
+  const hits: SearchPart['hits'] = [];
+  let next: number | null = 0;
+  while (next !== null && hits.length < 1_000) {
+    const part: SearchPart = await searchOf(doc, query, from, next);
+    hits.push(...part.hits);
+    next = part.next;
+  }
+  return { hits, next };
+};
+
 const texts = (page: PageText) => page.words.map((word) => word.text);
 
 // Documents made here, for what the shared test documents don't have.
@@ -246,7 +258,7 @@ describe('searching a PDF', () => {
 
   test('pages near the one shown first; done when all are searched', async () => {
     const doc = await opened(await made.huge(500));
-    const part = await searchOf(doc, 'page 7', 100);
+    const part = await allOf(doc, 'page 7', 100);
     assert.equal(part.next, null);
     // Page 7 and pages 70 to 79, nearest to page 101 first.
     assert.deepEqual(
@@ -270,7 +282,7 @@ describe('searching a PDF', () => {
       );
     }
     const doc = await opened(pdf.saveToBuffer({}).asUint8Array().slice());
-    const part = await searchOf(doc, 'x', 150);
+    const part = await allOf(doc, 'x', 150);
     assert.equal(part.hits.length, 1_000);
     const pages = new Set(part.hits.map((hit) => hit.page));
     assert.deepEqual(
