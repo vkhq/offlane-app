@@ -142,6 +142,9 @@ export interface LauncherDeps {
   ffmpegTools?: () => { ffmpeg: string; ffprobe: string } | null;
   /** History has changed. */
   sessionsChanged: () => void;
+  /** The toolkit a tool needs that isn't installed, by name ("Media"), or
+   *  null: its rows say so, and open the tool, where it is installed. */
+  missingToolkit?: (toolId: string) => string | null;
   /** Where the launcher keeps what it remembers: userData/launcher.json.
    *  Its caches go beside it, in userData/launcher/. */
   storeFile: string;
@@ -245,6 +248,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     usedFor: (kind) => usedFor(kind, { store }),
     lastFor: (kind) => store.lastKind(kind),
     detailOf: (toolId) => launchDetail(toolId, { launches, optionsOf }),
+    missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
     push: (state) => {
       if (!panel || panel.window.isDestroyed()) return;
       panel.window.webContents.send(LAUNCHER_IPC.held, state);

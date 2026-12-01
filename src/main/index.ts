@@ -25,6 +25,7 @@ import { setAppMenu } from './appMenu';
 import { contentSecurityPolicy } from '../shared/csp';
 
 import { IPC } from '../shared/ipc';
+import { toolkitNames } from '../shared/toolkits';
 import type { JobStatus, SessionStatus } from '../shared/types';
 import { DownloadManager } from './downloads/manager';
 import { resolveBinaries, resolveFfmpeg } from './engine/binaries';
@@ -152,11 +153,14 @@ const manager = new DownloadManager({
   workDir: path.join(userData, 'downloads'),
 });
 
+// The toolkits each tool needs, from its manifest.
+const requirements = loadRequirements();
+
 // Every other tool's jobs, run by the handlers in src/tools.
 const tools = new ToolQueue({
   handlers: loadHandlers(),
   getFfmpeg: () => resolveFfmpeg(toolkitStore),
-  requirements: loadRequirements(),
+  requirements,
   assertToolkits: (ids) => toolkits.assertInstalled(ids),
   getOutputDir: () => settings.get().downloadDir,
   // Finished runs, still listed after a restart, as downloads are.
@@ -625,6 +629,12 @@ app.whenReady().then(() => {
     ffmpegTools,
     sessionsChanged: () =>
       mainWindow?.webContents.send(IPC.sessionsChanged, null),
+    missingToolkit: (toolId) => {
+      const missing = (requirements.get(toolId) ?? []).find(
+        (id) => !toolkits.isInstalled(id),
+      );
+      return missing ? toolkitNames[missing] : null;
+    },
     storeFile: path.join(userData, 'launcher.json'),
     appOrigin: pageOrigin,
   });

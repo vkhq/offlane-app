@@ -45,6 +45,8 @@ export interface HeldDeps {
   lastFor?: (kind: FileKind) => string | undefined;
   /** What a tool's row says it will do: "quality 80". */
   detailOf?: (toolId: string) => string | undefined;
+  /** The toolkit a tool needs that isn't installed, by name, or null. */
+  missingToolkit?: (toolId: string) => string | null;
   /** The tool a held link goes to, if it is on: Download Video. */
   linkTool?: () => { id: string; name: string } | null;
   /** Tells the page what is held now, or that nothing is. */
@@ -436,6 +438,7 @@ export class Held {
       used: this.deps.usedFor?.(kind),
       last: this.deps.lastFor?.(kind),
       detailOf: (toolId) => this.deps.detailOf?.(toolId),
+      missingToolkit: (toolId) => this.deps.missingToolkit?.(toolId) ?? null,
       facts: this.factsKnown(),
     });
     const fileActions: HeldFileAction[] = [

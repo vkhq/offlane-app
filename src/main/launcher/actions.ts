@@ -48,6 +48,7 @@ import {
   type OpenRequest,
   type RunResult,
 } from '../../shared/launcher/types';
+import { heldStep } from '../../shared/launcher/heldRows';
 import {
   launchValues,
   type Launch,
@@ -697,6 +698,14 @@ async function runHeld(
   }
   const paths = [...deps.held.paths()];
   const kinds = deps.held.kinds();
+  const step = heldStep(
+    row,
+    run.action === 'adjust' || run.action === 'quick-run' ? run.action : 'do',
+  );
+  // A row shown dimmed only says why.
+  if (step.step === 'say') {
+    return { kind: 'done', hide: false, toast: step.note };
+  }
   if (row.file) {
     const result = await heldFile(row.file, paths, deps);
     // Only looked at: still to be used for something.
@@ -716,7 +725,7 @@ async function runHeld(
         )
       : paths;
   const result =
-    run.action === 'quick-run'
+    step.step === 'run'
       ? await quickRun(run.inTool, paths, deps, kinds)
       : await openFilesInTool(tool, ordered, deps, kinds, {
           values: valuesOf(row, deps),
