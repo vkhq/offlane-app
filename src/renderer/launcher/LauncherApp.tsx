@@ -507,7 +507,7 @@ export function LauncherApp() {
           // From its row: said in the footer.
           if (result.toast) setToast(result.toast);
           // Where the second ↵ goes, with ⌘K closed.
-          if (chosen === 'run' || chosen === 'run-script')
+          if (chosen === 'run' || chosen === 'run-script' || chosen === 'do')
             inputRef.current?.focus();
         } else settle(result);
       })

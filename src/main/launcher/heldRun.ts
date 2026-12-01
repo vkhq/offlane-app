@@ -10,13 +10,19 @@ import path from 'node:path';
 import type { FileKind } from '../../shared/fileKinds';
 import type { ToolInfo } from '../../shared/launcher/fileTools';
 import {
+  type Confirm,
+  heavyQuestion,
+  isHeavy,
+} from '../../shared/launcher/confirm';
+import {
+  countOf,
   type HeldFacts,
   type HeldFileAction,
   heldFilesOf,
   type HeldRow,
   selectionLabel,
 } from '../../shared/launcher/held';
-import { heldStep } from '../../shared/launcher/heldRows';
+import { heldStep, kindTitle } from '../../shared/launcher/heldRows';
 import type { Launch, Values } from '../../shared/launcher/launch';
 import type { ActionId, RunResult } from '../../shared/launcher/types';
 import type { QuickRuns } from './features/quickrun';
@@ -46,6 +52,10 @@ export interface HeldRunDeps {
   linkAction: (row: HeldRow, link: string) => Promise<RunResult>;
   /** Shows where macOS's permission to read files is given. */
   privacy: () => Promise<RunResult>;
+  /** The second ↵ a heavy run needs: for the same row of the same hold. */
+  confirm: Pick<Confirm, 'ask'>;
+  /** The files' sizes, all together, read here: never the page's word. */
+  sizeOf: (paths: readonly string[]) => Promise<number>;
 }
 
 /**
@@ -116,6 +126,22 @@ async function doHeld(
   const tool = deps.toolsFor(kinds).find(({ id }) => id === row.toolId);
   if (!tool) throw new Error('That tool doesn’t take these files');
   if (step.step === 'run') {
+    // A heavy one asks first, and runs on a second ↵ of the same row.
+    const bytes = await deps.sizeOf(paths);
+    if (isHeavy(paths.length, bytes) && !deps.confirm.ask(row.id)) {
+      const files = countOf(paths.length, commonOf(kinds));
+      const launch = deps.launches.get(tool.id);
+      const choice = launch?.choices?.find(({ id }) => id === row.choice);
+      const what = choice
+        ? kindTitle(choice.title, files, { choice: true })
+        : kindTitle(launch?.action ?? tool.name, files);
+      return {
+        kind: 'done',
+        hide: false,
+        confirm: true,
+        toast: heavyQuestion(what, bytes),
+      };
+    }
     // Started, or why not thrown, with the files still held to try again.
     const job = deps.quickRuns.start({
       toolId: tool.id,

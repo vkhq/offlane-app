@@ -717,7 +717,22 @@ const runHeld = (
     fileAction: (action, paths) => heldFile(action, paths, deps),
     linkAction: (row, link) => runHeldLink(row, link, deps),
     privacy: () => openPrivacySettings(deps),
+    confirm: runConfirm,
+    sizeOf: async (paths) =>
+      (
+        await Promise.all(
+          paths.map((file) =>
+            stat(file).then(
+              (info) => info.size,
+              () => 0,
+            ),
+          ),
+        )
+      ).reduce((sum, size) => sum + size, 0),
   });
+
+/** The second ↵ a heavy run needs. */
+const runConfirm = new Confirm();
 
 /** What a File row does to the held files. */
 async function heldFile(
