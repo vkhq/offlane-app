@@ -186,6 +186,7 @@ const heldFileIcons: Record<HeldFileAction, AppIcon> = {
   open: File,
   reveal: FolderOpen,
   'quick-look': Maximize2,
+  'copy-file': Files,
   'copy-path': Link2,
   privacy: SlidersHorizontal,
   'open-link': Globe,

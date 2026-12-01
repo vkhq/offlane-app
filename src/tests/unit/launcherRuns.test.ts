@@ -218,6 +218,7 @@ describe('just finished', () => {
           'open',
           'reveal',
           'quick-look',
+          'copy-file',
           'hold',
           'repeat',
           'change-settings',
@@ -266,6 +267,7 @@ describe('just finished', () => {
     assert.deepEqual(row.actions, [
       'reveal',
       'quick-look',
+      'copy-file',
       'hold',
       'repeat',
       'change-settings',

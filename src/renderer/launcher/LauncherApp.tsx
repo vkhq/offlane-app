@@ -119,6 +119,12 @@ import { useViewStack } from './views/useViewStack';
 /** How many files are listed among other results. */
 const INLINE_FILES = 5;
 
+/** Whether some of the field's text is selected: ⌘C is then the field's. */
+const textSelected = ({
+  currentTarget: field,
+}: React.KeyboardEvent<HTMLInputElement>) =>
+  field.selectionStart !== field.selectionEnd;
+
 /** Runs `fn` after the next two animation frames: by then what React last
  *  rendered has been drawn. */
 const afterPaint = (fn: () => void) =>
@@ -1312,7 +1318,15 @@ export function LauncherApp() {
                 pressed.current = true;
                 const step = keyStep(event);
                 const item = rows[selected];
-                const keyed = keyedAction(event, item);
+                /** The row that copies the files held. */
+                const copyRow = attached?.rows.find(
+                  (row) => row.file === 'copy-file',
+                );
+                // ⌘C with text selected is the field's own.
+                const keyed =
+                  event.key === 'c' && event.metaKey && textSelected(event)
+                    ? null
+                    : keyedAction(event, item);
                 const commandOnly =
                   event.metaKey && !event.ctrlKey && !event.altKey;
                 if (
@@ -1392,6 +1406,21 @@ export function LauncherApp() {
                     if (toolFirst) pickForTool([item], 'show');
                     else holdRows([item]);
                   }
+                } else if (
+                  commandOnly &&
+                  !event.shiftKey &&
+                  event.key === 'c' &&
+                  !textSelected(event) &&
+                  (keyed === 'copy-file' || copyRow)
+                ) {
+                  // ⌘C copies the file, or the files held, to paste elsewhere.
+                  event.preventDefault();
+                  if (event.repeat) return;
+                  const chosen = tickedInOrder(ticks, rows).length;
+                  if (chosen > 1) {
+                    setToast(`Press ⇥ to hold the ${chosen} files first`);
+                  } else if (keyed === 'copy-file') run(item, keyed);
+                  else if (copyRow) run(heldItem(copyRow), 'do');
                 } else if (keyed) {
                   // ⌘⇧P pins a copy, ⌃X deletes one.
                   event.preventDefault();

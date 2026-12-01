@@ -766,6 +766,7 @@ export class Held {
       ...(count === 1 ? (['open'] as const) : []),
       'reveal',
       'quick-look',
+      'copy-file',
       'copy-path',
     ];
     for (const action of fileActions) {

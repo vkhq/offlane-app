@@ -20,6 +20,8 @@ import {
   secondaryOf,
 } from '../../shared/launcher/commands';
 import { runIdOf } from '../../shared/launcher/finished';
+import { copyFiles } from '../clipboardFiles';
+import { electronFiles } from '../electronClipboard';
 import type { ExternalToolId } from '../../shared/externalTools';
 import type { FileKind } from '../../shared/fileKinds';
 import { calcItemId } from '../../shared/launcher/calc/types';
@@ -603,6 +605,8 @@ async function runFinished(
       if (!file) throw new Error('That isn’t offered any more');
       deps.panel.preview(file);
       return { kind: 'done', hide: false };
+    case 'copy-file':
+      return copyAndHide(row.outputs, deps);
     case 'hold':
       await holdItems({ ids: [run.itemId] }, deps);
       return { kind: 'done', hide: false };
@@ -664,11 +668,14 @@ function finishedActions(itemId: string, deps: ActionDeps): ActionDescriptor[] {
   const actions = item.actions.map(
     (id, place): ActionDescriptor => ({
       id,
-      title: actionTitle(id, 'run', itemId),
+      title:
+        id === 'copy-file' && row.outputs.length > 1
+          ? 'Copy Files'
+          : actionTitle(id, 'run', itemId),
       group:
         place === 0 || id === secondary
           ? 'main'
-          : id === 'quick-look' || id === 'reveal'
+          : id === 'quick-look' || id === 'reveal' || id === 'copy-file'
             ? 'file'
             : id === 'undo'
               ? // To the Trash, where it can be put back.
@@ -681,11 +688,13 @@ function finishedActions(itemId: string, deps: ActionDeps): ActionDescriptor[] {
             ? '⌘↵'
             : id === 'quick-look'
               ? '⌘Y'
-              : id === 'hold'
-                ? '⇥'
-                : id === 'repeat'
-                  ? '⌘R'
-                  : undefined,
+              : id === 'copy-file'
+                ? '⌘C'
+                : id === 'hold'
+                  ? '⇥'
+                  : id === 'repeat'
+                    ? '⌘R'
+                    : undefined,
     }),
   );
   const files =
@@ -830,6 +839,8 @@ async function runFile(
       // The panel stays, behind the preview.
       deps.panel.preview(found.path);
       return { kind: 'done', hide: false };
+    case 'copy-file':
+      return copyAndHide([found.path], deps);
     case 'copy-path':
     case 'copy-name':
       await clipboard.writeText(
@@ -849,6 +860,17 @@ async function runFile(
     default:
       throw new Error('Not an action for a file');
   }
+}
+
+/** Copies files, to paste in another app. */
+async function copyAndHide(
+  files: readonly string[],
+  deps: ActionDeps,
+): Promise<RunResult> {
+  // Written before the panel goes, as any copy is.
+  await copyFiles(files, electronFiles);
+  await deps.panel.hide();
+  return { kind: 'done', hide: true };
 }
 
 /** Looks a link up in Download Video at once. */
@@ -929,6 +951,8 @@ async function heldFile(
       // The panel stays, behind the preview, which shows the first.
       deps.panel.preview(first);
       return { kind: 'done', hide: false };
+    case 'copy-file':
+      return copyAndHide(paths, deps);
     case 'copy-path':
       await clipboard.writeText(paths.join('\n'));
       await deps.panel.hide();
@@ -1036,7 +1060,8 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 - **↵** does the main thing with the selected row, and **⌘↵** the second
 - **⌘K** lists everything that can be done with it
 - **⌘1** to **⌘9** run the first nine rows
-- **⌘Y** previews a file
+- **⌘Y** previews a file, and **⌘C** copies it, or the files held, to paste in Finder, Mail or another app
+- **Drag** a file, an output, a run that just finished or what is held out of the launcher into another app
 - **⇥** on a file or a recent output holds it, to see what can be done with it; **⇧⇥** lets go
 - **⇥** on a tool that takes files asks which file, and lists only those it takes; **↵** then does it, **⌘↵** opens it to adjust, and **Esc** goes back
 - **Drop** files or a link on the launcher to see what can be done with them, or **⌘V** them; **⌥** as you drop adds to what is held

@@ -46,6 +46,7 @@ const actionIcons: Record<ActionId, AppIcon> = {
   'open-background': ArrowRight,
   run: Play,
   reveal: FolderOpen,
+  'copy-file': Files,
   'copy-path': Link2,
   'copy-name': Type,
   'quick-look': Maximize2,
