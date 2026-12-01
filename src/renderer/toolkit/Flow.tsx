@@ -7,6 +7,7 @@ import {
   CircleAlert,
   LoaderCircle,
   RotateCw,
+  SlidersHorizontal,
   X,
 } from '../components/icons';
 import { useSteps } from './steps';
@@ -203,6 +204,35 @@ export function StartOver({ onClick }: { onClick: () => void }) {
     >
       <RotateCw size={12} />
       Start Over
+    </button>
+  );
+}
+
+/**
+ * Opens a page that has run to be changed and run again, keeping its files
+ * and its results (see rounds.ts). Held while a run is under way.
+ */
+export function ChangeIt({
+  held,
+  onClick,
+}: {
+  held: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={held}
+      title={
+        held
+          ? 'Change It once the run has finished'
+          : 'Change the settings or files and run it again'
+      }
+      onClick={onClick}
+      className={`${smallButton} disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft`}
+    >
+      <SlidersHorizontal size={12} />
+      Change It
     </button>
   );
 }

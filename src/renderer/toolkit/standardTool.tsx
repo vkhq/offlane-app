@@ -15,9 +15,9 @@ import { savedFileOf, useSession } from '../sessions';
 import { OpenSeededContext, useTabState } from '../tabState';
 import { CloudUpload, Link2, Mic } from '../components/icons';
 import { DropZone, type Item, nameOf } from './DropZone';
-import { ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
+import { ChangeIt, ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
 import type { Input } from './inputs';
-import { JobResults } from './JobList';
+import { GroupedResults } from './JobList';
 import { RunSection, runsLock } from './RunSection';
 import { pastTense } from './verbs';
 import { isToolJobGone, noteToolJobs, useAllJobs, useConnected } from './jobs';
@@ -26,6 +26,7 @@ import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, useRecording } from './Recorder';
 import { addItems, pageTakes } from './pageDrops';
 import { Refused } from './Refused';
+import { changeIt, type Round, resultGroups } from './rounds';
 import {
   focusRunOnOpen,
   isRunKey,
@@ -223,10 +224,15 @@ export function standardTool<O extends Options>(
       Object.values(runs).join(),
     );
 
-    // Run, what it ran on is part of its record (see runsLock).
-    const locked = runsLock(
-      kept.map((id) => allJobs.find((job) => job.id === id)),
-    );
+    // Run, what it ran on is part of its record (see runsLock), until
+    // Change It opens it to run again. Each run's results are kept in a
+    // group of their own, with the settings it was run with (see rounds.ts).
+    const [rounds, setRounds] = useTabState<Round[]>('rounds', []);
+    const [changing, setChanging] = useTabState('changing', false);
+    const ownJobs = kept.map((id) => allJobs.find((job) => job.id === id));
+    const locked = runsLock(ownJobs) && !changing;
+    const groups = resultGroups(kept, rounds);
+    const change = changeIt(ownJobs, changing);
 
     const ready =
       input.kind === 'drop'
@@ -293,6 +299,14 @@ export function standardTool<O extends Options>(
         noteToolJobs(jobs);
         record();
         setOwn((current) => [...jobs.map((job) => job.id), ...current]);
+        setRounds((current) => [
+          {
+            ids: jobs.map((job) => job.id),
+            settings: summarizeOptions(options, values).join(' · '),
+          },
+          ...current,
+        ]);
+        setChanging(false);
         setNotice('');
       } catch (error) {
         setNotice(error instanceof Error ? error.message : String(error));
@@ -358,6 +372,8 @@ export function standardTool<O extends Options>(
       recording.reset();
       setNotice('');
       setOwn([]);
+      setRounds([]);
+      setChanging(false);
       setAttachments({});
     };
 
@@ -432,7 +448,23 @@ export function standardTool<O extends Options>(
                 : `${count} ${count === 1 ? 'item' : 'items'}`
               : undefined
           }
-          aside={startOverShown && <StartOver onClick={startOver} />}
+          aside={
+            startOverShown && (
+              <>
+                {change !== 'hidden' && (
+                  <ChangeIt
+                    held={change === 'held'}
+                    onClick={() => {
+                      setOffer(null);
+                      setNotice('');
+                      setChanging(true);
+                    }}
+                  />
+                )}
+                <StartOver onClick={startOver} />
+              </>
+            )
+          }
         >
           {input.kind === 'link' && (
             <LinkField
@@ -537,10 +569,13 @@ export function standardTool<O extends Options>(
             shortcut={RUN_SHORTCUT}
             focusAction={focusRun}
             ids={own}
+            groups={groups}
             media={media}
           />
         )}
-        {!ready && <JobResults toolId={tool.id} ids={own} action={action} />}
+        {!ready && (
+          <GroupedResults toolId={tool.id} groups={groups} action={action} />
+        )}
       </ToolLayout>
     );
   };

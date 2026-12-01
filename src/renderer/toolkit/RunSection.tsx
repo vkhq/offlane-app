@@ -4,30 +4,18 @@ import {
   type Options,
   type OptionValues,
   type SettingValue,
-  type ToolJob,
   inBar,
 } from '../../shared/tools';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';
-import { JobResults } from './JobList';
+import { GroupedResults, JobResults } from './JobList';
+import type { ResultGroup } from './rounds';
 import { OptionsBar } from './OptionsBar';
 import type { OptionHints, StandardTool } from './standardTool';
 import type { Tool } from './types';
 import { countedAction, progressive } from './verbs';
 
-/**
- * Whether a workflow's runs fix what they ran on: once any is under way or
- * done, its input and options are a record, until Start Over. Runs that all
- * failed or were cancelled leave it open, to put right and try again.
- */
-export const runsLock = (jobs: (ToolJob | undefined)[]) =>
-  jobs.some(
-    (job) =>
-      // One not heard of yet has only just started.
-      !job ||
-      job.status === 'queued' ||
-      job.status === 'running' ||
-      job.status === 'done',
-  );
+// Kept here too, where the pages have always found it.
+export { runsLock } from './runLock';
 
 /**
  * Everything after a workflow's input, the same on a tool's page and on a
@@ -58,6 +46,7 @@ export function RunSection<O extends Options>({
   shortcut,
   focusAction,
   ids,
+  groups,
   media,
 }: {
   tool: Tool;
@@ -83,6 +72,9 @@ export function RunSection<O extends Options>({
   focusAction?: boolean;
   /** Its runs, for the results. */
   ids: string[];
+  /** Its runs in groups, one for each time it was run (see rounds.ts), in
+   *  place of `ids`. */
+  groups?: ResultGroup[];
   /** The file its editor shows, for its preview (see StandardTool.preview). */
   media?: MediaRef | null;
 }) {
@@ -140,12 +132,21 @@ export function RunSection<O extends Options>({
         </>
       )}
 
-      <JobResults
-        toolId={tool.id}
-        ids={ids}
-        verb={progressive(action)}
-        action={action}
-      />
+      {groups ? (
+        <GroupedResults
+          toolId={tool.id}
+          groups={groups}
+          verb={progressive(action)}
+          action={action}
+        />
+      ) : (
+        <JobResults
+          toolId={tool.id}
+          ids={ids}
+          verb={progressive(action)}
+          action={action}
+        />
+      )}
     </>
   );
 }

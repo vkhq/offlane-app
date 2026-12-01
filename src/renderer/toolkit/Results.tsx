@@ -34,8 +34,12 @@ export function Results({
   from,
   above,
   below,
+  heading,
 }: {
   status: { label: string; tone: FlowTone };
+  /** Names the group, among several of one page (see rounds.ts): "Run 2",
+   *  and the settings it was run with. */
+  heading?: { title: string; detail?: string };
   items: ResultItem[];
   /** The tool that made them, whose group comes first in What's Next. */
   from?: Tool;
@@ -50,7 +54,7 @@ export function Results({
   return (
     <>
       <FlowLink label={status.label} tone={status.tone} />
-      <FlowNode>
+      <FlowNode title={heading?.title} detail={heading?.detail}>
         {above}
         <ul className="flex flex-col gap-3">
           {items.map((item) => (

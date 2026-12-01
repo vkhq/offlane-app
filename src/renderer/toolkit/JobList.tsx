@@ -20,6 +20,7 @@ import { AudioPlayer } from './AudioPlayer';
 import { toolFile } from './PlayerModal';
 import { ResultCard, revealLabel } from './ResultCard';
 import { Results } from './Results';
+import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
 import { madeLabel } from './verbs';
 
@@ -65,9 +66,12 @@ export function JobResults({
   ids,
   verb,
   action,
+  heading,
 }: {
   toolId: string;
   ids: string[];
+  /** Its group's name, among several (see Results). */
+  heading?: { title: string; detail?: string };
   /** What a run does, while it runs: Compressing. */
   verb?: string;
   /** The button that started them (Mute Video), so once done the link
@@ -102,6 +106,7 @@ export function JobResults({
   return (
     <Results
       status={{ label: label ?? status.label, tone: status.tone }}
+      heading={heading}
       from={tools.find((tool) => tool.id === toolId)}
       items={jobs.map((job) => ({
         id: job.id,
@@ -111,6 +116,43 @@ export function JobResults({
       }))}
     />
   );
+}
+
+/**
+ * A page's results run more than once (Change It): each run's group under
+ * its own heading, the newest first. One group shows as it always has.
+ */
+export function GroupedResults({
+  toolId,
+  groups,
+  verb,
+  action,
+}: {
+  toolId: string;
+  groups: ResultGroup[];
+  verb?: string;
+  action?: string;
+}) {
+  if (groups.length <= 1) {
+    return (
+      <JobResults
+        toolId={toolId}
+        ids={groups[0]?.ids ?? []}
+        verb={verb}
+        action={action}
+      />
+    );
+  }
+  return groups.map((group) => (
+    <JobResults
+      key={group.ids[0]}
+      toolId={toolId}
+      ids={group.ids}
+      verb={verb}
+      action={action}
+      heading={{ title: group.title, detail: group.settings }}
+    />
+  ));
 }
 
 /** A finished run's files, as a later step's inputs. */
