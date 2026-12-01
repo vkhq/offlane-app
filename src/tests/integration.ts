@@ -5577,3 +5577,263 @@ describe('sessions', () => {
     store.close();
   });
 });
+
+// The image tools, run through the queue as the app runs them, on pictures
+// made here. The work is done in this process, as the worker would do it,
+// with macOS's own sips for HEIC where there is one (on a Mac).
+describe('image tools', () => {
+  type Images = {
+    sharp: typeof import('sharp').default;
+    work: typeof import('../main/images/work');
+    pool: typeof import('../main/images/pool');
+    os: typeof import('../main/images/os-image');
+    exif: typeof import('../main/images/exif');
+  };
+  let images: Images;
+  const handlers = new Map<string, ToolHandler>();
+  const outDir = () => path.join(tmp, 'image-out');
+  const inDir = () => path.join(tmp, 'image-in');
+  const sips = () => images.os.sipsImage();
+
+  before(async () => {
+    images = {
+      sharp: (await import('sharp')).default,
+      work: await import('../main/images/work'),
+      pool: await import('../main/images/pool'),
+      os: await import('../main/images/os-image'),
+      exif: await import('../main/images/exif'),
+    };
+    for (const id of [
+      'convert-images',
+      'resize-images',
+      'compress-images',
+      'rotate-images',
+      'remove-metadata',
+    ]) {
+      const handler = await import(`../tools/images/${id}/handler.ts`).catch(
+        () => null,
+      );
+      if (handler?.default) handlers.set(id, handler.default);
+    }
+    images.pool.setImageRunner({
+      run: (job, { signal, onProgress }) =>
+        images.work.processImage(job, {
+          os: sips(),
+          signal,
+          progress: onProgress,
+        }),
+    });
+    await fs.mkdir(outDir(), { recursive: true });
+    await fs.mkdir(inDir(), { recursive: true });
+  });
+  after(() => images.pool.setImageRunner(null));
+
+  /** A picture file, made by sharp. */
+  const picture = async (
+    name: string,
+    make: (sharp: Images['sharp']) => Promise<Buffer>,
+  ) => {
+    const file = path.join(inDir(), name);
+    await fs.writeFile(file, await make(images.sharp));
+    return file;
+  };
+  const solid = (
+    sharp: Images['sharp'],
+    width: number,
+    height: number,
+    background: string | { r: number; g: number; b: number; alpha: number },
+  ) =>
+    sharp({
+      create: {
+        width,
+        height,
+        channels: background instanceof Object ? 4 : 3,
+        background,
+      },
+    });
+
+  /** Runs a tool on files and waits for every job to end. */
+  async function runTool(
+    toolId: string,
+    files: string[],
+    values: Record<string, unknown> = {},
+  ) {
+    const queue = new ToolQueue({
+      handlers,
+      getFfmpeg: () => null,
+      getOutputDir: outDir,
+    });
+    const jobs = queue.run(toolId, { files, links: [], values });
+    const ended = await Promise.all(
+      jobs.map(
+        (job) =>
+          new Promise<ReturnType<ToolQueue['list']>[number]>((resolve) => {
+            const check = () => {
+              const now = queue.list().find((one) => one.id === job.id)!;
+              if (!['queued', 'running'].includes(now.status)) {
+                queue.off('job-updated', check);
+                resolve(now);
+              }
+            };
+            queue.on('job-updated', check);
+            check();
+          }),
+      ),
+    );
+    return { ended, outputs: (id: string) => queue.outputsOf(id) };
+  }
+
+  const meta = (file: string) => images.sharp(file, { pages: -1 }).metadata();
+  const hash = async (file: string) =>
+    createHash('sha256')
+      .update(await fs.readFile(file))
+      .digest('hex');
+  /** No work folder is left in the save folder. */
+  const noLeftovers = async () => {
+    const left = (await fs.readdir(outDir())).filter((name) =>
+      name.startsWith('.offlane-work-'),
+    );
+    assert.deepEqual(left, []);
+  };
+
+  test('Convert Images: into each format, the original untouched', async () => {
+    const source = await picture('logo.png', (sharp) =>
+      solid(sharp, 64, 48, { r: 200, g: 0, b: 0, alpha: 0.5 }).png().toBuffer(),
+    );
+    const before = await hash(source);
+    const formats: [string, string][] = [
+      ['JPEG', 'jpeg'],
+      ['WebP', 'webp'],
+      ['AVIF', 'heif'],
+      ['TIFF', 'tiff'],
+    ];
+    for (const [format, read] of formats) {
+      const { ended, outputs } = await runTool('convert-images', [source], {
+        format,
+      });
+      const [job] = ended;
+      assert.equal(job.status, 'done', `${format}: ${job.error}`);
+      const [output] = outputs(job.id);
+      assert.equal((await meta(output)).format, read, format);
+      assert.equal(path.dirname(output), outDir());
+    }
+    // A JPEG has no transparency: white behind it, and said.
+    const { ended } = await runTool('convert-images', [source], {
+      format: 'JPEG',
+    });
+    assert.match(ended[0].note ?? '', /no transparency/);
+    // Kept in WebP.
+    const webp = await runTool('convert-images', [source], { format: 'WebP' });
+    assert.ok((await meta(webp.outputs(webp.ended[0].id)[0])).hasAlpha);
+    assert.equal(await hash(source), before);
+    await noLeftovers();
+  });
+
+  test('Convert Images: a turned phone photo stays upright, with its colour profile', async () => {
+    // Stored sideways, 400 × 300, with a tag saying to turn it a quarter.
+    const source = await picture('phone.jpg', (sharp) =>
+      solid(sharp, 400, 300, '#336699')
+        .withIccProfile('p3')
+        .withMetadata({ orientation: 6 })
+        .jpeg()
+        .toBuffer(),
+    );
+    const { ended, outputs } = await runTool('convert-images', [source], {
+      format: 'PNG',
+    });
+    const made = await meta(outputs(ended[0].id)[0]);
+    assert.equal(made.width, 300);
+    assert.equal(made.height, 400);
+    assert.ok((made.orientation ?? 1) === 1);
+    assert.ok(made.icc, 'the colour profile is kept');
+    // Resized by the width it is seen at.
+    const resized = await runTool('resize-images', [source], {
+      width: '1280 px',
+    });
+    assert.equal(resized.ended[0].status, 'done');
+    assert.match(resized.ended[0].note ?? '', /Already 300 px wide/);
+  });
+
+  test('Convert Images: an animated GIF gives its first frame, and says so', async () => {
+    const source = await picture('spin.gif', async (sharp) => {
+      const frames = await Promise.all(
+        ['#f00', '#0f0', '#00f'].map((colour) =>
+          solid(sharp, 32, 16, colour).png().toBuffer(),
+        ),
+      );
+      return sharp(frames, { join: { animated: true } })
+        .gif({ delay: [100, 100, 100] })
+        .toBuffer();
+    });
+    const png = await runTool('convert-images', [source], { format: 'PNG' });
+    assert.match(png.ended[0].note ?? '', /Only the first frame was kept/);
+    const first = await meta(png.outputs(png.ended[0].id)[0]);
+    assert.equal(first.height, 16);
+    // WebP keeps it moving.
+    const webp = await runTool('convert-images', [source], { format: 'WebP' });
+    assert.equal((await meta(webp.outputs(webp.ended[0].id)[0])).pages, 3);
+    assert.equal(webp.ended[0].note, undefined);
+  });
+
+  test('Resize Images: to the width, keeping the shape', async () => {
+    const source = await picture('wide.webp', (sharp) =>
+      solid(sharp, 2000, 1000, '#0a0').webp().toBuffer(),
+    );
+    const { ended, outputs } = await runTool('resize-images', [source], {
+      width: '640 px',
+    });
+    const [output] = outputs(ended[0].id);
+    assert.match(path.basename(output), /^wide-resized\.webp$/);
+    const made = await meta(output);
+    assert.deepEqual(
+      [made.format, made.width, made.height],
+      ['webp', 640, 320],
+    );
+  });
+
+  test('a damaged picture fails its own job, and the rest are made', async () => {
+    const good = await picture('good.png', (sharp) =>
+      solid(sharp, 20, 20, '#888').png().toBuffer(),
+    );
+    const whole = await picture('cut.jpg', (sharp) =>
+      solid(sharp, 300, 300, '#888').jpeg().toBuffer(),
+    );
+    const bytes = await fs.readFile(whole);
+    await fs.writeFile(whole, bytes.subarray(0, bytes.length / 3));
+    const text = path.join(inDir(), 'notes.png');
+    await fs.writeFile(text, 'not a picture');
+    const { ended } = await runTool('convert-images', [good, whole, text], {
+      format: 'WebP',
+    });
+    assert.deepEqual(
+      ended.map((job) => job.status),
+      ['done', 'failed', 'failed'],
+    );
+    assert.equal(ended[1].error, 'This image is damaged or incomplete.');
+    assert.equal(ended[2].error, 'This file isn’t an image Offlane can read.');
+    await noLeftovers();
+  });
+
+  test(
+    'HEIC in and out, through macOS',
+    { skip: !existsSync('/usr/bin/sips') && 'needs macOS’s sips' },
+    async () => {
+      const source = await picture('to-heic.png', (sharp) =>
+        solid(sharp, 120, 80, '#c80').png().toBuffer(),
+      );
+      const heic = await runTool('convert-images', [source], {
+        format: 'HEIC',
+      });
+      assert.equal(heic.ended[0].status, 'done', String(heic.ended[0].error));
+      const [made] = heic.outputs(heic.ended[0].id);
+      assert.match(made, /\.heic$/);
+      const back = await runTool('convert-images', [made], { format: 'JPEG' });
+      assert.equal(back.ended[0].status, 'done', String(back.ended[0].error));
+      const jpeg = await meta(back.outputs(back.ended[0].id)[0]);
+      assert.deepEqual(
+        [jpeg.format, jpeg.width, jpeg.height],
+        ['jpeg', 120, 80],
+      );
+    },
+  );
+});
