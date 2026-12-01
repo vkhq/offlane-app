@@ -21,7 +21,12 @@ export function useToolForm<O extends Options>(options: O) {
   for (const key of Object.keys(options)) {
     if (key in saved) values[key] = saved[key];
   }
-  const setValue = (key: keyof O & string, value: SettingValue) =>
+  // Whether any option was changed by hand: a tab with one isn't empty, so
+  // opening the tool again doesn't reuse it (see tabWork.ts).
+  const [edited, setEdited] = useTabState('edited', false);
+  const setValue = (key: keyof O & string, value: SettingValue) => {
     setSaved((current) => ({ ...current, [key]: value }));
+    if (!edited) setEdited(true);
+  };
   return [values as OptionValues<O>, setValue] as const;
 }

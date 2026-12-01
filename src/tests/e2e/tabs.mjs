@@ -113,6 +113,46 @@ async function dropFiles(files, x = 60, y = 600) {
   await sleep(600);
 }
 
+/**
+ * A real video, made with the checkout's own ffmpeg (vendor/, as the app
+ * finds it with OFFLANE_USE_VENDOR), long enough that compressing it takes
+ * a few seconds.
+ */
+async function testVideo() {
+  const { execFileSync } = await import('node:child_process');
+  const file = await tempFile('test clip.mp4');
+  execFileSync(`vendor/darwin-${process.arch}/bin/ffmpeg`, [
+    ...['-y', '-loglevel', 'error', '-f', 'lavfi'],
+    ...['-i', 'testsrc2=size=1920x1080:rate=30', '-t', '20'],
+    ...['-pix_fmt', 'yuv420p', file],
+  ]);
+  return file;
+}
+
+/** Clicks the first button on the page whose words start with `text`. */
+async function clickButton(text) {
+  const found = await run(`(() => {
+    const button = [...document.querySelectorAll('main button')]
+      .find((one) => one.textContent.trim().startsWith(${JSON.stringify(text)}));
+    button?.click();
+    return !!button;
+  })()`);
+  if (!found) throw new Error(`No button "${text}"`);
+  await sleep(500);
+}
+
+/** Waits up to `ms` for `expression` to be true in the page. */
+async function until(expression, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) {
+    if (await run(expression)) return true;
+  }
+  return false;
+}
+
+/** The words a tab shows. */
+const tabText = (id) =>
+  run(`document.querySelector('[data-tab-id="${id}"]')?.textContent ?? ''`);
+
 /** The text of the page showing. */
 const pageText = () => run(`document.querySelector('main')?.innerText ?? ''`);
 
@@ -345,6 +385,81 @@ const cases = {
     await sleep(200);
     const value = await run(`document.querySelector('${field}')?.value`);
     expect(value === 'https://example.com/pasted', value);
+  },
+
+  async 'a tab with a file is named after it'() {
+    await click(`main ${link('/compress-video')}`);
+    const [tab] = (await state()).tabs;
+    await dropFiles([await tempFile('holiday.mp4')]);
+    const text = await tabText(tab);
+    expect(text.includes('holiday.mp4 · Compress'), text);
+  },
+
+  async 'a tool opened with a file goes into an empty tab of it'() {
+    await click(`main ${link('/compress-video')}`);
+    const [first] = (await state()).tabs;
+    const sound = await tempFile('sound.mp3');
+    // Refused here, it is offered to a tool that takes it, in a new tab.
+    await dropFiles([sound]);
+    await clickButton('Open in');
+    const opened = await state();
+    await clickButton('Start Over');
+    await clickTab(first);
+    await dropFiles([sound]);
+    await clickButton('Open in');
+    const again = await state();
+    expect(
+      opened.tabs.length === 2 &&
+        again.tabs.length === 2 &&
+        again.active === opened.active,
+      { opened, again },
+    );
+  },
+
+  async 'a tab with work in it isn’t reused'() {
+    await click(`main ${link('/compress-video')}`);
+    const [first] = (await state()).tabs;
+    const sound = await tempFile('sound.mp3');
+    await dropFiles([sound]);
+    await clickButton('Open in');
+    const opened = await state();
+    await clickTab(first);
+    await dropFiles([sound]);
+    await clickButton('Open in');
+    const again = await state();
+    expect(again.tabs.length === 3 && again.active !== opened.active, {
+      opened,
+      again,
+    });
+  },
+
+  async 'a run that ends behind another tab leaves a dot until seen'() {
+    await click(`main ${link('/compress-video')}`);
+    const [tab] = (await state()).tabs;
+    await dropFiles([await testVideo()]);
+    for (const type of ['keyDown', 'keyUp']) {
+      await send('Input.dispatchKeyEvent', {
+        type,
+        code: 'Enter',
+        key: 'Enter',
+        modifiers: 4,
+        windowsVirtualKeyCode: 13,
+      });
+    }
+    const busy = await until(
+      `!!document.querySelector('[data-tab-id="${tab}"] [role="img"]')`,
+      10_000,
+    );
+    await shortcut('KeyH', 'h');
+    const dotted = await until(
+      `!!document.querySelector('[data-tab-id="${tab}"] [aria-label="Finished"]')`,
+      180_000,
+    );
+    await clickTab(tab);
+    const cleared = !(await run(
+      `!!document.querySelector('[data-tab-id="${tab}"] [aria-label="Finished"]')`,
+    ));
+    expect(busy && dotted && cleared, { busy, dotted, cleared });
   },
 
   async 'reloading on a tool page with one tab comes back on it'() {

@@ -8,6 +8,7 @@ import {
 
 import type { TabWork } from '../busyTabs';
 import { type Tab, describe, homeId, isPinned, pathOf } from './tabs';
+import type { Finished } from './tabWork';
 import { type AppIcon, PanelLeft, Plus, X } from './icons';
 
 type TabBarProps = {
@@ -15,6 +16,10 @@ type TabBarProps = {
   activeId: string;
   /** Tabs whose tool is at work, and how it is going; their icon shows it. */
   busy: Map<string, TabWork>;
+  /** Tabs named after what their page works on (see tabWork.ts). */
+  names: ReadonlyMap<string, { label: string; title: string }>;
+  /** Tabs whose run ended while another was in front: a dot until seen. */
+  dots: ReadonlyMap<string, Finished>;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   /** Dropping a dragged tab moves it to this place in `tabs`. */
@@ -98,6 +103,8 @@ export function TabBar({
   tabs,
   activeId,
   busy,
+  names,
+  dots,
   onSelect,
   onClose,
   onMove,
@@ -383,6 +390,8 @@ export function TabBar({
               tab={tab}
               active={!leaving && tab.id === activeId}
               work={leaving ? undefined : busy.get(tab.id)}
+              named={names.get(tab.id)}
+              dot={leaving ? undefined : dots.get(tab.id)}
               leaving={leaving}
               animateIn={launched.current}
               dragged={drag?.id === tab.id ? drag : undefined}
@@ -422,6 +431,10 @@ type TabItemProps = {
    * a spinning arc while that can't be told.
    */
   work?: TabWork;
+  /** Its name after what its page works on, and its full name. */
+  named?: { label: string; title: string };
+  /** Its run ended while it was out of sight: plain, or red if it failed. */
+  dot?: Finished;
   /** Closed, and shrinking away before it is removed. */
   leaving: boolean;
   /** Grows in from nothing when it first appears. */
@@ -485,6 +498,8 @@ function TabItem({
   tab,
   active,
   work,
+  named,
+  dot,
   leaving,
   animateIn,
   dragged,
@@ -497,7 +512,11 @@ function TabItem({
 }: TabItemProps) {
   const element = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const { name, icon: Icon } = describe(pathOf(tab));
+  const page = describe(pathOf(tab));
+  const { icon: Icon } = page;
+  const name = named?.label ?? page.name;
+  const fullName = named?.title ?? page.name;
+  const ended = dot === 'failed' ? 'Failed' : dot === 'done' ? 'Finished' : '';
   // Pinned tabs, Home among them, are just their icon: no name or close button.
   const pinned = isPinned(tab);
 
@@ -552,7 +571,15 @@ function TabItem({
       aria-selected={leaving ? undefined : active}
       tabIndex={leaving ? -1 : 0}
       data-tab-id={leaving ? undefined : tab.id}
-      title={dragged ? undefined : work ? `${name} — ${work.label}` : name}
+      title={
+        dragged
+          ? undefined
+          : work
+            ? `${fullName} — ${work.label}`
+            : ended
+              ? `${fullName} — ${ended}`
+              : fullName
+      }
       // Follows the pointer while dragged; no transition, so it keeps up.
       style={
         dragged
@@ -610,7 +637,19 @@ function TabItem({
           {work ? (
             <WorkIcon icon={Icon} work={work} />
           ) : (
-            <Icon size={15} className="shrink-0" />
+            // The dot sits on the icon's corner, so nothing moves for it.
+            <span className="relative flex shrink-0">
+              <Icon size={15} className="shrink-0" />
+              {dot && (
+                <span
+                  role="img"
+                  aria-label={ended}
+                  className={`absolute -top-0.5 -right-0.5 size-1.5 rounded-full ${
+                    dot === 'failed' ? 'bg-brand' : 'bg-flow'
+                  }`}
+                />
+              )}
+            </span>
           )}
           {!pinned && (
             <>

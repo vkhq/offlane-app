@@ -15,6 +15,7 @@ import { HomePage } from './HomePage';
 import { openSettings, openSettingsPath, settingsPath } from '../settingsModal';
 import { SettingsModal } from './SettingsModal';
 import { type BusyRun, stopRuns, useBusyTabs } from '../busyTabs';
+import { useFinishedTabs, useTabNames } from '../tabNames';
 import { StopRunsDialog } from './StopRunsDialog';
 import { hasModifier } from './keys';
 import { QuickSearch } from './QuickSearch';
@@ -223,6 +224,7 @@ export function AppShell() {
     step,
     open,
     openSeeded,
+    openTool,
     select,
     close: closeNow,
     reopen,
@@ -241,6 +243,10 @@ export function AppShell() {
   // their tab shows how it is going, and closing one asks first, as it
   // stops the work.
   const busy = useBusyTabs(tabs);
+  // Tabs named after their file, and a dot on one whose run ended while
+  // another tab was in front, until it is shown.
+  const names = useTabNames(tabs);
+  const dots = useFinishedTabs(tabs, activeId, busy);
   /** Closing tabs that are at work, once confirmed. */
   const [stopping, setStopping] = useState<{
     runs: BusyRun[];
@@ -296,16 +302,17 @@ export function AppShell() {
   // opens as a link does (a tool in a new tab, History in its own tab, Home
   // on the pinned tab). One picked for a file or a link opens with it added,
   // and one picked to start does so as it first shows. A route the tabs
-  // don't know is ignored.
+  // don't know is ignored. A tool goes into an empty tab of it, if there
+  // is one, rather than adding another (see tabWork.ts).
   useEffect(
     () =>
       window.app.onOpen(({ path, background, items, link, start }) => {
         if (openSettingsPath(path)) return;
         if (items) openSeeded(path, { items, opened: true });
         else if (link) openSeeded(path, { link, ...(start && { start }) });
-        else open(path, background === true);
+        else openTool(path, background === true);
       }),
-    [open, openSeeded],
+    [openTool, openSeeded],
   );
   // The tab "New tab to the right" was picked on, so the new tab lands there.
   const newTabAfter = useRef<string | undefined>(undefined);
@@ -390,6 +397,8 @@ export function AppShell() {
           tabs={tabs}
           activeId={activeId}
           busy={busy}
+          names={names}
+          dots={dots}
           onSelect={(id) => {
             // Home closes the tool panel, as the rail's Home link does, so
             // Home is the page marked in the rail.

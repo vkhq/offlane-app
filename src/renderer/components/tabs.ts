@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { clearTabState, seedTab } from '../tabState';
+import { clearTabPage, clearTabState, seedTab, snapshotTab } from '../tabState';
 import { tools } from '../tools';
 import { pages } from './Sidebar';
+import { isEmptyPage, reusableTab } from './tabWork';
 
 /** A tab is its own browsing history: the pages it has visited and where it is. */
 export type Tab = {
@@ -115,6 +116,18 @@ const singleTab = (tabs: Tab[], path: string) =>
     ? tabs.find((tab) => pathOf(tab) === path)
     : undefined;
 
+/**
+ * The tab already on `to` whose page is empty (see isEmptyPage), for a
+ * tool opened again to go into rather than adding another; else null.
+ */
+const emptyTabAt = (current: TabsState, to: string) =>
+  reusableTab(
+    current.tabs.map((tab) => ({ id: tab.id, path: pathOf(tab) })),
+    to,
+    current.activeId,
+    (id) => isEmptyPage(snapshotTab(id, pagePath(to))),
+  );
+
 const createTab = (path: string): Tab => ({
   id: crypto.randomUUID(),
   entries: [path],
@@ -161,6 +174,32 @@ function saveTabs(state: TabsState) {
   } catch {
     // Storage is unavailable; a reload will start from the page it is on.
   }
+}
+
+/**
+ * The tabs with `to` opened: Home and a single-tab page selected where they
+ * are, anything else in a new tab after all the others, or just after the
+ * tab `afterId`. `background` leaves the current tab showing.
+ */
+function openIn(
+  current: TabsState,
+  to: string,
+  background: boolean,
+  afterId?: string,
+): TabsState {
+  if (to === '/') {
+    return background ? current : { ...current, activeId: homeId };
+  }
+  const single = singleTab(current.tabs, to);
+  if (single) {
+    return background ? current : { ...current, activeId: single.id };
+  }
+  const tab = createTab(to);
+  return {
+    ...current,
+    tabs: insertAfter(current.tabs, tab, afterId),
+    activeId: background ? current.activeId : tab.id,
+  };
 }
 
 /**
@@ -214,6 +253,10 @@ export function useTabs() {
   });
 
   useEffect(() => saveTabs(state), [state]);
+  // The tabs as last drawn, to choose where a page with values goes before
+  // they are written (see openSeeded).
+  const latest = useRef(state);
+  latest.current = state;
 
   const active =
     state.tabs.find((tab) => tab.id === state.activeId) ?? state.tabs[0];
@@ -283,33 +326,37 @@ export function useTabs() {
    */
   const open = useCallback(
     (to: string, background = false, afterId?: string) => {
-      setState((current) => {
-        if (to === '/') {
-          return background ? current : { ...current, activeId: homeId };
-        }
-        const single = singleTab(current.tabs, to);
-        if (single) {
-          return background ? current : { ...current, activeId: single.id };
-        }
-        const tab = createTab(to);
-        return {
-          ...current,
-          tabs: insertAfter(current.tabs, tab, afterId),
-          activeId: background ? current.activeId : tab.id,
-        };
-      });
+      setState((current) => openIn(current, to, background, afterId));
     },
     [],
   );
 
   /**
-   * Opens a page in a new tab that already holds `values` (by tab-state key),
-   * and shows it: a tool with a file added, say. As History fills a session's
-   * tab, the page finds them there when it is first shown.
+   * Opens a page holding `values` (by tab-state key), and shows it: a tool
+   * with a file added, say. As History fills a session's tab, the page
+   * finds them there when it is first shown. It goes into an empty tab of
+   * the same tool if there is one (see emptyTabAt), else a new tab.
    */
   const openSeeded = useCallback(
     (to: string, values: Record<string, unknown>) => {
       if (!isPage(to)) return;
+      const reuse = emptyTabAt(latest.current, to);
+      if (reuse) {
+        // Filled afresh, and drawn again from the start (`reloads`), as its
+        // page may be the one showing.
+        clearTabPage(reuse, pagePath(to));
+        seedTab(reuse, pagePath(to), values);
+        setState((current) => ({
+          ...current,
+          tabs: current.tabs.map((tab) =>
+            tab.id === reuse
+              ? { ...tab, reloads: (tab.reloads ?? 0) + 1 }
+              : tab,
+          ),
+          activeId: reuse,
+        }));
+        return;
+      }
       const tab = createTab(to);
       seedTab(tab.id, pagePath(to), values);
       setState((current) => ({
@@ -320,6 +367,19 @@ export function useTabs() {
     },
     [],
   );
+
+  /**
+   * Opens a tool picked in the launcher: an empty tab already on it (see
+   * emptyTabAt) is shown, else it opens as `open` does. "New tab" and ⌘T
+   * always add one.
+   */
+  const openTool = useCallback((to: string, background = false) => {
+    setState((current) => {
+      const reuse = emptyTabAt(current, to);
+      if (!reuse) return openIn(current, to, background);
+      return background ? current : { ...current, activeId: reuse };
+    });
+  }, []);
 
   /** A copy of the tab, history and all, opened and shown just after it. */
   const duplicate = useCallback((id: string) => {
@@ -457,6 +517,7 @@ export function useTabs() {
     step,
     open,
     openSeeded,
+    openTool,
     select,
     close,
     reopen,
