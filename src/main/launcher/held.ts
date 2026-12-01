@@ -33,7 +33,13 @@ export interface HeldDeps {
   picture?: (file: string) => Promise<string | null>;
   /** A new hold's id; random, so one can't be guessed from another. */
   newId?: () => string;
+  /** Timers, a fake in tests. */
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (timer: unknown) => void;
 }
+
+/** How long what is held is kept after the panel hides. */
+export const KEEP_MS = 60_000;
 
 /** One file held, and the kind it was taken to be. */
 interface HeldFile {
@@ -70,6 +76,10 @@ export class Held {
   private link: string | null = null;
   private origin: HeldOrigin = 'finder';
   private current: HeldState | null = null;
+  /** A row was used: nothing is kept once the panel hides. */
+  private spent = false;
+  /** Kept while the panel is hidden, until this goes off. */
+  private keeping: unknown = null;
 
   constructor(private readonly deps: HeldDeps) {}
 
@@ -81,6 +91,7 @@ export class Held {
     this.files = files;
     this.link = null;
     this.origin = origin;
+    this.spent = false;
     this.publish();
   }
 
@@ -100,6 +111,7 @@ export class Held {
     this.files = [];
     this.link = link;
     this.origin = origin;
+    this.spent = false;
     this.publish();
   }
 
@@ -113,6 +125,8 @@ export class Held {
   /** Lets go of everything; the page is told. */
   release(): void {
     const had = this.current !== null;
+    this.stopKeeping();
+    this.spent = false;
     this.files = [];
     this.link = null;
     this.current = null;
@@ -126,6 +140,54 @@ export class Held {
   /** The kind each file held was taken to be, in the same order. */
   kinds(): FileKind[] {
     return this.files.map((file) => file.kind);
+  }
+
+  /** A row was used: what is held isn't kept once the panel hides. */
+  used(): void {
+    this.spent = true;
+    // The panel hid as it was used (opening a tool hides it first).
+    if (this.keeping) this.release();
+  }
+
+  /**
+   * The panel has hidden and its page has cleared itself. What was held is
+   * kept a minute, in case the person only looked away, but nothing the
+   * page was handed can be run meanwhile. Not Finder's selection, which is
+   * asked again, nor what a row was used on.
+   */
+  suspend(): void {
+    if (!this.current || this.keeping) return;
+    if (this.origin === 'finder' || this.spent) return this.release();
+    const set = this.deps.setTimer ?? setTimeout;
+    this.keeping = set(() => {
+      this.keeping = null;
+      this.release();
+    }, KEEP_MS);
+    // Not told to a page that is cleared already: it learns of it again
+    // when it shows.
+    this.current = { ...this.current, rows: [] };
+  }
+
+  /** The panel shows again within the minute: what was kept is held again,
+   *  with new row ids, and the page is told. */
+  resume(): void {
+    if (!this.keeping) return;
+    this.stopKeeping();
+    this.publish();
+  }
+
+  /** Whether Finder's selection is to be asked for as the panel shows: not
+   *  while what was kept from a moment ago is held again. */
+  asksFinder(): boolean {
+    return this.current === null;
+  }
+
+  private stopKeeping(): void {
+    if (this.keeping === null) return;
+    (this.deps.clearTimer ?? clearTimeout)(
+      this.keeping as ReturnType<typeof setTimeout>,
+    );
+    this.keeping = null;
   }
 
   /** What the page was told is held now. */
@@ -165,6 +227,8 @@ export class Held {
   /** Makes what is held into a state with new row ids, and tells the page;
    *  then, for images, their picture. */
   private publish(): void {
+    // Held anew: whatever was being kept is this now.
+    this.stopKeeping();
     const id = (this.deps.newId ?? randomId)();
     this.current = this.link
       ? this.linkState(id, this.link)

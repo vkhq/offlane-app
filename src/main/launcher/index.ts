@@ -294,7 +294,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       outputs.clear();
       copiedLink.clear();
       finder.clear();
-      holding.release();
+      // Kept a minute, but nothing handed out for it can be run meanwhile.
+      holding.suspend();
       views.clear();
       system.clear();
       clipboardView.clear();
@@ -788,7 +789,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         outputs.refresh();
         scripts.refresh();
         void copiedLink.look();
-        void finder.look();
+        // What was kept from a moment ago comes back, and wins over what
+        // is selected in Finder now.
+        holding.resume();
+        if (holding.asksFinder()) void finder.look();
         if (unsaid) sendContext({ note: unsaid });
         unsaid = null;
         sendJobs();
@@ -1039,6 +1043,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   };
 
   const reset = async () => {
+    // Nothing held is kept through a reset.
+    holding.release();
     store.reset();
     // The settings are the defaults now, so they are put into effect.
     const { enabled, hotkey } = store.getSettings();

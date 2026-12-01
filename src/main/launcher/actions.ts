@@ -580,13 +580,22 @@ async function runHeld(
   const row = deps.held.lookup(run.itemId);
   if (!row) throw new Error('That isn’t offered any more');
   const paths = [...deps.held.paths()];
-  if (row.file) return heldFile(row.file, paths, deps);
+  if (row.file) {
+    const result = await heldFile(row.file, paths, deps);
+    // Only looked at: still to be used for something.
+    if (row.file !== 'quick-look') deps.held.used();
+    return result;
+  }
   const tool = toolsForFiles(deps.held.kinds(), deps).find(
     ({ id }) => id === row.toolId,
   );
   if (!tool) throw new Error('That tool doesn’t take these files');
-  if (run.action === 'quick-run') return quickRun(run.inTool, paths, deps);
-  return openFilesInTool(tool, paths, deps);
+  const result =
+    run.action === 'quick-run'
+      ? await quickRun(run.inTool, paths, deps)
+      : await openFilesInTool(tool, paths, deps);
+  deps.held.used();
+  return result;
 }
 
 /** What a File row does to the held files. */
