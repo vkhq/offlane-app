@@ -1,0 +1,602 @@
+// The Board: every page of the work as a thumbnail, in rows, in the order a
+// save will make them. Only the rows near the view are drawn, so a PDF of
+// thousands of pages scrolls as easily as one of three.
+//
+// Choosing pages works as in the Finder: click, ⌘-click, ⇧-click, a
+// rectangle drawn on the background, ⌘A and Esc. The keys are those of a
+// list people rearrange: arrows move the focus, ⇧ extends, Space chooses.
+// To a screen reader the Board is one list that takes several choices; the
+// list keeps the focus, and says which page has it, so the focus survives
+// pages scrolling away or being removed.
+//
+// The Board holds no history of its own. It tells its tool what the person
+// did: `onBoard` for a change of choice or focus, which is not a step, and
+// `onCommand` for a change to the pages, which can be undone.
+
+import {
+  type CSSProperties,
+  memo,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import { Check, Minus, Plus, RotateCw, Trash } from '../../components/icons';
+import {
+  type Board as BoardState,
+  type BoardCommand,
+  type BoardPage,
+  apply,
+  commandHeard,
+  pageHeard,
+  placesOf,
+} from '../../../shared/pdf/board';
+import {
+  type BoardEdit,
+  PAGE_EDITS,
+  allowed,
+} from '../../../shared/pdf/boardMenu';
+import { type BoardKeyAction, boardKey } from '../../../shared/pdf/boardKeys';
+import {
+  cellAt,
+  heightFrom,
+  numberUnder,
+  stepHeight,
+  wheelStep,
+} from '../../../shared/pdf/grid';
+import type { PagePriority } from '../../../shared/pdf/pageUrl';
+import { click, targetsOf, toggle } from '../../../shared/pdf/select';
+import { type ThumbHeight, thumbHeights } from '../../../shared/pdf/thumb';
+import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+import { type PageMark, PageThumb } from '../PageThumb';
+import { usePageMenu } from './PageMenu';
+import { useMarquee } from './useMarquee';
+import { useRows } from './useRows';
+
+export interface BoardProps {
+  board: BoardState;
+  /** The open PDFs the pages come from, by id: their versions and the
+   *  numbers they give their pages. */
+  docs: ReadonlyMap<PdfId, PdfInfo>;
+  /** How tall pages are drawn; see `useThumbHeight`. */
+  height: ThumbHeight;
+  onHeight: (height: ThumbHeight) => void;
+  /** A change of what is chosen or focused only. */
+  onBoard: (board: BoardState) => void;
+  /** A change to the pages, to be run as a step that can be undone. */
+  onCommand: (command: BoardCommand) => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  /** ↵ or a double click: look at a page closely. */
+  onLook?: (key: string) => void;
+  /** What the tool lets the Board change; the rest is neither offered nor
+   *  done by its keys. */
+  edits?: ReadonlySet<BoardEdit>;
+  /** Marks a tool puts on pages, by key. */
+  marks?: ReadonlyMap<string, PageMark>;
+  /** What a screen reader calls the list: "Pages of Lease.pdf". */
+  label: string;
+}
+
+/** How long after a change a screen reader is told of it, so it isn't
+ *  cut off by what the change makes it say about the focused page. */
+const HEARD_AFTER = 100;
+
+/** The narrowest page that has room for its turn and remove buttons beside
+ *  its checkbox; a narrower one keeps only the checkbox. */
+const BUTTONS_FIT = 64;
+
+export function Board({
+  board,
+  docs,
+  height,
+  onHeight,
+  onBoard,
+  onCommand,
+  onUndo,
+  onRedo,
+  onLook,
+  edits = PAGE_EDITS,
+  marks,
+  label,
+}: BoardProps) {
+  const id = useId();
+  const scroller = useRef<HTMLDivElement>(null);
+  const { grid, drawn, reveal } = useRows(scroller, board.pages, height);
+  const places = useMemo(() => placesOf(board.pages), [board.pages]);
+  const chosen = useMemo(() => new Set(board.selected), [board.selected]);
+  const [hasFocus, setHasFocus] = useState(false);
+  const [heard, setHeard] = useState('');
+
+  // What the handlers below act on: always the latest, so a menu answered
+  // or a key pressed before the next draw never acts on an old Board.
+  const latest = useRef({
+    board,
+    grid,
+    height,
+    edits,
+    onBoard,
+    onCommand,
+    onUndo,
+    onRedo,
+    onLook,
+    onHeight,
+  });
+  useLayoutEffect(() => {
+    latest.current = {
+      board,
+      grid,
+      height,
+      edits,
+      onBoard,
+      onCommand,
+      onUndo,
+      onRedo,
+      onLook,
+      onHeight,
+    };
+  });
+  const boardRef = useRef(board);
+  useLayoutEffect(() => {
+    boardRef.current = board;
+  });
+
+  // Told a moment after a change; a newer change replaces what is waiting.
+  const hearTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(hearTimer.current), []);
+  const say = (words: string) => {
+    clearTimeout(hearTimer.current);
+    if (!words) return;
+    hearTimer.current = setTimeout(() => setHeard(words), HEARD_AFTER);
+  };
+
+  // After a key, the page with the focus is scrolled into view once the
+  // Board has been drawn with it.
+  const revealNext = useRef(false);
+  const focusAt = board.focus === null ? undefined : places.get(board.focus);
+  useLayoutEffect(() => {
+    if (!revealNext.current) return;
+    revealNext.current = false;
+    if (focusAt !== undefined) reveal(focusAt);
+  });
+
+  /** Does what a key, a button or the menu asks, if the tool allows it.
+   *  True when it was the Board's to do. */
+  const act = (action: BoardKeyAction, show = false): boolean => {
+    const now = latest.current;
+    if (!allowed(action, now.board, now.edits)) return false;
+    switch (action.do) {
+      case 'command': {
+        const after = apply(now.board, action.command);
+        if (after === now.board) return true;
+        say(commandHeard(action.command, now.board, after));
+        now.onCommand(action.command);
+        break;
+      }
+      case 'board':
+        now.onBoard(action.board);
+        break;
+      case 'undo':
+        if (!now.onUndo) return false;
+        now.onUndo();
+        break;
+      case 'redo':
+        if (!now.onRedo) return false;
+        now.onRedo();
+        break;
+      case 'look':
+        if (!now.onLook) return false;
+        now.onLook(action.key);
+        break;
+    }
+    if (show) revealNext.current = true;
+    return true;
+  };
+
+  const marquee = useMarquee({
+    scroller,
+    board,
+    boxes: grid.boxes,
+    onBoard,
+  });
+
+  const showMenu = usePageMenu({
+    board: boardRef,
+    edits,
+    canLook: onLook !== undefined,
+    onBoard,
+    onAction: (action) => void act(action),
+  });
+
+  // ⌥ and the wheel or a trackpad change the pages' size. A wheel listener
+  // React adds can't stop the page scrolling, so this one is added here.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    let gathered = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.altKey || event.ctrlKey) return;
+      event.preventDefault();
+      const step = wheelStep(gathered, event.deltaY);
+      gathered = step.gathered;
+      if (step.by === 0) return;
+      const now = latest.current;
+      const next = stepHeight(now.height, step.by);
+      if (next !== now.height) now.onHeight(next);
+    };
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // The handlers each page is given: the same functions on every draw, so
+  // a page is drawn again only when something about it changes.
+  const pageHandlers = useMemo<PageHandlers>(
+    () => ({
+      onClick: (key, event) => {
+        // ⌃-click is a right-click on a Mac, and opens the menu instead.
+        if (event.ctrlKey) return;
+        const now = latest.current.board;
+        const next = click(now, key, {
+          meta: event.metaKey,
+          shift: event.shiftKey,
+        });
+        if (next !== now) latest.current.onBoard(next);
+      },
+      onToggle: (key) => {
+        const now = latest.current.board;
+        latest.current.onBoard(toggle(now, key));
+      },
+      onLook: (key) => void act({ do: 'look', key }),
+      onMenu: (key) => showMenu(key),
+      onTurn: (key) =>
+        void act({
+          do: 'command',
+          command: { do: 'turn', keys: [key], by: 90 },
+        }),
+      onRemove: (key) =>
+        void act({ do: 'command', command: { do: 'remove', keys: [key] } }),
+    }),
+    // `act` and `showMenu` read everything they need from refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && marquee.cancel()) {
+      event.preventDefault();
+      return;
+    }
+    const action = boardKey(event, { board, boxes: grid.boxes });
+    if (action && act(action, true)) event.preventDefault();
+  };
+
+  // Coming to the Board by keyboard gives a page the focus at once, so a
+  // screen reader says where it is: the first chosen, or the first page.
+  const onFocus = (event: React.FocusEvent<HTMLDivElement>) => {
+    setHasFocus(true);
+    if (event.target !== event.currentTarget) return;
+    if (board.focus !== null && places.has(board.focus)) return;
+    if (board.pages.length === 0) return;
+    if (!event.currentTarget.matches(':focus-visible')) return;
+    const key = targetsOf(board)[0] ?? board.pages[0].key;
+    onBoard({ ...board, focus: key });
+    revealNext.current = true;
+  };
+
+  // The pages drawn: those near the view, and the focused page wherever it
+  // is, so the list always has the page it says has the focus.
+  const shown: number[] = [];
+  for (let i = drawn.first; i < drawn.last; i++) shown.push(i);
+  if (focusAt !== undefined && (focusAt < drawn.first || focusAt >= drawn.last))
+    shown.push(focusAt);
+
+  const optionId = (place: number) => `${id}-page-${place}`;
+  const canTurn = edits.has('turn');
+  const canRemove = edits.has('remove') && board.pages.length > 1;
+  const { rect } = marquee;
+
+  return (
+    <div className="relative h-full min-h-0">
+      <div
+        ref={scroller}
+        role="listbox"
+        aria-multiselectable="true"
+        aria-label={label}
+        aria-activedescendant={
+          focusAt === undefined ? undefined : optionId(focusAt)
+        }
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onFocus={onFocus}
+        onBlur={() => setHasFocus(false)}
+        {...marquee.handlers}
+        className="h-full overflow-x-hidden overflow-y-auto bg-group outline-none select-none"
+      >
+        <div className="relative" style={{ height: grid.height }}>
+          {shown.map((place) => {
+            const page = board.pages[place];
+            const info = page.doc === null ? undefined : docs.get(page.doc);
+            const number = numberUnder(
+              info?.pages[page.page]?.label,
+              page.page,
+              place,
+            );
+            return (
+              <Page
+                key={page.key}
+                id={optionId(place)}
+                page={page}
+                place={place}
+                count={board.pages.length}
+                box={grid.boxes[place]}
+                version={info?.version ?? 0}
+                number={number}
+                heard={pageHeard(board, page.key, number)}
+                height={height}
+                selected={chosen.has(page.key)}
+                focused={hasFocus && board.focus === page.key}
+                mark={marks?.get(page.key) ?? null}
+                priority={
+                  place >= drawn.seenFirst && place < drawn.seenLast
+                    ? 'visible'
+                    : 'near'
+                }
+                canTurn={canTurn}
+                canRemove={canRemove}
+                handlers={pageHandlers}
+              />
+            );
+          })}
+          {rect && rect.w + rect.h > 0 && (
+            <div
+              className="pointer-events-none absolute rounded-[2px] border border-accent/70 bg-accent/10"
+              style={{
+                left: rect.x,
+                top: rect.y,
+                width: rect.w,
+                height: rect.h,
+              }}
+            />
+          )}
+        </div>
+      </div>
+      <div role="status" aria-live="polite" className="sr-only">
+        {heard}
+      </div>
+    </div>
+  );
+}
+
+interface PageHandlers {
+  onClick: (key: string, event: React.MouseEvent) => void;
+  onToggle: (key: string) => void;
+  onLook: (key: string) => void;
+  onMenu: (key: string) => void;
+  onTurn: (key: string) => void;
+  onRemove: (key: string) => void;
+}
+
+/** One page on the Board: its thumbnail, and its buttons on hover. */
+const Page = memo(function Page({
+  id,
+  page,
+  place,
+  count,
+  box,
+  version,
+  number,
+  heard,
+  height,
+  selected,
+  focused,
+  mark,
+  priority,
+  canTurn,
+  canRemove,
+  handlers,
+}: {
+  id: string;
+  page: BoardPage;
+  place: number;
+  count: number;
+  box: { x: number; y: number; w: number };
+  version: number;
+  number: string;
+  heard: string;
+  height: ThumbHeight;
+  selected: boolean;
+  focused: boolean;
+  mark: PageMark;
+  priority: PagePriority;
+  canTurn: boolean;
+  canRemove: boolean;
+  handlers: PageHandlers;
+}) {
+  const { key } = page;
+  const at = cellAt(box);
+  const style: CSSProperties = { left: at.x, top: at.y };
+  // Shown while the pointer is over the page or the keys are on it; the
+  // checkbox stays while the page is chosen, so the choice reads without
+  // its colour.
+  const onDemand = focused ? '' : 'opacity-0 group-hover:opacity-100';
+  const roomy = box.w >= BUTTONS_FIT;
+
+  // The buttons do what keys and the menu also do, so a screen reader
+  // reaches all of it through the list; they are for the pointer only.
+  const quiet = (run: () => void) => ({
+    tabIndex: -1,
+    // The keys stay with the list: a button that took the focus would also
+    // answer Space and ↵ itself.
+    onMouseDown: (event: React.MouseEvent) => {
+      event.preventDefault();
+      event.currentTarget
+        .closest<HTMLElement>('[role=listbox]')
+        ?.focus({ preventScroll: true });
+    },
+    onClick: (event: React.MouseEvent) => {
+      event.stopPropagation();
+      run();
+    },
+    onDoubleClick: (event: React.MouseEvent) => event.stopPropagation(),
+  });
+
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={selected}
+      aria-label={heard}
+      aria-posinset={place + 1}
+      aria-setsize={count}
+      data-page={key}
+      className="group absolute"
+      style={style}
+      onClick={(event) => handlers.onClick(key, event)}
+      onDoubleClick={() => handlers.onLook(key)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        handlers.onMenu(key);
+      }}
+    >
+      <PageThumb
+        doc={page.doc}
+        page={page.page}
+        version={version}
+        size={page.size}
+        turn={page.turn}
+        height={height}
+        label={number}
+        priority={priority}
+        selected={selected}
+        focused={focused}
+        mark={mark}
+      />
+      <span
+        aria-hidden
+        className={`absolute top-2.5 left-2.5 ${selected ? '' : onDemand}`}
+      >
+        <button
+          type="button"
+          title={selected ? 'Deselect' : 'Select'}
+          {...quiet(() => handlers.onToggle(key))}
+          className={`grid size-4.5 cursor-pointer place-items-center rounded-full ${
+            selected
+              ? 'bg-brand text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
+              : 'bg-black/30 ring-[1.5px] ring-white/90 ring-inset backdrop-blur-sm hover:bg-black/45'
+          }`}
+        >
+          {selected && <Check size={11} strokeWidth={3} />}
+        </button>
+      </span>
+      {roomy && (canTurn || canRemove) && (
+        <span
+          aria-hidden
+          className={`absolute top-2.5 right-2.5 flex gap-0.5 ${onDemand}`}
+        >
+          {canTurn && (
+            <button
+              type="button"
+              title="Turn Right"
+              {...quiet(() => handlers.onTurn(key))}
+              className={hoverButton}
+            >
+              <RotateCw size={11} strokeWidth={2.5} />
+            </button>
+          )}
+          {canRemove && (
+            <button
+              type="button"
+              title="Remove Page"
+              {...quiet(() => handlers.onRemove(key))}
+              className={hoverButton}
+            >
+              <Trash size={11} strokeWidth={2.5} />
+            </button>
+          )}
+        </span>
+      )}
+    </div>
+  );
+});
+
+const hoverButton =
+  'grid size-4.5 cursor-pointer place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/70';
+
+/** Where the size pages are drawn at is kept on this Mac, for every PDF
+ *  tool. */
+const heightKey = 'pdf-board-height';
+
+/** The size pages are drawn at, kept between tabs and runs of the app. */
+export function useThumbHeight(): [ThumbHeight, (height: ThumbHeight) => void] {
+  const [height, setHeight] = useState<ThumbHeight>(() => {
+    try {
+      return heightFrom(localStorage.getItem(heightKey));
+    } catch {
+      return heightFrom(null);
+    }
+  });
+  const choose = (next: ThumbHeight) => {
+    setHeight(next);
+    try {
+      localStorage.setItem(heightKey, String(next));
+    } catch {
+      // Storage is unavailable; the size still holds while the page is open.
+    }
+  };
+  return [height, choose];
+}
+
+/** Smaller and Larger buttons with a slider between: how big pages are
+ *  drawn. ⌥ and scrolling on the Board do the same. */
+export function SizeSlider({
+  height,
+  onHeight,
+}: {
+  height: ThumbHeight;
+  onHeight: (height: ThumbHeight) => void;
+}) {
+  const at = thumbHeights.indexOf(height);
+  const button =
+    'grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent';
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        title="Smaller Pages"
+        aria-label="Smaller Pages"
+        disabled={at <= 0}
+        onClick={() => onHeight(stepHeight(height, -1))}
+        className={button}
+      >
+        <Minus size={14} />
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={thumbHeights.length - 1}
+        step={1}
+        value={at}
+        aria-label="Page Size"
+        aria-valuetext={`${height} pixels tall`}
+        onChange={(event) => {
+          const next = thumbHeights[Number(event.target.value)];
+          if (next !== undefined) onHeight(next);
+        }}
+        className="w-20 cursor-pointer accent-brand"
+      />
+      <button
+        type="button"
+        title="Larger Pages"
+        aria-label="Larger Pages"
+        disabled={at >= thumbHeights.length - 1}
+        onClick={() => onHeight(stepHeight(height, 1))}
+        className={button}
+      >
+        <Plus size={14} />
+      </button>
+    </div>
+  );
+}
