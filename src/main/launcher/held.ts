@@ -60,10 +60,12 @@ export interface HeldDeps {
 /** How long what is held is kept after the panel hides. */
 export const KEEP_MS = 60_000;
 
-/** One file held, and the kind it was taken to be. */
+/** One file held, the kind it was taken to be, and which time it was
+ *  added: ⌫ takes off those added last together, as one chip. */
 interface HeldFile {
   path: string;
   kind: FileKind;
+  batch: number;
 }
 
 /** The longest path taken: macOS's own limit. */
@@ -172,10 +174,13 @@ export class Held {
     this.publish();
   }
 
-  /** Lets go of the file added last; of the only one, of everything. */
+  /** Lets go of the files added last, together (Finder's selection is
+   *  one lot, as is each added); of the only ones, of everything. */
   dropLast(): void {
-    if (this.files.length <= 1) return this.release();
-    this.files = this.files.slice(0, -1);
+    const last = this.files.at(-1)?.batch;
+    const left = this.files.filter((file) => file.batch !== last);
+    if (left.length === 0) return this.release();
+    this.files = left;
     this.publish();
   }
 
@@ -322,6 +327,7 @@ export class Held {
     if (!Array.isArray(paths)) throw new Error('Not a list of files');
     if (before.length + paths.length > MAX_HELD * 2) throw tooMany();
     const files = [...before];
+    const batch = (before.at(-1)?.batch ?? -1) + 1;
     const seen = new Set(before.map((file) => file.path));
     paths.forEach((given, index) => {
       const file = checkPath(given);
@@ -330,6 +336,7 @@ export class Held {
       files.push({
         path: file,
         kind: kinds?.[index] ?? fileKindOf(path.basename(file)),
+        batch,
       });
     });
     if (files.length > MAX_HELD) throw tooMany();

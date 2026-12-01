@@ -960,7 +960,12 @@ export function LauncherApp() {
                     const secondary = SECONDARY_ACTION[item.source];
                     if (secondary) run(item, secondary);
                   }
-                } else if (event.key === 'Backspace' && attached && !query) {
+                } else if (
+                  event.key === 'Backspace' &&
+                  attached &&
+                  !adding &&
+                  !query
+                ) {
                   // Takes off the file added last. Not when held down to
                   // clear the text.
                   event.preventDefault();
@@ -1029,7 +1034,7 @@ export function LauncherApp() {
                 {files.note}
               </p>
             )}
-            {attached?.note && (
+            {attached?.note && !adding && (
               <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
                 {attached.note}
               </p>

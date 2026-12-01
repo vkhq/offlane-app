@@ -258,7 +258,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // held as it is found.
   const finder = new FinderSelection(
     () => store.getSettings().useFinderSelection,
-    (paths, kinds) => holding.hold(paths, 'finder', kinds),
+    // Never in place of what is held already: a file held with ⇥ while
+    // Finder was still answering stays.
+    (paths, kinds) => {
+      if (holding.asksFinder()) holding.hold(paths, 'finder', kinds);
+    },
     () => sendContext({ finder: 'refused' }),
     undefined,
     (paths) => spotlightKinds(paths),

@@ -617,6 +617,10 @@ async function runHeld(
   if (row.file !== 'quick-look') {
     const problem = await deps.held.recheck();
     if (problem) return { kind: 'done', hide: false, toast: problem };
+    // Held anew meanwhile: the row was for what was held before.
+    if (deps.held.lookup(run.itemId) !== row) {
+      throw new Error('That isn’t offered any more');
+    }
   }
   const paths = [...deps.held.paths()];
   const kinds = deps.held.kinds();
