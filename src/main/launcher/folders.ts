@@ -107,7 +107,7 @@ export async function scanFolder(
     let info;
     try {
       // The folder given may be a link to one; anything inside isn't
-      // followed, and is looked at again just before it is read, in case it
+      // followed, and is looked at again once it has been read, in case it
       // became a link meanwhile.
       info = depth === 0 ? await fs.stat(dir) : await fs.lstat(dir);
     } catch (error) {
@@ -140,6 +140,18 @@ export async function scanFolder(
       }
     } catch (error) {
       if (refused(error)) found.unreadable += 1;
+      return;
+    }
+    // Swapped for a link, or another folder, while it was read: what was
+    // read isn't taken.
+    const after = await (depth === 0 ? fs.stat(dir) : fs.lstat(dir)).catch(
+      () => null,
+    );
+    if (
+      !after?.isDirectory() ||
+      after.ino !== info.ino ||
+      after.dev !== info.dev
+    ) {
       return;
     }
     const { names } = filesInFolder(

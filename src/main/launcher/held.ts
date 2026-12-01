@@ -429,6 +429,9 @@ export class Held {
     rows: { row: HeldRow; replaces?: string }[];
     note?: string;
   } {
+    // The same text read again (as what is learnt of the file comes) keeps
+    // its rows' ids, so nothing changes under the selection.
+    const again = this.typedRows?.text === text;
     this.typedRows = null;
     const state = this.current;
     const read = this.deps.readTyped;
@@ -446,7 +449,7 @@ export class Held {
     );
     const launchOf = this.deps.launchOf ?? (() => undefined);
     const offered = this.deps.toolsFor(this.kinds());
-    const turn = ++this.typedTurn;
+    const turn = again ? this.typedTurn : ++this.typedTurn;
     const values = new Map<string, Values | 'length'>();
     const made = settings.flatMap((setting, at): HeldRow[] => {
       const tool = offered.find(({ id }) => id === setting.toolId);

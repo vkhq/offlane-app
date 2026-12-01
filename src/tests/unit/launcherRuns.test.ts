@@ -437,3 +437,28 @@ test('no path in the rows of runs that ended, nor their cards', () => {
   setup.quick.closed();
   assert.ok(!JSON.stringify(setup.quick.finished()).includes('/'));
 });
+
+describe('after review', () => {
+  test('a card can’t be acted on once the panel has hidden, nor once gone', () => {
+    const setup = runs();
+    const id = setup.quick.start({ toolId: 'mute-video', paths: ['/a.mov'] });
+    setup.state.open = false;
+    assert.throws(() => setup.quick.act(id, 'cancel'), /can’t be done/);
+    setup.state.open = true;
+    setup.end('0', { status: 'done' });
+    setup.quick.list();
+    setup.quick.closed();
+    assert.throws(() => setup.quick.act(id, 'open'), /can’t be done/);
+  });
+
+  test('⌘Z does nothing while the panel is hidden', async () => {
+    const setup = runs({
+      look: async () => ({ size: 1, mtimeMs: 1, ino: 1, file: true }),
+      trash: async () => assert.fail('nothing goes to the Trash'),
+    });
+    setup.quick.start({ toolId: 'mute-video', paths: ['/a.mov'] });
+    setup.end('0', { status: 'done' });
+    setup.state.open = false;
+    assert.equal(await setup.quick.undoLatest(), 'Nothing to undo');
+  });
+});

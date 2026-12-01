@@ -1236,7 +1236,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   };
 
   const reset = async () => {
-    // Nothing held is kept through a reset, nor runs that ended.
+    // Nothing held is kept through a reset, nor runs that ended, nor a
+    // folder still being looked in.
+    intake.stop();
     holding.release();
     quickRuns.forget();
     store.reset();

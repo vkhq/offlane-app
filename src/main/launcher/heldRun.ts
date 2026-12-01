@@ -105,8 +105,9 @@ async function doHeld(
   if (row.file !== 'quick-look') {
     const problem = await deps.held.recheck();
     if (problem) return { kind: 'done', hide: false, toast: problem };
-    // Held anew meanwhile: the row was for what was held before.
-    if (deps.held.lookup(itemId) !== row) {
+    // Held anew meanwhile: the row was for what was held before. Its id
+    // names its hold, and a typed setting's its text.
+    if (deps.held.lookup(itemId)?.id !== row.id) {
       throw new Error('That isn’t offered any more');
     }
   }

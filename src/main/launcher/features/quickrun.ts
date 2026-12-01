@@ -151,6 +151,8 @@ interface Batch {
   /** A second step, started on what it made once it ends, if it made
    *  anything. */
   next?: Step;
+  /** It was cancelled: no second step follows, whatever it made. */
+  cancelled?: true;
   startedAt: number;
   /** Its session in History, if it is recorded there. */
   session?: string;
@@ -533,7 +535,11 @@ export class QuickRuns {
    *  Answers with the files it is about. A run that has gone on over a
    *  minute is cancelled only when asked twice. */
   act(id: unknown, action: unknown): QuickAct {
-    const batch = this.batches.find((one) => one.id === id);
+    // Only a card the panel shows now: nothing named in an earlier show
+    // can be acted on once it has hidden.
+    const batch = this.deps.visible()
+      ? this.batches.find((one) => one.id === id && one.carded)
+      : undefined;
     const shown = batch && show(batch);
     const asked = shown && quickJobAsks(shown).find((one) => one === action);
     if (!batch || !asked) throw new Error('That can’t be done now');
@@ -559,6 +565,8 @@ export class QuickRuns {
           ask: cancelQuestion(shown.title, ran),
         };
       }
+      batch.cancelled = true;
+      batch.next = undefined;
       for (const jobId of batch.waiting) this.deps.queue.cancel(jobId);
     } else if (asked !== 'background') {
       // Opened, shown or put away: no more to say of it.
@@ -616,6 +624,8 @@ export class QuickRuns {
    * after that, only its row in ⌘K can. Says what was done.
    */
   undoLatest(): Promise<string> {
+    // Only for the person, with the panel there to say what was done.
+    if (!this.deps.visible()) return Promise.resolve(undoNote(0, 0));
     const now = (this.deps.now ?? Date.now)();
     const newest = this.batches
       .filter(({ ended }) => ended)
@@ -678,6 +688,12 @@ export class QuickRuns {
         console.warn('[launcher] Couldn’t move a file to the Trash:', error);
       }
     }
+    // Nothing could go (its files are being run on, say): it stays, to be
+    // undone later.
+    if (moved === 0) {
+      batch.undone = false;
+      return undoNote(0, batch.outputs.length);
+    }
     this.drop(batch);
     return undoNote(moved, batch.outputs.length - moved);
   }
@@ -691,7 +707,7 @@ export class QuickRuns {
     batch.endedAt = (this.deps.now ?? Date.now)();
     // The second of two steps, on what the first made: only if it made
     // something.
-    if (batch.next && batch.outputs.length > 0) {
+    if (batch.next && !batch.cancelled && batch.outputs.length > 0) {
       const next = batch.next;
       batch.next = undefined;
       try {

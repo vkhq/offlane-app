@@ -10,6 +10,7 @@ import { settingItems } from '../../shared/launcher/settingsPanes';
 import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
 import { orderActions, secondaryOf } from '../../shared/launcher/commands';
 import { firstSelected } from '../../shared/launcher/finished';
+import { UNDO_KEY_MS } from '../../shared/launcher/undo';
 import { CONFIRM_MS } from '../../shared/launcher/confirm';
 import {
   type Dropped,
@@ -190,6 +191,14 @@ export function LauncherApp() {
     toolFirstRef.current = tool;
     setToolFirstState(tool);
   };
+  /** The run ⌘. was last pressed for, and when. */
+  const lastCancel = useRef<{ id: string; at: number } | null>(null);
+  /** When what is typed was last changed by typing: ⌘Z just after that,
+   *  in an empty field, is the field's own (to bring the text back). */
+  const lastEdit = useRef(0);
+  /** A key was pressed this show: a run's row that comes after that
+   *  doesn't take the selection from under it. */
+  const pressed = useRef(false);
   /** A file is being held for the tool picked first: no second one is. */
   const picking = useRef(false);
   /** What main read of what is typed as settings, for what is held. */
@@ -484,7 +493,16 @@ export function LauncherApp() {
   // With none chosen, the first; but a run that ended a while ago, already
   // seen, doesn't take it.
   const chosenRow = rows.findIndex((item) => item.id === selectedId);
-  const selected = chosenRow === -1 ? firstSelected(rows) : chosenRow;
+  const selected =
+    chosenRow === -1
+      ? firstSelected(
+          pressed.current
+            ? rows.map((item) =>
+                item.source === 'run' ? { ...item, fresh: undefined } : item,
+              )
+            : rows,
+        )
+      : chosenRow;
   const select = (index: number) => setSelectedId(rows[index]?.id ?? null);
 
   // ↵ pressed while what was typed was being read: done now, on what is
@@ -564,6 +582,8 @@ export function LauncherApp() {
     typed = view ? view.query : text,
     /** For a quick run: which of the tool's choices. */
     choice?: string,
+    /** For one of a run's files: which. */
+    index?: number,
   ) => {
     const chosen = action ?? item?.actions[0];
     if (!item || !chosen) return;
@@ -599,6 +619,7 @@ export function LauncherApp() {
           toolId,
         }),
         ...(chosen === 'quick-run' && choice && { choice }),
+        ...(index !== undefined && { index }),
         ...(item.id === CALC_ANSWER_ID && calc && { calc }),
       })
       .then((result) => {
@@ -665,7 +686,15 @@ export function LauncherApp() {
     const job = focused
       ? jobs.find(({ id }) => id === focused)
       : jobs.find(({ state }) => state === 'running');
-    if (job?.state === 'running') void jobAction(job.id, 'cancel');
+    if (job?.state !== 'running') return;
+    // A second ⌘. soon after is for the same run (asked twice), never the
+    // next one, once the first has gone.
+    const last = lastCancel.current;
+    if (last && last.id !== job.id && Date.now() - last.at < CONFIRM_MS) {
+      return;
+    }
+    lastCancel.current = { id: job.id, at: Date.now() };
+    void jobAction(job.id, 'cancel');
   };
 
   /** Lets go of what is held, or of the file added last. */
@@ -853,7 +882,11 @@ export function LauncherApp() {
           setToast(`${tool.item.title} doesn’t take that`);
         } else if (how === 'show' || step.step === 'choose') {
           setQuery(tool.item.title);
-        } else run(heldItem(step.row), step.step);
+        } else {
+          // Selected, so a second ↵ (a heavy run asks for one) is for it.
+          setSelectedId(step.row.id);
+          run(heldItem(step.row), step.step);
+        }
       })
       .catch((error) => {
         setQuery(typed);
@@ -1100,6 +1133,8 @@ export function LauncherApp() {
           setTicks(NO_TICKS);
           setAdding(false);
           setToolFirst(null);
+          pressed.current = false;
+          lastEdit.current = 0;
           setTypedAnswer(null);
           waitingEnter.current = null;
           setToast(null);
@@ -1242,6 +1277,7 @@ export function LauncherApp() {
               value={query}
               onChange={(event) => {
                 waitingEnter.current = null;
+                lastEdit.current = Date.now();
                 setQuery(event.target.value);
                 setSelectedId(null);
                 setTicks(NO_TICKS);
@@ -1260,6 +1296,7 @@ export function LauncherApp() {
                 // Keys that build a character in an input method (Japanese,
                 // Chinese) belong to it, not to the list.
                 if (event.nativeEvent.isComposing) return;
+                pressed.current = true;
                 const step = keyStep(event);
                 const item = rows[selected];
                 const keyed = keyedAction(event, item);
@@ -1370,7 +1407,8 @@ export function LauncherApp() {
                   commandOnly &&
                   !event.shiftKey &&
                   event.key === 'z' &&
-                  !query
+                  !query &&
+                  Date.now() - lastEdit.current > UNDO_KEY_MS
                 ) {
                   // ⌘Z with nothing typed: undoes the run that just ended.
                   // With text, it is the field's own.
@@ -1630,6 +1668,7 @@ export function LauncherApp() {
               action.toolId,
               undefined,
               action.choice,
+              action.index,
             )
           }
           onClose={() => {

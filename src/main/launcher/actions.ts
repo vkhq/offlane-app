@@ -580,7 +580,9 @@ async function runFinished(
 ): Promise<RunResult> {
   const row = deps.quickRuns.rowOf(run.itemId);
   const item = deps.quickRuns.itemOf(run.itemId);
-  if (!row || !item?.actions.includes(run.action)) {
+  // One of several files it made, by its place: opened, as ⌘K lists them.
+  const oneOf = run.action === 'open' && run.index !== undefined;
+  if (!row || !(item?.actions.includes(run.action) || oneOf)) {
     throw new Error('That isn’t offered any more');
   }
   const file = row.outputs[run.index ?? 0];
