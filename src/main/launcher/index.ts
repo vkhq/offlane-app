@@ -82,6 +82,7 @@ import { LauncherDatabase } from './database';
 import type { KeySealer } from './db';
 import { ItemBindings, ItemHotkeys } from './features/bindings';
 import { Pins } from './features/pins';
+import { Hints } from './features/hints';
 import {
   removeOldImageFiles,
   writeImageFile,
@@ -741,6 +742,16 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       nameOfItem(itemId, { apps: appSearch, quicklinks, scripts }),
     keywordOwner: snippetOwner,
   });
+  // The first-run hints at the end of the empty launcher.
+  const hints = new Hints({
+    store,
+    useFinder: () => {
+      store.setSettings({ useFinderSelection: true });
+      // macOS asks now, with the launcher there to say why.
+      void askForFinder();
+    },
+  });
+
   // What is pinned to the top, and what is never listed.
   const toolNames = loadNames();
   /** An item's name for Pins: undefined for an app before the apps are
@@ -869,6 +880,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     optionsOf,
     missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
     pins,
+    hints,
     actionHotkey: (itemId) => actionHotkeys.press(itemId),
     // The app in front, which a tool opened now goes back to; the panel
     // never makes Offlane the active app, so it is still that one.
@@ -998,11 +1010,15 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       recording ? startRecording() : stopRecording(),
     holdFiles: async (paths, add) => {
       current.droppedOn();
-      return intake.files(paths, 'drop', add);
+      const state = await intake.files(paths, 'drop', add);
+      // Learnt: its hint goes.
+      hints.done('drop');
+      return state;
     },
     holdLink: (url) => {
       current.droppedOn();
       intake.link(url, 'drop');
+      hints.done('drop');
     },
     paste: async () => {
       const pasted = await readPasted(pasteboard, pastedImages, {
@@ -1018,6 +1034,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       if (pasted.kind === 'link') intake.link(pasted.url, 'paste');
       else await intake.files(pasted.paths, 'paste', true);
       copied.pasted();
+      hints.done('paste');
       return { held: true };
     },
   });
@@ -1170,6 +1187,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       () => {
         const front = launcherNative()?.frontmostApp()?.name;
         if (front) sendContext({ frontApp: front });
+        // Counted towards the hints' going.
+        hints.opened();
         outputs.refresh();
         scripts.refresh();
         void copiedLink.look();
@@ -1320,7 +1339,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       ) {
         store.setSettings({ useFinderSelection });
         // Turned on: macOS asks now, with Settings there to say why.
-        if (useFinderSelection) void askForFinder();
+        if (useFinderSelection) {
+          void askForFinder();
+          hints.done('finder');
+        }
       }
       if (showInMenuBar !== undefined) {
         store.setSettings({ showInMenuBar });

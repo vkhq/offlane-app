@@ -41,6 +41,7 @@ import {
   FolderOpen,
   Globe,
   Image,
+  Info,
   Link2,
   Maximize2,
   Music,
@@ -146,6 +147,8 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
       tile: 'bg-neutral-500',
     };
   }
+  // A first-run hint: quiet.
+  if (item.source === 'hint') return { Icon: Info, tile: 'bg-white/15' };
   // A run that ended lately: how it ended.
   if (item.source === 'run') {
     return {
@@ -224,6 +227,7 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   script: 'Script',
   held: 'Tool',
   run: 'Result',
+  hint: 'Tip',
 };
 
 /** A copy's icon, by its kind; a picture and a colour show themselves. */

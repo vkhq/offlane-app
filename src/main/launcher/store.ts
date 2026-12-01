@@ -42,6 +42,12 @@ import {
 } from '../../shared/launcher/hotkey';
 import { type Job, readJobs } from '../../shared/launcher/timers';
 import {
+  HINT_IDS,
+  type HintId,
+  HINT_OPENS,
+  isHintId,
+} from '../../shared/launcher/hints';
+import {
   isActionKey,
   MAX_HIDDEN,
   MAX_PINS,
@@ -84,6 +90,9 @@ export interface LauncherData {
   pins: Pins;
   /** What the launcher never lists: items, and actions offered for files. */
   hidden: Hidden;
+  /** The first-run hints done or dismissed, and how often the launcher
+   *  has been opened, up to the number past which none shows. */
+  hints: { done: HintId[]; opens: number };
 }
 
 export interface Pins {
@@ -109,6 +118,7 @@ const empty = (): LauncherData => ({
   settings: {},
   pins: { items: [], actions: {} },
   hidden: { items: [], actions: [] },
+  hints: { done: [], opens: 0 },
 });
 
 /** The most scripts' approvals kept. */
@@ -285,6 +295,17 @@ export class LauncherStore {
     this.data = { ...this.data, pins, hidden };
     this.file.write(this.data);
     this.file.flush();
+  }
+
+  /** The first-run hints done, and the opens counted. Read only. */
+  hints(): Readonly<{ done: readonly HintId[]; opens: number }> {
+    return this.data.hints;
+  }
+
+  /** Keeps these instead; the caller has checked them. */
+  saveHints(hints: { done: HintId[]; opens: number }): void {
+    this.data = { ...this.data, hints };
+    this.file.write(this.data);
   }
 
   /** What is to be done at a time. Read only. */
@@ -561,6 +582,16 @@ function clean(read: unknown): LauncherData {
         }
       }
     }
+  }
+  if (isObject(read.hints)) {
+    const { done, opens } = read.hints;
+    data.hints = {
+      done: readIds(done, isHintId, HINT_IDS.length),
+      opens:
+        typeof opens === 'number' && Number.isSafeInteger(opens) && opens >= 0
+          ? Math.min(opens, HINT_OPENS)
+          : 0,
+    };
   }
   if (isObject(read.hidden)) {
     data.hidden.items = readItemIds(read.hidden.items, MAX_HIDDEN);

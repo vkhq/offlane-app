@@ -79,6 +79,7 @@ import {
 import type { CopiedLink } from './copiedLink';
 import type { ItemBindings } from './features/bindings';
 import { PIN_ACTIONS, type Pins } from './features/pins';
+import type { Hints } from './features/hints';
 import { actionItemId, actionOf } from '../../shared/launcher/actionHotkeys';
 import { actionKeyOf } from '../../shared/launcher/pins';
 import type { SavePlace } from '../tools/outputFolder';
@@ -171,6 +172,8 @@ export interface ActionDeps {
   pins?: Pins;
   /** Does what an action's hotkey does (actionHotkey.ts). */
   actionHotkey?: (itemId: string) => Promise<RunResult>;
+  /** The first-run hints. */
+  hints?: Hints;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -237,6 +240,7 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     deps.finder.lookup(id) !== null ||
     deps.held.lookup(id) !== null ||
     deps.quickRuns.offers(id) ||
+    (deps.hints?.has(id) ?? false) ||
     (id === AUTOMATION_REFUSED_ID && deps.system.refused()) ||
     deps.store.calcEntry(id) !== undefined ||
     deps.timers.has(id) ||
@@ -326,6 +330,11 @@ export async function runItem(
   if (run.kind === 'held') return runHeld(run, deps);
   // Nor a run's: what it made is no one's to learn from.
   if (run.kind === 'run') return runFinished(run, deps);
+  // Nor a hint's, which goes once used.
+  if (run.kind === 'hint') {
+    if (!deps.hints) throw new Error('That isn’t offered');
+    return deps.hints.run(run.itemId, run.action);
+  }
   // Nor a copied link's or Finder's selection's: they are offered whenever
   // there is one.
   if (run.kind === 'context') {

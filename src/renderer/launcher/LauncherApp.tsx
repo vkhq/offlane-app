@@ -69,6 +69,11 @@ import {
   toggleTick,
 } from '../../shared/launcher/multiSelect';
 import { arrangePins, type PinState } from '../../shared/launcher/pins';
+import {
+  type HintId,
+  hintItems,
+  showsHints,
+} from '../../shared/launcher/hints';
 import { parseScope } from '../../shared/launcher/query';
 import {
   addSearch,
@@ -173,6 +178,8 @@ export function LauncherApp() {
    *  ↓ are among them while going through them. */
   const [past, setPast] = useState<string[]>([]);
   const recall = useRef<Recall>(null);
+  /** The first-run hints still to show. */
+  const [hints, setHints] = useState<HintId[]>([]);
   /** What ↵ does on a file found, as Settings › Launcher says. */
   const [returnOnFile, setReturnOnFile] =
     useState<LauncherSettings['returnOnFile']>('open');
@@ -515,17 +522,37 @@ export function LauncherApp() {
     finished,
   ]);
   // What was pinned, at the top of the empty launcher; what was hidden,
-  // nowhere.
-  const sections = useMemo(
-    () =>
-      arrangePins(
-        listed,
-        pinState,
-        [...items, ...fromMain.map(({ item }) => item)],
-        !searching && !attached && !toolFirst,
-      ),
-    [listed, pinState, items, fromMain, searching, attached, toolFirst],
-  );
+  // nowhere; and the first-run hints, after everything else.
+  const sections = useMemo(() => {
+    const arranged = arrangePins(
+      listed,
+      pinState,
+      [...items, ...fromMain.map(({ item }) => item)],
+      !searching && !attached && !toolFirst,
+    );
+    const teach =
+      hints.length > 0 &&
+      showsHints({
+        searching,
+        busy: !!attached || !!toolFirst || !!view,
+        runs: finished.length > 0 || jobs.length > 0,
+      });
+    return teach
+      ? [...arranged, { heading: 'Getting Started', items: hintItems(hints) }]
+      : arranged;
+  }, [
+    listed,
+    pinState,
+    items,
+    fromMain,
+    searching,
+    attached,
+    toolFirst,
+    hints,
+    view,
+    finished.length,
+    jobs.length,
+  ]);
   const rows = useMemo(
     () => sections.flatMap((section) => section.items),
     [sections],
@@ -1048,6 +1075,7 @@ export function LauncherApp() {
         setPinState(state.pins);
         setReturnOnFile(state.returnOnFile);
         setPast(state.past);
+        setHints(state.hints);
         setConfirmTime(state.confirmMs);
         setLearnt({
           frecency: state.frecency,
@@ -1339,7 +1367,7 @@ export function LauncherApp() {
                     ? 'Which file?'
                     : attached
                       ? 'What do you want to do?'
-                      : 'Search for apps and commands…'
+                      : 'Search, or drop a file…'
               }
               value={query}
               onChange={(event) => {

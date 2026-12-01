@@ -258,6 +258,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
       returnOnFile: deps.store.getSettings().returnOnFile,
       confirmMs: confirmTime(),
       past: deps.pastSearches?.() ?? [],
+      hints: deps.hints?.state() ?? [],
     };
   });
   on(LAUNCHER_IPC.recordHotkey, (recording) =>
