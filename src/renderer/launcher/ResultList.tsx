@@ -10,6 +10,7 @@ import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
 import {
   type HeldFileAction,
   heldFileOf,
+  heldInsideOf,
   heldToolOf,
 } from '../../shared/launcher/held';
 import { PASTE_COPIED_ID } from '../../shared/launcher/pasteRow';
@@ -149,6 +150,14 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
   }
   const file = item.source === 'held' ? heldFileOf(item.id) : null;
   if (file) return { Icon: heldFileIcons[file], tile: 'bg-neutral-500' };
+  // What is inside a folder held: as a file of that kind, or a folder.
+  const inside = item.source === 'held' ? heldInsideOf(item.id) : null;
+  if (inside) {
+    return {
+      Icon: inside === 'all' ? FolderOpen : fileIcons[inside],
+      tile: 'bg-white/15',
+    };
+  }
   // A tool, or one offered for what is held.
   const toolId = item.source === 'held' ? heldToolOf(item.id) : null;
   return toolLook(toolId ?? item.id.replace(/^tool:/, ''));
@@ -247,6 +256,7 @@ function labelOf(item: LauncherItem): string {
   if (item.source === 'held') {
     const file = heldFileOf(item.id);
     if (file) return file.endsWith('-link') ? 'Link' : 'File';
+    if (heldInsideOf(item.id)) return 'Folder';
     // In words, not colour alone: what ↵ does with it.
     if (item.does) return item.does === 'run' ? 'Run' : 'Opens';
   }

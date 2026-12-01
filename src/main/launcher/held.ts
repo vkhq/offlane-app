@@ -10,8 +10,14 @@ import path from 'node:path';
 import { type FileKind, fileKindOf } from '../../shared/fileKinds';
 import type { ToolInfo } from '../../shared/launcher/fileTools';
 import {
+  countedRows,
+  type FolderDeep,
+  folderRows,
+} from '../../shared/launcher/folderRows';
+import {
   commonKind,
   displayName,
+  EMPTY_FOLDER_NOTE,
   FOLDER_NOTE,
   goneNote,
   heldFileKey,
@@ -33,6 +39,7 @@ import { dimRows, heldRows, namedFacts } from '../../shared/launcher/heldRows';
 import type { Launch } from '../../shared/launcher/launch';
 import { asWebLink, hostOf } from '../../shared/launcher/urls';
 import type { Described } from './facts';
+import type { FolderFile, FolderScan } from './folders';
 
 export interface HeldDeps {
   /** The ready tools that take files of all these kinds. */
@@ -64,6 +71,9 @@ export interface HeldDeps {
   ) => void;
   /** What is held was let go of entirely. */
   released?: () => void;
+  /** Looks in a folder held on its own and its subfolders, until `signal`
+   *  aborts, as `look` does. */
+  scanDeep?: (folder: string, signal: AbortSignal) => Promise<FolderScan>;
   /** Looks a file up again as it is used; a fake in tests. */
   stat?: (file: string) => Promise<unknown>;
   /** A new hold's id; random, so one can't be guessed from another. */
@@ -84,6 +94,8 @@ interface HeldFile {
   batch: number;
   /** A folder: held as it is, with only the file actions. */
   folder?: true;
+  /** For a folder, what was found directly inside it as it was given. */
+  inside?: FolderScan;
 }
 
 /** What is known of the files given, in the same order. */
@@ -91,6 +103,8 @@ export interface Given {
   kinds?: FileKind[];
   /** Those of them that are folders. */
   folders?: ReadonlySet<string>;
+  /** What was found directly inside each folder, by its path. */
+  inside?: ReadonlyMap<string, FolderScan>;
 }
 
 /** The longest path taken: macOS's own limit. */
@@ -154,6 +168,9 @@ export class Held {
   private refused = false;
   /** A row is being done: no other is, until it is. */
   private busy = false;
+  /** For a folder held on its own, what is in its subfolders too, as far
+   *  as it has been counted. */
+  private deep: { scan: FolderScan | null; files: FolderFile[] } | null = null;
 
   constructor(private readonly deps: HeldDeps) {}
 
@@ -211,6 +228,7 @@ export class Held {
     const had = this.current !== null;
     this.stopLooking();
     this.known = [];
+    this.deep = null;
     this.stopKeeping();
     this.spent = false;
     this.files = [];
@@ -368,7 +386,7 @@ export class Held {
   private merge(
     before: readonly HeldFile[],
     paths: readonly string[],
-    { kinds, folders }: Given,
+    { kinds, folders, inside }: Given,
   ): HeldFile[] {
     if (!Array.isArray(paths)) throw new Error('Not a list of files');
     if (before.length + paths.length > MAX_HELD * 2) throw tooMany();
@@ -384,6 +402,8 @@ export class Held {
         kind: kinds?.[index] ?? fileKindOf(path.basename(file)),
         batch,
         ...(folders?.has(given) && { kind: 'file', folder: true }),
+        ...(folders?.has(given) &&
+          inside?.has(given) && { inside: inside.get(given) }),
       });
     });
     if (files.length > MAX_HELD) throw tooMany();
@@ -397,14 +417,22 @@ export class Held {
     this.stopKeeping();
     this.stopLooking();
     this.known = [];
+    this.deep = null;
     const id = (this.deps.newId ?? randomId)();
+    const folder = this.loneFolder();
+    // Its subfolders are counted after it is shown, if it has any.
+    const counting =
+      folder?.inside && folder.inside.subfolders > 0 && this.deps.scanDeep;
+    if (counting) this.deep = { scan: null, files: [] };
     this.current = this.link
       ? this.linkState(id, this.link)
       : this.filesState(id);
     this.deps.push(this.current);
-    if (this.files.length === 0 || !this.deps.look) return;
+    if (this.files.length === 0) return;
     const looking = new AbortController();
     this.looking = looking;
+    if (counting && folder) this.countDeep(id, folder, looking.signal);
+    if (!this.deps.look) return;
     // Each part is said as it comes, and never changes the rows.
     this.deps.look(this.files, looking.signal, (found) => {
       if (looking.signal.aborted || this.current?.id !== id) return;
@@ -427,6 +455,56 @@ export class Held {
       };
       this.deps.push(this.current);
     });
+  }
+
+  /** The folder held, if one is held on its own, as it was given. */
+  private loneFolder(): HeldFile | null {
+    const [only, ...more] = this.files;
+    return only?.folder && more.length === 0 && !isPackage(only.path)
+      ? only
+      : null;
+  }
+
+  /** Counts what is in a folder's subfolders, and says it in its row, in
+   *  place, unless what is held has changed meanwhile. */
+  private countDeep(id: string, folder: HeldFile, signal: AbortSignal): void {
+    const scanDeep = this.deps.scanDeep;
+    if (!scanDeep || !folder.inside) return;
+    const top = folder.inside;
+    scanDeep(folder.path, signal)
+      .then((scan) => {
+        if (signal.aborted || this.current?.id !== id || !this.deep) return;
+        this.deep = { scan, files: scan.files };
+        this.current = {
+          ...this.current,
+          rows: countedRows(this.current.rows, id, topOf(top), {
+            state: 'counted',
+            kinds: scan.files.map(({ kind }) => kind),
+            more: scan.more,
+            stopped: scan.stopped,
+          }),
+        };
+        this.deps.push(this.current);
+      })
+      .catch((error) => {
+        console.warn('[launcher] Couldn’t look in the subfolders:', error);
+      });
+  }
+
+  /**
+   * The files a folder's row holds instead of the folder: those of one
+   * kind directly inside it, or everything in it and its subfolders once
+   * they are counted; as main found them, never as the page says. Empty
+   * for a row of an earlier hold, or before they are counted.
+   */
+  inside(row: HeldRow): FolderFile[] {
+    if (!row.inside || this.lookup(row.id) !== row) return [];
+    const folder = this.loneFolder();
+    if (!folder?.inside) return [];
+    if (row.inside === 'all') return this.deep?.files ?? [];
+    return folder.inside.files
+      .filter(({ kind }) => kind === row.inside)
+      .slice(0, MAX_HELD);
   }
 
   /** Keeps what was learnt of the files, and gives the rows dimmed where
@@ -472,6 +550,15 @@ export class Held {
       facts: this.factsKnown(),
       byKind,
     });
+    // A folder on its own: what is inside it, of each kind, and in its
+    // subfolders.
+    const lone = this.loneFolder();
+    const top = lone?.inside;
+    if (top) {
+      if (top.unreadable > 0) this.refused = true;
+      const deep: FolderDeep | null = this.deep ? { state: 'counting' } : null;
+      rows.push(...folderRows(id, topOf(top), deep));
+    }
     const offered = rows.length > 0;
     const fileActions: HeldFileAction[] = [
       // Where macOS's permission can be given, first.
@@ -506,7 +593,12 @@ export class Held {
       ...(this.refused
         ? { note: PERMISSION_NOTE }
         : !offered && {
-            note: folder && !packaged ? FOLDER_NOTE : heldNote(kinds),
+            note:
+              !folder || packaged
+                ? heldNote(kinds)
+                : lone
+                  ? EMPTY_FOLDER_NOTE
+                  : FOLDER_NOTE,
           }),
     };
   }
@@ -543,3 +635,10 @@ export class Held {
     };
   }
 }
+
+/** What a folder's rows need of what was found directly inside it. */
+const topOf = (scan: FolderScan) => ({
+  kinds: scan.files.map(({ kind }) => kind),
+  more: scan.more || scan.stopped,
+  subfolders: scan.subfolders,
+});

@@ -57,6 +57,8 @@ export interface HeldRunDeps {
   confirm: Pick<Confirm, 'ask'>;
   /** The files' sizes, all together, read here: never the page's word. */
   sizeOf: (paths: readonly string[]) => Promise<number>;
+  /** What kind each file is, looked at where its name can't tell. */
+  kindsOf?: (paths: readonly string[]) => Promise<FileKind[]>;
 }
 
 /**
@@ -95,6 +97,8 @@ async function doHeld(
     deps.held.used();
     return result;
   }
+  // A folder's row holds what is inside it instead.
+  if (row.inside) return holdInside(row, deps);
   // Looked at again now: one may have gone, or macOS may refuse it. Then
   // that is said, and nothing runs until ↵ is pressed again.
   if (row.file !== 'quick-look') {
@@ -180,6 +184,26 @@ async function doHeld(
   });
   deps.held.used();
   return result;
+}
+
+/** Holds the files inside the folder held, as its row says: those main
+ *  found, never any the page names. */
+async function holdInside(row: HeldRow, deps: HeldRunDeps): Promise<RunResult> {
+  if (row.blocked)
+    return { kind: 'done', hide: false, toast: row.blocked.reason };
+  const files = deps.held.inside(row);
+  if (files.length === 0) throw new Error('That isn’t offered any more');
+  const paths = files.map((file) => file.path);
+  // A ".ts" is looked inside, as it is wherever files are held.
+  const kinds = deps.kindsOf
+    ? await deps.kindsOf(paths)
+    : files.map(({ kind }) => kind);
+  // Held anew meanwhile: the row was for what was held before.
+  if (deps.held.lookup(row.id) !== row) {
+    throw new Error('That isn’t offered any more');
+  }
+  deps.held.hold(paths, deps.held.state()?.origin ?? 'drop', { kinds });
+  return { kind: 'done', hide: false };
 }
 
 /** The kind they all are, or "file". */

@@ -701,6 +701,7 @@ const runHeld = (
     fileAction: (action, paths) => heldFile(action, paths, deps),
     linkAction: (row, link) => runHeldLink(row, link, deps),
     privacy: () => openPrivacySettings(deps),
+    kindsOf: lookedKinds,
     confirm: runConfirm,
     sizeOf: async (paths) =>
       (

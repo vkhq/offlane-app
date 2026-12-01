@@ -25,6 +25,7 @@ import {
 } from '../../shared/launcher/escape';
 import {
   heldAnnouncement,
+  heldInsideOf,
   heldItem,
   heldSections,
   type HeldState,
@@ -497,8 +498,13 @@ export function LauncherApp() {
       })
       .then((result) => {
         // A run of what was held has let it go: what was typed to find the
-        // row is done with too, and the run's card takes the keys.
-        if (result.kind === 'done' && result.job && item.source === 'held') {
+        // row is done with too, and the run's card takes the keys. So with
+        // a folder's row, which holds what is inside it instead.
+        if (
+          result.kind === 'done' &&
+          item.source === 'held' &&
+          (result.job || (heldInsideOf(item.id) && !result.toast))
+        ) {
           setQuery('');
           setSelectedId(null);
         }

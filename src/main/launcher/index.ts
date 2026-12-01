@@ -33,6 +33,7 @@ import {
 import { scriptIdOf } from '../../shared/launcher/scripts';
 import { snippetIdOf } from '../../shared/launcher/snippets';
 import { hostOf } from '../../shared/launcher/urls';
+import { MAX_HELD } from '../../shared/launcher/held';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import {
   LAUNCHER_IPC,
@@ -93,6 +94,7 @@ import { CopiedLink } from './copiedLink';
 import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
 import { describeHeld, Facts, lookedKinds } from './facts';
+import { FOLDER_LEVELS, FOLDER_MS, scanFolder } from './folders';
 import { Held } from './held';
 import { Intake } from './intake';
 import { CopiedThings, type PasteClipboard, readPasted } from './pasted';
@@ -175,6 +177,10 @@ export interface Launcher {
   /** Stops every script running, and what each started: on quit. */
   stopScripts: () => void;
 }
+
+/** The most files read directly inside a folder given, of every kind
+ *  together: past that only the first of each kind are offered. */
+const TOP_FILES = 10_000;
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
  *  most, should the Settings window never say it's done. */
@@ -278,6 +284,15 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         console.warn('[launcher] Couldn’t look at what is held:', error),
       ),
     released: () => facts.clear(),
+    // Everything in a folder's subfolders, five levels down, as much as
+    // can be held at once.
+    scanDeep: (folder, signal) =>
+      scanFolder(folder, {
+        levels: FOLDER_LEVELS,
+        limit: MAX_HELD,
+        ms: FOLDER_MS,
+        signal,
+      }),
     linkTool: () =>
       enabledExternal(deps.externalTools).includes('ytdlp')
         ? { id: 'download-video', name: 'Download Video' }
@@ -320,6 +335,15 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     visible: () => current.isVisible(),
     // Finder's selection, should it answer late, isn't held over it.
     taken: () => finder.drop(),
+    // What is directly inside a folder given on its own; reading a very
+    // full one stops in time.
+    scanTop: (folder, signal) =>
+      scanFolder(folder, {
+        levels: 0,
+        limit: TOP_FILES,
+        ms: FOLDER_MS,
+        signal,
+      }),
   });
   // Icons as macOS draws them. Failing that, from the app's .icns, or a Quick
   // Look thumbnail, which macOS makes 256px whatever is asked, so it's made 64px.
@@ -366,6 +390,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       copiedLink.clear();
       copied.clear();
       finder.clear();
+      // A folder being looked in is held with what was found so far.
+      intake.hurry();
       // Kept a minute, but nothing handed out for it can be run meanwhile.
       holding.suspend();
       views.clear();
@@ -770,7 +796,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     icons: (keys) => icons.get(keys),
     letGo: (last) => {
       if (last) holding.dropLast();
-      else holding.release();
+      else {
+        // Nor is what was still being looked at held after all.
+        intake.stop();
+        holding.release();
+      }
       // Let go of entirely: Finder's selection, should it answer late,
       // isn't held again this show.
       if (!holding.state()) finder.drop();
@@ -947,6 +977,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     outputs.clear();
     copiedLink.clear();
     finder.clear();
+    intake.stop();
     holding.release();
     views.clear();
     system.clear();

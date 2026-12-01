@@ -7,9 +7,11 @@ import type { FileKind } from '../../shared/fileKinds';
 import {
   type HeldOrigin,
   type HeldState,
+  isPackage,
   MAX_HELD,
 } from '../../shared/launcher/held';
 import { lookedKinds } from './facts';
+import type { FolderScan } from './folders';
 import type { Held } from './held';
 
 export interface IntakeDeps {
@@ -21,6 +23,9 @@ export interface IntakeDeps {
   taken: () => void;
   stat?: (file: string) => Promise<{ isDirectory(): boolean }>;
   kindsOf?: (paths: readonly string[]) => Promise<FileKind[]>;
+  /** Looks directly inside a folder given on its own, until `signal`
+   *  aborts; none, and a folder is held with nothing offered for it. */
+  scanTop?: (folder: string, signal: AbortSignal) => Promise<FolderScan>;
 }
 
 const gone = () => new Error('Couldn’t find that file');
@@ -52,6 +57,8 @@ export function checkPaths(paths: unknown): string[] {
 export class Intake {
   /** Which came last: one slower to be looked at doesn't replace it. */
   private turn = 0;
+  /** Stops looking inside a folder given. */
+  private scanning: AbortController | null = null;
 
   constructor(private readonly deps: IntakeDeps) {}
 
@@ -63,6 +70,7 @@ export class Intake {
     add: boolean,
   ): Promise<HeldState | null> {
     const turn = ++this.turn;
+    this.scanning?.abort();
     const { held, stat = statFile, kindsOf = lookedKinds } = this.deps;
     const looked = await Promise.all(
       checkPaths(given).map(async (file) => {
@@ -80,8 +88,28 @@ export class Intake {
     const folders = new Set(
       there.filter(({ folder }) => folder).map(({ file }) => file),
     );
-    if (add && held.paths().length > 0) held.add(paths, { kinds, folders });
-    else held.hold(paths, origin, { kinds, folders });
+    const adding = add && held.paths().length > 0;
+    // A folder on its own: what is directly inside it is offered.
+    const inside = new Map<string, FolderScan>();
+    const [only] = there;
+    if (
+      !adding &&
+      there.length === 1 &&
+      only.folder &&
+      !isPackage(only.file) &&
+      this.deps.scanTop
+    ) {
+      const scanning = new AbortController();
+      this.scanning = scanning;
+      inside.set(
+        only.file,
+        await this.deps.scanTop(only.file, scanning.signal),
+      );
+      if (this.scanning === scanning) this.scanning = null;
+      if (turn !== this.turn) return held.state();
+    }
+    if (adding) held.add(paths, { kinds, folders });
+    else held.hold(paths, origin, { kinds, folders, inside });
     this.held();
     return held.state();
   }
@@ -92,6 +120,20 @@ export class Intake {
     this.turn += 1;
     this.deps.held.holdLink(url, origin);
     this.held();
+  }
+
+  /** Stops looking at what was given, and holds none of it: what is held
+   *  was let go, or the panel hid. */
+  stop(): void {
+    this.turn += 1;
+    this.scanning?.abort();
+    this.scanning = null;
+  }
+
+  /** Stops looking inside a folder given: it is held with what was found
+   *  so far, as the panel hides. */
+  hurry(): void {
+    this.scanning?.abort();
   }
 
   private held(): void {
