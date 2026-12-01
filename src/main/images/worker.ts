@@ -20,18 +20,36 @@ sharp.concurrency(2);
 
 const port = process.parentPort;
 const os = sipsImage();
-let busy = false;
+/** The job under way, so stopping this process stops what it started. */
+let current: AbortController | null = null;
+
+// Main stops a worker to cancel its job. sips runs in a process group of
+// its own, which would outlive this one, so it is stopped first.
+process.on('SIGTERM', () => {
+  current?.abort();
+  process.exit(0);
+});
 
 const send = (message: FromWorker) => port.postMessage(message);
 
 port.on('message', (event) => {
   const message = checkToWorker(event.data);
-  // Main sends one job at a time; anything else is ignored.
-  if (!message || busy) return;
-  busy = true;
+  if (!message) {
+    // A job it won't run is answered at once, if it can be told which.
+    const id = (event.data as { id?: unknown } | null)?.id;
+    if (typeof id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(id)) {
+      send({ type: 'failed', id, message: 'Offlane can’t work on this file.' });
+    }
+    return;
+  }
+  // Main sends one job at a time.
+  if (current) return;
+  const controller = new AbortController();
+  current = controller;
   const { id, job } = message;
   processImage(job, {
     os,
+    signal: controller.signal,
     progress: (percent) =>
       send({
         type: 'progress',
@@ -44,6 +62,6 @@ port.on('message', (event) => {
       send({ type: 'failed', id, message: plainError(error) }),
     )
     .finally(() => {
-      busy = false;
+      current = null;
     });
 });

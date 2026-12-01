@@ -172,10 +172,25 @@ describe('image work on real files', () => {
     assert.deepEqual(readdirSync(dir), [path.basename(result.file!)]);
   });
 
+  test('a picture smaller than a sniff works; a large non-picture is refused', async () => {
+    const tiny = await rgb(1, 1).png().toBuffer();
+    assert.ok(tiny.length < 512);
+    const result = await run(file('dot.png', tiny), {
+      kind: 'convert',
+      format: 'webp',
+    });
+    assert.equal(result.ext, 'webp');
+    await assert.rejects(
+      readInput(file('video.jpg', Buffer.alloc(4 * 1024 * 1024, 7))),
+      /isn’t an image Offlane can read/,
+    );
+  });
+
   test('reading checks the file once it is open', async () => {
     await assert.rejects(readInput('relative.png'), /Can’t read that file/);
-    const bytes = await readInput(file('whole.png', 'abc'));
-    assert.equal(bytes.toString(), 'abc');
+    const png = await rgb(3, 3).png().toBuffer();
+    const bytes = await readInput(file('whole.png', png));
+    assert.ok(bytes.equals(png));
   });
 
   test('cancelled between steps, it stops', async () => {

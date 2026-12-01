@@ -13,7 +13,13 @@ import { crc32 } from 'node:zlib';
 import sharp, { type Sharp, type SharpOptions } from 'sharp';
 
 import { redactExif } from './exif';
-import { type ImageFormat, bmpSize, extensionOf, sniffImage } from './formats';
+import {
+  type ImageFormat,
+  type Sniffed,
+  bmpSize,
+  extensionOf,
+  sniffImage,
+} from './formats';
 import type { ImageJob, ImageResult } from './messages';
 import type { OsImage } from './os-image';
 import {
@@ -68,6 +74,15 @@ export async function readInput(file: string): Promise<Buffer> {
     }
     const bytes = Buffer.alloc(info.size);
     let read = 0;
+    // Its first bytes first: what isn't a picture is refused before the
+    // rest of it (a whole video, say) is read.
+    const head = Math.min(512, info.size);
+    while (read < head) {
+      const { bytesRead } = await handle.read(bytes, read, head - read, read);
+      if (bytesRead === 0) break;
+      read += bytesRead;
+    }
+    refuseUnreadable(sniffImage(bytes.subarray(0, read)));
     while (read < info.size) {
       const { bytesRead } = await handle.read(
         bytes,
@@ -86,6 +101,19 @@ export async function readInput(file: string): Promise<Buffer> {
   } finally {
     await handle.close();
   }
+}
+
+/** The format, or a sentence saying why the file can't be opened. */
+function refuseUnreadable(sniffed: Sniffed): ImageFormat {
+  if (sniffed === 'svg') {
+    throw new ImageError(
+      'SVG drawings aren’t supported. Open it in a browser and save it as a PNG first.',
+    );
+  }
+  if (!sniffed) {
+    throw new ImageError('This file isn’t an image Offlane can read.');
+  }
+  return sniffed;
 }
 
 /** Throws if the job was cancelled, between its steps. */
@@ -113,14 +141,7 @@ async function decode(
   dir: string,
   deps: WorkDeps,
 ): Promise<{ pixels: Buffer; facts: ImageFacts; timing: Timing }> {
-  const sniffed = sniffImage(bytes.subarray(0, 512));
-  if (sniffed === 'svg') {
-    throw new ImageError(
-      'SVG drawings aren’t supported. Open it in a browser and save it as a PNG first.',
-    );
-  }
-  if (!sniffed)
-    throw new ImageError('This file isn’t an image Offlane can read.');
+  const sniffed = refuseUnreadable(sniffImage(bytes.subarray(0, 512)));
   let pixels = bytes;
   if (sniffed === 'heic' || sniffed === 'bmp') {
     if (!deps.os.available()) {
@@ -314,11 +335,23 @@ async function work(job: ImageJob, deps: WorkDeps): Promise<ImageResult> {
       // libvips turns an animation as one tall strip of its frames, which
       // can't be turned a quarter and would come out in reverse order a
       // half: each frame is turned on its own, then they are put back.
+      // Decoded once, as the strip, and each frame cut from it.
+      const strip = await sharp(pixels, readOptions(true))
+        .timeout({ seconds: timeoutSeconds })
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const { width, height, channels } = strip.info;
+      const frameHeight = Math.floor(height / facts.pages);
       const frames: Buffer[] = [];
       for (let page = 0; page < facts.pages; page++) {
         checkCancelled(deps.signal);
-        let frame = sharp(pixels, { ...readOptions(false), page })
-          .timeout({ seconds: timeoutSeconds })
+        let frame = sharp(strip.data, { raw: { width, height, channels } })
+          .extract({
+            left: 0,
+            top: page * frameHeight,
+            width,
+            height: frameHeight,
+          })
           .rotate(sharpTurn(plan.turn, plan.flip));
         if (plan.flip) frame = frame.flop();
         frames.push(await frame.png({ compressionLevel: 0 }).toBuffer());
@@ -400,8 +433,12 @@ export function plainError(error: unknown, signal?: AbortSignal): string {
     return 'This file isn’t an image Offlane can read.';
   }
   if (/timeout/i.test(message)) return 'This image took too long to work on.';
-  if (/no space left/i.test(message)) {
+  if (/no space left|disk full/i.test(message)) {
     return 'There isn’t enough free space to save it.';
+  }
+  // libvips couldn't write what it made: most often a full disk.
+  if (/unable to write|write (error|failed)|VipsTarget/i.test(message)) {
+    return 'The picture couldn’t be saved. The disk may be full.';
   }
   return damaged;
 }
