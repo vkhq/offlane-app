@@ -8,10 +8,47 @@ import { WebpackPlugin } from '@electron-forge/plugin-webpack';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
 
+import { cp, readFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { brand } from './src/shared/brand';
 import { contentSecurityPolicy } from './src/shared/csp';
 import { mainConfig } from './webpack.main.config';
 import { preloadConfig, rendererConfig } from './webpack.renderer.config';
+
+/**
+ * The packages the image worker loads at run time (webpack leaves sharp
+ * out of the bundle): sharp, what it depends on, and its prebuilt native
+ * parts for the platform and architecture being packaged, which npm
+ * installs only for the machine it runs on. A Mac on Apple silicon
+ * packaging for Intel needs `npm install --os=darwin --cpu=x64 sharp`
+ * first; without them, packaging stops rather than making an app whose
+ * image tools can't start.
+ */
+async function runtimePackages(platform: string, arch: string) {
+  const found = new Set<string>();
+  const visit = async (name: string) => {
+    if (found.has(name)) return;
+    let manifest: { dependencies?: Record<string, string> };
+    try {
+      manifest = JSON.parse(
+        await readFile(path.join('node_modules', name, 'package.json'), 'utf8'),
+      );
+    } catch {
+      throw new Error(
+        `${name} isn't installed for ${platform}-${arch}: run npm install --os=${platform} --cpu=${arch} sharp, then package again.`,
+      );
+    }
+    found.add(name);
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+      await visit(dependency);
+    }
+  };
+  await visit('sharp');
+  await visit(`@img/sharp-${platform}-${arch}`);
+  await visit(`@img/sharp-libvips-${platform}-${arch}`);
+  return [...found];
+}
 
 // Signing and notarizing run only when the credentials are in the
 // environment, so local builds stay unsigned.
@@ -29,7 +66,9 @@ const notarize =
 
 const config: ForgeConfig = {
   packagerConfig: {
-    asar: true,
+    // sharp and its libvips stay outside the archive, where the image
+    // worker can load them (AutoUnpackNativesPlugin adds every .node too).
+    asar: { unpack: '**/node_modules/{sharp,@img}/**' },
     // Permanent once released: see src/shared/brand.ts.
     appBundleId: brand.appBundleId,
     // assets/brand/icon.icns on macOS, icon.ico on Windows; made from the
@@ -54,7 +93,8 @@ const config: ForgeConfig = {
       'assets/brand/trayTemplate@2x.png',
     ],
     // No native programs are bundled, only the launcher's small native parts
-    // (src/main/launcher/native_modules): FFmpeg comes as a toolkit, downloaded
+    // (src/main/launcher/native_modules) and sharp's libvips for the image
+    // tools (see hooks below): FFmpeg comes as a toolkit, downloaded
     // on demand into the user's data folder (see src/main/toolkits and
     // `npm run publish-toolkits`). yt-dlp is never shipped or downloaded;
     // the app uses one only if the person installed it themselves.
@@ -74,6 +114,26 @@ const config: ForgeConfig = {
     osxNotarize: identity ? notarize : undefined,
   },
   rebuildConfig: {},
+  hooks: {
+    // The webpack plugin packs only its own build; the packages the image
+    // worker loads at run time are copied in beside it, once the packager
+    // has pruned node_modules, so nothing prunes them.
+    packageAfterPrune: async (
+      _config,
+      buildPath,
+      _electron,
+      platform,
+      arch,
+    ) => {
+      for (const name of await runtimePackages(platform, arch)) {
+        await cp(
+          path.join('node_modules', name),
+          path.join(buildPath, 'node_modules', name),
+          { recursive: true, dereference: true },
+        );
+      }
+    },
+  },
   makers: [
     new MakerSquirrel({
       setupIcon: 'assets/brand/icon.ico',

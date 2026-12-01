@@ -49,10 +49,20 @@ class RestartOnRebuild {
 
 export const mainConfig: Configuration = {
   /**
-   * This is the main entry point for your application, it's the first file
-   * that runs in the main process.
+   * The main process's entry point, the first file that runs, and the
+   * image worker's.
    */
-  entry: './src/main/index.ts',
+  entry: {
+    index: './src/main/index.ts',
+    // The image worker, a utility process of its own (src/main/images).
+    'image-worker': './src/main/images/worker.ts',
+  },
+  // index.cjs, as package.json's main says, and image-worker.cjs beside it.
+  output: { filename: '[name].cjs' },
+  // sharp loads its own native parts (libvips) at run time, from
+  // node_modules beside the bundle, unpacked from the asar archive (see
+  // forge.config.mts); bundled, it couldn't find them.
+  externals: { sharp: 'commonjs sharp' },
   // Put your normal webpack config below here
   module: {
     rules: [
