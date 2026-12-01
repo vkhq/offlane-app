@@ -16,6 +16,7 @@ import {
   WorkFailure,
   failureWords,
 } from '../../../main/pdf/worker/context';
+import { GONE } from '../../../main/pdf/worker/pages';
 import { serveJob, serveReader } from '../../../main/pdf/worker/serve';
 import { JOB_KINDS, type PdfJob } from '../../../shared/pdf/jobs';
 import { tick } from './fakeWorker';
@@ -90,12 +91,14 @@ describe('failure words', () => {
 });
 
 describe('the worker’s handlers', () => {
-  test('every kind of job is listed, and says it isn’t built yet', async () => {
+  test('every kind of job is listed, and those not built say so', async () => {
     assert.deepEqual(
       jobs.map((job) => job.kind),
       JOB_KINDS,
     );
     for (const job of jobs) {
+      // Built, and tested with its own work.
+      if (job.kind === 'pages') continue;
       const got: unknown[] = [];
       serveJob((message) => got.push(message))(run(job));
       await tick();
@@ -234,9 +237,10 @@ describe('real worker processes', () => {
       },
     });
     const signal = new AbortController().signal;
+    // Its input isn't there.
     await assert.rejects(
       runner.run(jobs[0], { dir, signal }),
-      new RegExp(NOT_BUILT),
+      new RegExp(GONE),
     );
     await assert.rejects(
       runner.run(jobs[5], { dir, signal }),
