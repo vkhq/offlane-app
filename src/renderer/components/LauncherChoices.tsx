@@ -3,12 +3,12 @@ import type {
   LauncherSettingsState,
 } from '../../shared/launcher/types';
 import { Select } from './LauncherSettings';
-import { Row, Section } from './settingsParts';
+import { Row, Section, Switch } from './settingsParts';
 
 /**
  * Settings › Launcher › Files and Results: what ↵ does on a file found,
- * where every tool's results are saved, and how long the second ↵ may
- * take.
+ * where every tool's results are saved, whether a file made just now is
+ * offered, and how long the second ↵ may take.
  */
 export function LauncherChoices({
   state,
@@ -49,6 +49,16 @@ export function LauncherChoices({
           onChange={(value) =>
             save({ saveResults: value === 'beside' ? 'beside' : 'folder' })
           }
+        />
+      </Row>
+      <Row
+        label="Just Now"
+        note="As the launcher opens, offer a screenshot or download made in the last two minutes, one ⇥ away. It asks Spotlight, so no folder is opened, and never holds the launcher up."
+      >
+        <Switch
+          label="Just Now"
+          checked={state.justNow}
+          onChange={(justNow) => save({ justNow })}
         />
       </Row>
       <Row

@@ -180,6 +180,10 @@ export function LauncherApp() {
   const recall = useRef<Recall>(null);
   /** The first-run hints still to show. */
   const [hints, setHints] = useState<HintId[]>([]);
+  /** The screenshot or download made just now, as main offered it. */
+  const [justNow, setJustNow] = useState<LauncherItem | null>(null);
+  /** The item selected as last drawn, for a row that comes late. */
+  const selectedItem = useRef<string | null>(null);
   /** What ↵ does on a file found, as Settings › Launcher says. */
   const [returnOnFile, setReturnOnFile] =
     useState<LauncherSettings['returnOnFile']>('open');
@@ -537,10 +541,26 @@ export function LauncherApp() {
         busy: !!attached || !!toolFirst || !!view,
         runs: finished.length > 0 || jobs.length > 0,
       });
+    // The file made just now, before what was pinned and the suggestions.
+    const now =
+      justNow && !searching && !attached && !toolFirst
+        ? arranged.findIndex(
+            ({ heading }) => heading === 'Pinned' || heading === 'Suggestions',
+          )
+        : -1;
+    const withNow =
+      now === -1 || !justNow
+        ? arranged
+        : [
+            ...arranged.slice(0, now),
+            { heading: 'Just Now', items: [justNow] },
+            ...arranged.slice(now),
+          ];
     return teach
-      ? [...arranged, { heading: 'Getting Started', items: hintItems(hints) }]
-      : arranged;
+      ? [...withNow, { heading: 'Getting Started', items: hintItems(hints) }]
+      : withNow;
   }, [
+    justNow,
     listed,
     pinState,
     items,
@@ -576,6 +596,7 @@ export function LauncherApp() {
         )
       : chosenRow;
   const select = (index: number) => setSelectedId(rows[index]?.id ?? null);
+  selectedItem.current = rows[selected]?.id ?? null;
 
   // ↵ pressed while what was typed was being read: done now, on what is
   // selected, if the text is as it was.
@@ -1110,6 +1131,12 @@ export function LauncherApp() {
         if (context.copied) setCopied(context.copied);
         if (context.note) setToast(context.note);
         if (context.frontApp) setFrontApp(context.frontApp);
+        if (context.justNow) {
+          // Late, it never takes the selection: what is selected stays.
+          const keep = selectedItem.current;
+          setSelectedId((current) => current ?? keep);
+          setJustNow(context.justNow);
+        }
         const { finder: selection } = context;
         if (!selection) return;
         // Not once typing has begun: that is a search of everything.
@@ -1221,6 +1248,7 @@ export function LauncherApp() {
           stopDrag();
           setFrontApp(null);
           setFinder(null);
+          setJustNow(null);
           setHeld(null);
           detached.current = false;
           searchBefore.current = '';

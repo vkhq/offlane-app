@@ -130,6 +130,7 @@ import { addSearch } from '../../shared/launcher/pastSearches';
 import { ICON_PX, IconCache, makeAppIcon } from './providers/icons';
 import { drawWithScript, SystemIcons } from './providers/systemIcons';
 import { newestFiles, Outputs } from './providers/outputs';
+import { RecentFiles, screenshotsFolder } from './providers/recent';
 import { AppUsage } from './providers/usage';
 import { AppSearch } from './search';
 import { Scheduler } from './scheduler';
@@ -439,6 +440,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       copiedLink.clear();
       copied.clear();
       finder.clear();
+      recent.clear();
       // A folder being looked in is held with what was found so far.
       intake.hurry();
       // Kept a minute, but nothing handed out for it can be run meanwhile.
@@ -742,6 +744,17 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       nameOfItem(itemId, { apps: appSearch, quicklinks, scripts }),
     keywordOwner: snippetOwner,
   });
+  // Just Now: a screenshot or download made in the last two minutes, asked
+  // of Spotlight as the panel shows, only while it is turned on.
+  let recentDirs: Promise<string[]> | null = null;
+  const recent = new RecentFiles({
+    on: () => store.getSettings().justNow,
+    dirs: () =>
+      (recentDirs ??= readScreenshotsFolder().then((said) => [
+        path.join(app.getPath('home'), 'Downloads'),
+        screenshotsFolder(said, app.getPath('home')),
+      ])),
+  });
   // The first-run hints at the end of the empty launcher.
   const hints = new Hints({
     store,
@@ -881,6 +894,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
     pins,
     hints,
+    recent,
     actionHotkey: (itemId) => actionHotkeys.press(itemId),
     // The app in front, which a tool opened now goes back to; the panel
     // never makes Offlane the active app, so it is still that one.
@@ -1189,6 +1203,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         if (front) sendContext({ frontApp: front });
         // Counted towards the hints' going.
         hints.opened();
+        // Never waited for: a row that comes in time is said.
+        void recent
+          .look()
+          .then((item) => item && sendContext({ justNow: item }));
         outputs.refresh();
         scripts.refresh();
         void copiedLink.look();
@@ -1305,8 +1323,14 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         returnOnFile,
         saveResults,
         confirmSeconds,
+        justNow,
         ...rest
       } = checkPatch(patch);
+      if (justNow !== undefined) {
+        store.setSettings({ justNow });
+        // Where screenshots go is read again, should it have moved.
+        recentDirs = null;
+      }
       // Each as asked: the next ↵, run and second ↵ follow them.
       if (returnOnFile !== undefined) store.setSettings({ returnOnFile });
       if (saveResults !== undefined) store.setSettings({ saveResults });
@@ -1652,6 +1676,19 @@ function showNotification(
   notification.show();
 }
 
+/** Where macOS is set to save screenshots, as `defaults` says; null where
+ *  it says nothing (the Desktop). Reads a preference, never a folder. */
+function readScreenshotsFolder(): Promise<string | null> {
+  return new Promise((resolve) =>
+    execFile(
+      '/usr/bin/defaults',
+      ['read', 'com.apple.screencapture', 'location'],
+      { timeout: 400 },
+      (error, stdout) => resolve(error ? null : String(stdout)),
+    ),
+  );
+}
+
 /** Opens a link or a file in one app; no shell, so nothing in it is run. */
 function openInApp(appPath: string, target: string): Promise<void> {
   return new Promise((resolve, reject) =>
@@ -1681,8 +1718,14 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
     returnOnFile,
     saveResults,
     confirmSeconds,
+    justNow,
   } = patch as Record<string, unknown>;
   const checked: LauncherSettingsPatch = {};
+  if (justNow !== undefined) {
+    if (typeof justNow !== 'boolean')
+      throw new Error('justNow is not on or off');
+    checked.justNow = justNow;
+  }
   if (returnOnFile !== undefined) {
     if (returnOnFile !== 'open' && returnOnFile !== 'actions')
       throw new Error('Not something ↵ can do on a file');

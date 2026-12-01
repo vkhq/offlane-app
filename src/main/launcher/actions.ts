@@ -80,6 +80,7 @@ import type { CopiedLink } from './copiedLink';
 import type { ItemBindings } from './features/bindings';
 import { PIN_ACTIONS, type Pins } from './features/pins';
 import type { Hints } from './features/hints';
+import type { RecentFiles } from './providers/recent';
 import { actionItemId, actionOf } from '../../shared/launcher/actionHotkeys';
 import { actionKeyOf } from '../../shared/launcher/pins';
 import type { SavePlace } from '../tools/outputFolder';
@@ -174,6 +175,8 @@ export interface ActionDeps {
   actionHotkey?: (itemId: string) => Promise<RunResult>;
   /** The first-run hints. */
   hints?: Hints;
+  /** The file made just now, offered as the panel shows. */
+  recent?: RecentFiles;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -241,6 +244,7 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     deps.held.lookup(id) !== null ||
     deps.quickRuns.offers(id) ||
     (deps.hints?.has(id) ?? false) ||
+    (deps.recent?.has(id) ?? false) ||
     (id === AUTOMATION_REFUSED_ID && deps.system.refused()) ||
     deps.store.calcEntry(id) !== undefined ||
     deps.timers.has(id) ||
@@ -252,7 +256,9 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
 
 /** The file behind a file's or an output's row. */
 const fileOf = (itemId: string, deps: ActionDeps): FoundFile | undefined =>
-  deps.files.lookup(itemId) ?? deps.outputs.lookup(itemId);
+  deps.files.lookup(itemId) ??
+  deps.outputs.lookup(itemId) ??
+  deps.recent?.lookup(itemId);
 
 /**
  * The files dragged out of the panel: a row's, or (by the hold's id) those
@@ -1209,7 +1215,7 @@ Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`y
 
 ## Running tools
 
-With files held, rows marked **Run**, such as Compress Video or Convert to MP3, run with **↵**, using the settings last used for that tool, and **⌘↵** opens the tool with those settings to change them first. Rows marked **Opens**, such as Trim Video, open the tool. Type a setting to have it read: \`mp3\`, \`1.5x\`, \`720p\`, \`9:16\`, \`0:10-0:25\`, \`left\`, \`q60\`, or for one file \`first 30s\` and \`last 10s\`; what was understood is the first row. **⌘K** on a video or a sound found by a search lists what can be run on it at once. How a run goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done. For ten minutes after, what it made is first in the empty launcher: **↵** opens it, **⌘↵** shows it in Finder, **⇥** holds it to do something else with it, and **⌘K** lists each file. The files run on are never changed: what is made is saved as new files, in the save folder. Settings › Launcher can save them beside the original instead, where that folder can be written, and can have **↵** on a file show what can be done with it rather than open it; **⌘K** on an action saves the other way, once. In the main window, files dropped on Home or History list the same actions, and **⌘⇧K** opens the launcher holding the page's files.
+With files held, rows marked **Run**, such as Compress Video or Convert to MP3, run with **↵**, using the settings last used for that tool, and **⌘↵** opens the tool with those settings to change them first. Rows marked **Opens**, such as Trim Video, open the tool. Type a setting to have it read: \`mp3\`, \`1.5x\`, \`720p\`, \`9:16\`, \`0:10-0:25\`, \`left\`, \`q60\`, or for one file \`first 30s\` and \`last 10s\`; what was understood is the first row. **⌘K** on a video or a sound found by a search lists what can be run on it at once. How a run goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done. For ten minutes after, what it made is first in the empty launcher: **↵** opens it, **⌘↵** shows it in Finder, **⇥** holds it to do something else with it, and **⌘K** lists each file. The files run on are never changed: what is made is saved as new files, in the save folder. Settings › Launcher can save them beside the original instead, where that folder can be written, and can have **↵** on a file show what can be done with it rather than open it; **⌘K** on an action saves the other way, once. In the main window, files dropped on Home or History list the same actions, and **⌘⇧K** opens the launcher holding the page's files. With Just Now on in Settings › Launcher, a screenshot or download made in the last two minutes is offered as the launcher opens, one **⇥** away.
 
 ## Clipboard History
 

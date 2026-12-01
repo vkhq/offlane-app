@@ -424,6 +424,7 @@ export class LauncherStore {
       returnOnFile = 'open',
       saveResults = 'folder',
       confirmSeconds = 2,
+      justNow = false,
     } = this.data.settings;
     return {
       enabled,
@@ -437,6 +438,7 @@ export class LauncherStore {
       returnOnFile,
       saveResults,
       confirmSeconds,
+      justNow,
     };
   }
 
@@ -510,7 +512,9 @@ function clean(read: unknown): LauncherData {
       returnOnFile,
       saveResults,
       confirmSeconds,
+      justNow,
     } = read.settings;
+    if (typeof justNow === 'boolean') data.settings.justNow = justNow;
     if (returnOnFile === 'open' || returnOnFile === 'actions') {
       data.settings.returnOnFile = returnOnFile;
     }
