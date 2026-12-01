@@ -1089,6 +1089,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         jobOutputs: (id) => deps.tools.outputsOf(id),
       });
       if (!panel) throw new Error('Turn the launcher on in Settings first');
+      // Gone to another app while that was looked up: left there.
+      if (!deps.getMainWindow()?.isFocused()) return;
       current.show();
       if (paths.length > 0) await intake.files(paths, 'app', false);
     },

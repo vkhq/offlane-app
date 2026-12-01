@@ -62,8 +62,12 @@ export function ActionsFor() {
   const dialog = useRef<HTMLDivElement>(null);
   // Which files the answer being waited for is for: a later drop's wins.
   const turn = useRef(0);
+  /** A row was picked, or it was closed: a second ↵ or click before it is
+   *  gone does nothing. */
+  const closed = useRef(true);
 
   const close = () => {
+    closed.current = true;
     turn.current += 1;
     setGiven(null);
     setAnswer(null);
@@ -73,6 +77,7 @@ export function ActionsFor() {
 
   /** Shows what can be done with these files, in place of any before. */
   const show = (items: Given[], said = '') => {
+    closed.current = false;
     const mine = ++turn.current;
     setGiven(items);
     setAnswer(null);
@@ -213,7 +218,7 @@ export function ActionsFor() {
 
   const pick = (item: LauncherItem | undefined) => {
     const row = item && rowOf(item);
-    if (!row?.toolId || !given) return;
+    if (!row?.toolId || !given || closed.current) return;
     const step = windowStep(row);
     if (step.step === 'say') return setNote(step.note);
     const files = rowFiles<Given>(row as WindowRow, given, nameOf);
@@ -238,7 +243,8 @@ export function ActionsFor() {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (what === 'close') keyRef.current.close();
-      else if (what === 'pick') keyRef.current.pick(rows[at]);
+      // Held down, ↵ repeats: not a second pick.
+      else if (what === 'pick' && !event.repeat) keyRef.current.pick(rows[at]);
       else
         setSelected(moveSelection(at, what === 'down' ? 1 : -1, rows.length));
     };

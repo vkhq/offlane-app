@@ -61,6 +61,8 @@ export interface HeldRunDeps {
   sizeOf: (paths: readonly string[]) => Promise<number>;
   /** What kind each file is, looked at where its name can't tell. */
   kindsOf?: (paths: readonly string[]) => Promise<FileKind[]>;
+  /** Where Run and Save Elsewhere (⌘K) saves: where Settings doesn't. */
+  elsewhere?: SavePlace;
 }
 
 /**
@@ -73,13 +75,19 @@ export async function runHeldRow(
   itemId: string,
   action: ActionId,
   deps: HeldRunDeps,
-  /** Where it saves, this once, instead of where Settings says. */
-  place?: SavePlace,
 ): Promise<RunResult> {
   const row = deps.held.claim(itemId);
   if (!row) throw new Error('That isn’t offered any more');
+  // Run as ↵ does, saving this once where Settings doesn't say.
+  const place = action === 'save-elsewhere' ? deps.elsewhere : undefined;
   try {
-    return await doHeld(row, itemId, action, deps, place);
+    return await doHeld(
+      row,
+      itemId,
+      action === 'save-elsewhere' ? 'do' : action,
+      deps,
+      place,
+    );
   } finally {
     deps.held.settle();
   }

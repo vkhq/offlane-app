@@ -397,6 +397,8 @@ function NextToolsMenu({
             } else if (event.key === 'Enter' && rows[lit]) {
               event.preventDefault();
               // ⌘↵ runs it at once, where it can be; ↵ adds it to set up.
+              // Held down, it isn't pressed again.
+              if (event.repeat) return;
               const now = event.metaKey && runnable(rows[lit]);
               if (event.metaKey && !now) return;
               onPick(rows[lit].tool, rows[lit].run, now);
@@ -459,7 +461,8 @@ function NextToolsMenu({
                         aria-label={`Run ${choice ? run?.title : tool.name} Now`}
                         onClick={(event) => {
                           event.stopPropagation();
-                          onPick(tool, run, true);
+                          // A double click starts it once.
+                          if (event.detail <= 1) onPick(tool, run, true);
                         }}
                         className="h-6 shrink-0 cursor-pointer rounded-full px-2.5 text-[12px] font-medium text-white/70 ring-1 ring-white/15 ring-inset hover:bg-white/10 hover:text-white"
                       >

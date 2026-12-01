@@ -1009,38 +1009,34 @@ const runHeld = (
   run: Extract<CheckedRun, { kind: 'held' }>,
   deps: ActionDeps,
 ): Promise<RunResult> =>
-  runHeldRow(
-    run.itemId,
-    // Run as ↵ does, saving where Settings doesn't say, this once.
-    run.action === 'save-elsewhere' ? 'do' : run.action,
-    {
-      held: deps.held,
-      quickRuns: deps.quickRuns,
-      finder: deps.finder,
-      store: deps.store,
-      launches: deps.launches,
-      toolsFor: (kinds) => toolsForFiles(kinds, deps),
-      openInTool: (tool, paths, kinds, with_) =>
-        openFilesInTool(tool, paths, deps, kinds, with_),
-      fileAction: (action, paths) => heldFile(action, paths, deps),
-      linkAction: (row, link) => runHeldLink(row, link, deps),
-      privacy: () => openPrivacySettings(deps),
-      kindsOf: lookedKinds,
-      confirm: runConfirm,
-      sizeOf: async (paths) =>
-        (
-          await Promise.all(
-            paths.map((file) =>
-              stat(file).then(
-                (info) => info.size,
-                () => 0,
-              ),
+  runHeldRow(run.itemId, run.action, {
+    held: deps.held,
+    quickRuns: deps.quickRuns,
+    finder: deps.finder,
+    store: deps.store,
+    launches: deps.launches,
+    toolsFor: (kinds) => toolsForFiles(kinds, deps),
+    openInTool: (tool, paths, kinds, with_) =>
+      openFilesInTool(tool, paths, deps, kinds, with_),
+    fileAction: (action, paths) => heldFile(action, paths, deps),
+    linkAction: (row, link) => runHeldLink(row, link, deps),
+    privacy: () => openPrivacySettings(deps),
+    kindsOf: lookedKinds,
+    confirm: runConfirm,
+    sizeOf: async (paths) =>
+      (
+        await Promise.all(
+          paths.map((file) =>
+            stat(file).then(
+              (info) => info.size,
+              () => 0,
             ),
-          )
-        ).reduce((sum, size) => sum + size, 0),
-    },
-    run.action === 'save-elsewhere' ? otherPlace(deps) : undefined,
-  );
+          ),
+        )
+      ).reduce((sum, size) => sum + size, 0),
+    // Where ⌘K's one-off choice saves.
+    elsewhere: otherPlace(deps),
+  });
 
 /** Where the one-off choice in ⌘K saves: where Settings doesn't. */
 const otherPlace = (deps: Pick<ActionDeps, 'store'>): SavePlace =>

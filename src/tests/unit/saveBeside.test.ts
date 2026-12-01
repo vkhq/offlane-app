@@ -6,7 +6,9 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -266,6 +268,42 @@ describe('saving beside the original', () => {
     const [job] = await finished;
     assert.equal(job.note, undefined);
     assert.deepEqual(readdirSync(save), ['p-out.txt']);
+  });
+
+  test('a folder swapped for a link after it started isn’t followed', async () => {
+    const save = folder();
+    const dir = folder();
+    const elsewhere = folder();
+    const input = file(dir, 'swap.txt');
+    const swapper: ToolHandler = {
+      options: defineOptions({}),
+      run: async (context) => {
+        // Swapped while it works: the folder is now a link elsewhere.
+        renameSync(dir, `${dir}-moved`);
+        symlinkSync(elsewhere, dir);
+        await writeOutput(context, '-out', 'txt', async (work) => {
+          const out = path.join(work, 'out.txt');
+          writeFileSync(out, 'made');
+          return { file: out, ext: 'txt' };
+        });
+      },
+    };
+    const tools = new ToolQueue({
+      handlers: new Map([['swap', swapper]]),
+      getFfmpeg: () => null,
+      getOutputDir: () => save,
+      savePlace: () => 'beside',
+    });
+    const done = new Promise<ToolJob>((resolve) =>
+      tools.on('job-updated', (job) => {
+        if (job.status === 'done' || job.status === 'failed') resolve(job);
+      }),
+    );
+    tools.run('swap', { files: [input], links: [], values: {} });
+    const job = await done;
+    assert.equal(job.status, 'done');
+    assert.deepEqual(readdirSync(elsewhere), []);
+    assert.deepEqual(readdirSync(save), ['swap-out.txt']);
   });
 
   test('the save folder by default, and this once when a run says', async () => {
