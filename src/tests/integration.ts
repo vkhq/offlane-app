@@ -6357,6 +6357,87 @@ describe(
       assert.deepEqual(await fs.readdir(outDir()), listed);
     });
 
+    test('Merge Videos: alike clips joined as they are, whatever their names', async () => {
+      const first = clip('-first.mp4', { seconds: 2 });
+      const odd = clip("it's\nodd.mp4", { seconds: 3 });
+      const { ended, outputs } = await runTool('merge-videos', [first, odd]);
+      const [job] = ended;
+      assert.equal(ended.length, 1, 'one job for them all');
+      assert.equal(job.status, 'done', String(job.error));
+      assert.equal(
+        job.note,
+        'Joined without re-encoding, so nothing was lost.',
+      );
+      const [output] = outputs(job.id);
+      assert.equal(path.basename(output), '-first-merged.mp4');
+      const { streams, duration } = streamsOf(output);
+      assert.deepEqual(
+        streams.map((one) => one.codec_type),
+        ['video', 'audio'],
+      );
+      assert.ok(Math.abs(duration - 5) < 0.3, String(duration));
+      plays(output);
+      await noLeftovers();
+    });
+
+    test('Merge Videos: different sizes, a silent clip and a turned one', async () => {
+      const wide = clip('wide.mp4', { seconds: 2, size: '320x240', rate: 25 });
+      const silent = clip('silent.mp4', {
+        seconds: 1,
+        size: '160x120',
+        rate: 30,
+        sound: false,
+      });
+      // A phone's portrait clip: stored 320 × 240, tagged to turn.
+      const stored = clip('stored.mp4', { seconds: 2, size: '320x240' });
+      const turned = path.join(inDir(), 'turned.mp4');
+      ffmpegOk(['-display_rotation', '90', '-i', stored, '-c', 'copy', turned]);
+      const { ended, outputs } = await runTool('merge-videos', [
+        wide,
+        silent,
+        turned,
+      ]);
+      const [job] = ended;
+      assert.equal(job.status, 'done', String(job.error));
+      assert.match(job.note ?? '', /fitted into 320 × 240, with black bars/);
+      assert.match(job.note ?? '', /Clips with no sound are silent in it\./);
+      const [output] = outputs(job.id);
+      const { streams, duration } = streamsOf(output);
+      const [video, audio] = streams;
+      assert.deepEqual(
+        [video.codec_type, video.width, video.height],
+        ['video', 320, 240],
+      );
+      assert.equal(audio.codec_type, 'audio');
+      assert.ok(Math.abs(duration - 5) < 0.4, String(duration));
+      plays(output);
+      // The turned clip stands upright in the middle, with bars each side:
+      // a frame from it has black at its left edge.
+      const frame = path.join(inDir(), 'frame.png');
+      ffmpegOk(['-ss', '4', '-i', output, '-frames:v', '1', frame]);
+      const pixels = ffmpegOk([
+        '-i',
+        frame,
+        '-vf',
+        'crop=4:4:2:118',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'gray',
+        '-',
+      ]);
+      assert.ok(
+        [...pixels].every((value) => value < 30),
+        'black bar',
+      );
+      await noLeftovers();
+    });
+
+    test('Merge Videos: one clip alone is refused', async () => {
+      const { ended } = await runTool('merge-videos', [phone]);
+      assert.equal(ended[0].error, 'Choose two or more videos to merge.');
+    });
+
     test(
       'Convert Video: HEVC is copied into MP4, and refused for WebM',
       {
