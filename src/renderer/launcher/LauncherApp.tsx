@@ -587,6 +587,16 @@ export function LauncherApp() {
         setToast(error instanceof Error ? error.message : String(error));
       });
 
+  /** ⌘Z: the run that just ended is undone, and what was done is said. */
+  const undoLatest = () =>
+    void window.launcher
+      .undo()
+      .then(setToast)
+      .catch((error) => {
+        console.error('[launcher] undo failed:', error);
+        setToast(error instanceof Error ? error.message : String(error));
+      });
+
   /** ⌘.: cancels the run whose card has the keys, or else the newest under
    *  way; one that has ended is left as it is. */
   const cancelRun = () => {
@@ -1295,6 +1305,16 @@ export function LauncherApp() {
                 } else if (
                   commandOnly &&
                   !event.shiftKey &&
+                  event.key === 'z' &&
+                  !query
+                ) {
+                  // ⌘Z with nothing typed: undoes the run that just ended.
+                  // With text, it is the field's own.
+                  event.preventDefault();
+                  if (!event.repeat) undoLatest();
+                } else if (
+                  commandOnly &&
+                  !event.shiftKey &&
                   event.key === '.'
                 ) {
                   // ⌘.: cancels a run under way.
@@ -1420,6 +1440,7 @@ export function LauncherApp() {
             focusId={focusJob}
             inputRef={inputRef}
             onAction={(id, action) => void jobAction(id, action)}
+            onUndo={undoLatest}
           />
           {/* The list runs on under the bar, fading out; a selected row always
           stops clear of it. */}

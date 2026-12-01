@@ -116,6 +116,15 @@ const launcher = {
     ipcRenderer.on(LAUNCHER_IPC.jobs, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.jobs, listener);
   },
+  /** Undoes the newest run, if it has just ended: what it made goes to the
+   *  Trash. What was done, to say. */
+  undo: async (): Promise<string> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.undo,
+    )) as IpcResult<string>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
   /** The rows of runs that ended lately; returns a function that stops
    *  listening. */
   onFinished: (cb: (rows: LauncherItem[]) => void): (() => void) => {

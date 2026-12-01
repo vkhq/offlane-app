@@ -15,6 +15,8 @@ type JobCardsProps = {
   focusId: string | null;
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (id: string, action: QuickJobAction) => void;
+  /** ⌘Z: undoes the run that just ended. */
+  onUndo: () => void;
 };
 
 export const JOB_CARDS_ID = 'launcher-jobs';
@@ -42,7 +44,13 @@ export function focusedJob(): string | null {
 /** The quick conversions under way, and those just ended, under the search
  *  field. ←/→ go between a card's buttons, ↑/↓ between cards and on to the
  *  results; typing goes on in the search field. */
-export function JobCards({ jobs, focusId, inputRef, onAction }: JobCardsProps) {
+export function JobCards({
+  jobs,
+  focusId,
+  inputRef,
+  onAction,
+  onUndo,
+}: JobCardsProps) {
   // Said once as each starts and ends, never each step of its progress.
   const [told] = useState(() => new Map<string, QuickJob['state']>());
   const [said, setSaid] = useState('');
@@ -70,6 +78,18 @@ export function JobCards({ jobs, focusId, inputRef, onAction }: JobCardsProps) {
             ...event.currentTarget.querySelectorAll<HTMLElement>('button'),
           ];
           const toInput = () => inputRef.current?.focus();
+          // ⌘Z: undoes the run that just ended, as in the search field.
+          if (
+            key === 'z' &&
+            metaKey &&
+            !ctrlKey &&
+            !altKey &&
+            !event.shiftKey
+          ) {
+            event.preventDefault();
+            if (!event.repeat) onUndo();
+            return;
+          }
           // ⌘.: cancels the run whose card has the keys, if it is under way.
           if (key === '.' && metaKey && !ctrlKey && !altKey) {
             event.preventDefault();

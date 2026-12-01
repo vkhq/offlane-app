@@ -16,6 +16,12 @@ import {
 } from '../../../shared/launcher/launch';
 import { Confirm } from '../../../shared/launcher/confirm';
 import {
+  type Fingerprint,
+  UNDO_KEY_MS,
+  undoNote,
+  undoPlan,
+} from '../../../shared/launcher/undo';
+import {
   FINISHED_MS,
   finishedItem,
   finishedRuns,
@@ -71,6 +77,11 @@ export interface QuickDeps {
   notify: (note: QuickNote) => void;
   /** Puts it in History. */
   record?: (run: QuickRecord) => void;
+  /** What a file is now, not following a link; null if it is gone. A fake
+   *  in tests. */
+  look?: (file: string) => Promise<Fingerprint | null>;
+  /** Moves a file to the Trash: Electron's, or a fake in tests. */
+  trash?: (file: string) => Promise<void>;
   /** The time, a fake in tests. */
   now?: () => number;
 }
@@ -126,6 +137,12 @@ interface Batch {
   values: Values;
   /** What failed of it was tried again: it isn't offered twice. */
   retried: boolean;
+  /** What it made, as each was when its job ended: what Undo checks. */
+  made: Map<string, Fingerprint | null>;
+  /** Those still being looked at. */
+  looking: Promise<void>[];
+  /** It was undone, or is being: never twice. */
+  undone: boolean;
   startedAt: number;
   /** Its session in History, if it is recorded there. */
   session?: string;
@@ -261,6 +278,9 @@ export class QuickRuns {
       start: { ...start, paths: [...paths] },
       values,
       retried: false,
+      made: new Map(),
+      looking: [],
+      undone: false,
     };
     this.batches = [batch, ...this.batches];
     this.keepFew();
@@ -278,6 +298,10 @@ export class QuickRuns {
     return batch.id;
   }
 
+  /** A run as its row shows it: Undo only where files can be trashed. */
+  private readonly finishedOf = (batch: Batch) =>
+    asFinished(batch, !!this.deps.look && !!this.deps.trash);
+
   /** The cards the launcher shows now. An end shown is an end seen. */
   list(): QuickJob[] {
     const cards = this.batches.filter(({ carded }) => carded);
@@ -294,7 +318,7 @@ export class QuickRuns {
    */
   finished(): LauncherItem[] {
     const now = (this.deps.now ?? Date.now)();
-    const rows = finishedRuns(this.batches.map(asFinished), now);
+    const rows = finishedRuns(this.batches.map(this.finishedOf), now);
     if (this.deps.visible()) {
       for (const row of rows) {
         const batch = this.batches.find(({ id }) => id === row.id);
@@ -309,7 +333,7 @@ export class QuickRuns {
   finishedFiles(): Set<string> {
     const now = (this.deps.now ?? Date.now)();
     return new Set(
-      finishedRuns(this.batches.map(asFinished), now).flatMap(
+      finishedRuns(this.batches.map(this.finishedOf), now).flatMap(
         ({ id }) => this.batches.find((one) => one.id === id)?.outputs ?? [],
       ),
     );
@@ -393,7 +417,7 @@ export class QuickRuns {
   itemOf(itemId: string): LauncherItem | null {
     const row = this.rowOf(itemId);
     const batch = row && this.batches.find(({ id }) => id === row.id);
-    return batch ? finishedItem(asFinished(batch)) : null;
+    return batch ? finishedItem(this.finishedOf(batch)) : null;
   }
 
   /** Puts a run's row away for good. */
@@ -494,8 +518,92 @@ export class QuickRuns {
       this.deps.changed();
       return;
     }
-    batch.outputs.push(...this.deps.queue.outputsOf(job.id));
+    const outputs = this.deps.queue.outputsOf(job.id);
+    batch.outputs.push(...outputs);
+    // What each is as it ends, so Undo can tell it is still the run's own.
+    const look = this.deps.look;
+    if (look) {
+      batch.looking.push(
+        Promise.all(
+          outputs.map(async (file) => {
+            const found = await look(file).catch(() => null);
+            batch.made.set(file, found);
+          }),
+        ).then(() => undefined),
+      );
+    }
     this.leave(batch, job.id);
+  }
+
+  /**
+   * ⌘Z: undoes the newest run, if it ended within the last ten seconds;
+   * after that, only its row in ⌘K can. Says what was done.
+   */
+  undoLatest(): Promise<string> {
+    const now = (this.deps.now ?? Date.now)();
+    const newest = this.batches
+      .filter(({ ended }) => ended)
+      .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))[0];
+    if (
+      !newest ||
+      newest.endedAt === undefined ||
+      now - newest.endedAt > UNDO_KEY_MS
+    ) {
+      return Promise.resolve(undoNote(0, 0));
+    }
+    return this.undo(newest);
+  }
+
+  /** Undo from the row of a run that ended lately, handed out this show. */
+  undoRow(itemId: string): Promise<string> {
+    const row = this.rowOf(itemId);
+    const batch = row && this.batches.find(({ id }) => id === row.id);
+    if (!batch) throw new Error('That isn’t offered any more');
+    return this.undo(batch);
+  }
+
+  /**
+   * Moves to the Trash what a run made: only the files it recorded making,
+   * unchanged since, never a file a run was run on nor one another run
+   * made; the rest are left, and said. Once: a second Undo does nothing.
+   * The run is then put away.
+   */
+  private async undo(batch: Batch): Promise<string> {
+    const { look, trash } = this.deps;
+    if (batch.undone || !look || !trash) return undoNote(0, 0);
+    batch.undone = true;
+    await Promise.all(batch.looking);
+    const others = new Set(
+      this.batches
+        .filter((one) => one !== batch)
+        .flatMap(({ outputs }) => outputs),
+    );
+    const originals = new Set(this.batches.flatMap(({ paths }) => paths));
+    const now = new Map(
+      await Promise.all(
+        batch.outputs.map(
+          async (file) => [file, await look(file).catch(() => null)] as const,
+        ),
+      ),
+    );
+    const plan = undoPlan({
+      made: batch.outputs,
+      recorded: batch.made,
+      now,
+      originals,
+      others,
+    });
+    let moved = 0;
+    for (const file of plan.trash) {
+      try {
+        await trash(file);
+        moved += 1;
+      } catch (error) {
+        console.warn('[launcher] Couldn’t move a file to the Trash:', error);
+      }
+    }
+    this.drop(batch);
+    return undoNote(moved, batch.outputs.length - moved);
   }
 
   private leave(batch: Batch, jobId: string): void {
@@ -523,8 +631,8 @@ export class QuickRuns {
   }
 }
 
-/** A run as its row needs it. */
-function asFinished(batch: Batch) {
+/** A run as its row needs it; what it made can be undone if `undoable`. */
+function asFinished(batch: Batch, undoable = false) {
   const { state, title, detail, made } = show(batch);
   return {
     id: batch.id,
@@ -536,6 +644,7 @@ function asFinished(batch: Batch) {
     carded: batch.carded || !batch.ended,
     seen: batch.rowSeen,
     retry: canRetry(batch),
+    undo: undoable && !batch.undone && batch.outputs.length > 0,
   };
 }
 

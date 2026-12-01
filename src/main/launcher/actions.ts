@@ -617,6 +617,13 @@ async function runFinished(
     }
     case 'change-settings':
       return openRunTool(deps.quickRuns.settingsOf(row.id), deps);
+    case 'undo':
+      // The panel stays, so the row can be seen to go.
+      return {
+        kind: 'done',
+        hide: false,
+        toast: await deps.quickRuns.undoRow(run.itemId),
+      };
     default:
       throw new Error('Not an action for a run');
   }
@@ -654,7 +661,9 @@ function finishedActions(itemId: string, deps: ActionDeps): ActionDescriptor[] {
           ? 'main'
           : id === 'quick-look' || id === 'reveal'
             ? 'file'
-            : 'main',
+            : id === 'undo'
+              ? 'danger'
+              : 'main',
       shortcut:
         place === 0
           ? '↵'
@@ -1021,6 +1030,7 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 - **Drop** files or a link on the launcher to see what can be done with them, or **⌘V** them; **⌥** as you drop adds to what is held
 - **⌘O** chooses files, **⌘⇧O** searches for more to add to what is held
 - **⌘⇧L** keeps the launcher open
+- **⌘Z** with nothing typed, within ten seconds of a run ending, moves what it made to the Trash; later, Undo is in its row's **⌘K**. Only files the run made and that haven't changed since go
 - **⌘.** cancels the run whose card is selected, or the newest under way; one that has run over a minute asks again first. **↵** on a run's name opens it in History
 - **Esc** goes back, clears what was typed, lets go of what is held, then closes the launcher
 

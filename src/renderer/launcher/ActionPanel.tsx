@@ -82,6 +82,7 @@ const actionIcons: Record<ActionId, AppIcon> = {
   dismiss: X,
   'try-again': RefreshCw,
   'change-settings': PenLine,
+  undo: Trash,
 };
 
 /** An action's id in the list, for the field's aria-activedescendant. */

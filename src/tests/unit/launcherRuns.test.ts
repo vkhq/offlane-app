@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
-import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import {
-  type QuickDeps,
-  type QuickQueue,
-  QuickRuns,
-} from '../../main/launcher/features/quickrun';
 import { trayMenu } from '../../main/launcher/trayMenu';
 import { checkRunRequest, secondaryOf } from '../../shared/launcher/commands';
 import { firstSelected } from '../../shared/launcher/finished';
 import type { LauncherItem } from '../../shared/launcher/types';
-import type { Launch } from '../../shared/launcher/launch';
 import {
   jobAnnouncement,
   type QuickJob,
@@ -20,75 +12,7 @@ import {
   runningSummary,
 } from '../../shared/launcher/quickJobs';
 import { Throttle } from '../../shared/throttle';
-import type { Options, ToolJob } from '../../shared/tools';
-
-const mute: Launch = {
-  kind: 'instant',
-  action: 'Mute Video',
-  words: { doing: 'Muting', done: 'Muted' },
-};
-const options = {
-  muted: { kind: 'toggle', label: 'Muted', value: true },
-} as unknown as Options;
-
-/** QuickRuns over a queue whose jobs end when told to, a clock that moves
- *  when told to, and what it recorded and asked to be cancelled. */
-export function runs(more: Partial<QuickDeps> = {}) {
-  const events = new EventEmitter();
-  const jobs = new Map<string, ToolJob>();
-  const cancelled: string[] = [];
-  const started: { toolId: string; files: string[]; values: unknown }[] = [];
-  const clock = { now: 1_000_000 };
-  const state = { open: true };
-  const sessions: (string | undefined)[] = [];
-  const end = (id: string, change: Partial<ToolJob>) => {
-    const job = { ...jobs.get(id)!, ...change };
-    jobs.set(id, job);
-    events.emit('job-updated', job);
-  };
-  const queue: QuickQueue = {
-    run: (toolId, { files, values }) => {
-      started.push({ toolId, files, values });
-      return files.map((file) => {
-        const job: ToolJob = {
-          id: `${jobs.size}`,
-          toolId,
-          input: path.basename(file),
-          status: 'queued',
-          progress: null,
-          outputs: [],
-          createdAt: 0,
-        };
-        jobs.set(job.id, job);
-        events.emit('job-updated', job);
-        return job;
-      });
-    },
-    cancel: (id) => {
-      cancelled.push(id);
-      end(id, { status: 'cancelled' });
-    },
-    optionsOf: () => options,
-    outputsOf: (id) =>
-      jobs.get(id)?.status === 'done'
-        ? [`/out/${path.parse(jobs.get(id)!.input).name}-muted.mov`]
-        : [],
-    on: (event: string, listener: (value: never) => void) =>
-      events.on(event, listener as (value: unknown) => void),
-  };
-  const quick = new QuickRuns({
-    queue,
-    ready: () => true,
-    launchOf: (id) => (id === 'mute-video' ? mute : undefined),
-    visible: () => state.open,
-    changed: () => {},
-    notify: () => {},
-    now: () => clock.now,
-    record: (run) => sessions.push(run.session),
-    ...more,
-  });
-  return { quick, end, cancelled, started, clock, state, sessions };
-}
+import { runs } from './quickRunsFake';
 
 describe('runs under way, in the panel', () => {
   test('⌘. cancels at once in the first minute, and asks twice after', () => {

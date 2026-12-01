@@ -193,6 +193,8 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   handle(LAUNCHER_IPC.formTool, (viewId: unknown, tool: unknown) =>
     deps.views.formTool(viewId, tool),
   );
+  // ⌘Z with nothing typed: the newest run, if it has just ended.
+  handle(LAUNCHER_IPC.undo, () => deps.quickRuns.undoLatest());
   // A button of a quick conversion's card.
   handle(LAUNCHER_IPC.jobAction, (id: unknown, action: unknown) =>
     runJobAction(id, action, deps),

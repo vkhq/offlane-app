@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, rm, stat } from 'node:fs/promises';
+import { lstat, mkdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -716,6 +716,20 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     // If macOS won't show it, its card is there when the panel next opens.
     notify: ({ title, body, outputs: [file] }) =>
       showNotification(title, body, file, () => {}),
+    // What a run made is looked at as it ends, and again on Undo, which
+    // moves it to the Trash.
+    look: async (file) => {
+      const info = await lstat(file).catch(() => null);
+      return info
+        ? {
+            size: info.size,
+            mtimeMs: info.mtimeMs,
+            ino: info.ino,
+            file: info.isFile(),
+          }
+        : null;
+    },
+    trash: (file) => shell.trashItem(file),
     // The conversion goes on, whether or not it can be listed.
     record: (run) =>
       void recordQuickRun(run, {
