@@ -65,8 +65,14 @@ export async function recordQuickRun(
         : first.name,
     summary: summarizeOptions(options, values).join(' · '),
     meta: {
+      // Each as it stands: one may have ended already.
       jobs: Object.fromEntries(
-        ids.map((job): [string, SessionStatus] => [job, 'running']),
+        jobs.map(({ id: job, status }): [string, SessionStatus] => [
+          job,
+          status === 'queued' || status === 'running' || status === undefined
+            ? 'running'
+            : status,
+        ]),
       ),
       doing: 'In progress',
       done,

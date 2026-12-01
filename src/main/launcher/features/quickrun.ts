@@ -197,7 +197,8 @@ export class QuickRuns {
     record?.({
       toolId,
       files: paths,
-      jobs,
+      // As each stands now: some may have begun, or ended.
+      jobs: jobs.map((job) => batch.jobs.get(job.id) ?? job),
       options,
       values,
       done: pastTense(launch.action),
