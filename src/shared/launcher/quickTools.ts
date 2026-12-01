@@ -16,7 +16,8 @@ export interface QuickTool {
 
 /**
  * By tool id. Those with a back end and no editor: an editor is where the
- * person says what they want, so without it there is nothing to run. Main
+ * person says what they want, so without it there is nothing to run. Not
+ * one that joins its files (Merge Videos), which needs them in order. Main
  * can't see a tool's page, so they are listed; a unit test keeps this to
  * the tools there are.
  */
