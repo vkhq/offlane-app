@@ -7,7 +7,11 @@
 // refused would, so a screen that makes one finds out plainly.
 
 import type { IpcResult } from '../../../src/shared/ipc';
-import type { PdfId, PdfOpened } from '../../../src/shared/pdf/types';
+import type {
+  PdfId,
+  PdfOnDisk,
+  PdfOpened,
+} from '../../../src/shared/pdf/types';
 
 /** The calls a page makes on window.pdf. */
 export interface PdfApi {
@@ -19,6 +23,9 @@ export interface PdfApi {
   search(id: PdfId, query: string): Promise<unknown[]>;
   fields(id: PdfId): Promise<unknown[]>;
   setSecret(id: PdfId | null, password: string): Promise<string>;
+  onDisk(id: PdfId): Promise<PdfOnDisk>;
+  reload(id: PdfId): Promise<PdfOpened>;
+  reveal(id: PdfId): Promise<null>;
 }
 
 /** Makes one call and unwraps its envelope, as the preload does. */
@@ -47,6 +54,9 @@ const pdf: PdfApi = {
   search: (id, query) => call('search', id, query),
   fields: (id) => call('fields', id),
   setSecret: (id, password) => call('setSecret', id, password),
+  onDisk: (id) => call('onDisk', id),
+  reload: (id) => call('reload', id),
+  reveal: (id) => call('reveal', id),
 };
 
 /** Puts the fake where the app's preload puts the real one. */

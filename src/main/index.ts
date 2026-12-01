@@ -705,6 +705,7 @@ registerPdfIpc({
   handleFrom: fromOrigin(pageOrigin).handleFrom,
   docs: pdfDocs,
   secrets: pdfSecrets(),
+  reveal: (file) => shell.showItemInFolder(file),
 });
 
 // Started again: its window comes forward, or opens, if only the launcher

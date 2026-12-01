@@ -23,6 +23,8 @@ export const NOT_A_PASSWORD =
   'That password is too long. Passwords can be up to 127 bytes.';
 /** Said when a ticket is asked for with nothing to stand for. */
 export const NO_PASSWORD = 'Type a password first.';
+/** Said of a PDF the page names that it doesn't have open. */
+export const NOT_OPEN = 'That PDF isn’t open any more.';
 /** Said when a PDF named for its password isn't open, or has none. */
 export const NO_KEPT_PASSWORD =
   'This PDF wasn’t opened with a password. Open it again.';
@@ -48,6 +50,8 @@ export function registerPdfIpc(deps: {
   handleFrom: HandleFrom;
   docs: PdfDocs;
   secrets: Pick<PdfSecrets, 'ticket' | 'forDoc' | 'pace' | 'dropWindow'>;
+  /** Shows a file in the Finder. Main's own: the path never goes back. */
+  reveal?: (path: string) => void;
 }): void {
   const { handleFrom, docs, secrets } = deps;
   const watched = new WeakSet<PdfPage>();
@@ -124,4 +128,23 @@ export function registerPdfIpc(deps: {
   handleFrom(PDF_IPC.fields, (page, id: unknown) =>
     reading.fields(page.id, id),
   );
+
+  // Around a PDF screen's document: whether its file changed since it was
+  // opened, opening it again, and showing it in the Finder. Only the
+  // page's own PDFs are answered; the path stays here.
+  handleFrom(PDF_IPC.onDisk, (page, id: unknown) => {
+    const found = docs.onDisk(page.id, id);
+    if (found === null) throw new PdfError(NOT_OPEN);
+    return found;
+  });
+  handleFrom(PDF_IPC.reload, (page, id: unknown): Promise<PdfOpened> => {
+    reading.stop(page.id, id);
+    return docs.reload(page.id, id);
+  });
+  handleFrom(PDF_IPC.reveal, (page, id: unknown) => {
+    const found = docs.find(page.id, id);
+    if (!found) throw new PdfError(NOT_OPEN);
+    deps.reveal?.(found.path);
+    return null;
+  });
 }

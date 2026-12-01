@@ -95,3 +95,17 @@ export {
 } from '../renderer/toolkit/ResultCard';
 export { copyResult, trashResult } from '../renderer/toolkit/resultOut';
 export { Results, type ResultItem } from '../renderer/toolkit/Results';
+
+// The Desk: the frame of a PDF tool's page, its files and its panel's parts.
+export { ToolDesk as Desk } from '../renderer/pdf/desk/ToolDesk';
+export type {
+  DeskHistory,
+  DeskMore,
+  DeskProps,
+} from '../renderer/pdf/desk/Desk';
+export { MainButton, PanelSection, SaveAs } from '../renderer/pdf/desk/Panel';
+export {
+  type DeskItem,
+  type Documents,
+  useDocuments,
+} from '../renderer/pdf/desk/useDocuments';

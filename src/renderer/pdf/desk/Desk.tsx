@@ -1,0 +1,743 @@
+// The Desk: the frame every PDF tool's screen sits in, in place of the
+// panning canvas other tools have. Empty, it is the drop zone every tool
+// starts with. Given files, it is a bar across the top (the file, its
+// facts, the page size, Undo and Redo, Add Files, More), the tool's work
+// in the middle (a Board, a Viewer, a Sheet), its panel on the right with
+// the one main button, and, after a run, a strip along the bottom.
+//
+// The Desk owns what every PDF tool has in common: opening the files,
+// asking for a password, saying what is wrong with one, and noticing that
+// one changed on disk. The tool gives what is its own: the work, the
+// panel's settings and the main button.
+//
+// In a narrow window the panel is drawn out over the work from the bar,
+// and the main button moves to the foot of the work, so it is always on
+// screen.
+
+import {
+  type ComponentType,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import { refusalNote, splitByKind } from '../../../shared/acceptFiles';
+import {
+  type DeskDoc,
+  deskNotices,
+  deskTitle,
+  factsLine,
+  failedWords,
+  panelMode,
+  readyDocs,
+} from '../../../shared/pdf/desk';
+import {
+  ChevronDown,
+  CircleAlert,
+  Ellipsis,
+  FilePdf,
+  Info,
+  Plus,
+  Redo2,
+  SlidersHorizontal,
+  Undo2,
+  X,
+} from '../../components/icons';
+import { formatBytes } from '../../downloads';
+import { OpenSeededContext } from '../../tabState';
+import { DropZone, type Item, nameOf } from '../../toolkit/DropZone';
+import { dropPdfs } from '../../toolkit/inputs';
+import { iconButton, smallButton } from '../../toolkit/styles';
+import type { Tool } from '../../toolkit/types';
+import { DeskContext, type DeskShared } from './context';
+import { LockedCard } from './LockedCard';
+import type { Documents } from './useDocuments';
+
+/** The drop zone's input: PDFs, as files only, as a Desk opens no links. */
+const pdfInput = { ...dropPdfs(), links: false };
+
+type MenuLine = { id: string; label: string; enabled?: boolean } | null;
+
+/** Undo and Redo in the bar, with what each would undo or redo. */
+export interface DeskHistory {
+  /** "Undo Move 3 Pages", or null when there is nothing to undo. */
+  undo: string | null;
+  redo: string | null;
+  onUndo: () => void;
+  onRedo: () => void;
+}
+
+/** The tool's own lines in the bar's More menu. */
+export interface DeskMore {
+  lines: MenuLine[];
+  onChoose: (id: string) => void;
+}
+
+/** How the files the Desk refused are said, with where else they could
+ *  go: the app gives its own, which knows every tool. */
+export type RefusalView = ComponentType<{
+  note: string;
+  files: Item[];
+  toolId: string;
+}>;
+
+export interface DeskProps {
+  tool: Pick<Tool, 'id' | 'name' | 'description'>;
+  documents: Documents;
+  /** The tool's work, drawn once a file is open: given the open files. */
+  work: ReactNode;
+  /** The panel's settings, over the main button. */
+  panel?: ReactNode;
+  /** The main button (MainButton). */
+  main?: ReactNode;
+  /** Takes several files at once (Merge); others take one. */
+  several?: boolean;
+  /** The page size control for the work, in the bar. */
+  zoom?: ReactNode;
+  history?: DeskHistory;
+  more?: DeskMore;
+  /** Along the bottom after a run. */
+  strip?: ReactNode;
+  Refusal?: RefusalView;
+}
+
+/** Whether the window is narrow enough that the panel is a drawer;
+ *  followed as the window is resized. */
+function usePanelMode(): 'side' | 'drawer' {
+  const [mode, setMode] = useState(() => panelMode(window.innerWidth));
+  useEffect(() => {
+    const onResize = () => setMode(panelMode(window.innerWidth));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return mode;
+}
+
+/** Shows a native menu, as the app's tabs and pages have; none on the
+ *  bench or in a plain browser, which have no bridge. */
+function showMenu(lines: MenuLine[], onChoose: (id: string) => void) {
+  window.app
+    ?.contextMenu(lines)
+    .then((choice) => {
+      if (choice) onChoose(choice);
+    })
+    .catch((error: unknown) =>
+      console.warn('The menu could not be shown:', error),
+    );
+}
+
+export function Desk({
+  tool,
+  documents,
+  work,
+  panel,
+  main,
+  several = false,
+  zoom,
+  history,
+  more,
+  strip,
+  Refusal,
+}: DeskProps) {
+  const { docs } = documents;
+  const mode = usePanelMode();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [refusal, setRefusal] = useState<{
+    note: string;
+    files: Item[];
+  } | null>(null);
+  const [notice, setNotice] = useState('');
+  const openSeeded = useContext(OpenSeededContext);
+
+  // Files chosen with the picker: added, or put in place of one.
+  const picker = useRef<HTMLInputElement>(null);
+  const choosing = useRef<{ replace: string | null }>({ replace: null });
+  const choose = (replace: string | null) => {
+    choosing.current = { replace };
+    picker.current?.click();
+  };
+
+  const give = (given: Item[]) => {
+    const { refused, added } = documents.add(given);
+    if (refused.length === 0) {
+      setRefusal(null);
+      setNotice('');
+      return;
+    }
+    const note = refusalNote(
+      tool.name,
+      ['pdf'],
+      refused.flatMap((item) => nameOf(item) ?? []),
+      added,
+    );
+    if (added > 0) {
+      setRefusal(null);
+      setNotice(note);
+    } else setRefusal({ note, files: refused });
+  };
+
+  const chosen = (files: File[]) => {
+    const { replace } = choosing.current;
+    choosing.current = { replace: null };
+    if (files.length === 0) return;
+    if (replace !== null) {
+      const [file] = files;
+      const { refused } = splitByKind([file], (each) => each.name, ['pdf']);
+      if (refused.length > 0) {
+        setNotice(refusalNote(tool.name, ['pdf'], [file.name], 0));
+        return;
+      }
+      setNotice('');
+      documents.replace(replace, file);
+      return;
+    }
+    give(files);
+  };
+
+  // Coming back to the window, the files are looked at again: one changed
+  // or moved meanwhile says so before anything is saved from it.
+  const check = useRef(documents.check);
+  check.current = documents.check;
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === 'visible')
+        check.current().catch(() => {});
+    };
+    window.addEventListener('focus', look);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.removeEventListener('focus', look);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+
+  // The drawer closes with Esc, and when the window grows wide enough for
+  // the panel to sit beside the work.
+  useEffect(() => {
+    if (mode === 'side') setDrawerOpen(false);
+  }, [mode]);
+
+  const shared: DeskShared = {
+    documents,
+    mode,
+    onSplit: () =>
+      openSeeded('/split-pdf', {
+        items: [...documents.items],
+        opened: true,
+      }),
+  };
+
+  const input = (
+    <input
+      ref={picker}
+      type="file"
+      hidden
+      multiple={several}
+      accept="application/pdf"
+      onChange={(event) => {
+        chosen([...(event.target.files ?? [])]);
+        event.target.value = '';
+      }}
+    />
+  );
+
+  if (docs.length === 0) {
+    return (
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-y-auto bg-canvas">
+        {input}
+        <div className="m-auto flex w-132 max-w-[calc(100%-32px)] flex-col py-10">
+          <div className="pb-6 text-center">
+            <h1 className="font-serif text-[26px] leading-tight font-bold">
+              {tool.name}
+            </h1>
+            <p className="pt-1 text-[13px] text-ink-soft">{tool.description}</p>
+          </div>
+          <DropZone
+            input={pdfInput}
+            items={[]}
+            single={!several}
+            onItemsChange={(items) => give(items)}
+            link=""
+            onLinkChange={() => {}}
+            onNotice={setNotice}
+          />
+          <p className="pt-3 text-center text-[12px] text-ink-faint">
+            Nothing leaves this Mac.
+          </p>
+          {(refusal || notice) && (
+            <div className="pt-4">
+              {refusal && Refusal ? (
+                <Refusal
+                  note={refusal.note}
+                  files={refusal.files}
+                  toolId={tool.id}
+                />
+              ) : (
+                <p role="status" className="px-1 text-xs text-ink-soft">
+                  {refusal?.note ?? notice}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  const ready = readyDocs(docs);
+  const waiting = docs.filter(
+    (doc) => doc.state === 'locked' || doc.state === 'failed',
+  );
+  const notices = deskNotices(docs, dismissed);
+  // One file, waiting for its password or failed: it takes the place of
+  // its first page, in the middle. With others, each waits in a row above
+  // the pages of those that opened.
+  const alone = docs.length === 1 && waiting.length === 1;
+  const hasPanel = Boolean(panel || main);
+  const drawer = mode === 'drawer';
+
+  const fileMenu = () => {
+    const lines: MenuLine[] =
+      docs.length === 1
+        ? [
+            {
+              id: `reveal:${docs[0].key}`,
+              label: 'Show in Finder',
+              enabled: docs[0].state === 'ready' || docs[0].state === 'locked',
+            },
+            { id: `replace:${docs[0].key}`, label: 'Replace…' },
+            null,
+            { id: `close:${docs[0].key}`, label: 'Close' },
+          ]
+        : [
+            ...docs.slice(0, 20).map((doc) => ({
+              id: `reveal:${doc.key}`,
+              label: `Show “${doc.name}” in Finder`,
+              enabled: doc.state === 'ready' || doc.state === 'locked',
+            })),
+            null,
+            { id: 'close-all', label: 'Close All' },
+          ];
+    showMenu(lines, (choice) => {
+      const [what, key] = splitChoice(choice);
+      if (what === 'reveal') documents.reveal(key);
+      else if (what === 'replace') choose(key);
+      else if (what === 'close') documents.close(key);
+      else if (what === 'close-all') documents.closeAll();
+    });
+  };
+
+  return (
+    <DeskContext value={shared}>
+      <main
+        className="relative flex min-w-0 flex-1 flex-col bg-group"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && drawerOpen) {
+            event.preventDefault();
+            setDrawerOpen(false);
+          }
+        }}
+      >
+        {input}
+        <Bar
+          docs={docs}
+          onFileMenu={fileMenu}
+          zoom={ready.length > 0 ? zoom : undefined}
+          history={ready.length > 0 ? history : undefined}
+          onAdd={several ? () => choose(null) : undefined}
+          more={ready.length > 0 ? more : undefined}
+          drawer={drawer && hasPanel}
+          drawerOpen={drawerOpen}
+          onDrawer={() => setDrawerOpen((open) => !open)}
+        />
+        <div className="relative flex min-h-0 flex-1">
+          <section
+            aria-label="Pages"
+            className="relative flex min-w-0 flex-1 flex-col"
+          >
+            {(notices.length > 0 || notice) && (
+              <div className="flex shrink-0 flex-col gap-px border-b border-line">
+                {notice && (
+                  <NoticeRow
+                    words={notice}
+                    onDismiss={() => setNotice('')}
+                    quiet
+                  />
+                )}
+                {notices.map((each) => (
+                  <NoticeRow
+                    key={each.id}
+                    words={each.words}
+                    quiet={each.dismissible}
+                    action={
+                      each.action && {
+                        title: each.action.title,
+                        run: () =>
+                          each.action?.does === 'reload'
+                            ? void documents.reload(each.key)
+                            : choose(each.key),
+                      }
+                    }
+                    onDismiss={
+                      each.dismissible
+                        ? () => setDismissed((now) => new Set(now).add(each.id))
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            {waiting.length > 0 && (
+              <div
+                className={`flex shrink-0 gap-3 overflow-x-auto ${
+                  alone
+                    ? 'min-h-0 flex-1 items-center justify-center p-6'
+                    : `items-start px-6 py-4 ${
+                        ready.length > 0 ? 'border-b border-line' : ''
+                      }`
+                }`}
+              >
+                {waiting.map((doc) =>
+                  doc.state === 'locked' ? (
+                    <LockedCard
+                      key={doc.key}
+                      doc={doc}
+                      compact={!alone}
+                      first={doc === waiting[0]}
+                      onUnlock={(password) =>
+                        documents.unlock(doc.key, password)
+                      }
+                      onRemove={
+                        docs.length > 1
+                          ? () => documents.close(doc.key)
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <FailedCard
+                      key={doc.key}
+                      doc={doc}
+                      compact={!alone}
+                      onChoose={() => choose(doc.key)}
+                      onRetry={() => documents.retry(doc.key)}
+                      onRemove={() => documents.close(doc.key)}
+                    />
+                  ),
+                )}
+              </div>
+            )}
+            {ready.length > 0 ? (
+              <div className="min-h-0 flex-1">{work}</div>
+            ) : (
+              docs.some((doc) => doc.state === 'opening') && <Opening />
+            )}
+            {drawer && main && (
+              <div className="z-10 shrink-0 border-t border-line bg-canvas px-4 py-2.5">
+                {main}
+              </div>
+            )}
+          </section>
+          {hasPanel && !drawer && (
+            <aside
+              aria-label={tool.name}
+              className="flex w-66 shrink-0 flex-col border-l border-line bg-canvas"
+            >
+              <PanelBody tool={tool} panel={panel} />
+              {main && <div className="shrink-0 px-4 pt-2 pb-4">{main}</div>}
+            </aside>
+          )}
+          {hasPanel && drawer && drawerOpen && (
+            <aside
+              aria-label={tool.name}
+              className={`absolute top-0 right-0 z-20 flex w-66 flex-col border-l border-line bg-canvas shadow-popup ${
+                main ? 'bottom-14' : 'bottom-0'
+              }`}
+            >
+              <PanelBody
+                tool={tool}
+                panel={panel}
+                onClose={() => setDrawerOpen(false)}
+              />
+            </aside>
+          )}
+        </div>
+        {strip}
+      </main>
+    </DeskContext>
+  );
+}
+
+/** "reveal:<key>" as its two parts. */
+const splitChoice = (choice: string): [string, string] => {
+  const at = choice.indexOf(':');
+  return at < 0 ? [choice, ''] : [choice.slice(0, at), choice.slice(at + 1)];
+};
+
+/** The bar across the top: what is open, and what every tool needs. */
+function Bar({
+  docs,
+  onFileMenu,
+  zoom,
+  history,
+  onAdd,
+  more,
+  drawer,
+  drawerOpen,
+  onDrawer,
+}: {
+  docs: readonly DeskDoc[];
+  onFileMenu: () => void;
+  zoom?: ReactNode;
+  history?: DeskHistory;
+  onAdd?: () => void;
+  more?: DeskMore;
+  drawer: boolean;
+  drawerOpen: boolean;
+  onDrawer: () => void;
+}) {
+  const facts = factsLine(docs, formatBytes);
+  const title = deskTitle(docs);
+  return (
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-canvas px-3">
+      <button
+        type="button"
+        onClick={onFileMenu}
+        title={title}
+        aria-label={`${title}: File Menu`}
+        className="flex h-7 min-w-0 shrink cursor-pointer items-center gap-1.5 rounded-md px-1.5 hover:bg-ink/5"
+      >
+        <FilePdf size={15} className="shrink-0 text-ink-soft" />
+        <span className="truncate text-[13px] font-semibold">{title}</span>
+        <ChevronDown size={12} className="shrink-0 text-ink-faint" />
+      </button>
+      {facts && (
+        <span className="hidden shrink-0 text-[12px] text-ink-soft min-[760px]:inline">
+          {facts}
+        </span>
+      )}
+      <span className="min-w-2 flex-1" />
+      {zoom}
+      {history && (
+        <div className="flex shrink-0 items-center">
+          <button
+            type="button"
+            title={history.undo ?? 'Undo'}
+            aria-label={history.undo ?? 'Undo'}
+            disabled={history.undo === null}
+            onClick={history.onUndo}
+            className={barButton}
+          >
+            <Undo2 size={15} />
+          </button>
+          <button
+            type="button"
+            title={history.redo ?? 'Redo'}
+            aria-label={history.redo ?? 'Redo'}
+            disabled={history.redo === null}
+            onClick={history.onRedo}
+            className={barButton}
+          >
+            <Redo2 size={15} />
+          </button>
+        </div>
+      )}
+      {onAdd && (
+        <button type="button" onClick={onAdd} className={smallButton}>
+          <Plus size={13} />
+          Add Files
+        </button>
+      )}
+      {more && more.lines.length > 0 && (
+        <button
+          type="button"
+          title="More"
+          aria-label="More"
+          onClick={() => showMenu(more.lines, more.onChoose)}
+          className={iconButton}
+        >
+          <Ellipsis size={15} />
+        </button>
+      )}
+      {drawer && (
+        <button
+          type="button"
+          title={drawerOpen ? 'Hide Settings' : 'Show Settings'}
+          aria-label={drawerOpen ? 'Hide Settings' : 'Show Settings'}
+          aria-expanded={drawerOpen}
+          onClick={onDrawer}
+          className={`${iconButton} ${drawerOpen ? 'bg-ink/5 text-ink' : ''}`}
+        >
+          <SlidersHorizontal size={15} />
+        </button>
+      )}
+    </header>
+  );
+}
+
+const barButton =
+  'grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:text-ink-faint/60 disabled:hover:bg-transparent';
+
+/** The panel's settings under the tool's name, scrolling if they must. */
+function PanelBody({
+  tool,
+  panel,
+  onClose,
+}: {
+  tool: Pick<Tool, 'name'>;
+  panel?: ReactNode;
+  onClose?: () => void;
+}) {
+  return (
+    <>
+      <div className="flex shrink-0 items-center gap-2 px-4 pt-4 pb-1">
+        <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+          {tool.name}
+        </h2>
+        {onClose && (
+          <button
+            type="button"
+            title="Hide Settings"
+            aria-label="Hide Settings"
+            onClick={onClose}
+            className={iconButton}
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">{panel}</div>
+    </>
+  );
+}
+
+/** One line said above the work, with its button and ✕. */
+function NoticeRow({
+  words,
+  action,
+  onDismiss,
+  quiet = false,
+}: {
+  words: string;
+  action?: { title: string; run: () => void };
+  onDismiss?: () => void;
+  /** Said as it is, not as something that needs dealing with. */
+  quiet?: boolean;
+}) {
+  const Icon = quiet ? Info : CircleAlert;
+  return (
+    <div
+      role="status"
+      className={`flex min-h-10 items-center gap-2.5 px-4 py-1.5 ${
+        quiet ? 'bg-canvas' : 'bg-brand-soft'
+      }`}
+    >
+      <Icon
+        size={15}
+        className={`shrink-0 ${quiet ? 'text-ink-soft' : 'text-brand'}`}
+      />
+      <p className="min-w-0 flex-1 text-[12px] text-ink">{words}</p>
+      {action && (
+        <button
+          type="button"
+          onClick={action.run}
+          className="h-6.5 shrink-0 cursor-pointer rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+        >
+          {action.title}
+        </button>
+      )}
+      {onDismiss && (
+        <button
+          type="button"
+          title="Dismiss"
+          aria-label="Dismiss"
+          onClick={onDismiss}
+          className={iconButton}
+        >
+          <X size={13} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A file that couldn't be opened: why, and choosing another. */
+function FailedCard({
+  doc,
+  compact,
+  onChoose,
+  onRetry,
+  onRemove,
+}: {
+  doc: Extract<DeskDoc, { state: 'failed' }>;
+  /** In a row with other files, rather than alone in the middle. */
+  compact: boolean;
+  onChoose: () => void;
+  onRetry: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={doc.name}
+      className={`flex shrink-0 rounded-xl bg-canvas shadow-float ${
+        compact
+          ? 'w-72 items-start gap-3 p-3'
+          : 'w-64 flex-col items-center gap-3 px-5 py-6 text-center'
+      }`}
+    >
+      <CircleAlert
+        size={compact ? 18 : 22}
+        className="shrink-0 text-ink-faint"
+      />
+      <div
+        className={`flex min-w-0 flex-col gap-2 ${compact ? '' : 'items-center'}`}
+      >
+        <p className="text-[13px] text-ink">
+          {failedWords(doc.name, doc.reason)}
+        </p>
+        <div
+          className={`flex flex-wrap gap-1 ${compact ? '' : 'justify-center'}`}
+        >
+          {doc.reason === 'busy' && (
+            <button type="button" onClick={onRetry} className={smallButton}>
+              Try Again
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onChoose}
+            className="h-6.5 cursor-pointer rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+          >
+            Choose Another
+          </button>
+          <button type="button" onClick={onRemove} className={smallButton}>
+            Remove
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Before the first file is open: pages in grey, where they will be. */
+function Opening() {
+  return (
+    <div
+      role="status"
+      aria-label="Opening"
+      className="flex min-h-0 flex-1 flex-wrap content-start gap-6 overflow-hidden p-8"
+    >
+      {[0, 1, 2, 3].map((place) => (
+        <div
+          key={place}
+          className="aspect-[210/297] h-[140px] rounded-[3px] bg-canvas/70 shadow-float motion-safe:animate-pulse"
+        />
+      ))}
+    </div>
+  );
+}

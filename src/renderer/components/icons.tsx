@@ -410,6 +410,15 @@ export const RotateCcw = makeIcon('RotateCcw', {
   lines: 'M4 12a8 8 0 1 0 2.34-5.66L4 8.5M4 4v4.5h4.5',
 });
 
+/** Undo and Redo: an arrow turning back on itself. */
+export const Undo2 = makeIcon('Undo2', {
+  lines: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+});
+
+export const Redo2 = makeIcon('Redo2', {
+  lines: 'm15 14 5-5-5-5m5 5H9.5a5.5 5.5 0 0 0 0 11H13',
+});
+
 export const Repeat = makeIcon('Repeat', {
   lines:
     'm17 2.5 3 3-3 3M4 11.5V10a4.5 4.5 0 0 1 4.5-4.5H20M7 21.5l-3-3 3-3m13-3V14a4.5 4.5 0 0 1-4.5 4.5H4',

@@ -72,6 +72,10 @@ const passwordLength = 1024;
 
 interface Open {
   id: PdfId;
+  /** The sample it was opened from, to open it again. */
+  token: string;
+  /** Goes up each time it is opened again, as main's does. */
+  version: number;
   name: string;
   bytes: number;
   document: EngineDocument;
@@ -79,6 +83,9 @@ interface Open {
    *  the engine again after a password worked would try an empty one. */
   needsPassword: boolean;
   locked: boolean;
+  /** The password that unlocked it, kept as main keeps one, so it opens
+   *  again without asking. */
+  password?: string;
 }
 
 /** A picture, or why there isn't one. */
@@ -162,6 +169,8 @@ export function createBench(): Bench {
     const needsPassword = document.needsPassword();
     const found: Open = {
       id,
+      token,
+      version: 1,
       name: sample.name,
       bytes: bytes.length,
       document,
@@ -178,9 +187,41 @@ export function createBench(): Bench {
     if (!found) return refused('That PDF isn’t open any more.');
     if (typeof password !== 'string' || password.length > passwordLength)
       return refused('That password can’t be used.');
-    if (found.locked && found.document.authenticatePassword(password) > 0)
+    if (found.locked && found.document.authenticatePassword(password) > 0) {
       found.locked = false;
+      found.password = password;
+    }
     return ok(opened(found));
+  }
+
+  /** Opens `id`'s sample again under the same id, as the next version.
+   *  The bench's files never change, so its pages are the same. */
+  async function reload(id: unknown): Promise<IpcResult<PdfOpened>> {
+    const found = use(id);
+    if (!found) return refused('That PDF isn’t open any more.');
+    const again = await openSample(found.token);
+    if (!again.ok || again.value.state === 'failed') {
+      close(found.id);
+      return again;
+    }
+    const newId =
+      again.value.state === 'ready' ? again.value.info.id : again.value.id;
+    const fresh = open.get(newId)!;
+    open.delete(newId);
+    close(found.id);
+    fresh.id = found.id;
+    fresh.version = found.version + 1;
+    // A file unlocked before opens again without asking, as in the app.
+    if (
+      fresh.locked &&
+      found.password !== undefined &&
+      fresh.document.authenticatePassword(found.password) > 0
+    ) {
+      fresh.locked = false;
+      fresh.password = found.password;
+    }
+    open.set(found.id, fresh);
+    return ok(opened(fresh));
   }
 
   return {
@@ -196,6 +237,18 @@ export function createBench(): Bench {
           case 'close':
             if (typeof args[0] === 'string') close(args[0]);
             return ok(null);
+          case 'onDisk':
+            // The bench's samples are made in memory and never change.
+            return use(args[0])
+              ? ok('same')
+              : refused('That PDF isn’t open any more.');
+          case 'reload':
+            return await reload(args[0]);
+          case 'reveal':
+            // There is no Finder on the bench: it is enough that it was asked.
+            return use(args[0])
+              ? ok(null)
+              : refused('That PDF isn’t open any more.');
           default:
             return refused('The bench can’t answer that yet.');
         }
@@ -277,7 +330,7 @@ function describe(found: Open): PdfInfo {
     id: found.id,
     name: found.name,
     bytes: found.bytes,
-    version: 1,
+    version: found.version,
     pages,
     outline: (document.loadOutline()?.length ?? 0) > 0,
     forms: fieldCount > 0,
