@@ -188,6 +188,16 @@ export function LauncherSettings() {
           />
         </Row>
         <Row
+          label="Notify When Done"
+          note="A notification when something run from the launcher ends while the launcher is closed, with what it made to show or copy."
+        >
+          <Switch
+            label="Notify when done"
+            checked={state.notifyRuns}
+            onChange={(notifyRuns) => save({ notifyRuns })}
+          />
+        </Row>
+        <Row
           label="Open at Login"
           note={
             state.openAtLogin === null ? (

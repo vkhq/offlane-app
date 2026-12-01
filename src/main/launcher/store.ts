@@ -354,6 +354,7 @@ export class LauncherStore {
       useFinderSelection = false,
       showInMenuBar = true,
       showOn = 'cursor',
+      notifyRuns = true,
       clipboardHistory = DEFAULT_CLIPBOARD,
       scriptsFolder = null,
     } = this.data.settings;
@@ -363,6 +364,7 @@ export class LauncherStore {
       useFinderSelection,
       showInMenuBar,
       showOn,
+      notifyRuns,
       clipboardHistory: { ...clipboardHistory },
       scriptsFolder,
     };
@@ -432,6 +434,7 @@ function clean(read: unknown): LauncherData {
       useFinderSelection,
       showInMenuBar,
       showOn,
+      notifyRuns,
       clipboardHistory: clipboard,
       scriptsFolder,
     } = read.settings;
@@ -450,6 +453,9 @@ function clean(read: unknown): LauncherData {
     }
     if (showOn === 'cursor' || showOn === 'key-window') {
       data.settings.showOn = showOn;
+    }
+    if (typeof notifyRuns === 'boolean') {
+      data.settings.notifyRuns = notifyRuns;
     }
     if (typeof showInMenuBar === 'boolean') {
       data.settings.showInMenuBar = showInMenuBar;

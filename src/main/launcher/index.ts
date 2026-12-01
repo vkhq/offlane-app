@@ -102,7 +102,10 @@ import { Intake } from './intake';
 import { CopiedThings, type PasteClipboard, readPasted } from './pasted';
 import { PastedImages } from '../pageFiles';
 import { readClipboardPng } from '../clipboardPng';
+import { type NoteWindow, RunNotes } from './notify';
 import { Permissions } from './permissions';
+import { copyFiles } from '../clipboardFiles';
+import { electronFiles } from '../electronClipboard';
 import { Selection } from './selection';
 import { FileSearch } from './providers/files';
 import { askForFinder, FinderSelection } from './providers/finder';
@@ -716,6 +719,26 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   };
   const jobsThrottle = new Throttle(pushJobs, JOBS_MS);
   const sendJobs = () => jobsThrottle.call();
+  const runNotes = new RunNotes({
+    wanted: () => store.getSettings().notifyRuns,
+    make: ({ title, body, buttons }) => {
+      const note = new Notification({
+        title,
+        body,
+        actions: buttons.map((text) => ({ type: 'button' as const, text })),
+      });
+      return note as NoteWindow;
+    },
+    open: () => {
+      if (!current.isVisible()) current.show();
+    },
+    reveal: (made) => void reveal(...made),
+    copy: (made) =>
+      void copyFiles(made, electronFiles).catch((error) =>
+        notify(null, error instanceof Error ? error.message : String(error)),
+      ),
+    log: (message, error) => console.warn(message, error),
+  });
   const quickRuns: QuickRuns = new QuickRuns({
     queue: deps.tools,
     ready: (toolId) => ready.has(toolId),
@@ -724,9 +747,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     ran: (toolId, values) => deps.toolSettings?.note(toolId, values),
     visible: () => current.isVisible(),
     changed: sendJobs,
-    // If macOS won't show it, its card is there when the panel next opens.
-    notify: ({ title, body, outputs: [file] }) =>
-      showNotification(title, body, file, () => {}),
+    notify: (note) => runNotes.ended(note),
     // What a run made is looked at as it ends, and again on Undo, which
     // moves it to the Trash.
     look: async (file) => {
@@ -1083,6 +1104,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         useFinderSelection,
         showInMenuBar,
         showOn,
+        notifyRuns,
         clipboardHistory: clip,
         ...rest
       } = checkPatch(patch);
@@ -1118,6 +1140,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         syncTray();
       }
       if (showOn !== undefined) store.setSettings({ showOn });
+      if (notifyRuns !== undefined) store.setSettings({ notifyRuns });
       if (rest.openAtLogin !== undefined) setOpenAtLogin(app, rest.openAtLogin);
       if (clip) {
         const before = store.getSettings().clipboardHistory;
@@ -1423,6 +1446,7 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
     showInMenuBar,
     openAtLogin: login,
     showOn,
+    notifyRuns,
     clipboardHistory,
   } = patch as Record<string, unknown>;
   const checked: LauncherSettingsPatch = {};
@@ -1440,6 +1464,11 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
     if (showOn !== 'cursor' && showOn !== 'key-window')
       throw new Error('Not a display to show on');
     checked.showOn = showOn;
+  }
+  if (notifyRuns !== undefined) {
+    if (typeof notifyRuns !== 'boolean')
+      throw new Error('notifyRuns is not on or off');
+    checked.notifyRuns = notifyRuns;
   }
   if (login !== undefined) {
     if (typeof login !== 'boolean')

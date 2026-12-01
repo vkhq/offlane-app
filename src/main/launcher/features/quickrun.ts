@@ -63,6 +63,8 @@ export interface QuickNote {
   body: string;
   /** What it made, to show in Finder. */
   outputs: string[];
+  /** How long it took. */
+  ms: number;
 }
 
 export interface QuickDeps {
@@ -717,17 +719,12 @@ export class QuickRuns {
       }
     }
     if (!this.deps.visible()) {
-      const { title, detail, made } = show(batch);
+      const { title, detail } = show(batch);
       this.deps.notify({
         title,
-        body: [
-          detail,
-          made === 1 && 'Click to show it in Finder.',
-          made > 1 && 'Click to show them in Finder.',
-        ]
-          .filter(Boolean)
-          .join(' '),
+        body: detail,
         outputs: [...batch.outputs],
+        ms: batch.endedAt - batch.startedAt,
       });
     }
     this.deps.changed();
