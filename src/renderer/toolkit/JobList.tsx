@@ -93,11 +93,13 @@ export function JobResults({
   // several ("2 Audio Files Extracted").
   const files = made.reduce((sum, job) => sum + job.outputs.length, 0);
   const allDone = made.length === jobs.length;
+  // A run can be done with nothing saved: the kind is that of a file made.
+  const first = made.find((job) => job.outputs.length > 0)?.outputs[0];
   const label =
-    status.tone === 'done' && action && made[0]?.outputs[0]
+    status.tone === 'done' && action && first
       ? madeLabel(
           action,
-          fileKindOf(made[0].outputs[0]),
+          fileKindOf(first),
           allDone ? files : made.length,
           allDone ? files : jobs.length,
         )
@@ -195,7 +197,10 @@ function savingsOf(job: ToolJob) {
 function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
   const api = window.tools;
   const done = job.status === 'done';
-  const name = done && job.outputs.length > 0 ? job.outputs[0] : job.input;
+  // Done can mean nothing was saved (already as small as it gets): then
+  // the card is the input's, with nothing to play or show.
+  const saved = done && job.outputs.length > 0;
+  const name = saved ? job.outputs[0] : job.input;
   const kind = fileKindOf(name);
   // A picture of what it made: the video it came from's, if that was
   // downloaded, or a frame, the picture itself, an album's cover (see the
@@ -213,8 +218,8 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
     };
   }, [api, done, job.id]);
   // A GIF plays too, in the GIF player.
-  const gif = done && /\.gif$/i.test(name);
-  const playable = done && (kind === 'video' || gif);
+  const gif = saved && /\.gif$/i.test(name);
+  const playable = saved && (kind === 'video' || gif);
 
   const details = done
     ? [
@@ -233,7 +238,7 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
   // A finished sound is its own player, in place of the card; a run that
   // made several (Extract Audio's tracks) is a player for each, with What's
   // Next? (for them all) under the last.
-  if (done && kind === 'audio') {
+  if (saved && kind === 'audio') {
     return (
       <div className="flex flex-col gap-3">
         {job.outputs.map((output, index) => (
@@ -269,7 +274,7 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
       action={
         isActive(job)
           ? { label: 'Cancel', run: () => void api.cancel(job.id) }
-          : done
+          : saved
             ? { label: revealLabel, run: () => void api.reveal(job.id) }
             : undefined
       }
@@ -344,11 +349,11 @@ async function jobMenu(
 ) {
   const api = window.tools;
   const active = isActive(job);
-  const done = job.status === 'done';
+  const saved = job.status === 'done' && job.outputs.length > 0;
   const choice = await window.app.contextMenu([
     ...(playable ? [{ id: 'play', label: 'Play' }] : []),
-    { id: 'open', label: 'Open in Default App', enabled: done },
-    { id: 'reveal', label: revealLabel, enabled: done },
+    { id: 'open', label: 'Open in Default App', enabled: saved },
+    { id: 'reveal', label: revealLabel, enabled: saved },
     { id: 'cancel', label: 'Cancel', enabled: active },
     null,
     { id: 'remove', label: 'Remove from List', enabled: !active },

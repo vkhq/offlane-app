@@ -271,7 +271,10 @@ function showEnded(batch: Batch): Shown {
     return {
       title: `${done} ${only.input}`,
       detail: [
-        `Saved as ${batch.outputs.map((file) => path.basename(file)).join(', ')}.`,
+        // A run can end with nothing to save (already as small as it gets),
+        // and its note says why.
+        batch.outputs.length > 0 &&
+          `Saved as ${batch.outputs.map((file) => path.basename(file)).join(', ')}.`,
         only.note,
       ]
         .filter(Boolean)
@@ -282,7 +285,11 @@ function showEnded(batch: Batch): Shown {
   }
   return {
     title: `${done} ${filesOf(worked)}`,
-    detail: first ? `${failed.length} failed. ${why}` : 'All saved.',
+    detail: first
+      ? `${failed.length} failed. ${why}`
+      : batch.outputs.length > 0
+        ? 'All saved.'
+        : 'Nothing needed saving.',
     state: 'done',
     progress: null,
   };
