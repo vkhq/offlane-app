@@ -1,5 +1,6 @@
-// What Esc and ⌫ do in the launcher, as decisions apart from the page, so
-// the order can be tested. No Electron, Node or React imports.
+// What Esc, ⌫ and ⇥ do in the launcher, as decisions apart from the page,
+// so the order can be tested. No Electron, Node or React imports.
+import type { LauncherItem } from './types';
 
 /** One rung of what Esc steps back through. */
 export type EscapeStep =
@@ -58,3 +59,41 @@ export function backspaceStep({
 }): 'drop-last' | null {
   return text === '' && held && !repeat ? 'drop-last' : null;
 }
+
+/** Whether a row stands for a file that ⇥ can hold: a file found, or one
+ *  Offlane made. */
+export const holdsFile = (item: LauncherItem | undefined) =>
+  item !== undefined && (item.source === 'file' || item.source === 'output');
+
+/**
+ * What ⇥ does in the search field. It fills in what a quicklink takes, and
+ * holds a file or an output; otherwise it goes to the job cards, if there
+ * are any, or does nothing, the keys staying in the field. ⇧⇥ lets go of
+ * what is held.
+ */
+export function tabStep({
+  shift,
+  item,
+  held,
+  jobs,
+}: {
+  shift: boolean;
+  /** The selected row. */
+  item: LauncherItem | undefined;
+  held: boolean;
+  /** There are job cards to go to. */
+  jobs: boolean;
+}): 'fill' | 'hold' | 'jobs' | 'let-go' | 'stay' {
+  if (shift) return held ? 'let-go' : 'stay';
+  if (item?.actions.includes('fill')) return 'fill';
+  if (holdsFile(item)) return 'hold';
+  return jobs ? 'jobs' : 'stay';
+}
+
+/**
+ * The text in the field once ⇧⇥ has let go: the search it was held from,
+ * unless something has been typed since, which stays. Whatever is in the
+ * field is never lost.
+ */
+export const textAfterLetGo = (typed: string, before: string) =>
+  typed.trim() ? typed : before;

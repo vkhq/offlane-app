@@ -15,6 +15,7 @@ import {
 import {
   type ActionDeps,
   enabledExternal,
+  holdItems,
   listActions,
   runItem,
   runJobAction,
@@ -136,6 +137,10 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
     };
   });
   on(LAUNCHER_IPC.cancel, () => deps.files.cancel());
+  // Holds the files behind rows main listed this show (⇥), by their ids.
+  handle(LAUNCHER_IPC.holdItems, (request: unknown) =>
+    holdItems(request, deps),
+  );
   // Lets go of what is held: all of it, or the file added last.
   handle(LAUNCHER_IPC.release, (request: unknown) =>
     deps.letGo(checkRelease(request)),

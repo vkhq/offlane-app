@@ -1,4 +1,5 @@
 import { actionTitle, SECONDARY_ACTION } from '../../shared/launcher/commands';
+import { holdsFile } from '../../shared/launcher/escape';
 import type { LauncherItem } from '../../shared/launcher/types';
 
 type FooterProps = {
@@ -43,6 +44,12 @@ export function Footer({ item, toast, frontApp }: FooterProps) {
               </span>
               <Kbd>⌘</Kbd>
               <Kbd>↵</Kbd>
+            </>
+          )}
+          {holdsFile(item) && !item.folder && (
+            <>
+              <span className="mr-1 ml-3 text-launcher-soft">Hold</span>
+              <Kbd>⇥</Kbd>
             </>
           )}
           <span className="mr-1 ml-3 text-launcher-soft">Actions</span>

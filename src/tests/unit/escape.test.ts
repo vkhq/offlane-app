@@ -5,7 +5,10 @@ import {
   backspaceStep,
   type EscapeState,
   escapeStep,
+  tabStep,
+  textAfterLetGo,
 } from '../../shared/launcher/escape';
+import type { LauncherItem } from '../../shared/launcher/types';
 import {
   checkRelease,
   heldAnnouncement,
@@ -132,4 +135,49 @@ test('what is said of what is held', () => {
     nothingMatches('zz', { ...state, count: 1 }),
     'Nothing matches “zz” for this file',
   );
+});
+
+describe('⇥ and ⇧⇥', () => {
+  const row = (source: LauncherItem['source'], actions = ['open']) =>
+    ({ id: `${source}:x`, source, title: 'x', actions }) as LauncherItem;
+  const at = (item: LauncherItem | undefined, more = {}) =>
+    tabStep({ shift: false, item, held: false, jobs: false, ...more });
+
+  test('on a file or an output, ⇥ holds it', () => {
+    assert.equal(at(row('file')), 'hold');
+    assert.equal(at(row('output'), { jobs: true }), 'hold');
+  });
+
+  test('a quicklink is filled in, as before', () => {
+    assert.equal(
+      at(row('quicklink', ['open', 'fill']), { jobs: true }),
+      'fill',
+    );
+  });
+
+  test('on an app or a command, the job cards, or nothing', () => {
+    assert.equal(at(row('app')), 'stay');
+    assert.equal(at(row('command'), { jobs: true }), 'jobs');
+    assert.equal(at(undefined), 'stay');
+    // A row offered for what is held goes to the job cards too.
+    assert.equal(at(row('held', ['do']), { held: true, jobs: true }), 'jobs');
+  });
+
+  test('⇧⇥ lets go, and only of something held', () => {
+    assert.equal(
+      tabStep({ shift: true, item: row('file'), held: true, jobs: true }),
+      'let-go',
+    );
+    assert.equal(
+      tabStep({ shift: true, item: row('file'), held: false, jobs: true }),
+      'stay',
+    );
+  });
+
+  test('nothing typed is lost by letting go', () => {
+    assert.equal(textAfterLetGo('', 'demo'), 'demo');
+    assert.equal(textAfterLetGo(' ', 'demo'), 'demo');
+    assert.equal(textAfterLetGo('comp', 'demo'), 'comp');
+    assert.equal(textAfterLetGo('', ''), '');
+  });
 });

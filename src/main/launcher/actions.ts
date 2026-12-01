@@ -30,7 +30,11 @@ import {
 import { quickToolsFor } from '../../shared/launcher/quickTools';
 import { settingItems, settingUrl } from '../../shared/launcher/settingsPanes';
 import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
-import { commonKind, type HeldFileAction } from '../../shared/launcher/held';
+import {
+  checkHoldItems,
+  commonKind,
+  type HeldFileAction,
+} from '../../shared/launcher/held';
 import {
   readyToolIds,
   type ToolInfo,
@@ -62,7 +66,7 @@ import type { Snippets } from './features/snippets';
 import type { SystemCommands } from './features/system';
 import type { Timers } from './features/timers';
 import type { FileSearch, FoundFile } from './providers/files';
-import type { Held } from './held';
+import { type Held, pathsToHold } from './held';
 import {
   type FinderSelection,
   kindsOf,
@@ -406,6 +410,18 @@ export async function runHotkey(
   );
 }
 
+/**
+ * Holds the files behind rows main handed the page this show (files found,
+ * and Offlane's outputs), named by id, or adds them to what is held. A
+ * folder isn't held yet.
+ */
+export function holdItems(request: unknown, deps: ActionDeps): void {
+  const { ids, add } = checkHoldItems(request);
+  const paths = pathsToHold(ids, (id) => fileOf(id, deps));
+  if (add) deps.held.add(paths);
+  else deps.held.hold(paths, 'search');
+}
+
 /** Does what a quick conversion's card was asked; its arguments, from the
  *  page, are untrusted. */
 export async function runJobAction(
@@ -711,7 +727,8 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 - **⌘K** lists everything that can be done with it
 - **⌘1** to **⌘9** run the first nine rows
 - **⌘Y** previews a file
-- **Esc** goes back, clears what was typed, then closes the launcher
+- **⇥** on a file or a recent output holds it, to see what can be done with it; **⇧⇥** lets go
+- **Esc** goes back, clears what was typed, lets go of what is held, then closes the launcher
 
 ## Sums, units, times and dates
 

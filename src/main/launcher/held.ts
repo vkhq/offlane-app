@@ -71,6 +71,26 @@ const tooMany = () =>
     `Offlane takes at most ${MAX_HELD.toLocaleString('en-US')} files at once`,
   );
 
+/**
+ * The files behind rows main handed the page (files found, and Offlane's
+ * outputs), by their ids; throws for any it didn't, and for a folder, which
+ * isn't held yet.
+ */
+export function pathsToHold(
+  ids: readonly string[],
+  lookup: (itemId: string) => { path: string; folder: boolean } | undefined,
+): string[] {
+  return ids.map((id) => {
+    const found =
+      id.startsWith('file:') || id.startsWith('output:')
+        ? lookup(id)
+        : undefined;
+    if (!found) throw new Error('That can’t be held');
+    if (found.folder) throw new Error('Folders can’t be held yet');
+    return found.path;
+  });
+}
+
 export class Held {
   private files: HeldFile[] = [];
   private link: string | null = null;

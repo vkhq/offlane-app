@@ -170,6 +170,15 @@ const launcher = {
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },
+  /** Holds the files of these rows (files and outputs main listed), or
+   *  adds them to what is held. */
+  holdItems: async (ids: string[], add = false): Promise<void> => {
+    const answer = (await ipcRenderer.invoke(LAUNCHER_IPC.holdItems, {
+      ids,
+      ...(add && { add: true }),
+    })) as IpcResult<void>;
+    if (!answer.ok) throw new Error(answer.error.message);
+  },
   /** Lets go of what is held, or (`last`) of the file added last. */
   release: async (last = false): Promise<void> => {
     const answer = (await ipcRenderer.invoke(

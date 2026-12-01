@@ -11,7 +11,13 @@ import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
 import { orderActions, SECONDARY_ACTION } from '../../shared/launcher/commands';
 import { CONFIRM_MS } from '../../shared/launcher/confirm';
 import type { FinderContext } from '../../shared/launcher/finder';
-import { backspaceStep, escapeStep } from '../../shared/launcher/escape';
+import {
+  backspaceStep,
+  escapeStep,
+  holdsFile,
+  tabStep,
+  textAfterLetGo,
+} from '../../shared/launcher/escape';
 import {
   heldAnnouncement,
   heldSections,
@@ -125,6 +131,8 @@ export function LauncherApp() {
   /** Let go of: Finder's selection, should main still say it is held this
    *  show, is ignored. */
   const detached = useRef(false);
+  /** What was typed when ⇥ held a file: ⇧⇥ brings it back. */
+  const searchBefore = useRef('');
   /** The ⌘K panel, while open: for which item, and its actions. */
   const [actionPanel, setActionPanel] = useState<{
     item: LauncherItem;
@@ -443,6 +451,7 @@ export function LauncherApp() {
   const letGo = (last = false) => {
     if (!last || (heldRef.current?.count ?? 0) <= 1) {
       detached.current = true;
+      searchBefore.current = '';
       setHeld(null);
       setSelectedId(null);
     }
@@ -450,6 +459,27 @@ export function LauncherApp() {
       console.error('[launcher] letting go failed:', error);
       setToast(error instanceof Error ? error.message : String(error));
     });
+  };
+
+  /** Holds the files of these rows, the search kept for ⇧⇥. Main may
+   *  refuse (a folder), and then the search is as it was. */
+  const holdRows = (chosen: LauncherItem[]) => {
+    const before = query;
+    searchBefore.current = before;
+    setQuery('');
+    setSelectedId(null);
+    window.launcher.holdItems(chosen.map(({ id }) => id)).catch((error) => {
+      searchBefore.current = '';
+      setQuery(before);
+      setToast(error instanceof Error ? error.message : String(error));
+    });
+  };
+
+  /** ⇧⇥: lets go, and the search it was held from comes back. */
+  const letGoBack = () => {
+    const before = searchBefore.current;
+    letGo();
+    setQuery((typed) => textAfterLetGo(typed, before));
   };
 
   /** Quick Look on what is held (the first file), or closes it. */
@@ -651,6 +681,7 @@ export function LauncherApp() {
           setFinder(null);
           setHeld(null);
           detached.current = false;
+          searchBefore.current = '';
           setToast(null);
           setRefused(null);
           setJobs([]);
@@ -782,26 +813,44 @@ export function LauncherApp() {
                   event.metaKey && !event.ctrlKey && !event.altKey;
                 if (
                   jobs.length > 0 &&
-                  ((step < 0 && selected === 0) ||
-                    (event.key === 'Tab' &&
-                      !event.shiftKey &&
-                      !item?.actions.includes('fill'))) &&
+                  step < 0 &&
+                  selected === 0 &&
                   focusJobs()
                 ) {
-                  // Up from the first row, or Tab: to the jobs' buttons.
+                  // Up from the first row: to the jobs' buttons.
                   event.preventDefault();
                 } else if (step !== 0) {
                   event.preventDefault();
                   const count = rows.length;
                   if (count > 0) select((selected + step + count) % count);
-                } else if (
-                  event.key === 'Tab' &&
-                  !event.shiftKey &&
-                  item?.actions.includes('fill')
-                ) {
-                  // Tab: fills in what a quicklink takes.
+                } else if (event.key === 'Tab') {
+                  // ⇥ fills in what a quicklink takes, holds a file, or goes
+                  // to the job cards; ⇧⇥ lets go. The keys stay here.
                   event.preventDefault();
-                  run(item, 'fill');
+                  if (event.repeat) return;
+                  const action = tabStep({
+                    shift: event.shiftKey,
+                    item,
+                    held: attached !== null,
+                    jobs: jobs.length > 0,
+                  });
+                  if (action === 'fill' && item) run(item, 'fill');
+                  else if (action === 'hold' && item) holdRows([item]);
+                  else if (action === 'jobs') focusJobs();
+                  else if (action === 'let-go') letGoBack();
+                } else if (
+                  event.key === 'ArrowRight' &&
+                  !event.metaKey &&
+                  !event.altKey &&
+                  !event.shiftKey &&
+                  !event.ctrlKey &&
+                  holdsFile(item) &&
+                  event.currentTarget.selectionStart === query.length &&
+                  event.currentTarget.selectionEnd === query.length
+                ) {
+                  // → at the end of the text holds a file, as ⇥ does.
+                  event.preventDefault();
+                  if (item && !event.repeat) holdRows([item]);
                 } else if (keyed) {
                   // ⌘⇧P pins a copy, ⌃X deletes one.
                   event.preventDefault();
