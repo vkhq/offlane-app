@@ -622,6 +622,7 @@ app.whenReady().then(() => {
     savedFiles,
     sessions,
     previewFile: (file) => previewFile(ffmpegTools(), file),
+    ffmpegTools,
     sessionsChanged: () =>
       mainWindow?.webContents.send(IPC.sessionsChanged, null),
     storeFile: path.join(userData, 'launcher.json'),
