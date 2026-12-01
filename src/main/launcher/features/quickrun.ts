@@ -242,11 +242,6 @@ export class QuickRuns {
     return { action: asked, files: [...batch.outputs] };
   }
 
-  /** How many tool jobs it has under way or waiting, for quitting. */
-  running(): number {
-    return this.batches.reduce((sum, { waiting }) => sum + waiting.size, 0);
-  }
-
   /** At most KEPT_RUNS: the oldest that have ended go first. */
   private keepFew(): void {
     while (this.batches.length > KEPT_RUNS) {

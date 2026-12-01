@@ -53,11 +53,7 @@ import {
   type QuickAction,
   quickActions,
 } from '../../shared/launcher/heldRows';
-import {
-  launchValues,
-  type Launch,
-  type Values,
-} from '../../shared/launcher/launch';
+import type { Launch, Values } from '../../shared/launcher/launch';
 import { FRECENCY_HALF_LIFE, valueAt } from '../../shared/launcher/frecency';
 import type { Options } from '../../shared/tools';
 import type { JobStatus, SavedFile } from '../../shared/types';

@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   Menu,
   type MenuItemConstructorOptions,
@@ -46,6 +47,7 @@ import { ToolQueue } from './tools/queue';
 import { Recordings } from './tools/recordings';
 import { loadHandlers, loadLaunches, loadRequirements } from './tools/registry';
 import { ToolSettings } from './storage/tool-settings';
+import { quitChosen, quitQuestion, tasksRunning } from './quitting';
 import { currentTarget } from './toolkits/catalog';
 import { FEED } from './toolkits/feed';
 import { Toolkits } from './toolkits/service';
@@ -313,6 +315,31 @@ const updateDock = (): void => {
       // macOS goes back to the app's own icon.
       if (devIcon) app.dock?.setIcon(devIcon);
     });
+  }
+};
+
+/** Asking before quitting by choice: one question at a time. */
+let askingToQuit = false;
+
+/**
+ * Cmd+Option+Q, quitting by choice: with tool jobs under way, asks first,
+ * Cancel chosen by default, as quitting cancels them. Not for a restart of
+ * the app in development (SIGTERM), shutting down or logging out, which
+ * quit as they always have.
+ */
+const quitByChoice = async (): Promise<void> => {
+  const question = quitQuestion(tasksRunning(tools.list()));
+  if (!question) return app.quit();
+  if (askingToQuit) return;
+  askingToQuit = true;
+  try {
+    const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+    const { response } = window
+      ? await dialog.showMessageBox(window, { type: 'warning', ...question })
+      : await dialog.showMessageBox({ type: 'warning', ...question });
+    if (quitChosen(response)) app.quit();
+  } finally {
+    askingToQuit = false;
   }
 };
 
@@ -656,7 +683,11 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin') {
     setAppMenu(displayName, {
       close: closeToLauncher,
-      quit: () => app.quit(),
+      quit: () =>
+        void quitByChoice().catch((error) => {
+          console.error('[quit] asking failed:', error);
+          app.quit();
+        }),
     });
   }
   if (background && !launcher?.reachable()) createWindow();
