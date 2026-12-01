@@ -240,12 +240,18 @@ export class ScriptCommands {
     this.killAll();
   }
 
-  /** Reads the folder: which of its files are commands. */
+  /** Reads the folder: which of its files are commands. If it is read again
+   *  meanwhile, done when that is, as only the last reading is kept. */
   scan(): Promise<void> {
     const reading = ++this.reading;
-    const scanning = this.scanNow(reading).finally(() => {
-      if (this.scanning === scanning) this.scanning = null;
-    });
+    const scanning: Promise<void> = this.scanNow(reading)
+      .then(() => {
+        const latest = this.scanning;
+        return latest !== scanning ? (latest ?? undefined) : undefined;
+      })
+      .finally(() => {
+        if (this.scanning === scanning) this.scanning = null;
+      });
     this.scanning = scanning;
     return scanning;
   }
