@@ -16,3 +16,11 @@ The image tools work with sharp, which ships libvips.
 
 - sharp: Apache License 2.0; the text ships with the app, in `node_modules/sharp/LICENSE` inside its resources. Source: <https://github.com/lovell/sharp>.
 - libvips: GNU Lesser General Public License v3.0 or later; the text is at <https://www.gnu.org/licenses/lgpl-3.0.txt>. Source: <https://github.com/libvips/libvips>.
+
+## Hand faces for typed signatures
+
+A typed signature is written in one of three faces that ship with the app, from the Fontsource packages named below. Each package carries its licence with it, in its `LICENSE` file.
+
+- **Caveat**, from `@fontsource/caveat` 5.3.0. Copyright 2014 The Caveat Project Authors (<https://github.com/googlefonts/caveat>). Licence: SIL Open Font License 1.1 (OFL-1.1), <https://openfontlicense.org>.
+- **Dancing Script**, from `@fontsource/dancing-script` 5.3.0. Copyright 2016 The Dancing Script Project Authors (<https://github.com/googlefonts/DancingScript>), with Reserved Font Name "Dancing Script". Licence: SIL Open Font License 1.1 (OFL-1.1).
+- **Homemade Apple**, from `@fontsource/homemade-apple` 5.3.0. Copyright © 2010 by Font Diner, Inc. Licence: Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0>.
