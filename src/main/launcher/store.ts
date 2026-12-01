@@ -400,6 +400,9 @@ export class LauncherStore {
       notifyRuns = true,
       clipboardHistory = DEFAULT_CLIPBOARD,
       scriptsFolder = null,
+      returnOnFile = 'open',
+      saveResults = 'folder',
+      confirmSeconds = 2,
     } = this.data.settings;
     return {
       enabled,
@@ -410,6 +413,9 @@ export class LauncherStore {
       notifyRuns,
       clipboardHistory: { ...clipboardHistory },
       scriptsFolder,
+      returnOnFile,
+      saveResults,
+      confirmSeconds,
     };
   }
 
@@ -480,7 +486,19 @@ function clean(read: unknown): LauncherData {
       notifyRuns,
       clipboardHistory: clipboard,
       scriptsFolder,
+      returnOnFile,
+      saveResults,
+      confirmSeconds,
     } = read.settings;
+    if (returnOnFile === 'open' || returnOnFile === 'actions') {
+      data.settings.returnOnFile = returnOnFile;
+    }
+    if (saveResults === 'folder' || saveResults === 'beside') {
+      data.settings.saveResults = saveResults;
+    }
+    if (confirmSeconds === 2 || confirmSeconds === 5) {
+      data.settings.confirmSeconds = confirmSeconds;
+    }
     if (isPath(scriptsFolder)) data.settings.scriptsFolder = scriptsFolder;
     if (isObject(clipboard) && typeof clipboard.enabled === 'boolean') {
       data.settings.clipboardHistory = {

@@ -19,6 +19,7 @@ import type {
   LauncherSettingsState,
 } from '../../shared/launcher/types';
 import { ChevronRight } from './icons';
+import { LauncherChoices } from './LauncherChoices';
 import { LauncherPins } from './LauncherPins';
 import { Row, Section, softButton, Switch } from './settingsParts';
 
@@ -286,6 +287,7 @@ export function LauncherSettings() {
         onState={setState}
         onError={(failure) => setError(errorText(failure))}
       />
+      <LauncherChoices state={state} save={(patch) => void save(patch)} />
       <Section title="Finder">
         <Row
           label="Use Finder Selection"
@@ -526,7 +528,7 @@ const permissionLabel: Record<PermissionRow['state'], string> = {
 };
 
 /** A choice, shown as its text with a small arrow. */
-function Select({
+export function Select({
   label,
   value,
   options,

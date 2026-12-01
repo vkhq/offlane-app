@@ -34,6 +34,7 @@ import {
   type TypedAnswer,
 } from '../../shared/launcher/params';
 import { checkSearch } from './search';
+import { confirmTime } from '../../shared/launcher/confirm';
 import type { PanelHandle } from './window';
 
 export interface LauncherIpcDeps extends ActionDeps {
@@ -250,6 +251,8 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
       locale: app.getSystemLocale(),
       clipboardHistory: deps.store.getSettings().clipboardHistory.enabled,
       pins: deps.pins?.state() ?? { pinned: [], hidden: [] },
+      returnOnFile: deps.store.getSettings().returnOnFile,
+      confirmMs: confirmTime(),
     };
   });
   on(LAUNCHER_IPC.recordHotkey, (recording) =>

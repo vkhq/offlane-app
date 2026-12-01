@@ -43,13 +43,19 @@ import {
 import type { LauncherItem } from '../../../shared/launcher/types';
 import type { Options, ToolJob } from '../../../shared/tools';
 import { pastTense, progressive } from '../../../shared/verbs';
+import type { SavePlace } from '../../tools/outputFolder';
 import type { QuickRecord } from './quickHistory';
 
 /** What it needs of the tools' queue. */
 export interface QuickQueue {
   run(
     toolId: string,
-    request: { files: string[]; links: string[]; values: unknown },
+    request: {
+      files: string[];
+      links: string[];
+      values: unknown;
+      place?: SavePlace;
+    },
   ): ToolJob[];
   cancel(jobId: string): void;
   optionsOf(toolId: string): Options | undefined;
@@ -105,6 +111,8 @@ export interface QuickStart {
   facts?: HeldFacts;
   /** What it runs on, as its card says: "demo.mov", "5 videos". */
   label?: string;
+  /** Where it saves, this once, instead of where Settings says. */
+  place?: SavePlace;
 }
 
 /** The most runs kept to be shown: the oldest ended ones go first. */
@@ -268,7 +276,12 @@ export class QuickRuns {
     this.starting = begun;
     let jobs: ToolJob[];
     try {
-      jobs = queue.run(toolId, { files: [...paths], links: [], values });
+      jobs = queue.run(toolId, {
+        files: [...paths],
+        links: [],
+        values,
+        ...(start.place && { place: start.place }),
+      });
     } finally {
       this.starting = null;
     }

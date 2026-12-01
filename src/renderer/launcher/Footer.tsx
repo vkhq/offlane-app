@@ -29,6 +29,9 @@ type FooterProps = {
   forTool?: string;
   /** What ⌘R does with what is held: "Repeat: Compress Video". */
   repeat?: string;
+  /** What ↵ does instead of the row's first action (Settings ›
+   *  Launcher's Return on a File). */
+  enterTitle?: string;
 };
 
 /** What is said at the left, over the list's end: on the bar's own ground,
@@ -56,6 +59,7 @@ export function Footer({
   details,
   forTool,
   repeat,
+  enterTitle,
 }: FooterProps) {
   // Said at the left, after what is known of what is held.
   const said =
@@ -110,7 +114,7 @@ export function Footer({
             <span className="mr-1 max-w-60 truncate">
               {action === 'paste-clip' && frontApp
                 ? `Paste into ${frontApp}`
-                : footerTitle(action, item)}
+                : (enterTitle ?? footerTitle(action, item))}
             </span>
             <Kbd>↵</Kbd>
             {second && (

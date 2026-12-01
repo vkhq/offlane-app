@@ -17,7 +17,7 @@ import {
 } from 'electron';
 import started from 'electron-squirrel-startup';
 import { execFileSync } from 'node:child_process';
-import { rmSync, statSync } from 'node:fs';
+import { realpathSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
@@ -34,6 +34,7 @@ import { setDemo } from './engine/demo';
 import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
 import { registerToolSettingsIpc } from './toolSettingsIpc';
+import { isInside } from './tools/outputFolder';
 import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/hotkey';
 import { startedAtLogin } from './launcher/loginItem';
@@ -177,6 +178,12 @@ const tools = new ToolQueue({
   requirements,
   assertToolkits: (ids) => toolkits.assertInstalled(ids),
   getOutputDir: () => settings.get().downloadDir,
+  // Beside the file run on, if the person chose that in Settings › Launcher.
+  savePlace: () => launcher?.store.getSettings().saveResults ?? 'folder',
+  // What is pasted or recorded is kept in the temporary folder a while:
+  // never saved beside.
+  temporary: (dir) =>
+    isInside(dir, tmpdir()) || isInside(dir, realpathSync(tmpdir())),
   // Finished runs, still listed after a restart, as downloads are.
   file: path.join(userData, 'tools', 'jobs.json'),
 });

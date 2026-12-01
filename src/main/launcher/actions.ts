@@ -78,6 +78,7 @@ import {
 import type { CopiedLink } from './copiedLink';
 import type { ItemBindings } from './features/bindings';
 import { PIN_ACTIONS, type Pins } from './features/pins';
+import type { SavePlace } from '../tools/outputFolder';
 import type { ClipboardView } from './features/clipboard/view';
 import type { QuickRuns } from './features/quickrun';
 import type { Quicklinks } from './features/quicklinks';
@@ -763,12 +764,27 @@ export function listActions(
         ? { ...action, title: row.title }
         : action,
     );
-    // Opening to adjust is the same as ↵ while ↵ opens.
+    // Opening to adjust is the same as ↵ while ↵ opens; and saving
+    // elsewhere is for a row that runs.
+    const runs = row?.does === 'run' && !!row.toolId && !row.blocked;
     return (
       row?.does === 'run'
         ? actions
         : actions.filter((action) => action.id !== 'adjust')
-    ).filter(({ id }) => deps.pins?.offers(item.itemId, id) ?? true);
+    )
+      .filter(({ id }) => id !== 'save-elsewhere' || runs)
+      .map((action) =>
+        action.id === 'save-elsewhere'
+          ? {
+              ...action,
+              title:
+                otherPlace(deps) === 'beside'
+                  ? 'Run and Save Beside the Original'
+                  : 'Run and Save in the Save Folder',
+            }
+          : action,
+      )
+      .filter(({ id }) => deps.pins?.offers(item.itemId, id) ?? true);
   }
   const tools =
     item.kind === 'file' ? toolsFor(fileOf(item.itemId, deps), deps) : [];
@@ -929,32 +945,42 @@ const runHeld = (
   run: Extract<CheckedRun, { kind: 'held' }>,
   deps: ActionDeps,
 ): Promise<RunResult> =>
-  runHeldRow(run.itemId, run.action, {
-    held: deps.held,
-    quickRuns: deps.quickRuns,
-    finder: deps.finder,
-    store: deps.store,
-    launches: deps.launches,
-    toolsFor: (kinds) => toolsForFiles(kinds, deps),
-    openInTool: (tool, paths, kinds, with_) =>
-      openFilesInTool(tool, paths, deps, kinds, with_),
-    fileAction: (action, paths) => heldFile(action, paths, deps),
-    linkAction: (row, link) => runHeldLink(row, link, deps),
-    privacy: () => openPrivacySettings(deps),
-    kindsOf: lookedKinds,
-    confirm: runConfirm,
-    sizeOf: async (paths) =>
-      (
-        await Promise.all(
-          paths.map((file) =>
-            stat(file).then(
-              (info) => info.size,
-              () => 0,
+  runHeldRow(
+    run.itemId,
+    // Run as ↵ does, saving where Settings doesn't say, this once.
+    run.action === 'save-elsewhere' ? 'do' : run.action,
+    {
+      held: deps.held,
+      quickRuns: deps.quickRuns,
+      finder: deps.finder,
+      store: deps.store,
+      launches: deps.launches,
+      toolsFor: (kinds) => toolsForFiles(kinds, deps),
+      openInTool: (tool, paths, kinds, with_) =>
+        openFilesInTool(tool, paths, deps, kinds, with_),
+      fileAction: (action, paths) => heldFile(action, paths, deps),
+      linkAction: (row, link) => runHeldLink(row, link, deps),
+      privacy: () => openPrivacySettings(deps),
+      kindsOf: lookedKinds,
+      confirm: runConfirm,
+      sizeOf: async (paths) =>
+        (
+          await Promise.all(
+            paths.map((file) =>
+              stat(file).then(
+                (info) => info.size,
+                () => 0,
+              ),
             ),
-          ),
-        )
-      ).reduce((sum, size) => sum + size, 0),
-  });
+          )
+        ).reduce((sum, size) => sum + size, 0),
+    },
+    run.action === 'save-elsewhere' ? otherPlace(deps) : undefined,
+  );
+
+/** Where the one-off choice in ⌘K saves: where Settings doesn't. */
+const otherPlace = (deps: Pick<ActionDeps, 'store'>): SavePlace =>
+  deps.store.getSettings().saveResults === 'beside' ? 'folder' : 'beside';
 
 /** The second ↵ a heavy run needs. */
 const runConfirm = new Confirm();

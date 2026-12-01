@@ -26,6 +26,7 @@ import {
 import { heldStep, kindTitle } from '../../shared/launcher/heldRows';
 import type { Launch, Values } from '../../shared/launcher/launch';
 import type { ActionId, RunResult } from '../../shared/launcher/types';
+import type { SavePlace } from '../tools/outputFolder';
 import type { QuickRuns } from './features/quickrun';
 import type { Held } from './held';
 
@@ -72,11 +73,13 @@ export async function runHeldRow(
   itemId: string,
   action: ActionId,
   deps: HeldRunDeps,
+  /** Where it saves, this once, instead of where Settings says. */
+  place?: SavePlace,
 ): Promise<RunResult> {
   const row = deps.held.claim(itemId);
   if (!row) throw new Error('That isn’t offered any more');
   try {
-    return await doHeld(row, itemId, action, deps);
+    return await doHeld(row, itemId, action, deps, place);
   } finally {
     deps.held.settle();
   }
@@ -87,6 +90,7 @@ async function doHeld(
   itemId: string,
   action: ActionId,
   deps: HeldRunDeps,
+  place?: SavePlace,
 ): Promise<RunResult> {
   if (row.file === 'privacy') return deps.privacy();
   const link = deps.held.heldLink();
@@ -165,6 +169,7 @@ async function doHeld(
       toolId: tool.id,
       choice: row.choice,
       ...(typed && { typed }),
+      ...(place && { place }),
       paths,
       facts,
       // As the chip says it: safe to show, whatever is in a name.

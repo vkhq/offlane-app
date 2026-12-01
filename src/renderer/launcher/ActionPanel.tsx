@@ -72,6 +72,7 @@ const actionIcons: Record<ActionId, AppIcon> = {
   pin: MapPin,
   unpin: MapPin,
   'hide-item': EyeOff,
+  'save-elsewhere': FolderOpen,
   'delete-clip': Trash,
   'delete-all-clips': Trash,
   'insert-snippet': InsertText,

@@ -37,6 +37,7 @@ import { hostOf } from '../../shared/launcher/urls';
 import { handBackName } from '../../shared/launcher/window';
 import { MAX_HELD } from '../../shared/launcher/held';
 import { readSettings } from '../../shared/launcher/params';
+import { setConfirmTime } from '../../shared/launcher/confirm';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import {
   LAUNCHER_IPC,
@@ -215,6 +216,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   if (process.platform !== 'darwin') return null;
   const hidden = !app.isPackaged && process.env.OFFLANE_HIDDEN === '1';
   const store = new LauncherStore(deps.storeFile);
+  // The second ↵ takes as long as the person chose.
+  setConfirmTime(store.getSettings().confirmSeconds * 1000);
 
   /** What a notification couldn't say. */
   let unsaid: string | null = null;
@@ -1200,8 +1203,18 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         showOn,
         notifyRuns,
         clipboardHistory: clip,
+        returnOnFile,
+        saveResults,
+        confirmSeconds,
         ...rest
       } = checkPatch(patch);
+      // Each as asked: the next ↵, run and second ↵ follow them.
+      if (returnOnFile !== undefined) store.setSettings({ returnOnFile });
+      if (saveResults !== undefined) store.setSettings({ saveResults });
+      if (confirmSeconds !== undefined) {
+        store.setSettings({ confirmSeconds });
+        setConfirmTime(confirmSeconds * 1000);
+      }
       let rejected: string | undefined;
       if (hotkey !== undefined && hotkey !== store.getSettings().hotkey) {
         // While the launcher is on, a new hotkey is tried at once; one that
@@ -1364,6 +1377,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     holding.release();
     quickRuns.forget();
     store.reset();
+    setConfirmTime(store.getSettings().confirmSeconds * 1000);
     // The settings are the defaults now, so they are put into effect.
     const { enabled, hotkey } = store.getSettings();
     bindings.sync();
@@ -1561,8 +1575,26 @@ function checkPatch(patch: unknown): LauncherSettingsPatch {
     showOn,
     notifyRuns,
     clipboardHistory,
+    returnOnFile,
+    saveResults,
+    confirmSeconds,
   } = patch as Record<string, unknown>;
   const checked: LauncherSettingsPatch = {};
+  if (returnOnFile !== undefined) {
+    if (returnOnFile !== 'open' && returnOnFile !== 'actions')
+      throw new Error('Not something ↵ can do on a file');
+    checked.returnOnFile = returnOnFile;
+  }
+  if (saveResults !== undefined) {
+    if (saveResults !== 'folder' && saveResults !== 'beside')
+      throw new Error('Not a place to save results');
+    checked.saveResults = saveResults;
+  }
+  if (confirmSeconds !== undefined) {
+    if (confirmSeconds !== 2 && confirmSeconds !== 5)
+      throw new Error('Not a time to confirm in');
+    checked.confirmSeconds = confirmSeconds;
+  }
   if (enabled !== undefined) {
     if (typeof enabled !== 'boolean')
       throw new Error('enabled is not on or off');

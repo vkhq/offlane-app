@@ -11,7 +11,8 @@ import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
 import { orderActions, secondaryOf } from '../../shared/launcher/commands';
 import { firstSelected } from '../../shared/launcher/finished';
 import { UNDO_KEY_MS } from '../../shared/launcher/undo';
-import { CONFIRM_MS } from '../../shared/launcher/confirm';
+import { confirmTime, setConfirmTime } from '../../shared/launcher/confirm';
+import { enterHolds, SHOW_ACTIONS } from '../../shared/launcher/returnOnFile';
 import {
   type Dropped,
   fieldText,
@@ -48,6 +49,7 @@ import type {
   ActionId,
   CopiedThing,
   LauncherItem,
+  LauncherSettings,
   RunResult,
 } from '../../shared/launcher/types';
 import { isAlias } from '../../shared/launcher/rank';
@@ -161,6 +163,9 @@ export function LauncherApp() {
   const [clipboardOn, setClipboardOn] = useState(false);
   /** What is pinned to the top of the empty launcher, and what is hidden. */
   const [pinState, setPinState] = useState<PinState>(NO_PINS);
+  /** What ↵ does on a file found, as Settings › Launcher says. */
+  const [returnOnFile, setReturnOnFile] =
+    useState<LauncherSettings['returnOnFile']>('open');
   const commands = useMemo(
     () =>
       clipboardOn
@@ -587,6 +592,13 @@ export function LauncherApp() {
     void refreshState();
   };
 
+  /** What ↵ does to a row: what it does first, or, on a file found, what
+   *  Settings › Launcher says (shows what can be done with it, as ⇥). */
+  const enter = (item: LauncherItem | undefined) => {
+    if (item && enterHolds(item, returnOnFile)) holdRows([item]);
+    else run(item);
+  };
+
   /** Sends a form; answers with what is wrong with it, by field. */
   const submitForm = async (viewId: string, values: FormValues) => {
     try {
@@ -720,7 +732,7 @@ export function LauncherApp() {
     // A second ⌘. soon after is for the same run (asked twice), never the
     // next one, once the first has gone.
     const last = lastCancel.current;
-    if (last && last.id !== job.id && Date.now() - last.at < CONFIRM_MS) {
+    if (last && last.id !== job.id && Date.now() - last.at < confirmTime()) {
       return;
     }
     lastCancel.current = { id: job.id, at: Date.now() };
@@ -990,7 +1002,7 @@ export function LauncherApp() {
   // As long as main waits for the second ↵.
   useEffect(() => {
     if (!confirming) return;
-    const timer = setTimeout(() => setConfirming(null), CONFIRM_MS);
+    const timer = setTimeout(() => setConfirming(null), confirmTime());
     return () => clearTimeout(timer);
   }, [confirming]);
 
@@ -1019,6 +1031,8 @@ export function LauncherApp() {
         setClipboardOn(state.clipboardHistory);
         setQuicklinks(state.quicklinks);
         setPinState(state.pins);
+        setReturnOnFile(state.returnOnFile);
+        setConfirmTime(state.confirmMs);
         setLearnt({
           frecency: state.frecency,
           affinity: state.affinity,
@@ -1509,7 +1523,7 @@ export function LauncherApp() {
                 } else if (commandOnly && rowOfKey(event.key) !== null) {
                   // ⌘1…⌘9: what ↵ does, on the Nth row, as numbered.
                   event.preventDefault();
-                  if (!event.repeat) run(rows[rowOfKey(event.key) ?? -1]);
+                  if (!event.repeat) enter(rows[rowOfKey(event.key) ?? -1]);
                 } else if (event.key === 'Enter') {
                   event.preventDefault();
                   // Held down, ↵ repeats: not a second press.
@@ -1536,7 +1550,7 @@ export function LauncherApp() {
                     setToast(`Press ⇥ to hold the ${chosen} files`);
                     return;
                   }
-                  if (!event.metaKey) run(item);
+                  if (!event.metaKey) enter(item);
                   else {
                     // ⌘↵: the item's secondary action, if it has one.
                     const secondary = secondaryOf(item);
@@ -1695,6 +1709,11 @@ export function LauncherApp() {
               frontApp={frontApp}
               ticked={tickedInOrder(ticks, rows).length}
               details={attached?.details ?? runningSummary(jobs) ?? undefined}
+              enterTitle={
+                enterHolds(rows[selected], returnOnFile)
+                  ? SHOW_ACTIONS
+                  : undefined
+              }
               repeat={
                 attached && !adding && repeatRow(attached)
                   ? repeatHint(repeatRow(attached)!)
