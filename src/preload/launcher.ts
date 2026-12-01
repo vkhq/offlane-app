@@ -19,6 +19,7 @@ import {
   type ActionDescriptor,
   LAUNCHER_IPC,
   type LauncherContext,
+  type LauncherItem,
   type LauncherState,
   type PasteAnswer,
   type ResultsChunk,
@@ -114,6 +115,13 @@ const launcher = {
     const listener = (_event: unknown, jobs: QuickJob[]) => cb(jobs);
     ipcRenderer.on(LAUNCHER_IPC.jobs, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.jobs, listener);
+  },
+  /** The rows of runs that ended lately; returns a function that stops
+   *  listening. */
+  onFinished: (cb: (rows: LauncherItem[]) => void): (() => void) => {
+    const listener = (_event: unknown, rows: LauncherItem[]) => cb(rows);
+    ipcRenderer.on(LAUNCHER_IPC.finished, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.finished, listener);
   },
   /** A button of one's card, or ⌘. on it; what to ask, if it is asked
    *  again to be sure. */

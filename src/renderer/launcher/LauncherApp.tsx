@@ -8,7 +8,8 @@ import {
 } from '../../shared/launcher/fallbacks';
 import { settingItems } from '../../shared/launcher/settingsPanes';
 import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
-import { orderActions, SECONDARY_ACTION } from '../../shared/launcher/commands';
+import { orderActions, secondaryOf } from '../../shared/launcher/commands';
+import { firstSelected } from '../../shared/launcher/finished';
 import { CONFIRM_MS } from '../../shared/launcher/confirm';
 import {
   type Dropped,
@@ -197,6 +198,8 @@ export function LauncherApp() {
   const [refused, setRefused] = useState<string | null>(null);
   /** Quick conversions, and the one just started, which takes the keys. */
   const [jobs, setJobs] = useState<QuickJob[]>([]);
+  /** Runs that ended lately, their cards gone: rows for a while. */
+  const [finished, setFinished] = useState<LauncherItem[]>([]);
   const [focusJob, setFocusJob] = useState<string | null>(null);
   /** The destructive action awaiting its second ↵ in the ⌘K panel. */
   const [confirming, setConfirming] = useState<ActionId | null>(null);
@@ -382,6 +385,8 @@ export function LauncherApp() {
           fallbacks,
         ]
       : [
+          // What was just made, first: the newest is selected, until seen.
+          { heading: 'Just Finished', items: finished },
           { heading: 'Permission Needed', items: allow },
           {
             heading: 'Clipboard',
@@ -423,6 +428,7 @@ export function LauncherApp() {
     readyTools,
     files.items,
     files.done,
+    finished,
   ]);
   const rows = useMemo(
     () => sections.flatMap((section) => section.items),
@@ -430,10 +436,10 @@ export function LauncherApp() {
   );
   // By item, not by place: rows that arrive late (apps, files) never move
   // the selection to another item.
-  const selected = Math.max(
-    0,
-    rows.findIndex((item) => item.id === selectedId),
-  );
+  // With none chosen, the first; but a run that ended a while ago, already
+  // seen, doesn't take it.
+  const chosenRow = rows.findIndex((item) => item.id === selectedId);
+  const selected = chosenRow === -1 ? firstSelected(rows) : chosenRow;
   const select = (index: number) => setSelectedId(rows[index]?.id ?? null);
 
   // At the first row, the list shows its heading too.
@@ -961,6 +967,7 @@ export function LauncherApp() {
   );
 
   useEffect(() => window.launcher.onJobs(setJobs), []);
+  useEffect(() => window.launcher.onFinished(setFinished), []);
   useEffect(() => window.launcher.onKeptOpen(setKeptOpen), []);
 
   // An item's hotkey has something to show.
@@ -1023,6 +1030,7 @@ export function LauncherApp() {
           setToast(null);
           setRefused(null);
           setJobs([]);
+          setFinished([]);
           setFocusJob(null);
           clearViews();
         });
@@ -1326,7 +1334,7 @@ export function LauncherApp() {
                   if (!event.metaKey) run(item);
                   else {
                     // ⌘↵: the item's secondary action, if it has one.
-                    const secondary = SECONDARY_ACTION[item.source];
+                    const secondary = secondaryOf(item);
                     if (secondary) run(item, secondary);
                   }
                 } else if (

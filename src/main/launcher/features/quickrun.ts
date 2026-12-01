@@ -16,6 +16,12 @@ import {
 } from '../../../shared/launcher/launch';
 import { Confirm } from '../../../shared/launcher/confirm';
 import {
+  FINISHED_MS,
+  finishedItem,
+  finishedRuns,
+  runItemId,
+} from '../../../shared/launcher/finished';
+import {
   CANCEL_ASKS_MS,
   cancelQuestion,
   type QuickJob,
@@ -23,6 +29,7 @@ import {
   quickJobAsks,
   sizesSaid,
 } from '../../../shared/launcher/quickJobs';
+import type { LauncherItem } from '../../../shared/launcher/types';
 import type { Options, ToolJob } from '../../../shared/tools';
 import { pastTense } from '../../../shared/verbs';
 import type { QuickRecord } from './quickHistory';
@@ -102,6 +109,15 @@ interface Batch {
   endedAt?: number;
   /** Its end has been shown in the launcher. */
   seen: boolean;
+  /** Its card is shown under the search field: until the panel hides after
+   *  its end was seen. Then it is a row a while (finished.ts). */
+  carded: boolean;
+  /** It was offered as a row while the panel showed. */
+  rowShown: boolean;
+  /** And in an earlier show: it no longer takes the selection. */
+  rowSeen: boolean;
+  /** The files it was run on, in order. */
+  paths: string[];
   startedAt: number;
   /** Its session in History, if it is recorded there. */
   session?: string;
@@ -129,6 +145,8 @@ export class QuickRuns {
   private starting: Map<string, ToolJob> | null = null;
   /** The second ⌘. a long run needs to be cancelled. */
   private readonly confirm: Confirm;
+  /** The rows of ended runs handed to the page this show, by item id. */
+  private handed = new Set<string>();
 
   constructor(private readonly deps: QuickDeps) {
     this.confirm = new Confirm(deps.now ?? Date.now);
@@ -218,6 +236,10 @@ export class QuickRuns {
       outputs: [],
       ended: false,
       seen: false,
+      carded: true,
+      rowShown: false,
+      rowSeen: false,
+      paths: [...paths],
     };
     this.batches = [batch, ...this.batches];
     this.keepFew();
@@ -235,17 +257,107 @@ export class QuickRuns {
     return batch.id;
   }
 
-  /** What the launcher shows now. An end shown is an end seen. */
+  /** The cards the launcher shows now. An end shown is an end seen. */
   list(): QuickJob[] {
+    const cards = this.batches.filter(({ carded }) => carded);
     if (this.deps.visible()) {
-      for (const batch of this.batches) batch.seen ||= batch.ended;
+      for (const batch of cards) batch.seen ||= batch.ended;
     }
-    return this.batches.map(show);
+    return cards.map(show);
   }
 
-  /** The launcher has closed: what it showed the end of is done with. */
+  /**
+   * The rows of runs that ended lately, their cards gone: for ten minutes,
+   * the newest three. Those handed out while the panel shows are known by
+   * id until it hides, and are seen from the next show on.
+   */
+  finished(): LauncherItem[] {
+    const now = (this.deps.now ?? Date.now)();
+    const rows = finishedRuns(this.batches.map(asFinished), now);
+    if (this.deps.visible()) {
+      for (const row of rows) {
+        const batch = this.batches.find(({ id }) => id === row.id);
+        if (batch) batch.rowShown = true;
+        this.handed.add(runItemId(row.id));
+      }
+    }
+    return rows.map(finishedItem);
+  }
+
+  /** The files these rows made, not also listed among Recent Outputs. */
+  finishedFiles(): Set<string> {
+    const now = (this.deps.now ?? Date.now)();
+    return new Set(
+      finishedRuns(this.batches.map(asFinished), now).flatMap(
+        ({ id }) => this.batches.find((one) => one.id === id)?.outputs ?? [],
+      ),
+    );
+  }
+
+  /** Whether a row of an ended run was handed to the page this show, and
+   *  is still offered. */
+  offers(itemId: string): boolean {
+    return this.handed.has(itemId) && this.rowOf(itemId) !== null;
+  }
+
+  /** The ended run a row handed out stands for, if it is still offered:
+   *  what it made, and what it was run on. */
+  rowOf(
+    itemId: string,
+  ): { id: string; outputs: string[]; paths: string[] } | null {
+    if (!this.handed.has(itemId)) return null;
+    const now = (this.deps.now ?? Date.now)();
+    const batch = this.batches.find(
+      (one) =>
+        runItemId(one.id) === itemId &&
+        one.ended &&
+        !one.carded &&
+        one.endedAt !== undefined &&
+        now - one.endedAt <= FINISHED_MS,
+    );
+    return batch
+      ? { id: batch.id, outputs: [...batch.outputs], paths: [...batch.paths] }
+      : null;
+  }
+
+  /** A row handed out, as the page has it, if it is still offered. */
+  itemOf(itemId: string): LauncherItem | null {
+    const row = this.rowOf(itemId);
+    const batch = row && this.batches.find(({ id }) => id === row.id);
+    return batch ? finishedItem(asFinished(batch)) : null;
+  }
+
+  /** Puts a run's row away for good. */
+  dismiss(itemId: string): void {
+    const batch = this.batches.find((one) => runItemId(one.id) === itemId);
+    this.handed.delete(itemId);
+    if (batch) this.drop(batch);
+  }
+
+  /**
+   * The launcher has closed: the cards it showed the end of go, their runs
+   * staying a while as rows; rows it showed are seen; and what was handed
+   * out can't be named again. Those past their ten minutes go for good.
+   */
   closed(): void {
-    this.batches = this.batches.filter(({ seen }) => !seen);
+    const now = (this.deps.now ?? Date.now)();
+    this.handed.clear();
+    for (const batch of this.batches) {
+      if (batch.seen) batch.carded = false;
+      if (batch.rowShown) batch.rowSeen = true;
+    }
+    this.batches = this.batches.filter(
+      ({ carded, endedAt }) =>
+        carded || (endedAt !== undefined && now - endedAt <= FINISHED_MS),
+    );
+  }
+
+  /** Forgets every run that has ended, and what was handed out: the
+   *  launcher was turned off, or reset. Those under way go on, in History,
+   *  but are no longer shown. */
+  forget(): void {
+    this.handed.clear();
+    this.batches = [];
   }
 
   /** Does what was asked to one, by names from the page, which is untrusted.
@@ -335,6 +447,21 @@ export class QuickRuns {
     }
     this.deps.changed();
   }
+}
+
+/** A run as its row needs it. */
+function asFinished(batch: Batch) {
+  const { state, title, detail, made } = show(batch);
+  return {
+    id: batch.id,
+    title,
+    detail,
+    state: state === 'failed' ? ('failed' as const) : ('done' as const),
+    made,
+    endedAt: batch.ended ? (batch.endedAt ?? 0) : Number.NEGATIVE_INFINITY,
+    carded: batch.carded || !batch.ended,
+    seen: batch.rowSeen,
+  };
 }
 
 const endedOf = ({ jobs }: Batch) =>

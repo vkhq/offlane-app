@@ -69,10 +69,13 @@ export function backspaceStep({
   return held ? 'drop-last' : null;
 }
 
-/** Whether a row stands for a file that ⇥ can hold: a file found, or one
- *  Offlane made. */
+/** Whether a row stands for a file that ⇥ can hold: a file found, one
+ *  Offlane made, or what a run that ended lately made. */
 export const holdsFile = (item: LauncherItem | undefined) =>
-  item !== undefined && (item.source === 'file' || item.source === 'output');
+  item !== undefined &&
+  (item.source === 'file' ||
+    item.source === 'output' ||
+    (item.source === 'run' && item.actions.includes('hold')));
 
 /**
  * What ⇥ does in the search field. It fills in what a quicklink takes,

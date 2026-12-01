@@ -701,6 +701,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   const pushJobs = () => {
     if (!panel || panel.window.isDestroyed() || !current.isVisible()) return;
     panel.window.webContents.send(LAUNCHER_IPC.jobs, quickRuns.list());
+    panel.window.webContents.send(LAUNCHER_IPC.finished, quickRuns.finished());
   };
   const jobsThrottle = new Throttle(pushJobs, JOBS_MS);
   const sendJobs = () => jobsThrottle.call();
@@ -991,6 +992,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     finder.clear();
     intake.stop();
     holding.release();
+    // What ended lately, and what it made, isn't offered once it is off.
+    quickRuns.forget();
     views.clear();
     system.clear();
     clipboardView.clear();
@@ -1208,8 +1211,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   };
 
   const reset = async () => {
-    // Nothing held is kept through a reset.
+    // Nothing held is kept through a reset, nor runs that ended.
     holding.release();
+    quickRuns.forget();
     store.reset();
     // The settings are the defaults now, so they are put into effect.
     const { enabled, hotkey } = store.getSettings();

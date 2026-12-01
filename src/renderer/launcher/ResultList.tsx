@@ -142,6 +142,8 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
       tile: 'bg-neutral-500',
     };
   }
+  // A run that ended lately.
+  if (item.source === 'run') return { Icon: Check, tile: 'bg-white/15' };
   if (isFile(item)) {
     return {
       Icon: item.folder ? Folder : fileIcons[item.kind ?? 'file'],
@@ -203,6 +205,7 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   snippet: 'Snippet',
   script: 'Script',
   held: 'Tool',
+  run: 'Result',
 };
 
 /** A copy's icon, by its kind; a picture and a colour show themselves. */

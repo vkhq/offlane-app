@@ -9,6 +9,9 @@ import {
   QuickRuns,
 } from '../../main/launcher/features/quickrun';
 import { trayMenu } from '../../main/launcher/trayMenu';
+import { checkRunRequest } from '../../shared/launcher/commands';
+import { firstSelected } from '../../shared/launcher/finished';
+import type { LauncherItem } from '../../shared/launcher/types';
 import type { Launch } from '../../shared/launcher/launch';
 import {
   jobAnnouncement,
@@ -256,4 +259,148 @@ test('the menu bar lists the runs under way under Downloads', () => {
     [menu[at + 1].label, menu[at + 1].sublabel],
     ['Muting a.mov', '40%'],
   );
+});
+
+describe('just finished', () => {
+  /** Runs one file to its end in an open panel, then hides it. */
+  function finish(setup: ReturnType<typeof runs>, file: string, job: string) {
+    const id = setup.quick.start({ toolId: 'mute-video', paths: [file] });
+    setup.end(job, { status: 'done' });
+    setup.quick.list();
+    setup.quick.closed();
+    return id;
+  }
+
+  test('a card, then once the panel hides a row, for ten minutes', () => {
+    const setup = runs();
+    const { quick, clock } = setup;
+    const id = quick.start({ toolId: 'mute-video', paths: ['/a.mov'] });
+    setup.end('0', { status: 'done' });
+    assert.equal(quick.list().length, 1);
+    // Not also a row while its card is there.
+    assert.deepEqual(quick.finished(), []);
+    quick.closed();
+    assert.deepEqual(quick.list(), []);
+    const [row] = quick.finished();
+    assert.deepEqual(
+      [row.id, row.source, row.title, row.fresh, row.actions],
+      [
+        `run:${id}`,
+        'run',
+        'Muted a.mov',
+        true,
+        ['open', 'reveal', 'quick-look', 'hold', 'dismiss'],
+      ],
+    );
+    assert.deepEqual(quick.rowOf(row.id)?.outputs, ['/out/a-muted.mov']);
+    assert.deepEqual([...quick.finishedFiles()], ['/out/a-muted.mov']);
+    clock.now += 10 * 60_000;
+    assert.equal(quick.finished().length, 1);
+    clock.now += 1;
+    assert.deepEqual(quick.finished(), []);
+    assert.equal(quick.rowOf(row.id), null);
+    quick.closed();
+    assert.equal(quick.offers(row.id), false);
+  });
+
+  test('the newest three, newest first; seen ones no longer take the selection', () => {
+    const setup = runs();
+    const { quick, clock } = setup;
+    for (const [at, name] of ['a', 'b', 'c', 'd'].entries()) {
+      clock.now += 1000;
+      finish(setup, `/${name}.mov`, `${at}`);
+    }
+    const rows = quick.finished();
+    assert.deepEqual(
+      rows.map(({ title }) => title),
+      ['Muted d.mov', 'Muted c.mov', 'Muted b.mov'],
+    );
+    assert.ok(rows.every(({ fresh }) => fresh));
+    quick.closed();
+    assert.ok(quick.finished().every(({ fresh }) => !fresh));
+  });
+
+  test('several files are one row, shown in Finder with ↵', () => {
+    const setup = runs();
+    const { quick } = setup;
+    quick.start({ toolId: 'mute-video', paths: ['/a.mov', '/b.mov'] });
+    setup.end('0', { status: 'done' });
+    setup.end('1', { status: 'done' });
+    quick.list();
+    quick.closed();
+    const [row] = quick.finished();
+    assert.equal(row.title, 'Muted 2 files');
+    assert.deepEqual(row.actions, ['reveal', 'quick-look', 'hold', 'dismiss']);
+    assert.deepEqual(quick.rowOf(row.id)?.outputs, [
+      '/out/a-muted.mov',
+      '/out/b-muted.mov',
+    ]);
+  });
+
+  test('only rows handed out this show are known; dismiss puts one away', () => {
+    const setup = runs();
+    const id = finish(setup, '/a.mov', '0');
+    const item = `run:${id}`;
+    assert.equal(setup.quick.offers(item), false);
+    setup.quick.finished();
+    assert.equal(setup.quick.offers(item), true);
+    assert.equal(setup.quick.offers(`run:${'0'.repeat(36)}`), false);
+    setup.quick.dismiss(item);
+    assert.deepEqual(setup.quick.finished(), []);
+  });
+
+  test('a hidden panel is handed nothing', () => {
+    const setup = runs();
+    const id = finish(setup, '/a.mov', '0');
+    setup.state.open = false;
+    assert.equal(setup.quick.finished().length, 1);
+    assert.equal(setup.quick.offers(`run:${id}`), false);
+  });
+
+  test('gone when the launcher is turned off or reset', () => {
+    const setup = runs();
+    finish(setup, '/a.mov', '0');
+    setup.quick.forget();
+    assert.deepEqual(setup.quick.finished(), []);
+    assert.deepEqual(setup.quick.list(), []);
+  });
+
+  test('a row’s files are named by their place, checked', () => {
+    const known = { has: () => true };
+    const run = `run:${'a'.repeat(8)}-${'b'.repeat(4)}-${'c'.repeat(4)}-${'d'.repeat(4)}-${'e'.repeat(12)}`;
+    const ask = (more: object) =>
+      checkRunRequest({ itemId: run, query: '', ...more }, new Set(), known);
+    assert.equal(ask({ action: 'open', index: 2 })?.index, 2);
+    assert.equal(ask({ action: 'open', index: -1 }), null);
+    assert.equal(ask({ action: 'open', index: 1.5 }), null);
+    assert.equal(ask({ action: 'reveal', index: 0 }), null);
+    assert.equal(ask({ action: 'trash' }), null);
+    assert.equal(
+      checkRunRequest(
+        { itemId: 'run:../../etc', action: 'open', query: '' },
+        new Set(),
+        known,
+      ),
+      null,
+    );
+  });
+
+  test('the first row selected skips one already seen', () => {
+    const run = (fresh: boolean): LauncherItem => ({
+      id: 'run:x',
+      source: 'run',
+      title: 'Muted a.mov',
+      actions: ['open'],
+      ...(fresh && { fresh: true as const }),
+    });
+    const app: LauncherItem = {
+      id: 'app:x',
+      source: 'app',
+      title: 'X',
+      actions: ['open'],
+    };
+    assert.equal(firstSelected([run(true), app]), 0);
+    assert.equal(firstSelected([run(false), app]), 1);
+    assert.equal(firstSelected([run(false)]), 0);
+  });
 });

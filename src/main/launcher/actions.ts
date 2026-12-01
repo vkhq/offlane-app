@@ -5,6 +5,7 @@ import path from 'node:path';
 import { app, type BrowserWindow, clipboard, shell } from 'electron';
 
 import {
+  actionTitle,
   type CheckedItem,
   type CheckedRun,
   checkItemId,
@@ -15,7 +16,10 @@ import {
   type KnownIds,
   mayHaveHotkey,
   APP_COMMANDS,
+  orderActions,
+  secondaryOf,
 } from '../../shared/launcher/commands';
+import { runIdOf } from '../../shared/launcher/finished';
 import type { ExternalToolId } from '../../shared/externalTools';
 import type { FileKind } from '../../shared/fileKinds';
 import { calcItemId } from '../../shared/launcher/calc/types';
@@ -32,6 +36,7 @@ import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
 import {
   checkHoldItems,
   commonKind,
+  displayName,
   type HeldFacts,
   type HeldFileAction,
   type HeldRow,
@@ -215,6 +220,7 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     deps.copiedLink.lookup(id) !== null ||
     deps.finder.lookup(id) !== null ||
     deps.held.lookup(id) !== null ||
+    deps.quickRuns.offers(id) ||
     (id === AUTOMATION_REFUSED_ID && deps.system.refused()) ||
     deps.store.calcEntry(id) !== undefined ||
     deps.timers.has(id) ||
@@ -272,6 +278,8 @@ export async function runItem(
   // Nor what is done with held files: they are what they are, whatever was
   // done with them before.
   if (run.kind === 'held') return runHeld(run, deps);
+  // Nor a run's: what it made is no one's to learn from.
+  if (run.kind === 'run') return runFinished(run, deps);
   // Nor a copied link's or Finder's selection's: they are offered whenever
   // there is one.
   if (run.kind === 'context') {
@@ -494,7 +502,15 @@ export async function holdItems(
   deps: ActionDeps,
 ): Promise<HeldState | null> {
   const { ids, add } = checkHoldItems(request);
-  const found = () => pathsToHold(ids, (id) => fileOf(id, deps));
+  // A run's row holds what it made, as main recorded it.
+  const found = () =>
+    ids.flatMap((id) => {
+      if (runIdOf(id) === null)
+        return pathsToHold([id], (one) => fileOf(one, deps));
+      const outputs = deps.quickRuns.rowOf(id)?.outputs ?? [];
+      if (outputs.length === 0) throw new Error('That can’t be held');
+      return outputs;
+    });
   const kinds = await lookedKinds(found());
   // Refused if the panel hid meanwhile: nothing is listed any more.
   const paths = found();
@@ -535,6 +551,93 @@ export async function runJobAction(
   return {};
 }
 
+/**
+ * Does what was asked of the row of a run that ended lately: opens, shows
+ * or previews what it made (by its place, for one of several), holds it,
+ * or puts the row away. Only what main recorded the run made, and only
+ * what its row offers.
+ */
+async function runFinished(
+  run: Extract<CheckedRun, { kind: 'run' }>,
+  deps: ActionDeps,
+): Promise<RunResult> {
+  const row = deps.quickRuns.rowOf(run.itemId);
+  const item = deps.quickRuns.itemOf(run.itemId);
+  if (!row || !item?.actions.includes(run.action)) {
+    throw new Error('That isn’t offered any more');
+  }
+  const file = row.outputs[run.index ?? 0];
+  switch (run.action) {
+    case 'open': {
+      if (!file) throw new Error('That isn’t offered any more');
+      await deps.panel.hide();
+      // An empty string is success; anything else is the reason it failed.
+      const problem = await shell.openPath(file);
+      if (problem) throw new Error(problem);
+      return { kind: 'done', hide: true };
+    }
+    case 'reveal':
+      await deps.panel.hide();
+      await reveal(...row.outputs);
+      return { kind: 'done', hide: true };
+    case 'quick-look':
+      if (!file) throw new Error('That isn’t offered any more');
+      deps.panel.preview(file);
+      return { kind: 'done', hide: false };
+    case 'hold':
+      await holdItems({ ids: [run.itemId] }, deps);
+      return { kind: 'done', hide: false };
+    case 'dismiss':
+      deps.quickRuns.dismiss(run.itemId);
+      return { kind: 'done', hide: false };
+    default:
+      throw new Error('Not an action for a run');
+  }
+}
+
+/** The ⌘K panel's actions for a run's row: what its row offers, and each
+ *  file it made, by name, to open. */
+function finishedActions(itemId: string, deps: ActionDeps): ActionDescriptor[] {
+  const item = deps.quickRuns.itemOf(itemId);
+  const row = deps.quickRuns.rowOf(itemId);
+  if (!item || !row) throw new Error('Unknown item');
+  const secondary = secondaryOf(item);
+  const actions = item.actions.map(
+    (id, place): ActionDescriptor => ({
+      id,
+      title: actionTitle(id, 'run', itemId),
+      group:
+        place === 0 || id === secondary
+          ? 'main'
+          : id === 'quick-look' || id === 'reveal'
+            ? 'file'
+            : 'main',
+      shortcut:
+        place === 0
+          ? '↵'
+          : id === secondary
+            ? '⌘↵'
+            : id === 'quick-look'
+              ? '⌘Y'
+              : id === 'hold'
+                ? '⇥'
+                : undefined,
+    }),
+  );
+  const files =
+    row.outputs.length > 1
+      ? row.outputs.map(
+          (file, index): ActionDescriptor => ({
+            id: 'open',
+            title: `Open ${displayName(path.basename(file))}`,
+            group: 'file',
+            index,
+          }),
+        )
+      : [];
+  return orderActions([...actions, ...files]);
+}
+
 /** Every action for an item, for the ⌘K panel. Throws for an unknown id. */
 export function listActions(
   request: unknown,
@@ -547,6 +650,7 @@ export function listActions(
   const item = checkItemId(itemId, toolIds, knownTo(deps));
   if (!item) throw new Error('Unknown item');
   if (item.kind === 'clip') return deps.clipboard.actions(item);
+  if (item.kind === 'run') return finishedActions(item.itemId, deps);
   if (item.kind === 'held') {
     const row = deps.held.lookup(item.itemId);
     // The row itself runs: ↵ does it, and ⌘↵ opens it to adjust first.
@@ -891,7 +995,7 @@ Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`y
 
 ## Running tools
 
-With files held, rows marked **Run**, such as Compress Video or Convert to MP3, run with **↵**, using the settings last used for that tool, and **⌘↵** opens the tool with those settings to change them first. Rows marked **Opens**, such as Trim Video, open the tool. **⌘K** on a video or a sound found by a search lists what can be run on it at once. How a run goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done. The files run on are never changed: what is made is saved as new files.
+With files held, rows marked **Run**, such as Compress Video or Convert to MP3, run with **↵**, using the settings last used for that tool, and **⌘↵** opens the tool with those settings to change them first. Rows marked **Opens**, such as Trim Video, open the tool. **⌘K** on a video or a sound found by a search lists what can be run on it at once. How a run goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done. For ten minutes after, what it made is first in the empty launcher: **↵** opens it, **⌘↵** shows it in Finder, **⇥** holds it to do something else with it, and **⌘K** lists each file. The files run on are never changed: what is made is saved as new files.
 
 ## Clipboard History
 

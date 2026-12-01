@@ -78,6 +78,8 @@ const actionIcons: Record<ActionId, AppIcon> = {
   'run-script': SquareTerminal,
   do: ArrowRight,
   adjust: ArrowRight,
+  hold: Files,
+  dismiss: X,
 };
 
 /** An action's id in the list, for the field's aria-activedescendant. */
@@ -203,7 +205,7 @@ export function ActionPanel({
                 const index = start + offset;
                 return (
                   <div
-                    key={`${action.id}:${action.toolId ?? ''}`}
+                    key={`${action.id}:${action.toolId ?? ''}:${action.index ?? ''}`}
                     id={rowId(index)}
                     role="option"
                     aria-selected={index === selected}

@@ -1,4 +1,4 @@
-import { actionTitle, SECONDARY_ACTION } from '../../shared/launcher/commands';
+import { actionTitle, secondaryOf } from '../../shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
 import { heldToolOf } from '../../shared/launcher/held';
 import type { ActionId, LauncherItem } from '../../shared/launcher/types';
@@ -42,9 +42,7 @@ export function Footer({
 }: FooterProps) {
   const action = item?.actions[0];
   // What ⌘↵ does, when the row has it.
-  const secondary = item && SECONDARY_ACTION[item.source];
-  const second =
-    item && secondary && item.actions.includes(secondary) ? secondary : null;
+  const second = item ? secondaryOf(item) : null;
   if (!action && !toast && !details) return null;
   if (ticked > 1) {
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.

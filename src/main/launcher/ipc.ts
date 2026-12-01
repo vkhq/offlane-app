@@ -131,12 +131,18 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
     const only = (one: typeof scope) => scope === null || scope === one;
     // An empty search, if not asked for, still ends the one before.
     deps.files.search({ requestId, query: only('files') ? text : '' });
+    // Not those a run that ended lately made: its own row offers them.
+    const made = query.trim()
+      ? new Set<string>()
+      : deps.quickRuns.finishedFiles();
     const outputs =
       scope === 'outputs'
         ? deps.outputs.search(text)
         : query.trim()
           ? []
-          : deps.outputs.suggested();
+          : deps.outputs
+              .suggested()
+              .filter(({ id }) => !made.has(id.slice('output:'.length)));
     if (scope === 'clipboard') {
       return { requestId, items: [], clips: deps.clipboard.search(text) };
     }
