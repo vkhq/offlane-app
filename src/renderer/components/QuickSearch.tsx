@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 
 import { matchQuality, MIN_MATCH, named } from '../../shared/launcher/rank';
 import { useListedGroups } from '../externalTools';
+import { COMING_SOON, soonLast } from '../toolkit/readiness';
+import { useReadyIds } from '../toolkit/ready';
 import { type ToolGroup, toolGroups } from '../tools';
 import { type AppIcon, ChevronRight, Ellipsis, Search } from './icons';
 import { pages } from './Sidebar';
@@ -18,6 +20,8 @@ type LinkRow = {
   description?: string;
   /** Draws a chevron at the end of the row. */
   more?: true;
+  /** A tool that can't run yet: dimmed, and said. */
+  soon?: boolean;
 };
 
 /** A line in the popup: a link, or a "Show All" that expands a group. */
@@ -32,12 +36,17 @@ const pageRows: LinkRow[] = pages.map((page) => ({ kind: 'link', ...page }));
 
 type ToolRows = { name: string; rows: LinkRow[] }[];
 
-/** Each group's tools as rows: only those listed now (see externalTools). */
-const rowsOf = (groups: ToolGroup[]): ToolRows =>
+/** Each group's tools as rows: only those listed now (see externalTools),
+ *  those that can't run yet after the rest. */
+const rowsOf = (
+  groups: ToolGroup[],
+  ready: ReadonlySet<string> | null,
+): ToolRows =>
   groups.map((group) => ({
     name: group.name,
-    rows: group.tools.map(
-      (tool): LinkRow => ({
+    rows: soonLast(group.tools, ready).map(
+      ({ tool, soon }): LinkRow => ({
+        soon,
         kind: 'link',
         to: `/${tool.id}`,
         name: tool.name,
@@ -104,7 +113,8 @@ export function QuickSearch({ onClose, onOpen, hint }: QuickSearchProps) {
 
   const needle = query.trim().toLowerCase();
   const listed = useListedGroups(toolGroups);
-  const toolRows = useMemo(() => rowsOf(listed), [listed]);
+  const ready = useReadyIds();
+  const toolRows = useMemo(() => rowsOf(listed, ready), [listed, ready]);
   const sections = needle
     ? search(toolRows, needle)
     : browse(toolRows, expanded);
@@ -158,12 +168,17 @@ export function QuickSearch({ onClose, onOpen, hint }: QuickSearchProps) {
             onClick={(event) => activate(row, event.metaKey || event.ctrlKey)}
             className={`flex h-9.25 items-center gap-2.5 rounded-lg px-2.5 text-[15px] ${
               active ? 'bg-ink/8' : ''
-            }`}
+            } ${row.kind === 'link' && row.soon ? 'text-ink/60' : ''}`}
           >
             <Icon size={17} className="shrink-0 text-ink-soft" />
             <span className="flex-1 overflow-hidden whitespace-nowrap">
               {row.kind === 'link' ? row.name : 'Show All'}
             </span>
+            {row.kind === 'link' && row.soon && (
+              <span className="shrink-0 text-[13px] text-ink-faint">
+                {COMING_SOON}
+              </span>
+            )}
             {(row.kind === 'expand' || row.more) && (
               <ChevronRight size={17} className="shrink-0 text-ink-faint" />
             )}

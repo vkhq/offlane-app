@@ -43,6 +43,7 @@ export function RunSection<O extends Options>({
   busy,
   notice,
   onRun,
+  held,
   shortcut,
   focusAction,
   ids,
@@ -66,6 +67,8 @@ export function RunSection<O extends Options>({
   busy: boolean;
   notice: string;
   onRun: () => void;
+  /** Why the button is held whatever the values: the tool isn't ready. */
+  held?: string | null;
   /** Its key, shown on the button: only a page's first stage has one. */
   shortcut?: string;
   /** The button takes the focus as it first shows, so ↵ runs it. */
@@ -80,7 +83,7 @@ export function RunSection<O extends Options>({
 }) {
   const { options, action, preview } = config;
   // Values it can't run with hold the button, saying why.
-  const blocked = locked ? null : (config.blocked?.(values) ?? null);
+  const blocked = locked ? null : (held ?? config.blocked?.(values) ?? null);
   const Preview = preview?.view;
   const hasOptions = Object.keys(options).some((key) =>
     inBar(options, key, values),

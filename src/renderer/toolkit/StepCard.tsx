@@ -8,7 +8,9 @@ import { addActivity } from '../history';
 import { configOf, tools } from '../tools';
 import { useCanvas } from './Canvas';
 import { Arrow, FlowNode } from './Flow';
-import { noteToolJobs, useAllJobs, useConnected } from './jobs';
+import { noteToolJobs, useAllJobs } from './jobs';
+import { notReadyNote } from './readiness';
+import { useReadyIds } from './ready';
 import { StepSound } from './AudioFileDetails';
 import { type MediaItem, MediaStrip } from './MediaStrip';
 import { RunSection, runsLock } from './RunSection';
@@ -80,7 +82,9 @@ export function Branches({ parent }: { parent: string | null }) {
 function StepCard({ step }: { step: Step }) {
   const steps = useSteps();
   const tool = tools.find((candidate) => candidate.id === step.toolId);
-  const connected = useConnected(step.toolId);
+  // A step saved with a tool that has no back end yet holds its button.
+  const readyIds = useReadyIds();
+  const notReady = readyIds !== null && !readyIds.has(step.toolId);
   const allJobs = useAllJobs();
   const strip = useStripItems(step.inputs);
   const [config, setConfig] = useState<StandardTool<Options> | null>();
@@ -140,11 +144,7 @@ function StepCard({ step }: { step: Step }) {
     });
 
   const run = async () => {
-    if (!config || !values || config.blocked?.(values)) return;
-    if (!connected) {
-      setNotice(`${config.action} isn't connected yet.`);
-      return;
-    }
+    if (!config || !values || notReady || config.blocked?.(values)) return;
     setBusy(true);
     setNotice('');
     try {
@@ -301,6 +301,7 @@ function StepCard({ step }: { step: Step }) {
             busy={busy || chosen.length === 0}
             notice={notice}
             onRun={() => void run()}
+            held={notReady ? notReadyNote(tool.name) : null}
             ids={step.jobIds}
             media={
               Editor && chosen[0]

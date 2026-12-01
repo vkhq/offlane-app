@@ -17,6 +17,17 @@ import {
   Search,
 } from './icons';
 import { ToolkitBadge } from './Toolkits';
+import { COMING_SOON, soonLast } from '../toolkit/readiness';
+import { useReadyIds } from '../toolkit/ready';
+
+/** Beside a tool that can't run yet, which is dimmed: said quietly. */
+function Soon() {
+  return (
+    <span className="ml-auto shrink-0 text-[11px] text-ink-faint">
+      {COMING_SOON}
+    </span>
+  );
+}
 
 export const pages: { to: string; name: string; icon: AppIcon }[] = [
   { to: '/', name: 'Home', icon: House },
@@ -168,6 +179,11 @@ export function Sidebar({
   // A tool waiting to be turned on in Settings isn't listed anywhere.
   const external = useExternalTools();
   const listed = (tool: (typeof tools)[number]) => isToolOn(tool, external);
+  // Tools that can't run yet are dimmed and marked, after the rest of
+  // their list; nothing changes until that is known.
+  const ready = useReadyIds();
+  const soon = (tool: { id: string }) => ready !== null && !ready.has(tool.id);
+  const dim = (tool: { id: string }) => (soon(tool) ? 'opacity-60' : '');
   const recent = [...new Set(activities.map((activity) => activity.toolId))]
     .filter((id) => !featuredTools.some((tool) => tool.id === id))
     .map((id) => tools.find((tool) => tool.id === id))
@@ -417,15 +433,16 @@ export function Sidebar({
           </Section>
 
           <Section title="Pinned">
-            {featuredTools.filter(listed).map((tool) => (
+            {soonLast(featuredTools.filter(listed), ready).map(({ tool }) => (
               <NavLink
                 key={tool.id}
                 to={`/${tool.id}`}
                 draggable={false}
-                className={navRow(isSelected({ to: `/${tool.id}` }))}
+                className={`${navRow(isSelected({ to: `/${tool.id}` }))} ${dim(tool)}`}
                 {...closeOnGo}
               >
                 <NavItem icon={tool.icon} label={tool.name} />
+                {soon(tool) && <Soon />}
                 <ToolkitBadge tool={tool} />
               </NavLink>
             ))}
@@ -442,10 +459,11 @@ export function Sidebar({
                   key={tool.id}
                   to={`/${tool.id}`}
                   draggable={false}
-                  className={navRow(isSelected({ to: `/${tool.id}` }))}
+                  className={`${navRow(isSelected({ to: `/${tool.id}` }))} ${dim(tool)}`}
                   {...closeOnGo}
                 >
                   <span className="truncate">{tool.name}</span>
+                  {soon(tool) && <Soon />}
                 </NavLink>
               ))
             )}
@@ -498,18 +516,19 @@ export function Sidebar({
             aria-label={section.name}
             className="flex min-h-0 animate-fade-in flex-col overflow-y-auto motion-reduce:animate-none"
           >
-            {section.tools.filter(listed).map((tool) => (
+            {soonLast(section.tools.filter(listed), ready).map(({ tool }) => (
               <NavLink
                 key={tool.id}
                 to={`/${tool.id}`}
                 draggable={false}
-                className={link}
+                className={(state) => `${link(state)} ${dim(tool)}`}
               >
                 {({ isActive }) => (
                   <>
                     {/* Solid when selected, as in the rail. */}
                     <tool.icon size={19} filled={isActive} className={icon} />
                     <span className="truncate">{tool.name}</span>
+                    {soon(tool) && <Soon />}
                     <ToolkitBadge tool={tool} />
                   </>
                 )}

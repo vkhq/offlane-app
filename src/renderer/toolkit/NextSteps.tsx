@@ -12,7 +12,8 @@ import { matches, named } from '../../shared/launcher/rank';
 import { ArrowRight } from '../components/icons';
 import { type Tool, toolGroups, tools } from '../tools';
 import { canvasMoveEvent } from './Canvas';
-import { useConnectedIds } from './jobs';
+import { readyOnly } from './readiness';
+import { useReadyIds } from './ready';
 import { StageContext, type StepInput, useSteps } from './steps';
 
 /** The black What's Next? button under a single result: a step of the
@@ -79,15 +80,16 @@ function useMenu() {
 function useNext(all: StepInput[], from?: Tool) {
   const steps = useSteps();
   const stage = useContext(StageContext);
-  const connected = useConnectedIds() ?? [];
+  const ready = useReadyIds();
   const kind = all[0]?.kind;
   const outputs = all.filter((output) => output.kind === kind);
   if (!steps || !kind) return null;
 
+  // Tools that can't run yet are left out, once that is known.
   const rank = (tool: Tool) =>
-    (connected.includes(tool.id) ? 0 : 2) +
+    (ready === null || ready.has(tool.id) ? 0 : 2) +
     (tool.group === from?.group ? 0 : 1);
-  const next = tools
+  const next = readyOnly(tools, ready)
     .filter((tool) => tool.accepts?.includes(kind))
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   if (next.length === 0) return null;

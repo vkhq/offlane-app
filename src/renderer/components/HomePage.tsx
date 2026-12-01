@@ -10,6 +10,8 @@ import { Link } from 'react-router-dom';
 import { useTabScroll, useTabState } from '../tabState';
 import { matches, named } from '../../shared/launcher/rank';
 import { useListedGroups } from '../externalTools';
+import { COMING_SOON, soonLast } from '../toolkit/readiness';
+import { useReadyIds } from '../toolkit/ready';
 import { type Tool, type ToolGroup, toolGroups } from '../tools';
 import { hasModifier } from './keys';
 import { RotatingPlaceholder } from './RotatingPlaceholder';
@@ -92,13 +94,17 @@ export function HomePage() {
   // Searching narrows every row to the tools that match, as the launcher
   // matches them, in their order.
   // A tool waiting to be turned on in Settings isn't listed.
+  // Tools that can't run yet come after the rest of their group, marked
+  // "Coming soon", once that is known.
   const listed = useListedGroups(toolGroups);
+  const ready = useReadyIds();
   const groups = listed
     .map((group) => ({
       ...group,
-      tools: group.tools.filter(
-        (tool) => !needle || matches(needle, named(tool)),
-      ),
+      tools: soonLast(
+        group.tools.filter((tool) => !needle || matches(needle, named(tool))),
+        ready,
+      ).map(({ tool }) => tool),
     }))
     .filter((group) => group.tools.length > 0);
   const count = listed.reduce((sum, group) => sum + group.tools.length, 0);
@@ -161,6 +167,7 @@ export function HomePage() {
               key={group.name}
               group={group}
               view={view}
+              ready={ready}
               aside={
                 index === 0 && (
                   <div
@@ -208,10 +215,13 @@ const arrow =
 function ToolGroupSection({
   group,
   view,
+  ready,
   aside,
 }: {
   group: ToolGroup;
   view: View;
+  /** The tools that can run; null while that isn't known. */
+  ready: ReadonlySet<string> | null;
   /** Shown at the end of the heading line, before any arrows. */
   aside?: ReactNode;
 }) {
@@ -264,7 +274,11 @@ function ToolGroupSection({
       {view === 'list' ? (
         <div className="flex flex-col">
           {group.tools.map((tool) => (
-            <ToolRow key={tool.id} tool={tool} />
+            <ToolRow
+              key={tool.id}
+              tool={tool}
+              soon={ready !== null && !ready.has(tool.id)}
+            />
           ))}
         </div>
       ) : (
@@ -281,7 +295,11 @@ function ToolGroupSection({
           }
         >
           {group.tools.map((tool) => (
-            <ToolCard key={tool.id} tool={tool} />
+            <ToolCard
+              key={tool.id}
+              tool={tool}
+              soon={ready !== null && !ready.has(tool.id)}
+            />
           ))}
         </div>
       )}
@@ -293,7 +311,7 @@ function ToolGroupSection({
  * A tool's card: its banner filling a tall frame, softly blurred and shaded
  * at the bottom, with its name and description laid over it.
  */
-function ToolCard({ tool }: { tool: Tool }) {
+function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
   // The banner loads lazily, as its card nears the screen. Until it has
   // loaded the card is a plain light grey, so it is never an empty frame; the
   // banner then fades in over it, with the text, and the grey goes once it
@@ -325,7 +343,10 @@ function ToolCard({ tool }: { tool: Tool }) {
       // A quarter of the row, less its share of the three 24px gaps. Under
       // the pointer, or in focus, it grows slightly and lifts on a shadow,
       // faded in from a clear one of the same shape so the filter animates.
-      className="group w-[calc((100%-72px)/4)] shrink-0 snap-start drop-shadow-[0_12px_14px_rgb(0_0_0/0)] transition-[scale,filter] duration-300 ease-out outline-none hover:scale-[1.03] hover:drop-shadow-card-hover focus-visible:scale-[1.03] focus-visible:drop-shadow-card-hover motion-reduce:transition-none"
+      // One that can't run yet still opens, to say so, but is dimmed.
+      className={`group w-[calc((100%-72px)/4)] shrink-0 snap-start drop-shadow-[0_12px_14px_rgb(0_0_0/0)] transition-[scale,filter] duration-300 ease-out outline-none hover:scale-[1.03] hover:drop-shadow-card-hover focus-visible:scale-[1.03] focus-visible:drop-shadow-card-hover motion-reduce:transition-none ${
+        soon ? 'opacity-60' : ''
+      }`}
     >
       {/* Shaped by a squircle mask, which clips the image. The grey shows
           only until a banner has faded in, so it cannot fringe the image's
@@ -368,8 +389,13 @@ function ToolCard({ tool }: { tool: Tool }) {
             !tool.banner || bannerLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <p className="truncate text-[14px] leading-tight font-semibold tracking-[-0.01em]">
-            {tool.name}
+          <p className="flex items-baseline gap-1.5 text-[14px] leading-tight font-semibold tracking-[-0.01em]">
+            <span className="truncate">{tool.name}</span>
+            {soon && (
+              <span className="shrink-0 text-[11px] font-medium tracking-normal text-white/80">
+                {COMING_SOON}
+              </span>
+            )}
           </p>
           {/* Always three lines tall (3 x the 1.375 line height), however
               many it fills, so every card's name sits at the same height. */}
@@ -383,14 +409,16 @@ function ToolCard({ tool }: { tool: Tool }) {
 }
 
 /** A tool in the list view: its icon, name and description on one line. */
-function ToolRow({ tool }: { tool: Tool }) {
+function ToolRow({ tool, soon }: { tool: Tool; soon: boolean }) {
   const Icon = tool.icon;
 
   return (
     <Link
       to={`/${tool.id}`}
       draggable={false}
-      className="group flex h-10 items-center gap-2.5 rounded-lg px-2 hover:bg-ink/3"
+      className={`group flex h-10 items-center gap-2.5 rounded-lg px-2 hover:bg-ink/3 ${
+        soon ? 'opacity-60' : ''
+      }`}
     >
       <Icon size={17} className="shrink-0 text-ink-soft group-hover:text-ink" />
       <span className="w-56 shrink-0 truncate text-[14px] font-semibold">
@@ -399,6 +427,11 @@ function ToolRow({ tool }: { tool: Tool }) {
       <span className="min-w-0 flex-1 truncate text-[14px] text-ink-soft">
         {tool.description}
       </span>
+      {soon && (
+        <span className="shrink-0 text-[12px] text-ink-faint">
+          {COMING_SOON}
+        </span>
+      )}
       <ToolkitBadge tool={tool} />
       <ChevronRight
         size={14}
