@@ -139,21 +139,24 @@ export function RunSection<O extends Options>({
         </>
       )}
 
-      {groups ? (
-        <GroupedResults
-          toolId={tool.id}
-          groups={groups}
-          verb={progressive(action)}
-          action={action}
-        />
-      ) : (
-        <JobResults
-          toolId={tool.id}
-          ids={ids}
-          verb={progressive(action)}
-          action={action}
-        />
-      )}
+      {/* Marks the results, for ⌘⇧K, and takes no room of its own. */}
+      <div data-results className="contents">
+        {groups ? (
+          <GroupedResults
+            toolId={tool.id}
+            groups={groups}
+            verb={progressive(action)}
+            action={action}
+          />
+        ) : (
+          <JobResults
+            toolId={tool.id}
+            ids={ids}
+            verb={progressive(action)}
+            action={action}
+          />
+        )}
+      </div>
     </>
   );
 }

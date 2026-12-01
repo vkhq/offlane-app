@@ -98,16 +98,15 @@ export function checkGiven(given: unknown): GivenFile[] {
 }
 
 /**
- * The rows for the files given, as the launcher would offer them if it held
- * them, each with the values its tool opens with and which of the files it
- * is for. Throws for anything not given as a file, a token main didn't hand
- * out, or a file that isn't there.
+ * The paths of the files given, from the preload's paths, the tokens main
+ * handed out, or main's records of what runs made; each looked at, so one
+ * that isn't a file there is refused, saying which.
  */
-export async function actionsFor(
+export async function resolveGiven(
   given: unknown,
-  deps: WindowActionsDeps,
-): Promise<WindowActions> {
-  const { stat = statFile, kindsOf = lookedKinds } = deps;
+  deps: Pick<WindowActionsDeps, 'filePath' | 'outputPath' | 'stat'>,
+): Promise<string[]> {
+  const { stat = statFile } = deps;
   const paths = checkGiven(given).map((one) => {
     if ('path' in one) return one.path;
     if ('output' in one) {
@@ -126,6 +125,59 @@ export async function actionsFor(
       }
     }),
   );
+  return paths;
+}
+
+/** A tool job's id, as the queue makes them. */
+const JOB_ID = /^[0-9a-f-]{36}$/i;
+
+/**
+ * What ⌘⇧K in the main window hands the launcher to hold: what the page's
+ * runs made, by their jobs, from the queue's own records, else the page's
+ * files; none for neither. Untrusted, and checked as `actionsFor` checks.
+ */
+export async function launcherPaths(
+  request: unknown,
+  deps: Pick<WindowActionsDeps, 'filePath' | 'outputPath' | 'stat'> & {
+    jobOutputs: (jobId: string) => string[];
+  },
+): Promise<string[]> {
+  if (!request || typeof request !== 'object' || Array.isArray(request)) {
+    throw new Error('Nothing was given');
+  }
+  const { files, jobs } = request as Record<string, unknown>;
+  if (jobs !== undefined) {
+    if (
+      !Array.isArray(jobs) ||
+      jobs.length > MAX_GIVEN ||
+      !jobs.every((id) => typeof id === 'string' && JOB_ID.test(id))
+    ) {
+      throw new Error('Not runs of this page');
+    }
+    const made = (jobs as string[]).flatMap((id) => deps.jobOutputs(id));
+    if (made.length > 0) {
+      return resolveGiven(
+        made.slice(0, MAX_GIVEN).map((file) => ({ path: file })),
+        deps,
+      );
+    }
+  }
+  if (files === undefined) return [];
+  return resolveGiven(files, deps);
+}
+
+/**
+ * The rows for the files given, as the launcher would offer them if it held
+ * them, each with the values its tool opens with and which of the files it
+ * is for. Throws for anything not given as a file, a token main didn't hand
+ * out, or a file that isn't there.
+ */
+export async function actionsFor(
+  given: unknown,
+  deps: WindowActionsDeps,
+): Promise<WindowActions> {
+  const { kindsOf = lookedKinds } = deps;
+  const paths = await resolveGiven(given, deps);
   const kinds = await kindsOf(paths);
   const named = paths.map((file, at) =>
     namedFacts(path.basename(file), kinds[at] ?? 'file'),

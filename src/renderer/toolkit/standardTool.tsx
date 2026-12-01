@@ -12,7 +12,9 @@ import { refusalNote, splitByKind } from '../../shared/acceptFiles';
 import { addActivity } from '../history';
 import type { MediaRef, SavedFile, SessionStatus } from '../../shared/types';
 import { savedFileOf, useSession } from '../sessions';
-import { OpenSeededContext, useTabState } from '../tabState';
+import { OpenSeededContext, useTabState, useTabView } from '../tabState';
+import { handBackShown } from '../../shared/launcher/window';
+import { HandBack } from './HandBack';
 import { CloudUpload, Link2, Mic } from '../components/icons';
 import { DropZone, type Item, nameOf } from './DropZone';
 import { ChangeIt, ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
@@ -231,6 +233,11 @@ export function standardTool<O extends Options>(
       },
       Object.values(runs).join(),
     );
+
+    // Opened from another app in the launcher: once run, it offers to go
+    // back there (see HandBack), with the newest result that is done.
+    const handBackTo = useTabView<string>('handBack').read();
+    const lastDone = kept.find((id) => runs[id] === 'done');
 
     // Run, what it ran on is part of its record (see runsLock), until
     // Change It opens it to run again. Each run's results are kept in a
@@ -515,6 +522,10 @@ export function standardTool<O extends Options>(
                     }}
                   />
                 )}
+                {handBackTo !== undefined &&
+                  handBackShown(handBackTo, Object.values(runs)) && (
+                    <HandBack name={handBackTo} jobId={lastDone} />
+                  )}
                 <StartOver onClick={startOver} />
               </>
             )

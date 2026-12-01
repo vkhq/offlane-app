@@ -160,6 +160,8 @@ export interface ActionDeps {
   optionsOf: (toolId: string) => Options | undefined;
   /** The toolkit a tool needs that isn't installed, by name, or null. */
   missingToolkit?: (toolId: string) => string | null;
+  /** The app a page opened now goes back to (handBackName), if any. */
+  cameFrom?: () => string | null;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -1299,7 +1301,10 @@ function countNote(jobs: readonly unknown[], verb: string, none: string) {
  */
 export async function openInMainWindow(
   path: string,
-  deps: Pick<ActionDeps, 'panel' | 'getMainWindow' | 'createMainWindow'>,
+  deps: Pick<
+    ActionDeps,
+    'panel' | 'getMainWindow' | 'createMainWindow' | 'cameFrom'
+  >,
   {
     background = false,
     items,
@@ -1314,6 +1319,8 @@ export async function openInMainWindow(
     start?: true;
   } = {},
 ): Promise<RunResult> {
+  // Before Offlane comes forward: the app the page can go back to.
+  const from = background ? null : (deps.cameFrom?.() ?? null);
   // The panel goes first. Bringing the main window forward at the same
   // time would hold up the panel's page as it clears itself.
   await deps.panel.hide();
@@ -1343,6 +1350,7 @@ export async function openInMainWindow(
     ...(items && values && { values }),
     ...(link && { link }),
     ...(link && start && { start }),
+    ...(from !== null && { from }),
   };
   const { webContents } = window;
   const send = () => webContents.send(APP_OPEN, request);

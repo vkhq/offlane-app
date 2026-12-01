@@ -6,6 +6,7 @@
 import { ipcRenderer, webUtils } from 'electron';
 
 import type { IpcResult } from '../shared/ipc';
+import type { SavedFile } from '../shared/types';
 import {
   type GivenFile,
   WINDOW_IPC,
@@ -19,19 +20,32 @@ async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   throw new Error(result.error.message);
 }
 
+/** Each file as main is to know it: a real File by its path, a saved one
+ *  by its token; null for anything else. */
+function givenOf(items: readonly (File | SavedFile)[]): GivenFile[] | null {
+  const given = items.map((item): GivenFile | null => {
+    if (item instanceof File) {
+      const path = webUtils.getPathForFile(item);
+      return path ? { path } : null;
+    }
+    return typeof item?.token === 'string' ? { token: item.token } : null;
+  });
+  return given.every((one) => one !== null) ? given : null;
+}
+
 export const windowActions: WindowActionsApi = {
   actionsFor: (items) => {
-    const given = items.map((item): GivenFile | null => {
-      if (item instanceof File) {
-        const path = webUtils.getPathForFile(item);
-        return path ? { path } : null;
-      }
-      return typeof item?.token === 'string' ? { token: item.token } : null;
-    });
-    if (given.some((one) => one === null)) {
-      return Promise.reject(new Error('Not a file on disk'));
-    }
+    const given = givenOf(items);
+    if (!given) return Promise.reject(new Error('Not a file on disk'));
     return call(WINDOW_IPC.actionsFor, given);
+  },
+  handBack: (jobId) => call(WINDOW_IPC.handBack, jobId),
+  openLauncher: ({ jobs, items }) => {
+    const files = items && items.length > 0 ? givenOf(items) : null;
+    return call(WINDOW_IPC.openLauncher, {
+      ...(jobs && jobs.length > 0 && { jobs: [...jobs] }),
+      ...(files && { files }),
+    });
   },
   actionsForOutputs: (outputs) =>
     call(

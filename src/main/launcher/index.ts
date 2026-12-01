@@ -34,6 +34,7 @@ import {
 import { scriptIdOf } from '../../shared/launcher/scripts';
 import { snippetIdOf } from '../../shared/launcher/snippets';
 import { hostOf } from '../../shared/launcher/urls';
+import { handBackName } from '../../shared/launcher/window';
 import { MAX_HELD } from '../../shared/launcher/held';
 import { readSettings } from '../../shared/launcher/params';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
@@ -99,7 +100,8 @@ import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
 import { describeHeld, Facts, LOOKED_AT, lookedKinds } from './facts';
 import { valuesOf } from './heldRun';
-import { actionsFor } from './windowActions';
+import { handBack } from './handBack';
+import { actionsFor, launcherPaths } from './windowActions';
 import { registerWindowIpc } from './windowIpc';
 import { FOLDER_LEVELS, FOLDER_MS, scanFolder } from './folders';
 import { Held } from './held';
@@ -820,6 +822,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     launches,
     optionsOf,
     missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
+    // The app in front, which a tool opened now goes back to; the panel
+    // never makes Offlane the active app, so it is still that one.
+    cameFrom: () =>
+      handBackName(launcherNative()?.frontmostApp(), brand.appBundleId),
   };
 
   /** Says something when the panel isn't there to; clicked, shows `file`. If
@@ -925,6 +931,22 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
             ),
           ),
       }).finally(() => windowFacts.clear()),
+    handBack: (jobId) =>
+      handBack(jobId, {
+        focused: () => deps.getMainWindow()?.isFocused() ?? false,
+        hide: () => app.hide(),
+        knownJob: (id) => deps.tools.outputsOf(id).length > 0,
+      }),
+    // ⌘⇧K: the launcher, holding what the page gave it, as it was given.
+    openLauncher: async (request) => {
+      const paths = await launcherPaths(request, {
+        filePath: (token) => deps.sessions.filePath(token),
+        jobOutputs: (id) => deps.tools.outputsOf(id),
+      });
+      if (!panel) throw new Error('Turn the launcher on in Settings first');
+      current.show();
+      if (paths.length > 0) await intake.files(paths, 'app', false);
+    },
   });
 
   /** Takes `accelerator` as the hotkey, letting go of any held before. */

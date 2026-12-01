@@ -19,6 +19,7 @@ import { useFinishedTabs, useTabNames } from '../tabNames';
 import { StopRunsDialog } from './StopRunsDialog';
 import { hasModifier } from './keys';
 import { QuickSearch } from './QuickSearch';
+import { useOpenLauncher } from './useOpenLauncher';
 import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
 import { ToolkitGate, ToolkitSplash } from './Toolkits';
@@ -306,15 +307,30 @@ export function AppShell() {
   // is one, rather than adding another (see tabWork.ts).
   useEffect(
     () =>
-      window.app.onOpen(({ path, background, items, values, link, start }) => {
-        if (openSettingsPath(path)) return;
-        // With the values main worked out for them (a choice picked in
-        // the launcher), checked there against the tool's options.
-        if (items) {
-          openSeeded(path, { items, opened: true, ...(values && { values }) });
-        } else if (link) openSeeded(path, { link, ...(start && { start }) });
-        else openTool(path, background === true);
-      }),
+      window.app.onOpen(
+        ({ path, background, items, values, link, start, from }) => {
+          if (openSettingsPath(path)) return;
+          // A tool opened from another app offers to go back to it once
+          // it has run (not kept with History's sessions).
+          const back =
+            from !== undefined && tools.some(({ id }) => path === `/${id}`)
+              ? { 'view:handBack': from }
+              : null;
+          // With the values main worked out for them (a choice picked in
+          // the launcher), checked there against the tool's options.
+          if (items) {
+            openSeeded(path, {
+              items,
+              opened: true,
+              ...(values && { values }),
+              ...back,
+            });
+          } else if (link) {
+            openSeeded(path, { link, ...(start && { start }), ...back });
+          } else if (back && !background) openSeeded(path, back);
+          else openTool(path, background === true);
+        },
+      ),
     [openTool, openSeeded],
   );
   // The tab "New tab to the right" was picked on, so the new tab lands there.
@@ -346,6 +362,7 @@ export function AppShell() {
   };
 
   useLinkClicks(open);
+  useOpenLauncher({ id: active.id, path: pathOf(active) });
   useShortcuts({
     back: () => step(-1),
     forward: () => step(1),
