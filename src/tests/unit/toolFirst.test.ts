@@ -14,6 +14,7 @@ import {
 import type { HeldRow, HeldState } from '../../shared/launcher/held';
 import {
   checkKinds,
+  firstChoice,
   fitsTool,
   toolFirstStep,
   toolFirstVerb,
@@ -219,6 +220,24 @@ describe('↵ on the file', () => {
       toolFirstStep(held, 'convert-audio', 'Convert Audio', true).step,
       'adjust',
     );
+  });
+
+  test('the first choice that can be done is the one selected', () => {
+    const item = (key: string, dimmed?: string): LauncherItem => ({
+      id: `held:h1:${key}`,
+      source: 'held',
+      title: key,
+      ...(dimmed && { dimmed }),
+      actions: ['do', 'adjust'],
+    });
+    const rows = [
+      item('convert-audio'),
+      item('trim-audio:other'),
+      item('convert-audio:mp3', 'Already MP3'),
+      item('convert-audio:wav'),
+    ];
+    assert.equal(firstChoice(rows, 'convert-audio'), 3);
+    assert.equal(firstChoice(rows.slice(0, 3), 'convert-audio'), -1);
   });
 
   test('one that must be seen opens; one not offered is refused', () => {

@@ -45,7 +45,7 @@ describe('the Dock’s bar', () => {
   /** A window that notes what it was set to, and a clock moved by hand. */
   function dock(window: Partial<DockWindow> | null = {}) {
     const set: number[] = [];
-    const state = { visible: true, destroyed: false };
+    const state = { destroyed: false };
     const timers: { at: number; fn: () => void }[] = [];
     const time = { now: 0 };
     const progress = new DockProgress(
@@ -53,7 +53,6 @@ describe('the Dock’s bar', () => {
         window && {
           setProgressBar: (value) => set.push(value),
           isDestroyed: () => state.destroyed,
-          isVisible: () => state.visible,
           ...window,
         },
       {
@@ -96,18 +95,26 @@ describe('the Dock’s bar', () => {
     assert.equal(set.length, 4);
   });
 
-  test('never on a hidden or destroyed window; set again when it shows', () => {
+  test('never on a destroyed window; set again when it shows', () => {
     const { progress, set, state } = dock();
-    state.visible = false;
     progress.update([{ progress: 30 }]);
-    progress.update([]);
-    assert.deepEqual(set, []);
-    state.visible = true;
     progress.windowShown();
-    assert.deepEqual(set, [-1]);
+    assert.deepEqual(set, [0.3, 0.3]);
     state.destroyed = true;
+    progress.update([]);
+    progress.windowClosing();
+    assert.deepEqual(set, [0.3, 0.3]);
+  });
+
+  test('cleared as the window closes, whatever is under way', () => {
+    const { progress, set, tick } = dock();
     progress.update([{ progress: 30 }]);
-    assert.deepEqual(set, [-1]);
+    progress.windowClosing();
+    assert.deepEqual(set, [0.3, -1]);
+    // Kept open after all: the next step of progress shows again.
+    tick(1000);
+    progress.update([{ progress: 40 }]);
+    assert.deepEqual(set, [0.3, -1, 0.4]);
   });
 
   test('a window that reopens is cleared, though nothing changed', () => {

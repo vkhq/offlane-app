@@ -671,7 +671,8 @@ function finishedActions(itemId: string, deps: ActionDeps): ActionDescriptor[] {
           : id === 'quick-look' || id === 'reveal'
             ? 'file'
             : id === 'undo'
-              ? 'danger'
+              ? // To the Trash, where it can be put back.
+                'file'
               : 'main',
       shortcut:
         place === 0

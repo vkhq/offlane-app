@@ -451,6 +451,7 @@ const createWindow = (): void => {
   });
   // Shown, or new: the Dock's bar is set on it as things stand.
   window.on('show', () => dockProgress.windowShown());
+  window.on('close', () => dockProgress.windowClosing());
   window.once('ready-to-show', () => dockProgress.windowShown());
 
   window.loadURL(pageUrl);

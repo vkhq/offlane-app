@@ -1,8 +1,8 @@
 // How far the work under way has got, as a bar on the Dock icon: tool jobs
 // and downloads together. macOS draws it on the app's icon, which is there
-// only while the main window is; so it is set through that window, never
-// one that is hidden or destroyed, and set again when it shows. No Electron
-// import but its types, so unit tests can load it.
+// only while the main window is; so it is set through that window, even
+// minimised or hidden, as the icon still shows, never one that is destroyed,
+// and set again when it shows. No Electron import, so unit tests can load it.
 import type { JobStatus } from '../shared/types';
 import type { ToolJob } from '../shared/tools';
 import { Throttle, type ThrottleTimers } from '../shared/throttle';
@@ -60,7 +60,6 @@ export function dockValue(under: readonly Under[]): number {
 export interface DockWindow {
   setProgressBar(value: number): void;
   isDestroyed(): boolean;
-  isVisible(): boolean;
 }
 
 export class DockProgress {
@@ -92,9 +91,17 @@ export class DockProgress {
     this.throttle.flush();
   }
 
+  /** The window is closing: no bar is left on an icon that outlives it. */
+  windowClosing(): void {
+    const window = this.window();
+    if (!window || window.isDestroyed()) return;
+    window.setProgressBar(-1);
+    this.shown = -1;
+  }
+
   private apply(): void {
     const window = this.window();
-    if (!window || window.isDestroyed() || !window.isVisible()) return;
+    if (!window || window.isDestroyed()) return;
     if (this.shown === this.value) return;
     window.setProgressBar(this.value);
     this.shown = this.value;

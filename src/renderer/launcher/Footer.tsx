@@ -31,6 +31,20 @@ type FooterProps = {
   repeat?: string;
 };
 
+/** What is said at the left, over the list's end: on the bar's own ground,
+ *  so the rows under it don't show through. */
+function Said({ text }: { text: string | undefined }) {
+  return (
+    <span role="status" className="min-w-0 text-[12px] text-launcher-soft">
+      {text && (
+        <span className="flex h-9 items-center rounded-full border border-launcher-line bg-launcher-menu px-3.5">
+          <span className="truncate">{text}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** The bar over the end of a list: a note of what an action did, at the
  *  left; what ↵ and ⌘↵ do with the selected item, and the ⌘K panel, at the
  *  right. */
@@ -46,7 +60,7 @@ export function Footer({
   // Said at the left, after what is known of what is held.
   const said =
     toast ??
-    ([details, repeat && `${repeat} ⌘R`].filter(Boolean).join(' · ') ||
+    ([details, repeat && `⌘R ${repeat}`].filter(Boolean).join(' · ') ||
       undefined);
   const action = item?.actions[0];
   // What ⌘↵ does, when the row has it.
@@ -56,12 +70,7 @@ export function Footer({
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
     return (
       <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
-        <span
-          role="status"
-          className="truncate pl-2.5 text-[12px] text-launcher-soft"
-        >
-          {said}
-        </span>
+        <Said text={said} />
         <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">
           <span className="mr-1">{ticked} files</span>
           {forTool ? (
@@ -81,12 +90,7 @@ export function Footer({
   }
   return (
     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
-      <span
-        role="status"
-        className="truncate pl-2.5 text-[12px] text-launcher-soft"
-      >
-        {said}
-      </span>
+      <Said text={said} />
       {item && action && forTool && holdsFile(item) ? (
         // A file for a tool picked first: ↵ does the tool, ⌘↵ adjusts.
         <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">

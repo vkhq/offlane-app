@@ -42,7 +42,7 @@ import {
 } from '../../../shared/launcher/quickJobs';
 import type { LauncherItem } from '../../../shared/launcher/types';
 import type { Options, ToolJob } from '../../../shared/tools';
-import { pastTense } from '../../../shared/verbs';
+import { pastTense, progressive } from '../../../shared/verbs';
 import type { QuickRecord } from './quickHistory';
 
 /** What it needs of the tools' queue. */
@@ -282,7 +282,7 @@ export class QuickRuns {
           ? displayName(path.basename(paths[0]))
           : filesOf(paths.length)),
       words: launch.words ?? {
-        doing: 'Working on',
+        doing: doingOf(launch.action),
         done: pastTense(launch.action),
       },
       action: launch.action,
@@ -776,6 +776,12 @@ const endedOf = ({ jobs }: Batch) =>
   [...jobs.values()].filter(
     ({ status }) => status === 'done' || status === 'failed',
   );
+
+/** What a run is doing, for a tool without words of its own: "Trimming". */
+function doingOf(action: string): string {
+  const doing = action.includes(' ') ? 'Working' : progressive(action);
+  return doing === 'Working' ? 'Working on' : doing;
+}
 
 const filesOf = (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`;
 

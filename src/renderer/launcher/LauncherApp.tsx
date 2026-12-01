@@ -70,6 +70,7 @@ import { parseScope } from '../../shared/launcher/query';
 import type { TypedAnswer } from '../../shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import {
+  firstChoice,
   fitsTool,
   type ToolFirst,
   toolFirstStep,
@@ -191,6 +192,8 @@ export function LauncherApp() {
     toolFirstRef.current = tool;
     setToolFirstState(tool);
   };
+  /** The tool whose choices are listed to pick from, once its file is held. */
+  const [choosing, setChoosing] = useState<string | null>(null);
   /** The run ⌘. was last pressed for, and when. */
   const lastCancel = useRef<{ id: string; at: number } | null>(null);
   /** When what is typed was last changed by typing: ⌘Z just after that,
@@ -492,7 +495,10 @@ export function LauncherApp() {
   // the selection to another item.
   // With none chosen, the first; but a run that ended a while ago, already
   // seen, doesn't take it.
-  const chosenRow = rows.findIndex((item) => item.id === selectedId);
+  const chosenRow =
+    choosing && selectedId === null
+      ? firstChoice(rows, choosing)
+      : rows.findIndex((item) => item.id === selectedId);
   const selected =
     chosenRow === -1
       ? firstSelected(
@@ -882,6 +888,10 @@ export function LauncherApp() {
           setToast(`${tool.item.title} doesn’t take that`);
         } else if (how === 'show' || step.step === 'choose') {
           setQuery(tool.item.title);
+          if (step.step === 'choose') {
+            setSelectedId(null);
+            setChoosing(tool.toolId);
+          }
         } else {
           // Selected, so a second ↵ (a heavy run asks for one) is for it.
           setSelectedId(step.row.id);
@@ -1054,6 +1064,7 @@ export function LauncherApp() {
               ? incoming.rows.find((row) => row.last && !row.typed)
               : undefined;
           if (last) setSelectedId(last.id);
+          if (incoming?.id !== heldRef.current?.id) setChoosing(null);
           setHeld(incoming);
           // Holding something ends choosing a file for a tool.
           if (incoming) setToolFirst(null);
@@ -1133,6 +1144,7 @@ export function LauncherApp() {
           setTicks(NO_TICKS);
           setAdding(false);
           setToolFirst(null);
+          setChoosing(null);
           pressed.current = false;
           lastEdit.current = 0;
           setTypedAnswer(null);
@@ -1277,6 +1289,7 @@ export function LauncherApp() {
               value={query}
               onChange={(event) => {
                 waitingEnter.current = null;
+                setChoosing(null);
                 lastEdit.current = Date.now();
                 setQuery(event.target.value);
                 setSelectedId(null);
@@ -1527,6 +1540,7 @@ export function LauncherApp() {
                   });
                   if (step === 'clear-text') {
                     setQuery('');
+                    setChoosing(null);
                     setSelectedId(null);
                     setTicks(NO_TICKS);
                   } else if (step === 'stop-adding') toggleAdding();
@@ -1602,6 +1616,11 @@ export function LauncherApp() {
             {attached?.note && !adding && (
               <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
                 {attached.note}
+              </p>
+            )}
+            {toolFirst && !attached && !searching && rows.length === 0 && (
+              <p className="pt-3 pb-6 text-center text-[13px] font-medium text-launcher-soft">
+                Type part of a file’s name
               </p>
             )}
             {searching &&
