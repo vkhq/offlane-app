@@ -6,7 +6,12 @@ import { CLIP_LABELS, type ClipKind } from '../../shared/launcher/clipboard';
 import { rowShortcut } from '../../shared/launcher/commandHold';
 import type { CommandId } from '../../shared/launcher/commands';
 import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
-import { FINDER_REFUSED_ID, finderToolOf } from '../../shared/launcher/finder';
+import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
+import {
+  type HeldFileAction,
+  heldFileOf,
+  heldToolOf,
+} from '../../shared/launcher/held';
 import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
 import { isQuicklinkIcon } from '../../shared/launcher/quicklinkIcons';
 import type { LauncherItem } from '../../shared/launcher/types';
@@ -25,6 +30,7 @@ import {
   Globe,
   Image,
   Link2,
+  Maximize2,
   Music,
   Search,
   SlidersHorizontal,
@@ -130,10 +136,20 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
       tile: 'bg-white/15',
     };
   }
-  // A tool, or one offered for the files selected in Finder.
-  const toolId = finderToolOf(item.id);
+  const file = item.source === 'held' ? heldFileOf(item.id) : null;
+  if (file) return { Icon: heldFileIcons[file], tile: 'bg-neutral-500' };
+  // A tool, or one offered for what is held.
+  const toolId = item.source === 'held' ? heldToolOf(item.id) : null;
   return toolLook(toolId ?? item.id.replace(/^tool:/, ''));
 }
+
+/** The icons of the rows that do something to held files. */
+const heldFileIcons: Record<HeldFileAction, AppIcon> = {
+  open: File,
+  reveal: FolderOpen,
+  'quick-look': Maximize2,
+  'copy-path': Link2,
+};
 
 /** A tool's icon and its group's tile colour, by its id: as its row has
  *  them, and the ⌘K panel's actions that open it. */
@@ -163,6 +179,7 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   clip: 'Text',
   snippet: 'Snippet',
   script: 'Script',
+  held: 'Tool',
 };
 
 /** A copy's icon, by its kind; a picture and a colour show themselves. */
@@ -213,7 +230,8 @@ function labelOf(item: LauncherItem): string {
   if (item.folder) return 'Folder';
   if (item.id === COPIED_LINK_ID) return 'Copied Link';
   if (item.id === SEARCH_FILES_ID) return 'Command';
-  return finderToolOf(item.id) ? 'Tool' : kindLabel[item.source];
+  if (item.source === 'held' && heldFileOf(item.id)) return 'File';
+  return kindLabel[item.source];
 }
 
 /** A group of rows under a heading; one with no rows isn't shown. */

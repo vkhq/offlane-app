@@ -30,7 +30,7 @@ const ITEMS: CheckedItem[] = [
   { kind: 'script', itemId: 'script:a', id: 'a' },
   { kind: 'timer', itemId: 'timer:a' },
   { kind: 'calc', itemId: 'calc:answer' },
-  { kind: 'context', itemId: 'context:finder:mute-video' },
+  { kind: 'held', itemId: 'held:h1:mute-video' },
 ];
 
 const tools = [
@@ -44,7 +44,7 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
       const actions = describeActions(
         item,
         item.kind === 'file' ? tools : [],
-        item.kind === 'file' || item.kind === 'context' ? ['mute-video'] : [],
+        item.kind === 'file' || item.kind === 'held' ? ['mute-video'] : [],
       );
       // The same ids as before, each once (a hotkey isn't for what is
       // asked twice).

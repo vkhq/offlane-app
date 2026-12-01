@@ -10,12 +10,13 @@ import { settingItems } from '../../shared/launcher/settingsPanes';
 import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
 import { orderActions, SECONDARY_ACTION } from '../../shared/launcher/commands';
 import { CONFIRM_MS } from '../../shared/launcher/confirm';
+import type { FinderContext } from '../../shared/launcher/finder';
 import {
-  FINDER_FILES_ID,
-  type FinderContext,
-  type FinderFiles,
+  heldSections,
+  type HeldState,
   shortLabel,
-} from '../../shared/launcher/finder';
+  takesHeld,
+} from '../../shared/launcher/held';
 import {
   matchAlias,
   quicklinkIdOf,
@@ -107,12 +108,13 @@ export function LauncherApp() {
   const [copiedHost, setCopiedHost] = useState<string | null>(null);
   /** The app it was opened over, by name. */
   const [frontApp, setFrontApp] = useState<string | null>(null);
-  /** What is selected in Finder, if that is turned on. */
+  /** Whether macOS refused to let Offlane ask Finder what is selected. */
   const [finder, setFinder] = useState<FinderContext | null>(null);
-  /** The files attached to the search field: then only their tools are
-   *  searched. Backspace takes them off. */
-  const attached = finder && finder !== 'refused' ? finder : null;
-  /** Taken off: what main says of them later in this show is ignored. */
+  /** What is held, attached to the search field: then only what can be
+   *  done with it is searched. Backspace takes it off. */
+  const [attached, setHeld] = useState<HeldState | null>(null);
+  /** Taken off: Finder's selection, should main still say it is held this
+   *  show, is ignored. */
   const detached = useRef(false);
   /** The ⌘K panel, while open: for which item, and its actions. */
   const [actionPanel, setActionPanel] = useState<{
@@ -212,9 +214,7 @@ export function LauncherApp() {
     const link = item && offersLink(query, item) ? [item] : [];
     const list = searching ? results : suggestions;
     const found = { heading: 'Files', items: files.items };
-    if (attached) {
-      return [{ heading: 'Open In', items: finderItems(attached, query) }];
-    }
+    if (attached) return heldSections(attached, query);
     const made = { heading: 'Recent Outputs', items: outputs };
     if (scope === 'outputs') return [made];
     if (scope === 'files') return [found];
@@ -428,10 +428,12 @@ export function LauncherApp() {
       });
   };
 
-  /** Quick Look on the attached files, or closes it. */
+  /** Quick Look on what is held (the first file), or closes it. */
   const previewAttached = () => {
+    const row = attached?.rows.find(({ file }) => file === 'quick-look');
+    if (!row) return;
     window.launcher
-      .run({ itemId: FINDER_FILES_ID, action: 'quick-look', query })
+      .run({ itemId: row.id, action: 'do', query })
       .catch((error) =>
         setToast(error instanceof Error ? error.message : String(error)),
       );
@@ -539,11 +541,28 @@ export function LauncherApp() {
         if (context.note) setToast(context.note);
         if (context.frontApp) setFrontApp(context.frontApp);
         const { finder: selection } = context;
-        if (!selection || detached.current) return;
-        // Not once typing has begun: that is a search of everything. What
-        // follows for files already attached (a picture) is taken.
+        if (!selection) return;
+        // Not once typing has begun: that is a search of everything.
         const typing = !!inputRef.current?.value;
         setFinder((current) => (current || !typing ? selection : null));
+      }),
+    [],
+  );
+
+  // What is held, as main says; Finder's selection follows a moment after
+  // showing, and its picture after that.
+  useEffect(
+    () =>
+      window.launcher.onHeld((incoming) => {
+        const typing = !!inputRef.current?.value;
+        setHeld((current) =>
+          takesHeld(current, incoming, {
+            typing,
+            detached: detached.current,
+          })
+            ? incoming
+            : current,
+        );
       }),
     [],
   );
@@ -591,6 +610,7 @@ export function LauncherApp() {
           setCopiedHost(null);
           setFrontApp(null);
           setFinder(null);
+          setHeld(null);
           detached.current = false;
           setToast(null);
           setRefused(null);
@@ -766,7 +786,7 @@ export function LauncherApp() {
                   event.preventDefault();
                   if (event.repeat) return;
                   detached.current = true;
-                  setFinder(null);
+                  setHeld(null);
                   setSelectedId(null);
                 } else if (event.key === 'Escape') {
                   // Esc: the action panel first (handled there), then the
@@ -812,6 +832,11 @@ export function LauncherApp() {
             {files.note && !attached && (
               <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
                 {files.note}
+              </p>
+            )}
+            {attached?.note && (
+              <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
+                {attached.note}
               </p>
             )}
             {searching &&
@@ -866,14 +891,14 @@ const offered = (
     }),
   );
 
-/** The files attached from Finder, in the search field before the cursor:
- *  an image as itself, anything else by its kind's icon, and its name.
- *  Clicking it previews it. */
+/** What is held, in the search field before the cursor: an image as
+ *  itself, anything else by its kind's icon, and its name. Clicking it
+ *  previews it. */
 function Attachment({
   files,
   onPreview,
 }: {
-  files: FinderFiles;
+  files: HeldState;
   onPreview: () => void;
 }) {
   const Icon = fileIcons[files.kind];

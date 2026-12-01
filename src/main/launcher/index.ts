@@ -89,6 +89,7 @@ import { Timers } from './features/timers';
 import { CopiedLink } from './copiedLink';
 import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
+import { Held } from './held';
 import { Permissions } from './permissions';
 import { Selection } from './selection';
 import { FileSearch } from './providers/files';
@@ -217,13 +218,16 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // The tools that can do their work: the only ones offered anywhere in
   // the launcher. Known at start, so its lists never change as it shows.
   const ready = readyTools(deps.tools.connected());
-  // What is selected in Finder, asked on each show if that is turned on.
-  const finder = new FinderSelection(
-    () => store.getSettings().useFinderSelection,
-    (kinds) =>
+  // What the launcher holds, and the rows offered for it. The page is told
+  // names and rows; the paths stay here.
+  const holding = new Held({
+    toolsFor: (kinds) =>
       toolsForFiles(kinds, { externalTools: deps.externalTools, store, ready }),
-    (selected) => sendContext({ finder: selected }),
-    async (image) =>
+    push: (state) => {
+      if (!panel || panel.window.isDestroyed()) return;
+      panel.window.webContents.send(LAUNCHER_IPC.held, state);
+    },
+    picture: async (image) =>
       (
         await nativeImage.createThumbnailFromPath(image, {
           width: 64,
@@ -232,6 +236,13 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       )
         .resize({ height: 64, quality: 'best' })
         .toDataURL(),
+  });
+  // What is selected in Finder, asked on each show if that is turned on, and
+  // held as it is found.
+  const finder = new FinderSelection(
+    () => store.getSettings().useFinderSelection,
+    (paths) => holding.hold(paths, 'finder'),
+    () => sendContext({ finder: 'refused' }),
   );
   // A web link on the clipboard, looked for on each show.
   const copiedLink = new CopiedLink(
@@ -283,6 +294,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       outputs.clear();
       copiedLink.clear();
       finder.clear();
+      holding.release();
       views.clear();
       system.clear();
       clipboardView.clear();
@@ -606,6 +618,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     outputs,
     copiedLink,
     finder,
+    held: holding,
     views,
     quicklinks,
     system,
@@ -801,6 +814,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     outputs.clear();
     copiedLink.clear();
     finder.clear();
+    holding.release();
     views.clear();
     system.clear();
     clipboardView.clear();

@@ -29,7 +29,8 @@ import {
 } from '../../shared/launcher/systemCommands';
 import { quickToolsFor } from '../../shared/launcher/quickTools';
 import { settingItems, settingUrl } from '../../shared/launcher/settingsPanes';
-import { commonKind } from '../../shared/launcher/finder';
+import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
+import { commonKind, type HeldFileAction } from '../../shared/launcher/held';
 import {
   readyToolIds,
   type ToolInfo,
@@ -61,10 +62,11 @@ import type { Snippets } from './features/snippets';
 import type { SystemCommands } from './features/system';
 import type { Timers } from './features/timers';
 import type { FileSearch, FoundFile } from './providers/files';
+import type { Held } from './held';
 import {
   type FinderSelection,
-  finderSelection,
   kindsOf,
+  selectionForTool,
 } from './providers/finder';
 import type { Outputs } from './providers/outputs';
 import type { AppSearch } from './search';
@@ -110,8 +112,11 @@ export interface ActionDeps {
   scripts: ScriptCommands;
   /** Runs tools on files with no window. */
   quickRuns: QuickRuns;
-  /** And the files selected in Finder. */
+  /** Finder's selection, for the row offered when macOS won't let it be
+   *  asked. */
   finder: FinderSelection;
+  /** What is held, and the rows offered for it. */
+  held: Held;
   /** Programs the person installed (yt-dlp), and whether each is on. */
   externalTools: ExternalTools;
   /** Keeps a file's path for the main window's page, which names it by a
@@ -169,7 +174,7 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
     deps.outputs.has(id) ||
     deps.copiedLink.lookup(id) !== null ||
     deps.finder.lookup(id) !== null ||
-    deps.finder.preview(id) !== null ||
+    deps.held.lookup(id) !== null ||
     (id === AUTOMATION_REFUSED_ID && deps.system.refused()) ||
     deps.store.calcEntry(id) !== undefined ||
     deps.timers.has(id) ||
@@ -224,23 +229,17 @@ export async function runItem(
   // A file's use isn't remembered: files rank by name and date, and their
   // paths are best not kept.
   if (run.kind === 'file') return runFile(run, deps);
+  // Nor what is done with held files: they are what they are, whatever was
+  // done with them before.
+  if (run.kind === 'held') return runHeld(run, deps);
   // Nor a copied link's or Finder's selection's: they are offered whenever
   // there is one.
   if (run.kind === 'context') {
-    if (run.itemId === AUTOMATION_REFUSED_ID) {
+    if (
+      run.itemId === AUTOMATION_REFUSED_ID ||
+      run.itemId === FINDER_REFUSED_ID
+    ) {
       return openAutomationSettings(deps);
-    }
-    const attached = deps.finder.preview(run.itemId);
-    if (attached) {
-      deps.panel.preview(attached);
-      return { kind: 'done', hide: false };
-    }
-    const selected = deps.finder.lookup(run.itemId);
-    if (selected === 'refused') return openAutomationSettings(deps);
-    if (selected) {
-      return run.action === 'quick-run'
-        ? quickRun(run.inTool, selected.paths, deps)
-        : openFilesInTool(selected.tool, selected.paths, deps);
     }
     const link = deps.copiedLink.lookup(run.itemId);
     if (!link) throw new Error('There’s no copied link');
@@ -291,7 +290,7 @@ export async function runItem(
 }
 
 /** The files an item stands for, if it stands for any: a file, or a tool
- *  offered for Finder's selection, and then only for that tool. */
+ *  offered for what is held, and then only for that tool. */
 function pathsOf(
   item: CheckedItem,
   deps: ActionDeps,
@@ -300,10 +299,9 @@ function pathsOf(
     const found = fileOf(item.itemId, deps);
     return { paths: found && !found.folder ? [found.path] : [] };
   }
-  const selected =
-    item.kind === 'context' ? deps.finder.lookup(item.itemId) : null;
-  return selected && selected !== 'refused'
-    ? { paths: selected.paths, tool: selected.tool.id }
+  const row = item.kind === 'held' ? deps.held.lookup(item.itemId) : null;
+  return row?.toolId
+    ? { paths: deps.held.paths(), tool: row.toolId }
     : { paths: [] };
 }
 
@@ -393,16 +391,13 @@ export async function runHotkey(
     );
   }
   if (item.kind === 'tool' && deps.store.getSettings().useFinderSelection) {
-    const paths = await finderSelection().catch(() => null);
-    if (Array.isArray(paths) && paths.length > 0) {
-      const tool = toolsForFiles(kindsOf(paths), deps).find(
-        ({ id }) => id === item.toolId,
-      );
-      if (tool) {
-        const result = await openFilesInTool(tool, paths, deps);
-        deps.store.recordUse(itemId, '', 1);
-        return result;
-      }
+    const selected = await selectionForTool(item.toolId, (kinds) =>
+      toolsForFiles(kinds, deps),
+    );
+    if (selected) {
+      const result = await openFilesInTool(selected.tool, selected.paths, deps);
+      deps.store.recordUse(itemId, '', 1);
+      return result;
     }
   }
   return runItem(
@@ -440,6 +435,18 @@ export function listActions(
   const item = checkItemId(itemId, toolIds, knownTo(deps));
   if (!item) throw new Error('Unknown item');
   if (item.kind === 'clip') return deps.clipboard.actions(item);
+  if (item.kind === 'held') {
+    const row = deps.held.lookup(item.itemId);
+    const actions = describeActions(
+      item,
+      [],
+      quickFor(pathsOf(item, deps), deps),
+    );
+    // Opening to adjust is the same as ↵ while ↵ opens.
+    return row?.does === 'run'
+      ? actions
+      : actions.filter((action) => action.id !== 'adjust');
+  }
   const tools =
     item.kind === 'file' ? toolsFor(fileOf(item.itemId, deps), deps) : [];
   const actions = describeActions(
@@ -459,14 +466,20 @@ export function listActions(
 /**
  * Shows something in Finder, with Finder in front. The launcher never makes
  * Offlane the active app, and from there shell.showItemInFolder selects it
- * in a Finder that stays behind; `open -R` brings Finder forward.
+ * in a Finder that stays behind; `open -R` brings Finder forward. Every
+ * path main holds is absolute, so none can be read as an option.
  */
-export function reveal(target: string): Promise<void> {
+export function reveal(...targets: string[]): Promise<void> {
   return new Promise((resolve) =>
-    execFile('/usr/bin/open', ['-R', target], { timeout: 5000 }, (error) => {
-      if (error) shell.showItemInFolder(target);
-      resolve();
-    }),
+    execFile(
+      '/usr/bin/open',
+      ['-R', ...targets],
+      { timeout: 5000 },
+      (error) => {
+        if (error && targets[0]) shell.showItemInFolder(targets[0]);
+        resolve();
+      },
+    ),
   );
 }
 
@@ -552,6 +565,59 @@ async function runFile(
       return { kind: 'done', hide: false, toast: 'Moved to Trash' };
     default:
       throw new Error('Not an action for a file');
+  }
+}
+
+/**
+ * Does what a row offered for the held files does: opens them in its tool,
+ * runs the tool with its defaults, or does what a File row says. The files
+ * are main's own; the page named only the row.
+ */
+async function runHeld(
+  run: Extract<CheckedRun, { kind: 'held' }>,
+  deps: ActionDeps,
+): Promise<RunResult> {
+  const row = deps.held.lookup(run.itemId);
+  if (!row) throw new Error('That isn’t offered any more');
+  const paths = [...deps.held.paths()];
+  if (row.file) return heldFile(row.file, paths, deps);
+  const tool = toolsForFiles(deps.held.kinds(), deps).find(
+    ({ id }) => id === row.toolId,
+  );
+  if (!tool) throw new Error('That tool doesn’t take these files');
+  if (run.action === 'quick-run') return quickRun(run.inTool, paths, deps);
+  return openFilesInTool(tool, paths, deps);
+}
+
+/** What a File row does to the held files. */
+async function heldFile(
+  action: HeldFileAction,
+  paths: string[],
+  deps: ActionDeps,
+): Promise<RunResult> {
+  const [first] = paths;
+  if (!first) throw new Error('Nothing is held');
+  switch (action) {
+    case 'open': {
+      if (paths.length !== 1) throw new Error('Open one file at a time');
+      await deps.panel.hide();
+      // An empty string is success; anything else is the reason it failed.
+      const problem = await shell.openPath(first);
+      if (problem) throw new Error(problem);
+      return { kind: 'done', hide: true };
+    }
+    case 'reveal':
+      await deps.panel.hide();
+      await reveal(...paths);
+      return { kind: 'done', hide: true };
+    case 'quick-look':
+      // The panel stays, behind the preview, which shows the first.
+      deps.panel.preview(first);
+      return { kind: 'done', hide: false };
+    case 'copy-path':
+      await clipboard.writeText(paths.join('\n'));
+      await deps.panel.hide();
+      return { kind: 'done', hide: true };
   }
 }
 
@@ -652,7 +718,7 @@ Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`y
 
 ## Quick conversions
 
-**⌘K** on a video or a sound, or on a tool for what is selected in Finder, lists what can be done at once with the tool's default options, such as Mute or Convert to MP3. How it goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done.
+**⌘K** on a video or a sound, or on a tool offered for files selected in Finder, lists what can be done at once with the tool's default options, such as Mute or Convert to MP3. How it goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done.
 
 ## Clipboard History
 

@@ -13,6 +13,7 @@ import type {
   ViewPatch,
   ViewSection,
 } from '../shared/launcher/views';
+import type { HeldState } from '../shared/launcher/held';
 import type { QuickJob, QuickJobAction } from '../shared/launcher/quickJobs';
 import {
   type ActionDescriptor,
@@ -196,6 +197,13 @@ const launcher = {
     const listener = (_event: unknown, context: LauncherContext) => cb(context);
     ipcRenderer.on(LAUNCHER_IPC.context, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.context, listener);
+  },
+  /** What is held now, or null once it is let go; returns a function that
+   *  stops listening. */
+  onHeld: (cb: (state: HeldState | null) => void): (() => void) => {
+    const listener = (_event: unknown, state: HeldState | null) => cb(state);
+    ipcRenderer.on(LAUNCHER_IPC.held, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.held, listener);
   },
   /** The panel is about to hide: clear the page, then call ready(). */
   onWillHide: (cb: () => void) => on(LAUNCHER_IPC.willHide, cb),

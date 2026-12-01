@@ -76,6 +76,8 @@ const actionIcons: Record<ActionId, AppIcon> = {
   'edit-snippet': PenLine,
   'delete-snippet': Trash,
   'run-script': SquareTerminal,
+  do: ArrowRight,
+  adjust: ArrowRight,
 };
 
 /** An action's id in the list, for the field's aria-activedescendant. */

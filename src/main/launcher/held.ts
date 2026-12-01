@@ -1,0 +1,238 @@
+// What the launcher holds: files from Finder's selection or any other way
+// in, kept here by their paths, and the rows offered for them. The page is
+// told names, kinds and rows (HeldState), never a path, and names a row by
+// an id that is good for this hold only. No Electron import, so unit tests
+// can load it.
+import { randomBytes } from 'node:crypto';
+import path from 'node:path';
+
+import { type FileKind, fileKindOf } from '../../shared/fileKinds';
+import type { ToolInfo } from '../../shared/launcher/fileTools';
+import {
+  commonKind,
+  displayName,
+  heldFileKey,
+  heldFileTitle,
+  type HeldFileAction,
+  heldNote,
+  type HeldOrigin,
+  type HeldRow,
+  heldRowId,
+  type HeldState,
+  MAX_HELD,
+  selectionLabel,
+} from '../../shared/launcher/held';
+import { asWebLink, hostOf } from '../../shared/launcher/urls';
+
+export interface HeldDeps {
+  /** The ready tools that take files of all these kinds, best first. */
+  toolsFor: (kinds: FileKind[]) => ToolInfo[];
+  /** Tells the page what is held now, or that nothing is. */
+  push: (state: HeldState | null) => void;
+  /** A small picture of an image, as a data: URL. */
+  picture?: (file: string) => Promise<string | null>;
+  /** A new hold's id; random, so one can't be guessed from another. */
+  newId?: () => string;
+}
+
+/** One file held, and the kind it was taken to be. */
+interface HeldFile {
+  path: string;
+  kind: FileKind;
+}
+
+/** The longest path taken: macOS's own limit. */
+const MAX_PATH = 1024;
+
+const randomId = () => randomBytes(9).toString('base64url');
+
+/** A path given to hold, checked: main found it, but it is checked anyway,
+ *  as it is about to be opened. */
+function checkPath(file: unknown): string {
+  if (
+    typeof file !== 'string' ||
+    !path.isAbsolute(file) ||
+    file.length > MAX_PATH ||
+    file.includes('\0')
+  ) {
+    throw new Error('Not a file Offlane can hold');
+  }
+  return path.normalize(file);
+}
+
+const tooMany = () =>
+  new Error(
+    `Offlane takes at most ${MAX_HELD.toLocaleString('en-US')} files at once`,
+  );
+
+export class Held {
+  private files: HeldFile[] = [];
+  private link: string | null = null;
+  private origin: HeldOrigin = 'finder';
+  private current: HeldState | null = null;
+
+  constructor(private readonly deps: HeldDeps) {}
+
+  /** Holds these files instead of what was held. The same file twice is
+   *  held once. Throws for more than MAX_HELD, holding nothing new. */
+  hold(paths: readonly string[], origin: HeldOrigin, kinds?: FileKind[]): void {
+    const files = this.merge([], paths, kinds);
+    if (files.length === 0) return this.release();
+    this.files = files;
+    this.link = null;
+    this.origin = origin;
+    this.publish();
+  }
+
+  /** Adds files to those held; one already held isn't added again. */
+  add(paths: readonly string[], kinds?: FileKind[]): void {
+    if (this.files.length === 0) throw new Error('Nothing is held to add to');
+    const files = this.merge(this.files, paths, kinds);
+    if (files.length === this.files.length) return;
+    this.files = files;
+    this.publish();
+  }
+
+  /** Holds a web link instead of what was held. */
+  holdLink(url: string, origin: HeldOrigin = 'paste'): void {
+    const link = asWebLink(url);
+    if (!link) throw new Error('Not a web link');
+    this.files = [];
+    this.link = link;
+    this.origin = origin;
+    this.publish();
+  }
+
+  /** Lets go of the file added last; of the only one, of everything. */
+  dropLast(): void {
+    if (this.files.length <= 1) return this.release();
+    this.files = this.files.slice(0, -1);
+    this.publish();
+  }
+
+  /** Lets go of everything; the page is told. */
+  release(): void {
+    const had = this.current !== null;
+    this.files = [];
+    this.link = null;
+    this.current = null;
+    if (had) this.deps.push(null);
+  }
+
+  paths(): readonly string[] {
+    return this.files.map((file) => file.path);
+  }
+
+  /** The kind each file held was taken to be, in the same order. */
+  kinds(): FileKind[] {
+    return this.files.map((file) => file.kind);
+  }
+
+  /** What the page was told is held now. */
+  state(): HeldState | null {
+    return this.current;
+  }
+
+  /** The row main handed out for what is held now, or null: a row of an
+   *  earlier hold is refused. */
+  lookup(rowId: unknown): HeldRow | null {
+    if (typeof rowId !== 'string') return null;
+    return this.current?.rows.find((row) => row.id === rowId) ?? null;
+  }
+
+  private merge(
+    before: readonly HeldFile[],
+    paths: readonly string[],
+    kinds?: FileKind[],
+  ): HeldFile[] {
+    if (!Array.isArray(paths)) throw new Error('Not a list of files');
+    if (before.length + paths.length > MAX_HELD * 2) throw tooMany();
+    const files = [...before];
+    const seen = new Set(before.map((file) => file.path));
+    paths.forEach((given, index) => {
+      const file = checkPath(given);
+      if (seen.has(file)) return;
+      seen.add(file);
+      files.push({
+        path: file,
+        kind: kinds?.[index] ?? fileKindOf(path.basename(file)),
+      });
+    });
+    if (files.length > MAX_HELD) throw tooMany();
+    return files;
+  }
+
+  /** Makes what is held into a state with new row ids, and tells the page;
+   *  then, for images, their picture. */
+  private publish(): void {
+    const id = (this.deps.newId ?? randomId)();
+    this.current = this.link
+      ? this.linkState(id, this.link)
+      : this.filesState(id);
+    this.deps.push(this.current);
+    const [first] = this.files;
+    if (!first || !this.deps.picture || this.current.kind !== 'image') return;
+    this.deps
+      .picture(first.path)
+      .then((thumbnail) => {
+        if (!thumbnail || this.current?.id !== id) return;
+        this.current = { ...this.current, thumbnail };
+        this.deps.push(this.current);
+      })
+      .catch(() => {});
+  }
+
+  private filesState(id: string): HeldState {
+    const kinds = this.kinds();
+    const count = this.files.length;
+    const tools = this.deps.toolsFor(kinds);
+    const rows: HeldRow[] = tools.map((tool) => ({
+      id: heldRowId(id, tool.id),
+      toolId: tool.id,
+      title: tool.name,
+      section: 'adjust',
+      does: 'open',
+    }));
+    const fileActions: HeldFileAction[] =
+      count === 1
+        ? ['open', 'reveal', 'quick-look', 'copy-path']
+        : ['reveal', 'quick-look', 'copy-path'];
+    for (const action of fileActions) {
+      rows.push({
+        id: heldRowId(id, heldFileKey(action)),
+        file: action,
+        title: heldFileTitle(action, count),
+        section: 'file',
+        does: 'run',
+      });
+    }
+    return {
+      id,
+      what: 'files',
+      origin: this.origin,
+      label: displayName(
+        selectionLabel(
+          this.files.map((file) => path.basename(file.path)),
+          kinds,
+        ),
+      ),
+      kind: commonKind(kinds),
+      count,
+      rows,
+      ...(tools.length === 0 && { note: heldNote(kinds) }),
+    };
+  }
+
+  private linkState(id: string, link: string): HeldState {
+    return {
+      id,
+      what: 'link',
+      origin: this.origin,
+      label: displayName(hostOf(link)),
+      kind: 'file',
+      count: 1,
+      rows: [],
+      note: 'Nothing here takes a link yet.',
+    };
+  }
+}

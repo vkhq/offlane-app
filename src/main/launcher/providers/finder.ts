@@ -6,15 +6,7 @@ import path from 'node:path';
 
 import { type FileKind, fileKindOf } from '../../../shared/fileKinds';
 import type { ToolInfo } from '../../../shared/launcher/fileTools';
-import {
-  commonKind,
-  FINDER_FILES_ID,
-  FINDER_REFUSED_ID,
-  type FinderContext,
-  type FinderFiles,
-  finderToolOf,
-  selectionLabel,
-} from '../../../shared/launcher/finder';
+import { FINDER_REFUSED_ID } from '../../../shared/launcher/finder';
 import { isRefusal, runOsascript, type RunScript } from '../applescript';
 
 /** More than this isn't offered: opening them would be slow, and is hardly
@@ -65,22 +57,21 @@ export const askForFinder = (run: RunScript = runOsascript) =>
   finderSelection(run, ASK_TIMEOUT_MS);
 
 /**
- * Finder's selection, looked up each time the launcher shows and forgotten
- * when it hides. Only here are the paths known: the page is told the file's
- * name, or how many there are, and which tools take them.
+ * Finder's selection, looked up each time the launcher shows. It only looks
+ * and reports: what it finds is held (held.ts), which is where the paths are
+ * kept and what the page is told.
  */
 export class FinderSelection {
-  private paths: string[] = [];
   private refused = false;
   /** Which show a look is for: one that ends after its show is dropped. */
   private show = 0;
 
   constructor(
     private readonly wanted: () => boolean,
-    private readonly toolsFor: (kinds: FileKind[]) => ToolInfo[],
-    private readonly found: (context: FinderContext) => void,
-    /** A small picture of an image, as a data: URL. */
-    private readonly picture: (path: string) => Promise<string | null>,
+    /** What is selected: the files to hold. */
+    private readonly found: (paths: string[]) => void,
+    /** macOS won't let Offlane ask. */
+    private readonly refusedNow: () => void,
     private readonly select: typeof finderSelection = finderSelection,
   ) {}
 
@@ -92,52 +83,44 @@ export class FinderSelection {
     if (show !== this.show || selection === null) return;
     if (selection === 'refused') {
       this.refused = true;
-      this.found('refused');
+      this.refusedNow();
       return;
     }
-    const kinds = kindsOf(selection);
-    const tools = kinds.length > 0 ? this.toolsFor(kinds) : [];
-    if (tools.length === 0) return;
-    this.paths = selection;
-    const kind = commonKind(kinds);
-    const files: FinderFiles = {
-      label: selectionLabel(
-        selection.map((found) => path.basename(found)),
-        kinds,
-      ),
-      kind,
-      tools: tools.map(({ id }) => id),
-    };
-    this.found(files);
-    if (kind !== 'image') return;
-    const thumbnail = await this.picture(selection[0]).catch(() => null);
-    if (thumbnail && show === this.show) this.found({ ...files, thumbnail });
+    if (selection.length > 0) this.found(selection);
   }
 
+  /** The panel has hidden: a look under way is dropped, and the row that
+   *  helps when macOS refused is forgotten. */
   clear(): void {
-    this.show += 1;
-    this.paths = [];
+    this.drop();
     this.refused = false;
   }
 
-  /** The file to preview for the attached files: the first. */
-  preview(itemId: string): string | null {
-    return itemId === FINDER_FILES_ID ? (this.paths[0] ?? null) : null;
+  /** What was held has been let go: a look under way, answering late,
+   *  doesn't hold it again. */
+  drop(): void {
+    this.show += 1;
   }
 
-  /** What a row stands for, while it is offered: the files and the tool to
-   *  open them in, or a way to let Offlane ask Finder. */
-  lookup(
-    itemId: string,
-  ): { tool: ToolInfo; paths: string[] } | 'refused' | null {
-    if (itemId === FINDER_REFUSED_ID) return this.refused ? 'refused' : null;
-    const toolId = finderToolOf(itemId);
-    if (!toolId || this.paths.length === 0) return null;
-    const tool = this.toolsFor(kindsOf(this.paths)).find(
-      ({ id }) => id === toolId,
-    );
-    return tool ? { tool, paths: this.paths } : null;
+  /** Whether a row is the one that lets Offlane ask, while it is offered. */
+  lookup(itemId: string): 'refused' | null {
+    return itemId === FINDER_REFUSED_ID && this.refused ? 'refused' : null;
   }
+}
+
+/**
+ * What a tool's hotkey opens it with: the files selected in Finder, if it
+ * takes them all. Asked of Finder only when the hotkey is pressed.
+ */
+export async function selectionForTool(
+  toolId: string,
+  toolsFor: (kinds: FileKind[]) => ToolInfo[],
+  select: () => Promise<string[] | 'refused' | null> = finderSelection,
+): Promise<{ tool: ToolInfo; paths: string[] } | null> {
+  const paths = await select().catch(() => null);
+  if (!Array.isArray(paths) || paths.length === 0) return null;
+  const tool = toolsFor(kindsOf(paths)).find(({ id }) => id === toolId);
+  return tool ? { tool, paths } : null;
 }
 
 export const kindsOf = (paths: readonly string[]): FileKind[] =>

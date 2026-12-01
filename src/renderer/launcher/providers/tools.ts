@@ -4,9 +4,7 @@ import { listsTool } from '../../../shared/launcher/fileTools';
 import {
   FINDER_REFUSED_ID,
   type FinderContext,
-  finderItemId,
 } from '../../../shared/launcher/finder';
-import { rank } from '../../../shared/launcher/rank';
 import type { LauncherItem } from '../../../shared/launcher/types';
 import { groups } from '../../../tools/groups';
 import type { ToolManifest } from '../../toolkit/types';
@@ -114,43 +112,19 @@ const listed = (
     listsTool(manifest, ready, enabledExternal, named(item.id)),
   );
 
-/**
- * The rows for the files attached from Finder: the tools that take them,
- * best first, or those whose name matches what is typed. Or, if macOS
- * refused, the one row that helps.
- */
+/** The row that helps when macOS won't let Offlane ask Finder what is
+ *  selected, until something is typed. */
 export function finderItems(
   finder: FinderContext | null,
   query: string,
 ): LauncherItem[] {
-  if (!finder) return [];
-  if (finder === 'refused') {
-    return query.trim()
-      ? []
-      : [
-          {
-            id: FINDER_REFUSED_ID,
-            source: 'context',
-            title: 'Allow Offlane to see Finder’s selection',
-            actions: [...ITEM_ACTIONS.context],
-          },
-        ];
-  }
-  const rows = finder.tools.flatMap((toolId): LauncherItem[] => {
-    const entry = toolEntries.get(`tool:${toolId}`);
-    if (!entry) return [];
-    const { title, subtitle, keywords, description } = entry.item;
-    return [
-      {
-        id: finderItemId(toolId),
-        source: 'context',
-        title,
-        subtitle,
-        keywords,
-        description,
-        actions: [...ITEM_ACTIONS.context],
-      },
-    ];
-  });
-  return query.trim() ? rank(query, rows, undefined, rows.length) : rows;
+  if (!finder || query.trim()) return [];
+  return [
+    {
+      id: FINDER_REFUSED_ID,
+      source: 'context',
+      title: 'Allow Offlane to see Finder’s selection',
+      actions: [...ITEM_ACTIONS.context],
+    },
+  ];
 }
