@@ -311,6 +311,9 @@ const launcher = {
   },
   /** The panel is about to hide: clear the page, then call ready(). */
   onWillHide: (cb: () => void) => on(LAUNCHER_IPC.willHide, cb),
+  /** Something typed was searched and used, for ↑ later. */
+  searched: (text: string): void =>
+    ipcRenderer.send(LAUNCHER_IPC.searched, text),
   /** For the pill a hotkey's run shows: how it goes, or null. */
   onPill: (cb: (view: PillView | null) => void): (() => void) => {
     const listener = (_event: unknown, view: PillView | null) => cb(view);

@@ -61,6 +61,7 @@ export const commandIcons: Record<CommandId, AppIcon> = {
   'command:choose-file': FolderOpen,
   'command:keep-open': MapPin,
   'command:about-launcher': Info,
+  'command:launcher-settings': SlidersHorizontal,
   'command:system-sleep': Moon,
   'command:system-lock': Lock,
   'command:system-empty-trash': Trash,
@@ -75,8 +76,18 @@ export const commandIcons: Record<CommandId, AppIcon> = {
   'command:system-log-out': LogOut,
 };
 
+/** The command ⌘, runs, which isn't listed. */
+export const launcherSettingsItem: LauncherItem = {
+  id: 'command:launcher-settings',
+  source: 'command',
+  title: 'Launcher Settings',
+  actions: [...ITEM_ACTIONS.command],
+};
+
 /** The app commands, ranked alongside the tools. */
-export const commandItems: LauncherItem[] = APP_COMMANDS.map((command) => ({
+export const commandItems: LauncherItem[] = APP_COMMANDS.filter(
+  (command) => !('unlisted' in command),
+).map((command) => ({
   id: command.id,
   source: 'command',
   title: command.title,

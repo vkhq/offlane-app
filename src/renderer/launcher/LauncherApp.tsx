@@ -70,6 +70,12 @@ import {
 } from '../../shared/launcher/multiSelect';
 import { arrangePins, type PinState } from '../../shared/launcher/pins';
 import { parseScope } from '../../shared/launcher/query';
+import {
+  addSearch,
+  type Recall,
+  recallStep,
+  startsRecall,
+} from '../../shared/launcher/pastSearches';
 import type { TypedAnswer } from '../../shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import {
@@ -96,7 +102,7 @@ import { useDrop } from './useDrop';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
 import { keyedAction, keyStep } from './keys';
 import { answerItem, useCalculator } from './providers/calculator';
-import { commandItems } from './providers/commands';
+import { commandItems, launcherSettingsItem } from './providers/commands';
 import {
   featuredToolItems,
   finderItems,
@@ -163,6 +169,10 @@ export function LauncherApp() {
   const [clipboardOn, setClipboardOn] = useState(false);
   /** What is pinned to the top of the empty launcher, and what is hidden. */
   const [pinState, setPinState] = useState<PinState>(NO_PINS);
+  /** What was searched lately, the newest first, for ↑; and where ↑ and
+   *  ↓ are among them while going through them. */
+  const [past, setPast] = useState<string[]>([]);
+  const recall = useRef<Recall>(null);
   /** What ↵ does on a file found, as Settings › Launcher says. */
   const [returnOnFile, setReturnOnFile] =
     useState<LauncherSettings['returnOnFile']>('open');
@@ -651,6 +661,11 @@ export function LauncherApp() {
       !view && alias && quicklinkIdOf(item.id) === alias.link.id ? alias : null;
     // Asked for twice: the ⌘K panel stays for the second ↵.
     if (!ASKS_TWICE.includes(chosen)) setActionPanel(null);
+    // What was typed to find it, for ↑ another time.
+    if (!view && !attached && typed.trim() && query.trim()) {
+      window.launcher.searched(query);
+      setPast((before) => addSearch(before, query));
+    }
     window.launcher
       .run({
         itemId: item.id,
@@ -1032,6 +1047,7 @@ export function LauncherApp() {
         setQuicklinks(state.quicklinks);
         setPinState(state.pins);
         setReturnOnFile(state.returnOnFile);
+        setPast(state.past);
         setConfirmTime(state.confirmMs);
         setLearnt({
           frecency: state.frecency,
@@ -1330,15 +1346,15 @@ export function LauncherApp() {
                 waitingEnter.current = null;
                 setChoosing(null);
                 lastEdit.current = Date.now();
+                recall.current = null;
                 setQuery(event.target.value);
                 setSelectedId(null);
                 setTicks(NO_TICKS);
               }}
               onPaste={(event) => {
-                // Files or a picture, or anything into an empty field, is
-                // main's to look at; other text is pasted as ever.
-                const { types } = event.clipboardData;
-                if (query && !types.includes('Files')) return;
+                // Anything into an empty field is main's to look at: files,
+                // a picture, a link. With text in it, ⌘V is the field's own.
+                if (query) return;
                 event.preventDefault();
                 void pasteThings(
                   fieldText(event.clipboardData.getData('text/plain')),
@@ -1350,6 +1366,22 @@ export function LauncherApp() {
                 if (event.nativeEvent.isComposing) return;
                 pressed.current = true;
                 const step = keyStep(event);
+                // Any key but ↑ and ↓ leaves the search recalled as it is.
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+                  recall.current = null;
+                }
+                const recalled =
+                  step !== 0 &&
+                  (recall.current !== null ||
+                    (step < 0 &&
+                      startsRecall({
+                        query,
+                        selected,
+                        cards: jobs.length > 0,
+                        busy: !!attached || !!toolFirst || !!view,
+                      })))
+                    ? recallStep(past, recall.current, step < 0 ? -1 : 1)
+                    : null;
                 const item = rows[selected];
                 /** The row that copies the files held. */
                 const copyRow = attached?.rows.find(
@@ -1370,6 +1402,12 @@ export function LauncherApp() {
                 ) {
                   // Up from the first row: to the jobs' buttons.
                   event.preventDefault();
+                } else if (recalled) {
+                  // ↑ in the empty field: what was searched before; ↓ back.
+                  event.preventDefault();
+                  recall.current = recalled.at;
+                  setQuery(recalled.text);
+                  setSelectedId(null);
                 } else if (step !== 0) {
                   event.preventDefault();
                   const count = rows.length;
@@ -1510,6 +1548,12 @@ export function LauncherApp() {
                       setToast('Nothing has been done to files like these yet');
                   } else if (item?.actions.includes('repeat')) {
                     run(item, 'repeat');
+                  }
+                } else if (commandOnly && event.key === ',') {
+                  // ⌘,: Settings › Launcher.
+                  event.preventDefault();
+                  if (!event.repeat) {
+                    run(launcherSettingsItem, 'run', undefined, '');
                   }
                 } else if (commandOnly && event.key === 'k') {
                   event.preventDefault();

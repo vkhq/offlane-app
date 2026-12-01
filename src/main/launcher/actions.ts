@@ -1166,18 +1166,24 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 ## Keys
 
 - **↵** does the main thing with the selected row, and **⌘↵** the second
-- **⌘K** lists everything that can be done with it
-- **⌘1** to **⌘9** run the first nine rows
+- **↑** and **↓** move through the rows, as do **⌃P** and **⌃N**. **↑** in the empty field, on the first row, goes back through what you searched lately, and **↓** comes forward again
+- **⌘K** lists everything that can be done with the selected row
+- **⌘1** to **⌘9** do what **↵** does on the first nine rows; hold **⌘** to see their numbers
 - **⌘Y** previews a file, and **⌘C** copies it, or the files held, to paste in Finder, Mail or another app
 - **Drag** a file, an output, a run that just finished or what is held out of the launcher into another app
-- **⇥** on a file or a recent output holds it, to see what can be done with it; **⇧⇥** lets go
+- **⇥** on a file or a recent output holds it, to see what can be done with it, as **→** does at the end of the text; **⇧⇥** lets go
+- **⇧↑** and **⇧↓** choose several files, which **⇥** then holds together
 - **⇥** on a tool that takes files asks which file, and lists only those it takes; **↵** then does it, **⌘↵** opens it to adjust, and **Esc** goes back
-- **Drop** files or a link on the launcher to see what can be done with them, or **⌘V** them; **⌥** as you drop adds to what is held
+- **⇥** with a run under way goes to its card, where **←** and **→** go between its buttons
+- **Drop** files or a link on the launcher to see what can be done with them, or **⌘V** them into the empty field; **⌥** as you drop adds to what is held. With text in the field, **⌘V** and **⌘Z** are the field's own
+- **⌫** in the empty field takes off the files added last
 - **⌘O** chooses files, **⌘⇧O** searches for more to add to what is held
 - **⌘⇧L** keeps the launcher open
+- **⌘⇧P** pins the selected app, tool or command to the top of the empty launcher, or unpins it
 - **⌘R** with files held does again what was done last to files of their kind; on a run that just finished it holds its files again, to choose what else to do with them
 - **⌘Z** with nothing typed, within ten seconds of a run ending, moves what it made to the Trash; later, Undo is in its row's **⌘K**. Only files the run made and that haven't changed since go
 - **⌘.** cancels the run whose card is selected, or the newest under way; one that has run over a minute asks again first. **↵** on a run's name opens it in History
+- **⌘,** opens Settings › Launcher
 - **Esc** goes back, clears what was typed, lets go of what is held, then closes the launcher
 
 ## Sums, units, times and dates
@@ -1194,7 +1200,7 @@ Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`y
 
 ## Running tools
 
-With files held, rows marked **Run**, such as Compress Video or Convert to MP3, run with **↵**, using the settings last used for that tool, and **⌘↵** opens the tool with those settings to change them first. Rows marked **Opens**, such as Trim Video, open the tool. Type a setting to have it read: \`mp3\`, \`1.5x\`, \`720p\`, \`9:16\`, \`0:10-0:25\`, \`left\`, \`q60\`, or for one file \`first 30s\` and \`last 10s\`; what was understood is the first row. **⌘K** on a video or a sound found by a search lists what can be run on it at once. How a run goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done. For ten minutes after, what it made is first in the empty launcher: **↵** opens it, **⌘↵** shows it in Finder, **⇥** holds it to do something else with it, and **⌘K** lists each file. The files run on are never changed: what is made is saved as new files.
+With files held, rows marked **Run**, such as Compress Video or Convert to MP3, run with **↵**, using the settings last used for that tool, and **⌘↵** opens the tool with those settings to change them first. Rows marked **Opens**, such as Trim Video, open the tool. Type a setting to have it read: \`mp3\`, \`1.5x\`, \`720p\`, \`9:16\`, \`0:10-0:25\`, \`left\`, \`q60\`, or for one file \`first 30s\` and \`last 10s\`; what was understood is the first row. **⌘K** on a video or a sound found by a search lists what can be run on it at once. How a run goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done. For ten minutes after, what it made is first in the empty launcher: **↵** opens it, **⌘↵** shows it in Finder, **⇥** holds it to do something else with it, and **⌘K** lists each file. The files run on are never changed: what is made is saved as new files, in the save folder. Settings › Launcher can save them beside the original instead, where that folder can be written, and can have **↵** on a file show what can be done with it rather than open it; **⌘K** on an action saves the other way, once. In the main window, files dropped on Home or History list the same actions, and **⌘⇧K** opens the launcher holding the page's files.
 
 ## Clipboard History
 
@@ -1210,7 +1216,11 @@ Turned on in Settings › Launcher, your own scripts in one folder become comman
 
 ## Aliases and hotkeys
 
-**⌘K** on an app, tool, command, setting, quicklink or script sets an alias, which typed alone puts it first, or a hotkey, which does what **↵** does from any app. Settings › Launcher lists them.
+**⌘K** on an app, tool, command, setting, quicklink or script sets an alias, which typed alone puts it first, or a hotkey, which does what **↵** does from any app. An action offered for files, such as Convert to MP3, can have a hotkey too: pressed with files selected in Finder, it runs on them with no panel, and a small pill near the pointer shows how it goes. Settings › Launcher lists them.
+
+## Pins
+
+**⌘K** on an app, tool or command pins it to the top of the empty launcher, up to five, or hides it from the launcher. On an action offered for files, it pins that action first for files of that kind, or hides it. Settings › Launcher lists what is pinned and hidden, to unpin it or bring it back.
 
 ## Searching one kind of thing
 
@@ -1221,7 +1231,7 @@ Turned on in Settings › Launcher, your own scripts in one folder become comman
 
 ## What it remembers
 
-How often you use each item, what you typed to find it, and the sums you copied, kept on this Mac only. Never which files, nor what you typed to find a snippet. Settings › Launcher forgets it.
+How often you use each item, what you typed to find it, and the sums you copied, kept on this Mac only. Never which files, nor what you typed to find a snippet. Settings › Launcher forgets it. What you searched lately, for **↑**, is kept in memory only, until the launcher is turned off.
 `;
 
 /** Opens a quicklink, asks what to fill it with, or changes or deletes it. */
@@ -1330,6 +1340,8 @@ async function runCommand(
       return openInMainWindow('/history', deps);
     case 'command:settings':
       return openInMainWindow('/settings', deps);
+    case 'command:launcher-settings':
+      return openInMainWindow('/settings/launcher', deps);
     case 'command:show-save-folder': {
       await deps.panel.hide();
       // An empty string is success; anything else is the reason it failed.

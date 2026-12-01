@@ -48,7 +48,10 @@ export const toolItems: LauncherItem[] = readdirSync(toolsDir, {
   )
   .map(readTool);
 
-export const commandItems: LauncherItem[] = APP_COMMANDS.map((command) => ({
+// As the launcher lists them: not one reached by a key alone.
+export const commandItems: LauncherItem[] = APP_COMMANDS.filter(
+  (command) => !('unlisted' in command),
+).map((command) => ({
   id: command.id,
   source: 'command',
   title: command.title,

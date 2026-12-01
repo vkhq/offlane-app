@@ -55,6 +55,10 @@ export interface LauncherIpcDeps extends ActionDeps {
   paste: () => Promise<PasteAnswer>;
   /** Icons by key, as data URLs; `keys` is untrusted and checked. */
   icons: (keys: unknown) => Promise<Record<string, string>>;
+  /** Something was searched and used; `text` is untrusted. */
+  searched?: (text: unknown) => void;
+  /** What was searched lately, the newest first. */
+  pastSearches?: () => string[];
 }
 
 /**
@@ -253,6 +257,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
       pins: deps.pins?.state() ?? { pinned: [], hidden: [] },
       returnOnFile: deps.store.getSettings().returnOnFile,
       confirmMs: confirmTime(),
+      past: deps.pastSearches?.() ?? [],
     };
   });
   on(LAUNCHER_IPC.recordHotkey, (recording) =>
@@ -261,6 +266,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   on(LAUNCHER_IPC.menuHeight, (height) => deps.panel.sizeMenu(height));
   on(LAUNCHER_IPC.menuReady, () => deps.panel.showMenu());
   on(LAUNCHER_IPC.ready, () => deps.panel.ready());
+  on(LAUNCHER_IPC.searched, (text) => deps.searched?.(text));
   on(LAUNCHER_IPC.painted, () => deps.panel.painted());
 }
 

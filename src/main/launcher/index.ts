@@ -125,6 +125,7 @@ import {
 import { ActionHotkeys } from './actionHotkey';
 import { Pill } from './pill';
 import { pillView } from '../../shared/launcher/pill';
+import { addSearch } from '../../shared/launcher/pastSearches';
 import { ICON_PX, IconCache, makeAppIcon } from './providers/icons';
 import { drawWithScript, SystemIcons } from './providers/systemIcons';
 import { newestFiles, Outputs } from './providers/outputs';
@@ -939,6 +940,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       unsaid = title ?? body;
     });
 
+  /** What was searched lately, the newest first: memory only, and gone
+   *  when the launcher is turned off or reset. */
+  let pastSearches: string[] = [];
+
   /** Items whose hotkey was pressed, and which are still at it. */
   const running = new Set<string>();
   /** An item's hotkey was pressed. What it has to show, if anything, is the
@@ -972,6 +977,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     ...actionDeps,
     launcherOrigin: launcherOrigin(),
     asked: () => holding.retell(),
+    // What was searched lately, for ↑ in the empty field: memory only.
+    searched: (text) => {
+      pastSearches = addSearch(pastSearches, text);
+    },
+    pastSearches: () => [...pastSearches],
     icons: (keys) => icons.get(keys),
     letGo: (last) => {
       if (last) holding.dropLast();
@@ -1203,6 +1213,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     finder.clear();
     intake.stop();
     holding.release();
+    pastSearches = [];
     // What ended lately, and what it made, isn't offered once it is off.
     quickRuns.forget();
     views.clear();
@@ -1445,6 +1456,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     intake.stop();
     holding.release();
     quickRuns.forget();
+    pastSearches = [];
     store.reset();
     setConfirmTime(store.getSettings().confirmSeconds * 1000);
     // The settings are the defaults now, so they are put into effect.
