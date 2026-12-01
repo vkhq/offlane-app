@@ -617,6 +617,13 @@ async function runFinished(
     }
     case 'change-settings':
       return openRunTool(deps.quickRuns.settingsOf(row.id), deps);
+    case 'repeat': {
+      // The files it was run on, held again: what can be done with them is
+      // listed, its own choices among it.
+      const kinds = await lookedKinds(row.paths);
+      deps.held.hold(row.paths, 'search', { kinds });
+      return { kind: 'done', hide: false };
+    }
     case 'undo':
       // The panel stays, so the row can be seen to go.
       return {
@@ -673,7 +680,9 @@ function finishedActions(itemId: string, deps: ActionDeps): ActionDescriptor[] {
               ? '⌘Y'
               : id === 'hold'
                 ? '⇥'
-                : undefined,
+                : id === 'repeat'
+                  ? '⌘R'
+                  : undefined,
     }),
   );
   const files =
@@ -1030,6 +1039,7 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 - **Drop** files or a link on the launcher to see what can be done with them, or **⌘V** them; **⌥** as you drop adds to what is held
 - **⌘O** chooses files, **⌘⇧O** searches for more to add to what is held
 - **⌘⇧L** keeps the launcher open
+- **⌘R** with files held does again what was done last to files of their kind; on a run that just finished it holds its files again, to choose what else to do with them
 - **⌘Z** with nothing typed, within ten seconds of a run ending, moves what it made to the Trash; later, Undo is in its row's **⌘K**. Only files the run made and that haven't changed since go
 - **⌘.** cancels the run whose card is selected, or the newest under way; one that has run over a minute asks again first. **↵** on a run's name opens it in History
 - **Esc** goes back, clears what was typed, lets go of what is held, then closes the launcher

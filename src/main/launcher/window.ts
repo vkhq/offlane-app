@@ -261,6 +261,15 @@ export function createPanel(
     window.closeFilePreview();
   };
 
+  // ⌘R is the panel's own (Repeat): the View menu's Reload, which a
+  // development build has, never takes it, nor ⌘⇧R.
+  window.webContents.on('before-input-event', (_event, input) => {
+    if (input.type !== 'keyDown') return;
+    window.webContents.setIgnoreMenuShortcuts(
+      input.meta && input.key.toLowerCase() === 'r',
+    );
+  });
+
   // While a preview is up, keys still come to the panel's page. Those that
   // close a preview anywhere else close this one, and don't reach the page.
   window.webContents.on('before-input-event', (event, input) => {

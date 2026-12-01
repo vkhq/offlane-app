@@ -31,7 +31,8 @@ import type { Held } from './held';
 
 export interface HeldRunDeps {
   held: Held;
-  quickRuns: Pick<QuickRuns, 'start' | 'can' | 'valuesFor'>;
+  quickRuns: Pick<QuickRuns, 'start' | 'can' | 'valuesFor'> &
+    Partial<Pick<QuickRuns, 'startAgain'>>;
   /** Finder's selection: once what is held is let go, a late answer isn't
    *  held in its place. */
   finder: { drop(): void };
@@ -128,6 +129,8 @@ async function doHeld(
     if (row.file !== 'quick-look') deps.held.used();
     return result;
   }
+  // Two runs done before, done again: the second on what the first makes.
+  if (row.again) return doAgain(row, paths, kinds, facts, deps);
   const tool = deps.toolsFor(kinds).find(({ id }) => id === row.toolId);
   if (!tool) throw new Error('That tool doesn’t take these files');
   if (step.step === 'run') {
@@ -184,6 +187,44 @@ async function doHeld(
   });
   deps.held.used();
   return result;
+}
+
+/** Starts again two runs done one after the other, on these files; heavy,
+ *  it asks first, as any run does. */
+async function doAgain(
+  row: HeldRow,
+  paths: string[],
+  kinds: FileKind[],
+  facts: HeldFacts | undefined,
+  deps: HeldRunDeps,
+): Promise<RunResult> {
+  const bytes = await deps.sizeOf(paths);
+  if (isHeavy(paths.length, bytes) && !deps.confirm.ask(row.id)) {
+    return {
+      kind: 'done',
+      hide: false,
+      confirm: true,
+      toast: heavyQuestion(row.title, bytes),
+    };
+  }
+  if (!deps.quickRuns.startAgain) throw new Error('That can’t be done now');
+  const job = deps.quickRuns.startAgain(
+    {
+      paths,
+      facts,
+      label: displayName(
+        selectionLabel(
+          paths.map((file) => path.basename(file)),
+          kinds,
+        ),
+      ),
+    },
+    commonOf(kinds),
+  );
+  deps.held.used();
+  deps.held.release();
+  deps.finder.drop();
+  return { kind: 'done', hide: false, job };
 }
 
 /** Holds the files inside the folder held, as its row says: those main

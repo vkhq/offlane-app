@@ -83,6 +83,7 @@ const actionIcons: Record<ActionId, AppIcon> = {
   'try-again': RefreshCw,
   'change-settings': PenLine,
   undo: Trash,
+  repeat: RefreshCw,
 };
 
 /** An action's id in the list, for the field's aria-activedescendant. */

@@ -27,6 +27,8 @@ type FooterProps = {
   details?: string;
   /** For a tool picked first: what ↵ does with a file ("Compress"). */
   forTool?: string;
+  /** What ⌘R does with what is held: "Repeat: Compress Video". */
+  repeat?: string;
 };
 
 /** The bar over the end of a list: a note of what an action did, at the
@@ -39,11 +41,17 @@ export function Footer({
   ticked = 0,
   details,
   forTool,
+  repeat,
 }: FooterProps) {
+  // Said at the left, after what is known of what is held.
+  const said =
+    toast ??
+    ([details, repeat && `${repeat} ⌘R`].filter(Boolean).join(' · ') ||
+      undefined);
   const action = item?.actions[0];
   // What ⌘↵ does, when the row has it.
   const second = item ? secondaryOf(item) : null;
-  if (!action && !toast && !details) return null;
+  if (!action && !said) return null;
   if (ticked > 1) {
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
     return (
@@ -52,7 +60,7 @@ export function Footer({
           role="status"
           className="truncate pl-2.5 text-[12px] text-launcher-soft"
         >
-          {toast ?? details}
+          {said}
         </span>
         <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">
           <span className="mr-1">{ticked} files</span>
@@ -77,7 +85,7 @@ export function Footer({
         role="status"
         className="truncate pl-2.5 text-[12px] text-launcher-soft"
       >
-        {toast ?? details}
+        {said}
       </span>
       {item && action && forTool && holdsFile(item) ? (
         // A file for a tool picked first: ↵ does the tool, ⌘↵ adjusts.

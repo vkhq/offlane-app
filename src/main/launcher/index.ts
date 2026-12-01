@@ -297,6 +297,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         ms: FOLDER_MS,
         signal,
       }),
+    againFor: (kind, paths) => quickRuns.againFor(kind, paths),
     linkTool: () =>
       enabledExternal(deps.externalTools).includes('ytdlp')
         ? { id: 'download-video', name: 'Download Video' }

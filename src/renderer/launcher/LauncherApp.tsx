@@ -28,6 +28,8 @@ import {
   heldAnnouncement,
   heldInsideOf,
   heldItem,
+  repeatHint,
+  repeatRow,
   heldSections,
   type HeldState,
   nothingMatches,
@@ -545,11 +547,13 @@ export function LauncherApp() {
       .then((result) => {
         // A run of what was held has let it go: what was typed to find the
         // row is done with too, and the run's card takes the keys. So with
-        // a folder's row, which holds what is inside it instead.
+        // a folder's row, which holds what is inside it instead, and a
+        // run's files held again to choose from.
         if (
           result.kind === 'done' &&
-          item.source === 'held' &&
-          (result.job || (heldInsideOf(item.id) && !result.toast))
+          ((item.source === 'held' &&
+            (result.job || (heldInsideOf(item.id) && !result.toast))) ||
+            (item.source === 'run' && chosen === 'repeat' && !result.toast))
         ) {
           setQuery('');
           setSelectedId(null);
@@ -1320,6 +1324,20 @@ export function LauncherApp() {
                   // ⌘.: cancels a run under way.
                   event.preventDefault();
                   if (!event.repeat) cancelRun();
+                } else if (commandOnly && event.key.toLowerCase() === 'r') {
+                  // ⌘R: with files held, what was done last to files of
+                  // their kind; on a run that ended, its files held again
+                  // to choose from. Never a reload of the page.
+                  event.preventDefault();
+                  if (event.repeat || event.shiftKey) return;
+                  if (attached && !adding) {
+                    const again = repeatRow(attached);
+                    if (again) run(heldItem(again), 'do');
+                    else
+                      setToast('Nothing has been done to files like these yet');
+                  } else if (item?.actions.includes('repeat')) {
+                    run(item, 'repeat');
+                  }
                 } else if (commandOnly && event.key === 'k') {
                   event.preventDefault();
                   toggleActionPanel();
@@ -1501,6 +1519,11 @@ export function LauncherApp() {
               frontApp={frontApp}
               ticked={tickedInOrder(ticks, rows).length}
               details={attached?.details ?? runningSummary(jobs) ?? undefined}
+              repeat={
+                attached && !adding && repeatRow(attached)
+                  ? repeatHint(repeatRow(attached)!)
+                  : undefined
+              }
               forTool={
                 toolFirst && !attached
                   ? toolFirstVerb(

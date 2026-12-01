@@ -214,7 +214,15 @@ describe('just finished', () => {
         'run',
         'Muted a.mov',
         true,
-        ['open', 'reveal', 'quick-look', 'hold', 'dismiss'],
+        [
+          'open',
+          'reveal',
+          'quick-look',
+          'hold',
+          'repeat',
+          'change-settings',
+          'dismiss',
+        ],
       ],
     );
     assert.deepEqual(quick.rowOf(row.id)?.outputs, ['/out/a-muted.mov']);
@@ -255,7 +263,14 @@ describe('just finished', () => {
     quick.closed();
     const [row] = quick.finished();
     assert.equal(row.title, 'Muted 2 files');
-    assert.deepEqual(row.actions, ['reveal', 'quick-look', 'hold', 'dismiss']);
+    assert.deepEqual(row.actions, [
+      'reveal',
+      'quick-look',
+      'hold',
+      'repeat',
+      'change-settings',
+      'dismiss',
+    ]);
     assert.deepEqual(quick.rowOf(row.id)?.outputs, [
       '/out/a-muted.mov',
       '/out/b-muted.mov',

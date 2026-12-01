@@ -9,6 +9,7 @@ import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
 import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
 import {
   type HeldFileAction,
+  heldAgainOf,
   heldFileOf,
   heldInsideOf,
   heldToolOf,
@@ -42,6 +43,7 @@ import {
   Link2,
   Maximize2,
   Music,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   SquareTerminal,
@@ -162,6 +164,10 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
   }
   const file = item.source === 'held' ? heldFileOf(item.id) : null;
   if (file) return { Icon: heldFileIcons[file], tile: 'bg-neutral-500' };
+  // Two runs done again, one after the other.
+  if (item.source === 'held' && heldAgainOf(item.id)) {
+    return { Icon: RefreshCw, tile: 'bg-neutral-500' };
+  }
   // What is inside a folder held: as a file of that kind, or a folder.
   const inside = item.source === 'held' ? heldInsideOf(item.id) : null;
   if (inside) {
@@ -270,6 +276,7 @@ function labelOf(item: LauncherItem): string {
     const file = heldFileOf(item.id);
     if (file) return file.endsWith('-link') ? 'Link' : 'File';
     if (heldInsideOf(item.id)) return 'Folder';
+    if (heldAgainOf(item.id)) return 'Run';
     // In words, not colour alone: what ↵ does with it.
     if (item.does) return item.does === 'run' ? 'Run' : 'Opens';
   }

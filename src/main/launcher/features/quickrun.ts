@@ -7,7 +7,12 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
-import { displayName, type HeldFacts } from '../../../shared/launcher/held';
+import type { FileKind } from '../../../shared/fileKinds';
+import {
+  displayName,
+  type HeldFacts,
+  kindOf,
+} from '../../../shared/launcher/held';
 import {
   type Launch,
   launchValues,
@@ -143,9 +148,25 @@ interface Batch {
   looking: Promise<void>[];
   /** It was undone, or is being: never twice. */
   undone: boolean;
+  /** A second step, started on what it made once it ends, if it made
+   *  anything. */
+  next?: Step;
   startedAt: number;
   /** Its session in History, if it is recorded there. */
   session?: string;
+}
+
+/** One step of what was done: a tool, and how it was started. */
+export type Step = Omit<QuickStart, 'paths' | 'label' | 'facts'>;
+
+/** Two runs in a row, the second on what the first made: offered once on
+ *  the next files of the same kind. */
+interface Offer {
+  kind: FileKind;
+  first: Step;
+  second: Step;
+  /** The files the two were run on and made: not offered for those. */
+  files: Set<string>;
 }
 
 /** What came of something asked of a run from the page. */
@@ -175,6 +196,8 @@ export class QuickRuns {
   private readonly confirm: Confirm;
   /** The rows of ended runs handed to the page this show, by item id. */
   private handed = new Set<string>();
+  /** Two runs done one after the other, to do again: one, in memory. */
+  private offer: Offer | null = null;
 
   constructor(private readonly deps: QuickDeps) {
     this.confirm = new Confirm(deps.now ?? Date.now);
@@ -235,6 +258,8 @@ export class QuickRuns {
     }
     const values = this.valuesFor(start);
     if (!values) throw needsPage();
+    // Run on what the run before made: the two may be done again.
+    const before = this.batches[0];
     const begun = new Map<string, ToolJob>();
     this.starting = begun;
     let jobs: ToolJob[];
@@ -284,6 +309,19 @@ export class QuickRuns {
     };
     this.batches = [batch, ...this.batches];
     this.keepFew();
+    if (
+      before &&
+      before.outputs.length > 0 &&
+      paths.length > 0 &&
+      paths.every((file) => before.outputs.includes(file))
+    ) {
+      this.offer = {
+        kind: kindsOfFiles(before.paths),
+        first: stepOf(before.start),
+        second: stepOf(start),
+        files: new Set([...before.paths, ...paths]),
+      };
+    }
     record?.({
       toolId,
       files: paths,
@@ -451,6 +489,44 @@ export class QuickRuns {
   forget(): void {
     this.handed.clear();
     this.batches = [];
+    this.offer = null;
+  }
+
+  /**
+   * What two runs done one after the other, the second on what the first
+   * made, are offered as for these files: "Do the same again: Mute Video,
+   * then Compress". Only for files of the same kind that weren't among
+   * those two runs', and only while both tools still run as they did.
+   */
+  againFor(kind: FileKind, paths: readonly string[]): string | null {
+    const offer = this.offer;
+    if (!offer || offer.kind !== kind || paths.length === 0) return null;
+    if (paths.some((file) => offer.files.has(file))) return null;
+    const first = this.stepTitle(offer.first);
+    const second = this.stepTitle(offer.second);
+    if (!first || !second) return null;
+    return `Do the same again: ${first}, then ${second}`;
+  }
+
+  /** Starts the first of the two runs offered again on these files; the
+   *  second starts on what it made, if it made anything. */
+  startAgain(start: Omit<QuickStart, 'toolId'>, kind: FileKind): string {
+    const offer = this.offer;
+    if (!offer || this.againFor(kind, start.paths) === null) {
+      throw new Error('That isn’t offered any more');
+    }
+    const id = this.start({ ...offer.first, ...start });
+    const batch = this.batches.find((one) => one.id === id);
+    if (batch) batch.next = { ...offer.second };
+    return id;
+  }
+
+  /** A step's name: its choice's title, or its tool's action. */
+  private stepTitle({ toolId, choice }: Step): string | null {
+    const launch = this.deps.launchOf(toolId);
+    if (!launch || !this.can(toolId)) return null;
+    if (choice === undefined) return launch.action;
+    return launch.choices?.find(({ id }) => id === choice)?.title ?? null;
   }
 
   /** Does what was asked to one, by names from the page, which is untrusted.
@@ -613,6 +689,17 @@ export class QuickRuns {
     if (endedOf(batch).length === 0) return this.drop(batch);
     batch.ended = true;
     batch.endedAt = (this.deps.now ?? Date.now)();
+    // The second of two steps, on what the first made: only if it made
+    // something.
+    if (batch.next && batch.outputs.length > 0) {
+      const next = batch.next;
+      batch.next = undefined;
+      try {
+        this.start({ ...next, paths: [...batch.outputs] });
+      } catch (error) {
+        console.warn('[launcher] The second step couldn’t start:', error);
+      }
+    }
     if (!this.deps.visible()) {
       const { title, detail, made } = show(batch);
       this.deps.notify({
@@ -629,6 +716,21 @@ export class QuickRuns {
     }
     this.deps.changed();
   }
+}
+
+/** A step as it was started, without its files. */
+const stepOf = ({ toolId, choice, typed }: QuickStart): Step => ({
+  toolId,
+  ...(choice !== undefined && { choice }),
+  ...(typed && { typed }),
+});
+
+/** The kind they all are, by their names, or "file". */
+function kindsOfFiles(paths: readonly string[]): FileKind {
+  const kinds = paths.map((file) => kindOf(path.basename(file)));
+  return kinds.every((kind) => kind === kinds[0])
+    ? (kinds[0] ?? 'file')
+    : 'file';
 }
 
 /** A run as its row needs it; what it made can be undone if `undoable`. */
