@@ -33,6 +33,7 @@ import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
 import {
   checkHoldItems,
   commonKind,
+  heldFilesOf,
   type HeldFileAction,
   type HeldRow,
   kindOf,
@@ -696,8 +697,10 @@ async function runHeld(
       throw new Error('That isn’t offered any more');
     }
   }
-  const paths = [...deps.held.paths()];
-  const kinds = deps.held.kinds();
+  // A row for the files of one kind, of several, is for those alone.
+  const mine = heldFilesOf(row.id, deps.held.kinds());
+  const paths = mine.map((at) => deps.held.paths()[at]);
+  const kinds = mine.map((at) => deps.held.kinds()[at]);
   const step = heldStep(
     row,
     run.action === 'adjust' || run.action === 'quick-run' ? run.action : 'do',

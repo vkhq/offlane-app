@@ -24,6 +24,7 @@ import {
   heldRowId,
   type HeldState,
   isPackage,
+  kindCounts,
   MAX_HELD,
   PERMISSION_NOTE,
   selectionLabel,
@@ -427,8 +428,20 @@ export class Held {
     // A package (an app, a photo library) is one file no tool takes.
     const folder = this.files.some((file) => file.folder);
     const packaged = this.files.some((file) => isPackage(file.path));
-    const tools = packaged || folder ? [] : this.deps.toolsFor(kinds);
+    const usable = !packaged && !folder;
+    const tools = usable ? this.deps.toolsFor(kinds) : [];
     const kind = commonKind(kinds);
+    // Of several kinds, what can be done to those of each kind alone.
+    const byKind =
+      usable && kind === 'file'
+        ? kindCounts(kinds)
+            .filter(([one]) => one !== 'file')
+            .map(([one, many]) => ({
+              kind: one,
+              count: many,
+              tools: this.deps.toolsFor(Array<FileKind>(many).fill(one)),
+            }))
+        : [];
     const rows: HeldRow[] = heldRows({
       holdId: id,
       kind,
@@ -440,7 +453,9 @@ export class Held {
       detailOf: (toolId) => this.deps.detailOf?.(toolId),
       missingToolkit: (toolId) => this.deps.missingToolkit?.(toolId) ?? null,
       facts: this.factsKnown(),
+      byKind,
     });
+    const offered = rows.length > 0;
     const fileActions: HeldFileAction[] = [
       // Where macOS's permission can be given, first.
       ...(this.refused ? (['privacy'] as const) : []),
@@ -473,7 +488,7 @@ export class Held {
       rows,
       ...(this.refused
         ? { note: PERMISSION_NOTE }
-        : tools.length === 0 && {
+        : !offered && {
             note: folder && !packaged ? FOLDER_NOTE : heldNote(kinds),
           }),
     };
