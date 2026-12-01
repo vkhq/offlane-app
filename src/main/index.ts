@@ -36,9 +36,11 @@ import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
 import { registerToolSettingsIpc } from './toolSettingsIpc';
 import { fromOrigin } from './launcher/ipc';
+import { secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
 import { registerPdfIpc } from './pdf/ipc';
 import { pdfReader } from './pdf/reader';
+import { pdfSecrets } from './pdf/secrets';
 import { reencodePng, SignatureStore } from './pdf/signatures';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
 import { isInside } from './tools/outputFolder';
@@ -207,7 +209,10 @@ const toolSettings = new ToolSettings(
 );
 
 // Tool sessions, listed in History and opened again from there.
-const sessions = new SessionStore(path.join(userData, 'sessions.db'));
+// A password typed in a tool is never saved with one.
+const sessions = new SessionStore(path.join(userData, 'sessions.db'), {
+  secretKeys: (toolId) => secretKeys(tools.optionsOf(toolId) ?? {}),
+});
 
 // Saved signatures, sealed with a key the Keychain wraps.
 const signatures = new SignatureStore({
@@ -664,6 +669,7 @@ registerIpc({
   externalTools,
   storage: inventory,
   toolSettings,
+  secrets: pdfSecrets(),
   previewDir,
   appOrigin: pageOrigin,
   getMainWindow: () => mainWindow,
@@ -683,7 +689,9 @@ registerPdfIpc({
   docs: new PdfDocs({
     reader: pdfReader,
     resolve: (token) => sessions.filePath(token),
+    secrets: pdfSecrets(),
   }),
+  secrets: pdfSecrets(),
 });
 
 // Started again: its window comes forward, or opens, if only the launcher

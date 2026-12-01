@@ -236,6 +236,8 @@ const pdf: PdfApi = {
     // page goes.
     call(PDF_IPC.close, id).catch(() => {});
   },
+  unlock: (id, password) => call(PDF_IPC.unlock, id, password),
+  setSecret: (id, password) => call(PDF_IPC.setSecret, id, password),
 };
 
 const results: ResultsApi = {

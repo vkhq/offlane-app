@@ -204,6 +204,20 @@ export function forget(doc: PdfId) {
   entry.password = null;
 }
 
+/** What the reader was told of the document `doc`, or null if it isn't
+ *  known: where its file is, how big, and whether it needed a password. */
+export function heldFacts(
+  doc: PdfId,
+): { path: string; bytes: number; neededPassword: boolean } | null {
+  const entry = held.get(doc);
+  if (!entry) return null;
+  return {
+    path: entry.path,
+    bytes: entry.identity.size,
+    neededPassword: entry.locked || entry.password !== null,
+  };
+}
+
 /** How many documents are open in the engine, and how many are known. */
 export function heldCounts(): { open: number; known: number } {
   let open = 0;
@@ -324,7 +338,7 @@ function formFacts(fields: PdfObject): { count: number; signed: boolean } {
 /**
  * What a page is told about the open document `document`: locked if it
  * still needs a password, else every page as it is seen and the facts in
- * `PdfInfo`. `encrypted` says whether a password was needed to open it.
+ * `PdfInfo`. `neededPassword` says a password was needed, and has opened it.
  */
 export async function describe(
   document: EngineDocument,
@@ -338,7 +352,11 @@ export async function describe(
     maxPages?: number;
   } = {},
 ): Promise<PdfOpened> {
-  if (document.needsPassword()) return { state: 'locked', id: doc, name };
+  // The engine still says a password is needed once one has opened it, so
+  // a document a password opened is taken as it is.
+  if (!options.neededPassword && document.needsPassword()) {
+    return { state: 'locked', id: doc, name };
+  }
   const count = fact(() => document.countPages(), 0);
   if (count < 1) return { state: 'failed', name, reason: 'damaged' };
   if (count > (options.maxPages ?? MAX_PDF_PAGES))

@@ -20,6 +20,7 @@ import { type PdfPage, registerPdfIpc } from '../../../main/pdf/ipc';
 import { PdfError } from '../../../main/pdf/messages';
 import type { WorkerHandle } from '../../../main/pdf/pool';
 import { PdfReader } from '../../../main/pdf/reader';
+import { PdfSecrets } from '../../../main/pdf/secrets';
 import { heldCounts } from '../../../main/pdf/worker/open';
 import { serveReader } from '../../../main/pdf/worker/serve';
 import { PDF_IPC, type PdfOpened } from '../../../shared/pdf/types';
@@ -291,6 +292,7 @@ describe('the calls a page makes', () => {
         handlers.set(channel, fn as never);
       },
       docs: setup.docs,
+      secrets: new PdfSecrets(),
     });
     const call = (channel: string, page: PdfPage, ...args: unknown[]) =>
       handlers.get(channel)!(page, ...args);

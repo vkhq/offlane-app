@@ -38,8 +38,13 @@ export function onTabStateChange(listener: Listener) {
 }
 
 /** Keys a snapshot leaves out: where the page was scrolled or panned to
- *  (and every `view:` key, see useTabView). */
+ *  (and every `view:` key, see useTabView, and every `secret:` key, which
+ *  holds what is typed in a password field and is never written down). */
 const unsaved = new Set(['scroll', 'camera']);
+
+/** The start of a key whose value is kept with its tab, in memory, and
+ *  never saved with a session: a password. */
+export const SECRET_KEY = 'secret:';
 
 /**
  * What the tab's page at `pathname` holds, by key: everything it keeps with
@@ -53,7 +58,8 @@ export function snapshotTab(tabId: string, pathname: string) {
     if (
       slot.startsWith(prefix) &&
       !unsaved.has(key) &&
-      !key.startsWith('view:')
+      !key.startsWith('view:') &&
+      !key.startsWith(SECRET_KEY)
     ) {
       values[key] = value;
     }

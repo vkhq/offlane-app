@@ -1,7 +1,11 @@
+import { useEffect } from 'react';
+
 import {
   type OptionValues,
   type Options,
   type SettingValue,
+  secretKeys,
+  withoutSecrets,
 } from '../../shared/tools';
 import {
   differsFromDefaults,
@@ -9,7 +13,7 @@ import {
   startingValues,
 } from '../../shared/toolSettings';
 import { rememberedFor } from '../rememberedSettings';
-import { useTabState } from '../tabState';
+import { SECRET_KEY, useTabState } from '../tabState';
 
 /**
  * A tool's option values, by key, kept with the tab like `useTabState`. A
@@ -17,25 +21,50 @@ import { useTabState } from '../tabState';
  * option starts at its default, so options can be added, removed, renamed or
  * reordered freely. A new page starts from what the tool was last run with
  * (`toolId`), of what it keeps; what its tab holds wins over that.
+ *
+ * What is typed in a password option is kept apart, with the tab but never
+ * in its saved session, so History never holds a password.
  */
 export function useToolForm<O extends Options>(options: O, toolId?: string) {
   // Set as the page first shows, so the record of what it ran with never
   // changes after, whatever is run elsewhere meanwhile.
   const [saved, setSaved] = useTabState<Record<string, SettingValue>>(
     'values',
-    () =>
-      startingValues(
+    () => ({
+      ...withoutSecrets(
         options,
-        undefined,
-        toolId === undefined ? undefined : rememberedFor(toolId),
+        startingValues(
+          options,
+          undefined,
+          toolId === undefined ? undefined : rememberedFor(toolId),
+        ),
       ),
+    }),
   );
-  const values = startingValues(options, saved, undefined);
+  const [secrets, setSecrets] = useTabState<Record<string, SettingValue>>(
+    `${SECRET_KEY}values`,
+    {},
+  );
+  // A session saved before passwords were kept apart may still hold one:
+  // it is let go of, so the session is saved again without it.
+  const clean = withoutSecrets(options, saved);
+  useEffect(() => {
+    if (clean !== saved) setSaved(clean);
+  }, [clean, saved, setSaved]);
+  const values = startingValues(
+    options,
+    { ...clean, ...withoutStale(secrets, secretKeys(options)) },
+    undefined,
+  );
   // Whether any option was changed by hand: a tab with one isn't empty, so
   // opening the tool again doesn't reuse it (see tabWork.ts).
   const [edited, setEdited] = useTabState('edited', false);
   const setValue = (key: keyof O & string, value: SettingValue) => {
-    setSaved((current) => ({ ...current, [key]: value }));
+    if (options[key]?.kind === 'password') {
+      setSecrets((current) => ({ ...current, [key]: value }));
+    } else {
+      setSaved((current) => ({ ...current, [key]: value }));
+    }
     if (!edited) setEdited(true);
   };
   /** Puts back the defaults of what may be remembered (Reset to Defaults);
@@ -49,4 +78,36 @@ export function useToolForm<O extends Options>(options: O, toolId?: string) {
       }
     : undefined;
   return [values as OptionValues<O>, setValue, reset] as const;
+}
+
+/** Of `secrets`, only those under keys that still hold a password. */
+function withoutStale(
+  secrets: Readonly<Record<string, SettingValue>>,
+  keys: readonly string[],
+): Record<string, SettingValue> {
+  return Object.fromEntries(
+    keys
+      .filter((key) => Object.hasOwn(secrets, key))
+      .map((key) => [key, secrets[key]]),
+  );
+}
+
+/**
+ * `values` as a run sends them: each typed password swapped for a ticket
+ * main gives for it, good for this one run in this window, so the password
+ * itself never travels with the run or its record.
+ */
+export async function withTickets<V extends Record<string, SettingValue>>(
+  options: Options,
+  values: V,
+): Promise<V> {
+  const keys = secretKeys(options).filter(
+    (key) => typeof values[key] === 'string' && values[key] !== '',
+  );
+  if (keys.length === 0) return values;
+  const swapped: Record<string, SettingValue> = { ...values };
+  for (const key of keys) {
+    swapped[key] = await window.pdf.setSecret(null, String(values[key]));
+  }
+  return swapped as V;
 }

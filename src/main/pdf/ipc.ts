@@ -2,12 +2,29 @@
 // for the app's own page, with the IpcResult envelope (the handler comes
 // from `fromOrigin`), and everything the page sends is checked in docs.ts.
 // A PDF belongs to the page that opened it: when that page goes, by its
-// window closing, a reload or its process ending, all it held is let go of.
+// window closing, a reload or its process ending, all it held is let go of,
+// passwords too.
+//
+// A password comes from the page only to unlock a PDF or to get a ticket
+// for a run (see secrets.ts); it is never said back, in an answer or an
+// error.
 //
 // No Electron value is imported: the way a handler is registered is passed
 // in, so unit tests call the handlers directly.
+import { isPassword } from '../../shared/pdf/jobs';
 import { PDF_IPC, type PdfOpened } from '../../shared/pdf/types';
 import type { PdfDocs } from './docs';
+import { PdfError, isPdfId } from './messages';
+import type { PdfSecrets } from './secrets';
+
+/** Said of a password that can't be one: too long, or not text. */
+export const NOT_A_PASSWORD =
+  'That password is too long. Passwords can be up to 127 bytes.';
+/** Said when a ticket is asked for with nothing to stand for. */
+export const NO_PASSWORD = 'Type a password first.';
+/** Said when a PDF named for its password isn't open, or has none. */
+export const NO_KEPT_PASSWORD =
+  'This PDF wasn’t opened with a password. Open it again.';
 
 /** The part of a page's WebContents used here. */
 export interface PdfPage {
@@ -29,8 +46,9 @@ export type HandleFrom = <A extends unknown[], R>(
 export function registerPdfIpc(deps: {
   handleFrom: HandleFrom;
   docs: PdfDocs;
+  secrets: Pick<PdfSecrets, 'ticket' | 'forDoc' | 'pace' | 'dropWindow'>;
 }): void {
-  const { handleFrom, docs } = deps;
+  const { handleFrom, docs, secrets } = deps;
   const watched = new WeakSet<PdfPage>();
 
   /** Lets go of a page's PDFs once it goes; watched once per page. */
@@ -38,7 +56,10 @@ export function registerPdfIpc(deps: {
     if (watched.has(page)) return;
     watched.add(page);
     const { id } = page;
-    const letGo = () => docs.closeAll(id);
+    const letGo = () => {
+      docs.closeAll(id);
+      secrets.dropWindow(id);
+    };
     page.once('destroyed', letGo);
     // A new page in the same window starts with nothing open.
     page.on('did-navigate', letGo);
@@ -53,4 +74,34 @@ export function registerPdfIpc(deps: {
     docs.close(page.id, id);
     return null;
   });
+  handleFrom(
+    PDF_IPC.unlock,
+    async (page, id: unknown, password: unknown): Promise<PdfOpened> => {
+      if (!isPassword(password)) throw new PdfError(NOT_A_PASSWORD);
+      if (!isPdfId(id)) throw new PdfError('That PDF isn’t open any more.');
+      // One try at a time, and not too often: guessing stays slow. Whether
+      // the id is this page's is checked after waiting, so even a wrong id
+      // can't be tried quickly.
+      await secrets.pace(page.id);
+      return docs.unlock(page.id, id, password);
+    },
+  );
+  handleFrom(
+    PDF_IPC.setSecret,
+    (page, id: unknown, password: unknown): string => {
+      watch(page);
+      if (!isPassword(password)) throw new PdfError(NOT_A_PASSWORD);
+      if (id === null) {
+        if (password === '') throw new PdfError(NO_PASSWORD);
+        return secrets.ticket(page.id, password);
+      }
+      if (!isPdfId(id) || !docs.find(page.id, id)) {
+        throw new PdfError('That PDF isn’t open any more.');
+      }
+      if (password !== '') return secrets.ticket(page.id, password);
+      const kept = secrets.forDoc(page.id, id);
+      if (kept === null) throw new PdfError(NO_KEPT_PASSWORD);
+      return secrets.ticket(page.id, kept);
+    },
+  );
 }

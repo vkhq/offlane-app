@@ -33,6 +33,7 @@ import {
 import { readClipboardPng } from './clipboardPng';
 import { isStorageItemId, type StorageItemId } from '../shared/storage';
 import { isToolkitId, type ToolkitId } from '../shared/toolkits';
+import { isSecretTicket, secretKeys } from '../shared/tools';
 import type {
   FilePreview,
   SessionMeta,
@@ -50,6 +51,7 @@ import { installedBrowsers } from './engine/browsers';
 import { ProbeError } from './engine/probe';
 import { fetchThumbnail } from './engine/thumbnail';
 import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
+import { TICKET_GONE } from './pdf/secrets';
 import { resolveOutputs } from './tools/outputs';
 import type { SettingsStore } from './storage/settings';
 import type { ToolQueue } from './tools/queue';
@@ -82,6 +84,9 @@ export type IpcDeps = {
   storage: StorageInventory;
   /** The settings each tool was last run with, noted as a page runs it. */
   toolSettings?: Pick<ToolSettings, 'note'>;
+  /** Tickets for passwords, which a run names in place of a password
+   *  (see pdf/secrets.ts). None: a run can't name one. */
+  secrets?: { claim: (owner: number, ticket: unknown) => boolean };
   /** Where tools' previews are written, each deleted once it is read. */
   previewDir: string;
   /** URL prefix our page is loaded from. */
@@ -116,10 +121,11 @@ const outputIndex = (value: unknown) =>
 export function registerIpc(deps: IpcDeps): void {
   const { manager, settings } = deps;
 
-  /** Registers a handler behind the sender check and the envelope. */
-  function handle<A extends unknown[], R>(
+  /** Registers a handler behind the sender check and the envelope, told
+   *  which page asked. */
+  function handleFrom<A extends unknown[], R>(
     channel: string,
-    fn: (...args: A) => R | Promise<R>,
+    fn: (sender: { id: number }, ...args: A) => R | Promise<R>,
   ) {
     ipcMain.handle(
       channel,
@@ -131,7 +137,10 @@ export function registerIpc(deps: IpcDeps): void {
           return { ok: false, error: { message: 'Forbidden' } };
         }
         try {
-          return { ok: true, value: await fn(...(args as A)) };
+          return {
+            ok: true,
+            value: await fn(event.sender, ...(args as A)),
+          };
         } catch (error) {
           if (error instanceof ProbeError) {
             const { message, category, action, toolkit } = error.jobError;
@@ -157,6 +166,14 @@ export function registerIpc(deps: IpcDeps): void {
         }
       },
     );
+  }
+
+  /** Registers a handler behind the sender check and the envelope. */
+  function handle<A extends unknown[], R>(
+    channel: string,
+    fn: (...args: A) => R | Promise<R>,
+  ) {
+    handleFrom(channel, (_sender, ...args: A) => fn(...args));
   }
 
   handle(IPC.probe, (url: unknown) => {
@@ -317,7 +334,7 @@ export function registerIpc(deps: IpcDeps): void {
     value.every((item) => isString(item));
 
   handle(IPC.toolsConnected, () => deps.tools.connected());
-  handle(IPC.toolsRun, (toolId: unknown, request: unknown) => {
+  handleFrom(IPC.toolsRun, (page, toolId: unknown, request: unknown) => {
     const {
       files: given,
       links,
@@ -360,6 +377,14 @@ export function registerIpc(deps: IpcDeps): void {
       toolOutputs: (id) => deps.tools.outputsOf(id),
       download: (id) => manager.get(id),
     });
+    // A password is named by a ticket this page was given, good for this
+    // one run; any other value there is let go of in the queue.
+    for (const key of secretKeys(deps.tools.optionsOf(toolId) ?? {})) {
+      const ticket = (values as Record<string, unknown> | null)?.[key];
+      if (isSecretTicket(ticket) && !deps.secrets?.claim(page.id, ticket)) {
+        throw new Error(TICKET_GONE);
+      }
+    }
     // The queue checks each file exists and each link is http(s), and
     // checks the values against the tool's own options.
     const jobs = deps.tools.run(toolId, {

@@ -125,6 +125,7 @@ describe('the worker’s handlers', () => {
     // Those built answer with values of their own.
     const built: Partial<Record<ReaderAsk['do'], unknown>> = {
       open: { state: 'failed', name: 'a.pdf', reason: 'gone' },
+      unlock: { state: 'failed', name: 'a.pdf', reason: 'gone' },
       close: null,
     };
     assert.deepEqual(

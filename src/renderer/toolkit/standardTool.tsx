@@ -43,7 +43,7 @@ import { StartAnew } from './StartAnew';
 import { ToolLayout } from './ToolLayout';
 import { usePageInput } from './usePageInput';
 import type { ToolPage } from './types';
-import { useToolForm } from './useToolForm';
+import { useToolForm, withTickets } from './useToolForm';
 import { refreshRememberedSettings } from '../rememberedSettings';
 
 /** A standard tool's page, carrying the config it was made from. */
@@ -349,7 +349,7 @@ export function standardTool<O extends Options>(
                 : []
               : items.filter((item) => typeof item !== 'string'),
           links: links as string[],
-          values,
+          values: await withTickets(options, values),
           attachments,
         });
         noteToolJobs(jobs);

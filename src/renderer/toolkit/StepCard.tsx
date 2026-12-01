@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { type Options, parseValues } from '../../shared/tools';
+import {
+  type Options,
+  type SettingValue,
+  parseValues,
+  withoutSecrets,
+} from '../../shared/tools';
 import type { FilePreview } from '../../shared/types';
 import { X } from '../components/icons';
 import { useDownloads } from '../downloads';
@@ -17,6 +22,8 @@ import { RunSection, runsLock } from './RunSection';
 import type { OptionHints, StandardTool } from './standardTool';
 import { StageContext, type Step, type StepInput, useSteps } from './steps';
 import { iconButton } from './styles';
+import { SECRET_KEY, useTabState } from '../tabState';
+import { withTickets } from './useToolForm';
 
 /** The gap between branches side by side, and half of it, in px. */
 const branchGap = 'gap-16';
@@ -93,6 +100,12 @@ function StepCard({ step }: { step: Step }) {
   const [hints, setHints] = useState<OptionHints>({});
   const card = useRef<HTMLElement>(null);
   const canvas = useCanvas();
+  // What is typed in its password options, kept with the tab but never
+  // saved with the step, so History never holds a password.
+  const [secrets, setSecrets] = useTabState<Record<string, SettingValue>>(
+    `${SECRET_KEY}step:${step.id}`,
+    {},
+  );
 
   useEffect(() => {
     if (!tool) return;
@@ -125,7 +138,12 @@ function StepCard({ step }: { step: Step }) {
   });
 
   if (!steps || !tool) return null;
-  const values = config ? parseValues(config.options, step.values) : null;
+  const values = config
+    ? parseValues(config.options, {
+        ...withoutSecrets(config.options, step.values),
+        ...secrets,
+      })
+    : null;
   // Of several inputs, those ticked; all of them once it has run, as
   // they were then. A tool with an editor works on one: the first not
   // left out.
@@ -167,7 +185,7 @@ function StepCard({ step }: { step: Step }) {
           jobId,
           index,
         })),
-        values,
+        values: await withTickets(config.options, values),
         attachments: step.attachments,
       });
       noteToolJobs(jobs);
@@ -299,9 +317,11 @@ function StepCard({ step }: { step: Step }) {
             values={values}
             hints={Editor ? hints : undefined}
             onChange={(key, value) =>
-              steps.update(step.id, {
-                values: { ...step.values, [key]: value },
-              })
+              config.options[key]?.kind === 'password'
+                ? setSecrets((current) => ({ ...current, [key]: value }))
+                : steps.update(step.id, {
+                    values: { ...step.values, [key]: value },
+                  })
             }
             onFile={(key, file) =>
               steps.update(step.id, {
