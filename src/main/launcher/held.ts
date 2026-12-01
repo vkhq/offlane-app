@@ -28,7 +28,7 @@ import {
   PERMISSION_NOTE,
   selectionLabel,
 } from '../../shared/launcher/held';
-import { heldRows } from '../../shared/launcher/heldRows';
+import { dimRows, heldRows, namedFacts } from '../../shared/launcher/heldRows';
 import type { Launch } from '../../shared/launcher/launch';
 import { asWebLink, hostOf } from '../../shared/launcher/urls';
 import type { Described } from './facts';
@@ -219,6 +219,15 @@ export class Held {
     return this.known;
   }
 
+  /** What is known of each file held: what was learnt of it, or at least
+   *  its name. */
+  factsKnown(): HeldFacts[] {
+    return this.files.map(
+      (file, at) =>
+        this.known[at] ?? namedFacts(path.basename(file.path), file.kind),
+    );
+  }
+
   private stopLooking(): void {
     this.looking?.abort();
     this.looking = null;
@@ -376,15 +385,35 @@ export class Held {
     // Each part is said as it comes, and never changes the rows.
     this.deps.look(this.files, looking.signal, (found) => {
       if (looking.signal.aborted || this.current?.id !== id) return;
-      if (found.facts) this.known = found.facts;
-      if (found.details === undefined && found.thumbnail === undefined) return;
+      // What is learnt dims the rows it shows can't help, in place.
+      const rows = found.facts
+        ? this.learn(found.facts, this.current.rows)
+        : this.current.rows;
+      if (
+        rows === this.current.rows &&
+        found.details === undefined &&
+        found.thumbnail === undefined
+      ) {
+        return;
+      }
       this.current = {
         ...this.current,
+        rows,
         ...(found.details !== undefined && { details: found.details }),
         ...(found.thumbnail !== undefined && { thumbnail: found.thumbnail }),
       };
       this.deps.push(this.current);
     });
+  }
+
+  /** Keeps what was learnt of the files, and gives the rows dimmed where
+   *  it shows they can't help; the same rows when nothing changed. */
+  private learn(facts: HeldFacts[], rows: HeldRow[]): HeldRow[] {
+    this.known = facts;
+    const launchOf = this.deps.launchOf;
+    if (!launchOf) return rows;
+    const dimmed = dimRows(rows, this.factsKnown(), launchOf);
+    return dimmed.every((row, at) => row === rows[at]) ? rows : dimmed;
   }
 
   private filesState(id: string): HeldState {
@@ -403,6 +432,7 @@ export class Held {
       launchOf: (toolId) => this.deps.launchOf?.(toolId),
       used: this.deps.usedFor?.(kind),
       detailOf: (toolId) => this.deps.detailOf?.(toolId),
+      facts: this.factsKnown(),
     });
     const fileActions: HeldFileAction[] = [
       // Where macOS's permission can be given, first.

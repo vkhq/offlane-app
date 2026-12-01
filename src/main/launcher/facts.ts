@@ -154,7 +154,9 @@ export function parseProbe(
   if (video && typeof video.codec_name === 'string') {
     facts.videoCodec = video.codec_name.slice(0, 32);
   }
-  if (audio.length > 0) facts.audioTracks = audio.length;
+  // Said even when none, once the file's streams are known: a video with
+  // no sound has nothing to extract.
+  if (Array.isArray(probed.streams)) facts.audioTracks = audio.length;
   return facts;
 }
 
