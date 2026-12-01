@@ -44,6 +44,7 @@ import type { ExternalTools } from './engine/external';
 import type { Player } from './player';
 import type { StorageInventory } from './storage/inventory';
 import type { SessionStore } from './storage/sessions';
+import type { ToolSettings } from './storage/tool-settings';
 import { installedBrowsers } from './engine/browsers';
 import { ProbeError } from './engine/probe';
 import { fetchThumbnail } from './engine/thumbnail';
@@ -78,6 +79,8 @@ export type IpcDeps = {
   externalTools: ExternalTools;
   /** What the app keeps on disk, for Settings › Storage. */
   storage: StorageInventory;
+  /** The settings each tool was last run with, noted as a page runs it. */
+  toolSettings?: Pick<ToolSettings, 'note'>;
   /** Where tools' previews are written, each deleted once it is read. */
   previewDir: string;
   /** URL prefix our page is loaded from. */
@@ -358,12 +361,15 @@ export function registerIpc(deps: IpcDeps): void {
     });
     // The queue checks each file exists and each link is http(s), and
     // checks the values against the tool's own options.
-    return deps.tools.run(toolId, {
+    const jobs = deps.tools.run(toolId, {
       files: [...files, ...earlier],
       links,
       values,
       attachments,
     });
+    // Started: what it was run with is remembered, of what it keeps.
+    deps.toolSettings?.note(toolId, values);
+    return jobs;
   });
   handle(IPC.toolsList, () => deps.tools.list());
 

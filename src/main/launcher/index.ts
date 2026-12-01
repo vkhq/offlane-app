@@ -44,6 +44,7 @@ import type { FilePreview } from '../../shared/types';
 import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
 import type { SessionStore } from '../storage/sessions';
+import type { ToolSettings } from '../storage/tool-settings';
 import type { ToolQueue } from '../tools/queue';
 import { loadLaunches } from '../tools/registry';
 import {
@@ -61,7 +62,6 @@ import {
 import {
   type ActionDeps,
   enabledExternal,
-  launchDetail,
   nameOfItem,
   openFilesInTool,
   openInMainWindow,
@@ -145,6 +145,8 @@ export interface LauncherDeps {
   /** The toolkit a tool needs that isn't installed, by name ("Media"), or
    *  null: its rows say so, and open the tool, where it is installed. */
   missingToolkit?: (toolId: string) => string | null;
+  /** The settings each tool was last run with, to run with again. */
+  toolSettings?: Pick<ToolSettings, 'get' | 'note'>;
   /** Where the launcher keeps what it remembers: userData/launcher.json.
    *  Its caches go beside it, in userData/launcher/. */
   storeFile: string;
@@ -247,7 +249,12 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     launchOf: (toolId) => launches.get(toolId),
     usedFor: (kind) => usedFor(kind, { store }),
     lastFor: (kind) => store.lastKind(kind),
-    detailOf: (toolId) => launchDetail(toolId, { launches, optionsOf }),
+    // What a run would use: what was remembered of the last.
+    detailOf: (toolId) => {
+      const launch = launches.get(toolId);
+      const values = launch?.detail && quickRuns.valuesFor({ toolId });
+      return (values && launch?.detail?.(values)) || undefined;
+    },
     missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
     push: (state) => {
       if (!panel || panel.window.isDestroyed()) return;
@@ -667,6 +674,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     queue: deps.tools,
     ready: (toolId) => ready.has(toolId),
     launchOf: (toolId) => launches.get(toolId),
+    remembered: (toolId) => deps.toolSettings?.get(toolId),
+    ran: (toolId, values) => deps.toolSettings?.note(toolId, values),
     visible: () => current.isVisible(),
     changed: sendJobs,
     // If macOS won't show it, its card is there when the panel next opens.

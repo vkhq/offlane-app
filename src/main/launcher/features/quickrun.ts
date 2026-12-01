@@ -52,6 +52,8 @@ export interface QuickDeps {
   launchOf: (toolId: string) => Launch | undefined;
   /** The values a tool last ran with, worth remembering; checked again. */
   remembered?: (toolId: string) => Values | undefined;
+  /** Notes what a tool was run with, to remember. */
+  ran?: (toolId: string, values: Values) => void;
   /** Whether the launcher is open, to show how it ended. */
   visible: () => boolean;
   /** What the launcher shows has changed. */
@@ -175,6 +177,7 @@ export class QuickRuns {
     } finally {
       this.starting = null;
     }
+    this.deps.ran?.(toolId, values);
     const batch: Batch = {
       id: randomUUID(),
       toolId,

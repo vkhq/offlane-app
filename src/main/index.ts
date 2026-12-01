@@ -44,7 +44,8 @@ import { SessionStore } from './storage/sessions';
 import { SettingsStore } from './storage/settings';
 import { ToolQueue } from './tools/queue';
 import { Recordings } from './tools/recordings';
-import { loadHandlers, loadRequirements } from './tools/registry';
+import { loadHandlers, loadLaunches, loadRequirements } from './tools/registry';
+import { ToolSettings } from './storage/tool-settings';
 import { currentTarget } from './toolkits/catalog';
 import { FEED } from './toolkits/feed';
 import { Toolkits } from './toolkits/service';
@@ -166,6 +167,17 @@ const tools = new ToolQueue({
   // Finished runs, still listed after a restart, as downloads are.
   file: path.join(userData, 'tools', 'jobs.json'),
 });
+
+// The settings each tool was last run with, of those it says are worth
+// remembering: run again from the launcher with them.
+const toolLaunches = loadLaunches();
+const toolSettings = new ToolSettings(
+  path.join(userData, 'tool-settings.json'),
+  {
+    launchOf: (toolId) => toolLaunches.get(toolId),
+    optionsOf: (toolId) => tools.optionsOf(toolId),
+  },
+);
 
 // Tool sessions, listed in History and opened again from there.
 const sessions = new SessionStore(path.join(userData, 'sessions.db'));
@@ -524,6 +536,7 @@ const inventory = new StorageInventory({
     settings: () => {
       settings.reset();
       externalTools.reset();
+      toolSettings.clear();
     },
     lookups: () => manager.clearProbeCache(),
     playback: () => player.clearCache(),
@@ -569,6 +582,7 @@ registerIpc({
   toolkits,
   externalTools,
   storage: inventory,
+  toolSettings,
   previewDir,
   appOrigin: pageOrigin,
   getMainWindow: () => mainWindow,
@@ -635,6 +649,7 @@ app.whenReady().then(() => {
       );
       return missing ? toolkitNames[missing] : null;
     },
+    toolSettings,
     storeFile: path.join(userData, 'launcher.json'),
     appOrigin: pageOrigin,
   });
@@ -738,6 +753,7 @@ app.on('before-quit', (event) => {
     .catch((error) => console.error('[quit] downloads failed:', error))
     .finally(() => {
       step('settings', () => settings.flush());
+      step('tool settings', () => toolSettings.flush());
       step('sessions', () => sessions.close());
       quitStepsDone = true;
       app.quit();

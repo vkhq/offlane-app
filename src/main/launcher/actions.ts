@@ -208,18 +208,6 @@ export function usedFor(
   );
 }
 
-/** What a tool's row says it will do with its values: "quality 80". */
-export function launchDetail(
-  toolId: string,
-  deps: Pick<ActionDeps, 'launches' | 'optionsOf'>,
-): string | undefined {
-  const launch = deps.launches.get(toolId);
-  const options = deps.optionsOf(toolId);
-  if (!launch?.detail || !options) return undefined;
-  const values = launchValues(options, launch);
-  return (values && launch.detail(values)) || undefined;
-}
-
 /** The apps and files main handed the page this show, and what it offered
  *  for the copied link and Finder's selection. */
 const knownTo = (deps: ActionDeps): KnownIds => ({
