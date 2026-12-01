@@ -38,6 +38,8 @@ import type { PanelHandle } from './window';
 
 export interface LauncherIpcDeps extends ActionDeps {
   panel: PanelHandle;
+  /** The page has asked how things stand: it listens by now. */
+  asked: () => void;
   /** What every URL of the launcher page starts with. */
   launcherOrigin: string;
   /** Stops every hotkey while a new one is pressed, or starts them again. */
@@ -236,6 +238,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   // Asked on every show: which hidden-until-enabled tools to list, what use
   // has taught the launcher, for ranking, and how to write numbers.
   handle(LAUNCHER_IPC.state, (): LauncherState => {
+    deps.asked();
     const { frecency, affinity } = deps.store.snapshot();
     return {
       enabledExternal: enabledExternal(deps.externalTools),

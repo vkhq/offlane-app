@@ -851,6 +851,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   registerLauncherIpc({
     ...actionDeps,
     launcherOrigin: launcherOrigin(),
+    asked: () => holding.retell(),
     icons: (keys) => icons.get(keys),
     letGo: (last) => {
       if (last) holding.dropLast();

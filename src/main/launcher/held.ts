@@ -373,6 +373,12 @@ export class Held {
     this.publish();
   }
 
+  /** Tells the page again what is held: one that has only now loaded wasn't
+   *  told, as of files the app was opened with. */
+  retell(): void {
+    if (this.current && !this.keeping) this.deps.push(this.current);
+  }
+
   /** Whether Finder's selection is to be asked for as the panel shows: not
    *  while what was kept from a moment ago is held again. */
   asksFinder(): boolean {
