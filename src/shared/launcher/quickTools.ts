@@ -46,6 +46,19 @@ export const QUICK_TOOLS: Readonly<Record<string, QuickTool>> = {
     history: 'Converted',
     makes: 'mp3',
   },
+  'convert-images': {
+    action: 'Convert to JPEG',
+    doing: 'Converting',
+    done: 'Converted',
+    history: 'Converted',
+    makes: 'jpg',
+  },
+  'resize-images': {
+    action: 'Resize',
+    doing: 'Resizing',
+    done: 'Resized',
+    history: 'Resized',
+  },
 };
 
 /** The quick tools, of those that take some files, that do anything to
