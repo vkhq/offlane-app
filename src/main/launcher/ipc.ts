@@ -21,6 +21,7 @@ import {
 } from './actions';
 import { parseScope } from '../../shared/launcher/query';
 import { byScore } from '../../shared/launcher/rank';
+import { checkRelease } from '../../shared/launcher/held';
 import { checkSearch } from './search';
 import type { PanelHandle } from './window';
 
@@ -30,6 +31,8 @@ export interface LauncherIpcDeps extends ActionDeps {
   launcherOrigin: string;
   /** Stops every hotkey while a new one is pressed, or starts them again. */
   recordHotkey: (recording: boolean) => void;
+  /** Lets go of what is held, or of the file added last. */
+  letGo: (last: boolean) => void;
   /** Icons by key, as data URLs; `keys` is untrusted and checked. */
   icons: (keys: unknown) => Promise<Record<string, string>>;
 }
@@ -133,6 +136,10 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
     };
   });
   on(LAUNCHER_IPC.cancel, () => deps.files.cancel());
+  // Lets go of what is held: all of it, or the file added last.
+  handle(LAUNCHER_IPC.release, (request: unknown) =>
+    deps.letGo(checkRelease(request)),
+  );
   // Rows for a view that main searches; only one main opened this show.
   handle(
     LAUNCHER_IPC.viewSearch,

@@ -11,10 +11,12 @@ import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
 import { orderActions, SECONDARY_ACTION } from '../../shared/launcher/commands';
 import { CONFIRM_MS } from '../../shared/launcher/confirm';
 import type { FinderContext } from '../../shared/launcher/finder';
+import { backspaceStep, escapeStep } from '../../shared/launcher/escape';
 import {
+  heldAnnouncement,
   heldSections,
   type HeldState,
-  shortLabel,
+  nothingMatches,
   takesHeld,
 } from '../../shared/launcher/held';
 import {
@@ -42,6 +44,7 @@ import { copiedLinkItem, offersLink } from '../../shared/launcher/urls';
 import { Search } from '../components/icons';
 import { ActionPanel } from './ActionPanel';
 import { Footer } from './Footer';
+import { HeldChip } from './HeldChip';
 import { focusJobs, JobCards } from './JobCards';
 import { keyedAction, keyStep } from './keys';
 import { answerItem, useCalculator } from './providers/calculator';
@@ -51,7 +54,7 @@ import {
   finderItems,
   listedToolItems,
 } from './providers/tools';
-import { fileIcons, ResultList, RESULTS_ID, resultId } from './ResultList';
+import { ResultList, RESULTS_ID, resultId } from './ResultList';
 import {
   type Learnt,
   useMainResults,
@@ -112,8 +115,14 @@ export function LauncherApp() {
   const [finder, setFinder] = useState<FinderContext | null>(null);
   /** What is held, attached to the search field: then only what can be
    *  done with it is searched. Backspace takes it off. */
-  const [attached, setHeld] = useState<HeldState | null>(null);
-  /** Taken off: Finder's selection, should main still say it is held this
+  const [attached, setAttached] = useState<HeldState | null>(null);
+  /** The same, as it is now, for what main says next. */
+  const heldRef = useRef<HeldState | null>(null);
+  const setHeld = (state: HeldState | null) => {
+    heldRef.current = state;
+    setAttached(state);
+  };
+  /** Let go of: Finder's selection, should main still say it is held this
    *  show, is ignored. */
   const detached = useRef(false);
   /** The ⌘K panel, while open: for which item, and its actions. */
@@ -165,7 +174,9 @@ export function LauncherApp() {
     files,
     outputs,
     clips,
-  } = useMainResults(query, learnt, clipboardOn);
+    // Nothing is searched for while something is held: only what can be
+    // done with it is listed.
+  } = useMainResults(attached ? '' : query, learnt, clipboardOn);
   // "o gif" searches only outputs for "gif"; and so on.
   const { scope, text } = parseScope(query, { clipboard: clipboardOn });
   // Not of only one kind of thing, nor with files attached.
@@ -428,6 +439,19 @@ export function LauncherApp() {
       });
   };
 
+  /** Lets go of what is held, or of the file added last. */
+  const letGo = (last = false) => {
+    if (!last || (heldRef.current?.count ?? 0) <= 1) {
+      detached.current = true;
+      setHeld(null);
+      setSelectedId(null);
+    }
+    window.launcher.release(last).catch((error) => {
+      console.error('[launcher] letting go failed:', error);
+      setToast(error instanceof Error ? error.message : String(error));
+    });
+  };
+
   /** Quick Look on what is held (the first file), or closes it. */
   const previewAttached = () => {
     const row = attached?.rows.find(({ file }) => file === 'quick-look');
@@ -555,14 +579,22 @@ export function LauncherApp() {
     () =>
       window.launcher.onHeld((incoming) => {
         const typing = !!inputRef.current?.value;
-        setHeld((current) =>
-          takesHeld(current, incoming, {
+        if (
+          takesHeld(heldRef.current, incoming, {
             typing,
             detached: detached.current,
           })
-            ? incoming
-            : current,
-        );
+        ) {
+          setHeld(incoming);
+          return;
+        }
+        // Not shown, so main lets go of it too: nothing it offered for it
+        // can be run.
+        window.launcher
+          .release()
+          .catch((error) =>
+            console.error('[launcher] letting go failed:', error),
+          );
       }),
     [],
   );
@@ -588,7 +620,14 @@ export function LauncherApp() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
-      back();
+      const step = escapeStep({
+        panel: false,
+        view: true,
+        inJobs: false,
+        text: '',
+        held: false,
+      });
+      if (step === 'back') back();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -703,7 +742,14 @@ export function LauncherApp() {
           <label className="flex h-16 shrink-0 items-center gap-3 px-4">
             <Search size={22} className="shrink-0 text-white opacity-40" />
             {attached && (
-              <Attachment files={attached} onPreview={previewAttached} />
+              <HeldChip
+                held={attached}
+                onPreview={previewAttached}
+                onRelease={() => {
+                  letGo();
+                  inputRef.current?.focus();
+                }}
+              />
             )}
             <input
               ref={inputRef}
@@ -716,7 +762,9 @@ export function LauncherApp() {
                 rows.length > 0 ? resultId(selected) : undefined
               }
               placeholder={
-                attached ? 'Open in…' : 'Search for apps and commands…'
+                attached
+                  ? 'What do you want to do?'
+                  : 'Search for apps and commands…'
               }
               value={query}
               onChange={(event) => {
@@ -782,20 +830,31 @@ export function LauncherApp() {
                     if (secondary) run(item, secondary);
                   }
                 } else if (event.key === 'Backspace' && attached && !query) {
-                  // Takes the files off. Not when held down to clear the text.
+                  // Takes off the file added last. Not when held down to
+                  // clear the text.
                   event.preventDefault();
-                  if (event.repeat) return;
-                  detached.current = true;
-                  setHeld(null);
-                  setSelectedId(null);
+                  const step = backspaceStep({
+                    text: query,
+                    held: true,
+                    repeat: event.repeat,
+                  });
+                  if (step === 'drop-last') letGo(true);
                 } else if (event.key === 'Escape') {
-                  // Esc: the action panel first (handled there), then the
-                  // query, then the launcher itself.
+                  // Esc steps back: the action panel first (handled there),
+                  // then the text, what is held, the launcher itself.
                   event.preventDefault();
-                  if (query) {
+                  const step = escapeStep({
+                    panel: false,
+                    view: false,
+                    inJobs: false,
+                    text: query,
+                    held: attached !== null,
+                  });
+                  if (step === 'clear-text') {
                     setQuery('');
                     setSelectedId(null);
-                  } else void window.launcher.hide();
+                  } else if (step === 'let-go') letGo();
+                  else if (step === 'hide') void window.launcher.hide();
                 }
               }}
               className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-white caret-white outline-none select-text placeholder:text-launcher-faint"
@@ -843,12 +902,18 @@ export function LauncherApp() {
               rows.length === 0 &&
               (attached || (files.done && !files.note)) && (
                 <p className="pt-3 pb-6 text-center text-[13px] font-medium text-launcher-soft">
-                  {scope === 'files' && text.trim().length < 2
-                    ? 'Type part of a file’s name'
-                    : 'No results'}
+                  {attached
+                    ? nothingMatches(query, attached)
+                    : scope === 'files' && text.trim().length < 2
+                      ? 'Type part of a file’s name'
+                      : 'No results'}
                 </p>
               )}
           </div>
+          {/* Said to VoiceOver as what is held changes. */}
+          <p aria-live="polite" className="sr-only">
+            {attached ? heldAnnouncement(attached) : ''}
+          </p>
           <Footer item={rows[selected]} toast={toast} frontApp={frontApp} />
         </>
       )}
@@ -890,43 +955,3 @@ const offered = (
       return [{ ...action, shortcut: index === 0 ? '↵' : undefined }];
     }),
   );
-
-/** What is held, in the search field before the cursor: an image as
- *  itself, anything else by its kind's icon, and its name. Clicking it
- *  previews it. */
-function Attachment({
-  files,
-  onPreview,
-}: {
-  files: HeldState;
-  onPreview: () => void;
-}) {
-  const Icon = fileIcons[files.kind];
-  return (
-    <button
-      type="button"
-      tabIndex={-1}
-      aria-label={`Preview ${files.label}`}
-      title={files.label}
-      // The cursor stays in the search field.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={(event) => {
-        event.preventDefault();
-        onPreview();
-      }}
-      className="flex h-6.5 shrink-0 items-center gap-1.5 rounded-md border border-launcher-line bg-launcher-bar pr-2 pl-1 text-[12px] font-medium text-white hover:bg-launcher-line"
-    >
-      {files.thumbnail ? (
-        <img
-          src={files.thumbnail}
-          alt=""
-          draggable={false}
-          className="size-4.5 shrink-0 rounded-sm object-cover"
-        />
-      ) : (
-        <Icon size={14} className="ml-0.5 shrink-0 text-launcher-soft" />
-      )}
-      {shortLabel(files.label)}
-    </button>
-  );
-}

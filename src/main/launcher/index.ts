@@ -671,6 +671,13 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     ...actionDeps,
     launcherOrigin: launcherOrigin(),
     icons: (keys) => icons.get(keys),
+    letGo: (last) => {
+      if (last) holding.dropLast();
+      else holding.release();
+      // Let go of entirely: Finder's selection, should it answer late,
+      // isn't held again this show.
+      if (!holding.state()) finder.drop();
+    },
     recordHotkey: (recording) =>
       recording ? startRecording() : stopRecording(),
   });

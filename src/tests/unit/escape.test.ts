@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import {
+  backspaceStep,
+  type EscapeState,
+  escapeStep,
+} from '../../shared/launcher/escape';
+import {
+  checkRelease,
+  heldAnnouncement,
+  type HeldState,
+  nothingMatches,
+} from '../../shared/launcher/held';
+
+const nothing: EscapeState = {
+  panel: false,
+  view: false,
+  inJobs: false,
+  text: '',
+  held: false,
+};
+
+/** Every Esc from `state` until the launcher hides, each one changing what
+ *  it stepped back from. */
+function ladder(state: EscapeState): string[] {
+  const steps: string[] = [];
+  let now = { ...state };
+  for (;;) {
+    const step = escapeStep(now);
+    steps.push(step);
+    if (step === 'hide') return steps;
+    if (step === 'close-panel') now = { ...now, panel: false };
+    if (step === 'back') now = { ...now, view: false };
+    if (step === 'to-field') now = { ...now, inJobs: false };
+    if (step === 'clear-text') now = { ...now, text: '' };
+    if (step === 'stop-adding') now = { ...now, adding: false };
+    if (step === 'let-go') now = { ...now, held: false };
+  }
+}
+
+describe('Esc steps back one thing at a time', () => {
+  test('with everything open: panel, view, text, what is held, launcher', () => {
+    assert.deepEqual(
+      ladder({ ...nothing, panel: true, view: true, text: 'x', held: true }),
+      ['close-panel', 'back', 'clear-text', 'let-go', 'hide'],
+    );
+  });
+
+  test('with the keys on a job card, they come back to the field first', () => {
+    assert.deepEqual(ladder({ ...nothing, inJobs: true, held: true }), [
+      'to-field',
+      'let-go',
+      'hide',
+    ]);
+    assert.deepEqual(ladder({ ...nothing, inJobs: true, text: 'x' }), [
+      'to-field',
+      'clear-text',
+      'hide',
+    ]);
+  });
+
+  test('each rung alone, and none', () => {
+    assert.deepEqual(ladder(nothing), ['hide']);
+    assert.deepEqual(ladder({ ...nothing, text: ' ' }), ['clear-text', 'hide']);
+    assert.deepEqual(ladder({ ...nothing, held: true }), ['let-go', 'hide']);
+    assert.deepEqual(ladder({ ...nothing, panel: true }), [
+      'close-panel',
+      'hide',
+    ]);
+    assert.deepEqual(ladder({ ...nothing, view: true }), ['back', 'hide']);
+  });
+
+  test('adding files: the text, then back to what is held', () => {
+    assert.deepEqual(
+      ladder({ ...nothing, text: 'demo', held: true, adding: true }),
+      ['clear-text', 'stop-adding', 'let-go', 'hide'],
+    );
+  });
+
+  test('the text is never let go of with what is held', () => {
+    assert.equal(
+      escapeStep({ ...nothing, text: 'a', held: true }),
+      'clear-text',
+    );
+  });
+});
+
+test('⌫ takes off the last file only with nothing typed, and not held down', () => {
+  assert.equal(
+    backspaceStep({ text: '', held: true, repeat: false }),
+    'drop-last',
+  );
+  assert.equal(backspaceStep({ text: '', held: true, repeat: true }), null);
+  assert.equal(backspaceStep({ text: 'a', held: true, repeat: false }), null);
+  assert.equal(backspaceStep({ text: '', held: false, repeat: false }), null);
+});
+
+test('a request to let go is checked', () => {
+  assert.equal(checkRelease({}), false);
+  assert.equal(checkRelease({ last: true }), true);
+  for (const bad of [null, 'x', [], { last: 1 }, { last: true, more: 1 }]) {
+    assert.throws(() => checkRelease(bad), /Not a request/);
+  }
+});
+
+test('what is said of what is held', () => {
+  const state: HeldState = {
+    id: 'h1',
+    what: 'files',
+    origin: 'finder',
+    label: '3 videos',
+    kind: 'video',
+    count: 3,
+    rows: Array.from({ length: 8 }, (_, i) => ({
+      id: `held:h1:t${i}`,
+      title: 'T',
+      section: 'adjust',
+      does: 'open',
+    })),
+  };
+  assert.equal(heldAnnouncement(state), 'Holding 3 videos. 8 actions.');
+  assert.equal(
+    heldAnnouncement({ ...state, rows: state.rows.slice(0, 1), note: 'N.' }),
+    'Holding 3 videos. N. 1 action.',
+  );
+  assert.equal(
+    nothingMatches(' zz ', state),
+    'Nothing matches “zz” for these files',
+  );
+  assert.equal(
+    nothingMatches('zz', { ...state, count: 1 }),
+    'Nothing matches “zz” for this file',
+  );
+});

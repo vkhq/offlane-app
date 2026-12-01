@@ -170,6 +170,14 @@ const launcher = {
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },
+  /** Lets go of what is held, or (`last`) of the file added last. */
+  release: async (last = false): Promise<void> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.release,
+      last ? { last: true } : {},
+    )) as IpcResult<void>;
+    if (!answer.ok) throw new Error(answer.error.message);
+  },
   /** Stops the file search under way. */
   cancel: (): void => ipcRenderer.send(LAUNCHER_IPC.cancel),
   /** Icons by key (at most 30), as data: URLs; a key with no icon is
