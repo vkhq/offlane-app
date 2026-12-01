@@ -12,6 +12,8 @@ import type { FileKind } from '../../shared/fileKinds';
 import {
   factsDetails,
   type HeldFacts,
+  kindOf,
+  needsContentType,
   selectionLabel,
 } from '../../shared/launcher/held';
 
@@ -282,6 +284,40 @@ export class Facts {
   clear(): void {
     this.known.clear();
   }
+}
+
+/** Of many ".ts" files, Spotlight is asked about this many; the rest are
+ *  taken as plain files. */
+const ASKED_TYPES = 50;
+
+/**
+ * Each file's kind, asking Spotlight what a ".ts" is (`mdls`), as a video
+ * one is told apart from TypeScript only so. Each question is stopped after
+ * two seconds; one with no answer is a plain file.
+ */
+export async function spotlightKinds(
+  paths: readonly string[],
+  run: RunProgram = runProgram,
+  signal: AbortSignal = new AbortController().signal,
+): Promise<FileKind[]> {
+  const slots = new Slots();
+  let asked = 0;
+  return Promise.all(
+    paths.map(async (file) => {
+      const name = path.basename(file);
+      if (!needsContentType(name)) return kindOf(name);
+      if (++asked > ASKED_TYPES) return kindOf(name, null);
+      const output = await slots.run(() =>
+        run(
+          '/usr/bin/mdls',
+          ['-name', 'kMDItemContentType', '-raw', file],
+          signal,
+        ),
+      );
+      const type = output?.toString('utf8').replace(/\0/g, '').trim();
+      return kindOf(name, type && type !== '(null)' ? type : null);
+    }),
+  );
 }
 
 /** What is said of held files as it is learnt: the footer's line, the

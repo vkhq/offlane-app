@@ -4,6 +4,7 @@
 // an id that is good for this hold only. No Electron import, so unit tests
 // can load it.
 import { randomBytes } from 'node:crypto';
+import { stat as statFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { type FileKind, fileKindOf } from '../../shared/fileKinds';
@@ -11,6 +12,7 @@ import type { ToolInfo } from '../../shared/launcher/fileTools';
 import {
   commonKind,
   displayName,
+  goneNote,
   heldFileKey,
   heldFileTitle,
   type HeldFacts,
@@ -20,7 +22,10 @@ import {
   type HeldRow,
   heldRowId,
   type HeldState,
+  isPackage,
+  kindOf,
   MAX_HELD,
+  PERMISSION_NOTE,
   selectionLabel,
 } from '../../shared/launcher/held';
 import { asWebLink, hostOf } from '../../shared/launcher/urls';
@@ -43,6 +48,8 @@ export interface HeldDeps {
   ) => void;
   /** What is held was let go of entirely. */
   released?: () => void;
+  /** Looks a file up again as it is used; a fake in tests. */
+  stat?: (file: string) => Promise<unknown>;
   /** A new hold's id; random, so one can't be guessed from another. */
   newId?: () => string;
   /** Timers, a fake in tests. */
@@ -90,17 +97,28 @@ const tooMany = () =>
  */
 export function pathsToHold(
   ids: readonly string[],
-  lookup: (itemId: string) => { path: string; folder: boolean } | undefined,
-): string[] {
-  return ids.map((id) => {
-    const found =
+  lookup: (
+    itemId: string,
+  ) =>
+    | { path: string; folder: boolean; contentType?: string | null }
+    | undefined,
+): { paths: string[]; kinds: FileKind[] } {
+  const found = ids.map((id) => {
+    const file =
       id.startsWith('file:') || id.startsWith('output:')
         ? lookup(id)
         : undefined;
-    if (!found) throw new Error('That can’t be held');
-    if (found.folder) throw new Error('Folders can’t be held yet');
-    return found.path;
+    if (!file) throw new Error('That can’t be held');
+    if (file.folder) throw new Error('Folders can’t be held yet');
+    return file;
   });
+  return {
+    paths: found.map((file) => file.path),
+    // What Spotlight said of each as it was found.
+    kinds: found.map((file) =>
+      kindOf(path.basename(file.path), file.contentType),
+    ),
+  };
 }
 
 export class Held {
@@ -116,6 +134,8 @@ export class Held {
   private looking: AbortController | null = null;
   /** What was learnt of each file held, for what is offered later. */
   private known: HeldFacts[] = [];
+  /** macOS wouldn't let Offlane read one of them. */
+  private refused = false;
 
   constructor(private readonly deps: HeldDeps) {}
 
@@ -128,6 +148,7 @@ export class Held {
     this.link = null;
     this.origin = origin;
     this.spent = false;
+    this.refused = false;
     this.publish();
   }
 
@@ -191,6 +212,45 @@ export class Held {
   /** The kind each file held was taken to be, in the same order. */
   kinds(): FileKind[] {
     return this.files.map((file) => file.kind);
+  }
+
+  /**
+   * Looks at the files again, as one is about to be used: they may have
+   * moved, or macOS may not let Offlane read them. Those gone are let go,
+   * the rest stay held, and what to say is given; nothing should run until
+   * ↵ is pressed again. Null when all is well.
+   */
+  async recheck(): Promise<string | null> {
+    if (this.files.length === 0) return null;
+    const stat = this.deps.stat ?? statFile;
+    const checked = await Promise.all(
+      this.files.map(async (file) => {
+        try {
+          await stat(file.path);
+          return 'there';
+        } catch (error) {
+          const code = (error as { code?: unknown }).code;
+          return code === 'EPERM' || code === 'EACCES' ? 'refused' : 'gone';
+        }
+      }),
+    );
+    const gone = this.files.filter((_, i) => checked[i] === 'gone');
+    const refused = checked.includes('refused');
+    if (gone.length === 0 && refused === this.refused) {
+      return refused ? PERMISSION_NOTE : null;
+    }
+    this.refused = refused;
+    const left = this.files.filter((_, i) => checked[i] !== 'gone');
+    const note = gone.length
+      ? goneNote(gone.map((file) => path.basename(file.path)))
+      : PERMISSION_NOTE;
+    if (left.length === 0) {
+      this.release();
+      return note;
+    }
+    this.files = left;
+    this.publish();
+    return note;
   }
 
   /** A row was used: what is held isn't kept once the panel hides. */
@@ -308,7 +368,9 @@ export class Held {
   private filesState(id: string): HeldState {
     const kinds = this.kinds();
     const count = this.files.length;
-    const tools = this.deps.toolsFor(kinds);
+    // A package (an app, a photo library) is one file no tool takes.
+    const packaged = this.files.some((file) => isPackage(file.path));
+    const tools = packaged ? [] : this.deps.toolsFor(kinds);
     const rows: HeldRow[] = tools.map((tool) => ({
       id: heldRowId(id, tool.id),
       toolId: tool.id,
@@ -316,10 +378,14 @@ export class Held {
       section: 'adjust',
       does: 'open',
     }));
-    const fileActions: HeldFileAction[] =
-      count === 1
-        ? ['open', 'reveal', 'quick-look', 'copy-path']
-        : ['reveal', 'quick-look', 'copy-path'];
+    const fileActions: HeldFileAction[] = [
+      // Where macOS's permission can be given, first.
+      ...(this.refused ? (['privacy'] as const) : []),
+      ...(count === 1 ? (['open'] as const) : []),
+      'reveal',
+      'quick-look',
+      'copy-path',
+    ];
     for (const action of fileActions) {
       rows.push({
         id: heldRowId(id, heldFileKey(action)),
@@ -342,7 +408,9 @@ export class Held {
       kind: commonKind(kinds),
       count,
       rows,
-      ...(tools.length === 0 && { note: heldNote(kinds) }),
+      ...(this.refused
+        ? { note: PERMISSION_NOTE }
+        : tools.length === 0 && { note: heldNote(kinds) }),
     };
   }
 

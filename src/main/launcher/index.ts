@@ -89,7 +89,7 @@ import { Timers } from './features/timers';
 import { CopiedLink } from './copiedLink';
 import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
-import { describeHeld, Facts } from './facts';
+import { describeHeld, Facts, spotlightKinds } from './facts';
 import { Held } from './held';
 import { Permissions } from './permissions';
 import { Selection } from './selection';
@@ -258,8 +258,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // held as it is found.
   const finder = new FinderSelection(
     () => store.getSettings().useFinderSelection,
-    (paths) => holding.hold(paths, 'finder'),
+    (paths, kinds) => holding.hold(paths, 'finder', kinds),
     () => sendContext({ finder: 'refused' }),
+    undefined,
+    (paths) => spotlightKinds(paths),
   );
   // A web link on the clipboard, looked for on each show.
   const copiedLink = new CopiedLink(

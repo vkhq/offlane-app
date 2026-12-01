@@ -17,7 +17,7 @@ import {
   APP_COMMANDS,
 } from '../../shared/launcher/commands';
 import type { ExternalToolId } from '../../shared/externalTools';
-import { type FileKind, fileKindOf } from '../../shared/fileKinds';
+import type { FileKind } from '../../shared/fileKinds';
 import { calcItemId } from '../../shared/launcher/calc/types';
 import { Confirm } from '../../shared/launcher/confirm';
 import { formatAccelerator } from '../../shared/launcher/hotkey';
@@ -34,6 +34,7 @@ import {
   checkHoldItems,
   commonKind,
   type HeldFileAction,
+  kindOf,
 } from '../../shared/launcher/held';
 import {
   readyToolIds,
@@ -152,7 +153,10 @@ const fileTools = loadAccepts();
 /** The tools a file can be opened in, as the ⌘K panel lists them. */
 function toolsFor(file: FoundFile | undefined, deps: ActionDeps): ToolInfo[] {
   if (!file || file.folder) return [];
-  return toolsForFiles([fileKindOf(path.basename(file.path))], deps);
+  return toolsForFiles(
+    [kindOf(path.basename(file.path), file.contentType)],
+    deps,
+  );
 }
 
 /** The ready tools that take files of these kinds, all at once. */
@@ -298,24 +302,33 @@ export async function runItem(
 function pathsOf(
   item: CheckedItem,
   deps: ActionDeps,
-): { paths: readonly string[]; tool?: string } {
+): { paths: readonly string[]; kinds?: FileKind[]; tool?: string } {
   if (item.kind === 'file') {
     const found = fileOf(item.itemId, deps);
-    return { paths: found && !found.folder ? [found.path] : [] };
+    return found && !found.folder
+      ? {
+          paths: [found.path],
+          kinds: [kindOf(path.basename(found.path), found.contentType)],
+        }
+      : { paths: [] };
   }
   const row = item.kind === 'held' ? deps.held.lookup(item.itemId) : null;
   return row?.toolId
-    ? { paths: deps.held.paths(), tool: row.toolId }
+    ? { paths: deps.held.paths(), kinds: deps.held.kinds(), tool: row.toolId }
     : { paths: [] };
 }
 
 /** The tools that can be run on these files at once, by id. */
 function quickFor(
-  { paths, tool }: { paths: readonly string[]; tool?: string },
+  {
+    paths,
+    kinds = kindsOf(paths),
+    tool,
+  }: { paths: readonly string[]; kinds?: FileKind[]; tool?: string },
   deps: ActionDeps,
 ): string[] {
   if (paths.length === 0) return [];
-  const ids = toolsForFiles(kindsOf(paths), deps).map(({ id }) => id);
+  const ids = toolsForFiles(kinds, deps).map(({ id }) => id);
   return quickToolsFor(ids, paths).filter(
     (id) => (tool === undefined || id === tool) && deps.quickRuns.can(id),
   );
@@ -327,12 +340,13 @@ async function quickRun(
   toolId: string | undefined,
   paths: readonly string[],
   deps: ActionDeps,
+  kinds = kindsOf(paths),
 ): Promise<RunResult> {
-  if (!toolId || !quickFor({ paths }, deps).includes(toolId)) {
+  if (!toolId || !quickFor({ paths, kinds }, deps).includes(toolId)) {
     throw new Error('That can’t be done to this');
   }
   const job = deps.quickRuns.run(toolId, paths);
-  deps.store.recordKind(commonKind(kindsOf(paths)), toolId);
+  deps.store.recordKind(commonKind(kinds), toolId);
   return { kind: 'done', hide: false, job };
 }
 
@@ -417,9 +431,9 @@ export async function runHotkey(
  */
 export function holdItems(request: unknown, deps: ActionDeps): void {
   const { ids, add } = checkHoldItems(request);
-  const paths = pathsToHold(ids, (id) => fileOf(id, deps));
-  if (add) deps.held.add(paths);
-  else deps.held.hold(paths, 'search');
+  const { paths, kinds } = pathsToHold(ids, (id) => fileOf(id, deps));
+  if (add) deps.held.add(paths, kinds);
+  else deps.held.hold(paths, 'search', kinds);
 }
 
 /** Does what a quick conversion's card was asked; its arguments, from the
@@ -558,7 +572,9 @@ async function runFile(
       return openInTool(run.inTool, found, deps);
     case 'quick-run':
       if (found.folder) throw new Error('Not for a folder');
-      return quickRun(run.inTool, [found.path], deps);
+      return quickRun(run.inTool, [found.path], deps, [
+        kindOf(path.basename(found.path), found.contentType),
+      ]);
     case 'quick-look':
       // The panel stays, behind the preview.
       deps.panel.preview(found.path);
@@ -595,21 +611,27 @@ async function runHeld(
 ): Promise<RunResult> {
   const row = deps.held.lookup(run.itemId);
   if (!row) throw new Error('That isn’t offered any more');
+  if (row.file === 'privacy') return openPrivacySettings(deps);
+  // Looked at again now: one may have gone, or macOS may refuse it. Then
+  // that is said, and nothing runs until ↵ is pressed again.
+  if (row.file !== 'quick-look') {
+    const problem = await deps.held.recheck();
+    if (problem) return { kind: 'done', hide: false, toast: problem };
+  }
   const paths = [...deps.held.paths()];
+  const kinds = deps.held.kinds();
   if (row.file) {
     const result = await heldFile(row.file, paths, deps);
     // Only looked at: still to be used for something.
     if (row.file !== 'quick-look') deps.held.used();
     return result;
   }
-  const tool = toolsForFiles(deps.held.kinds(), deps).find(
-    ({ id }) => id === row.toolId,
-  );
+  const tool = toolsForFiles(kinds, deps).find(({ id }) => id === row.toolId);
   if (!tool) throw new Error('That tool doesn’t take these files');
   const result =
     run.action === 'quick-run'
-      ? await quickRun(run.inTool, paths, deps)
-      : await openFilesInTool(tool, paths, deps);
+      ? await quickRun(run.inTool, paths, deps, kinds)
+      : await openFilesInTool(tool, paths, deps, kinds);
   deps.held.used();
   return result;
 }
@@ -643,7 +665,18 @@ async function heldFile(
       await clipboard.writeText(paths.join('\n'));
       await deps.panel.hide();
       return { kind: 'done', hide: true };
+    case 'privacy':
+      return openPrivacySettings(deps);
   }
+}
+
+/** System Settings where macOS lists the folders Offlane may read. */
+async function openPrivacySettings(deps: ActionDeps): Promise<RunResult> {
+  await deps.panel.hide();
+  await shell.openExternal(
+    'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders',
+  );
+  return { kind: 'done', hide: true };
 }
 
 /**
@@ -666,6 +699,7 @@ export async function openFilesInTool(
   tool: ToolInfo,
   paths: readonly string[],
   deps: ActionDeps,
+  kinds = kindsOf(paths),
 ): Promise<RunResult> {
   // Looked at only now that they were picked; one may have gone since it
   // was found, which is said while the panel is still there.
@@ -681,7 +715,7 @@ export async function openFilesInTool(
     deps.sessions.addFile(found, { name, size, type: '' }),
   );
   const result = await openInMainWindow(`/${tool.id}`, deps, { items });
-  deps.store.recordKind(commonKind(kindsOf(paths)), tool.id);
+  deps.store.recordKind(commonKind(kinds), tool.id);
   return result;
 }
 

@@ -151,6 +151,7 @@ const heldFileIcons: Record<HeldFileAction, AppIcon> = {
   reveal: FolderOpen,
   'quick-look': Maximize2,
   'copy-path': Link2,
+  privacy: SlidersHorizontal,
 };
 
 /** A tool's icon and its group's tile colour, by its id: as its row has

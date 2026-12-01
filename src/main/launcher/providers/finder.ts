@@ -68,11 +68,13 @@ export class FinderSelection {
 
   constructor(
     private readonly wanted: () => boolean,
-    /** What is selected: the files to hold. */
-    private readonly found: (paths: string[]) => void,
+    /** What is selected: the files to hold, and the kind of each. */
+    private readonly found: (paths: string[], kinds?: FileKind[]) => void,
     /** macOS won't let Offlane ask. */
     private readonly refusedNow: () => void,
     private readonly select: typeof finderSelection = finderSelection,
+    /** Each file's kind, as Spotlight says for those its name can't tell. */
+    private readonly kindsOf?: (paths: string[]) => Promise<FileKind[]>,
   ) {}
 
   async look(): Promise<void> {
@@ -86,7 +88,11 @@ export class FinderSelection {
       this.refusedNow();
       return;
     }
-    if (selection.length > 0) this.found(selection);
+    if (selection.length === 0) return;
+    const kinds = await this.kindsOf?.(selection).catch(() => undefined);
+    // Let go, or hidden, while Spotlight was asked.
+    if (show !== this.show) return;
+    this.found(selection, kinds);
   }
 
   /** The panel has hidden: a look under way is dropped, and the row that
