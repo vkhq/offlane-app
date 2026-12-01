@@ -119,6 +119,9 @@ async function doHeld(
   const kinds = mine.map((at) => allKinds[at]);
   const facts = mine.length === 1 ? known[mine[0]] : undefined;
   const step = heldStep(row, action === 'adjust' ? 'adjust' : 'do');
+  // A setting typed: the values main read for it, never the page's.
+  const typed = row.setting ? deps.held.typedValues(row.id) : undefined;
+  if (row.setting && !typed) throw new Error('That isn’t offered any more');
   // A row shown dimmed only says why.
   if (step.step === 'say') {
     return { kind: 'done', hide: false, toast: step.note };
@@ -154,6 +157,7 @@ async function doHeld(
     const job = deps.quickRuns.start({
       toolId: tool.id,
       choice: row.choice,
+      ...(typed && { typed }),
       paths,
       facts,
       // As the chip says it: safe to show, whatever is in a name.
@@ -182,7 +186,7 @@ async function doHeld(
         )
       : paths;
   const result = await deps.openInTool(tool, ordered, kinds, {
-    values: valuesOf(row, facts, deps),
+    values: valuesOf(row, facts, deps, typed),
     choice: row.choice,
   });
   deps.held.used();
@@ -259,14 +263,21 @@ function valuesOf(
   row: HeldRow,
   facts: HeldFacts | undefined,
   deps: HeldRunDeps,
+  typed?: Values,
 ): Values | undefined {
-  if (!row.toolId || !deps.quickRuns.can(row.toolId)) return undefined;
+  if (!row.toolId) return undefined;
+  // What was typed opens the tool with it filled in, even an editor's.
+  if (typed && !deps.quickRuns.can(row.toolId)) {
+    return deps.quickRuns.valuesFor({ toolId: row.toolId, typed }) ?? typed;
+  }
+  if (!deps.quickRuns.can(row.toolId)) return undefined;
   const launch = deps.launches.get(row.toolId);
-  if (launch?.kind === 'choice' && !row.choice) return undefined;
+  if (launch?.kind === 'choice' && !row.choice && !typed) return undefined;
   return (
     deps.quickRuns.valuesFor({
       toolId: row.toolId,
       choice: row.choice,
+      typed,
       facts,
     }) ?? undefined
   );

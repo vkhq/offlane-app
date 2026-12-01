@@ -14,6 +14,7 @@ import type {
   ViewSection,
 } from '../shared/launcher/views';
 import type { HeldState } from '../shared/launcher/held';
+import type { TypedAnswer, TypedRequest } from '../shared/launcher/params';
 import type { QuickJob, QuickJobAction } from '../shared/launcher/quickJobs';
 import {
   type ActionDescriptor,
@@ -115,6 +116,15 @@ const launcher = {
     const listener = (_event: unknown, jobs: QuickJob[]) => cb(jobs);
     ipcRenderer.on(LAUNCHER_IPC.jobs, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.jobs, listener);
+  },
+  /** What is typed, read as settings for what is held: rows for them. */
+  typed: async (request: TypedRequest): Promise<TypedAnswer> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.typed,
+      request,
+    )) as IpcResult<TypedAnswer>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
   },
   /** Undoes the newest run, if it has just ended: what it made goes to the
    *  Trash. What was done, to say. */

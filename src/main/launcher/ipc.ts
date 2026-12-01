@@ -23,7 +23,15 @@ import {
 } from './actions';
 import { parseScope } from '../../shared/launcher/query';
 import { byScore } from '../../shared/launcher/rank';
-import { checkRelease, type HeldState } from '../../shared/launcher/held';
+import {
+  checkRelease,
+  heldItem,
+  type HeldState,
+} from '../../shared/launcher/held';
+import {
+  checkTypedRequest,
+  type TypedAnswer,
+} from '../../shared/launcher/params';
 import { checkSearch } from './search';
 import type { PanelHandle } from './window';
 
@@ -193,6 +201,23 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   handle(LAUNCHER_IPC.formTool, (viewId: unknown, tool: unknown) =>
     deps.views.formTool(viewId, tool),
   );
+  // What is typed while files are held, read as settings: rows for this
+  // hold and this text alone, whose values main keeps.
+  handle(LAUNCHER_IPC.typed, (request: unknown): TypedAnswer => {
+    const { requestId, text } = checkTypedRequest(request);
+    const holdId = deps.held.state()?.id ?? null;
+    const { rows, note } = deps.held.typed(text);
+    return {
+      requestId,
+      holdId,
+      text,
+      rows: rows.map(({ row, replaces }) => ({
+        item: heldItem(row),
+        ...(replaces && { replaces }),
+      })),
+      ...(note && { note }),
+    };
+  });
   // ⌘Z with nothing typed: the newest run, if it has just ended.
   handle(LAUNCHER_IPC.undo, () => deps.quickRuns.undoLatest());
   // A button of a quick conversion's card.

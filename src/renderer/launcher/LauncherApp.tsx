@@ -30,6 +30,7 @@ import {
   heldItem,
   repeatHint,
   repeatRow,
+  withTyped,
   heldSections,
   type HeldState,
   nothingMatches,
@@ -65,6 +66,7 @@ import {
   toggleTick,
 } from '../../shared/launcher/multiSelect';
 import { parseScope } from '../../shared/launcher/query';
+import type { TypedAnswer } from '../../shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import {
   fitsTool,
@@ -190,6 +192,12 @@ export function LauncherApp() {
   };
   /** A file is being held for the tool picked first: no second one is. */
   const picking = useRef(false);
+  /** What main read of what is typed as settings, for what is held. */
+  const [typedAnswer, setTypedAnswer] = useState<TypedAnswer | null>(null);
+  const typedLatest = useRef(0);
+  /** ↵ pressed before that answer came for the text typed: done once it
+   *  comes, on what is then selected, unless the text changes first. */
+  const waitingEnter = useRef<{ query: string; meta: boolean } | null>(null);
   /** The ⌘K panel, while open: for which item, and its actions. */
   const [actionPanel, setActionPanel] = useState<{
     item: LauncherItem;
@@ -270,6 +278,35 @@ export function LauncherApp() {
     [scope, attached, alias, toolFirst, query, locale],
   );
   const results = useSearch({ scope, text }, items, learnt, fromMain);
+  // Files held and something typed: main reads it as settings, if it can.
+  const asksTyped =
+    attached?.what === 'files' && !adding && query.trim() !== '';
+  useEffect(() => {
+    if (!asksTyped || !attached) return;
+    const requestId = ++typedLatest.current;
+    const hold = attached.id;
+    window.launcher
+      .typed({ requestId, text: query })
+      .then((answer) => {
+        if (answer.requestId === typedLatest.current) setTypedAnswer(answer);
+      })
+      .catch((error) => {
+        console.error('[launcher] reading settings failed:', error);
+        // Nothing to wait for: what was typed is only a filter.
+        if (requestId === typedLatest.current) {
+          setTypedAnswer({ requestId, holdId: hold, text: query, rows: [] });
+        }
+      });
+    // Asked again as facts arrive, which a length may need.
+  }, [asksTyped, attached?.id, attached?.details, query]);
+  // Only the answer for this hold and exactly this text.
+  const typedNow =
+    asksTyped &&
+    typedAnswer?.holdId === attached?.id &&
+    typedAnswer?.text === query
+      ? typedAnswer
+      : null;
+  const typedPending = asksTyped && typedNow === null;
   // Where main's apps don't fill the list: the pinned tools, then Settings.
   const defaults = useMemo(
     () => [
@@ -323,7 +360,12 @@ export function LauncherApp() {
         ? [{ heading: 'Files', items: files.items }]
         : [{ heading: 'Recent Outputs', items: outputs }];
     }
-    if (attached) return heldSections(attached, query, toolWords);
+    if (attached) {
+      return withTyped(
+        heldSections(attached, query, toolWords),
+        typedNow?.rows ?? [],
+      );
+    }
     // For a tool picked first: what Offlane made lately, then files found,
     // only those it takes.
     if (toolFirst) {
@@ -420,6 +462,7 @@ export function LauncherApp() {
     attached,
     adding,
     toolFirst,
+    typedNow,
     query,
     scope,
     outputs,
@@ -443,6 +486,20 @@ export function LauncherApp() {
   const chosenRow = rows.findIndex((item) => item.id === selectedId);
   const selected = chosenRow === -1 ? firstSelected(rows) : chosenRow;
   const select = (index: number) => setSelectedId(rows[index]?.id ?? null);
+
+  // ↵ pressed while what was typed was being read: done now, on what is
+  // selected, if the text is as it was.
+  useEffect(() => {
+    const waiting = waitingEnter.current;
+    if (!waiting || !typedNow || typedNow.text !== waiting.query) return;
+    waitingEnter.current = null;
+    const item = rows[selected];
+    if (!item) return;
+    const action = waiting.meta ? secondaryOf(item) : item.actions[0];
+    if (action) run(item, action);
+    // Only when the answer comes: what it runs is what is shown then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typedNow]);
 
   // At the first row, the list shows its heading too.
   useEffect(() => {
@@ -1043,6 +1100,8 @@ export function LauncherApp() {
           setTicks(NO_TICKS);
           setAdding(false);
           setToolFirst(null);
+          setTypedAnswer(null);
+          waitingEnter.current = null;
           setToast(null);
           setRefused(null);
           setJobs([]);
@@ -1182,6 +1241,7 @@ export function LauncherApp() {
               }
               value={query}
               onChange={(event) => {
+                waitingEnter.current = null;
                 setQuery(event.target.value);
                 setSelectedId(null);
                 setTicks(NO_TICKS);
@@ -1365,6 +1425,12 @@ export function LauncherApp() {
                     );
                     return;
                   }
+                  // What is typed is still being read as a setting: done
+                  // once it is, so ↵ does what was typed.
+                  if (typedPending) {
+                    waitingEnter.current = { query, meta: event.metaKey };
+                    return;
+                  }
                   // Several chosen: they are held with ⇥, not opened.
                   const chosen = tickedInOrder(ticks, rows).length;
                   if (chosen > 1) {
@@ -1488,6 +1554,11 @@ export function LauncherApp() {
             {files.note && (!attached || adding) && (
               <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
                 {files.note}
+              </p>
+            )}
+            {typedNow?.note && (
+              <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
+                {typedNow.note}
               </p>
             )}
             {attached?.note && !adding && (

@@ -36,8 +36,14 @@ import {
   PERMISSION_NOTE,
   selectionLabel,
 } from '../../shared/launcher/held';
-import { dimRows, heldRows, namedFacts } from '../../shared/launcher/heldRows';
-import type { Launch } from '../../shared/launcher/launch';
+import {
+  dimRows,
+  heldRows,
+  namedFacts,
+  typedRunsFor,
+} from '../../shared/launcher/heldRows';
+import type { Launch, Values } from '../../shared/launcher/launch';
+import { type Typed, typedKey } from '../../shared/launcher/params';
 import { asWebLink, hostOf } from '../../shared/launcher/urls';
 import type { Described } from './facts';
 import type { FolderFile, FolderScan } from './folders';
@@ -56,6 +62,8 @@ export interface HeldDeps {
   detailOf?: (toolId: string) => string | undefined;
   /** The toolkit a tool needs that isn't installed, by name, or null. */
   missingToolkit?: (toolId: string) => string | null;
+  /** Reads what is typed as settings for files of a kind (params.ts). */
+  readTyped?: (text: string, kind: FileKind, facts?: HeldFacts) => Typed;
   /** What two runs done one after the other are offered as again for
    *  files of this kind, if they are: "Do the same again: …". */
   againFor?: (kind: FileKind, paths: readonly string[]) => string | null;
@@ -172,6 +180,15 @@ export class Held {
   private refused = false;
   /** A row is being done: no other is, until it is. */
   private busy = false;
+  /** The rows for settings typed, for the latest text only, with the
+   *  values main read: the page never sends values. */
+  private typedRows: {
+    text: string;
+    rows: HeldRow[];
+    values: Map<string, Values>;
+  } | null = null;
+  /** How many times typed text was read: in each row's id. */
+  private typedTurn = 0;
   /** For a folder held on its own, what is in its subfolders too, as far
    *  as it has been counted. */
   private deep: { scan: FolderScan | null; files: FolderFile[] } | null = null;
@@ -233,6 +250,7 @@ export class Held {
     this.stopLooking();
     this.known = [];
     this.deep = null;
+    this.typedRows = null;
     this.stopKeeping();
     this.spent = false;
     this.files = [];
@@ -328,6 +346,7 @@ export class Held {
     if (!this.current || this.keeping) return;
     if (this.origin === 'finder' || this.spent) return this.release();
     this.stopLooking();
+    this.typedRows = null;
     const set = this.deps.setTimer ?? setTimeout;
     this.keeping = set(() => {
       this.keeping = null;
@@ -384,7 +403,90 @@ export class Held {
    *  earlier hold is refused. */
   lookup(rowId: unknown): HeldRow | null {
     if (typeof rowId !== 'string') return null;
-    return this.current?.rows.find((row) => row.id === rowId) ?? null;
+    return (
+      this.current?.rows.find((row) => row.id === rowId) ??
+      this.typedRows?.rows.find((row) => row.id === rowId) ??
+      null
+    );
+  }
+
+  /**
+   * Reads what is typed as settings for the files held, and makes a row
+   * of each, good for this hold and this text only: what was offered for
+   * older text can't be run. Answers with the rows, each with the row of a
+   * choice it says the same as, and why there is none, if that is worth
+   * saying.
+   */
+  typed(text: string): {
+    rows: { row: HeldRow; replaces?: string }[];
+    note?: string;
+  } {
+    this.typedRows = null;
+    const state = this.current;
+    const read = this.deps.readTyped;
+    if (!state || state.what !== 'files' || this.keeping || !read) {
+      return { rows: [] };
+    }
+    const kind = commonKind(this.kinds());
+    if (kind === 'file' || this.loneFolder()) return { rows: [] };
+    const facts = this.factsKnown();
+    const { settings, note } = read(
+      text,
+      kind,
+      facts.length === 1 ? facts[0] : undefined,
+    );
+    const launchOf = this.deps.launchOf ?? (() => undefined);
+    const offered = this.deps.toolsFor(this.kinds());
+    const turn = ++this.typedTurn;
+    const values = new Map<string, Values>();
+    const made = settings.flatMap((setting, at): HeldRow[] => {
+      const tool = offered.find(({ id }) => id === setting.toolId);
+      if (!tool) return [];
+      const toolkit = this.deps.missingToolkit?.(tool.id);
+      const id = heldRowId(state.id, typedKey(tool.id, turn, at));
+      values.set(id, setting.values);
+      return [
+        {
+          id,
+          toolId: tool.id,
+          ...(setting.choice && { choice: setting.choice }),
+          title: setting.title,
+          section: 'now',
+          does:
+            !toolkit &&
+            typedRunsFor(tool.id, launchOf(tool.id), setting.values, facts)
+              ? 'run'
+              : 'open',
+          setting: true,
+          ...(toolkit && {
+            blocked: {
+              reason: `Needs the ${toolkit} toolkit`,
+              fix: 'install-toolkit' as const,
+            },
+          }),
+        },
+      ];
+    });
+    const rows = dimRows(made, facts, launchOf);
+    this.typedRows = { text, rows, values };
+    return {
+      rows: rows.map((row) => {
+        const same = state.rows.find(
+          (one) =>
+            row.choice !== undefined &&
+            one.toolId === row.toolId &&
+            one.choice === row.choice,
+        );
+        return { row, ...(same && { replaces: same.id }) };
+      }),
+      ...(note && { note }),
+    };
+  }
+
+  /** The values main read for a typed setting's row, if it is one of the
+   *  latest text's. */
+  typedValues(rowId: string): Values | undefined {
+    return this.typedRows?.values.get(rowId);
   }
 
   private merge(
@@ -422,6 +524,7 @@ export class Held {
     this.stopLooking();
     this.known = [];
     this.deep = null;
+    this.typedRows = null;
     const id = (this.deps.newId ?? randomId)();
     const folder = this.loneFolder();
     // Its subfolders are counted after it is shown, if it has any.

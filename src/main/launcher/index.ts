@@ -35,6 +35,7 @@ import { scriptIdOf } from '../../shared/launcher/scripts';
 import { snippetIdOf } from '../../shared/launcher/snippets';
 import { hostOf } from '../../shared/launcher/urls';
 import { MAX_HELD } from '../../shared/launcher/held';
+import { readSettings } from '../../shared/launcher/params';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import {
   LAUNCHER_IPC,
@@ -298,6 +299,13 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         signal,
       }),
     againFor: (kind, paths) => quickRuns.againFor(kind, paths),
+    readTyped: (text, kind, facts) =>
+      readSettings(text, {
+        kind,
+        facts,
+        optionsOf,
+        launchOf: (toolId) => launches.get(toolId),
+      }),
     linkTool: () =>
       enabledExternal(deps.externalTools).includes('ytdlp')
         ? { id: 'download-video', name: 'Download Video' }
