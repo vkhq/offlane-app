@@ -24,8 +24,8 @@ export interface ToolFiles {
   oneFile: boolean;
 }
 
-/** Every tool, with what it has. */
-export async function loadTools(): Promise<ToolFiles[]> {
+/** Every tool, with what it has; loaded as the tests run, as CommonJS. */
+export function loadTools(): ToolFiles[] {
   const found: ToolFiles[] = [];
   for (const group of readdirSync(toolsDir, { withFileTypes: true })) {
     if (!group.isDirectory()) continue;
@@ -34,10 +34,10 @@ export async function loadTools(): Promise<ToolFiles[]> {
       if (!existsSync(path.join(dir, 'manifest.ts'))) continue;
       const launchFile = path.join(dir, 'launch.ts');
       const launch = existsSync(launchFile)
-        ? ((await import(launchFile)) as { default: Launch }).default
+        ? (require(launchFile) as { default: Launch }).default
         : undefined;
       const options = (
-        (await import(path.join(dir, 'options.ts'))) as { options: Options }
+        require(path.join(dir, 'options.ts')) as { options: Options }
       ).options;
       const page = readFileSync(path.join(dir, 'page.tsx'), 'utf8');
       const manifest = readFileSync(path.join(dir, 'manifest.ts'), 'utf8');
