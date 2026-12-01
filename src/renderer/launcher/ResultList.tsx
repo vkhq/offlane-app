@@ -9,7 +9,6 @@ import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
 import { dragsOut } from '../../shared/launcher/escape';
 import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
 import {
-  type HeldFileAction,
   heldAgainOf,
   heldFileOf,
   heldInsideOf,
@@ -27,33 +26,26 @@ import type { LauncherItem } from '../../shared/launcher/types';
 import { COPIED_LINK_ID } from '../../shared/launcher/urls';
 import {
   type AppIcon,
-  Calculator,
   Check,
-  CircleAlert,
-  CircleArrowDown,
-  Clock,
   File,
   FileImage,
   FilePdf,
-  Files,
   Film,
-  Folder,
-  FolderOpen,
-  Globe,
-  Image,
-  Info,
-  Link2,
-  Maximize2,
   Music,
-  RefreshCw,
-  Search,
-  SlidersHorizontal,
-  SquareTerminal,
-  TextQuote,
-  Type,
 } from '../components/icons';
-import { commandIcons } from './providers/commands';
 import { toolEntries } from './providers/tools';
+import {
+  commandArt,
+  fallbackArt,
+  fileArt,
+  folderArt,
+  heldFileArt,
+  otherArt,
+  type RowArt,
+  type TileName,
+  toolArt,
+} from './rowArt';
+import { LineIcon, RowIcon } from './RowIcon';
 import { useIcons } from './useIcons';
 import { quicklinkIcons } from './views/form/parts';
 
@@ -61,20 +53,6 @@ import { quicklinkIcons } from './views/form/parts';
 export const resultId = (index: number) => `launcher-result-${index}`;
 
 export const RESULTS_ID = 'launcher-results';
-
-/**
- * Each group's tile colour behind its tools' icons, so tools read as apps
- * do in a launcher, and a group is known at a glance. Whole class names, so
- * Tailwind finds them.
- */
-const tileColor: Record<string, string> = {
-  video: 'bg-rose-500',
-  audio: 'bg-amber-500',
-  images: 'bg-emerald-500',
-  pdf: 'bg-red-600',
-  text: 'bg-sky-500',
-  files: 'bg-violet-500',
-};
 
 /** A file's icon, by its kind. */
 export const fileIcons: Record<FileKind, AppIcon> = {
@@ -90,122 +68,80 @@ export const fileIcons: Record<FileKind, AppIcon> = {
 const isFile = (item: LauncherItem) =>
   item.source === 'file' || item.source === 'output';
 
-/** A row's icon and the colour of the tile behind it: a tool's group
- *  colour, or grey for Offlane's own commands and for files. */
-function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
-  if (item.source === 'command') {
-    return {
-      Icon: commandIcons[item.id as CommandId],
-      tile: 'bg-neutral-500',
-    };
-  }
-  if (item.source === 'quicklink' || item.source === 'library') {
-    const Icon = isQuicklinkIcon(item.symbol)
-      ? quicklinkIcons[item.symbol]
-      : Link2;
-    return { Icon, tile: 'bg-indigo-500' };
-  }
-  if (item.source === 'timer' || item.source === 'new-timer') {
-    return { Icon: Clock, tile: 'bg-orange-500' };
-  }
-  if (item.source === 'calc') {
-    return { Icon: Calculator, tile: 'bg-orange-500' };
-  }
-  if (item.source === 'clip') {
-    return { Icon: clipIcons[item.clip ?? 'text'], tile: 'bg-teal-500' };
-  }
-  if (item.source === 'snippet') {
-    return { Icon: TextQuote, tile: 'bg-violet-500' };
-  }
-  if (item.source === 'script') {
-    const Icon = isQuicklinkIcon(item.symbol)
-      ? quicklinkIcons[item.symbol]
-      : SquareTerminal;
-    return { Icon, tile: 'bg-emerald-600' };
-  }
-  if (item.id === COPIED_LINK_ID) {
-    return { Icon: CircleArrowDown, tile: tileColor.video };
-  }
-  if (item.id === PASTE_COPIED_ID) {
-    return { Icon: Files, tile: 'bg-teal-500' };
-  }
-  if (item.id === AUTOMATION_REFUSED_ID) {
-    return { Icon: SlidersHorizontal, tile: 'bg-neutral-500' };
-  }
-  if (item.id === FINDER_REFUSED_ID) {
-    return { Icon: Folder, tile: 'bg-neutral-500' };
-  }
-  if (item.source === 'setting') {
-    return { Icon: SlidersHorizontal, tile: 'bg-neutral-500' };
-  }
-  if (item.id === SEARCH_FILES_ID) {
-    return { Icon: FolderOpen, tile: 'bg-sky-500' };
-  }
-  if (item.source === 'fallback') {
-    return {
-      Icon: item.id === 'fallback:define' ? Search : Globe,
-      tile: 'bg-neutral-500',
-    };
-  }
-  // A first-run hint: quiet.
-  if (item.source === 'hint') return { Icon: Info, tile: 'bg-white/15' };
-  // A run that ended lately: how it ended.
-  if (item.source === 'run') {
-    return {
-      Icon:
-        item.actions.includes('change-settings') &&
+/** The picture of a row, or the line icon the person chose for it. */
+type Look = RowArt | { Icon: AppIcon; tile: TileName };
+
+/** A quicklink's or script's own icon, or else its kind's picture. */
+const chosen = (symbol: string | undefined, art: RowArt): Look =>
+  isQuicklinkIcon(symbol) && symbol !== 'link'
+    ? { Icon: quicklinkIcons[symbol], tile: art.tile }
+    : art;
+
+function lookOf(item: LauncherItem): Look {
+  switch (item.source) {
+    case 'command':
+      return commandArt[item.id as CommandId];
+    case 'quicklink':
+      return chosen(item.symbol, otherArt.quicklink);
+    case 'library':
+      return chosen(item.symbol, otherArt.library);
+    case 'script':
+      return chosen(item.symbol, otherArt.script);
+    case 'timer':
+      return otherArt.timer;
+    case 'new-timer':
+      return otherArt.newTimer;
+    case 'calc':
+      return otherArt.calc;
+    case 'clip':
+      return clipArt[item.clip ?? 'text'];
+    case 'snippet':
+      return otherArt.snippet;
+    case 'setting':
+      return otherArt.setting;
+    case 'fallback':
+      return fallbackArt[item.id] ?? otherArt.web;
+    // A first-run hint: quiet.
+    case 'hint':
+      return otherArt.hint;
+    // A run that ended lately: how it ended.
+    case 'run':
+      return item.actions.includes('change-settings') &&
         !item.actions.includes('reveal')
-          ? CircleAlert
-          : Check,
-      tile: 'bg-white/15',
-    };
+        ? otherArt.failed
+        : otherArt.done;
+    case 'file':
+    case 'output':
+      return item.folder ? folderArt : fileArt[item.kind ?? 'file'];
+    case 'held': {
+      const file = heldFileOf(item.id);
+      if (file) return heldFileArt[file];
+      // Two runs done again, one after the other.
+      if (heldAgainOf(item.id)) return otherArt.again;
+      // What is inside a folder held: as a file of that kind, or a folder.
+      const inside = heldInsideOf(item.id);
+      if (inside) return inside === 'all' ? folderArt : fileArt[inside];
+      break;
+    }
   }
-  if (isFile(item)) {
-    return {
-      Icon: item.folder ? Folder : fileIcons[item.kind ?? 'file'],
-      tile: 'bg-white/15',
-    };
-  }
-  const file = item.source === 'held' ? heldFileOf(item.id) : null;
-  if (file) return { Icon: heldFileIcons[file], tile: 'bg-neutral-500' };
-  // Two runs done again, one after the other.
-  if (item.source === 'held' && heldAgainOf(item.id)) {
-    return { Icon: RefreshCw, tile: 'bg-neutral-500' };
-  }
-  // What is inside a folder held: as a file of that kind, or a folder.
-  const inside = item.source === 'held' ? heldInsideOf(item.id) : null;
-  if (inside) {
-    return {
-      Icon: inside === 'all' ? FolderOpen : fileIcons[inside],
-      tile: 'bg-white/15',
-    };
-  }
+  if (item.id === COPIED_LINK_ID) return toolArt['download-video'];
+  if (item.id === PASTE_COPIED_ID) return otherArt.paste;
+  if (item.id === AUTOMATION_REFUSED_ID) return otherArt.setting;
+  if (item.id === FINDER_REFUSED_ID) return otherArt.folder;
   // A tool, or one offered for what is held.
   const toolId = item.source === 'held' ? heldToolOf(item.id) : null;
-  return toolLook(toolId ?? item.id.replace(/^tool:/, ''));
+  const id = toolId ?? item.id.replace(/^tool:/, '');
+  return (
+    toolArt[id] ?? {
+      Icon: toolIcon(id) ?? File,
+      tile: 'system',
+    }
+  );
 }
 
-/** The icons of the rows that do something to held files. */
-const heldFileIcons: Record<HeldFileAction, AppIcon> = {
-  open: File,
-  reveal: FolderOpen,
-  'quick-look': Maximize2,
-  'copy-file': Files,
-  'copy-path': Link2,
-  privacy: SlidersHorizontal,
-  'open-link': Globe,
-  'copy-link': Link2,
-};
-
-/** A tool's icon and its group's tile colour, by its id: as its row has
- *  them, and the ⌘K panel's actions that open it. */
-export function toolLook(toolId: string): { Icon?: AppIcon; tile: string } {
-  const entry = toolEntries.get(`tool:${toolId}`);
-  return {
-    Icon: entry?.manifest.icon,
-    tile: (entry && tileColor[entry.group]) ?? 'bg-white/20',
-  };
-}
+/** A tool's line icon, by its id: for where there is no tile. */
+export const toolIcon = (toolId: string): AppIcon | undefined =>
+  toolEntries.get(`tool:${toolId}`)?.manifest.icon;
 
 /** What a row's item is, shown at its right edge. */
 const kindLabel: Record<LauncherItem['source'], string> = {
@@ -230,12 +166,12 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   hint: 'Tip',
 };
 
-/** A copy's icon, by its kind; a picture and a colour show themselves. */
-const clipIcons: Record<ClipKind, AppIcon> = {
-  text: Type,
-  link: Link2,
-  colour: Type,
-  image: Image,
+/** A copy's picture, by its kind; a picture and a colour show themselves. */
+const clipArt: Record<ClipKind, RowArt> = {
+  text: otherArt.text,
+  link: otherArt.link,
+  colour: otherArt.text,
+  image: otherArt.image,
 };
 
 /** A copied picture's thumbnail, or a colour's swatch, in a row's tile. */
@@ -321,7 +257,7 @@ type ResultListProps = {
 
 /**
  * The rows under the search field, in sections under headings: 38px rows with the
- * tool's icon on its group's coloured tile, its name and group, and what
+ * item's picture on its coloured tile, its name and group, and what
  * kind of item it is at the right.
  */
 export function ResultList({
@@ -371,7 +307,7 @@ export function ResultList({
             {items.map((item, offset) => {
               const index = start + offset;
               const active = index === selected;
-              const { Icon, tile } = lookOf(item);
+              const look = lookOf(item);
               const image = item.icon && icons.get(item.icon.key);
               // The answer to what is typed: large, what it answers small.
               const answer = item.id === CALC_ANSWER_ID;
@@ -444,17 +380,15 @@ export function ResultList({
                       item={item}
                       className="size-5.5 shrink-0 overflow-hidden rounded-md border border-launcher-line"
                     />
-                  ) : (
-                    // A file chosen with others shows a tick in its tile.
-                    <span
-                      className={`flex size-5.5 shrink-0 items-center justify-center rounded-md ${ticked ? 'bg-brand' : tile}`}
-                    >
-                      {ticked ? (
-                        <Check size={14} className="text-white" />
-                      ) : (
-                        Icon && <Icon size={14} className="text-white" />
-                      )}
+                  ) : ticked ? (
+                    // A file chosen with others.
+                    <span className="flex size-5.5 shrink-0 items-center justify-center rounded-md bg-brand">
+                      <Check size={14} className="text-white" />
                     </span>
+                  ) : 'marks' in look ? (
+                    <RowIcon art={look} />
+                  ) : (
+                    <LineIcon {...look} />
                   )}
                   <span
                     className={`truncate text-white ${answer ? 'text-[22px]' : ''} ${isFile(item) || item.source === 'calc' ? 'max-w-[70%] shrink-0' : ''}`}

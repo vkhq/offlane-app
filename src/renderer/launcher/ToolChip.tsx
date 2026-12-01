@@ -1,6 +1,6 @@
 import type { LauncherItem } from '../../shared/launcher/types';
 import { X } from '../components/icons';
-import { toolLook } from './ResultList';
+import { toolIcon } from './ResultList';
 
 type ToolChipProps = {
   /** The tool picked first, as its row was found. */
@@ -16,7 +16,7 @@ type ToolChipProps = {
  * keys from the search field, where Esc, ⌫ and ⇧⇥ also go back.
  */
 export function ToolChip({ tool, toolId, onBack }: ToolChipProps) {
-  const { Icon } = toolLook(toolId);
+  const Icon = toolIcon(toolId);
   return (
     <span className="flex h-6.5 shrink-0 items-center rounded-md border border-launcher-line bg-launcher-bar text-[12px] font-medium text-white">
       <span className="flex h-full items-center gap-1.5 pr-1.5 pl-1">

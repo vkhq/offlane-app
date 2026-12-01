@@ -2,33 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { GROUP_HEADINGS, panelList } from '../../shared/launcher/actionPanel';
 import type { ActionDescriptor, ActionId } from '../../shared/launcher/types';
-import {
-  type AppIcon,
-  ArrowRight,
-  Calculator,
-  CircleArrowDown,
-  Clock,
-  EyeOff,
-  Files,
-  FolderOpen,
-  Globe,
-  Hash,
-  InsertText,
-  Link2,
-  MapPin,
-  Maximize2,
-  PenLine,
-  Play,
-  Plus,
-  RefreshCw,
-  SquareTerminal,
-  Tag,
-  Trash,
-  Type,
-  X,
-} from '../components/icons';
+import { ActionGlyph } from './ActionGlyph';
 import { toolEntries } from './providers/tools';
-import { toolLook } from './ResultList';
+import { toolIcon } from './ResultList';
 
 type ActionPanelProps = {
   /** The selected item's name, as the panel's heading. */
@@ -41,79 +17,20 @@ type ActionPanelProps = {
   onClose: () => void;
 };
 
-/** A plain glyph for each action that doesn't open a tool. */
-const actionIcons: Record<ActionId, AppIcon> = {
-  open: ArrowRight,
-  'open-background': ArrowRight,
-  run: Play,
-  reveal: FolderOpen,
-  'copy-file': Files,
-  'copy-path': Link2,
-  'copy-name': Type,
-  'quick-look': Maximize2,
-  'open-in-tool': ArrowRight,
-  'quick-run': Play,
-  trash: Trash,
-  'copy-result': Calculator,
-  'copy-expression': Calculator,
-  fill: InsertText,
-  edit: PenLine,
-  delete: Trash,
-  add: Plus,
-  'start-timer': Clock,
-  'cancel-timer': X,
-  'set-alias': Tag,
-  'set-hotkey': Hash,
-  'reset-ranking': RefreshCw,
-  'paste-clip': InsertText,
-  'copy-clip': Files,
-  'open-link': Globe,
-  'download-video': CircleArrowDown,
-  pin: MapPin,
-  unpin: MapPin,
-  'hide-item': EyeOff,
-  'save-elsewhere': FolderOpen,
-  'delete-clip': Trash,
-  'delete-all-clips': Trash,
-  'insert-snippet': InsertText,
-  'copy-snippet': Files,
-  'edit-snippet': PenLine,
-  'delete-snippet': Trash,
-  'run-script': SquareTerminal,
-  do: ArrowRight,
-  adjust: ArrowRight,
-  hold: Files,
-  dismiss: X,
-  'try-again': RefreshCw,
-  'change-settings': PenLine,
-  undo: Trash,
-  repeat: RefreshCw,
-};
-
 /** An action's id in the list, for the field's aria-activedescendant. */
 const rowId = (index: number) => `launcher-action-${index}`;
 
-/** An action's icon: a tool's own on its group's colour, as its row in the
- *  list has it, or a plain glyph. */
+/** An action's icon, in the colour of its words: a tool's own, for what is
+ *  done in that tool, or the action's. */
 function ActionIcon({ action }: { action: ActionDescriptor }) {
-  const look = action.toolId ? toolLook(action.toolId) : null;
-  if (look?.Icon) {
-    return (
-      <span
-        className={`flex size-5 shrink-0 items-center justify-center rounded-md ${look.tile}`}
-      >
-        <look.Icon size={12} className="text-white" />
-      </span>
-    );
-  }
-  const Icon = actionIcons[action.id];
-  return (
-    <span className="flex size-5 shrink-0 items-center justify-center">
-      <Icon
-        size={14}
-        className={action.destructive ? 'text-red-400' : 'text-launcher-soft'}
-      />
-    </span>
+  const inTool = action.id === 'open-in-tool' || action.id === 'quick-run';
+  const Icon = inTool && action.toolId ? toolIcon(action.toolId) : undefined;
+  // On the tools' 24-unit grid, 18 pixels have the glyphs' 1.5-pixel line
+  // and fill as much of the 16.
+  return Icon ? (
+    <Icon size={18} className="-m-px shrink-0" />
+  ) : (
+    <ActionGlyph id={action.id} />
   );
 }
 
@@ -171,7 +88,7 @@ export function ActionPanel({
       aria-label={`Actions for ${title}`}
       className="absolute right-2 bottom-12 z-10 w-80 overflow-hidden rounded-xl border border-launcher-line bg-launcher-menu shadow-popup"
     >
-      <p className="truncate px-3.5 pt-2.5 pb-1 text-[11px] font-medium text-launcher-soft">
+      <p className="truncate px-4 pt-2.5 pb-1 text-[11px] font-medium text-launcher-soft">
         {title}
       </p>
       <div
@@ -231,7 +148,7 @@ export function ActionPanel({
                         onRun(action);
                       }
                     }}
-                    className={`flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium ${
+                    className={`flex h-8.5 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium ${
                       action.destructive ? 'text-red-400' : 'text-white'
                     } ${index === selected ? 'bg-launcher-active' : ''}`}
                   >
@@ -302,7 +219,7 @@ export function ActionPanel({
             onClose();
           }
         }}
-        className="h-10 w-full border-t border-launcher-line bg-transparent px-3.5 text-[13px] text-white caret-white outline-none select-text placeholder:text-launcher-faint"
+        className="h-10 w-full border-t border-launcher-line bg-transparent px-4 text-[13px] text-white caret-white outline-none select-text placeholder:text-launcher-faint"
       />
     </div>
   );
