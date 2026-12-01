@@ -27,12 +27,12 @@ import {
   AUTOMATION_REFUSED_ID,
   isSystemCommand,
 } from '../../shared/launcher/systemCommands';
-import { quickToolsFor } from '../../shared/launcher/quickTools';
 import { settingItems, settingUrl } from '../../shared/launcher/settingsPanes';
 import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
 import {
   checkHoldItems,
   commonKind,
+  type HeldFacts,
   heldFilesOf,
   type HeldFileAction,
   type HeldRow,
@@ -49,7 +49,12 @@ import {
   type OpenRequest,
   type RunResult,
 } from '../../shared/launcher/types';
-import { heldStep } from '../../shared/launcher/heldRows';
+import {
+  heldStep,
+  namedFacts,
+  type QuickAction,
+  quickActions,
+} from '../../shared/launcher/heldRows';
 import {
   launchValues,
   type Launch,
@@ -361,7 +366,8 @@ function pathsOf(
     : { paths: [] };
 }
 
-/** The tools that can be run on these files at once, by id. */
+/** What can be run on these files at once (⌘K's quick conversions): each
+ *  tool that runs on several, as it is or with its first useful choice. */
 function quickFor(
   {
     paths,
@@ -369,27 +375,64 @@ function quickFor(
     tool,
   }: { paths: readonly string[]; kinds?: FileKind[]; tool?: string },
   deps: ActionDeps,
-): string[] {
+): QuickAction[] {
   if (paths.length === 0) return [];
-  const ids = toolsForFiles(kinds, deps).map(({ id }) => id);
-  return quickToolsFor(ids, paths).filter(
-    (id) => (tool === undefined || id === tool) && deps.quickRuns.can(id),
+  const tools = toolsForFiles(kinds, deps).filter(
+    ({ id }) => (tool === undefined || id === tool) && deps.quickRuns.can(id),
   );
+  const facts = paths.map((file, at) =>
+    namedFacts(path.basename(file), kinds[at] ?? 'file'),
+  );
+  return quickActions(tools, (id) => deps.launches.get(id), facts);
 }
 
-/** Runs a tool on files with its default options. The panel stays, to show
- *  how it goes. */
+/**
+ * Runs a tool on files, as ⌘K offered it for them: as it is, or with the
+ * choice it named, worked out again here, as the page names only them. The
+ * panel stays, to show how it goes.
+ */
 async function quickRun(
   toolId: string | undefined,
+  choice: string | undefined,
   paths: readonly string[],
   deps: ActionDeps,
   kinds = kindsOf(paths),
 ): Promise<RunResult> {
-  if (!toolId || !quickFor({ paths, kinds }, deps).includes(toolId)) {
-    throw new Error('That can’t be done to this');
-  }
-  const job = deps.quickRuns.run(toolId, paths);
-  deps.store.recordKind(commonKind(kinds), toolId);
+  const offered = quickFor({ paths, kinds }, deps).some(
+    (one) => one.toolId === toolId && one.choice === choice,
+  );
+  if (!toolId || !offered) throw new Error('That can’t be done to this');
+  return startRun({ toolId, choice, paths, kinds }, deps);
+}
+
+/** Starts a tool on files, as main worked it out, and learns it for that
+ *  kind of file. The panel stays, its card taking the keys. */
+function startRun(
+  {
+    toolId,
+    choice,
+    paths,
+    kinds,
+    facts,
+    label,
+  }: {
+    toolId: string;
+    choice?: string;
+    paths: readonly string[];
+    kinds: FileKind[];
+    facts?: HeldFacts;
+    label?: string;
+  },
+  deps: ActionDeps,
+): RunResult {
+  const job = deps.quickRuns.start({
+    toolId,
+    choice,
+    paths,
+    facts,
+    label,
+  });
+  deps.store.recordKind(commonKind(kinds), toolId, choice);
   return { kind: 'done', hide: false, job };
 }
 
@@ -621,7 +664,7 @@ async function runFile(
       return openInTool(run.inTool, found, deps);
     case 'quick-run':
       if (found.folder) throw new Error('Not for a folder');
-      return quickRun(run.inTool, [found.path], deps, [
+      return quickRun(run.inTool, run.inChoice, [found.path], deps, [
         kindOf(path.basename(found.path)),
       ]);
     case 'quick-look':
@@ -729,7 +772,7 @@ async function runHeld(
       : paths;
   const result =
     step.step === 'run'
-      ? await quickRun(run.inTool, paths, deps, kinds)
+      ? await quickRun(run.inTool, run.inChoice, paths, deps, kinds)
       : await openFilesInTool(tool, ordered, deps, kinds, {
           values: valuesOf(row, deps),
           choice: row.choice,

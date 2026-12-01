@@ -666,6 +666,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   const quickRuns: QuickRuns = new QuickRuns({
     queue: deps.tools,
     ready: (toolId) => ready.has(toolId),
+    launchOf: (toolId) => launches.get(toolId),
     visible: () => current.isVisible(),
     changed: sendJobs,
     // If macOS won't show it, its card is there when the panel next opens.

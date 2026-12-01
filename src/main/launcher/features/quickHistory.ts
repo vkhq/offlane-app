@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
-import { QUICK_TOOLS } from '../../../shared/launcher/quickTools';
 import {
   type Options,
   type SettingValue,
@@ -39,11 +38,14 @@ export interface QuickRecord {
   jobs: readonly ToolJob[];
   options: Options;
   values: Record<string, SettingValue>;
+  /** What History says once it is done, in its page's words: "Muted
+   *  video". */
+  done: string;
 }
 
 /** Saves it. Its runs' ends are noted as any session's are. */
 export async function recordQuickRun(
-  { toolId, files, jobs, options, values }: QuickRecord,
+  { toolId, files, jobs, options, values, done }: QuickRecord,
   { sessions, preview, aspectOf, changed }: QuickHistoryDeps,
 ): Promise<void> {
   const items = files.map((file) => {
@@ -67,7 +69,7 @@ export async function recordQuickRun(
         ids.map((job): [string, SessionStatus] => [job, 'running']),
       ),
       doing: 'In progress',
-      done: QUICK_TOOLS[toolId].history,
+      done,
     },
     // What the page keeps (see standardTool).
     state: JSON.stringify({

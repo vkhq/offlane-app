@@ -456,6 +456,8 @@ export function LauncherApp() {
     toolId?: string,
     /** What it was searched by: not the scope. */
     typed = view ? view.query : text,
+    /** For a quick run: which of the tool's choices. */
+    choice?: string,
   ) => {
     const chosen = action ?? item?.actions[0];
     if (!item || !chosen) return;
@@ -490,6 +492,7 @@ export function LauncherApp() {
         ...((chosen === 'open-in-tool' || chosen === 'quick-run') && {
           toolId,
         }),
+        ...(chosen === 'quick-run' && choice && { choice }),
         ...(item.id === CALC_ANSWER_ID && calc && { calc }),
       })
       .then((result) => {
@@ -1285,7 +1288,15 @@ export function LauncherApp() {
           title={actionPanel.item.title}
           actions={actionPanel.actions}
           confirming={confirming}
-          onRun={(action) => run(actionPanel.item, action.id, action.toolId)}
+          onRun={(action) =>
+            run(
+              actionPanel.item,
+              action.id,
+              action.toolId,
+              undefined,
+              action.choice,
+            )
+          }
           onClose={() => {
             setActionPanel(null);
             setConfirming(null);

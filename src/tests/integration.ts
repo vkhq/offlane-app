@@ -61,6 +61,8 @@ import { StorageInventory } from '../main/storage/inventory';
 import { SessionStore } from '../main/storage/sessions';
 import { defaultSettings, mergeSettings } from '../main/storage/settings';
 import { type ToolHandler, ToolQueue } from '../main/tools/queue';
+import { QuickRuns } from '../main/launcher/features/quickrun';
+import { loadTools as loadToolFiles } from './unit/toolLaunches';
 import {
   clock,
   defineOptions,
@@ -6469,3 +6471,159 @@ describe(
     );
   },
 );
+
+/** An FFmpeg to run the launcher's rows with: vendor/'s, else one on the
+ *  PATH (a system's own build), else none. */
+function anyFfmpeg(): { ffmpeg: string; ffprobe: string } | null {
+  const vendor = resolveFfmpeg(vendorStore(path.join(os.tmpdir(), 'none')));
+  if (vendor) return { ffmpeg: vendor.ffmpeg, ffprobe: vendor.ffprobe };
+  const found = (name: string) =>
+    spawnSync('/usr/bin/which', [name], { encoding: 'utf8' }).stdout.trim();
+  const ffmpeg = found('ffmpeg');
+  const ffprobe = found('ffprobe');
+  return ffmpeg && ffprobe ? { ffmpeg, ffprobe } : null;
+}
+
+describe('launcher runs', { skip: !anyFfmpeg() && 'no FFmpeg here' }, () => {
+  const tools = loadToolFiles();
+  const sha = (file: string) =>
+    createHash('sha256').update(readFileSync(file)).digest('hex');
+  let dir = '';
+  let video = '';
+  let sound = '';
+
+  before(async () => {
+    const ffmpeg = anyFfmpeg();
+    assert.ok(ffmpeg);
+    dir = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'launcher-runs-')),
+    );
+    video = path.join(dir, 'clip.mov');
+    sound = path.join(dir, 'song.wav');
+    // A second of picture and sound, and a second of sound.
+    const clips: string[][] = [
+      [
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc=size=320x180:rate=15:duration=1',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=1',
+        '-c:v',
+        'mpeg4',
+        '-c:a',
+        'aac',
+        '-shortest',
+        video,
+      ],
+      ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', sound],
+    ];
+    for (const args of clips) {
+      const made: { status: number | null; stderr: string } = spawnSync(
+        ffmpeg.ffmpeg,
+        ['-v', 'error', '-y', ...args],
+        { encoding: 'utf8' },
+      );
+      assert.equal(made.status, 0, made.stderr);
+    }
+  });
+
+  after(() => rmSync(dir, { recursive: true, force: true }));
+
+  test('every video and audio row runs, and leaves its file as it was', async () => {
+    const ffmpeg = anyFfmpeg();
+    assert.ok(ffmpeg);
+    console.log(
+      `[launcher runs] ${spawnSync(ffmpeg.ffmpeg, ['-version'], { encoding: 'utf8' }).stdout.split('\n')[0]}`,
+    );
+    const handlers = new Map(
+      tools
+        .filter(({ hasHandler, group }) => hasHandler && group !== 'images')
+        .map(({ id, dir: folder }) => [
+          id,
+          (require(path.join(folder, 'handler.ts')) as { default: ToolHandler })
+            .default,
+        ]),
+    );
+    const queue = new ToolQueue({
+      handlers,
+      getFfmpeg: () => ({
+        dir: path.dirname(ffmpeg.ffmpeg),
+        ffmpeg: ffmpeg.ffmpeg,
+        ffprobe: ffmpeg.ffprobe,
+        variant: 'gpl',
+        version: null,
+      }),
+      getOutputDir: () => path.join(dir, 'out'),
+    });
+    await fs.mkdir(path.join(dir, 'out'));
+    const runs = new QuickRuns({
+      queue,
+      ready: (id) => handlers.has(id),
+      launchOf: (id) => tools.find((tool) => tool.id === id)?.launch,
+      visible: () => true,
+      changed: () => {},
+      notify: () => {},
+    });
+    const before = { video: sha(video), sound: sha(sound) };
+    const ended = (id: string) =>
+      new Promise<void>((resolve) => {
+        const check = () => {
+          const shown = runs.list().find((one) => one.id === id);
+          if (!shown || shown.state !== 'running') {
+            queue.off('job-updated', check);
+            resolve();
+          }
+        };
+        queue.on('job-updated', check);
+        check();
+      });
+    const facts = {
+      name: 'clip.mov',
+      ext: 'mov',
+      kind: 'video' as const,
+      count: 1,
+      audioTracks: 1,
+    };
+    let count = 0;
+    for (const tool of tools) {
+      const { launch } = tool;
+      if (!handlers.has(tool.id) || !launch) continue;
+      if (launch.kind !== 'instant' && launch.kind !== 'choice') continue;
+      const file = tool.accepts.includes('video') ? video : sound;
+      for (const choice of launch.choices?.map(({ id }) => id) ?? [undefined]) {
+        const id = runs.start({
+          toolId: tool.id,
+          choice,
+          paths: [file],
+          facts,
+        });
+        await ended(id);
+        const shown = runs.list().find((one) => one.id === id);
+        assert.equal(
+          shown?.state,
+          'done',
+          `${tool.id} ${choice}: ${shown?.detail}`,
+        );
+        count += 1;
+      }
+    }
+    assert.ok(count > 40, String(count));
+    // Mute's output has no sound left.
+    const id = runs.start({ toolId: 'mute-video', paths: [video] });
+    await ended(id);
+    const { files } = runs.act(id, 'reveal');
+    const probed = JSON.parse(
+      spawnSync(
+        ffmpeg.ffprobe,
+        ['-v', 'error', '-show_streams', '-of', 'json', files[0]],
+        { encoding: 'utf8' },
+      ).stdout,
+    ) as { streams: { codec_type: string }[] };
+    assert.ok(!probed.streams.some(({ codec_type }) => codec_type === 'audio'));
+    // Nothing it ran on was changed.
+    assert.deepEqual({ video: sha(video), sound: sha(sound) }, before);
+  });
+});

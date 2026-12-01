@@ -1,21 +1,27 @@
-// Runs a tool on files straight from the launcher, with its own default
-// options. The launcher shows how it is going; if it isn't open by the end, a
-// notification says so. The job is the same one the tool's page would start.
-// No Electron import, so unit tests can load it.
+// Runs a tool on files straight from the launcher, with the values its
+// launch.ts says (the defaults, what was last used, the file's own, the
+// choice picked), worked out here and never taken from the page. The
+// launcher shows how it is going; if it isn't open by the end, a
+// notification says so. The jobs are the same ones the tool's page would
+// start. No Electron import, so unit tests can load it.
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
+import { type HeldFacts } from '../../../shared/launcher/held';
+import {
+  type Launch,
+  launchValues,
+  runs,
+  type Values,
+} from '../../../shared/launcher/launch';
 import {
   type QuickJob,
   type QuickJobAction,
   quickJobActions,
+  sizesSaid,
 } from '../../../shared/launcher/quickJobs';
-import { QUICK_TOOLS } from '../../../shared/launcher/quickTools';
-import {
-  defaultValues,
-  type Options,
-  type ToolJob,
-} from '../../../shared/tools';
+import type { Options, ToolJob } from '../../../shared/tools';
+import { pastTense } from '../../../shared/verbs';
 import type { QuickRecord } from './quickHistory';
 
 /** What it needs of the tools' queue. */
@@ -42,6 +48,10 @@ export interface QuickDeps {
   queue: QuickQueue;
   /** Whether a tool is ready, as everywhere else in the launcher. */
   ready: (toolId: string) => boolean;
+  /** How each tool runs from the launcher (its launch.ts), by id. */
+  launchOf: (toolId: string) => Launch | undefined;
+  /** The values a tool last ran with, worth remembering; checked again. */
+  remembered?: (toolId: string) => Values | undefined;
   /** Whether the launcher is open, to show how it ended. */
   visible: () => boolean;
   /** What the launcher shows has changed. */
@@ -49,21 +59,48 @@ export interface QuickDeps {
   notify: (note: QuickNote) => void;
   /** Puts it in History. */
   record?: (run: QuickRecord) => void;
+  /** The time, a fake in tests. */
+  now?: () => number;
 }
+
+/** What to start: a tool, on files main holds, with one of its choices. */
+export interface QuickStart {
+  toolId: string;
+  paths: readonly string[];
+  /** One of the tool's choices (launch.ts), for a choice tool. */
+  choice?: string;
+  /** Values typed for it; only main's own parsers give these. */
+  typed?: Values;
+  /** What is known of the file, for values only it can tell. */
+  facts?: HeldFacts;
+  /** What it runs on, as its card says: "demo.mov", "5 videos". */
+  label?: string;
+}
+
+/** The most runs kept to be shown: the oldest ended ones go first. */
+export const KEPT_RUNS = 20;
 
 /** The jobs started together, shown as one. */
 interface Batch {
   id: string;
   toolId: string;
+  label: string;
+  /** Its card's words, and its tool's action. */
+  words: { doing: string; done: string };
+  action: string;
   /** Each as it last stood. */
   jobs: Map<string, ToolJob>;
   waiting: Set<string>;
   outputs: string[];
   /** Every one has ended. */
   ended: boolean;
+  endedAt?: number;
   /** Its end has been shown in the launcher. */
   seen: boolean;
 }
+
+/** Why a tool can't be run from here: it has to be opened. */
+const needsPage = () => new Error('That tool needs its own page');
 
 export class QuickRuns {
   /** Those under way, and those whose end is to be seen; newest first. */
@@ -83,31 +120,72 @@ export class QuickRuns {
     });
   }
 
-  /** Whether a tool can be run so: listed, and ready. */
+  /** Whether a tool can be run so: it runs as it is or with a choice
+   *  (launch.ts), and is ready. */
   can(toolId: string): boolean {
-    return Object.hasOwn(QUICK_TOOLS, toolId) && this.deps.ready(toolId);
+    const launch = this.deps.launchOf(toolId);
+    return !!launch && runs(launch.kind) && this.deps.ready(toolId);
   }
 
-  /** Starts it, a job to a file, and answers with its id here. Throws what
-   *  is wrong, if it can't. */
-  run(toolId: string, files: readonly string[]): string {
+  /**
+   * The values a run of this tool would use: what ⌘↵ opens its page with.
+   * Null when it has to be opened to say (an editor, or a file only its
+   * page can tell about). Throws for a choice it doesn't offer.
+   */
+  valuesFor({
+    toolId,
+    choice,
+    typed,
+    facts,
+  }: Omit<QuickStart, 'paths'>): Values | null {
+    const launch = this.deps.launchOf(toolId);
+    const options = this.deps.queue.optionsOf(toolId);
+    if (!launch || !options) return null;
+    return launchValues(options, launch, {
+      remembered: this.deps.remembered?.(toolId),
+      choice,
+      typed,
+      facts,
+    });
+  }
+
+  /**
+   * Starts it, a job to a file (or one for all, for a tool that joins
+   * them), and answers with its id here. Never for a tool without a
+   * launch.ts, one that must be opened unless values were typed for it, or
+   * one whose file must be looked at on its page. Throws what is wrong.
+   */
+  start(start: QuickStart): string {
+    const { toolId, paths, typed } = start;
     const { queue, record, changed } = this.deps;
+    const launch = this.deps.launchOf(toolId);
     const options = queue.optionsOf(toolId);
-    if (!options || !this.can(toolId)) {
-      throw new Error('That tool needs its own page');
+    if (!launch || !options || !this.deps.ready(toolId)) throw needsPage();
+    if (!runs(launch.kind) && !typed) throw needsPage();
+    if (launch.kind === 'choice' && start.choice === undefined && !typed) {
+      throw needsPage();
     }
-    const values = defaultValues(options);
+    const values = this.valuesFor(start);
+    if (!values) throw needsPage();
     const begun = new Map<string, ToolJob>();
     this.starting = begun;
     let jobs: ToolJob[];
     try {
-      jobs = queue.run(toolId, { files: [...files], links: [], values });
+      jobs = queue.run(toolId, { files: [...paths], links: [], values });
     } finally {
       this.starting = null;
     }
     const batch: Batch = {
       id: randomUUID(),
       toolId,
+      label:
+        start.label ??
+        (paths.length === 1 ? path.basename(paths[0]) : filesOf(paths.length)),
+      words: launch.words ?? {
+        doing: 'Working on',
+        done: pastTense(launch.action),
+      },
+      action: launch.action,
       jobs: new Map(jobs.map((job) => [job.id, begun.get(job.id) ?? job])),
       waiting: new Set(jobs.map(({ id }) => id)),
       outputs: [],
@@ -115,7 +193,15 @@ export class QuickRuns {
       seen: false,
     };
     this.batches = [batch, ...this.batches];
-    record?.({ toolId, files, jobs, options, values });
+    this.keepFew();
+    record?.({
+      toolId,
+      files: paths,
+      jobs,
+      options,
+      values,
+      done: pastTense(launch.action),
+    });
     changed();
     return batch.id;
   }
@@ -152,6 +238,20 @@ export class QuickRuns {
     return { action: asked, files: [...batch.outputs] };
   }
 
+  /** How many tool jobs it has under way or waiting, for quitting. */
+  running(): number {
+    return this.batches.reduce((sum, { waiting }) => sum + waiting.size, 0);
+  }
+
+  /** At most KEPT_RUNS: the oldest that have ended go first. */
+  private keepFew(): void {
+    while (this.batches.length > KEPT_RUNS) {
+      const at = this.batches.findLastIndex(({ ended }) => ended);
+      if (at === -1) return;
+      this.batches.splice(at, 1);
+    }
+  }
+
   private batchOf(jobId: string): Batch | undefined {
     return this.batches.find(({ waiting }) => waiting.has(jobId));
   }
@@ -180,6 +280,7 @@ export class QuickRuns {
     // Nothing left but what was cancelled, on purpose.
     if (endedOf(batch).length === 0) return this.drop(batch);
     batch.ended = true;
+    batch.endedAt = (this.deps.now ?? Date.now)();
     if (!this.deps.visible()) {
       const { title, detail, made } = show(batch);
       this.deps.notify({
@@ -206,18 +307,21 @@ const endedOf = ({ jobs }: Batch) =>
 const filesOf = (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`;
 
 function show(batch: Batch): QuickJob {
-  const { id, outputs, ended } = batch;
+  const { id, toolId, label, outputs, ended, endedAt } = batch;
   return {
     id,
+    toolId,
+    label,
     ...(ended ? showEnded(batch) : showRunning(batch)),
     made: ended ? outputs.length : 0,
+    ...(endedAt !== undefined && { endedAt }),
   };
 }
 
-type Shown = Omit<QuickJob, 'id' | 'made'>;
+type Shown = Omit<QuickJob, 'id' | 'made' | 'toolId' | 'label' | 'endedAt'>;
 
-function showRunning({ toolId, jobs, waiting }: Batch): Shown {
-  const { doing } = QUICK_TOOLS[toolId];
+function showRunning({ words, jobs, waiting }: Batch): Shown {
+  const { doing } = words;
   const all = [...jobs.values()];
   const [only] = all;
   // One unknown leaves the whole unknown only if it is all there is.
@@ -251,7 +355,7 @@ function showRunning({ toolId, jobs, waiting }: Batch): Shown {
 }
 
 function showEnded(batch: Batch): Shown {
-  const { action, done } = QUICK_TOOLS[batch.toolId];
+  const { words, action } = batch;
   const ended = endedOf(batch);
   const failed = ended.filter(({ status }) => status === 'failed');
   const worked = ended.length - failed.length;
@@ -266,15 +370,24 @@ function showEnded(batch: Batch): Shown {
       progress: null,
     };
   }
+  // What was saved, in size: "61 MB, 75% smaller" for one that makes files
+  // smaller.
+  const saved = ended.filter(
+    ({ status, outputs }) => status === 'done' && outputs.length > 0,
+  );
+  const sizes =
+    batch.outputs.length > 0
+      ? sizesSaid(saved, { smaller: action === 'Compress' })
+      : null;
   if (ended.length === 1) {
     const [only] = ended;
     return {
-      title: `${done} ${only.input}`,
+      title: `${words.done} ${only.input}`,
       detail: [
         // A run can end with nothing to save (already as small as it gets),
         // and its note says why.
         batch.outputs.length > 0 &&
-          `Saved as ${batch.outputs.map((file) => path.basename(file)).join(', ')}.`,
+          `Saved as ${batch.outputs.map((file) => path.basename(file)).join(', ')}${sizes ? ` (${sizes})` : ''}.`,
         only.note,
       ]
         .filter(Boolean)
@@ -284,11 +397,13 @@ function showEnded(batch: Batch): Shown {
     };
   }
   return {
-    title: `${done} ${filesOf(worked)}`,
+    title: `${words.done} ${filesOf(worked)}`,
     detail: first
       ? `${failed.length} failed. ${why}`
       : batch.outputs.length > 0
-        ? 'All saved.'
+        ? sizes
+          ? `All saved: ${sizes}.`
+          : 'All saved.'
         : 'Nothing needed saving.',
     state: 'done',
     progress: null,

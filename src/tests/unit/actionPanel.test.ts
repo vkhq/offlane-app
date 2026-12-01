@@ -44,7 +44,9 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
       const actions = describeActions(
         item,
         item.kind === 'file' ? tools : [],
-        item.kind === 'file' || item.kind === 'held' ? ['mute-video'] : [],
+        item.kind === 'file' || item.kind === 'held'
+          ? [{ toolId: 'mute-video', title: 'Mute Video' }]
+          : [],
       );
       // The same ids as before, each once (a hotkey isn't for what is
       // asked twice).
@@ -93,7 +95,9 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
   });
 
   test('on a file, Reveal in Finder is second, not after the tools', () => {
-    const actions = describeActions(ITEMS[1], tools, ['mute-video']);
+    const actions = describeActions(ITEMS[1], tools, [
+      { toolId: 'mute-video', title: 'Mute Video' },
+    ]);
     assert.equal(actions[1].title, 'Reveal in Finder');
     assert.equal(actions.at(-1)?.title, 'Move to Trash');
   });
