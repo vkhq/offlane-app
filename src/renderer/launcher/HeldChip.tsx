@@ -1,5 +1,5 @@
 import { type HeldState, shortLabel } from '../../shared/launcher/held';
-import { Plus, X } from '../components/icons';
+import { Link2, Plus, X } from '../components/icons';
 import { fileIcons } from './ResultList';
 
 type HeldChipProps = {
@@ -27,7 +27,7 @@ export function HeldChip({
   adding,
   onAdd,
 }: HeldChipProps) {
-  const Icon = fileIcons[held.kind];
+  const Icon = held.what === 'link' ? Link2 : fileIcons[held.kind];
   return (
     <>
       <span className="flex h-6.5 shrink-0 items-center rounded-md border border-launcher-line bg-launcher-bar text-[12px] font-medium text-white">
@@ -78,7 +78,7 @@ export function HeldChip({
           type="button"
           tabIndex={-1}
           aria-label="Add Files"
-          aria-keyshortcuts="Meta+O"
+          aria-keyshortcuts="Meta+Shift+O"
           aria-pressed={adding}
           title="Add Files"
           onMouseDown={(event) => event.preventDefault()}

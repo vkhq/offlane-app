@@ -34,6 +34,7 @@ import {
   checkHoldItems,
   commonKind,
   type HeldFileAction,
+  type HeldRow,
   kindOf,
 } from '../../shared/launcher/held';
 import {
@@ -123,6 +124,10 @@ export interface ActionDeps {
   finder: FinderSelection;
   /** What is held, and the rows offered for it. */
   held: Held;
+  /** Has the person choose files, and holds them. */
+  chooseFiles: () => Promise<void>;
+  /** Keeps the panel open, whatever else is clicked. */
+  keepOpen: () => void;
   /** Programs the person installed (yt-dlp), and whether each is on. */
   externalTools: ExternalTools;
   /** Keeps a file's path for the main window's page, which names it by a
@@ -250,7 +255,7 @@ export async function runItem(
     const link = deps.copiedLink.lookup(run.itemId);
     if (!link) throw new Error('There’s no copied link');
     // Picked for that link alone: it is looked up at once.
-    return openInMainWindow('/download-video', deps, { link, start: true });
+    return downloadLink(link, deps);
   }
   // Nor what is done with other text, which says nothing of what it finds.
   if (run.kind === 'fallback') {
@@ -436,8 +441,8 @@ export async function holdItems(
   const kinds = await lookedKinds(found());
   // Refused if the panel hid meanwhile: nothing is listed any more.
   const paths = found();
-  if (add) deps.held.add(paths, kinds);
-  else deps.held.hold(paths, 'search', kinds);
+  if (add && deps.held.paths().length > 0) deps.held.add(paths, { kinds });
+  else deps.held.hold(paths, 'search', { kinds });
 }
 
 /** Does what a quick conversion's card was asked; its arguments, from the
@@ -604,6 +609,23 @@ async function runFile(
   }
 }
 
+/** Looks a link up in Download Video at once. */
+const downloadLink = (link: string, deps: ActionDeps) =>
+  openInMainWindow('/download-video', deps, { link, start: true });
+
+/** Does what a row offered for a held link does. */
+async function runHeldLink(
+  row: HeldRow,
+  link: string,
+  deps: ActionDeps,
+): Promise<RunResult> {
+  if (row.toolId) return downloadLink(link, deps);
+  if (row.file === 'copy-link') await clipboard.writeText(link);
+  await deps.panel.hide();
+  if (row.file === 'open-link') await shell.openExternal(link);
+  return { kind: 'done', hide: true };
+}
+
 /**
  * Does what a row offered for the held files does: opens them in its tool,
  * runs the tool with its defaults, or does what a File row says. The files
@@ -616,6 +638,15 @@ async function runHeld(
   const row = deps.held.lookup(run.itemId);
   if (!row) throw new Error('That isn’t offered any more');
   if (row.file === 'privacy') return openPrivacySettings(deps);
+  const link = deps.held.heldLink();
+  if (link !== null) {
+    if (run.action !== 'do' && run.action !== 'adjust') {
+      throw new Error('That can’t be done to a link');
+    }
+    const result = await runHeldLink(row, link, deps);
+    deps.held.used();
+    return result;
+  }
   // Looked at again now: one may have gone, or macOS may refuse it. Then
   // that is said, and nothing runs until ↵ is pressed again.
   if (row.file !== 'quick-look') {
@@ -675,6 +706,9 @@ async function heldFile(
       return { kind: 'done', hide: true };
     case 'privacy':
       return openPrivacySettings(deps);
+    case 'open-link':
+    case 'copy-link':
+      throw new Error('That is for a link');
   }
 }
 
@@ -770,6 +804,9 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 - **⌘1** to **⌘9** run the first nine rows
 - **⌘Y** previews a file
 - **⇥** on a file or a recent output holds it, to see what can be done with it; **⇧⇥** lets go
+- **Drop** files or a link on the launcher to see what can be done with them, or **⌘V** them; **⌥** as you drop adds to what is held
+- **⌘O** chooses files, **⌘⇧O** searches for more to add to what is held
+- **⌘⇧L** keeps the launcher open
 - **Esc** goes back, clears what was typed, lets go of what is held, then closes the launcher
 
 ## Sums, units, times and dates
@@ -905,6 +942,15 @@ async function runCommand(
       return deps.snippets.form();
     case 'command:import-snippets':
       return deps.snippets.importFile();
+    case 'command:choose-file':
+      // From its hotkey, the panel isn't there yet.
+      if (!deps.panel.isVisible()) deps.panel.show();
+      await deps.chooseFiles();
+      return { kind: 'done', hide: false };
+    case 'command:keep-open':
+      if (!deps.panel.isVisible()) deps.panel.show();
+      deps.keepOpen();
+      return { kind: 'done', hide: false };
     case 'command:about-launcher':
       return aboutLauncher(deps);
     case 'command:open-offlane':

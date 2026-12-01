@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -91,6 +91,10 @@ import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
 import { describeHeld, Facts, lookedKinds } from './facts';
 import { Held } from './held';
+import { Intake } from './intake';
+import { CopiedThings, type PasteClipboard, readPasted } from './pasted';
+import { PastedImages } from '../pageFiles';
+import { readClipboardPng } from '../clipboardPng';
 import { Permissions } from './permissions';
 import { Selection } from './selection';
 import { FileSearch } from './providers/files';
@@ -253,6 +257,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         console.warn('[launcher] Couldn’t look at what is held:', error),
       ),
     released: () => facts.clear(),
+    linkTool: () =>
+      enabledExternal(deps.externalTools).includes('ytdlp')
+        ? { id: 'download-video', name: 'Download Video' }
+        : null,
   });
   // What is selected in Finder, asked on each show if that is turned on, and
   // held as it is found.
@@ -261,7 +269,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     // Never in place of what is held already: a file held with ⇥ while
     // Finder was still answering stays.
     (paths, kinds) => {
-      if (holding.asksFinder()) holding.hold(paths, 'finder', kinds);
+      if (holding.asksFinder()) holding.hold(paths, 'finder', { kinds });
     },
     () => sendContext({ finder: 'refused' }),
     undefined,
@@ -273,6 +281,25 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     () => enabledExternal(deps.externalTools).includes('ytdlp'),
     (link) => sendContext({ clipboardHost: hostOf(link) }),
   );
+  // Files or a picture on the clipboard, which are only looked for on each
+  // show, and read when they are pasted.
+  const pasteboard: PasteClipboard = {
+    has: (format) => clipboard.has(format),
+    filePaths: () => launcherNative()?.filePaths() ?? [],
+    readPng: readClipboardPng,
+    readText: () => clipboard.readText(),
+    changeCount: () => launcherNative()?.changeCount() ?? null,
+  };
+  const copied = new CopiedThings(pasteboard, (thing) =>
+    sendContext({ copied: thing }),
+  );
+  const pastedImages = new PastedImages(path.join(tmpdir(), 'offlane-pasted'));
+  const intake = new Intake({
+    held: holding,
+    visible: () => current.isVisible(),
+    // Finder's selection, should it answer late, isn't held over it.
+    taken: () => finder.drop(),
+  });
   // Icons as macOS draws them. Failing that, from the app's .icns, or a Quick
   // Look thumbnail, which macOS makes 256px whatever is asked, so it's made 64px.
   const iconsDir = path.join(launcherDir, 'icons');
@@ -316,6 +343,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       files.clear();
       outputs.clear();
       copiedLink.clear();
+      copied.clear();
       finder.clear();
       // Kept a minute, but nothing handed out for it can be run meanwhile.
       holding.suspend();
@@ -331,6 +359,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       if (panel) void usage.refresh();
     },
     hold: (on) => panel?.hold(on),
+    keepOpen: (on) => panel?.keepOpen(on),
+    isKeptOpen: () => panel?.isKeptOpen() ?? false,
+    droppedOn: () => panel?.droppedOn(),
     showMenu: () => panel?.showMenu(),
     sizeMenu: (height) => panel?.sizeMenu(height),
     preview: (file) => panel?.preview(file),
@@ -371,17 +402,31 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   });
   /** Has the person choose something in a dialog over the panel, which is
    *  held while it is open. */
-  const chooseInPanel = async (
+  const chooseAll = async (
     options: Electron.OpenDialogOptions,
-  ): Promise<string | null> => {
-    if (!panel || panel.window.isDestroyed()) return null;
+  ): Promise<string[]> => {
+    if (!panel || panel.window.isDestroyed() || choosing) return [];
+    choosing = true;
     current.hold(true);
     try {
       const { filePaths } = await dialog.showOpenDialog(panel.window, options);
-      return filePaths[0] ?? null;
+      return filePaths;
     } finally {
+      choosing = false;
       current.hold(false);
     }
+  };
+  let choosing = false;
+  const chooseInPanel = async (
+    options: Electron.OpenDialogOptions,
+  ): Promise<string | null> => (await chooseAll(options))[0] ?? null;
+  /** Has the person choose files, which are held, or added to those held. */
+  const chooseFiles = async () => {
+    const chosen = await chooseAll({
+      properties: ['openFile', 'multiSelections'],
+    });
+    if (chosen.length === 0) return;
+    await intake.files(chosen, 'choose', holding.paths().length > 0);
   };
   /** The snippet with this keyword, as what has an alias is said. */
   const snippetOwner = (alias: string) => {
@@ -643,6 +688,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     copiedLink,
     finder,
     held: holding,
+    chooseFiles,
+    keepOpen: () => current.keepOpen(true),
     views,
     quicklinks,
     system,
@@ -704,6 +751,30 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     },
     recordHotkey: (recording) =>
       recording ? startRecording() : stopRecording(),
+    holdFiles: async (paths, add) => {
+      current.droppedOn();
+      return intake.files(paths, 'drop', add);
+    },
+    holdLink: (url) => {
+      current.droppedOn();
+      intake.link(url, 'drop');
+    },
+    paste: async () => {
+      const pasted = await readPasted(pasteboard, pastedImages, {
+        home: app.getPath('home'),
+        exists: (file) =>
+          stat(file).then(
+            () => true,
+            () => false,
+          ),
+      });
+      if (pasted.kind === 'text') return { held: false };
+      if (pasted.kind === 'none') return { held: false, note: pasted.note };
+      if (pasted.kind === 'link') intake.link(pasted.url, 'paste');
+      else await intake.files(pasted.paths, 'paste', true);
+      copied.pasted();
+      return { held: true };
+    },
   });
 
   /** Takes `accelerator` as the hotkey, letting go of any held before. */
@@ -816,11 +887,13 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         // is selected in Finder now.
         holding.resume();
         if (holding.asksFinder()) void finder.look();
+        void copied.look();
         if (unsaid) sendContext({ note: unsaid });
         unsaid = null;
         sendJobs();
       },
       frontWindow,
+      () => launcherNative()?.dragState() ?? null,
     );
     holdHotkey(store.getSettings().hotkey);
     bindings.sync();

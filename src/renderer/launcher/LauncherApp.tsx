@@ -10,6 +10,11 @@ import { settingItems } from '../../shared/launcher/settingsPanes';
 import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
 import { orderActions, SECONDARY_ACTION } from '../../shared/launcher/commands';
 import { CONFIRM_MS } from '../../shared/launcher/confirm';
+import {
+  type Dropped,
+  fieldText,
+  PROMISE_NOTE,
+} from '../../shared/launcher/dropped';
 import type { FinderContext } from '../../shared/launcher/finder';
 import {
   backspaceStep,
@@ -20,6 +25,7 @@ import {
 } from '../../shared/launcher/escape';
 import {
   heldAnnouncement,
+  heldItem,
   heldSections,
   type HeldState,
   nothingMatches,
@@ -34,6 +40,7 @@ import {
 import type {
   ActionDescriptor,
   ActionId,
+  CopiedThing,
   LauncherItem,
   RunResult,
 } from '../../shared/launcher/types';
@@ -51,14 +58,19 @@ import {
 } from '../../shared/launcher/multiSelect';
 import { parseScope } from '../../shared/launcher/query';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
+import {
+  PASTE_COPIED_ID,
+  pasteCopiedItem,
+} from '../../shared/launcher/pasteRow';
 import type { FormValues } from '../../shared/launcher/views';
 import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
 import { newTimerItem, readTimer } from '../../shared/launcher/timers';
 import { copiedLinkItem, offersLink } from '../../shared/launcher/urls';
-import { Search } from '../components/icons';
+import { MapPin, Search } from '../components/icons';
 import { ActionPanel } from './ActionPanel';
 import { Footer } from './Footer';
 import { HeldChip } from './HeldChip';
+import { useDrop } from './useDrop';
 import { focusJobs, JobCards } from './JobCards';
 import { keyedAction, keyStep } from './keys';
 import { answerItem, useCalculator } from './providers/calculator';
@@ -67,6 +79,7 @@ import {
   featuredToolItems,
   finderItems,
   listedToolItems,
+  toolsForDrag,
   toolWords,
 } from './providers/tools';
 import { ResultList, RESULTS_ID, resultId } from './ResultList';
@@ -128,6 +141,10 @@ export function LauncherApp() {
   const [frontApp, setFrontApp] = useState<string | null>(null);
   /** Whether macOS refused to let Offlane ask Finder what is selected. */
   const [finder, setFinder] = useState<FinderContext | null>(null);
+  /** Files or a picture on the clipboard, to paste. */
+  const [copied, setCopied] = useState<CopiedThing | null>(null);
+  /** It stays open whatever else is clicked (⌘⇧L), until it hides. */
+  const [keptOpen, setKeptOpen] = useState(false);
   /** What is held, attached to the search field: then only what can be
    *  done with it is searched. Backspace takes it off. */
   const [attached, setAttached] = useState<HeldState | null>(null);
@@ -243,6 +260,20 @@ export function LauncherApp() {
   );
   // Before anything is typed, the suggestions; then what matches.
   const searching = query.trim() !== '';
+  // Files, a link or text dragged onto it from elsewhere.
+  const { dragging, stop: stopDrag } = useDrop({
+    listRef,
+    refuses: view?.view.type === 'form',
+    onDrop: (dropped, given, { itemId, add }) =>
+      void takeDrop(dropped, given, itemId, add),
+  });
+  // What they can be dropped on, where that is known before they are.
+  const dragKinds = view ? null : (dragging?.kinds ?? null);
+  const dropItems = useMemo(
+    () =>
+      dragKinds ? toolsForDrag(dragKinds, enabledExternal, readyTools) : [],
+    [dragKinds, enabledExternal, readyTools],
+  );
   // With files attached, the tools that take them. Otherwise a copied link
   // goes before the suggestions.
   const sections = useMemo(() => {
@@ -312,7 +343,10 @@ export function LauncherApp() {
         ]
       : [
           { heading: 'Permission Needed', items: allow },
-          { heading: 'Clipboard', items: link },
+          {
+            heading: 'Clipboard',
+            items: [...link, ...(copied ? [pasteCopiedItem(copied)] : [])],
+          },
           { heading: 'Finder Selection', items: finderItems(finder, query) },
           { heading: 'Suggestions', items: list },
           made,
@@ -334,6 +368,7 @@ export function LauncherApp() {
     refused,
     learnt.aliases,
     copiedHost,
+    copied,
     finder,
     attached,
     adding,
@@ -430,6 +465,11 @@ export function LauncherApp() {
       if (tool) run(tool, 'open', undefined, '');
       return;
     }
+    // Done here: as ⌘V does.
+    if (item.id === PASTE_COPIED_ID) {
+      void pasteThings('');
+      return;
+    }
     // Done here: the launcher itself searches files.
     if (item.id === SEARCH_FILES_ID) {
       setQuery(`f ${text.trim()}`);
@@ -510,6 +550,83 @@ export function LauncherApp() {
       });
   };
 
+  const failed = (what: string) => (error: unknown) => {
+    console.error(`[launcher] ${what} failed:`, error);
+    setToast(error instanceof Error ? error.message : String(error));
+  };
+
+  /** Puts text in the search field where the cursor is, as typing would. */
+  const typeText = (words: string) => {
+    if (!words) return;
+    inputRef.current?.focus();
+    document.execCommand('insertText', false, words);
+  };
+
+  /** Holds what is on the clipboard, or else types `words`, the text that
+   *  came with it. */
+  const pasteThings = async (words: string) => {
+    try {
+      const answer = await window.launcher.paste();
+      if (answer.held) {
+        setCopied(null);
+        setQuery('');
+        setSelectedId(null);
+        setTicks(NO_TICKS);
+        setAdding(false);
+      } else if (answer.note) setToast(answer.note);
+      else typeText(words);
+    } catch (error) {
+      failed('paste')(error);
+    }
+  };
+
+  const chooseFiles = () =>
+    window.launcher.choose().catch(failed('choosing files'));
+
+  /** Takes what was dropped: files and a link are held, text goes in the
+   *  field. On a tool's row, that tool then opens with the files, once main
+   *  has said it takes them. */
+  const takeDrop = async (
+    dropped: Dropped,
+    given: File[],
+    itemId: string | null,
+    add: boolean,
+  ) => {
+    if (dropped.kind === 'nothing') return;
+    // Over a view or ⌘K, which close for it.
+    setActionPanel(null);
+    setConfirming(null);
+    clearViews();
+    if (dropped.kind === 'promise') return setToast(PROMISE_NOTE);
+    if (dropped.kind === 'text') {
+      setQuery(dropped.text);
+      setSelectedId(null);
+      inputRef.current?.focus();
+      return;
+    }
+    if (!attached) searchBefore.current = query;
+    setQuery('');
+    setSelectedId(null);
+    setTicks(NO_TICKS);
+    setAdding(false);
+    inputRef.current?.focus();
+    try {
+      if (dropped.kind === 'link') {
+        await window.launcher.holdLink(dropped.url);
+        return;
+      }
+      const held = await window.launcher.holdFiles(given, add);
+      // Only on the row that was highlighted.
+      const tool = dropItems.find(({ id }) => id === itemId);
+      if (!tool) return;
+      const row = held?.rows.find(({ toolId }) => tool.id === `tool:${toolId}`);
+      if (row) run(heldItem(row));
+      else setToast(`${tool.title} doesn’t take that`);
+    } catch (error) {
+      failed('drop')(error);
+    }
+  };
+
   /** Starts or stops searching for files to add to what is held. */
   const toggleAdding = () => {
     setAdding((now) => !now);
@@ -545,7 +662,7 @@ export function LauncherApp() {
       return;
     }
     if (!item || item.actions.length === 0) return;
-    if (item.id === SEARCH_FILES_ID) return;
+    if (item.id === SEARCH_FILES_ID || item.id === PASTE_COPIED_ID) return;
     window.launcher
       .actions(item.id)
       .then((all) => {
@@ -636,6 +753,7 @@ export function LauncherApp() {
     () =>
       window.launcher.onContext((context) => {
         if (context.clipboardHost) setCopiedHost(context.clipboardHost);
+        if (context.copied) setCopied(context.copied);
         if (context.note) setToast(context.note);
         if (context.frontApp) setFrontApp(context.frontApp);
         const { finder: selection } = context;
@@ -659,6 +777,14 @@ export function LauncherApp() {
             detached: detached.current,
           })
         ) {
+          // Chosen with a command: what it was found by isn't a search.
+          if (
+            incoming?.origin === 'choose' &&
+            incoming.id !== heldRef.current?.id
+          ) {
+            setQuery('');
+            setSelectedId(null);
+          }
           setHeld(incoming);
           // Nothing is left to add to.
           if (!incoming) setAdding(false);
@@ -676,6 +802,7 @@ export function LauncherApp() {
   );
 
   useEffect(() => window.launcher.onJobs(setJobs), []);
+  useEffect(() => window.launcher.onKeptOpen(setKeptOpen), []);
 
   // An item's hotkey has something to show.
   const { push: pushView } = views;
@@ -723,6 +850,9 @@ export function LauncherApp() {
           setActionPanel(null);
           setConfirming(null);
           setCopiedHost(null);
+          setCopied(null);
+          setKeptOpen(false);
+          stopDrag();
           setFrontApp(null);
           setFinder(null);
           setHeld(null);
@@ -738,7 +868,7 @@ export function LauncherApp() {
         });
         afterPaint(() => window.launcher.ready());
       }),
-    [clearViews, hideLater, commandHold],
+    [clearViews, hideLater, commandHold, stopDrag],
   );
 
   // ⌘ held alone, anywhere in the panel; put away by any other key,
@@ -771,6 +901,11 @@ export function LauncherApp() {
       window.removeEventListener('mousemove', onPointer, true);
     };
   }, [hideLater]);
+
+  const dropOn = dropItems.find(({ id }) => id === dragging?.itemId);
+  const dropNote = dropOn
+    ? `Drop to open in ${dropOn.title}`
+    : 'Drop to see what you can do';
 
   return (
     <div className="relative flex h-screen flex-col">
@@ -855,6 +990,16 @@ export function LauncherApp() {
                 setSelectedId(null);
                 setTicks(NO_TICKS);
               }}
+              onPaste={(event) => {
+                // Files or a picture, or anything into an empty field, is
+                // main's to look at; other text is pasted as ever.
+                const { types } = event.clipboardData;
+                if (query && !types.includes('Files')) return;
+                event.preventDefault();
+                void pasteThings(
+                  fieldText(event.clipboardData.getData('text/plain')),
+                );
+              }}
               onKeyDown={(event) => {
                 // Keys that build a character in an input method (Japanese,
                 // Chinese) belong to it, not to the list.
@@ -930,10 +1075,26 @@ export function LauncherApp() {
                   // ⌘⇧P pins a copy, ⌃X deletes one.
                   event.preventDefault();
                   if (!event.repeat) run(item, keyed);
-                } else if (commandOnly && event.key === 'o' && attached) {
-                  // ⌘O: search for files to add to what is held.
+                } else if (
+                  commandOnly &&
+                  event.shiftKey &&
+                  event.key.toLowerCase() === 'o'
+                ) {
+                  // ⌘⇧O: search for files to add to what is held.
                   event.preventDefault();
-                  toggleAdding();
+                  if (attached?.what === 'files') toggleAdding();
+                } else if (commandOnly && event.key === 'o') {
+                  // ⌘O: choose files, to hold or to add.
+                  event.preventDefault();
+                  if (!event.repeat) void chooseFiles();
+                } else if (
+                  commandOnly &&
+                  event.shiftKey &&
+                  event.key.toLowerCase() === 'l'
+                ) {
+                  // ⌘⇧L: keep it open, or no longer.
+                  event.preventDefault();
+                  if (!event.repeat) window.launcher.keepOpen(!keptOpen);
                 } else if (commandOnly && event.key === 'k') {
                   event.preventDefault();
                   toggleActionPanel();
@@ -1001,6 +1162,25 @@ export function LauncherApp() {
               }}
               className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-white caret-white outline-none select-text placeholder:text-launcher-faint"
             />
+            {keptOpen && (
+              <button
+                type="button"
+                aria-label="Keep Launcher Open"
+                aria-pressed
+                aria-keyshortcuts="Meta+Shift+L"
+                title="Kept Open (⌘⇧L)"
+                // The cursor stays in the search field.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={(event) => {
+                  event.preventDefault();
+                  window.launcher.keepOpen(false);
+                  inputRef.current?.focus();
+                }}
+                className="flex size-6.5 shrink-0 items-center justify-center rounded-md border border-launcher-line bg-launcher-line text-white"
+              >
+                <MapPin size={14} />
+              </button>
+            )}
           </label>
           <JobCards
             jobs={jobs}
@@ -1019,11 +1199,19 @@ export function LauncherApp() {
           stops clear of it. */}
           <div
             ref={listRef}
-            className="min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14"
+            className={`min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14 ${dragging && dropItems.length === 0 ? 'opacity-40' : ''}`}
           >
             <ResultList
-              sections={sections}
-              selected={selected}
+              sections={
+                dropItems.length > 0
+                  ? [{ heading: 'Drop on a Tool', items: dropItems }]
+                  : sections
+              }
+              selected={
+                dropItems.length > 0
+                  ? dropItems.findIndex(({ id }) => id === dragging?.itemId)
+                  : selected
+              }
               numbered
               numbers={numbers && !actionPanel}
               aliases={learnt.aliases}
@@ -1058,14 +1246,27 @@ export function LauncherApp() {
           <p aria-live="polite" className="sr-only">
             {attached ? heldAnnouncement(attached) : ''}
           </p>
-          <Footer
-            item={rows[selected]}
-            toast={toast}
-            frontApp={frontApp}
-            ticked={tickedInOrder(ticks, rows).length}
-            details={attached?.details}
-          />
+          {/* Where a drag says what dropping does. */}
+          {!dragging && (
+            <Footer
+              item={rows[selected]}
+              toast={toast}
+              frontApp={frontApp}
+              ticked={tickedInOrder(ticks, rows).length}
+              details={attached?.details}
+            />
+          )}
         </>
+      )}
+      {dragging && (
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-0 z-50 flex items-end justify-center rounded-xl border-2 border-brand pb-3"
+        >
+          <span className="flex h-9 items-center rounded-full bg-brand px-4 text-[12px] font-medium text-white">
+            {dropNote}
+          </span>
+        </div>
       )}
       {actionPanel && (
         <ActionPanel

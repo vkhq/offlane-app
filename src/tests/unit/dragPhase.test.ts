@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 
-import { DragPhase, type DragStep } from '../../shared/launcher/dragPhase';
+import {
+  DragPhase,
+  type DragStep,
+  DragWatch,
+  DROP_GRACE_MS,
+} from '../../shared/launcher/dragPhase';
 
 /** What it says of each look: [buttons, drag count], the first as the panel
  *  lost the keys. Those without a note are as macOS 27 gave them. */
@@ -69,4 +74,31 @@ test('what it ended as stands, whatever comes after', () => {
     'hide',
     'hide',
   ]);
+});
+
+describe('staying for a drag', () => {
+  const at = (buttons: number, dragCount: number, ms: number) => ({
+    buttons,
+    dragCount,
+    ms,
+  });
+
+  test('a click, or text selected: goes as the button comes up', () => {
+    const watch = new DragWatch({ buttons: 1, dragCount: 4 });
+    assert.equal(watch.tick(at(1, 4, 50)), 'stay');
+    assert.equal(watch.tick(at(0, 4, 100)), 'hide');
+  });
+
+  test('a drag: stays, and a moment after it ends, for its drop', () => {
+    const watch = new DragWatch({ buttons: 1, dragCount: 4 });
+    assert.equal(watch.tick(at(1, 5, 400)), 'stay');
+    assert.equal(watch.tick(at(0, 5, 900)), 'stay');
+    assert.equal(watch.tick(at(0, 5, 900 + DROP_GRACE_MS - 1)), 'stay');
+    assert.equal(watch.tick(at(0, 5, 900 + DROP_GRACE_MS)), 'hide');
+  });
+
+  test('no button down, as with ⌘Tab: at once', () => {
+    const watch = new DragWatch({ buttons: 0, dragCount: 4 });
+    assert.equal(watch.tick(at(0, 4, 0)), 'hide');
+  });
 });

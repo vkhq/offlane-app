@@ -30,6 +30,7 @@ import {
   PastedImages,
   readPaste,
 } from './pageFiles';
+import { readClipboardPng } from './clipboardPng';
 import { isStorageItemId, type StorageItemId } from '../shared/storage';
 import { isToolkitId, type ToolkitId } from '../shared/toolkits';
 import type {
@@ -811,19 +812,6 @@ export function registerIpc(deps: IpcDeps): void {
     }
     return externalTools.setEnabled(id, on);
   });
-}
-
-/** The clipboard's picture as PNG, if it holds one; 'too-big' for one over
- *  `max` bytes, which isn't read. */
-async function readClipboardPng(
-  max: number,
-): Promise<Uint8Array | 'too-big' | null> {
-  const items = await clipboard.read();
-  const item = items.find(({ types }) => types.includes('image/png'));
-  if (!item) return null;
-  const blob = await item.getType('image/png');
-  if (blob.size > max) return 'too-big';
-  return new Uint8Array(await blob.arrayBuffer());
 }
 
 const statuses = new Set<SessionStatus>([

@@ -42,3 +42,30 @@ export class DragPhase {
     return this.over;
   }
 }
+
+/** How often a drag is looked at, and for how long at most. */
+export const DRAG_TICK_MS = 50;
+export const DRAG_LIMIT_MS = 60_000;
+
+/** How long after a drag has ended its drop may still be on its way. */
+export const DROP_GRACE_MS = 300;
+
+/** Follows one press from when the panel lost the keys: whether it stays
+ *  for now. `ms` is the time since then. */
+export class DragWatch {
+  private readonly phase: DragPhase;
+  private endedAt: number | null = null;
+
+  constructor(atBlur: DragLook) {
+    this.phase = new DragPhase(atBlur);
+  }
+
+  tick(now: DragLook & { ms: number }): 'stay' | 'hide' {
+    const step = this.phase.look(now);
+    if (step === 'hide') return 'hide';
+    if (step !== 'ended') return 'stay';
+    this.endedAt ??= now.ms;
+    // A drop on the panel gives it the keys, which ends this.
+    return now.ms - this.endedAt >= DROP_GRACE_MS ? 'hide' : 'stay';
+  }
+}

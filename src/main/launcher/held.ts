@@ -12,6 +12,7 @@ import type { ToolInfo } from '../../shared/launcher/fileTools';
 import {
   commonKind,
   displayName,
+  FOLDER_NOTE,
   goneNote,
   heldFileKey,
   heldFileTitle,
@@ -33,6 +34,8 @@ import type { Described } from './facts';
 export interface HeldDeps {
   /** The ready tools that take files of all these kinds, best first. */
   toolsFor: (kinds: FileKind[]) => ToolInfo[];
+  /** The tool a held link goes to, if it is on: Download Video. */
+  linkTool?: () => { id: string; name: string } | null;
   /** Tells the page what is held now, or that nothing is. */
   push: (state: HeldState | null) => void;
   /**
@@ -65,6 +68,15 @@ interface HeldFile {
   path: string;
   kind: FileKind;
   batch: number;
+  /** A folder: held as it is, with only the file actions. */
+  folder?: true;
+}
+
+/** What is known of the files given, in the same order. */
+export interface Given {
+  kinds?: FileKind[];
+  /** Those of them that are folders. */
+  folders?: ReadonlySet<string>;
 }
 
 /** The longest path taken: macOS's own limit. */
@@ -131,8 +143,8 @@ export class Held {
 
   /** Holds these files instead of what was held. The same file twice is
    *  held once. Throws for more than MAX_HELD, holding nothing new. */
-  hold(paths: readonly string[], origin: HeldOrigin, kinds?: FileKind[]): void {
-    const files = this.merge([], paths, kinds);
+  hold(paths: readonly string[], origin: HeldOrigin, given: Given = {}): void {
+    const files = this.merge([], paths, given);
     if (files.length === 0) return this.release();
     this.files = files;
     this.link = null;
@@ -143,9 +155,9 @@ export class Held {
   }
 
   /** Adds files to those held; one already held isn't added again. */
-  add(paths: readonly string[], kinds?: FileKind[]): void {
+  add(paths: readonly string[], given: Given = {}): void {
     if (this.files.length === 0) throw new Error('Nothing is held to add to');
-    const files = this.merge(this.files, paths, kinds);
+    const files = this.merge(this.files, paths, given);
     if (files.length === this.files.length) return;
     this.files = files;
     this.publish();
@@ -159,7 +171,13 @@ export class Held {
     this.link = link;
     this.origin = origin;
     this.spent = false;
+    this.refused = false;
     this.publish();
+  }
+
+  /** The link held, if one is. */
+  heldLink(): string | null {
+    return this.link;
   }
 
   /** Lets go of the files added last, together (Finder's selection is
@@ -310,7 +328,7 @@ export class Held {
   private merge(
     before: readonly HeldFile[],
     paths: readonly string[],
-    kinds?: FileKind[],
+    { kinds, folders }: Given,
   ): HeldFile[] {
     if (!Array.isArray(paths)) throw new Error('Not a list of files');
     if (before.length + paths.length > MAX_HELD * 2) throw tooMany();
@@ -325,6 +343,7 @@ export class Held {
         path: file,
         kind: kinds?.[index] ?? fileKindOf(path.basename(file)),
         batch,
+        ...(folders?.has(given) && { kind: 'file', folder: true }),
       });
     });
     if (files.length > MAX_HELD) throw tooMany();
@@ -364,8 +383,9 @@ export class Held {
     const kinds = this.kinds();
     const count = this.files.length;
     // A package (an app, a photo library) is one file no tool takes.
+    const folder = this.files.some((file) => file.folder);
     const packaged = this.files.some((file) => isPackage(file.path));
-    const tools = packaged ? [] : this.deps.toolsFor(kinds);
+    const tools = packaged || folder ? [] : this.deps.toolsFor(kinds);
     const rows: HeldRow[] = tools.map((tool) => ({
       id: heldRowId(id, tool.id),
       toolId: tool.id,
@@ -405,11 +425,14 @@ export class Held {
       rows,
       ...(this.refused
         ? { note: PERMISSION_NOTE }
-        : tools.length === 0 && { note: heldNote(kinds) }),
+        : tools.length === 0 && {
+            note: folder && !packaged ? FOLDER_NOTE : heldNote(kinds),
+          }),
     };
   }
 
   private linkState(id: string, link: string): HeldState {
+    const tool = this.deps.linkTool?.() ?? null;
     return {
       id,
       what: 'link',
@@ -417,8 +440,26 @@ export class Held {
       label: displayName(hostOf(link)),
       kind: 'file',
       count: 1,
-      rows: [],
-      note: 'Nothing here takes a link yet.',
+      rows: [
+        ...(tool
+          ? [
+              {
+                id: heldRowId(id, tool.id),
+                toolId: tool.id,
+                title: tool.name,
+                section: 'adjust' as const,
+                does: 'open' as const,
+              },
+            ]
+          : []),
+        ...(['open-link', 'copy-link'] as const).map((action) => ({
+          id: heldRowId(id, heldFileKey(action)),
+          file: action,
+          title: heldFileTitle(action),
+          section: 'file' as const,
+          does: 'run' as const,
+        })),
+      ],
     };
   }
 }

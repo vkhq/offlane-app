@@ -8,6 +8,12 @@ import {
   PANEL_WIDTH,
   panelHeight,
 } from '../../shared/launcher/size';
+import {
+  DRAG_LIMIT_MS,
+  DRAG_TICK_MS,
+  DragWatch,
+  type DragLook,
+} from '../../shared/launcher/dragPhase';
 import { PREVIEW_TICK_MS, PreviewWatch } from '../../shared/launcher/preview';
 import { LAUNCHER_IPC } from '../../shared/launcher/types';
 import { setDarkAppearance } from './appearance';
@@ -51,6 +57,11 @@ export interface PanelControl {
   preview(file: string): void;
   /** While true, losing the keys doesn't hide it: a file is being chosen. */
   hold(on: boolean): void;
+  /** Keeps it open when it loses the keys, or no longer; until it hides. */
+  keepOpen(on: boolean): void;
+  isKeptOpen(): boolean;
+  /** Something was dropped on it: it stays, and takes the keys. */
+  droppedOn(): void;
   /** The page has drawn in the menu window it opened: show it. */
   showMenu(): void;
   /** Makes the menu's window this tall, its top where it is; `height` is
@@ -94,6 +105,9 @@ export function createPanel(
   onShown: () => void = () => {},
   /** Where the display to show on is; null for the pointer's. */
   showAt: () => { x: number; y: number } | null = () => null,
+  /** Which mouse buttons are down, and how often a drag has begun; null
+   *  where macOS can't be asked. */
+  dragState: () => DragLook | null = () => null,
 ): PanelControl {
   const window = new BrowserWindow({
     type: 'panel',
@@ -210,7 +224,7 @@ export function createPanel(
       // Still to be shown: it hasn't had them yet.
       if (!menu.isVisible() || menu.isFocused()) return;
       if (window.isFocused()) menu.close();
-      else if (!window.webContents.isDevToolsFocused()) {
+      else if (!keptOpen && !window.webContents.isDevToolsFocused()) {
         blurHiddenAt = Date.now();
         void hide();
       }
@@ -284,7 +298,10 @@ export function createPanel(
       });
       if (step === 'focus') window.focus();
       else if (step === 'closed') endPreview();
-      else if (step === 'hide') void hide();
+      else if (step === 'hide') {
+        if (keptOpen) closePreview();
+        else void hide();
+      }
     }, PREVIEW_TICK_MS);
     window.previewFile(file, path.basename(file));
   };
@@ -301,6 +318,8 @@ export function createPanel(
       if (previewing) window.closeFilePreview();
     }
     endPreview();
+    endDragWatch();
+    setKeptOpen(false);
     settle();
   };
 
@@ -377,19 +396,61 @@ export function createPanel(
   /** A file is being chosen, in a window of its own. */
   let held = false;
 
+  /** It stays when it loses the keys. */
+  let keptOpen = false;
+  const setKeptOpen = (on: boolean) => {
+    if (keptOpen === on) return;
+    keptOpen = on;
+    if (!window.isDestroyed()) {
+      window.webContents.send(LAUNCHER_IPC.keptOpen, on);
+    }
+  };
+
+  /** The drag being watched, which began elsewhere as the panel lost the
+   *  keys: it may be on its way here. */
+  let dragging: ReturnType<typeof setInterval> | null = null;
+  const endDragWatch = () => {
+    if (dragging) clearInterval(dragging);
+    dragging = null;
+  };
+  const hideOnBlur = () => {
+    endDragWatch();
+    blurHiddenAt = Date.now();
+    void hide();
+  };
+  /** Stays while something is dragged from another app; whether it does. */
+  const watchDrag = (): boolean => {
+    const now = dragState();
+    if (!now) return false;
+    const watch = new DragWatch(now);
+    if (watch.tick({ ...now, ms: 0 }) === 'hide') return false;
+    endDragWatch();
+    const began = Date.now();
+    dragging = setInterval(() => {
+      const look = dragState();
+      // Back in the panel (a drop gives it the keys), or gone.
+      if (!isVisible() || hiding || window.isFocused()) return endDragWatch();
+      const ms = Date.now() - began;
+      if (!look || ms > DRAG_LIMIT_MS) return hideOnBlur();
+      if (watch.tick({ ...look, ms }) === 'hide') hideOnBlur();
+    }, DRAG_TICK_MS);
+    return true;
+  };
+
   /** When the panel last hid on losing focus (see TOGGLE_AFTER_BLUR_MS). */
   let blurHiddenAt = 0;
 
   // Clicking anywhere else, or another app coming forward, hides it; except
   // while its DevTools has the focus.
   window.on('blur', () => {
-    if (!isVisible() || hiding || held) return;
+    if (!isVisible() || hiding || held || keptOpen) return;
     if (menu) return void settleFocus();
     // Perhaps only its preview taking the keyboard: the watch decides.
     if (previewing) return;
     if (window.webContents.isDevToolsFocused()) return;
-    blurHiddenAt = Date.now();
-    void hide();
+    // Perhaps to fetch something to drop on it.
+    if (watchDrag()) return;
+    hideOnBlur();
   });
 
   // A display added, removed or rearranged may leave the panel off screen
@@ -400,6 +461,7 @@ export function createPanel(
   screen.on('display-metrics-changed', hideOnDisplayChange);
   window.on('closed', () => {
     endPreview();
+    endDragWatch();
     screen.off('display-added', hideOnDisplayChange);
     screen.off('display-removed', hideOnDisplayChange);
     screen.off('display-metrics-changed', hideOnDisplayChange);
@@ -411,13 +473,24 @@ export function createPanel(
     hide,
     toggle: () => {
       if (Date.now() - blurHiddenAt < TOGGLE_AFTER_BLUR_MS) return;
-      if (isVisible() && !hiding) void hide();
+      // Kept open behind what is being worked in: to it, not away.
+      if (isVisible() && !hiding && keptOpen && !window.isFocused()) {
+        window.focus();
+      } else if (isVisible() && !hiding) void hide();
       else show();
     },
     isVisible,
     hold: (on) => {
       held = on;
       if (!on && isVisible()) window.focus();
+    },
+    keepOpen: (on) => {
+      if (isVisible() && !hiding) setKeptOpen(on);
+    },
+    isKeptOpen: () => keptOpen,
+    droppedOn: () => {
+      endDragWatch();
+      if (isVisible() && !hiding) window.focus();
     },
     preview,
     sizeMenu: (height) => {

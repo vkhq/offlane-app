@@ -12,6 +12,7 @@ import {
   heldFileOf,
   heldToolOf,
 } from '../../shared/launcher/held';
+import { PASTE_COPIED_ID } from '../../shared/launcher/pasteRow';
 import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
 import { isQuicklinkIcon } from '../../shared/launcher/quicklinkIcons';
 import {
@@ -30,6 +31,7 @@ import {
   File,
   FileImage,
   FilePdf,
+  Files,
   Film,
   Folder,
   FolderOpen,
@@ -118,6 +120,9 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
   if (item.id === COPIED_LINK_ID) {
     return { Icon: CircleArrowDown, tile: tileColor.video };
   }
+  if (item.id === PASTE_COPIED_ID) {
+    return { Icon: Files, tile: 'bg-teal-500' };
+  }
   if (item.id === AUTOMATION_REFUSED_ID) {
     return { Icon: SlidersHorizontal, tile: 'bg-neutral-500' };
   }
@@ -156,6 +161,8 @@ const heldFileIcons: Record<HeldFileAction, AppIcon> = {
   'quick-look': Maximize2,
   'copy-path': Link2,
   privacy: SlidersHorizontal,
+  'open-link': Globe,
+  'copy-link': Link2,
 };
 
 /** A tool's icon and its group's tile colour, by its id: as its row has
@@ -237,7 +244,11 @@ function labelOf(item: LauncherItem): string {
   if (item.folder) return 'Folder';
   if (item.id === COPIED_LINK_ID) return 'Copied Link';
   if (item.id === SEARCH_FILES_ID) return 'Command';
-  if (item.source === 'held' && heldFileOf(item.id)) return 'File';
+  if (item.source === 'held') {
+    const file = heldFileOf(item.id);
+    if (file) return file.endsWith('-link') ? 'Link' : 'File';
+  }
+  if (item.id === PASTE_COPIED_ID) return 'Clipboard';
   return kindLabel[item.source];
 }
 
@@ -328,6 +339,7 @@ export function ResultList({
                 <div
                   key={item.id}
                   id={resultId(index)}
+                  data-item={item.id}
                   role="option"
                   aria-selected={
                     ticks ? ariaSelected(item, active, ticks) : active

@@ -1,6 +1,7 @@
 import type { ExternalToolId } from '../../../shared/externalTools';
 import { ITEM_ACTIONS } from '../../../shared/launcher/commands';
-import { listsTool } from '../../../shared/launcher/fileTools';
+import type { FileKind } from '../../../shared/fileKinds';
+import { listsTool, toolsForKinds } from '../../../shared/launcher/fileTools';
 import {
   FINDER_REFUSED_ID,
   type FinderContext,
@@ -111,6 +112,29 @@ const listed = (
   entries.filter(({ item, manifest }) =>
     listsTool(manifest, ready, enabledExternal, named(item.id)),
   );
+
+/** The tools that take all files of these kinds, as they are offered while
+ *  files are being dragged: by name, as what is used most only main knows. */
+export function toolsForDrag(
+  kinds: readonly FileKind[],
+  enabledExternal: readonly ExternalToolId[],
+  ready: ReadonlySet<string>,
+): LauncherItem[] {
+  const tools = toolsForKinds(
+    kinds,
+    listed(enabledExternal, ready).map(({ manifest }) => ({
+      id: manifest.id,
+      name: manifest.name,
+      accepts: manifest.accepts ?? [],
+      oneFile: manifest.oneFile,
+      enabledBy: manifest.enabledBy,
+    })),
+    enabledExternal,
+    {},
+    0,
+  );
+  return tools.flatMap(({ id }) => toolEntries.get(`tool:${id}`)?.item ?? []);
+}
 
 /** What a tool offered for what is held is also found by: as it is when
  *  nothing is held. */

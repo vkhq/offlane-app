@@ -9,6 +9,7 @@ import type { IpcResult } from '../../shared/ipc';
 import {
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
+  type PasteAnswer,
   type LauncherSettingsState,
   type LauncherState,
 } from '../../shared/launcher/types';
@@ -22,7 +23,7 @@ import {
 } from './actions';
 import { parseScope } from '../../shared/launcher/query';
 import { byScore } from '../../shared/launcher/rank';
-import { checkRelease } from '../../shared/launcher/held';
+import { checkRelease, type HeldState } from '../../shared/launcher/held';
 import { checkSearch } from './search';
 import type { PanelHandle } from './window';
 
@@ -34,6 +35,12 @@ export interface LauncherIpcDeps extends ActionDeps {
   recordHotkey: (recording: boolean) => void;
   /** Lets go of what is held, or of the file added last. */
   letGo: (last: boolean) => void;
+  /** Holds what was dropped, or adds it; `paths` is untrusted. */
+  holdFiles: (paths: unknown, add: boolean) => Promise<HeldState | null>;
+  /** Holds a dropped link; untrusted. */
+  holdLink: (url: unknown) => void;
+  /** Holds what is on the clipboard, read now. */
+  paste: () => Promise<PasteAnswer>;
   /** Icons by key, as data URLs; `keys` is untrusted and checked. */
   icons: (keys: unknown) => Promise<Record<string, string>>;
 }
@@ -145,6 +152,15 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   handle(LAUNCHER_IPC.release, (request: unknown) =>
     deps.letGo(checkRelease(request)),
   );
+  // What is dropped: files by the paths the preload found for them, or a
+  // link; and what is pasted or chosen, which main finds itself.
+  handle(LAUNCHER_IPC.holdFiles, (paths: unknown, add: unknown) =>
+    deps.holdFiles(paths, add === true),
+  );
+  handle(LAUNCHER_IPC.holdLink, (url: unknown) => deps.holdLink(url));
+  handle(LAUNCHER_IPC.paste, () => deps.paste());
+  handle(LAUNCHER_IPC.choose, () => deps.chooseFiles());
+  on(LAUNCHER_IPC.keepOpen, (keep) => deps.panel.keepOpen(keep === true));
   // Rows for a view that main searches; only one main opened this show.
   handle(
     LAUNCHER_IPC.viewSearch,

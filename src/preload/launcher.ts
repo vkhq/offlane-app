@@ -1,7 +1,7 @@
 // The launcher panel's preload, kept apart from the main window's so the
 // panel's page gets only the few functions it needs. As there, it never gets
 // ipcRenderer itself, which could call any channel.
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 import type { IpcResult } from '../shared/ipc';
 import type {
@@ -20,6 +20,7 @@ import {
   LAUNCHER_IPC,
   type LauncherContext,
   type LauncherState,
+  type PasteAnswer,
   type ResultsChunk,
   type RunRequest,
   type RunResult,
@@ -33,6 +34,10 @@ function on(channel: string, cb: () => void): () => void {
   ipcRenderer.on(channel, listener);
   return () => ipcRenderer.removeListener(channel, listener);
 }
+
+/** Where files are, of those that are anywhere: only the preload can ask. */
+const pathsOf = (files: File[]) =>
+  [...files].map((file) => webUtils.getPathForFile(file)).filter(Boolean);
 
 const launcher = {
   /** Asks main to hide the panel (it first sends will-hide). */
@@ -178,6 +183,51 @@ const launcher = {
       ...(add && { add: true }),
     })) as IpcResult<void>;
     if (!answer.ok) throw new Error(answer.error.message);
+  },
+  /** How many of these dropped files are on this Mac. */
+  filesHere: (files: File[]): number => pathsOf(files).length,
+  /** Holds dropped files, or adds them; what is held then. Where they are is
+   *  only for main. */
+  holdFiles: async (files: File[], add = false): Promise<HeldState | null> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.holdFiles,
+      pathsOf(files),
+      add,
+    )) as IpcResult<HeldState | null>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Holds a dropped link. */
+  holdLink: async (url: string): Promise<void> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.holdLink,
+      url,
+    )) as IpcResult<void>;
+    if (!answer.ok) throw new Error(answer.error.message);
+  },
+  /** Holds the files, picture or link on the clipboard, if it has any. */
+  paste: async (): Promise<PasteAnswer> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.paste,
+    )) as IpcResult<PasteAnswer>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Has the person choose files to hold, or to add. */
+  choose: async (): Promise<void> => {
+    const answer = (await ipcRenderer.invoke(
+      LAUNCHER_IPC.choose,
+    )) as IpcResult<void>;
+    if (!answer.ok) throw new Error(answer.error.message);
+  },
+  /** Keeps the panel open whatever else is clicked, or no longer. */
+  keepOpen: (on: boolean): void => ipcRenderer.send(LAUNCHER_IPC.keepOpen, on),
+  /** Whether it is kept open now; returns a function that stops
+   *  listening. */
+  onKeptOpen: (cb: (on: boolean) => void): (() => void) => {
+    const listener = (_event: unknown, kept: boolean) => cb(kept);
+    ipcRenderer.on(LAUNCHER_IPC.keptOpen, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.keptOpen, listener);
   },
   /** Lets go of what is held, or (`last`) of the file added last. */
   release: async (last = false): Promise<void> => {
