@@ -130,6 +130,7 @@ export function ResultCard({
           action && (
             <button
               type="button"
+              data-result-action
               onClick={action.run}
               className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-semibold ${
                 action.danger

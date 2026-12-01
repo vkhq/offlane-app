@@ -243,7 +243,9 @@ export function standardTool<O extends Options>(
 
     // Where the focus goes once the control it was on has gone: to the
     // first result once a run started here has ended, and to the options
-    // once Change It opens them. Never away from where someone put it.
+    // once Change It opens them. Never away from where someone put it, and
+    // without scrolling: the canvas brings it into view itself when the
+    // keyboard is in use, and otherwise stays where it was looked at.
     const focusNext = useRef<'result' | 'options' | null>(null);
     const newest = groups[0]?.ids ?? [];
     const settled =
@@ -262,7 +264,7 @@ export function standardTool<O extends Options>(
           .querySelector<HTMLElement>(
             'main [role="menubar"] > button:not(:disabled), main [data-run-button]',
           )
-          ?.focus();
+          ?.focus({ preventScroll: true });
       } else if (
         focusResultNow({
           pending: focusNext.current === 'result',
@@ -271,12 +273,16 @@ export function standardTool<O extends Options>(
         })
       ) {
         focusNext.current = null;
-        document
-          .querySelector('main [data-result]')
-          ?.querySelector<HTMLElement>(
-            'button:not([tabindex="-1"]):not(:disabled)',
-          )
-          ?.focus();
+        // Its Play, else its own action (Show in Finder), else what it has.
+        const first = document.querySelector('main [data-result]');
+        const target = [
+          'button[aria-label="Play"]',
+          '[data-result-action]',
+          'button:not([tabindex="-1"]):not(:disabled)',
+        ]
+          .map((selector) => first?.querySelector<HTMLElement>(selector))
+          .find(Boolean);
+        target?.focus({ preventScroll: true });
       }
     });
 

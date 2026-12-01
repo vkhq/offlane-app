@@ -26,9 +26,11 @@ export function StartAnew({
         {what} added, so what is here stays as it is.
       </p>
       <button type="button" onClick={onStart} className={smallButton}>
-        {files.length === 1
-          ? 'Start a New One with This File'
-          : 'Start a New One with These Files'}
+        {files.length > 1
+          ? 'Start a New One with These'
+          : names[0]
+            ? 'Start a New One with This File'
+            : 'Start a New One with This Link'}
       </button>
     </div>
   );
