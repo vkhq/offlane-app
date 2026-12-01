@@ -31,7 +31,8 @@ export class Pill {
 
   constructor(private readonly viewOf: (runId: string) => PillView | null) {}
 
-  /** Follows a run from now on, near the pointer, in place of any before. */
+  /** Follows a run from now on, near the pointer, in place of any before;
+   *  shown without taking the keys from the app in front. */
   follow(runId: string): void {
     this.following = runId;
     this.cancelHide();
@@ -41,8 +42,8 @@ export class Pill {
     const { x, y } = pillPlace(pointer, workArea);
     window.setBounds({ x, y, width: PILL_WIDTH, height: PILL_HEIGHT });
     this.changed();
-    // Shown without taking the keys from the app in front.
-    window.showInactive();
+    // Once its page is there: never an empty window.
+    if (this.loaded) window.showInactive();
   }
 
   /** Its run has changed: said, and once it has ended, gone in a moment. */
@@ -125,6 +126,8 @@ export class Pill {
     window.webContents.once('did-finish-load', () => {
       this.loaded = true;
       this.send();
+      // Its run may have ended, and been let go of, while it loaded.
+      if (this.following) window.showInactive();
     });
     void window.loadURL(`${pageUrl()}#pill`).catch((error: unknown) => {
       console.warn('[launcher] The pill couldn’t be loaded:', error);
