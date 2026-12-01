@@ -55,6 +55,8 @@ interface Window {
   launcherSettings?: import('../shared/launcher/types').LauncherSettingsApi;
   /** What each tool was last run with, to start a new page from. */
   toolSettings: import('../shared/toolSettings').ToolSettingsApi;
+  /** Saved signatures, to sign PDFs with. */
+  signatures: import('../shared/pdf/signatures').SignaturesApi;
   /** What can be done with files given to Home or History, as the
    *  launcher offers it; macOS only. */
   windowActions?: import('../shared/launcher/window').WindowActionsApi;

@@ -25,6 +25,7 @@ import { PAGE_INPUT_IPC, type PageInputApi } from '../shared/pageInput';
 import { PDF_IPC, type PdfApi } from '../shared/pdf/types';
 import type { StorageApi } from '../shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
+import { signatures } from './signatures';
 import { toolSettings } from './toolSettings';
 import { windowActions } from './windowActions';
 import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
@@ -261,6 +262,7 @@ const storage: StorageApi = {
 contextBridge.exposeInMainWorld('toolkits', toolkits);
 contextBridge.exposeInMainWorld('storage', storage);
 contextBridge.exposeInMainWorld('toolSettings', toolSettings);
+contextBridge.exposeInMainWorld('signatures', signatures);
 
 // Settings › Launcher. The launcher is macOS only, so only there; the
 // Settings window shows the group only when this exists.

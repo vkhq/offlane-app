@@ -11,6 +11,7 @@ import {
   nativeTheme,
   net,
   protocol,
+  safeStorage,
   screen,
   session,
   systemPreferences,
@@ -38,6 +39,8 @@ import { fromOrigin } from './launcher/ipc';
 import { PdfDocs } from './pdf/docs';
 import { registerPdfIpc } from './pdf/ipc';
 import { pdfReader } from './pdf/reader';
+import { reencodePng, SignatureStore } from './pdf/signatures';
+import { registerSignaturesIpc } from './pdf/signaturesIpc';
 import { isInside } from './tools/outputFolder';
 import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/hotkey';
@@ -205,6 +208,18 @@ const toolSettings = new ToolSettings(
 
 // Tool sessions, listed in History and opened again from there.
 const sessions = new SessionStore(path.join(userData, 'sessions.db'));
+
+// Saved signatures, sealed with a key the Keychain wraps.
+const signatures = new SignatureStore({
+  dir: path.join(userData, 'signatures'),
+  sealer: {
+    available: () => safeStorage.isAsyncEncryptionAvailable(),
+    encrypt: (text) => safeStorage.encryptStringAsync(text),
+    decrypt: async (data) =>
+      (await safeStorage.decryptStringAsync(data)).result,
+  },
+  reencode: reencodePng,
+});
 
 // Plays finished downloads in the app, rewrapping or re-encoding what
 // Chromium can't play as it is.
@@ -603,6 +618,7 @@ const inventory = new StorageInventory({
       externalTools.reset();
       toolSettings.clear();
     },
+    signatures: () => signatures.erase(),
     lookups: () => manager.clearProbeCache(),
     playback: () => player.clearCache(),
     'web-cache': async () => {
@@ -657,6 +673,8 @@ registerToolSettingsIpc({
   appOrigin: pageOrigin,
   all: () => toolSettings.all(),
 });
+// Saved signatures, for signing PDFs.
+registerSignaturesIpc({ appOrigin: pageOrigin, store: signatures });
 
 // PDFs open on the main window's pages, named there by id (see pdf/docs.ts).
 // The reader that opens them starts on first use.
