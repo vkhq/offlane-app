@@ -84,7 +84,7 @@ const isBuilt = () => LAUNCHER_WINDOW_WEBPACK_ENTRY.startsWith('file:');
  * the page's file, never its folder: app:// answers any path that isn't a
  * file with the main window's page (serveRenderer in ../index.ts).
  */
-const pageUrl = () =>
+export const pageUrl = () =>
   isBuilt()
     ? 'app://bundle/launcher_window/index.html'
     : LAUNCHER_WINDOW_WEBPACK_ENTRY;

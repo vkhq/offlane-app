@@ -71,6 +71,7 @@ import type { ExternalTools } from '../engine/external';
 import type { SessionStore } from '../storage/sessions';
 import {
   loadAccepts,
+  loadLaunches,
   loadNames,
   loadReadiness,
   loadRequirements,
@@ -78,6 +79,8 @@ import {
 import type { CopiedLink } from './copiedLink';
 import type { ItemBindings } from './features/bindings';
 import { PIN_ACTIONS, type Pins } from './features/pins';
+import { actionItemId, actionOf } from '../../shared/launcher/actionHotkeys';
+import { actionKeyOf } from '../../shared/launcher/pins';
 import type { SavePlace } from '../tools/outputFolder';
 import type { ClipboardView } from './features/clipboard/view';
 import type { QuickRuns } from './features/quickrun';
@@ -166,6 +169,8 @@ export interface ActionDeps {
   cameFrom?: () => string | null;
   /** What is pinned to the top, and what is never listed. */
   pins?: Pins;
+  /** Does what an action's hotkey does (actionHotkey.ts). */
+  actionHotkey?: (itemId: string) => Promise<RunResult>;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -303,7 +308,12 @@ export async function runItem(
     return { kind: 'done', hide: false, toast: 'Ranking reset' };
   }
   if (run.action === 'set-alias') return deps.bindings.aliasForm(itemId);
-  if (run.action === 'set-hotkey') return deps.bindings.hotkeyForm(itemId);
+  if (run.action === 'set-hotkey') {
+    // A held row's is its action's, with its choice, for any files.
+    return deps.bindings.hotkeyForm(
+      run.kind === 'held' ? heldActionItem(itemId, deps) : itemId,
+    );
+  }
   // Kept at the top, or never listed; a copy's pin is clipboard history's.
   if (deps.pins && run.kind !== 'clip' && PIN_ACTIONS.includes(run.action)) {
     return deps.pins.run(itemId, run.action);
@@ -385,6 +395,17 @@ function pathsOf(
     : { paths: [] };
 }
 
+/** The item id of the action a held row offers ("action:convert-audio:mp3"),
+ *  for its hotkey; throws for a row that isn't a tool's that runs. */
+function heldActionItem(itemId: string, deps: ActionDeps): string {
+  const row = deps.held.lookup(itemId);
+  const key = row && actionKeyOf(row);
+  if (!row || !key || row.does !== 'run') {
+    throw new Error('That can’t have a hotkey');
+  }
+  return actionItemId(key);
+}
+
 /** What can be run on these files at once (⌘K's quick conversions): each
  *  tool that runs on several, as it is or with its first useful choice. */
 function quickFor(
@@ -456,6 +477,10 @@ function startRun(
 
 const toolNames = loadNames();
 
+/** Each tool's launch.ts, read once, when first wanted. */
+let launchesRead: Map<string, Launch> | null = null;
+const loadedLaunches = () => (launchesRead ??= loadLaunches());
+
 /** The name of an item that can have an alias or a hotkey, if it is there. */
 export function nameOfItem(
   itemId: string,
@@ -485,8 +510,22 @@ export function nameOfItem(
     case 'script':
       return scripts.titleOf(itemId);
     default:
-      return null;
+      return actionName(itemId);
   }
+}
+
+/** An action's name, for its hotkey: its choice's ("Convert to MP3"), or
+ *  its tool's; null where the tool no longer offers it. */
+function actionName(itemId: string): string | null {
+  const action = actionOf(itemId);
+  if (!action) return null;
+  const name = toolNames.get(action.toolId);
+  if (!name || action.choice === undefined) return name ?? null;
+  return (
+    loadedLaunches()
+      .get(action.toolId)
+      ?.choices?.find(({ id }) => id === action.choice)?.title ?? null
+  );
 }
 
 /**
@@ -501,6 +540,11 @@ export async function runHotkey(
     throw new Error('What that hotkey was for isn’t there any more');
   }
   if (!mayHaveHotkey(itemId)) throw new Error('That can’t have a hotkey');
+  // An action's: on Finder's selection, with no panel.
+  if (actionOf(itemId)) {
+    if (!deps.actionHotkey) throw new Error('That can’t be done now');
+    return deps.actionHotkey(itemId);
+  }
   deps.apps.admit(itemId);
   deps.scripts.admit(itemId);
   const item = checkItemId(itemId, toolIds, knownTo(deps));
@@ -767,24 +811,29 @@ export function listActions(
     // Opening to adjust is the same as ↵ while ↵ opens; and saving
     // elsewhere is for a row that runs.
     const runs = row?.does === 'run' && !!row.toolId && !row.blocked;
+    const keyed = runs && row && actionKeyOf(row) !== null;
     return (
-      row?.does === 'run'
-        ? actions
-        : actions.filter((action) => action.id !== 'adjust')
-    )
-      .filter(({ id }) => id !== 'save-elsewhere' || runs)
-      .map((action) =>
-        action.id === 'save-elsewhere'
-          ? {
-              ...action,
-              title:
-                otherPlace(deps) === 'beside'
-                  ? 'Run and Save Beside the Original'
-                  : 'Run and Save in the Save Folder',
-            }
-          : action,
+      (
+        row?.does === 'run'
+          ? actions
+          : actions.filter((action) => action.id !== 'adjust')
       )
-      .filter(({ id }) => deps.pins?.offers(item.itemId, id) ?? true);
+        .filter(({ id }) => id !== 'save-elsewhere' || runs)
+        // A hotkey is for an action that runs, as it is or with its choice.
+        .filter(({ id }) => id !== 'set-hotkey' || keyed)
+        .map((action) =>
+          action.id === 'save-elsewhere'
+            ? {
+                ...action,
+                title:
+                  otherPlace(deps) === 'beside'
+                    ? 'Run and Save Beside the Original'
+                    : 'Run and Save in the Save Folder',
+              }
+            : action,
+        )
+        .filter(({ id }) => deps.pins?.offers(item.itemId, id) ?? true)
+    );
   }
   const tools =
     item.kind === 'file' ? toolsFor(fileOf(item.itemId, deps), deps) : [];

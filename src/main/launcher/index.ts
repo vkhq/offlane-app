@@ -103,7 +103,7 @@ import { launcherNative } from './native';
 import { describeHeld, Facts, LOOKED_AT, lookedKinds } from './facts';
 import { valuesOf } from './heldRun';
 import { handBack } from './handBack';
-import { actionsFor, launcherPaths } from './windowActions';
+import { actionsFor, LEARN_MS, launcherPaths } from './windowActions';
 import { registerWindowIpc } from './windowIpc';
 import { FOLDER_LEVELS, FOLDER_MS, scanFolder } from './folders';
 import { Held } from './held';
@@ -117,7 +117,14 @@ import { copyFiles } from '../clipboardFiles';
 import { electronFiles } from '../electronClipboard';
 import { Selection } from './selection';
 import { FileSearch } from './providers/files';
-import { askForFinder, FinderSelection } from './providers/finder';
+import {
+  askForFinder,
+  FinderSelection,
+  finderSelection,
+} from './providers/finder';
+import { ActionHotkeys } from './actionHotkey';
+import { Pill } from './pill';
+import { pillView } from '../../shared/launcher/pill';
 import { ICON_PX, IconCache, makeAppIcon } from './providers/icons';
 import { drawWithScript, SystemIcons } from './providers/systemIcons';
 import { newestFiles, Outputs } from './providers/outputs';
@@ -795,7 +802,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     remembered: (toolId) => deps.toolSettings?.get(toolId),
     ran: (toolId, values) => deps.toolSettings?.note(toolId, values),
     visible: () => current.isVisible(),
-    changed: sendJobs,
+    changed: () => {
+      sendJobs();
+      pill.changed();
+    },
     notify: (note) => runNotes.ended(note),
     // What a run made is looked at as it ends, and again on Undo, which
     // moves it to the Trash.
@@ -858,11 +868,69 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     optionsOf,
     missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
     pins,
+    actionHotkey: (itemId) => actionHotkeys.press(itemId),
     // The app in front, which a tool opened now goes back to; the panel
     // never makes Offlane the active app, so it is still that one.
     cameFrom: () =>
       handBackName(launcherNative()?.frontmostApp(), brand.appBundleId),
   };
+
+  // A hotkey's run, shown near the pointer while there is no panel.
+  const pill = new Pill((runId) => {
+    const job = quickRuns.job(runId);
+    return job && pillView(job);
+  });
+  // What is learnt of files an action's hotkey is pressed on.
+  const hotkeyFacts = new Facts({ ffmpeg: deps.ffmpegTools ?? (() => null) });
+  // Hotkeys on actions: run on Finder's selection, with no panel.
+  const actionHotkeys = new ActionHotkeys({
+    finderOn: () => store.getSettings().useFinderSelection,
+    selected: async () => {
+      const found = await finderSelection().catch(() => null);
+      return Array.isArray(found) ? found : [];
+    },
+    kindsOf: lookedKinds,
+    learn: (files) => {
+      const signal = AbortSignal.timeout(LEARN_MS);
+      return Promise.all(
+        files.map((file, at) =>
+          at < LOOKED_AT ? hotkeyFacts.of(file, signal) : undefined,
+        ),
+      ).finally(() => hotkeyFacts.clear());
+    },
+    rows: rowDeps,
+    sizeOf: async (paths) =>
+      (
+        await Promise.all(
+          paths.map((file) =>
+            stat(file).then(
+              (info) => info.size,
+              () => 0,
+            ),
+          ),
+        )
+      ).reduce((sum, size) => sum + size, 0),
+    start: (start) => quickRuns.start(start),
+    running: (id) => quickRuns.running(id),
+    recordKind: (kind, toolId, choice) =>
+      store.recordKind(kind, toolId, choice),
+    openTool: async (toolId, paths, kinds) => {
+      const tool = toolsForFiles(kinds, {
+        externalTools: deps.externalTools,
+        store,
+        ready,
+      }).find(({ id }) => id === toolId);
+      return tool && paths.length > 0
+        ? openFilesInTool(tool, paths, actionDeps, kinds)
+        : openInMainWindow(`/${toolId}`, actionDeps);
+    },
+    ask: async (paths, kinds) => {
+      current.show();
+      holding.hold(paths, 'finder', { kinds });
+      return { kind: 'done', hide: false };
+    },
+    pill: (runId) => pill.follow(runId),
+  });
 
   /** Says something when the panel isn't there to; clicked, shows `file`. If
    *  macOS won't show it, the panel says it when next opened. */
@@ -1143,6 +1211,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     snippets.stop();
     scripts.stop();
     // Gone for good (not just hidden): its page and memory are freed.
+    pill.destroy();
     panel?.window.destroy();
     panel = null;
     bindings.sync();

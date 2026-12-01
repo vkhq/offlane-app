@@ -29,6 +29,7 @@ import {
   type SearchRequest,
   type SearchResponse,
 } from '../shared/launcher/types';
+import type { PillView } from '../shared/launcher/pill';
 
 /** Listens for a message from main; returns a function that stops it. */
 function on(channel: string, cb: () => void): () => void {
@@ -310,6 +311,12 @@ const launcher = {
   },
   /** The panel is about to hide: clear the page, then call ready(). */
   onWillHide: (cb: () => void) => on(LAUNCHER_IPC.willHide, cb),
+  /** For the pill a hotkey's run shows: how it goes, or null. */
+  onPill: (cb: (view: PillView | null) => void): (() => void) => {
+    const listener = (_event: unknown, view: PillView | null) => cb(view);
+    ipcRenderer.on(LAUNCHER_IPC.pill, listener);
+    return () => ipcRenderer.removeListener(LAUNCHER_IPC.pill, listener);
+  },
 };
 
 /** What the launcher page finds on `window.launcher`. */

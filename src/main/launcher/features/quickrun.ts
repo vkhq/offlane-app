@@ -353,6 +353,18 @@ export class QuickRuns {
     return batch.id;
   }
 
+  /** One run as its card shows it, by its id, whether or not the panel
+   *  shows it: for the pill a hotkey's run shows. Null once it is gone. */
+  job(id: string): QuickJob | null {
+    const batch = this.batches.find((one) => one.id === id);
+    return batch ? show(batch) : null;
+  }
+
+  /** Whether a run is still under way. */
+  running(id: string): boolean {
+    return this.batches.some((one) => one.id === id && !one.ended);
+  }
+
   /** A run as its row shows it: Undo only where files can be trashed. */
   private readonly finishedOf = (batch: Batch) =>
     asFinished(batch, !!this.deps.look && !!this.deps.trash);
