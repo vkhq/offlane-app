@@ -24,6 +24,7 @@ import {
 import { PAGE_INPUT_IPC, type PageInputApi } from '../shared/pageInput';
 import type { StorageApi } from '../shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
+import { windowActions } from './windowActions';
 import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
 import type {
   DownloaderApi,
@@ -269,4 +270,5 @@ if (process.platform === 'darwin') {
       call(LAUNCHER_SETTINGS_IPC.requestPermission, name),
   };
   contextBridge.exposeInMainWorld('launcherSettings', launcherSettings);
+  contextBridge.exposeInMainWorld('windowActions', windowActions);
 }

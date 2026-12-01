@@ -13,6 +13,7 @@ import { useTabScroll } from '../tabState';
 import { useAllJobs } from '../toolkit/jobs';
 import { tools } from '../tools';
 import { Clock, ListVideo, X } from './icons';
+import { ActionsFor } from './ActionsFor';
 
 /**
  * Every tool session as a timeline, grouped by the day it was last worked
@@ -95,6 +96,7 @@ export function HistoryPage() {
           )}
         </div>
       </div>
+      <ActionsFor />
     </main>
   );
 }

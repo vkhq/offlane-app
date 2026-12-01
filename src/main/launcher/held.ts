@@ -31,17 +31,16 @@ import {
   heldRowId,
   type HeldState,
   isPackage,
-  kindCounts,
   MAX_HELD,
   PERMISSION_NOTE,
   selectionLabel,
 } from '../../shared/launcher/held';
 import {
   dimRows,
-  heldRows,
   namedFacts,
   typedRunsFor,
 } from '../../shared/launcher/heldRows';
+import { rowsForFiles } from '../../shared/launcher/fileRows';
 import type { Launch, Values } from '../../shared/launcher/launch';
 import { type Typed, typedKey } from '../../shared/launcher/params';
 import { asWebLink, hostOf } from '../../shared/launcher/urls';
@@ -719,32 +718,11 @@ export class Held {
     const folder = this.files.some((file) => file.folder);
     const packaged = this.files.some((file) => isPackage(file.path));
     const usable = !packaged && !folder;
-    const tools = usable ? this.deps.toolsFor(kinds) : [];
     const kind = commonKind(kinds);
-    // Of several kinds, what can be done to those of each kind alone.
-    const byKind =
-      usable && kind === 'file'
-        ? kindCounts(kinds)
-            .filter(([one]) => one !== 'file')
-            .map(([one, many]) => ({
-              kind: one,
-              count: many,
-              tools: this.deps.toolsFor(Array<FileKind>(many).fill(one)),
-            }))
-        : [];
-    const rows: HeldRow[] = heldRows({
-      holdId: id,
-      kind,
-      count,
-      tools,
-      launchOf: (toolId) => this.deps.launchOf?.(toolId),
-      used: this.deps.usedFor?.(kind),
-      last: this.deps.lastFor?.(kind),
-      detailOf: (toolId) => this.deps.detailOf?.(toolId),
-      missingToolkit: (toolId) => this.deps.missingToolkit?.(toolId) ?? null,
-      facts: this.factsKnown(),
-      byKind,
-    });
+    // The same rows the main window offers for these files.
+    const rows: HeldRow[] = usable
+      ? rowsForFiles(id, kinds, this.factsKnown(), this.deps)
+      : [];
     // A folder on its own: what is inside it, of each kind, and in its
     // subfolders.
     const lone = this.loneFolder();

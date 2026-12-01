@@ -61,7 +61,7 @@ export interface LauncherIpcDeps extends ActionDeps {
  * `origin`. As in ../ipc.ts, every request is answered with an IpcResult
  * and never throws across IPC; arguments are checked by each handler.
  */
-function fromOrigin(origin: string) {
+export function fromOrigin(origin: string) {
   const allowed = (event: IpcMainEvent | IpcMainInvokeEvent) =>
     (event.senderFrame?.url ?? '').startsWith(origin);
 

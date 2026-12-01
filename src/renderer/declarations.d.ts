@@ -51,4 +51,7 @@ interface Window {
   launcher: import('../preload/launcher').LauncherApi;
   /** Settings › Launcher, in the main window; macOS only. */
   launcherSettings?: import('../shared/launcher/types').LauncherSettingsApi;
+  /** What can be done with files given to Home or History, as the
+   *  launcher offers it; macOS only. */
+  windowActions?: import('../shared/launcher/window').WindowActionsApi;
 }

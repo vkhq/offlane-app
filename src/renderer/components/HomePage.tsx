@@ -14,6 +14,7 @@ import { COMING_SOON, soonLast } from '../toolkit/readiness';
 import { useReadyIds } from '../toolkit/ready';
 import { type Tool, type ToolGroup, toolGroups } from '../tools';
 import { hasModifier } from './keys';
+import { ActionsFor } from './ActionsFor';
 import { RotatingPlaceholder } from './RotatingPlaceholder';
 import { toolColors } from './toolColors';
 import {
@@ -205,6 +206,7 @@ export function HomePage() {
           )}
         </div>
       </div>
+      <ActionsFor />
     </main>
   );
 }

@@ -269,10 +269,10 @@ const commonOf = (kinds: readonly FileKind[]): FileKind =>
  *  would use, worked out here, never taken from the page. None for a tool
  *  that doesn't run from the launcher, or a choice tool's own row, which
  *  open as they are. */
-function valuesOf(
+export function valuesOf(
   row: HeldRow,
   facts: HeldFacts | undefined,
-  deps: HeldRunDeps,
+  deps: Pick<HeldRunDeps, 'quickRuns' | 'launches'>,
   typed?: Values,
 ): Values | undefined {
   if (!row.toolId) return undefined;

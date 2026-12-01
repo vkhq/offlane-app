@@ -24,7 +24,7 @@ export type PageInputHandlers = {
 };
 
 /** A field that pastes text of its own. */
-function isTextField(target: EventTarget | null) {
+export function isTextField(target: EventTarget | null) {
   if (target instanceof HTMLTextAreaElement) return true;
   if (target instanceof HTMLElement && target.isContentEditable) return true;
   return (
@@ -51,7 +51,7 @@ const errorText = (error: unknown) =>
 
 /** A drop's files, each folder as the files directly inside it (main reads
  *  them), in the order dropped. */
-async function gather(
+export async function gather(
   given: { file: File; folder: boolean }[],
 ): Promise<{ items: Item[]; note: string }> {
   const read = await Promise.all(

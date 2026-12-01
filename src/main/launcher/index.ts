@@ -43,6 +43,7 @@ import {
   type LauncherSettingsPatch,
   type LauncherSettingsState,
 } from '../../shared/launcher/types';
+import type { FileKind } from '../../shared/fileKinds';
 import type { FilePreview } from '../../shared/types';
 import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
@@ -95,7 +96,10 @@ import { Timers } from './features/timers';
 import { CopiedLink } from './copiedLink';
 import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
-import { describeHeld, Facts, lookedKinds } from './facts';
+import { describeHeld, Facts, LOOKED_AT, lookedKinds } from './facts';
+import { valuesOf } from './heldRun';
+import { actionsFor } from './windowActions';
+import { registerWindowIpc } from './windowIpc';
 import { FOLDER_LEVELS, FOLDER_MS, scanFolder } from './folders';
 import { Held } from './held';
 import { Intake } from './intake';
@@ -259,19 +263,24 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   });
   // What the launcher holds, and the rows offered for it. The page is told
   // names and rows; the paths stay here.
-  const holding = new Held({
-    toolsFor: (kinds) =>
+  // What the rows for files are worked out from, wherever they were given:
+  // held here, or dropped on the main window.
+  const rowDeps = {
+    toolsFor: (kinds: FileKind[]) =>
       toolsForFiles(kinds, { externalTools: deps.externalTools, store, ready }),
-    launchOf: (toolId) => launches.get(toolId),
-    usedFor: (kind) => usedFor(kind, { store }),
-    lastFor: (kind) => store.lastKind(kind),
+    launchOf: (toolId: string) => launches.get(toolId),
+    usedFor: (kind: FileKind) => usedFor(kind, { store }),
+    lastFor: (kind: FileKind) => store.lastKind(kind),
     // What a run would use: what was remembered of the last.
-    detailOf: (toolId) => {
+    detailOf: (toolId: string) => {
       const launch = launches.get(toolId);
       const values = launch?.detail && quickRuns.valuesFor({ toolId });
       return (values && launch?.detail?.(values)) || undefined;
     },
-    missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
+    missingToolkit: (toolId: string) => deps.missingToolkit?.(toolId) ?? null,
+  };
+  const holding = new Held({
+    ...rowDeps,
     push: (state) => {
       if (!panel || panel.window.isDestroyed()) return;
       panel.window.webContents.send(LAUNCHER_IPC.held, state);
@@ -890,6 +899,25 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       copied.pasted();
       return { held: true };
     },
+  });
+
+  // Files dropped or pasted on the main window's Home or History: the
+  // rows the launcher would offer for them, to open a tool with.
+  const windowFacts = new Facts({ ffmpeg: deps.ffmpegTools ?? (() => null) });
+  registerWindowIpc({
+    appOrigin: deps.appOrigin,
+    actionsFor: (given) =>
+      actionsFor(given, {
+        rows: rowDeps,
+        filePath: (token) => deps.sessions.filePath(token),
+        valuesOf: (row, known) => valuesOf(row, known, { quickRuns, launches }),
+        learn: (files, signal) =>
+          Promise.all(
+            files.map((file, at) =>
+              at < LOOKED_AT ? windowFacts.of(file, signal) : undefined,
+            ),
+          ),
+      }).finally(() => windowFacts.clear()),
   });
 
   /** Takes `accelerator` as the hotkey, letting go of any held before. */

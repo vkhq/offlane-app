@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The rows of tools offered for files dropped or pasted on the main
+// window's Home or History: the same rows the launcher offers when it holds
+// them (rowsForFiles), each with the values its tool opens with. Nothing
+// is held and nothing is kept: the files are named by the preload's paths
+// or by tokens main handed out, and are forgotten once answered. No
+// Electron import, so unit tests can load it.
+import { randomBytes } from 'node:crypto';
+import { stat as statFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import type { FileKind } from '../../shared/fileKinds';
+import {
+  type FileRowsDeps,
+  rowsForFiles,
+} from '../../shared/launcher/fileRows';
+import {
+  displayName,
+  type HeldFacts,
+  heldFilesOf,
+  heldNote,
+  type HeldRow,
+  selectionLabel,
+  commonKind,
+} from '../../shared/launcher/held';
+import { namedFacts } from '../../shared/launcher/heldRows';
+import type { Launch, Values } from '../../shared/launcher/launch';
+import {
+  type GivenFile,
+  MAX_GIVEN,
+  type WindowActions,
+  type WindowRow,
+} from '../../shared/launcher/window';
+import { lookedKinds } from './facts';
+
+export interface WindowActionsDeps {
+  /** What the rows are worked out from: the launcher's own. */
+  rows: FileRowsDeps & { launchOf: (toolId: string) => Launch | undefined };
+  /** A saved file's path by its token, if main handed it out. */
+  filePath: (token: string) => string | null;
+  /** The values a row's tool opens with, as a run of it would use. */
+  valuesOf: (row: HeldRow, facts: HeldFacts | undefined) => Values | undefined;
+  /** What is learnt of the files, until `signal` aborts; what isn't known
+   *  by then is left as their names say. */
+  learn?: (
+    files: readonly { path: string; kind: FileKind }[],
+    signal: AbortSignal,
+  ) => Promise<(HeldFacts | undefined)[]>;
+  kindsOf?: (paths: readonly string[]) => Promise<FileKind[]>;
+  stat?: (file: string) => Promise<{ isFile(): boolean }>;
+  /** How long what is learnt of the files is waited for. */
+  ms?: number;
+}
+
+/** How long the files are looked at before the rows are answered. */
+export const LEARN_MS = 1500;
+
+/** The longest path taken: macOS's own limit. */
+const MAX_PATH = 1024;
+
+/** What the page sent, which is untrusted: real Files' paths, from the
+ *  preload, or tokens, and not too many. */
+export function checkGiven(given: unknown): GivenFile[] {
+  if (!Array.isArray(given) || given.length === 0) {
+    throw new Error('Nothing was given');
+  }
+  if (given.length > MAX_GIVEN) {
+    throw new Error(
+      `Offlane takes at most ${MAX_GIVEN.toLocaleString('en-US')} files at once`,
+    );
+  }
+  return given.map((one: unknown): GivenFile => {
+    const { path: file, token } = (one ?? {}) as Record<string, unknown>;
+    if (
+      typeof file === 'string' &&
+      file.length <= MAX_PATH &&
+      path.isAbsolute(file) &&
+      !file.includes('\0')
+    ) {
+      return { path: path.normalize(file) };
+    }
+    if (typeof token === 'string' && token.length > 0 && token.length <= 64) {
+      return { token };
+    }
+    throw new Error('Not a file');
+  });
+}
+
+/**
+ * The rows for the files given, as the launcher would offer them if it held
+ * them, each with the values its tool opens with and which of the files it
+ * is for. Throws for anything not given as a file, a token main didn't hand
+ * out, or a file that isn't there.
+ */
+export async function actionsFor(
+  given: unknown,
+  deps: WindowActionsDeps,
+): Promise<WindowActions> {
+  const { stat = statFile, kindsOf = lookedKinds } = deps;
+  const paths = checkGiven(given).map((one) => {
+    if ('path' in one) return one.path;
+    const found = deps.filePath(one.token);
+    if (!found) throw new Error('A file given is no longer known');
+    return found;
+  });
+  await Promise.all(
+    paths.map(async (file) => {
+      const info = await stat(file).catch(() => null);
+      if (!info?.isFile()) {
+        throw new Error(`Couldn’t find ${displayName(path.basename(file))}`);
+      }
+    }),
+  );
+  const kinds = await kindsOf(paths);
+  const named = paths.map((file, at) =>
+    namedFacts(path.basename(file), kinds[at] ?? 'file'),
+  );
+  // What is learnt in time; the rest is as the names say.
+  const learnt = deps.learn
+    ? await deps
+        .learn(
+          paths.map((file, at) => ({ path: file, kind: kinds[at] ?? 'file' })),
+          AbortSignal.timeout(deps.ms ?? LEARN_MS),
+        )
+        .catch(() => [])
+    : [];
+  const facts = named.map((name, at) => learnt[at] ?? name);
+  const holdId = randomBytes(9).toString('base64url');
+  // Dimmed where what was learnt shows a row can't help, as in the launcher.
+  const rows = rowsForFiles(holdId, kinds, facts, deps.rows);
+  const kind = commonKind(kinds);
+  return {
+    label: displayName(
+      selectionLabel(
+        paths.map((file) => path.basename(file)),
+        kinds,
+      ),
+    ),
+    kind,
+    count: paths.length,
+    rows: rows.map((row): WindowRow => {
+      const mine = heldFilesOf(row.id, kinds);
+      const values = deps.valuesOf(
+        row,
+        mine.length === 1 ? facts[mine[0]] : undefined,
+      );
+      return {
+        ...row,
+        ...(values && { values }),
+        ...(mine.length !== paths.length && { files: mine }),
+        ...(row.toolId &&
+          deps.rows.launchOf(row.toolId)?.kind === 'combine' && {
+            byName: true as const,
+          }),
+      };
+    }),
+    ...(rows.length === 0 && { note: heldNote(kinds) }),
+  };
+}
