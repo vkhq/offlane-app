@@ -1,6 +1,7 @@
 import type { ExternalToolId } from '../../shared/externalTools';
 import type { FileKind } from '../../shared/fileKinds';
 import type { ToolInfo, ToolReadiness } from '../../shared/launcher/fileTools';
+import type { Launch } from '../../shared/launcher/launch';
 import { isToolkitId, type ToolkitId } from '../../shared/toolkits';
 import type { ToolHandler } from './queue';
 
@@ -25,6 +26,30 @@ export function loadHandlers(): Map<string, ToolHandler> {
     else console.error(`Tool ${id} has a handler.ts with no default export.`);
   }
   return handlers;
+}
+
+// How a tool behaves when the launcher holds files for it, in its
+// launch.ts beside its options: pure, so main loads it as it is.
+const launchModules = require.context(
+  '../../tools',
+  true,
+  /^\.\/[^/]+\/[^/]+\/launch\.ts$/,
+);
+
+/**
+ * Every tool's launch, by tool id (its folder's name). One without a
+ * default export is left out with an error; a tool without one is an
+ * editor, which opens.
+ */
+export function loadLaunches(): Map<string, Launch> {
+  const launches = new Map<string, Launch>();
+  for (const key of launchModules.keys()) {
+    const id = key.split('/')[2];
+    const launch = launchModules<{ default?: Launch }>(key).default;
+    if (launch) launches.set(id, launch);
+    else console.error(`Tool ${id} has a launch.ts with no default export.`);
+  }
+  return launches;
 }
 
 // Each tool's manifest, reduced for the main build to what main needs of it

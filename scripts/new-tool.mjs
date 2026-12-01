@@ -3,7 +3,8 @@
 //
 //   npm run new-tool -- <group> <id> "<Name>" [--handler]
 //
-// --handler also writes a handler.ts, the tool's back end. For a card image
+// --handler also writes a handler.ts, the tool's back end, and a launch.ts,
+// how the launcher offers it for files it holds. For a card image
 // on Home, add a banner.source.jpg beside the manifest, run `npm run banners`
 // to make banner.webp from it, and import banner.webp in the manifest.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -76,6 +77,19 @@ export default standardTool({
 );
 
 if (withHandler) {
+  // Until it says otherwise, the launcher opens it with the files held:
+  // an editor. Make it 'instant' or 'choice' once the file alone, or one
+  // of a few choices, is enough to run it.
+  write(
+    'launch.ts',
+    `import { defineLaunch } from '../../launch';
+
+export default defineLaunch({
+  kind: 'editor',
+  action: '${name}',
+});
+`,
+  );
   write(
     'handler.ts',
     `import { defineHandler } from '../../backend';

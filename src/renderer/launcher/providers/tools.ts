@@ -6,6 +6,7 @@ import {
   FINDER_REFUSED_ID,
   type FinderContext,
 } from '../../../shared/launcher/finder';
+import type { Launch } from '../../../shared/launcher/launch';
 import type { LauncherItem } from '../../../shared/launcher/types';
 import { groups } from '../../../tools/groups';
 import type { ToolManifest } from '../../toolkit/types';
@@ -69,6 +70,23 @@ function discover(): ToolEntry[] {
 }
 
 const entries = discover();
+
+// How each tool behaves with files held, from its launch.ts: pure, so the
+// launcher page loads it as main does, without the tool's page.
+const launchModules = require.context(
+  '../../../tools',
+  true,
+  /^\.\/[^/]+\/[^/]+\/launch\.ts$/,
+);
+
+/** Each tool's launch, by tool id; a tool without one opens, as an editor
+ *  does. */
+export const toolLaunches: ReadonlyMap<string, Launch> = new Map(
+  launchModules.keys().flatMap((key) => {
+    const launch = launchModules<{ default?: Launch }>(key).default;
+    return launch ? [[key.split('/')[2], launch] as const] : [];
+  }),
+);
 
 /** Each tool by its item id: its manifest (for its icon) and group. */
 export const toolEntries = new Map(

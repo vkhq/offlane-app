@@ -9,6 +9,7 @@ src/tools/video/compress-video/
   options.ts         its options, by key, shared by the page and the handler
   page.tsx           its page: usually `standardTool({...})`, or a component of its own
   handler.ts         its back end, run in the main process (optional)
+  launch.ts          how the launcher offers it for files it holds (with a handler)
   banner.source.jpg  its card image on Home, full size (optional)
   banner.webp        made from it by `npm run banners`; the manifest imports this
 ```
@@ -104,6 +105,29 @@ at a time with checked values, and a context with `outputPath()`, `progress()`,
 shell). Helpers like `probeMedia` and `runFfmpeg` are in `backend.ts`. The
 queue runs a few jobs at once, and deletes the outputs of a job that fails or
 is cancelled. A tool without a handler says "isn't connected yet" when run.
+
+## Launch
+
+A tool with a handler says in `launch.ts` how the launcher offers it when it
+holds files: `defineLaunch({ kind, action, ... })` from `../../launch`. It is
+pure, like `options.ts`, so main, the pages and the tests load it; it never
+imports `../../ui` or `../../backend`.
+
+- **`kind`:** `instant` runs as it is (Compress Video); `choice` runs one of
+  its `choices`, each a row ("Convert to MP3") with the values it sets;
+  `editor` opens, as the person must see the file first (Trim Video);
+  `combine` opens, as the order of its files matters (Merge Videos). A tool
+  without a `launch.ts` is an editor.
+- **`action`:** its page's action word ("Compress"); `words` is what a run's
+  card says as it goes and when it is done ("Compressing", "Compressed").
+- **Values** come from the options, never retyped: a choice's values must
+  be ones its options offer, and `checkLaunch` says which aren't. A run's
+  values are the defaults, then what was remembered of the last run (only
+  `remember` keys, never passwords, files, text or times), then what the
+  file tells (`defaultsFor`, or null to open the tool), then the choice's.
+- **`pointless`** and **`refuses`** say, from what is known of the file, why
+  a row would change nothing ("Already MP3") or can't be done; the row is
+  then dimmed with that reason, or left out when the name alone tells.
 
 Download Video is the exception: it keeps its own download manager
 (`src/main/downloads`), which handles probing, playlists, pause and resume.
