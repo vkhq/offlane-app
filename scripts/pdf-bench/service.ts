@@ -5,20 +5,20 @@
 //
 // Calls answer with the same envelope main's handlers do, and every value
 // from the page is checked as main checks it, so a screen meets the same
-// answers and the same errors here as in the app. Until the PDF worker
-// describes and draws pages itself, the bench does those two things here,
-// with the engine, as plainly as it can.
+// answers and the same errors here as in the app. Pages are drawn by the
+// worker's own code; until the bench opens documents as the worker does,
+// it describes them here, with the engine, as plainly as it can.
 //
 // For the bench only: nothing in the app imports it.
 
 import { randomBytes } from 'node:crypto';
 
 import {
-  type Engine,
   type EngineDocument,
   loadEngine,
   openPdf,
 } from '../../src/main/pdf/worker/engine';
+import { drawPage } from '../../src/main/pdf/worker/render';
 import type { IpcResult } from '../../src/shared/ipc';
 import { plainPageBase, readPageUrl } from '../../src/shared/pdf/pageUrl';
 import type {
@@ -216,11 +216,8 @@ export function createBench(): Bench {
       if (!found || found.locked) return missing;
       if (asked.page >= found.document.countPages()) return missing;
       try {
-        return {
-          status: 200,
-          type: 'image/jpeg',
-          body: draw(engine, found.document, asked.page, asked.width),
-        };
+        const drawn = drawPage(engine, found.document, asked.page, asked.width);
+        return { status: 200, type: drawn.type, body: drawn.bytes };
       } catch {
         return { ...missing, status: 500 };
       }
@@ -235,33 +232,6 @@ export function createBench(): Bench {
 function looksLikePdf(bytes: Uint8Array) {
   const start = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
   return start.includes('%PDF-');
-}
-
-/** Draws one page `width` pixels wide, white behind it, as a JPEG. */
-function draw(
-  engine: Engine,
-  document: EngineDocument,
-  index: number,
-  width: number,
-) {
-  const page = document.loadPage(index);
-  try {
-    const [x0, , x1] = page.getBounds();
-    const scale = width / Math.max(1, x1 - x0);
-    const pixmap = page.toPixmap(
-      engine.Matrix.scale(scale, scale),
-      engine.ColorSpace.DeviceRGB,
-      false,
-      true,
-    );
-    try {
-      return pixmap.asJPEG(85);
-    } finally {
-      pixmap.destroy();
-    }
-  } finally {
-    page.destroy();
-  }
 }
 
 const turnOf = (rotate: number): Turn =>

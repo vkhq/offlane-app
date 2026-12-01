@@ -16,8 +16,8 @@ import {
   WorkFailure,
   failureWords,
 } from '../../../main/pdf/worker/context';
-import { GONE } from '../../../main/pdf/worker/pages';
 import { NOT_OPEN } from '../../../main/pdf/worker/open';
+import { GONE } from '../../../main/pdf/worker/pages';
 import { serveJob, serveReader } from '../../../main/pdf/worker/serve';
 import { JOB_KINDS, type PdfJob } from '../../../shared/pdf/jobs';
 import { tick } from './fakeWorker';
@@ -130,7 +130,13 @@ describe('the worker’s handlers', () => {
       close: null,
     };
     // Those built that need an open document say this one isn't.
-    const needOpen: ReaderAsk['do'][] = ['outline', 'text', 'search', 'fields'];
+    const needOpen: ReaderAsk['do'][] = [
+      'outline',
+      'text',
+      'search',
+      'fields',
+      'picture',
+    ];
     assert.deepEqual(
       got,
       asks.map((ask, at) =>
@@ -264,7 +270,8 @@ describe('real worker processes', () => {
       name: 'a.pdf',
       reason: 'gone',
     });
-    await assert.rejects(reader.ask(asks[7]), new RegExp(NOT_BUILT));
+    // A picture of a document it wasn't told of fails in plain words.
+    await assert.rejects(reader.ask(asks[7]), new RegExp(NOT_OPEN));
     assert.ok(reader.running);
     reader.stop();
     assert.ok(!reader.running);

@@ -39,6 +39,7 @@ import { fromOrigin } from './launcher/ipc';
 import { secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
 import { registerPdfIpc } from './pdf/ipc';
+import { PdfPictures } from './pdf/pictures';
 import { pdfReader } from './pdf/reader';
 import { pdfSecrets } from './pdf/secrets';
 import { reencodePng, SignatureStore } from './pdf/signatures';
@@ -265,6 +266,8 @@ protocol.registerSchemesAsPrivileged([
     scheme: 'media',
     privileges: { standard: true, secure: true, stream: true },
   },
+  // Pictures of the pages of open PDFs (see ./pdf/pictures.ts).
+  { scheme: 'pdf', privileges: { standard: true, secure: true } },
 ]);
 
 const rendererDir = path.join(__dirname, '..', 'renderer');
@@ -683,14 +686,18 @@ registerToolSettingsIpc({
 registerSignaturesIpc({ appOrigin: pageOrigin, store: signatures });
 
 // PDFs open on the main window's pages, named there by id (see pdf/docs.ts).
-// The reader that opens them starts on first use.
+// The reader that opens them starts on first use. Their pages' pictures
+// are served over pdf:// (see pdf/pictures.ts), and dropped with them.
+const pdfDocs: PdfDocs = new PdfDocs({
+  reader: pdfReader,
+  resolve: (token) => sessions.filePath(token),
+  changed: (id) => pdfPictures.forget(id),
+  secrets: pdfSecrets(),
+});
+const pdfPictures = new PdfPictures({ docs: () => pdfDocs, reader: pdfReader });
 registerPdfIpc({
   handleFrom: fromOrigin(pageOrigin).handleFrom,
-  docs: new PdfDocs({
-    reader: pdfReader,
-    resolve: (token) => sessions.filePath(token),
-    secrets: pdfSecrets(),
-  }),
+  docs: pdfDocs,
   secrets: pdfSecrets(),
 });
 
@@ -726,6 +733,10 @@ app.whenReady().then(() => {
   else if (devIcon && process.platform === 'darwin') app.dock?.setIcon(devIcon);
   protocol.handle('app', serveRenderer);
   protocol.handle('media', (request) => player.handle(request));
+  // Only the main window's page opens PDFs, so only its PDFs are drawn.
+  protocol.handle('pdf', (request) =>
+    pdfPictures.serve(request, mainWindow?.webContents.id ?? null),
+  );
   void player.clearCache();
   allowMicrophoneOnly();
   // Started in the background: only the launcher, unless it can't be had.
