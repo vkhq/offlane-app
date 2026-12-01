@@ -424,3 +424,16 @@ describe('failed runs', () => {
     assert.throws(() => quick.retry('forged'));
   });
 });
+
+test('no path in the rows of runs that ended, nor their cards', () => {
+  const setup = runs();
+  setup.quick.start({
+    toolId: 'mute-video',
+    paths: ['/Users/me/a.mov', '/Users/me/b.mov'],
+  });
+  setup.end('0', { status: 'done' });
+  setup.end('1', { status: 'failed', error: 'Broken.' });
+  assert.ok(!JSON.stringify(setup.quick.list()).includes('/'));
+  setup.quick.closed();
+  assert.ok(!JSON.stringify(setup.quick.finished()).includes('/'));
+});
