@@ -12,6 +12,7 @@ import { matches, named } from '../../shared/launcher/rank';
 import { ArrowRight } from '../components/icons';
 import { type Tool, toolGroups, tools } from '../tools';
 import { canvasMoveEvent } from './Canvas';
+import { menuRows, type NextRun, nextRuns, runnable } from './nextRuns';
 import { readyOnly } from './readiness';
 import { useReadyIds } from './ready';
 import { StageContext, type StepInput, useSteps } from './steps';
@@ -94,8 +95,44 @@ function useNext(all: StepInput[], from?: Tool) {
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   if (next.length === 0) return null;
 
-  const start = (tool: Tool) => steps.add(tool.id, outputs, stage);
+  /** Adds its step, with a run's values; `run` starts it at once. */
+  const start = (tool: Tool, chosen?: NextRun, run = false) =>
+    steps.add(tool.id, outputs, stage, {
+      ...(chosen?.values && { values: chosen.values }),
+      ...(run && { run: true }),
+    });
   return { next, start, outputs };
+}
+
+/**
+ * What can be run at once on the outputs, as the launcher would offer it
+ * for the same files, asked of main when it is first wanted (the pointer
+ * coming near, or the list opening) and kept while the list is there.
+ * Null until it is known; empty where main can't say (not on a Mac).
+ */
+function useNextRuns(outputs: StepInput[]) {
+  const [runs, setRuns] = useState<NextRun[] | null>(null);
+  const asked = useRef<string | null>(null);
+  const key = outputs
+    .map(({ source, jobId, index }) => `${source}:${jobId}:${index}`)
+    .join();
+  const load = () => {
+    if (asked.current === key) return;
+    asked.current = key;
+    const api = window.windowActions;
+    if (!api || outputs.length === 0) return setRuns([]);
+    api
+      .actionsForOutputs(
+        outputs.map(({ source, jobId, index }) => ({ source, jobId, index })),
+      )
+      .then((found) => {
+        if (asked.current === key) setRuns(nextRuns(found.rows));
+      })
+      .catch(() => {
+        if (asked.current === key) setRuns([]);
+      });
+  };
+  return { runs: asked.current === key ? runs : null, load };
 }
 
 /**
@@ -113,6 +150,7 @@ export function NextSteps({
   from?: Tool;
 }) {
   const next = useNext(outputs, from);
+  const { runs, load } = useNextRuns(next?.outputs ?? []);
   const { open, setOpen, wrapper } = useMenu();
   const button = useRef<HTMLButtonElement>(null);
   if (!next) return null;
@@ -123,7 +161,12 @@ export function NextSteps({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((shown) => !shown)}
+        onPointerEnter={load}
+        onFocus={load}
+        onClick={() => {
+          load();
+          setOpen((shown) => !shown);
+        }}
         className={chip}
       >
         What’s next?
@@ -133,9 +176,10 @@ export function NextSteps({
         <NextToolsMenu
           anchor={button}
           tools={next.next}
-          onPick={(tool) => {
+          runs={runs}
+          onPick={(tool, run, now) => {
             setOpen(false);
-            next.start(tool);
+            next.start(tool, run, now);
           }}
         />
       )}
@@ -159,6 +203,7 @@ export function NextStepNode({
   from?: Tool;
 }) {
   const next = useNext(outputs, from);
+  const { runs, load } = useNextRuns(next?.outputs ?? []);
   const { open, setOpen, wrapper } = useMenu();
   const button = useRef<HTMLButtonElement>(null);
 
@@ -173,7 +218,12 @@ export function NextStepNode({
           type="button"
           aria-haspopup="menu"
           aria-expanded={open}
-          onClick={() => setOpen((shown) => !shown)}
+          onPointerEnter={load}
+          onFocus={load}
+          onClick={() => {
+            load();
+            setOpen((shown) => !shown);
+          }}
           className={nextButton}
         >
           What’s next?
@@ -183,9 +233,10 @@ export function NextStepNode({
           <NextToolsMenu
             anchor={button}
             tools={next.next}
-            onPick={(tool) => {
+            runs={runs}
+            onPick={(tool, run, now) => {
               setOpen(false);
-              next.start(tool);
+              next.start(tool, run, now);
             }}
           />
         )}
@@ -203,11 +254,15 @@ export function NextStepNode({
  */
 function NextToolsMenu({
   tools: offered,
+  runs,
   onPick,
   anchor,
 }: {
   tools: Tool[];
-  onPick: (tool: Tool) => void;
+  /** What can be run at once, by tool: null until it is known. */
+  runs: NextRun[] | null;
+  /** Adds the tool's step, with a run's values; `now` starts it too. */
+  onPick: (tool: Tool, run?: NextRun, now?: boolean) => void;
   /** The button it opens from: it floats beside it, over the page. */
   anchor: RefObject<HTMLElement | null>;
 }) {
@@ -215,6 +270,13 @@ function NextToolsMenu({
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  // What can be run, as known when it opened. Known later, it is shown only
+  // while nothing has been moved to or typed, so no line moves under the
+  // selection: runs of a tool come after it, and the first line is a tool.
+  const [shownRuns, setShownRuns] = useState(runs);
+  useEffect(() => {
+    if (runs !== shownRuns && active === 0 && query === '') setShownRuns(runs);
+  }, [runs, shownRuns, active, query]);
 
   // It opens to the right of its button, so it's clear which
   // one opened it: its top level with the button's, moved up only as far
@@ -257,20 +319,32 @@ function NextToolsMenu({
   }, [anchor]);
 
   const needle = query.trim().toLowerCase();
-  // As the launcher matches; in the order offered, ready tools first.
+  const available = shownRuns ?? [];
+  /** A run found by what is typed, by its own title ("mp3"). */
+  const found = (run: NextRun) =>
+    !!needle && matches(needle, named({ name: run.title }));
+  // As the launcher matches; in the order offered, ready tools first. A
+  // tool whose run is found is found with it.
   const matching = offered.filter(
-    (tool) => !needle || matches(needle, named(tool)),
+    (tool) =>
+      !needle ||
+      matches(needle, named(tool)) ||
+      available.some((run) => run.toolId === tool.id && found(run)),
   );
   // Under their categories (Video, Audio…), the likeliest first, as they
-  // are offered.
+  // are offered; each tool's choices that run under it.
   const sections = [...new Set(matching.map((tool) => tool.group))].map(
     (id) => ({
       id,
       name: toolGroups.find((group) => group.id === id)?.name ?? id,
-      tools: matching.filter((tool) => tool.group === id),
+      rows: menuRows(
+        matching.filter((tool) => tool.group === id),
+        available,
+        found,
+      ),
     }),
   );
-  const rows = sections.flatMap((section) => section.tools);
+  const rows = sections.flatMap((section) => section.rows);
   const lit = Math.min(active, rows.length - 1);
 
   // The lit row stays in view as the arrow keys move it: the list scrolls,
@@ -322,7 +396,10 @@ function NextToolsMenu({
               setActive((lit + step + rows.length) % rows.length);
             } else if (event.key === 'Enter' && rows[lit]) {
               event.preventDefault();
-              onPick(rows[lit]);
+              // ⌘↵ runs it at once, where it can be; ↵ adds it to set up.
+              const now = event.metaKey && runnable(rows[lit]);
+              if (event.metaKey && !now) return;
+              onPick(rows[lit].tool, rows[lit].run, now);
             }
           }}
           placeholder="Search tools…"
@@ -345,22 +422,50 @@ function NextToolsMenu({
               <p className="px-3 pt-1.5 pb-1.5 text-[12px] text-white/45">
                 {section.name}
               </p>
-              {section.tools.map((tool) => {
-                const at = rows.indexOf(tool);
+              {section.rows.map((line) => {
+                const { tool, run } = line;
+                const at = rows.indexOf(line);
                 const Icon = tool.icon;
                 const on = at === lit;
+                // A choice's line, under its tool's.
+                const choice = run?.choice !== undefined;
                 return (
                   <div
-                    key={tool.id}
+                    key={`${tool.id}:${run?.choice ?? ''}`}
                     role="menuitem"
                     tabIndex={-1}
                     data-lit={on}
+                    aria-keyshortcuts={
+                      runnable(line) ? 'Meta+Enter' : undefined
+                    }
                     onPointerMove={() => setActive(at)}
-                    onClick={() => onPick(tool)}
-                    className={row(on)}
+                    onClick={() => onPick(tool, run)}
+                    className={`${row(on)} ${choice ? 'pl-10' : ''}`}
                   >
-                    <Icon size={16} className="shrink-0 text-white/85" />
-                    <span className="truncate">{tool.name}</span>
+                    {!choice && (
+                      <Icon size={16} className="shrink-0 text-white/85" />
+                    )}
+                    <span className="min-w-0 flex-1 truncate">
+                      {choice ? run.title : tool.name}
+                    </span>
+                    {run?.blocked && (
+                      <span className="shrink-0 text-[12px] text-white/45">
+                        {run.blocked}
+                      </span>
+                    )}
+                    {runnable(line) && (
+                      <button
+                        type="button"
+                        aria-label={`Run ${choice ? run?.title : tool.name} Now`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onPick(tool, run, true);
+                        }}
+                        className="h-6 shrink-0 cursor-pointer rounded-full px-2.5 text-[12px] font-medium text-white/70 ring-1 ring-white/15 ring-inset hover:bg-white/10 hover:text-white"
+                      >
+                        Run
+                      </button>
+                    )}
                   </div>
                 );
               })}

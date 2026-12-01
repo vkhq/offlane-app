@@ -25,6 +25,7 @@ import {
 } from '../../shared/launcher/held';
 import { namedFacts } from '../../shared/launcher/heldRows';
 import type { Launch, Values } from '../../shared/launcher/launch';
+import type { OutputRef } from '../../shared/tools';
 import {
   type GivenFile,
   MAX_GIVEN,
@@ -38,6 +39,9 @@ export interface WindowActionsDeps {
   rows: FileRowsDeps & { launchOf: (toolId: string) => Launch | undefined };
   /** A saved file's path by its token, if main handed it out. */
   filePath: (token: string) => string | null;
+  /** What a run or a download made, from main's own records; throws for
+   *  one it has no record of. */
+  outputPath?: (ref: unknown) => string;
   /** The values a row's tool opens with, as a run of it would use. */
   valuesOf: (row: HeldRow, facts: HeldFacts | undefined) => Values | undefined;
   /** What is learnt of the files, until `signal` aborts; what isn't known
@@ -82,6 +86,13 @@ export function checkGiven(given: unknown): GivenFile[] {
     if (typeof token === 'string' && token.length > 0 && token.length <= 64) {
       return { token };
     }
+    // Checked as it is looked up, against main's own records.
+    const { output } = (one ?? {}) as Record<string, unknown>;
+    if (output && typeof output === 'object' && !Array.isArray(output)) {
+      const { source, jobId, index } = output as Record<string, unknown>;
+      // Only these, and only as far as main's records bear them out.
+      return { output: { source, jobId, index } as OutputRef };
+    }
     throw new Error('Not a file');
   });
 }
@@ -99,6 +110,10 @@ export async function actionsFor(
   const { stat = statFile, kindsOf = lookedKinds } = deps;
   const paths = checkGiven(given).map((one) => {
     if ('path' in one) return one.path;
+    if ('output' in one) {
+      if (!deps.outputPath) throw new Error('Not a file');
+      return deps.outputPath(one.output);
+    }
     const found = deps.filePath(one.token);
     if (!found) throw new Error('A file given is no longer known');
     return found;

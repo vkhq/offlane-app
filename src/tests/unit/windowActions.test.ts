@@ -179,6 +179,40 @@ describe('what Home and History offer for files', () => {
     );
   });
 
+  test('what a run made goes by its job, as main recorded it', async () => {
+    const made = file('made.mov');
+    const ref = { source: 'tool', jobId: 'j', index: 0 };
+    const found = await actionsFor(
+      [{ output: ref }],
+      deps(
+        {},
+        {
+          outputPath: (asked) => {
+            assert.deepEqual(asked, ref);
+            return made;
+          },
+        },
+      ),
+    );
+    assert.equal(found.label, 'made.mov');
+    await assert.rejects(
+      actionsFor(
+        [{ output: { source: 'tool', jobId: 'other', index: 0 } }],
+        deps(
+          {},
+          {
+            outputPath: () => {
+              throw new Error('That file is no longer available.');
+            },
+          },
+        ),
+      ),
+      /no longer available/,
+    );
+    // Not without main's records to look it up in.
+    await assert.rejects(actionsFor([{ output: ref }], deps()), /Not a file/);
+  });
+
   test('a file that isn’t there, or a folder, is refused', async () => {
     await assert.rejects(
       actionsFor([{ path: path.join(dir, 'gone.mov') }], deps()),

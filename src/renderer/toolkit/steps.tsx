@@ -31,14 +31,23 @@ export type Step = {
   attachments?: Record<string, File | SavedFile>;
   /** The jobs this step started, so it lists only its own results. */
   jobIds: string[];
+  /** It starts at once, as soon as its form is there: Run in What's
+   *  Next?. Cleared as it starts, so it never starts twice. */
+  autorun?: true;
 };
 
 type Steps = {
   steps: Step[];
   /** The step added last, to scroll to when it appears. */
   added: string | null;
-  /** Adds a step under `parent` (null: under the page's own results). */
-  add: (toolId: string, inputs: StepInput[], parent: string | null) => void;
+  /** Adds a step under `parent` (null: under the page's own results),
+   *  with values to start from, and to run at once (`run`). */
+  add: (
+    toolId: string,
+    inputs: StepInput[],
+    parent: string | null,
+    start?: { values?: Record<string, SettingValue>; run?: boolean },
+  ) => void;
   update: (id: string, patch: Partial<Step>) => void;
   /** Removes a step, and every step branching from it. */
   remove: (id: string) => void;
@@ -61,11 +70,19 @@ export function StepsProvider({ children }: { children: ReactNode }) {
     () => ({
       steps,
       added,
-      add: (toolId, inputs, parent) => {
+      add: (toolId, inputs, parent, start = {}) => {
         const id = crypto.randomUUID();
         setSteps((current) => [
           ...withParents(current),
-          { id, parent, toolId, inputs, values: {}, jobIds: [] },
+          {
+            id,
+            parent,
+            toolId,
+            inputs,
+            values: { ...start.values },
+            jobIds: [],
+            ...(start.run && { autorun: true as const }),
+          },
         ]);
         setAdded(id);
       },

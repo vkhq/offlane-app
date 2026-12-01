@@ -33,4 +33,11 @@ export const windowActions: WindowActionsApi = {
     }
     return call(WINDOW_IPC.actionsFor, given);
   },
+  actionsForOutputs: (outputs) =>
+    call(
+      WINDOW_IPC.actionsFor,
+      outputs.map(({ source, jobId, index }) => ({
+        output: { source, jobId, index },
+      })),
+    ),
 };

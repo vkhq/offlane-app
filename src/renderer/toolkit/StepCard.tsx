@@ -113,6 +113,17 @@ function StepCard({ step }: { step: Step }) {
     return () => cancelAnimationFrame(frame);
   }, [fresh, config, canvas]);
 
+  // Run from What's Next?: started once its form is there, and only once,
+  // however often the card is drawn.
+  const startNow = useRef<(() => void) | null>(null);
+  const autorun = useRef(false);
+  useEffect(() => {
+    if (!step.autorun || autorun.current || !startNow.current) return;
+    autorun.current = true;
+    steps?.update(step.id, { autorun: undefined });
+    startNow.current();
+  });
+
   if (!steps || !tool) return null;
   const values = config ? parseValues(config.options, step.values) : null;
   // Of several inputs, those ticked; all of them once it has run, as
@@ -173,6 +184,9 @@ function StepCard({ step }: { step: Step }) {
       setBusy(false);
     }
   };
+
+  // What starts it now, once its form is there (see the effect above).
+  startNow.current = config && values ? () => void run() : null;
 
   // What it does to what, as a heading: "Compress" and the file's name,
   // the tool's name without the word for its input ("Compress Video" on a

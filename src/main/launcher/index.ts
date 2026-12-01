@@ -50,6 +50,7 @@ import type { ExternalTools } from '../engine/external';
 import type { SessionStore } from '../storage/sessions';
 import type { ToolSettings } from '../storage/tool-settings';
 import type { ToolQueue } from '../tools/queue';
+import { resolveOutputs } from '../tools/outputs';
 import { loadLaunches } from '../tools/registry';
 import {
   registerHotkey,
@@ -910,6 +911,12 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       actionsFor(given, {
         rows: rowDeps,
         filePath: (token) => deps.sessions.filePath(token),
+        // What a run or a download made, by main's own records.
+        outputPath: (ref) =>
+          resolveOutputs([ref], {
+            toolOutputs: (id) => deps.tools.outputsOf(id),
+            download: (id) => deps.manager.get(id),
+          })[0],
         valuesOf: (row, known) => valuesOf(row, known, { quickRuns, launches }),
         learn: (files, signal) =>
           Promise.all(
