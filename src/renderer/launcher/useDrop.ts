@@ -45,15 +45,15 @@ export function useDrop(options: DropOptions): {
 } {
   const [dragging, setDragging] = useState<Dragging | null>(null);
   const latest = useRef(options);
+  /** A drag that began in the panel: its own text, say, or its files. */
+  const own = useRef(false);
   useEffect(() => {
     latest.current = options;
   });
 
   useEffect(() => {
-    /** A drag that began in the panel: its own text, say. */
-    let own = false;
     const taken = (event: DragEvent) =>
-      !own &&
+      !own.current &&
       !!event.dataTransfer &&
       // A form takes text in its fields, as ever.
       !(latest.current.refuses && !event.dataTransfer.types.includes('Files'));
@@ -102,10 +102,10 @@ export function useDrop(options: DropOptions): {
       );
     };
     const onOwnStart = () => {
-      own = true;
+      own.current = true;
     };
     const onOwnEnd = () => {
-      own = false;
+      own.current = false;
       setDragging(null);
     };
     const events = [
@@ -118,7 +118,11 @@ export function useDrop(options: DropOptions): {
       window.addEventListener(name, listener, true);
     }
     // The pointer moves freely only when nothing is being dragged.
-    const onMove = () => setDragging(null);
+    const onMove = (event: MouseEvent) => {
+      setDragging(null);
+      // A drag of the panel's own files, which main ran, has no end here.
+      if (event.buttons === 0) own.current = false;
+    };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('dragstart', onOwnStart);
     window.addEventListener('dragend', onOwnEnd);
@@ -132,7 +136,10 @@ export function useDrop(options: DropOptions): {
     };
   }, []);
 
-  const stop = useCallback(() => setDragging(null), []);
+  const stop = useCallback(() => {
+    own.current = false;
+    setDragging(null);
+  }, []);
   return { dragging, stop };
 }
 

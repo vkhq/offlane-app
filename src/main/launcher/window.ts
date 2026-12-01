@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
 
 import {
   MENU_FRAME,
@@ -11,6 +11,7 @@ import {
 import {
   DRAG_LIMIT_MS,
   DRAG_TICK_MS,
+  DROP_GRACE_MS,
   DragWatch,
   type DragLook,
 } from '../../shared/launcher/dragPhase';
@@ -62,6 +63,9 @@ export interface PanelControl {
   isKeptOpen(): boolean;
   /** Something was dropped on it: it stays, and takes the keys. */
   droppedOn(): void;
+  /** Files are dragged out of it: it stays until they are let go of, and
+   *  hides if that was elsewhere. */
+  dragOut(files: string[]): Promise<void>;
   /** The page has drawn in the menu window it opened: show it. */
   showMenu(): void;
   /** Makes the menu's window this tall, its top where it is; `height` is
@@ -328,6 +332,7 @@ export function createPanel(
     }
     endPreview();
     endDragWatch();
+    endDragOut();
     setKeptOpen(false);
     settle();
   };
@@ -446,6 +451,42 @@ export function createPanel(
     return true;
   };
 
+  /** Files being dragged out of the panel, and watched until let go of. */
+  let draggingOut: ReturnType<typeof setInterval> | null = null;
+  const endDragOut = () => {
+    if (draggingOut) clearInterval(draggingOut);
+    draggingOut = null;
+  };
+  const dragOut = async (files: string[]): Promise<void> => {
+    const [file] = files;
+    if (!file) return;
+    // As Finder shows it.
+    const icon = await app.getFileIcon(file, { size: 'normal' });
+    // Let go of before it could begin.
+    const buttons = dragState()?.buttons ?? 1;
+    if (!isVisible() || hiding || !(buttons & 1)) return;
+    endDragOut();
+    const began = Date.now();
+    let endedAt: number | null = null;
+    draggingOut = setInterval(() => {
+      const look = dragState();
+      const now = Date.now();
+      if (!isVisible() || hiding) return endDragOut();
+      if (look && look.buttons & 1 && now - began < DRAG_LIMIT_MS) return;
+      endedAt ??= now;
+      // The drop may still be on its way to the app it was let go of in.
+      if (now - endedAt < DROP_GRACE_MS) return;
+      endDragOut();
+      const { x, y } = screen.getCursorScreenPoint();
+      const at = window.getBounds();
+      const inside =
+        x >= at.x && x < at.x + at.width && y >= at.y && y < at.y + at.height;
+      if (inside) window.focus();
+      else if (!keptOpen) void hide();
+    }, DRAG_TICK_MS);
+    window.webContents.startDrag({ file, files, icon });
+  };
+
   /** When the panel last hid on losing focus (see TOGGLE_AFTER_BLUR_MS). */
   let blurHiddenAt = 0;
 
@@ -453,6 +494,8 @@ export function createPanel(
   // while its DevTools has the focus.
   window.on('blur', () => {
     if (!isVisible() || hiding || held || keptOpen) return;
+    // To where its files are dropped: the drag's own watch decides.
+    if (draggingOut) return;
     if (menu) return void settleFocus();
     // Perhaps only its preview taking the keyboard: the watch decides.
     if (previewing) return;
@@ -471,6 +514,7 @@ export function createPanel(
   window.on('closed', () => {
     endPreview();
     endDragWatch();
+    endDragOut();
     screen.off('display-added', hideOnDisplayChange);
     screen.off('display-removed', hideOnDisplayChange);
     screen.off('display-metrics-changed', hideOnDisplayChange);
@@ -501,6 +545,7 @@ export function createPanel(
       endDragWatch();
       if (isVisible() && !hiding) window.focus();
     },
+    dragOut,
     preview,
     sizeMenu: (height) => {
       if (!menu || menu.isDestroyed()) return;

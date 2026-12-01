@@ -6,6 +6,7 @@ import { CLIP_LABELS, type ClipKind } from '../../shared/launcher/clipboard';
 import { rowShortcut } from '../../shared/launcher/commandHold';
 import type { CommandId } from '../../shared/launcher/commands';
 import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
+import { dragsOut } from '../../shared/launcher/escape';
 import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
 import {
   type HeldFileAction,
@@ -390,6 +391,13 @@ export function ResultList({
                       ? (row) => row?.scrollIntoView({ block: 'nearest' })
                       : undefined
                   }
+                  draggable={dragsOut(item) || undefined}
+                  onDragStart={(event) => {
+                    if (!dragsOut(item)) return;
+                    // A drag of the files themselves, which main begins.
+                    event.preventDefault();
+                    window.launcher.dragOut(item.id);
+                  }}
                   onMouseMove={(event) => {
                     const { clientX: x, clientY: y } = event;
                     const last = pointer.current;

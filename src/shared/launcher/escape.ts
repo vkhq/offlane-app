@@ -77,6 +77,13 @@ export const holdsFile = (item: LauncherItem | undefined) =>
     item.source === 'output' ||
     (item.source === 'run' && item.actions.includes('hold')));
 
+/** Whether a row's files can be dragged out: those of a file found, folders
+ *  too, or of what a run made. */
+export const dragsOut = (item: LauncherItem) =>
+  item.source === 'file' ||
+  item.source === 'output' ||
+  (item.source === 'run' && item.actions.includes('copy-file'));
+
 /**
  * What ⇥ does in the search field. It fills in what a quicklink takes,
  * holds a file or an output, and on a tool that takes files, with nothing

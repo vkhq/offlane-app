@@ -253,6 +253,9 @@ const launcher = {
     )) as IpcResult<void>;
     if (!answer.ok) throw new Error(answer.error.message);
   },
+  /** Drags a row's files out of the panel, or (by the hold's id) what is
+   *  held: which they are is only for main. */
+  dragOut: (id: string): void => ipcRenderer.send(LAUNCHER_IPC.dragOut, id),
   /** Keeps the panel open whatever else is clicked, or no longer. */
   keepOpen: (on: boolean): void => ipcRenderer.send(LAUNCHER_IPC.keepOpen, on),
   /** Whether it is kept open now; returns a function that stops

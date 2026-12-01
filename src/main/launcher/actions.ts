@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -237,6 +238,27 @@ const knownTo = (deps: ActionDeps): KnownIds => ({
 /** The file behind a file's or an output's row. */
 const fileOf = (itemId: string, deps: ActionDeps): FoundFile | undefined =>
   deps.files.lookup(itemId) ?? deps.outputs.lookup(itemId);
+
+/**
+ * The files dragged out of the panel: a row's, or (by the hold's id) those
+ * held. Only what main has handed out this show, and only those still
+ * there; none for anything else.
+ */
+export function filesToDrag(id: unknown, deps: ActionDeps): string[] {
+  if (typeof id !== 'string') return [];
+  const state = deps.held.state();
+  const files =
+    state && state.id === id
+      ? state.what === 'files'
+        ? deps.held.paths()
+        : []
+      : runIdOf(id) !== null
+        ? (deps.quickRuns.rowOf(id)?.outputs ?? [])
+        : [fileOf(id, deps)?.path ?? ''];
+  const there = files.filter((file) => file !== '' && existsSync(file));
+  // All or none: part of them dropped elsewhere would mislead.
+  return there.length === files.length ? there : [];
+}
 
 /** The second ↵ Move to Trash needs, and deleting a quicklink: asked for
  *  here, not only by the page. */

@@ -424,6 +424,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     keepOpen: (on) => panel?.keepOpen(on),
     isKeptOpen: () => panel?.isKeptOpen() ?? false,
     droppedOn: () => panel?.droppedOn(),
+    dragOut: (files) => panel?.dragOut(files) ?? Promise.resolve(),
     showMenu: () => panel?.showMenu(),
     sizeMenu: (height) => panel?.sizeMenu(height),
     preview: (file) => panel?.preview(file),

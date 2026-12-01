@@ -17,7 +17,7 @@ type HeldChipProps = {
 /**
  * What is held, in the search field before the cursor: an image as itself,
  * anything else by its kind's icon, its name or how many, and ✕. Clicking
- * it previews it. Neither button takes the keys from the search field, where
+ * it previews it, and dragging it drags the files out. Neither button takes the keys from the search field, where
  * ⌘Y previews and ⌫ and Esc let go.
  */
 export function HeldChip({
@@ -30,15 +30,28 @@ export function HeldChip({
   const Icon = held.what === 'link' ? Link2 : fileIcons[held.kind];
   return (
     <>
-      <span className="flex h-6.5 shrink-0 items-center rounded-md border border-launcher-line bg-launcher-bar text-[12px] font-medium text-white">
+      <span
+        draggable={held.what === 'files' || undefined}
+        onDragStart={(event) => {
+          event.preventDefault();
+          // What is held, which main drags out.
+          if (held.what === 'files') window.launcher.dragOut(held.id);
+        }}
+        className="flex h-6.5 shrink-0 items-center rounded-md border border-launcher-line bg-launcher-bar text-[12px] font-medium text-white"
+      >
         <button
           type="button"
           tabIndex={-1}
           aria-label={`Preview ${held.label}`}
           aria-keyshortcuts="Meta+Y"
           title={held.label}
-          // The cursor stays in the search field.
-          onMouseDown={(event) => event.preventDefault()}
+          // The cursor stays in the search field; stopping the press itself
+          // would stop a drag too.
+          onFocus={(event) => {
+            if (event.relatedTarget instanceof HTMLElement) {
+              event.relatedTarget.focus();
+            }
+          }}
           onClick={(event) => {
             event.preventDefault();
             onPreview();

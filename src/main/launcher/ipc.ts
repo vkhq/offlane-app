@@ -17,6 +17,7 @@ import {
   type ActionDeps,
   enabledExternal,
   holdItems,
+  filesToDrag,
   listActions,
   runItem,
   runJobAction,
@@ -184,6 +185,11 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   handle(LAUNCHER_IPC.holdLink, (url: unknown) => deps.holdLink(url));
   handle(LAUNCHER_IPC.paste, () => deps.paste());
   handle(LAUNCHER_IPC.choose, () => deps.chooseFiles());
+  on(LAUNCHER_IPC.dragOut, (id) => {
+    deps.panel
+      .dragOut(filesToDrag(id, deps))
+      .catch((error) => console.error('[launcher] drag failed:', error));
+  });
   on(LAUNCHER_IPC.keepOpen, (keep) => deps.panel.keepOpen(keep === true));
   // Rows for a view that main searches; only one main opened this show.
   handle(
