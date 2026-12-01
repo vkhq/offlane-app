@@ -496,6 +496,12 @@ export function LauncherApp() {
         ...(item.id === CALC_ANSWER_ID && calc && { calc }),
       })
       .then((result) => {
+        // A run of what was held has let it go: what was typed to find the
+        // row is done with too, and the run's card takes the keys.
+        if (result.kind === 'done' && result.job && item.source === 'held') {
+          setQuery('');
+          setSelectedId(null);
+        }
         if (result.kind === 'done' && result.confirm) {
           setConfirming(chosen);
           // From its row: said in the footer.

@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What a row offered for held files does when the page names it: runs its
+// tool on the files, opens the tool with them and the values a run would
+// use, or does what a File row says. The files and the values are main's
+// own; the page names only the row, by an id good for this hold alone. No
+// Electron import, so unit tests can load it: what needs Electron is
+// passed in.
+import path from 'node:path';
+
+import type { FileKind } from '../../shared/fileKinds';
+import type { ToolInfo } from '../../shared/launcher/fileTools';
+import {
+  type HeldFacts,
+  type HeldFileAction,
+  heldFilesOf,
+  type HeldRow,
+  selectionLabel,
+} from '../../shared/launcher/held';
+import { heldStep } from '../../shared/launcher/heldRows';
+import type { Launch, Values } from '../../shared/launcher/launch';
+import type { ActionId, RunResult } from '../../shared/launcher/types';
+import type { QuickRuns } from './features/quickrun';
+import type { Held } from './held';
+
+export interface HeldRunDeps {
+  held: Held;
+  quickRuns: Pick<QuickRuns, 'start' | 'can' | 'valuesFor'>;
+  /** Finder's selection: once what is held is let go, a late answer isn't
+   *  held in its place. */
+  finder: { drop(): void };
+  /** Learns what was done to this kind of file. */
+  store: { recordKind(kind: string, toolId: string, choice?: string): void };
+  launches: ReadonlyMap<string, Launch>;
+  /** The ready tools that take all files of these kinds. */
+  toolsFor: (kinds: FileKind[]) => ToolInfo[];
+  /** Opens a tool in the main window with these files, and values. */
+  openInTool: (
+    tool: ToolInfo,
+    paths: readonly string[],
+    kinds: FileKind[],
+    with_: { values?: Values; choice?: string },
+  ) => Promise<RunResult>;
+  /** Does what a File row says to these files. */
+  fileAction: (action: HeldFileAction, paths: string[]) => Promise<RunResult>;
+  /** Does what a row offered for a held link says. */
+  linkAction: (row: HeldRow, link: string) => Promise<RunResult>;
+  /** Shows where macOS's permission to read files is given. */
+  privacy: () => Promise<RunResult>;
+}
+
+/**
+ * Does what was asked of a held row (`do` for ↵, `adjust` for ⌘↵). One row
+ * at a time: a second ↵ while the first is still being done (held down, or
+ * a double click) is refused. A run that starts lets go of what is held; one
+ * that can't start throws why, and the files stay held.
+ */
+export async function runHeldRow(
+  itemId: string,
+  action: ActionId,
+  deps: HeldRunDeps,
+): Promise<RunResult> {
+  const row = deps.held.claim(itemId);
+  if (!row) throw new Error('That isn’t offered any more');
+  try {
+    return await doHeld(row, itemId, action, deps);
+  } finally {
+    deps.held.settle();
+  }
+}
+
+async function doHeld(
+  row: HeldRow,
+  itemId: string,
+  action: ActionId,
+  deps: HeldRunDeps,
+): Promise<RunResult> {
+  if (row.file === 'privacy') return deps.privacy();
+  const link = deps.held.heldLink();
+  if (link !== null) {
+    if (action !== 'do' && action !== 'adjust') {
+      throw new Error('That can’t be done to a link');
+    }
+    const result = await deps.linkAction(row, link);
+    deps.held.used();
+    return result;
+  }
+  // Looked at again now: one may have gone, or macOS may refuse it. Then
+  // that is said, and nothing runs until ↵ is pressed again.
+  if (row.file !== 'quick-look') {
+    const problem = await deps.held.recheck();
+    if (problem) return { kind: 'done', hide: false, toast: problem };
+    // Held anew meanwhile: the row was for what was held before.
+    if (deps.held.lookup(itemId) !== row) {
+      throw new Error('That isn’t offered any more');
+    }
+  }
+  // A row for the files of one kind, of several, is for those alone.
+  const held = deps.held.paths();
+  const allKinds = deps.held.kinds();
+  const known = deps.held.factsKnown();
+  const mine = heldFilesOf(row.id, allKinds);
+  const paths = mine.map((at) => held[at]);
+  const kinds = mine.map((at) => allKinds[at]);
+  const facts = mine.length === 1 ? known[mine[0]] : undefined;
+  const step = heldStep(row, action === 'adjust' ? 'adjust' : 'do');
+  // A row shown dimmed only says why.
+  if (step.step === 'say') {
+    return { kind: 'done', hide: false, toast: step.note };
+  }
+  if (row.file) {
+    const result = await deps.fileAction(row.file, paths);
+    // Only looked at: still to be used for something.
+    if (row.file !== 'quick-look') deps.held.used();
+    return result;
+  }
+  const tool = deps.toolsFor(kinds).find(({ id }) => id === row.toolId);
+  if (!tool) throw new Error('That tool doesn’t take these files');
+  if (step.step === 'run') {
+    // Started, or why not thrown, with the files still held to try again.
+    const job = deps.quickRuns.start({
+      toolId: tool.id,
+      choice: row.choice,
+      paths,
+      facts,
+      label: selectionLabel(
+        paths.map((file) => path.basename(file)),
+        kinds,
+      ),
+    });
+    deps.store.recordKind(commonOf(kinds), tool.id, row.choice);
+    // Spent: what is held is let go, and the run's card takes the keys.
+    deps.held.used();
+    deps.held.release();
+    deps.finder.drop();
+    return { kind: 'done', hide: false, job };
+  }
+  const launch = deps.launches.get(tool.id);
+  // Joined in name order, as Finder sorts them: "clip 2" before "clip 10".
+  const ordered =
+    launch?.kind === 'combine'
+      ? [...paths].sort((a, b) =>
+          path.basename(a).localeCompare(path.basename(b), undefined, {
+            numeric: true,
+          }),
+        )
+      : paths;
+  const result = await deps.openInTool(tool, ordered, kinds, {
+    values: valuesOf(row, facts, deps),
+    choice: row.choice,
+  });
+  deps.held.used();
+  return result;
+}
+
+/** The kind they all are, or "file". */
+const commonOf = (kinds: readonly FileKind[]): FileKind =>
+  kinds.every((kind) => kind === kinds[0]) ? (kinds[0] ?? 'file') : 'file';
+
+/** The values a held row's tool opens with, to adjust: those a run of it
+ *  would use, worked out here, never taken from the page. None for a tool
+ *  that doesn't run from the launcher, or a choice tool's own row, which
+ *  open as they are. */
+function valuesOf(
+  row: HeldRow,
+  facts: HeldFacts | undefined,
+  deps: HeldRunDeps,
+): Values | undefined {
+  if (!row.toolId || !deps.quickRuns.can(row.toolId)) return undefined;
+  const launch = deps.launches.get(row.toolId);
+  if (launch?.kind === 'choice' && !row.choice) return undefined;
+  return (
+    deps.quickRuns.valuesFor({
+      toolId: row.toolId,
+      choice: row.choice,
+      facts,
+    }) ?? undefined
+  );
+}

@@ -152,6 +152,8 @@ export class Held {
   private known: HeldFacts[] = [];
   /** macOS wouldn't let Offlane read one of them. */
   private refused = false;
+  /** A row is being done: no other is, until it is. */
+  private busy = false;
 
   constructor(private readonly deps: HeldDeps) {}
 
@@ -339,6 +341,21 @@ export class Held {
   /** What the page was told is held now. */
   state(): HeldState | null {
     return this.current;
+  }
+
+  /** The row main handed out for what is held now, to be done, or null
+   *  while another is still being done: a second ↵, held down or clicked
+   *  twice, doesn't do it twice. `settle` once it is done. */
+  claim(rowId: unknown): HeldRow | null {
+    if (this.busy) return null;
+    const row = this.lookup(rowId);
+    if (row) this.busy = true;
+    return row;
+  }
+
+  /** The row claimed has been done, or couldn't be. */
+  settle(): void {
+    this.busy = false;
   }
 
   /** The row main handed out for what is held now, or null: a row of an

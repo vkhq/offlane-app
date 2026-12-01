@@ -367,8 +367,10 @@ export function ResultList({
                     if (event.metaKey && onToggle && tickable(item)) {
                       return onToggle(item);
                     }
-                    // A double click isn't a second, deliberate one.
-                    if (!(item.confirm && event.detail > 1)) onRun(item);
+                    // A double click isn't a second, deliberate one: not
+                    // for what asks twice, nor a second run.
+                    const once = item.confirm || item.does === 'run';
+                    if (!(once && event.detail > 1)) onRun(item);
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
                   aria-description={item.dimmed}

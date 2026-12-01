@@ -1,6 +1,17 @@
 import { actionTitle, SECONDARY_ACTION } from '../../shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
-import type { LauncherItem } from '../../shared/launcher/types';
+import { heldToolOf } from '../../shared/launcher/held';
+import type { ActionId, LauncherItem } from '../../shared/launcher/types';
+import { toolLaunches } from './providers/tools';
+
+/** What an action is called in the footer: a held row that runs says its
+ *  tool's word ("Compress ↵  Adjust ⌘↵"), one that opens says so. */
+function footerTitle(action: ActionId, item: LauncherItem): string {
+  if (item.source === 'held' && action === 'do' && item.does === 'run') {
+    return toolLaunches.get(heldToolOf(item.id) ?? '')?.action ?? 'Run';
+  }
+  return actionTitle(action, item.source, item.id);
+}
 
 type FooterProps = {
   /** The selected row's item, if any. */
@@ -63,13 +74,13 @@ export function Footer({
           <span className="mr-1 max-w-60 truncate">
             {action === 'paste-clip' && frontApp
               ? `Paste into ${frontApp}`
-              : actionTitle(action, item.source, item.id)}
+              : footerTitle(action, item)}
           </span>
           <Kbd>↵</Kbd>
           {second && (
             <>
               <span className="mr-1 ml-3 max-w-44 truncate text-launcher-soft">
-                {actionTitle(second, item.source, item.id)}
+                {footerTitle(second, item)}
               </span>
               <Kbd>⌘</Kbd>
               <Kbd>↵</Kbd>

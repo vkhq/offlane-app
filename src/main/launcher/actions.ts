@@ -33,7 +33,6 @@ import {
   checkHoldItems,
   commonKind,
   type HeldFacts,
-  heldFilesOf,
   type HeldFileAction,
   type HeldRow,
   kindOf,
@@ -50,7 +49,6 @@ import {
   type RunResult,
 } from '../../shared/launcher/types';
 import {
-  heldStep,
   namedFacts,
   type QuickAction,
   quickActions,
@@ -84,6 +82,7 @@ import type { Timers } from './features/timers';
 import type { FileSearch, FoundFile } from './providers/files';
 import { lookedKinds } from './facts';
 import { type Held, pathsToHold } from './held';
+import { runHeldRow } from './heldRun';
 import {
   type FinderSelection,
   kindsOf,
@@ -345,24 +344,15 @@ export async function runItem(
   return result;
 }
 
-/** The files an item stands for, if it stands for any: a file, or a tool
- *  offered for what is held, and then only for that tool. */
+/** The file an item stands for, if it stands for one: a file found, or
+ *  one Offlane made. */
 function pathsOf(
   item: CheckedItem,
   deps: ActionDeps,
-): { paths: readonly string[]; kinds?: FileKind[]; tool?: string } {
-  if (item.kind === 'file') {
-    const found = fileOf(item.itemId, deps);
-    return found && !found.folder
-      ? {
-          paths: [found.path],
-          kinds: [kindOf(path.basename(found.path))],
-        }
-      : { paths: [] };
-  }
-  const row = item.kind === 'held' ? deps.held.lookup(item.itemId) : null;
-  return row?.toolId
-    ? { paths: deps.held.paths(), kinds: deps.held.kinds(), tool: row.toolId }
+): { paths: readonly string[]; kinds?: FileKind[] } {
+  const found = item.kind === 'file' ? fileOf(item.itemId, deps) : undefined;
+  return found && !found.folder
+    ? { paths: [found.path], kinds: [kindOf(path.basename(found.path))] }
     : { paths: [] };
 }
 
@@ -372,13 +362,12 @@ function quickFor(
   {
     paths,
     kinds = kindsOf(paths),
-    tool,
-  }: { paths: readonly string[]; kinds?: FileKind[]; tool?: string },
+  }: { paths: readonly string[]; kinds?: FileKind[] },
   deps: ActionDeps,
 ): QuickAction[] {
   if (paths.length === 0) return [];
-  const tools = toolsForFiles(kinds, deps).filter(
-    ({ id }) => (tool === undefined || id === tool) && deps.quickRuns.can(id),
+  const tools = toolsForFiles(kinds, deps).filter(({ id }) =>
+    deps.quickRuns.can(id),
   );
   const facts = paths.map((file, at) =>
     namedFacts(path.basename(file), kinds[at] ?? 'file'),
@@ -559,10 +548,11 @@ export function listActions(
   if (item.kind === 'clip') return deps.clipboard.actions(item);
   if (item.kind === 'held') {
     const row = deps.held.lookup(item.itemId);
-    const actions = describeActions(
-      item,
-      [],
-      quickFor(pathsOf(item, deps), deps),
+    // The row itself runs: ↵ does it, and ⌘↵ opens it to adjust first.
+    const actions = describeActions(item).map((action) =>
+      action.id === 'do' && row?.toolId && row.does === 'run'
+        ? { ...action, title: row.title }
+        : action,
     );
     // Opening to adjust is the same as ↵ while ↵ opens.
     return row?.does === 'run'
@@ -709,92 +699,25 @@ async function runHeldLink(
   return { kind: 'done', hide: true };
 }
 
-/**
- * Does what a row offered for the held files does: opens them in its tool,
- * runs the tool with its defaults, or does what a File row says. The files
- * are main's own; the page named only the row.
- */
-async function runHeld(
+/** Does what a row offered for held files does (see heldRun.ts), with
+ *  what it needs of Electron. */
+const runHeld = (
   run: Extract<CheckedRun, { kind: 'held' }>,
   deps: ActionDeps,
-): Promise<RunResult> {
-  const row = deps.held.lookup(run.itemId);
-  if (!row) throw new Error('That isn’t offered any more');
-  if (row.file === 'privacy') return openPrivacySettings(deps);
-  const link = deps.held.heldLink();
-  if (link !== null) {
-    if (run.action !== 'do' && run.action !== 'adjust') {
-      throw new Error('That can’t be done to a link');
-    }
-    const result = await runHeldLink(row, link, deps);
-    deps.held.used();
-    return result;
-  }
-  // Looked at again now: one may have gone, or macOS may refuse it. Then
-  // that is said, and nothing runs until ↵ is pressed again.
-  if (row.file !== 'quick-look') {
-    const problem = await deps.held.recheck();
-    if (problem) return { kind: 'done', hide: false, toast: problem };
-    // Held anew meanwhile: the row was for what was held before.
-    if (deps.held.lookup(run.itemId) !== row) {
-      throw new Error('That isn’t offered any more');
-    }
-  }
-  // A row for the files of one kind, of several, is for those alone.
-  const mine = heldFilesOf(row.id, deps.held.kinds());
-  const paths = mine.map((at) => deps.held.paths()[at]);
-  const kinds = mine.map((at) => deps.held.kinds()[at]);
-  const step = heldStep(
-    row,
-    run.action === 'adjust' || run.action === 'quick-run' ? run.action : 'do',
-  );
-  // A row shown dimmed only says why.
-  if (step.step === 'say') {
-    return { kind: 'done', hide: false, toast: step.note };
-  }
-  if (row.file) {
-    const result = await heldFile(row.file, paths, deps);
-    // Only looked at: still to be used for something.
-    if (row.file !== 'quick-look') deps.held.used();
-    return result;
-  }
-  const tool = toolsForFiles(kinds, deps).find(({ id }) => id === row.toolId);
-  if (!tool) throw new Error('That tool doesn’t take these files');
-  const launch = deps.launches.get(tool.id);
-  // Joined in name order, as Finder sorts them: "clip 2" before "clip 10".
-  const ordered =
-    launch?.kind === 'combine'
-      ? [...paths].sort((a, b) =>
-          path.basename(a).localeCompare(path.basename(b), undefined, {
-            numeric: true,
-          }),
-        )
-      : paths;
-  const result =
-    step.step === 'run'
-      ? await quickRun(run.inTool, run.inChoice, paths, deps, kinds)
-      : await openFilesInTool(tool, ordered, deps, kinds, {
-          values: valuesOf(row, deps),
-          choice: row.choice,
-        });
-  deps.held.used();
-  return result;
-}
-
-/** The values a held row's tool opens with: its choice's, worked out here
- *  from the tool's options, never taken from the page. None for a row
- *  without a choice. */
-function valuesOf(row: HeldRow, deps: ActionDeps): Values | undefined {
-  const launch = row.toolId ? deps.launches.get(row.toolId) : undefined;
-  const options = row.toolId ? deps.optionsOf(row.toolId) : undefined;
-  if (!row.choice || !launch || !options) return undefined;
-  return (
-    launchValues(options, launch, {
-      choice: row.choice,
-      facts: deps.held.facts()[0],
-    }) ?? undefined
-  );
-}
+): Promise<RunResult> =>
+  runHeldRow(run.itemId, run.action, {
+    held: deps.held,
+    quickRuns: deps.quickRuns,
+    finder: deps.finder,
+    store: deps.store,
+    launches: deps.launches,
+    toolsFor: (kinds) => toolsForFiles(kinds, deps),
+    openInTool: (tool, paths, kinds, with_) =>
+      openFilesInTool(tool, paths, deps, kinds, with_),
+    fileAction: (action, paths) => heldFile(action, paths, deps),
+    linkAction: (row, link) => runHeldLink(row, link, deps),
+    privacy: () => openPrivacySettings(deps),
+  });
 
 /** What a File row does to the held files. */
 async function heldFile(
@@ -947,9 +870,9 @@ Type \`timer 25m\`, with a name after it if you like: \`timer 4 min tea\`. Start
 
 Save a link with \`{query}\` in it and give it an alias such as \`yt\`: then \`yt cats\` and **↵** opens it with cats filled in. **⇥** asks for what a quicklink takes.
 
-## Quick conversions
+## Running tools
 
-**⌘K** on a video or a sound, or on a tool offered for files selected in Finder, lists what can be done at once with the tool's default options, such as Mute or Convert to MP3. How it goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done.
+With files held, rows marked **Run**, such as Compress Video or Convert to MP3, run with **↵**, using the settings last used for that tool, and **⌘↵** opens the tool with those settings to change them first. Rows marked **Opens**, such as Trim Video, open the tool. **⌘K** on a video or a sound found by a search lists what can be run on it at once. How a run goes shows under the search field, where it can be cancelled; close the launcher and it goes on, and a notification says when it is done. The files run on are never changed: what is made is saved as new files.
 
 ## Clipboard History
 
