@@ -89,6 +89,7 @@ import { Timers } from './features/timers';
 import { CopiedLink } from './copiedLink';
 import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
+import { describeHeld, Facts } from './facts';
 import { Held } from './held';
 import { Permissions } from './permissions';
 import { Selection } from './selection';
@@ -129,6 +130,9 @@ export interface LauncherDeps {
   sessions: SessionStore;
   /** A file's picture and length, for History. */
   previewFile: (file: string) => Promise<FilePreview>;
+  /** The toolkit's ffmpeg and ffprobe, or null while it isn't installed:
+   *  what is held is looked at with them. Without, only sizes are known. */
+  ffmpegTools?: () => { ffmpeg: string; ffprobe: string } | null;
   /** History has changed. */
   sessionsChanged: () => void;
   /** Where the launcher keeps what it remembers: userData/launcher.json.
@@ -218,6 +222,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // The tools that can do their work: the only ones offered anywhere in
   // the launcher. Known at start, so its lists never change as it shows.
   const ready = readyTools(deps.tools.connected());
+  // What is known of held files: their size, length and picture size.
+  const facts = new Facts({
+    ffmpeg: deps.ffmpegTools ?? (() => null),
+  });
   // What the launcher holds, and the rows offered for it. The page is told
   // names and rows; the paths stay here.
   const holding = new Held({
@@ -227,15 +235,24 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       if (!panel || panel.window.isDestroyed()) return;
       panel.window.webContents.send(LAUNCHER_IPC.held, state);
     },
-    picture: async (image) =>
-      (
-        await nativeImage.createThumbnailFromPath(image, {
-          width: 64,
-          height: 64,
-        })
-      )
-        .resize({ height: 64, quality: 'best' })
-        .toDataURL(),
+    look: (files, signal, tell) =>
+      void describeHeld(files, {
+        facts,
+        signal,
+        tell,
+        picture: async (image) =>
+          (
+            await nativeImage.createThumbnailFromPath(image, {
+              width: 64,
+              height: 64,
+            })
+          )
+            .resize({ height: 64, quality: 'best' })
+            .toDataURL(),
+      }).catch((error) =>
+        console.warn('[launcher] Couldn’t look at what is held:', error),
+      ),
+    released: () => facts.clear(),
   });
   // What is selected in Finder, asked on each show if that is turned on, and
   // held as it is found.

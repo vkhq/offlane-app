@@ -1055,6 +1055,7 @@ export function LauncherApp() {
             toast={toast}
             frontApp={frontApp}
             ticked={tickedInOrder(ticks, rows).length}
+            details={attached?.details}
           />
         </>
       )}

@@ -13,6 +13,7 @@ import {
   displayName,
   heldFileKey,
   heldFileTitle,
+  type HeldFacts,
   type HeldFileAction,
   heldNote,
   type HeldOrigin,
@@ -23,14 +24,25 @@ import {
   selectionLabel,
 } from '../../shared/launcher/held';
 import { asWebLink, hostOf } from '../../shared/launcher/urls';
+import type { Described } from './facts';
 
 export interface HeldDeps {
   /** The ready tools that take files of all these kinds, best first. */
   toolsFor: (kinds: FileKind[]) => ToolInfo[];
   /** Tells the page what is held now, or that nothing is. */
   push: (state: HeldState | null) => void;
-  /** A small picture of an image, as a data: URL. */
-  picture?: (file: string) => Promise<string | null>;
+  /**
+   * Looks at what is held once the page has been told, and tells what it
+   * finds (`tell`) as it finds it, until `signal` aborts: when what is held
+   * changes, is let go, or the panel hides.
+   */
+  look?: (
+    files: readonly { path: string; kind: FileKind }[],
+    signal: AbortSignal,
+    tell: (found: Described) => void,
+  ) => void;
+  /** What is held was let go of entirely. */
+  released?: () => void;
   /** A new hold's id; random, so one can't be guessed from another. */
   newId?: () => string;
   /** Timers, a fake in tests. */
@@ -100,6 +112,10 @@ export class Held {
   private spent = false;
   /** Kept while the panel is hidden, until this goes off. */
   private keeping: unknown = null;
+  /** Stops looking at what is held. */
+  private looking: AbortController | null = null;
+  /** What was learnt of each file held, for what is offered later. */
+  private known: HeldFacts[] = [];
 
   constructor(private readonly deps: HeldDeps) {}
 
@@ -145,12 +161,27 @@ export class Held {
   /** Lets go of everything; the page is told. */
   release(): void {
     const had = this.current !== null;
+    this.stopLooking();
+    this.known = [];
     this.stopKeeping();
     this.spent = false;
     this.files = [];
     this.link = null;
     this.current = null;
-    if (had) this.deps.push(null);
+    if (had) {
+      this.deps.push(null);
+      this.deps.released?.();
+    }
+  }
+
+  /** What was learnt of the files held, as far as it was read. */
+  facts(): readonly HeldFacts[] {
+    return this.known;
+  }
+
+  private stopLooking(): void {
+    this.looking?.abort();
+    this.looking = null;
   }
 
   paths(): readonly string[] {
@@ -178,6 +209,7 @@ export class Held {
   suspend(): void {
     if (!this.current || this.keeping) return;
     if (this.origin === 'finder' || this.spent) return this.release();
+    this.stopLooking();
     const set = this.deps.setTimer ?? setTimeout;
     this.keeping = set(() => {
       this.keeping = null;
@@ -247,23 +279,30 @@ export class Held {
   /** Makes what is held into a state with new row ids, and tells the page;
    *  then, for images, their picture. */
   private publish(): void {
-    // Held anew: whatever was being kept is this now.
+    // Held anew: whatever was being kept, or looked at, is this now.
     this.stopKeeping();
+    this.stopLooking();
+    this.known = [];
     const id = (this.deps.newId ?? randomId)();
     this.current = this.link
       ? this.linkState(id, this.link)
       : this.filesState(id);
     this.deps.push(this.current);
-    const [first] = this.files;
-    if (!first || !this.deps.picture || this.current.kind !== 'image') return;
-    this.deps
-      .picture(first.path)
-      .then((thumbnail) => {
-        if (!thumbnail || this.current?.id !== id) return;
-        this.current = { ...this.current, thumbnail };
-        this.deps.push(this.current);
-      })
-      .catch(() => {});
+    if (this.files.length === 0 || !this.deps.look) return;
+    const looking = new AbortController();
+    this.looking = looking;
+    // Each part is said as it comes, and never changes the rows.
+    this.deps.look(this.files, looking.signal, (found) => {
+      if (looking.signal.aborted || this.current?.id !== id) return;
+      if (found.facts) this.known = found.facts;
+      if (found.details === undefined && found.thumbnail === undefined) return;
+      this.current = {
+        ...this.current,
+        ...(found.details !== undefined && { details: found.details }),
+        ...(found.thumbnail !== undefined && { thumbnail: found.thumbnail }),
+      };
+      this.deps.push(this.current);
+    });
   }
 
   private filesState(id: string): HeldState {
