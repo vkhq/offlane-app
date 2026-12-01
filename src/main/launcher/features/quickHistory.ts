@@ -41,11 +41,13 @@ export interface QuickRecord {
   /** What History says once it is done, in its page's words: "Muted
    *  video". */
   done: string;
+  /** Its session's id, made where it is run; a new one if not given. */
+  session?: string;
 }
 
 /** Saves it. Its runs' ends are noted as any session's are. */
 export async function recordQuickRun(
-  { toolId, files, jobs, options, values, done }: QuickRecord,
+  { toolId, files, jobs, options, values, done, session: given }: QuickRecord,
   { sessions, preview, aspectOf, changed }: QuickHistoryDeps,
 ): Promise<void> {
   const items = files.map((file) => {
@@ -54,7 +56,7 @@ export async function recordQuickRun(
   });
   const [first] = items;
   if (!first) return;
-  const id = randomUUID();
+  const id = given ?? randomUUID();
   const ids = jobs.map((job) => job.id);
   const session = {
     id,

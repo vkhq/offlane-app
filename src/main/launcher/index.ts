@@ -20,6 +20,7 @@ import {
 } from 'electron';
 
 import { brand } from '../../shared/brand';
+import { Throttle } from '../../shared/throttle';
 
 import { sameAlias } from '../../shared/launcher/bindings';
 import {
@@ -177,6 +178,9 @@ export interface Launcher {
   /** Stops every script running, and what each started: on quit. */
   stopScripts: () => void;
 }
+
+/** The least time between two updates of the runs shown in the panel. */
+const JOBS_MS = 250;
 
 /** The most files read directly inside a folder given, of every kind
  *  together: past that only the first of each kind are offered. */
@@ -399,6 +403,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       clipboardView.clear();
       snippets.clear();
       scripts.clear();
+      jobsThrottle.cancel();
       quickRuns.closed();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
@@ -691,11 +696,14 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       nameOfItem(itemId, { apps: appSearch, quicklinks, scripts }),
     keywordOwner: snippetOwner,
   });
-  // Quick conversions, shown under the panel's search field.
-  const sendJobs = () => {
+  // Quick conversions, shown under the panel's search field: at most four
+  // times a second, and only while it shows.
+  const pushJobs = () => {
     if (!panel || panel.window.isDestroyed() || !current.isVisible()) return;
     panel.window.webContents.send(LAUNCHER_IPC.jobs, quickRuns.list());
   };
+  const jobsThrottle = new Throttle(pushJobs, JOBS_MS);
+  const sendJobs = () => jobsThrottle.call();
   const quickRuns: QuickRuns = new QuickRuns({
     queue: deps.tools,
     ready: (toolId) => ready.has(toolId),
@@ -892,6 +900,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
             (file) => file.path,
           ),
           downloads: deps.manager.list(),
+          runs: quickRuns
+            .list()
+            .filter(({ state }) => state === 'running')
+            .map(({ title, detail }) => ({ title, detail })),
           timers: timers.list().map((timer) => ({
             id: timer.id,
             name: timer.name,
@@ -946,7 +958,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         void copied.look();
         if (unsaid) sendContext({ note: unsaid });
         unsaid = null;
-        sendJobs();
+        jobsThrottle.flush();
       },
       frontWindow,
       () => launcherNative()?.dragState() ?? null,

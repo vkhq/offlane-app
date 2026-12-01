@@ -46,7 +46,11 @@ import type {
   RunResult,
 } from '../../shared/launcher/types';
 import { isAlias } from '../../shared/launcher/rank';
-import type { QuickJob } from '../../shared/launcher/quickJobs';
+import {
+  type QuickJob,
+  type QuickJobAction,
+  runningSummary,
+} from '../../shared/launcher/quickJobs';
 import { CommandHold, rowOfKey } from '../../shared/launcher/commandHold';
 import { hideDelay, LaterHide } from '../../shared/launcher/laterHide';
 import {
@@ -79,7 +83,7 @@ import { Footer } from './Footer';
 import { HeldChip } from './HeldChip';
 import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
-import { focusJobs, JobCards } from './JobCards';
+import { focusedJob, focusJobs, JobCards } from './JobCards';
 import { keyedAction, keyStep } from './keys';
 import { answerItem, useCalculator } from './providers/calculator';
 import { commandItems } from './providers/commands';
@@ -560,6 +564,29 @@ export function LauncherApp() {
         setToast(error instanceof Error ? error.message : String(error));
         inputRef.current?.focus();
       });
+  };
+
+  /** Does what was asked of a run: a button of its card, ⌘. or ↵ on its
+   *  title. One that has run a while asks again first. */
+  const jobAction = (id: string, action: QuickJobAction) =>
+    window.launcher
+      .jobAction(id, action)
+      .then(({ ask }) => {
+        if (ask) setToast(ask);
+      })
+      .catch((error) => {
+        console.error('[launcher] job action failed:', error);
+        setToast(error instanceof Error ? error.message : String(error));
+      });
+
+  /** ⌘.: cancels the run whose card has the keys, or else the newest under
+   *  way; one that has ended is left as it is. */
+  const cancelRun = () => {
+    const focused = focusedJob();
+    const job = focused
+      ? jobs.find(({ id }) => id === focused)
+      : jobs.find(({ state }) => state === 'running');
+    if (job?.state === 'running') void jobAction(job.id, 'cancel');
   };
 
   /** Lets go of what is held, or of the file added last. */
@@ -1255,6 +1282,14 @@ export function LauncherApp() {
                   // ⌘⇧L: keep it open, or no longer.
                   event.preventDefault();
                   if (!event.repeat) window.launcher.keepOpen(!keptOpen);
+                } else if (
+                  commandOnly &&
+                  !event.shiftKey &&
+                  event.key === '.'
+                ) {
+                  // ⌘.: cancels a run under way.
+                  event.preventDefault();
+                  if (!event.repeat) cancelRun();
                 } else if (commandOnly && event.key === 'k') {
                   event.preventDefault();
                   toggleActionPanel();
@@ -1374,14 +1409,7 @@ export function LauncherApp() {
             jobs={jobs}
             focusId={focusJob}
             inputRef={inputRef}
-            onAction={(id, action) => {
-              window.launcher.jobAction(id, action).catch((error) => {
-                console.error('[launcher] job action failed:', error);
-                setToast(
-                  error instanceof Error ? error.message : String(error),
-                );
-              });
-            }}
+            onAction={(id, action) => void jobAction(id, action)}
           />
           {/* The list runs on under the bar, fading out; a selected row always
           stops clear of it. */}
@@ -1441,7 +1469,7 @@ export function LauncherApp() {
               toast={toast}
               frontApp={frontApp}
               ticked={tickedInOrder(ticks, rows).length}
-              details={attached?.details}
+              details={attached?.details ?? runningSummary(jobs) ?? undefined}
               forTool={
                 toolFirst && !attached
                   ? toolFirstVerb(

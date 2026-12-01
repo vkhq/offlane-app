@@ -509,15 +509,30 @@ export async function runJobAction(
   id: unknown,
   action: unknown,
   deps: ActionDeps,
-): Promise<void> {
-  const { action: asked, files } = deps.quickRuns.act(id, action);
-  if (asked === 'cancel' || asked === 'dismiss') return;
+): Promise<{ ask?: string }> {
+  const { action: asked, files, ask, session } = deps.quickRuns.act(id, action);
+  // Asked again to be sure, as it has run a while.
+  if (ask) return { ask };
+  if (asked === 'cancel' || asked === 'dismiss') return {};
+  // Its session in History, by the ids main made for it, at the address
+  // History itself opens a session at.
+  if (session) {
+    await openInMainWindow(
+      `/${session.toolId}?session_id=${encodeURIComponent(session.id)}`,
+      deps,
+    );
+    return {};
+  }
   await deps.panel.hide();
   const [first] = files;
-  if (!first || asked === 'background') return;
-  if (asked === 'reveal') return reveal(first);
+  if (!first || asked === 'background') return {};
+  if (asked === 'reveal') {
+    await reveal(first);
+    return {};
+  }
   const problem = await shell.openPath(first);
   if (problem) throw new Error(problem);
+  return {};
 }
 
 /** Every action for an item, for the ⌘K panel. Throws for an unknown id. */
@@ -859,6 +874,7 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 - **Drop** files or a link on the launcher to see what can be done with them, or **⌘V** them; **⌥** as you drop adds to what is held
 - **⌘O** chooses files, **⌘⇧O** searches for more to add to what is held
 - **⌘⇧L** keeps the launcher open
+- **⌘.** cancels the run whose card is selected, or the newest under way; one that has run over a minute asks again first. **↵** on a run's name opens it in History
 - **Esc** goes back, clears what was typed, lets go of what is held, then closes the launcher
 
 ## Sums, units, times and dates

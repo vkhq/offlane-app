@@ -1,6 +1,7 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 
 import {
+  jobAnnouncement,
   type QuickJob,
   type QuickJobAction,
   quickJobActions,
@@ -18,70 +19,110 @@ type JobCardsProps = {
 
 export const JOB_CARDS_ID = 'launcher-jobs';
 
+/** A card's buttons that do something to it, not its title. */
+const BUTTONS = 'button:not([data-title])';
+
 /** Moves the keys to the first job's main button, if there is one. */
 export function focusJobs(): boolean {
-  const button = document.querySelector<HTMLElement>(`#${JOB_CARDS_ID} button`);
+  const button = document.querySelector<HTMLElement>(
+    `#${JOB_CARDS_ID} ${BUTTONS}`,
+  );
   button?.focus();
   return button !== null;
+}
+
+/** The run whose card has the keys, if one has. */
+export function focusedJob(): string | null {
+  const card = document.activeElement?.closest<HTMLElement>(
+    `#${JOB_CARDS_ID} [data-job]`,
+  );
+  return card?.dataset.job ?? null;
 }
 
 /** The quick conversions under way, and those just ended, under the search
  *  field. ←/→ go between a card's buttons, ↑/↓ between cards and on to the
  *  results; typing goes on in the search field. */
 export function JobCards({ jobs, focusId, inputRef, onAction }: JobCardsProps) {
-  if (jobs.length === 0) return null;
+  // Said once as each starts and ends, never each step of its progress.
+  const [told] = useState(() => new Map<string, QuickJob['state']>());
+  const [said, setSaid] = useState('');
+  useEffect(() => {
+    const now = jobAnnouncement(told, jobs);
+    if (now) setSaid(now);
+  }, [jobs, told]);
+  const live = (
+    <p aria-live="polite" className="sr-only">
+      {said}
+    </p>
+  );
+  if (jobs.length === 0) return live;
   return (
-    <div
-      id={JOB_CARDS_ID}
-      role="region"
-      aria-label="Jobs"
-      className="flex max-h-44 shrink-0 flex-col gap-1.5 overflow-y-auto overscroll-none px-2 pb-1.5"
-      onKeyDown={(event) => {
-        const { key, metaKey, ctrlKey, altKey } = event;
-        const all = [
-          ...event.currentTarget.querySelectorAll<HTMLElement>('button'),
-        ];
-        const cards = [...event.currentTarget.children];
-        const here = all.indexOf(document.activeElement as HTMLElement);
-        const card = cards.findIndex((one) =>
-          one.contains(document.activeElement),
-        );
-        const toInput = () => inputRef.current?.focus();
-        if (key === 'ArrowRight' || key === 'ArrowLeft') {
-          event.preventDefault();
-          const next = all[here + (key === 'ArrowRight' ? 1 : -1)];
-          if (next && cards[card]?.contains(next)) next.focus();
-        } else if (key === 'ArrowDown' || key === 'ArrowUp') {
-          event.preventDefault();
-          const next = cards[card + (key === 'ArrowDown' ? 1 : -1)];
-          const button = next?.querySelector<HTMLElement>('button');
-          if (button) button.focus();
-          else toInput();
-        } else if (key === 'Escape') {
-          event.preventDefault();
-          toInput();
-        } else if (
-          key !== ' ' &&
-          (key.length === 1 || key === 'Backspace') &&
-          !metaKey &&
-          !ctrlKey &&
-          !altKey
-        ) {
-          // The key lands where the cursor now is.
-          toInput();
-        }
-      }}
-    >
-      {jobs.map((job) => (
-        <JobCard
-          key={job.id}
-          job={job}
-          takesKeys={job.id === focusId}
-          inputRef={inputRef}
-          onAction={(action) => onAction(job.id, action)}
-        />
-      ))}
-    </div>
+    <>
+      {live}
+      <div
+        id={JOB_CARDS_ID}
+        role="region"
+        aria-label="Jobs"
+        className="flex max-h-44 shrink-0 flex-col gap-1.5 overflow-y-auto overscroll-none px-2 pb-1.5"
+        onKeyDown={(event) => {
+          const { key, metaKey, ctrlKey, altKey } = event;
+          const all = [
+            ...event.currentTarget.querySelectorAll<HTMLElement>('button'),
+          ];
+          const toInput = () => inputRef.current?.focus();
+          // ⌘.: cancels the run whose card has the keys, if it is under way.
+          if (key === '.' && metaKey && !ctrlKey && !altKey) {
+            event.preventDefault();
+            const card = (
+              document.activeElement as HTMLElement | null
+            )?.closest<HTMLElement>('[data-job]');
+            const job = jobs.find(({ id }) => id === card?.dataset.job);
+            if (job?.state === 'running' && !event.repeat) {
+              onAction(job.id, 'cancel');
+            }
+            return;
+          }
+          const cards = [...event.currentTarget.children];
+          const here = all.indexOf(document.activeElement as HTMLElement);
+          const card = cards.findIndex((one) =>
+            one.contains(document.activeElement),
+          );
+          if (key === 'ArrowRight' || key === 'ArrowLeft') {
+            event.preventDefault();
+            const next = all[here + (key === 'ArrowRight' ? 1 : -1)];
+            if (next && cards[card]?.contains(next)) next.focus();
+          } else if (key === 'ArrowDown' || key === 'ArrowUp') {
+            event.preventDefault();
+            const next = cards[card + (key === 'ArrowDown' ? 1 : -1)];
+            const button = next?.querySelector<HTMLElement>(BUTTONS);
+            if (button) button.focus();
+            else toInput();
+          } else if (key === 'Escape') {
+            event.preventDefault();
+            toInput();
+          } else if (
+            key !== ' ' &&
+            (key.length === 1 || key === 'Backspace') &&
+            !metaKey &&
+            !ctrlKey &&
+            !altKey
+          ) {
+            // The key lands where the cursor now is.
+            toInput();
+          }
+        }}
+      >
+        {jobs.map((job) => (
+          <JobCard
+            key={job.id}
+            job={job}
+            takesKeys={job.id === focusId}
+            inputRef={inputRef}
+            onAction={(action) => onAction(job.id, action)}
+          />
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -103,11 +144,11 @@ function JobCard({
   const held = useRef(false);
 
   useEffect(() => {
-    if (takesKeys) ref.current?.querySelector('button')?.focus();
+    if (takesKeys) ref.current?.querySelector<HTMLElement>(BUTTONS)?.focus();
   }, [takesKeys]);
   // Its buttons change as it ends: the keys stay, on the new main one.
   useEffect(() => {
-    if (held.current) ref.current?.querySelector('button')?.focus();
+    if (held.current) ref.current?.querySelector<HTMLElement>(BUTTONS)?.focus();
   }, [main]);
   useEffect(
     () => () => {
@@ -121,6 +162,7 @@ function JobCard({
   return (
     <div
       ref={ref}
+      data-job={job.id}
       onFocus={() => {
         held.current = true;
       }}
@@ -143,8 +185,30 @@ function JobCard({
         ) : (
           <CircleAlert size={18} className="shrink-0 text-red-400" />
         )}
-        <div className="min-w-0 flex-1" role="status" title={detail}>
-          <p className="truncate text-[13px] font-medium text-white">{title}</p>
+        <div className="min-w-0 flex-1" title={detail}>
+          {job.opens ? (
+            // ↵ on it opens the run in History.
+            <button
+              type="button"
+              data-title
+              aria-label={`${title}: ${quickJobTitles.session}`}
+              onClick={(event) => {
+                if (event.detail <= 1) onAction('session');
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && event.repeat) {
+                  event.preventDefault();
+                }
+              }}
+              className="block max-w-full truncate rounded-sm text-left text-[13px] font-medium text-white outline-none focus-visible:underline"
+            >
+              {title}
+            </button>
+          ) : (
+            <p className="truncate text-[13px] font-medium text-white">
+              {title}
+            </p>
+          )}
           <p
             className={`truncate text-[12px] ${state === 'failed' ? 'text-red-300' : 'text-launcher-soft'}`}
           >
@@ -186,7 +250,7 @@ function JobCard({
             aria-hidden
             viewBox="0 0 100 1"
             preserveAspectRatio="none"
-            className={`h-full w-full text-white ${progress === null ? 'animate-pulse' : ''}`}
+            className={`h-full w-full text-white ${progress === null ? 'animate-pulse motion-reduce:animate-none' : ''}`}
           >
             <rect width={progress ?? 12} height="1" fill="currentColor" />
           </svg>

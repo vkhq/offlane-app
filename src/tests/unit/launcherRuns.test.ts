@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import path from 'node:path';
+import { describe, test } from 'node:test';
+
+import {
+  type QuickDeps,
+  type QuickQueue,
+  QuickRuns,
+} from '../../main/launcher/features/quickrun';
+import { trayMenu } from '../../main/launcher/trayMenu';
+import type { Launch } from '../../shared/launcher/launch';
+import {
+  jobAnnouncement,
+  type QuickJob,
+  runningSummary,
+} from '../../shared/launcher/quickJobs';
+import { Throttle } from '../../shared/throttle';
+import type { Options, ToolJob } from '../../shared/tools';
+
+const mute: Launch = {
+  kind: 'instant',
+  action: 'Mute Video',
+  words: { doing: 'Muting', done: 'Muted' },
+};
+const options = {
+  muted: { kind: 'toggle', label: 'Muted', value: true },
+} as unknown as Options;
+
+/** QuickRuns over a queue whose jobs end when told to, a clock that moves
+ *  when told to, and what it recorded and asked to be cancelled. */
+export function runs(more: Partial<QuickDeps> = {}) {
+  const events = new EventEmitter();
+  const jobs = new Map<string, ToolJob>();
+  const cancelled: string[] = [];
+  const started: { toolId: string; files: string[]; values: unknown }[] = [];
+  const clock = { now: 1_000_000 };
+  const state = { open: true };
+  const sessions: (string | undefined)[] = [];
+  const end = (id: string, change: Partial<ToolJob>) => {
+    const job = { ...jobs.get(id)!, ...change };
+    jobs.set(id, job);
+    events.emit('job-updated', job);
+  };
+  const queue: QuickQueue = {
+    run: (toolId, { files, values }) => {
+      started.push({ toolId, files, values });
+      return files.map((file) => {
+        const job: ToolJob = {
+          id: `${jobs.size}`,
+          toolId,
+          input: path.basename(file),
+          status: 'queued',
+          progress: null,
+          outputs: [],
+          createdAt: 0,
+        };
+        jobs.set(job.id, job);
+        events.emit('job-updated', job);
+        return job;
+      });
+    },
+    cancel: (id) => {
+      cancelled.push(id);
+      end(id, { status: 'cancelled' });
+    },
+    optionsOf: () => options,
+    outputsOf: (id) =>
+      jobs.get(id)?.status === 'done'
+        ? [`/out/${path.parse(jobs.get(id)!.input).name}-muted.mov`]
+        : [],
+    on: (event: string, listener: (value: never) => void) =>
+      events.on(event, listener as (value: unknown) => void),
+  };
+  const quick = new QuickRuns({
+    queue,
+    ready: () => true,
+    launchOf: (id) => (id === 'mute-video' ? mute : undefined),
+    visible: () => state.open,
+    changed: () => {},
+    notify: () => {},
+    now: () => clock.now,
+    record: (run) => sessions.push(run.session),
+    ...more,
+  });
+  return { quick, end, cancelled, started, clock, state, sessions };
+}
+
+describe('runs under way, in the panel', () => {
+  test('⌘. cancels at once in the first minute, and asks twice after', () => {
+    const { quick, cancelled, clock } = runs();
+    const id = quick.start({ toolId: 'mute-video', paths: ['/a.mov'] });
+    clock.now += 59_000;
+    assert.equal(quick.act(id, 'cancel').ask, undefined);
+    assert.deepEqual(cancelled, ['0']);
+
+    const long = quick.start({ toolId: 'mute-video', paths: ['/b.mov'] });
+    clock.now += 61_000;
+    const asked = quick.act(long, 'cancel');
+    assert.equal(asked.ask, 'Cancel Muting b.mov? It has run 1 min. ⌘. again');
+    assert.deepEqual(cancelled, ['0']);
+    clock.now += 1000;
+    assert.equal(quick.act(long, 'cancel').ask, undefined);
+    assert.deepEqual(cancelled, ['0', '1']);
+  });
+
+  test('only one under way is cancelled; an id it didn’t give is refused', () => {
+    const { quick, end } = runs();
+    const id = quick.start({ toolId: 'mute-video', paths: ['/a.mov'] });
+    end('0', { status: 'done' });
+    assert.throws(() => quick.act(id, 'cancel'), /can’t be done/);
+    assert.throws(() => quick.act('forged', 'cancel'), /can’t be done/);
+    assert.throws(() => quick.act(id, 'delete-everything'), /can’t be done/);
+  });
+
+  test('its title opens its session in History, by ids main made', () => {
+    const { quick, sessions } = runs();
+    const id = quick.start({ toolId: 'mute-video', paths: ['/a.mov'] });
+    assert.equal(quick.list()[0].opens, true);
+    const { session } = quick.act(id, 'session');
+    assert.deepEqual(session, { toolId: 'mute-video', id: sessions[0] });
+    assert.match(session?.id ?? '', /^[0-9a-f-]{36}$/);
+    // Not recorded: nothing to open.
+    const bare = runs({ record: undefined });
+    const other = bare.quick.start({ toolId: 'mute-video', paths: ['/a.mov'] });
+    assert.equal(bare.quick.list()[0].opens, undefined);
+    assert.throws(() => bare.quick.act(other, 'session'));
+  });
+
+  test('nothing pushed to the page names a path', () => {
+    const { quick, end } = runs();
+    quick.start({ toolId: 'mute-video', paths: ['/Users/me/a.mov'] });
+    end('0', { status: 'done' });
+    assert.ok(!JSON.stringify(quick.list()).includes('/'));
+  });
+});
+
+const job = (more: Partial<QuickJob>): QuickJob => ({
+  id: 'a',
+  toolId: 'mute-video',
+  label: 'a.mov',
+  title: 'Muting a.mov',
+  detail: '',
+  state: 'running',
+  progress: null,
+  made: 0,
+  ...more,
+});
+
+test('the footer: how many are under way, and how far together', () => {
+  assert.equal(runningSummary([]), null);
+  assert.equal(runningSummary([job({ state: 'done' })]), null);
+  assert.equal(
+    runningSummary([
+      job({ progress: 30 }),
+      job({ id: 'b', progress: 60 }),
+      job({ id: 'c', state: 'done' }),
+    ]),
+    '2 running · 45%',
+  );
+  assert.equal(
+    runningSummary([job({ progress: 30 }), job({ id: 'b' })]),
+    '2 running',
+  );
+});
+
+test('VoiceOver hears a run start and end, not each percent', () => {
+  const told = new Map<string, QuickJob['state']>();
+  assert.equal(jobAnnouncement(told, [job({})]), 'Started: Muting a.mov');
+  assert.equal(jobAnnouncement(told, [job({ progress: 40 })]), null);
+  assert.equal(
+    jobAnnouncement(told, [job({ state: 'done', title: 'Muted a.mov' })]),
+    'Muted a.mov',
+  );
+  assert.equal(jobAnnouncement(told, []), null);
+  assert.equal(told.size, 0);
+});
+
+describe('Throttle', () => {
+  const clock = () => {
+    const timers: { at: number; fn: () => void }[] = [];
+    const time = { now: 0 };
+    return {
+      time,
+      timers: {
+        now: () => time.now,
+        set: (fn: () => void, ms: number) => {
+          const timer = { at: time.now + ms, fn };
+          timers.push(timer);
+          return timer;
+        },
+        clear: (timer: unknown) => {
+          timers.splice(timers.indexOf(timer as (typeof timers)[0]), 1);
+        },
+      },
+      tick: (ms: number) => {
+        time.now += ms;
+        for (const timer of timers.filter(({ at }) => at <= time.now)) {
+          timers.splice(timers.indexOf(timer), 1);
+          timer.fn();
+        }
+      },
+    };
+  };
+
+  test('at most four a second, the last always coming through', () => {
+    const { time, timers, tick } = clock();
+    const at: number[] = [];
+    const throttle = new Throttle(() => at.push(time.now), 250, timers);
+    for (let step = 0; step < 100; step += 1) {
+      throttle.call();
+      tick(10);
+    }
+    // Asked every 10 ms for a second: told at once, then each 250 ms.
+    assert.deepEqual(at, [0, 250, 500, 750, 1000]);
+    tick(1000);
+    assert.equal(at.length, 5);
+  });
+
+  test('flush calls now; cancel drops what was to come', () => {
+    const { timers, tick } = clock();
+    let calls = 0;
+    const throttle = new Throttle(() => (calls += 1), 250, timers);
+    throttle.call();
+    throttle.call();
+    throttle.cancel();
+    tick(500);
+    assert.equal(calls, 1);
+    throttle.flush();
+    assert.equal(calls, 2);
+  });
+});
+
+test('the menu bar lists the runs under way under Downloads', () => {
+  const menu = trayMenu(
+    {
+      hotkey: null,
+      outputs: [],
+      downloads: [],
+      runs: [{ title: 'Muting a.mov', detail: '40%' }],
+      timers: [],
+      clipboard: 'off',
+    },
+    {
+      openLauncher: () => {},
+      reveal: () => {},
+      openDownloads: () => {},
+      openSettings: () => {},
+      cancelTimer: () => {},
+      pauseClipboard: () => {},
+      resumeClipboard: () => {},
+    },
+  );
+  const at = menu.findIndex(({ label }) => label?.startsWith('Downloads'));
+  assert.deepEqual(
+    [menu[at + 1].label, menu[at + 1].sublabel],
+    ['Muting a.mov', '40%'],
+  );
+});

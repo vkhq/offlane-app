@@ -115,14 +115,19 @@ const launcher = {
     ipcRenderer.on(LAUNCHER_IPC.jobs, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.jobs, listener);
   },
-  /** A button of one's card. */
-  jobAction: async (id: string, action: QuickJobAction): Promise<void> => {
+  /** A button of one's card, or ⌘. on it; what to ask, if it is asked
+   *  again to be sure. */
+  jobAction: async (
+    id: string,
+    action: QuickJobAction,
+  ): Promise<{ ask?: string }> => {
     const answer = (await ipcRenderer.invoke(
       LAUNCHER_IPC.jobAction,
       id,
       action,
-    )) as IpcResult<void>;
+    )) as IpcResult<{ ask?: string }>;
     if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
   },
   /** Rows for a view that main searches, by what is typed and its filter. */
   viewSearch: async (

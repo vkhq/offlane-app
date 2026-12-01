@@ -22,6 +22,8 @@ export interface TrayState {
   /** The files Offlane made lately, the newest first. */
   outputs: readonly string[];
   downloads: readonly { status: JobStatus }[];
+  /** The launcher's runs under way, as their cards say them. */
+  runs?: readonly { title: string; detail: string }[];
   /** Those running. */
   timers: readonly { id: string; name: string; ends: string }[];
   /** Whether clipboard history is recording, paused, or neither. */
@@ -51,7 +53,7 @@ export function menuName(name: string): string {
 }
 
 export function trayMenu(
-  { hotkey, outputs, downloads, timers, clipboard }: TrayState,
+  { hotkey, outputs, downloads, runs = [], timers, clipboard }: TrayState,
   actions: TrayActions,
 ): MenuItemConstructorOptions[] {
   const running = downloads.filter(({ status }) =>
@@ -90,6 +92,12 @@ export function trayMenu(
       label: `Downloads: ${running || 'None'} Running`,
       click: () => actions.openDownloads(),
     },
+    // The launcher's runs, each shown in the launcher when picked.
+    ...runs.map(({ title, detail }) => ({
+      label: menuName(title),
+      sublabel: detail,
+      click: () => actions.openLauncher(),
+    })),
     ...(clipboard === 'off'
       ? []
       : [

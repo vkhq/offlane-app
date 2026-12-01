@@ -14,10 +14,13 @@ import {
   runs,
   type Values,
 } from '../../../shared/launcher/launch';
+import { Confirm } from '../../../shared/launcher/confirm';
 import {
+  CANCEL_ASKS_MS,
+  cancelQuestion,
   type QuickJob,
   type QuickJobAction,
-  quickJobActions,
+  quickJobAsks,
   sizesSaid,
 } from '../../../shared/launcher/quickJobs';
 import type { Options, ToolJob } from '../../../shared/tools';
@@ -99,6 +102,20 @@ interface Batch {
   endedAt?: number;
   /** Its end has been shown in the launcher. */
   seen: boolean;
+  startedAt: number;
+  /** Its session in History, if it is recorded there. */
+  session?: string;
+}
+
+/** What came of something asked of a run from the page. */
+export interface QuickAct {
+  action: QuickJobAction;
+  /** What it made. */
+  files: string[];
+  /** Not done yet: asked again to be sure, with this. */
+  ask?: string;
+  /** Its session, to open: its tool's id and the session's. */
+  session?: { toolId: string; id: string };
 }
 
 /** Why a tool can't be run from here: it has to be opened. */
@@ -110,8 +127,11 @@ export class QuickRuns {
   /** What is said of jobs while they are being started, by id: some have
    *  begun by the time the queue answers. */
   private starting: Map<string, ToolJob> | null = null;
+  /** The second ⌘. a long run needs to be cancelled. */
+  private readonly confirm: Confirm;
 
   constructor(private readonly deps: QuickDeps) {
+    this.confirm = new Confirm(deps.now ?? Date.now);
     deps.queue.on('job-updated', (job) => this.update(job));
     // Taken off the list: told of no more.
     deps.queue.on('job-removed', (id) => {
@@ -180,6 +200,8 @@ export class QuickRuns {
     this.deps.ran?.(toolId, values);
     const batch: Batch = {
       id: randomUUID(),
+      startedAt: (this.deps.now ?? Date.now)(),
+      ...(record && { session: randomUUID() }),
       toolId,
       label:
         start.label ??
@@ -207,6 +229,7 @@ export class QuickRuns {
       options,
       values,
       done: pastTense(launch.action),
+      session: batch.session,
     });
     changed();
     return batch.id;
@@ -226,16 +249,30 @@ export class QuickRuns {
   }
 
   /** Does what was asked to one, by names from the page, which is untrusted.
-   *  Answers with the files it is about. */
-  act(
-    id: unknown,
-    action: unknown,
-  ): { action: QuickJobAction; files: string[] } {
+   *  Answers with the files it is about. A run that has gone on over a
+   *  minute is cancelled only when asked twice. */
+  act(id: unknown, action: unknown): QuickAct {
     const batch = this.batches.find((one) => one.id === id);
-    const asked =
-      batch && quickJobActions(show(batch)).find((one) => one === action);
+    const shown = batch && show(batch);
+    const asked = shown && quickJobAsks(shown).find((one) => one === action);
     if (!batch || !asked) throw new Error('That can’t be done now');
+    if (asked === 'session') {
+      if (!batch.session) throw new Error('That can’t be done now');
+      return {
+        action: asked,
+        files: [],
+        session: { toolId: batch.toolId, id: batch.session },
+      };
+    }
     if (asked === 'cancel') {
+      const ran = (this.deps.now ?? Date.now)() - batch.startedAt;
+      if (ran > CANCEL_ASKS_MS && !this.confirm.ask(`cancel ${batch.id}`)) {
+        return {
+          action: asked,
+          files: [],
+          ask: cancelQuestion(shown.title, ran),
+        };
+      }
       for (const jobId of batch.waiting) this.deps.queue.cancel(jobId);
     } else if (asked !== 'background') {
       // Opened, shown or put away: no more to say of it.
@@ -316,6 +353,7 @@ function show(batch: Batch): QuickJob {
     ...(ended ? showEnded(batch) : showRunning(batch)),
     made: ended ? outputs.length : 0,
     ...(endedAt !== undefined && { endedAt }),
+    ...(batch.session && { opens: true as const }),
   };
 }
 
