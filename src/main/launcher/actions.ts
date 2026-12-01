@@ -48,6 +48,13 @@ import {
   type OpenRequest,
   type RunResult,
 } from '../../shared/launcher/types';
+import {
+  launchValues,
+  type Launch,
+  type Values,
+} from '../../shared/launcher/launch';
+import { FRECENCY_HALF_LIFE, valueAt } from '../../shared/launcher/frecency';
+import type { Options } from '../../shared/tools';
 import type { JobStatus, SavedFile } from '../../shared/types';
 import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
@@ -136,6 +143,10 @@ export interface ActionDeps {
   /** The tools that can do their work (readyToolIds): the only ones
    *  offered. Any tool still opens by its id. */
   ready: ReadonlySet<string>;
+  /** How each tool is offered for held files, by id (its launch.ts). */
+  launches: ReadonlyMap<string, Launch>;
+  /** A tool's options, as its back end checks them; none without one. */
+  optionsOf: (toolId: string) => Options | undefined;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -174,6 +185,33 @@ export function toolsForFiles(
     deps.store.kindUse(commonKind(kinds)),
     Date.now(),
   );
+}
+
+/** How much each tool was used for files of a kind, as a number: what
+ *  comes first among the rows for held files. */
+export function usedFor(
+  kind: FileKind,
+  deps: Pick<ActionDeps, 'store'>,
+  now = Date.now(),
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(deps.store.kindUse(kind)).map(([toolId, entry]) => [
+      toolId,
+      valueAt(entry, now, FRECENCY_HALF_LIFE),
+    ]),
+  );
+}
+
+/** What a tool's row says it will do with its values: "quality 80". */
+export function launchDetail(
+  toolId: string,
+  deps: Pick<ActionDeps, 'launches' | 'optionsOf'>,
+): string | undefined {
+  const launch = deps.launches.get(toolId);
+  const options = deps.optionsOf(toolId);
+  if (!launch?.detail || !options) return undefined;
+  const values = launchValues(options, launch);
+  return (values && launch.detail(values)) || undefined;
 }
 
 /** The apps and files main handed the page this show, and what it offered
@@ -667,12 +705,37 @@ async function runHeld(
   }
   const tool = toolsForFiles(kinds, deps).find(({ id }) => id === row.toolId);
   if (!tool) throw new Error('That tool doesn’t take these files');
+  const launch = deps.launches.get(tool.id);
+  // Joined in name order, as Finder sorts them: "clip 2" before "clip 10".
+  const ordered =
+    launch?.kind === 'combine'
+      ? [...paths].sort((a, b) =>
+          path.basename(a).localeCompare(path.basename(b), undefined, {
+            numeric: true,
+          }),
+        )
+      : paths;
   const result =
     run.action === 'quick-run'
       ? await quickRun(run.inTool, paths, deps, kinds)
-      : await openFilesInTool(tool, paths, deps, kinds);
+      : await openFilesInTool(tool, ordered, deps, kinds, valuesOf(row, deps));
   deps.held.used();
   return result;
+}
+
+/** The values a held row's tool opens with: its choice's, worked out here
+ *  from the tool's options, never taken from the page. None for a row
+ *  without a choice. */
+function valuesOf(row: HeldRow, deps: ActionDeps): Values | undefined {
+  const launch = row.toolId ? deps.launches.get(row.toolId) : undefined;
+  const options = row.toolId ? deps.optionsOf(row.toolId) : undefined;
+  if (!row.choice || !launch || !options) return undefined;
+  return (
+    launchValues(options, launch, {
+      choice: row.choice,
+      facts: deps.held.facts()[0],
+    }) ?? undefined
+  );
 }
 
 /** What a File row does to the held files. */
@@ -742,6 +805,7 @@ export async function openFilesInTool(
   paths: readonly string[],
   deps: ActionDeps,
   kinds = kindsOf(paths),
+  values?: Values,
 ): Promise<RunResult> {
   // Looked at only now that they were picked; one may have gone since it
   // was found, which is said while the panel is still there.
@@ -756,7 +820,10 @@ export async function openFilesInTool(
   const items = files.map(({ found, name, size }) =>
     deps.sessions.addFile(found, { name, size, type: '' }),
   );
-  const result = await openInMainWindow(`/${tool.id}`, deps, { items });
+  const result = await openInMainWindow(`/${tool.id}`, deps, {
+    items,
+    values,
+  });
   deps.store.recordKind(commonKind(kinds), tool.id);
   return result;
 }
@@ -1018,11 +1085,13 @@ export async function openInMainWindow(
   {
     background = false,
     items,
+    values,
     link,
     start,
   }: {
     background?: boolean;
     items?: SavedFile[];
+    values?: Values;
     link?: string;
     start?: true;
   } = {},
@@ -1053,6 +1122,7 @@ export async function openInMainWindow(
     path,
     ...(background && { background }),
     ...(items && { items }),
+    ...(items && values && { values }),
     ...(link && { link }),
     ...(link && start && { start }),
   };

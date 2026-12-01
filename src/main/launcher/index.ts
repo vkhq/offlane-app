@@ -45,6 +45,7 @@ import type { DownloadManager } from '../downloads/manager';
 import type { ExternalTools } from '../engine/external';
 import type { SessionStore } from '../storage/sessions';
 import type { ToolQueue } from '../tools/queue';
+import { loadLaunches } from '../tools/registry';
 import {
   registerHotkey,
   setHotkeysSuspended,
@@ -60,6 +61,7 @@ import {
 import {
   type ActionDeps,
   enabledExternal,
+  launchDetail,
   nameOfItem,
   openFilesInTool,
   openInMainWindow,
@@ -67,6 +69,7 @@ import {
   reveal,
   runHotkey,
   toolsForFiles,
+  usedFor,
 } from './actions';
 import { LauncherDatabase } from './database';
 import type { KeySealer } from './db';
@@ -226,6 +229,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // The tools that can do their work: the only ones offered anywhere in
   // the launcher. Known at start, so its lists never change as it shows.
   const ready = readyTools(deps.tools.connected());
+  // How each tool is offered for held files.
+  const launches = loadLaunches();
+  const optionsOf = (toolId: string) => deps.tools.optionsOf(toolId);
   // What is known of held files: their size, length and picture size.
   const facts = new Facts({
     ffmpeg: deps.ffmpegTools ?? (() => null),
@@ -235,6 +241,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   const holding = new Held({
     toolsFor: (kinds) =>
       toolsForFiles(kinds, { externalTools: deps.externalTools, store, ready }),
+    launchOf: (toolId) => launches.get(toolId),
+    usedFor: (kind) => usedFor(kind, { store }),
+    detailOf: (toolId) => launchDetail(toolId, { launches, optionsOf }),
     push: (state) => {
       if (!panel || panel.window.isDestroyed()) return;
       panel.window.webContents.send(LAUNCHER_IPC.held, state);
@@ -700,6 +709,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     snippets,
     scripts,
     ready,
+    launches,
+    optionsOf,
   };
 
   /** Says something when the panel isn't there to; clicked, shows `file`. If

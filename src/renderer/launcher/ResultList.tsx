@@ -247,6 +247,8 @@ function labelOf(item: LauncherItem): string {
   if (item.source === 'held') {
     const file = heldFileOf(item.id);
     if (file) return file.endsWith('-link') ? 'Link' : 'File';
+    // In words, not colour alone: what ↵ does with it.
+    if (item.does) return item.does === 'run' ? 'Run' : 'Opens';
   }
   if (item.id === PASTE_COPIED_ID) return 'Clipboard';
   return kindLabel[item.source];
@@ -368,9 +370,11 @@ export function ResultList({
                     // A double click isn't a second, deliberate one.
                     if (!(item.confirm && event.detail > 1)) onRun(item);
                   }}
+                  aria-disabled={item.dimmed ? true : undefined}
+                  aria-description={item.dimmed}
                   className={`flex ${answer ? 'h-14' : 'h-9.5'} items-center gap-3 rounded-[10px] px-2 text-[13px] font-medium ${
                     active ? 'bg-launcher-active' : ''
-                  }`}
+                  } ${item.dimmed ? 'opacity-40' : ''}`}
                 >
                   {item.icon ? (
                     // An app's own icon, drawn as it is (it has its own shape);

@@ -619,8 +619,13 @@ export function LauncherApp() {
       // Only on the row that was highlighted.
       const tool = dropItems.find(({ id }) => id === itemId);
       if (!tool) return;
-      const row = held?.rows.find(({ toolId }) => tool.id === `tool:${toolId}`);
-      if (row) run(heldItem(row));
+      // Its own row, not one of its choices: dropped on a tool, the tool
+      // opens with the files, and nothing runs.
+      const rows = held?.rows.filter(
+        ({ toolId }) => tool.id === `tool:${toolId}`,
+      );
+      const row = rows?.find(({ choice }) => !choice) ?? rows?.[0];
+      if (row) run(heldItem(row), 'adjust');
       else setToast(`${tool.title} doesn’t take that`);
     } catch (error) {
       failed('drop')(error);

@@ -306,10 +306,13 @@ export function AppShell() {
   // is one, rather than adding another (see tabWork.ts).
   useEffect(
     () =>
-      window.app.onOpen(({ path, background, items, link, start }) => {
+      window.app.onOpen(({ path, background, items, values, link, start }) => {
         if (openSettingsPath(path)) return;
-        if (items) openSeeded(path, { items, opened: true });
-        else if (link) openSeeded(path, { link, ...(start && { start }) });
+        // With the values main worked out for them (a choice picked in
+        // the launcher), checked there against the tool's options.
+        if (items) {
+          openSeeded(path, { items, opened: true, ...(values && { values }) });
+        } else if (link) openSeeded(path, { link, ...(start && { start }) });
         else openTool(path, background === true);
       }),
     [openTool, openSeeded],

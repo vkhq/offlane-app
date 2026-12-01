@@ -28,12 +28,20 @@ import {
   PERMISSION_NOTE,
   selectionLabel,
 } from '../../shared/launcher/held';
+import { heldRows } from '../../shared/launcher/heldRows';
+import type { Launch } from '../../shared/launcher/launch';
 import { asWebLink, hostOf } from '../../shared/launcher/urls';
 import type { Described } from './facts';
 
 export interface HeldDeps {
-  /** The ready tools that take files of all these kinds, best first. */
+  /** The ready tools that take files of all these kinds. */
   toolsFor: (kinds: FileKind[]) => ToolInfo[];
+  /** A tool's launch, by id; none for a tool that only opens. */
+  launchOf?: (toolId: string) => Launch | undefined;
+  /** How much each tool was used for files of a kind, by tool id. */
+  usedFor?: (kind: FileKind) => Record<string, number>;
+  /** What a tool's row says it will do: "quality 80". */
+  detailOf?: (toolId: string) => string | undefined;
   /** The tool a held link goes to, if it is on: Download Video. */
   linkTool?: () => { id: string; name: string } | null;
   /** Tells the page what is held now, or that nothing is. */
@@ -386,13 +394,16 @@ export class Held {
     const folder = this.files.some((file) => file.folder);
     const packaged = this.files.some((file) => isPackage(file.path));
     const tools = packaged || folder ? [] : this.deps.toolsFor(kinds);
-    const rows: HeldRow[] = tools.map((tool) => ({
-      id: heldRowId(id, tool.id),
-      toolId: tool.id,
-      title: tool.name,
-      section: 'adjust',
-      does: 'open',
-    }));
+    const kind = commonKind(kinds);
+    const rows: HeldRow[] = heldRows({
+      holdId: id,
+      kind,
+      count,
+      tools,
+      launchOf: (toolId) => this.deps.launchOf?.(toolId),
+      used: this.deps.usedFor?.(kind),
+      detailOf: (toolId) => this.deps.detailOf?.(toolId),
+    });
     const fileActions: HeldFileAction[] = [
       // Where macOS's permission can be given, first.
       ...(this.refused ? (['privacy'] as const) : []),
@@ -420,7 +431,7 @@ export class Held {
           kinds,
         ),
       ),
-      kind: commonKind(kinds),
+      kind,
       count,
       rows,
       ...(this.refused
