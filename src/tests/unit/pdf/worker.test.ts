@@ -17,6 +17,7 @@ import {
   failureWords,
 } from '../../../main/pdf/worker/context';
 import { GONE } from '../../../main/pdf/worker/pages';
+import { NOT_OPEN } from '../../../main/pdf/worker/open';
 import { serveJob, serveReader } from '../../../main/pdf/worker/serve';
 import { JOB_KINDS, type PdfJob } from '../../../shared/pdf/jobs';
 import { tick } from './fakeWorker';
@@ -62,7 +63,7 @@ const asks: ReaderAsk[] = [
   { do: 'close', doc },
   { do: 'outline', doc },
   { do: 'text', doc, page: 0 },
-  { do: 'search', doc, query: 'lease', from: 0 },
+  { do: 'search', doc, query: 'lease', from: 0, skip: 0 },
   { do: 'fields', doc },
   { do: 'picture', doc, page: 0, width: 320 },
 ];
@@ -128,6 +129,8 @@ describe('the worker’s handlers', () => {
       unlock: { state: 'failed', name: 'a.pdf', reason: 'gone' },
       close: null,
     };
+    // Those built that need an open document say this one isn't.
+    const needOpen: ReaderAsk['do'][] = ['outline', 'text', 'search', 'fields'];
     assert.deepEqual(
       got,
       asks.map((ask, at) =>
@@ -141,7 +144,7 @@ describe('the worker’s handlers', () => {
           : {
               type: 'failed',
               id: `ask-${at}`,
-              message: NOT_BUILT,
+              message: needOpen.includes(ask.do) ? NOT_OPEN : NOT_BUILT,
               memory: 42,
             },
       ),
@@ -197,7 +200,7 @@ describe('the worker’s handlers', () => {
       got.map(({ id, message }) => `${String(id)}: ${String(message)}`),
       [
         'ask-3: Offlane can’t read this PDF.',
-        `ask-1: ${NOT_BUILT}`,
+        `ask-1: ${NOT_OPEN}`,
         'ask-2: Cancelled',
       ],
     );

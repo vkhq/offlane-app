@@ -238,6 +238,10 @@ const pdf: PdfApi = {
   },
   unlock: (id, password) => call(PDF_IPC.unlock, id, password),
   setSecret: (id, password) => call(PDF_IPC.setSecret, id, password),
+  outline: (id) => call(PDF_IPC.outline, id),
+  text: (id, page) => call(PDF_IPC.text, id, page),
+  search: (id, query, from = 0) => call(PDF_IPC.search, id, query, from),
+  fields: (id) => call(PDF_IPC.fields, id),
 };
 
 const results: ResultsApi = {

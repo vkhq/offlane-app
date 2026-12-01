@@ -15,6 +15,7 @@ import { isPassword } from '../../shared/pdf/jobs';
 import { PDF_IPC, type PdfOpened } from '../../shared/pdf/types';
 import type { PdfDocs } from './docs';
 import { PdfError, isPdfId } from './messages';
+import { PdfReading } from './reading';
 import type { PdfSecrets } from './secrets';
 
 /** Said of a password that can't be one: too long, or not text. */
@@ -50,6 +51,7 @@ export function registerPdfIpc(deps: {
 }): void {
   const { handleFrom, docs, secrets } = deps;
   const watched = new WeakSet<PdfPage>();
+  const reading = new PdfReading(docs);
 
   /** Lets go of a page's PDFs once it goes; watched once per page. */
   function watch(page: PdfPage) {
@@ -57,6 +59,7 @@ export function registerPdfIpc(deps: {
     watched.add(page);
     const { id } = page;
     const letGo = () => {
+      reading.stopAll(id);
       docs.closeAll(id);
       secrets.dropWindow(id);
     };
@@ -71,6 +74,7 @@ export function registerPdfIpc(deps: {
     return docs.open(page.id, token);
   });
   handleFrom(PDF_IPC.close, (page, id: unknown) => {
+    reading.stop(page.id, id);
     docs.close(page.id, id);
     return null;
   });
@@ -103,5 +107,21 @@ export function registerPdfIpc(deps: {
       if (kept === null) throw new PdfError(NO_KEPT_PASSWORD);
       return secrets.ticket(page.id, kept);
     },
+  );
+
+  // The words in a PDF: a page's text, a search, bookmarks and fields.
+  handleFrom(PDF_IPC.outline, (page, id: unknown) =>
+    reading.outline(page.id, id),
+  );
+  handleFrom(PDF_IPC.text, (page, id: unknown, at: unknown) =>
+    reading.text(page.id, id, at),
+  );
+  handleFrom(
+    PDF_IPC.search,
+    (page, id: unknown, query: unknown, from: unknown) =>
+      reading.search(page.id, id, query, from),
+  );
+  handleFrom(PDF_IPC.fields, (page, id: unknown) =>
+    reading.fields(page.id, id),
   );
 }
