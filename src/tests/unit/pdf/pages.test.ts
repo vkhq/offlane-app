@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { NOT_BUILT, WorkFailure } from '../../../main/pdf/worker/context';
+import { WorkFailure } from '../../../main/pdf/worker/context';
 import { type EngineDocument, openPdf } from '../../../main/pdf/worker/engine';
 import {
   CHANGED,
@@ -612,7 +612,7 @@ describe('saving pages from one PDF', () => {
     assert.deepEqual(after.left, []);
   });
 
-  test('joining several PDFs isn’t this work', async () => {
+  test('several PDFs are handed on to be joined', async () => {
     const { input, dir } = await place(await made.text(1));
     const job: Extract<PdfJob, { kind: 'pages' }> = {
       kind: 'pages',
@@ -620,16 +620,13 @@ describe('saving pages from one PDF', () => {
       plan: { v: 1, parts: [{ name: 'Both', pages: [p(0), ['p', 1, 0, 0]] }] },
       keep: keepAll,
     };
-    await assert.rejects(
-      runPages(job, {
-        dir,
-        secrets: {},
-        signal: new AbortController().signal,
-        progress: () => {},
-      }),
-      new RegExp(NOT_BUILT),
-    );
-    assert.deepEqual(await readdir(dir), []);
+    const { files } = await runPages(job, {
+      dir,
+      secrets: {},
+      signal: new AbortController().signal,
+      progress: () => {},
+    });
+    assert.deepEqual(textsOf(await opened(files[0])), ['Page 1', 'Page 1']);
   });
 
   test('the worker runs the job and names only the files it made', async () => {

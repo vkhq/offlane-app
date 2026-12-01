@@ -11,10 +11,10 @@
 // made from the PDF opened afresh, so one part's changes never reach
 // another's.
 //
-// Joining several PDFs is work of its own, not here.
+// Joining several PDFs is work of its own, in join.ts.
 //
 // No Electron import, so tests load it under plain Node.
-import { readFile, readdir, rm, stat } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { MAX_JOB_PAGES } from '../../../shared/pdf/jobs';
@@ -22,35 +22,17 @@ import { uniqueNames } from '../../../shared/pdf/names';
 import type { PagePlan, PlanPage } from '../../../shared/pdf/plan';
 import type { Turn } from '../../../shared/pdf/types';
 import type { PdfJobResult } from '../messages';
-import { type JobWork, WorkFailure, notBuilt } from './context';
-import { type EngineDocument, loadEngine, openPdf } from './engine';
+import { type JobWork, WorkFailure } from './context';
+import { type EngineDocument, loadEngine } from './engine';
+import { runJoin } from './join';
+import { CHANGED, TAGS_LOST, UNREADABLE, hasTags, openSource } from './source';
 import { type Size, sizeOf, verifySaved } from './verify';
-import {
-  TOO_BIG,
-  isOutOfMemory,
-  stopIfCancelled,
-  tooBigInstead,
-  writeChecked,
-} from './write';
+import { stopIfCancelled, tooBigInstead, writeChecked } from './write';
 
 type PdfDocument = NonNullable<ReturnType<EngineDocument['asPDF']>>;
 type PdfObject = ReturnType<PdfDocument['newDictionary']>;
 
-/** Said when the file can't be read as a PDF. */
-export const UNREADABLE =
-  'Offlane couldn’t read this PDF. It may be damaged, or not a PDF.';
-/** Said when the file is locked and the password given doesn't open it. */
-export const LOCKED =
-  'This PDF is locked, and the password didn’t open it. Unlock it, then try again.';
-/** Said when the file isn't where it was. */
-export const GONE = 'The PDF was moved or deleted. Choose it again.';
-/** Said when the plan names a page the file doesn't have. */
-export const CHANGED =
-  'The PDF changed since it was opened. Open it again, then save.';
-
-/** The largest file read whole for a job. The engine's heap stops at 2 GB,
- *  and a file is held there and beside it while it is worked on. */
-export const MAX_SOURCE_BYTES = 1024 * 1024 * 1024;
+export { CHANGED, GONE, LOCKED, UNREADABLE } from './source';
 
 // Reading a PDF's objects.
 
@@ -405,47 +387,6 @@ function dropOutline(pdf: PdfDocument) {
 
 // Doing the work.
 
-/** The PDF's bytes, read whole, or a failure in words for the person. */
-async function readSource(input: string): Promise<Uint8Array> {
-  try {
-    const facts = await stat(input);
-    if (!facts.isFile()) throw new WorkFailure(GONE);
-    if (facts.size > MAX_SOURCE_BYTES) throw new WorkFailure(TOO_BIG);
-    return await readFile(input);
-  } catch (error) {
-    if (error instanceof WorkFailure) throw error;
-    const code = (error as { code?: unknown } | null)?.code;
-    // Only the kind of failure is looked at: the error's own words name the
-    // path, and with it the person's name.
-    if (code === 'ENOENT' || code === 'ENOTDIR') throw new WorkFailure(GONE);
-    throw new WorkFailure(isOutOfMemory(error) ? TOO_BIG : UNREADABLE);
-  }
-}
-
-/** The PDF opened afresh, unlocked with `password` if it needs one. */
-async function openSource(
-  source: Uint8Array,
-  password: string,
-): Promise<PdfDocument> {
-  let document: EngineDocument;
-  try {
-    document = await openPdf(source);
-  } catch (error) {
-    // The engine's own words may quote the file, so they are never passed on.
-    throw new WorkFailure(isOutOfMemory(error) ? TOO_BIG : UNREADABLE);
-  }
-  const pdf = document.asPDF();
-  if (!pdf) {
-    document.destroy();
-    throw new WorkFailure(UNREADABLE);
-  }
-  if (pdf.needsPassword() && pdf.authenticatePassword(password) === 0) {
-    pdf.destroy();
-    throw new WorkFailure(LOCKED);
-  }
-  return pdf;
-}
-
 /** The size of each page of the PDF named in `steps`, as seen now, by
  *  page. */
 function sourceSizes(pdf: PdfDocument, steps: readonly PageStep[]) {
@@ -462,18 +403,21 @@ function sourceSizes(pdf: PdfDocument, steps: readonly PageStep[]) {
   return sizes;
 }
 
-/** Writes one part of the plan to `target`, from the PDF opened afresh. */
+/** Writes one part of the plan to `target`, from the PDF opened afresh.
+ *  Gives whether the PDF had tags for screen readers, which the new one
+ *  doesn't keep. */
 async function savePart(
-  source: Uint8Array,
+  input: string,
   password: string,
   pages: readonly PlanPage[],
   keep: { outline: boolean; fields: boolean },
   target: string,
   signal: AbortSignal,
-) {
+): Promise<boolean> {
   const engine = await loadEngine();
-  const pdf = await openSource(source, password);
+  const pdf = await openSource(input, password);
   try {
+    const tagged = hasTags(pdf);
     const steps = pageSteps(pages, pdf.countPages());
     if (!steps) throw new WorkFailure(CHANGED);
     const sizes = sourceSizes(pdf, steps);
@@ -534,6 +478,7 @@ async function savePart(
       (file) => verifySaved(file, { sizes: expected, password }),
       signal,
     );
+    return tagged;
   } finally {
     pdf.destroy();
   }
@@ -541,7 +486,7 @@ async function savePart(
 
 /** The file each part of `plan` is saved as, in `dir`: its name made safe
  *  and unique, beside any file already there. */
-async function targets(plan: PagePlan, dir: string): Promise<string[]> {
+export async function targets(plan: PagePlan, dir: string): Promise<string[]> {
   const taken = (await readdir(dir).catch(() => [])).map((name) =>
     name.replace(/\.pdf$/i, ''),
   );
@@ -555,27 +500,30 @@ export const runPages: JobWork<'pages'> = async (
   job,
   { dir, secrets, signal, progress },
 ): Promise<PdfJobResult> => {
-  if (job.inputs.length !== 1) return notBuilt();
+  if (job.inputs.length !== 1) {
+    return runJoin(job, { dir, secrets, signal, progress });
+  }
   stopIfCancelled(signal);
-  const source = await readSource(job.inputs[0]);
   const password = secrets.open?.[0] ?? '';
   const files = await targets(job.plan, dir);
   const made: string[] = [];
+  let tagged = false;
   try {
     for (const [index, part] of job.plan.parts.entries()) {
       stopIfCancelled(signal);
-      await savePart(
-        source,
+      const lost = await savePart(
+        job.inputs[0],
         password,
         part.pages,
         job.keep,
         files[index],
         signal,
       );
+      tagged ||= lost;
       made.push(files[index]);
       progress(((index + 1) / job.plan.parts.length) * 100);
     }
-    return { files: made };
+    return tagged ? { files: made, note: TAGS_LOST } : { files: made };
   } catch (error) {
     // A job that fails leaves nothing: the parts already made go too.
     await Promise.all(made.map((file) => rm(file, { force: true }))).catch(
