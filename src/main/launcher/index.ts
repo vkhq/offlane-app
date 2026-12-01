@@ -52,7 +52,7 @@ import type { SessionStore } from '../storage/sessions';
 import type { ToolSettings } from '../storage/tool-settings';
 import type { ToolQueue } from '../tools/queue';
 import { resolveOutputs } from '../tools/outputs';
-import { loadLaunches } from '../tools/registry';
+import { loadLaunches, loadNames } from '../tools/registry';
 import {
   registerHotkey,
   setHotkeysSuspended,
@@ -80,6 +80,7 @@ import {
 import { LauncherDatabase } from './database';
 import type { KeySealer } from './db';
 import { ItemBindings, ItemHotkeys } from './features/bindings';
+import { Pins } from './features/pins';
 import {
   removeOldImageFiles,
   writeImageFile,
@@ -237,6 +238,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     () => ({ ...store.learnt(), aliases: bindings.aliases() }),
     Date.now,
     () => usage.current(),
+    () => pins.state(),
   );
   // Files by name, sent to the page as Spotlight finds them.
   const files = new FileSearch((chunk) => {
@@ -281,6 +283,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       return (values && launch?.detail?.(values)) || undefined;
     },
     missingToolkit: (toolId: string) => deps.missingToolkit?.(toolId) ?? null,
+    // What the person pinned for a kind of file comes first; what they hid
+    // isn't offered.
+    pinnedFor: (kind: FileKind) => pins.pinnedFor(kind),
+    hiddenActions: () => pins.hiddenActions(),
   };
   const holding = new Held({
     ...rowDeps,
@@ -724,6 +730,32 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       nameOfItem(itemId, { apps: appSearch, quicklinks, scripts }),
     keywordOwner: snippetOwner,
   });
+  // What is pinned to the top, and what is never listed.
+  const toolNames = loadNames();
+  /** An item's name for Pins: undefined for an app before the apps are
+   *  read, as it can't be told yet whether it is still there. */
+  const pinName = (itemId: string) =>
+    itemId.startsWith('app:') && (apps?.list().length ?? 0) === 0
+      ? undefined
+      : nameOfItem(itemId, { apps: appSearch, quicklinks, scripts });
+  const pins: Pins = new Pins({
+    store,
+    nameOf: pinName,
+    actionName: (key) => {
+      const [toolId, choice] = key.split(':');
+      const name = toolNames.get(toolId);
+      if (!name) return null;
+      if (choice === undefined) return name;
+      return (
+        launches.get(toolId)?.choices?.find(({ id }) => id === choice)?.title ??
+        null
+      );
+    },
+    heldRow: (itemId) => {
+      const row = holding.lookup(itemId);
+      return row && { row, kinds: holding.kinds() };
+    },
+  });
   // Quick conversions, shown under the panel's search field: at most four
   // times a second, and only while it shows.
   const pushJobs = () => {
@@ -822,6 +854,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     launches,
     optionsOf,
     missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
+    pins,
     // The app in front, which a tool opened now goes back to; the panel
     // never makes Offlane the active app, so it is still that one.
     cameFrom: () =>
@@ -1134,6 +1167,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       hotkeyOk: held?.ok ?? true,
       openAtLogin: openAtLogin(app),
       bindings: bindings.rows(),
+      pins: pins.rows(),
       permissions: permissions.list(),
       scripts: scripts.status(),
       ...(rejected && { rejected }),
@@ -1216,6 +1250,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     resetLearning: () => store.clearLearning(),
     removeBinding: (itemId: unknown) => {
       bindings.remove(itemId);
+      return state();
+    },
+    removePin: (id: unknown) => {
+      pins.remove(id);
       return state();
     },
     openLoginItems: () =>
@@ -1349,6 +1387,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   };
 
   if (store.getSettings().enabled) turnOn();
+  // What was pinned or hidden that is no longer there is let go of.
+  pins.prune((itemId) => {
+    const name = pinName(itemId);
+    return name === undefined ? undefined : name !== null;
+  });
   if (!hidden) {
     scheduler.arm();
     clipboardFeature.keepSweep();

@@ -249,6 +249,7 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
       quicklinks: deps.quicklinks.summaries(),
       locale: app.getSystemLocale(),
       clipboardHistory: deps.store.getSettings().clipboardHistory.enabled,
+      pins: deps.pins?.state() ?? { pinned: [], hidden: [] },
     };
   });
   on(LAUNCHER_IPC.recordHotkey, (recording) =>
@@ -274,6 +275,8 @@ export interface LauncherSettingsDeps {
   resetLearning: () => void;
   /** `itemId` is untrusted. */
   removeBinding: (itemId: unknown) => LauncherSettingsState;
+  /** `id` is untrusted. */
+  removePin: (id: unknown) => LauncherSettingsState;
   openLoginItems: () => Promise<void>;
   /** Deletes what in the launcher's database can't be read, and starts it
    *  afresh. */
@@ -299,6 +302,7 @@ export function registerLauncherSettingsIpc(deps: LauncherSettingsDeps): void {
   handle(LAUNCHER_SETTINGS_IPC.removeBinding, (itemId: unknown) =>
     deps.removeBinding(itemId),
   );
+  handle(LAUNCHER_SETTINGS_IPC.removePin, (id: unknown) => deps.removePin(id));
   handle(LAUNCHER_SETTINGS_IPC.openLoginItems, () => deps.openLoginItems());
   handle(LAUNCHER_SETTINGS_IPC.resetDatabase, () => deps.resetDatabase());
   handle(LAUNCHER_SETTINGS_IPC.addExcludedApp, () => deps.addExcludedApp());

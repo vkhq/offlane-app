@@ -14,6 +14,7 @@ import type {
   SearchRequest,
   SearchResponse,
 } from '../../shared/launcher/types';
+import type { PinState } from '../../shared/launcher/pins';
 import type { AppEntry } from './providers/apps';
 import { iconKey } from './providers/icons';
 import { type AppUses, baselineScores } from './providers/usage';
@@ -63,6 +64,8 @@ export class AppSearch {
     private readonly now: () => number = Date.now,
     /** How much macOS says each app is used. */
     private readonly uses: () => AppUses = () => new Map(),
+    /** What is pinned to the empty launcher, and what is never listed. */
+    private readonly pins: () => PinState = () => ({ pinned: [], hidden: [] }),
   ) {}
 
   /**
@@ -75,9 +78,25 @@ export class AppSearch {
     const { items, byId } = this.current();
     const { frecency, affinity, aliases } = this.learnt();
     const now = this.now();
-    const found: ScoredItem[] = query.trim()
+    const { pinned, hidden } = this.pins();
+    const gone = new Set(hidden);
+    const listed = query.trim()
       ? rankScored(query, items, { frecency, affinity, aliases, now }, MAX_APPS)
       : this.suggested(frecency, now);
+    // Those pinned go to the empty launcher whether used or not, to be
+    // shown at its top; those hidden go nowhere.
+    const extra = query.trim()
+      ? []
+      : pinned.flatMap((id): ScoredItem[] => {
+          const app = byId.get(id);
+          const item = app && items.find((one) => one.id === id);
+          return item && !listed.some((one) => one.item.id === id)
+            ? [{ item, score: 0 }]
+            : [];
+        });
+    const found = [...listed, ...extra].filter(
+      ({ item }) => !gone.has(item.id),
+    );
     for (const { item } of found) {
       const app = byId.get(item.id);
       if (app) this.returned.set(item.id, app);

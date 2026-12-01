@@ -19,6 +19,7 @@ import type {
   LauncherSettingsState,
 } from '../../shared/launcher/types';
 import { ChevronRight } from './icons';
+import { LauncherPins } from './LauncherPins';
 import { Row, Section, softButton, Switch } from './settingsParts';
 
 const errorText = (error: unknown) =>
@@ -279,6 +280,12 @@ export function LauncherSettings() {
           ))
         )}
       </Section>
+      <LauncherPins
+        api={api}
+        state={state}
+        onState={setState}
+        onError={(failure) => setError(errorText(failure))}
+      />
       <Section title="Finder">
         <Row
           label="Use Finder Selection"

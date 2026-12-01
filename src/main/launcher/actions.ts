@@ -77,6 +77,7 @@ import {
 } from '../tools/registry';
 import type { CopiedLink } from './copiedLink';
 import type { ItemBindings } from './features/bindings';
+import { PIN_ACTIONS, type Pins } from './features/pins';
 import type { ClipboardView } from './features/clipboard/view';
 import type { QuickRuns } from './features/quickrun';
 import type { Quicklinks } from './features/quicklinks';
@@ -162,6 +163,8 @@ export interface ActionDeps {
   missingToolkit?: (toolId: string) => string | null;
   /** The app a page opened now goes back to (handBackName), if any. */
   cameFrom?: () => string | null;
+  /** What is pinned to the top, and what is never listed. */
+  pins?: Pins;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -300,6 +303,10 @@ export async function runItem(
   }
   if (run.action === 'set-alias') return deps.bindings.aliasForm(itemId);
   if (run.action === 'set-hotkey') return deps.bindings.hotkeyForm(itemId);
+  // Kept at the top, or never listed; a copy's pin is clipboard history's.
+  if (deps.pins && run.kind !== 'clip' && PIN_ACTIONS.includes(run.action)) {
+    return deps.pins.run(itemId, run.action);
+  }
   // A file's use isn't remembered: files rank by name and date, and their
   // paths are best not kept.
   if (run.kind === 'file') return runFile(run, deps);
@@ -757,9 +764,11 @@ export function listActions(
         : action,
     );
     // Opening to adjust is the same as ↵ while ↵ opens.
-    return row?.does === 'run'
-      ? actions
-      : actions.filter((action) => action.id !== 'adjust');
+    return (
+      row?.does === 'run'
+        ? actions
+        : actions.filter((action) => action.id !== 'adjust')
+    ).filter(({ id }) => deps.pins?.offers(item.itemId, id) ?? true);
   }
   const tools =
     item.kind === 'file' ? toolsFor(fileOf(item.itemId, deps), deps) : [];
@@ -767,7 +776,7 @@ export function listActions(
     item,
     tools,
     quickFor(pathsOf(item, deps), deps),
-  );
+  ).filter(({ id }) => deps.pins?.offers(item.itemId, id) ?? true);
   if (item.kind !== 'quicklink') return actions;
   // Filling in is for one that takes something.
   const { id } = item;

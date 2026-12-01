@@ -260,6 +260,7 @@ if (process.platform === 'darwin') {
     resetLearning: () => call(LAUNCHER_SETTINGS_IPC.resetLearning),
     removeBinding: (itemId) =>
       call(LAUNCHER_SETTINGS_IPC.removeBinding, itemId),
+    removePin: (id) => call(LAUNCHER_SETTINGS_IPC.removePin, id),
     openLoginItems: () => call(LAUNCHER_SETTINGS_IPC.openLoginItems),
     resetDatabase: () => call(LAUNCHER_SETTINGS_IPC.resetDatabase),
     openScriptsFolder: () => call(LAUNCHER_SETTINGS_IPC.openScriptsFolder),

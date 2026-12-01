@@ -66,6 +66,7 @@ import {
   tickedInOrder,
   toggleTick,
 } from '../../shared/launcher/multiSelect';
+import { arrangePins, type PinState } from '../../shared/launcher/pins';
 import { parseScope } from '../../shared/launcher/query';
 import type { TypedAnswer } from '../../shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
@@ -125,6 +126,9 @@ const textSelected = ({
 }: React.KeyboardEvent<HTMLInputElement>) =>
   field.selectionStart !== field.selectionEnd;
 
+/** Nothing pinned or hidden, until main says. */
+const NO_PINS: PinState = { pinned: [], hidden: [] };
+
 /** Runs `fn` after the next two animation frames: by then what React last
  *  rendered has been drawn. */
 const afterPaint = (fn: () => void) =>
@@ -155,6 +159,8 @@ export function LauncherApp() {
   const [locale, setLocale] = useState<string>();
   /** Whether clipboard history is on: its command and `c ` are there. */
   const [clipboardOn, setClipboardOn] = useState(false);
+  /** What is pinned to the top of the empty launcher, and what is hidden. */
+  const [pinState, setPinState] = useState<PinState>(NO_PINS);
   const commands = useMemo(
     () =>
       clipboardOn
@@ -367,7 +373,7 @@ export function LauncherApp() {
   );
   // With files attached, the tools that take them. Otherwise a copied link
   // goes before the suggestions.
-  const sections = useMemo(() => {
+  const listed = useMemo(() => {
     const item = copiedHost === null ? null : copiedLinkItem(copiedHost);
     const link = item && offersLink(query, item) ? [item] : [];
     const list = searching ? results : suggestions;
@@ -493,6 +499,18 @@ export function LauncherApp() {
     files.done,
     finished,
   ]);
+  // What was pinned, at the top of the empty launcher; what was hidden,
+  // nowhere.
+  const sections = useMemo(
+    () =>
+      arrangePins(
+        listed,
+        pinState,
+        [...items, ...fromMain.map(({ item }) => item)],
+        !searching && !attached && !toolFirst,
+      ),
+    [listed, pinState, items, fromMain, searching, attached, toolFirst],
+  );
   const rows = useMemo(
     () => sections.flatMap((section) => section.items),
     [sections],
@@ -1000,6 +1018,7 @@ export function LauncherApp() {
         setLocale(state.locale);
         setClipboardOn(state.clipboardHistory);
         setQuicklinks(state.quicklinks);
+        setPinState(state.pins);
         setLearnt({
           frecency: state.frecency,
           affinity: state.affinity,

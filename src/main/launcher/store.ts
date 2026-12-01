@@ -41,6 +41,13 @@ import {
   isValidAccelerator,
 } from '../../shared/launcher/hotkey';
 import { type Job, readJobs } from '../../shared/launcher/timers';
+import {
+  isActionKey,
+  MAX_HIDDEN,
+  MAX_PINS,
+  readIds,
+  readItemIds,
+} from '../../shared/launcher/pins';
 import type { LauncherSettings } from '../../shared/launcher/types';
 import { JsonFile } from '../storage/json-file';
 
@@ -71,6 +78,22 @@ export interface LauncherData {
   scriptKey?: string;
   /** The launcher's settings, as changed from their defaults. */
   settings: Partial<LauncherSettings>;
+  /** What is kept at the top: items of the empty launcher, and, by kind of
+   *  file, actions offered for it (a tool's id, or that and its choice's).
+   *  Never which files. */
+  pins: Pins;
+  /** What the launcher never lists: items, and actions offered for files. */
+  hidden: Hidden;
+}
+
+export interface Pins {
+  items: string[];
+  actions: Record<string, string[]>;
+}
+
+export interface Hidden {
+  items: string[];
+  actions: string[];
 }
 
 const empty = (): LauncherData => ({
@@ -84,6 +107,8 @@ const empty = (): LauncherData => ({
   jobs: [],
   scriptApprovals: {},
   settings: {},
+  pins: { items: [], actions: {} },
+  hidden: { items: [], actions: [] },
 });
 
 /** The most scripts' approvals kept. */
@@ -240,6 +265,24 @@ export class LauncherStore {
       ...this.data,
       bindings: alias || hotkey ? { ...rest, [itemId]: binding } : rest,
     };
+    this.file.write(this.data);
+    this.file.flush();
+  }
+
+  /** What is pinned. Read only. */
+  pins(): Readonly<Pins> {
+    return this.data.pins;
+  }
+
+  /** What is hidden. Read only. */
+  hidden(): Readonly<Hidden> {
+    return this.data.hidden;
+  }
+
+  /** Keeps these instead; the caller has checked them. Written at once, as
+   *  the person said so. */
+  savePins(pins: Pins, hidden: Hidden): void {
+    this.data = { ...this.data, pins, hidden };
     this.file.write(this.data);
     this.file.flush();
   }
@@ -489,6 +532,22 @@ function clean(read: unknown): LauncherData {
     data.quicklinks.flatMap(({ alias }) => alias ?? []),
   );
   data.jobs = readJobs(read.jobs);
+  // Each part on its own: one that is wrong starts empty, the rest stay.
+  if (isObject(read.pins)) {
+    data.pins.items = readItemIds(read.pins.items, MAX_PINS);
+    if (isObject(read.pins.actions)) {
+      for (const [kind, keys] of Object.entries(read.pins.actions)) {
+        const kept = readIds(keys, isActionKey, MAX_PINS);
+        if (isKind(kind) && kind !== 'file' && kept.length > 0) {
+          data.pins.actions[kind] = kept;
+        }
+      }
+    }
+  }
+  if (isObject(read.hidden)) {
+    data.hidden.items = readItemIds(read.hidden.items, MAX_HIDDEN);
+    data.hidden.actions = readIds(read.hidden.actions, isActionKey, MAX_HIDDEN);
+  }
   if (isObject(read.scriptApprovals)) {
     const approvals = Object.entries(read.scriptApprovals).filter(
       ([file, hash]) =>
