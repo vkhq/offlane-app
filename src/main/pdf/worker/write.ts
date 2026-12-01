@@ -108,3 +108,30 @@ export async function writeChecked(
     throw tooBigInstead(error);
   }
 }
+
+/**
+ * Writes `bytes`, a whole PDF already made, to `target` as `writeChecked`
+ * writes one: by way of a temporary file that `check` must accept first,
+ * leaving nothing behind if it doesn't. For work that has to see how big a
+ * file is before choosing to keep it.
+ */
+export async function writeBytesChecked(
+  bytes: Uint8Array,
+  target: string,
+  check: (file: string) => Promise<void>,
+  signal?: AbortSignal,
+): Promise<void> {
+  const temporary = temporaryName(target);
+  try {
+    await writeFile(temporary, bytes, { flag: 'wx' });
+    stopIfCancelled(signal);
+    await check(temporary);
+    stopIfCancelled(signal);
+    await rename(temporary, target);
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {
+      // It may never have been made; there is nothing more to do.
+    });
+    throw tooBigInstead(error);
+  }
+}

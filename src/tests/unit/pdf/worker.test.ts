@@ -99,7 +99,7 @@ describe('the worker’s handlers', () => {
     );
     for (const job of jobs) {
       // Built, and tested with its own work.
-      if (job.kind === 'pages') continue;
+      if (job.kind === 'pages' || job.kind === 'compress') continue;
       const got: unknown[] = [];
       serveJob((message) => got.push(message))(run(job));
       await tick();
