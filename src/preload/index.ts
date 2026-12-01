@@ -21,6 +21,7 @@ import {
   type LauncherSettingsApi,
   type OpenRequest,
 } from '../shared/launcher/types';
+import { PAGE_INPUT_IPC, type PageInputApi } from '../shared/pageInput';
 import type { StorageApi } from '../shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
 import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
@@ -209,7 +210,19 @@ const sessions: SessionsApi = {
   onChanged: (cb) => on<null>(IPC.sessionsChanged, () => cb()),
 };
 
+// Files given to a tool page that only main can read. A folder goes by its
+// path, which only the preload can see, and only for one the person dropped.
+const pageInput: PageInputApi = {
+  paste: () => call(PAGE_INPUT_IPC.paste),
+  folder: (file) => {
+    const path = file instanceof File ? webUtils.getPathForFile(file) : '';
+    if (!path) return Promise.reject(new Error('Not a folder on disk'));
+    return call(PAGE_INPUT_IPC.folder, path);
+  },
+};
+
 contextBridge.exposeInMainWorld('downloader', downloader);
+contextBridge.exposeInMainWorld('pageInput', pageInput);
 contextBridge.exposeInMainWorld('sessions', sessions);
 contextBridge.exposeInMainWorld('media', media);
 contextBridge.exposeInMainWorld('tools', tools);

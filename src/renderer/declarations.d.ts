@@ -41,6 +41,9 @@ interface Window {
   tools: import('../shared/tools').ToolsApi;
   sessions: import('../shared/types').SessionsApi;
   media: import('../shared/types').MediaApi;
+  /** Files a tool page is given that main reads for it: a paste's, a
+   *  dropped folder's. */
+  pageInput: import('../shared/pageInput').PageInputApi;
   /** The launcher panel's bridge (src/preload/launcher.ts); only the
    *  launcher page has it. */
   launcher: import('../preload/launcher').LauncherApi;

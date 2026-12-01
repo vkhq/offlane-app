@@ -1,4 +1,10 @@
-import { type ComponentType, useEffect, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import type { Options, OptionValues, SettingValue } from '../../shared/tools';
 import { summarizeOptions } from '../../shared/tools';
@@ -6,7 +12,7 @@ import { refusalNote, splitByKind } from '../../shared/acceptFiles';
 import { addActivity } from '../history';
 import type { MediaRef, SavedFile, SessionStatus } from '../../shared/types';
 import { savedFileOf, useSession } from '../sessions';
-import { useTabState } from '../tabState';
+import { OpenSeededContext, useTabState } from '../tabState';
 import { CloudUpload, Link2, Mic } from '../components/icons';
 import { DropZone, type Item, nameOf } from './DropZone';
 import { ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
@@ -18,6 +24,7 @@ import { isToolJobGone, noteToolJobs, useAllJobs, useConnected } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, useRecording } from './Recorder';
+import { addItems, pageTakes } from './pageDrops';
 import { Refused } from './Refused';
 import {
   focusRunOnOpen,
@@ -26,7 +33,9 @@ import {
   OVERLAYS,
   RUN_SHORTCUT,
 } from './runKeys';
+import { StartAnew } from './StartAnew';
 import { ToolLayout } from './ToolLayout';
+import { usePageInput } from './usePageInput';
 import type { ToolPage } from './types';
 import { useToolForm } from './useToolForm';
 
@@ -342,6 +351,7 @@ export function standardTool<O extends Options>(
 
     const startOver = () => {
       setRefusal(null);
+      setOffer(null);
       session.reset();
       setItems([]);
       setLink('');
@@ -357,6 +367,53 @@ export function standardTool<O extends Options>(
     const editing = Editor && typeof items[0] === 'object' ? items[0] : null;
     const media = useMediaRef(editing ?? undefined);
     const startOverShown = ready || own.length > 0;
+
+    // A drop anywhere on the page, or ⌘V outside a field, adds as the drop
+    // zone does. Once what it has is kept as it is (it has run, a run is
+    // starting, or its editor has a file open), they aren't added: it
+    // offers to start a new one with them instead.
+    const openSeeded = useContext(OpenSeededContext);
+    const [offer, setOffer] = useState<Item[] | null>(null);
+    const give = (given: Item[], note: string) => {
+      const how = pageTakes({
+        files: input.kind === 'drop',
+        locked,
+        busy,
+        editing: !!editing,
+      });
+      if (how === 'none') return;
+      if (how === 'offer') {
+        setRefusal(null);
+        return setOffer(given);
+      }
+      setOffer(null);
+      const { next, refused, added } = addItems(items, given, {
+        single: !!Editor,
+        accepts,
+        nameOf,
+      });
+      if (next) {
+        setRefusal(null);
+        setItems(next);
+        // Adding files starts the session, and puts it in the URL.
+        session.record();
+        setNotice(note);
+      } else if (note) setNotice(note);
+      if (refused.length > 0) refuse(refused, added);
+    };
+    usePageInput({
+      files: input.kind === 'drop',
+      links: input.kind === 'link' || (input.kind === 'drop' && !!input.links),
+      onItems: give,
+      onLink: (url) => {
+        if (input.kind === 'drop') give([url], '');
+        else if (input.kind === 'link' && !locked && !busy) {
+          setLink(url);
+          setNotice('');
+        }
+      },
+      onNotice: setNotice,
+    });
     // An empty drop zone says what it wants itself, so its step has no
     // label row until something is added (or Start Over has work to clear).
     const bare = input.kind === 'drop' && count === 0 && !startOverShown;
@@ -417,6 +474,7 @@ export function standardTool<O extends Options>(
           {input.kind === 'drop' && !editing && (
             <DropZone
               single={!!Editor}
+              pageDrops
               input={input}
               items={items}
               locked={locked}
@@ -424,6 +482,7 @@ export function standardTool<O extends Options>(
               onRefused={refuse}
               onItemsChange={(next) => {
                 setRefusal(null);
+                setOffer(null);
                 setItems(next);
                 // Adding files starts the session, and puts it in the URL.
                 if (next.length > items.length) session.record();
@@ -435,6 +494,15 @@ export function standardTool<O extends Options>(
           )}
           {input.kind === 'record' && (
             <Recorder input={input} recording={recording} locked={locked} />
+          )}
+          {offer && (
+            <StartAnew
+              files={offer}
+              onStart={() => {
+                setOffer(null);
+                openSeeded(`/${tool.id}`, { items: offer, opened: true });
+              }}
+            />
           )}
           {!ready &&
             (refusal ? (

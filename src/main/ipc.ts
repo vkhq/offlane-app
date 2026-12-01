@@ -16,10 +16,20 @@ import {
 
 import { existsSync, statSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { gifDelays } from '../shared/gif';
 import { IPC, type IpcResult, maxWaveformPeaks } from '../shared/ipc';
+import { SECRET_MARKERS } from '../shared/launcher/clipboard';
+import { PAGE_INPUT_IPC, type PageFiles } from '../shared/pageInput';
+import { launcherNative } from './launcher/native';
+import {
+  expandPaths,
+  type FoundFiles,
+  PastedImages,
+  readPaste,
+} from './pageFiles';
 import { isStorageItemId, type StorageItemId } from '../shared/storage';
 import { isToolkitId, type ToolkitId } from '../shared/toolkits';
 import type {
@@ -546,6 +556,51 @@ export function registerIpc(deps: IpcDeps): void {
       type: saved.type,
     });
   });
+  // Files a tool page was given that only main can read: the files or
+  // picture on the clipboard, read when ⌘V is pressed and only then, and
+  // the files in a dropped folder. Each is registered like a dropped file,
+  // so the page gets a token and never a path.
+  const pasted = new PastedImages(path.join(tmpdir(), 'offlane-pasted'));
+  pasted.sweep();
+  const saved = (found: FoundFiles) =>
+    found.paths.flatMap((file) => {
+      try {
+        return [
+          deps.sessions.addFile(file, {
+            name: path.basename(file),
+            size: statSync(file).size,
+            type:
+              path.extname(file).toLowerCase() === '.png' ? 'image/png' : '',
+          }),
+        ];
+      } catch {
+        return [];
+      }
+    });
+  handle(PAGE_INPUT_IPC.paste, async (): Promise<PageFiles> => {
+    const found = await readPaste(
+      {
+        concealed: async () =>
+          SECRET_MARKERS.some((marker) => clipboard.has(marker)),
+        filePaths: () => launcherNative()?.filePaths() ?? [],
+        readPng: readClipboardPng,
+      },
+      pasted,
+    );
+    return {
+      files: saved(found),
+      left: found.left,
+      ...(found.concealed && { concealed: true }),
+      ...(found.tooBig && { tooBig: true }),
+    };
+  });
+  handle(PAGE_INPUT_IPC.folder, (folder: unknown): PageFiles => {
+    if (!isString(folder) || !path.isAbsolute(folder)) {
+      throw new Error('Invalid folder');
+    }
+    const found = expandPaths([folder]);
+    return { files: saved(found), left: found.left };
+  });
   handle(IPC.toolsCancel, (id: unknown) => deps.tools.cancel(assertId(id)));
   handle(IPC.toolsRemove, (id: unknown) => deps.tools.remove(assertId(id)));
   handle(IPC.toolsReveal, (id: unknown, index: unknown) => {
@@ -752,6 +807,19 @@ export function registerIpc(deps: IpcDeps): void {
     }
     return externalTools.setEnabled(id, on);
   });
+}
+
+/** The clipboard's picture as PNG, if it holds one; 'too-big' for one over
+ *  `max` bytes, which isn't read. */
+async function readClipboardPng(
+  max: number,
+): Promise<Uint8Array | 'too-big' | null> {
+  const items = await clipboard.read();
+  const item = items.find(({ types }) => types.includes('image/png'));
+  if (!item) return null;
+  const blob = await item.getType('image/png');
+  if (blob.size > max) return 'too-big';
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 const statuses = new Set<SessionStatus>([

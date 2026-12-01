@@ -93,6 +93,29 @@ const state = () =>
 
 const field = `main input:not([type="file"])`;
 
+/** A file of its own in the system's temporary folder, to drop. */
+async function tempFile(name) {
+  const { mkdtempSync, writeFileSync, realpathSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'offlane-e2e-')));
+  const file = join(dir, name);
+  writeFileSync(file, 'not really a video');
+  return file;
+}
+
+/** Drags files from outside the window and drops them at (x, y). */
+async function dropFiles(files, x = 60, y = 600) {
+  const data = { items: [], files, dragOperationsMask: 1 };
+  for (const type of ['dragEnter', 'dragOver', 'drop']) {
+    await send('Input.dispatchDragEvent', { type, x, y, data });
+  }
+  await sleep(600);
+}
+
+/** The text of the page showing. */
+const pageText = () => run(`document.querySelector('main')?.innerText ?? ''`);
+
 async function typeLink(text) {
   await run(`(() => {
     const input = document.querySelector('${field}');
@@ -277,6 +300,51 @@ const cases = {
         lists.Pinned?.includes('merge-pdfs'),
       lists,
     );
+  },
+
+  async 'a file dropped anywhere on a tool page is added, and the window stays'() {
+    await click(`main ${link('/compress-video')}`);
+    const file = await tempFile('dropped clip.mp4');
+    // Far from the drop zone: at the page's left edge, low down.
+    await dropFiles([file]);
+    const now = await state();
+    const url = await run('location.protocol');
+    const text = await pageText();
+    expect(
+      now.path.startsWith('/compress-video') &&
+        url !== 'file:' &&
+        text.includes('1 item'),
+      { now, url, text: text.slice(0, 300) },
+    );
+  },
+
+  async 'a drop on Home or History never opens the file'() {
+    const file = await tempFile('dropped clip.mp4');
+    await dropFiles([file], 400, 400);
+    const home = await state();
+    const url = await run('location.protocol');
+    expect(home.path === '/' && url !== 'file:', { home, url });
+  },
+
+  async 'a tab in the background doesn’t take a drop'() {
+    await click(`main ${link('/compress-video')}`);
+    const [compress] = (await state()).tabs;
+    await shortcut('KeyH', 'h');
+    await click(`main ${link('/mute-video')}`);
+    const file = await tempFile('only here.mp4');
+    await dropFiles([file]);
+    await clickTab(compress);
+    const text = await pageText();
+    expect(!text.includes('1 item'), text.slice(0, 300));
+  },
+
+  async 'a field pastes text, not files'() {
+    await click(`main ${link('/download-video')}`);
+    await run(`document.querySelector('${field}').focus()`);
+    await send('Input.insertText', { text: 'https://example.com/pasted' });
+    await sleep(200);
+    const value = await run(`document.querySelector('${field}')?.value`);
+    expect(value === 'https://example.com/pasted', value);
   },
 
   async 'reloading on a tool page with one tab comes back on it'() {

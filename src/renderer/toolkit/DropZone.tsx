@@ -6,7 +6,6 @@ import {
   useState,
 } from 'react';
 
-import { splitByKind } from '../../shared/acceptFiles';
 import type { SavedFile } from '../../shared/types';
 import { formatBytes } from '../downloads';
 import {
@@ -29,14 +28,12 @@ import { AddedSound } from './AudioFileDetails';
 import { type MediaItem, MediaStrip } from './MediaStrip';
 import type { DropInput, FileKind } from './inputs';
 import { invalidLink, toLink } from './links';
+import { addItems, ROW_DRAG as rowDrag } from './pageDrops';
 import { iconButton, row, rowLabel, smallButton, tile, zone } from './styles';
 
 /** Something to process: an uploaded or dropped file, or a link to one. */
 /** A file, a link, or a file saved with a session and opened again. */
 export type Item = File | string | SavedFile;
-
-/** The drag of a row being put in order, told apart from a file drop. */
-const rowDrag = 'application/x-offlane-row';
 
 /** Lasting keys for files, so a row keeps its focus when it moves. */
 const fileKeys = new WeakMap<object, string>();
@@ -102,6 +99,7 @@ export function DropZone({
   onRefused,
   locked = false,
   single = false,
+  pageDrops = false,
 }: {
   input: DropInput;
   /** The kinds of file the tool takes, if it checks them: others are
@@ -110,6 +108,9 @@ export function DropZone({
   onRefused?: (refused: Item[], added: number) => void;
   /** One file at a time: another added takes its place. */
   single?: boolean;
+  /** Files dropped on it are left to the page around it, which takes a
+   *  drop anywhere on it the same way (see usePageInput). */
+  pageDrops?: boolean;
   items: Item[];
   /** Shown but not changed, as once a run has started on them: nothing
    *  added, removed or moved. */
@@ -138,15 +139,16 @@ export function DropZone({
   const picker = useRef<HTMLInputElement>(null);
 
   const add = (given: Item[]) => {
-    const { accepted: added, refused } =
-      accepts && onRefused
-        ? splitByKind(given, nameOf, accepts)
-        : { accepted: given, refused: [] };
-    if (added.length > 0) {
-      onItemsChange(single ? added.slice(0, 1) : [...items, ...added]);
+    const { next, refused, added } = addItems(items, given, {
+      single,
+      accepts: onRefused ? accepts : undefined,
+      nameOf,
+    });
+    if (next) {
+      onItemsChange(next);
       onNotice('');
     }
-    if (refused.length > 0) onRefused?.(refused, added.length);
+    if (refused.length > 0) onRefused?.(refused, added);
   };
 
   const addLink = (text: string) => {
@@ -162,12 +164,17 @@ export function DropZone({
   const drop = (event: DragEvent) => {
     event.preventDefault();
     setOver(false);
-    // A row put back in the list, not a file: nothing to add.
-    if (event.dataTransfer.types.includes(rowDrag)) return endDrag();
+    // A row put back in the list, not a file: nothing to add, and the page
+    // isn't told of it.
+    if (event.dataTransfer.types.includes(rowDrag)) {
+      event.stopPropagation();
+      return endDrag();
+    }
     const { files } = event.dataTransfer;
     // A link dragged from a browser arrives as text, not as a file.
-    if (files.length > 0) add([...files]);
-    else if (input.links)
+    if (files.length > 0) {
+      if (!pageDrops) add([...files]);
+    } else if (input.links)
       addLink(event.dataTransfer.getData('text/uri-list').split('\n')[0]);
   };
 
