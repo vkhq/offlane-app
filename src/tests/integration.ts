@@ -6066,3 +6066,320 @@ describe('image tools', () => {
     },
   );
 });
+
+// Convert Video and Merge Videos, with vendor/'s FFmpeg, on clips made by
+// it with its own encoders.
+describe(
+  'video containers',
+  { skip: !existsSync(vendorFfmpeg) && 'no vendor ffmpeg' },
+  () => {
+    const handlers = new Map<string, ToolHandler>();
+    const outDir = () => path.join(tmp, 'containers-out');
+    const inDir = () => path.join(tmp, 'containers-in');
+    let encoders = '';
+    /** Whether vendor/'s FFmpeg has every one of these encoders. */
+    const hasEncoders = (...names: string[]) =>
+      names.every((name) => new RegExp(`\\s${name}\\s`).test(encoders));
+    const h264 = () =>
+      ['libx264', 'h264_videotoolbox'].find((name) => hasEncoders(name))!;
+
+    before(async () => {
+      for (const id of ['convert-video', 'merge-videos']) {
+        const handler = await import(`../tools/video/${id}/handler.ts`).catch(
+          () => null,
+        );
+        if (handler?.default) handlers.set(id, handler.default);
+      }
+      await fs.mkdir(outDir(), { recursive: true });
+      await fs.mkdir(inDir(), { recursive: true });
+      encoders = ffmpegOk(['-encoders']).toString();
+    });
+
+    /** A clip made by vendor/'s FFmpeg from a test picture and tone. */
+    function clip(
+      name: string,
+      {
+        seconds = 2,
+        size = '320x240',
+        rate = 25,
+        video = ['-c:v', h264(), '-b:v', '500k', '-pix_fmt', 'yuv420p'],
+        sound = true,
+        extra = [] as string[],
+        before = [] as string[],
+      } = {},
+    ) {
+      const file = path.join(inDir(), name);
+      ffmpegOk([
+        ...before,
+        '-f',
+        'lavfi',
+        '-i',
+        `testsrc=duration=${seconds}:size=${size}:rate=${rate}`,
+        ...(sound
+          ? ['-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}`]
+          : []),
+        ...extra,
+        ...video,
+        ...(sound ? ['-c:a', 'aac', '-b:a', '128k'] : []),
+        '-shortest',
+        file,
+      ]);
+      return file;
+    }
+
+    /** Every stream of a file, as ffprobe sees it. */
+    const streamsOf = (file: string) => {
+      const probe = spawnSync(vendorFfprobe, [
+        '-v',
+        'error',
+        '-show_entries',
+        'stream=codec_type,codec_name,width,height,sample_rate:stream_side_data=rotation:format=duration',
+        '-of',
+        'json',
+        file,
+      ]);
+      const json = JSON.parse(probe.stdout.toString()) as {
+        streams: {
+          codec_type: string;
+          codec_name: string;
+          width?: number;
+          height?: number;
+          sample_rate?: string;
+          side_data_list?: { rotation?: number }[];
+        }[];
+        format: { duration?: string };
+      };
+      return { ...json, duration: Number(json.format.duration) };
+    };
+    /** Decodes a whole file, as a player would. */
+    const plays = (file: string) =>
+      ffmpegOk(['-v', 'error', '-i', file, '-f', 'null', '-']);
+
+    async function runTool(
+      toolId: string,
+      files: string[],
+      values: Record<string, unknown> = {},
+    ) {
+      const queue = new ToolQueue({
+        handlers,
+        getFfmpeg: () => resolveFfmpeg(vendorStore(path.join(tmp, 'toolkits'))),
+        getOutputDir: outDir,
+      });
+      const jobs = queue.run(toolId, { files, links: [], values });
+      const ended = await Promise.all(
+        jobs.map(
+          (job) =>
+            new Promise<ReturnType<ToolQueue['list']>[number]>((resolve) => {
+              const check = () => {
+                const now = queue.list().find((one) => one.id === job.id)!;
+                if (!['queued', 'running'].includes(now.status)) {
+                  queue.off('job-updated', check);
+                  resolve(now);
+                }
+              };
+              queue.on('job-updated', check);
+              check();
+            }),
+        ),
+      );
+      return { ended, outputs: (id: string) => queue.outputsOf(id), queue };
+    }
+    const noLeftovers = async () =>
+      assert.deepEqual(
+        (await fs.readdir(outDir())).filter((name) =>
+          name.startsWith('.offlane-work-'),
+        ),
+        [],
+      );
+
+    /** A phone-like clip: H.264 and AAC, a second sound track, English
+     *  subtitles, and a tag saying to turn it a quarter. */
+    let phone = '';
+    before(async () => {
+      const subtitles = path.join(inDir(), 'words.srt');
+      await fs.writeFile(
+        subtitles,
+        '1\n00:00:00,000 --> 00:00:01,000\nHello\n\n2\n00:00:01,000 --> 00:00:02,000\nAgain\n',
+      );
+      const made = clip('phone-untagged.mp4', {
+        extra: [
+          '-f',
+          'lavfi',
+          '-i',
+          'sine=frequency=880:duration=2',
+          '-i',
+          subtitles,
+          '-map',
+          '0:v',
+          '-map',
+          '1:a',
+          '-map',
+          '2:a',
+          '-map',
+          '3:s',
+          '-c:s',
+          'mov_text',
+        ],
+      });
+      // Tagged as a phone does, on a copy: FFmpeg would turn the picture
+      // itself while encoding.
+      phone = path.join(inDir(), 'phone.mp4');
+      ffmpegOk([
+        '-display_rotation',
+        '90',
+        '-i',
+        made,
+        '-map',
+        '0',
+        '-c',
+        'copy',
+        phone,
+      ]);
+    });
+
+    test('Convert Video: into MOV and MKV by copying, every track kept', async () => {
+      for (const [format, subtitle] of [
+        ['MOV', 'mov_text'],
+        ['MKV', 'subrip'],
+      ]) {
+        const { ended, outputs } = await runTool('convert-video', [phone], {
+          format,
+        });
+        const [job] = ended;
+        assert.equal(job.status, 'done', String(job.error));
+        assert.equal(job.note, 'Nothing was re-encoded, so nothing was lost.');
+        const [output] = outputs(job.id);
+        assert.equal(path.extname(output), `.${format.toLowerCase()}`);
+        const { streams, duration } = streamsOf(output);
+        assert.deepEqual(
+          streams.map((one) => `${one.codec_type}:${one.codec_name}`),
+          ['video:h264', 'audio:aac', 'audio:aac', `subtitle:${subtitle}`],
+          format,
+        );
+        assert.ok(Math.abs(duration - 2) < 0.3, String(duration));
+        plays(output);
+      }
+      // The turn tag survives a copy into MOV.
+      const { ended, outputs } = await runTool('convert-video', [phone], {
+        format: 'MOV',
+      });
+      const [video] = streamsOf(outputs(ended[0].id)[0]).streams;
+      assert.equal(Math.abs(video.side_data_list?.[0]?.rotation ?? 0), 90);
+      await noLeftovers();
+    });
+
+    test('Convert Video: into WebM and AVI by re-encoding, upright', async () => {
+      const formats = [
+        ['WebM', ['libvpx-vp9', 'libopus'], 'vp9', 'opus'],
+        ['AVI', ['mpeg4', 'libmp3lame'], 'mpeg4', 'mp3'],
+      ] as const;
+      for (const [format, needs, video, audio] of formats) {
+        if (!hasEncoders(...needs)) continue;
+        const { ended, outputs } = await runTool('convert-video', [phone], {
+          format,
+        });
+        const [job] = ended;
+        assert.equal(job.status, 'done', String(job.error));
+        const [output] = outputs(job.id);
+        const { streams } = streamsOf(output);
+        const kinds = streams.map(
+          (one) => `${one.codec_type}:${one.codec_name}`,
+        );
+        assert.deepEqual(kinds.slice(0, 3), [
+          `video:${video}`,
+          `audio:${audio}`,
+          `audio:${audio}`,
+        ]);
+        // Turned upright as it was re-encoded: 240 wide, 320 high.
+        assert.deepEqual([streams[0].width, streams[0].height], [240, 320]);
+        assert.ok(!streams[0].side_data_list?.length);
+        if (format === 'WebM') assert.equal(kinds[3], 'subtitle:webvtt');
+        if (format === 'AVI') {
+          assert.equal(kinds.length, 3);
+          assert.equal(
+            job.note,
+            'AVI can’t hold subtitles, so 1 subtitle track was left out.',
+          );
+        }
+        plays(output);
+      }
+    });
+
+    test('Convert Video: a WebM back into MP4, the original untouched', async () => {
+      if (!hasEncoders('libvpx-vp9', 'libopus')) return;
+      const webm = clip('web.webm', {
+        video: ['-c:v', 'libvpx-vp9', '-b:v', '300k', '-deadline', 'realtime'],
+        sound: false,
+      });
+      const before = createHash('sha256')
+        .update(await fs.readFile(webm))
+        .digest('hex');
+      const { ended, outputs } = await runTool('convert-video', [webm], {
+        format: 'MP4',
+      });
+      assert.equal(ended[0].status, 'done', String(ended[0].error));
+      const { streams } = streamsOf(outputs(ended[0].id)[0]);
+      // MP4 holds VP9 as it is.
+      assert.equal(streams[0].codec_name, 'vp9');
+      assert.equal(
+        createHash('sha256')
+          .update(await fs.readFile(webm))
+          .digest('hex'),
+        before,
+      );
+    });
+
+    test('Convert Video: cancelled, nothing is left behind', async () => {
+      // H.264 into AVI is re-encoded, which takes a while at this size.
+      const long = clip('long.mp4', { seconds: 30, size: '1280x720' });
+      const queue = new ToolQueue({
+        handlers,
+        getFfmpeg: () => resolveFfmpeg(vendorStore(path.join(tmp, 'toolkits'))),
+        getOutputDir: outDir,
+      });
+      const listed = await fs.readdir(outDir());
+      const [job] = queue.run('convert-video', {
+        files: [long],
+        links: [],
+        values: { format: 'AVI' },
+      });
+      const statusOf = () =>
+        queue.list().find((one) => one.id === job.id)?.status;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      assert.equal(statusOf(), 'running', 'still under way when cancelled');
+      queue.cancel(job.id);
+      for (let waited = 0; statusOf() === 'running' && waited < 100; waited++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      assert.equal(statusOf(), 'cancelled');
+      // The work folder goes as the handler unwinds.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      assert.deepEqual(await fs.readdir(outDir()), listed);
+    });
+
+    test(
+      'Convert Video: HEVC is copied into MP4, and refused for WebM',
+      {
+        skip:
+          process.platform !== 'darwin' &&
+          'needs macOS’s own HEVC encoder to make the clip',
+      },
+      async () => {
+        const hevc = clip('hevc.mov', {
+          video: ['-c:v', 'hevc_videotoolbox', '-tag:v', 'hvc1'],
+        });
+        const mp4 = await runTool('convert-video', [hevc], { format: 'MP4' });
+        assert.equal(mp4.ended[0].status, 'done', String(mp4.ended[0].error));
+        assert.equal(
+          streamsOf(mp4.outputs(mp4.ended[0].id)[0]).streams[0].codec_name,
+          'hevc',
+        );
+        const webm = await runTool('convert-video', [hevc], { format: 'WebM' });
+        assert.equal(
+          webm.ended[0].error,
+          'This video is in HEVC (H.265), which Offlane can’t convert yet. It can still go into MP4, MOV or MKV, as it is.',
+        );
+      },
+    );
+  },
+);
