@@ -81,7 +81,7 @@ export interface HeldDeps {
    * changes, is let go, or the panel hides.
    */
   look?: (
-    files: readonly { path: string; kind: FileKind }[],
+    files: readonly { path: string; kind: FileKind; folder?: true }[],
     signal: AbortSignal,
     tell: (found: Described) => void,
   ) => void;

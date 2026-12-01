@@ -1420,7 +1420,11 @@ export function LauncherApp() {
                 // Keys that build a character in an input method (Japanese,
                 // Chinese) belong to it, not to the list.
                 if (event.nativeEvent.isComposing) return;
-                pressed.current = true;
+                if (!pressed.current) {
+                  // What is selected stays selected, whichever key it is.
+                  pressed.current = true;
+                  setSelectedId((current) => current ?? selectedItem.current);
+                }
                 const step = keyStep(event);
                 // Any key but ↑ and ↓ leaves the search recalled as it is.
                 if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {

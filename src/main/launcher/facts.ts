@@ -218,6 +218,7 @@ export interface FactsDeps {
 export interface LookedFile {
   path: string;
   kind: FileKind;
+  folder?: true;
 }
 
 /**
@@ -370,7 +371,8 @@ export async function describeHeld(
   };
   if (files.length === 1) {
     const one = await facts.of(first, signal);
-    say({ details: factsDetails(one), facts: [one] });
+    // A folder's own size says nothing of what is in it.
+    say({ details: first.folder ? '' : factsDetails(one), facts: [one] });
   } else {
     const sizes = await Promise.all(
       files.map((file) => facts.of({ ...file, kind: 'file' }, signal)),
