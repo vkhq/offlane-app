@@ -57,7 +57,12 @@ import { SessionStore } from './storage/sessions';
 import { SettingsStore } from './storage/settings';
 import { ToolQueue } from './tools/queue';
 import { Recordings } from './tools/recordings';
-import { loadHandlers, loadLaunches, loadRequirements } from './tools/registry';
+import {
+  loadHandlers,
+  loadLaunches,
+  loadOptions,
+  loadRequirements,
+} from './tools/registry';
 import { ToolSettings } from './storage/tool-settings';
 import { OpenedFiles } from './openedFiles';
 import { DockProgress, underWay } from './dockProgress';
@@ -211,8 +216,9 @@ const toolSettings = new ToolSettings(
 
 // Tool sessions, listed in History and opened again from there.
 // A password typed in a tool is never saved with one.
+const toolOptions = loadOptions();
 const sessions = new SessionStore(path.join(userData, 'sessions.db'), {
-  secretKeys: (toolId) => secretKeys(tools.optionsOf(toolId) ?? {}),
+  secretKeys: (toolId) => secretKeys(toolOptions.get(toolId) ?? {}),
 });
 
 // Saved signatures, sealed with a key the Keychain wraps.

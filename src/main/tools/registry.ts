@@ -3,6 +3,7 @@ import type { FileKind } from '../../shared/fileKinds';
 import type { ToolInfo, ToolReadiness } from '../../shared/launcher/fileTools';
 import type { Launch } from '../../shared/launcher/launch';
 import { isToolkitId, type ToolkitId } from '../../shared/toolkits';
+import type { Options } from '../../shared/tools';
 import type { ToolHandler } from './queue';
 
 // A tool with a back end has a handler.ts in its folder,
@@ -12,6 +13,23 @@ const modules = require.context(
   true,
   /^\.\/[^/]+\/[^/]+\/handler\.ts$/,
 );
+
+const optionModules = require.context(
+  '../../tools',
+  true,
+  /^\.\/[^/]+\/[^/]+\/options\.ts$/,
+);
+
+/** Every tool's options, by tool id, whether it has a back end yet or not:
+ *  its page may hold what was typed in them all the same. */
+export function loadOptions(): Map<string, Options> {
+  const all = new Map<string, Options>();
+  for (const key of optionModules.keys()) {
+    const { options } = optionModules<{ options?: Options }>(key);
+    if (options) all.set(key.split('/')[2], options);
+  }
+  return all;
+}
 
 /**
  * Every tool's handler, by tool id (its folder's name). One without a default
