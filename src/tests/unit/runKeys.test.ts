@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  barStep,
+  focusResultNow,
   focusRunOnOpen,
   isRunKey,
   type KeyPress,
@@ -73,5 +75,30 @@ describe('the button takes the focus on opening', () => {
     assert.equal(mustChoose(options, { audio: '', mix: false }), true);
     assert.equal(mustChoose(options, { audio: 'song.mp3', mix: false }), false);
     assert.equal(mustChoose({ mix: options.mix }, { mix: true }), false);
+  });
+});
+
+describe('the keyboard on a tool’s page', () => {
+  test('← and → move along the options bar, round from either end', () => {
+    assert.equal(barStep('ArrowRight', 0, 3), 1);
+    assert.equal(barStep('ArrowRight', 2, 3), 0);
+    assert.equal(barStep('ArrowLeft', 0, 3), 2);
+    assert.equal(barStep('Home', 2, 3), 0);
+    assert.equal(barStep('End', 0, 3), 2);
+  });
+
+  test('other keys, and keys from outside the bar, are left alone', () => {
+    assert.equal(barStep('ArrowDown', 0, 3), null);
+    assert.equal(barStep('ArrowRight', -1, 3), null);
+    assert.equal(barStep('ArrowRight', 0, 0), null);
+  });
+
+  test('the first result takes the focus once a run ends, if it is free', () => {
+    const now = { pending: true, settled: true, focusFree: true };
+    assert.equal(focusResultNow(now), true);
+    assert.equal(focusResultNow({ ...now, settled: false }), false);
+    // Someone put the focus somewhere: it stays there.
+    assert.equal(focusResultNow({ ...now, focusFree: false }), false);
+    assert.equal(focusResultNow({ ...now, pending: false }), false);
   });
 });

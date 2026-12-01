@@ -30,6 +30,7 @@ import { useReadyIds } from './ready';
 import { Refused } from './Refused';
 import { changeIt, type Round, resultGroups } from './rounds';
 import {
+  focusResultNow,
   focusRunOnOpen,
   isRunKey,
   mustChoose,
@@ -240,6 +241,45 @@ export function standardTool<O extends Options>(
     const groups = resultGroups(kept, rounds);
     const change = changeIt(ownJobs, changing);
 
+    // Where the focus goes once the control it was on has gone: to the
+    // first result once a run started here has ended, and to the options
+    // once Change It opens them. Never away from where someone put it.
+    const focusNext = useRef<'result' | 'options' | null>(null);
+    const newest = groups[0]?.ids ?? [];
+    const settled =
+      newest.length > 0 &&
+      newest.every((id) => {
+        const job = allJobs.find((candidate) => candidate.id === id);
+        return !!job && job.status !== 'queued' && job.status !== 'running';
+      });
+    useEffect(() => {
+      const focused = document.activeElement;
+      const focusFree = !focused || focused === document.body;
+      if (focusNext.current === 'options' && !locked) {
+        focusNext.current = null;
+        if (!focusFree) return;
+        document
+          .querySelector<HTMLElement>(
+            'main [role="menubar"] > button:not(:disabled), main [data-run-button]',
+          )
+          ?.focus();
+      } else if (
+        focusResultNow({
+          pending: focusNext.current === 'result',
+          settled,
+          focusFree,
+        })
+      ) {
+        focusNext.current = null;
+        document
+          .querySelector('main [data-result]')
+          ?.querySelector<HTMLElement>(
+            'button:not([tabindex="-1"]):not(:disabled)',
+          )
+          ?.focus();
+      }
+    });
+
     const ready =
       input.kind === 'drop'
         ? items.length > 0
@@ -301,6 +341,7 @@ export function standardTool<O extends Options>(
         noteToolJobs(jobs);
         record();
         setOwn((current) => [...jobs.map((job) => job.id), ...current]);
+        focusNext.current = 'result';
         setRounds((current) => [
           {
             ids: jobs.map((job) => job.id),
@@ -461,6 +502,7 @@ export function standardTool<O extends Options>(
                       setOffer(null);
                       setNotice('');
                       setChanging(true);
+                      focusNext.current = 'options';
                     }}
                   />
                 )}

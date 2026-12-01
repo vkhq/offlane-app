@@ -11,6 +11,7 @@ import {
 } from '../../shared/tools';
 import { ArrowRight, ChevronDown } from '../components/icons';
 import { FlowLink } from './Flow';
+import { barStep } from './runKeys';
 import { SelectMenu } from './SelectMenu';
 
 /**
@@ -77,6 +78,21 @@ export function OptionsBar<O extends Options>({
         <div
           role="menubar"
           aria-label="Options"
+          // ← and → move between the options, as in a menu bar; Tab still
+          // goes through each. Only from an option itself: its menu, drawn
+          // elsewhere, passes its keys up to here too.
+          onKeyDown={(event) => {
+            const titles = [
+              ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                ':scope > button',
+              ),
+            ];
+            const at = titles.indexOf(event.target as HTMLButtonElement);
+            const to = barStep(event.key, at, titles.length);
+            if (to === null || event.altKey || event.metaKey) return;
+            event.preventDefault();
+            titles[to].focus();
+          }}
           className="flex max-w-full items-stretch justify-center gap-0 rounded-[18px] bg-linear-to-b from-group to-field p-1.5 shadow-lift"
         >
           {entries.map(([key, setting]) => (
@@ -98,6 +114,7 @@ export function OptionsBar<O extends Options>({
         <button
           ref={button}
           type="button"
+          data-run-button
           disabled={busy}
           onClick={onRun}
           aria-keyshortcuts={shortcut ? 'Meta+Enter' : undefined}

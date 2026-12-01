@@ -121,10 +121,11 @@ async function dropFiles(files, x = 60, y = 600) {
 async function testVideo() {
   const { execFileSync } = await import('node:child_process');
   const file = await tempFile('test clip.mp4');
+  const args =
+    '-y -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=30 -t 20 -pix_fmt yuv420p';
   execFileSync(`vendor/darwin-${process.arch}/bin/ffmpeg`, [
-    ...['-y', '-loglevel', 'error', '-f', 'lavfi'],
-    ...['-i', 'testsrc2=size=1920x1080:rate=30', '-t', '20'],
-    ...['-pix_fmt', 'yuv420p', file],
+    ...args.split(' '),
+    file,
   ]);
   return file;
 }

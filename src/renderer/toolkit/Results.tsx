@@ -58,7 +58,8 @@ export function Results({
         {above}
         <ul className="flex flex-col gap-3">
           {items.map((item) => (
-            <li key={item.id}>
+            // Marked, for the focus to go to the first once a run ends.
+            <li key={item.id} data-result>
               {item.render(
                 several && item.outputs.length > 0 ? (
                   <NextSteps outputs={item.outputs} from={from} />

@@ -72,3 +72,43 @@ export const focusRunOnOpen = ({
   editor: boolean;
   choose: boolean;
 }): boolean => opened && ready && !locked && !blocked && !editor && !choose;
+
+/**
+ * Where ← and → (and Home and End) move among an options bar's `count`
+ * options from the one at `index`, round from either end, as a menu bar's
+ * titles do; null for any other key.
+ */
+export function barStep(
+  key: string,
+  index: number,
+  count: number,
+): number | null {
+  if (count <= 0 || index < 0) return null;
+  switch (key) {
+    case 'ArrowRight':
+      return (index + 1) % count;
+    case 'ArrowLeft':
+      return (index - 1 + count) % count;
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Whether the focus goes to the first result now: a run started here has
+ * ended (`settled`), and the focus is nowhere (the button that started it
+ * went once it ran), so it is never taken from where someone put it.
+ */
+export const focusResultNow = ({
+  pending,
+  settled,
+  focusFree,
+}: {
+  pending: boolean;
+  settled: boolean;
+  focusFree: boolean;
+}): boolean => pending && settled && focusFree;
