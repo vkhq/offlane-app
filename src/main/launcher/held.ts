@@ -23,7 +23,6 @@ import {
   heldRowId,
   type HeldState,
   isPackage,
-  kindOf,
   MAX_HELD,
   PERMISSION_NOTE,
   selectionLabel,
@@ -99,28 +98,17 @@ const tooMany = () =>
  */
 export function pathsToHold(
   ids: readonly string[],
-  lookup: (
-    itemId: string,
-  ) =>
-    | { path: string; folder: boolean; contentType?: string | null }
-    | undefined,
-): { paths: string[]; kinds: FileKind[] } {
-  const found = ids.map((id) => {
+  lookup: (itemId: string) => { path: string; folder: boolean } | undefined,
+): string[] {
+  return ids.map((id) => {
     const file =
       id.startsWith('file:') || id.startsWith('output:')
         ? lookup(id)
         : undefined;
     if (!file) throw new Error('That can’t be held');
     if (file.folder) throw new Error('Folders can’t be held yet');
-    return file;
+    return file.path;
   });
-  return {
-    paths: found.map((file) => file.path),
-    // What Spotlight said of each as it was found.
-    kinds: found.map((file) =>
-      kindOf(path.basename(file.path), file.contentType),
-    ),
-  };
 }
 
 export class Held {

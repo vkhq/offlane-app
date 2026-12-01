@@ -67,6 +67,7 @@ import {
   featuredToolItems,
   finderItems,
   listedToolItems,
+  toolWords,
 } from './providers/tools';
 import { ResultList, RESULTS_ID, resultId } from './ResultList';
 import {
@@ -255,7 +256,7 @@ export function LauncherApp() {
         ? [{ heading: 'Files', items: files.items }]
         : [{ heading: 'Recent Outputs', items: outputs }];
     }
-    if (attached) return heldSections(attached, query);
+    if (attached) return heldSections(attached, query, toolWords);
     const made = { heading: 'Recent Outputs', items: outputs };
     if (scope === 'outputs') return [made];
     if (scope === 'files') return [found];
@@ -659,6 +660,8 @@ export function LauncherApp() {
           })
         ) {
           setHeld(incoming);
+          // Nothing is left to add to.
+          if (!incoming) setAdding(false);
           return;
         }
         // Not shown, so main lets go of it too: nothing it offered for it

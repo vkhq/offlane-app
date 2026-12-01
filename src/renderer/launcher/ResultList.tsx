@@ -14,7 +14,11 @@ import {
 } from '../../shared/launcher/held';
 import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
 import { isQuicklinkIcon } from '../../shared/launcher/quicklinkIcons';
-import { ariaSelected, type Ticks } from '../../shared/launcher/multiSelect';
+import {
+  ariaSelected,
+  tickable,
+  type Ticks,
+} from '../../shared/launcher/multiSelect';
 import type { LauncherItem } from '../../shared/launcher/types';
 import { COPIED_LINK_ID } from '../../shared/launcher/urls';
 import {
@@ -346,7 +350,9 @@ export function ResultList({
                   }}
                   onClick={(event) => {
                     // ⌘-click chooses a file, to hold several together.
-                    if (event.metaKey && onToggle) return onToggle(item);
+                    if (event.metaKey && onToggle && tickable(item)) {
+                      return onToggle(item);
+                    }
                     // A double click isn't a second, deliberate one.
                     if (!(item.confirm && event.detail > 1)) onRun(item);
                   }}

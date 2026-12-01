@@ -112,6 +112,19 @@ const listed = (
     listsTool(manifest, ready, enabledExternal, named(item.id)),
   );
 
+/** What a tool offered for what is held is also found by: as it is when
+ *  nothing is held. */
+export function toolWords(toolId: string) {
+  const item = toolEntries.get(`tool:${toolId}`)?.item;
+  return (
+    item && {
+      subtitle: item.subtitle,
+      keywords: item.keywords,
+      description: item.description,
+    }
+  );
+}
+
 /** The row that helps when macOS won't let Offlane ask Finder what is
  *  selected, until something is typed. */
 export function finderItems(

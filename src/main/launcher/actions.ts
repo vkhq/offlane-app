@@ -67,6 +67,7 @@ import type { Snippets } from './features/snippets';
 import type { SystemCommands } from './features/system';
 import type { Timers } from './features/timers';
 import type { FileSearch, FoundFile } from './providers/files';
+import { lookedKinds } from './facts';
 import { type Held, pathsToHold } from './held';
 import {
   type FinderSelection,
@@ -153,10 +154,7 @@ const fileTools = loadAccepts();
 /** The tools a file can be opened in, as the ⌘K panel lists them. */
 function toolsFor(file: FoundFile | undefined, deps: ActionDeps): ToolInfo[] {
   if (!file || file.folder) return [];
-  return toolsForFiles(
-    [kindOf(path.basename(file.path), file.contentType)],
-    deps,
-  );
+  return toolsForFiles([kindOf(path.basename(file.path))], deps);
 }
 
 /** The ready tools that take files of these kinds, all at once. */
@@ -308,7 +306,7 @@ function pathsOf(
     return found && !found.folder
       ? {
           paths: [found.path],
-          kinds: [kindOf(path.basename(found.path), found.contentType)],
+          kinds: [kindOf(path.basename(found.path))],
         }
       : { paths: [] };
   }
@@ -429,9 +427,15 @@ export async function runHotkey(
  * and Offlane's outputs), named by id, or adds them to what is held. A
  * folder isn't held yet.
  */
-export function holdItems(request: unknown, deps: ActionDeps): void {
+export async function holdItems(
+  request: unknown,
+  deps: ActionDeps,
+): Promise<void> {
   const { ids, add } = checkHoldItems(request);
-  const { paths, kinds } = pathsToHold(ids, (id) => fileOf(id, deps));
+  const found = () => pathsToHold(ids, (id) => fileOf(id, deps));
+  const kinds = await lookedKinds(found());
+  // Refused if the panel hid meanwhile: nothing is listed any more.
+  const paths = found();
   if (add) deps.held.add(paths, kinds);
   else deps.held.hold(paths, 'search', kinds);
 }
@@ -573,7 +577,7 @@ async function runFile(
     case 'quick-run':
       if (found.folder) throw new Error('Not for a folder');
       return quickRun(run.inTool, [found.path], deps, [
-        kindOf(path.basename(found.path), found.contentType),
+        kindOf(path.basename(found.path)),
       ]);
     case 'quick-look':
       // The panel stays, behind the preview.

@@ -53,9 +53,6 @@ export interface FoundFile {
   /** When its contents last changed (ms), if Spotlight knows. */
   mtime: number | null;
   folder: boolean;
-  /** What Spotlight says it is ("public.mpeg-2-transport-stream"), null
-   *  where it doesn't know; not asked of files found otherwise. */
-  contentType?: string | null;
 }
 
 /** Splits a stream of bytes at NULs. A piece may end anywhere, even inside
@@ -125,7 +122,6 @@ export function parseRecord(record: string): FoundFile | null {
     path: filePath,
     mtime: Number.isFinite(time) ? time : null,
     folder: type === 'public.folder',
-    contentType: type && type !== '(null)' ? type : null,
   };
 }
 
@@ -156,9 +152,7 @@ export function fileItem(file: FoundFile, home: string): LauncherItem {
     source: 'file',
     title,
     subtitle: inHome ? `~${dir.slice(home.length)}` : dir,
-    ...(file.folder
-      ? { folder: true }
-      : { kind: kindOf(title, file.contentType) }),
+    ...(file.folder ? { folder: true } : { kind: kindOf(title) }),
     actions: [...ITEM_ACTIONS.file],
   };
 }

@@ -73,7 +73,7 @@ export class FinderSelection {
     /** macOS won't let Offlane ask. */
     private readonly refusedNow: () => void,
     private readonly select: typeof finderSelection = finderSelection,
-    /** Each file's kind, as Spotlight says for those its name can't tell. */
+    /** Each file's kind, looked inside where its name can't tell. */
     private readonly kindsOf?: (paths: string[]) => Promise<FileKind[]>,
   ) {}
 
@@ -90,7 +90,7 @@ export class FinderSelection {
     }
     if (selection.length === 0) return;
     const kinds = await this.kindsOf?.(selection).catch(() => undefined);
-    // Let go, or hidden, while Spotlight was asked.
+    // Let go, or hidden, while they were looked inside.
     if (show !== this.show) return;
     this.found(selection, kinds);
   }

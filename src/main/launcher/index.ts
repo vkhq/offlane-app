@@ -89,7 +89,7 @@ import { Timers } from './features/timers';
 import { CopiedLink } from './copiedLink';
 import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
-import { describeHeld, Facts, spotlightKinds } from './facts';
+import { describeHeld, Facts, lookedKinds } from './facts';
 import { Held } from './held';
 import { Permissions } from './permissions';
 import { Selection } from './selection';
@@ -265,7 +265,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     },
     () => sendContext({ finder: 'refused' }),
     undefined,
-    (paths) => spotlightKinds(paths),
+    (paths) => lookedKinds(paths),
   );
   // A web link on the clipboard, looked for on each show.
   const copiedLink = new CopiedLink(

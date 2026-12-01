@@ -5,16 +5,18 @@
 // when the files are let go. Without the toolkit, only the size is known.
 // No Electron import, so unit tests can load it.
 import { spawn as spawnChild } from 'node:child_process';
-import { stat as statFile } from 'node:fs/promises';
+import { open as openFile, stat as statFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { FileKind } from '../../shared/fileKinds';
 import {
   factsDetails,
   type HeldFacts,
+  isTransportStream,
   kindOf,
-  needsContentType,
+  needsLook,
   selectionLabel,
+  STREAM_HEAD,
 } from '../../shared/launcher/held';
 
 /** How long one program may take. */
@@ -286,36 +288,47 @@ export class Facts {
   }
 }
 
-/** Of many ".ts" files, Spotlight is asked about this many; the rest are
- *  taken as plain files. */
-const ASKED_TYPES = 50;
+/** Of many ".ts" files, this many are looked inside; the rest are taken as
+ *  plain files. */
+const LOOKED_INSIDE = 50;
+
+/** The start of a file; what can't be read in time is taken as empty. */
+async function readHead(file: string): Promise<Uint8Array> {
+  const handle = await openFile(file, 'r');
+  try {
+    const head = Buffer.alloc(STREAM_HEAD);
+    const { bytesRead } = await handle.read(head, 0, STREAM_HEAD, 0);
+    return head.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
 
 /**
- * Each file's kind, asking Spotlight what a ".ts" is (`mdls`), as a video
- * one is told apart from TypeScript only so. Each question is stopped after
- * two seconds; one with no answer is a plain file.
+ * Each file's kind, looking inside a ".ts", as video is told apart from
+ * TypeScript only so. One that can't be read within two seconds (it may be
+ * on a server, or still in iCloud) is a plain file.
  */
-export async function spotlightKinds(
+export async function lookedKinds(
   paths: readonly string[],
-  run: RunProgram = runProgram,
-  signal: AbortSignal = new AbortController().signal,
+  read: (file: string) => Promise<Uint8Array> = readHead,
 ): Promise<FileKind[]> {
   const slots = new Slots();
-  let asked = 0;
+  const late = AbortSignal.timeout(LOOK_MS);
+  let looked = 0;
   return Promise.all(
     paths.map(async (file) => {
       const name = path.basename(file);
-      if (!needsContentType(name)) return kindOf(name);
-      if (++asked > ASKED_TYPES) return kindOf(name, null);
-      const output = await slots.run(() =>
-        run(
-          '/usr/bin/mdls',
-          ['-name', 'kMDItemContentType', '-raw', file],
-          signal,
+      if (!needsLook(name) || ++looked > LOOKED_INSIDE) return kindOf(name);
+      const stream = await Promise.race([
+        slots.run(async () =>
+          late.aborted ? false : isTransportStream(await read(file)),
         ),
-      );
-      const type = output?.toString('utf8').replace(/\0/g, '').trim();
-      return kindOf(name, type && type !== '(null)' ? type : null);
+        new Promise<boolean>((resolve) =>
+          late.addEventListener('abort', () => resolve(false)),
+        ),
+      ]).catch(() => false);
+      return kindOf(name, stream);
     }),
   );
 }
