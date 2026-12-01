@@ -47,6 +47,7 @@ import { ToolQueue } from './tools/queue';
 import { Recordings } from './tools/recordings';
 import { loadHandlers, loadLaunches, loadRequirements } from './tools/registry';
 import { ToolSettings } from './storage/tool-settings';
+import { OpenedFiles } from './openedFiles';
 import { DockProgress, underWay } from './dockProgress';
 import { quitChosen, quitQuestion, tasksRunning } from './quitting';
 import { currentTarget } from './toolkits/catalog';
@@ -67,6 +68,14 @@ if (started) {
 }
 
 // Two instances would run two download queues over the same files.
+// Dropped on the Dock icon, or opened with Offlane, perhaps before it is
+// ready.
+const openedFiles = new OpenedFiles();
+app.on('open-file', (event, file) => {
+  event.preventDefault();
+  openedFiles.add(file);
+});
+
 if (!app.requestSingleInstanceLock()) {
   // Said, as otherwise `npm start` just ends: the one that is running may
   // have no window, only the launcher.
@@ -708,6 +717,13 @@ app.whenReady().then(() => {
     });
   }
   if (background && !launcher?.reachable()) createWindow();
+  // Held in the launcher; with it off, the window is brought forward.
+  openedFiles.ready((files) => {
+    if (hidden || quitting || launcher?.take(files)) return;
+    if (!mainWindow) createWindow();
+    mainWindow?.show();
+    app.focus({ steal: true });
+  });
   updateDock();
   manager.start();
   recordings.sweep();

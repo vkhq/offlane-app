@@ -173,6 +173,8 @@ export interface Launcher {
   reachable: () => boolean;
   /** Hides its panel; whether it was showing. */
   dismiss: () => boolean;
+  /** Shows its panel holding these files; whether it is on to. */
+  take: (files: string[]) => boolean;
   /** Forgets everything it keeps, settings too, and starts afresh (for
    *  Settings › Storage). */
   reset: () => Promise<void>;
@@ -1308,6 +1310,16 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     },
     reset,
     clearClipboard,
+    take: (files) => {
+      if (!panel) return false;
+      if (!current.isVisible()) current.show();
+      intake.files(files, 'dock', false).catch((error) =>
+        sendContext({
+          note: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return true;
+    },
     stopScripts: () => scripts.killAll(),
   };
 }

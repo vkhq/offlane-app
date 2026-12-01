@@ -83,6 +83,20 @@ const config: ForgeConfig = {
         'Offlane records from your microphone when you use Record Audio.',
       NSAppleEventsUsageDescription:
         'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
+      // What can be dropped on the Dock icon, or opened with Offlane from
+      // Finder. Alternate, so it never becomes what opens them by default.
+      CFBundleDocumentTypes: [
+        ['Video', 'public.movie'],
+        ['Audio', 'public.audio'],
+        ['Image', 'public.image'],
+        ['PDF', 'com.adobe.pdf'],
+        ['Folder', 'public.folder'],
+      ].map(([name, type]) => ({
+        CFBundleTypeName: name,
+        CFBundleTypeRole: 'Viewer',
+        LSHandlerRank: 'Alternate',
+        LSItemContentTypes: [type],
+      })),
     },
     // The GPL text travels with every build, at Resources/LICENSE (macOS)
     // or resources/LICENSE (Windows, Linux).
