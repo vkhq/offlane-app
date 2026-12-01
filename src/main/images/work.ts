@@ -22,6 +22,7 @@ import {
   type ImageFacts,
   maxPixels,
   planImage,
+  sharpTurn,
   worthKeeping,
 } from './plan';
 
@@ -318,7 +319,7 @@ async function work(job: ImageJob, deps: WorkDeps): Promise<ImageResult> {
         checkCancelled(deps.signal);
         let frame = sharp(pixels, { ...readOptions(false), page })
           .timeout({ seconds: timeoutSeconds })
-          .rotate(plan.turn);
+          .rotate(sharpTurn(plan.turn, plan.flip));
         if (plan.flip) frame = frame.flop();
         frames.push(await frame.png({ compressionLevel: 0 }).toBuffer());
       }
@@ -328,7 +329,7 @@ async function work(job: ImageJob, deps: WorkDeps): Promise<ImageResult> {
       });
     } else {
       image = sharp(pixels, readOptions(plan.animated)).autoOrient();
-      if (plan.turn) image = image.rotate(plan.turn);
+      if (plan.turn) image = image.rotate(sharpTurn(plan.turn, plan.flip));
       if (plan.flip) image = image.flop();
     }
     image = image.timeout({ seconds: timeoutSeconds });

@@ -5889,6 +5889,160 @@ describe('image tools', () => {
     assert.deepEqual(await fs.readdir(outDir()), listed);
   });
 
+  /** A phone photo: stored sideways, 400 × 300, tagged to be turned a
+   *  quarter, with a wide-gamut colour profile, its camera, dates and where
+   *  it was taken. */
+  const phonePhoto = (name: string) =>
+    picture(name, (sharp) =>
+      sharp({
+        create: { width: 400, height: 300, channels: 3, background: '#000' },
+      })
+        // Red down the left of the stored picture, which is its top as
+        // it is seen.
+        .composite([
+          {
+            input: {
+              create: {
+                width: 40,
+                height: 300,
+                channels: 3,
+                background: '#f00',
+              },
+            },
+            left: 0,
+            top: 0,
+          },
+        ])
+        .withIccProfile('p3')
+        .withMetadata({ orientation: 6 })
+        .withExif({
+          IFD0: {
+            Make: 'Phone Maker',
+            Model: 'Phone 12',
+            DateTime: '2024:07:01 10:00:00',
+          },
+          IFD2: { DateTimeOriginal: '2024:07:01 10:00:00' },
+          IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '51/1 30/1 0/1' },
+        })
+        .jpeg({ quality: 95 })
+        .toBuffer(),
+    );
+  /** The colour at a point of a picture, as it is seen. */
+  const colourAt = async (file: string, x: number, y: number) => {
+    const { data, info } = await images
+      .sharp(file)
+      .autoOrient()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const at = (y * info.width + x) * info.channels;
+    return [data[at], data[at + 1], data[at + 2]];
+  };
+  const red = (rgb: number[]) => rgb[0] > 200 && rgb[1] < 60 && rgb[2] < 60;
+
+  test('Rotate Images: turned from how it looks, then mirrored', async () => {
+    const source = await phonePhoto('turn-me.jpg');
+    // As seen: 300 × 400, red along the top.
+    assert.ok(red(await colourAt(source, 150, 5)));
+    const right = await runTool('rotate-images', [source], {
+      rotate: '90° Right',
+      flipHorizontally: false,
+    });
+    const [turned] = right.outputs(right.ended[0].id);
+    assert.match(path.basename(turned), /^turn-me-rotated\.jpg$/);
+    const made = await meta(turned);
+    assert.deepEqual(
+      [made.width, made.height, made.orientation ?? 1],
+      [400, 300, 1],
+    );
+    // The top went to the right.
+    assert.ok(red(await colourAt(turned, 395, 150)));
+    assert.ok(made.icc, 'the colour profile is kept');
+    // Mirrored too: the right comes back to the left.
+    const flipped = await runTool('rotate-images', [source], {
+      rotate: '90° Right',
+      flipHorizontally: true,
+    });
+    assert.ok(
+      red(await colourAt(flipped.outputs(flipped.ended[0].id)[0], 5, 150)),
+    );
+  });
+
+  test('Rotate Images: an animation turns frame by frame, in order', async () => {
+    const colours = ['#f00', '#0f0', '#00f'];
+    const source = await picture('turn.gif', async (sharp) => {
+      const frames = await Promise.all(
+        colours.map((colour) => solid(sharp, 32, 16, colour).png().toBuffer()),
+      );
+      return sharp(frames, { join: { animated: true } })
+        .gif({ delay: [100, 200, 300], loop: 2 })
+        .toBuffer();
+    });
+    const { ended, outputs } = await runTool('rotate-images', [source], {
+      rotate: '90° Left',
+    });
+    assert.equal(ended[0].status, 'done', String(ended[0].error));
+    const [output] = outputs(ended[0].id);
+    const made = await meta(output);
+    assert.deepEqual(
+      [made.pages, made.width, made.pageHeight, made.delay, made.loop],
+      [3, 16, 32, [100, 200, 300], 2],
+    );
+    const first = await images.sharp(output, { page: 0 }).raw().toBuffer();
+    const last = await images.sharp(output, { page: 2 }).raw().toBuffer();
+    assert.ok(first[0] > 200 && first[1] < 60, 'red first');
+    assert.ok(last[2] > 200 && last[0] < 60, 'blue last');
+  });
+
+  test('Remove Metadata: no location, camera or dates left; looks the same', async () => {
+    const source = await phonePhoto('private.jpg');
+    const { ended, outputs } = await runTool('remove-metadata', [source]);
+    assert.equal(ended[0].status, 'done', String(ended[0].error));
+    const [output] = outputs(ended[0].id);
+    assert.match(path.basename(output), /^private-clean\.jpg$/);
+    const made = await meta(output);
+    const left = made.exif ? images.exif.listExif(made.exif) : null;
+    assert.ok(!left?.gps.length && !left?.ifd0.includes(0x8825), 'no GPS');
+    assert.ok(!left?.ifd0.includes(0x010f), 'no camera');
+    assert.ok(!(await fs.readFile(output)).includes('Phone Maker'));
+    // Upright as it looked, with its colour profile.
+    assert.deepEqual(
+      [made.width, made.height, made.orientation ?? 1],
+      [300, 400, 1],
+    );
+    assert.ok(red(await colourAt(output, 150, 5)));
+    assert.ok(made.icc);
+  });
+
+  test('Remove Metadata: only the location, keeping the rest', async () => {
+    const source = await phonePhoto('somewhere.jpg');
+    const { ended, outputs } = await runTool('remove-metadata', [source], {
+      location: true,
+      cameraDetails: false,
+      dateTime: false,
+    });
+    assert.equal(ended[0].status, 'done', String(ended[0].error));
+    const made = await meta(outputs(ended[0].id)[0]);
+    assert.ok(made.exif);
+    const left = images.exif.listExif(made.exif);
+    assert.ok(left);
+    assert.deepEqual(left.gps, []);
+    assert.ok(!left.ifd0.includes(0x8825));
+    assert.ok(left.ifd0.includes(0x010f), 'the camera stays');
+    assert.ok(left.exif.includes(0x9003), 'the date stays');
+    assert.equal(made.orientation ?? 1, 1);
+    assert.ok(made.icc);
+    // Nothing chosen: nothing to do, said plainly.
+    const none = await runTool('remove-metadata', [source], {
+      location: false,
+      cameraDetails: false,
+      dateTime: false,
+    });
+    assert.equal(
+      none.ended[0].error,
+      'Nothing to remove: turn on Location, Camera Details or Date & Time.',
+    );
+  });
+
   test(
     'HEIC in and out, through macOS',
     { skip: !existsSync('/usr/bin/sips') && 'needs macOS’s sips' },

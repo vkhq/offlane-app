@@ -65,6 +65,18 @@ export const QUICK_TOOLS: Readonly<Record<string, QuickTool>> = {
     done: 'Resized',
     history: 'Resized',
   },
+  'rotate-images': {
+    action: 'Rotate',
+    doing: 'Rotating',
+    done: 'Rotated',
+    history: 'Rotated',
+  },
+  'remove-metadata': {
+    action: 'Remove Metadata',
+    doing: 'Removing metadata from',
+    done: 'Removed metadata from',
+    history: 'Metadata removed',
+  },
 };
 
 /** The quick tools, of those that take some files, that do anything to
