@@ -47,6 +47,7 @@ import { ToolQueue } from './tools/queue';
 import { Recordings } from './tools/recordings';
 import { loadHandlers, loadLaunches, loadRequirements } from './tools/registry';
 import { ToolSettings } from './storage/tool-settings';
+import { DockProgress, underWay } from './dockProgress';
 import { quitChosen, quitQuestion, tasksRunning } from './quitting';
 import { currentTarget } from './toolkits/catalog';
 import { FEED } from './toolkits/feed';
@@ -448,6 +449,9 @@ const createWindow = (): void => {
     if (mainWindow === window) mainWindow = null;
     updateDock();
   });
+  // Shown, or new: the Dock's bar is set on it as things stand.
+  window.on('show', () => dockProgress.windowShown());
+  window.once('ready-to-show', () => dockProgress.windowShown());
 
   window.loadURL(pageUrl);
 };
@@ -467,24 +471,36 @@ const recordRun = (id: string, status: SessionStatus) => {
   }
 };
 
+// The work under way, as a bar on the Dock icon, which only the main
+// window has (macOS).
+const dockProgress = new DockProgress(() =>
+  process.platform === 'darwin' ? mainWindow : null,
+);
+const updateDockProgress = () =>
+  dockProgress.update(underWay(tools.list(), manager.list()));
+
 // Download progress goes to the page as it happens.
 manager.on('job-updated', (job) => {
   mainWindow?.webContents.send(IPC.jobUpdated, job);
   recordRun(job.id, downloadStatus(job.status));
+  updateDockProgress();
 });
-manager.on('job-removed', (id) =>
-  mainWindow?.webContents.send(IPC.jobRemoved, id),
-);
+manager.on('job-removed', (id) => {
+  mainWindow?.webContents.send(IPC.jobRemoved, id);
+  updateDockProgress();
+});
 tools.on('job-updated', (job) => {
   mainWindow?.webContents.send(IPC.toolJobUpdated, job);
   recordRun(
     job.id,
     job.status === 'queued' ? 'running' : (job.status as SessionStatus),
   );
+  updateDockProgress();
 });
-tools.on('job-removed', (id) =>
-  mainWindow?.webContents.send(IPC.toolJobRemoved, id),
-);
+tools.on('job-removed', (id) => {
+  mainWindow?.webContents.send(IPC.toolJobRemoved, id);
+  updateDockProgress();
+});
 
 // Everything the app keeps on this computer, for Settings › Storage, and
 // how each kind is cleared: always by the part of the app that owns it.
