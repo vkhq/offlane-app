@@ -577,8 +577,10 @@ export function LauncherApp() {
   const jobAction = (id: string, action: QuickJobAction) =>
     window.launcher
       .jobAction(id, action)
-      .then(({ ask }) => {
+      .then(({ ask, job }) => {
         if (ask) setToast(ask);
+        // Tried again: its new card takes the keys.
+        if (job) setFocusJob(job);
       })
       .catch((error) => {
         console.error('[launcher] job action failed:', error);

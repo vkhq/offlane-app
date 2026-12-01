@@ -27,6 +27,7 @@ import {
   type AppIcon,
   Calculator,
   Check,
+  CircleAlert,
   CircleArrowDown,
   Clock,
   File,
@@ -142,8 +143,17 @@ function lookOf(item: LauncherItem): { Icon?: AppIcon; tile: string } {
       tile: 'bg-neutral-500',
     };
   }
-  // A run that ended lately.
-  if (item.source === 'run') return { Icon: Check, tile: 'bg-white/15' };
+  // A run that ended lately: how it ended.
+  if (item.source === 'run') {
+    return {
+      Icon:
+        item.actions.includes('change-settings') &&
+        !item.actions.includes('reveal')
+          ? CircleAlert
+          : Check,
+      tile: 'bg-white/15',
+    };
+  }
   if (isFile(item)) {
     return {
       Icon: item.folder ? Folder : fileIcons[item.kind ?? 'file'],
@@ -264,6 +274,10 @@ function labelOf(item: LauncherItem): string {
     if (item.does) return item.does === 'run' ? 'Run' : 'Opens';
   }
   if (item.id === PASTE_COPIED_ID) return 'Clipboard';
+  // In words, not colour alone: whether it worked.
+  if (item.source === 'run') {
+    return item.actions.includes('reveal') ? 'Result' : 'Failed';
+  }
   return kindLabel[item.source];
 }
 

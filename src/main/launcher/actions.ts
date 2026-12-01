@@ -155,6 +155,8 @@ export interface ActionDeps {
   launches: ReadonlyMap<string, Launch>;
   /** A tool's options, as its back end checks them; none without one. */
   optionsOf: (toolId: string) => Options | undefined;
+  /** The toolkit a tool needs that isn't installed, by name, or null. */
+  missingToolkit?: (toolId: string) => string | null;
 }
 
 /** For each program that can turn tools on, whether it is on now. */
@@ -525,10 +527,25 @@ export async function runJobAction(
   id: unknown,
   action: unknown,
   deps: ActionDeps,
-): Promise<{ ask?: string }> {
-  const { action: asked, files, ask, session } = deps.quickRuns.act(id, action);
+): Promise<{ ask?: string; job?: string }> {
+  const {
+    action: asked,
+    files,
+    ask,
+    session,
+    settings,
+  } = deps.quickRuns.act(id, action);
   // Asked again to be sure, as it has run a while.
   if (ask) return { ask };
+  // What failed tried again, unless its toolkit is missing: then its page,
+  // where that is installed, as Change Settings opens it.
+  if (settings) {
+    if (asked === 'retry' && !deps.missingToolkit?.(settings.toolId)) {
+      return { job: deps.quickRuns.retry(String(id)) };
+    }
+    await openRunTool(settings, deps);
+    return {};
+  }
   if (asked === 'cancel' || asked === 'dismiss') return {};
   // Its session in History, by the ids main made for it, at the address
   // History itself opens a session at.
@@ -590,9 +607,35 @@ async function runFinished(
     case 'dismiss':
       deps.quickRuns.dismiss(run.itemId);
       return { kind: 'done', hide: false };
+    case 'try-again': {
+      // Its toolkit missing: its page, where that is installed.
+      const settings = deps.quickRuns.settingsOf(row.id);
+      if (deps.missingToolkit?.(settings.toolId)) {
+        return openRunTool(settings, deps);
+      }
+      return { kind: 'done', hide: false, job: deps.quickRuns.retry(row.id) };
+    }
+    case 'change-settings':
+      return openRunTool(deps.quickRuns.settingsOf(row.id), deps);
     default:
       throw new Error('Not an action for a run');
   }
+}
+
+/** Opens a run's tool with the files and the values it ran with, as main
+ *  recorded them, to change them and run it again. */
+async function openRunTool(
+  {
+    toolId,
+    paths,
+    values,
+  }: { toolId: string; paths: string[]; values: Values },
+  deps: ActionDeps,
+): Promise<RunResult> {
+  const kinds = kindsOf(paths);
+  const tool = toolsForFiles(kinds, deps).find(({ id }) => id === toolId);
+  if (!tool) throw new Error('That tool doesn’t take these files');
+  return openFilesInTool(tool, paths, deps, kinds, { values });
 }
 
 /** The ⌘K panel's actions for a run's row: what its row offers, and each

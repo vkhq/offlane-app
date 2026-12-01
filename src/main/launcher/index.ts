@@ -761,6 +761,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     ready,
     launches,
     optionsOf,
+    missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
   };
 
   /** Says something when the panel isn't there to; clicked, shows `file`. If

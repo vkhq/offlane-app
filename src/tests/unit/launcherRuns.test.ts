@@ -9,13 +9,14 @@ import {
   QuickRuns,
 } from '../../main/launcher/features/quickrun';
 import { trayMenu } from '../../main/launcher/trayMenu';
-import { checkRunRequest } from '../../shared/launcher/commands';
+import { checkRunRequest, secondaryOf } from '../../shared/launcher/commands';
 import { firstSelected } from '../../shared/launcher/finished';
 import type { LauncherItem } from '../../shared/launcher/types';
 import type { Launch } from '../../shared/launcher/launch';
 import {
   jobAnnouncement,
   type QuickJob,
+  quickJobActions,
   runningSummary,
 } from '../../shared/launcher/quickJobs';
 import { Throttle } from '../../shared/throttle';
@@ -402,5 +403,85 @@ describe('just finished', () => {
     assert.equal(firstSelected([run(true), app]), 0);
     assert.equal(firstSelected([run(false), app]), 1);
     assert.equal(firstSelected([run(false)]), 0);
+  });
+});
+
+describe('failed runs', () => {
+  test('part failed: "Muted 4 files, 1 failed"; trying again runs only that one', () => {
+    const setup = runs();
+    const { quick, end, started } = setup;
+    const id = quick.start({
+      toolId: 'mute-video',
+      paths: ['/v/a.mov', '/v/b.mov', '/v/c.mov', '/v/d.mov', '/v/e.mov'],
+    });
+    for (const job of ['0', '1', '3', '4']) end(job, { status: 'done' });
+    end('2', { status: 'failed', error: 'No video stream.' });
+    const [card] = quick.list();
+    assert.equal(card.title, 'Muted 4 files, 1 failed');
+    assert.equal(card.detail, '1 failed. c.mov: No video stream.');
+    assert.equal(card.retry, true);
+    assert.deepEqual(quickJobActions(card), ['reveal', 'retry', 'dismiss']);
+    // What failed, from main's own record of which job ran on which file.
+    const again = quick.retry(id);
+    assert.deepEqual(started.at(-1)?.files, ['/v/c.mov']);
+    assert.deepEqual(started.at(-1)?.values, started[0].values);
+    assert.notEqual(again, id);
+    // Not twice; the part that worked stays, with its files.
+    assert.throws(() => quick.retry(id), /can’t be done/);
+    const kept = quick.list().find((one) => one.id === id);
+    assert.equal(kept?.made, 4);
+    assert.equal(kept?.retry, undefined);
+  });
+
+  test('all failed: Try Again (↵), Change Settings, Dismiss; tried again, it gives way', () => {
+    const setup = runs();
+    const { quick, end, started } = setup;
+    const id = quick.start({
+      toolId: 'mute-video',
+      paths: ['/v/a.mov', '/v/b.mov'],
+    });
+    end('0', { status: 'failed', error: 'Broken.' });
+    end('1', { status: 'failed', error: 'Broken.' });
+    const [card] = quick.list();
+    assert.deepEqual(quickJobActions(card), ['retry', 'settings', 'dismiss']);
+    assert.deepEqual(quick.settingsOf(id), {
+      toolId: 'mute-video',
+      paths: ['/v/a.mov', '/v/b.mov'],
+      values: { muted: true },
+    });
+    // Asked of the card: what it opens with, for the caller to run or open.
+    assert.deepEqual(quick.act(id, 'retry').settings?.paths, [
+      '/v/a.mov',
+      '/v/b.mov',
+    ]);
+    quick.retry(id);
+    assert.deepEqual(started.at(-1)?.files, ['/v/a.mov', '/v/b.mov']);
+    assert.deepEqual(
+      quick.list().map((one) => one.id === id),
+      [false],
+    );
+  });
+
+  test('as rows once the card has gone: ↵ tries again, ⌘↵ changes settings', () => {
+    const setup = runs();
+    const { quick, end } = setup;
+    quick.start({ toolId: 'mute-video', paths: ['/v/a.mov'] });
+    end('0', { status: 'failed', error: 'Broken.' });
+    quick.list();
+    quick.closed();
+    const [row] = quick.finished();
+    assert.deepEqual(row.actions, ['try-again', 'change-settings', 'dismiss']);
+    assert.equal(secondaryOf(row), 'change-settings');
+    assert.equal(row.subtitle, 'a.mov: Broken.');
+  });
+
+  test('one still running, or one that worked, isn’t tried again', () => {
+    const setup = runs();
+    const { quick, end } = setup;
+    const id = quick.start({ toolId: 'mute-video', paths: ['/v/a.mov'] });
+    assert.throws(() => quick.retry(id));
+    end('0', { status: 'done' });
+    assert.throws(() => quick.retry(id));
+    assert.throws(() => quick.retry('forged'));
   });
 });

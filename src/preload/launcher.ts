@@ -128,12 +128,12 @@ const launcher = {
   jobAction: async (
     id: string,
     action: QuickJobAction,
-  ): Promise<{ ask?: string }> => {
+  ): Promise<{ ask?: string; job?: string }> => {
     const answer = (await ipcRenderer.invoke(
       LAUNCHER_IPC.jobAction,
       id,
       action,
-    )) as IpcResult<{ ask?: string }>;
+    )) as IpcResult<{ ask?: string; job?: string }>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },

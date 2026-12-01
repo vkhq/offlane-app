@@ -80,6 +80,8 @@ const actionIcons: Record<ActionId, AppIcon> = {
   adjust: ArrowRight,
   hold: Files,
   dismiss: X,
+  'try-again': RefreshCw,
+  'change-settings': PenLine,
 };
 
 /** An action's id in the list, for the field's aria-activedescendant. */

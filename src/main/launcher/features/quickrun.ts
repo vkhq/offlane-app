@@ -118,6 +118,14 @@ interface Batch {
   rowSeen: boolean;
   /** The files it was run on, in order. */
   paths: string[];
+  /** Which of them each job ran on. */
+  jobFiles: Map<string, string[]>;
+  /** How it was started, to start what failed of it again. */
+  start: QuickStart;
+  /** The values it ran with, worked out here. */
+  values: Values;
+  /** What failed of it was tried again: it isn't offered twice. */
+  retried: boolean;
   startedAt: number;
   /** Its session in History, if it is recorded there. */
   session?: string;
@@ -132,6 +140,9 @@ export interface QuickAct {
   ask?: string;
   /** Its session, to open: its tool's id and the session's. */
   session?: { toolId: string; id: string };
+  /** Its tool, to open with its files and values, or what failed of it
+   *  to start again. */
+  settings?: { toolId: string; paths: string[]; values: Values };
 }
 
 /** Why a tool can't be run from here: it has to be opened. */
@@ -240,6 +251,16 @@ export class QuickRuns {
       rowShown: false,
       rowSeen: false,
       paths: [...paths],
+      // One job a file, in order; one that joins them runs on them all.
+      jobFiles: new Map(
+        jobs.map((job, at) => [
+          job.id,
+          jobs.length === paths.length ? [paths[at]] : [...paths],
+        ]),
+      ),
+      start: { ...start, paths: [...paths] },
+      values,
+      retried: false,
     };
     this.batches = [batch, ...this.batches];
     this.keepFew();
@@ -320,6 +341,54 @@ export class QuickRuns {
       : null;
   }
 
+  /** The files of a run whose jobs failed, as main recorded them. */
+  private failedFiles(batch: Batch): string[] {
+    return [...batch.jobs.values()]
+      .filter(({ status }) => status === 'failed')
+      .flatMap(({ id }) => batch.jobFiles.get(id) ?? []);
+  }
+
+  /**
+   * Starts again what failed of an ended run, on those files alone, as it
+   * was started; answers with the new run's id. Not twice: the first, if
+   * nothing of it worked, gives way to the new one.
+   */
+  retry(id: string): string {
+    const batch = this.batches.find((one) => one.id === id);
+    if (!batch || !canRetry(batch)) throw new Error('That can’t be done now');
+    const paths = this.failedFiles(batch);
+    const again = this.start({
+      ...batch.start,
+      paths,
+      label:
+        paths.length === 1
+          ? displayName(path.basename(paths[0]))
+          : filesOf(paths.length),
+    });
+    batch.retried = true;
+    if (endedOf(batch).every(({ status }) => status === 'failed')) {
+      this.drop(batch);
+    } else this.deps.changed();
+    return again;
+  }
+
+  /**
+   * What a run's tool opens with to change its settings: the files it ran
+   * on (those that failed, if it failed), and the values it ran with, all
+   * as main recorded them.
+   */
+  settingsOf(id: string): { toolId: string; paths: string[]; values: Values } {
+    const batch = this.batches.find((one) => one.id === id);
+    if (!batch?.ended) throw new Error('That can’t be done now');
+    const failed = this.failedFiles(batch);
+    const worked = endedOf(batch).some(({ status }) => status === 'done');
+    return {
+      toolId: batch.toolId,
+      paths: !worked && failed.length > 0 ? failed : [...batch.paths],
+      values: { ...batch.values },
+    };
+  }
+
   /** A row handed out, as the page has it, if it is still offered. */
   itemOf(itemId: string): LauncherItem | null {
     const row = this.rowOf(itemId);
@@ -375,6 +444,11 @@ export class QuickRuns {
         files: [],
         session: { toolId: batch.toolId, id: batch.session },
       };
+    }
+    // Tried again by `retry`, or opened: the caller says which, as one
+    // whose toolkit is missing opens, where that is installed.
+    if (asked === 'retry' || asked === 'settings') {
+      return { action: asked, files: [], settings: this.settingsOf(batch.id) };
     }
     if (asked === 'cancel') {
       const ran = (this.deps.now ?? Date.now)() - batch.startedAt;
@@ -461,8 +535,15 @@ function asFinished(batch: Batch) {
     endedAt: batch.ended ? (batch.endedAt ?? 0) : Number.NEGATIVE_INFINITY,
     carded: batch.carded || !batch.ended,
     seen: batch.rowSeen,
+    retry: canRetry(batch),
   };
 }
+
+/** Whether what failed of a run can be tried again: once, after it ended. */
+const canRetry = (batch: Batch) =>
+  batch.ended &&
+  !batch.retried &&
+  [...batch.jobs.values()].some(({ status }) => status === 'failed');
 
 const endedOf = ({ jobs }: Batch) =>
   [...jobs.values()].filter(
@@ -481,10 +562,14 @@ function show(batch: Batch): QuickJob {
     made: ended ? outputs.length : 0,
     ...(endedAt !== undefined && { endedAt }),
     ...(batch.session && { opens: true as const }),
+    ...(canRetry(batch) && { retry: true as const }),
   };
 }
 
-type Shown = Omit<QuickJob, 'id' | 'made' | 'toolId' | 'label' | 'endedAt'>;
+type Shown = Omit<
+  QuickJob,
+  'id' | 'made' | 'toolId' | 'label' | 'endedAt' | 'retry' | 'opens'
+>;
 
 function showRunning({ words, jobs, waiting }: Batch): Shown {
   const { doing } = words;
@@ -563,7 +648,9 @@ function showEnded(batch: Batch): Shown {
     };
   }
   return {
-    title: `${words.done} ${filesOf(worked)}`,
+    title: first
+      ? `${words.done} ${filesOf(worked)}, ${failed.length} failed`
+      : `${words.done} ${filesOf(worked)}`,
     detail: first
       ? `${failed.length} failed. ${why}`
       : batch.outputs.length > 0
