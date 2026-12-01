@@ -9,6 +9,11 @@
 // list keeps the focus, and says which page has it, so the focus survives
 // pages scrolling away or being removed.
 //
+// Pages are moved by dragging them, by ⌥ and the arrows, or by Move To…;
+// the spaces between pages take a click to insert pages there, or to cut
+// where the tool splits, and files from the Finder land where they are let
+// go.
+//
 // The Board holds no history of its own. It tells its tool what the person
 // did: `onBoard` for a change of choice or focus, which is not a step, and
 // `onCommand` for a change to the pages, which can be undone.
@@ -49,10 +54,14 @@ import {
 } from '../../../shared/pdf/grid';
 import type { PagePriority } from '../../../shared/pdf/pageUrl';
 import { click, targetsOf, toggle } from '../../../shared/pdf/select';
+import { gapTargets, partOf } from '../../../shared/pdf/drag';
 import { type ThumbHeight, thumbHeights } from '../../../shared/pdf/thumb';
 import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
 import { type PageMark, PageThumb } from '../PageThumb';
+import { type GapMode, Gaps, InsertLine } from './Gap';
+import { MoveTo } from './MoveTo';
 import { usePageMenu } from './PageMenu';
+import { CarriedStack, useDrag } from './useDrag';
 import { useMarquee } from './useMarquee';
 import { useRows } from './useRows';
 
@@ -79,6 +88,10 @@ export interface BoardProps {
   marks?: ReadonlyMap<string, PageMark>;
   /** What a screen reader calls the list: "Pages of Lease.pdf". */
   label: string;
+  /** Files dropped from the Finder, or chosen with Insert From File…, to
+   *  go before `before` (null: at the end). Without it, files dropped are
+   *  left to the page around the Board. */
+  onFiles?: (files: File[], before: string | null) => void;
 }
 
 /** How long after a change a screen reader is told of it, so it isn't
@@ -102,6 +115,7 @@ export function Board({
   edits = PAGE_EDITS,
   marks,
   label,
+  onFiles,
 }: BoardProps) {
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -124,6 +138,7 @@ export function Board({
     onRedo,
     onLook,
     onHeight,
+    onFiles,
   });
   useLayoutEffect(() => {
     latest.current = {
@@ -137,6 +152,7 @@ export function Board({
       onRedo,
       onLook,
       onHeight,
+      onFiles,
     };
   });
   const boardRef = useRef(board);
@@ -203,13 +219,62 @@ export function Board({
     onBoard,
   });
 
+  const drag = useDrag({
+    scroller,
+    board,
+    grid,
+    edits,
+    onBoard,
+    onDrop: (command) => void act({ do: 'command', command }, true),
+    onFiles,
+    say,
+  });
+
+  // Move To…, for the pages it was asked for.
+  const [moving, setMoving] = useState<string[] | null>(null);
+
   const showMenu = usePageMenu({
     board: boardRef,
     edits,
     canLook: onLook !== undefined,
     onBoard,
     onAction: (action) => void act(action),
+    onMoveTo: setMoving,
   });
+
+  // A click on a gap: a menu of what can be put there. Insert From File…
+  // asks for files with the window's own picker, and they go to the gap
+  // that was clicked.
+  const picker = useRef<HTMLInputElement>(null);
+  const pickFor = useRef<string | null>(null);
+  const onInsert = (before: string | null) => {
+    const lines = [];
+    if (latest.current.edits.has('blank'))
+      lines.push({ id: 'blank', label: 'Insert Blank Page' });
+    if (latest.current.onFiles)
+      lines.push({ id: 'file', label: 'Insert From File…' });
+    if (lines.length === 0) return;
+    // Only the app has native menus; the bench and a plain browser have no
+    // bridge, and show none.
+    window.app
+      ?.contextMenu(lines)
+      .then((choice) => {
+        if (choice === 'blank')
+          void act({ do: 'command', command: { do: 'blank', before } }, true);
+        else if (choice === 'file') {
+          pickFor.current = before;
+          picker.current?.click();
+        }
+      })
+      .catch((error: unknown) =>
+        console.warn('The gap’s menu could not be shown:', error),
+      );
+  };
+  const onCut = (before: string, on: boolean) =>
+    void act({
+      do: 'command',
+      command: on ? { do: 'cut', before } : { do: 'uncut', before },
+    });
 
   // ⌥ and the wheel or a trackpad change the pages' size. A wheel listener
   // React adds can't stop the page scrolling, so this one is added here.
@@ -265,7 +330,7 @@ export function Board({
   );
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape' && marquee.cancel()) {
+    if (event.key === 'Escape' && (drag.cancel() || marquee.cancel())) {
       event.preventDefault();
       return;
     }
@@ -297,6 +362,41 @@ export function Board({
   const canTurn = edits.has('turn');
   const canRemove = edits.has('remove') && board.pages.length > 1;
   const { rect } = marquee;
+  const { carrying, gap } = drag;
+  const gapMode: GapMode | null = edits.has('cut')
+    ? 'cut'
+    : edits.has('blank') || onFiles
+      ? 'insert'
+      : null;
+  const cuts = useMemo(() => new Set(board.cuts), [board.cuts]);
+
+  // The Board's pointer handlers: a press on a page may become a drag, one
+  // on the background a marquee; each leaves the other's alone.
+  const pointer = {
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      drag.handlers.onPointerDown(event);
+      marquee.handlers.onPointerDown(event);
+    },
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+      drag.handlers.onPointerMove(event);
+      marquee.handlers.onPointerMove(event);
+    },
+    onPointerUp: (event: React.PointerEvent<HTMLElement>) => {
+      drag.handlers.onPointerUp(event);
+      marquee.handlers.onPointerUp(event);
+    },
+    onPointerCancel: () => {
+      drag.handlers.onPointerCancel();
+      marquee.handlers.onPointerCancel();
+    },
+    onLostPointerCapture: () => {
+      drag.handlers.onLostPointerCapture();
+      marquee.handlers.onLostPointerCapture();
+    },
+    onDragOver: drag.handlers.onDragOver,
+    onDragLeave: drag.handlers.onDragLeave,
+    onDrop: drag.handlers.onDrop,
+  };
 
   return (
     <div className="relative h-full min-h-0">
@@ -312,8 +412,10 @@ export function Board({
         onKeyDown={onKeyDown}
         onFocus={onFocus}
         onBlur={() => setHasFocus(false)}
-        {...marquee.handlers}
-        className="h-full overflow-x-hidden overflow-y-auto bg-group outline-none select-none"
+        {...pointer}
+        className={`h-full overflow-x-hidden overflow-y-auto bg-group outline-none select-none ${
+          carrying ? 'cursor-grabbing' : ''
+        }`}
       >
         <div className="relative" style={{ height: grid.height }}>
           {shown.map((place) => {
@@ -344,12 +446,29 @@ export function Board({
                     ? 'visible'
                     : 'near'
                 }
+                carried={carrying?.keys.has(page.key) ?? false}
+                part={partOf(place, gap, grid.rowOf)}
                 canTurn={canTurn}
                 canRemove={canRemove}
                 handlers={pageHandlers}
               />
             );
           })}
+          {gapMode && !carrying && (
+            <Gaps
+              targets={gapTargets(
+                grid,
+                drawn.first,
+                drawn.last,
+                gapMode === 'cut',
+              )}
+              mode={gapMode}
+              cuts={cuts}
+              onInsert={onInsert}
+              onCut={onCut}
+            />
+          )}
+          {gap && <InsertLine gap={gap} />}
           {rect && rect.w + rect.h > 0 && (
             <div
               className="pointer-events-none absolute rounded-[2px] border border-accent/70 bg-accent/10"
@@ -366,6 +485,41 @@ export function Board({
       <div role="status" aria-live="polite" className="sr-only">
         {heard}
       </div>
+      {carrying && (
+        <CarriedStack
+          carrying={carrying}
+          board={board}
+          docs={docs}
+          stack={drag.stack}
+        />
+      )}
+      {moving && (
+        <MoveTo
+          board={board}
+          keys={moving}
+          onCommand={(command) => void act({ do: 'command', command }, true)}
+          onClose={() => setMoving(null)}
+        />
+      )}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        accept="application/pdf,.pdf"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = '';
+          // The page the gap was before may have gone while the picker was
+          // open; the files then go at the end rather than nowhere.
+          const before = pickFor.current;
+          const there =
+            before !== null &&
+            latest.current.board.pages.some(({ key }) => key === before);
+          if (files.length > 0)
+            latest.current.onFiles?.(files, there ? before : null);
+        }}
+      />
     </div>
   );
 }
@@ -394,6 +548,8 @@ const Page = memo(function Page({
   focused,
   mark,
   priority,
+  carried,
+  part,
   canTurn,
   canRemove,
   handlers,
@@ -411,6 +567,10 @@ const Page = memo(function Page({
   focused: boolean;
   mark: PageMark;
   priority: PagePriority;
+  /** Picked up by a drag: faded where it was taken from. */
+  carried: boolean;
+  /** Which way it moves aside to open the place a drag would drop at. */
+  part: -1 | 0 | 1;
   canTurn: boolean;
   canRemove: boolean;
   handlers: PageHandlers;
@@ -452,7 +612,9 @@ const Page = memo(function Page({
       aria-posinset={place + 1}
       aria-setsize={count}
       data-page={key}
-      className="group absolute"
+      className={`group absolute motion-safe:transition-transform motion-safe:duration-[120ms] ${
+        PARTED[part]
+      }`}
       style={style}
       onClick={(event) => handlers.onClick(key, event)}
       onDoubleClick={() => handlers.onLook(key)}
@@ -473,6 +635,7 @@ const Page = memo(function Page({
         selected={selected}
         focused={focused}
         mark={mark}
+        carried={carried}
       />
       <span
         aria-hidden
@@ -521,6 +684,13 @@ const Page = memo(function Page({
     </div>
   );
 });
+
+/** Pages beside the place a drag would drop at move this far apart. */
+const PARTED: Record<-1 | 0 | 1, string> = {
+  [-1]: '-translate-x-2',
+  0: '',
+  1: 'translate-x-2',
+};
 
 const hoverButton =
   'grid size-4.5 cursor-pointer place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/70';

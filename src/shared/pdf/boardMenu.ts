@@ -108,6 +108,7 @@ export function pageMenu(
       { id: 'turn-right', label: 'Turn Right' },
       { id: 'turn-left', label: 'Turn Left' },
     );
+  if (edits.has('move')) lines.push({ id: 'move-to', label: 'Move To…' });
   if (edits.has('duplicate'))
     lines.push({ id: 'duplicate', label: counted('Duplicate', keys.length) });
   if (edits.has('blank'))
@@ -129,7 +130,8 @@ export function pageMenu(
 /**
  * What a line of the menu does, on the Board as it is when it is chosen:
  * pages taken away meanwhile are left out. Null when there is nothing left
- * to act on, or the line isn't known.
+ * to act on, or the line isn't known. Move To… asks where first, so the
+ * Board answers it itself.
  */
 export function menuAction(
   id: string | null,

@@ -20,16 +20,19 @@ export function usePageMenu({
   canLook,
   onBoard,
   onAction,
+  onMoveTo,
 }: {
   board: RefObject<Board>;
   edits: ReadonlySet<BoardEdit>;
   canLook: boolean;
   onBoard: (board: Board) => void;
   onAction: (action: BoardKeyAction) => void;
+  /** Move To… was chosen for these pages. */
+  onMoveTo: (keys: string[]) => void;
 }) {
-  const latest = useRef({ edits, canLook, onBoard, onAction });
+  const latest = useRef({ edits, canLook, onBoard, onAction, onMoveTo });
   useLayoutEffect(() => {
-    latest.current = { edits, canLook, onBoard, onAction };
+    latest.current = { edits, canLook, onBoard, onAction, onMoveTo };
   });
 
   /** Shows the menu for a right-click on the page `key`. */
@@ -50,6 +53,12 @@ export function usePageMenu({
       .then((choice) => {
         // The Board may have changed while the menu was open; the choice
         // acts on it as it is now.
+        if (choice === 'move-to') {
+          const now = new Set(board.current.pages.map(({ key }) => key));
+          const keys = targets.filter((key) => now.has(key));
+          if (keys.length > 0) latest.current.onMoveTo(keys);
+          return;
+        }
         const action = menuAction(choice, board.current, targets);
         if (action) latest.current.onAction(action);
       })

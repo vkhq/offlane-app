@@ -26,7 +26,7 @@ import type { PdfId, PdfInfo } from '../../../src/shared/pdf/types';
 import { pdfApi } from '../page/fake';
 
 /** Opens the samples, and closes them when the story goes. */
-function useSamples(tokens: readonly string[]) {
+export function useSamples(tokens: readonly string[]) {
   const [infos, setInfos] = useState<PdfInfo[] | null>(null);
   const [problem, setProblem] = useState('');
   const joined = tokens.join(',');
@@ -53,7 +53,10 @@ function useSamples(tokens: readonly string[]) {
   return { infos, problem };
 }
 
-const pagesOf = (infos: readonly PdfInfo[], only?: number): BoardPage[] =>
+export const pagesOf = (
+  infos: readonly PdfInfo[],
+  only?: number,
+): BoardPage[] =>
   infos.flatMap((info, file) =>
     info.pages.slice(0, only).map((page, i) => ({
       key: `${file}-${i}`,

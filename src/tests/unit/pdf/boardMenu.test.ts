@@ -108,6 +108,7 @@ describe('a page’s menu', () => {
       '—',
       'turn-right',
       'turn-left',
+      'move-to',
       'duplicate',
       'blank',
       '—',
