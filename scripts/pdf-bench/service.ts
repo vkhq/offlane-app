@@ -1,0 +1,329 @@
+// What the bench answers in place of main: the calls a page makes on
+// window.pdf, and the pictures of pages. It runs the PDF worker's own engine
+// code in this process, over the test documents, so a screen on the bench
+// shows real pages drawn by the real engine.
+//
+// Calls answer with the same envelope main's handlers do, and every value
+// from the page is checked as main checks it, so a screen meets the same
+// answers and the same errors here as in the app. Until the PDF worker
+// describes and draws pages itself, the bench does those two things here,
+// with the engine, as plainly as it can.
+//
+// For the bench only: nothing in the app imports it.
+
+import { randomBytes } from 'node:crypto';
+
+import {
+  type Engine,
+  type EngineDocument,
+  loadEngine,
+  openPdf,
+} from '../../src/main/pdf/worker/engine';
+import type { IpcResult } from '../../src/shared/ipc';
+import { plainPageBase, readPageUrl } from '../../src/shared/pdf/pageUrl';
+import type {
+  PageInfo,
+  PdfId,
+  PdfInfo,
+  PdfOpened,
+  Turn,
+} from '../../src/shared/pdf/types';
+import * as made from '../../src/tests/unit/pdf/documents';
+
+/** The password that opens the `locked` sample. Made up, for the bench. */
+export const samplePassword = 'Bench Password';
+
+/** The documents a page may open, by the token it names one with, and the
+ *  file name each goes by. A token stands for a file the person chose, as
+ *  it does in the app. */
+const samples: Record<
+  string,
+  { name: string; make: () => Promise<Uint8Array> }
+> = {
+  'text-3': { name: 'Three Pages.pdf', make: () => made.text(3) },
+  'text-12': { name: 'Lease.pdf', make: () => made.text(12) },
+  'mixed-sizes': { name: 'Mixed Sizes.pdf', make: made.mixedSizes },
+  turned: { name: 'Turned.pdf', make: made.turned },
+  labelled: { name: 'Labelled.pdf', make: made.labelled },
+  'with-outline': { name: 'Bookmarks.pdf', make: made.withOutline },
+  'with-links': { name: 'Links.pdf', make: made.withLinks },
+  'with-form': { name: 'Form.pdf', make: () => made.withForm() },
+  'signed-looking': { name: 'Signed.pdf', make: made.signedLooking },
+  'scan-3': { name: 'Scan.pdf', make: () => made.scan(3) },
+  pictures: { name: 'Pictures.pdf', make: made.pictures },
+  'blank-pages': { name: 'Blank Pages.pdf', make: made.blankPages },
+  locked: { name: 'Locked.pdf', make: () => made.locked(samplePassword) },
+  limited: { name: 'Limited.pdf', make: () => made.limited(samplePassword) },
+  truncated: { name: 'Truncated.pdf', make: made.truncated },
+  'not-pdf': { name: 'Notes.pdf', make: async () => made.notPdf() },
+  'huge-500': { name: 'Huge.pdf', make: () => made.huge(500) },
+  cropped: { name: 'Cropped.pdf', make: made.cropped },
+  attachments: { name: 'Attachments.pdf', make: made.attachments },
+};
+
+/** The tokens a page may open. */
+export const sampleTokens = Object.keys(samples);
+
+/** How many documents stay open at once; opening another closes the one
+ *  used least lately. */
+const openLimit = 16;
+
+const passwordLength = 1024;
+
+interface Open {
+  id: PdfId;
+  name: string;
+  bytes: number;
+  document: EngineDocument;
+  /** Whether it needed a password to open, and still does. Kept, as asking
+   *  the engine again after a password worked would try an empty one. */
+  needsPassword: boolean;
+  locked: boolean;
+}
+
+/** A picture, or why there isn't one. */
+export interface Answer {
+  status: 200 | 404 | 500;
+  type: string;
+  body: Uint8Array;
+}
+
+const missing: Answer = {
+  status: 404,
+  type: 'text/plain; charset=utf-8',
+  body: new TextEncoder().encode('Not found.'),
+};
+
+const ok = <T>(value: T): IpcResult<T> => ({ ok: true, value });
+const refused = (message: string): IpcResult<never> => ({
+  ok: false,
+  error: { message },
+});
+
+export interface Bench {
+  /** Answers one call on window.pdf, by name, with the page's arguments. */
+  call(name: string, args: unknown): Promise<IpcResult<unknown>>;
+  /** Answers a request for a page's picture, by its URL's path and query. */
+  picture(url: string): Promise<Answer>;
+  /** Closes every open document. */
+  closeAll(): void;
+}
+
+export function createBench(): Bench {
+  // Insertion order is use order: a document used again moves to the end.
+  const open = new Map<PdfId, Open>();
+  const bytesOf = new Map<string, Promise<Uint8Array>>();
+
+  function use(id: unknown): Open | null {
+    if (typeof id !== 'string') return null;
+    const found = open.get(id);
+    if (!found) return null;
+    open.delete(id);
+    open.set(id, found);
+    return found;
+  }
+
+  function close(id: PdfId) {
+    const found = open.get(id);
+    if (!found) return;
+    open.delete(id);
+    found.document.destroy();
+  }
+
+  function opened(found: Open): PdfOpened {
+    if (found.locked)
+      return { state: 'locked', id: found.id, name: found.name };
+    return { state: 'ready', info: describe(found) };
+  }
+
+  async function openSample(token: unknown): Promise<IpcResult<PdfOpened>> {
+    if (typeof token !== 'string' || token.length > 64)
+      return refused('That file can’t be opened.');
+    const sample = Object.hasOwn(samples, token) ? samples[token] : null;
+    if (!sample)
+      return ok({ state: 'failed', name: 'Unknown.pdf', reason: 'gone' });
+
+    let made = bytesOf.get(token);
+    if (!made) {
+      made = sample.make();
+      bytesOf.set(token, made);
+      made.catch(() => bytesOf.delete(token));
+    }
+    const bytes = await made;
+    let document: EngineDocument;
+    try {
+      // The engine keeps what it is given: each document gets a copy.
+      document = await openPdf(bytes.slice());
+    } catch {
+      const reason = looksLikePdf(bytes) ? 'damaged' : 'not-pdf';
+      return ok({ state: 'failed', name: sample.name, reason });
+    }
+    const id = randomBytes(18).toString('base64url');
+    const needsPassword = document.needsPassword();
+    const found: Open = {
+      id,
+      name: sample.name,
+      bytes: bytes.length,
+      document,
+      needsPassword,
+      locked: needsPassword,
+    };
+    open.set(id, found);
+    while (open.size > openLimit) close(open.keys().next().value as PdfId);
+    return ok(opened(found));
+  }
+
+  function unlock(id: unknown, password: unknown): IpcResult<PdfOpened> {
+    const found = use(id);
+    if (!found) return refused('That PDF isn’t open any more.');
+    if (typeof password !== 'string' || password.length > passwordLength)
+      return refused('That password can’t be used.');
+    if (found.locked && found.document.authenticatePassword(password) > 0)
+      found.locked = false;
+    return ok(opened(found));
+  }
+
+  return {
+    async call(name, args) {
+      if (!Array.isArray(args) || args.length > 4)
+        return refused('That call can’t be made.');
+      try {
+        switch (name) {
+          case 'open':
+            return await openSample(args[0]);
+          case 'unlock':
+            return unlock(args[0], args[1]);
+          case 'close':
+            if (typeof args[0] === 'string') close(args[0]);
+            return ok(null);
+          default:
+            return refused('The bench can’t answer that yet.');
+        }
+      } catch {
+        // As main does: what went wrong stays here, never a path or a
+        // message from the engine.
+        return refused('Something went wrong with that PDF.');
+      }
+    },
+
+    async picture(url) {
+      const asked = readPageUrl(url, plainPageBase);
+      if (!asked) return missing;
+      // The engine first, so nothing waits between finding the document
+      // and drawing it: another request in between could close it.
+      const engine = await loadEngine();
+      const found = use(asked.id);
+      if (!found || found.locked) return missing;
+      if (asked.page >= found.document.countPages()) return missing;
+      try {
+        return {
+          status: 200,
+          type: 'image/jpeg',
+          body: draw(engine, found.document, asked.page, asked.width),
+        };
+      } catch {
+        return { ...missing, status: 500 };
+      }
+    },
+
+    closeAll() {
+      for (const id of open.keys()) close(id);
+    },
+  };
+}
+
+function looksLikePdf(bytes: Uint8Array) {
+  const start = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
+  return start.includes('%PDF-');
+}
+
+/** Draws one page `width` pixels wide, white behind it, as a JPEG. */
+function draw(
+  engine: Engine,
+  document: EngineDocument,
+  index: number,
+  width: number,
+) {
+  const page = document.loadPage(index);
+  try {
+    const [x0, , x1] = page.getBounds();
+    const scale = width / Math.max(1, x1 - x0);
+    const pixmap = page.toPixmap(
+      engine.Matrix.scale(scale, scale),
+      engine.ColorSpace.DeviceRGB,
+      false,
+      true,
+    );
+    try {
+      return pixmap.asJPEG(85);
+    } finally {
+      pixmap.destroy();
+    }
+  } finally {
+    page.destroy();
+  }
+}
+
+const turnOf = (rotate: number): Turn =>
+  ((((Math.round(rotate / 90) * 90) % 360) + 360) % 360) as Turn;
+
+/** What a page is told about an open document. */
+function describe(found: Open): PdfInfo {
+  const { document } = found;
+  const pdf = document.asPDF();
+  const pages: PageInfo[] = [];
+  for (let i = 0; i < document.countPages(); i++) {
+    const page = document.loadPage(i);
+    try {
+      const [x0, y0, x1, y1] = page.getBounds();
+      const rotate =
+        'getObject' in page ? page.getObject().getInheritable('Rotate') : null;
+      pages.push({
+        width: x1 - x0,
+        height: y1 - y0,
+        turn: turnOf(rotate?.isNumber() ? rotate.asNumber() : 0),
+        label: page.getLabel() || String(i + 1),
+      });
+    } finally {
+      page.destroy();
+    }
+  }
+
+  // Read by path from the trailer: the engine's null object, which a
+  // missing key gives, can't be read any further on its own.
+  const trailer = pdf?.getTrailer();
+  const fields = trailer?.get('Root', 'AcroForm', 'Fields');
+  const fieldCount = fields?.isArray() ? fields.length : 0;
+  let signed = false;
+  for (let i = 0; fields && i < fieldCount; i++)
+    if (
+      fields.get(i, 'FT').isName() &&
+      fields.get(i, 'FT').asName() === 'Sig' &&
+      fields.get(i, 'V').isDictionary()
+    )
+      signed = true;
+
+  return {
+    id: found.id,
+    name: found.name,
+    bytes: found.bytes,
+    version: 1,
+    pages,
+    outline: (document.loadOutline()?.length ?? 0) > 0,
+    forms: fieldCount > 0,
+    signed,
+    xfa: Boolean(trailer && !trailer.get('Root', 'AcroForm', 'XFA').isNull()),
+    attachments: pdf ? Object.keys(pdf.getEmbeddedFiles()).length : 0,
+    repaired: pdf?.wasRepaired() ?? false,
+    limits: {
+      print: !document.hasPermission('print'),
+      copy: !document.hasPermission('copy'),
+      edit: !document.hasPermission('edit'),
+    },
+    encrypted: found.needsPassword
+      ? 'password'
+      : trailer && !trailer.get('Encrypt').isNull()
+        ? 'limits'
+        : 'no',
+  };
+}

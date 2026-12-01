@@ -1,0 +1,5 @@
+/* The app's own styles, for the bench's pages. Tailwind looks for classes
+   in src/renderer (see build.ts) and in the bench's stories here. */
+@import '../../src/renderer/index.css';
+@source './stories';
+@source './page';
