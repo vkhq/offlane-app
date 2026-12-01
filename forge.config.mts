@@ -17,17 +17,18 @@ import { mainConfig } from './webpack.main.config';
 import { preloadConfig, rendererConfig } from './webpack.renderer.config';
 
 /**
- * The packages the image worker loads at run time (webpack leaves sharp
- * out of the bundle): sharp, what it depends on, and its prebuilt native
- * parts for the platform and architecture being packaged, which npm
- * installs only for the machine it runs on. A Mac on Apple silicon
+ * The packages the workers load at run time (webpack leaves them out of
+ * the bundle): for the image worker, sharp, what it depends on, and its
+ * prebuilt native parts for the platform and architecture being packaged,
+ * which npm installs only for the machine it runs on; for the PDF worker,
+ * the PDF engine, which is the same everywhere. A Mac on Apple silicon
  * packaging for Intel needs `npm install --os=darwin --cpu=x64 sharp`
  * first; without them, packaging stops rather than making an app whose
- * image tools can't start.
+ * image or PDF tools can't start.
  */
 async function runtimePackages(platform: string, arch: string) {
   const found = new Set<string>();
-  const visit = async (name: string) => {
+  const visit = async (name: string, fix: string) => {
     if (found.has(name)) return;
     let manifest: { dependencies?: Record<string, string> };
     try {
@@ -36,17 +37,19 @@ async function runtimePackages(platform: string, arch: string) {
       );
     } catch {
       throw new Error(
-        `${name} isn't installed for ${platform}-${arch}: run npm install --os=${platform} --cpu=${arch} sharp, then package again.`,
+        `${name} isn't installed for ${platform}-${arch}: run ${fix}, then package again.`,
       );
     }
     found.add(name);
     for (const dependency of Object.keys(manifest.dependencies ?? {})) {
-      await visit(dependency);
+      await visit(dependency, fix);
     }
   };
-  await visit('sharp');
-  await visit(`@img/sharp-${platform}-${arch}`);
-  await visit(`@img/sharp-libvips-${platform}-${arch}`);
+  const sharp = `npm install --os=${platform} --cpu=${arch} sharp`;
+  await visit('sharp', sharp);
+  await visit(`@img/sharp-${platform}-${arch}`, sharp);
+  await visit(`@img/sharp-libvips-${platform}-${arch}`, sharp);
+  await visit('mupdf', 'npm ci');
   return [...found];
 }
 
@@ -67,8 +70,9 @@ const notarize =
 const config: ForgeConfig = {
   packagerConfig: {
     // sharp and its libvips stay outside the archive, where the image
-    // worker can load them (AutoUnpackNativesPlugin adds every .node too).
-    asar: { unpack: '**/node_modules/{sharp,@img}/**' },
+    // worker can load them (AutoUnpackNativesPlugin adds every .node too),
+    // and so does the PDF engine, which reads its .wasm file from disk.
+    asar: { unpack: '**/node_modules/{sharp,@img,mupdf}/**' },
     // Permanent once released: see src/shared/brand.ts.
     appBundleId: brand.appBundleId,
     // assets/brand/icon.icns on macOS, icon.ico on Windows; made from the
@@ -99,10 +103,12 @@ const config: ForgeConfig = {
       })),
     },
     // The GPL text travels with every build, at Resources/LICENSE (macOS)
-    // or resources/LICENSE (Windows, Linux).
-    // With it, the launcher's menu bar icon.
+    // or resources/LICENSE (Windows, Linux), and beside it the licences of
+    // what the app is built with.
+    // With them, the launcher's menu bar icon.
     extraResource: [
       'LICENSE',
+      'THIRD-PARTY-NOTICES.md',
       'assets/brand/trayTemplate.png',
       'assets/brand/trayTemplate@2x.png',
     ],
@@ -129,8 +135,8 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   hooks: {
-    // The webpack plugin packs only its own build; the packages the image
-    // worker loads at run time are copied in beside it, once the packager
+    // The webpack plugin packs only its own build; the packages the
+    // workers load at run time are copied in beside it, once the packager
     // has pruned node_modules, so nothing prunes them.
     packageAfterPrune: async (
       _config,

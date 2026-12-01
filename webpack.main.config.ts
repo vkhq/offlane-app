@@ -56,8 +56,13 @@ export const mainConfig: Configuration = {
     index: './src/main/index.ts',
     // The image worker, a utility process of its own (src/main/images).
     'image-worker': './src/main/images/worker.ts',
+    // The PDF worker, a utility process of its own (src/main/pdf/worker).
+    // It loads the PDF engine from node_modules with Node's own import(),
+    // which webpack is told to leave alone, as the engine reads its
+    // WebAssembly from disk beside its own .js (see forge.config.mts).
+    'pdf-worker': './src/main/pdf/worker/index.ts',
   },
-  // index.cjs, as package.json's main says, and image-worker.cjs beside it.
+  // index.cjs, as package.json's main says, and the workers beside it.
   output: { filename: '[name].cjs' },
   // sharp loads its own native parts (libvips) at run time, from
   // node_modules beside the bundle, unpacked from the asar archive (see
