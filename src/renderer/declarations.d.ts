@@ -35,6 +35,8 @@ interface Window {
     ) => () => void;
   };
   downloader: import('../shared/types').DownloaderApi;
+  /** Copying, dragging out and trashing what was made. */
+  results: import('../shared/results').ResultsApi;
   toolkits: import('../shared/toolkits').ToolkitsApi;
   externalTools: import('../shared/externalTools').ExternalToolsApi;
   storage: import('../shared/storage').StorageApi;

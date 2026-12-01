@@ -43,6 +43,7 @@ import type { DownloadManager } from './downloads/manager';
 import type { ExternalTools } from './engine/external';
 import type { Player } from './player';
 import type { StorageInventory } from './storage/inventory';
+import { registerResults } from './results';
 import type { SessionStore } from './storage/sessions';
 import type { ToolSettings } from './storage/tool-settings';
 import { installedBrowsers } from './engine/browsers';
@@ -661,6 +662,17 @@ export function registerIpc(deps: IpcDeps): void {
     if (!output) return;
     const error = await shell.openPath(output);
     if (error) throw new Error(error);
+  });
+  // Copied, dragged out, or moved to the Trash from its card.
+  registerResults(handle, {
+    window: deps.getMainWindow,
+    toolFiles: (id) => deps.tools.outputsOf(id),
+    downloadFile: (id) => {
+      const job = manager.get(id);
+      return job?.status === 'completed' ? job.outputPath : undefined;
+    },
+    forget: (source, id) =>
+      source === 'tool' ? deps.tools.remove(id) : void manager.remove(id),
   });
   // A tool's output plays in the same player as a download, by the job's
   // id (both are random UUIDs, so they never clash).

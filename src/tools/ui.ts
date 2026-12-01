@@ -93,4 +93,5 @@ export {
   revealLabel,
   type Playable,
 } from '../renderer/toolkit/ResultCard';
+export { copyResult, trashResult } from '../renderer/toolkit/resultOut';
 export { Results, type ResultItem } from '../renderer/toolkit/Results';

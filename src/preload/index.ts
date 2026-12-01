@@ -35,6 +35,8 @@ import type {
   SessionsApi,
 } from '../shared/types';
 
+import { RESULTS_IPC, type ResultsApi } from '../shared/results';
+
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 
 // Pages picked in the launcher, to open here. One can arrive before
@@ -221,6 +223,13 @@ const pageInput: PageInputApi = {
   },
 };
 
+const results: ResultsApi = {
+  copy: (result) => call(RESULTS_IPC.copy, result),
+  drag: (result) => call(RESULTS_IPC.drag, result),
+  trash: (result) => call(RESULTS_IPC.trash, result),
+};
+
+contextBridge.exposeInMainWorld('results', results);
 contextBridge.exposeInMainWorld('downloader', downloader);
 contextBridge.exposeInMainWorld('pageInput', pageInput);
 contextBridge.exposeInMainWorld('sessions', sessions);

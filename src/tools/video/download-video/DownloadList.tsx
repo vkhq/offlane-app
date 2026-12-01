@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { fileKindOf } from '../../../shared/fileKinds';
+import type { ResultRef } from '../../../shared/results';
 import type { Job } from '../../../shared/types';
 import {
   AudioPlayer,
@@ -10,11 +11,13 @@ import {
   Play,
   ResultCard,
   Results,
+  copyResult,
   downloadFile,
   formatBytes,
   revealLabel,
   type StepInput,
   runStatus,
+  trashResult,
   useDownloads,
   useToolkit,
 } from '../../ui';
@@ -267,6 +270,8 @@ function DownloadCard({
         ? { label: 'Resume', run: () => void api.resume(job.id) }
         : { label: 'Retry', run: () => void api.retry(job.id) };
 
+  const result: ResultRef = { source: 'download', id: job.id };
+
   const openMenu = async (play: () => void) => {
     const stopped = job.status === 'failed' || job.status === 'canceled';
     const choice = await window.app.contextMenu([
@@ -274,11 +279,13 @@ function DownloadCard({
       ...(audio ? [] : [{ id: 'play', label: 'Play', enabled: done }]),
       { id: 'open', label: 'Open in Default App', enabled: done },
       { id: 'reveal', label: revealLabel, enabled: done },
+      { id: 'copy', label: 'Copy', enabled: done },
       { id: 'retry', label: 'Retry', enabled: stopped },
       { id: 'cancel', label: 'Cancel', enabled: !done && !stopped },
       null,
       { id: 'debug', label: 'Copy Debug Info' },
       { id: 'remove', label: 'Remove from List' },
+      { id: 'trash', label: 'Move to Trash…', enabled: done },
     ]);
     if (choice === 'play') play();
     if (choice === 'open') void api.openFile(job.id);
@@ -287,6 +294,8 @@ function DownloadCard({
     if (choice === 'cancel') void api.cancel(job.id);
     if (choice === 'debug') void api.copyDebugInfo(job.id);
     if (choice === 'remove') void api.remove(job.id);
+    if (choice === 'copy') copyResult(result);
+    if (choice === 'trash') trashResult(result);
   };
 
   // A downloaded sound is its own player, in place of the card.
@@ -298,6 +307,7 @@ function DownloadCard({
         details={detailsOf(job)}
         next={next}
         onMenu={() => void openMenu(() => {})}
+        result={result}
       />
     );
   }
@@ -323,6 +333,7 @@ function DownloadCard({
       }
       action={action}
       onMenu={(play) => void openMenu(play)}
+      result={done ? result : undefined}
       next={next}
     />
   );

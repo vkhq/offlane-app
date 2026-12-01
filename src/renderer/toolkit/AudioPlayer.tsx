@@ -16,7 +16,9 @@ import {
   step,
   usePlayback,
 } from './PlayerModal';
+import type { ResultRef } from '../../shared/results';
 import { Pause } from './playerIcons';
+import { copyKey, dragProps } from './resultOut';
 
 /** How many bars the waveform has. */
 const bars = 60;
@@ -49,6 +51,7 @@ export function AudioPlayer({
   leading,
   trailing,
   dimmed = false,
+  result,
 }: {
   file: PlayerFile;
   title: string;
@@ -64,6 +67,8 @@ export function AudioPlayer({
   trailing?: ReactNode;
   /** Shown faded: a track not picked. */
   dimmed?: boolean;
+  /** The result it is: its name drags out, and ⌘C copies it. */
+  result?: ResultRef;
 }) {
   /** Asked to play (or seek): from then on it is readied and loaded. */
   const [wanted, setWanted] = useState(false);
@@ -171,7 +176,10 @@ export function AudioPlayer({
     <div
       role="group"
       aria-label={`${title}, audio`}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        onKeyDown(event);
+        copyKey(event, result);
+      }}
       className="flex flex-col gap-2.5 rounded-3xl bg-canvas px-4 py-3 shadow-card select-none"
     >
       <div className="flex items-center gap-3">
@@ -179,7 +187,11 @@ export function AudioPlayer({
         <div
           className={`flex min-w-0 flex-1 flex-col transition-opacity ${dimmed ? 'opacity-50' : ''}`}
         >
-          <span title={title} className="truncate text-[14px] font-semibold">
+          <span
+            title={title}
+            {...dragProps(result)}
+            className="truncate text-[14px] font-semibold"
+          >
             {title}
           </span>
           <span title={details} className="truncate text-[12px] text-ink-soft">

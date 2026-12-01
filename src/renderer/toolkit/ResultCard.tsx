@@ -3,7 +3,9 @@ import { type ReactNode, useState } from 'react';
 import { type AppIcon, Ellipsis, Play } from '../components/icons';
 import { ProgressBar } from '../components/ProgressBar';
 import { GifPlayerModal } from './GifView';
+import type { ResultRef } from '../../shared/results';
 import { type PlayerFile, PlayerModal } from './PlayerModal';
+import { copyKey, dragProps } from './resultOut';
 
 /** What a card's Play plays, in the app's player. */
 export type Playable = {
@@ -38,6 +40,7 @@ export function ResultCard({
   action,
   onMenu,
   next,
+  result,
 }: {
   /** A picture of it, as a data: URL; its kind's icon until there is one. */
   thumbnail?: string | null;
@@ -61,21 +64,28 @@ export function ResultCard({
   onMenu: (play: () => void) => void;
   /** What's Next? for it, when it is one of several. */
   next?: ReactNode;
+  /** What it made, once saved: its picture and name drag out, and ⌘C
+   *  copies it. */
+  result?: ResultRef;
 }) {
   const [playing, setPlaying] = useState(false);
   const start = () => setPlaying(true);
 
   return (
-    <div className="flex items-center gap-4 overflow-hidden rounded-3xl bg-canvas pr-4 shadow-card">
+    <div
+      onKeyDown={(event) => copyKey(event, result)}
+      className="flex items-center gap-4 overflow-hidden rounded-3xl bg-canvas pr-4 shadow-card"
+    >
       {/* Flush with the card's edges; once it plays, pressing it plays it,
           with a play badge on hover. */}
       <button
         type="button"
         tabIndex={-1}
         aria-hidden
-        disabled={!play}
-        onClick={start}
-        className="group relative grid aspect-video w-40 shrink-0 place-items-center self-stretch overflow-hidden bg-group text-ink-faint enabled:cursor-pointer"
+        disabled={!play && !result}
+        onClick={play && start}
+        {...dragProps(result)}
+        className={`group relative grid aspect-video w-40 shrink-0 place-items-center self-stretch overflow-hidden bg-group text-ink-faint ${play ? 'cursor-pointer' : ''}`}
       >
         {thumbnail ? (
           <img
@@ -101,6 +111,7 @@ export function ResultCard({
       <div className="flex min-w-0 flex-1 flex-col gap-1 py-3">
         <span
           title={hint ?? title}
+          {...dragProps(result)}
           className="truncate text-[14px] font-semibold"
         >
           {title}

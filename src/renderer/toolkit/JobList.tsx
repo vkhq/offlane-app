@@ -19,6 +19,8 @@ import { useToolJobs } from './jobs';
 import { AudioPlayer } from './AudioPlayer';
 import { toolFile } from './PlayerModal';
 import { ResultCard, revealLabel } from './ResultCard';
+import type { ResultRef } from '../../shared/results';
+import { copyResult, trashResult } from './resultOut';
 import { Results } from './Results';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
@@ -280,6 +282,7 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
       }
       onMenu={(play) => void jobMenu(job, playable, play)}
       next={next}
+      result={saved ? { source: 'tool', id: job.id } : undefined}
     />
   );
 }
@@ -335,17 +338,19 @@ function AudioResult({
       details={details}
       next={next}
       onMenu={() => void jobMenu(job, false, () => {}, index)}
+      result={{ source: 'tool', id: job.id, index }}
     />
   );
 }
 
-/** A run's menu: Play for one that plays, then the rest. Open and Show in
- *  Finder act on its `index`th file. */
+/** A run's menu: Play for one that plays, then the rest. Given an `index`
+ *  they act on that file it made; else Open and Show in Finder on its first,
+ *  Copy and Move to Trash on them all. */
 async function jobMenu(
   job: ToolJob,
   playable: boolean,
   onPlay: () => void,
-  index = 0,
+  index?: number,
 ) {
   const api = window.tools;
   const active = isActive(job);
@@ -354,10 +359,19 @@ async function jobMenu(
     ...(playable ? [{ id: 'play', label: 'Play' }] : []),
     { id: 'open', label: 'Open in Default App', enabled: saved },
     { id: 'reveal', label: revealLabel, enabled: saved },
+    { id: 'copy', label: 'Copy', enabled: saved },
     { id: 'cancel', label: 'Cancel', enabled: active },
     null,
     { id: 'remove', label: 'Remove from List', enabled: !active },
+    { id: 'trash', label: 'Move to Trash…', enabled: saved },
   ]);
+  const result: ResultRef = {
+    source: 'tool',
+    id: job.id,
+    ...(index !== undefined && { index }),
+  };
+  if (choice === 'copy') copyResult(result);
+  if (choice === 'trash') trashResult(result);
   if (choice === 'play') onPlay();
   if (choice === 'open') void api.open(job.id, index);
   if (choice === 'reveal') void api.reveal(job.id, index);
