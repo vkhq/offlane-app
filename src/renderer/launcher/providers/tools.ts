@@ -156,13 +156,15 @@ export function toolsForDrag(
 
 /** What a tool offered for what is held is also found by: as it is when
  *  nothing is held, and by its name, for a row of one of its choices. */
-export function toolWords(toolId: string) {
+export function toolWords(toolId: string, choice?: string) {
   const item = toolEntries.get(`tool:${toolId}`)?.item;
   return (
     item && {
       subtitle: item.subtitle,
       keywords: [item.title.toLowerCase(), ...(item.keywords ?? [])],
       description: item.description,
+      own: toolLaunches.get(toolId)?.choices?.find(({ id }) => id === choice)
+        ?.words,
     }
   );
 }
