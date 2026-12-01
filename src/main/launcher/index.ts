@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { lstat, mkdir, rm, stat } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -846,6 +846,14 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         : null;
     },
     trash: (file) => shell.trashItem(file),
+    // A folder a run made, once Undo has taken its files: only a real
+    // folder, not a link to one, holding nothing but Finder's own file.
+    emptyFolder: async (dir) => {
+      const info = await lstat(dir).catch(() => null);
+      if (!info?.isDirectory()) return false;
+      const names = await readdir(dir).catch(() => null);
+      return names !== null && names.every((name) => name === '.DS_Store');
+    },
     // The conversion goes on, whether or not it can be listed.
     record: (run) =>
       void recordQuickRun(run, {

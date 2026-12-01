@@ -109,3 +109,14 @@ export {
   type Documents,
   useDocuments,
 } from '../renderer/pdf/desk/useDocuments';
+// Its runs, the strip that says how they went, and its Board kept with the
+// tab and History.
+export {
+  type DeskBoard,
+  type DeskRun,
+  type DeskRunRequest,
+  allPages,
+  useDeskBoard,
+  useDeskRun,
+} from '../renderer/pdf/desk/useDeskRun';
+export { Strip } from '../renderer/pdf/desk/Strip';

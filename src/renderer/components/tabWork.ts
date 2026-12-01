@@ -3,6 +3,11 @@
 // empty enough to reuse, and the dot left on it when its run ends while
 // another tab is in front. Plain logic, no React, so the unit tests load it.
 
+/** The key a page keeps with its tab while it holds changes not yet
+ *  saved: what they are changes to (a PDF's name), or null for none.
+ *  Closing the tab asks first (see busyTabs.ts). */
+export const UNSAVED_KEY = 'unsaved';
+
 /** The most characters of a file's name a tab shows. */
 export const TAB_NAME_CHARACTERS = 22;
 
@@ -140,4 +145,49 @@ export function outcomeOf(statuses: readonly (string | undefined)[]) {
     return 'done' as const;
   }
   return null;
+}
+
+/**
+ * What closing tabs asks first, when they are at work (`runs`, each what it
+ * is doing and to what) or hold changes not yet saved (`unsaved`, what
+ * each is a change to): a title, why, and the button that closes anyway.
+ */
+export function closeWords({
+  runs,
+  tabs,
+  unsaved,
+}: {
+  runs: readonly { verb: string; name: string }[];
+  /** How many of the tabs are at work or hold changes. */
+  tabs: number;
+  unsaved: readonly string[];
+}): { title: string; body: string; confirm: string } {
+  const one = tabs === 1;
+  const title = one ? 'Close this tab?' : `Close ${tabs} tabs?`;
+  const them = one ? 'the tab' : 'these tabs';
+  const changes =
+    unsaved.length === 1
+      ? `Changes to “${unsaved[0]}” haven’t been saved`
+      : `Changes to ${unsaved.length} PDFs haven’t been saved`;
+  if (runs.length === 0) {
+    return {
+      title,
+      body: `${changes}. Closing ${them} will lose them.`,
+      confirm: 'Close Without Saving',
+    };
+  }
+  const [first] = runs;
+  const working =
+    runs.length === 1
+      ? `It’s still ${first.verb.toLowerCase()} “${first.name}”. Closing ${them} will stop it, and what it has done so far will be lost.`
+      : `${runs.length} tasks are still running${
+          runs.every((run) => run.verb === first.verb)
+            ? ` (${first.verb.toLowerCase()})`
+            : ''
+        }. Closing ${them} will stop them, and what they have done so far will be lost.`;
+  return {
+    title,
+    body: unsaved.length > 0 ? `${working} ${changes} either.` : working,
+    confirm: runs.length === 1 ? 'Stop & Close' : 'Stop All & Close',
+  };
 }

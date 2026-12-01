@@ -1,11 +1,12 @@
 // Which open tabs have a tool at work, and how far along it is, for the tab
-// bar: a tab's page keeps the runs it started with the tab (`jobs`), and
+// bar, and which hold changes not yet saved: a tab's page keeps the runs it started with the tab (`jobs`), and
 // any steps chained below it keep theirs (`steps`), for every tool alike.
 // Those are looked up among the downloads and the other tools' runs under
 // way, so a tab counts as busy from the moment its run starts, whether or
 // not it has a session in History.
 import { useSyncExternalStore } from 'react';
 
+import { UNSAVED_KEY } from './components/tabWork';
 import { pagePath, pathOf, type Tab } from './components/tabs';
 import { useDownloads } from './downloads';
 import { onTabStateChange, readTabValue } from './tabState';
@@ -44,7 +45,7 @@ let version = 0;
 const subscribe = (notify: () => void) => {
   let queued = false;
   return onTabStateChange((_tab, slot) => {
-    if (!/:(jobs|steps)$/.test(slot)) return;
+    if (!/:(jobs|steps|unsaved)$/.test(slot)) return;
     version += 1;
     if (queued) return;
     queued = true;
@@ -116,6 +117,21 @@ export function useBusyTabs(tabs: Tab[]): Map<string, TabWork> {
     });
   }
   return busy;
+}
+
+/**
+ * The tabs whose page holds changes not yet saved, as a PDF screen's
+ * pages put in order and not saved: what each holds changes to, by tab
+ * id. Closing one asks first, as closing a tab at work does.
+ */
+export function useUnsavedTabs(tabs: Tab[]): Map<string, string> {
+  useSyncExternalStore(subscribe, () => version);
+  const unsaved = new Map<string, string>();
+  for (const tab of tabs) {
+    const held = readTabValue(tab.id, pagePath(pathOf(tab)), UNSAVED_KEY);
+    if (typeof held === 'string' && held) unsaved.set(tab.id, held);
+  }
+  return unsaved;
 }
 
 /** Stops these runs: downloads and other tools' runs alike. */

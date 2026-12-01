@@ -688,6 +688,21 @@ export function registerIpc(deps: IpcDeps): void {
     const error = await shell.openPath(output);
     if (error) throw new Error(error);
   });
+  // A finished output given to another tool's page, as What's Next? does:
+  // registered like a dropped file, so the page names it by a token. The
+  // path comes from the queue's own record.
+  handle(IPC.toolsOutputFile, (id: unknown, index: unknown) => {
+    const output = deps.tools.outputsOf(assertId(id))[outputIndex(index)];
+    if (!output || !existsSync(output)) {
+      throw new Error('That result is no longer there.');
+    }
+    return deps.sessions.addFile(output, {
+      name: path.basename(output),
+      size: statSync(output).size,
+      type:
+        path.extname(output).toLowerCase() === '.pdf' ? 'application/pdf' : '',
+    });
+  });
   // Copied, dragged out, or moved to the Trash from its card.
   registerResults(handle, {
     window: deps.getMainWindow,

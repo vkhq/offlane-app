@@ -1,22 +1,27 @@
 import { useEffect, useRef } from 'react';
 
 import type { BusyRun } from '../busyTabs';
+import { closeWords } from './tabWork';
 
 /**
  * Asks before closing tabs whose tool is still at work (downloading,
- * compressing): closing stops it. Return or the red button closes them;
- * Escape, Keep Open or a press outside keeps them.
+ * compressing), as closing stops it, or that hold changes not yet saved,
+ * as closing loses them. Return or the red button closes them; Escape,
+ * Keep Open or a press outside keeps them.
  */
 export function StopRunsDialog({
   runs,
   tabs,
+  unsaved = [],
   onConfirm,
   onCancel,
 }: {
   /** The runs under way in the tabs about to close. */
   runs: BusyRun[];
-  /** How many of those tabs are at work. */
+  /** How many of those tabs are at work or hold changes. */
   tabs: number;
+  /** What the tabs about to close hold changes to, not yet saved. */
+  unsaved?: string[];
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -34,19 +39,15 @@ export function StopRunsDialog({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onCancel]);
 
-  const [first] = runs;
-  const one = tabs === 1;
-  const title = one ? 'Close this tab?' : `Close ${tabs} tabs?`;
-  const body =
-    runs.length === 1
-      ? `It’s still ${first.verb.toLowerCase()} “${first.name}”. Closing ${
-          one ? 'the tab' : 'these tabs'
-        } will stop it, and what it has done so far will be lost.`
-      : `${runs.length} tasks are still running${
-          runs.every((run) => run.verb === first.verb)
-            ? ` (${first.verb.toLowerCase()})`
-            : ''
-        }. Closing ${one ? 'the tab' : 'these tabs'} will stop them, and what they have done so far will be lost.`;
+  const {
+    title,
+    body,
+    confirm: confirmLabel,
+  } = closeWords({
+    runs,
+    tabs,
+    unsaved,
+  });
 
   return (
     <div
@@ -85,7 +86,7 @@ export function StopRunsDialog({
             onClick={onConfirm}
             className="h-8 cursor-pointer rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-brand/25"
           >
-            {runs.length === 1 ? 'Stop & Close' : 'Stop All & Close'}
+            {confirmLabel}
           </button>
         </div>
       </div>

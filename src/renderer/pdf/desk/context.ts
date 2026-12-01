@@ -4,7 +4,14 @@
 
 import { createContext, useContext } from 'react';
 
+import type { FileKind } from '../../../shared/fileKinds';
 import type { Documents } from './useDocuments';
+
+/** A tool that can work on what a run made next. */
+export interface NextTool {
+  id: string;
+  name: string;
+}
 
 export interface DeskShared {
   documents: Documents;
@@ -12,6 +19,9 @@ export interface DeskShared {
   mode: 'side' | 'drawer';
   /** Opens the tool that can split the work, with these files. */
   onSplit: () => void;
+  /** The tools that take files of `kind`, for What's Next?: only the app,
+   *  knowing every tool, can say; none on the bench. */
+  nextTools: (kind: FileKind) => NextTool[];
 }
 
 export const DeskContext = createContext<DeskShared | null>(null);

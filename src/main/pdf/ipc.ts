@@ -29,6 +29,9 @@ export const NOT_OPEN = 'That PDF isn’t open any more.';
 export const NO_KEPT_PASSWORD =
   'This PDF wasn’t opened with a password. Open it again.';
 
+/** The most files one run's ticket can name: as many as a run may take. */
+export const MAX_RUN_FILES = 1000;
+
 /** The part of a page's WebContents used here. */
 export interface PdfPage {
   id: number;
@@ -49,7 +52,10 @@ export type HandleFrom = <A extends unknown[], R>(
 export function registerPdfIpc(deps: {
   handleFrom: HandleFrom;
   docs: PdfDocs;
-  secrets: Pick<PdfSecrets, 'ticket' | 'forDoc' | 'pace' | 'dropWindow'>;
+  secrets: Pick<
+    PdfSecrets,
+    'ticket' | 'ticketForFiles' | 'forDoc' | 'pace' | 'dropWindow'
+  >;
   /** Shows a file in the Finder. Main's own: the path never goes back. */
   reveal?: (path: string) => void;
 }): void {
@@ -112,6 +118,27 @@ export function registerPdfIpc(deps: {
       return secrets.ticket(page.id, kept);
     },
   );
+
+  // A run from a PDF screen names the passwords of all its files, in its
+  // order, with one ticket: each open PDF's own, or none for one that
+  // needed none. The page names its PDFs by id; their paths stay here.
+  handleFrom(PDF_IPC.setSecrets, (page, ids: unknown): string => {
+    watch(page);
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > MAX_RUN_FILES ||
+      !ids.every(isPdfId)
+    ) {
+      throw new PdfError(NOT_OPEN);
+    }
+    const files = ids.map((id) => {
+      const found = docs.find(page.id, id);
+      if (!found || found.locked) throw new PdfError(NOT_OPEN);
+      return { path: found.path, password: secrets.forDoc(page.id, id) ?? '' };
+    });
+    return secrets.ticketForFiles(page.id, files);
+  });
 
   // The words in a PDF: a page's text, a search, bookmarks and fields.
   handleFrom(PDF_IPC.outline, (page, id: unknown) =>

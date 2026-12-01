@@ -21,6 +21,10 @@ export type PageInputHandlers = {
   onLink: (url: string) => void;
   /** Something to say with nothing added: a paste that couldn't be read. */
   onNotice: (note: string) => void;
+  /** Whether something is over the page, so nothing is added: a dialog, a
+   *  menu, a list open. A page whose own work is a list (a PDF's pages)
+   *  says what counts. Any of OVERLAYS by default. */
+  overlay?: () => boolean;
 };
 
 /** A field that pastes text of its own. */
@@ -44,7 +48,7 @@ export function isTextField(target: EventTarget | null) {
   );
 }
 
-const overlay = () => document.querySelector(OVERLAYS) !== null;
+const anyOverlay = () => document.querySelector(OVERLAYS) !== null;
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -93,6 +97,7 @@ export async function gather(
 export function usePageInput(handlers: PageInputHandlers) {
   const latest = useRef(handlers);
   latest.current = handlers;
+  const overlay = () => (latest.current.overlay ?? anyOverlay)();
 
   useEffect(() => {
     const onDragOver = (event: DragEvent) => {

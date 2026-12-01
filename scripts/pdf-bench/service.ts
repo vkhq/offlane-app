@@ -249,6 +249,21 @@ export function createBench(): Bench {
             return use(args[0])
               ? ok(null)
               : refused('That PDF isn’t open any more.');
+          case 'setSecrets': {
+            // No run is made on the bench: a ticket of the right shape is
+            // enough, for open PDFs only. No password is said back.
+            const ids: unknown = args[0];
+            const fine =
+              Array.isArray(ids) &&
+              ids.length > 0 &&
+              ids.every((id) => {
+                const found = use(id);
+                return found !== null && !found.locked;
+              });
+            return fine
+              ? ok(`secret:${randomBytes(24).toString('base64url')}`)
+              : refused('That PDF isn’t open any more.');
+          }
           default:
             return refused('The bench can’t answer that yet.');
         }

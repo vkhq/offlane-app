@@ -13,6 +13,11 @@
 // In a narrow window the panel is drawn out over the work from the bar,
 // and the main button moves to the foot of the work, so it is always on
 // screen.
+//
+// Around its edges it behaves as every tool's page does: files dropped
+// anywhere on it, pasted with ⌘V or given by the launcher come in as they
+// would there, and the app's ⌘Z undoes on the Board unless a field has the
+// focus, where it undoes the typing.
 
 import {
   type ComponentType,
@@ -24,6 +29,7 @@ import {
 } from 'react';
 
 import { refusalNote, splitByKind } from '../../../shared/acceptFiles';
+import type { FileKind } from '../../../shared/fileKinds';
 import {
   type DeskDoc,
   deskNotices,
@@ -33,6 +39,7 @@ import {
   panelMode,
   readyDocs,
 } from '../../../shared/pdf/desk';
+import { deskTakes } from '../../../shared/pdf/deskRun';
 import {
   ChevronDown,
   CircleAlert,
@@ -46,17 +53,26 @@ import {
   X,
 } from '../../components/icons';
 import { formatBytes } from '../../downloads';
-import { OpenSeededContext } from '../../tabState';
+import { OpenSeededContext, useTabState } from '../../tabState';
 import { DropZone, type Item, nameOf } from '../../toolkit/DropZone';
 import { dropPdfs } from '../../toolkit/inputs';
+import { OVERLAYS } from '../../toolkit/runKeys';
 import { iconButton, smallButton } from '../../toolkit/styles';
 import type { Tool } from '../../toolkit/types';
-import { DeskContext, type DeskShared } from './context';
+import { isTextField, usePageInput } from '../../toolkit/usePageInput';
+import { DeskContext, type DeskShared, type NextTool } from './context';
 import { LockedCard } from './LockedCard';
-import type { Documents } from './useDocuments';
+import { type DeskItem, type Documents, keyOf } from './useDocuments';
 
 /** The drop zone's input: PDFs, as files only, as a Desk opens no links. */
 const pdfInput = { ...dropPdfs(), links: false };
+
+/** Something is over the Desk, so files given aren't added: a dialog, a
+ *  menu, a list open. The Board is a list too, but it is the work. */
+const overlaid = () =>
+  [...document.querySelectorAll(OVERLAYS)].some(
+    (found) => found.getAttribute('aria-multiselectable') !== 'true',
+  );
 
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 
@@ -100,7 +116,13 @@ export interface DeskProps {
   more?: DeskMore;
   /** Along the bottom after a run. */
   strip?: ReactNode;
+  /** What is here is kept as it is (work not yet saved, or a run under
+   *  way): a file given to a one-file Desk is offered a tab of its own
+   *  instead of taking this one's place. */
+  holding?: boolean;
   Refusal?: RefusalView;
+  /** The tools that take files of a kind, for What's Next?. */
+  nextTools?: (kind: FileKind) => NextTool[];
 }
 
 /** Whether the window is narrow enough that the panel is a drawer;
@@ -139,7 +161,9 @@ export function Desk({
   history,
   more,
   strip,
+  holding = false,
   Refusal,
+  nextTools = () => [],
 }: DeskProps) {
   const { docs } = documents;
   const mode = usePanelMode();
@@ -152,6 +176,8 @@ export function Desk({
     files: Item[];
   } | null>(null);
   const [notice, setNotice] = useState('');
+  /** Files given while what is here is kept: offered a tab of their own. */
+  const [offer, setOffer] = useState<Item[] | null>(null);
   const openSeeded = useContext(OpenSeededContext);
 
   // Files chosen with the picker: added, or put in place of one.
@@ -162,11 +188,21 @@ export function Desk({
     picker.current?.click();
   };
 
-  const give = (given: Item[]) => {
+  const give = (given: Item[], leftOut = '') => {
+    if (
+      deskTakes({ several, open: docs.length > 0, holding }) === 'offer' &&
+      given.length > 0
+    ) {
+      setRefusal(null);
+      setOffer(given);
+      if (leftOut) setNotice(leftOut);
+      return;
+    }
+    setOffer(null);
     const { refused, added } = documents.add(given);
     if (refused.length === 0) {
       setRefusal(null);
-      setNotice('');
+      setNotice(leftOut);
       return;
     }
     const note = refusalNote(
@@ -199,6 +235,71 @@ export function Desk({
     give(files);
   };
 
+  // A drop anywhere on the page, or ⌘V outside a field, gives files as the
+  // drop zone does; a file a one-file Desk is holding on to isn't replaced.
+  usePageInput({
+    files: true,
+    links: false,
+    overlay: overlaid,
+    onItems: (items, note) => give(items, note),
+    onLink: () => {},
+    onNotice: setNotice,
+  });
+
+  // Files the launcher (or another tool) opened this page with are checked
+  // as given ones are, once, as it opens: those of another kind are taken
+  // out and said, with where they could go instead. A session opened again
+  // from History isn't checked: what it worked on stays.
+  const [opened, setOpened] = useTabState('opened', false);
+  useEffect(() => {
+    if (!opened) return;
+    setOpened(false);
+    const { accepted, refused } = splitByKind<DeskItem>(
+      [...documents.items],
+      (item) => item.name,
+      ['pdf'],
+    );
+    // A one-file Desk keeps the first; the others are offered a tab of
+    // their own.
+    const extra = several ? [] : accepted.slice(1);
+    for (const item of [...refused, ...extra]) documents.close(keyOf(item));
+    if (extra.length > 0) setOffer(extra);
+    if (refused.length === 0) return;
+    const note = refusalNote(
+      tool.name,
+      ['pdf'],
+      refused.map((item) => item.name),
+      accepted.length,
+    );
+    if (accepted.length > 0) setNotice(note);
+    else setRefusal({ note, files: refused });
+    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, setOpened]);
+
+  // ⌘Z and ⇧⌘Z undo and redo on the Board wherever the focus is on the
+  // page, but in a field, which undoes its own typing, or under a dialog
+  // or menu. The Board takes them itself when it has the focus.
+  const undoing = useRef(history);
+  undoing.current = docs.length > 0 ? history : undefined;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !event.metaKey) return;
+      if (event.altKey || event.ctrlKey || event.key.toLowerCase() !== 'z')
+        return;
+      if (isTextField(event.target) || overlaid()) return;
+      const bar = undoing.current;
+      if (!bar) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (event.shiftKey) {
+        if (bar.redo !== null) bar.onRedo();
+      } else if (bar.undo !== null) bar.onUndo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // Coming back to the window, the files are looked at again: one changed
   // or moved meanwhile says so before anything is saved from it.
   const check = useRef(documents.check);
@@ -230,7 +331,28 @@ export function Desk({
         items: [...documents.items],
         opened: true,
       }),
+    nextTools,
   };
+
+  /** Files given while what is here is kept: a tab of their own. */
+  const offerRow = offer && (
+    <NoticeRow
+      words={
+        offer.length === 1
+          ? `“${nameOf(offer[0]) ?? 'That file'}” wasn’t added, so what is here stays as it is.`
+          : `These ${offer.length} weren’t added, so what is here stays as it is.`
+      }
+      quiet
+      action={{
+        title: 'Open in New Tab',
+        run: () => {
+          setOffer(null);
+          openSeeded(`/${tool.id}`, { items: offer, opened: true });
+        },
+      }}
+      onDismiss={() => setOffer(null)}
+    />
+  );
 
   const input = (
     <input
@@ -261,6 +383,7 @@ export function Desk({
             input={pdfInput}
             items={[]}
             single={!several}
+            pageDrops
             onItemsChange={(items) => give(items)}
             link=""
             onLinkChange={() => {}}
@@ -360,8 +483,9 @@ export function Desk({
             aria-label="Pages"
             className="relative flex min-w-0 flex-1 flex-col"
           >
-            {(notices.length > 0 || notice) && (
+            {(notices.length > 0 || notice || offer) && (
               <div className="flex shrink-0 flex-col gap-px border-b border-line">
+                {offerRow}
                 {notice && (
                   <NoticeRow
                     words={notice}

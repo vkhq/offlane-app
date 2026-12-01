@@ -14,7 +14,12 @@ import { HistoryPage } from './HistoryPage';
 import { HomePage } from './HomePage';
 import { openSettings, openSettingsPath, settingsPath } from '../settingsModal';
 import { SettingsModal } from './SettingsModal';
-import { type BusyRun, stopRuns, useBusyTabs } from '../busyTabs';
+import {
+  type BusyRun,
+  stopRuns,
+  useBusyTabs,
+  useUnsavedTabs,
+} from '../busyTabs';
 import { useFinishedTabs, useTabNames } from '../tabNames';
 import { StopRunsDialog } from './StopRunsDialog';
 import { hasModifier } from './keys';
@@ -244,24 +249,32 @@ export function AppShell() {
   // their tab shows how it is going, and closing one asks first, as it
   // stops the work.
   const busy = useBusyTabs(tabs);
+  // Tabs holding changes not yet saved (a PDF's pages put in order) ask
+  // before closing too, as closing loses them.
+  const unsaved = useUnsavedTabs(tabs);
   // Tabs named after their file, and a dot on one whose run ended while
   // another tab was in front, until it is shown.
   const names = useTabNames(tabs);
   const dots = useFinishedTabs(tabs, activeId, busy);
-  /** Closing tabs that are at work, once confirmed. */
+  /** Closing tabs that are at work or hold changes, once confirmed. */
   const [stopping, setStopping] = useState<{
     runs: BusyRun[];
     tabs: number;
+    unsaved: string[];
     close: () => void;
   } | null>(null);
-  /** Closes the tabs `ids` at once, or asks first if any is at work. */
+  /** Closes the tabs `ids` at once, or asks first, once, if any is at work
+   *  or holds changes not yet saved. */
   const guard = (ids: string[], close: () => void) => {
     const working = ids.flatMap((id) => busy.get(id) ?? []);
-    if (working.length === 0) close();
+    const changed = ids.flatMap((id) => unsaved.get(id) ?? []);
+    const asking = ids.filter((id) => busy.has(id) || unsaved.has(id));
+    if (asking.length === 0) close();
     else {
       setStopping({
         runs: working.flatMap((work) => work.runs),
-        tabs: working.length,
+        tabs: asking.length,
+        unsaved: changed,
         close,
       });
     }
@@ -493,6 +506,7 @@ export function AppShell() {
         <StopRunsDialog
           runs={stopping.runs}
           tabs={stopping.tabs}
+          unsaved={stopping.unsaved}
           onCancel={() => setStopping(null)}
           onConfirm={() => {
             const { runs, close: closeTabs } = stopping;

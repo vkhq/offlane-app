@@ -23,6 +23,7 @@ export interface PdfApi {
   search(id: PdfId, query: string): Promise<unknown[]>;
   fields(id: PdfId): Promise<unknown[]>;
   setSecret(id: PdfId | null, password: string): Promise<string>;
+  setSecrets(ids: PdfId[]): Promise<string>;
   onDisk(id: PdfId): Promise<PdfOnDisk>;
   reload(id: PdfId): Promise<PdfOpened>;
   reveal(id: PdfId): Promise<null>;
@@ -54,6 +55,7 @@ const pdf: PdfApi = {
   search: (id, query) => call('search', id, query),
   fields: (id) => call('fields', id),
   setSecret: (id, password) => call('setSecret', id, password),
+  setSecrets: (ids) => call('setSecrets', ids),
   onDisk: (id) => call('onDisk', id),
   reload: (id) => call('reload', id),
   reveal: (id) => call('reveal', id),

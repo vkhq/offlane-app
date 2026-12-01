@@ -29,6 +29,8 @@ export function runs(more: Partial<QuickDeps> = {}) {
   const clock = { now: 1_000_000 };
   const state = { open: true };
   const sessions: (string | undefined)[] = [];
+  /** Folders each job made for its outputs, by job id, as a test says. */
+  const folders = new Map<string, string[]>();
   const end = (id: string, change: Partial<ToolJob>) => {
     const job = { ...jobs.get(id)!, ...change };
     jobs.set(id, job);
@@ -61,6 +63,8 @@ export function runs(more: Partial<QuickDeps> = {}) {
       jobs.get(id)?.status === 'done'
         ? [`/out/${path.parse(jobs.get(id)!.input).name}-muted.mov`]
         : [],
+    foldersOf: (id: string) =>
+      jobs.get(id)?.status === 'done' ? (folders.get(id) ?? []) : [],
     on: (event: string, listener: (value: never) => void) =>
       events.on(event, listener as (value: unknown) => void),
   };
@@ -75,5 +79,5 @@ export function runs(more: Partial<QuickDeps> = {}) {
     record: (run) => sessions.push(run.session),
     ...more,
   });
-  return { quick, end, cancelled, started, clock, state, sessions };
+  return { quick, end, cancelled, started, clock, state, sessions, folders };
 }

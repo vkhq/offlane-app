@@ -168,6 +168,7 @@ const tools: ToolsApi = {
   remove: (id) => call(IPC.toolsRemove, id),
   reveal: (id, index) => call(IPC.toolsReveal, id, index),
   open: (id, index) => call(IPC.toolsOpen, id, index),
+  outputFile: (id, index) => call(IPC.toolsOutputFile, id, index),
   preview: (id) => call(IPC.toolsPreview, id),
   preparePlayback: (id, audioTrack) =>
     call(IPC.toolsPreparePlayback, id, audioTrack),
@@ -245,6 +246,7 @@ const pdf: PdfApi = {
   onDisk: (id) => call(PDF_IPC.onDisk, id),
   reload: (id) => call(PDF_IPC.reload, id),
   reveal: (id) => call(PDF_IPC.reveal, id),
+  setSecrets: (ids) => call(PDF_IPC.setSecrets, ids),
 };
 
 const results: ResultsApi = {

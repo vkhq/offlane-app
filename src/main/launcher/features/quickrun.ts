@@ -60,6 +60,8 @@ export interface QuickQueue {
   cancel(jobId: string): void;
   optionsOf(toolId: string): Options | undefined;
   outputsOf(jobId: string): string[];
+  /** Folders a finished job made for its outputs. */
+  foldersOf?(jobId: string): string[];
   on(event: 'job-updated', listener: (job: ToolJob) => void): unknown;
   on(event: 'job-removed', listener: (jobId: string) => void): unknown;
 }
@@ -95,6 +97,9 @@ export interface QuickDeps {
   look?: (file: string) => Promise<Fingerprint | null>;
   /** Moves a file to the Trash: Electron's, or a fake in tests. */
   trash?: (file: string) => Promise<void>;
+  /** Whether a folder is there and holds nothing (but Finder's own
+   *  .DS_Store): a fake in tests. */
+  emptyFolder?: (dir: string) => Promise<boolean>;
   /** The time, a fake in tests. */
   now?: () => number;
 }
@@ -130,6 +135,8 @@ interface Batch {
   jobs: Map<string, ToolJob>;
   waiting: Set<string>;
   outputs: string[];
+  /** Folders its jobs made for their outputs: Undo takes one once empty. */
+  folders: string[];
   /** Every one has ended. */
   ended: boolean;
   endedAt?: number;
@@ -304,6 +311,7 @@ export class QuickRuns {
       jobs: new Map(jobs.map((job) => [job.id, begun.get(job.id) ?? job])),
       waiting: new Set(jobs.map(({ id }) => id)),
       outputs: [],
+      folders: [],
       ended: false,
       seen: false,
       carded: true,
@@ -631,6 +639,7 @@ export class QuickRuns {
     }
     const outputs = this.deps.queue.outputsOf(job.id);
     batch.outputs.push(...outputs);
+    batch.folders.push(...(this.deps.queue.foldersOf?.(job.id) ?? []));
     // What each is as it ends, so Undo can tell it is still the run's own.
     const look = this.deps.look;
     if (look) {
@@ -715,6 +724,9 @@ export class QuickRuns {
         console.warn('[launcher] Couldn’t move a file to the Trash:', error);
       }
     }
+    // A folder the run made for its files goes too, once they have left it
+    // empty: never one that something else is in, nor any it didn't make.
+    if (moved > 0) await this.trashEmptied(batch.folders);
     // Nothing could go (its files are being run on, say): it stays, to be
     // undone later.
     if (moved === 0) {
@@ -723,6 +735,19 @@ export class QuickRuns {
     }
     this.drop(batch);
     return undoNote(moved, batch.outputs.length - moved);
+  }
+
+  /** Moves to the Trash those of `folders` that are now empty. */
+  private async trashEmptied(folders: readonly string[]): Promise<void> {
+    const { emptyFolder, trash } = this.deps;
+    if (!emptyFolder || !trash) return;
+    for (const folder of new Set(folders)) {
+      try {
+        if (await emptyFolder(folder)) await trash(folder);
+      } catch (error) {
+        console.warn('[launcher] Couldn’t move a folder to the Trash:', error);
+      }
+    }
   }
 
   private leave(batch: Batch, jobId: string): void {
