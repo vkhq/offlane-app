@@ -6345,7 +6345,12 @@ describe(
       });
       const statusOf = () =>
         queue.list().find((one) => one.id === job.id)?.status;
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      // Until it is writing: however fast the machine, not done yet.
+      const writing = async () =>
+        (await fs.readdir(outDir())).some((name) => !listed.includes(name));
+      for (let waited = 0; !(await writing()) && waited < 300; waited++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
       assert.equal(statusOf(), 'running', 'still under way when cancelled');
       queue.cancel(job.id);
       for (let waited = 0; statusOf() === 'running' && waited < 100; waited++) {
