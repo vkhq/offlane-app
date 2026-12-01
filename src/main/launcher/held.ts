@@ -38,8 +38,11 @@ export interface HeldDeps {
   toolsFor: (kinds: FileKind[]) => ToolInfo[];
   /** A tool's launch, by id; none for a tool that only opens. */
   launchOf?: (toolId: string) => Launch | undefined;
-  /** How much each tool was used for files of a kind, by tool id. */
+  /** How much each tool, and each of its choices, was used for files of a
+   *  kind, by tool id ("convert-audio:wav" for a choice). */
   usedFor?: (kind: FileKind) => Record<string, number>;
+  /** What was done last to a file of a kind, the same way. */
+  lastFor?: (kind: FileKind) => string | undefined;
   /** What a tool's row says it will do: "quality 80". */
   detailOf?: (toolId: string) => string | undefined;
   /** The tool a held link goes to, if it is on: Download Video. */
@@ -431,6 +434,7 @@ export class Held {
       tools,
       launchOf: (toolId) => this.deps.launchOf?.(toolId),
       used: this.deps.usedFor?.(kind),
+      last: this.deps.lastFor?.(kind),
       detailOf: (toolId) => this.deps.detailOf?.(toolId),
       facts: this.factsKnown(),
     });

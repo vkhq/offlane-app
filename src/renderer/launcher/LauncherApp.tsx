@@ -790,6 +790,13 @@ export function LauncherApp() {
             setQuery('');
             setSelectedId(null);
           }
+          // Held anew: what was done last to a file of this kind is
+          // selected, ready for ↵.
+          const last =
+            incoming && incoming.id !== heldRef.current?.id
+              ? incoming.rows.find((row) => row.last && !row.typed)
+              : undefined;
+          if (last) setSelectedId(last.id);
           setHeld(incoming);
           // Nothing is left to add to.
           if (!incoming) setAdding(false);

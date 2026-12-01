@@ -718,7 +718,10 @@ async function runHeld(
   const result =
     run.action === 'quick-run'
       ? await quickRun(run.inTool, paths, deps, kinds)
-      : await openFilesInTool(tool, ordered, deps, kinds, valuesOf(row, deps));
+      : await openFilesInTool(tool, ordered, deps, kinds, {
+          values: valuesOf(row, deps),
+          choice: row.choice,
+        });
   deps.held.used();
   return result;
 }
@@ -805,7 +808,7 @@ export async function openFilesInTool(
   paths: readonly string[],
   deps: ActionDeps,
   kinds = kindsOf(paths),
-  values?: Values,
+  { values, choice }: { values?: Values; choice?: string } = {},
 ): Promise<RunResult> {
   // Looked at only now that they were picked; one may have gone since it
   // was found, which is said while the panel is still there.
@@ -824,7 +827,8 @@ export async function openFilesInTool(
     items,
     values,
   });
-  deps.store.recordKind(commonKind(kinds), tool.id);
+  // The whole action is learnt for this kind of file, its choice and all.
+  deps.store.recordKind(commonKind(kinds), tool.id, choice);
   return result;
 }
 

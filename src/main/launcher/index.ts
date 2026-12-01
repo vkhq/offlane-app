@@ -243,6 +243,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       toolsForFiles(kinds, { externalTools: deps.externalTools, store, ready }),
     launchOf: (toolId) => launches.get(toolId),
     usedFor: (kind) => usedFor(kind, { store }),
+    lastFor: (kind) => store.lastKind(kind),
     detailOf: (toolId) => launchDetail(toolId, { launches, optionsOf }),
     push: (state) => {
       if (!panel || panel.window.isDestroyed()) return;

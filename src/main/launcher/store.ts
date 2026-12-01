@@ -51,8 +51,9 @@ export interface LauncherData {
   frecency: FrecencyTable;
   /** Query prefix (1–4 characters) → item id → [score, time]. */
   affinity: Record<string, FrecencyTable>;
-  /** File kind → tool id → [score, time]: what files of a kind are opened
-   *  in. Never which files. */
+  /** File kind → tool id, or a tool's id and one of its choices
+   *  ("convert-audio:wav") → [score, time]: what files of a kind are opened
+   *  in, or had done to them. Never which files. */
   kindAffinity: Record<string, FrecencyTable>;
   /** The last calculations whose answer was copied, the latest first. */
   calcHistory: CalcEntry[];
@@ -98,6 +99,14 @@ const isPath = (value: unknown): value is string =>
 /** The longest item id kept: anything longer isn't one of ours. */
 const MAX_ID = 512;
 
+/** What is learnt for a kind of file: a tool's id, or that and one of its
+ *  choices ("convert-audio:wav"). Never a file's name. */
+const KIND_KEY = /^[a-z0-9-]{1,64}(:[a-z0-9-]{1,32})?$/;
+
+/** The kinds of file what is done to them is learnt for. */
+const isKind = (kind: string) =>
+  ['video', 'audio', 'image', 'pdf', 'file'].includes(kind);
+
 export class LauncherStore {
   private readonly file: JsonFile<LauncherData>;
   private data: LauncherData;
@@ -132,11 +141,17 @@ export class LauncherStore {
     this.file.write(this.data);
   }
 
-  /** Notes that a file of this kind was opened in a tool. */
-  recordKind(kind: string, toolId: string): void {
+  /** Notes that a file of this kind was opened in a tool, or had one of its
+   *  choices done to it: the whole action is learnt beside the tool. */
+  recordKind(kind: string, toolId: string, choice?: string): void {
+    if (!isKind(kind) || !KIND_KEY.test(toolId)) return;
     const now = this.now();
     const table = { ...this.data.kindAffinity[kind] };
     table[toolId] = bump(table[toolId], now);
+    const action = choice === undefined ? null : `${toolId}:${choice}`;
+    if (action !== null && KIND_KEY.test(action)) {
+      table[action] = bump(table[action], now);
+    }
     this.data = {
       ...this.data,
       kindAffinity: { ...this.data.kindAffinity, [kind]: prune(table, now) },
@@ -147,6 +162,22 @@ export class LauncherStore {
   /** What files of this kind are opened in. Read only. */
   kindUse(kind: string): FrecencyTable {
     return this.data.kindAffinity[kind] ?? {};
+  }
+
+  /** The action done last to a file of this kind: a tool's id, or a tool's
+   *  id and its choice, the latter when both were done at once. */
+  lastKind(kind: string): string | undefined {
+    let last: [string, number] | undefined;
+    for (const [key, [, time]] of Object.entries(this.kindUse(kind))) {
+      if (
+        !last ||
+        time > last[1] ||
+        (time === last[1] && key.includes(':') && !last[0].includes(':'))
+      ) {
+        last = [key, time];
+      }
+    }
+    return last?.[0];
   }
 
   /** Keeps a calculation; the same one again moves to the top. */
@@ -431,8 +462,11 @@ function clean(read: unknown): LauncherData {
   }
   if (isObject(read.kindAffinity)) {
     for (const [kind, table] of Object.entries(read.kindAffinity)) {
-      const cleaned = cleanTable(table);
-      if (kind.length <= 8 && Object.keys(cleaned).length > 0) {
+      // A tool's id, or a tool's id and its choice: nothing else.
+      const cleaned = Object.fromEntries(
+        Object.entries(cleanTable(table)).filter(([key]) => KIND_KEY.test(key)),
+      );
+      if (isKind(kind) && Object.keys(cleaned).length > 0) {
         data.kindAffinity[kind] = cleaned;
       }
     }
