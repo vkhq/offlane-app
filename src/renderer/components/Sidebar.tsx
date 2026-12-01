@@ -20,6 +20,10 @@ import { ToolkitBadge } from './Toolkits';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
 import { useReadyIds } from '../toolkit/ready';
 
+/** In the rail there is only room for the name: dimmed, and said to a screen
+ *  reader and on hover. */
+const railSoon = <span className="sr-only">{COMING_SOON}</span>;
+
 /** Beside a tool that can't run yet, which is dimmed: said quietly. */
 function Soon() {
   return (
@@ -438,11 +442,12 @@ export function Sidebar({
                 key={tool.id}
                 to={`/${tool.id}`}
                 draggable={false}
+                title={soon(tool) ? `${tool.name}: ${COMING_SOON}` : undefined}
                 className={`${navRow(isSelected({ to: `/${tool.id}` }))} ${dim(tool)}`}
                 {...closeOnGo}
               >
                 <NavItem icon={tool.icon} label={tool.name} />
-                {soon(tool) && <Soon />}
+                {soon(tool) && railSoon}
                 <ToolkitBadge tool={tool} />
               </NavLink>
             ))}
@@ -459,11 +464,14 @@ export function Sidebar({
                   key={tool.id}
                   to={`/${tool.id}`}
                   draggable={false}
+                  title={
+                    soon(tool) ? `${tool.name}: ${COMING_SOON}` : undefined
+                  }
                   className={`${navRow(isSelected({ to: `/${tool.id}` }))} ${dim(tool)}`}
                   {...closeOnGo}
                 >
                   <span className="truncate">{tool.name}</span>
-                  {soon(tool) && <Soon />}
+                  {soon(tool) && railSoon}
                 </NavLink>
               ))
             )}

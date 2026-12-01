@@ -226,6 +226,12 @@ function ToolGroupSection({
   aside?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null);
+  // Cards that can't run yet have just moved to the end, and the row follows
+  // the one it was snapped to: back to its start, where it was.
+  const known = ready !== null;
+  useLayoutEffect(() => {
+    track.current?.scrollTo({ left: 0, behavior: 'instant' });
+  }, [known]);
   // A row shows four cards, so only a longer carousel has anywhere to scroll.
   const scrolls = view === 'carousel' && group.tools.length > 4;
 
@@ -382,6 +388,13 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
           <div className="absolute inset-x-0 bottom-0 h-3/4 bg-linear-to-t from-black/80 via-black/50 to-transparent" />
         )}
 
+        {/* In a corner of its own, so the name keeps its room. */}
+        {soon && (
+          <p className="absolute top-5 right-5 rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-medium text-white">
+            {COMING_SOON}
+          </p>
+        )}
+
         {/* Inset 20px: the squircle curves in past a 16px inset near its
             corners, which would clip the description. */}
         <div
@@ -389,13 +402,8 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
             !tool.banner || bannerLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <p className="flex items-baseline gap-1.5 text-[14px] leading-tight font-semibold tracking-[-0.01em]">
-            <span className="truncate">{tool.name}</span>
-            {soon && (
-              <span className="shrink-0 text-[11px] font-medium tracking-normal text-white/80">
-                {COMING_SOON}
-              </span>
-            )}
+          <p className="truncate text-[14px] leading-tight font-semibold tracking-[-0.01em]">
+            {tool.name}
           </p>
           {/* Always three lines tall (3 x the 1.375 line height), however
               many it fills, so every card's name sits at the same height. */}

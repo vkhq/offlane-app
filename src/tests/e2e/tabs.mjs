@@ -123,7 +123,7 @@ async function testVideo() {
   const file = await tempFile('test clip.mp4');
   const args =
     '-y -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=30 -t 20 -pix_fmt yuv420p';
-  execFileSync(`vendor/darwin-${process.arch}/bin/ffmpeg`, [
+  execFileSync(`vendor/mac-${process.arch}/bin/ffmpeg`, [
     ...args.split(' '),
     file,
   ]);

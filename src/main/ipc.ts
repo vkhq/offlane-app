@@ -580,8 +580,12 @@ export function registerIpc(deps: IpcDeps): void {
   handle(PAGE_INPUT_IPC.paste, async (): Promise<PageFiles> => {
     const found = await readPaste(
       {
-        concealed: async () =>
-          SECRET_MARKERS.some((marker) => clipboard.has(marker)),
+        concealed: async () => {
+          const marked = await Promise.all(
+            SECRET_MARKERS.map((marker) => clipboard.has(marker)),
+          );
+          return marked.some(Boolean);
+        },
         filePaths: () => launcherNative()?.filePaths() ?? [],
         readPng: readClipboardPng,
       },

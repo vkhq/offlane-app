@@ -8,6 +8,7 @@ import {
   symlinkSync,
   utimesSync,
   writeFileSync,
+  statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -240,6 +241,26 @@ describe('reading files for a page (main)', () => {
     );
     assert.deepEqual(found, { paths: [], left: 0, concealed: true });
     assert.equal(read, false);
+  });
+
+  test('nor if whether it is can’t be told', async () => {
+    const found = await readPaste(
+      source({
+        concealed: async () => {
+          throw new Error('can’t tell');
+        },
+        filePaths: () => [file('a.mov')],
+      }),
+      new PastedImages(path.join(dir, 'pasted')),
+    );
+    assert.deepEqual(found, { paths: [], left: 0, concealed: true });
+  });
+
+  test('a pasted picture is the person’s only', () => {
+    const images = new PastedImages(path.join(dir, 'pasted'));
+    const made = images.save(Buffer.from('png'));
+    assert.equal(statSync(made).mode & 0o777, 0o600);
+    assert.equal(statSync(path.dirname(made)).mode & 0o777, 0o700);
   });
 
   test('a picture too big isn’t read', async () => {
