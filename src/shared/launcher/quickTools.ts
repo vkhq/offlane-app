@@ -53,6 +53,12 @@ export const QUICK_TOOLS: Readonly<Record<string, QuickTool>> = {
     history: 'Converted',
     makes: 'jpg',
   },
+  'compress-images': {
+    action: 'Compress',
+    doing: 'Compressing',
+    done: 'Compressed',
+    history: 'Compressed',
+  },
   'resize-images': {
     action: 'Resize',
     doing: 'Resizing',

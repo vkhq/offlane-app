@@ -5814,6 +5814,81 @@ describe('image tools', () => {
     await noLeftovers();
   });
 
+  test('Compress Images: a photo and a screenshot get smaller', async () => {
+    const photo = await picture('holiday.jpg', (sharp) =>
+      sharp({
+        create: {
+          width: 800,
+          height: 600,
+          channels: 3,
+          background: '#6a8',
+          noise: { type: 'gaussian', mean: 128, sigma: 20 },
+        },
+      })
+        .withMetadata({ orientation: 6 })
+        .withExif({ IFD0: { Make: 'Phone Maker' } })
+        .jpeg({ quality: 100 })
+        .toBuffer(),
+    );
+    const screenshot = await picture('screen.png', (sharp) =>
+      solid(sharp, 600, 400, '#fff')
+        .composite([
+          {
+            input: {
+              create: {
+                width: 300,
+                height: 40,
+                channels: 3,
+                background: '#333',
+              },
+            },
+            top: 20,
+            left: 20,
+          },
+        ])
+        .png({ compressionLevel: 0 })
+        .toBuffer(),
+    );
+    const before = await hash(photo);
+    const { ended, outputs } = await runTool(
+      'compress-images',
+      [photo, screenshot],
+      { quality: 80 },
+    );
+    for (const [index, input] of [photo, screenshot].entries()) {
+      const job = ended[index];
+      assert.equal(job.status, 'done', String(job.error));
+      const [output] = outputs(job.id);
+      assert.ok(job.outputSize! < (await fs.stat(input)).size, input);
+      // Same format in and out.
+      assert.equal(path.extname(output), path.extname(input));
+    }
+    // Upright, with its details.
+    const made = await meta(outputs(ended[0].id)[0]);
+    assert.deepEqual([made.width, made.height], [600, 800]);
+    assert.ok(
+      made.exif && images.exif.listExif(made.exif)?.ifd0.includes(0x010f),
+    );
+    assert.equal(await hash(photo), before);
+  });
+
+  test('Compress Images: already as small as it gets saves nothing', async () => {
+    const tiny = await picture('tiny.png', (sharp) =>
+      solid(sharp, 16, 16, '#000')
+        .png({ palette: true, compressionLevel: 9, effort: 10 })
+        .toBuffer(),
+    );
+    const listed = await fs.readdir(outDir());
+    const { ended, outputs } = await runTool('compress-images', [tiny]);
+    const [job] = ended;
+    assert.equal(job.status, 'done');
+    assert.equal(job.note, 'Already as small as it gets.');
+    assert.deepEqual(job.outputs, []);
+    assert.equal(job.outputSize, undefined);
+    assert.deepEqual(outputs(job.id), []);
+    assert.deepEqual(await fs.readdir(outDir()), listed);
+  });
+
   test(
     'HEIC in and out, through macOS',
     { skip: !existsSync('/usr/bin/sips') && 'needs macOS’s sips' },
