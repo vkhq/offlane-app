@@ -1,0 +1,7 @@
+// Draws a page as a picture, at one of the fixed widths.
+//
+// Listed in dispatch.ts; this file is where the work goes. Until it is
+// done, it says so, and nothing is read or written.
+import { type AskWork, notBuilt } from './context';
+
+export const answerPicture: AskWork<'picture'> = async () => notBuilt();

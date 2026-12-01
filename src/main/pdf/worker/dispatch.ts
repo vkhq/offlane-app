@@ -1,0 +1,80 @@
+// Which work answers which job or ask. Every kind is listed here once, each
+// with a file of its own, so work is added in its own file and this list
+// never changes. TypeScript checks that no kind is left out.
+//
+// No Electron import.
+import type { PdfJob } from '../../../shared/pdf/jobs';
+import type { PdfJobResult, ReaderAsk } from '../messages';
+import { answerClose } from './close';
+import { runCompress } from './compress';
+import type { AskContext, JobContext } from './context';
+import { answerFields } from './fields';
+import { runFromPictures } from './fromPictures';
+import { runLock } from './lock';
+import { answerOpen } from './open';
+import { answerOutline } from './outline';
+import { runPages } from './pages';
+import { answerUnlock } from './password';
+import { runPictures } from './pictures';
+import { runPlace } from './place';
+import { answerPicture } from './render';
+import { answerSearch } from './search';
+import { answerText } from './text';
+import { runUnlock } from './unlock';
+
+/** A kind nothing answers: only reached if a check above let one by. */
+function unknownKind(kind: never): never {
+  throw new Error(`Unknown kind: ${String(kind)}`);
+}
+
+/** Runs a checked job. */
+export function runJob(
+  job: PdfJob,
+  context: JobContext,
+): Promise<PdfJobResult> {
+  switch (job.kind) {
+    case 'pages':
+      return runPages(job, context);
+    case 'compress':
+      return runCompress(job, context);
+    case 'pictures':
+      return runPictures(job, context);
+    case 'from-pictures':
+      return runFromPictures(job, context);
+    case 'lock':
+      return runLock(job, context);
+    case 'unlock':
+      return runUnlock(job, context);
+    case 'place':
+      return runPlace(job, context);
+    default:
+      return unknownKind(job);
+  }
+}
+
+/** Answers a checked ask. */
+export function answerAsk(
+  ask: ReaderAsk,
+  context: AskContext,
+): Promise<unknown> {
+  switch (ask.do) {
+    case 'open':
+      return answerOpen(ask, context);
+    case 'unlock':
+      return answerUnlock(ask, context);
+    case 'close':
+      return answerClose(ask, context);
+    case 'outline':
+      return answerOutline(ask, context);
+    case 'text':
+      return answerText(ask, context);
+    case 'search':
+      return answerSearch(ask, context);
+    case 'fields':
+      return answerFields(ask, context);
+    case 'picture':
+      return answerPicture(ask, context);
+    default:
+      return unknownKind(ask);
+  }
+}
