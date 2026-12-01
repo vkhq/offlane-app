@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
-import { type HeldFacts } from '../../../shared/launcher/held';
+import { displayName, type HeldFacts } from '../../../shared/launcher/held';
 import {
   type Launch,
   launchValues,
@@ -183,7 +183,9 @@ export class QuickRuns {
       toolId,
       label:
         start.label ??
-        (paths.length === 1 ? path.basename(paths[0]) : filesOf(paths.length)),
+        (paths.length === 1
+          ? displayName(path.basename(paths[0]))
+          : filesOf(paths.length)),
       words: launch.words ?? {
         doing: 'Working on',
         done: pastTense(launch.action),

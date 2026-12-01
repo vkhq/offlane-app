@@ -16,6 +16,7 @@ import {
 } from '../../shared/launcher/confirm';
 import {
   countOf,
+  displayName,
   type HeldFacts,
   type HeldFileAction,
   heldFilesOf,
@@ -148,9 +149,12 @@ async function doHeld(
       choice: row.choice,
       paths,
       facts,
-      label: selectionLabel(
-        paths.map((file) => path.basename(file)),
-        kinds,
+      // As the chip says it: safe to show, whatever is in a name.
+      label: displayName(
+        selectionLabel(
+          paths.map((file) => path.basename(file)),
+          kinds,
+        ),
       ),
     });
     deps.store.recordKind(commonOf(kinds), tool.id, row.choice);
