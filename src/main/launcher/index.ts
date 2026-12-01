@@ -299,10 +299,11 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         signal,
       }),
     againFor: (kind, paths) => quickRuns.againFor(kind, paths),
-    readTyped: (text, kind, facts) =>
+    readTyped: (text, kind, facts, count) =>
       readSettings(text, {
         kind,
         facts,
+        count,
         optionsOf,
         launchOf: (toolId) => launches.get(toolId),
       }),

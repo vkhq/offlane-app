@@ -63,7 +63,12 @@ export interface HeldDeps {
   /** The toolkit a tool needs that isn't installed, by name, or null. */
   missingToolkit?: (toolId: string) => string | null;
   /** Reads what is typed as settings for files of a kind (params.ts). */
-  readTyped?: (text: string, kind: FileKind, facts?: HeldFacts) => Typed;
+  readTyped?: (
+    text: string,
+    kind: FileKind,
+    facts: HeldFacts | undefined,
+    count: number,
+  ) => Typed;
   /** What two runs done one after the other are offered as again for
    *  files of this kind, if they are: "Do the same again: …". */
   againFor?: (kind: FileKind, paths: readonly string[]) => string | null;
@@ -185,8 +190,11 @@ export class Held {
   private typedRows: {
     text: string;
     rows: HeldRow[];
-    values: Map<string, Values>;
+    /** By row id; `length` for one that waits for the file's length. */
+    values: Map<string, Values | 'length'>;
   } | null = null;
+  /** Waiting for what is learnt of the files held. */
+  private waiters: (() => void)[] = [];
   /** How many times typed text was read: in each row's id. */
   private typedTurn = 0;
   /** For a folder held on its own, what is in its subfolders too, as far
@@ -434,27 +442,31 @@ export class Held {
       text,
       kind,
       facts.length === 1 ? facts[0] : undefined,
+      facts.length,
     );
     const launchOf = this.deps.launchOf ?? (() => undefined);
     const offered = this.deps.toolsFor(this.kinds());
     const turn = ++this.typedTurn;
-    const values = new Map<string, Values>();
+    const values = new Map<string, Values | 'length'>();
     const made = settings.flatMap((setting, at): HeldRow[] => {
       const tool = offered.find(({ id }) => id === setting.toolId);
       if (!tool) return [];
       const toolkit = this.deps.missingToolkit?.(tool.id);
       const id = heldRowId(state.id, typedKey(tool.id, turn, at));
-      values.set(id, setting.values);
+      values.set(id, setting.needsLength ? 'length' : setting.values);
       return [
         {
           id,
           toolId: tool.id,
           ...(setting.choice && { choice: setting.choice }),
           title: setting.title,
+          // Its values follow from the length, once that is read.
+          ...(setting.needsLength && { detail: 'Reading the length…' }),
           section: 'now',
           does:
             !toolkit &&
-            typedRunsFor(tool.id, launchOf(tool.id), setting.values, facts)
+            (setting.needsLength ||
+              typedRunsFor(tool.id, launchOf(tool.id), setting.values, facts))
               ? 'run'
               : 'open',
           setting: true,
@@ -486,7 +498,72 @@ export class Held {
   /** The values main read for a typed setting's row, if it is one of the
    *  latest text's. */
   typedValues(rowId: string): Values | undefined {
-    return this.typedRows?.values.get(rowId);
+    const values = this.typedRows?.values.get(rowId);
+    return values === 'length' ? undefined : values;
+  }
+
+  /** Whether a typed setting's row waits for the file's length. */
+  needsLength(rowId: string): boolean {
+    return this.typedRows?.values.get(rowId) === 'length';
+  }
+
+  /**
+   * The values of a typed setting's row that waits for the file's length,
+   * read again once it is known, waiting `ms` at most; or what to say: the
+   * length couldn't be read, or the file is shorter than what was typed.
+   */
+  async readAgain(
+    rowId: string,
+    ms: number,
+  ): Promise<{ values: Values } | { note: string }> {
+    const typed = this.typedRows;
+    const row = this.lookup(rowId);
+    if (!typed || !row?.toolId || !this.needsLength(rowId)) {
+      throw new Error('That isn’t offered any more');
+    }
+    const holdId = this.current?.id;
+    await this.whenLength(ms);
+    // Held anew, or let go, meanwhile. Rows read again for the same text,
+    // as the length came, don't matter: this was the one asked for.
+    if (!holdId || this.current?.id !== holdId) {
+      throw new Error('That isn’t offered any more');
+    }
+    const facts = this.factsKnown();
+    const name = facts[0]?.name ?? 'the file';
+    if (facts.length !== 1 || facts[0].duration === undefined) {
+      return { note: `Couldn’t read the length of ${displayName(name)}` };
+    }
+    const read = this.deps.readTyped?.(
+      typed.text,
+      commonKind(this.kinds()),
+      facts[0],
+      1,
+    );
+    const again = read?.settings.find(
+      (setting) => setting.toolId === row.toolId && !setting.needsLength,
+    );
+    if (!again) return { note: read?.note ?? 'That can’t be done now' };
+    return { values: again.values };
+  }
+
+  /** Waits until the length of the one file held is known, or `ms`. */
+  private whenLength(ms: number): Promise<void> {
+    const known = () =>
+      this.known.length === 1 && this.known[0].duration !== undefined;
+    if (known() || this.files.length !== 1) return Promise.resolve();
+    return new Promise((resolve) => {
+      const set = this.deps.setTimer ?? setTimeout;
+      const clear = this.deps.clearTimer ?? clearTimeout;
+      const done = () => {
+        clear(timer as ReturnType<typeof setTimeout>);
+        this.waiters = this.waiters.filter((one) => one !== done);
+        resolve();
+      };
+      const timer = set(done, ms);
+      this.waiters.push(() => {
+        if (known()) done();
+      });
+    });
   }
 
   private merge(
@@ -547,6 +624,8 @@ export class Held {
       const rows = found.facts
         ? this.learn(found.facts, this.current.rows)
         : this.current.rows;
+      // Anything waiting for it, such as the length a setting needs.
+      if (found.facts) for (const wake of this.waiters) wake();
       if (
         rows === this.current.rows &&
         found.details === undefined &&

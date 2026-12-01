@@ -119,8 +119,14 @@ async function doHeld(
   const kinds = mine.map((at) => allKinds[at]);
   const facts = mine.length === 1 ? known[mine[0]] : undefined;
   const step = heldStep(row, action === 'adjust' ? 'adjust' : 'do');
-  // A setting typed: the values main read for it, never the page's.
-  const typed = row.setting ? deps.held.typedValues(row.id) : undefined;
+  // A setting typed: the values main read for it, never the page's. One
+  // that needs the file's length waits a moment for it, and is read again.
+  let typed = row.setting ? deps.held.typedValues(row.id) : undefined;
+  if (row.setting && !typed && deps.held.needsLength(row.id)) {
+    const read = await deps.held.readAgain(row.id, LENGTH_MS);
+    if ('note' in read) return { kind: 'done', hide: false, toast: read.note };
+    typed = read.values;
+  }
   if (row.setting && !typed) throw new Error('That isn’t offered any more');
   // A row shown dimmed only says why.
   if (step.step === 'say') {
@@ -250,6 +256,9 @@ async function holdInside(row: HeldRow, deps: HeldRunDeps): Promise<RunResult> {
   deps.held.hold(paths, deps.held.state()?.origin ?? 'drop', { kinds });
   return { kind: 'done', hide: false };
 }
+
+/** How long ↵ on a setting that needs the file's length waits for it. */
+export const LENGTH_MS = 2000;
 
 /** The kind they all are, or "file". */
 const commonOf = (kinds: readonly FileKind[]): FileKind =>
