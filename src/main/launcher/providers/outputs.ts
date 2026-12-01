@@ -4,6 +4,7 @@
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 
+import type { FileKind } from '../../../shared/fileKinds';
 import { rankScored } from '../../../shared/launcher/rank';
 import type { LauncherItem } from '../../../shared/launcher/types';
 import { fileItem, type FoundFile } from './files';
@@ -46,9 +47,11 @@ export class Outputs {
   ) {}
 
   /** Those whose name matches, best first; all of them for no text, the
-   *  newest first. */
-  search(text: string): LauncherItem[] {
-    const items = this.list().map((file) => outputItem(file, this.home));
+   *  newest first. With `kinds`, only those of these kinds. */
+  search(text: string, kinds?: readonly FileKind[]): LauncherItem[] {
+    const items = this.list()
+      .map((file) => outputItem(file, this.home))
+      .filter((item) => !kinds || (item.kind && kinds.includes(item.kind)));
     return this.hand(
       text.trim()
         ? rankScored(text, items, undefined, MAX_OUTPUTS).map(

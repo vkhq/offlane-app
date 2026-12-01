@@ -9,6 +9,7 @@ export type EscapeStep =
   | 'to-field'
   | 'clear-text'
   | 'stop-adding'
+  | 'leave-tool'
   | 'let-go'
   | 'hide';
 
@@ -25,13 +26,16 @@ export interface EscapeState {
   held: boolean;
   /** Files are being searched for, to add to those held. */
   adding?: boolean;
+  /** Files are being searched for, for a tool picked first. */
+  toolFirst?: boolean;
 }
 
 /**
  * What one Esc does: it closes the ⌘K panel, goes back from a view, brings
  * the keys back from the job cards, clears what is typed, stops adding
- * files, lets go of what is held, and only then hides the launcher. Each
- * press takes one step.
+ * files, goes back from a tool picked first to the search it was found by,
+ * lets go of what is held, and only then hides the launcher. Each press
+ * takes one step.
  */
 export function escapeStep(state: EscapeState): EscapeStep {
   if (state.panel) return 'close-panel';
@@ -39,25 +43,30 @@ export function escapeStep(state: EscapeState): EscapeStep {
   if (state.inJobs) return 'to-field';
   if (state.text !== '') return 'clear-text';
   if (state.adding) return 'stop-adding';
+  if (state.toolFirst) return 'leave-tool';
   if (state.held) return 'let-go';
   return 'hide';
 }
 
 /**
- * What ⌫ does with nothing typed: takes off the file added last (which,
- * of one, lets go). Not when it is held down, as it is to clear the text:
- * that never lets go of anything.
+ * What ⌫ does with nothing typed: goes back from a tool picked first, or
+ * takes off the file added last (which, of one, lets go). Not when it is
+ * held down, as it is to clear the text: that never lets go of anything.
  */
 export function backspaceStep({
   text,
   held,
   repeat,
+  toolFirst = false,
 }: {
   text: string;
   held: boolean;
   repeat: boolean;
-}): 'drop-last' | null {
-  return text === '' && held && !repeat ? 'drop-last' : null;
+  toolFirst?: boolean;
+}): 'drop-last' | 'leave-tool' | null {
+  if (text !== '' || repeat) return null;
+  if (toolFirst) return 'leave-tool';
+  return held ? 'drop-last' : null;
 }
 
 /** Whether a row stands for a file that ⇥ can hold: a file found, or one
@@ -66,10 +75,11 @@ export const holdsFile = (item: LauncherItem | undefined) =>
   item !== undefined && (item.source === 'file' || item.source === 'output');
 
 /**
- * What ⇥ does in the search field. It fills in what a quicklink takes, and
- * holds a file or an output; otherwise it goes to the job cards, if there
- * are any, or does nothing, the keys staying in the field. ⇧⇥ lets go of
- * what is held.
+ * What ⇥ does in the search field. It fills in what a quicklink takes,
+ * holds a file or an output, and on a tool that takes files, with nothing
+ * held, asks which file (`tool-first`); otherwise it goes to the job
+ * cards, if there are any, or does nothing, the keys staying in the field.
+ * ⇧⇥ goes back from a tool picked first, or lets go of what is held.
  */
 export function tabStep({
   shift,
@@ -77,6 +87,8 @@ export function tabStep({
   held,
   jobs,
   ticked = 0,
+  toolFirst = false,
+  takesFiles = false,
 }: {
   shift: boolean;
   /** The selected row. */
@@ -86,11 +98,18 @@ export function tabStep({
   jobs: boolean;
   /** How many file rows are chosen (⇧↓, ⌘-click): ⇥ holds them all. */
   ticked?: number;
-}): 'fill' | 'hold' | 'jobs' | 'let-go' | 'stay' {
-  if (shift) return held ? 'let-go' : 'stay';
+  /** A tool was picked first, and its file is being searched for. */
+  toolFirst?: boolean;
+  /** The selected row is a tool that takes files. */
+  takesFiles?: boolean;
+}): 'fill' | 'hold' | 'jobs' | 'let-go' | 'leave-tool' | 'tool-first' | 'stay' {
+  if (shift) return toolFirst ? 'leave-tool' : held ? 'let-go' : 'stay';
   if (ticked) return 'hold';
   if (item?.actions.includes('fill')) return 'fill';
   if (holdsFile(item)) return 'hold';
+  if (item?.source === 'tool' && takesFiles && !held && !toolFirst) {
+    return 'tool-first';
+  }
   return jobs ? 'jobs' : 'stay';
 }
 

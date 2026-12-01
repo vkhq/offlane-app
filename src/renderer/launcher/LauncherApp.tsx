@@ -60,6 +60,12 @@ import {
 import { parseScope } from '../../shared/launcher/query';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import {
+  fitsTool,
+  type ToolFirst,
+  toolFirstStep,
+  toolFirstVerb,
+} from '../../shared/launcher/toolFirst';
+import {
   PASTE_COPIED_ID,
   pasteCopiedItem,
 } from '../../shared/launcher/pasteRow';
@@ -71,6 +77,7 @@ import { MapPin, Search } from '../components/icons';
 import { ActionPanel } from './ActionPanel';
 import { Footer } from './Footer';
 import { HeldChip } from './HeldChip';
+import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
 import { focusJobs, JobCards } from './JobCards';
 import { keyedAction, keyStep } from './keys';
@@ -80,6 +87,8 @@ import {
   featuredToolItems,
   finderItems,
   listedToolItems,
+  toolKindsOf,
+  toolLaunches,
   toolsForDrag,
   toolWords,
 } from './providers/tools';
@@ -164,6 +173,16 @@ export function LauncherApp() {
   const [ticks, setTicks] = useState<Ticks>(NO_TICKS);
   /** Searching for files to add to what is held (+, ⌘O). */
   const [adding, setAdding] = useState(false);
+  /** A tool picked first (⇥), whose file is being searched for. */
+  const [toolFirst, setToolFirstState] = useState<ToolFirst | null>(null);
+  /** The same, as it is now, for what main says next. */
+  const toolFirstRef = useRef<ToolFirst | null>(null);
+  const setToolFirst = (tool: ToolFirst | null) => {
+    toolFirstRef.current = tool;
+    setToolFirstState(tool);
+  };
+  /** A file is being held for the tool picked first: no second one is. */
+  const picking = useRef(false);
   /** The ⌘K panel, while open: for which item, and its actions. */
   const [actionPanel, setActionPanel] = useState<{
     item: LauncherItem;
@@ -219,20 +238,27 @@ export function LauncherApp() {
     !attached ? query : adding && query.trim() ? `f ${query}` : '',
     learnt,
     clipboardOn,
+    // For a tool picked first, only the files it takes.
+    !attached ? toolFirst?.kinds : undefined,
   );
   // "o gif" searches only outputs for "gif"; and so on.
   const { scope, text } = parseScope(query, { clipboard: clipboardOn });
   // Not of only one kind of thing, nor with files attached.
   // "yt cats": the quicklink that goes by yt, first, filled with cats.
   const alias = useMemo(
-    () => (scope || attached ? null : matchAlias(query, quicklinks)),
-    [scope, attached, query, quicklinks],
+    () =>
+      scope || attached || toolFirst ? null : matchAlias(query, quicklinks),
+    [scope, attached, toolFirst, query, quicklinks],
   );
-  const calc = useCalculator(scope || attached || alias ? null : query, locale);
+  const calc = useCalculator(
+    scope || attached || alias || toolFirst ? null : query,
+    locale,
+  );
   // "timer 25m": the row that starts it, first.
   const timer = useMemo(
-    () => (scope || attached || alias ? null : readTimer(query, locale)),
-    [scope, attached, alias, query, locale],
+    () =>
+      scope || attached || alias || toolFirst ? null : readTimer(query, locale),
+    [scope, attached, alias, toolFirst, query, locale],
   );
   const results = useSearch({ scope, text }, items, learnt, fromMain);
   // Where main's apps don't fill the list: the pinned tools, then Settings.
@@ -289,6 +315,15 @@ export function LauncherApp() {
         : [{ heading: 'Recent Outputs', items: outputs }];
     }
     if (attached) return heldSections(attached, query, toolWords);
+    // For a tool picked first: what Offlane made lately, then files found,
+    // only those it takes.
+    if (toolFirst) {
+      const fits = (item: LauncherItem) => fitsTool(item, toolFirst.kinds);
+      return [
+        { heading: 'Recent Outputs', items: outputs.filter(fits) },
+        { heading: 'Files', items: files.items.filter(fits) },
+      ];
+    }
     const made = { heading: 'Recent Outputs', items: outputs };
     if (scope === 'outputs') return [made];
     if (scope === 'files') return [found];
@@ -373,6 +408,7 @@ export function LauncherApp() {
     finder,
     attached,
     adding,
+    toolFirst,
     query,
     scope,
     outputs,
@@ -656,6 +692,72 @@ export function LauncherApp() {
     inputRef.current?.focus();
   };
 
+  /** ⇥ on a tool that takes files: which file? The search it was found by
+   *  is kept, for going back. */
+  const pickTool = (item: LauncherItem) => {
+    const toolId = item.id.replace(/^tool:/, '');
+    setToolFirst({ item, toolId, kinds: toolKindsOf(toolId), before: query });
+    setQuery('');
+    setSelectedId(null);
+    setTicks(NO_TICKS);
+  };
+
+  /** Back from a tool picked first: the search it was found by, with it
+   *  selected. */
+  const leaveTool = () => {
+    const tool = toolFirstRef.current;
+    if (!tool) return;
+    setToolFirst(null);
+    setQuery(tool.before);
+    setSelectedId(tool.item.id);
+    setTicks(NO_TICKS);
+  };
+
+  /**
+   * Holds the files picked for the tool picked first, then does its own
+   * row as main offers it for them (↵), or opens it to adjust (⌘↵), or, for
+   * a tool of choices or with ⇥, lists what it offers. Once at a time.
+   */
+  const pickForTool = (
+    chosen: readonly LauncherItem[],
+    how: 'do' | 'adjust' | 'show',
+  ) => {
+    const tool = toolFirstRef.current;
+    if (!tool || picking.current) return;
+    const these = chosen.filter((item) => fitsTool(item, tool.kinds));
+    if (these.length === 0) return;
+    picking.current = true;
+    const typed = query;
+    setQuery('');
+    setSelectedId(null);
+    setTicks(NO_TICKS);
+    window.launcher
+      .holdItems(these.map(({ id }) => id))
+      .then((state) => {
+        // ⇧⇥ lets go, and the tool's search comes back.
+        searchBefore.current = tool.before;
+        setToolFirst(null);
+        const step = toolFirstStep(
+          state,
+          tool.toolId,
+          tool.item.title,
+          how === 'adjust',
+        );
+        if (step.step === 'refused') {
+          setToast(`${tool.item.title} doesn’t take that`);
+        } else if (how === 'show' || step.step === 'choose') {
+          setQuery(tool.item.title);
+        } else run(heldItem(step.row), step.step);
+      })
+      .catch((error) => {
+        setQuery(typed);
+        setToast(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        picking.current = false;
+      });
+  };
+
   /** ⇧⇥: lets go, and the search it was held from comes back. */
   const letGoBack = () => {
     const before = searchBefore.current;
@@ -790,7 +892,8 @@ export function LauncherApp() {
   useEffect(
     () =>
       window.launcher.onHeld((incoming) => {
-        const typing = !!inputRef.current?.value;
+        // Choosing a tool's file is as good as typing.
+        const typing = !!inputRef.current?.value || !!toolFirstRef.current;
         if (
           takesHeld(heldRef.current, incoming, {
             typing,
@@ -813,6 +916,8 @@ export function LauncherApp() {
               : undefined;
           if (last) setSelectedId(last.id);
           setHeld(incoming);
+          // Holding something ends choosing a file for a tool.
+          if (incoming) setToolFirst(null);
           // Nothing is left to add to.
           if (!incoming) setAdding(false);
           return;
@@ -887,6 +992,7 @@ export function LauncherApp() {
           searchBefore.current = '';
           setTicks(NO_TICKS);
           setAdding(false);
+          setToolFirst(null);
           setToast(null);
           setRefused(null);
           setJobs([]);
@@ -982,6 +1088,16 @@ export function LauncherApp() {
         <>
           <label className="flex h-16 shrink-0 items-center gap-3 px-4">
             <Search size={22} className="shrink-0 text-white opacity-40" />
+            {toolFirst && !attached && (
+              <ToolChip
+                tool={toolFirst.item}
+                toolId={toolFirst.toolId}
+                onBack={() => {
+                  leaveTool();
+                  inputRef.current?.focus();
+                }}
+              />
+            )}
             {attached && (
               <HeldChip
                 held={attached}
@@ -1007,9 +1123,11 @@ export function LauncherApp() {
               placeholder={
                 adding
                   ? 'Search for files to add…'
-                  : attached
-                    ? 'What do you want to do?'
-                    : 'Search for apps and commands…'
+                  : toolFirst
+                    ? 'Which file?'
+                    : attached
+                      ? 'What do you want to do?'
+                      : 'Search for apps and commands…'
               }
               value={query}
               onChange={(event) => {
@@ -1078,8 +1196,20 @@ export function LauncherApp() {
                     held: attached !== null && !adding,
                     jobs: jobs.length > 0,
                     ticked: chosen.length,
+                    toolFirst: toolFirst !== null,
+                    takesFiles:
+                      item?.source === 'tool' &&
+                      toolKindsOf(item.id.replace(/^tool:/, '')).length > 0,
                   });
                   if (action === 'fill' && item) run(item, 'fill');
+                  else if (action === 'tool-first' && item) pickTool(item);
+                  else if (action === 'leave-tool') leaveTool();
+                  // For a tool picked first: held, and what it offers listed.
+                  else if (action === 'hold' && toolFirst)
+                    pickForTool(
+                      chosen.length > 0 ? chosen : item ? [item] : [],
+                      'show',
+                    );
                   else if (action === 'hold' && chosen.length > 0)
                     holdRows(chosen);
                   else if (action === 'hold' && item) holdRows([item]);
@@ -1097,7 +1227,10 @@ export function LauncherApp() {
                 ) {
                   // → at the end of the text holds a file, as ⇥ does.
                   event.preventDefault();
-                  if (item && !event.repeat) holdRows([item]);
+                  if (item && !event.repeat) {
+                    if (toolFirst) pickForTool([item], 'show');
+                    else holdRows([item]);
+                  }
                 } else if (keyed) {
                   // ⌘⇧P pins a copy, ⌃X deletes one.
                   event.preventDefault();
@@ -1139,6 +1272,16 @@ export function LauncherApp() {
                   event.preventDefault();
                   // Held down, ↵ repeats: not a second press.
                   if (!item || event.repeat) return;
+                  // Files for a tool picked first: held, and the tool done
+                  // with them (↵) or opened to adjust (⌘↵).
+                  if (toolFirst && holdsFile(item)) {
+                    const ticked = tickedInOrder(ticks, rows);
+                    pickForTool(
+                      ticked.length > 0 ? ticked : [item],
+                      event.metaKey ? 'adjust' : 'do',
+                    );
+                    return;
+                  }
                   // Several chosen: they are held with ⇥, not opened.
                   const chosen = tickedInOrder(ticks, rows).length;
                   if (chosen > 1) {
@@ -1151,6 +1294,22 @@ export function LauncherApp() {
                     const secondary = SECONDARY_ACTION[item.source];
                     if (secondary) run(item, secondary);
                   }
+                } else if (
+                  event.key === 'Backspace' &&
+                  toolFirst &&
+                  !attached &&
+                  !query
+                ) {
+                  // Back from the tool picked first. Not when held down to
+                  // clear the text.
+                  event.preventDefault();
+                  const step = backspaceStep({
+                    text: query,
+                    held: false,
+                    repeat: event.repeat,
+                    toolFirst: true,
+                  });
+                  if (step === 'leave-tool') leaveTool();
                 } else if (
                   event.key === 'Backspace' &&
                   attached &&
@@ -1177,12 +1336,14 @@ export function LauncherApp() {
                     text: query,
                     held: attached !== null,
                     adding,
+                    toolFirst: toolFirst !== null && !attached,
                   });
                   if (step === 'clear-text') {
                     setQuery('');
                     setSelectedId(null);
                     setTicks(NO_TICKS);
                   } else if (step === 'stop-adding') toggleAdding();
+                  else if (step === 'leave-tool') leaveTool();
                   else if (step === 'let-go') letGo();
                   else if (step === 'hide') void window.launcher.hide();
                 }
@@ -1281,6 +1442,15 @@ export function LauncherApp() {
               frontApp={frontApp}
               ticked={tickedInOrder(ticks, rows).length}
               details={attached?.details}
+              forTool={
+                toolFirst && !attached
+                  ? toolFirstVerb(
+                      toolLaunches.get(toolFirst.toolId)?.action,
+                      (toolLaunches.get(toolFirst.toolId)?.choices?.length ??
+                        0) > 0,
+                    )
+                  : undefined
+              }
             />
           )}
         </>

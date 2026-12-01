@@ -35,6 +35,7 @@ import {
   type HeldFacts,
   type HeldFileAction,
   type HeldRow,
+  type HeldState,
   kindOf,
 } from '../../shared/launcher/held';
 import {
@@ -491,7 +492,7 @@ export async function runHotkey(
 export async function holdItems(
   request: unknown,
   deps: ActionDeps,
-): Promise<void> {
+): Promise<HeldState | null> {
   const { ids, add } = checkHoldItems(request);
   const found = () => pathsToHold(ids, (id) => fileOf(id, deps));
   const kinds = await lookedKinds(found());
@@ -499,6 +500,7 @@ export async function holdItems(
   const paths = found();
   if (add && deps.held.paths().length > 0) deps.held.add(paths, { kinds });
   else deps.held.hold(paths, 'search', { kinds });
+  return deps.held.state();
 }
 
 /** Does what a quick conversion's card was asked; its arguments, from the
@@ -853,6 +855,7 @@ const ABOUT = `Search apps, files, System Settings and Offlane's tools from anyw
 - **⌘1** to **⌘9** run the first nine rows
 - **⌘Y** previews a file
 - **⇥** on a file or a recent output holds it, to see what can be done with it; **⇧⇥** lets go
+- **⇥** on a tool that takes files asks which file, and lists only those it takes; **↵** then does it, **⌘↵** opens it to adjust, and **Esc** goes back
 - **Drop** files or a link on the launcher to see what can be done with them, or **⌘V** them; **⌥** as you drop adds to what is held
 - **⌘O** chooses files, **⌘⇧O** searches for more to add to what is held
 - **⌘⇧L** keeps the launcher open

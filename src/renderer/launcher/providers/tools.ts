@@ -185,3 +185,19 @@ export function finderItems(
     },
   ];
 }
+
+/** Every kind of file, for a tool that takes any. */
+const ANY_KIND: readonly FileKind[] = [
+  'video',
+  'audio',
+  'image',
+  'pdf',
+  'file',
+];
+
+/** The kinds of file a tool takes, by its id; none for a tool that takes
+ *  no file, which opens as it always has. */
+export function toolKindsOf(toolId: string): readonly FileKind[] {
+  const accepts = toolEntries.get(`tool:${toolId}`)?.manifest.accepts ?? [];
+  return accepts.includes('file') ? ANY_KIND : accepts;
+}

@@ -310,16 +310,22 @@ export class FileSearch {
     private readonly options: FileSearchOptions = {},
   ) {}
 
-  /** Starts a (checked) search; its results go out through `send`. */
-  search({ requestId, query }: SearchRequest): void {
+  /** Starts a (checked) search; its results go out through `send`. With
+   *  `kinds`, only files of those kinds, and never a folder. */
+  search({ requestId, query, kinds }: SearchRequest): void {
     this.cancel();
     const running = new AbortController();
     this.running = running;
+    const fits = (item: LauncherItem) =>
+      !kinds ||
+      (!item.folder && item.kind !== undefined && kinds.includes(item.kind));
     void searchFiles(
       query,
       running.signal,
       (found, done, note) => {
-        const files = found.filter(({ file }) => !this.gone.has(file.path));
+        const files = found.filter(
+          ({ file, scored }) => !this.gone.has(file.path) && fits(scored.item),
+        );
         for (const { file, scored } of files) {
           this.returned.set(scored.item.id, file);
         }

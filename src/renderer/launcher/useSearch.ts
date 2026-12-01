@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import type { FileKind } from '../../shared/fileKinds';
 import type { FrecencyTable } from '../../shared/launcher/frecency';
 import { normalize } from '../../shared/launcher/normalize';
 import { parseScope, type Scope } from '../../shared/launcher/query';
@@ -45,6 +46,8 @@ export function useMainResults(
   learnt: Learnt,
   /** Whether clipboard history is on, and so `c ` a scope. */
   clipboard: boolean,
+  /** Only files of these kinds, for a tool picked first. */
+  kinds?: readonly FileKind[],
 ): {
   apps: ScoredItem[];
   files: FileResults;
@@ -79,11 +82,17 @@ export function useMainResults(
     [],
   );
 
+  // The same kinds, the same search: not asked again for a new array.
+  const only = kinds?.join(',') ?? '';
   useEffect(() => {
     const requestId = ++latest.current;
-    asked.current = query;
+    asked.current = `${only}|${query}`;
     window.launcher
-      .search({ requestId, query })
+      .search({
+        requestId,
+        query,
+        ...(only && { kinds: only.split(',') as FileKind[] }),
+      })
       .then((response) => {
         if (response.requestId !== latest.current) return;
         (typed ? setFound : setSuggested)(response.items);
@@ -93,12 +102,16 @@ export function useMainResults(
         if (!typed) setFound([]);
       })
       .catch((error) => console.error('[launcher] search failed:', error));
-  }, [query, typed, learnt, clipboard]);
+  }, [query, typed, learnt, clipboard, only]);
 
   const shownFiles = useMemo((): FileResults => {
-    const { scope, text } = parseScope(query, { clipboard });
+    const { scope, text } = only
+      ? { scope: 'files' as const, text: query }
+      : parseScope(query, { clipboard });
     if (!typed || (scope && scope !== 'files')) return noFiles;
-    if (files.query === query) return files;
+    if (files.query === `${only}|${query}`) return files;
+    // Found for other kinds: none of them may be listed meanwhile.
+    if (!files.query.startsWith(`${only}|`)) return { ...noFiles, done: false };
     const needle = normalize(text);
     return {
       items: files.items.filter(({ title }) =>
@@ -106,7 +119,7 @@ export function useMainResults(
       ),
       done: false,
     };
-  }, [files, query, typed, clipboard]);
+  }, [files, query, typed, clipboard, only]);
 
   return { apps: typed ? found : suggested, files: shownFiles, outputs, clips };
 }

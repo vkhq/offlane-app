@@ -176,13 +176,14 @@ const launcher = {
     return answer.value;
   },
   /** Holds the files of these rows (files and outputs main listed), or
-   *  adds them to what is held. */
-  holdItems: async (ids: string[], add = false): Promise<void> => {
+   *  adds them to what is held; what is held then. */
+  holdItems: async (ids: string[], add = false): Promise<HeldState | null> => {
     const answer = (await ipcRenderer.invoke(LAUNCHER_IPC.holdItems, {
       ids,
       ...(add && { add: true }),
-    })) as IpcResult<void>;
+    })) as IpcResult<HeldState | null>;
     if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
   },
   /** How many of these dropped files are on this Mac. */
   filesHere: (files: File[]): number => pathsOf(files).length,

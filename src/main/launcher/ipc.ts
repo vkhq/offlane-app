@@ -114,7 +114,17 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
   // ranked as the page ranks its tools; each is kept in the item cache.
   // Files take longer, and follow with `launcher:results`.
   handle(LAUNCHER_IPC.search, (request: unknown) => {
-    const { requestId, query } = checkSearch(request);
+    const { requestId, query, kinds } = checkSearch(request);
+    // For a tool picked first: its files only, those Offlane made lately
+    // first, and no apps.
+    if (kinds) {
+      deps.files.search({ requestId, query, kinds });
+      return {
+        requestId,
+        items: [],
+        outputs: deps.outputs.search(query, kinds),
+      };
+    }
     const { scope, text } = parseScope(query, {
       clipboard: deps.store.getSettings().clipboardHistory.enabled,
     });

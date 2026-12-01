@@ -25,6 +25,8 @@ type FooterProps = {
   /** What is known of what is held: "1:42 · 248 MB", said when there is
    *  no note to say. */
   details?: string;
+  /** For a tool picked first: what ↵ does with a file ("Compress"). */
+  forTool?: string;
 };
 
 /** The bar over the end of a list: a note of what an action did, at the
@@ -36,6 +38,7 @@ export function Footer({
   frontApp,
   ticked = 0,
   details,
+  forTool,
 }: FooterProps) {
   const action = item?.actions[0];
   // What ⌘↵ does, when the row has it.
@@ -55,8 +58,17 @@ export function Footer({
         </span>
         <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">
           <span className="mr-1">{ticked} files</span>
-          <span className="mr-1 text-launcher-soft">· Hold</span>
-          <Kbd>⇥</Kbd>
+          {forTool ? (
+            <>
+              <span className="mr-1 text-launcher-soft">· {forTool}</span>
+              <Kbd>↵</Kbd>
+            </>
+          ) : (
+            <>
+              <span className="mr-1 text-launcher-soft">· Hold</span>
+              <Kbd>⇥</Kbd>
+            </>
+          )}
         </div>
       </div>
     );
@@ -69,33 +81,48 @@ export function Footer({
       >
         {toast ?? details}
       </span>
-      {item && action && (
+      {item && action && forTool && holdsFile(item) ? (
+        // A file for a tool picked first: ↵ does the tool, ⌘↵ adjusts.
         <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">
-          <span className="mr-1 max-w-60 truncate">
-            {action === 'paste-clip' && frontApp
-              ? `Paste into ${frontApp}`
-              : footerTitle(action, item)}
-          </span>
+          <span className="mr-1 max-w-60 truncate">{forTool}</span>
           <Kbd>↵</Kbd>
-          {second && (
-            <>
-              <span className="mr-1 ml-3 max-w-44 truncate text-launcher-soft">
-                {footerTitle(second, item)}
-              </span>
-              <Kbd>⌘</Kbd>
-              <Kbd>↵</Kbd>
-            </>
-          )}
-          {holdsFile(item) && !item.folder && (
-            <>
-              <span className="mr-1 ml-3 text-launcher-soft">Hold</span>
-              <Kbd>⇥</Kbd>
-            </>
-          )}
+          <span className="mr-1 ml-3 text-launcher-soft">Adjust</span>
+          <Kbd>⌘</Kbd>
+          <Kbd>↵</Kbd>
           <span className="mr-1 ml-3 text-launcher-soft">Actions</span>
           <Kbd>⌘</Kbd>
           <Kbd>K</Kbd>
         </div>
+      ) : (
+        item &&
+        action && (
+          <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-[12px] font-medium text-white">
+            <span className="mr-1 max-w-60 truncate">
+              {action === 'paste-clip' && frontApp
+                ? `Paste into ${frontApp}`
+                : footerTitle(action, item)}
+            </span>
+            <Kbd>↵</Kbd>
+            {second && (
+              <>
+                <span className="mr-1 ml-3 max-w-44 truncate text-launcher-soft">
+                  {footerTitle(second, item)}
+                </span>
+                <Kbd>⌘</Kbd>
+                <Kbd>↵</Kbd>
+              </>
+            )}
+            {holdsFile(item) && !item.folder && (
+              <>
+                <span className="mr-1 ml-3 text-launcher-soft">Hold</span>
+                <Kbd>⇥</Kbd>
+              </>
+            )}
+            <span className="mr-1 ml-3 text-launcher-soft">Actions</span>
+            <Kbd>⌘</Kbd>
+            <Kbd>K</Kbd>
+          </div>
+        )
       )}
     </div>
   );

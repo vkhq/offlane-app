@@ -7,6 +7,7 @@
 import { ITEM_ACTIONS } from '../../shared/launcher/commands';
 import type { FrecencyTable } from '../../shared/launcher/frecency';
 import { rankScored, suggestScored } from '../../shared/launcher/rank';
+import { checkKinds } from '../../shared/launcher/toolFirst';
 import type {
   LauncherItem,
   ScoredItem,
@@ -140,10 +141,15 @@ export class AppSearch {
  *  length. Anything else is refused. */
 export function checkSearch(request: unknown): SearchRequest {
   if (!request || typeof request !== 'object') throw new Error('Not a search');
-  const { requestId, query } = request as Record<string, unknown>;
+  const { requestId, query, kinds } = request as Record<string, unknown>;
   if (!Number.isSafeInteger(requestId)) throw new Error('Not a search');
   if (typeof query !== 'string' || query.length > MAX_QUERY) {
     throw new Error('Not a search');
   }
-  return { requestId: requestId as number, query };
+  const only = checkKinds(kinds);
+  return {
+    requestId: requestId as number,
+    query,
+    ...(only && { kinds: only }),
+  };
 }
