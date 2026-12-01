@@ -42,6 +42,7 @@ import { ToolLayout } from './ToolLayout';
 import { usePageInput } from './usePageInput';
 import type { ToolPage } from './types';
 import { useToolForm } from './useToolForm';
+import { refreshRememberedSettings } from '../rememberedSettings';
 
 /** A standard tool's page, carrying the config it was made from. */
 export type StandardToolPage = ToolPage & { config: StandardTool<Options> };
@@ -147,7 +148,7 @@ export function standardTool<O extends Options>(
 ): StandardToolPage {
   const page: ToolPage = function StandardToolPage({ tool }) {
     const { input, options, action, editor: Editor } = config;
-    const [values, setValue] = useToolForm(options);
+    const [values, setValue, resetValues] = useToolForm(options, tool.id);
     const [items, setItems] = useTabState<Item[]>('items', []);
     /** The file picked for each file option, kept with the tab (sessions
      *  save Files by reference). */
@@ -345,6 +346,8 @@ export function standardTool<O extends Options>(
           attachments,
         });
         noteToolJobs(jobs);
+        // What it ran with is what the next new page of it starts from.
+        refreshRememberedSettings();
         record();
         setOwn((current) => [...jobs.map((job) => job.id), ...current]);
         focusNext.current = 'result';
@@ -608,6 +611,7 @@ export function standardTool<O extends Options>(
             values={values}
             hints={editing ? hints : undefined}
             onChange={setValue}
+            onReset={resetValues}
             onFile={(key, file) =>
               setAttachments((current) => ({ ...current, [key]: file }))
             }

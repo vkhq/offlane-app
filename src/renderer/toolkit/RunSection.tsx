@@ -36,6 +36,7 @@ export function RunSection<O extends Options>({
   values,
   hints,
   onChange,
+  onReset,
   onFile,
   count,
   kind,
@@ -56,6 +57,8 @@ export function RunSection<O extends Options>({
   /** Its editor's words beside the choices (see OptionHints). */
   hints?: OptionHints;
   onChange: (key: keyof O & string, value: SettingValue) => void;
+  /** Puts the settings back to their defaults, when they aren't. */
+  onReset?: () => void;
   onFile: (key: keyof O & string, file: File) => void;
   /** How many files it will run on, and of what kind, for its button
    *  ("Mute 2 Videos"); its plain action for a link or a recording. */
@@ -107,6 +110,7 @@ export function RunSection<O extends Options>({
               values={values}
               hints={hints}
               onChange={onChange}
+              onReset={onReset}
               onFile={onFile}
               action={label}
               busy={busy || blocked !== null}

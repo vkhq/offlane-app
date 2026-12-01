@@ -32,6 +32,7 @@ export function OptionsBar<O extends Options>({
   values,
   hints,
   onChange,
+  onReset,
   onFile,
   action,
   onRun,
@@ -47,6 +48,9 @@ export function OptionsBar<O extends Options>({
    *  from what it knows of the file). */
   hints?: Record<string, Record<string, string>>;
   onChange: (key: keyof O & string, value: SettingValue) => void;
+  /** Puts the settings back to their defaults: offered at the foot of each
+   *  option's menu while they differ, so the bar itself never moves. */
+  onReset?: () => void;
   /** The file picked for a file option; its name goes to `onChange`. */
   onFile?: (key: keyof O & string, file: File) => void;
   action: string;
@@ -102,6 +106,7 @@ export function OptionsBar<O extends Options>({
               value={values[key]}
               hints={hints?.[key]}
               readOnly={disabled}
+              onReset={disabled ? undefined : onReset}
               onChange={(value) => onChange(key, value)}
               onFile={(file) => onFile?.(key, file)}
             />
@@ -173,6 +178,7 @@ function Title({
   value,
   hints,
   readOnly,
+  onReset,
   onChange,
   onFile,
 }: {
@@ -180,6 +186,7 @@ function Title({
   value: SettingValue;
   hints?: Record<string, string>;
   readOnly: boolean;
+  onReset?: () => void;
   onChange: (value: SettingValue) => void;
   onFile: (file: File) => void;
 }) {
@@ -227,18 +234,32 @@ function Title({
     ),
   };
 
+  // Reset to Defaults, at the foot of a menu of choices, while there is
+  // anything to put back.
+  const resetChoice: [string, string][] = onReset
+    ? [[resetDefaults, 'Reset to Defaults']]
+    : [];
+  /** A choice made, or the reset picked. */
+  const choose = (chosen: string, pick: () => void) => {
+    if (chosen === resetDefaults) onReset?.();
+    else pick();
+  };
+
   switch (setting.kind) {
     case 'select':
       return (
         <SelectMenu
           {...menu}
           value={String(value)}
-          choices={setting.options.map((option) => [
-            option,
-            option,
-            hints?.[option],
-          ])}
-          onChange={onChange}
+          choices={[
+            ...setting.options.map((option): [string, string, string?] => [
+              option,
+              option,
+              hints?.[option],
+            ]),
+            ...resetChoice,
+          ]}
+          onChange={(chosen) => choose(chosen, () => onChange(chosen))}
         />
       );
     case 'slider':
@@ -247,10 +268,16 @@ function Title({
         <SelectMenu
           {...menu}
           value={String(value)}
-          choices={[...new Set([...tens, Number(value)])]
-            .sort((a, b) => b - a)
-            .map((option) => [String(option), `${option}%`])}
-          onChange={(chosen) => onChange(Number(chosen))}
+          choices={[
+            ...[...new Set([...tens, Number(value)])]
+              .sort((a, b) => b - a)
+              .map((option): [string, string] => [
+                String(option),
+                `${option}%`,
+              ]),
+            ...resetChoice,
+          ]}
+          onChange={(chosen) => choose(chosen, () => onChange(Number(chosen)))}
         />
       );
     case 'toggle':
@@ -258,11 +285,8 @@ function Title({
         <SelectMenu
           {...menu}
           value={value ? 'on' : 'off'}
-          choices={[
-            ['on', 'On'],
-            ['off', 'Off'],
-          ]}
-          onChange={(chosen) => onChange(chosen === 'on')}
+          choices={[['on', 'On'], ['off', 'Off'], ...resetChoice]}
+          onChange={(chosen) => choose(chosen, () => onChange(chosen === 'on'))}
         />
       );
     case 'info':
@@ -377,6 +401,9 @@ function Title({
 
 /** The file menu's "Choose File…": a value no file name can be. */
 const chooseFile = '\u0000choose';
+
+/** "Reset to Defaults" in a menu of choices: a value no choice can be. */
+const resetDefaults = '\u0000reset';
 
 const tens = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10];
 

@@ -24,6 +24,7 @@ import {
 import { PAGE_INPUT_IPC, type PageInputApi } from '../shared/pageInput';
 import type { StorageApi } from '../shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
+import { toolSettings } from './toolSettings';
 import { windowActions } from './windowActions';
 import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
 import type {
@@ -246,6 +247,7 @@ const storage: StorageApi = {
 
 contextBridge.exposeInMainWorld('toolkits', toolkits);
 contextBridge.exposeInMainWorld('storage', storage);
+contextBridge.exposeInMainWorld('toolSettings', toolSettings);
 
 // Settings › Launcher. The launcher is macOS only, so only there; the
 // Settings window shows the group only when this exists.

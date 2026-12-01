@@ -33,6 +33,7 @@ import { resolveBinaries, resolveFfmpeg } from './engine/binaries';
 import { setDemo } from './engine/demo';
 import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
+import { registerToolSettingsIpc } from './toolSettingsIpc';
 import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/hotkey';
 import { startedAtLogin } from './launcher/loginItem';
@@ -639,6 +640,11 @@ registerIpc({
   previewDir,
   appOrigin: pageOrigin,
   getMainWindow: () => mainWindow,
+});
+// What a new tool page starts from: what each tool was last run with.
+registerToolSettingsIpc({
+  appOrigin: pageOrigin,
+  all: () => toolSettings.all(),
 });
 
 // Started again: its window comes forward, or opens, if only the launcher
