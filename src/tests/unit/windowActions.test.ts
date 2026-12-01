@@ -15,7 +15,7 @@ import {
   dialogKey,
   dropToolOf,
   moveSelection,
-} from '../../renderer/components/actionsFor';
+} from '../../renderer/components/dropActions';
 import type { FileKind } from '../../shared/fileKinds';
 import { rowsForFiles } from '../../shared/launcher/fileRows';
 import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';

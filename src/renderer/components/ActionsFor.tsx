@@ -17,7 +17,7 @@ import { dropAction, pasteIsPage } from '../toolkit/pageDrops';
 import { OVERLAYS } from '../toolkit/runKeys';
 import { gather, isTextField } from '../toolkit/usePageInput';
 import { tools } from '../tools';
-import { dialogKey, dropToolOf, moveSelection } from './actionsFor';
+import { dialogKey, dropToolOf, moveSelection } from './dropActions';
 import { Search } from './icons';
 
 /** The files given, as the page has them: real Files or saved files. */

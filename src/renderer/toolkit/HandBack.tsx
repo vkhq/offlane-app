@@ -11,7 +11,7 @@ export function HandBack({ name, jobId }: { name: string; jobId?: string }) {
   return (
     <button
       type="button"
-      title="Hide Offlane and go back to where you were"
+      title="Copy the result and go back to where you were"
       onClick={() => {
         window.windowActions?.handBack(jobId).catch((error: unknown) => {
           console.warn('Couldn’t go back:', error);

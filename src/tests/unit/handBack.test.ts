@@ -74,6 +74,17 @@ describe('back to the app a tool was opened from', () => {
     assert.deepEqual(done, ['hide', 'hide', 'hide']);
   });
 
+  test('a result that can’t be copied doesn’t stop it going back', async () => {
+    const done: string[] = [];
+    await handBack(JOB, {
+      focused: () => true,
+      hide: () => void done.push('hide'),
+      knownJob: () => true,
+      copyResult: () => Promise.reject(new Error('gone')),
+    });
+    assert.deepEqual(done, ['hide']);
+  });
+
   test('away while the result is taken: not hidden after all', async () => {
     const done: string[] = [];
     let focused = true;

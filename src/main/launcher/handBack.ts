@@ -11,19 +11,13 @@ export interface HandBackDeps {
   hide: () => void;
   /** Whether a tool job is one main knows, with something it made. */
   knownJob: (jobId: string) => boolean;
-  /** Takes a run's result back with it; a fake in tests. */
-  copyResult?: (jobId: string) => Promise<void>;
+  /** Puts what a run made on the clipboard, to paste in the app gone back
+   *  to. */
+  copyResult: (jobId: string) => Promise<void>;
 }
 
 /** A tool job's id, as the queue makes them. */
 const JOB_ID = /^[0-9a-f-]{36}$/i;
-
-/**
- * Where the result of the run being handed back is to be put on the
- * clipboard, as a file, so it can be pasted in the app gone back to. Not
- * done yet: copying results as files comes with its own work.
- */
-export async function copyHandedBackResult(_jobId: string): Promise<void> {}
 
 /** Hides Offlane for the page's Back button; `jobId` is untrusted. */
 export async function handBack(
@@ -32,7 +26,10 @@ export async function handBack(
 ): Promise<void> {
   if (!deps.focused()) return;
   if (typeof jobId === 'string' && JOB_ID.test(jobId) && deps.knownJob(jobId)) {
-    await (deps.copyResult ?? copyHandedBackResult)(jobId);
+    // One whose file has gone has nothing to take: it goes back anyway.
+    await deps.copyResult(jobId).catch((error: unknown) => {
+      console.warn('[launcher] The result wasn’t copied:', error);
+    });
   }
   // Gone elsewhere while that was done: left where they are.
   if (deps.focused()) deps.hide();

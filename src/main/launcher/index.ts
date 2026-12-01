@@ -1081,6 +1081,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         focused: () => deps.getMainWindow()?.isFocused() ?? false,
         hide: () => app.hide(),
         knownJob: (id) => deps.tools.outputsOf(id).length > 0,
+        copyResult: (id) => copyFiles(deps.tools.outputsOf(id), electronFiles),
       }),
     // ⌘⇧K: the launcher, holding what the page gave it, as it was given.
     openLauncher: async (request) => {
