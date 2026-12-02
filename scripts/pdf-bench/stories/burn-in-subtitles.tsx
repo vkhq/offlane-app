@@ -7,6 +7,7 @@
 import { useState } from 'react';
 
 import { type MacApi, macView } from '../../../src/shared/helper/reasons';
+import { SAMPLE_NOTE } from '../../../src/shared/media/subtitles';
 import type { SavedFile } from '../../../src/shared/types';
 import BurnIn from '../../../src/tools/video/burn-in-subtitles/page';
 import { ToolStory } from './compress-tool';
@@ -30,8 +31,14 @@ const saved = (token: string, name: string, type: string): SavedFile => ({
   type,
 });
 
-/** A frame of a made-up video with one subtitle on it, as JPEG bytes. */
-async function madeUpFrame(): Promise<Uint8Array> {
+/** A frame of a made-up video with `lines` of a subtitle on it, as JPEG
+ *  bytes. */
+async function madeUpFrame(
+  lines: readonly string[] = [
+    'Nous arrivons à la gare dans cinq minutes,',
+    'préparez vos bagages.',
+  ],
+): Promise<Uint8Array> {
   const canvas = document.createElement('canvas');
   canvas.width = 1280;
   canvas.height = 720;
@@ -48,10 +55,8 @@ async function madeUpFrame(): Promise<Uint8Array> {
   context.lineWidth = 6;
   context.strokeStyle = '#000';
   context.fillStyle = '#fff';
-  for (const [line, y] of [
-    ['Nous arrivons à la gare dans cinq minutes,', 610],
-    ['préparez vos bagages.', 660],
-  ] as const) {
+  for (const [i, line] of lines.entries()) {
+    const y = 660 - 50 * (lines.length - 1 - i);
     context.strokeText(line, 640, y);
     context.fillText(line, 640, y);
   }
@@ -61,7 +66,24 @@ async function madeUpFrame(): Promise<Uint8Array> {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-export function BurnInStory({ chosen }: { chosen: boolean }) {
+/** The run's values with the subtitles heard from the video, in
+ *  `language`. */
+export const transcribing = (language: string) => ({
+  engine: 'macos',
+  subtitles: 'Transcribe',
+  language,
+  textSize: 'Medium',
+  style: 'Outline',
+});
+
+export function BurnInStory({
+  chosen,
+  heard,
+}: {
+  chosen: boolean;
+  /** With Transcribe chosen, its values in place of a file's. */
+  heard?: Record<string, unknown>;
+}) {
   // Its Engine option: macOS's own, or FFmpeg.
   useMediaEngines(burnInTool, madeUpMac());
   useState(() => {
@@ -85,9 +107,19 @@ export function BurnInStory({ chosen }: { chosen: boolean }) {
         .tools;
       Object.assign(tools, {
         makePreview: async () => {
-          const bytes = await madeUpFrame();
+          // Heard subtitles are previewed with a sample line, as the
+          // handler draws it, and its note.
+          const bytes = await madeUpFrame(
+            heard
+              ? ['The words heard in the video will look', 'like this.']
+              : undefined,
+          );
           await new Promise((resolve) => setTimeout(resolve, 300));
-          return { bytes, size: bytes.byteLength };
+          return {
+            bytes,
+            size: bytes.byteLength,
+            ...(heard && { note: SAMPLE_NOTE }),
+          };
         },
         cancelPreview: () => Promise.resolve(),
         onPreviewProgress: () => () => {},
@@ -102,6 +134,7 @@ export function BurnInStory({ chosen }: { chosen: boolean }) {
       tokens={[]}
       state={{
         items: [saved('holiday', 'Holiday.mp4', 'video/mp4')],
+        ...(heard && { values: heard }),
         ...(chosen && {
           values: {
             subtitles: 'From File',

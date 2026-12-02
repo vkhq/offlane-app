@@ -1,4 +1,4 @@
-import { dropVideos, standardTool } from '../../ui';
+import { dropVideos, standardTool, useMacSpeechReason } from '../../ui';
 import { options } from './options';
 import { SubtitlePreview } from './SubtitlePreview';
 
@@ -14,4 +14,8 @@ export default standardTool({
     values.subtitles === 'From File' && !values.subtitleFile
       ? 'Choose a subtitle file first.'
       : null,
+  // Heard from the video only where this Mac can transcribe, in a language
+  // it has; one still to come from Apple is offered for download first.
+  useReason: (values) =>
+    useMacSpeechReason(values, values.subtitles === 'Transcribe'),
 });

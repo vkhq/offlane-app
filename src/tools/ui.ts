@@ -25,8 +25,12 @@ export {
   useStopwatch,
 } from '../renderer/toolkit/Recorder';
 export { OptionsBar } from '../renderer/toolkit/OptionsBar';
-// Why a tool that transcribes can't yet, with Download for a language.
-export { useSpeechLanguageReason } from '../renderer/toolkit/speechLanguage';
+// Why a tool that transcribes can't yet, with Download for a language; and
+// the same for a tool that hears speech on macOS's engine beside its own.
+export {
+  useMacSpeechReason,
+  useSpeechLanguageReason,
+} from '../renderer/toolkit/speechLanguage';
 export { summarizeOptions } from '../shared/tools';
 export { savedFileOf, useSession } from '../renderer/sessions';
 export { JobResults, runStatus } from '../renderer/toolkit/JobList';

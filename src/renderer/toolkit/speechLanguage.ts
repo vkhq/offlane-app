@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
-import { languageLabel } from '../../shared/helper/reasons';
+import type { EngineOffer } from '../../shared/engines';
+import {
+  type HelperNeed,
+  type Reason,
+  languageLabel,
+} from '../../shared/helper/reasons';
 import {
   type SpeechDownload,
   speechLanguageHold,
@@ -8,7 +13,7 @@ import {
 import type { Options } from '../../shared/tools';
 import { liveStore } from '../liveStore';
 import { chosenEngine, useEngineOffers } from './engines';
-import { useMacView } from './ready';
+import { useMacReason, useMacView } from './ready';
 
 /** Each speech language's download from this window, by code: kept while
  *  the page is left and come back to. */
@@ -37,23 +42,18 @@ function download(language: string) {
     );
 }
 
-/**
- * Why a tool that transcribes can't run on its Language yet (see
- * speechLanguageHold), with Download for a language still to come from
- * Apple: for a tool's `useReason`. `language` is the key of its option.
- */
-export function useSpeechLanguageReason(
-  toolId: string,
-  options: Options,
+/** Why speech in `values[language]` can't be transcribed on `engine` yet,
+ *  with Download for a language still to come from Apple. */
+function useLanguageHold(
+  engine: Pick<EngineOffer, 'kind' | 'ready'> | null,
   values: Readonly<Record<string, unknown>>,
-  language = 'language',
+  language: string,
 ) {
   const view = useMacView();
-  const offers = useEngineOffers(toolId);
   const all = useSyncExternalStore(downloads.subscribe, downloads.get);
   const code = String(values[language] ?? '');
   const reason = speechLanguageHold({
-    engine: chosenEngine(options, values, offers),
+    engine,
     language: code,
     view,
     download: all[code],
@@ -65,4 +65,53 @@ export function useSpeechLanguageReason(
       onDownload: () => download(code),
     }),
   };
+}
+
+/**
+ * Why a tool that transcribes can't run on its Language yet (see
+ * speechLanguageHold), with Download for a language still to come from
+ * Apple: for a tool's `useReason`. `language` is the key of its option.
+ */
+export function useSpeechLanguageReason(
+  toolId: string,
+  options: Options,
+  values: Readonly<Record<string, unknown>>,
+  language = 'language',
+) {
+  const offers = useEngineOffers(toolId);
+  return useLanguageHold(
+    chosenEngine(options, values, offers),
+    values,
+    language,
+  );
+}
+
+/** Transcribe, as the Mac's reasons name it: what a tool that hears speech
+ *  on macOS's engine, outside Transcribe, needs of this Mac. */
+const TRANSCRIBE: { id: string; name: string; needs: HelperNeed[] } = {
+  id: 'transcribe',
+  name: 'Transcribe',
+  needs: ['speech'],
+};
+
+/**
+ * For a tool whose Engine option is for other work but which hears speech
+ * on macOS's engine, as Burn In Subtitles' Transcribe does: why this Mac
+ * can't transcribe at all ("Transcribe needs macOS 26 or later…"), else
+ * why its Language can't be yet, with Download. Only while `hearing`: a
+ * hook, so it is called on every render all the same.
+ */
+export function useMacSpeechReason(
+  values: Readonly<Record<string, unknown>>,
+  hearing: boolean,
+  language = 'language',
+): { reason: Reason; onDownload?: () => void } | null {
+  const mac = useMacReason(TRANSCRIBE);
+  const hold = useLanguageHold(
+    { kind: 'macos', ready: mac === null },
+    values,
+    language,
+  );
+  if (!hearing) return null;
+  return mac ? { reason: mac } : hold;
 }

@@ -13,7 +13,7 @@ import type {
   OptionValues,
   SettingValue,
 } from '../../shared/tools';
-import { summarizeOptions } from '../../shared/tools';
+import { isShown, summarizeOptions } from '../../shared/tools';
 import { refusalNote, splitByKind } from '../../shared/acceptFiles';
 import { addActivity } from '../history';
 import type { MediaRef, SavedFile, SessionStatus } from '../../shared/types';
@@ -298,10 +298,15 @@ export function standardTool<O extends Options>(
     // With an Engine option, only the engine chosen can hold it back:
     // another may run where macOS's can't.
     const macReason = useMacReason(tool);
-    // What it runs on, by name: an engine may not read all of it.
+    // What it runs on, by name: an engine may not read all of it. A file
+    // option hidden by the others isn't used, so it holds nothing back.
     const named = engineFiles(
       input.kind === 'record' ? [recording.file] : items,
-      attachments,
+      Object.fromEntries(
+        Object.entries(attachments).filter(([key]) =>
+          isShown(options, key, values),
+        ),
+      ),
     );
     const ofEngine = engineReason(
       options,

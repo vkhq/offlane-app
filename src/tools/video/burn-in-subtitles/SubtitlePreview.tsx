@@ -19,7 +19,9 @@ function base64(bytes: Uint8Array): string {
  * tool's own filter, so the size, the style and the wrapping are seen
  * before the whole video is encoded. Made again once the options rest
  * after a change; the last one stays on show, dimmed, until the next is
- * ready. Until a subtitle file is chosen, it says to choose one.
+ * ready. Until a subtitle file is chosen, it says to choose one. When the
+ * subtitles are to be heard from the video, a sample line stands in for
+ * them, as nothing is transcribed before the run.
  */
 export function SubtitlePreview({
   toolId,
@@ -27,12 +29,14 @@ export function SubtitlePreview({
   values,
   attachments,
 }: ToolPreviewProps) {
-  const chosen = values.subtitles === 'From File' && !!attachments.subtitleFile;
+  const heard = values.subtitles === 'Transcribe';
+  const chosen =
+    heard || (values.subtitles === 'From File' && !!attachments.subtitleFile);
   const { preview, busy, percent, error } = useToolPreview(
     toolId,
     chosen ? media : null,
     values,
-    chosen ? { subtitleFile: attachments.subtitleFile } : {},
+    chosen && !heard ? { subtitleFile: attachments.subtitleFile } : {},
   );
   // Drawn as a data: address, which the page's policy allows for pictures.
   const picture = useMemo(

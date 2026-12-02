@@ -7096,13 +7096,14 @@ describe(
       const none = await burn('');
       assert.equal(none.ended.status, 'failed');
       assert.match(none.ended.error ?? '', /Choose a subtitle file first/);
-      // Transcribe can't be asked for yet: a page asking for it gets a file's.
-      const forged = await burn(
+      // Transcribe hears the video, never the file sent with it: with no
+      // language to hear, it is refused in words.
+      const unheard = await burn(
         await subtitleFile('ok.srt', fixtureSrt([subtitled])),
         { subtitles: 'Transcribe' },
       );
-      assert.equal(forged.ended.status, 'done');
-      for (const output of forged.outputs) rmSync(output);
+      assert.equal(unheard.ended.status, 'failed');
+      assert.match(unheard.ended.error ?? '', /Choose a language/);
       assert.deepEqual(await fs.readdir(path.join(dir, 'out')), before);
     });
 
