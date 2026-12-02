@@ -12,6 +12,7 @@ import {
   ipcMain,
   type IpcMainInvokeEvent,
   shell,
+  webContents,
 } from 'electron';
 
 import { existsSync, statSync } from 'node:fs';
@@ -52,7 +53,7 @@ import { ProbeError } from './engine/probe';
 import { fetchThumbnail } from './engine/thumbnail';
 import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
 import { TICKET_GONE } from './pdf/secrets';
-import { resolveOutputs } from './tools/outputs';
+import { RunOwners, readOutputText, resolveOutputs } from './tools/outputs';
 import type { SettingsStore } from './storage/settings';
 import type { ToolQueue } from './tools/queue';
 import type { Recordings } from './tools/recordings';
@@ -334,6 +335,9 @@ export function registerIpc(deps: IpcDeps): void {
     value.every((item) => isString(item));
 
   handle(IPC.toolsConnected, () => deps.tools.connected());
+  // Which page started each run, for its text (see toolsOutputText).
+  const runOwners = new RunOwners();
+  deps.tools.on('job-removed', (id) => runOwners.forget(id));
   handleFrom(IPC.toolsRun, (page, toolId: unknown, request: unknown) => {
     const {
       files: given,
@@ -395,6 +399,10 @@ export function registerIpc(deps: IpcDeps): void {
     });
     // Started: what it was run with is remembered, of what it keeps.
     deps.toolSettings?.note(toolId, values);
+    runOwners.claim(
+      jobs.map((job) => job.id),
+      page.id,
+    );
     return jobs;
   });
   handle(IPC.toolsList, () => deps.tools.list());
@@ -702,6 +710,32 @@ export function registerIpc(deps: IpcDeps): void {
       type:
         path.extname(output).toLowerCase() === '.pdf' ? 'application/pdf' : '',
     });
+  });
+  // A text result's words, for its card: only to the main window's page,
+  // only for a run it started (or one no open page started), and only a
+  // text file of a run that finished; the path comes from the queue's own
+  // record. See readOutputText for what is read.
+  handleFrom(IPC.toolsOutputText, (page, id: unknown, index: unknown) => {
+    const jobId = assertId(id);
+    if (
+      index !== undefined &&
+      !(Number.isSafeInteger(index) && (index as number) >= 0)
+    ) {
+      throw new Error('Invalid request');
+    }
+    const open = (owner: number) => {
+      const contents = webContents.fromId(owner);
+      return !!contents && !contents.isDestroyed();
+    };
+    if (
+      deps.getMainWindow()?.webContents.id !== page.id ||
+      !runOwners.mayRead(jobId, page.id, open)
+    ) {
+      throw new Error('Forbidden');
+    }
+    const output = deps.tools.outputsOf(jobId)[(index as number) ?? 0];
+    if (!output) throw new Error('That result is no longer there.');
+    return readOutputText(output);
   });
   // Copied, dragged out, or moved to the Trash from its card.
   registerResults(handle, {

@@ -22,6 +22,8 @@ import { ResultCard, revealLabel } from './ResultCard';
 import type { ResultRef } from '../../shared/results';
 import { copyResult, trashResult } from './resultOut';
 import { Results } from './Results';
+import { RunTextResult } from './TextResult';
+import { textKindOf } from '../../shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
 import { madeLabel } from './verbs';
@@ -252,6 +254,18 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
           />
         ))}
       </div>
+    );
+  }
+
+  // Text (a transcript, a summary) shows its words on its card.
+  if (saved && job.outputs.length === 1 && textKindOf(name)) {
+    return (
+      <RunTextResult
+        job={job}
+        details={details}
+        onMenu={() => void jobMenu(job, false, () => {})}
+        next={next}
+      />
     );
   }
 
