@@ -193,10 +193,15 @@ export function drawPage(
       false,
     );
     stopIfAborted(signal);
+    // A page far longer than it is wide can come out less than a pixel
+    // across, which is no picture at all.
+    if (pixmap.getWidth() < 1 || pixmap.getHeight() < 1)
+      throw new WorkFailure(PAGE_NOT_DRAWN);
     const bytes =
       format.type === 'image/png'
         ? pixmap.asPNG()
         : pixmap.asJPEG(format.quality, false);
+    if (bytes.length === 0) throw new WorkFailure(PAGE_NOT_DRAWN);
     // A copy that owns its memory: the engine's may be reused or freed.
     return { type: format.type, width, bytes: new Uint8Array(bytes) };
   } catch (error) {

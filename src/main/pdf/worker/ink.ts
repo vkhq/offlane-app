@@ -20,6 +20,10 @@ type EnginePage = ReturnType<EngineDocument['loadPage']>;
  *  on A4, a pixel is under a millimetre and a half. */
 export const INK_SIDE = 600;
 
+/** The longest side, in points, of a page whose ink is looked for: the
+ *  most a crop box may be. */
+export const MAX_INK_SIDE = 14_400;
+
 /** Paler than this, out of 255, is paper. */
 export const PAPER = 230;
 
@@ -81,7 +85,9 @@ export async function pageInk(
   try {
     const [x0, y0, x1, y1] = page.getBounds();
     const longest = Math.max(x1 - x0, y1 - y0);
-    if (!(longest > 0)) return null;
+    // A page longer than a crop box may be has no margins that could be
+    // trimmed, and main would take a box on it as a worker gone wrong.
+    if (!(longest > 0) || longest > MAX_INK_SIDE) return null;
     const scale = INK_SIDE / longest;
     // With its notes, as they are seen with the page and printed with it.
     const pixmap = page.toPixmap(

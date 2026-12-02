@@ -26,6 +26,9 @@ const PAGES_BETWEEN_BREATHS = 50;
 /** An annotation's flags for hidden, and for not shown on screen. */
 const HIDDEN = 2;
 const NO_VIEW = 32;
+/** The largest place on a page, as a page's side may be: a field whose box
+ *  reaches past it, as a damaged one's can, is on no page. */
+const MAX_PLACE = 14_400 * 75_000;
 
 const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -147,8 +150,16 @@ function fieldOf(
     () => widget.getBounds(),
     [0, 0, 0, 0],
   );
+  const box: [number, number, number, number] = [
+    left - x0,
+    top - y0,
+    right - left,
+    bottom - top,
+  ];
   if (
-    ![left, top, right, bottom].every(Number.isFinite) ||
+    !box.every(
+      (side) => Number.isFinite(side) && Math.abs(side) <= MAX_PLACE,
+    ) ||
     right < left ||
     bottom < top
   ) {
@@ -192,7 +203,7 @@ function fieldOf(
     name,
     kind,
     page,
-    box: [left - x0, top - y0, right - left, bottom - top],
+    box,
     value,
     choices:
       kind === 'choice' || kind === 'list'

@@ -37,7 +37,11 @@ export function outlineOf(document: EngineDocument): OutlineItem[] {
     for (const item of items) {
       if (seen >= MAX_OUTLINE) break;
       seen += 1;
-      const { page } = item;
+      // A bookmark that goes out of the PDF (to another file, an app or a
+      // web page) is given no page, though the engine may read one from
+      // the end of its address: it goes nowhere here.
+      const outside = typeof item.uri === 'string' && !item.uri.startsWith('#');
+      const page = outside ? null : item.page;
       out.push({
         title: told(String(item.title ?? ''))
           .replace(/\s+/gu, ' ')
