@@ -109,6 +109,7 @@ import { keyedAction, keyStep } from './keys';
 import { answerItem, useCalculator } from './providers/calculator';
 import { commandItems, launcherSettingsItem } from './providers/commands';
 import {
+  type CantRunTools,
   featuredToolItems,
   finderItems,
   listedToolItems,
@@ -161,6 +162,8 @@ export function LauncherApp() {
   const [readyTools, setReadyTools] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  /** Why this Mac can't run each tool it can't now: dimmed, saying so. */
+  const [cantRunTools, setCantRunTools] = useState<CantRunTools>({});
   const [learnt, setLearnt] = useState<Learnt>({
     frecency: {},
     affinity: {},
@@ -283,14 +286,25 @@ export function LauncherApp() {
   const items = useMemo(
     () => [
       // A tool that isn't ready only while its alias is typed whole.
-      ...listedToolItems(enabledExternal, readyTools, (id) =>
-        isAlias(query, learnt.aliases[id]),
+      ...listedToolItems(
+        enabledExternal,
+        readyTools,
+        (id) => isAlias(query, learnt.aliases[id]),
+        cantRunTools,
       ),
       ...commands,
       ...settingItems,
       ...quicklinks.map((link) => quicklinkItem(link)),
     ],
-    [enabledExternal, readyTools, query, learnt.aliases, quicklinks, commands],
+    [
+      enabledExternal,
+      readyTools,
+      cantRunTools,
+      query,
+      learnt.aliases,
+      quicklinks,
+      commands,
+    ],
   );
   // Apps, which only main knows, ranked there and merged in by score; and
   // files, which follow in a section of their own.
@@ -360,19 +374,19 @@ export function LauncherApp() {
   // Where main's apps don't fill the list: the pinned tools, then Settings.
   const defaults = useMemo(
     () => [
-      ...featuredToolItems(enabledExternal, readyTools),
+      ...featuredToolItems(enabledExternal, readyTools, cantRunTools),
       ...commandItems.filter((item) => item.id === 'command:settings'),
     ],
-    [enabledExternal, readyTools],
+    [enabledExternal, readyTools, cantRunTools],
   );
   // Tools that can run, kept a place among the suggestions.
   const suggestedTools = useMemo(
     () =>
       toolsToSuggest(
-        featuredToolItems(enabledExternal, readyTools),
-        listedToolItems(enabledExternal, readyTools),
+        featuredToolItems(enabledExternal, readyTools, cantRunTools),
+        listedToolItems(enabledExternal, readyTools, undefined, cantRunTools),
       ),
-    [enabledExternal, readyTools],
+    [enabledExternal, readyTools, cantRunTools],
   );
   const suggestions = useSuggestions(
     items,
@@ -493,7 +507,12 @@ export function LauncherApp() {
             heading: 'Commands',
             items: [
               ...commands,
-              ...listedToolItems(enabledExternal, readyTools),
+              ...listedToolItems(
+                enabledExternal,
+                readyTools,
+                undefined,
+                cantRunTools,
+              ),
             ].filter(({ id }) => !suggested.has(id)),
           },
         ];
@@ -521,6 +540,7 @@ export function LauncherApp() {
     text,
     enabledExternal,
     readyTools,
+    cantRunTools,
     files.items,
     files.done,
     finished,
@@ -1089,6 +1109,12 @@ export function LauncherApp() {
           state.ready.every((id) => known.has(id))
             ? known
             : new Set(state.ready),
+        );
+        // Kept as it is while it says the same, as the ready tools are.
+        setCantRunTools((known) =>
+          JSON.stringify(known) === JSON.stringify(state.cantRun)
+            ? known
+            : state.cantRun,
         );
         setLocale(state.locale);
         setClipboardOn(state.clipboardHistory);

@@ -590,6 +590,7 @@ describe('the rows for a PDF held', () => {
         'pdf-to-images:png',
         'split-pdf:every-page',
         'extract-text',
+        'summarize',
       ],
     );
   });

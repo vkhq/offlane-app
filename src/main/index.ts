@@ -229,6 +229,7 @@ const macCapabilities = new MacCapabilities({
   onChange: (state) => {
     mainWindow?.webContents.send(MAC_IPC.changed, macView(state, macTools));
     sendEngines();
+    launcher?.macChanged();
   },
 });
 const macReason = (toolId: string) => {
@@ -347,6 +348,8 @@ let mainWindow: BrowserWindow | null = null;
 toolkits.on('changed', (list) => {
   mainWindow?.webContents.send(IPC.toolkitsChanged, list);
   sendEngines();
+  // An engine downloaded or removed: what the launcher holds may run now.
+  launcher?.macChanged();
 });
 externalTools.on('changed', (status) =>
   mainWindow?.webContents.send(IPC.externalToolsChanged, status),
@@ -955,6 +958,14 @@ app.whenReady().then(() => {
         (id) => !toolkits.isInstalled(id),
       );
       return missing ? toolkitNames[missing] : null;
+    },
+    // Rows of tools this Mac can't run are dimmed with why; a language
+    // only it can give is the person's own, from its lists.
+    mac: {
+      state: () => macCapabilities.current(),
+      offers: (toolId) => engines.offersFor(toolId),
+      reason: macReason,
+      preferred: () => app.getPreferredSystemLanguages(),
     },
     toolSettings,
     storeFile: path.join(userData, 'launcher.json'),

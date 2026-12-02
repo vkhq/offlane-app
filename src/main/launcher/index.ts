@@ -37,6 +37,18 @@ import { hostOf } from '../../shared/launcher/urls';
 import { handBackName } from '../../shared/launcher/window';
 import { MAX_HELD } from '../../shared/launcher/held';
 import { readSettings } from '../../shared/launcher/params';
+import { type CantRun, cantRun } from '../../shared/launcher/cantRun';
+import {
+  type Launch,
+  type LaunchMac,
+  withLanguages,
+} from '../../shared/launcher/launch';
+import type { EngineOffer } from '../../shared/engines';
+import {
+  macChoices,
+  type MacState,
+  type Reason,
+} from '../../shared/helper/reasons';
 import { setConfirmTime } from '../../shared/launcher/confirm';
 import { isValidAccelerator } from '../../shared/launcher/hotkey';
 import {
@@ -180,6 +192,10 @@ export interface LauncherDeps {
   /** The toolkit a tool needs that isn't installed, by name ("Media"), or
    *  null: its rows say so, and open the tool, where it is installed. */
   missingToolkit?: (toolId: string) => string | null;
+  /** What this Mac can do, for the tools that use macOS itself: their rows
+   *  are dimmed with why one can't run, and a language only the Mac can
+   *  give is chosen from its lists. */
+  mac?: LauncherMac;
   /** The settings each tool was last run with, to run with again. */
   toolSettings?: Pick<ToolSettings, 'get' | 'note'>;
   /** Where the launcher keeps what it remembers: userData/launcher.json.
@@ -188,6 +204,17 @@ export interface LauncherDeps {
   /** What every URL of the main window's page starts with: only it may
    *  change the launcher's settings. */
   appOrigin: string;
+}
+
+/** What the launcher is told of this Mac, by main, which keeps it. */
+export interface LauncherMac {
+  state(): MacState;
+  /** The engines a tool's Engine option offers here; none without one. */
+  offers(toolId: string): EngineOffer[];
+  /** Why macOS can't run a tool that has no Engine option, if it can't. */
+  reason(toolId: string): Reason | null;
+  /** The languages the person reads, in the system's order. */
+  preferred(): readonly string[];
 }
 
 /** The running launcher. */
@@ -211,6 +238,9 @@ export interface Launcher {
   clearClipboard: () => Promise<void>;
   /** Stops every script running, and what each started: on quit. */
   stopScripts: () => void;
+  /** What this Mac can do, or what is downloaded, has changed: rows held
+   *  now are dimmed, or not, in place. */
+  macChanged: () => void;
 }
 
 /** The least time between two updates of the runs shown in the panel. */
@@ -282,8 +312,52 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // the launcher. Known at start, so its lists never change as it shows.
   const ready = readyTools(deps.tools.connected());
   // How each tool is offered for held files.
-  const launches = loadLaunches();
+  const loaded = loadLaunches();
   const optionsOf = (toolId: string) => deps.tools.optionsOf(toolId);
+  // This Mac's languages, for a language only it can give.
+  const launchMac = (): LaunchMac | undefined =>
+    deps.mac && {
+      choices: macChoices(deps.mac.state()),
+      preferred: deps.mac.preferred(),
+    };
+  // Each tool's launch, with its choices of language as this Mac has them
+  // now (Translate's "Translate to French"). Made once for each answer of
+  // the Mac and order of the person's languages: naming and sorting dozens
+  // of languages for every row of every hold would be slow.
+  let made: { key: unknown; preferred: string; launches: Map<string, Launch> } =
+    { key: null, preferred: '', launches: new Map() };
+  const launches = {
+    get: (toolId: string): Launch | undefined => {
+      const launch = loaded.get(toolId);
+      const options = launch?.languages && optionsOf(toolId);
+      if (!launch || !options || !deps.mac) return launch;
+      const key = deps.mac.state();
+      const preferred = deps.mac.preferred().join(',');
+      if (made.key !== key || made.preferred !== preferred) {
+        made = { key, preferred, launches: new Map() };
+      }
+      let one = made.launches.get(toolId);
+      if (!one) {
+        const mac = launchMac();
+        one = mac ? withLanguages(launch, options, mac) : launch;
+        made.launches.set(toolId, one);
+      }
+      return one;
+    },
+  };
+  // Why this Mac can't run a tool now: its rows are dimmed with it.
+  const cantRunOf = (toolId: string): CantRun | null => {
+    const mac = deps.mac;
+    const options = optionsOf(toolId);
+    if (!mac || !options) return null;
+    return cantRun({
+      options,
+      offers: mac.offers(toolId),
+      macReason: mac.reason(toolId),
+      values: quickRuns.valuesFor({ toolId }),
+      mac: mac.state(),
+    });
+  };
   // What is known of held files: their size, length and picture size.
   const facts = new Facts({
     ffmpeg: deps.ffmpegTools ?? (() => null),
@@ -306,6 +380,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       return (values && launch?.detail?.(values)) || undefined;
     },
     missingToolkit: (toolId: string) => deps.missingToolkit?.(toolId) ?? null,
+    cantRun: cantRunOf,
     // What the person pinned for a kind of file comes first; what they hid
     // isn't offered.
     pinnedFor: (kind: FileKind) => pins.pinnedFor(kind),
@@ -836,6 +911,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     launchOf: (toolId) => launches.get(toolId),
     remembered: (toolId) => deps.toolSettings?.get(toolId),
     ran: (toolId, values) => deps.toolSettings?.note(toolId, values),
+    mac: launchMac,
     visible: () => current.isVisible(),
     changed: () => {
       sendJobs();
@@ -910,6 +986,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     launches,
     optionsOf,
     missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
+    cantRun: cantRunOf,
     pins,
     hints,
     recent,
@@ -1590,6 +1667,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       return true;
     },
     stopScripts: () => scripts.killAll(),
+    macChanged: () => holding.redim(),
   };
 }
 

@@ -258,6 +258,12 @@ export function registerLauncherIpc(deps: LauncherIpcDeps): void {
     return {
       enabledExternal: enabledExternal(deps.externalTools),
       ready: [...deps.ready],
+      cantRun: Object.fromEntries(
+        [...deps.ready].flatMap((id) => {
+          const why = deps.cantRun?.(id);
+          return why ? [[id, why]] : [];
+        }),
+      ),
       frecency,
       affinity,
       aliases: deps.bindings.aliases(),

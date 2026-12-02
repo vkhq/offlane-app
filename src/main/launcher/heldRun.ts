@@ -39,7 +39,7 @@ export interface HeldRunDeps {
   finder: { drop(): void };
   /** Learns what was done to this kind of file. */
   store: { recordKind(kind: string, toolId: string, choice?: string): void };
-  launches: ReadonlyMap<string, Launch>;
+  launches: Pick<ReadonlyMap<string, Launch>, 'get'>;
   /** The ready tools that take all files of these kinds. */
   toolsFor: (kinds: FileKind[]) => ToolInfo[];
   /** Opens a tool in the main window with these files, and values. */

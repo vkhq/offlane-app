@@ -15,6 +15,7 @@ import {
 } from '../../../shared/launcher/held';
 import {
   type Launch,
+  type LaunchMac,
   launchValues,
   runs,
   type Values,
@@ -33,6 +34,7 @@ import {
   runItemId,
 } from '../../../shared/launcher/finished';
 import {
+  allText,
   CANCEL_ASKS_MS,
   cancelQuestion,
   type QuickJob,
@@ -85,6 +87,8 @@ export interface QuickDeps {
   remembered?: (toolId: string) => Values | undefined;
   /** Notes what a tool was run with, to remember. */
   ran?: (toolId: string, values: Values) => void;
+  /** This Mac's languages, for a tool whose language only it can give. */
+  mac?: () => LaunchMac | undefined;
   /** Whether the launcher is open, to show how it ended. */
   visible: () => boolean;
   /** What the launcher shows has changed. */
@@ -251,11 +255,13 @@ export class QuickRuns {
     const launch = this.deps.launchOf(toolId);
     const options = this.deps.queue.optionsOf(toolId);
     if (!launch || !options) return null;
+    const mac = this.deps.mac?.();
     return launchValues(options, launch, {
       remembered: this.deps.remembered?.(toolId),
       choice,
       typed,
       facts,
+      ...(mac && { mac }),
     });
   }
 
@@ -603,8 +609,9 @@ export class QuickRuns {
       batch.cancelled = true;
       batch.next = undefined;
       for (const jobId of batch.waiting) this.deps.queue.cancel(jobId);
-    } else if (asked !== 'background') {
-      // Opened, shown or put away: no more to say of it.
+    } else if (asked !== 'background' && asked !== 'copy') {
+      // Opened, shown or put away: no more to say of it. Its text copied,
+      // it stays, to be opened or shown too.
       this.drop(batch);
     }
     return { action: asked, files: [...batch.outputs] };
@@ -843,12 +850,13 @@ function show(batch: Batch): QuickJob {
     ...(endedAt !== undefined && { endedAt }),
     ...(batch.session && { opens: true as const }),
     ...(canRetry(batch) && { retry: true as const }),
+    ...(ended && allText(outputs) && { copies: true as const }),
   };
 }
 
 type Shown = Omit<
   QuickJob,
-  'id' | 'made' | 'toolId' | 'label' | 'endedAt' | 'retry' | 'opens'
+  'id' | 'made' | 'toolId' | 'label' | 'endedAt' | 'retry' | 'opens' | 'copies'
 >;
 
 function showRunning({ words, jobs, waiting }: Batch): Shown {

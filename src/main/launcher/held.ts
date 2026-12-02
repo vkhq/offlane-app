@@ -37,9 +37,11 @@ import {
 } from '../../shared/launcher/held';
 import {
   dimRows,
+  macDim,
   namedFacts,
   typedRunsFor,
 } from '../../shared/launcher/heldRows';
+import type { CantRun } from '../../shared/launcher/cantRun';
 import { rowsForFiles } from '../../shared/launcher/fileRows';
 import type { Launch, Values } from '../../shared/launcher/launch';
 import { type Typed, typedKey } from '../../shared/launcher/params';
@@ -61,6 +63,8 @@ export interface HeldDeps {
   detailOf?: (toolId: string) => string | undefined;
   /** The toolkit a tool needs that isn't installed, by name, or null. */
   missingToolkit?: (toolId: string) => string | null;
+  /** Why this Mac can't run a tool now, or null (cantRun.ts). */
+  cantRun?: (toolId: string) => CantRun | null;
   /** Reads what is typed as settings for files of a kind (params.ts). */
   readTyped?: (
     text: string,
@@ -267,6 +271,22 @@ export class Held {
       this.deps.push(null);
       this.deps.released?.();
     }
+  }
+
+  /**
+   * What this Mac can do, or what is downloaded, has changed: the rows of
+   * tools it can't run now are dimmed, and those it can again are not, in
+   * place, under the same ids, and the page is told if any changed.
+   */
+  redim(): void {
+    const cantRun = this.deps.cantRun;
+    const launchOf = this.deps.launchOf;
+    const state = this.current;
+    if (!cantRun || !launchOf || !state || this.keeping) return;
+    const rows = macDim(state.rows, this.factsKnown(), launchOf, cantRun);
+    if (rows.every((row, at) => row === state.rows[at])) return;
+    this.current = { ...state, rows };
+    this.deps.push(this.current);
   }
 
   /** What was learnt of the files held, as far as it was read. */
@@ -487,7 +507,26 @@ export class Held {
         },
       ];
     });
-    const rows = dimRows(made, facts, launchOf);
+    const dimmed = dimRows(made, facts, launchOf);
+    const cantRun = this.deps.cantRun;
+    // A setting typed for a tool this Mac can't run opens it, saying why.
+    const rows = cantRun
+      ? dimmed.map((row) => {
+          const why = !row.blocked && row.toolId && cantRun(row.toolId);
+          return why
+            ? {
+                ...row,
+                does: 'open' as const,
+                blocked: {
+                  reason: why.words,
+                  fix: 'open' as const,
+                  mac: true as const,
+                  short: why.short,
+                },
+              }
+            : row;
+        })
+      : dimmed;
     this.typedRows = { text, rows, values };
     return {
       rows: rows.map((row) => {

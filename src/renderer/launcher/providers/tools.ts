@@ -1,4 +1,5 @@
 import type { ExternalToolId } from '../../../shared/externalTools';
+import type { CantRun } from '../../../shared/launcher/cantRun';
 import { ITEM_ACTIONS } from '../../../shared/launcher/commands';
 import type { FileKind } from '../../../shared/fileKinds';
 import { listsTool, toolsForKinds } from '../../../shared/launcher/fileTools';
@@ -93,18 +94,37 @@ export const toolEntries = new Map(
   entries.map((entry) => [entry.item.id, entry]),
 );
 
+/** Why this Mac can't run each tool it can't now, by tool id, as main
+ *  says it. */
+export type CantRunTools = Readonly<Record<string, CantRun>>;
+
+/** A tool's item, dimmed with why this Mac can't run it, if it can't: it
+ *  still opens, and its page says what to do. */
+function withReason(entry: ToolEntry, cantRun: CantRunTools): LauncherItem {
+  const why = Object.hasOwn(cantRun, entry.manifest.id)
+    ? cantRun[entry.manifest.id]
+    : undefined;
+  return why
+    ? { ...entry.item, subtitle: why.short, dimmed: why.words }
+    : entry.item;
+}
+
 /**
  * The tools to list: those that are ready (`ready`), except one that waits
  * for a program the person installs (Download Video, on yt-dlp) until it is
  * turned on. A tool that isn't ready is listed only while its alias is
- * typed whole (`named`), so the alias still opens its page.
+ * typed whole (`named`), so the alias still opens its page. One this Mac
+ * can't run now (`cantRun`) is dimmed, saying why.
  */
 export function listedToolItems(
   enabledExternal: readonly ExternalToolId[],
   ready: ReadonlySet<string>,
   named: (itemId: string) => boolean = () => false,
+  cantRun: CantRunTools = {},
 ): LauncherItem[] {
-  return listed(enabledExternal, ready, named).map(({ item }) => item);
+  return listed(enabledExternal, ready, named).map((entry) =>
+    withReason(entry, cantRun),
+  );
 }
 
 /**
@@ -115,10 +135,11 @@ export function listedToolItems(
 export function featuredToolItems(
   enabledExternal: readonly ExternalToolId[],
   ready: ReadonlySet<string>,
+  cantRun: CantRunTools = {},
 ): LauncherItem[] {
   return listed(enabledExternal, ready)
     .filter(({ manifest }) => manifest.featured)
-    .map(({ item }) => item)
+    .map((entry) => withReason(entry, cantRun))
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 

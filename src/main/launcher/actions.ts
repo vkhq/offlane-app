@@ -63,10 +63,14 @@ import {
   quickActions,
 } from '../../shared/launcher/heldRows';
 import type { Launch, Values } from '../../shared/launcher/launch';
+import type { CantRun } from '../../shared/launcher/cantRun';
+import { textToCopy, TOO_MUCH_TO_COPY } from '../../shared/launcher/quickJobs';
+import { MAX_TEXT_BYTES, type OutputText } from '../../shared/textResult';
 import { FRECENCY_HALF_LIFE, valueAt } from '../../shared/launcher/frecency';
 import type { Options } from '../../shared/tools';
 import type { JobStatus, SavedFile } from '../../shared/types';
 import type { DownloadManager } from '../downloads/manager';
+import { readOutputText } from '../tools/outputs';
 import type { ExternalTools } from '../engine/external';
 import type { SessionStore } from '../storage/sessions';
 import {
@@ -161,12 +165,15 @@ export interface ActionDeps {
   /** The tools that can do their work (readyToolIds): the only ones
    *  offered. Any tool still opens by its id. */
   ready: ReadonlySet<string>;
-  /** How each tool is offered for held files, by id (its launch.ts). */
-  launches: ReadonlyMap<string, Launch>;
+  /** How each tool is offered for held files, by id (its launch.ts), with
+   *  its choices of language as this Mac has them. */
+  launches: Pick<ReadonlyMap<string, Launch>, 'get'>;
   /** A tool's options, as its back end checks them; none without one. */
   optionsOf: (toolId: string) => Options | undefined;
   /** The toolkit a tool needs that isn't installed, by name, or null. */
   missingToolkit?: (toolId: string) => string | null;
+  /** Why this Mac can't run a tool now, or null (cantRun.ts). */
+  cantRun?: (toolId: string) => CantRun | null;
   /** The app a page opened now goes back to (handBackName), if any. */
   cameFrom?: () => string | null;
   /** What is pinned to the top, and what is never listed. */
@@ -437,7 +444,12 @@ function quickFor(
   const facts = paths.map((file, at) =>
     namedFacts(path.basename(file), kinds[at] ?? 'file'),
   );
-  return quickActions(tools, (id) => deps.launches.get(id), facts);
+  return quickActions(
+    tools,
+    (id) => deps.launches.get(id),
+    facts,
+    deps.cantRun,
+  );
 }
 
 /**
@@ -640,6 +652,25 @@ export async function runJobAction(
     return {};
   }
   if (asked === 'cancel' || asked === 'dismiss') return {};
+  // The text it made, read here from what main recorded it made, never
+  // named by the page; written before the panel goes, as any copy is.
+  if (asked === 'copy') {
+    // One at a time, each of at most MAX_TEXT_BYTES, and no more than that
+    // in all.
+    const texts: OutputText[] = [];
+    let length = 0;
+    for (const file of files) {
+      const text = await readOutputText(file);
+      length += text.text.length;
+      if (length > MAX_TEXT_BYTES) throw new Error(TOO_MUCH_TO_COPY);
+      texts.push(text);
+    }
+    const copied = textToCopy(texts);
+    if (copied === null) throw new Error(TOO_MUCH_TO_COPY);
+    await clipboard.writeText(copied);
+    await deps.panel.hide();
+    return {};
+  }
   // Its session in History, by the ids main made for it, at the address
   // History itself opens a session at.
   if (session) {
