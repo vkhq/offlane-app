@@ -538,6 +538,25 @@ describe('the strip', () => {
       'Saved One.pdf · 12 pages · Two.pdf failed: Damaged.',
     );
     assert.equal(stripOf([job({ status: 'cancelled' })], words)?.line, STOPPED);
+    // Done with nothing made: what the job said, not that it stopped.
+    assert.deepEqual(
+      stripOf(
+        [
+          job({
+            status: 'done',
+            outputs: [],
+            note: 'Already as small as it gets.',
+          }),
+        ],
+        words,
+      ),
+      {
+        state: 'done',
+        line: 'Already as small as it gets.',
+        made: [],
+        note: '',
+      },
+    );
   });
 
   test('names what was made by its kind', () => {

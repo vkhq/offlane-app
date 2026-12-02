@@ -182,9 +182,24 @@ describe('building a story', () => {
       const file = path.join(dir, 'story.tsx');
       await writeFile(
         file,
-        `import ${JSON.stringify(path.join(src, 'renderer', 'tools', 'index.ts'))};\nexport default () => null;\n`,
+        `import ${JSON.stringify(path.join(src, 'main', 'tools', 'registry.ts'))};\nexport default () => null;\n`,
       );
       await assert.rejects(buildFile('listed', file), /require\.context/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('stands in for the app’s list of tools with an empty one', async () => {
+    const dir = realpathSync(await mkdtemp(path.join(tmpdir(), 'bench-')));
+    try {
+      const file = path.join(dir, 'story.tsx');
+      await writeFile(
+        file,
+        `import { tools } from ${JSON.stringify(path.join(src, 'renderer', 'tools', 'index.ts'))};\nexport default () => tools.length;\n`,
+      );
+      const built = await buildFile('listed', file);
+      assert.ok(built.has('story.js'));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -52,3 +52,5 @@ export type { Tool } from '../renderer/toolkit/types';
 // added to a list, those of other kinds refused.
 export { itemPreview } from '../renderer/sessions';
 export { addItems } from '../renderer/toolkit/pageDrops';
+// A page as it is and as it would be made, with a handle between them.
+export { BeforeAfter } from '../renderer/pdf/desk/BeforeAfter';

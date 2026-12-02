@@ -27,6 +27,7 @@ import { setAppMenu } from './appMenu';
 import { contentSecurityPolicy } from '../shared/csp';
 
 import { IPC } from '../shared/ipc';
+import { appLookBase } from '../shared/pdf/looks';
 import { toolkitNames } from '../shared/toolkits';
 import type { JobStatus, SessionStatus } from '../shared/types';
 import { DownloadManager } from './downloads/manager';
@@ -39,7 +40,9 @@ import { fromOrigin } from './launcher/ipc';
 import { secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
 import { registerPdfIpc } from './pdf/ipc';
+import { PdfLooks } from './pdf/looks';
 import { PdfPictures } from './pdf/pictures';
+import { pdfJobs } from './pdf/pool';
 import { pdfReader } from './pdf/reader';
 import { pdfSecrets } from './pdf/secrets';
 import { reencodePng, SignatureStore } from './pdf/signatures';
@@ -697,15 +700,25 @@ registerSignaturesIpc({ appOrigin: pageOrigin, store: signatures });
 const pdfDocs: PdfDocs = new PdfDocs({
   reader: pdfReader,
   resolve: (token) => sessions.filePath(token),
-  changed: (id) => pdfPictures.forget(id),
+  changed: (id) => {
+    pdfPictures.forget(id);
+    pdfLooks.forget(id);
+  },
   secrets: pdfSecrets(),
 });
 const pdfPictures = new PdfPictures({ docs: () => pdfDocs, reader: pdfReader });
+// How making one smaller would come out, looked at in a job of its own.
+const pdfLooks = new PdfLooks({
+  docs: () => pdfDocs,
+  passwordOf: (owner, id) => pdfSecrets().forDoc(owner, id),
+  jobs: pdfJobs,
+});
 registerPdfIpc({
   handleFrom: fromOrigin(pageOrigin).handleFrom,
   docs: pdfDocs,
   secrets: pdfSecrets(),
   reveal: (file) => shell.showItemInFolder(file),
+  looks: pdfLooks,
 });
 
 // Started again: its window comes forward, or opens, if only the launcher
@@ -741,9 +754,12 @@ app.whenReady().then(() => {
   protocol.handle('app', serveRenderer);
   protocol.handle('media', (request) => player.handle(request));
   // Only the main window's page opens PDFs, so only its PDFs are drawn.
-  protocol.handle('pdf', (request) =>
-    pdfPictures.serve(request, mainWindow?.webContents.id ?? null),
-  );
+  protocol.handle('pdf', (request) => {
+    const owner = mainWindow?.webContents.id ?? null;
+    return request.url.startsWith(appLookBase)
+      ? pdfLooks.serve(request, owner)
+      : pdfPictures.serve(request, owner);
+  });
   void player.clearCache();
   allowMicrophoneOnly();
   // Started in the background: only the launcher, unless it can't be had.

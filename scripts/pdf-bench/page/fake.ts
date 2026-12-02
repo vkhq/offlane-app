@@ -7,6 +7,11 @@
 // refused would, so a screen that makes one finds out plainly.
 
 import type { IpcResult } from '../../../src/shared/ipc';
+import type { PresetName } from '../../../src/shared/pdf/compress';
+import type {
+  CompressCompared,
+  CompressEstimate,
+} from '../../../src/shared/pdf/looks';
 import type {
   PdfId,
   PdfOnDisk,
@@ -27,6 +32,13 @@ export interface PdfApi {
   onDisk(id: PdfId): Promise<PdfOnDisk>;
   reload(id: PdfId): Promise<PdfOpened>;
   reveal(id: PdfId): Promise<null>;
+  estimate(id: PdfId): Promise<CompressEstimate>;
+  compare(
+    id: PdfId,
+    page: number,
+    preset: PresetName,
+    width: number,
+  ): Promise<CompressCompared>;
 }
 
 /** Makes one call and unwraps its envelope, as the preload does. */
@@ -59,6 +71,9 @@ const pdf: PdfApi = {
   onDisk: (id) => call('onDisk', id),
   reload: (id) => call('reload', id),
   reveal: (id) => call('reveal', id),
+  estimate: (id) => call('estimate', id),
+  compare: (id, page, preset, width) =>
+    call('compare', id, page, preset, width),
 };
 
 /** Puts the fake where the app's preload puts the real one. */

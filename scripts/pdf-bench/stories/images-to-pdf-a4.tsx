@@ -5,8 +5,6 @@ import { PicturesStory } from './images-to-pdf';
 
 export default function ImagesToPdfA4() {
   return (
-    <PicturesStory
-      values={{ pageSize: 'A4', margins: 'Small', each: true }}
-    />
+    <PicturesStory values={{ pageSize: 'A4', margins: 'Small', each: true }} />
   );
 }

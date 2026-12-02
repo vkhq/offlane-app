@@ -414,7 +414,7 @@ function pageSizes(pdf: PdfDocument): Size[] {
 }
 
 /** The PDF's bytes, read whole, or a failure in words for the person. */
-async function readSource(input: string): Promise<Uint8Array> {
+export async function readSource(input: string): Promise<Uint8Array> {
   try {
     const facts = await stat(input);
     if (!facts.isFile()) throw new WorkFailure(GONE);
@@ -431,7 +431,7 @@ async function readSource(input: string): Promise<Uint8Array> {
 }
 
 /** The PDF opened afresh, unlocked with `password` if it needs one. */
-async function openSource(
+export async function openSource(
   source: Uint8Array,
   password: string,
 ): Promise<PdfDocument> {

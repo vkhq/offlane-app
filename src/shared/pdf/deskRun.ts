@@ -452,6 +452,11 @@ export function stripOf(
       : `${words.done} ${made.length} ${madeNoun(made.map(({ name }) => name))}`;
   if (failed.length === 0) {
     if (made.length > 0) return { state: 'done', line: madeLine, made, note };
+    // Finished with nothing to make, as a PDF already as small as it gets:
+    // the run says why, rather than that it was stopped.
+    if (note && jobs.every((job) => job.status === 'done')) {
+      return { state: 'done', line: note, made, note: '' };
+    }
     return { state: 'cancelled', line: STOPPED, made, note };
   }
   const why = failed[0].error?.trim() || 'Something went wrong.';

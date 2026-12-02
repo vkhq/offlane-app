@@ -54,6 +54,18 @@ const jobs: PdfJob[] = [
   },
   { kind: 'unlock', input: '/a.pdf' },
   { kind: 'place', input: '/a.pdf', things: [], fields: [], flatten: false },
+  {
+    kind: 'compress-estimate',
+    input: '/a.pdf',
+    presets: [{ dpi: 96, quality: 60 }],
+  },
+  {
+    kind: 'compress-compare',
+    input: '/a.pdf',
+    page: 0,
+    preset: { dpi: 96, quality: 60 },
+    width: 320,
+  },
 ];
 
 /** One ask of each kind, in the order the kinds are listed. */
@@ -100,9 +112,15 @@ describe('the worker’s handlers', () => {
     for (const job of jobs) {
       // Built, and tested with its own work.
       if (
-        ['pages', 'compress', 'pictures', 'lock', 'from-pictures'].includes(
-          job.kind,
-        )
+        [
+          'pages',
+          'compress',
+          'compress-estimate',
+          'compress-compare',
+          'pictures',
+          'lock',
+          'from-pictures',
+        ].includes(job.kind)
       ) {
         continue;
       }

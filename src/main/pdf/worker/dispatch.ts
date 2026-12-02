@@ -7,6 +7,7 @@ import type { PdfJob } from '../../../shared/pdf/jobs';
 import type { PdfJobResult, ReaderAsk } from '../messages';
 import { answerClose } from './close';
 import { runCompress } from './compress';
+import { runCompressCompare, runCompressEstimate } from './compressLook';
 import type { AskContext, JobContext } from './context';
 import { answerFields } from './fields';
 import { runFromPictures } from './fromPictures';
@@ -37,6 +38,10 @@ export function runJob(
       return runPages(job, context);
     case 'compress':
       return runCompress(job, context);
+    case 'compress-estimate':
+      return runCompressEstimate(job, context);
+    case 'compress-compare':
+      return runCompressCompare(job, context);
     case 'pictures':
       return runPictures(job, context);
     case 'from-pictures':

@@ -18,10 +18,25 @@ import {
   loadEngine,
   openPdf,
 } from '../../src/main/pdf/worker/engine';
+import { estimateCompress } from '../../src/main/pdf/worker/compress';
+import { comparePage } from '../../src/main/pdf/worker/compressLook';
 import { drawPage } from '../../src/main/pdf/worker/render';
 import { NO_PAGE, pageText } from '../../src/main/pdf/worker/text';
+import {
+  COMPRESS_PRESETS,
+  type PresetName,
+} from '../../src/shared/pdf/compress';
 import type { IpcResult } from '../../src/shared/ipc';
-import { plainPageBase, readPageUrl } from '../../src/shared/pdf/pageUrl';
+import {
+  lookUrl,
+  plainLookBase,
+  readLookUrl,
+} from '../../src/shared/pdf/looks';
+import {
+  pageWidths,
+  plainPageBase,
+  readPageUrl,
+} from '../../src/shared/pdf/pageUrl';
 import { checkPageText } from '../../src/shared/pdf/text';
 import type {
   PageInfo,
@@ -114,6 +129,8 @@ export interface Bench {
   call(name: string, args: unknown): Promise<IpcResult<unknown>>;
   /** Answers a request for a page's picture, by its URL's path and query. */
   picture(url: string): Promise<Answer>;
+  /** Answers a request for a picture compared, by its URL's path. */
+  look(url: string): Answer;
   /** Closes every open document. */
   closeAll(): void;
 }
@@ -122,6 +139,66 @@ export function createBench(): Bench {
   // Insertion order is use order: a document used again moves to the end.
   const open = new Map<PdfId, Open>();
   const bytesOf = new Map<string, Promise<Uint8Array>>();
+  // The latest page compared, as main keeps it, by its ticket.
+  let shown: {
+    ticket: string;
+    before: Uint8Array;
+    after: Uint8Array;
+  } | null = null;
+  let comparing = 0;
+
+  /** What each preset would likely make of `id`, worked out here by the
+   *  worker's own code, as a job would. */
+  async function estimate(id: unknown) {
+    const found = use(id);
+    if (!found || found.locked) return refused('That PDF isn’t open any more.');
+    const bytes = await bytesOf.get(found.token)!;
+    const names = Object.keys(COMPRESS_PRESETS) as PresetName[];
+    const { weight, sizes } = await estimateCompress(
+      bytes.slice(),
+      found.password ?? '',
+      names.map((name) => COMPRESS_PRESETS[name]),
+    );
+    return ok({
+      bytes: weight.total,
+      weight,
+      sizes: Object.fromEntries(names.map((name, at) => [name, sizes[at]])),
+    });
+  }
+
+  /** A page as it is and as a preset would make it; a newer comparison
+   *  stops this one, as in the app. */
+  async function compare(args: unknown[]) {
+    const [id, page, preset, width] = args;
+    const found = use(id);
+    if (!found || found.locked) return refused('That PDF isn’t open any more.');
+    if (
+      typeof page !== 'number' ||
+      !Number.isInteger(page) ||
+      page < 0 ||
+      page >= found.document.countPages() ||
+      typeof preset !== 'string' ||
+      !Object.hasOwn(COMPRESS_PRESETS, preset) ||
+      !(pageWidths as readonly unknown[]).includes(width)
+    )
+      return refused('Offlane can’t show that.');
+    const mine = ++comparing;
+    const bytes = await bytesOf.get(found.token)!;
+    const made = await comparePage(
+      bytes.slice(),
+      found.password ?? '',
+      page,
+      COMPRESS_PRESETS[preset as PresetName],
+      width as number,
+    );
+    if (mine !== comparing) return refused('Cancelled');
+    const ticket = randomBytes(18).toString('base64url');
+    shown = { ticket, ...made };
+    return ok({
+      before: lookUrl(plainLookBase, ticket, 'before'),
+      after: lookUrl(plainLookBase, ticket, 'after'),
+    });
+  }
 
   function use(id: unknown): Open | null {
     if (typeof id !== 'string') return null;
@@ -275,6 +352,17 @@ export function createBench(): Bench {
               ? ok(text)
               : refused('Something went wrong with that PDF.');
           }
+          case 'estimate':
+            return await estimate(args[0]);
+          case 'compare':
+            return await compare(args);
+          case 'setSecret': {
+            // As setSecrets: a ticket of the right shape, for an open PDF.
+            const found = use(args[0]);
+            return found && !found.locked
+              ? ok(`secret:${randomBytes(24).toString('base64url')}`)
+              : refused('That PDF isn’t open any more.');
+          }
           case 'setSecrets': {
             // No run is made on the bench: a ticket of the right shape is
             // enough, for open PDFs only. No password is said back.
@@ -315,6 +403,16 @@ export function createBench(): Bench {
       } catch {
         return { ...missing, status: 500 };
       }
+    },
+
+    look(url) {
+      const asked = readLookUrl(url, plainLookBase);
+      if (!asked || !shown || shown.ticket !== asked.ticket) return missing;
+      return {
+        status: 200,
+        type: 'image/png',
+        body: asked.side === 'before' ? shown.before : shown.after,
+      };
     },
 
     closeAll() {

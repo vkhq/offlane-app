@@ -54,6 +54,35 @@ const noRequireContext: Plugin = {
   },
 };
 
+/**
+ * The app's list of tools, which webpack gathers from every tool's folder,
+ * stood in for by an empty one: a tool's own page can then be shown on the
+ * bench, offering no other tools, as the Desk on the bench does.
+ */
+const noTools: Plugin = {
+  name: 'no-tools',
+  setup(builder) {
+    const list = path.join(repoDir, 'src', 'renderer', 'tools', 'index.ts');
+    builder.onLoad(
+      { filter: /[\\/]renderer[\\/]tools[\\/]index\.ts$/ },
+      (args) =>
+        args.path === list
+          ? {
+              loader: 'ts',
+              contents: [
+                'export const toolGroups = [];',
+                'export const tools = [];',
+                'export const featuredTools = [];',
+                'export function pageOf() { throw new Error("No tools on the bench."); }',
+                'export const configOf = () => Promise.resolve(null);',
+                'export function preloadPages() {}',
+              ].join('\n'),
+            }
+          : undefined,
+    );
+  },
+};
+
 export async function buildStory(story: string): Promise<Built> {
   if (!(await storyNames()).includes(story))
     throw new Error(`There is no story called “${story}”.`);
@@ -92,7 +121,7 @@ export async function buildFile(story: string, file: string): Promise<Built> {
     define: { 'process.env.NODE_ENV': '"development"' },
     sourcemap: 'inline',
     logLevel: 'silent',
-    plugins: [noRequireContext],
+    plugins: [noTools, noRequireContext],
   });
 
   const built: Built = new Map();

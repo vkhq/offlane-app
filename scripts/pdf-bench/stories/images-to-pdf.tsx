@@ -20,11 +20,36 @@ const tool = {
 /** The pictures the story is given: a name, a shape, and colours to draw
  *  it in. */
 const samples = [
-  { token: 'beach', name: 'Beach.jpg', size: [640, 480], colours: ['#7fc8f8', '#f3d9a4'] },
-  { token: 'receipt', name: 'Receipt.heic', size: [240, 480], colours: ['#ffffff', '#d8d8d8'] },
-  { token: 'chart', name: 'Chart.png', size: [480, 480], colours: ['#2a9d8f', '#e9c46a'] },
-  { token: 'panorama', name: 'Panorama.jpg', size: [640, 240], colours: ['#264653', '#e76f51'] },
-  { token: 'portrait', name: 'Portrait.webp', size: [360, 480], colours: ['#6d597a', '#eaac8b'] },
+  {
+    token: 'beach',
+    name: 'Beach.jpg',
+    size: [640, 480],
+    colours: ['#7fc8f8', '#f3d9a4'],
+  },
+  {
+    token: 'receipt',
+    name: 'Receipt.heic',
+    size: [240, 480],
+    colours: ['#ffffff', '#d8d8d8'],
+  },
+  {
+    token: 'chart',
+    name: 'Chart.png',
+    size: [480, 480],
+    colours: ['#2a9d8f', '#e9c46a'],
+  },
+  {
+    token: 'panorama',
+    name: 'Panorama.jpg',
+    size: [640, 240],
+    colours: ['#264653', '#e76f51'],
+  },
+  {
+    token: 'portrait',
+    name: 'Portrait.webp',
+    size: [360, 480],
+    colours: ['#6d597a', '#eaac8b'],
+  },
 ] as const;
 
 /** A small picture of a sample, as main would make one: drawn here. */
@@ -44,14 +69,20 @@ function drawn(sample: (typeof samples)[number]): string {
   context.fillRect(width * 0.08, height * 0.08, width * 0.2, height * 0.12);
   context.fillStyle = 'rgba(0,0,0,0.55)';
   context.font = `${Math.round(height / 9)}px sans-serif`;
-  context.fillText(sample.name.replace(/\..+$/, ''), width * 0.08, height * 0.85);
+  context.fillText(
+    sample.name.replace(/\..+$/, ''),
+    width * 0.08,
+    height * 0.85,
+  );
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
 /** window.tools and window.sessions as the bench has them: nothing is
  *  run or kept, and each sample's small picture is drawn here. */
 function install() {
-  const pictures = new Map(samples.map((sample) => [sample.token, drawn(sample)]));
+  const pictures = new Map(
+    samples.map((sample) => [sample.token, drawn(sample)]),
+  );
   const tools = {
     connected: () => Promise.resolve([tool.id]),
     list: () => Promise.resolve([] as ToolJob[]),
@@ -67,7 +98,10 @@ function install() {
     list: () => Promise.resolve([]),
     get: () => Promise.resolve(null),
     preview: (token: string) =>
-      Promise.resolve({ thumbnail: pictures.get(token) ?? null, duration: null }),
+      Promise.resolve({
+        thumbnail: pictures.get(token) ?? null,
+        duration: null,
+      }),
     onChanged: () => () => {},
   };
   Object.assign(window, { tools, sessions });
@@ -107,4 +141,3 @@ export function PicturesStory({
 export default function ImagesToPdfStory() {
   return <PicturesStory />;
 }
-

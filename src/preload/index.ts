@@ -247,6 +247,9 @@ const pdf: PdfApi = {
   reload: (id) => call(PDF_IPC.reload, id),
   reveal: (id) => call(PDF_IPC.reveal, id),
   setSecrets: (ids) => call(PDF_IPC.setSecrets, ids),
+  estimate: (id) => call(PDF_IPC.estimate, id),
+  compare: (id, page, preset, width) =>
+    call(PDF_IPC.compare, id, page, preset, width),
 };
 
 const results: ResultsApi = {

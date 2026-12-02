@@ -14,6 +14,7 @@
 import { isPassword } from '../../shared/pdf/jobs';
 import { PDF_IPC, type PdfOpened } from '../../shared/pdf/types';
 import type { PdfDocs } from './docs';
+import type { PdfLooks } from './looks';
 import { PdfError, isPdfId } from './messages';
 import { PdfReading } from './reading';
 import type { PdfSecrets } from './secrets';
@@ -58,6 +59,8 @@ export function registerPdfIpc(deps: {
   >;
   /** Shows a file in the Finder. Main's own: the path never goes back. */
   reveal?: (path: string) => void;
+  /** How making a PDF smaller would come out. */
+  looks?: Pick<PdfLooks, 'estimate' | 'compare' | 'dropWindow'>;
 }): void {
   const { handleFrom, docs, secrets } = deps;
   const watched = new WeakSet<PdfPage>();
@@ -70,6 +73,7 @@ export function registerPdfIpc(deps: {
     const { id } = page;
     const letGo = () => {
       reading.stopAll(id);
+      deps.looks?.dropWindow(id);
       docs.closeAll(id);
       secrets.dropWindow(id);
     };
@@ -174,4 +178,21 @@ export function registerPdfIpc(deps: {
     deps.reveal?.(found.path);
     return null;
   });
+
+  // How making a PDF smaller would come out, before it is made: only for
+  // the page's own open PDFs, checked in looks.ts.
+  const { looks } = deps;
+  if (looks) {
+    handleFrom(PDF_IPC.estimate, (page, id: unknown) => {
+      watch(page);
+      return looks.estimate(page.id, id);
+    });
+    handleFrom(
+      PDF_IPC.compare,
+      (page, id: unknown, at: unknown, preset: unknown, width: unknown) => {
+        watch(page);
+        return looks.compare(page.id, id, at, preset, width);
+      },
+    );
+  }
 }

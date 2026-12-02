@@ -106,6 +106,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   if (req.method !== 'GET') return send(res, 405, 'text/plain', 'No.');
 
+  if (where.startsWith('/pdf/look/')) {
+    const answer = bench.look(where);
+    return send(res, answer.status, answer.type, answer.body);
+  }
+
   if (where.startsWith('/pdf/doc/')) {
     const answer = await bench.picture(`${where}${url.search}`);
     return send(res, answer.status, answer.type, answer.body);
