@@ -36,6 +36,7 @@ import { PdfPictures } from '../../../main/pdf/pictures';
 import type { PdfJobRunner, WorkerHandle } from '../../../main/pdf/pool';
 import {
   ASK_TIMEOUT_MS,
+  LONGEST_ASK_MS,
   PdfReader,
   READ_CRASHED,
   READ_TOO_LONG,
@@ -958,6 +959,21 @@ describe('what brought the reader down', () => {
     };
     return { reader, workers, clock, answer };
   }
+
+  test('a job reading in the background may wait longer, up to a minute', async () => {
+    const { reader, workers, clock, answer } = await setup();
+    const text = { do: 'text', doc, page: 0 } as const;
+    // Past a screen's limit, a job's ask is still waited for.
+    const slow = reader.ask(text, { priority: 2, timeoutMs: 45_000 });
+    clock.advance(ASK_TIMEOUT_MS + 1_000);
+    assert.ok(!workers[0].killed);
+    answer({ page: 0, words: [], blank: true, scanned: false });
+    assert.equal((await slow).blank, true);
+    // Never past a minute, whatever is asked for.
+    const stuck = reader.ask(text, { priority: 2, timeoutMs: 600_000 });
+    clock.advance(LONGEST_ASK_MS);
+    await assert.rejects(stuck, new PdfError(READ_TOO_LONG));
+  });
 
   test('a page that ran out of time fails at once after', async () => {
     const { reader, workers, clock, answer } = await setup();
