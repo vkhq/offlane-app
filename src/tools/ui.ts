@@ -60,6 +60,8 @@ export { CropEditor } from '../renderer/toolkit/CropEditor';
 export { SpeedEditor } from '../renderer/toolkit/SpeedEditor';
 export { AudioTrackPicker } from '../renderer/toolkit/AudioTrackPicker';
 export { GifPreview } from '../renderer/toolkit/GifPreview';
+// A picture as it is and as it would be made, with a handle between.
+export { BeforeAfter } from '../renderer/toolkit/BeforeAfter';
 // A tool's own preview step: what it will make, from the handler itself.
 export { useToolPreview } from '../renderer/toolkit/toolPreview';
 export {

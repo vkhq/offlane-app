@@ -12,6 +12,11 @@ import path from 'node:path';
 import { crc32 } from 'node:zlib';
 import sharp, { type Sharp, type SharpOptions } from 'sharp';
 
+import {
+  CUTOUT_EXTENSIONS,
+  type CutoutOp,
+  subjectBox,
+} from '../../shared/images/cutout';
 import { redactExif } from './exif';
 import {
   type ImageFormat,
@@ -26,6 +31,7 @@ import {
   type Encoding,
   ImageError,
   type ImageFacts,
+  faithful,
   maxPixels,
   planImage,
   sharpTurn,
@@ -301,6 +307,9 @@ async function work(job: ImageJob, deps: WorkDeps): Promise<ImageResult> {
   deps.progress?.(0);
   const bytes = await readInput(job.input);
   checkCancelled(deps.signal);
+  if (op.kind === 'cutout-source' || op.kind === 'cutout') {
+    return cutoutWork(bytes, dir, op, deps);
+  }
   const { pixels, facts, timing } = await decode(bytes, dir, deps);
   checkCancelled(deps.signal);
   deps.progress?.(25);
@@ -414,6 +423,119 @@ async function work(job: ImageJob, deps: WorkDeps): Promise<ImageResult> {
   }
   deps.progress?.(100);
   return { file: best.file, ext, ...note(extra) };
+}
+
+/**
+ * Remove Background's part of the work (see CutoutOp): the picture made
+ * into a PNG the Mac's engine reads, or the subject the engine cut out put
+ * over its background and saved. The subject comes as a transparent
+ * picture from another process, so it is read and checked as any input.
+ */
+async function cutoutWork(
+  bytes: Buffer,
+  dir: string,
+  op: CutoutOp,
+  deps: WorkDeps,
+): Promise<ImageResult> {
+  const { pixels } = await decode(bytes, dir, deps);
+  checkCancelled(deps.signal);
+  deps.progress?.(25);
+
+  if (op.kind === 'cutout-source') {
+    // Upright, its first frame only, and its colours as they were.
+    let image = sharp(pixels, readOptions(false))
+      .timeout({ seconds: timeoutSeconds })
+      .autoOrient()
+      .keepIccProfile();
+    if (op.longest) {
+      image = image.resize({
+        width: op.longest,
+        height: op.longest,
+        fit: 'inside',
+        withoutEnlargement: true,
+      });
+    }
+    const file = path.join(dir, 'picture.png');
+    await image.png({ compressionLevel: 1 }).toFile(file);
+    deps.progress?.(100);
+    return { file, ext: 'png' };
+  }
+
+  const meta = await sharp(pixels, readOptions(false)).metadata();
+  const width = meta.width ?? 0;
+  const height = meta.height ?? 0;
+  if (!width || !height) throw new ImageError(damaged);
+  let box = { left: 0, top: 0, width, height };
+  if (op.crop) {
+    // Its alpha alone, a byte a pixel, is enough to find the subject by.
+    const alpha = await sharp(pixels, readOptions(false))
+      .timeout({ seconds: timeoutSeconds })
+      .ensureAlpha()
+      .extractChannel(3)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const found = subjectBox(
+      alpha.data,
+      alpha.info.width,
+      alpha.info.height,
+      alpha.info.channels,
+    );
+    if (!found) throw new ImageError('No subject was found to cut out.');
+    box = found;
+  }
+  checkCancelled(deps.signal);
+  let after = sharp(pixels, readOptions(false))
+    .timeout({ seconds: timeoutSeconds })
+    .ensureAlpha()
+    .extract(box)
+    .keepIccProfile();
+  if (op.background) {
+    const [r, g, b] = op.background;
+    after = after.flatten({ background: { r, g, b } });
+  }
+
+  if (!op.before) {
+    const ext = CUTOUT_EXTENSIONS[op.format];
+    const file = path.join(dir, `cutout.${ext}`);
+    await encodeWith(after, faithful(op.format)).toFile(file);
+    deps.progress?.(100);
+    return { file, ext };
+  }
+
+  // The preview: the picture as it is on the left, as it will be on the
+  // right, the same part of each, so the page can lay one over the other.
+  const before = await decode(await readInput(op.before), dir, deps);
+  checkCancelled(deps.signal);
+  const [left, right] = await Promise.all([
+    sharp(before.pixels, readOptions(false))
+      .timeout({ seconds: timeoutSeconds })
+      .autoOrient()
+      // The engine's picture is the size of the one it was given; should
+      // it not be, the two are still drawn the same size.
+      .resize({ width, height, fit: 'fill' })
+      .extract(box)
+      .png({ compressionLevel: 1 })
+      .toBuffer(),
+    after.png({ compressionLevel: 1 }).toBuffer(),
+  ]);
+  const file = path.join(dir, 'pair.png');
+  await sharp({
+    create: {
+      width: box.width * 2,
+      height: box.height,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+    limitInputPixels: maxPixels,
+  })
+    .composite([
+      { input: left, left: 0, top: 0 },
+      { input: right, left: box.width, top: 0 },
+    ])
+    .png({ compressionLevel: 1 })
+    .toFile(file);
+  deps.progress?.(100);
+  return { file, ext: 'png' };
 }
 
 /** A sentence for what went wrong, from sharp's, the system's or our own

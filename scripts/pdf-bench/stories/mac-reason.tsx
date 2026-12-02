@@ -50,11 +50,14 @@ export function MacStory({
   Page,
   state,
   files = ['text-12'],
+  seed,
 }: {
   tool: Pick<Tool, 'id' | 'name' | 'description' | 'needs'>;
   Page: ComponentType<{ tool: Tool }>;
   state: MacState;
   files?: string[];
+  /** More of the tab's state to start with. */
+  seed?: Record<string, unknown>;
 }) {
   useState(() => {
     // Listed, so the page counts it as ready (see the bench's build).
@@ -74,7 +77,7 @@ export function MacStory({
     Object.assign(window, { mac, app: { setCanvasShown: () => {} } });
     return null;
   });
-  return <ToolStory tool={tool} Page={Page} tokens={files} />;
+  return <ToolStory tool={tool} Page={Page} tokens={files} state={seed} />;
 }
 
 export default function MacReason() {

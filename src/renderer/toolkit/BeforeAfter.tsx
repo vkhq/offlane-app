@@ -1,19 +1,16 @@
-// One page as it is and as it would be made, one over the other, at real
-// size, with a handle between them to drag: to its left the page as it is,
-// to its right as it would come out. The handle is a slider, so arrows,
-// Page Up and Down, Home and End move it too.
+// One page or picture as it is and as it would be made, one over the
+// other, at real size, with a handle between them to drag: to its left as
+// it is, to its right as it would come out. The handle is a slider, so
+// arrows, Page Up and Down, Home and End move it too. The PDF tools show
+// pages in it, and Remove Background a picture with its subject cut out.
 //
 // While a new pair is drawn the last stays, dimmed, so the page doesn't
 // jump; the first time, a grey page of the right shape stands in.
 
 import { type PointerEvent, useId, useRef } from 'react';
 
-import {
-  handleAt,
-  handleKey,
-  handleWords,
-} from '../../../shared/pdf/beforeAfter';
-import { smallButton } from '../../toolkit/styles';
+import { handleAt, handleKey, handleWords } from '../../shared/pdf/beforeAfter';
+import { smallButton } from './styles';
 
 export interface BeforeAfterProps {
   /** The pictures' URLs, or null until the first pair is drawn. */
@@ -31,6 +28,11 @@ export interface BeforeAfterProps {
   onRetry?: () => void;
   /** What a screen reader calls the page: "Page 3 of 12". */
   label: string;
+  /** Classes for what is behind the picture as it would be made: a
+   *  checkerboard, where it may be see-through. */
+  behindAfter?: string;
+  /** What "Drawing both…" says while a new pair is drawn. */
+  drawingWords?: string;
 }
 
 export function BeforeAfter({
@@ -43,6 +45,8 @@ export function BeforeAfter({
   failed = '',
   onRetry,
   label,
+  behindAfter = '',
+  drawingWords = 'Drawing both…',
 }: BeforeAfterProps) {
   const box = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -101,7 +105,7 @@ export function BeforeAfter({
               draggable={false}
               // Cut where the handle is, which the person moves.
               style={{ clipPath: `inset(0 0 0 ${at}%)` }}
-              className="absolute inset-0 size-full"
+              className={`absolute inset-0 size-full ${behindAfter}`}
             />
             <span className="absolute top-2 left-2 rounded-full bg-ink/70 px-2 text-[11px] leading-5 font-semibold text-canvas">
               Before
@@ -144,7 +148,7 @@ export function BeforeAfter({
               role="status"
               className="pointer-events-auto flex items-center gap-2 rounded-full bg-canvas px-3 py-1 text-[12px] text-ink-soft shadow-float"
             >
-              {failed || 'Drawing both…'}
+              {failed || drawingWords}
               {failed && onRetry && (
                 <button type="button" onClick={onRetry} className={smallButton}>
                   Try Again

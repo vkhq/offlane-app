@@ -9,6 +9,7 @@ import {
   choiceUnavailable,
   clock,
   inBar,
+  isHexColour,
   macChoiceName,
   offeredLater,
   parseClock,
@@ -190,6 +191,8 @@ function shownValue(setting: Setting, value: SettingValue) {
       return setting.value;
     case 'macChoice':
       return macChoiceName(setting, String(value)) ?? 'Choose…';
+    case 'colour':
+      return String(value).toUpperCase();
     default:
       return String(value) || 'None';
   }
@@ -421,6 +424,25 @@ function Title({
               />
               {setting.kind === 'number' && setting.unit}
             </label>
+          }
+        />
+      );
+    case 'colour':
+      // A menu holding the colour as a swatch that opens the system's
+      // colour picker, and as its code, which can be typed.
+      return (
+        <SelectMenu
+          {...menu}
+          value=""
+          choices={[]}
+          onChange={() => {}}
+          field={
+            <ColourField
+              label={setting.label}
+              value={String(value)}
+              disabled={readOnly}
+              onChange={onChange}
+            />
           }
         />
       );
@@ -661,5 +683,62 @@ function TimeField({
       }}
       className={`${field} tabular-nums aria-invalid:ring-2 aria-invalid:ring-brand/50`}
     />
+  );
+}
+
+/**
+ * A colour option's field: a swatch that opens the system's colour picker,
+ * and the colour's code beside it, which can be typed ("#2F6FEB"). A code
+ * is kept once it is a whole colour; Escape puts back what it was.
+ */
+function ColourField({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  // What is typed, while it is being typed; else the value.
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = value.toUpperCase();
+  const invalid = typed !== null && !isHexColour(typed);
+  return (
+    <div className="flex min-w-48 items-center gap-1.5 p-[3px]">
+      <input
+        type="color"
+        disabled={disabled}
+        aria-label={`${label} Picker`}
+        value={isHexColour(value) ? value.toLowerCase() : '#000000'}
+        onChange={(event) => {
+          setTyped(null);
+          onChange(event.target.value.toLowerCase());
+        }}
+        className="h-[26px] w-9 shrink-0 cursor-pointer rounded-[7px] border-0 bg-transparent p-0 disabled:cursor-default"
+      />
+      <input
+        type="text"
+        spellCheck={false}
+        maxLength={7}
+        disabled={disabled}
+        aria-label={label}
+        aria-invalid={invalid}
+        value={typed ?? shown}
+        onChange={(event) => {
+          const text = event.target.value.trim();
+          const code = text.startsWith('#') ? text : `#${text}`;
+          setTyped(text);
+          if (isHexColour(code)) onChange(code.toLowerCase());
+        }}
+        onBlur={() => setTyped(null)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setTyped(null);
+        }}
+        className={`${field} font-mono uppercase tabular-nums aria-invalid:ring-2 aria-invalid:ring-brand/50`}
+      />
+    </div>
   );
 }

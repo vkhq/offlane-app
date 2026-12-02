@@ -68,7 +68,7 @@ export { formatBytes } from '../renderer/downloads';
 export { itemPreview } from '../renderer/sessions';
 export { addItems } from '../renderer/toolkit/pageDrops';
 // A page as it is and as it would be made, with a handle between them.
-export { BeforeAfter } from '../renderer/pdf/desk/BeforeAfter';
+export { BeforeAfter } from '../renderer/toolkit/BeforeAfter';
 // The icon and small button a card's parts use, and the icons of the
 // buttons that turn, duplicate and remove pages.
 export {
