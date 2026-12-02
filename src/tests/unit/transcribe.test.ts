@@ -784,3 +784,35 @@ describe('Transcribe, run', { skip: noFfmpeg ?? false }, () => {
     assert.equal(offers[0].ready, true);
   });
 });
+
+test('a full subtitle breaks after a sentence, not in the middle of one', () => {
+  // As macOS heard a 6.5-second clip: three stretches of speech, with no
+  // pause long enough to break on.
+  const cues = cuesFromSegments([
+    { start: 0.06, end: 1.08, text: 'Good afternoon.' },
+    {
+      start: 1.2,
+      end: 4.5,
+      text: 'This is a short test of transcription in a lane.',
+    },
+    { start: 4.5, end: 6.54, text: 'Everything happens on this Mac.' },
+  ]);
+  assert.deepEqual(
+    cues.map(({ lines }) => lines.join(' / ')),
+    [
+      'Good afternoon. This is a short / test of transcription in a lane.',
+      'Everything happens on this Mac.',
+    ],
+  );
+  assert.ok(cues[0].end <= cues[1].start);
+});
+
+test('a sentence too long for one subtitle still breaks where it must', () => {
+  const words = Array.from({ length: 30 }, (_, i) => `word${i}`).join(' ');
+  const cues = cuesFromSegments([{ start: 0, end: 6, text: `${words}.` }]);
+  assert.ok(cues.length >= 2);
+  for (const { lines } of cues) {
+    assert.ok(lines.length <= 2);
+    for (const line of lines) assert.ok([...line].length <= 42, line);
+  }
+});
