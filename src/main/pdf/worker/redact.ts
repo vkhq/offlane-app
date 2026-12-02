@@ -59,6 +59,7 @@ import {
   tooBigInstead,
   writeChecked,
 } from './write';
+import { decodeWindows1252 } from '../../../shared/text/windows1252';
 
 type PdfDocument = NonNullable<ReturnType<EngineDocument['asPDF']>>;
 type PdfObject = ReturnType<PdfDocument['newDictionary']>;
@@ -284,7 +285,7 @@ const bytesOfBinary = (text: string) =>
 function readingsOf(bytes: Uint8Array): string[] {
   return [
     binaryOf(bytes),
-    new TextDecoder('windows-1252').decode(bytes),
+    decodeWindows1252(bytes),
     new TextDecoder('utf-8').decode(bytes),
     new TextDecoder('utf-16be').decode(bytes),
     new TextDecoder('utf-16be').decode(bytes.subarray(1)),
