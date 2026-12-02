@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { FileKind } from '../../shared/fileKinds';
-import type { MediaRef } from '../../shared/types';
+import type { MediaRef, SavedFile } from '../../shared/types';
 import {
   type Options,
   type OptionValues,
@@ -53,6 +53,8 @@ export function RunSection<O extends Options>({
   ids,
   groups,
   media,
+  files,
+  attachments,
 }: {
   tool: Tool;
   config: StandardTool<O>;
@@ -87,8 +89,13 @@ export function RunSection<O extends Options>({
   /** Its runs in groups, one for each time it was run (see rounds.ts), in
    *  place of `ids`. */
   groups?: ResultGroup[];
-  /** The file its editor shows, for its preview (see StandardTool.preview). */
+  /** The file its editor shows, for its preview (see StandardTool.preview);
+   *  for a tool without one, the first file it will run on. */
   media?: MediaRef | null;
+  /** Every file it will run on, for its preview; `media` alone if none. */
+  files?: MediaRef[];
+  /** The file chosen for each file option, for its preview. */
+  attachments?: Record<string, File | SavedFile>;
 }) {
   const { options, action, preview } = config;
   // Values it can't run with hold the button, saying why.
@@ -135,7 +142,13 @@ export function RunSection<O extends Options>({
                   <>
                     <FlowLink label={preview.label} tone="info" />
                     <FlowNode>
-                      <Preview toolId={tool.id} media={media} values={values} />
+                      <Preview
+                        toolId={tool.id}
+                        media={media}
+                        files={files ?? [media]}
+                        attachments={attachments ?? {}}
+                        values={values}
+                      />
                     </FlowNode>
                   </>
                 )

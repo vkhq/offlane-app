@@ -102,8 +102,12 @@ export type StandardTool<O extends Options> = {
 /** What a tool's preview step (see StandardTool.preview) is given. */
 export type ToolPreviewProps = {
   toolId: string;
-  /** The file the editor shows. */
+  /** The file the editor shows; for a tool without one, the first file. */
   media: MediaRef;
+  /** Every file it will run on, in order: only `media` for an editor. */
+  files: MediaRef[];
+  /** The file chosen for each file option, by the option's key. */
+  attachments: Record<string, File | SavedFile>;
   /** The tool's option values, as they would be run. */
   values: Record<string, SettingValue>;
 };
@@ -146,6 +150,30 @@ function useMediaRef(item: Item | undefined): MediaRef | null {
     };
   }, [item]);
   return ref;
+}
+
+/** Every dropped or picked file as a preview names them, for a tool that
+ *  shows one without an editor (see StandardTool.preview); none otherwise. */
+function useMediaRefs(items: Item[], wanted: boolean): MediaRef[] {
+  const [refs, setRefs] = useState<MediaRef[]>([]);
+  useEffect(() => {
+    // The last list stays until the new one is known, so the preview
+    // doesn't blink away as a file is added.
+    if (!wanted) return setRefs([]);
+    let live = true;
+    const files = items.filter((item) => typeof item !== 'string');
+    Promise.all(files.map(savedFileOf))
+      .then((saved) => {
+        if (live) {
+          setRefs(saved.map(({ token }) => ({ source: 'file', token })));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [items, wanted]);
+  return refs;
 }
 
 const inputSteps = {
@@ -466,6 +494,8 @@ export function standardTool<O extends Options>(
     // A tool with an editor shows it in place of its one file.
     const editing = Editor && typeof items[0] === 'object' ? items[0] : null;
     const media = useMediaRef(editing ?? undefined);
+    // A preview without an editor is of every file it will run on.
+    const files = useMediaRefs(items, !!config.preview && !Editor);
     const startOverShown = ready || own.length > 0;
 
     // A drop anywhere on the page, or ⌘V outside a field, adds as the drop
@@ -665,7 +695,9 @@ export function standardTool<O extends Options>(
             focusAction={focusRun}
             ids={own}
             groups={groups}
-            media={media}
+            media={media ?? files[0] ?? null}
+            files={media ? [media] : files}
+            attachments={attachments}
           />
         )}
         {!ready && (

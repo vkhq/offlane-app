@@ -26,7 +26,7 @@ export {
 } from '../renderer/toolkit/Recorder';
 export { OptionsBar } from '../renderer/toolkit/OptionsBar';
 export { summarizeOptions } from '../shared/tools';
-export { useSession } from '../renderer/sessions';
+export { savedFileOf, useSession } from '../renderer/sessions';
 export { JobResults, runStatus } from '../renderer/toolkit/JobList';
 export { NextStepNode, NextSteps } from '../renderer/toolkit/NextSteps';
 export type { StepInput } from '../renderer/toolkit/steps';
@@ -43,6 +43,7 @@ export {
   standardTool,
   withStep,
   type ToolEditorProps,
+  type ToolPreviewProps,
 } from '../renderer/toolkit/standardTool';
 export {
   AudioTrimEditor,

@@ -355,7 +355,7 @@ function StepCard({ step }: { step: Step }) {
             held={notReady ? notReadyNote(tool.name) : null}
             ids={step.jobIds}
             media={
-              Editor && chosen[0]
+              (Editor || config.preview) && chosen[0]
                 ? {
                     source: chosen[0].source,
                     jobId: chosen[0].jobId,
@@ -363,6 +363,17 @@ function StepCard({ step }: { step: Step }) {
                   }
                 : null
             }
+            // A preview without an editor is of every file it will run on.
+            files={
+              Editor
+                ? undefined
+                : chosen.map(({ source, jobId, index }) => ({
+                    source,
+                    jobId,
+                    index,
+                  }))
+            }
+            attachments={step.attachments}
           />
         )}
       </div>

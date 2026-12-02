@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import {
   createReadStream,
   existsSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -92,6 +93,16 @@ import cleanUpAudio from '../tools/audio/clean-up-audio/handler';
 import extractAudio from '../tools/audio/extract-audio/handler';
 import convertAudio from '../tools/audio/convert-audio/handler';
 import trimAudio from '../tools/audio/trim-audio/handler';
+import replaceAudio from '../tools/video/replace-audio/handler';
+import {
+  clip,
+  ffmpeg as fixtureFfmpeg,
+  ffprobe as fixtureFfprobe,
+  noFfmpeg,
+  probe as fixtureProbe,
+  silence,
+  tone,
+} from './fixtures/media';
 import { gifDelays, gifPlays } from '../shared/gif';
 import { lengthAt, parseSpeed, tempoSteps } from '../shared/speed';
 import { boxOf, dragBox, isWhole, shapeBox } from '../shared/cropBox';
@@ -6641,5 +6652,270 @@ describe('launcher runs', { skip: !anyFfmpeg() && 'no FFmpeg here' }, () => {
     assert.ok(!probed.streams.some(({ codec_type }) => codec_type === 'audio'));
     // Nothing it ran on was changed.
     assert.deepEqual({ video: sha(video), sound: sha(sound) }, before);
+  });
+});
+
+describe('Replace Audio', { skip: noFfmpeg ?? false }, () => {
+  /** A folder of its own for each run's output, so names never clash. */
+  const outDir = () =>
+    mkdtempSync(path.join(tmp, 'replace-audio-out-'), { encoding: 'utf8' });
+  /** Only what is near 440 Hz, or 1000 Hz: each tone heard on its own. */
+  const near = (hz: number) =>
+    Array(2).fill(`bandpass=f=${hz}:width_type=h:w=60`).join(',');
+  const at440 = near(440);
+  const at1000 = near(1000);
+
+  before(() => {
+    console.log(
+      `[replace audio] ${spawnSync(fixtureFfmpeg!, ['-version'], { encoding: 'utf8' }).stdout.split('\n')[0]}`,
+    );
+  });
+
+  /** A queue that runs Replace Audio with the fixtures' FFmpeg. */
+  const tools = (dir = outDir()) =>
+    new ToolQueue({
+      handlers: new Map([['replace-audio', replaceAudio]]),
+      getFfmpeg: () => ({
+        dir: path.dirname(fixtureFfmpeg!),
+        ffmpeg: fixtureFfmpeg!,
+        ffprobe: fixtureFfprobe!,
+        variant: 'gpl',
+        version: null,
+      }),
+      getOutputDir: () => dir,
+    });
+
+  /** Runs it on `video` with `audio` and waits for it to end. */
+  async function replace(
+    video: string,
+    audio: string,
+    values: Record<string, unknown> = {},
+  ) {
+    const queue = tools();
+    const [job] = queue.run('replace-audio', {
+      files: [video],
+      links: [],
+      values: { audio: path.basename(audio), ...values },
+      attachments: { audio },
+    });
+    const ended = await new Promise<ReturnType<ToolQueue['list']>[number]>(
+      (resolve) => {
+        const check = () => {
+          const now = queue.list().find((one) => one.id === job.id)!;
+          if (!['queued', 'running'].includes(now.status)) {
+            queue.off('job-updated', check);
+            resolve(now);
+          }
+        };
+        queue.on('job-updated', check);
+        check();
+      },
+    );
+    const [output] = queue.outputsOf(job.id);
+    return { job: ended, output };
+  }
+
+  /** The loudest a file's sound gets from `start` for `seconds`, in dB,
+   *  through `filter` first if given. */
+  function peakOf(file: string, start: number, seconds: number, filter = '') {
+    const result = spawnSync(
+      fixtureFfmpeg!,
+      [
+        '-hide_banner',
+        '-nostdin',
+        '-ss',
+        String(start),
+        '-t',
+        String(seconds),
+        '-i',
+        file,
+        '-map',
+        '0:a:0',
+        '-af',
+        `${filter ? `${filter},` : ''}volumedetect`,
+        '-f',
+        'null',
+        '-',
+      ],
+      { encoding: 'utf8' },
+    );
+    const peak = /max_volume:\s*(-?[\d.]+|-inf) dB/.exec(result.stderr);
+    assert.ok(peak, result.stderr);
+    return peak[1] === '-inf' ? -Infinity : Number(peak[1]);
+  }
+
+  test('shorter audio: the video’s length is kept, with silence after', async () => {
+    const video = clip({ seconds: 3 });
+    const before = readFileSync(video);
+    const { job, output } = await replace(video, tone(1, { frequency: 1000 }));
+    assert.equal(job.status, 'done', job.error ?? '');
+    assert.deepEqual(job.outputs, ['clip-new-audio.mp4']);
+    const facts = fixtureProbe(output);
+    assert.ok(Math.abs(facts.seconds - 3) < 0.2, String(facts.seconds));
+    assert.equal(facts.audio?.codec, 'aac');
+    assert.ok(peakOf(output, 0.1, 0.7) > -20);
+    assert.ok(peakOf(output, 1.6, 1.2) < -80);
+    // Its own 440 Hz tone is gone.
+    assert.ok(peakOf(output, 0.1, 0.7, at440) < -30);
+    // The picture is copied as it was, and the video left as it was.
+    assert.equal(facts.video?.codec, fixtureProbe(video).video?.codec);
+    assert.ok(before.equals(readFileSync(video)));
+  });
+
+  test('Loop to Fill: the audio repeats to the end', async () => {
+    const { job, output } = await replace(clip({ seconds: 3 }), tone(1), {
+      loopToFill: true,
+    });
+    assert.equal(job.status, 'done', job.error ?? '');
+    assert.ok(Math.abs(fixtureProbe(output).seconds - 3) < 0.2);
+    assert.ok(peakOf(output, 2.1, 0.7) > -20);
+  });
+
+  test('longer audio is cut at the video’s end', async () => {
+    const { job, output } = await replace(clip({ seconds: 2 }), tone(5));
+    assert.equal(job.status, 'done', job.error ?? '');
+    const seconds = fixtureProbe(output).seconds;
+    assert.ok(Math.abs(seconds - 2) < 0.2, String(seconds));
+  });
+
+  test('Keep Original Sound: both are heard', async () => {
+    const { job, output } = await replace(
+      clip({ seconds: 2 }),
+      tone(2, { frequency: 1000 }),
+      { keepOriginal: true },
+    );
+    assert.equal(job.status, 'done', job.error ?? '');
+    const old = peakOf(output, 0.2, 1.5, at440);
+    const added = peakOf(output, 0.2, 1.5, at1000);
+    assert.ok(old > -20, `the video's own: ${old} dB`);
+    assert.ok(added > -35, `the new audio: ${added} dB`);
+    // The new audio sits under the video's own.
+    assert.ok(added < old - 6, `${added} dB under ${old} dB`);
+  });
+
+  test('Louder and Quieter are 6 dB either side of Same', async () => {
+    const video = clip({ seconds: 2 });
+    // A quiet tone, so Louder has room before full scale.
+    const audio = tone(2, { frequency: 1000 });
+    const soft = path.join(path.dirname(audio), 'soft.m4a');
+    const made = spawnSync(fixtureFfmpeg!, [
+      '-v',
+      'error',
+      '-i',
+      audio,
+      '-af',
+      'volume=-20dB',
+      soft,
+    ]);
+    assert.equal(made.status, 0, String(made.stderr));
+    const peaks: Record<string, number> = {};
+    for (const volume of ['Same', 'Louder', 'Quieter']) {
+      const { job, output } = await replace(video, soft, { volume });
+      assert.equal(job.status, 'done', job.error ?? '');
+      peaks[volume] = peakOf(output, 0.2, 1.5);
+    }
+    const up = peaks.Louder - peaks.Same;
+    const down = peaks.Same - peaks.Quieter;
+    assert.ok(Math.abs(up - 6) < 1.5, `Louder: ${up} dB`);
+    assert.ok(Math.abs(down - 6) < 1.5, `Quieter: ${down} dB`);
+  });
+
+  test('a file whose sound outlasts its picture ends with the picture', async () => {
+    // Two seconds of picture in a file five seconds long.
+    const video = path.join(path.dirname(clip()), 'long-sound.mp4');
+    const made = spawnSync(fixtureFfmpeg!, [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=duration=2:size=320x240:rate=25',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=5',
+      '-c:v',
+      'mpeg4',
+      '-c:a',
+      'aac',
+      video,
+    ]);
+    assert.equal(made.status, 0, String(made.stderr));
+    assert.ok(fixtureProbe(video).seconds > 4.5);
+    const { job, output } = await replace(video, tone(1), { loopToFill: true });
+    assert.equal(job.status, 'done', job.error ?? '');
+    const seconds = fixtureProbe(output).seconds;
+    assert.ok(seconds < 2.6, String(seconds));
+  });
+
+  test('a MOV stays a MOV; an MKV becomes MP4, saying so', async () => {
+    const mov = await replace(clip({ format: 'mov' }), tone(2));
+    assert.equal(mov.job.status, 'done', mov.job.error ?? '');
+    assert.deepEqual(mov.job.outputs, ['clip-new-audio.mov']);
+    assert.equal(mov.job.note, undefined);
+    const mkv = await replace(clip({ format: 'mkv' }), tone(2));
+    assert.equal(mkv.job.status, 'done', mkv.job.error ?? '');
+    assert.deepEqual(mkv.job.outputs, ['clip-new-audio.mp4']);
+    assert.equal(mkv.job.note, 'Saved as MP4 (the video was MKV).');
+  });
+
+  test('a video with no sound gets the audio; there was none to keep', async () => {
+    const { job, output } = await replace(
+      clip({ seconds: 2, audio: false }),
+      tone(2),
+      { keepOriginal: true },
+    );
+    assert.equal(job.status, 'done', job.error ?? '');
+    assert.equal(fixtureProbe(output).audio?.codec, 'aac');
+    assert.ok(peakOf(output, 0.2, 1.5) > -20);
+    assert.equal(job.note, 'This video had no sound of its own to keep.');
+  });
+
+  test('audio with no sound is refused in words, and nothing is made', async () => {
+    const silent = await replace(clip(), silence(2));
+    assert.equal(silent.job.status, 'failed');
+    assert.equal(
+      silent.job.error,
+      'silence.m4a is silent: there is no sound in it to use.',
+    );
+    const soundless = await replace(
+      clip(),
+      clip({ audio: false, name: 'picture' }),
+    );
+    assert.equal(soundless.job.status, 'failed');
+    assert.equal(soundless.job.error, 'picture.mp4 has no sound in it.');
+    assert.deepEqual(silent.job.outputs, []);
+    assert.deepEqual(soundless.job.outputs, []);
+    assert.equal(silent.output, undefined);
+    assert.equal(soundless.output, undefined);
+  });
+
+  test('cancelled, it leaves no file', async () => {
+    const dir = outDir();
+    const queue = tools(dir);
+    const audio = tone(60);
+    const [job] = queue.run('replace-audio', {
+      files: [clip({ seconds: 60 })],
+      links: [],
+      values: { audio: 'tone.m4a', loopToFill: true },
+      attachments: { audio },
+    });
+    // Stopped once it has started its work.
+    const status = await new Promise<string>((resolve) => {
+      const check = () => {
+        const now = queue.list().find((one) => one.id === job.id)!;
+        if (now.status === 'running' && (now.progress ?? 0) > 0) {
+          queue.cancel(job.id);
+        }
+        if (!['queued', 'running'].includes(now.status)) {
+          queue.off('job-updated', check);
+          resolve(now.status);
+        }
+      };
+      queue.on('job-updated', check);
+      check();
+    });
+    assert.equal(status, 'cancelled');
+    assert.deepEqual(readdirSync(dir), []);
   });
 });
