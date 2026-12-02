@@ -77,10 +77,11 @@ import {
 import { MacCapabilities } from './helper/capabilities';
 import { runHelper } from './helper/run';
 import { registerMacIpc } from './helper/ipc';
+import { SpeechLanguages } from './helper/speechLanguages';
 // The engines tools run on: macOS's own, and downloaded ones.
 import { Engines, setEngines } from './engines';
 import { registerEngineIpc } from './engines/ipc';
-import { ENGINE_IPC } from '../shared/engines';
+import { ENGINE_IPC, MACOS } from '../shared/engines';
 import {
   MAC_IPC,
   macChoices,
@@ -786,6 +787,20 @@ registerMacIpc({
   capabilities: macCapabilities,
   tools: macTools,
   openExternal: (url) => shell.openExternal(url),
+  // A speech language from Apple, through macOS's engine, only when a
+  // person presses Download for it; then this Mac is asked again.
+  speechLanguages: new SpeechLanguages({
+    languages: () =>
+      macChoices(macCapabilities.current())['speech-languages'] ?? [],
+    install: (language) =>
+      engines
+        .run('speech', MACOS, {
+          command: 'speech-language',
+          input: { language, install: true },
+        })
+        .then((answer) => answer.status),
+    ended: () => macCapabilities.refresh(),
+  }),
 });
 // The engines each tool offers, for its Engine option.
 registerEngineIpc({ appOrigin: pageOrigin, engines });

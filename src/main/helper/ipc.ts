@@ -12,6 +12,7 @@ import {
 } from '../../shared/helper/reasons';
 import { fromOrigin } from '../launcher/ipc';
 import { type MacCapabilities, SETTINGS_URLS } from './capabilities';
+import type { SpeechLanguages } from './speechLanguages';
 
 export function registerMacIpc(deps: {
   appOrigin: string;
@@ -20,6 +21,8 @@ export function registerMacIpc(deps: {
   tools: readonly NeedingTool[];
   /** Opens one of SETTINGS_URLS. */
   openExternal: (url: string) => Promise<void>;
+  /** Downloads speech languages from Apple, when a person asks. */
+  speechLanguages: SpeechLanguages;
 }): void {
   const { handle } = fromOrigin(deps.appOrigin);
   handle(
@@ -31,5 +34,9 @@ export function registerMacIpc(deps: {
     // A name from the fixed list, never a URL from the page.
     if (!isSettingsAction(action)) throw new Error('Unknown settings.');
     return deps.openExternal(SETTINGS_URLS[action]);
+  });
+  // Checked against this Mac's own list before anything is fetched.
+  handle(MAC_IPC.installSpeech, async (language: unknown) => {
+    await deps.speechLanguages.install(language);
   });
 }

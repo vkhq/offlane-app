@@ -290,6 +290,33 @@ function TextBox({
 }
 
 /**
+ * What a run has made so far, under its card while it runs: a transcript's
+ * newest words as they are heard, kept scrolled to the newest. A screen
+ * reader isn't read every line as it comes; the box can be focused and
+ * read.
+ */
+export function LiveText({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const at = box.current;
+    if (at) at.scrollTop = at.scrollHeight;
+  }, [text]);
+  return (
+    <div
+      ref={box}
+      role="region"
+      aria-label="Heard so far"
+      tabIndex={0}
+      className="max-h-40 overflow-y-auto rounded-2xl bg-group px-4 py-3 text-[14px] leading-relaxed text-ink-soft select-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid"
+    >
+      <p dir="auto" className="break-words whitespace-pre-wrap">
+        {text}
+      </p>
+    </div>
+  );
+}
+
+/**
  * Reads a finished run's text output for its card, from main, which gives
  * it only to the page that ran it. Says why, in words, when it can't.
  */

@@ -16,6 +16,8 @@ export const mac: MacApi = {
   view: () => call<MacView>(MAC_IPC.view),
   recheck: () => call<void>(MAC_IPC.recheck),
   openSettings: (action) => call<void>(MAC_IPC.openSettings, action),
+  installSpeechLanguage: (language) =>
+    call<void>(MAC_IPC.installSpeech, language),
   onChanged: (listener) => {
     const handler = (_event: IpcRendererEvent, view: MacView) => listener(view);
     ipcRenderer.on(MAC_IPC.changed, handler);

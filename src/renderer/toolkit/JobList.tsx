@@ -22,7 +22,7 @@ import { ResultCard, revealLabel } from './ResultCard';
 import type { ResultRef } from '../../shared/results';
 import { copyResult, trashResult } from './resultOut';
 import { Results } from './Results';
-import { RunTextResult } from './TextResult';
+import { LiveText, RunTextResult } from './TextResult';
 import { textKindOf } from '../../shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
@@ -269,7 +269,7 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
     );
   }
 
-  return (
+  const card = (
     <ResultCard
       thumbnail={preview?.thumbnail}
       icon={kindIcons[kind]}
@@ -298,6 +298,17 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
       next={next}
       result={saved ? { source: 'tool', id: job.id } : undefined}
     />
+  );
+  // What it has made so far, as it runs: a transcript's words. The card
+  // stays where it is in the tree as they come and go, so the focus on its
+  // Cancel stays too.
+  return (
+    <div className="flex flex-col gap-2">
+      {card}
+      {job.status === 'running' && job.partial && (
+        <LiveText text={job.partial} />
+      )}
+    </div>
   );
 }
 

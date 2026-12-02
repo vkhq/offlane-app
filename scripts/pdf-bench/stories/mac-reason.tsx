@@ -71,6 +71,7 @@ export function MacStory({
       view: () => Promise.resolve(view),
       recheck: () => Promise.resolve(),
       openSettings: () => Promise.resolve(),
+      installSpeechLanguage: () => Promise.resolve(),
       onChanged: () => () => {},
     };
     // The window's own calls a tool's canvas makes, which do nothing here.

@@ -31,6 +31,7 @@ import { engineReason, useEngineOffers } from './engines';
 import { heldBy } from './readiness';
 import { ReasonCard } from './ReasonCard';
 import { useMacReason, useReadyIds } from './ready';
+import type { Reason } from '../../shared/helper/reasons';
 import { Refused } from './Refused';
 import { changeIt, type Round, resultGroups } from './rounds';
 import {
@@ -105,7 +106,17 @@ export type StandardTool<O extends Options> = {
    * with every cleaning step turned off.
    */
   blocked?: (values: OptionValues<O>) => string | null;
+  /**
+   * Why this Mac can't run the tool with these values yet, past what its
+   * manifest needs, as Transcribe's language not yet downloaded: shown in
+   * place of the button as the Mac's reasons are, with the card's Download
+   * doing `onDownload`. A hook: called on every render of the page.
+   */
+  useReason?: (values: OptionValues<O>) => ToolReason | null;
 };
+
+/** What a tool's own `useReason` gives. */
+export type ToolReason = { reason: Reason; onDownload?: () => void };
 
 /** What a tool's preview step (see StandardTool.preview) is given. */
 export type ToolPreviewProps = {
@@ -273,14 +284,20 @@ export function standardTool<O extends Options>(
     // another may run where macOS's can't.
     const macReason = useMacReason(tool);
     const ofEngine = engineReason(options, values, useEngineOffers(tool.id));
+    // The tool's own, once the Mac's and the engine's let it run.
+    const ownReason = config.useReason?.(values) ?? null;
     const hold = heldBy(
       tool.name,
       readyIds !== null && !readyIds.has(tool.id),
-      ofEngine === undefined ? macReason : ofEngine,
+      (ofEngine === undefined ? macReason : ofEngine) ??
+        ownReason?.reason ??
+        null,
     );
     const notReady = hold !== null;
     const unready = hold?.kind === 'soon' ? hold.note : null;
     const reason = hold?.kind === 'mac' ? hold.reason : null;
+    const onDownload =
+      reason && reason === ownReason?.reason ? ownReason.onDownload : undefined;
     const allJobs = useAllJobs();
     // How each of its runs stands, for History; one not yet heard of has
     // only just started.
@@ -736,7 +753,9 @@ export function standardTool<O extends Options>(
             ) : (
               <>
                 <FlowNotice>{notice || recording.error || unready}</FlowNotice>
-                {reason && <ReasonCard reason={reason} fill />}
+                {reason && (
+                  <ReasonCard reason={reason} fill onDownload={onDownload} />
+                )}
               </>
             ))}
         </FlowNode>
@@ -761,7 +780,9 @@ export function standardTool<O extends Options>(
             notice={notice}
             onRun={() => void run()}
             held={unready}
-            reason={reason && <ReasonCard reason={reason} />}
+            reason={
+              reason && <ReasonCard reason={reason} onDownload={onDownload} />
+            }
             shortcut={RUN_SHORTCUT}
             focusAction={focusRun}
             ids={own}
