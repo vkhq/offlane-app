@@ -81,6 +81,17 @@ describe('which pages are recognized', () => {
     assert.deepEqual(pagesToRecognize([]), []);
   });
 
+  test('a scanned page with little ink is read, not taken for blank', () => {
+    // A slip with one short line on it: under half a percent of ink.
+    assert.deepEqual(
+      pagesToRecognize([
+        { words: 0, blank: true, scanned: true },
+        { words: 0, blank: true, scanned: false },
+      ]),
+      [0],
+    );
+  });
+
   test('a few at a time, in order', () => {
     assert.deepEqual(inBatches([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
     assert.deepEqual(inBatches([], 8), []);
