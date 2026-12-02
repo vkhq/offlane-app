@@ -102,6 +102,7 @@ const samples: Record<
   cropped: { name: 'Cropped.pdf', make: made.cropped },
   attachments: { name: 'Attachments.pdf', make: made.attachments },
   'with-metadata': { name: 'Plan.pdf', make: made.withMetadata },
+  secret: { name: 'Plans.pdf', make: made.secretEverywhere },
 };
 
 /** The tokens a page may open. */

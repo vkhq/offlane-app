@@ -321,6 +321,7 @@ describe('each PDF tool', () => {
     'add-watermark': 'editor',
     'crop-pdf': 'editor',
     'remove-pdf-metadata': 'editor',
+    'redact-pdf': 'editor',
   };
 
   test('is offered as it is meant to be', () => {

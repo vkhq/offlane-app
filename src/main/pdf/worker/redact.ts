@@ -639,10 +639,21 @@ export const runRedact: JobWork<'redact'> = async (
         stopIfCancelled(signal);
         const page = pageAt(pdf, index);
         try {
-          const { words } = readPage(page);
+          const { words, chars } = readPage(page);
           const taken = wordsTaken(words, boxes);
           texts.push(...taken.texts);
-          areas.set(index, [...boxes, ...taken.words.map((i) => words[i].box)]);
+          // Every character a mark touches goes whole too, the spaces
+          // between words with them: the engine leaves one only a sliver
+          // of a box drawn by hand covers, and no character may be left
+          // under a mark.
+          const touched = chars
+            .filter((one) => underAny([one.box], boxes))
+            .map((one) => one.box);
+          areas.set(index, [
+            ...boxes,
+            ...taken.words.map((i) => words[i].box),
+            ...touched,
+          ]);
           const goes = new Set(taken.words);
           left.set(
             index,
