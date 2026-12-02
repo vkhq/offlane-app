@@ -6552,7 +6552,11 @@ describe('launcher runs', { skip: !anyFfmpeg() && 'no FFmpeg here' }, () => {
     );
     const handlers = new Map(
       tools
-        .filter(({ hasHandler, group }) => hasHandler && group !== 'images')
+        // Image and PDF tools run only in the app, in workers of their own.
+        .filter(
+          ({ hasHandler, group }) =>
+            hasHandler && group !== 'images' && group !== 'pdf',
+        )
         .map(({ id, dir: folder }) => [
           id,
           (require(path.join(folder, 'handler.ts')) as { default: ToolHandler })
