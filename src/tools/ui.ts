@@ -128,3 +128,14 @@ export {
   PasswordField,
   useSecretTexts,
 } from '../renderer/pdf/desk/PasswordCard';
+
+// The Board a Desk's tool shows its pages on, how big they are drawn, the
+// page looked at closely, and Move To… for the panel.
+export {
+  BOARD_TINTS,
+  Board,
+  SizeSlider,
+  useThumbHeight,
+} from '../renderer/pdf/board/Board';
+export { MoveTo } from '../renderer/pdf/board/MoveTo';
+export { Closer } from '../renderer/pdf/desk/Closer';

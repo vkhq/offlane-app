@@ -92,7 +92,22 @@ export interface BoardProps {
    *  go before `before` (null: at the end). Without it, files dropped are
    *  left to the page around the Board. */
   onFiles?: (files: File[], before: string | null) => void;
+  /** When pages come from several files: each file's tint, by its place in
+   *  BOARD_TINTS. A page from a file not here has none. */
+  tints?: ReadonlyMap<PdfId, number>;
 }
+
+/** The tints that tell files apart, as a bar under each page: none is red,
+ *  which marks pages that go, or the brand's colour, which marks choice. A
+ *  screen reader hears the file's name instead. */
+export const BOARD_TINTS = [
+  'bg-sky-500',
+  'bg-amber-500',
+  'bg-emerald-500',
+  'bg-violet-500',
+  'bg-pink-400',
+  'bg-teal-600',
+] as const;
 
 /** How long after a change a screen reader is told of it, so it isn't
  *  cut off by what the change makes it say about the focused page. */
@@ -116,6 +131,7 @@ export function Board({
   marks,
   label,
   onFiles,
+  tints,
 }: BoardProps) {
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -426,6 +442,8 @@ export function Board({
               page.page,
               place,
             );
+            const tint = page.doc === null ? undefined : tints?.get(page.doc);
+            const heard = pageHeard(board, page.key, number);
             return (
               <Page
                 key={page.key}
@@ -436,7 +454,17 @@ export function Board({
                 box={grid.boxes[place]}
                 version={info?.version ?? 0}
                 number={number}
-                heard={pageHeard(board, page.key, number)}
+                heard={
+                  tint === undefined || !info
+                    ? heard
+                    : `${heard}, from ${info.name}`
+                }
+                tint={
+                  tint === undefined
+                    ? null
+                    : BOARD_TINTS[tint % BOARD_TINTS.length]
+                }
+                from={tint === undefined ? '' : (info?.name ?? '')}
                 height={height}
                 selected={chosen.has(page.key)}
                 focused={hasFocus && board.focus === page.key}
@@ -543,6 +571,8 @@ const Page = memo(function Page({
   version,
   number,
   heard,
+  tint,
+  from,
   height,
   selected,
   focused,
@@ -562,6 +592,10 @@ const Page = memo(function Page({
   version: number;
   number: string;
   heard: string;
+  /** The class of its file's tint, when pages come from several files. */
+  tint: string | null;
+  /** Its file's name, shown over the tint. */
+  from: string;
   height: ThumbHeight;
   selected: boolean;
   focused: boolean;
@@ -637,6 +671,15 @@ const Page = memo(function Page({
         mark={mark}
         carried={carried}
       />
+      {tint && (
+        <span
+          aria-hidden
+          title={from}
+          className={`absolute inset-x-3 bottom-0.5 h-0.75 rounded-full ${tint} ${
+            carried ? 'opacity-40' : ''
+          }`}
+        />
+      )}
       <span
         aria-hidden
         className={`absolute top-2.5 left-2.5 ${selected ? '' : onDemand}`}
