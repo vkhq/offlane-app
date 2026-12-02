@@ -761,6 +761,18 @@ describe('chaining tools', () => {
           ? [...declared[1].matchAll(/'(\w+)'/g)].map((match) => match[1])
           : null;
         if (!input) {
+          // A PDF screen takes files through its Desk, of the Desk's kind:
+          // PDFs unless the screen, in any of its files, says another.
+          if (/\bDesk\b/.test(page)) {
+            const screens = readdirSync(dir)
+              .filter((file) => file.endsWith('.tsx'))
+              .map((file) => readFileSync(path.join(dir, file), 'utf8'))
+              .join('\n');
+            const kind = /\bkind="(\w+)"/.exec(screens)?.[1] ?? 'pdf';
+            assert.deepEqual(accepts, [kind], tool);
+            checked += 1;
+            continue;
+          }
           assert.equal(accepts, null, `${tool} takes no files`);
           continue;
         }
