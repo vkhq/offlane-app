@@ -101,7 +101,13 @@ import { Timers } from './features/timers';
 import { CopiedLink } from './copiedLink';
 import { openAtLogin, setOpenAtLogin } from './loginItem';
 import { launcherNative } from './native';
-import { describeHeld, Facts, LOOKED_AT, lookedKinds } from './facts';
+import {
+  describeHeld,
+  Facts,
+  LOOKED_AT,
+  lookedKinds,
+  type ReadPdf,
+} from './facts';
 import { valuesOf } from './heldRun';
 import { handBack } from './handBack';
 import { actionsFor, LEARN_MS, launcherPaths } from './windowActions';
@@ -166,6 +172,9 @@ export interface LauncherDeps {
   /** The toolkit's ffmpeg and ffprobe, or null while it isn't installed:
    *  what is held is looked at with them. Without, only sizes are known. */
   ffmpegTools?: () => { ffmpeg: string; ffprobe: string } | null;
+  /** Opens a held PDF to say its pages, or that it is locked. Without, only
+   *  a PDF's size is known. */
+  readPdf?: ReadPdf;
   /** History has changed. */
   sessionsChanged: () => void;
   /** The toolkit a tool needs that isn't installed, by name ("Media"), or
@@ -278,6 +287,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // What is known of held files: their size, length and picture size.
   const facts = new Facts({
     ffmpeg: deps.ffmpegTools ?? (() => null),
+    pdf: deps.readPdf,
   });
   // What the launcher holds, and the rows offered for it. The page is told
   // names and rows; the paths stay here.
@@ -916,7 +926,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     return job && pillView(job);
   });
   // What is learnt of files an action's hotkey is pressed on.
-  const hotkeyFacts = new Facts({ ffmpeg: deps.ffmpegTools ?? (() => null) });
+  const hotkeyFacts = new Facts({
+    ffmpeg: deps.ffmpegTools ?? (() => null),
+    pdf: deps.readPdf,
+  });
   // Hotkeys on actions: run on Finder's selection, with no panel.
   const actionHotkeys = new ActionHotkeys({
     finderOn: () => store.getSettings().useFinderSelection,
@@ -1063,7 +1076,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
 
   // Files dropped or pasted on the main window's Home or History: the
   // rows the launcher would offer for them, to open a tool with.
-  const windowFacts = new Facts({ ffmpeg: deps.ffmpegTools ?? (() => null) });
+  const windowFacts = new Facts({
+    ffmpeg: deps.ffmpegTools ?? (() => null),
+    pdf: deps.readPdf,
+  });
   registerWindowIpc({
     appOrigin: deps.appOrigin,
     actionsFor: (given) =>

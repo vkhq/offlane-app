@@ -39,6 +39,7 @@ import { registerToolSettingsIpc } from './toolSettingsIpc';
 import { fromOrigin } from './launcher/ipc';
 import { secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
+import { pdfFound } from './pdf/facts';
 import { registerPdfIpc } from './pdf/ipc';
 import { PdfLooks } from './pdf/looks';
 import { PdfOut } from './pdf/out';
@@ -811,6 +812,8 @@ app.whenReady().then(() => {
     sessions,
     previewFile: (file) => previewFile(ffmpegTools(), file),
     ffmpegTools,
+    // A held PDF's pages, or that it is locked, from the PDF reader.
+    readPdf: pdfFound,
     sessionsChanged: () =>
       mainWindow?.webContents.send(IPC.sessionsChanged, null),
     missingToolkit: (toolId) => {

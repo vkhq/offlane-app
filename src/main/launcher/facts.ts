@@ -1,9 +1,10 @@
-// What is known of the files the launcher holds: their size, and for video
+// What is known of the files the launcher holds: their size, for video
 // and audio their length, picture size and streams, read with the toolkit's
-// ffprobe. Looked at after the page is told what is held, never holding it
-// up: at most two programs at a time, each stopped after two seconds or
-// when the files are let go. Without the toolkit, only the size is known.
-// No Electron import, so unit tests can load it.
+// ffprobe, and for a PDF its pages or that it is locked, read by the PDF
+// reader. Looked at after the page is told what is held, never holding it
+// up: at most two at a time, each stopped after two seconds or when the
+// files are let go. Without the toolkit, only the size of video and audio
+// is known. No Electron import, so unit tests can load it.
 import { spawn as spawnChild } from 'node:child_process';
 import { open as openFile, stat as statFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -207,9 +208,20 @@ export const frameArgs = (file: string) => [
   'pipe:1',
 ];
 
+/** What the PDF reader found of a PDF: its pages, or that it is locked. */
+export type PdfFound = { pages: number } | { locked: true };
+
+/** Opens a PDF only to say what it found; null when it can't be read. */
+export type ReadPdf = (
+  file: string,
+  signal: AbortSignal,
+) => Promise<PdfFound | null>;
+
 export interface FactsDeps {
   /** The toolkit's programs, or null when it isn't installed. */
   ffmpeg: () => { ffmpeg: string; ffprobe: string } | null;
+  /** How a PDF is looked at; without it, only a PDF's size is known. */
+  pdf?: ReadPdf;
   run?: RunProgram;
   stat?: (file: string) => Promise<{ size: number; mtimeMs: number }>;
 }
@@ -266,10 +278,32 @@ export class Facts {
           )
         : null;
       if (output) facts = { ...facts, ...parseProbe(output.toString('utf8')) };
+    } else if (file.kind === 'pdf' && this.deps.pdf && !file.folder) {
+      facts = { ...facts, ...(await this.lookInPdf(file.path, signal)) };
     }
     // Stopped part way, it is read again next time.
     if (!signal.aborted) this.known.set(key, facts);
     return facts;
+  }
+
+  /** A PDF's pages, or that it is locked; nothing if the reader can't say
+   *  within LOOK_MS, or fails. */
+  private async lookInPdf(
+    file: string,
+    signal: AbortSignal,
+  ): Promise<Pick<HeldFacts, 'pages' | 'locked'>> {
+    const read = this.deps.pdf;
+    if (!read) return {};
+    // As long as a program may take, and no longer than the files are held.
+    const stop = AbortSignal.any([signal, AbortSignal.timeout(LOOK_MS)]);
+    const found = await this.slots
+      .run(async () => (stop.aborted ? null : read(file, stop)))
+      .catch(() => null);
+    if (!found || stop.aborted) return {};
+    if ('locked' in found) return { locked: true };
+    return Number.isSafeInteger(found.pages) && found.pages > 0
+      ? { pages: found.pages, locked: false }
+      : {};
   }
 
   /** A small frame of a video, as a data: URL; null without the toolkit,
