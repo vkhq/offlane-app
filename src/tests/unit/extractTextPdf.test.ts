@@ -505,6 +505,38 @@ describe('Extract Text, run on a PDF', () => {
     assert.deepEqual(leftBehind(sent), []);
   });
 
+  test('a scan of 2,000 pages stops being read once past what is kept', async () => {
+    const { input, save, log } = setup(await made.longScan(2000));
+    // Each page holds 100,000 characters: the most kept is reached on
+    // the 20th page, in the third batch of pages, and none after it is
+    // drawn or recognized.
+    const words = 'word '.repeat(20_000).trim();
+    const { job, outputs, jobs, sent } = await extract(
+      input,
+      save,
+      log,
+      {},
+      {
+        FAKE_HELPER_LINES: JSON.stringify([
+          { text: words, box: [0.1, 0.1, 0.8, 0.1], confidence: 0.9 },
+        ]),
+      },
+    );
+    assert.equal(job.status, 'done', job.error ?? '');
+    assert.deepEqual(
+      sent.map((images) => images.length),
+      [8, 8, 8],
+    );
+    assert.equal(
+      jobs.filter((one) => one.kind === 'render-for-text').length,
+      3,
+    );
+    assert.match(job.note ?? '', /on 20 pages/);
+    assert.match(job.note ?? '', /2,000,000 characters|left out/);
+    assert.ok(readFileSync(outputs[0], 'utf8').length <= 2_000_000);
+    assert.deepEqual(leftBehind(sent), []);
+  });
+
   test('a scanned page with no text found says so, and saves nothing', async () => {
     const { input, save, log } = setup(await made.scan(1));
     const { job, outputs } = await extract(

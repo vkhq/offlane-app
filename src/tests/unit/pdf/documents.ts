@@ -386,6 +386,21 @@ export async function scan(n: number): Promise<Uint8Array> {
   return save(pdf);
 }
 
+/** `n` scanned pages that all show one picture, kept once in the file: a
+ *  scan thousands of pages long that stays small. */
+export async function longScan(n: number): Promise<Uint8Array> {
+  const { engine, pdf } = await start();
+  const [width, height] = [425, 550];
+  const jpeg = await sharp(grain(width, height, 3, 1), {
+    raw: { width, height, channels: 3 },
+  })
+    .jpeg({ quality: 60 })
+    .toBuffer();
+  const image = pdf.addImage(new engine.Image(jpeg));
+  for (let k = 1; k <= n; k++) addPicturePage(pdf, image, sizes.letter);
+  return save(pdf);
+}
+
 /** The kinds of picture `pictures` has, one to a page, in order. */
 export const pictureKinds = [
   'rgb',

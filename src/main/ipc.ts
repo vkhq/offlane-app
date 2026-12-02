@@ -59,6 +59,7 @@ import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
 import { TICKET_GONE } from './pdf/secrets';
 import {
   RunOwners,
+  checkOutputIndex,
   readOriginalText,
   readOutputText,
   resolveOutputs,
@@ -130,9 +131,9 @@ const assertId = (value: unknown): string => {
   return value;
 };
 
-/** Which of a job's outputs: the first unless a whole number says. */
-const outputIndex = (value: unknown) =>
-  Number.isInteger(value) && (value as number) >= 0 ? (value as number) : 0;
+/** Which of a job's outputs: the first unless a whole number says; any
+ *  other value is refused (see checkOutputIndex). */
+const outputIndex = (value: unknown) => checkOutputIndex(value);
 
 export function registerIpc(deps: IpcDeps): void {
   const { manager, settings } = deps;
@@ -794,14 +795,9 @@ export function registerIpc(deps: IpcDeps): void {
   // record. See readOutputText for what is read.
   handleFrom(IPC.toolsOutputText, (page, id: unknown, index: unknown) => {
     const jobId = assertId(id);
-    if (
-      index !== undefined &&
-      !(Number.isSafeInteger(index) && (index as number) >= 0)
-    ) {
-      throw new Error('Invalid request');
-    }
+    const at = outputIndex(index);
     if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
-    const output = deps.tools.outputsOf(jobId)[(index as number) ?? 0];
+    const output = deps.tools.outputsOf(jobId)[at];
     if (!output) throw new Error('That result is no longer there.');
     return readOutputText(output);
   });

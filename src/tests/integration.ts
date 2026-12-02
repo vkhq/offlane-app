@@ -90,7 +90,7 @@ import cropVideo from '../tools/video/crop-video/handler';
 import changeSpeed from '../tools/video/change-speed/handler';
 import videoToGif from '../tools/video/video-to-gif/handler';
 import burnInSubtitles from '../tools/video/burn-in-subtitles/handler';
-import { ASS_LOOK_KEPT } from '../shared/media/subtitles';
+import { ASS_LOOK_KEPT, ASS_TAMED } from '../shared/media/subtitles';
 import {
   ass as fixtureAss,
   cueCases,
@@ -6863,6 +6863,39 @@ describe('Replace Audio', { skip: noFfmpeg ?? false }, () => {
     assert.equal(soundless.output, undefined);
   });
 
+  test('only as much audio as the video lasts is listened to', async () => {
+    // Silent for the video's two seconds, then loud: what would be heard
+    // is silent, and said so.
+    const late = path.join(outDir(), 'late.m4a');
+    const made = spawnSync(fixtureFfmpeg!, [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=44100:cl=mono:d=4',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=4',
+      '-filter_complex',
+      '[0:a][1:a]concat=n=2:v=0:a=1',
+      '-c:a',
+      'aac',
+      late,
+    ]);
+    assert.equal(made.status, 0, String(made.stderr));
+    const quiet = await replace(clip({ seconds: 2 }), late);
+    assert.equal(quiet.job.status, 'failed');
+    assert.equal(
+      quiet.job.error,
+      'late.m4a is silent for as long as the video lasts: there is no sound in it to use.',
+    );
+    // A video long enough to reach the sound takes it.
+    const heard = await replace(clip({ seconds: 6 }), late);
+    assert.equal(heard.job.status, 'done', heard.job.error ?? '');
+  });
+
   test('cancelled, it leaves no file', async () => {
     const dir = outDir();
     const queue = tools(dir);
@@ -7066,6 +7099,62 @@ describe(
       const { ended, outputs } = await burn(words);
       assert.equal(ended.status, 'done', ended.error ?? '');
       assert.ok(changed(outputs[0], 1.5) > 0.005);
+    });
+
+    test('a crafted file is drawn in good time, or refused before work', async () => {
+      // Sizes tens of thousands of pixels tall kept libass on each frame
+      // for seconds: made smaller, the run takes about as long as any.
+      const huge = fixtureAss([subtitled]).replace(
+        /,(Subtitles here)/,
+        ',{\\fs20000\\fscx100000\\fscy100000\\bord5000}$1',
+      );
+      const started = Date.now();
+      const tamed = await burn(await subtitleFile('huge.ass', huge));
+      assert.equal(tamed.ended.status, 'done', tamed.ended.error ?? '');
+      assert.equal(tamed.ended.note, `${ASS_LOOK_KEPT} ${ASS_TAMED}`);
+      assert.ok(Date.now() - started < 60_000, `${Date.now() - started} ms`);
+      // A font that isn't anywhere is drawn in another, not left out.
+      const missing = fixtureAss([subtitled]).replace(
+        /,(Subtitles here)/,
+        ',{\\fnNo Such Font Anywhere}$1',
+      );
+      const stood = await burn(await subtitleFile('font.ass', missing));
+      assert.equal(stood.ended.status, 'done', stood.ended.error ?? '');
+      assert.ok(changed(stood.outputs[0], 1.5) > 0.005);
+      // Control characters among the words are taken out; the words drawn.
+      const odd = await burn(
+        await subtitleFile(
+          'odd.srt',
+          fixtureSrt([{ ...subtitled, text: 'Sub\u001btitles\u0007 here' }]),
+        ),
+      );
+      assert.equal(odd.ended.status, 'done', odd.ended.error ?? '');
+      assert.ok(changed(odd.outputs[0], 1.5) > 0.005);
+      // One line of a million characters, or thousands of lines at once,
+      // is refused before anything is drawn.
+      const before = await fs.readdir(path.join(dir, 'out'));
+      for (const [name, text, words] of [
+        [
+          'long.srt',
+          fixtureSrt([{ ...subtitled, text: 'word '.repeat(200_000) }]),
+          /Subtitle 1 of this SRT file is [\d,]+ characters long/,
+        ],
+        [
+          'crowd.srt',
+          fixtureSrt(Array.from({ length: 5000 }, () => subtitled)),
+          /shows 5,000 subtitles at once at 0:01/,
+        ],
+      ] as const) {
+        const started = Date.now();
+        const { ended } = await burn(await subtitleFile(name, text));
+        assert.equal(ended.status, 'failed', name);
+        assert.match(ended.error ?? '', words);
+        assert.ok(
+          Date.now() - started < 10_000,
+          `${name}: ${Date.now() - started} ms`,
+        );
+      }
+      assert.deepEqual(await fs.readdir(path.join(dir, 'out')), before);
     });
 
     test('an upright video keeps its shape', async () => {

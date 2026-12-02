@@ -3,6 +3,7 @@
 // card that offers a speech language's download, and the tool run end to
 // end on the fake helper, with FFmpeg where it is here.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -668,6 +669,58 @@ describe('Transcribe, run', { skip: noFfmpeg ?? false }, () => {
     });
     assert.equal(job.status, 'failed');
     assert.equal(job.error, NO_SOUND);
+    assert.deepEqual(outputs, []);
+    assert.deepEqual(readdirSync(out), []);
+  });
+
+  test('sound longer than is heard in one go is refused before any work', async () => {
+    // Eight hours and two minutes of silence: one minute of MP3 with no
+    // header of its length, over and over, which FFmpeg reads as long as
+    // its bytes say.
+    const dir = freshDir('long-sound');
+    const minute = path.join(dir, 'minute.mp3');
+    const made = spawnSync(ffmpeg!, [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=8000:cl=mono',
+      '-t',
+      '60',
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      '8k',
+      '-write_xing',
+      '0',
+      '-id3v2_version',
+      '0',
+      minute,
+    ]);
+    assert.equal(made.status, 0, String(made.stderr));
+    const lecture = path.join(dir, 'Lecture.mp3');
+    writeFileSync(
+      lecture,
+      Buffer.concat(Array.from({ length: 482 }, () => readFileSync(minute))),
+    );
+    const before = requests().length;
+    heard.length = 0;
+    const { job, outputs, out } = await transcribe(lecture, { format: 'SRT' });
+    assert.equal(job.status, 'failed');
+    // An encoder's minute runs a little over: its length as FFmpeg reads it.
+    assert.match(
+      job.error ?? '',
+      /^This file’s sound is 8 hours [23] minutes long\./,
+    );
+    assert.match(job.error ?? '', /Up to 8 hours is transcribed at a time/);
+    // Only the language was asked about: nothing was heard or made.
+    assert.equal(heard.length, 0);
+    assert.ok(
+      requests()
+        .slice(before)
+        .every((one) => one.startsWith('speech-language ')),
+    );
     assert.deepEqual(outputs, []);
     assert.deepEqual(readdirSync(out), []);
   });
