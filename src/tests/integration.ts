@@ -89,6 +89,14 @@ import changeAspectRatio from '../tools/video/change-aspect-ratio/handler';
 import cropVideo from '../tools/video/crop-video/handler';
 import changeSpeed from '../tools/video/change-speed/handler';
 import videoToGif from '../tools/video/video-to-gif/handler';
+import burnInSubtitles from '../tools/video/burn-in-subtitles/handler';
+import { ASS_LOOK_KEPT } from '../shared/media/subtitles';
+import {
+  ass as fixtureAss,
+  cueCases,
+  srt as fixtureSrt,
+  vtt as fixtureVtt,
+} from './fixtures/texts';
 import cleanUpAudio from '../tools/audio/clean-up-audio/handler';
 import extractAudio from '../tools/audio/extract-audio/handler';
 import convertAudio from '../tools/audio/convert-audio/handler';
@@ -96,6 +104,7 @@ import trimAudio from '../tools/audio/trim-audio/handler';
 import replaceAudio from '../tools/video/replace-audio/handler';
 import {
   clip,
+  clip as fixtureClip,
   ffmpeg as fixtureFfmpeg,
   ffprobe as fixtureFfprobe,
   noFfmpeg,
@@ -6865,3 +6874,272 @@ describe('Replace Audio', { skip: noFfmpeg ?? false }, () => {
     assert.deepEqual(readdirSync(dir), []);
   });
 });
+describe(
+  'Burn In Subtitles',
+  { skip: !anyFfmpeg() && 'no FFmpeg here' },
+  () => {
+    let dir = '';
+    let video = '';
+    const subtitled = { start: 1, end: 2, text: 'Subtitles here, in white' };
+
+    before(async () => {
+      dir = await fs.realpath(
+        await fs.mkdtemp(path.join(os.tmpdir(), 'burn-in-')),
+      );
+      await fs.mkdir(path.join(dir, 'out'));
+      video = fixtureClip({ seconds: 4, size: [320, 240] });
+      const ffmpeg = anyFfmpeg();
+      console.log(
+        `[burn in subtitles] ${spawnSync(ffmpeg!.ffmpeg, ['-version'], { encoding: 'utf8' }).stdout.split('\n')[0]}`,
+      );
+    });
+    after(() => rmSync(dir, { recursive: true, force: true }));
+
+    const tools = () => {
+      const ffmpeg = anyFfmpeg()!;
+      return new ToolQueue({
+        handlers: new Map([['burn-in-subtitles', burnInSubtitles]]),
+        getFfmpeg: () => ({
+          dir: path.dirname(ffmpeg.ffmpeg),
+          ffmpeg: ffmpeg.ffmpeg,
+          ffprobe: ffmpeg.ffprobe,
+          variant: 'gpl',
+          version: null,
+        }),
+        getOutputDir: () => path.join(dir, 'out'),
+      });
+    };
+    /** Writes `text` as `name` in a folder of its own, called `folder`. */
+    const subtitleFile = async (name: string, text: string, folder = 'in') => {
+      const at = path.join(dir, folder);
+      await fs.mkdir(at, { recursive: true });
+      await fs.writeFile(path.join(at, name), text);
+      return path.join(at, name);
+    };
+    /** Runs the tool on `input` with subtitle file `words`, to its end. */
+    async function burn(
+      words: string,
+      values: Record<string, unknown> = {},
+      input = video,
+      stop?: (queue: ToolQueue, id: string) => void,
+    ) {
+      const queue = tools();
+      const [job] = queue.run('burn-in-subtitles', {
+        files: [input],
+        links: [],
+        values: { subtitles: 'From File', subtitleFile: 'x', ...values },
+        attachments: { subtitleFile: words },
+      });
+      stop?.(queue, job.id);
+      const ended = await new Promise<ReturnType<ToolQueue['list']>[number]>(
+        (resolve) => {
+          const check = () => {
+            const now = queue.list().find((one) => one.id === job.id)!;
+            if (!['queued', 'running'].includes(now.status)) {
+              queue.off('job-updated', check);
+              resolve(now);
+            }
+          };
+          queue.on('job-updated', check);
+          check();
+        },
+      );
+      return { ended, outputs: queue.outputsOf(job.id) };
+    }
+    /** The bottom third of a frame at `seconds` (a picture's only one
+     *  without), in grey, as bytes. */
+    const footOf = (file: string, seconds?: number) => {
+      const made = spawnSync(
+        anyFfmpeg()!.ffmpeg,
+        [
+          '-v',
+          'error',
+          ...(seconds === undefined ? [] : ['-ss', String(seconds)]),
+          '-i',
+          file,
+          '-vf',
+          'scale=320:240,crop=iw:ih/3:0:ih*2/3,format=gray',
+          '-frames:v',
+          '1',
+          '-f',
+          'rawvideo',
+          '-',
+        ],
+        { maxBuffer: 1 << 24 },
+      );
+      assert.equal(made.status, 0, String(made.stderr));
+      return made.stdout;
+    };
+    /** The share of pixels in the foot that differ by more than a codec's
+     *  noise between the original and the result. */
+    const changed = (result: string, seconds: number) => {
+      const before = footOf(video, seconds);
+      const after = footOf(result, seconds);
+      assert.equal(before.length, after.length);
+      let count = 0;
+      for (let i = 0; i < before.length; i++) {
+        if (Math.abs(before[i] - after[i]) > 64) count += 1;
+      }
+      return count / before.length;
+    };
+    const leftovers = async () =>
+      (await fs.readdir(os.tmpdir())).filter((name) =>
+        name.startsWith('offlane-subtitles-'),
+      );
+
+    test('the foot changes while a line shows, and not outside it', async () => {
+      const already = await leftovers();
+      const words = await subtitleFile('one.srt', fixtureSrt([subtitled]));
+      for (const style of ['Outline', 'Box']) {
+        const { ended, outputs } = await burn(words, { style });
+        assert.equal(ended.status, 'done', ended.error ?? '');
+        assert.equal(ended.note, undefined);
+        const [output] = outputs;
+        assert.match(path.basename(output), /^clip-subtitled( \(\d\))?\.mp4$/);
+        const facts = fixtureProbe(output);
+        assert.equal(facts.video?.codec, 'h264');
+        assert.equal(facts.audio?.codec, 'aac');
+        assert.ok(Math.abs(facts.seconds - 4) < 0.2, String(facts.seconds));
+        const during = changed(output, 1.5);
+        // A short line on a small frame is about 1% of its foot.
+        assert.ok(during > 0.005, `${style}: ${during} changed at 1.5 s`);
+        for (const at of [0.5, 3]) {
+          const outside = changed(output, at);
+          assert.ok(outside < 0.001, `${style}: ${outside} changed at ${at} s`);
+        }
+      }
+      // The box covers more of the foot than letters with an edge.
+      const box = (await burn(words, { style: 'Box' })).outputs[0];
+      const outline = (await burn(words, { style: 'Outline' })).outputs[0];
+      assert.ok(changed(box, 1.5) > changed(outline, 1.5));
+      // Larger letters cover more.
+      const large = (await burn(words, { textSize: 'Large' })).outputs[0];
+      const small = (await burn(words, { textSize: 'Small' })).outputs[0];
+      assert.ok(changed(large, 1.5) > changed(small, 1.5));
+      // Its work folder is gone.
+      assert.deepEqual(await leftovers(), already);
+    });
+
+    test('accented, right-to-left and CJK lines, in SRT, VTT and ASS', async () => {
+      for (const [name, text] of [
+        ['all.srt', fixtureSrt()],
+        ['all.vtt', fixtureVtt()],
+        ['all.ass', fixtureAss()],
+      ]) {
+        const words = await subtitleFile(name, text);
+        const { ended, outputs } = await burn(words);
+        assert.equal(ended.status, 'done', `${name}: ${ended.error ?? ''}`);
+        assert.ok(changed(outputs[0], 1) > 0.005, name);
+        assert.equal(
+          ended.note,
+          name.endsWith('.ass') ? ASS_LOOK_KEPT : undefined,
+          name,
+        );
+      }
+    });
+
+    test("a file whose name and folder hold : and ' is read as it is", async () => {
+      const words = await subtitleFile(
+        "it's: here, [1].srt",
+        fixtureSrt([subtitled]),
+        "a'b:c;d",
+      );
+      const { ended, outputs } = await burn(words);
+      assert.equal(ended.status, 'done', ended.error ?? '');
+      assert.ok(changed(outputs[0], 1.5) > 0.005);
+    });
+
+    test('an upright video keeps its shape', async () => {
+      const upright = fixtureClip({ seconds: 2, size: [240, 320] });
+      const words = await subtitleFile('up.srt', fixtureSrt([subtitled]));
+      const { ended, outputs } = await burn(words, {}, upright);
+      assert.equal(ended.status, 'done', ended.error ?? '');
+      const facts = fixtureProbe(outputs[0]);
+      assert.deepEqual([facts.video?.width, facts.video?.height], [240, 320]);
+    });
+
+    test('a damaged or wrong file is refused in words, and nothing is left', async () => {
+      const before = await fs.readdir(path.join(dir, 'out'));
+      const cases: [string, string, RegExp][] = [
+        [
+          'bad.srt',
+          '1\n00:00:01,000 -> 00:00:02,000\nOne\n\n2\n00:00:0x,000 --> 00:00:04,000\nTwo\n',
+          /Line 6 of this SRT file has a time Offlane can’t read/,
+        ],
+        ['late.srt', fixtureSrt([cueCases.pastEnd]), /None of these subtitles/],
+        ['words.vtt', fixtureSrt([subtitled]), /WEBVTT/],
+      ];
+      for (const [name, text, words] of cases) {
+        const { ended } = await burn(await subtitleFile(name, text));
+        assert.equal(ended.status, 'failed', name);
+        assert.match(ended.error ?? '', words);
+      }
+      const none = await burn('');
+      assert.equal(none.ended.status, 'failed');
+      assert.match(none.ended.error ?? '', /Choose a subtitle file first/);
+      // Transcribe can't be asked for yet: a page asking for it gets a file's.
+      const forged = await burn(
+        await subtitleFile('ok.srt', fixtureSrt([subtitled])),
+        { subtitles: 'Transcribe' },
+      );
+      assert.equal(forged.ended.status, 'done');
+      for (const output of forged.outputs) rmSync(output);
+      assert.deepEqual(await fs.readdir(path.join(dir, 'out')), before);
+    });
+
+    test('cancelled, it leaves no file', async () => {
+      const before = await fs.readdir(path.join(dir, 'out'));
+      const words = await subtitleFile('stop.srt', fixtureSrt([subtitled]));
+      const long = fixtureClip({ seconds: 30, size: [640, 480] });
+      const { ended } = await burn(words, {}, long, (queue, id) => {
+        const stopSoon = (job: { id: string; status: string }) => {
+          if (job.id === id && job.status === 'running') {
+            queue.off('job-updated', stopSoon);
+            setTimeout(() => queue.cancel(id), 300);
+          }
+        };
+        queue.on('job-updated', stopSoon);
+      });
+      assert.equal(ended.status, 'cancelled');
+      assert.deepEqual(await fs.readdir(path.join(dir, 'out')), before);
+    });
+
+    test('the preview is one frame, drawn by the same filter', async () => {
+      const words = await subtitleFile('preview.srt', fixtureSrt([subtitled]));
+      const into = path.join(dir, 'previews');
+      const before = await fs.readdir(path.join(dir, 'out'));
+      const made = await tools().preview(
+        'burn-in-subtitles',
+        {
+          file: video,
+          values: { subtitles: 'From File', subtitleFile: 'x', style: 'Box' },
+          attachments: { subtitleFile: words },
+        },
+        { dir: into, signal: new AbortController().signal },
+      );
+      assert.match(made.output, /clip-subtitled\.jpg$/);
+      const bytes = readFileSync(made.output);
+      assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff]);
+      // The frame from a little into the line, with the line on it.
+      const plain = footOf(video, 1.25);
+      const drawn = footOf(made.output);
+      let count = 0;
+      for (let i = 0; i < plain.length; i++) {
+        if (Math.abs(plain[i] - drawn[i]) > 64) count += 1;
+      }
+      assert.ok(count / plain.length > 0.005, String(count / plain.length));
+      assert.deepEqual(await fs.readdir(path.join(dir, 'out')), before);
+      rmSync(made.output);
+      // Without a file chosen, it says so.
+      await assert.rejects(
+        tools().preview(
+          'burn-in-subtitles',
+          { file: video, values: {} },
+          { dir: into, signal: new AbortController().signal },
+        ),
+        /Choose a subtitle file first/,
+      );
+      assert.deepEqual(await fs.readdir(into), []);
+    });
+  },
+);

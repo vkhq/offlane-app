@@ -813,17 +813,48 @@ export function registerIpc(deps: IpcDeps): void {
   const previewRuns = new Map<string, AbortController>();
   handle(
     IPC.toolsMakePreview,
-    async (id: unknown, toolId: unknown, ref: unknown, values: unknown) => {
+    async (
+      id: unknown,
+      toolId: unknown,
+      ref: unknown,
+      values: unknown,
+      attached: unknown = {},
+    ) => {
       const previewId = assertId(id);
       if (!isString(toolId, 128)) throw new Error('Invalid request');
       const { file } = mediaOf(ref);
+      // The file chosen for each file option, by the token it was saved
+      // with: its path comes from our own records, never from the page.
+      if (
+        typeof attached !== 'object' ||
+        attached === null ||
+        Array.isArray(attached)
+      ) {
+        throw new Error('Invalid request');
+      }
+      const given = Object.entries(attached);
+      if (
+        given.length > 20 ||
+        !given.every(
+          ([key, token]) => isString(key, 128) && isString(token, 64),
+        )
+      ) {
+        throw new Error('Invalid request');
+      }
+      const attachments = Object.fromEntries(
+        given.map(([key, token]) => {
+          const found = deps.sessions.filePath(token as string);
+          if (!found) throw new Error('A saved file is no longer known.');
+          return [key, found];
+        }),
+      );
       previewRuns.get(previewId)?.abort();
       const controller = new AbortController();
       previewRuns.set(previewId, controller);
       try {
         const { output, note } = await deps.tools.preview(
           toolId,
-          { file, values },
+          { file, values, attachments },
           {
             dir: deps.previewDir,
             signal: controller.signal,

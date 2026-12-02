@@ -33,8 +33,9 @@ export function SelectMenu({
   label: string;
   value: string;
   /** Each choice as [value, label], and words shown after the label, in a
-   *  softer grey ("→ 608 × 1080"). */
-  choices: [string, string, string?][];
+   *  softer grey ("→ 608 × 1080"); and whether it is shown dimmed and
+   *  can't be picked, as a choice not offered yet. */
+  choices: [string, string, string?, boolean?][];
   disabled?: boolean;
   /** Opens to show the choice made, the rest greyed out, but changes
    *  nothing: a step that has run. */
@@ -78,6 +79,8 @@ export function SelectMenu({
 
   const pick = (index: number) => {
     const choice = choices[index];
+    // A dimmed choice keeps the menu open: nothing was chosen.
+    if (choice?.[3]) return;
     if (!readOnly && choice && choice[0] !== value) onChange(choice[0]);
     close();
   };
@@ -221,20 +224,28 @@ export function SelectMenu({
             className="fixed z-50 flex max-h-80 min-w-40 flex-col overflow-y-auto rounded-[14px] bg-menu/70 p-[5px] text-[13px] text-ink shadow-menu outline-none backdrop-blur-xl backdrop-saturate-[1.8]"
           >
             {field}
-            {choices.map(([option, text, detail], index) => {
+            {choices.map(([option, text, detail, off], index) => {
               const chosen = option === value;
-              const lit = index === active && !readOnly;
+              const here = index === active && !readOnly;
+              // A dimmed choice under the pointer or the keys is only
+              // marked, not lit, as it can't be picked.
+              const lit = here && !off;
               return (
                 <div
                   key={option}
                   id={`${id}-${index}`}
                   role="option"
                   aria-selected={chosen}
+                  aria-disabled={off || undefined}
                   onPointerMove={() => setActive(index)}
                   onClick={() => pick(index)}
                   className={`flex h-[26px] shrink-0 cursor-default items-center gap-1.5 rounded-[8px] pr-4 pl-1.5 whitespace-nowrap ${
-                    lit ? 'bg-accent text-accent-ink' : ''
-                  } ${readOnly && !chosen ? 'text-ink-faint' : ''}`}
+                    lit
+                      ? 'bg-accent text-accent-ink'
+                      : here
+                        ? 'bg-ink/[0.07]'
+                        : ''
+                  } ${(readOnly && !chosen) || off ? 'text-ink-faint' : ''}`}
                 >
                   <span className="flex w-3.5 shrink-0 justify-center">
                     {chosen && <Check size={12} strokeWidth={2.75} />}

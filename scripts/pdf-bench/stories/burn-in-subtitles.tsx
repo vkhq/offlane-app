@@ -1,0 +1,120 @@
+// Burn In Subtitles with a video and a subtitle file chosen: its options,
+// and the preview frame before the button. window.tools.makePreview answers
+// with a frame drawn here, standing in for the one FFmpeg draws in the app
+// (white letters with a dark edge, centred near the foot), after a moment,
+// as main would.
+
+import { useState } from 'react';
+
+import { type MacApi, macView } from '../../../src/shared/helper/reasons';
+import type { SavedFile } from '../../../src/shared/types';
+import BurnIn from '../../../src/tools/video/burn-in-subtitles/page';
+import { ToolStory } from './compress-tool';
+import { madeUpMac } from './mac-reason';
+
+/** The tool, as its manifest says (a manifest brings its banner, which
+ *  the bench doesn't serve). */
+export const burnInTool = {
+  id: 'burn-in-subtitles',
+  name: 'Burn In Subtitles',
+  description: 'Add permanent captions from a transcript or a file.',
+};
+
+/** A saved file as a tab holds one. */
+const saved = (token: string, name: string, type: string): SavedFile => ({
+  kind: 'saved-file',
+  token,
+  name,
+  size: 0,
+  type,
+});
+
+/** A frame of a made-up video with one subtitle on it, as JPEG bytes. */
+async function madeUpFrame(): Promise<Uint8Array> {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 720;
+  const context = canvas.getContext('2d')!;
+  const sky = context.createLinearGradient(0, 0, 0, 720);
+  sky.addColorStop(0, '#5b8fc7');
+  sky.addColorStop(0.6, '#d9b38c');
+  sky.addColorStop(1, '#6b5a48');
+  context.fillStyle = sky;
+  context.fillRect(0, 0, 1280, 720);
+  context.font = '40px "Noto Sans", sans-serif';
+  context.textAlign = 'center';
+  context.lineJoin = 'round';
+  context.lineWidth = 6;
+  context.strokeStyle = '#000';
+  context.fillStyle = '#fff';
+  for (const [line, y] of [
+    ['Nous arrivons à la gare dans cinq minutes,', 610],
+    ['préparez vos bagages.', 660],
+  ] as const) {
+    context.strokeText(line, 640, y);
+    context.fillText(line, 640, y);
+  }
+  const blob = await new Promise<Blob>((resolve) =>
+    canvas.toBlob((made) => resolve(made!), 'image/jpeg', 0.85),
+  );
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+export function BurnInStory({ chosen }: { chosen: boolean }) {
+  useState(() => {
+    // A Mac that can do everything, and the window's own calls a tool's
+    // canvas makes, which do nothing here.
+    const view = macView(madeUpMac(), []);
+    const mac: MacApi = {
+      view: () => Promise.resolve(view),
+      recheck: () => Promise.resolve(),
+      openSettings: () => Promise.resolve(),
+      onChanged: () => () => {},
+    };
+    Object.assign(window, { mac, app: { setCanvasShown: () => {} } });
+    // Listed, so the page counts it as ready (see the bench's build).
+    const listed = ((globalThis as { benchTools?: unknown[] }).benchTools ??=
+      []);
+    listed.push(burnInTool);
+    // After ToolStory's own window.tools is in place, its preview too.
+    queueMicrotask(() => {
+      const tools = (window as unknown as { tools: Record<string, unknown> })
+        .tools;
+      Object.assign(tools, {
+        makePreview: async () => {
+          const bytes = await madeUpFrame();
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          return { bytes, size: bytes.byteLength };
+        },
+        cancelPreview: () => Promise.resolve(),
+        onPreviewProgress: () => () => {},
+      });
+    });
+    return null;
+  });
+  return (
+    <ToolStory
+      tool={burnInTool}
+      Page={BurnIn}
+      tokens={[]}
+      state={{
+        items: [saved('holiday', 'Holiday.mp4', 'video/mp4')],
+        ...(chosen && {
+          values: {
+            subtitles: 'From File',
+            subtitleFile: 'Holiday.fr.srt',
+            textSize: 'Medium',
+            style: 'Outline',
+          },
+          attachments: {
+            subtitleFile: saved('words', 'Holiday.fr.srt', 'text/plain'),
+          },
+        }),
+      }}
+    />
+  );
+}
+
+export default function BurnInSubtitles() {
+  return <BurnInStory chosen />;
+}

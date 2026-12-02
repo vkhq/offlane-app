@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { SettingValue, ToolPreview } from '../../shared/tools';
-import type { MediaRef } from '../../shared/types';
+import type { MediaRef, SavedFile } from '../../shared/types';
+import { savedFileOf } from '../sessions';
 import { mediaKeyOf } from './editorVideo';
+
+/** A file chosen for a file option, told apart from another without its
+ *  bytes: a saved one by its token, a picked one by what it says of itself. */
+const fileKey = (file: File | SavedFile) =>
+  file instanceof File ? [file.name, file.size, file.lastModified] : file.token;
 
 /** How long the options must rest before a preview is made, in ms: a
  *  handle being dragged makes one only once it stops. */
@@ -21,13 +27,15 @@ export type ToolPreviewState = {
 
 /**
  * A tool's preview of what it will make from `media` with `values` (see
- * ToolsApi.makePreview), made again once the values rest after a change,
- * the one being made stopped. Stopped too when the page goes.
+ * ToolsApi.makePreview), and the file chosen for each file option in
+ * `attachments`, made again once they rest after a change, the one being
+ * made stopped. Stopped too when the page goes.
  */
 export function useToolPreview(
   toolId: string,
   media: MediaRef | null,
   values: Record<string, SettingValue>,
+  attachments: Record<string, File | SavedFile> = {},
 ): ToolPreviewState {
   const id = useMemo(() => crypto.randomUUID(), []);
   const [state, setState] = useState<ToolPreviewState>({
@@ -36,31 +44,54 @@ export function useToolPreview(
     percent: null,
     error: '',
   });
-  const key = JSON.stringify([toolId, mediaKeyOf(media), values]);
+  const key = JSON.stringify([
+    toolId,
+    mediaKeyOf(media),
+    values,
+    Object.entries(attachments).map(([name, file]) => [name, fileKey(file)]),
+  ]);
 
   useEffect(() => {
     if (!media) return;
     let live = true;
     setState((current) => ({ ...current, busy: true, percent: null }));
     const timer = window.setTimeout(() => {
-      window.tools.makePreview(id, toolId, media, values).then(
-        (preview) => {
-          if (live)
-            setState({ preview, busy: false, percent: null, error: '' });
-        },
-        (error: unknown) => {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          // Stopped for a newer one, which will answer instead.
-          if (!live || message === 'Cancelled') return;
-          setState((current) => ({
-            ...current,
-            busy: false,
-            percent: null,
-            error: message,
-          }));
-        },
-      );
+      // Each chosen file goes by the token it is saved with, never a path.
+      Promise.all(
+        Object.entries(attachments).map(async ([name, file]) => [
+          name,
+          (await savedFileOf(file)).token,
+        ]),
+      )
+        .then((tokens) => {
+          // Gone or changed while the files were saved: never started.
+          if (!live) throw new Error('Cancelled');
+          return window.tools.makePreview(
+            id,
+            toolId,
+            media,
+            values,
+            Object.fromEntries(tokens),
+          );
+        })
+        .then(
+          (preview) => {
+            if (live)
+              setState({ preview, busy: false, percent: null, error: '' });
+          },
+          (error: unknown) => {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            // Stopped for a newer one, which will answer instead.
+            if (!live || message === 'Cancelled') return;
+            setState((current) => ({
+              ...current,
+              busy: false,
+              percent: null,
+              error: message,
+            }));
+          },
+        );
     }, settle);
     return () => {
       live = false;

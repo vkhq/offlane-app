@@ -185,8 +185,8 @@ const tools: ToolsApi = {
   onPlaybackProgress: (cb) => on<PlaybackProgress>(IPC.playbackProgress, cb),
   onJob: (cb) => on<ToolJob>(IPC.toolJobUpdated, cb),
   onJobRemoved: (cb) => on<string>(IPC.toolJobRemoved, cb),
-  makePreview: (id, toolId, media, values) =>
-    call(IPC.toolsMakePreview, id, toolId, media, values),
+  makePreview: (id, toolId, media, values, attachments = {}) =>
+    call(IPC.toolsMakePreview, id, toolId, media, values, attachments),
   cancelPreview: (id) => call(IPC.toolsCancelPreview, id),
   onPreviewProgress: (cb) => on<PreviewProgress>(IPC.toolPreviewProgress, cb),
   gifBytes: (id) => call(IPC.toolsGifBytes, id),

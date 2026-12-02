@@ -85,7 +85,6 @@ export function ToolStory({
   useState(() => {
     install(tool.id);
     seedTab('', `/${tool.id}`, {
-      ...state,
       items: tokens.map((token) => ({
         kind: 'saved-file',
         token,
@@ -93,6 +92,8 @@ export function ToolStory({
         size: 0,
         type: 'application/pdf',
       })),
+      // A story's own, files that aren't PDFs among them, last.
+      ...state,
     });
     return null;
   });

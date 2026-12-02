@@ -9,6 +9,7 @@ import {
   clock,
   inBar,
   macChoiceName,
+  offeredLater,
   parseClock,
 } from '../../shared/tools';
 import { firstChoice, orderChoices } from '../../shared/helper/reasons';
@@ -263,11 +264,13 @@ function Title({
           {...menu}
           value={String(value)}
           choices={[
-            ...setting.options.map((option): [string, string, string?] => [
-              option,
-              option,
-              hints?.[option],
-            ]),
+            // A choice not offered yet is dimmed, saying why.
+            ...setting.options.map(
+              (option): [string, string, string?, boolean?] =>
+                offeredLater(setting, option)
+                  ? [option, option, setting.later?.[option], true]
+                  : [option, option, hints?.[option]],
+            ),
             ...resetChoice,
           ]}
           onChange={(chosen) => choose(chosen, () => onChange(chosen))}
