@@ -11,7 +11,14 @@
 // pages, and +, − and 0 zoom; ⌘+ and ⌘− stay the app's own. The words on
 // each page lie clear over its picture, to be selected (see TextLayer.tsx).
 
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import type { BoardPage } from '../../../shared/pdf/board';
 import type { PagePriority } from '../../../shared/pdf/pageUrl';
@@ -33,12 +40,15 @@ export interface ViewerProps {
   docs: ReadonlyMap<PdfId, PdfInfo>;
   /** What a screen reader calls the pages: "Pages of Lease.pdf". */
   label: string;
+  /** Drawn over the pages, in what the Viewer scrolls: things a tool puts
+   *  on them (see Things.tsx). */
+  layer?: ReactNode;
 }
 
 /** How long after going to a page a screen reader is told of it. */
 const HEARD_AFTER = 100;
 
-export function Viewer({ viewer, pages, docs, label }: ViewerProps) {
+export function Viewer({ viewer, pages, docs, label, layer }: ViewerProps) {
   const { element, layout, drawn, sharp, scale, page, count } = viewer;
   const [heard, setHeard] = useState('');
 
@@ -138,6 +148,7 @@ export function Viewer({ viewer, pages, docs, label }: ViewerProps) {
                 />
               );
             })}
+            {layer}
           </div>
         </div>
         <div role="status" aria-live="polite" className="sr-only">
