@@ -6519,10 +6519,16 @@ describe('launcher runs', { skip: !anyFfmpeg() && 'no FFmpeg here' }, () => {
     );
     const handlers = new Map(
       tools
-        // Image and PDF tools run only in the app, in workers of their own.
+        // Image and PDF tools run only in the app, in workers of their own,
+        // and those that need macOS's own engines only through its helper.
         .filter(
-          ({ hasHandler, group }) =>
-            hasHandler && group !== 'images' && group !== 'pdf',
+          ({ hasHandler, group, dir: folder }) =>
+            hasHandler &&
+            group !== 'images' &&
+            group !== 'pdf' &&
+            !readFileSync(path.join(folder, 'manifest.ts'), 'utf8').includes(
+              'needs:',
+            ),
         )
         .map(({ id, dir: folder }) => [
           id,
