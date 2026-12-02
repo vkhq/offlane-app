@@ -15,6 +15,8 @@ export interface NextTool {
 
 export interface DeskShared {
   documents: Documents;
+  /** What the Desk takes: PDFs, or pictures. */
+  kind: 'pdf' | 'image';
   /** Whether the panel sits beside the work or is drawn out over it. */
   mode: 'side' | 'drawer';
   /** Opens the tool that can split the work, with these files. */

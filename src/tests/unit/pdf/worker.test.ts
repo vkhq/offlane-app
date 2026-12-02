@@ -99,7 +99,11 @@ describe('the worker’s handlers', () => {
     );
     for (const job of jobs) {
       // Built, and tested with its own work.
-      if (['pages', 'compress', 'pictures', 'lock'].includes(job.kind)) {
+      if (
+        ['pages', 'compress', 'pictures', 'lock', 'from-pictures'].includes(
+          job.kind,
+        )
+      ) {
         continue;
       }
       const got: unknown[] = [];

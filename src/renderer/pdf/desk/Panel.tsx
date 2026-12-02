@@ -95,7 +95,7 @@ export function MainButton({
   saveBytes?: number;
   onPress: () => void | Promise<void>;
 }) {
-  const { documents, mode, onSplit } = useDesk();
+  const { documents, kind, mode, onSplit } = useDesk();
   const whyId = useId();
   const signedId = useId();
   const { docs } = documents;
@@ -180,7 +180,7 @@ export function MainButton({
           {off}
         </p>
       ) : null}
-      <p className="text-[12px] text-ink-faint">{unchangedLine(docs)}</p>
+      <p className="text-[12px] text-ink-faint">{unchangedLine(docs, kind)}</p>
     </div>
   );
 

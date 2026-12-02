@@ -96,46 +96,8 @@ export {
 export { copyResult, trashResult } from '../renderer/toolkit/resultOut';
 export { Results, type ResultItem } from '../renderer/toolkit/Results';
 
-// The Desk: the frame of a PDF tool's page, its files and its panel's parts.
+// The Desk: the frame of a PDF tool's page, which says where files of
+// another kind could go and what could follow a run, as only the app,
+// knowing every tool, can. Its parts are in ./pdfParts.
 export { ToolDesk as Desk } from '../renderer/pdf/desk/ToolDesk';
-export type {
-  DeskHistory,
-  DeskMore,
-  DeskProps,
-} from '../renderer/pdf/desk/Desk';
-export { MainButton, PanelSection, SaveAs } from '../renderer/pdf/desk/Panel';
-export {
-  type DeskItem,
-  type Documents,
-  useDocuments,
-} from '../renderer/pdf/desk/useDocuments';
-// Its runs, the strip that says how they went, and its Board kept with the
-// tab and History.
-export {
-  type DeskBoard,
-  type DeskRun,
-  type DeskRunRequest,
-  allPages,
-  useDeskBoard,
-  useDeskRun,
-} from '../renderer/pdf/desk/useDeskRun';
-export { Strip } from '../renderer/pdf/desk/Strip';
-// The card a password tool's screen is, its fields, and what is typed in
-// them, kept only in memory and let go of after a while.
-export {
-  NewPasswordCard,
-  PasswordCard,
-  PasswordField,
-  useSecretTexts,
-} from '../renderer/pdf/desk/PasswordCard';
-
-// The Board a Desk's tool shows its pages on, how big they are drawn, the
-// page looked at closely, and Move To… for the panel.
-export {
-  BOARD_TINTS,
-  Board,
-  SizeSlider,
-  useThumbHeight,
-} from '../renderer/pdf/board/Board';
-export { MoveTo } from '../renderer/pdf/board/MoveTo';
-export { Closer } from '../renderer/pdf/desk/Closer';
+export * from './pdfParts';

@@ -1,0 +1,54 @@
+// The parts a PDF tool's screen is made of, but the Desk the app gives it
+// (see ui.ts, which has these too). A screen that imports only these, and
+// is handed its Desk, can be shown on the bench as well as in the app: the
+// app's Desk reaches the list of every tool, which only the app's own
+// bundle can make.
+export type {
+  DeskHistory,
+  DeskMore,
+  DeskProps,
+} from '../renderer/pdf/desk/Desk';
+export { MainButton, PanelSection, SaveAs } from '../renderer/pdf/desk/Panel';
+export {
+  type DeskItem,
+  type Documents,
+  keyOf,
+  useDocuments,
+} from '../renderer/pdf/desk/useDocuments';
+// Its runs, the strip that says how they went, and its Board kept with the
+// tab and History.
+export {
+  type DeskBoard,
+  type DeskRun,
+  type DeskRunRequest,
+  allPages,
+  useDeskBoard,
+  useDeskRun,
+} from '../renderer/pdf/desk/useDeskRun';
+export { Strip } from '../renderer/pdf/desk/Strip';
+// The Board of pages, and the size its pages are drawn at.
+export {
+  BOARD_TINTS,
+  Board,
+  SizeSlider,
+  useThumbHeight,
+} from '../renderer/pdf/board/Board';
+// The page looked at closely, and Move To… for the panel.
+export { MoveTo } from '../renderer/pdf/board/MoveTo';
+export { Closer } from '../renderer/pdf/desk/Closer';
+// The card a password tool's screen is, its fields, and what is typed in
+// them, kept only in memory and let go of after a while.
+export {
+  NewPasswordCard,
+  PasswordCard,
+  PasswordField,
+  useSecretTexts,
+} from '../renderer/pdf/desk/PasswordCard';
+// What every page has, as ui.ts gives it too.
+export { useTabState } from '../renderer/tabState';
+export type { Item } from '../renderer/toolkit/DropZone';
+export type { Tool } from '../renderer/toolkit/types';
+// A file's small picture, as History shows it, and how files given are
+// added to a list, those of other kinds refused.
+export { itemPreview } from '../renderer/sessions';
+export { addItems } from '../renderer/toolkit/pageDrops';

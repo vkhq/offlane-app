@@ -44,6 +44,7 @@ import {
   ChevronDown,
   CircleAlert,
   Ellipsis,
+  FileImage,
   FilePdf,
   Info,
   Plus,
@@ -55,7 +56,7 @@ import {
 import { formatBytes } from '../../downloads';
 import { OpenSeededContext, useTabState } from '../../tabState';
 import { DropZone, type Item, nameOf } from '../../toolkit/DropZone';
-import { dropPdfs } from '../../toolkit/inputs';
+import { type DropInput, dropImages, dropPdfs } from '../../toolkit/inputs';
 import { OVERLAYS } from '../../toolkit/runKeys';
 import { iconButton, smallButton } from '../../toolkit/styles';
 import type { Tool } from '../../toolkit/types';
@@ -64,8 +65,15 @@ import { DeskContext, type DeskShared, type NextTool } from './context';
 import { LockedCard } from './LockedCard';
 import { type DeskItem, type Documents, keyOf } from './useDocuments';
 
-/** The drop zone's input: PDFs, as files only, as a Desk opens no links. */
-const pdfInput = { ...dropPdfs(), links: false };
+/** What a Desk takes: PDFs, or for a tool that makes one of them, pictures. */
+export type DeskKind = 'pdf' | 'image';
+
+/** The drop zone's input for each kind, as files only, as a Desk opens no
+ *  links. */
+const inputs: Record<DeskKind, DropInput> = {
+  pdf: { ...dropPdfs(), links: false },
+  image: { ...dropImages(), links: false },
+};
 
 /** Something is over the Desk, so files given aren't added: a dialog, a
  *  menu, a list open. The Board is a list too, but it is the work. */
@@ -110,6 +118,8 @@ export interface DeskProps {
   main?: ReactNode;
   /** Takes several files at once (Merge); others take one. */
   several?: boolean;
+  /** What it takes: PDFs, unless told. */
+  kind?: DeskKind;
   /** The page size control for the work, in the bar. */
   zoom?: ReactNode;
   history?: DeskHistory;
@@ -157,6 +167,7 @@ export function Desk({
   panel,
   main,
   several = false,
+  kind = 'pdf',
   zoom,
   history,
   more,
@@ -207,7 +218,7 @@ export function Desk({
     }
     const note = refusalNote(
       tool.name,
-      ['pdf'],
+      [kind],
       refused.flatMap((item) => nameOf(item) ?? []),
       added,
     );
@@ -223,9 +234,9 @@ export function Desk({
     if (files.length === 0) return;
     if (replace !== null) {
       const [file] = files;
-      const { refused } = splitByKind([file], (each) => each.name, ['pdf']);
+      const { refused } = splitByKind([file], (each) => each.name, [kind]);
       if (refused.length > 0) {
-        setNotice(refusalNote(tool.name, ['pdf'], [file.name], 0));
+        setNotice(refusalNote(tool.name, [kind], [file.name], 0));
         return;
       }
       setNotice('');
@@ -257,7 +268,7 @@ export function Desk({
     const { accepted, refused } = splitByKind<DeskItem>(
       [...documents.items],
       (item) => item.name,
-      ['pdf'],
+      [kind],
     );
     // A one-file Desk keeps the first; the others are offered a tab of
     // their own.
@@ -267,7 +278,7 @@ export function Desk({
     if (refused.length === 0) return;
     const note = refusalNote(
       tool.name,
-      ['pdf'],
+      [kind],
       refused.map((item) => item.name),
       accepted.length,
     );
@@ -325,6 +336,7 @@ export function Desk({
 
   const shared: DeskShared = {
     documents,
+    kind,
     mode,
     onSplit: () =>
       openSeeded('/split-pdf', {
@@ -360,7 +372,7 @@ export function Desk({
       type="file"
       hidden
       multiple={several}
-      accept="application/pdf"
+      accept={inputs[kind].accept}
       onChange={(event) => {
         chosen([...(event.target.files ?? [])]);
         event.target.value = '';
@@ -380,7 +392,7 @@ export function Desk({
             <p className="pt-1 text-[13px] text-ink-soft">{tool.description}</p>
           </div>
           <DropZone
-            input={pdfInput}
+            input={inputs[kind]}
             items={[]}
             single={!several}
             pageDrops
@@ -424,6 +436,9 @@ export function Desk({
   const hasPanel = Boolean(panel || main);
   const drawer = mode === 'drawer';
 
+  // Main can show a PDF it opened in the Finder; a picture it never opened.
+  const revealable = (doc: DeskDoc) =>
+    kind === 'pdf' && (doc.state === 'ready' || doc.state === 'locked');
   const fileMenu = () => {
     const lines: MenuLine[] =
       docs.length === 1
@@ -431,7 +446,7 @@ export function Desk({
             {
               id: `reveal:${docs[0].key}`,
               label: 'Show in Finder',
-              enabled: docs[0].state === 'ready' || docs[0].state === 'locked',
+              enabled: revealable(docs[0]),
             },
             { id: `replace:${docs[0].key}`, label: 'Replace…' },
             null,
@@ -441,7 +456,7 @@ export function Desk({
             ...docs.slice(0, 20).map((doc) => ({
               id: `reveal:${doc.key}`,
               label: `Show “${doc.name}” in Finder`,
-              enabled: doc.state === 'ready' || doc.state === 'locked',
+              enabled: revealable(doc),
             })),
             null,
             { id: 'close-all', label: 'Close All' },
@@ -469,6 +484,7 @@ export function Desk({
         {input}
         <Bar
           docs={docs}
+          kind={kind}
           onFileMenu={fileMenu}
           zoom={ready.length > 0 ? zoom : undefined}
           history={ready.length > 0 ? history : undefined}
@@ -605,6 +621,7 @@ const splitChoice = (choice: string): [string, string] => {
 /** The bar across the top: what is open, and what every tool needs. */
 function Bar({
   docs,
+  kind,
   onFileMenu,
   zoom,
   history,
@@ -615,6 +632,7 @@ function Bar({
   onDrawer,
 }: {
   docs: readonly DeskDoc[];
+  kind: DeskKind;
   onFileMenu: () => void;
   zoom?: ReactNode;
   history?: DeskHistory;
@@ -624,8 +642,9 @@ function Bar({
   drawerOpen: boolean;
   onDrawer: () => void;
 }) {
-  const facts = factsLine(docs, formatBytes);
+  const facts = factsLine(docs, formatBytes, kind);
   const title = deskTitle(docs);
+  const FileIcon = kind === 'image' ? FileImage : FilePdf;
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-canvas px-3">
       <button
@@ -635,7 +654,7 @@ function Bar({
         aria-label={`${title}: File Menu`}
         className="flex h-7 min-w-0 shrink cursor-pointer items-center gap-1.5 rounded-md px-1.5 hover:bg-ink/5"
       >
-        <FilePdf size={15} className="shrink-0 text-ink-soft" />
+        <FileIcon size={15} className="shrink-0 text-ink-soft" />
         <span className="truncate text-[13px] font-semibold">{title}</span>
         <ChevronDown size={12} className="shrink-0 text-ink-faint" />
       </button>

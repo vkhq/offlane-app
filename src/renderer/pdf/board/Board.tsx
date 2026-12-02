@@ -95,6 +95,9 @@ export interface BoardProps {
   /** When pages come from several files: each file's tint, by its place in
    *  BOARD_TINTS. A page from a file not here has none. */
   tints?: ReadonlyMap<PdfId, number>;
+  /** Pictures the tool draws of pages itself, by key, shown in place of
+   *  the PDF's own (see PageThumb's `face`): a picture's sheet. */
+  faces?: ReadonlyMap<string, string>;
 }
 
 /** The tints that tell files apart, as a bar under each page: none is red,
@@ -132,6 +135,7 @@ export function Board({
   label,
   onFiles,
   tints,
+  faces,
 }: BoardProps) {
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -479,6 +483,7 @@ export function Board({
                 canTurn={canTurn}
                 canRemove={canRemove}
                 handlers={pageHandlers}
+                face={faces?.get(page.key)}
               />
             );
           })}
@@ -519,6 +524,7 @@ export function Board({
           board={board}
           docs={docs}
           stack={drag.stack}
+          faces={faces}
         />
       )}
       {moving && (
@@ -583,6 +589,7 @@ const Page = memo(function Page({
   canTurn,
   canRemove,
   handlers,
+  face,
 }: {
   id: string;
   page: BoardPage;
@@ -608,6 +615,7 @@ const Page = memo(function Page({
   canTurn: boolean;
   canRemove: boolean;
   handlers: PageHandlers;
+  face?: string;
 }) {
   const { key } = page;
   const at = cellAt(box);
@@ -670,6 +678,7 @@ const Page = memo(function Page({
         focused={focused}
         mark={mark}
         carried={carried}
+        face={face}
       />
       {tint && (
         <span

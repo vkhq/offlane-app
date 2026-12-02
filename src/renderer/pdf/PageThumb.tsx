@@ -56,6 +56,10 @@ export interface PageThumbProps extends ThumbLook {
   label: string;
   /** How soon its picture is wanted. */
   priority?: PagePriority;
+  /** A picture the tool drew of the page itself (an SVG it made), shown in
+   *  place of the PDF's: a picture's sheet, before there is a PDF. It is
+   *  drawn as the page is seen, turn included, so it isn't turned again. */
+  face?: string;
 }
 
 export function PageThumb({
@@ -66,17 +70,33 @@ export function PageThumb({
   turn,
   height,
   priority = 'visible',
+  face,
   ...rest
 }: PageThumbProps) {
   const layout = thumbLayout(size, turn, height);
   const picture = usePagePicture({
-    doc,
+    // A page the tool draws itself has nothing to load.
+    doc: face === undefined ? doc : null,
     page,
     version,
     width: widthFor(layout.picture.width, window.devicePixelRatio),
     priority,
   });
-  return <PageFrame layout={layout} picture={picture} {...rest} />;
+  if (face === undefined) {
+    return <PageFrame layout={layout} picture={picture} {...rest} />;
+  }
+  // Drawn as seen: the picture fills the box as it is, unturned.
+  const across = layout.turn === 90 || layout.turn === 270;
+  const seen = across
+    ? { width: layout.picture.height, height: layout.picture.width }
+    : layout.picture;
+  return (
+    <PageFrame
+      layout={{ box: layout.box, picture: seen, turn: 0 }}
+      picture={{ ...picture, state: 'ready', url: face }}
+      {...rest}
+    />
+  );
 }
 
 /** Classes that turn a picture by a quarter turn clockwise. */

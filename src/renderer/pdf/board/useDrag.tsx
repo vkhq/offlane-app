@@ -426,11 +426,14 @@ export function CarriedStack({
   board,
   docs,
   stack,
+  faces,
 }: {
   carrying: Carrying;
   board: Board;
   docs: ReadonlyMap<PdfId, PdfInfo>;
   stack: RefObject<HTMLDivElement | null>;
+  /** Pictures the tool draws of pages itself, by key. */
+  faces?: ReadonlyMap<string, string>;
 }) {
   const page = board.pages.find(({ key }) => key === carrying.top);
   const info = page?.doc ? docs.get(page.doc) : undefined;
@@ -458,6 +461,7 @@ export function CarriedStack({
               turn={page.turn}
               height={96}
               label=""
+              face={faces?.get(page.key)}
             />
           </div>
         )}
