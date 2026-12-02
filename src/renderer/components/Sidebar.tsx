@@ -122,7 +122,7 @@ function Section({
         {title}
         <CaretDown
           size={14}
-          className={`transition-transform duration-150 ${
+          className={`transition-transform duration-150 motion-reduce:transition-none ${
             folded ? '-rotate-90' : ''
           }`}
         />
