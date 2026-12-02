@@ -797,6 +797,14 @@ describe('chaining tools', () => {
           assert.equal(accepts, null, `${tool} takes no files`);
           continue;
         }
+        // A list of types built in code, as Translate's from its documents'
+        // extensions, can't be read here: only that it accepts something.
+        const literal = /'[^']*',\s*'([^']*)'/.exec(input[2]);
+        if (input[1] === 'drop' && !literal) {
+          assert.ok(accepts && accepts.length > 0, `${tool} accepts nothing`);
+          checked += 1;
+          continue;
+        }
         const expected =
           input[1] === 'drop'
             ? [
