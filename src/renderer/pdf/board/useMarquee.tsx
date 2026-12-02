@@ -58,20 +58,24 @@ export function useMarquee({
   board,
   boxes,
   onBoard,
+  adds = false,
 }: {
   scroller: RefObject<HTMLElement | null>;
   board: Board;
   boxes: readonly Box[];
   onBoard: (board: Board) => void;
+  /** A rectangle always adds to what is chosen, and a press on the
+   *  background clears nothing, as when choosing is marking. */
+  adds?: boolean;
 }): Marquee {
   const [rect, setRect] = useState<Rect | null>(null);
   const drawing = useRef<Drawing | null>(null);
   // What the pointer's handlers and the scrolling frames work with: always
   // the latest, so a marquee that outlives a draw never chooses from an
   // old Board.
-  const latest = useRef({ board, boxes, onBoard });
+  const latest = useRef({ board, boxes, onBoard, adds });
   useLayoutEffect(() => {
-    latest.current = { board, boxes, onBoard };
+    latest.current = { board, boxes, onBoard, adds };
   });
 
   /** A point in the window, in the Board's own pixels. */
@@ -160,7 +164,7 @@ export function useMarquee({
         start: latest.current.board,
         from: inBoard(event.clientX, event.clientY),
         at: { x: event.clientX, y: event.clientY },
-        add: event.metaKey || event.shiftKey,
+        add: latest.current.adds || event.metaKey || event.shiftKey,
         moved: false,
         frame: 0,
       };

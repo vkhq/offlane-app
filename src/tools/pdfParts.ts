@@ -44,8 +44,9 @@ export {
   PasswordField,
   useSecretTexts,
 } from '../renderer/pdf/desk/PasswordCard';
-// What every page has, as ui.ts gives it too.
-export { useTabState } from '../renderer/tabState';
+// What every page has, as ui.ts gives it too, and how a page opens another
+// tool in a new tab with files of its own.
+export { OpenSeededContext, useTabState } from '../renderer/tabState';
 export type { Item } from '../renderer/toolkit/DropZone';
 export type { Tool } from '../renderer/toolkit/types';
 // A file's small picture, as History shows it, and how files given are

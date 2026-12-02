@@ -98,6 +98,10 @@ export interface BoardProps {
   /** Pictures the tool draws of pages itself, by key, shown in place of
    *  the PDF's own (see PageThumb's `face`): a picture's sheet. */
   faces?: ReadonlyMap<string, string>;
+  /** Choosing is marking, as pages to delete are: a click marks or unmarks
+   *  a page as ⌘-click does, and a rectangle drawn adds to the marks, so a
+   *  stray click never loses the marks made before it. */
+  marking?: boolean;
 }
 
 /** The tints that tell files apart, as a bar under each page: none is red,
@@ -136,6 +140,7 @@ export function Board({
   onFiles,
   tints,
   faces,
+  marking = false,
 }: BoardProps) {
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -159,6 +164,7 @@ export function Board({
     onLook,
     onHeight,
     onFiles,
+    marking,
   });
   useLayoutEffect(() => {
     latest.current = {
@@ -173,6 +179,7 @@ export function Board({
       onLook,
       onHeight,
       onFiles,
+      marking,
     };
   });
   const boardRef = useRef(board);
@@ -237,6 +244,7 @@ export function Board({
     board,
     boxes: grid.boxes,
     onBoard,
+    adds: marking,
   });
 
   const drag = useDrag({
@@ -325,7 +333,7 @@ export function Board({
         if (event.ctrlKey) return;
         const now = latest.current.board;
         const next = click(now, key, {
-          meta: event.metaKey,
+          meta: event.metaKey || latest.current.marking,
           shift: event.shiftKey,
         });
         if (next !== now) latest.current.onBoard(next);
