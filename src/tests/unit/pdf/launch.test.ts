@@ -585,7 +585,12 @@ describe('the rows for a PDF held', () => {
       found.map(
         ({ toolId, choice }) => `${toolId}${choice ? `:${choice}` : ''}`,
       ),
-      ['compress-pdf', 'pdf-to-images:png', 'split-pdf:every-page'],
+      [
+        'compress-pdf',
+        'pdf-to-images:png',
+        'split-pdf:every-page',
+        'extract-text',
+      ],
     );
   });
 });

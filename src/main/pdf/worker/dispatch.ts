@@ -24,6 +24,7 @@ import { answerUnlock } from './password';
 import { runPictures } from './pictures';
 import { runPlace } from './place';
 import { runRedact } from './redact';
+import { runRenderForText } from './forText';
 import { answerPicture } from './render';
 import { answerSearch } from './search';
 import { runStamp } from './stamp';
@@ -67,6 +68,8 @@ export function runJob(
       return runStamp(job, context);
     case 'crop':
       return runCrop(job, context);
+    case 'render-for-text':
+      return runRenderForText(job, context);
     default:
       return unknownKind(job);
   }

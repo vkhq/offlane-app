@@ -81,7 +81,15 @@ function useRunOnce() {
   }, []);
 }
 
-export function ExtractTextStory({ markdown }: { markdown: boolean }) {
+export function ExtractTextStory({
+  markdown,
+  pdf = false,
+}: {
+  markdown: boolean;
+  /** Run on a PDF: two pages read from their text, one recognized. */
+  pdf?: boolean;
+}) {
+  const source = pdf ? 'Harbour.pdf' : 'Harbour.jpg';
   const format = markdown ? 'Markdown' : 'Plain Text';
   useState(() => {
     const state = madeUpMac();
@@ -127,7 +135,7 @@ export function ExtractTextStory({ markdown }: { markdown: boolean }) {
         const job: ToolJob = {
           id: 'bench-text-1',
           toolId,
-          input: 'Harbour.jpg',
+          input: source,
           status: 'running',
           progress: 0,
           outputs: [],
@@ -141,6 +149,9 @@ export function ExtractTextStory({ markdown }: { markdown: boolean }) {
               progress: 100,
               outputs: [output],
               outputSize: new TextEncoder().encode(text).byteLength,
+              ...(pdf && {
+                note: 'Read 2 pages from their text and recognized 1.',
+              }),
             });
           }
         }, 50);
@@ -171,9 +182,9 @@ export function ExtractTextStory({ markdown }: { markdown: boolean }) {
           {
             kind: 'saved-file',
             token: 'harbour',
-            name: 'Harbour.jpg',
+            name: source,
             size: 1_200_000,
-            type: 'image/jpeg',
+            type: pdf ? 'application/pdf' : 'image/jpeg',
           },
         ],
         values: { format, keepLineBreaks: !markdown },

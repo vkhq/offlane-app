@@ -2,9 +2,14 @@ import { drop, standardTool } from '../../ui';
 import { options } from './options';
 
 export default standardTool({
-  // Pictures only for now, and files only: PDFs come later, and a link
-  // would have to be downloaded first.
-  input: drop('image', 'image/*', 'JPEG, PNG, HEIC and TIFF', false),
+  // Pictures and PDFs, and files only: a link would have to be downloaded
+  // first.
+  input: drop(
+    'image',
+    'image/*,application/pdf',
+    'JPEG, PNG, HEIC, TIFF and PDF',
+    false,
+  ),
   options,
   action: 'Extract Text',
 });

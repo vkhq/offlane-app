@@ -93,6 +93,7 @@ const jobs: PdfJob[] = [
       comments: true,
     },
   },
+  { kind: 'render-for-text', input: '/a.pdf', pages: [0] },
 ];
 
 /** One ask of each kind, in the order the kinds are listed. */
@@ -157,6 +158,7 @@ describe('the worker’s handlers', () => {
           'remove-metadata',
           'stamp',
           'crop',
+          'render-for-text',
         ].includes(job.kind)
       ) {
         continue;
