@@ -620,3 +620,90 @@ export async function secretEverywhere(): Promise<Uint8Array> {
   attach(pdf, { [secretPlaces.attachment]: 'Directions.\n' });
   return save(pdf);
 }
+
+/** What `withMetadata` keeps in each place a PDF keeps metadata. */
+export const metadataPlaces = {
+  text: 'Plan for the year',
+  author: 'Ada Example',
+  title: 'Quarterly Plan',
+  /** The title in the earlier version the file keeps. */
+  earlierTitle: 'First Draft Title',
+  subject: 'Budget draft',
+  keywords: 'plans, money',
+  creator: 'Example Writer 9',
+  producer: 'Example Maker 2.1',
+  created: 'D:20240303120000Z',
+  changed: "D:20240305093000+01'00'",
+  /** A detail of the maker's own, under the key `Company`. */
+  company: 'Example Company Ltd',
+  xmpAuthor: 'Ada X. Example',
+  xmpTool: 'Example Layout 4',
+  xmpHistory: 'Example History Step',
+  attachment: 'budget.csv',
+  attachmentText: 'item,cost\nchairs,40\n',
+  comment: 'Check these numbers.',
+  commentAuthor: 'Bea Reviewer',
+  piece: 'ExampleApp',
+  pieceData: 'Private app state',
+  link: 'https://example.com/plan',
+} as const;
+
+/** The XMP packet `withMetadata` keeps. */
+export const metadataXmp = `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmp:CreatorTool="${metadataPlaces.xmpTool}" xmp:CreateDate="2024-03-03T12:00:00Z">
+<dc:creator><rdf:Seq><rdf:li>${metadataPlaces.xmpAuthor}</rdf:li></rdf:Seq></dc:creator>
+<xmpMM:History><rdf:Seq><rdf:li>${metadataPlaces.xmpHistory}</rdf:li></rdf:Seq></xmpMM:History>
+</rdf:Description>
+</rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+
+/**
+ * One page with metadata in every place a PDF keeps it: every one of the
+ * document's details and one of the maker's own, an XMP packet, an
+ * attached file, a comment by someone else, an app's private data on the
+ * page, and an earlier version (with another title) kept under the latest.
+ * The page also has a link, which isn't metadata. For checking that
+ * removing metadata removes all of it, and leaves the rest.
+ */
+export async function withMetadata(): Promise<Uint8Array> {
+  const { engine, pdf, resources } = await start();
+  const page = addPage(pdf, resources, metadataPlaces.text);
+  const { Document } = engine;
+  pdf.setMetaData(Document.META_INFO_TITLE, metadataPlaces.earlierTitle);
+  pdf.setMetaData(Document.META_INFO_AUTHOR, metadataPlaces.author);
+  pdf.setMetaData(Document.META_INFO_SUBJECT, metadataPlaces.subject);
+  pdf.setMetaData(Document.META_INFO_KEYWORDS, metadataPlaces.keywords);
+  pdf.setMetaData(Document.META_INFO_CREATOR, metadataPlaces.creator);
+  pdf.setMetaData(Document.META_INFO_PRODUCER, metadataPlaces.producer);
+  pdf.setMetaData(Document.META_INFO_CREATIONDATE, metadataPlaces.created);
+  pdf.setMetaData(Document.META_INFO_MODIFICATIONDATE, metadataPlaces.changed);
+  pdf
+    .getTrailer()
+    .get('Info')
+    .put('Company', pdf.newString(metadataPlaces.company));
+  const xmp = pdf.addStream(metadataXmp, {
+    Type: pdf.newName('Metadata'),
+    Subtype: pdf.newName('XML'),
+  });
+  pdf.getTrailer().get('Root').put('Metadata', xmp);
+  const piece = pdf.newDictionary();
+  const data = pdf.newDictionary();
+  data.put('Private', pdf.newString(metadataPlaces.pieceData));
+  piece.put(metadataPlaces.piece, data);
+  page.put('PieceInfo', piece);
+  const loaded = pdf.loadPage(0);
+  loaded.createLink([72, 600, 300, 620], metadataPlaces.link);
+  const note = loaded.createAnnotation('Text');
+  note.setRect([400, 700, 420, 720]);
+  note.setContents(metadataPlaces.comment);
+  note.setAuthor(metadataPlaces.commentAuthor);
+  note.update();
+  attach(pdf, { [metadataPlaces.attachment]: metadataPlaces.attachmentText });
+  // The latest version changes the title, so the first is kept under it.
+  const first = new engine.PDFDocument(save(pdf));
+  first.setMetaData(Document.META_INFO_TITLE, metadataPlaces.title);
+  return save(first, { incremental: true });
+}

@@ -13,6 +13,7 @@ import { answerFields } from './fields';
 import { runFromPictures } from './fromPictures';
 import { answerLinks } from './links';
 import { runLock } from './lock';
+import { answerMetadata, runRemoveMetadata } from './metadata';
 import { answerOpen } from './open';
 import { answerOutline } from './outline';
 import { answerWeights } from './weights';
@@ -57,6 +58,8 @@ export function runJob(
       return runPlace(job, context);
     case 'redact':
       return runRedact(job, context);
+    case 'remove-metadata':
+      return runRemoveMetadata(job, context);
     default:
       return unknownKind(job);
   }
@@ -88,6 +91,8 @@ export function answerAsk(
       return answerLinks(ask, context);
     case 'weights':
       return answerWeights(ask, context);
+    case 'metadata':
+      return answerMetadata(ask, context);
     default:
       return unknownKind(ask);
   }

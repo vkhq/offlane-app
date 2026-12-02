@@ -76,6 +76,7 @@ export {
   Info,
   RotateCcw,
   RotateCw,
+  Tag,
   Trash,
 } from '../renderer/components/icons';
 export { smallButton } from '../renderer/toolkit/styles';

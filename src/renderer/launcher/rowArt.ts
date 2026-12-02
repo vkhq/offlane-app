@@ -190,6 +190,15 @@ const page = pageAt(5, 3, 12, 16);
 const pageFold: Mark = ['cut', 'M13 3.4V6a1 1 0 0 0 1 1h2.6', 1.2];
 const pageMarks: readonly Mark[] = [['white', page], pageFold];
 
+/** A tag, for the details a file keeps about itself. */
+const tagMarks: readonly Mark[] = [
+  [
+    'white',
+    'M4 5.75A1.75 1.75 0 0 1 5.75 4h5a2 2 0 0 1 1.4.6l5.5 5.5a1.75 1.75 0 0 1 0 2.5l-5.05 5.05a1.75 1.75 0 0 1-2.5 0l-5.5-5.5a2 2 0 0 1-.6-1.4Z',
+  ],
+  ['cut', circle(8, 8, 1.5)],
+];
+
 const arrowsIn = 'M12.6 9.4l3.4-3.4M12.4 6.6v3h3M9.4 12.6 6 16M9.6 15.4v-3h-3';
 const arrowsOut =
   'M12.3 9.7 15.6 6.4M12.9 6.3h2.8v2.8M9.7 12.3 6.4 15.6M9.1 15.7H6.3v-2.8';
@@ -560,17 +569,7 @@ export const toolArt: Record<string, RowArt> = {
       ],
     ],
   },
-  'remove-metadata': {
-    tile: 'images',
-    marks: [
-      [
-        'white',
-        'M4 5.75A1.75 1.75 0 0 1 5.75 4h5a2 2 0 0 1 1.4.6l5.5 5.5a1.75 1.75 0 0 1 0 2.5l-5.05 5.05a1.75 1.75 0 0 1-2.5 0l-5.5-5.5a2 2 0 0 1-.6-1.4Z',
-      ],
-      ['cut', circle(8, 8, 1.5)],
-    ],
-    badge: 'cross',
-  },
+  'remove-metadata': { tile: 'images', marks: tagMarks, badge: 'cross' },
   // PDF
   'split-pdf': {
     tile: 'pdf',
@@ -633,6 +632,7 @@ export const toolArt: Record<string, RowArt> = {
     ],
   },
   'delete-pages': { tile: 'pdf', marks: pageMarks, badge: 'minus' },
+  'remove-pdf-metadata': { tile: 'pdf', marks: tagMarks, badge: 'cross' },
   'merge-pdfs': {
     tile: 'pdf',
     marks: [

@@ -224,6 +224,12 @@ export function registerPdfIpc(deps: {
     reading.weights(page.id, id),
   );
 
+  // What a PDF says about itself beside its pages, shown before any of it
+  // is removed.
+  handleFrom(PDF_IPC.metadata, (page, id: unknown) =>
+    reading.metadata(page.id, id),
+  );
+
   // Around a PDF screen's document: whether its file changed since it was
   // opened, opening it again, and showing it in the Finder. Only the
   // page's own PDFs are answered; the path stays here.

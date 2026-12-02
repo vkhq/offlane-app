@@ -19,6 +19,7 @@ import type {
   PdfOpened,
 } from '../../../src/shared/pdf/types';
 import type { PageWeights } from '../../../src/shared/pdf/weights';
+import type { MetadataFound } from '../../../src/shared/pdf/metadata';
 
 /** The calls a page makes on window.pdf. */
 export interface PdfApi {
@@ -45,6 +46,7 @@ export interface PdfApi {
   ): Promise<CompressCompared>;
   weights(id: PdfId): Promise<PageWeights>;
   pagesOut(pages: OutPage[], how: OutHow): Promise<PagesOut>;
+  metadata(id: PdfId): Promise<MetadataFound>;
 }
 
 /** Makes one call and unwraps its envelope, as the preload does. */
@@ -84,6 +86,7 @@ const pdf: PdfApi = {
     call('compare', id, page, preset, width),
   weights: (id) => call('weights', id),
   pagesOut: (pages, how) => call('pagesOut', pages, how),
+  metadata: (id) => call('metadata', id),
 };
 
 /** Puts the fake where the app's preload puts the real one. */

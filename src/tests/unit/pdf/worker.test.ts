@@ -67,6 +67,19 @@ const jobs: PdfJob[] = [
     width: 320,
   },
   { kind: 'redact', input: '/a.pdf', marks: [{ page: 0, box: [0, 0, 9, 9] }] },
+  {
+    kind: 'remove-metadata',
+    input: '/a.pdf',
+    choice: {
+      author: true,
+      title: true,
+      software: true,
+      dates: true,
+      other: true,
+      attachments: true,
+      comments: true,
+    },
+  },
 ];
 
 /** One ask of each kind, in the order the kinds are listed. */
@@ -81,6 +94,7 @@ const asks: ReaderAsk[] = [
   { do: 'picture', doc, page: 0, width: 320 },
   { do: 'links', doc, page: 0 },
   { do: 'weights', doc, from: 0 },
+  { do: 'metadata', doc },
 ];
 
 const run = (job: unknown, id = 'job-1'): ToJob =>
@@ -126,6 +140,7 @@ describe('the worker’s handlers', () => {
           'from-pictures',
           'place',
           'redact',
+          'remove-metadata',
         ].includes(job.kind)
       ) {
         continue;
@@ -168,6 +183,7 @@ describe('the worker’s handlers', () => {
       'picture',
       'links',
       'weights',
+      'metadata',
     ];
     assert.deepEqual(
       got,

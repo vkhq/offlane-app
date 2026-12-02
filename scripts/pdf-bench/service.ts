@@ -29,6 +29,7 @@ import {
   readLoadedPage,
 } from '../../src/main/pdf/worker/text';
 import { weightsFrom } from '../../src/main/pdf/worker/weights';
+import { foundIn } from '../../src/main/pdf/worker/metadata';
 import {
   COMPRESS_PRESETS,
   type PresetName,
@@ -45,6 +46,7 @@ import {
   readPageUrl,
 } from '../../src/shared/pdf/pageUrl';
 import { checkLinks } from '../../src/shared/pdf/links';
+import { checkMetadataFound } from '../../src/shared/pdf/metadata';
 import {
   type Hit,
   MAX_HITS,
@@ -98,6 +100,7 @@ const samples: Record<
   'huge-500': { name: 'Huge.pdf', make: () => made.huge(500) },
   cropped: { name: 'Cropped.pdf', make: made.cropped },
   attachments: { name: 'Attachments.pdf', make: made.attachments },
+  'with-metadata': { name: 'Plan.pdf', make: made.withMetadata },
 };
 
 /** The tokens a page may open. */
@@ -457,6 +460,18 @@ export function createBench(): Bench {
               from = part.next;
             }
             return ok(gatherWeights(parts, found.document.countPages()));
+          }
+          case 'metadata': {
+            // What it holds beside its pages, read by the worker's own
+            // code and checked as main checks it.
+            const found = use(args[0]);
+            if (!found || found.locked)
+              return refused('That PDF isn’t open any more.');
+            const pdf = found.document.asPDF();
+            const told = pdf && checkMetadataFound(await foundIn(pdf));
+            return told
+              ? ok(told)
+              : refused('Something went wrong with that PDF.');
           }
           case 'estimate':
             return await estimate(args[0]);
