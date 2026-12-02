@@ -123,6 +123,7 @@ describe('the worker’s handlers', () => {
           'lock',
           'unlock',
           'from-pictures',
+          'place',
         ].includes(job.kind)
       ) {
         continue;

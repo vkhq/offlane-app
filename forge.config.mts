@@ -21,7 +21,8 @@ import { preloadConfig, rendererConfig } from './webpack.renderer.config';
  * the bundle): for the image worker, sharp, what it depends on, and its
  * prebuilt native parts for the platform and architecture being packaged,
  * which npm installs only for the machine it runs on; for the PDF worker,
- * the PDF engine, which is the same everywhere. A Mac on Apple silicon
+ * the PDF engine, which is the same everywhere, and Noto Sans, which it
+ * writes typed text in. A Mac on Apple silicon
  * packaging for Intel needs `npm install --os=darwin --cpu=x64 sharp`
  * first; without them, packaging stops rather than making an app whose
  * image or PDF tools can't start.
@@ -50,6 +51,7 @@ async function runtimePackages(platform: string, arch: string) {
   await visit(`@img/sharp-${platform}-${arch}`, sharp);
   await visit(`@img/sharp-libvips-${platform}-${arch}`, sharp);
   await visit('mupdf', 'npm ci');
+  await visit('@fontsource-variable/noto-sans', 'npm ci');
   return [...found];
 }
 
@@ -71,8 +73,11 @@ const config: ForgeConfig = {
   packagerConfig: {
     // sharp and its libvips stay outside the archive, where the image
     // worker can load them (AutoUnpackNativesPlugin adds every .node too),
-    // and so does the PDF engine, which reads its .wasm file from disk.
-    asar: { unpack: '**/node_modules/{sharp,@img,mupdf}/**' },
+    // and so do the PDF engine, which reads its .wasm file from disk, and
+    // the faces the PDF worker reads to write text with.
+    asar: {
+      unpack: '**/node_modules/{sharp,@img,mupdf,@fontsource-variable}/**',
+    },
     // Permanent once released: see src/shared/brand.ts.
     appBundleId: brand.appBundleId,
     // assets/brand/icon.icns on macOS, icon.ico on Windows; made from the

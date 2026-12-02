@@ -17,6 +17,12 @@ The image tools work with sharp, which ships libvips.
 - sharp: Apache License 2.0; the text ships with the app, in `node_modules/sharp/LICENSE` inside its resources. Source: <https://github.com/lovell/sharp>.
 - libvips: GNU Lesser General Public License v3.0 or later; the text is at <https://www.gnu.org/licenses/lgpl-3.0.txt>. Source: <https://github.com/libvips/libvips>.
 
+## Noto Sans
+
+The app is drawn in Noto Sans, and text typed onto a PDF's pages is written into the PDF in it, holding only the letters used. It comes from `@fontsource-variable/noto-sans`, which carries its licence with it, in its `LICENSE` file.
+
+- Copyright 2022 The Noto Project Authors (<https://github.com/notofonts/latin-greek-cyrillic>). Licence: SIL Open Font License 1.1 (OFL-1.1), <https://openfontlicense.org>.
+
 ## Hand faces for typed signatures
 
 A typed signature is written in one of three faces that ship with the app, from the Fontsource packages named below. Each package carries its licence with it, in its `LICENSE` file.
