@@ -24,6 +24,7 @@ import { runPlace } from './place';
 import { runRedact } from './redact';
 import { answerPicture } from './render';
 import { answerSearch } from './search';
+import { runStamp } from './stamp';
 import { answerText } from './text';
 import { runUnlock } from './unlock';
 
@@ -60,6 +61,8 @@ export function runJob(
       return runRedact(job, context);
     case 'remove-metadata':
       return runRemoveMetadata(job, context);
+    case 'stamp':
+      return runStamp(job, context);
     default:
       return unknownKind(job);
   }

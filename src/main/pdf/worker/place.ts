@@ -128,7 +128,7 @@ export function num(value: number): string {
   return Object.is(rounded, -0) || rounded === 0 ? '0' : String(rounded);
 }
 
-const matrixText = (m: Matrix) => m.map(num).join(' ');
+export const matrixText = (m: Matrix) => m.map(num).join(' ');
 
 /**
  * How a picture fills `box`: a picture is drawn in a square of one point
@@ -224,7 +224,7 @@ const lettersOf = (text: string) => [...text];
 
 /** The bytes of a picture main made for the job, read as a source is:
  *  never through a link, and only if it is a file of sensible size. */
-function readPicture(file: string): Uint8Array {
+export function readPicture(file: string): Uint8Array {
   let fd: number;
   try {
     fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -268,13 +268,13 @@ interface Shared {
 
 /** Each letter's number in its face, and the face's, for a run of text in
  *  one face. */
-interface Run {
+export interface Run {
   face: Face;
   glyphs: number[];
 }
 
 /** `line` split where its face changes. */
-function runsOf(line: string, letters: Map<string, Face>): Run[] {
+export function runsOf(line: string, letters: Map<string, Face>): Run[] {
   const runs: Run[] = [];
   for (const letter of lettersOf(line)) {
     const face = letters.get(letter);
@@ -287,7 +287,7 @@ function runsOf(line: string, letters: Map<string, Face>): Run[] {
   return runs;
 }
 
-const hex4 = (n: number) => n.toString(16).padStart(4, '0');
+export const hex4 = (n: number) => n.toString(16).padStart(4, '0');
 
 /**
  * Gives every face the job's text uses to the file, holding only the
@@ -319,7 +319,7 @@ function addFaces(
 }
 
 /** A name for a resource that `taken` doesn't have yet. */
-function freeName(taken: Set<string>, start: string): string {
+export function freeName(taken: Set<string>, start: string): string {
   let n = 1;
   while (taken.has(`${start}${n}`)) n++;
   const name = `${start}${n}`;
@@ -332,10 +332,15 @@ function freeName(taken: Set<string>, start: string): string {
  * pictures and fonts, so what is added for this page is never added to
  * another that shared them, or to the page tree they came from.
  */
-function ownResources(
+export function ownResources(
   pdf: PdfDocument,
   page: PdfObject,
-): { pictures: PdfObject; fonts: PdfObject; taken: Set<string> } {
+): {
+  resources: PdfObject;
+  pictures: PdfObject;
+  fonts: PdfObject;
+  taken: Set<string>;
+} {
   const copyOf = (from: PdfObject): PdfObject => {
     const copy = pdf.newDictionary();
     const source = from.isIndirect() ? from.resolve() : from;
@@ -353,12 +358,16 @@ function ownResources(
   const taken = new Set<string>();
   pictures.forEach((_, key) => taken.add(String(key)));
   fonts.forEach((_, key) => taken.add(String(key)));
-  return { pictures, fonts, taken };
+  return { resources, pictures, fonts, taken };
 }
 
 /** Puts `drawing` after what the page drew, which is closed off first so
  *  nothing it left changed reaches it. */
-function addToContents(pdf: PdfDocument, page: PdfObject, drawing: string) {
+export function addToContents(
+  pdf: PdfDocument,
+  page: PdfObject,
+  drawing: string,
+) {
   const before = pdf.addStream('q\n', {});
   const after = pdf.addStream(`\nQ\n${drawing}\n`, {});
   const contents = page.get('Contents');

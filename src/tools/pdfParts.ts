@@ -80,10 +80,15 @@ export {
   Trash,
 } from '../renderer/components/icons';
 export { smallButton } from '../renderer/toolkit/styles';
+// A pop-up menu of choices, as the app's other menus are.
+export { SelectMenu } from '../renderer/toolkit/SelectMenu';
 // The Viewer, what is in the bar for it, and things placed on its pages.
 export { Viewer } from '../renderer/pdf/viewer/Viewer';
 export { ViewerBar } from '../renderer/pdf/viewer/Zoom';
-export { usePages } from '../renderer/pdf/viewer/usePages';
+export {
+  type Viewer as ViewerState,
+  usePages,
+} from '../renderer/pdf/viewer/usePages';
 export {
   type Placing,
   Things,

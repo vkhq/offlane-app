@@ -633,6 +633,21 @@ export const toolArt: Record<string, RowArt> = {
   },
   'delete-pages': { tile: 'pdf', marks: pageMarks, badge: 'minus' },
   'remove-pdf-metadata': { tile: 'pdf', marks: tagMarks, badge: 'cross' },
+  'add-page-numbers': {
+    tile: 'pdf',
+    marks: [
+      ['white', rect(5, 3, 12, 16, 2.25)],
+      ['cut', 'M8 7h6M8 10h6M8 13h4', 1.3],
+      ['cut', 'M10 16.25h2', 1.6],
+    ],
+  },
+  'add-watermark': {
+    tile: 'pdf',
+    marks: [
+      ['white', rect(5, 3, 12, 16, 2.25)],
+      ['cut', 'M7.75 15.75 14.25 6.25', 2.2],
+    ],
+  },
   'merge-pdfs': {
     tile: 'pdf',
     marks: [

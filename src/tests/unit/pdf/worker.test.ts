@@ -55,6 +55,18 @@ const jobs: PdfJob[] = [
   { kind: 'unlock', input: '/a.pdf' },
   { kind: 'place', input: '/a.pdf', things: [], fields: [], flatten: false },
   {
+    kind: 'stamp',
+    input: '/a.pdf',
+    stamp: {
+      kind: 'numbers',
+      spot: 'bottom',
+      style: 'plain',
+      start: 1,
+      skipFirst: false,
+      size: 11,
+    },
+  },
+  {
     kind: 'compress-estimate',
     input: '/a.pdf',
     presets: [{ dpi: 96, quality: 60 }],
@@ -141,6 +153,7 @@ describe('the worker’s handlers', () => {
           'place',
           'redact',
           'remove-metadata',
+          'stamp',
         ].includes(job.kind)
       ) {
         continue;

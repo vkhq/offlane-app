@@ -43,7 +43,7 @@ import { useTabState, useTabView } from '../../tabState';
 import { isToolJobGone, noteToolJobs, useAllJobs } from '../../toolkit/jobs';
 import type { Tool } from '../../toolkit/types';
 import type { DeskHistory } from './Desk';
-import type { Documents } from './useDocuments';
+import type { DeskItem, Documents } from './useDocuments';
 
 // The Board, kept with the tab.
 
@@ -263,6 +263,9 @@ export interface DeskRunRequest {
   password?: string;
   /** Added to the result's line: "12 pages". */
   detail?: string;
+  /** Files for the tool's file options, by option: a picture to put on
+   *  the pages. They go by token, as the files run on do. */
+  attachments?: Record<string, DeskItem>;
 }
 
 export interface DeskRun {
@@ -443,6 +446,7 @@ export function useDeskRun({
         files: files as NonNullable<(typeof files)[number]>[],
         links: [],
         values,
+        ...(request.attachments && { attachments: request.attachments }),
       });
       noteToolJobs(started);
       addActivity(
