@@ -200,7 +200,16 @@ function service(doc: Partial<OpenDoc> = {}, password: string | null = null) {
   return { looks, runner, open };
 }
 
-const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+/** Waits until the jobs runner has been asked for `count` jobs: each look
+ *  makes a folder on disk first, which takes longer on a busy machine. */
+async function asked(runner: { asked: unknown[] }, count: number) {
+  const until = Date.now() + 5000;
+  while (runner.asked.length < count && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  // A moment more, so a job asked for after it is seen too.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+}
 
 describe('looks in main', () => {
   test('only for a PDF the window has open and unlocked', async () => {
@@ -243,7 +252,7 @@ describe('looks in main', () => {
     const { looks, runner } = service({}, 'pw');
     const first = looks.estimate(1, ID);
     const again = looks.estimate(1, ID);
-    await tick();
+    await asked(runner, 1);
     assert.equal(runner.asked.length, 1);
     const [{ job, options }] = runner.asked;
     assert.equal(job.kind, 'compress-estimate');
@@ -276,15 +285,15 @@ describe('looks in main', () => {
     const failing = assert.rejects(looks.estimate(1, ID), {
       message: 'This PDF is damaged.',
     });
-    await tick();
+    await asked(runner, 1);
     runner.asked[0].fail(new PdfError('This PDF is damaged.'));
     await failing;
     void looks.estimate(1, ID).catch(() => {});
-    await tick();
+    await asked(runner, 2);
     assert.equal(runner.asked.length, 2);
     open.version = 2;
     void looks.estimate(1, ID).catch(() => {});
-    await tick();
+    await asked(runner, 3);
     assert.equal(runner.asked.length, 3);
   });
 
@@ -294,9 +303,9 @@ describe('looks in main', () => {
     const first = assert.rejects(looks.compare(1, ID, 0, 'smaller', 320), {
       message: CANCELLED,
     });
-    await tick();
+    await asked(runner, 1);
     const second = looks.compare(1, ID, 2, 'best', 640);
-    await tick();
+    await asked(runner, 2);
     await first;
     assert.equal(runner.asked[0].options.signal.aborted, true);
     const job = runner.asked[1].job;
@@ -335,7 +344,7 @@ describe('looks in main', () => {
     const comparing = assert.rejects(looks.compare(1, ID, 0, 'smaller', 320), {
       message: CANCELLED,
     });
-    await tick();
+    await asked(runner, 2);
     looks.forget(ID as never);
     await estimating;
     await comparing;
@@ -345,7 +354,7 @@ describe('looks in main', () => {
     const again = assert.rejects(looks.compare(1, ID, 0, 'smaller', 320), {
       message: CANCELLED,
     });
-    await tick();
+    await asked(runner, 3);
     looks.dropWindow(1);
     await again;
     assert.deepEqual(looks.counts, { estimates: 0, comparing: 0, shown: 0 });
@@ -357,7 +366,7 @@ describe('looks in main', () => {
       looks.compare(1, ID, 0, 'smaller', 320),
       PdfError,
     );
-    await tick();
+    await asked(runner, 1);
     runner.asked[0].answer({ kind: 'estimate', weight, sizes: [1, 2, 3] });
     await comparing;
   });
