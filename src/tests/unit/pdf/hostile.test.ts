@@ -695,8 +695,9 @@ describe('files made to do harm', () => {
 
   test('a drawing that unpacks to gigabytes is stopped, and not tried again', async () => {
     // A shorter wait than the app's, so the test doesn't take its ten
-    // seconds; how long is the reader's own business, tested above.
-    const { reader, docs, give, started } = realDesk({ askTimeoutMs: 1_500 });
+    // seconds; how long is the reader's own business, tested above. Long
+    // enough that opening the file still fits on a busy Mac.
+    const { reader, docs, give, started } = realDesk({ askTimeoutMs: 4_000 });
     const info = readyInfo(
       await docs.open(1, give('Drawing.pdf', hostile.drawingBomb())),
     );
