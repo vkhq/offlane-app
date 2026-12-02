@@ -79,7 +79,7 @@ export function SubtitlePreview({
               error
             ) : (
               <span className="flex items-center gap-2">
-                <LoaderCircle size={14} className="animate-spin" />
+                <LoaderCircle size={14} className="motion-safe:animate-spin" />
                 {making}
               </span>
             )}
@@ -88,7 +88,7 @@ export function SubtitlePreview({
         {/* A newer one on its way, over the last. */}
         {shown && busy && (
           <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm">
-            <LoaderCircle size={12} className="animate-spin" />
+            <LoaderCircle size={12} className="motion-safe:animate-spin" />
             Updating…
           </span>
         )}

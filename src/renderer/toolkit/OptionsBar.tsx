@@ -138,14 +138,18 @@ export function OptionsBar<O extends Options>({
       {!disabled && (entries.length > 0 || beforeAction) && <FlowLink />}
       {!disabled && inPlaceOfAction}
       {!disabled && !inPlaceOfAction && (
+        // Said to be off while a run starts, never made so: disabling it
+        // as it is pressed would throw the focus out of the page.
         <button
           ref={button}
           type="button"
           data-run-button
-          disabled={busy}
-          onClick={onRun}
+          aria-disabled={busy}
+          onClick={() => {
+            if (!busy) onRun();
+          }}
           aria-keyshortcuts={shortcut ? 'Meta+Enter' : undefined}
-          className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:opacity-40"
+          className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:opacity-40"
         >
           {action}
           {shortcut && (
@@ -172,7 +176,7 @@ const title =
   'flex cursor-default flex-col items-start rounded-[12px] px-2.5 py-2 text-left whitespace-nowrap enabled:hover:bg-ink/[0.07] aria-expanded:bg-ink/[0.12] disabled:opacity-50';
 /** A field inside a menu: a row of its own, as wide as the menu. */
 const field =
-  'h-[26px] w-full min-w-0 rounded-[7px] bg-canvas/80 px-2 text-ink outline-none select-text placeholder:text-ink-faint focus:ring-2 focus:ring-accent/40 disabled:bg-transparent';
+  'h-[26px] w-full min-w-0 rounded-[7px] bg-canvas/80 px-2 text-ink outline-none select-text placeholder:text-ink-faint focus:ring-2 focus:ring-accent disabled:bg-transparent';
 
 /** What an option is set to, as its title's tooltip says it. */
 function shownValue(setting: Setting, value: SettingValue) {

@@ -75,7 +75,7 @@ function LengthsPreview({ files, attachments, values }: ToolPreviewProps) {
         ))
       )}
       {lengths !== null && more > 0 && (
-        <p className="text-ink-faint">
+        <p className="text-ink-soft">
           and {more} more {more === 1 ? 'video' : 'videos'}
         </p>
       )}

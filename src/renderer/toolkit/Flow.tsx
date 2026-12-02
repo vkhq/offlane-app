@@ -57,9 +57,7 @@ export function FlowNode({
           <h2 className="shrink-0 text-[12px] font-semibold text-ink-soft">
             {title}
           </h2>
-          <p className="min-w-0 truncate text-[12px] text-ink-faint">
-            {detail}
-          </p>
+          <p className="min-w-0 truncate text-[12px] text-ink-soft">{detail}</p>
           {beside}
           <span className="flex-1" />
           {aside}
@@ -82,13 +80,14 @@ export type FlowTone =
 
 // Each tone's fill and text: soft and opaque, so the canvas's dots stay
 // behind the pill.
+// Each pill's words in a deep shade of its own colour, to read at 4.5:1.
 const tones: Record<FlowTone, string> = {
   plain: 'bg-well text-neutral-700',
   info: 'bg-blue-100 text-blue-900',
-  busy: 'bg-flow-soft text-flow',
+  busy: 'bg-flow-soft text-indigo-700',
   done: 'bg-green-100 text-green-900',
   success: 'bg-green-100 text-green-900',
-  failed: 'bg-brand-soft text-brand',
+  failed: 'bg-brand-soft text-red-700',
 };
 
 // What is under way, went well or went wrong carries an icon.
@@ -124,7 +123,7 @@ export function FlowLink({
     <div className="flex flex-col items-center pt-1.5">
       <span className="flow-joint" />
       {label ? (
-        <span className="flow-line h-6 animate-grow-down" />
+        <span className="flow-line h-6 animate-grow-down motion-reduce:animate-none" />
       ) : (
         <Arrow length="h-10" />
       )}
@@ -139,7 +138,7 @@ export function FlowLink({
               <Icon
                 size={12}
                 strokeWidth={2.5}
-                className={`shrink-0 ${tone === 'busy' ? 'animate-spin' : ''}`}
+                className={`shrink-0 ${tone === 'busy' ? 'motion-safe:animate-spin' : ''}`}
               />
             )}
             <span className="truncate">{label}</span>
@@ -158,7 +157,9 @@ export function FlowLink({
 export function Arrow({ length }: { length: string }) {
   return (
     <span className="flex flex-col items-center text-link">
-      <span className={`flow-line animate-grow-down ${length}`} />
+      <span
+        className={`flow-line animate-grow-down motion-reduce:animate-none ${length}`}
+      />
       <svg
         aria-hidden
         width="12"
@@ -245,7 +246,7 @@ export function ClearButton({ onClick }: { onClick: () => void }) {
       aria-label="Clear"
       title="Clear"
       onClick={onClick}
-      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-faint hover:bg-ink/5 hover:text-ink"
+      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-ink/5 hover:text-ink"
     >
       <X size={16} />
     </button>

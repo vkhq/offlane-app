@@ -238,7 +238,7 @@ export function AudioPlayer({
           aria-label={playing ? 'Pause' : 'Play'}
           title={playing ? 'Pause (Space)' : 'Play (Space)'}
           onClick={toggle}
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-canvas transition-[opacity,scale] hover:opacity-90 active:scale-95"
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-canvas transition-[opacity,scale] hover:opacity-90 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {playing ? (
             <Pause size={16} />
@@ -319,7 +319,7 @@ function Loader({
         role="status"
         className="flex items-center gap-1.5 text-[12px] text-ink-soft"
       >
-        <LoaderCircle size={13} className="animate-spin" />
+        <LoaderCircle size={13} className="motion-safe:animate-spin" />
         {state.stage === 'transcode' ? 'Converting for playback' : 'Loading'}
         {state.percent !== null && ` · ${Math.floor(state.percent)}%`}
       </p>
@@ -410,7 +410,7 @@ function Waveform({
       }}
       onPointerLeave={() => setHover(null)}
       className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-px ${
-        peaks === undefined ? 'animate-pulse' : ''
+        peaks === undefined ? 'motion-safe:animate-pulse' : ''
       }`}
     >
       {heights.map((height, index) => {

@@ -519,7 +519,7 @@ export function Recorder({
         >
           <span
             ref={meter}
-            className="block h-full w-full origin-left scale-x-0 rounded-full bg-brand transition-transform duration-75"
+            className="block h-full w-full origin-left scale-x-0 rounded-full bg-brand transition-transform duration-75 motion-reduce:transition-none"
           />
         </span>
       ) : paused ? (
@@ -542,7 +542,7 @@ export function Recorder({
           onChange={choice.onChange}
           className={inputTrigger}
         >
-          <span className="text-ink-faint">{choice.setting.label}:</span>
+          <span className="text-ink-soft">{choice.setting.label}:</span>
           {choice.value}
           <ChevronDown size={12} strokeWidth={2.25} />
         </SelectMenu>
@@ -559,13 +559,17 @@ export function Recorder({
               {paused ? <Play size={13} filled /> : <Pause size={13} />}
             </button>
           )}
+          {/* Said to be off while busy, never made so: pressing Record
+              or Stop would otherwise throw the focus out of the page. */}
           <button
             type="button"
-            disabled={busy}
-            onClick={() =>
-              taking ? recording.stop() : void recording.start(choice?.value)
-            }
-            className={`${smallButton} disabled:opacity-40`}
+            aria-disabled={busy}
+            onClick={() => {
+              if (busy) return;
+              if (taking) recording.stop();
+              else void recording.start(choice?.value);
+            }}
+            className={`${smallButton} aria-disabled:cursor-default aria-disabled:opacity-40`}
           >
             {taking ? 'Stop' : state === 'done' ? 'Record Again' : 'Record'}
             {taking ? <Square size={13} /> : <Mic size={15} />}

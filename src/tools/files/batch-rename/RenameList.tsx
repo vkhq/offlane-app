@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useDeferredValue,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -80,8 +81,9 @@ const choicesOf = (key: 'mode' | 'order' | 'case' | 'format' | 'where') => {
     : [];
 };
 
+// Focus is a solid ring in the accent, so it stands out at 3:1 on white.
 const field =
-  'h-7 min-w-0 rounded-md bg-field/70 px-2 text-[13px] text-ink outline-none select-text placeholder:text-ink-faint focus:ring-2 focus:ring-accent/40 disabled:bg-transparent';
+  'h-7 min-w-0 rounded-md bg-field/70 px-2 text-[13px] text-ink outline-none select-text placeholder:text-ink-faint focus:ring-2 focus:ring-accent disabled:bg-transparent';
 const menuButton =
   'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:hover:bg-transparent';
 const fieldLabel = 'flex items-center gap-1.5 text-[12px] text-ink-soft';
@@ -281,13 +283,16 @@ function Controls({
   ) => (
     <SelectMenu
       label={label}
+      // Said with what it is set to, as a screen reader hears the button by
+      // this name alone.
+      hint={`${label}: ${values[key]}`}
       value={values[key]}
       choices={choicesOf(key === 'addWhere' ? 'where' : key)}
       readOnly={locked}
       onChange={(value) => set(key, value)}
       className={menuButton}
     >
-      {shown && <span className="text-ink-faint">{shown}</span>}
+      {shown && <span className="text-ink-soft">{shown}</span>}
       <span className="text-ink">{values[key]}</span>
       <ChevronDown size={12} />
     </SelectMenu>
@@ -421,7 +426,8 @@ function Segmented({
           event.currentTarget.querySelectorAll<HTMLButtonElement>('button');
         buttons[next]?.focus();
       }}
-      className="inline-flex rounded-lg bg-field p-0.5"
+      // The lighter grey, on which the choices not taken still read at 4.5:1.
+      className="inline-flex rounded-lg bg-well p-0.5"
     >
       {choices.map((choice, index) => (
         <button
@@ -432,7 +438,7 @@ function Segmented({
           tabIndex={index === at ? 0 : -1}
           disabled={disabled && index !== at}
           onClick={() => onChange(choice)}
-          className={`h-6 cursor-pointer rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default ${
+          className={`h-6 cursor-pointer rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default ${
             index === at
               ? 'bg-canvas text-ink shadow-float'
               : 'text-ink-soft hover:text-ink disabled:hover:text-ink-soft'
@@ -660,7 +666,17 @@ function Rows({
         onPointerCancel={onPointerCancel}
         // Its place is known only once the list is scrolled.
         style={{ top: index * ROW }}
-        className={`group absolute inset-x-0 grid h-9 grid-cols-[16px_minmax(0,1fr)_14px_minmax(0,1fr)_minmax(0,13rem)_24px] items-center gap-2.5 px-4 text-[13px] outline-none focus-visible:bg-accent/8 ${
+        // The keys that act on a row, for a screen reader to say.
+        aria-keyshortcuts={
+          locked
+            ? undefined
+            : draggable
+              ? 'Alt+ArrowUp Alt+ArrowDown Delete'
+              : 'Delete'
+        }
+        // The row with the focus is ringed inside its edges, which the list
+        // would otherwise cut off.
+        className={`group absolute inset-x-0 grid h-9 grid-cols-[16px_minmax(0,1fr)_14px_minmax(0,1fr)_minmax(0,13rem)_24px] items-center gap-2.5 rounded-md px-4 text-[13px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid ${
           draggable ? 'cursor-grab active:cursor-grabbing' : ''
         } ${dragged ? 'opacity-40' : ''}`}
       >
@@ -674,7 +690,7 @@ function Rows({
             aria-label={`Remove ${row.file.name}`}
             title="Remove from the list"
             onClick={() => onRemove(id)}
-            className="grid size-6 cursor-pointer place-items-center rounded-md text-ink-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-ink/5 hover:text-ink"
+            className="grid size-6 cursor-pointer place-items-center rounded-md text-ink-soft opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-ink/5 hover:text-ink"
           >
             <X size={13} />
           </button>
@@ -731,21 +747,21 @@ function RowLine({ row }: { row: RenameRow }) {
             ? 'font-medium text-ink'
             : row.status === 'problem'
               ? 'text-ink-soft line-through decoration-ink-faint'
-              : 'text-ink-faint'
+              : 'text-ink-soft'
         }`}
         title={row.newName}
       >
         {row.newName}
       </span>
       {row.status === 'problem' && row.problem ? (
-        <span className="flex min-w-0 items-center gap-1 justify-self-end text-[12px] font-medium text-brand">
+        <span className="flex min-w-0 items-center gap-1 justify-self-end text-[12px] font-medium text-red-700">
           <CircleAlert size={13} className="shrink-0" />
           <span className="truncate" title={problemWords(row.problem)}>
             {problemWords(row.problem)}
           </span>
         </span>
       ) : row.status === 'unchanged' ? (
-        <span className="justify-self-end text-[12px] text-ink-faint">
+        <span className="justify-self-end text-[12px] text-ink-soft">
           Unchanged
         </span>
       ) : (
@@ -777,12 +793,19 @@ function Foot({
   onAdd: (files: File[]) => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
+  const noteId = useId();
   return (
     <div className="flex min-h-14 items-center gap-3 border-t border-hairline px-4 py-2.5">
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Read out as it changes, so the count and any reason the button
+          is held are heard while typing in the fields above. */}
+      <div role="status" className="flex min-w-0 flex-1 flex-col">
         <span className="text-[13px] font-medium text-ink">{line}</span>
         {note && (
-          <span className="truncate text-[12px] text-ink-soft" title={note}>
+          <span
+            id={noteId}
+            className="truncate text-[12px] text-ink-soft"
+            title={note}
+          >
             {note}
           </span>
         )}
@@ -808,13 +831,18 @@ function Foot({
             <Plus size={13} />
             Add Files…
           </button>
+          {/* Said to be off, never made so: a disabled button can't be
+              reached by Tab, so a screen reader would never read why. */}
           <button
             type="button"
             data-run-button
-            disabled={!canRun}
-            onClick={onRun}
+            aria-disabled={!canRun}
+            aria-describedby={note ? noteId : undefined}
+            onClick={() => {
+              if (canRun) onRun();
+            }}
             aria-keyshortcuts="Meta+Enter"
-            className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:opacity-40"
+            className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:opacity-40"
           >
             {action}
             <kbd aria-hidden className="font-sans font-medium opacity-50">

@@ -269,8 +269,17 @@ export function SelectMenu({
                     </span>
                     {text}
                     {detail && (
+                      // What the row says on its right ("Downloaded ·
+                      // 470 MB") is read as fully as its name; a greyed
+                      // row's stays as grey as the row.
                       <span
-                        className={`ml-auto pl-4 ${lit ? 'text-accent-ink/75' : 'text-ink-faint'}`}
+                        className={`ml-auto pl-4 ${
+                          lit
+                            ? 'text-accent-ink'
+                            : (readOnly && !chosen) || greyed
+                              ? ''
+                              : 'text-ink-soft'
+                        }`}
                       >
                         {detail}
                       </span>

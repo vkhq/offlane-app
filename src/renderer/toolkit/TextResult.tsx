@@ -381,7 +381,12 @@ function TextBox({
       {part.more && (
         <button
           type="button"
-          onClick={() => setAll(true)}
+          onClick={() => {
+            setAll(true);
+            // The button goes once pressed, so the focus moves to the text
+            // it showed rather than falling out of the page.
+            box.current?.focus({ preventScroll: true });
+          }}
           className="cursor-pointer self-start rounded-md text-[13px] font-semibold text-ink underline-offset-2 hover:underline"
         >
           Show All

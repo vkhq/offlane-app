@@ -348,7 +348,7 @@ export function DropZone({
                 key={keys[index]}
                 className={`${row} rounded-lg ${
                   reorder
-                    ? 'cursor-grab outline-none focus-visible:bg-ink/5'
+                    ? 'cursor-grab focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid'
                     : ''
                 } ${dragging === index ? 'opacity-40' : ''} ${
                   target === index && dragging !== index ? 'bg-ink/5' : ''
@@ -390,7 +390,7 @@ export function DropZone({
                   <Icon size={15} />
                 </span>
                 <span className={rowLabel}>{name}</span>
-                <span className="text-xs text-ink-faint">
+                <span className="text-xs text-ink-soft">
                   {isLink ? 'Link' : formatBytes(item.size)}
                 </span>
                 {!locked && (

@@ -33,7 +33,7 @@ import { StageContext, type StepInput, useSteps } from './steps';
 /** The black What's Next? button under a single result: a step of the
  *  flow in its own right. */
 const nextButton =
-  'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-linear-to-b from-neutral-600 to-neutral-950 px-4 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_6px_16px_rgb(0_0_0/0.22)] ring-4 ring-ink/8 transition-[filter,scale] hover:brightness-125 active:scale-[0.98]';
+  'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-linear-to-b from-neutral-600 to-neutral-950 px-4 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_6px_16px_rgb(0_0_0/0.22)] ring-4 ring-ink/8 transition-[filter,scale] hover:brightness-125 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100';
 /** Under each of several results: a plain chip, quiet in its row. */
 const chip =
   'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-ink-soft ring-1 ring-black/10 ring-inset hover:bg-ink/5 hover:text-ink aria-expanded:bg-ink/5 aria-expanded:text-ink';
@@ -333,7 +333,7 @@ export function NextStepNode({
   return (
     <div className="flex flex-col items-center pt-1.5">
       <span className="flow-joint" />
-      <span className="flow-line h-6 animate-grow-down" />
+      <span className="flow-line h-6 animate-grow-down motion-reduce:animate-none" />
       <div ref={wrapper} className="flex flex-col items-center">
         <button
           ref={button}
@@ -505,7 +505,7 @@ function NextToolsMenu({
           ? { left: place.left, top: place.top, maxHeight: place.maxHeight }
           : { left: 0, top: 0, visibility: 'hidden' }
       }
-      className="fixed z-50 flex max-h-[26rem] w-72 origin-left animate-pop-in flex-col overflow-hidden rounded-[22px] bg-neutral-800 text-left text-white shadow-popup"
+      className="fixed z-50 flex max-h-[26rem] w-72 origin-left animate-pop-in flex-col motion-reduce:animate-none overflow-hidden rounded-[22px] bg-neutral-800 text-left text-white shadow-popup"
     >
       <div className="shrink-0 px-5 pt-4">
         <input
@@ -533,22 +533,23 @@ function NextToolsMenu({
           }}
           placeholder="Search tools…"
           aria-label="Search tools"
-          className="h-9 w-full bg-transparent text-[14px] text-white outline-none placeholder:text-white/45"
+          // The field's focus is its underline drawn in the accent, as a
+          // whole ring would crowd the menu's edge.
+          className="h-11 w-full border-b-2 border-white/10 bg-transparent pb-2 text-[14px] text-white outline-none placeholder:text-white/45 focus-visible:border-accent"
         />
-        <div className="mt-2 h-px bg-white/10" />
       </div>
       <div
         ref={list}
         className="relative min-h-0 flex-1 overflow-y-auto px-2 py-2"
       >
         {rows.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[13px] text-white/45">
+          <p className="px-3 py-6 text-center text-[13px] text-white/60">
             No tools match “{query.trim()}”.
           </p>
         ) : (
           sections.map((section) => (
             <section key={section.id} className="pb-1">
-              <p className="px-3 pt-1.5 pb-1.5 text-[12px] text-white/45">
+              <p className="px-3 pt-1.5 pb-1.5 text-[12px] text-white/60">
                 {section.name}
               </p>
               {section.rows.map((line) => {
@@ -578,12 +579,12 @@ function NextToolsMenu({
                       {choice ? run.title : tool.name}
                     </span>
                     {run?.blocked && (
-                      <span className="shrink-0 text-[12px] text-white/45">
+                      <span className="shrink-0 text-[12px] text-white/60">
                         {run.blocked}
                       </span>
                     )}
                     {!choice && tabs?.has(tool.id) && (
-                      <span className="shrink-0 text-[12px] text-white/45">
+                      <span className="shrink-0 text-[12px] text-white/60">
                         New Tab
                       </span>
                     )}

@@ -190,7 +190,7 @@ function Loader({
         role="status"
         className="flex items-center gap-1.5 text-[12px] text-ink-soft"
       >
-        <LoaderCircle size={13} className="animate-spin" />
+        <LoaderCircle size={13} className="motion-safe:animate-spin" />
         {state.stage === 'transcode' ? 'Converting for playback' : 'Loading'}
         {state.percent !== null && ` · ${Math.floor(state.percent)}%`}
       </p>

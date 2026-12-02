@@ -45,7 +45,9 @@ export function Branches({ parent }: { parent: string | null }) {
   const fork = branches.length > 1;
   return (
     <div className="flex flex-col items-center">
-      {fork && <span className="flow-line h-6 animate-grow-down" />}
+      {fork && (
+        <span className="flow-line h-6 animate-grow-down motion-reduce:animate-none" />
+      )}
       <div className={`flex items-start ${branchGap}`}>
         {branches.map((step, index) => {
           const first = index === 0;

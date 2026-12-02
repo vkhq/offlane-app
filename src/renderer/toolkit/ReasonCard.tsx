@@ -53,11 +53,13 @@ export function ReasonCard({
     >
       <p className="text-[13px] leading-5 text-ink">{reason.words}</p>
       {shown && (
+        // Said to be off while held, never made so, which would throw the
+        // focus out of the page as it is pressed.
         <button
           type="button"
-          disabled={pressed}
+          aria-disabled={pressed}
           onClick={act}
-          className="flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:opacity-40"
+          className="flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 aria-disabled:cursor-default aria-disabled:opacity-40"
         >
           {action && ACTION_TITLES[action]}
         </button>
