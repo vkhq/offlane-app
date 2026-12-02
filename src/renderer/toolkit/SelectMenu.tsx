@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type ReactNode,
   useEffect,
   useId,
@@ -26,6 +27,8 @@ export function SelectMenu({
   align = 'start',
   hint,
   field,
+  unavailable,
+  dividerBefore,
   onChange,
   className,
   children,
@@ -48,6 +51,12 @@ export function SelectMenu({
   /** Which of the trigger's edges the menu lines up with: its left, or
    *  its right, for a trigger at the end of a row. */
   align?: 'start' | 'end';
+  /** Choices shown greyed, which can't be picked: what their words say
+   *  isn't possible now. */
+  unavailable?: ReadonlySet<string>;
+  /** The choice a line goes above, setting off what follows it (as
+   *  "Manage Engines…"). */
+  dividerBefore?: string;
   onChange: (value: string) => void;
   className: string;
   children: ReactNode;
@@ -79,8 +88,9 @@ export function SelectMenu({
 
   const pick = (index: number) => {
     const choice = choices[index];
-    // A dimmed choice keeps the menu open: nothing was chosen.
-    if (choice?.[3]) return;
+    // A greyed choice does nothing, and the menu stays, as macOS's does.
+    if (choice && (choice[3] || unavailable?.has(choice[0])) && !readOnly)
+      return;
     if (!readOnly && choice && choice[0] !== value) onChange(choice[0]);
     close();
   };
@@ -226,39 +236,47 @@ export function SelectMenu({
             {field}
             {choices.map(([option, text, detail, off], index) => {
               const chosen = option === value;
-              const here = index === active && !readOnly;
-              // A dimmed choice under the pointer or the keys is only
-              // marked, not lit, as it can't be picked.
-              const lit = here && !off;
+              const greyed =
+                (off ?? false) || (unavailable?.has(option) ?? false);
+              // A greyed choice is passed over by the pointer, as macOS's
+              // menus do, but still reached by the arrows, to be heard.
+              const lit = index === active && !readOnly && !greyed;
               return (
-                <div
-                  key={option}
-                  id={`${id}-${index}`}
-                  role="option"
-                  aria-selected={chosen}
-                  aria-disabled={off || undefined}
-                  onPointerMove={() => setActive(index)}
-                  onClick={() => pick(index)}
-                  className={`flex h-[26px] shrink-0 cursor-default items-center gap-1.5 rounded-[8px] pr-4 pl-1.5 whitespace-nowrap ${
-                    lit
-                      ? 'bg-accent text-accent-ink'
-                      : here
-                        ? 'bg-ink/[0.07]'
-                        : ''
-                  } ${(readOnly && !chosen) || off ? 'text-ink-faint' : ''}`}
-                >
-                  <span className="flex w-3.5 shrink-0 justify-center">
-                    {chosen && <Check size={12} strokeWidth={2.75} />}
-                  </span>
-                  {text}
-                  {detail && (
-                    <span
-                      className={`ml-auto pl-4 ${lit ? 'text-accent-ink/75' : 'text-ink-faint'}`}
-                    >
-                      {detail}
-                    </span>
+                <Fragment key={option}>
+                  {option === dividerBefore && (
+                    <div
+                      role="separator"
+                      className="mx-1.5 my-1 h-px shrink-0 bg-ink/10"
+                    />
                   )}
-                </div>
+                  <div
+                    id={`${id}-${index}`}
+                    role="option"
+                    aria-selected={chosen}
+                    aria-disabled={greyed || undefined}
+                    onPointerMove={() => setActive(index)}
+                    onClick={() => pick(index)}
+                    className={`flex h-[26px] shrink-0 cursor-default items-center gap-1.5 rounded-[8px] pr-4 pl-1.5 whitespace-nowrap ${
+                      lit ? 'bg-accent text-accent-ink' : ''
+                    } ${(readOnly && !chosen) || greyed ? 'text-ink-faint' : ''} ${
+                      index === active && greyed && !readOnly
+                        ? 'bg-ink/[0.06]'
+                        : ''
+                    }`}
+                  >
+                    <span className="flex w-3.5 shrink-0 justify-center">
+                      {chosen && <Check size={12} strokeWidth={2.75} />}
+                    </span>
+                    {text}
+                    {detail && (
+                      <span
+                        className={`ml-auto pl-4 ${lit ? 'text-accent-ink/75' : 'text-ink-faint'}`}
+                      >
+                        {detail}
+                      </span>
+                    )}
+                  </div>
+                </Fragment>
               );
             })}
           </div>,

@@ -59,6 +59,8 @@ interface Window {
   signatures: import('../shared/pdf/signatures').SignaturesApi;
   /** What tools' pages are told of this Mac: languages and reasons. */
   mac: import('../shared/helper/reasons').MacApi;
+  /** The engines each tool offers, for its Engine option. */
+  engines: import('../shared/engines').EnginesApi;
   /** What can be done with files given to Home or History, as the
    *  launcher offers it; macOS only. */
   windowActions?: import('../shared/launcher/window').WindowActionsApi;

@@ -8,6 +8,7 @@ import {
   type SettingValue,
   inBar,
 } from '../../shared/tools';
+import { useEngineOffers } from './engines';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';
 import { GroupedResults, JobResults } from './JobList';
 import type { ResultGroup } from './rounds';
@@ -100,6 +101,8 @@ export function RunSection<O extends Options>({
   const { options, action, preview } = config;
   // Values it can't run with hold the button, saying why.
   const blocked = locked ? null : (held ?? config.blocked?.(values) ?? null);
+  // What its Engine option lists, if it has one.
+  const engineOffers = useEngineOffers(tool.id);
   const Preview = preview?.view;
   const hasOptions = Object.keys(options).some((key) =>
     inBar(options, key, values),
@@ -129,6 +132,7 @@ export function RunSection<O extends Options>({
               action={label}
               busy={busy || blocked !== null}
               inPlaceOfAction={reason}
+              engineOffers={engineOffers}
               disabled={locked}
               onRun={onRun}
               shortcut={shortcut}

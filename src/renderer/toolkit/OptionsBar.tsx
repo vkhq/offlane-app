@@ -6,6 +6,7 @@ import {
   type Options,
   type Setting,
   type SettingValue,
+  choiceUnavailable,
   clock,
   inBar,
   macChoiceName,
@@ -13,8 +14,10 @@ import {
   parseClock,
 } from '../../shared/tools';
 import { firstChoice, orderChoices } from '../../shared/helper/reasons';
+import { type EngineOffer, canChoose, offerState } from '../../shared/engines';
 import { ArrowRight, ChevronDown } from '../components/icons';
 import { FlowLink } from './Flow';
+import { chosenEngine, manageEngines } from './engines';
 import { useMacView } from './ready';
 import { barStep } from './runKeys';
 import { SelectMenu } from './SelectMenu';
@@ -47,6 +50,7 @@ export function OptionsBar<O extends Options>({
   focusAction = false,
   beforeAction,
   inPlaceOfAction,
+  engineOffers = null,
 }: {
   options: O;
   values: OptionValues<O>;
@@ -74,7 +78,12 @@ export function OptionsBar<O extends Options>({
   /** Shown instead of the action: why it can't run on this Mac (see
    *  ReasonCard). */
   inPlaceOfAction?: ReactNode;
+  /** The engines the tool offers (see EngineView), for its Engine option;
+   *  null while they aren't known. */
+  engineOffers?: readonly EngineOffer[] | null;
 }) {
+  // The engine it runs on, which greys what that engine can't make.
+  const engine = chosenEngine(options, values, engineOffers);
   // Only the options the choices made so far call for.
   const entries = Object.entries(options).filter(([key]) =>
     inBar(options, key, values),
@@ -114,6 +123,8 @@ export function OptionsBar<O extends Options>({
               setting={setting}
               value={values[key]}
               hints={hints?.[key]}
+              engine={engine}
+              offers={engineOffers}
               readOnly={disabled}
               onReset={disabled ? undefined : onReset}
               onChange={(value) => onChange(key, value)}
@@ -189,6 +200,8 @@ function Title({
   setting,
   value,
   hints,
+  engine,
+  offers,
   readOnly,
   onReset,
   onChange,
@@ -197,6 +210,9 @@ function Title({
   setting: Setting;
   value: SettingValue;
   hints?: Record<string, string>;
+  /** The engine the tool runs on, if it has an Engine option. */
+  engine: EngineOffer | null;
+  offers: readonly EngineOffer[] | null;
   readOnly: boolean;
   onReset?: () => void;
   onChange: (value: SettingValue) => void;
@@ -207,7 +223,10 @@ function Title({
     setting.kind === 'select' && setting.hintInBar
       ? hints?.[String(value)]
       : undefined;
-  const shown = `${shownValue(setting, value)}${hinted ? ` (${hinted})` : ''}`;
+  const shown =
+    setting.kind === 'engine'
+      ? (engine?.name ?? 'Checking…')
+      : `${shownValue(setting, value)}${hinted ? ` (${hinted})` : ''}`;
   const menu = {
     label: setting.label,
     hint: `${setting.label}: ${shown}`,
@@ -258,21 +277,42 @@ function Title({
   };
 
   switch (setting.kind) {
-    case 'select':
+    case 'select': {
+      // What the engine chosen can't make is greyed, saying so; never
+      // changed for something else.
+      const greyed = new Map(
+        setting.options.flatMap((option) => {
+          const words = choiceUnavailable(setting, option, engine);
+          return words ? [[option, words] as const] : [];
+        }),
+      );
       return (
         <SelectMenu
           {...menu}
           value={String(value)}
           choices={[
-            // A choice not offered yet is dimmed, saying why.
+            // A choice not offered yet, or not by this engine, is greyed,
+            // saying why.
             ...setting.options.map(
               (option): [string, string, string?, boolean?] =>
                 offeredLater(setting, option)
                   ? [option, option, setting.later?.[option], true]
-                  : [option, option, hints?.[option]],
+                  : [option, option, greyed.get(option) ?? hints?.[option]],
             ),
             ...resetChoice,
           ]}
+          unavailable={new Set(greyed.keys())}
+          onChange={(chosen) => choose(chosen, () => onChange(chosen))}
+        />
+      );
+    }
+    case 'engine':
+      return (
+        <EngineMenu
+          menu={menu}
+          engine={engine}
+          offers={offers}
+          resetChoice={resetChoice}
           onChange={(chosen) => choose(chosen, () => onChange(chosen))}
         />
       );
@@ -484,6 +524,63 @@ function MacChoiceMenu({
     />
   );
 }
+
+/**
+ * Which engine the tool runs on (see EngineSetting): one row per engine,
+ * with what it would take on the right; macOS's greyed where it can't run
+ * here. Choosing one that must be downloaded first opens where engines are
+ * downloaded, and the choice stays as it was until it is. The row ticked
+ * is the engine that will run, even when none was chosen.
+ */
+function EngineMenu({
+  menu,
+  engine,
+  offers,
+  resetChoice,
+  onChange,
+}: {
+  menu: Omit<
+    Parameters<typeof SelectMenu>[0],
+    'value' | 'choices' | 'onChange'
+  >;
+  engine: EngineOffer | null;
+  offers: readonly EngineOffer[] | null;
+  resetChoice: [string, string][];
+  onChange: (value: string) => void;
+}) {
+  const list = offers ?? [];
+  return (
+    <SelectMenu
+      {...menu}
+      value={engine?.id ?? ''}
+      choices={[
+        ...list.map((offer): [string, string, string] => [
+          offer.id,
+          offer.name,
+          offerState(offer),
+        ]),
+        [manageChoice, 'Manage Engines…'],
+        ...resetChoice,
+      ]}
+      unavailable={
+        new Set(
+          list.filter((offer) => !canChoose(offer)).map((offer) => offer.id),
+        )
+      }
+      dividerBefore={manageChoice}
+      onChange={(chosen) => {
+        const offer = list.find((one) => one.id === chosen);
+        // Downloads come first, where engines are kept.
+        if (chosen === manageChoice || (offer && !offer.ready)) {
+          manageEngines();
+        } else onChange(chosen);
+      }}
+    />
+  );
+}
+
+/** The Engine menu's "Manage Engines…": a value no engine's id can be. */
+const manageChoice = '\u0000manage';
 
 /** The file menu's "Choose File…": a value no file name can be. */
 const chooseFile = '\u0000choose';

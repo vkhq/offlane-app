@@ -28,6 +28,7 @@ import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
 import { signatures } from './signatures';
 import { toolSettings } from './toolSettings';
 import { mac } from './mac';
+import { engines } from './engines';
 import { windowActions } from './windowActions';
 import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
 import type {
@@ -304,6 +305,8 @@ contextBridge.exposeInMainWorld('toolSettings', toolSettings);
 contextBridge.exposeInMainWorld('signatures', signatures);
 // What tools' pages are told of this Mac.
 contextBridge.exposeInMainWorld('mac', mac);
+// The engines each tool offers, for its Engine option.
+contextBridge.exposeInMainWorld('engines', engines);
 
 // Settings › Launcher. The launcher is macOS only, so only there; the
 // Settings window shows the group only when this exists.

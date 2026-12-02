@@ -27,6 +27,7 @@ import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, useRecording } from './Recorder';
 import { addItems, pageTakes } from './pageDrops';
+import { engineReason, useEngineOffers } from './engines';
 import { heldBy } from './readiness';
 import { ReasonCard } from './ReasonCard';
 import { useMacReason, useReadyIds } from './ready';
@@ -268,10 +269,14 @@ export function standardTool<O extends Options>(
     const readyIds = useReadyIds();
     // One that needs what this Mac can't do says why, in place of its
     // button, with what to do about it.
+    // With an Engine option, only the engine chosen can hold it back:
+    // another may run where macOS's can't.
+    const macReason = useMacReason(tool);
+    const ofEngine = engineReason(options, values, useEngineOffers(tool.id));
     const hold = heldBy(
       tool.name,
       readyIds !== null && !readyIds.has(tool.id),
-      useMacReason(tool),
+      ofEngine === undefined ? macReason : ofEngine,
     );
     const notReady = hold !== null;
     const unready = hold?.kind === 'soon' ? hold.note : null;

@@ -37,7 +37,7 @@ import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
 import { registerToolSettingsIpc } from './toolSettingsIpc';
 import { fromOrigin } from './launcher/ipc';
-import { secretKeys } from '../shared/tools';
+import { engineOption, secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
 import { pdfFound } from './pdf/facts';
 import { registerPdfIpc } from './pdf/ipc';
@@ -77,6 +77,10 @@ import {
 import { MacCapabilities } from './helper/capabilities';
 import { runHelper } from './helper/run';
 import { registerMacIpc } from './helper/ipc';
+// The engines tools run on: macOS's own, and downloaded ones.
+import { Engines, setEngines } from './engines';
+import { registerEngineIpc } from './engines/ipc';
+import { ENGINE_IPC } from '../shared/engines';
 import {
   MAC_IPC,
   macChoices,
@@ -219,14 +223,51 @@ const macCapabilities = new MacCapabilities({
   // Through the helper; where there is none yet, the ask fails and this Mac
   // is unknown.
   ask: (signal) => runHelper('capabilities', {}, { signal }),
-  onChange: (state) =>
-    mainWindow?.webContents.send(MAC_IPC.changed, macView(state, macTools)),
+  onChange: (state) => {
+    mainWindow?.webContents.send(MAC_IPC.changed, macView(state, macTools));
+    sendEngines();
+  },
 });
 const macReason = (toolId: string) => {
   const tool = macTools.find((one) => one.id === toolId);
   return tool
     ? toolReason(tool.name, tool.needs, macCapabilities.current())
     : null;
+};
+
+// The engines each tool with an Engine option offers, from what this Mac
+// can do and what is downloaded; handlers run their work through them.
+const engines = new Engines({
+  tools: [...loadOptions()].flatMap(([id, options]) => {
+    const found = engineOption(options);
+    return found
+      ? [{ id, name: toolNames.get(id) ?? id, area: found[1].area }]
+      : [];
+  }),
+  mac: () => macCapabilities.current(),
+  run: runHelper,
+  // FFmpeg comes in the Media toolkit, which Settings installs whole.
+  toolkit: (id) => {
+    const status = toolkits.list().find((one) => one.id === id);
+    const offer =
+      status?.offers.find((one) => one.default) ?? status?.offers[0];
+    if (!status || (!status.installed && !offer)) return null;
+    return {
+      installed: status.installed ? (status.installed.size ?? 0) : null,
+      offered: offer?.size ?? null,
+    };
+  },
+});
+setEngines(engines);
+// Sent only when it has changed: a toolkit's download says how it is going
+// many times a second, which changes no engine until it is done.
+let enginesSent = '';
+const sendEngines = () => {
+  const view = engines.view();
+  const said = JSON.stringify(view);
+  if (said === enginesSent || !mainWindow) return;
+  enginesSent = said;
+  mainWindow.webContents.send(ENGINE_IPC.changed, view);
 };
 
 // Every other tool's jobs, run by the handlers in src/tools.
@@ -247,6 +288,8 @@ const tools = new ToolQueue({
   // Refused where this Mac can't run the tool, or hasn't the language.
   macReason,
   macChoices: () => macChoices(macCapabilities.current()),
+  // Refused unless the engine chosen can run.
+  engineOffers: (toolId) => engines.offersFor(toolId),
 });
 
 // The settings each tool was last run with, of those it says are worth
@@ -298,9 +341,10 @@ const player = new Player({
 let mainWindow: BrowserWindow | null = null;
 
 // Every change to a toolkit (progress, install, removal) reaches the page.
-toolkits.on('changed', (list) =>
-  mainWindow?.webContents.send(IPC.toolkitsChanged, list),
-);
+toolkits.on('changed', (list) => {
+  mainWindow?.webContents.send(IPC.toolkitsChanged, list);
+  sendEngines();
+});
 externalTools.on('changed', (status) =>
   mainWindow?.webContents.send(IPC.externalToolsChanged, status),
 );
@@ -743,6 +787,8 @@ registerMacIpc({
   tools: macTools,
   openExternal: (url) => shell.openExternal(url),
 });
+// The engines each tool offers, for its Engine option.
+registerEngineIpc({ appOrigin: pageOrigin, engines });
 // Saved signatures, for signing PDFs.
 registerSignaturesIpc({ appOrigin: pageOrigin, store: signatures });
 
