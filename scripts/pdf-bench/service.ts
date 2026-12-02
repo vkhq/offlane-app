@@ -19,8 +19,10 @@ import {
   openPdf,
 } from '../../src/main/pdf/worker/engine';
 import { drawPage } from '../../src/main/pdf/worker/render';
+import { NO_PAGE, pageText } from '../../src/main/pdf/worker/text';
 import type { IpcResult } from '../../src/shared/ipc';
 import { plainPageBase, readPageUrl } from '../../src/shared/pdf/pageUrl';
+import { checkPageText } from '../../src/shared/pdf/text';
 import type {
   PageInfo,
   PdfId,
@@ -249,6 +251,30 @@ export function createBench(): Bench {
             return use(args[0])
               ? ok(null)
               : refused('That PDF isn’t open any more.');
+          case 'text': {
+            // A page's words, read by the worker's own code and checked as
+            // main checks them.
+            const found = use(args[0]);
+            if (!found || found.locked)
+              return refused('That PDF isn’t open any more.');
+            const count = found.document.countPages();
+            const page: unknown = args[1];
+            if (
+              typeof page !== 'number' ||
+              !Number.isInteger(page) ||
+              page < 0 ||
+              page >= count
+            )
+              return refused(NO_PAGE);
+            const text = checkPageText(
+              await pageText(found.document, page),
+              page,
+              count,
+            );
+            return text
+              ? ok(text)
+              : refused('Something went wrong with that PDF.');
+          }
           case 'setSecrets': {
             // No run is made on the bench: a ticket of the right shape is
             // enough, for open PDFs only. No password is said back.

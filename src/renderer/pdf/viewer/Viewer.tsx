@@ -8,7 +8,8 @@
 // (see Zoom.tsx); all of them share one `usePages`, which the tool makes
 // and gives to each. A pinch on a trackpad zooms about the fingers. While
 // the Viewer has the keys, the page keys, Home and End go through the
-// pages, and +, − and 0 zoom; ⌘+ and ⌘− stay the app's own.
+// pages, and +, − and 0 zoom; ⌘+ and ⌘− stay the app's own. The words on
+// each page lie clear over its picture, to be selected (see TextLayer.tsx).
 
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -20,6 +21,7 @@ import { CircleAlert } from '../../components/icons';
 import { smallButton } from '../../toolkit/styles';
 import { stopLoading, usePagePicture } from '../usePagePicture';
 import { Strip } from './Strip';
+import { TextLayer } from './TextLayer';
 import { type Viewer as ViewerState, isWide, pageWords } from './usePages';
 
 export interface ViewerProps {
@@ -123,6 +125,9 @@ export function Viewer({ viewer, pages, docs, label }: ViewerProps) {
                   page={each.page}
                   turn={each.turn}
                   version={info?.version ?? 0}
+                  scale={layout.scale}
+                  copyLimited={info?.limits.copy ?? false}
+                  fileTurn={info?.pages[each.page]?.turn ?? 0}
                   ratio={ratio}
                   priority={
                     place >= drawn.seenFirst && place < drawn.seenLast
@@ -164,6 +169,9 @@ const Page = memo(function Page({
   page,
   turn,
   version,
+  scale,
+  copyLimited,
+  fileTurn,
   ratio,
   priority,
   heard,
@@ -173,6 +181,12 @@ const Page = memo(function Page({
   page: number;
   turn: Turn;
   version: number;
+  /** CSS pixels to a point, as the page is laid out. */
+  scale: number;
+  /** The PDF asks not to have its text copied. */
+  copyLimited: boolean;
+  /** The page's own turn, as the file gives it. */
+  fileTurn: Turn;
   /** The zoom pictures are asked at, to the zoom now. */
   ratio: number;
   priority: PagePriority;
@@ -228,7 +242,7 @@ const Page = memo(function Page({
           style={size}
         />
       )}
-      {picture.state === 'failed' && (
+      {picture.state === 'failed' ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-2 text-center">
           <CircleAlert size={18} className="text-ink-faint" />
           <span className="text-[12px] text-ink-soft">
@@ -238,10 +252,26 @@ const Page = memo(function Page({
             Try Again
           </button>
         </div>
+      ) : (
+        <TextLayer
+          doc={doc}
+          page={page}
+          version={version}
+          scale={scale}
+          width={shown.width}
+          height={shown.height}
+          copyLimited={copyLimited}
+          fileTurn={fileTurn}
+          className={`${layerClass} ${turned[turn]}`}
+        />
       )}
     </div>
   );
 });
+
+/** The words over a picture: placed and turned as the picture is. */
+const layerClass =
+  'absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2';
 
 const pictureClass =
   'absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 select-none';
