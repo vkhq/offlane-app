@@ -8,6 +8,7 @@ import {
   type AppIcon,
   File as FileIcon,
   FilePdf,
+  FilePenLine,
   Image,
   Music,
   Video,
@@ -27,6 +28,7 @@ import { textKindOf } from '../../shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
 import { madeLabel } from './verbs';
+import { renamedTitle } from '../../shared/rename/run';
 
 /**
  * What a workflow step's runs came to, as the link down to them says it:
@@ -257,6 +259,27 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
     );
   }
 
+  // Files renamed in place: how many, with Undo until it is used.
+  if (done && job.renamed !== undefined) {
+    return (
+      <ResultCard
+        icon={FilePenLine}
+        title={renamedTitle(job.renamed)}
+        details={[job.input, job.note].filter(Boolean).join(' · ')}
+        action={
+          job.canUndo
+            ? { label: 'Undo', run: () => undoRename(job.id) }
+            : {
+                label: revealLabel,
+                run: () => void api.reveal(job.id).catch(() => {}),
+              }
+        }
+        onMenu={() => void jobMenu(job, false, () => {})}
+        next={next}
+      />
+    );
+  }
+
   // Text (a transcript, a summary) shows its words on its card.
   if (saved && job.outputs.length === 1 && textKindOf(name)) {
     return (
@@ -380,10 +403,16 @@ async function jobMenu(
   const api = window.tools;
   const active = isActive(job);
   const saved = job.status === 'done' && job.outputs.length > 0;
+  // Files renamed in place are the person's own: shown, and renamed back,
+  // never opened as a result nor moved to the Trash.
+  const renamed = job.status === 'done' && job.renamed !== undefined;
   const choice = await window.app.contextMenu([
     ...(playable ? [{ id: 'play', label: 'Play' }] : []),
+    ...(renamed
+      ? [{ id: 'undo', label: 'Undo Rename', enabled: !!job.canUndo }]
+      : []),
     { id: 'open', label: 'Open in Default App', enabled: saved },
-    { id: 'reveal', label: revealLabel, enabled: saved },
+    { id: 'reveal', label: revealLabel, enabled: saved || renamed },
     { id: 'copy', label: 'Copy', enabled: saved },
     { id: 'cancel', label: 'Cancel', enabled: active },
     null,
@@ -400,9 +429,18 @@ async function jobMenu(
   if (choice === 'play') onPlay();
   if (choice === 'open') void api.open(job.id, index);
   if (choice === 'reveal') void api.reveal(job.id, index);
+  if (choice === 'undo') undoRename(job.id);
   if (choice === 'cancel') void api.cancel(job.id);
   if (choice === 'remove') void api.remove(job.id);
 }
+
+/** Renames back what a run renamed: what it did comes back as the run's
+ *  note, on its card, so the answer itself isn't needed here. */
+const undoRename = (id: string) => {
+  window.tools.undo(id).catch((error: unknown) => {
+    console.error('Undo didn’t work:', error);
+  });
+};
 
 /** How a run is going, under its name. */
 function describe(job: ToolJob) {

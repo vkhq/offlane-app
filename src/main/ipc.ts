@@ -38,7 +38,7 @@ import {
 import { readClipboardPng } from './clipboardPng';
 import { isStorageItemId, type StorageItemId } from '../shared/storage';
 import { isToolkitId, type ToolkitId } from '../shared/toolkits';
-import { isSecretTicket, secretKeys } from '../shared/tools';
+import { checkListShown, isSecretTicket, secretKeys } from '../shared/tools';
 import type {
   FilePreview,
   SessionMeta,
@@ -350,6 +350,7 @@ export function registerIpc(deps: IpcDeps): void {
       outputs,
       values,
       attachments: attached = {},
+      shown: said,
     } = (request ?? {}) as Record<string, unknown>;
     if (
       !isString(toolId, 128) ||
@@ -394,6 +395,13 @@ export function registerIpc(deps: IpcDeps): void {
         throw new Error(TICKET_GONE);
       }
     }
+    // What a tool's list showed of the files it was given: its shape is
+    // checked here, and what it says is held to by the tool's handler.
+    const shown =
+      said === undefined ? undefined : checkListShown(said, files.length);
+    if (shown === null || (shown && earlier.length > 0)) {
+      throw new Error('Invalid request');
+    }
     // The queue checks each file exists and each link is http(s), and
     // checks the values against the tool's own options.
     const jobs = deps.tools.run(toolId, {
@@ -401,6 +409,7 @@ export function registerIpc(deps: IpcDeps): void {
       links,
       values,
       attachments,
+      ...(shown && { shown }),
     });
     // Started: what it was run with is remembered, of what it keeps.
     deps.toolSettings?.note(toolId, values);
@@ -686,9 +695,12 @@ export function registerIpc(deps: IpcDeps): void {
   });
   handle(IPC.toolsCancel, (id: unknown) => deps.tools.cancel(assertId(id)));
   handle(IPC.toolsRemove, (id: unknown) => deps.tools.remove(assertId(id)));
+  // Batch Rename's Undo: what it renamed is renamed back, by the queue's
+  // own journal of it.
+  handle(IPC.toolsUndo, (id: unknown) => deps.tools.undo(assertId(id)));
   handle(IPC.toolsReveal, (id: unknown, index: unknown) => {
     // The path comes from the queue's own record, never from the renderer.
-    const output = deps.tools.outputsOf(assertId(id))[outputIndex(index)];
+    const output = deps.tools.shownFiles(assertId(id))[outputIndex(index)];
     if (output) shell.showItemInFolder(output);
   });
   // A frame of a finished output, for its card: made once per file.

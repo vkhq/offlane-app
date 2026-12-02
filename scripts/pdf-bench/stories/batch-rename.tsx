@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { seedTab } from '../../../src/renderer/tabState';
 import type { Tool } from '../../../src/renderer/toolkit/types';
 import type { RenameInfo } from '../../../src/shared/rename/info';
+import type { ToolJob } from '../../../src/shared/tools';
 import BatchRename from '../../../src/tools/files/batch-rename/page';
 
 export const batchRename = {
@@ -28,15 +29,18 @@ const saved = (name: string) => ({
 });
 
 /** The page for `names`, with `values` chosen, in a folder that also holds
- *  `others`. Names ending in "/" are folders. */
+ *  `others`. Names ending in "/" are folders. With `job`, it has been run,
+ *  and that is how the run stands. */
 export function RenameStory({
   names,
   others = [],
   values,
+  job,
 }: {
   names: string[];
   others?: string[];
   values: Record<string, unknown>;
+  job?: ToolJob;
 }) {
   useState(() => {
     const listed = ((globalThis as { benchTools?: unknown[] }).benchTools ??=
@@ -47,7 +51,10 @@ export function RenameStory({
       app: { setCanvasShown: () => {} },
       tools: {
         connected: () => Promise.resolve([batchRename.id]),
-        list: () => Promise.resolve([]),
+        list: () => Promise.resolve(job ? [job] : []),
+        preview: () => Promise.resolve({ thumbnail: null, duration: null }),
+        undo: () => Promise.resolve('Renamed back 11 files.'),
+        reveal: () => Promise.resolve(),
         onJob: () => () => {},
         onJobRemoved: () => () => {},
         renameInfo: (files: { name: string }[]): Promise<RenameInfo> =>
@@ -82,6 +89,10 @@ export function RenameStory({
         name: name.replace(/\/$/, ''),
       })),
       values,
+      ...(job && {
+        jobs: [job.id],
+        rounds: [{ ids: [job.id], settings: 'Replace Text' }],
+      }),
     });
     return null;
   });

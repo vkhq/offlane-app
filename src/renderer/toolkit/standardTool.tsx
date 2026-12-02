@@ -1,12 +1,18 @@
 import {
   type ComponentType,
+  useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
 } from 'react';
 
-import type { Options, OptionValues, SettingValue } from '../../shared/tools';
+import type {
+  ListShown,
+  Options,
+  OptionValues,
+  SettingValue,
+} from '../../shared/tools';
 import { summarizeOptions } from '../../shared/tools';
 import { refusalNote, splitByKind } from '../../shared/acceptFiles';
 import { addActivity } from '../history';
@@ -175,6 +181,10 @@ export type ToolListProps = {
   onHeld: (reason: string | null) => void;
   /** The button's key, to show on it. */
   shortcut: string;
+  /** Gives how to tell what the list shows for its files as a run starts,
+   *  however it is started, for the run to be held to (see ListShown); or
+   *  null once it can't. */
+  onShown: (get: (() => ListShown) | null) => void;
 };
 
 /** A dropped or picked file as an editor names it: by its token. */
@@ -249,6 +259,11 @@ export function standardTool<O extends Options>(
     const [hints, setHints] = useState<OptionHints>({});
     /** What the tool's list says holds its button (see ToolListProps). */
     const [listHeld, setListHeld] = useState<string | null>(null);
+    /** What the tool's list shows of its files, asked as a run starts. */
+    const listShown = useRef<(() => ListShown) | null>(null);
+    const setListShown = useCallback((get: (() => ListShown) | null) => {
+      listShown.current = get;
+    }, []);
     /** Files refused for their kind, with none added: said with where else
      *  they could go. */
     const [refusal, setRefusal] = useState<{
@@ -445,6 +460,9 @@ export function standardTool<O extends Options>(
           ? [toLink(link)]
           : items.filter((item) => typeof item === 'string');
       if (links.includes(null)) return setNotice(invalidLink);
+      // What the list shows now, with the values of this same moment: a key
+      // typed while the run is being sent is in neither.
+      const shown = List ? listShown.current?.() : undefined;
       session.record();
       setBusy(true);
       try {
@@ -458,6 +476,7 @@ export function standardTool<O extends Options>(
           links: links as string[],
           values: await withTickets(options, values),
           attachments,
+          ...(shown && { shown }),
         });
         noteToolJobs(jobs);
         // What it ran with is what the next new page of it starts from.
@@ -705,6 +724,7 @@ export function standardTool<O extends Options>(
                 busy={busy}
                 onRun={() => void run()}
                 onHeld={setListHeld}
+                onShown={setListShown}
                 shortcut={RUN_SHORTCUT}
               />
               <FlowNotice>{notice}</FlowNotice>

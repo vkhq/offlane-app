@@ -148,7 +148,10 @@ const tools: ToolsApi = {
   connected: () => call(IPC.toolsConnected),
   // A page cannot see where a file is on disk; only the preload can, and
   // only for files the user dropped or picked.
-  run: (toolId, { files, links, outputs = [], values, attachments = {} }) => {
+  run: (
+    toolId,
+    { files, links, outputs = [], values, attachments = {}, shown },
+  ) => {
     // A saved file goes by its token; the main process looks its path up.
     const pathOf = (file: File | SavedFile) =>
       file instanceof File
@@ -162,8 +165,10 @@ const tools: ToolsApi = {
       attachments: Object.fromEntries(
         Object.entries(attachments).map(([key, file]) => [key, pathOf(file)]),
       ),
+      ...(shown && { shown }),
     });
   },
+  undo: (id) => call(IPC.toolsUndo, id),
   recording: {
     begin: (type) => call(IPC.toolsRecordingBegin, type),
     append: (id, data) => call(IPC.toolsRecordingAppend, id, data),

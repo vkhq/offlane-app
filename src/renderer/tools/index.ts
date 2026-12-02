@@ -114,6 +114,9 @@ export function pageOf(tool: Tool): ToolPage {
 export const configOf = (tool: Tool): Promise<StandardTool<Options> | null> =>
   load(tool).then((module) => {
     const page = module.default as Partial<StandardToolPage & SteppedToolPage>;
+    // A tool whose list is its page (Batch Rename's names, all shown before
+    // anything happens) opens in a tab of its own: a step has no list.
+    if (page.config?.list) return null;
     return page.config ?? page.step ?? null;
   });
 

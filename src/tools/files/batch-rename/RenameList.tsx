@@ -28,6 +28,7 @@ import {
   scrollToRow,
 } from '../../../shared/rename/list';
 import { moveItem, orderFiles } from '../../../shared/rename/order';
+import { shownFiles, waitingReason } from '../../../shared/rename/run';
 import {
   planRenames,
   problemWords,
@@ -156,6 +157,7 @@ export function RenameList({
   busy,
   onRun,
   onHeld,
+  onShown,
   shortcut,
 }: ToolListProps) {
   const values = given as RenameValues;
@@ -187,11 +189,42 @@ export function RenameList({
     );
   }, [listed, known, seen, order, deferred]);
 
+  // As a run starts, however it is started, what the list shows for each
+  // file: worked out from the values as they are that moment, not as the
+  // rows may still be catching up, since those are what main is sent and
+  // works the names out from again.
+  const latest = useRef({ values, listed, known });
+  latest.current = { values, listed, known };
+  useEffect(() => {
+    onShown(() => {
+      const { values: now, listed: files, known: told } = latest.current;
+      const plan = planRenames(
+        orderFiles(renameFiles(files, told, seen), renameOrder(now)),
+        renameSettings(now),
+        told.folders,
+      );
+      return {
+        locale: Intl.DateTimeFormat().resolvedOptions().locale,
+        files: shownFiles(
+          files.map((file) => file.id),
+          plan,
+          seen,
+        ),
+      };
+    });
+    return () => onShown(null);
+  }, [onShown, seen]);
+
   const tooMany =
     items.length > MAX_PAGE_FILES
       ? `Batch Rename takes up to ${MAX_PAGE_FILES.toLocaleString()} files at once. Remove ${(items.length - MAX_PAGE_FILES).toLocaleString()} to go on.`
       : null;
-  const ownHold = tooMany ?? heldReason(rows);
+  // Until main has said where each file is, no name can be checked.
+  const waiting = waitingReason(
+    listed.map((file) => file.id),
+    known.files,
+  );
+  const ownHold = tooMany ?? waiting ?? heldReason(rows);
   useEffect(() => {
     onHeld(locked ? null : ownHold);
   }, [ownHold, locked, onHeld]);
