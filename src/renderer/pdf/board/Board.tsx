@@ -699,6 +699,7 @@ const Page = memo(function Page({
   // its colour.
   const onDemand = focused ? '' : 'opacity-0 group-hover:opacity-100';
   const roomy = box.w >= BUTTONS_FIT;
+  const numbered = selected && typeof mark === 'number';
 
   // The buttons do what keys and the menu also do, so a screen reader
   // reaches all of it through the list; they are for the pointer only.
@@ -771,13 +772,17 @@ const Page = memo(function Page({
           type="button"
           title={selected ? 'Deselect' : 'Select'}
           {...quiet(() => handlers.onToggle(key))}
-          className={`grid size-4.5 cursor-pointer place-items-center rounded-full ${
-            selected
-              ? 'bg-brand text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
-              : 'bg-black/30 ring-[1.5px] ring-white/90 ring-inset backdrop-blur-sm hover:bg-black/45'
+          className={`grid cursor-pointer place-items-center rounded-full ${
+            numbered
+              ? 'h-5 min-w-5 bg-brand px-1 text-[11px] font-semibold text-white tabular-nums shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
+              : selected
+                ? 'size-4.5 bg-brand text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
+                : 'size-4.5 bg-black/30 ring-[1.5px] ring-white/90 ring-inset backdrop-blur-sm hover:bg-black/45'
           }`}
         >
-          {selected && <Check size={11} strokeWidth={3} />}
+          {/* A page marked with its place among those kept shows that
+              place here, where the tick would hide it. */}
+          {numbered ? mark : selected && <Check size={11} strokeWidth={3} />}
         </button>
       </span>
       {roomy && (canTurn || canRemove || cut) && (

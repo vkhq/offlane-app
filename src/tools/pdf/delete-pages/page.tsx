@@ -7,9 +7,8 @@
 // panel opens Organize PDF with the same file for that. A new PDF is saved
 // without the marked pages; the one given is never changed.
 
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 
-import type { Board as BoardState } from '../../../shared/pdf/board';
 import { counted, readyDocs } from '../../../shared/pdf/desk';
 import { rangeText } from '../../../shared/pdf/ranges';
 import { type Which, selectWhich } from '../../../shared/pdf/select';
@@ -19,6 +18,7 @@ import {
   Desk,
   type DeskMore,
   MainButton,
+  MarkedField,
   OpenSeededContext,
   PanelSection,
   SaveAs,
@@ -29,20 +29,12 @@ import {
   useDeskBoard,
   useDeskRun,
   useDocuments,
+  useMarking,
   useTabState,
   useThumbHeight,
 } from '../../ui';
 import { useBlankPages } from './useBlankPages';
-import {
-  blankToMark,
-  deleteReason,
-  markedBy,
-  nameFor,
-  runOf,
-  stemOf,
-  textOf,
-  withMarks,
-} from './work';
+import { blankToMark, deleteReason, nameFor, runOf, stemOf } from './work';
 
 /** Nothing moves, turns or goes from the Board itself: pages are marked. */
 const NO_EDITS = new Set<never>();
@@ -63,11 +55,6 @@ export default function DeletePagesPage({ tool }: ToolPageProps) {
   const openSeeded = useContext(OpenSeededContext);
   const [height, setHeight] = useThumbHeight();
   const [name, setName] = useTabState('name', '');
-  // The pages marked, as a range; empty marks none.
-  const [pages, setPages] = useTabState('pages', '');
-  // What is being typed in the range field, until it is left; the Board
-  // follows it while it reads as pages.
-  const [typing, setTyping] = useState<string | null>(null);
   const [looking, setLooking] = useState<string | null>(null);
 
   const doc = readyDocs(documents.docs)[0] ?? null;
@@ -77,17 +64,14 @@ export default function DeletePagesPage({ tool }: ToolPageProps) {
     () => ({ count, labels: info?.pages.map((page) => page.label) }),
     [count, info],
   );
-  const kept = useMemo(() => markedBy(pages, context), [pages, context]);
-  const typed = useMemo(
-    () => (typing === null ? null : markedBy(typing, context)),
-    [typing, context],
-  );
-  // What is being typed, or else what was last settled: the Board, the
-  // count, the button and a run all go by it, so none of them says other
-  // than the rest. Text that can't be read leaves the Board as it was, and
-  // the button off until it is put right.
-  const current = typed ?? kept;
-  const marked = current.ok ? current.pages : kept.ok ? kept.pages : [];
+  // Clicking and typing are one choice; the Board, the count, the button
+  // and a run all go by it.
+  const marking = useMarking({
+    now: board.history?.now ?? null,
+    setBoard: board.setBoard,
+    context,
+  });
+  const { current, marked, shown, choose, mark } = marking;
 
   const desk = useDeskRun({
     tool,
@@ -98,31 +82,11 @@ export default function DeletePagesPage({ tool }: ToolPageProps) {
     summary: info ? `${counted(marked.length, 'page')} marked` : '',
   });
 
-  const now = board.history?.now ?? null;
-  const shown = useMemo<BoardState | null>(
-    () => (now ? withMarks(now, marked) : null),
-    [now, marked],
-  );
   const marks = useMemo(() => {
     const going = new Map<string, 'goes'>();
     if (shown) for (const key of shown.selected) going.set(key, 'goes');
     return going;
   }, [shown]);
-
-  // The Board and the range field are one choice: a click on the Board
-  // writes the range, and what is typed is dropped.
-  const latest = useRef({ now, context });
-  latest.current = { now, context };
-  const choose = (next: BoardState) => {
-    board.setBoard(next);
-    setTyping(null);
-    setPages(textOf(next, latest.current.context));
-  };
-  const mark = (places: readonly number[]) => {
-    const base = latest.current.now;
-    if (!base) return;
-    choose(withMarks(base, places));
-  };
 
   const blank = useBlankPages(info?.id ?? null, info?.version ?? 0, count);
   const toMark = blank ? blankToMark(blank, marked) : [];
@@ -130,10 +94,9 @@ export default function DeletePagesPage({ tool }: ToolPageProps) {
   const more: DeskMore = {
     lines: MORE_LINES,
     onChoose: (id) => {
-      const base = latest.current.now;
-      if (!base) return;
+      if (!shown) return;
       if (id === 'none') mark([]);
-      else choose(selectWhich(base, id as Which));
+      else choose(selectWhich(shown, id as Which));
     },
   };
 
@@ -192,15 +155,14 @@ export default function DeletePagesPage({ tool }: ToolPageProps) {
         info && (
           <>
             <MarkedField
-              value={typing ?? pages}
-              onType={setTyping}
-              onDone={(text) => {
-                setTyping(null);
-                setPages(text.trim());
-              }}
-              problem={current.ok ? '' : current.message}
+              title="Pages to Delete"
+              field={marking.field}
+              said={
+                marked.length === 0
+                  ? 'None marked yet.'
+                  : `${marked.length.toLocaleString('en-GB')} marked · ${(count - marked.length).toLocaleString('en-GB')} stay`
+              }
               marked={marked.length}
-              stay={count - marked.length}
               onClear={() => mark([])}
             />
             {toMark.length > 0 && (
@@ -263,82 +225,5 @@ export default function DeletePagesPage({ tool }: ToolPageProps) {
       }
       strip={<Strip run={desk} toolId={tool.id} />}
     />
-  );
-}
-
-/** The pages marked, as a range that can be typed, and how many stay. */
-function MarkedField({
-  value,
-  onType,
-  onDone,
-  problem,
-  marked,
-  stay,
-  onClear,
-}: {
-  value: string;
-  onType: (text: string) => void;
-  onDone: (text: string) => void;
-  problem: string;
-  marked: number;
-  stay: number;
-  onClear: () => void;
-}) {
-  const id = useId();
-  const saidId = useId();
-  // Escape puts back what was there before typing began.
-  const before = useRef(value);
-  const [editing, setEditing] = useState(false);
-  useEffect(() => {
-    if (!editing) before.current = value;
-  }, [editing, value]);
-  return (
-    <PanelSection title="Pages to Delete">
-      <input
-        id={id}
-        aria-label="Pages to Delete"
-        value={value}
-        placeholder="1-3, last"
-        spellCheck={false}
-        maxLength={4000}
-        aria-invalid={problem !== ''}
-        aria-describedby={saidId}
-        onFocus={() => setEditing(true)}
-        onChange={(event) => onType(event.target.value)}
-        onBlur={(event) => {
-          setEditing(false);
-          onDone(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') onDone(event.currentTarget.value);
-          else if (event.key === 'Escape') {
-            event.preventDefault();
-            onDone(before.current);
-          }
-        }}
-        className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
-      />
-      <div className="flex items-center justify-between gap-2">
-        <p
-          id={saidId}
-          aria-live="polite"
-          className={`text-[12px] tabular-nums ${problem ? 'text-red-600' : 'text-ink-soft'}`}
-        >
-          {problem ||
-            (marked === 0
-              ? 'None marked yet.'
-              : `${marked.toLocaleString('en-GB')} marked · ${stay.toLocaleString('en-GB')} stay`)}
-        </p>
-        {marked > 0 && (
-          <button
-            type="button"
-            onClick={onClear}
-            className={styles.smallButton}
-          >
-            Unmark All
-          </button>
-        )}
-      </div>
-    </PanelSection>
   );
 }

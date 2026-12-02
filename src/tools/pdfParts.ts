@@ -35,6 +35,12 @@ export {
   SizeSlider,
   useThumbHeight,
 } from '../renderer/pdf/board/Board';
+// Pages marked by clicking them or typing them as a range, as one choice.
+export {
+  type Marking,
+  MarkedField,
+  useMarking,
+} from '../renderer/pdf/board/Marking';
 // The frames and names of the parts a split PDF will be saved as.
 export { Cuts, PART_TINTS } from '../renderer/pdf/board/Cuts';
 // The page looked at closely, and Move To… for the panel.
