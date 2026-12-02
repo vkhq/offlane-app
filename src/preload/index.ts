@@ -184,6 +184,8 @@ const tools: ToolsApi = {
   open: (id, index) => call(IPC.toolsOpen, id, index),
   outputFile: (id, index) => call(IPC.toolsOutputFile, id, index),
   outputText: (id, index) => call(IPC.toolsOutputText, id, index),
+  playSource: (id) => call(IPC.toolsPlaySource, id),
+  cancelSource: (id) => call(IPC.toolsCancelSource, id),
   preview: (id) => call(IPC.toolsPreview, id),
   preparePlayback: (id, audioTrack) =>
     call(IPC.toolsPreparePlayback, id, audioTrack),

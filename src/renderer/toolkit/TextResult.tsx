@@ -1,12 +1,22 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   type Cue,
   type OutputText,
+  cueAt,
   cueClock,
   isTimed,
+  lineAfterKey,
   madeOnThisMac,
   parseCues,
+  playsSource,
   shownCues,
   shownPart,
   wordsOf,
@@ -16,6 +26,7 @@ import type { ToolJob } from '../../shared/tools';
 import { Ellipsis } from '../components/icons';
 import { revealLabel } from './ResultCard';
 import { copyKey, dragProps } from './resultOut';
+import { type PlayRequest, SourcePlayer, sourceFile } from './SourcePlayer';
 
 /**
  * A text tool's result card, which shows the text itself: its name and
@@ -26,11 +37,16 @@ import { copyKey, dragProps } from './resultOut';
  *
  * A transcript (SRT or VTT) shows each line with its time on the left;
  * given `onSeek`, pressing a time plays the source from there in the
- * card's `player`, and Copy copies the words without the times. Given
- * `original`, the text is shown beside it (Original ⇄ Translation), one
- * above the other in a narrow window.
+ * card's `player`, and Copy copies the words without the times; the line
+ * being heard (`heard`) is marked. Given `original`, the text is shown
+ * beside it (Original ⇄ Translation), one above the other in a narrow
+ * window.
  *
- * The box takes focus, so the arrow keys and Page Up and Down scroll it.
+ * The box takes focus, so the arrow keys and Page Up and Down scroll it. In
+ * a transcript that plays, ↓ goes from the box to its lines' times, ↑ and ↓
+ * move between them (Home and End to the first and last), and ↵ or Space
+ * plays from the one with focus. Only one time is a Tab stop, so Tab leaves
+ * the text in one press.
  */
 export function TextResult({
   title,
@@ -41,6 +57,7 @@ export function TextResult({
   made,
   player,
   onSeek,
+  heard,
   onOpen,
   onReveal,
   onMenu,
@@ -62,6 +79,9 @@ export function TextResult({
   player?: ReactNode;
   /** Plays the source from `seconds` in, from a transcript's times. */
   onSeek?: (seconds: number) => void;
+  /** Where the source is as it plays, to mark the line being heard; null
+   *  before it has started. */
+  heard?: number | null;
   onOpen?: () => void;
   onReveal?: () => void;
   /** Opens its menu; no menu without it. */
@@ -145,7 +165,13 @@ export function TextResult({
           <TextBox label="Translation" heading text={text} cues={cues} />
         </div>
       ) : (
-        <TextBox label={title} text={text} cues={cues} onSeek={onSeek} />
+        <TextBox
+          label={title}
+          text={text}
+          cues={cues}
+          onSeek={onSeek}
+          heard={heard}
+        />
       )}
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -191,7 +217,7 @@ function SoftButton({
 /**
  * The text in a box that scrolls and takes focus: the first part, with a
  * fade and Show All under it when there is more; a timed text as its lines,
- * each with its time.
+ * each with its time, which plays from there given `onSeek`.
  */
 function TextBox({
   label,
@@ -199,6 +225,7 @@ function TextBox({
   text,
   cues,
   onSeek,
+  heard = null,
 }: {
   /** Names the box for a screen reader, and heads it beside another. */
   label: string;
@@ -208,8 +235,15 @@ function TextBox({
   /** A timed text's lines, read already; read here if not given. */
   cues?: Cue[] | null;
   onSeek?: (seconds: number) => void;
+  /** Where the source is as it plays (see TextResult). */
+  heard?: number | null;
 }) {
   const [all, setAll] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  /** The line whose time is the Tab stop: the last one moved to. */
+  const [stop, setStop] = useState(0);
+  /** Whether the pointer is over the box, when it isn't scrolled for it. */
+  const pointer = useRef(false);
   const lines = useMemo(
     () => cues ?? (isTimed(text.kind) ? parseCues(text.text) : null),
     [cues, text],
@@ -227,6 +261,54 @@ function TextBox({
     return { cues: null, words: shown, more };
   }, [all, lines, text]);
   const empty = lines ? lines.length === 0 : !text.text.trim();
+  const shown = part.cues ?? [];
+  const playing = heard === null ? null : cueAt(shown, heard);
+
+  // The line being heard is kept in view as it plays, by scrolling the box
+  // alone (never the page around it), unless the pointer is over the box,
+  // where the person may be scrolling it themselves.
+  useEffect(() => {
+    const at = box.current;
+    if (playing === null || !at || pointer.current) return;
+    const line = at.querySelectorAll('li')[playing];
+    if (!line) return;
+    // The box is positioned, so a line's offset is from its top.
+    const top = line.offsetTop;
+    if (top < at.scrollTop) at.scrollTop = top;
+    else if (top + line.offsetHeight > at.scrollTop + at.clientHeight) {
+      at.scrollTop = top + line.offsetHeight - at.clientHeight;
+    }
+  }, [playing]);
+
+  /** Puts the focus on line `index`'s time, which brings it into view. */
+  const focusLine = (index: number) => {
+    setStop(index);
+    box.current
+      ?.querySelectorAll<HTMLButtonElement>('li button')
+      [index]?.focus();
+  };
+
+  // ↑ and ↓ between the times; from the box itself, ↓ to the line being
+  // heard, or the first. ↵ and Space are the time's own, as a button's.
+  const onKeyDown = (event: ReactKeyboardEvent) => {
+    if (!onSeek || shown.length === 0) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
+      return;
+    }
+    const time = (event.target as HTMLElement).closest('li button');
+    let to: number | null;
+    if (time) {
+      const at = Number((time as HTMLElement).dataset.line);
+      to = lineAfterKey(at, event.key, shown.length);
+    } else if (event.target === box.current && event.key === 'ArrowDown') {
+      to = playing ?? Math.min(stop, shown.length - 1);
+    } else {
+      return;
+    }
+    if (to === null) return;
+    event.preventDefault();
+    focusLine(to);
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -235,23 +317,42 @@ function TextBox({
       )}
       <div className="relative">
         <div
+          ref={box}
           role="region"
           aria-label={label}
           tabIndex={0}
-          className="max-h-80 overflow-y-auto rounded-2xl bg-group px-4 py-3 text-[14px] leading-relaxed select-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid"
+          onKeyDown={onKeyDown}
+          onPointerEnter={() => (pointer.current = true)}
+          onPointerLeave={() => (pointer.current = false)}
+          className="relative max-h-80 overflow-y-auto rounded-2xl bg-group px-4 py-3 text-[14px] leading-relaxed select-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid"
         >
           {empty ? (
             <p className="text-ink-soft">No text was found.</p>
           ) : part.cues ? (
             <ol className="flex flex-col gap-1">
               {part.cues.map((cue, index) => (
-                <li key={index} className="flex gap-3">
+                <li
+                  key={index}
+                  aria-current={index === playing ? 'time' : undefined}
+                  className={`-mx-2 flex gap-3 rounded-lg px-2 ${
+                    index === playing ? 'bg-canvas' : ''
+                  }`}
+                >
                   {onSeek ? (
                     <button
                       type="button"
+                      data-line={index}
+                      tabIndex={
+                        index === Math.min(stop, shown.length - 1) ? 0 : -1
+                      }
                       aria-label={`Play from ${cueClock(cue.start)}`}
-                      onClick={() => onSeek(cue.start)}
-                      className="-mx-1.5 h-fit min-w-12 shrink-0 cursor-pointer rounded-md px-1.5 text-left text-[12px] leading-[1.625rem] font-semibold text-ink-soft tabular-nums hover:bg-well hover:text-ink"
+                      onClick={() => {
+                        setStop(index);
+                        onSeek(cue.start);
+                      }}
+                      className={`-mx-1.5 h-fit min-w-12 shrink-0 cursor-pointer rounded-md px-1.5 text-left text-[12px] leading-[1.625rem] font-semibold tabular-nums hover:bg-well hover:text-ink focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-solid ${
+                        index === playing ? 'text-ink' : 'text-ink-soft'
+                      }`}
                     >
                       {cueClock(cue.start)}
                     </button>
@@ -349,7 +450,8 @@ export function useOutputText(jobId: string, index = 0) {
 }
 
 /** A finished run's text output as its card (see TextResult), read from
- *  main, with the line saying which tool made it here. */
+ *  main, with the line saying which tool made it here. A transcript of a
+ *  file plays that file from its times, in a player above the text. */
 export function RunTextResult({
   job,
   details,
@@ -363,6 +465,11 @@ export function RunTextResult({
 }) {
   const { text, problem } = useOutputText(job.id);
   const api = window.tools;
+  const plays = !!text && isTimed(text.kind) && playsSource(job.toolId);
+  const [request, setRequest] = useState<PlayRequest | null>(null);
+  const [heard, setHeard] = useState<number | null>(null);
+  // Made once per run, so the player readies its file once.
+  const file = useMemo(() => sourceFile(job.id), [job.id]);
   return (
     <TextResult
       title={job.outputs[0]}
@@ -370,6 +477,14 @@ export function RunTextResult({
       text={text}
       problem={problem}
       made={madeOnThisMac(job.toolId)}
+      {...(plays && {
+        player: (
+          <SourcePlayer file={file} request={request} onTime={setHeard} />
+        ),
+        onSeek: (at: number) =>
+          setRequest((last) => ({ at, id: (last?.id ?? 0) + 1 })),
+        heard,
+      })}
       onOpen={() => void api.open(job.id).catch(() => {})}
       onReveal={() => void api.reveal(job.id).catch(() => {})}
       onMenu={onMenu}

@@ -768,6 +768,19 @@ export function registerIpc(deps: IpcDeps): void {
         path.extname(output).toLowerCase() === '.pdf' ? 'application/pdf' : '',
     });
   });
+  // Whether `page` may have run `id`'s text, or the file it was made from:
+  // only the main window's page, and only for a run it started (or one no
+  // open page started).
+  const mayReadRun = (page: { id: number }, id: string) => {
+    const open = (owner: number) => {
+      const contents = webContents.fromId(owner);
+      return !!contents && !contents.isDestroyed();
+    };
+    return (
+      deps.getMainWindow()?.webContents.id === page.id &&
+      runOwners.mayRead(id, page.id, open)
+    );
+  };
   // A text result's words, for its card: only to the main window's page,
   // only for a run it started (or one no open page started), and only a
   // text file of a run that finished; the path comes from the queue's own
@@ -780,20 +793,29 @@ export function registerIpc(deps: IpcDeps): void {
     ) {
       throw new Error('Invalid request');
     }
-    const open = (owner: number) => {
-      const contents = webContents.fromId(owner);
-      return !!contents && !contents.isDestroyed();
-    };
-    if (
-      deps.getMainWindow()?.webContents.id !== page.id ||
-      !runOwners.mayRead(jobId, page.id, open)
-    ) {
-      throw new Error('Forbidden');
-    }
+    if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
     const output = deps.tools.outputsOf(jobId)[(index as number) ?? 0];
     if (!output) throw new Error('That result is no longer there.');
     return readOutputText(output);
   });
+  // The file a transcript was made from, played from its times on the
+  // transcript's card: held to the same page as its words, and only for a
+  // run whose times are that file's (see ToolQueue.sourceOf). Its path
+  // comes from the queue's own record; the page gets only a URL to play.
+  const sourceId = (jobId: string) => `source-${jobId}`;
+  handleFrom(IPC.toolsPlaySource, (page, id: unknown) => {
+    const jobId = assertId(id);
+    if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
+    const source = deps.tools.sourceOf(jobId);
+    if (!source) throw new Error('This transcript has no file to play.');
+    if (!existsSync(source)) {
+      throw new Error('The file it was made from is no longer there.');
+    }
+    return deps.player.prepare(sourceId(jobId), source);
+  });
+  handle(IPC.toolsCancelSource, (id: unknown) =>
+    deps.player.cancel(sourceId(assertId(id))),
+  );
   // Copied, dragged out, or moved to the Trash from its card.
   registerResults(handle, {
     window: deps.getMainWindow,
