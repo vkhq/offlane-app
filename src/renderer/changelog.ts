@@ -7,6 +7,7 @@ export const changelog: Release[] = [
     date: '2026-12-02',
     changes: [
       'The PDF tools work: Organize PDF, Delete Pages, Extract Pages, Split PDF, Merge PDFs, Compress PDF, PDF to Images, Images to PDF, Add Password, Remove Password and Sign PDF.',
+      'Also new: Add Page Numbers, Add Watermark, Crop Pages, and Remove PDF Metadata, which shows what a PDF says about itself before taking it out.',
       'A PDF’s pages stay in view as you work on them: drag them into order, turn, copy and remove them, and undo any step.',
       'Merge PDFs joins whole files or mixes their pages, and keeps their links, bookmarks and form fields.',
       'Split PDF cuts where you click, or by every few pages, bookmarks or size.',

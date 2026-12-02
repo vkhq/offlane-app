@@ -317,6 +317,10 @@ describe('each PDF tool', () => {
     'sign-pdf': 'editor',
     'add-password': 'editor',
     'remove-password': 'editor',
+    'add-page-numbers': 'editor',
+    'add-watermark': 'editor',
+    'crop-pdf': 'editor',
+    'remove-pdf-metadata': 'editor',
   };
 
   test('is offered as it is meant to be', () => {
