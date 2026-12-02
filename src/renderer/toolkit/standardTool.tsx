@@ -49,6 +49,21 @@ import { refreshRememberedSettings } from '../rememberedSettings';
 /** A standard tool's page, carrying the config it was made from. */
 export type StandardToolPage = ToolPage & { config: StandardTool<Options> };
 
+/**
+ * A tool with a page of its own (a PDF tool's Desk) that can still be a
+ * later step on a canvas, with a plain form there: its options, as they
+ * are run, beside the button.
+ */
+export type SteppedToolPage = ToolPage & { step: StandardTool<Options> };
+
+/** `page`, which is used as a later step with the form `step`. */
+export function withStep<O extends Options>(
+  page: ToolPage,
+  step: StandardTool<O>,
+): SteppedToolPage {
+  return Object.assign(page, { step: step as StandardTool<Options> });
+}
+
 /** How a standard tool's page is laid out and what its button says. */
 export type StandardTool<O extends Options> = {
   input: Input;

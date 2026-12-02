@@ -31,10 +31,13 @@ import {
   Strip,
   X,
   type ToolPageProps,
+  dropPdfs,
   styles,
   useDeskRun,
   useDocuments,
   useTabState,
+  withSizes,
+  withStep,
 } from '../../ui';
 import {
   DEFAULT_TITLE,
@@ -47,9 +50,22 @@ import {
   targetGuess,
   targetLine,
 } from './choices';
+import { options } from './options';
 import { type Estimated, useComparison, useEstimates } from './useLooks';
 
-export default function CompressPdf({ tool }: ToolPageProps) {
+/**
+ * As a later step on a canvas, after a tool that made a PDF: the preset and
+ * a size to aim under, plainly, and the button. A PDF made by an earlier
+ * step is never locked (only Add Password locks one, on a Desk of its
+ * own), so no password is asked for there.
+ */
+export default withStep(CompressPdf, {
+  input: withSizes(dropPdfs()),
+  options: { preset: options.preset, target: options.target },
+  action: 'Compress',
+});
+
+function CompressPdf({ tool }: ToolPageProps) {
   const documents = useDocuments();
   const [title, setTitle] = useTabState('preset', DEFAULT_TITLE);
   const preset: PresetName = presetOf(title) ?? 'balanced';

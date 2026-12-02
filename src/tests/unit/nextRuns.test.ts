@@ -2,7 +2,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { menuRows, nextRuns, runnable } from '../../renderer/toolkit/nextRuns';
+import {
+  menuRows,
+  nextRuns,
+  runnable,
+  tabSeed,
+} from '../../renderer/toolkit/nextRuns';
 import type { FileKind } from '../../shared/fileKinds';
 import { rowsForFiles } from '../../shared/launcher/fileRows';
 import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
@@ -110,6 +115,71 @@ describe('What’s Next? runs at once', () => {
       },
     ]);
     assert.equal(run, undefined);
+  });
+});
+
+describe('tools that open in a tab of their own', () => {
+  const offered: WindowRow[] = [
+    {
+      id: 'held:h:compress-pdf',
+      toolId: 'compress-pdf',
+      title: 'Compress PDF',
+      section: 'now',
+      does: 'run',
+    },
+    {
+      id: 'held:h:split-pdf:every',
+      toolId: 'split-pdf',
+      choice: 'every',
+      title: 'Split Every Page',
+      section: 'now',
+      does: 'run',
+      values: { by: 'Every Page' },
+    },
+    {
+      id: 'held:h:organize-pdf',
+      toolId: 'organize-pdf',
+      title: 'Organize PDF',
+      section: 'now',
+      does: 'run',
+      blocked: { reason: 'Needs its password' },
+    },
+  ];
+
+  test('aren’t run from the list, nor said to be refused there', () => {
+    const steps = new Set(['compress-pdf']);
+    const runs = nextRuns(offered, (id) => steps.has(id));
+    assert.deepEqual(
+      runs.map(({ toolId }) => toolId),
+      ['compress-pdf'],
+    );
+    // Every tool can be a step unless said otherwise.
+    assert.equal(nextRuns(offered).length, 3);
+  });
+
+  test('open with the outputs, and the run’s values if one was picked', () => {
+    const files = ['a.pdf', 'b.pdf'];
+    assert.deepEqual(tabSeed(files, false), {
+      items: ['a.pdf', 'b.pdf'],
+      opened: true,
+    });
+    const run = nextRuns(offered)[1];
+    assert.deepEqual(tabSeed(files, undefined, run), {
+      items: ['a.pdf', 'b.pdf'],
+      opened: true,
+      values: { by: 'Every Page' },
+    });
+    // A copy: the tab's list is its own.
+    const seed = tabSeed(files, false);
+    assert.notEqual(seed?.items, files);
+  });
+
+  test('working on one file at a time, take the first', () => {
+    assert.deepEqual(tabSeed(['a.pdf', 'b.pdf'], true)?.items, ['a.pdf']);
+  });
+
+  test('with no file to give, open nothing', () => {
+    assert.equal(tabSeed([], false), null);
   });
 });
 

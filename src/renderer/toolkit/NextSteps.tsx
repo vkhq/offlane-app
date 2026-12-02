@@ -10,9 +10,16 @@ import { createPortal } from 'react-dom';
 
 import { matches, named } from '../../shared/launcher/rank';
 import { ArrowRight } from '../components/icons';
-import { type Tool, toolGroups, tools } from '../tools';
+import { OpenSeededContext } from '../tabState';
+import { type Tool, configOf, toolGroups, tools } from '../tools';
 import { canvasMoveEvent } from './Canvas';
-import { menuRows, type NextRun, nextRuns, runnable } from './nextRuns';
+import {
+  menuRows,
+  type NextRun,
+  nextRuns,
+  runnable,
+  tabSeed,
+} from './nextRuns';
 import { readyOnly } from './readiness';
 import { useReadyIds } from './ready';
 import { StageContext, type StepInput, useSteps } from './steps';
@@ -71,17 +78,45 @@ function useMenu() {
   return { open, setOpen, wrapper };
 }
 
+const warn = (what: string) => (error: unknown) =>
+  console.warn(`${what}:`, error);
+
+/**
+ * Opens a tool that can't be a step (a PDF tool's Desk) in a new tab, with
+ * `inputs` as its files and a run's values, if one was picked. The page
+ * is given each file as main registers it, by a token, never its path.
+ * Only a tool's results are files main can give again; a download is not
+ * one a tool with a Desk takes.
+ */
+export function useOpenInTab() {
+  const openSeeded = useContext(OpenSeededContext);
+  return (tool: Tool, inputs: readonly StepInput[], run?: NextRun) =>
+    Promise.all(
+      inputs
+        .filter((input) => input.source === 'tool')
+        .map((input) => window.tools.outputFile(input.jobId, input.index)),
+    )
+      .then((files) => {
+        const seed = tabSeed(files, tool.oneFile, run);
+        if (seed) openSeeded(`/${tool.id}`, seed);
+      })
+      .catch(warn(`${tool.name} could not be opened`));
+}
+
 /**
  * The tools a run's outputs can go on to: picking one adds a step as a
  * branch below the stage they came from, with these outputs as its input (it runs once per output,
- * as for several dropped files). Tools that work first, then those in the
- * same group as the tool that made them, then by name. Outputs of mixed
- * kinds offer what takes the first one's kind, for those of that kind.
+ * as for several dropped files). A tool that can't be a step (a PDF tool's
+ * Desk) opens in a new tab with them instead, never as a step that can't
+ * be used. Tools that work first, then those in the same group as the tool
+ * that made them, then by name. Outputs of mixed kinds offer what takes the
+ * first one's kind, for those of that kind.
  */
 function useNext(all: StepInput[], from?: Tool) {
   const steps = useSteps();
   const stage = useContext(StageContext);
   const ready = useReadyIds();
+  const openInTab = useOpenInTab();
   const kind = all[0]?.kind;
   const outputs = all.filter((output) => output.kind === kind);
   if (!steps || !kind) return null;
@@ -95,23 +130,48 @@ function useNext(all: StepInput[], from?: Tool) {
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   if (next.length === 0) return null;
 
-  /** Adds its step, with a run's values; `run` starts it at once. */
+  /** Adds its step, with a run's values; `run` starts it at once. A tool
+   *  that can't be a step opens in a tab, where nothing runs unseen. Its
+   *  page is loaded already (the list asked), so this is at once. */
   const start = (tool: Tool, chosen?: NextRun, run = false) =>
-    steps.add(tool.id, outputs, stage, {
-      ...(chosen?.values && { values: chosen.values }),
-      ...(run && { run: true }),
-    });
+    configOf(tool)
+      .then((form) => {
+        if (!form) return openInTab(tool, outputs, chosen);
+        steps.add(tool.id, outputs, stage, {
+          ...(chosen?.values && { values: chosen.values }),
+          ...(run && { run: true }),
+        });
+      })
+      .catch(warn(`${tool.name} could not be added`));
   return { next, start, outputs };
 }
+
+/** The ids of those of `offered` that open in a tab of their own, as
+ *  they can't be a step. One whose page won't load is listed as before:
+ *  picking it says why in the console, as nothing else can be done. */
+const tabTools = (offered: readonly Tool[]) =>
+  Promise.all(
+    offered.map((tool) =>
+      configOf(tool).then(
+        (form) => (form ? null : tool.id),
+        () => null,
+      ),
+    ),
+  ).then((ids) => new Set(ids.filter((id) => id !== null)));
 
 /**
  * What can be run at once on the outputs, as the launcher would offer it
  * for the same files, asked of main when it is first wanted (the pointer
- * coming near, or the list opening) and kept while the list is there.
- * Null until it is known; empty where main can't say (not on a Mac).
+ * coming near, or the list opening) and kept while the list is there; and
+ * which of the tools offered open in a tab of their own, which can't run
+ * from here. Null until it is known; no runs where main can't say (not on
+ * a Mac).
  */
-function useNextRuns(outputs: StepInput[]) {
-  const [runs, setRuns] = useState<NextRun[] | null>(null);
+function useNextRuns(outputs: StepInput[], offered: readonly Tool[]) {
+  const [found, setFound] = useState<{
+    runs: NextRun[];
+    tabs: Set<string>;
+  } | null>(null);
   const asked = useRef<string | null>(null);
   const key = outputs
     .map(({ source, jobId, index }) => `${source}:${jobId}:${index}`)
@@ -120,19 +180,30 @@ function useNextRuns(outputs: StepInput[]) {
     if (asked.current === key) return;
     asked.current = key;
     const api = window.windowActions;
-    if (!api || outputs.length === 0) return setRuns([]);
-    api
-      .actionsForOutputs(
-        outputs.map(({ source, jobId, index }) => ({ source, jobId, index })),
-      )
-      .then((found) => {
-        if (asked.current === key) setRuns(nextRuns(found.rows));
+    const rows =
+      api && outputs.length > 0
+        ? api
+            .actionsForOutputs(
+              outputs.map(({ source, jobId, index }) => ({
+                source,
+                jobId,
+                index,
+              })),
+            )
+            .then((answer) => answer.rows)
+            .catch(() => [])
+        : Promise.resolve([]);
+    Promise.all([rows, tabTools(offered)])
+      .then(([launcher, tabs]) => {
+        if (asked.current !== key) return;
+        setFound({ runs: nextRuns(launcher, (id) => !tabs.has(id)), tabs });
       })
       .catch(() => {
-        if (asked.current === key) setRuns([]);
+        if (asked.current === key) setFound({ runs: [], tabs: new Set() });
       });
   };
-  return { runs: asked.current === key ? runs : null, load };
+  const known = asked.current === key ? found : null;
+  return { runs: known?.runs ?? null, tabs: known?.tabs ?? null, load };
 }
 
 /**
@@ -150,7 +221,10 @@ export function NextSteps({
   from?: Tool;
 }) {
   const next = useNext(outputs, from);
-  const { runs, load } = useNextRuns(next?.outputs ?? []);
+  const { runs, tabs, load } = useNextRuns(
+    next?.outputs ?? [],
+    next?.next ?? [],
+  );
   const { open, setOpen, wrapper } = useMenu();
   const button = useRef<HTMLButtonElement>(null);
   if (!next) return null;
@@ -177,6 +251,7 @@ export function NextSteps({
           anchor={button}
           tools={next.next}
           runs={runs}
+          tabs={tabs}
           onPick={(tool, run, now) => {
             setOpen(false);
             next.start(tool, run, now);
@@ -203,7 +278,10 @@ export function NextStepNode({
   from?: Tool;
 }) {
   const next = useNext(outputs, from);
-  const { runs, load } = useNextRuns(next?.outputs ?? []);
+  const { runs, tabs, load } = useNextRuns(
+    next?.outputs ?? [],
+    next?.next ?? [],
+  );
   const { open, setOpen, wrapper } = useMenu();
   const button = useRef<HTMLButtonElement>(null);
 
@@ -234,6 +312,7 @@ export function NextStepNode({
             anchor={button}
             tools={next.next}
             runs={runs}
+            tabs={tabs}
             onPick={(tool, run, now) => {
               setOpen(false);
               next.start(tool, run, now);
@@ -255,12 +334,16 @@ export function NextStepNode({
 function NextToolsMenu({
   tools: offered,
   runs,
+  tabs,
   onPick,
   anchor,
 }: {
   tools: Tool[];
   /** What can be run at once, by tool: null until it is known. */
   runs: NextRun[] | null;
+  /** The tools that open in a new tab rather than as a step: null until
+   *  it is known. */
+  tabs: Set<string> | null;
   /** Adds the tool's step, with a run's values; `now` starts it too. */
   onPick: (tool: Tool, run?: NextRun, now?: boolean) => void;
   /** The button it opens from: it floats beside it, over the page. */
@@ -453,6 +536,11 @@ function NextToolsMenu({
                     {run?.blocked && (
                       <span className="shrink-0 text-[12px] text-white/45">
                         {run.blocked}
+                      </span>
+                    )}
+                    {!choice && tabs?.has(tool.id) && (
+                      <span className="shrink-0 text-[12px] text-white/45">
+                        New Tab
                       </span>
                     )}
                     {runnable(line) && (

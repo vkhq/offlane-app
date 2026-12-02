@@ -22,12 +22,14 @@ import {
   SizeSlider,
   Strip,
   type ToolPageProps,
+  dropPdfs,
   styles,
   useDeskBoard,
   useDeskRun,
   useDocuments,
   useTabState,
   useThumbHeight,
+  withStep,
 } from '../../ui';
 import {
   FORMATS,
@@ -42,7 +44,23 @@ import { options } from './options';
 /** Nothing moves, turns or goes here: pages are only chosen. */
 const NO_EDITS = new Set<never>();
 
-export default function PdfToImages({ tool }: ToolPageProps) {
+/**
+ * As a later step on a canvas, after a tool that made a PDF: the format,
+ * the resolution and the pages as a range, plainly, and the button. A PDF
+ * made by an earlier step is never locked (only Add Password locks one,
+ * on a Desk of its own), so no password is asked for there.
+ */
+export default withStep(PdfToImages, {
+  input: dropPdfs(),
+  options: {
+    format: options.format,
+    resolution: options.resolution,
+    pages: options.pages,
+  },
+  action: 'Export Images',
+});
+
+function PdfToImages({ tool }: ToolPageProps) {
   const documents = useDocuments({ single: true });
   const board = useDeskBoard({ documents });
   const desk = useDeskRun({ tool, documents, action: 'Export Images' });

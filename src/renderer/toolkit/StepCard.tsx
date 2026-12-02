@@ -21,7 +21,8 @@ import { type MediaItem, MediaStrip } from './MediaStrip';
 import { RunSection, runsLock } from './RunSection';
 import type { OptionHints, StandardTool } from './standardTool';
 import { StageContext, type Step, type StepInput, useSteps } from './steps';
-import { iconButton } from './styles';
+import { useOpenInTab } from './NextSteps';
+import { iconButton, smallButton } from './styles';
 import { SECRET_KEY, useTabState } from '../tabState';
 import { withTickets } from './useToolForm';
 
@@ -100,6 +101,7 @@ function StepCard({ step }: { step: Step }) {
   const [hints, setHints] = useState<OptionHints>({});
   const card = useRef<HTMLElement>(null);
   const canvas = useCanvas();
+  const openInTab = useOpenInTab();
   // What is typed in its password options, kept with the tab but never
   // saved with the step, so History never holds a password.
   const [secrets, setSecrets] = useTabState<Record<string, SettingValue>>(
@@ -303,10 +305,25 @@ function StepCard({ step }: { step: Step }) {
               onHints={setHints}
             />
           )}
+          {/* A step kept from before with a tool that has a page of its
+              own (a PDF tool's Desk): it is opened in a tab with these
+              files, as What's Next? now does. */}
           {config === null && (
-            <p className="px-1 text-[13px] text-ink-soft">
-              {tool.name} can't be used as a step.
-            </p>
+            <div className="flex items-center gap-2 px-1">
+              <p className="min-w-0 flex-1 text-[13px] text-ink-soft">
+                {tool.name} works in a tab of its own.
+              </p>
+              <button
+                type="button"
+                onClick={(event) => {
+                  // A double click opens it once.
+                  if (event.detail <= 1) void openInTab(tool, chosen);
+                }}
+                className={smallButton}
+              >
+                Open in {tool.name}
+              </button>
+            </div>
           )}
         </FlowNode>
         {/* Its options, button and results, as on a tool's own page. */}

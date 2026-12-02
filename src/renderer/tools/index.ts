@@ -2,7 +2,11 @@ import { type LazyExoticComponent, lazy } from 'react';
 
 import { groups } from '../../tools/groups';
 import type { Options } from '../../shared/tools';
-import type { StandardTool, StandardToolPage } from '../toolkit/standardTool';
+import type {
+  StandardTool,
+  StandardToolPage,
+  SteppedToolPage,
+} from '../toolkit/standardTool';
 import type { Tool, ToolGroup, ToolManifest, ToolPage } from '../toolkit/types';
 
 export type { Tool, ToolGroup } from '../toolkit/types';
@@ -102,13 +106,16 @@ export function pageOf(tool: Tool): ToolPage {
 }
 
 /**
- * The form of a standard tool (its input, options and action), loading its
- * page if need be; null for a tool with a page of its own.
+ * The form of a standard tool (its input, options and action), or the one a
+ * tool with a page of its own has as a later step, loading its page if need
+ * be; null for a tool with a page of its own and no such form, which can't
+ * be a step.
  */
 export const configOf = (tool: Tool): Promise<StandardTool<Options> | null> =>
-  load(tool).then(
-    (module) => (module.default as Partial<StandardToolPage>).config ?? null,
-  );
+  load(tool).then((module) => {
+    const page = module.default as Partial<StandardToolPage & SteppedToolPage>;
+    return page.config ?? page.step ?? null;
+  });
 
 /**
  * Loads every tool's page in the background, a few at a time, once the

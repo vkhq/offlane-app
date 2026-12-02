@@ -41,6 +41,7 @@ export * from '../renderer/toolkit/inputs';
 export * as styles from '../renderer/toolkit/styles';
 export {
   standardTool,
+  withStep,
   type ToolEditorProps,
 } from '../renderer/toolkit/standardTool';
 export {
