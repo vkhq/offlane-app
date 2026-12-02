@@ -282,9 +282,11 @@ describe('real worker processes', () => {
       runner.run(jobs[0], { dir, signal }),
       new RegExp(GONE),
     );
-    // A kind of job not built yet.
-    const unbuilt = jobs.find((job) => job.kind === 'place');
-    assert.ok(unbuilt);
+    // Work not built yet: filling in a form's fields, refused before its
+    // input is read.
+    const place = jobs.find((job) => job.kind === 'place');
+    assert.ok(place?.kind === 'place');
+    const unbuilt = { ...place, fields: [{ name: 'Name', value: 'Ada' }] };
     await assert.rejects(
       runner.run(unbuilt, { dir, signal }),
       new RegExp(NOT_BUILT),
