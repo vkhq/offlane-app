@@ -15,7 +15,6 @@ import { after, before, describe, test } from 'node:test';
 
 import sharp from 'sharp';
 
-import { NOT_BUILT } from '../../../main/pdf/worker/context';
 import {
   type EngineDocument,
   loadEngine,
@@ -620,8 +619,8 @@ describe('when it can’t be done', () => {
     }
   });
 
-  test('form fields are left for later', async () => {
-    await refused([], NOT_BUILT, { fields: [{ name: 'a', value: 'b' }] });
+  test('a form field the PDF doesn’t have', async () => {
+    await refused([], CHANGED, { fields: [{ name: 'a', value: 'b' }] });
   });
 
   test('a locked PDF needs its password, and the copy keeps it', async () => {

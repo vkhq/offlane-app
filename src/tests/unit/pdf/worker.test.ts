@@ -282,14 +282,14 @@ describe('real worker processes', () => {
       runner.run(jobs[0], { dir, signal }),
       new RegExp(GONE),
     );
-    // Work not built yet: filling in a form's fields, refused before its
-    // input is read.
+    // Each job its own process: filling in a form's fields, on an input
+    // that isn't there either.
     const place = jobs.find((job) => job.kind === 'place');
     assert.ok(place?.kind === 'place');
-    const unbuilt = { ...place, fields: [{ name: 'Name', value: 'Ada' }] };
+    const filling = { ...place, fields: [{ name: 'Name', value: 'Ada' }] };
     await assert.rejects(
-      runner.run(unbuilt, { dir, signal }),
-      new RegExp(NOT_BUILT),
+      runner.run(filling, { dir, signal }),
+      new RegExp(GONE),
     );
     assert.equal(forks.length, 2);
     assert.equal(runner.workers, 0);

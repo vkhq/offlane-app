@@ -107,3 +107,10 @@ export {
   useMacLocale,
 } from '../renderer/pdf/sign/DateThing';
 export { Calendar, Type } from '../renderer/components/icons';
+// A PDF's form, filled in on its pages, and its part of the panel.
+export {
+  type FormFilling,
+  Fields,
+  FormPanel,
+  useFormFilling,
+} from '../renderer/pdf/sign/Fields';

@@ -3,9 +3,10 @@
 // tick and a cross. What is
 // placed snaps to empty signature fields and to lines labelled to sign on,
 // can be moved, resized, repeated on other pages and removed, and every
-// change can be undone. The main button counts the pages signed; the copy
-// it saves has the pictures on its pages, and the PDF given is never
-// changed.
+// change can be undone. A form's fields are filled in right on the pages.
+// The main button counts the pages signed (or, with nothing placed, the
+// fields filled in); the copy it saves has the pictures on its pages and
+// the form filled in, and the PDF given is never changed.
 //
 // Kept apart from page.tsx, which gives it the app's Desk, so the bench can
 // show it with its own.
@@ -13,7 +14,8 @@
 import { type ComponentType, useMemo, useRef } from 'react';
 
 import type { BoardPage } from '../../../shared/pdf/board';
-import { counted, readyDocs } from '../../../shared/pdf/desk';
+import { readyDocs } from '../../../shared/pdf/desk';
+import { fillWork, filledList } from '../../../shared/pdf/fill';
 import { numberUnder } from '../../../shared/pdf/grid';
 import type { Carried, Thing } from '../../../shared/pdf/place';
 import type { SignaturesApi } from '../../../shared/pdf/signatures';
@@ -29,6 +31,8 @@ import {
   DateSettings,
   type DeskProps,
   type Documents,
+  Fields,
+  FormPanel,
   MainButton,
   PanelSection,
   SaveAs,
@@ -47,6 +51,7 @@ import {
   useDeskRun,
   useDocuments,
   useMacLocale,
+  useFormFilling,
   usePages,
   usePlacing,
   useSignatures,
@@ -59,10 +64,10 @@ import {
   NOT_A_CERTIFICATE,
   TICK,
   carriedFor,
+  doneWords,
   mainLabel,
   markOf,
   nameFor,
-  pagesSigned,
   runValues,
   saveReason,
   stemOf,
@@ -84,8 +89,13 @@ function recarried(carried: Carried, choice: TextChoice): Carried {
   };
 }
 
-/** Nothing placed, the same each time. */
+/** Nothing placed or filled in, the same each time. */
 const NOTHING = workOf([]);
+
+/** What a save would make of things placed and fields filled in, as one
+ *  short text: just the things' when nothing is filled in. */
+const workWith = (things: string, fields: string) =>
+  fields === '' ? things : `${things}\n${fields}`;
 
 type ScreenTool = Pick<Tool, 'id' | 'name' | 'description'>;
 
@@ -182,6 +192,10 @@ function Signing({
     'placed-saved',
     null,
   );
+  const [form, setForm] = useTabState<{
+    mark: string;
+    filled: unknown;
+  } | null>('filled', null);
   const [name, setName] = useTabState('name', '');
   const [flatten, setFlatten] = useTabState('flatten', true);
   // What the next text or date is made with.
@@ -212,15 +226,22 @@ function Signing({
     sizes,
   });
 
-  const work = workOf(things);
+  const filling = useFormFilling({
+    doc: info,
+    viewer,
+    saved: form?.mark === mark ? form.filled : undefined,
+    onChange: (filled) => setForm({ mark, filled }),
+  });
+  const fieldsWork = fillWork(filledList(filling.entries, filling.filled));
+
+  const work = workWith(workOf(things), fieldsWork);
   const saved = base?.mark === mark ? base.work : NOTHING;
   const unsaved = work !== saved;
-  const signed = pagesSigned(things);
   const desk = useDeskRun({
     tool,
     documents,
     action,
-    summary: signed > 0 ? `${counted(signed, 'page')} signed` : '',
+    summary: doneWords(things, filling.count),
     unsaved,
     work,
     onSaved: (done) => setBase({ mark, work: done }),
@@ -238,17 +259,19 @@ function Signing({
           ),
     [signatures.read, signatures.items, things],
   );
-  const reason = info ? saveReason(things, have) : '';
+  // A PDF with a form can be saved with only its fields filled in.
+  const formCount = filling.entries.length > 0 ? filling.count : null;
+  const reason = info ? saveReason(things, have, undefined, formCount) : '';
 
-  const latest = useRef({ things, name, flatten, have });
-  latest.current = { things, name, flatten, have };
+  const latest = useRef({ things, name, flatten, have, fieldsWork, formCount });
+  latest.current = { things, name, flatten, have, fieldsWork, formCount };
   const save = async () => {
     const now = latest.current;
-    if (saveReason(now.things, now.have)) return;
+    if (saveReason(now.things, now.have, undefined, now.formCount)) return;
     await desk.run({
-      values: runValues(now.things, now.name, now.flatten),
+      values: runValues(now.things, now.name, now.flatten, now.fieldsWork),
       password: 'password',
-      detail: `${counted(pagesSigned(now.things), 'page')} signed`,
+      detail: doneWords(now.things, now.formCount ?? 0),
     });
   };
 
@@ -321,16 +344,19 @@ function Signing({
               docs={documents.infos}
               label={`Pages of ${stemOf(doc?.name ?? 'PDF')}`}
               layer={
-                <Things
-                  viewer={viewer}
-                  placing={placing}
-                  pages={pages}
-                  docs={documents.infos}
-                  targets={targets}
-                  pictures={signatures.pictures}
-                  face={texts.face}
-                  onOpen={(thing) => texts.edit(thing.id)}
-                />
+                <>
+                  <Fields viewer={viewer} filling={filling} />
+                  <Things
+                    viewer={viewer}
+                    placing={placing}
+                    pages={pages}
+                    docs={documents.infos}
+                    targets={targets}
+                    pictures={signatures.pictures}
+                    face={texts.face}
+                    onOpen={(thing) => texts.edit(thing.id)}
+                  />
+                </>
               }
             />
           )
@@ -365,6 +391,7 @@ function Signing({
                   )}
                 </TextSettings>
               )}
+              <FormPanel filling={filling} />
               <SaveAs
                 value={name}
                 onChange={setName}
@@ -392,7 +419,7 @@ function Signing({
         }
         main={
           <MainButton
-            label={mainLabel(things)}
+            label={mainLabel(things, filling.count)}
             reason={reason}
             onPress={save}
           />

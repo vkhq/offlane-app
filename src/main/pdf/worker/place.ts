@@ -15,9 +15,10 @@
 // a pair of `q` and `Q`, so anything it left changed (a scale, a colour)
 // can't change what is added after.
 //
-// With `flatten`, fields and notes on the pages are drawn into the pages
-// too, so the copy looks the same everywhere and can't be changed by
-// filling it in again. The screen asks before that, if there were any.
+// Form fields are filled in first (see fill.ts), so with `flatten` what was
+// typed is what is drawn. With `flatten`, fields and notes on the pages are
+// drawn into the pages too, so the copy looks the same everywhere and can't
+// be changed by filling it in again. The screen asks before that, if there were any.
 //
 // No Electron import, so tests load it under plain Node.
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
@@ -30,8 +31,9 @@ import {
   type TextColour,
 } from '../../../shared/pdf/jobs';
 import type { PdfJobResult } from '../messages';
-import { type JobWork, WorkFailure, notBuilt } from './context';
+import { type JobWork, WorkFailure } from './context';
 import { type Engine, type EngineDocument, loadEngine } from './engine';
+import { checkFilledIn, fillFields } from './fill';
 import { type Face, Faces, trueType } from './fonts';
 import { CHANGED, openSource } from './source';
 import { type Size, sizeOf, verifySaved } from './verify';
@@ -474,8 +476,6 @@ export const runPlace: JobWork<'place'> = async (
   job,
   { dir, secrets, signal, progress },
 ): Promise<PdfJobResult> => {
-  // Filling in a form's fields is work of its own, still to come.
-  if (job.fields.length > 0) notBuilt();
   const password = secrets.open?.[0] ?? '';
   try {
     stopIfCancelled(signal);
@@ -502,6 +502,7 @@ export const runPlace: JobWork<'place'> = async (
         throw new WorkFailure(CHANGED);
       }
       const sizes = pageSizes(pdf, signal);
+      const filled = fillFields(pdf, job.fields, signal);
       progress(10);
       addFaces(engine, pdf, job.things, shared);
       const byPage = new Map<number, Placed[]>();
@@ -530,7 +531,12 @@ export const runPlace: JobWork<'place'> = async (
       await writeChecked(
         pdf,
         file,
-        (written) => verifySaved(written, { sizes, password }),
+        async (written) => {
+          await verifySaved(written, { sizes, password });
+          // Fields drawn into the pages are fields no longer, so only
+          // those kept as fields are read back.
+          if (!job.flatten) await checkFilledIn(written, password, filled);
+        },
         signal,
       );
     } finally {

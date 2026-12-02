@@ -29,10 +29,10 @@ const NO_VIEW = 32;
 
 const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-type Widget = InstanceType<Engine['PDFWidget']>;
+export type Widget = InstanceType<Engine['PDFWidget']>;
 
 /** The engine's kinds of field, as they are told. */
-const KINDS: Record<string, FieldKind> = {
+export const KINDS: Record<string, FieldKind> = {
   text: 'text',
   checkbox: 'tick',
   radiobutton: 'radio',
@@ -42,7 +42,7 @@ const KINDS: Record<string, FieldKind> = {
 };
 
 /** A fact about a widget, or `fallback` if reading it fails. */
-function fact<T>(read: () => T, fallback: T): T {
+export function fact<T>(read: () => T, fallback: T): T {
   try {
     return read();
   } catch {
@@ -51,11 +51,12 @@ function fact<T>(read: () => T, fallback: T): T {
 }
 
 /** A name or choice as it is told: no hidden characters, not too long. */
-const cleaned = (text: string, most: number) => told(text).slice(0, most);
+export const cleaned = (text: string, most: number) =>
+  told(text).slice(0, most);
 
 /** The value a radio button gives its field when on: the name of its
  *  drawing for "on", whichever is not "Off". */
-function onState(widget: Widget): string | null {
+export function onState(widget: Widget): string | null {
   return fact(() => {
     let found: string | null = null;
     widget
@@ -70,7 +71,7 @@ function onState(widget: Widget): string | null {
 }
 
 /** What is chosen in a list, which may be several. */
-function chosen(widget: Widget): string[] {
+export function chosen(widget: Widget): string[] {
   return fact(() => {
     const value = widget.getObject().getInheritable('V');
     const all: string[] = [];
@@ -86,6 +87,49 @@ function chosen(widget: Widget): string[] {
   }, []);
 }
 
+/** A choice's flags: it takes typed text; a list takes several. */
+const CHOICE_TYPED = 1 << 18;
+const LIST_SEVERAL = 1 << 21;
+/** How far up its parents a field is followed: a file could make the chain
+ *  go round. */
+const MOST_PARENTS = 32;
+
+type PdfObject = ReturnType<Widget['getObject']>;
+
+/** The object numbers of the fields a form says are worked out, in its
+ *  calculation order. */
+function calculatedIn(form: PdfObject | undefined): Set<number> {
+  return fact(() => {
+    const numbers = new Set<number>();
+    const order = form?.get('CO');
+    if (!order?.isArray()) return numbers;
+    for (let i = 0; i < order.length && i < MAX_FIELDS; i++) {
+      const one = order.get(i);
+      if (one.isIndirect()) numbers.add(one.asIndirect());
+    }
+    return numbers;
+  }, new Set<number>());
+}
+
+/**
+ * Whether a widget's field is worked out by a script: it has a calculation
+ * of its own, or the form's calculation order names it or a parent of it.
+ */
+function isCalculated(widget: Widget, order: ReadonlySet<number>): boolean {
+  return fact(() => {
+    let object: PdfObject = widget.getObject();
+    for (let depth = 0; depth < MOST_PARENTS; depth++) {
+      if (object.isIndirect() && order.has(object.asIndirect())) return true;
+      const actions = object.get('AA');
+      if (actions.isDictionary() && !actions.get('C').isNull()) return true;
+      const parent = object.get('Parent');
+      if (!parent.isDictionary()) return false;
+      object = parent;
+    }
+    return false;
+  }, false);
+}
+
 /** A widget as a field on page `page`, whose box starts at `x0`, `y0`; or
  *  null for one that isn't told. */
 function fieldOf(
@@ -93,6 +137,7 @@ function fieldOf(
   page: number,
   x0: number,
   y0: number,
+  order: ReadonlySet<number>,
 ): FormField | null {
   const kind = KINDS[fact(() => widget.getFieldType(), '')];
   if (!kind) return null;
@@ -139,6 +184,10 @@ function fieldOf(
   }
   const fieldFlags = fact(() => widget.getFieldFlags(), 0);
   const maxLength = kind === 'text' ? fact(() => widget.getMaxLen(), 0) : 0;
+  const label = cleaned(
+    fact(() => widget.getLabel(), ''),
+    MAX_FIELD_NAME,
+  ).trim();
   return {
     name,
     kind,
@@ -160,17 +209,28 @@ function fieldOf(
       Number.isInteger(maxLength) && maxLength > 0 && maxLength <= 1_000_000
         ? maxLength
         : null,
+    // Said only when they are so, and the label only when it says more
+    // than the name.
+    ...(label !== '' && label !== name && { label }),
+    ...(kind !== 'signature' &&
+      isCalculated(widget, order) && { calculated: true }),
+    ...(kind === 'list' &&
+      (fieldFlags & LIST_SEVERAL) !== 0 && { several: true }),
+    ...(kind === 'choice' &&
+      (fieldFlags & CHOICE_TYPED) !== 0 && { typed: true }),
   };
 }
 
 export const answerFields: AskWork<'fields'> = async (ask, { signal }) => {
   const document = await heldDocument(ask.doc);
   const pdf = document.asPDF();
+  const form = fact(() => pdf?.getTrailer().get('Root', 'AcroForm'), undefined);
   const hasForm = fact(() => {
-    const list = pdf?.getTrailer().get('Root', 'AcroForm', 'Fields');
+    const list = form?.get('Fields');
     return Boolean(list?.isArray() && list.length > 0);
   }, false);
   if (!hasForm) return [];
+  const order = calculatedIn(form);
   const fields: FormField[] = [];
   const count = document.countPages();
   for (let index = 0; index < count && fields.length < MAX_FIELDS; index++) {
@@ -189,7 +249,7 @@ export const answerFields: AskWork<'fields'> = async (ask, { signal }) => {
       const [x0, y0] = fact(() => page.getBounds(), [0, 0, 0, 0]);
       for (const widget of fact(() => page.getWidgets(), [])) {
         if (fields.length >= MAX_FIELDS) break;
-        const field = fieldOf(widget, index, x0, y0);
+        const field = fieldOf(widget, index, x0, y0, order);
         if (field) fields.push(field);
       }
     } finally {
