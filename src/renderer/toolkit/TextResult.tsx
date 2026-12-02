@@ -19,6 +19,7 @@ import {
   playsSource,
   shownCues,
   shownPart,
+  showsOriginal,
   wordsOf,
 } from '../../shared/textResult';
 import type { ResultRef } from '../../shared/results';
@@ -449,9 +450,34 @@ export function useOutputText(jobId: string, index = 0) {
   return { text, problem };
 }
 
+/**
+ * What a finished run's text was made from, for a tool whose card shows it
+ * beside (see showsOriginal); null while it is read, for any other tool,
+ * and when it can't be read (gone or changed since), as the card then
+ * shows the text alone.
+ */
+function useOriginalText(job: ToolJob) {
+  const [original, setOriginal] = useState<OutputText | null>(null);
+  const shows = showsOriginal(job.toolId);
+  useEffect(() => {
+    let live = true;
+    setOriginal(null);
+    if (!shows) return;
+    window.tools
+      .originalText(job.id)
+      .then((found) => live && setOriginal(found))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [job.id, shows]);
+  return original;
+}
+
 /** A finished run's text output as its card (see TextResult), read from
- *  main, with the line saying which tool made it here. A transcript of a
- *  file plays that file from its times, in a player above the text. */
+ *  main, with the line saying which tool made it here, and what it was
+ *  made from beside it where the tool shows that. A transcript of a file
+ *  plays that file from its times, in a player above the text. */
 export function RunTextResult({
   job,
   details,
@@ -464,6 +490,7 @@ export function RunTextResult({
   next: ReactNode;
 }) {
   const { text, problem } = useOutputText(job.id);
+  const original = useOriginalText(job);
   const api = window.tools;
   const plays = !!text && isTimed(text.kind) && playsSource(job.toolId);
   const [request, setRequest] = useState<PlayRequest | null>(null);
@@ -475,6 +502,7 @@ export function RunTextResult({
       title={job.outputs[0]}
       details={details}
       text={text}
+      original={original}
       problem={problem}
       made={madeOnThisMac(job.toolId)}
       {...(plays && {

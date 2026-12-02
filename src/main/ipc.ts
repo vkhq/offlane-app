@@ -57,7 +57,13 @@ import { ProbeError } from './engine/probe';
 import { fetchThumbnail } from './engine/thumbnail';
 import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
 import { TICKET_GONE } from './pdf/secrets';
-import { RunOwners, readOutputText, resolveOutputs } from './tools/outputs';
+import {
+  RunOwners,
+  readOriginalText,
+  readOutputText,
+  resolveOutputs,
+} from './tools/outputs';
+import { showsOriginal } from '../shared/textResult';
 import { renameInfo } from './tools/renameInfo';
 import type { SettingsStore } from './storage/settings';
 import type { ToolQueue } from './tools/queue';
@@ -816,6 +822,20 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.toolsCancelSource, (id: unknown) =>
     deps.player.cancel(sourceId(assertId(id))),
   );
+  // What a translation was made from, beside it on its card: by the same
+  // rules, and only for a tool whose card shows it. The input is the one
+  // the queue ran it on; the page never names it.
+  handleFrom(IPC.toolsOriginalText, (page, id: unknown) => {
+    const jobId = assertId(id);
+    if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
+    const job = deps.tools.list().find((one) => one.id === jobId);
+    const output = deps.tools.outputsOf(jobId)[0];
+    const input = output && deps.tools.inputOf(output);
+    if (!job || !showsOriginal(job.toolId) || !input) {
+      throw new Error('That result is no longer there.');
+    }
+    return readOriginalText(input, output);
+  });
   // Copied, dragged out, or moved to the Trash from its card.
   registerResults(handle, {
     window: deps.getMainWindow,
