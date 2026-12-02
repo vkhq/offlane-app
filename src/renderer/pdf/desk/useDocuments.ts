@@ -70,6 +70,9 @@ export interface Documents {
   close(key: string): void;
   /** Closes every file. */
   closeAll(): void;
+  /** Puts the files in the order of `keys`; any not named keep theirs,
+   *  after those that are. Only where files can be put in order. */
+  order?(keys: readonly string[]): void;
   /** Tries to open the file `key` again after it failed. */
   retry(key: string): void;
   /** Tries a password on the locked file `key`. */
@@ -287,6 +290,16 @@ export function useDocuments({
     closeAll() {
       changeItems(() => []);
       setWarned(new Set());
+    },
+
+    order(keys) {
+      changeItems((now) => {
+        const place = new Map(keys.map((key, index) => [key, index]));
+        const at = (item: DeskItem) => place.get(keyOf(item)) ?? keys.length;
+        // A stable sort, so files not named keep their order.
+        const next = [...now].sort((a, b) => at(a) - at(b));
+        return next.every((item, index) => item === now[index]) ? now : next;
+      });
     },
 
     retry(key) {

@@ -118,6 +118,10 @@ export interface DeskProps {
   main?: ReactNode;
   /** Takes several files at once (Merge); others take one. */
   several?: boolean;
+  /** The work shows every file itself, each on a card of its own, those
+   *  locked or that couldn't be opened too: they aren't put in a row
+   *  above it, and the work is there from the first file. */
+  cards?: boolean;
   /** What it takes: PDFs, unless told. */
   kind?: DeskKind;
   /** The page size control for the work, in the bar. */
@@ -172,6 +176,7 @@ export function Desk({
   panel,
   main,
   several = false,
+  cards = false,
   kind = 'pdf',
   zoom,
   history,
@@ -350,6 +355,7 @@ export function Desk({
         items: [...documents.items],
         opened: true,
       }),
+    choose,
     nextTools,
   };
 
@@ -432,14 +438,19 @@ export function Desk({
   }
 
   const ready = readyDocs(docs);
-  const waiting = docs.filter(
-    (doc): doc is Extract<DeskDoc, { state: 'locked' | 'failed' }> =>
-      (doc.state === 'locked' && !takesLocked) || doc.state === 'failed',
-  );
-  // The work is drawn once a file is open, or, for a tool that unlocks
-  // files itself, while one waits for its password.
+  // A tool whose files are cards of their own shows none waiting above.
+  const waiting = cards
+    ? []
+    : docs.filter(
+        (doc): doc is Extract<DeskDoc, { state: 'locked' | 'failed' }> =>
+          (doc.state === 'locked' && !takesLocked) || doc.state === 'failed',
+      );
+  // The work is drawn once a file is open, for a tool whose files are
+  // cards, or, for a tool that unlocks files itself, while one waits for
+  // its password.
   const working =
     ready.length > 0 ||
+    Boolean(cards) ||
     (takesLocked && docs.some((doc) => doc.state === 'locked'));
   const notices = deskNotices(docs, dismissed);
   // One file, waiting for its password or failed: it takes the place of

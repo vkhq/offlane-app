@@ -23,6 +23,9 @@ export interface DeskShared {
   takesLocked: boolean;
   /** Opens the tool that can split the work, with these files. */
   onSplit: () => void;
+  /** Asks for a file to put in place of the file `key`, or with null for
+   *  files to add. */
+  choose: (key: string | null) => void;
   /** The tools that take files of `kind`, for What's Next?: only the app,
    *  knowing every tool, can say; none on the bench. */
   nextTools: (kind: FileKind) => NextTool[];

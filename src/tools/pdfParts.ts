@@ -26,6 +26,8 @@ export {
   useDeskRun,
 } from '../renderer/pdf/desk/useDeskRun';
 export { Strip } from '../renderer/pdf/desk/Strip';
+// A card for each whole file, put in order by dragging or by the keys.
+export { type CardNudge, FileCards } from '../renderer/pdf/desk/FileCards';
 // The Board of pages, and the size its pages are drawn at.
 export {
   BOARD_TINTS,
@@ -51,6 +53,10 @@ export {
 export { OpenSeededContext, useTabState } from '../renderer/tabState';
 export type { Item } from '../renderer/toolkit/DropZone';
 export type { Tool } from '../renderer/toolkit/types';
+// The classes the toolkit's parts share, and a number of bytes as the app
+// writes one: "3.4 MB".
+export * as styles from '../renderer/toolkit/styles';
+export { formatBytes } from '../renderer/downloads';
 // A file's small picture, as History shows it, and how files given are
 // added to a list, those of other kinds refused.
 export { itemPreview } from '../renderer/sessions';
