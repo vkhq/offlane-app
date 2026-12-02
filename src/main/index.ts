@@ -45,7 +45,7 @@ import { PdfPictures } from './pdf/pictures';
 import { pdfJobs } from './pdf/pool';
 import { pdfReader } from './pdf/reader';
 import { pdfSecrets } from './pdf/secrets';
-import { reencodePng, SignatureStore } from './pdf/signatures';
+import { reencodePng, serveSignatures, SignatureStore } from './pdf/signatures';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
 import { isInside } from './tools/outputFolder';
 import { type Launcher, startLauncher } from './launcher';
@@ -235,6 +235,8 @@ const signatures = new SignatureStore({
   },
   reencode: reencodePng,
 });
+// Tools' runs read signatures' pictures from it too, as Sign PDF does.
+serveSignatures(signatures);
 
 // Plays finished downloads in the app, rewrapping or re-encoding what
 // Chromium can't play as it is.

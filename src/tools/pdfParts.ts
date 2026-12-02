@@ -66,3 +66,18 @@ export { BeforeAfter } from '../renderer/pdf/desk/BeforeAfter';
 // The icon and small button a card's parts use.
 export { Info } from '../renderer/components/icons';
 export { smallButton } from '../renderer/toolkit/styles';
+// The Viewer, what is in the bar for it, and things placed on its pages.
+export { Viewer } from '../renderer/pdf/viewer/Viewer';
+export { ViewerBar } from '../renderer/pdf/viewer/Zoom';
+export { usePages } from '../renderer/pdf/viewer/usePages';
+export {
+  type Placing,
+  Things,
+  usePlacing,
+} from '../renderer/pdf/viewer/Things';
+// Sign's panel: the signatures kept, and making a new one.
+export {
+  type Signatures,
+  SignPanel,
+  useSignatures,
+} from '../renderer/pdf/sign/SignPanel';
