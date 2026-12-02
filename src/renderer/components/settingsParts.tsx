@@ -104,7 +104,7 @@ export function Switch({
       }`}
     >
       <span
-        className={`size-4.5 rounded-full bg-canvas shadow-float transition-transform duration-150 ${
+        className={`size-4.5 rounded-full bg-canvas shadow-float transition-transform duration-150 motion-reduce:transition-none ${
           checked ? 'translate-x-4' : ''
         }`}
       />

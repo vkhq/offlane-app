@@ -278,7 +278,7 @@ export function MakeSignature({
                   aria-controls="make-signature-way"
                   tabIndex={chosen ? 0 : -1}
                   onClick={() => setWay(one.id)}
-                  className={`h-6.5 cursor-pointer rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-brand/25 ${
+                  className={`h-6.5 cursor-pointer rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
                     chosen
                       ? 'bg-canvas text-ink shadow-float'
                       : 'text-ink-soft hover:text-ink'
@@ -306,7 +306,7 @@ export function MakeSignature({
                   aria-label={swatch[one].name}
                   title={swatch[one].name}
                   onClick={() => setColour(one)}
-                  className={`size-5 cursor-pointer rounded-full outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-3 focus-visible:ring-brand/40 ${swatch[one].className} ${
+                  className={`size-5 cursor-pointer rounded-full outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-3 focus-visible:ring-accent ${swatch[one].className} ${
                     chosen ? 'ring-2 ring-ink-soft' : ''
                   }`}
                 />
@@ -357,7 +357,7 @@ export function MakeSignature({
                 : Title
             }
             onChange={(event) => setLabel(cleanTyped(event.target.value))}
-            className="h-7 min-w-0 flex-1 rounded-lg bg-field px-2.5 text-[13px] text-ink outline-none placeholder:text-ink-faint focus-visible:ring-3 focus-visible:ring-brand/25"
+            className="h-7 min-w-0 flex-1 rounded-lg bg-field px-2.5 text-[13px] text-ink outline-none placeholder:text-ink-faint focus-visible:ring-3 focus-visible:ring-accent"
           />
         </label>
 
@@ -401,7 +401,7 @@ export function MakeSignature({
           <button
             type="submit"
             disabled={!ready || saving}
-            className="h-8 shrink-0 cursor-pointer rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-brand/25 disabled:cursor-default disabled:opacity-40 disabled:hover:opacity-40"
+            className="h-8 shrink-0 cursor-pointer rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-accent disabled:cursor-default disabled:opacity-40 disabled:hover:opacity-40"
           >
             {saving ? 'Adding…' : `Add ${Title}`}
           </button>

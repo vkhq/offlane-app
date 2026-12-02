@@ -54,7 +54,7 @@ export function SaveAs({
   const id = useId();
   return (
     <PanelSection title={title}>
-      <div className="flex h-7.5 items-center rounded-lg bg-group pr-2.5 focus-within:ring-3 focus-within:ring-accent/50">
+      <div className="flex h-7.5 items-center rounded-lg bg-group pr-2.5 focus-within:ring-3 focus-within:ring-accent">
         <input
           id={id}
           aria-label={title}
@@ -65,7 +65,7 @@ export function SaveAs({
           onChange={(event) => onChange(event.target.value)}
           className="h-full min-w-0 flex-1 bg-transparent pl-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint"
         />
-        <span aria-hidden className="text-[13px] text-ink-faint">
+        <span aria-hidden className="text-[13px] text-ink-soft">
           .pdf
         </span>
       </div>
@@ -160,13 +160,16 @@ export function MainButton({
 
   const tooBig = saveBytes !== undefined && tooBigToSave(saveBytes);
   const drawer = mode === 'drawer';
+  // Said to be off rather than made so, so the keyboard still reaches it
+  // and a screen reader reads why it can't be pressed; and pressing it
+  // doesn't throw the focus out of the page while the save starts.
   const button = (
     <button
       type="button"
-      disabled={Boolean(off) || pressing}
+      aria-disabled={Boolean(off) || pressing}
       aria-describedby={off ? whyId : undefined}
       onClick={() => void press()}
-      className={`h-9 shrink-0 cursor-pointer rounded-lg bg-brand px-4 text-[13px] font-semibold text-white hover:opacity-90 disabled:cursor-default disabled:bg-field disabled:text-ink-faint disabled:hover:opacity-100 ${
+      className={`h-9 shrink-0 cursor-pointer rounded-lg bg-brand px-4 text-[13px] font-semibold text-white hover:opacity-90 aria-disabled:cursor-default aria-disabled:bg-field aria-disabled:text-ink-soft aria-disabled:hover:opacity-100 ${
         drawer ? 'min-w-40' : 'w-full'
       }`}
     >
@@ -180,7 +183,7 @@ export function MainButton({
           {off}
         </p>
       ) : null}
-      <p className="text-[12px] text-ink-faint">{unchangedLine(docs, kind)}</p>
+      <p className="text-[12px] text-ink-soft">{unchangedLine(docs, kind)}</p>
     </div>
   );
 

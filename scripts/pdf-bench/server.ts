@@ -6,6 +6,8 @@
 //   npm run pdf-bench                      serve, and say where
 //   npm run pdf-bench -- --shots <story>   take its pictures and report
 //   npm run pdf-bench -- --shots           take every story's
+//   npm run pdf-bench -- --audit [story…]  check names, contrast, targets,
+//                                          the keyboard, Reduce Motion and 200%
 //
 // Options: --port <n>, --out <folder> (pictures; a temporary folder if not
 // given), --scale <1|2>, --production (stories built as the app ships,
@@ -27,6 +29,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { contentSecurityPolicy } from '../../src/shared/csp';
+import { auditStories } from './audit';
 import { type Built, buildStory, storyNames } from './build';
 import { createBench } from './service';
 import { findBrowser, takeShots } from './shots';
@@ -182,6 +185,7 @@ async function main() {
     allowPositionals: true,
     options: {
       shots: { type: 'boolean', default: false },
+      audit: { type: 'boolean', default: false },
       port: { type: 'string' },
       out: { type: 'string' },
       scale: { type: 'string', default: '1' },
@@ -202,8 +206,9 @@ async function main() {
 
   // Looked for before anything starts, so a machine with no browser hears
   // so at once.
-  const browser = values.shots ? await findBrowser() : null;
-  if (values.shots && !browser) {
+  const wanted = values.shots || values.audit;
+  const browser = wanted ? await findBrowser() : null;
+  if (wanted && !browser) {
     console.error(
       'No browser found, so no pictures were taken. Set CHROME_PATH to a Chromium, or run `npx playwright install chromium`.',
     );
@@ -217,7 +222,7 @@ async function main() {
       else res.end();
     });
   });
-  const port = values.shots ? 0 : Number(values.port ?? 5180);
+  const port = wanted ? 0 : Number(values.port ?? 5180);
   await new Promise<void>((done) => server.listen(port, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -228,6 +233,21 @@ async function main() {
   }
 
   console.log(`Using ${browser.found}: ${browser.path}`);
+  if (values.audit) {
+    let found = 0;
+    try {
+      for (const audit of await auditStories(browser, origin, asked)) {
+        console.log(audit.story);
+        for (const problem of audit.problems) console.log(`  ✗ ${problem}`);
+        if (audit.problems.length === 0) console.log('  ✓ Nothing to report.');
+        found += audit.problems.length;
+      }
+    } finally {
+      bench.closeAll();
+      server.close();
+    }
+    process.exit(found > 0 ? 1 : 0);
+  }
   const outDir = path.resolve(
     values.out ?? path.join(os.tmpdir(), 'offlane-pdf-bench'),
   );

@@ -230,7 +230,7 @@ export function Stack({
             onPointerDown={move}
             onDoubleClick={() => onChange(wholeOf(size), 'Reset Box')}
             onKeyDown={onKeyDown}
-            className="absolute cursor-move outline-none focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent/50"
+            className="absolute cursor-move outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-accent"
             style={{
               left: x * scale,
               top: y * scale,

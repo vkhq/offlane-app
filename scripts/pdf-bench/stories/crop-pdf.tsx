@@ -29,12 +29,7 @@ export function CropStory({
   state?: Record<string, unknown>;
 }) {
   return (
-    <ToolStory
-      tool={cropTool}
-      Page={CropPage}
-      tokens={[token]}
-      state={state}
-    />
+    <ToolStory tool={cropTool} Page={CropPage} tokens={[token]} state={state} />
   );
 }
 

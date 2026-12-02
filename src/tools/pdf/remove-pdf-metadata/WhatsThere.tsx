@@ -75,7 +75,7 @@ export function WhatsThere({
                       {row.detail}
                     </span>
                     {row.fixed && (
-                      <span className="text-[12px] text-ink-faint">
+                      <span className="text-[12px] text-ink-soft">
                         Always removed: the copy is written afresh.
                       </span>
                     )}

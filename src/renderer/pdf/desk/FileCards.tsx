@@ -281,7 +281,7 @@ export function FileCards({ label, onMove, onNudge, extra }: FileCardsProps) {
             tabIndex={0}
             aria-label={`${doc.name}, ${place + 1} of ${docs.length}`}
             onKeyDown={(event) => onCardKey(event, doc.key)}
-            className={`relative flex w-52 shrink-0 flex-col gap-1 rounded-xl bg-canvas p-3 shadow-float outline-none select-none focus-visible:ring-3 focus-visible:ring-accent/50 ${
+            className={`relative flex w-52 shrink-0 flex-col gap-1 rounded-xl bg-canvas p-3 shadow-float outline-none select-none focus-visible:ring-3 focus-visible:ring-accent ${
               carried === doc.key ? 'opacity-40' : ''
             } ${docs.length > 1 ? 'cursor-grab' : ''}`}
           >
@@ -362,7 +362,7 @@ function Card({
             <div className="aspect-[210/297] h-[132px] rounded-[3px] bg-group shadow-float motion-safe:animate-pulse" />
           </Picture>
           {name}
-          <p className="text-[12px] text-ink-faint">Opening…</p>
+          <p className="text-[12px] text-ink-soft">Opening…</p>
         </>
       );
     case 'ready': {
@@ -516,7 +516,7 @@ function LockedFile({
           setPassword(event.target.value);
           if (said) setSaid('');
         }}
-        className="h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent/50"
+        className="h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent"
       />
       <div className="flex items-start justify-between gap-2 pt-1">
         <p

@@ -259,7 +259,7 @@ export function SignPanel({
                       aria-describedby={hintId}
                       title={`Place ${info.label}`}
                       onClick={() => pick(info)}
-                      className={`flex w-full cursor-pointer flex-col items-stretch gap-1 rounded-lg p-1.5 text-left outline-none hover:bg-ink/5 focus-visible:ring-3 focus-visible:ring-accent/50 ${
+                      className={`flex w-full cursor-pointer flex-col items-stretch gap-1 rounded-lg p-1.5 text-left outline-none hover:bg-ink/5 focus-visible:ring-3 focus-visible:ring-accent ${
                         carryingId === info.id
                           ? 'bg-brand-soft ring-2 ring-brand'
                           : 'ring-1 ring-ink/10'
@@ -284,7 +284,7 @@ export function SignPanel({
                       title={`Delete ${info.label}`}
                       aria-label={`Delete ${info.label}`}
                       onClick={() => setDeleting(info.id)}
-                      className="absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded-full bg-canvas text-ink-faint opacity-0 shadow-float group-focus-within:opacity-100 group-hover:opacity-100 hover:text-red-600 focus-visible:opacity-100"
+                      className="absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded-full bg-canvas text-ink-soft opacity-0 shadow-float group-focus-within:opacity-100 group-hover:opacity-100 hover:text-red-600 focus-visible:opacity-100"
                     >
                       <X size={11} />
                     </button>

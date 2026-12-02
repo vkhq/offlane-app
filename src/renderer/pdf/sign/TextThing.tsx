@@ -203,7 +203,7 @@ export function TextFace({
     <span
       onDoubleClick={onOpen}
       className={`block size-full leading-[1.2] whitespace-pre ${
-        blank ? 'text-ink-faint' : TEXT_COLOURS[thing.colour ?? 'black'].text
+        blank ? 'text-ink-soft' : TEXT_COLOURS[thing.colour ?? 'black'].text
       }`}
       style={{ fontSize: thing.size * scale }}
     >
@@ -388,7 +388,7 @@ export function TextSettings({
                 aria-label={TEXT_COLOURS[one].name}
                 title={TEXT_COLOURS[one].name}
                 onClick={() => setColour(one)}
-                className={`size-5 cursor-pointer rounded-full ring-offset-2 ring-offset-canvas outline-none focus-visible:ring-3 focus-visible:ring-brand/40 ${TEXT_COLOURS[one].swatch} ${
+                className={`size-5 cursor-pointer rounded-full ring-offset-2 ring-offset-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent ${TEXT_COLOURS[one].swatch} ${
                   on ? 'ring-2 ring-ink-soft' : ''
                 }`}
               />

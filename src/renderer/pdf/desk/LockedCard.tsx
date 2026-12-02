@@ -79,7 +79,7 @@ export function LockedCard({
         setPassword(event.target.value);
         if (said) setSaid('');
       }}
-      className="h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent/50"
+      className="h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent"
     />
   );
   const saidLine = (

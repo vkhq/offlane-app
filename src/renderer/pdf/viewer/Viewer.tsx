@@ -138,7 +138,7 @@ export function Viewer({ viewer, pages, docs, label, layer }: ViewerProps) {
           aria-roledescription="pages"
           tabIndex={0}
           onKeyDown={onKeyDown}
-          className="h-full overflow-auto bg-group outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          className="h-full overflow-auto bg-group outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           <div
             className="relative"

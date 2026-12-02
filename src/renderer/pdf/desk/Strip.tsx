@@ -78,7 +78,24 @@ export function Strip({
     };
   }, [listOpen]);
 
-  if (!run.shown || (!said && !run.error)) return null;
+  // What a screen reader is told, in a line that is always there: words
+  // put into a live region as it first appears may never be read, so the
+  // region waits, empty, for the run to say something.
+  const showing = run.shown && Boolean(said || run.error);
+  const heard = (
+    <p role="status" className="sr-only">
+      {showing ? run.error || said?.line || '' : ''}
+    </p>
+  );
+  // Always two children, so the line is the same element when the strip
+  // comes.
+  if (!showing)
+    return (
+      <>
+        {heard}
+        {null}
+      </>
+    );
 
   const reveal = (made: Made) =>
     window.tools
@@ -139,134 +156,137 @@ export function Strip({
   const lastDone = run.jobs.find((job) => job.status === 'done')?.id;
 
   return (
-    <section
-      ref={wrapper}
-      aria-label="Result"
-      className="relative z-10 flex h-14 shrink-0 items-center gap-3 border-t border-line bg-canvas px-4"
-    >
-      {busy ? (
-        <span aria-hidden className="size-4 shrink-0" />
-      ) : failed ? (
-        <CircleAlert size={16} className="shrink-0 text-red-600" />
-      ) : made.length > 0 ? (
-        <Check size={16} strokeWidth={2.5} className="shrink-0 text-flow" />
-      ) : (
-        <Info size={16} className="shrink-0 text-ink-soft" />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p role="status" className="truncate text-[13px] text-ink" title={line}>
-          {line}
-        </p>
-        {busy && (
-          <ProgressBar
-            value={said?.state === 'working' ? said.progress : null}
-            label={line}
-          />
+    <>
+      {heard}
+      <section
+        ref={wrapper}
+        aria-label="Result"
+        className="relative z-10 flex h-14 shrink-0 items-center gap-3 border-t border-line bg-canvas px-4"
+      >
+        {busy ? (
+          <span aria-hidden className="size-4 shrink-0" />
+        ) : failed ? (
+          <CircleAlert size={16} className="shrink-0 text-red-600" />
+        ) : made.length > 0 ? (
+          <Check size={16} strokeWidth={2.5} className="shrink-0 text-flow" />
+        ) : (
+          <Info size={16} className="shrink-0 text-ink-soft" />
         )}
-        {!busy && note && (
-          <p className="truncate text-[11px] text-ink-soft" title={note}>
-            {note}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="truncate text-[13px] text-ink" title={line}>
+            {line}
           </p>
-        )}
-      </div>
-      {busy && (
-        <button type="button" onClick={run.cancel} className={smallButton}>
-          Cancel
-        </button>
-      )}
-      {settled && made.length === 1 && (
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            data-result-action
-            onClick={() => void reveal(made[0])}
-            className={smallButton}
-          >
-            {revealLabel}
-          </button>
-          <button
-            type="button"
-            onClick={() => void open(made[0])}
-            className={smallButton}
-          >
-            Open
-          </button>
-        </div>
-      )}
-      {settled && made.length > 1 && (
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            aria-expanded={listOpen}
-            aria-controls={listOpen ? listId : undefined}
-            onClick={() => setListOpen((now) => !now)}
-            className={smallButton}
-          >
-            {`${made.length} Files`}
-            <ChevronDown size={12} className="rotate-180" />
-          </button>
-          {listOpen && (
-            <ul
-              id={listId}
-              aria-label="Files Made"
-              className="absolute right-0 bottom-full mb-2 flex max-h-72 w-80 flex-col overflow-y-auto rounded-xl bg-canvas p-1.5 shadow-popup"
-            >
-              {made.map((each) => (
-                <li
-                  key={`${each.jobId}:${each.index}`}
-                  className="flex h-9 items-center gap-2 rounded-lg px-2 hover:bg-ink/5"
-                >
-                  <span
-                    className="min-w-0 flex-1 truncate text-[13px]"
-                    title={each.name}
-                  >
-                    {each.name}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void reveal(each)}
-                    className={smallButton}
-                  >
-                    {revealLabel}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void open(each)}
-                    className={smallButton}
-                  >
-                    Open
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {busy && (
+            <ProgressBar
+              value={said?.state === 'working' ? said.progress : null}
+              label={line}
+            />
+          )}
+          {!busy && note && (
+            <p className="truncate text-[11px] text-ink-soft" title={note}>
+              {note}
+            </p>
           )}
         </div>
-      )}
-      {settled && made.length > 0 && (
-        <button
-          type="button"
-          aria-haspopup="menu"
-          onClick={() => next(made)}
-          className="inline-flex h-6.5 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
-        >
-          What’s Next?
-          <ArrowRight size={12} strokeWidth={2.25} />
-        </button>
-      )}
-      {settled && backShown && (
-        <HandBack name={run.handBack ?? ''} jobId={lastDone} />
-      )}
-      {settled && (
-        <button
-          type="button"
-          title="Dismiss"
-          aria-label="Dismiss"
-          onClick={run.hide}
-          className={iconButton}
-        >
-          <X size={13} />
-        </button>
-      )}
-    </section>
+        {busy && (
+          <button type="button" onClick={run.cancel} className={smallButton}>
+            Cancel
+          </button>
+        )}
+        {settled && made.length === 1 && (
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-result-action
+              onClick={() => void reveal(made[0])}
+              className={smallButton}
+            >
+              {revealLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => void open(made[0])}
+              className={smallButton}
+            >
+              Open
+            </button>
+          </div>
+        )}
+        {settled && made.length > 1 && (
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              aria-expanded={listOpen}
+              aria-controls={listOpen ? listId : undefined}
+              onClick={() => setListOpen((now) => !now)}
+              className={smallButton}
+            >
+              {`${made.length} Files`}
+              <ChevronDown size={12} className="rotate-180" />
+            </button>
+            {listOpen && (
+              <ul
+                id={listId}
+                aria-label="Files Made"
+                className="absolute right-0 bottom-full mb-2 flex max-h-72 w-80 flex-col overflow-y-auto rounded-xl bg-canvas p-1.5 shadow-popup"
+              >
+                {made.map((each) => (
+                  <li
+                    key={`${each.jobId}:${each.index}`}
+                    className="flex h-9 items-center gap-2 rounded-lg px-2 hover:bg-ink/5"
+                  >
+                    <span
+                      className="min-w-0 flex-1 truncate text-[13px]"
+                      title={each.name}
+                    >
+                      {each.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void reveal(each)}
+                      className={smallButton}
+                    >
+                      {revealLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void open(each)}
+                      className={smallButton}
+                    >
+                      Open
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {settled && made.length > 0 && (
+          <button
+            type="button"
+            aria-haspopup="menu"
+            onClick={() => next(made)}
+            className="inline-flex h-6.5 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+          >
+            What’s Next?
+            <ArrowRight size={12} strokeWidth={2.25} />
+          </button>
+        )}
+        {settled && backShown && (
+          <HandBack name={run.handBack ?? ''} jobId={lastDone} />
+        )}
+        {settled && (
+          <button
+            type="button"
+            title="Dismiss"
+            aria-label="Dismiss"
+            onClick={run.hide}
+            className={iconButton}
+          >
+            <X size={13} />
+          </button>
+        )}
+      </section>
+    </>
   );
 }

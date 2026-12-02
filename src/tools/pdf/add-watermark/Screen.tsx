@@ -313,7 +313,7 @@ export function AddWatermark({
                         role="radio"
                         aria-checked={on}
                         onClick={() => choose({ mode })}
-                        className={`h-6 flex-1 cursor-pointer rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-brand/40 ${
+                        className={`h-6 flex-1 cursor-pointer rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
                           on
                             ? 'bg-canvas text-ink shadow-float'
                             : 'text-ink-soft hover:text-ink'
@@ -332,7 +332,7 @@ export function AddWatermark({
                     maxLength={MAX_WATERMARK_TEXT}
                     placeholder="DRAFT"
                     onChange={(event) => choose({ text: event.target.value })}
-                    className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] text-ink outline-none focus:ring-3 focus:ring-accent/50"
+                    className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] text-ink outline-none focus:ring-3 focus:ring-accent"
                   />
                 ) : (
                   <div className="flex min-w-0 items-center gap-2">
@@ -427,7 +427,7 @@ export function AddWatermark({
                     maxLength={4000}
                     placeholder="1-3, 8, last"
                     onChange={(event) => choose({ range: event.target.value })}
-                    className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] text-ink outline-none focus:ring-3 focus:ring-accent/50"
+                    className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] text-ink outline-none focus:ring-3 focus:ring-accent"
                   />
                 )}
               </PanelSection>

@@ -362,7 +362,20 @@ export function LinkAsk({ links }: { links: Links }) {
             event.preventDefault();
             event.stopPropagation();
             answer(false);
+            return;
           }
+          // Tab goes between its two buttons and never into the pages
+          // behind, which it covers until it is answered.
+          if (event.key !== 'Tab') return;
+          const buttons = [
+            ...event.currentTarget.querySelectorAll<HTMLElement>('button'),
+          ];
+          const at = buttons.indexOf(document.activeElement as HTMLElement);
+          event.preventDefault();
+          const step = event.shiftKey ? -1 : 1;
+          const next =
+            at < 0 ? 0 : (at + step + buttons.length) % buttons.length;
+          buttons[next]?.focus();
         }}
         className="w-full max-w-90 rounded-xl border border-line bg-canvas p-4 shadow-float"
       >

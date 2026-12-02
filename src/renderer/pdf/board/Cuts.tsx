@@ -13,31 +13,32 @@ import { framesOf, partFirsts } from '../../../shared/pdf/parts';
 import type { BoardView } from './Board';
 
 /** Each part's tint: its frame and its name's label. Parts take them in
- *  turn. The frame is drawn over the pages, so it has no wash inside. */
+ *  turn. The frame is drawn over the pages, so it has no wash inside. The
+ *  labels are dark enough for white text to read at 4.5:1. */
 export const PART_TINTS = [
   {
     frame: 'border-sky-500/80',
-    label: 'bg-sky-600',
+    label: 'bg-sky-700',
   },
   {
     frame: 'border-amber-500/80',
-    label: 'bg-amber-600',
+    label: 'bg-amber-700',
   },
   {
     frame: 'border-emerald-500/80',
-    label: 'bg-emerald-600',
+    label: 'bg-emerald-700',
   },
   {
     frame: 'border-violet-500/80',
-    label: 'bg-violet-600',
+    label: 'bg-violet-700',
   },
   {
     frame: 'border-pink-400/80',
-    label: 'bg-pink-600',
+    label: 'bg-pink-700',
   },
   {
     frame: 'border-teal-600/80',
-    label: 'bg-teal-700',
+    label: 'bg-teal-800',
   },
 ] as const;
 

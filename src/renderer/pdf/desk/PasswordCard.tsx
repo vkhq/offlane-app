@@ -128,7 +128,7 @@ export function PasswordField({
       <label htmlFor={id} className="text-[12px] font-medium text-ink-soft">
         {label}
       </label>
-      <div className="flex h-8 items-center rounded-lg bg-group pr-1 focus-within:ring-3 focus-within:ring-accent/50">
+      <div className="flex h-8 items-center rounded-lg bg-group pr-1 focus-within:ring-3 focus-within:ring-accent">
         <input
           ref={fieldRef}
           id={id}
@@ -200,7 +200,7 @@ function LimitRow({
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] text-ink">{label}</p>
         {already && (
-          <p className="text-[11px] text-ink-faint">
+          <p className="text-[11px] text-ink-soft">
             Already limited in this PDF.
           </p>
         )}
@@ -359,9 +359,7 @@ export function NewPasswordCard({
               already={had.edit}
               onChange={(edit) => onLimits({ ...limits, edit })}
             />
-            <p className="pt-1 text-[12px] text-ink-faint">
-              {SOME_APPS_IGNORE}
-            </p>
+            <p className="pt-1 text-[12px] text-ink-soft">{SOME_APPS_IGNORE}</p>
           </div>
         )}
       </div>

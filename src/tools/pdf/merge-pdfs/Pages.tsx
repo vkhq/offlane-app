@@ -326,7 +326,7 @@ function Selected({
         </p>
       )}
       {none && (
-        <p className="text-[12px] text-ink-faint">
+        <p className="text-[12px] text-ink-soft">
           Drag pages to move them, across files too.
         </p>
       )}

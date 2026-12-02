@@ -103,7 +103,7 @@ export function MoveTo({
         aria-labelledby={titleId}
         onSubmit={submit}
         onKeyDown={onKeyDown}
-        className="flex w-80 animate-pop-in flex-col gap-4 rounded-2xl bg-canvas p-5 shadow-popup"
+        className="flex w-80 animate-pop-in flex-col gap-4 rounded-2xl bg-canvas p-5 shadow-popup motion-reduce:animate-none"
       >
         <h2 id={titleId} className="text-[15px] font-semibold">
           {title}

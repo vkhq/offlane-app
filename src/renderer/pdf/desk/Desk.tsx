@@ -414,7 +414,7 @@ export function Desk({
             onLinkChange={() => {}}
             onNotice={setNotice}
           />
-          <p className="pt-3 text-center text-[12px] text-ink-faint">
+          <p className="pt-3 text-center text-[12px] text-ink-soft">
             Nothing leaves this Mac.
           </p>
           {(refusal || notice) && (
@@ -859,7 +859,7 @@ function FailedCard({
     >
       <CircleAlert
         size={compact ? 18 : 22}
-        className="shrink-0 text-ink-faint"
+        className="shrink-0 text-ink-soft"
       />
       <div
         className={`flex min-w-0 flex-col gap-2 ${compact ? '' : 'items-center'}`}

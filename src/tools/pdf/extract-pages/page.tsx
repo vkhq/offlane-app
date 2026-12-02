@@ -266,7 +266,7 @@ export default function ExtractPagesPage({ tool }: ToolPageProps) {
               placeholder={separate ? stemOf(fileName) : nameFor(fileName)}
             />
             {files > 1 && (
-              <p className="px-4 text-[12px] text-ink-faint">
+              <p className="px-4 text-[12px] text-ink-soft">
                 {`${counted(files, 'PDF')} go together in a folder.`}
               </p>
             )}

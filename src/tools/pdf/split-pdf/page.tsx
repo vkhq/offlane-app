@@ -531,7 +531,7 @@ function SplitBy({
   const everyId = useId();
   const sizeId = useId();
   const field =
-    'h-7 w-16 rounded-md bg-group px-2 text-[13px] tabular-nums outline-none select-text focus:ring-3 focus:ring-accent/50';
+    'h-7 w-16 rounded-md bg-group px-2 text-[13px] tabular-nums outline-none select-text focus:ring-3 focus:ring-accent';
   return (
     <PanelSection title="Split By">
       <div role="radiogroup" aria-label="Split By" className="flex flex-col">
@@ -558,7 +558,7 @@ function SplitBy({
               </span>
               {label}
               {id === 'outline' && !hasOutline && (
-                <span className="text-[12px] text-ink-faint">None</span>
+                <span className="text-[12px] text-ink-soft">None</span>
               )}
             </button>
           );
@@ -617,7 +617,7 @@ function SplitBy({
         </div>
       )}
       {choice.by !== 'cuts' && (
-        <p className="text-[12px] text-ink-faint">
+        <p className="text-[12px] text-ink-soft">
           Change a cut on the pages to make these cuts your own.
         </p>
       )}
@@ -688,7 +688,7 @@ function Parts({
             />
           ))}
           {parts.length > LISTED && (
-            <li className="text-[12px] text-ink-faint">
+            <li className="text-[12px] text-ink-soft">
               {`and ${(parts.length - LISTED).toLocaleString('en-GB')} more`}
             </li>
           )}
@@ -754,9 +754,9 @@ function PartRow({
               event.currentTarget.blur();
             }
           }}
-          className="h-6 min-w-0 rounded-md bg-transparent px-1 text-[12px] text-ink outline-none select-text hover:bg-group focus:bg-group focus:ring-2 focus:ring-accent/50"
+          className="h-6 min-w-0 rounded-md bg-transparent px-1 text-[12px] text-ink outline-none select-text hover:bg-group focus:bg-group focus:ring-2 focus:ring-accent"
         />
-        <span className="px-1 text-[11px] text-ink-faint tabular-nums">
+        <span className="px-1 text-[11px] text-ink-soft tabular-nums">
           {counted(pages, 'page')}
           {size !== undefined
             ? ` · about ${sizeWords(size)}`

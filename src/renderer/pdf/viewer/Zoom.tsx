@@ -92,7 +92,7 @@ export function PageField({
             setTyped(null);
           }
         }}
-        className="h-6 rounded-md bg-field px-1.5 text-center text-[12px] text-ink outline-none focus:ring-2 focus:ring-accent/50"
+        className="h-6 rounded-md bg-field px-1.5 text-center text-[12px] text-ink outline-none focus:ring-2 focus:ring-accent"
       />
       <span aria-hidden>/ {count}</span>
     </label>

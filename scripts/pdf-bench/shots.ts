@@ -184,6 +184,8 @@ async function overflow(page: Page): Promise<string[]> {
         found.push(`${name(element)} runs past the window’s edge.`);
 
       const style = getComputedStyle(element);
+      // Words only a screen reader reads are cut to nothing on purpose.
+      if (element.classList.contains('sr-only')) continue;
       if (
         /(hidden|clip)/.test(style.overflowX) &&
         style.textOverflow !== 'ellipsis' &&

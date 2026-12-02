@@ -28,7 +28,9 @@
   --color-field-strong: #d9d9d9;
   --color-line: #dcdcdc;
   --color-ink: #1d1d1f;
-  --color-ink-soft: #6e6e73;
+  /* Dark enough to read at 4.5:1 on every grey the app puts text on
+     (group, panel, well, brand-soft), not only on white. */
+  --color-ink-soft: #69696e;
   --color-ink-faint: #a9a9ae;
   /* History's feed: near-black titles, mid-grey details, blue headings,
      and the hairline down the side and round each badge. */

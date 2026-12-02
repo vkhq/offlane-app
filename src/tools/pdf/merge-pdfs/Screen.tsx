@@ -297,7 +297,7 @@ export function MergePdfs({
           Sort by Date
         </button>
       </div>
-      <p className="text-[12px] text-ink-faint">
+      <p className="text-[12px] text-ink-soft">
         {several
           ? 'Drag files into the order they go, or move one with ⌥ and the arrow keys.'
           : 'Add another PDF to put after this one.'}
@@ -464,7 +464,7 @@ function ShownChoice({
           </button>
         ))}
       </div>
-      {pagesOff && <p className="text-[12px] text-ink-faint">{pagesOff}</p>}
+      {pagesOff && <p className="text-[12px] text-ink-soft">{pagesOff}</p>}
     </div>
   );
 }
@@ -490,7 +490,7 @@ function RangeField({
   const id = useId();
   return (
     <div className="flex flex-col gap-1 pt-1">
-      <div className="flex h-7 items-center gap-2 rounded-lg bg-group pl-2.5 focus-within:ring-3 focus-within:ring-accent/50">
+      <div className="flex h-7 items-center gap-2 rounded-lg bg-group pl-2.5 focus-within:ring-3 focus-within:ring-accent">
         <label htmlFor={id} className="text-[12px] text-ink-soft">
           Pages
         </label>
@@ -511,7 +511,7 @@ function RangeField({
       </div>
       <p
         id={`${id}-said`}
-        className={`min-h-4 text-[11px] ${problem ? 'text-red-600' : 'text-ink-faint'}`}
+        className={`min-h-4 text-[11px] ${problem ? 'text-red-600' : 'text-ink-soft'}`}
       >
         {problem ??
           (value.trim() === '' ? '' : `${chosen} of ${counted(count, 'page')}`)}

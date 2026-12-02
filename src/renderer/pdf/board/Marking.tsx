@@ -169,7 +169,7 @@ export function MarkedField({
             onDone(before.current);
           }
         }}
-        className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+        className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent"
       />
       <div className="flex items-center justify-between gap-2">
         <p

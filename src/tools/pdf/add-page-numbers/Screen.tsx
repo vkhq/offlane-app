@@ -290,7 +290,7 @@ function SpotGrid({
             title={SPOT_NAMES[one]}
             tabIndex={on ? 0 : -1}
             onClick={() => onChoose(one)}
-            className="grid h-8 cursor-pointer place-items-center rounded outline-none hover:bg-ink/5 focus-visible:ring-3 focus-visible:ring-brand/40"
+            className="grid h-8 cursor-pointer place-items-center rounded outline-none hover:bg-ink/5 focus-visible:ring-3 focus-visible:ring-accent"
           >
             <span
               className={`block h-1.5 w-4 rounded-full ${
@@ -331,7 +331,7 @@ function StartField({
           }
         }}
         onBlur={() => setTyped(null)}
-        className="h-6.5 w-16 rounded-md bg-group px-2 text-[12px] text-ink tabular-nums outline-none focus:ring-3 focus:ring-accent/50"
+        className="h-6.5 w-16 rounded-md bg-group px-2 text-[12px] text-ink tabular-nums outline-none focus:ring-3 focus:ring-accent"
       />
     </label>
   );

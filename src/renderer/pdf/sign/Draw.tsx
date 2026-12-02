@@ -271,7 +271,7 @@ export function Draw({
       >
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-6 bottom-11 flex items-end gap-1.5 border-b border-line text-[13px] text-ink-faint"
+          className="pointer-events-none absolute inset-x-6 bottom-11 flex items-end gap-1.5 border-b border-line text-[13px] text-ink-soft"
         >
           <span className="pb-0.5">✕</span>
           {empty && (

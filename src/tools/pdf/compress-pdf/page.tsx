@@ -222,7 +222,7 @@ function Comparison({ doc, preset }: { doc: ReadyDoc; preset: PresetName }) {
               if (Number.isFinite(number)) go(number - 1);
               else setTyped(null);
             }}
-            className="h-6 w-10 rounded-md bg-field text-center text-[12px] text-ink tabular-nums outline-none focus:ring-3 focus:ring-accent/50"
+            className="h-6 w-10 rounded-md bg-field text-center text-[12px] text-ink tabular-nums outline-none focus:ring-3 focus:ring-accent"
           />
           <span className="tabular-nums">of {pages.length}</span>
           <button
@@ -246,7 +246,7 @@ function Comparison({ doc, preset }: { doc: ReadyDoc; preset: PresetName }) {
           onRetry={compared.retry}
           label={`Page ${page + 1} of ${pages.length}, before and after`}
         />
-        <p className="text-[12px] text-ink-faint">
+        <p className="text-[12px] text-ink-soft">
           At real size. Drag the handle to compare.
         </p>
       </div>
@@ -348,7 +348,7 @@ function Presets({
               <span className="flex min-w-0 flex-col">
                 <span className="text-[13px] font-medium">
                   {choice.title}
-                  <span className="pl-1.5 text-[12px] font-normal text-ink-faint">
+                  <span className="pl-1.5 text-[12px] font-normal text-ink-soft">
                     {choice.dpi} dpi
                   </span>
                 </span>
@@ -421,7 +421,7 @@ function TargetSize({
           aria-invalid={problem !== ''}
           aria-describedby={problem ? problemId : undefined}
           onChange={(event) => onText(event.target.value)}
-          className="h-7.5 min-w-0 flex-1 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+          className="h-7.5 min-w-0 flex-1 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent"
         />
         <button
           type="button"

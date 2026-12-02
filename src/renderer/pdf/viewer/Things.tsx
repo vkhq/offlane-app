@@ -647,9 +647,12 @@ export function Things({
             onFocus={() => placing.select(thing.id)}
             onKeyDown={onThingKey(thing)}
             onContextMenu={onMenu(thing)}
-            className={`absolute touch-none outline-none select-none ${
+            // The focus ring shows on a chosen thing too, outside its
+            // handles, so the keys can be seen to be with it and not with
+            // something else that was chosen before.
+            className={`absolute touch-none outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-solid focus-visible:outline-accent ${
               carrying ? '' : 'pointer-events-auto cursor-move'
-            } ${chosen ? '' : 'hover:ring-1 hover:ring-brand/60 focus-visible:ring-2 focus-visible:ring-accent'}`}
+            } ${chosen ? '' : 'hover:ring-1 hover:ring-brand/60'}`}
             style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
           >
             {drawnFace(thing)}
@@ -967,7 +970,7 @@ export function RepeatOnPages({
         aria-labelledby={titleId}
         onSubmit={submit}
         onKeyDown={onKeyDown}
-        className="flex w-80 animate-pop-in flex-col gap-4 rounded-2xl bg-canvas p-5 shadow-popup"
+        className="flex w-80 animate-pop-in flex-col gap-4 rounded-2xl bg-canvas p-5 shadow-popup motion-reduce:animate-none"
       >
         <h2 id={titleId} className="text-[15px] font-semibold">
           Repeat {what} on Pages

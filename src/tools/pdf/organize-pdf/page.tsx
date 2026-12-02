@@ -322,7 +322,7 @@ function Selected({
         </p>
       )}
       {none && (
-        <p className="text-[12px] text-ink-faint">
+        <p className="text-[12px] text-ink-soft">
           Click a page to select it, or drag pages to move them.
         </p>
       )}

@@ -140,7 +140,9 @@ export function PageFrame({
     >
       <div
         className={`relative shrink-0 overflow-hidden rounded-[3px] shadow-float ${
-          showing ? 'bg-white' : 'bg-field'
+          // A page that couldn't be drawn is white too, so its words and
+          // Try Again read clearly on it.
+          showing || picture.state === 'failed' ? 'bg-white' : 'bg-field'
         } ${
           goes
             ? 'ring-2 ring-red-600'
@@ -186,7 +188,7 @@ export function PageFrame({
       <span
         className={`h-5 max-w-full truncate px-1 text-[11px] leading-5 tabular-nums ${
           goes
-            ? 'text-red-600 line-through'
+            ? 'text-red-700 line-through'
             : selected
               ? 'font-medium text-ink'
               : 'text-ink-soft'

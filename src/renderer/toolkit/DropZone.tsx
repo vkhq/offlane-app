@@ -276,7 +276,7 @@ export function DropZone({
               ? 'Choose a file or drag & drop it here'
               : 'Choose files or drag & drop them here'}
           </p>
-          <p className="pt-0.5 text-xs text-ink-faint">
+          <p className="pt-0.5 text-xs text-ink-soft">
             Supports {input.formats}
           </p>
           <button

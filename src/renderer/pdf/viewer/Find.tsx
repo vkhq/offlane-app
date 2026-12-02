@@ -299,7 +299,7 @@ export function FindBar({ finder }: { finder: Finder }) {
           if (action === 'close') finder.close();
           else finder.step(action === 'next' ? 1 : -1);
         }}
-        className="h-6.5 w-44 min-w-0 rounded-md bg-field px-2 text-[12px] text-ink outline-none placeholder:text-ink-faint focus:ring-2 focus:ring-accent/50 [&::-webkit-search-cancel-button]:hidden"
+        className="h-6.5 w-44 min-w-0 rounded-md bg-field px-2 text-[12px] text-ink outline-none placeholder:text-ink-faint focus:ring-2 focus:ring-accent [&::-webkit-search-cancel-button]:hidden"
       />
       <span
         role="status"

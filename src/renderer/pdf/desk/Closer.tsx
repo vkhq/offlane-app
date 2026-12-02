@@ -424,7 +424,7 @@ export function Closer({
                 each === 'fit' ? 'Fit the Page' : `${zoomWords[each]} Size`
               }
               onClick={() => zoomTo(each)}
-              className={`h-5.5 cursor-pointer rounded-[5px] px-2 text-[12px] font-medium tabular-nums ${
+              className={`h-6 cursor-pointer rounded-[5px] px-2 text-[12px] font-medium tabular-nums ${
                 zoom === each
                   ? 'bg-canvas text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]'
                   : 'text-ink-soft hover:text-ink'

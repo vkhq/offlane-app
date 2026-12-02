@@ -429,7 +429,7 @@ function Control({
           className={`${base(missing)} cursor-pointer`}
           style={{ fontSize }}
         >
-          <option value="" />
+          <option value="" aria-label="No Choice" />
           {offered.map((choice) => (
             <option key={choice} value={choice}>
               {choice}

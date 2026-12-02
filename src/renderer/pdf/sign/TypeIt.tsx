@@ -150,7 +150,7 @@ export function TypeIt({
         autoComplete="off"
         value={text}
         onChange={(event) => onText(cleanTyped(event.target.value))}
-        className="h-8 rounded-lg bg-field px-2.5 text-[13px] outline-none placeholder:text-ink-faint focus-visible:ring-3 focus-visible:ring-brand/25"
+        className="h-8 rounded-lg bg-field px-2.5 text-[13px] outline-none placeholder:text-ink-faint focus-visible:ring-3 focus-visible:ring-accent"
       />
       <div
         role="radiogroup"
@@ -190,13 +190,13 @@ export function TypeIt({
                 chosen
                   ? 'ring-2 ring-brand'
                   : 'ring-1 ring-line hover:ring-field-strong'
-              } focus-visible:ring-3 focus-visible:ring-brand/40`}
+              } focus-visible:ring-3 focus-visible:ring-accent`}
             >
               {/* Hand faces reach far above and below their line: the
                   padding gives the clipping box room for them, and the
                   margins take it back out of the row. */}
               <span
-                className={`-mx-2 -my-4 block min-w-0 truncate px-2 py-4 ${one.className} ${long ? one.small : one.big} ${shown ? inkText[colour] : 'text-ink-faint'}`}
+                className={`-mx-2 -my-4 block min-w-0 truncate px-2 py-4 ${one.className} ${long ? one.small : one.big} ${shown ? inkText[colour] : 'text-ink-soft'}`}
               >
                 {shown || sample(label)}
               </span>
