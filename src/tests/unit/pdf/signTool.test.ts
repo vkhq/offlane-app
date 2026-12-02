@@ -336,7 +336,7 @@ describe('the main button', () => {
     assert.equal(mainLabel(three), 'Sign 3 Pages');
   });
 
-  test('is off with nothing placed, a signature gone, or until saving is in', () => {
+  test('is off with nothing placed, a signature gone, or in a version that can’t save', () => {
     const have = new Set([SIG]);
     assert.equal(saveReason([], have), NOTHING_PLACED);
     const things = [
@@ -345,13 +345,30 @@ describe('the main button', () => {
     ];
     assert.deepEqual(picturesGone(things, have), ['t2']);
     assert.equal(saveReason(things, have), PICTURE_GONE);
-    assert.equal(saveReason([things[0]], have), NOT_YET);
-    assert.equal(saveReason([things[0]], have, true), '');
+    assert.equal(saveReason([things[0]], have), '');
+    assert.equal(saveReason([things[0]], have, false), NOT_YET);
     // A tick needs no signature.
     assert.equal(
       saveReason([thing({ id: 't3', kind: 'tick' })], new Set(), true),
       '',
     );
+  });
+
+  test('text with nothing typed in it isn’t counted, and alone saves nothing', () => {
+    const empty = {
+      id: 't1',
+      kind: 'text',
+      text: ' \n ',
+      size: 12,
+      page: 3,
+      box: [72, 72, 48, 29],
+    } as const satisfies Thing;
+    assert.equal(pagesSigned([empty]), 0);
+    assert.equal(mainLabel([empty]), 'Sign');
+    assert.equal(saveReason([empty], new Set()), NOTHING_PLACED);
+    const typed = { ...empty, id: 't2', text: 'Paid', page: 4 };
+    assert.equal(mainLabel([empty, typed]), 'Sign 1 Page');
+    assert.equal(saveReason([empty, typed], new Set()), '');
   });
 
   test('a signature is picked up its own shape, initials smaller', () => {
@@ -454,6 +471,62 @@ describe('what a run sends', () => {
       workOf(things),
       workOf(things.map((one, i) => ({ ...one, id: `x${i}` }))),
     );
+  });
+
+  test('text is sent with its colour when it is blue, and not at all when empty', () => {
+    const texts: Thing[] = [
+      {
+        id: 't1',
+        kind: 'text',
+        text: 'Paid',
+        size: 14,
+        colour: 'blue',
+        date: { day: '2026-12-02', style: 'medium' },
+        page: 0,
+        box: [10, 10, 40, 16.8],
+      },
+      {
+        id: 't2',
+        kind: 'text',
+        text: 'Plain',
+        size: 9,
+        colour: 'black',
+        page: 0,
+        box: [10, 40, 40, 10.8],
+      },
+      {
+        id: 't3',
+        kind: 'text',
+        text: '',
+        size: 9,
+        page: 1,
+        box: [1, 1, 36, 9],
+      },
+    ];
+    const sent = sentOf(texts);
+    assert.deepEqual(sent, [
+      {
+        kind: 'text',
+        page: 0,
+        box: [10, 10, 40, 16.8],
+        text: 'Paid',
+        size: 14,
+        colour: 'blue',
+      },
+      {
+        kind: 'text',
+        page: 0,
+        box: [10, 40, 40, 10.8],
+        text: 'Plain',
+        size: 9,
+      },
+    ]);
+    assert.deepEqual(readSent(JSON.stringify(sent)), sent);
+    // A colour a screen doesn't offer is refused, with all the rest.
+    const red = [{ ...sent[0], colour: 'red' }];
+    assert.equal(readSent(JSON.stringify(red)), null);
+    const black = [{ ...sent[1], colour: 'black' }];
+    assert.deepEqual(readSent(JSON.stringify(black)), black);
   });
 
   test('a hostile page’s things are refused whole', () => {
@@ -659,6 +732,36 @@ describe('saving a signed copy', () => {
     // Its pictures are gone once it ends, and only the copy is left.
     for (const file of files) assert.equal(existsSync(file), false);
     assert.deepEqual(readdirSync(save), ['Lease-signed.pdf']);
+  });
+
+  test('typed text goes to the job in its colour', async () => {
+    serve({});
+    const jobs = catchJobs();
+    const typed: Thing[] = [
+      {
+        id: 't1',
+        kind: 'text',
+        text: '2 Dec 2026',
+        size: 12,
+        colour: 'blue',
+        page: 1,
+        box: [300, 700, 70, 14.4],
+      },
+    ];
+    const { job } = await runSign(runValues(typed, '', false));
+    assert.equal(job.status, 'done', job.error ?? '');
+    const [{ job: sent }] = jobs;
+    assert.ok(sent.kind === 'place');
+    assert.deepEqual(sent.things, [
+      {
+        kind: 'text',
+        page: 1,
+        box: [300, 700, 70, 14.4],
+        text: '2 Dec 2026',
+        size: 12,
+        colour: 'blue',
+      },
+    ]);
   });
 
   test('named as typed, with Make Permanent off', async () => {

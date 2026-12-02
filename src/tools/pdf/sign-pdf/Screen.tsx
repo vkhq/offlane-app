@@ -1,5 +1,6 @@
 // Sign PDF: a PDF's pages in the Viewer, and in the panel the signatures
-// kept, to pick up and place on them, with a tick and a cross. What is
+// kept, to pick up and place on them, with a date, text typed in place, a
+// tick and a cross. What is
 // placed snaps to empty signature fields and to lines labelled to sign on,
 // can be moved, resized, repeated on other pages and removed, and every
 // change can be undone. The main button counts the pages signed; the copy
@@ -14,10 +15,18 @@ import { type ComponentType, useMemo, useRef } from 'react';
 import type { BoardPage } from '../../../shared/pdf/board';
 import { counted, readyDocs } from '../../../shared/pdf/desk';
 import { numberUnder } from '../../../shared/pdf/grid';
-import type { Thing } from '../../../shared/pdf/place';
+import type { Carried, Thing } from '../../../shared/pdf/place';
 import type { SignaturesApi } from '../../../shared/pdf/signatures';
+import {
+  type TextChoice,
+  readChoice,
+  textHeight,
+  textWidth,
+} from '../../../shared/pdf/typing';
 import { shownSize } from '../../../shared/pdf/view';
 import {
+  Calendar,
+  DateSettings,
   type DeskProps,
   type Documents,
   MainButton,
@@ -26,16 +35,23 @@ import {
   SignPanel,
   type Signatures,
   Strip,
+  TextSettings,
   Things,
   type Tool,
+  Type,
   Viewer,
   ViewerBar,
+  dateCarried,
+  measureText,
+  textCarried,
   useDeskRun,
   useDocuments,
+  useMacLocale,
   usePages,
   usePlacing,
   useSignatures,
   useTabState,
+  useTextThings,
 } from '../../pdfParts';
 import { useTargets } from './useTargets';
 import {
@@ -53,11 +69,20 @@ import {
   workOf,
 } from './work';
 
-/** The marks offered under the signatures. */
-const MARKS = [
-  { label: 'Tick', carried: TICK },
-  { label: 'Cross', carried: CROSS },
-];
+/** Text picked up again in a new size or colour, as chosen while it is
+ *  carried. */
+function recarried(carried: Carried, choice: TextChoice): Carried {
+  if (carried.kind !== 'text') return carried;
+  const { text } = carried;
+  const { colour: _was, ...rest } = carried;
+  return {
+    ...rest,
+    size: choice.size,
+    ...(choice.colour !== 'black' && { colour: choice.colour }),
+    width: textWidth(measureText(text, choice.size), text, choice.size),
+    height: textHeight(text, choice.size),
+  };
+}
 
 /** Nothing placed, the same each time. */
 const NOTHING = workOf([]);
@@ -159,6 +184,10 @@ function Signing({
   );
   const [name, setName] = useTabState('name', '');
   const [flatten, setFlatten] = useTabState('flatten', true);
+  // What the next text or date is made with.
+  const [keptChoice, setKeptChoice] = useTabState<unknown>('text', null);
+  const choice = readChoice(keptChoice);
+  const locale = useMacLocale();
 
   const viewer = usePages({
     pages,
@@ -171,6 +200,10 @@ function Signing({
     onChange: (things) => setPlaced({ mark, things }),
   });
   const { things } = placing;
+  const texts = useTextThings({
+    placing,
+    letGo: () => viewer.element?.focus({ preventScroll: true }),
+  });
   const sizes = useMemo(() => pages.map(shownSize), [pages]);
   const targets = useTargets({
     doc: info,
@@ -219,6 +252,39 @@ function Signing({
     });
   };
 
+  // What is offered under the signatures: a date and text in the size and
+  // colour chosen, a tick and a cross.
+  const marks = [
+    {
+      label: 'Date',
+      carried: dateCarried(choice, locale),
+      holds: (carried: Carried) =>
+        carried.kind === 'text' && carried.date !== undefined,
+      icon: Calendar,
+    },
+    {
+      label: 'Text',
+      carried: textCarried(choice),
+      holds: (carried: Carried) =>
+        carried.kind === 'text' && carried.date === undefined,
+      icon: Type,
+    },
+    { label: 'Tick', carried: TICK },
+    { label: 'Cross', carried: CROSS },
+  ];
+
+  // The text chosen on the pages, whose size and colour the panel shows;
+  // else the text being carried, which a choice there picks up again.
+  const chosen = things.find(({ id }) => id === placing.selected);
+  const chosenText = chosen?.kind === 'text' ? chosen : null;
+  const carryingText =
+    placing.carrying?.kind === 'text' ? placing.carrying : null;
+  const choose = (next: TextChoice) => {
+    setKeptChoice(next);
+    if (!chosenText && carryingText)
+      placing.carry(recarried(carryingText, next));
+  };
+
   // A signature deleted from the panel takes what was placed of it along;
   // Undo brings that back, and saving then says it is gone.
   const deleted = (id: string) => {
@@ -262,6 +328,8 @@ function Signing({
                   docs={documents.infos}
                   targets={targets}
                   pictures={signatures.pictures}
+                  face={texts.face}
+                  onOpen={(thing) => texts.edit(thing.id)}
                 />
               }
             />
@@ -275,10 +343,28 @@ function Signing({
                 placing={placing}
                 page={viewer.page}
                 carriedFor={carriedFor}
-                marks={MARKS}
+                marks={marks}
                 onDeleted={deleted}
                 {...(signaturesApi && { api: signaturesApi })}
               />
+              {(chosenText || carryingText) && (
+                <TextSettings
+                  thing={chosenText}
+                  choice={choice}
+                  onChoice={choose}
+                  onWrite={(change) => {
+                    if (chosenText) texts.write(chosenText.id, change);
+                  }}
+                >
+                  {chosenText?.date && (
+                    <DateSettings
+                      thing={{ ...chosenText, date: chosenText.date }}
+                      locale={locale}
+                      onWrite={(change) => texts.write(chosenText.id, change)}
+                    />
+                  )}
+                </TextSettings>
+              )}
               <SaveAs
                 value={name}
                 onChange={setName}

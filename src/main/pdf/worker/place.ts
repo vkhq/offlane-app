@@ -23,7 +23,12 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import path from 'node:path';
 
-import type { Box, Placed } from '../../../shared/pdf/jobs';
+import {
+  type Box,
+  type Placed,
+  TEXT_RGB,
+  type TextColour,
+} from '../../../shared/pdf/jobs';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure, notBuilt } from './context';
 import { type Engine, type EngineDocument, loadEngine } from './engine';
@@ -200,6 +205,14 @@ export function textLines(text: string): string[] {
     .normalize('NFC')
     .replace(/\t/g, ' ')
     .split(/\r\n|\r|\n/);
+}
+
+/** How text of `colour` is filled: black as plain grey's darkest, as it
+ *  always was, and any other by its red, green and blue. */
+export function textFill(colour: TextColour = 'black'): string {
+  if (colour === 'black') return '0 g';
+  const [r, g, b] = TEXT_RGB[colour];
+  return `${num(r / 255)} ${num(g / 255)} ${num(b / 255)} rg`;
 }
 
 /** Each letter of `text`, whole, in order. */
@@ -431,7 +444,7 @@ function placeOnPage(
             return `/${name} ${num(size)} Tf <${glyphs.map(hex4).join('')}> Tj`;
           });
           drawing.push(
-            `q ${matrixText(at)} cm 0 g BT 0 0 Td ${shown.join(' ')} ET Q`,
+            `q ${matrixText(at)} cm ${textFill(thing.colour)} BT 0 0 Td ${shown.join(' ')} ET Q`,
           );
         });
         break;

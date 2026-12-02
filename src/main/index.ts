@@ -748,6 +748,7 @@ registerPdfIpc({
   looks: pdfLooks,
   openAddress: (address) => shell.openExternal(address),
   out: pdfOut,
+  locale: () => app.getSystemLocale(),
 });
 
 // Started again: its window comes forward, or opens, if only the launcher

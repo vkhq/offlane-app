@@ -94,3 +94,16 @@ export {
   SignPanel,
   useSignatures,
 } from '../renderer/pdf/sign/SignPanel';
+// Text and dates typed on the pages, and the icons Sign offers them with.
+export {
+  TextSettings,
+  measureText,
+  textCarried,
+  useTextThings,
+} from '../renderer/pdf/sign/TextThing';
+export {
+  DateSettings,
+  dateCarried,
+  useMacLocale,
+} from '../renderer/pdf/sign/DateThing';
+export { Calendar, Type } from '../renderer/components/icons';

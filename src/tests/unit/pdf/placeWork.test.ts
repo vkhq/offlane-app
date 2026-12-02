@@ -46,6 +46,7 @@ import {
 } from '../../../main/pdf/worker/place';
 import { CANCELLED } from '../../../main/pdf/messages';
 import type { Box, JobSecrets, Placed } from '../../../shared/pdf/jobs';
+import { DATE_STYLES, formatDay } from '../../../shared/pdf/typing';
 import * as made from './documents';
 
 type PDFPage = Extract<
@@ -329,6 +330,74 @@ describe('putting things on pages', () => {
     const text = pageOf(pdf, 0).toStructuredText('').asText();
     assert.ok(text.includes(words), text);
     assert.ok(pageOf(pdf, 0).search('Кириллица', '').length === 1);
+  });
+
+  test('blue text is written blue, and black as before', async () => {
+    const file = await input(await made.text(1));
+    const box: Box = [100, 400, 200, 40];
+    const { result } = await place(file, [
+      { kind: 'text', page: 0, box, text: 'MWM', size: 30, colour: 'blue' },
+      {
+        kind: 'text',
+        page: 0,
+        box: [100, 500, 200, 40],
+        text: 'MWM',
+        size: 30,
+        colour: 'black',
+      },
+    ]);
+    const engine = await loadEngine();
+    const page = pageOf(await opened(result), 0);
+    // Drawn three pixels to a point, so a stroke has pixels wholly in it.
+    const pixmap = page.toPixmap(
+      engine.Matrix.scale(3, 3),
+      engine.ColorSpace.DeviceRGB,
+      false,
+    );
+    const pixels = pixmap.getPixels();
+    const stride = pixmap.getStride();
+    /** The darkest pixel in a band, as red, green and blue. */
+    const darkest = (top: number) => {
+      let best = [255, 255, 255];
+      for (let y = top * 3; y < (top + 36) * 3; y++) {
+        for (let x = 300; x < 900; x++) {
+          const at = y * stride + x * 3;
+          const rgb = [pixels[at], pixels[at + 1], pixels[at + 2]];
+          if (rgb[0] + rgb[1] + rgb[2] < best[0] + best[1] + best[2])
+            best = rgb;
+        }
+      }
+      return best;
+    };
+    const [r, g, b] = darkest(400);
+    assert.ok(b > 150 && r < 60 && g < 90, `blue: ${[r, g, b]}`);
+    assert.deepEqual(darkest(500), [0, 0, 0]);
+  });
+
+  test('a date as any Mac writes it can be saved and found again', async () => {
+    const file = await input(await made.text(1));
+    const locales = ['en-GB', 'en-US', 'de-DE', 'fr-FR', 'ru-RU', 'el-GR'];
+    const dates = locales.flatMap((locale) =>
+      DATE_STYLES.map((style) => formatDay('2026-12-02', style, locale)),
+    );
+    // Regions whose dates need letters Noto Sans hasn't fall back to ones
+    // it has.
+    for (const locale of ['ar-EG', 'ja-JP', 'zh-CN', 'hi-IN', 'th-TH'])
+      dates.push(formatDay('2026-12-02', 'long', locale));
+    const { result } = await place(
+      file,
+      dates.map((text, i) => ({
+        kind: 'text',
+        page: 0,
+        box: [40, 30 + i * 22, 300, 20],
+        text,
+        size: 12,
+      })),
+    );
+    const found = pageOf(await opened(result), 0)
+      .toStructuredText('')
+      .asText();
+    for (const date of dates) assert.ok(found.includes(date), date);
   });
 
   test('a face goes into the file once, with only the letters used', async () => {

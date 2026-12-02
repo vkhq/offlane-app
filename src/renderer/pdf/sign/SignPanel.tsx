@@ -8,7 +8,14 @@
 // `useSignatures` keeps the list and each one's picture, which main gives
 // only as a data: URL asked for by id.
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   MAX_SIGNATURES,
@@ -17,7 +24,7 @@ import {
   type SignaturesApi,
 } from '../../../shared/pdf/signatures';
 import type { Carried } from '../../../shared/pdf/place';
-import { Check, Plus, X } from '../../components/icons';
+import { Check, type IconProps, Plus, X } from '../../components/icons';
 import { smallButton } from '../../toolkit/styles';
 import { PanelSection } from '../desk/Panel';
 import type { Placing } from '../viewer/Things';
@@ -170,8 +177,15 @@ export function SignPanel({
   page: number;
   /** A signature as it is picked up to be placed. */
   carriedFor: (info: SignatureInfo) => Carried;
-  /** The marks offered under the signatures, by their names. */
-  marks: readonly { label: string; carried: Carried }[];
+  /** What is offered under the signatures, by their names: a tick, a
+   *  cross, text. `holds` tells whether what is carried is this one, when
+   *  its kind alone doesn't; `icon` is drawn before its name. */
+  marks: readonly {
+    label: string;
+    carried: Carried;
+    holds?: (carrying: Carried) => boolean;
+    icon?: ComponentType<IconProps>;
+  }[];
   /** A signature was deleted: what was placed of it goes too. */
   onDeleted: (id: string) => void;
   /** Where new signatures are kept: window.signatures, or a stand-in. */
@@ -322,10 +336,14 @@ export function SignPanel({
       </PanelSection>
 
       <PanelSection title="Add">
-        <div className="flex gap-1.5">
-          {marks.map(({ label, carried }) => {
-            const on = carrying?.kind === carried.kind;
-            const Icon = carried.kind === 'cross' ? X : Check;
+        <div className="flex flex-wrap gap-1.5">
+          {marks.map(({ label, carried, holds, icon }) => {
+            const on = carrying
+              ? holds
+                ? holds(carrying)
+                : carrying.kind === carried.kind
+              : false;
+            const Icon = icon ?? (carried.kind === 'cross' ? X : Check);
             return (
               <button
                 key={label}

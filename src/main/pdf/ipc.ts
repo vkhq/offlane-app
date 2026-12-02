@@ -74,6 +74,8 @@ export function registerPdfIpc(deps: {
   /** Opens a web or email address in the person's own app for it. Only
    *  ever given an address read from the PDF here, and checked again. */
   openAddress?: (address: string) => Promise<void>;
+  /** The Mac's region and language, as it writes dates. */
+  locale?: () => string;
   /** The time now, in milliseconds; tests give their own. */
   now?: () => number;
   /** Pages taken out as a PDF of their own. */
@@ -239,6 +241,13 @@ export function registerPdfIpc(deps: {
     if (!found) throw new PdfError(NOT_OPEN);
     deps.reveal?.(found.path);
     return null;
+  });
+
+  // How the Mac writes dates, which a page can't learn for itself: its
+  // own language may be another. Only a plain tag is said.
+  handleFrom(PDF_IPC.locale, () => {
+    const locale = deps.locale?.() ?? '';
+    return /^[A-Za-z0-9_-]{1,64}$/.test(locale) ? locale : '';
   });
 
   // How making a PDF smaller would come out, before it is made: only for

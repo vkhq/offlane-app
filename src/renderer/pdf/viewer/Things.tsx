@@ -242,8 +242,11 @@ export interface ThingsProps {
   targets?: (page: number) => readonly SnapTarget[];
   /** Pictures by the id a picture thing names, as URLs a page may show. */
   pictures?: ReadonlyMap<string, string>;
-  /** Draws a thing in its own way; else as its kind is drawn. */
+  /** Draws a thing in its own way; else (or when it gives undefined) as
+   *  its kind is drawn. */
   face?: (thing: Thing, scale: number) => ReactNode;
+  /** ↵ on a chosen thing: opens it, as a text to type in. */
+  onOpen?: (thing: Thing) => void;
 }
 
 const none: readonly SnapTarget[] = [];
@@ -276,6 +279,7 @@ export function Things({
   targets = () => none,
   pictures,
   face,
+  onOpen,
 }: ThingsProps) {
   const { layout, drawn, element } = viewer;
   const { scale, boxes } = layout;
@@ -470,7 +474,30 @@ export function Things({
     element?.focus({ preventScroll: true });
   };
 
+  /** A thing drawn in the tool's own way, or as its kind is. */
+  const drawnFace = (thing: Thing) => {
+    const own = face?.(thing, scale);
+    return own !== undefined ? (
+      own
+    ) : (
+      <Face thing={thing} scale={scale} pictures={pictures} />
+    );
+  };
+
   const onThingKey = (thing: Thing) => (event: React.KeyboardEvent) => {
+    if (
+      onOpen &&
+      event.key === 'Enter' &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.shiftKey
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      onOpen(thing);
+      return;
+    }
     const action = thingKey(event, thing.id);
     if (!action) return;
     event.preventDefault();
@@ -625,11 +652,7 @@ export function Things({
             } ${chosen ? '' : 'hover:ring-1 hover:ring-brand/60 focus-visible:ring-2 focus-visible:ring-accent'}`}
             style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
           >
-            {face ? (
-              face(thing, scale)
-            ) : (
-              <Face thing={thing} scale={scale} pictures={pictures} />
-            )}
+            {drawnFace(thing)}
             {chosen && !carrying && (
               <Handles
                 box={thing.box}
@@ -661,26 +684,11 @@ export function Things({
           const page = thing && boxes[thing.page];
           if (!thing || !page) return null;
           const rect = toPixels(live.box, page, scale);
-          return (
-            <Floating rect={rect}>
-              {face ? (
-                face(thing, scale)
-              ) : (
-                <Face thing={thing} scale={scale} pictures={pictures} />
-              )}
-            </Floating>
-          );
+          return <Floating rect={rect}>{drawnFace(thing)}</Floating>;
         })()}
       {carrying && ghost && boxes[ghost.page] && (
         <Floating rect={toPixels(ghost.box, boxes[ghost.page], scale)}>
-          {(() => {
-            const thing = placed(carrying, ghost.page, ghost.box);
-            return face ? (
-              face(thing, scale)
-            ) : (
-              <Face thing={thing} scale={scale} pictures={pictures} />
-            );
-          })()}
+          {drawnFace(placed(carrying, ghost.page, ghost.box))}
         </Floating>
       )}
       {guides &&

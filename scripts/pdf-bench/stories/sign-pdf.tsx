@@ -4,7 +4,9 @@
 // a rule, "Date:"), which the bench's pages don't draw, so the lines to
 // sign on can be seen to glow. sign-pdf-carry picks the signature up and
 // holds it over the line, snapped; sign-pdf-none has nothing kept or
-// placed yet, both through `SignStory`.
+// placed yet; sign-pdf-date has a blue date and a line of text placed too,
+// the date chosen so the panel shows it; sign-pdf-typing is typing in the
+// text, all through `SignStory`.
 
 import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -13,6 +15,7 @@ import { Desk } from '../../../src/renderer/pdf/desk/Desk';
 import type { DeskItem } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab } from '../../../src/renderer/tabState';
 import type { Thing } from '../../../src/shared/pdf/place';
+import { formatDay } from '../../../src/shared/pdf/typing';
 import type {
   SignatureInfo,
   SignatureList,
@@ -195,14 +198,41 @@ const placed: Thing[] = [
   { id: 't3', kind: 'tick', page: 1, box: [72, 120, 14, 14] },
 ];
 
+/** A date after "Date:" and a line of text under the signature. */
+const typed: Thing[] = [
+  {
+    id: 't4',
+    kind: 'text',
+    name: 'Date',
+    // As this browser writes it, as the panel's menu will.
+    text: formatDay('2026-12-02', 'medium'),
+    size: 12,
+    colour: 'blue',
+    date: { day: '2026-12-02', style: 'medium' },
+    page: 0,
+    box: [376, 638, 72, 14.4],
+  },
+  {
+    id: 't5',
+    kind: 'text',
+    text: 'For and on behalf of the Tenant',
+    size: 10,
+    page: 0,
+    box: [136, 660, 152, 12],
+  },
+];
+
 export function SignStory({
   none = false,
   carry = false,
+  texts,
 }: {
   /** Nothing kept or placed yet. */
   none?: boolean;
   /** The signature picked up and held over the line. */
   carry?: boolean;
+  /** A date and text placed too: the date chosen, or the text typed in. */
+  texts?: 'date' | 'typing';
 }) {
   const [api] = useState(() => {
     installTools();
@@ -218,7 +248,10 @@ export function SignStory({
       items: [item],
       // Lease.pdf as the bench makes it: its size, and twelve pages.
       ...(!none && {
-        placed: { mark: markOf('Lease.pdf', 3_356, 12), things: placed },
+        placed: {
+          mark: markOf('Lease.pdf', 3_356, 12),
+          things: texts ? [...placed, ...typed] : placed,
+        },
       }),
       view: {
         zoom: 'width',
@@ -232,6 +265,9 @@ export function SignStory({
     <MemoryRouter initialEntries={[`/${tool.id}`]}>
       <SignPdf tool={tool} action="Sign" DeskView={Desk} signaturesApi={api} />
       {carry && <Carry />}
+      {texts && (
+        <Choose id={texts === 'date' ? 't4' : 't5'} type={texts === 'typing'} />
+      )}
     </MemoryRouter>
   );
 }
@@ -268,6 +304,25 @@ function Carry() {
     }, 150);
     return () => clearInterval(timer);
   }, []);
+  return null;
+}
+
+/** Chooses a thing on the page, as a click would; with `type`, types in
+ *  it, as a double click does. */
+function Choose({ id, type }: { id: string; type: boolean }) {
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const thing = document.querySelector<HTMLElement>(`[data-thing="${id}"]`);
+      if (!thing) return;
+      clearInterval(timer);
+      thing.focus();
+      if (type)
+        thing.firstElementChild?.dispatchEvent(
+          new MouseEvent('dblclick', { bubbles: true }),
+        );
+    }, 150);
+    return () => clearInterval(timer);
+  }, [id, type]);
   return null;
 }
 
