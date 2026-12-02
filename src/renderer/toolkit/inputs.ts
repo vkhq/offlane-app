@@ -33,7 +33,14 @@ export type LinkInput = {
   note?: string;
 };
 
-export type RecordInput = { kind: 'record'; title: string; note: string };
+export type RecordInput = {
+  kind: 'record';
+  title: string;
+  note: string;
+  /** The key of the tool's select option for what to record from, set on
+   *  the recorder before a take (and marked `inList`, so not in the bar). */
+  choice?: string;
+};
 
 export type Input = DropInput | LinkInput | RecordInput;
 

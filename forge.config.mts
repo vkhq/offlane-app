@@ -90,6 +90,10 @@ const config: ForgeConfig = {
     extendInfo: {
       NSMicrophoneUsageDescription:
         'Offlane records from your microphone when you use Record Audio.',
+      // Recording the Mac's own sound (Record Audio's System Audio and
+      // Both), where macOS asks for it as audio capture.
+      NSAudioCaptureUsageDescription:
+        'Offlane records the sound your Mac plays when you choose System Audio in Record Audio.',
       NSAppleEventsUsageDescription:
         'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
       // What can be dropped on the Dock icon, or opened with Offlane from

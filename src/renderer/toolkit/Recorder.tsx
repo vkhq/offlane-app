@@ -1,12 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import {
+  NO_SYSTEM_AUDIO,
+  recordSources,
+} from '../../shared/media/recordInputs';
+import type { Options, SelectSetting, SettingValue } from '../../shared/tools';
 import type { SavedFile } from '../../shared/types';
-import { Mic, Square } from '../components/icons';
+import { ChevronDown, Mic, Play, Square } from '../components/icons';
 import type { RecordInput } from './inputs';
 import { leftoverQuestion } from './leftover';
+import { Pause } from './playerIcons';
+import { SelectMenu } from './SelectMenu';
 import { smallButton, tile, zone } from './styles';
 
-export type RecordState = 'idle' | 'starting' | 'recording' | 'saving' | 'done';
+export type RecordState =
+  | 'idle'
+  | 'starting'
+  | 'recording'
+  | 'paused'
+  | 'saving'
+  | 'done';
 
 /** A recording the app didn't finish when it last ran (see `useRecording`). */
 type LeftoverRecording = { id: string; when: number };
@@ -32,9 +45,46 @@ function micError(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Stops every track of `streams`: the microphone and the Mac's sound are
+ *  let go. */
+const stopTracks = (streams: readonly MediaStream[]) => {
+  for (const stream of streams) {
+    for (const track of stream.getTracks()) track.stop();
+  }
+};
+
 /**
- * Records from the default microphone, as it is: no echo cancelling, noise
- * suppression or volume levelling (Clean Up Audio does that, if wanted).
+ * The Mac's own sound, as main gives it to Record Audio (see
+ * main/media/systemAudio.ts): getDisplayMedia must ask for a picture too,
+ * which is of this page only and is stopped at once, unkept.
+ */
+async function systemSound(): Promise<MediaStream> {
+  let display: MediaStream;
+  try {
+    display = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: true,
+    });
+  } catch {
+    throw new Error(NO_SYSTEM_AUDIO);
+  }
+  for (const track of display.getVideoTracks()) {
+    track.stop();
+    display.removeTrack(track);
+  }
+  if (display.getAudioTracks().length === 0) {
+    stopTracks([display]);
+    throw new Error(NO_SYSTEM_AUDIO);
+  }
+  return display;
+}
+
+/**
+ * Records from the microphone, the Mac's own sound, or both mixed into one
+ * take, as `start`'s Input choice says. The microphone is taken as it is:
+ * no echo cancelling, noise suppression or volume levelling (Clean Up
+ * Audio does that, if wanted). `pause` holds the take, clock and all, and
+ * `resume` goes on with it in the same file.
  * Each second's piece is written to disk by the main process as it comes,
  * so a crash or a closed window keeps the recording; on stop it is
  * finished and `file` is set, and a tool then runs on it like a dropped
@@ -51,9 +101,15 @@ export function useRecording() {
   const [file, setFile] = useState<SavedFile | null>(null);
   const [error, setError] = useState('');
   const [leftover, setLeftover] = useState<LeftoverRecording | null>(null);
+  /** Why the Mac's own sound can't be recorded here, null when it can, and
+   *  undefined until main has said. */
+  const [systemReason, setSystemReason] = useState<string | null>();
+  /** Moves on at each take, so the clock starts again from nought. */
+  const [take, setTake] = useState(0);
   const meter = useRef<HTMLSpanElement>(null);
   const live = useRef<{
-    stream: MediaStream;
+    /** Everything taken from: the microphone, the Mac's sound, or both. */
+    streams: MediaStream[];
     recorder: MediaRecorder;
     audio: AudioContext;
     frame: number;
@@ -76,15 +132,29 @@ export function useRecording() {
   /** A start, or an answer to the offer, is under way: a second press,
    *  however quick, waits. */
   const busy = useRef(false);
-  const seconds = useStopwatch(state === 'recording');
+  const seconds = useStopwatch(state === 'recording', take);
 
-  /** Lets go of the microphone and stops the meter. */
+  // Asked once: whether the Mac's own sound can be had, for the Input menu.
+  useEffect(() => {
+    let current = true;
+    Promise.resolve()
+      .then(() => window.tools.recording.systemAudio())
+      .then(
+        (reason) => current && setSystemReason(reason),
+        () => {},
+      );
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  /** Lets go of what it records from and stops the meter. */
   const release = () => {
     const current = live.current;
     if (!current) return;
     live.current = null;
     cancelAnimationFrame(current.frame);
-    for (const track of current.stream.getTracks()) track.stop();
+    stopTracks(current.streams);
     void current.audio.close();
     if (meter.current) meter.current.style.transform = 'scaleX(0)';
   };
@@ -112,29 +182,81 @@ export function useRecording() {
     [],
   );
 
-  const start = async () => {
-    if (state === 'starting' || state === 'recording' || busy.current) return;
+  /** Starts a take from `choice`, the Input chosen ('Microphone' if none). */
+  const start = async (choice?: string) => {
+    if (live.current || busy.current) return;
+    if (state === 'starting' || state === 'recording' || state === 'paused') {
+      return;
+    }
+    const sources = recordSources(choice ?? 'Microphone');
+    // Known not to work here: said, and nothing is asked of macOS.
+    if (sources.system && systemReason) {
+      setError(systemReason);
+      return;
+    }
     busy.current = true;
     const started = epoch.current;
     setError('');
     setFile(null);
+    setTake((count) => count + 1);
     setState('starting');
     try {
-      await begin(started);
+      await begin(started, sources);
     } finally {
       busy.current = false;
     }
   };
 
-  const begin = async (started: number) => {
+  const begin = async (
+    started: number,
+    sources: ReturnType<typeof recordSources>,
+  ) => {
+    /** What has been taken so far, and the graph that reads it, let go
+     *  of if starting fails. */
+    const streams: MediaStream[] = [];
+    let audio: AudioContext | null = null;
+    const letGo = () => {
+      stopTracks(streams);
+      void audio?.close().catch(() => {});
+    };
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-      });
+      // The Mac's sound first, while the click that asked for it still
+      // counts as one: main gives it only at a click.
+      if (sources.system) streams.push(await systemSound());
+      // Left, or started over, meanwhile: the microphone isn't asked for.
+      if (epoch.current !== started) {
+        letGo();
+        return;
+      }
+      if (sources.microphone) {
+        streams.push(
+          await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+          }),
+        );
+      }
+      // The level is read from the take, and Both is mixed into one, in
+      // the same Web Audio graph.
+      audio = new AudioContext();
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = 1024;
+      let stream = streams[0];
+      if (streams.length > 1) {
+        const mix = audio.createMediaStreamDestination();
+        for (const each of streams) {
+          const source = audio.createMediaStreamSource(each);
+          source.connect(mix);
+          source.connect(analyser);
+        }
+        stream = mix.stream;
+      } else {
+        audio.createMediaStreamSource(stream).connect(analyser);
+      }
+      void audio.resume().catch(() => {});
       const mimeType = formats.find((type) =>
         MediaRecorder.isTypeSupported(type),
       );
@@ -142,19 +264,13 @@ export function useRecording() {
         ...(mimeType && { mimeType }),
         audioBitsPerSecond: 256_000,
       });
-      let id: string;
-      try {
-        id = await window.tools.recording.begin(
-          recorder.mimeType || mimeType || 'audio/webm',
-        );
-      } catch (beginError) {
-        for (const track of stream.getTracks()) track.stop();
-        throw beginError;
-      }
+      const id = await window.tools.recording.begin(
+        recorder.mimeType || mimeType || 'audio/webm',
+      );
       // Left, or started over, while the microphone was being asked for:
       // nothing is recorded.
       if (epoch.current !== started) {
-        for (const track of stream.getTracks()) track.stop();
+        letGo();
         void window.tools.recording.discard(id).catch(() => {});
         return;
       }
@@ -193,13 +309,9 @@ export function useRecording() {
       };
 
       // The level: the loudest sample of each frame.
-      const audio = new AudioContext();
-      const analyser = audio.createAnalyser();
-      analyser.fftSize = 1024;
-      audio.createMediaStreamSource(stream).connect(analyser);
       const samples = new Float32Array(analyser.fftSize);
       const current = {
-        stream,
+        streams,
         recorder,
         audio,
         frame: 0,
@@ -219,13 +331,26 @@ export function useRecording() {
       current.frame = requestAnimationFrame(tick);
       live.current = current;
 
+      // What it records from going away (the microphone unplugged, macOS
+      // ending the Mac's sound) ends the take there, kept.
+      for (const each of streams) {
+        for (const track of each.getAudioTracks()) {
+          track.addEventListener('ended', () => {
+            if (live.current === current && recorder.state !== 'inactive') {
+              recorder.stop();
+            }
+          });
+        }
+      }
+
       // In one-second pieces, each written as it comes, so a long recording
       // isn't held in memory and a crash loses at most the last second.
       recorder.start(1000);
       setState('recording');
     } catch (startError) {
+      if (live.current?.streams === streams) release();
+      else letGo();
       if (epoch.current !== started) return;
-      release();
       setError(micError(startError));
       setState('idle');
     }
@@ -234,6 +359,24 @@ export function useRecording() {
   const stop = () => {
     const recorder = live.current?.recorder;
     if (recorder && recorder.state !== 'inactive') recorder.stop();
+  };
+
+  /** Holds the take: nothing is recorded, and the clock stops, until
+   *  `resume`. What was recorded so far is written to disk now. */
+  const pause = () => {
+    const recorder = live.current?.recorder;
+    if (!recorder || recorder.state !== 'recording') return;
+    recorder.pause();
+    recorder.requestData();
+    setState('paused');
+  };
+
+  /** Goes on with a held take, in the same file. */
+  const resume = () => {
+    const recorder = live.current?.recorder;
+    if (!recorder || recorder.state !== 'paused') return;
+    recorder.resume();
+    setState('recording');
   };
 
   /** Back to the start, as Start Over does. */
@@ -295,8 +438,11 @@ export function useRecording() {
     file,
     error,
     meter,
+    systemReason,
     start,
     stop,
+    pause,
+    resume,
     reset,
     leftover,
     askLeftover,
@@ -305,21 +451,59 @@ export function useRecording() {
   };
 }
 
-/** A record button, a running clock and the input level. */
+/** What `Recorder` takes as its `choice`: the tool's select option `key`,
+ *  as it is set and how to set it; none without one. */
+export function recordChoice<K extends string>(
+  options: Options,
+  key: K | undefined,
+  values: Record<string, SettingValue>,
+  set: (key: K, value: string) => void,
+) {
+  const setting = key === undefined ? undefined : options[key];
+  if (key === undefined || setting?.kind !== 'select') return undefined;
+  return {
+    setting,
+    value: String(values[key]),
+    onChange: (value: string) => set(key, value),
+  };
+}
+
+/** The Input menu's trigger: what is chosen, and a chevron. */
+const inputTrigger = `${smallButton} mt-1 aria-expanded:bg-ink/5 aria-expanded:text-ink`;
+
+/**
+ * A record button, a running clock and the input level; while recording,
+ * Pause (or Resume) and Stop. With `choice`, the tool's Input option, a
+ * menu of what to record from, before a take: System Audio and Both are
+ * dimmed, saying why, where the Mac's own sound can't be had.
+ */
 export function Recorder({
   input,
   recording,
+  choice,
   locked = false,
 }: {
   input: RecordInput;
   recording: Recording;
+  /** The tool's option for what to record from, as it is set, and how to
+   *  set it. */
+  choice?: {
+    setting: SelectSetting;
+    value: string;
+    onChange: (value: string) => void;
+  };
   /** Once its recording has been run: no recording again. */
   locked?: boolean;
 }) {
-  const { state, seconds, meter, leftover } = recording;
+  const { state, seconds, meter, leftover, systemReason } = recording;
   const recordingNow = state === 'recording';
+  const paused = state === 'paused';
+  const taking = recordingNow || paused;
   const busy = state === 'starting' || state === 'saving';
   const offered = leftover !== null && state === 'idle' && !locked;
+  // Chosen before a take; once there is one, Start Over goes back to it.
+  const choosing = choice !== undefined && state === 'idle' && !locked;
+  const needsSystem = (option: string) => recordSources(option).system;
 
   // Shown, it asks once whether a recording was left from before.
   const { askLeftover } = recording;
@@ -351,21 +535,55 @@ export function Recorder({
             className="block h-full w-full origin-left scale-x-0 rounded-full bg-brand transition-transform duration-75"
           />
         </span>
+      ) : paused ? (
+        <p role="status" className="pt-0.5 text-ink-soft">
+          Paused
+        </p>
       ) : (
         <p className="pt-0.5 text-ink-soft">{input.note}</p>
       )}
-      {!locked && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            recordingNow ? recording.stop() : void recording.start()
-          }
-          className={`${smallButton} mt-2 disabled:opacity-40`}
+      {choosing && (
+        <SelectMenu
+          label={choice.setting.label}
+          hint={`${choice.setting.label}: ${choice.value}`}
+          value={choice.value}
+          choices={choice.setting.options.map((option) =>
+            needsSystem(option) && systemReason
+              ? [option, option, systemReason, true]
+              : [option, option],
+          )}
+          onChange={choice.onChange}
+          className={inputTrigger}
         >
-          {recordingNow ? 'Stop' : state === 'done' ? 'Record Again' : 'Record'}
-          {recordingNow ? <Square size={13} /> : <Mic size={15} />}
-        </button>
+          <span className="text-ink-faint">{choice.setting.label}:</span>
+          {choice.value}
+          <ChevronDown size={12} strokeWidth={2.25} />
+        </SelectMenu>
+      )}
+      {!locked && (
+        <div className="mt-2 flex gap-1">
+          {taking && (
+            <button
+              type="button"
+              onClick={paused ? recording.resume : recording.pause}
+              className={smallButton}
+            >
+              {paused ? 'Resume' : 'Pause'}
+              {paused ? <Play size={13} filled /> : <Pause size={13} />}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              taking ? recording.stop() : void recording.start(choice?.value)
+            }
+            className={`${smallButton} disabled:opacity-40`}
+          >
+            {taking ? 'Stop' : state === 'done' ? 'Record Again' : 'Record'}
+            {taking ? <Square size={13} /> : <Mic size={15} />}
+          </button>
+        </div>
       )}
       {offered && (
         <div className="mt-3 flex flex-col items-center gap-2 border-t border-line pt-3">
@@ -395,15 +613,33 @@ export function Recorder({
 export const formatClock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** Seconds since `running` last turned on; holds when it turns off. */
-export function useStopwatch(running: boolean) {
+/**
+ * Whole seconds counted while `running`: it holds when `running` turns
+ * off and goes on from there when it turns on again, and starts from
+ * nought each time `take` changes.
+ */
+export function useStopwatch(running: boolean, take = 0) {
   const [seconds, setSeconds] = useState(0);
+  /** Milliseconds counted before `running` last turned on. */
+  const banked = useRef(0);
+
+  useEffect(() => {
+    banked.current = 0;
+    setSeconds(0);
+  }, [take]);
 
   useEffect(() => {
     if (!running) return;
-    setSeconds(0);
-    const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
-    return () => clearInterval(timer);
+    const from = performance.now();
+    const counted = () =>
+      Math.floor((banked.current + performance.now() - from) / 1000);
+    // Often, so a pause part way through a second isn't lost or rounded up.
+    const timer = setInterval(() => setSeconds(counted()), 250);
+    return () => {
+      clearInterval(timer);
+      banked.current += performance.now() - from;
+      setSeconds(Math.floor(banked.current / 1000));
+    };
   }, [running]);
 
   return seconds;

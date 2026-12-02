@@ -175,6 +175,7 @@ const tools: ToolsApi = {
     finish: (id) => call(IPC.toolsRecordingFinish, id),
     discard: (id) => call(IPC.toolsRecordingDiscard, id),
     leftover: () => call(IPC.toolsRecordingLeftover),
+    systemAudio: () => call(IPC.toolsRecordingSystemAudio),
   },
   list: () => call(IPC.toolsList),
   cancel: (id) => call(IPC.toolsCancel, id),

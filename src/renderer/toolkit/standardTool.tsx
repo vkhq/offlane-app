@@ -31,7 +31,7 @@ import { pastTense } from './verbs';
 import { isToolJobGone, noteToolJobs, useAllJobs } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
-import { Recorder, formatClock, useRecording } from './Recorder';
+import { Recorder, formatClock, recordChoice, useRecording } from './Recorder';
 import { addItems, pageTakes } from './pageDrops';
 import { engineReason, useEngineOffers } from './engines';
 import { heldBy } from './readiness';
@@ -752,7 +752,12 @@ export function standardTool<O extends Options>(
             />
           )}
           {input.kind === 'record' && (
-            <Recorder input={input} recording={recording} locked={locked} />
+            <Recorder
+              input={input}
+              recording={recording}
+              choice={recordChoice(options, input.choice, values, setValue)}
+              locked={locked}
+            />
           )}
           {offer && (
             <StartAnew

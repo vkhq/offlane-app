@@ -44,6 +44,7 @@ export default function RecordAudioLeftover() {
           type: 'audio/webm',
         }),
       discard: () => Promise.resolve(),
+      systemAudio: () => Promise.resolve(null),
     };
   }, []);
   return <ToolStory tool={recordAudio} Page={RecordAudio} tokens={[]} />;

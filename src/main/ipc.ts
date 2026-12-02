@@ -81,6 +81,9 @@ export type IpcDeps = {
   tools: ToolQueue;
   /** Recordings made in the page, until a tool runs on them. */
   recordings: Recordings;
+  /** Why the Mac's own sound can't be recorded here, or null when it can
+   *  (see shared/media/recordInputs.ts). */
+  systemAudioReason?: () => string | null;
   settings: SettingsStore;
   /** Installs, updates and removes toolkits (see toolkits/service.ts). */
   toolkits: Toolkits;
@@ -643,6 +646,10 @@ export function registerIpc(deps: IpcDeps): void {
   );
   handleFrom(IPC.toolsRecordingLeftover, (page) =>
     deps.recordings.leftover(page.id),
+  );
+  handleFrom(
+    IPC.toolsRecordingSystemAudio,
+    () => deps.systemAudioReason?.() ?? null,
   );
   // Files a tool page was given that only main can read: the files or
   // picture on the clipboard, read when ⌘V is pressed and only then, and

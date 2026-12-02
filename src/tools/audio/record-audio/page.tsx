@@ -5,7 +5,8 @@ export default standardTool({
   input: {
     kind: 'record',
     title: 'Ready to record',
-    note: 'Records from the selected input until you stop.',
+    note: 'Records from the input chosen until you stop.',
+    choice: 'input',
   },
   options,
   action: 'Save Recording',

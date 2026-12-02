@@ -65,6 +65,8 @@ import { SessionStore } from './storage/sessions';
 import { SettingsStore } from './storage/settings';
 import { ToolQueue } from './tools/queue';
 import { Recordings } from './tools/recordings';
+import { systemAudioAnswer } from './media/systemAudio';
+import { systemAudioReason } from '../shared/media/recordInputs';
 import {
   loadHandlers,
   loadLaunches,
@@ -439,6 +441,26 @@ function allowMicrophoneOnly() {
   );
 }
 
+/**
+ * Record Audio's System Audio and Both: the Mac's own sound, given only to
+ * the main window's page, asking at a click (see media/systemAudio.ts).
+ * Anything else that asks for the screen is refused.
+ */
+function allowSystemAudioOnly() {
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    const answer = systemAudioAnswer(request, {
+      origin: pageOrigin,
+      mainFrame: mainWindow?.webContents.mainFrame ?? null,
+      macos: process.getSystemVersion(),
+    });
+    try {
+      callback(answer);
+    } catch {
+      // The frame went (the window closed) while it asked: nothing to give.
+    }
+  });
+}
+
 /** Whether a tool's canvas is on screen, so Cmd +, − and 0 go to it. */
 let canvasShown = false;
 ipcMain.on('canvas-shown', (_event, shown: unknown) => {
@@ -762,6 +784,7 @@ registerIpc({
   player,
   sessions,
   recordings,
+  systemAudioReason: () => systemAudioReason(process.getSystemVersion()),
   previewFile: (file) => previewFile(ffmpegTools(), file),
   ffmpeg: () => ffmpegTools()?.ffmpeg ?? null,
   ffprobe: () => ffmpegTools()?.ffprobe ?? null,
@@ -903,6 +926,7 @@ app.whenReady().then(() => {
   });
   void player.clearCache();
   allowMicrophoneOnly();
+  allowSystemAudioOnly();
   // Started in the background: only the launcher, unless it can't be had.
   const background =
     process.argv.includes('--background') ||
