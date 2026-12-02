@@ -4,7 +4,8 @@
 // Viewer, scrolling just far enough to keep the page shown in sight.
 //
 // To a screen reader and the keys it is one list: ↑ and ↓, Home and End go
-// through the pages, as clicks do.
+// through the pages, as clicks do. Pages with something found on them are
+// marked with a dot.
 
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -33,10 +34,13 @@ export function Strip({
   viewer,
   pages,
   docs,
+  marked,
 }: {
   viewer: Viewer;
   pages: readonly BoardPage[];
   docs: ReadonlyMap<PdfId, PdfInfo>;
+  /** The places of the pages with something found on them. */
+  marked?: ReadonlySet<number>;
 }) {
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -106,7 +110,7 @@ export function Strip({
       aria-activedescendant={page < count ? optionId(page) : undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className="h-full w-38 shrink-0 overflow-x-hidden overflow-y-auto border-r border-line bg-canvas outline-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+      className="h-full w-full overflow-x-hidden overflow-y-auto outline-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     >
       <div className="relative" style={{ height: strip.height }}>
         {shown.map((place) => {
@@ -130,6 +134,7 @@ export function Strip({
               )}
               heard={pageWords(place, count, docs, pages)}
               current={place === page}
+              marked={marked?.has(place) ?? false}
               priority={
                 place >= drawn.first && place < drawn.last ? 'near' : 'rest'
               }
@@ -154,6 +159,7 @@ const Thumb = memo(function Thumb({
   number,
   heard,
   current,
+  marked,
   priority,
   onGo,
 }: {
@@ -168,6 +174,7 @@ const Thumb = memo(function Thumb({
   number: string;
   heard: string;
   current: boolean;
+  marked: boolean;
   priority: PagePriority;
   onGo: (place: number) => void;
 }) {
@@ -176,11 +183,14 @@ const Thumb = memo(function Thumb({
       id={id}
       role="option"
       aria-selected={current}
-      aria-label={heard}
+      aria-label={marked ? `${heard}, has finds` : heard}
       className="absolute inset-x-0 flex cursor-pointer justify-center"
       style={{ top: cell.y }}
       onClick={() => onGo(place)}
     >
+      {marked && (
+        <span className="absolute top-1 right-3 z-10 size-2.5 rounded-full bg-amber-500 ring-2 ring-canvas" />
+      )}
       <PageThumb
         doc={doc}
         page={page}

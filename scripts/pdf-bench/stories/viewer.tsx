@@ -28,6 +28,8 @@ const names: Record<string, string> = {
   turned: 'Turned.pdf',
   labelled: 'Labelled.pdf',
   'huge-500': 'Huge.pdf',
+  'with-outline': 'Bookmarks.pdf',
+  'with-links': 'Links.pdf',
 };
 
 const sample = (token: string): DeskItem => ({

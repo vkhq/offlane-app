@@ -10,6 +10,9 @@
 // the Viewer has the keys, the page keys, Home and End go through the
 // pages, and +, − and 0 zoom; ⌘+ and ⌘− stay the app's own. The words on
 // each page lie clear over its picture, to be selected (see TextLayer.tsx).
+// ⌘F finds words in the pages (Find.tsx), the column can show the PDF's
+// bookmarks (Outline.tsx), and links on the pages can be followed
+// (Links.tsx).
 
 import {
   type ReactNode,
@@ -24,10 +27,13 @@ import type { BoardPage } from '../../../shared/pdf/board';
 import type { PagePriority } from '../../../shared/pdf/pageUrl';
 import type { PdfId, PdfInfo, Turn } from '../../../shared/pdf/types';
 import { type ViewBox, pictureFor, viewerKey } from '../../../shared/pdf/view';
+import { numberUnder } from '../../../shared/pdf/grid';
 import { CircleAlert } from '../../components/icons';
 import { smallButton } from '../../toolkit/styles';
 import { stopLoading, usePagePicture } from '../usePagePicture';
-import { Strip } from './Strip';
+import { FindBar, FindMarks, useFind } from './Find';
+import { LinkAsk, LinkBack, LinkLayer, useLinks } from './Links';
+import { SideColumn } from './Outline';
 import { TextLayer } from './TextLayer';
 import { type Viewer as ViewerState, isWide, pageWords } from './usePages';
 
@@ -51,6 +57,15 @@ const HEARD_AFTER = 100;
 export function Viewer({ viewer, pages, docs, label, layer }: ViewerProps) {
   const { element, layout, drawn, sharp, scale, page, count } = viewer;
   const [heard, setHeard] = useState('');
+  const finder = useFind({ viewer, pages, docs });
+  const links = useLinks({ viewer, pages, docs });
+  // What the page at a place is numbered as, under its thumbnail.
+  const numberOf = (place: number) => {
+    const each = pages[place];
+    if (!each) return String(place + 1);
+    const info = each.doc === null ? undefined : docs.get(each.doc);
+    return numberUnder(info?.pages[each.page]?.label, each.page, place);
+  };
 
   // A pinch on the trackpad comes as a scroll with ⌃ held. A wheel
   // listener React adds can't stop the page zooming, so this one is added
@@ -108,7 +123,12 @@ export function Viewer({ viewer, pages, docs, label, layer }: ViewerProps) {
   return (
     <div className="flex h-full min-h-0">
       {viewer.strip && count > 0 && (
-        <Strip viewer={viewer} pages={pages} docs={docs} />
+        <SideColumn
+          viewer={viewer}
+          pages={pages}
+          docs={docs}
+          marked={finder.marked}
+        />
       )}
       <div className="relative min-w-0 flex-1">
         <div
@@ -148,9 +168,19 @@ export function Viewer({ viewer, pages, docs, label, layer }: ViewerProps) {
                 />
               );
             })}
+            <FindMarks finder={finder} viewer={viewer} pages={pages} />
+            <LinkLayer
+              links={links}
+              viewer={viewer}
+              pages={pages}
+              docs={docs}
+            />
             {layer}
           </div>
         </div>
+        <FindBar finder={finder} />
+        <LinkBack links={links} viewer={viewer} labels={numberOf} />
+        <LinkAsk links={links} />
         <div role="status" aria-live="polite" className="sr-only">
           {heard}
         </div>

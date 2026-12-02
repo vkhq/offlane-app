@@ -78,6 +78,7 @@ const asks: ReaderAsk[] = [
   { do: 'search', doc, query: 'lease', from: 0, skip: 0 },
   { do: 'fields', doc },
   { do: 'picture', doc, page: 0, width: 320 },
+  { do: 'links', doc, page: 0 },
 ];
 
 const run = (job: unknown, id = 'job-1'): ToJob =>
@@ -161,6 +162,7 @@ describe('the worker’s handlers', () => {
       'search',
       'fields',
       'picture',
+      'links',
     ];
     assert.deepEqual(
       got,

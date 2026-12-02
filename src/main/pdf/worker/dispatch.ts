@@ -11,6 +11,7 @@ import { runCompressCompare, runCompressEstimate } from './compressLook';
 import type { AskContext, JobContext } from './context';
 import { answerFields } from './fields';
 import { runFromPictures } from './fromPictures';
+import { answerLinks } from './links';
 import { runLock } from './lock';
 import { answerOpen } from './open';
 import { answerOutline } from './outline';
@@ -79,6 +80,8 @@ export function answerAsk(
       return answerFields(ask, context);
     case 'picture':
       return answerPicture(ask, context);
+    case 'links':
+      return answerLinks(ask, context);
     default:
       return unknownKind(ask);
   }

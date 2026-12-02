@@ -719,6 +719,7 @@ registerPdfIpc({
   secrets: pdfSecrets(),
   reveal: (file) => shell.showItemInFolder(file),
   looks: pdfLooks,
+  openAddress: (address) => shell.openExternal(address),
 });
 
 // Started again: its window comes forward, or opens, if only the launcher

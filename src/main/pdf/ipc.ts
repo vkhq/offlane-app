@@ -12,6 +12,7 @@
 // No Electron value is imported: the way a handler is registered is passed
 // in, so unit tests call the handlers directly.
 import { isPassword } from '../../shared/pdf/jobs';
+import { webAddress } from '../../shared/pdf/links';
 import { PDF_IPC, type PdfOpened } from '../../shared/pdf/types';
 import type { PdfDocs } from './docs';
 import type { PdfLooks } from './looks';
@@ -29,6 +30,14 @@ export const NOT_OPEN = 'That PDF isn’t open any more.';
 /** Said when a PDF named for its password isn't open, or has none. */
 export const NO_KEPT_PASSWORD =
   'This PDF wasn’t opened with a password. Open it again.';
+
+/** Said when a link the page names isn't one on that page that may be
+ *  opened. */
+export const NO_LINK = 'That link can’t be opened.';
+/** The fewest milliseconds between two links opened from one window. */
+export const OPEN_EVERY = 1000;
+/** Past the most links a page is told of, no link is looked for. */
+const MAX_LINKS_ASKED = 10_000;
 
 /** The most files one run's ticket can name: as many as a run may take. */
 export const MAX_RUN_FILES = 1000;
@@ -61,6 +70,11 @@ export function registerPdfIpc(deps: {
   reveal?: (path: string) => void;
   /** How making a PDF smaller would come out. */
   looks?: Pick<PdfLooks, 'estimate' | 'compare' | 'dropWindow'>;
+  /** Opens a web or email address in the person's own app for it. Only
+   *  ever given an address read from the PDF here, and checked again. */
+  openAddress?: (address: string) => Promise<void>;
+  /** The time now, in milliseconds; tests give their own. */
+  now?: () => number;
 }): void {
   const { handleFrom, docs, secrets } = deps;
   const watched = new WeakSet<PdfPage>();
@@ -73,6 +87,7 @@ export function registerPdfIpc(deps: {
     const { id } = page;
     const letGo = () => {
       reading.stopAll(id);
+      lastOpened.delete(id);
       deps.looks?.dropWindow(id);
       docs.closeAll(id);
       secrets.dropWindow(id);
@@ -158,6 +173,43 @@ export function registerPdfIpc(deps: {
   );
   handleFrom(PDF_IPC.fields, (page, id: unknown) =>
     reading.fields(page.id, id),
+  );
+
+  // A page's links, and opening one that goes out of the PDF. The page
+  // names the link by its PDF, page and place in that page's list, never
+  // by its address: main reads the links again and opens only what the
+  // PDF itself says, if it is still a web or email address. Not more often
+  // than once a second for each window, so a page gone wrong can't open
+  // one after another.
+  handleFrom(PDF_IPC.links, (page, id: unknown, at: unknown) =>
+    reading.links(page.id, id, at),
+  );
+  const now = deps.now ?? Date.now;
+  const lastOpened = new Map<number, number>();
+  handleFrom(
+    PDF_IPC.openLink,
+    async (page, id: unknown, at: unknown, index: unknown) => {
+      watch(page);
+      if (
+        typeof index !== 'number' ||
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= MAX_LINKS_ASKED
+      ) {
+        throw new PdfError(NO_LINK);
+      }
+      const links = await reading.links(page.id, id, at);
+      const link = links[index];
+      const address = link?.kind === 'web' ? webAddress(link.address) : null;
+      if (!address) throw new PdfError(NO_LINK);
+      const time = now();
+      const last = lastOpened.get(page.id);
+      if (last !== undefined && time - last < OPEN_EVERY) return false;
+      lastOpened.set(page.id, time);
+      if (!deps.openAddress) return false;
+      await deps.openAddress(address);
+      return true;
+    },
   );
 
   // Around a PDF screen's document: whether its file changed since it was

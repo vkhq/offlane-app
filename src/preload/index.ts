@@ -243,6 +243,8 @@ const pdf: PdfApi = {
   text: (id, page) => call(PDF_IPC.text, id, page),
   search: (id, query, from = 0) => call(PDF_IPC.search, id, query, from),
   fields: (id) => call(PDF_IPC.fields, id),
+  links: (id, page) => call(PDF_IPC.links, id, page),
+  openLink: (id, page, index) => call(PDF_IPC.openLink, id, page, index),
   onDisk: (id) => call(PDF_IPC.onDisk, id),
   reload: (id) => call(PDF_IPC.reload, id),
   reveal: (id) => call(PDF_IPC.reveal, id),

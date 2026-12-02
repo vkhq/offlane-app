@@ -21,7 +21,13 @@ import {
 import { estimateCompress } from '../../src/main/pdf/worker/compress';
 import { comparePage } from '../../src/main/pdf/worker/compressLook';
 import { drawPage } from '../../src/main/pdf/worker/render';
-import { NO_PAGE, pageText } from '../../src/main/pdf/worker/text';
+import { pageLinks } from '../../src/main/pdf/worker/links';
+import { outlineOf } from '../../src/main/pdf/worker/outline';
+import {
+  NO_PAGE,
+  pageText,
+  readLoadedPage,
+} from '../../src/main/pdf/worker/text';
 import {
   COMPRESS_PRESETS,
   type PresetName,
@@ -37,7 +43,17 @@ import {
   plainPageBase,
   readPageUrl,
 } from '../../src/shared/pdf/pageUrl';
-import { checkPageText } from '../../src/shared/pdf/text';
+import { checkLinks } from '../../src/shared/pdf/links';
+import {
+  type Hit,
+  MAX_HITS,
+  MAX_QUERY,
+  checkOutline,
+  checkPageText,
+  findIn,
+  inPageOrder,
+  searchFor,
+} from '../../src/shared/pdf/text';
 import type {
   PageInfo,
   PdfId,
@@ -352,6 +368,70 @@ export function createBench(): Bench {
               ? ok(text)
               : refused('Something went wrong with that PDF.');
           }
+          case 'outline': {
+            // Its bookmarks, read by the worker's own code and checked as
+            // main checks them.
+            const found = use(args[0]);
+            if (!found || found.locked)
+              return refused('That PDF isn’t open any more.');
+            const outline = checkOutline(
+              outlineOf(found.document),
+              found.document.countPages(),
+            );
+            return outline
+              ? ok(outline)
+              : refused('Something went wrong with that PDF.');
+          }
+          case 'search': {
+            // Every page at once, with the worker's own reading: the
+            // bench's samples are small enough not to need parts.
+            const found = use(args[0]);
+            if (!found || found.locked)
+              return refused('That PDF isn’t open any more.');
+            const query: unknown = args[1];
+            if (typeof query !== 'string' || query.length > MAX_QUERY)
+              return refused('That can’t be read from this PDF.');
+            const wanted = searchFor(query);
+            const hits: Hit[] = [];
+            const count = found.document.countPages();
+            for (
+              let i = 0;
+              wanted && i < count && hits.length < MAX_HITS;
+              i++
+            ) {
+              const page = found.document.loadPage(i);
+              try {
+                const { words } = readLoadedPage(page);
+                hits.push(...findIn(words, wanted, i, MAX_HITS - hits.length));
+              } finally {
+                page.destroy();
+              }
+            }
+            return ok(inPageOrder(hits));
+          }
+          case 'links': {
+            const found = use(args[0]);
+            if (!found || found.locked)
+              return refused('That PDF isn’t open any more.');
+            const count = found.document.countPages();
+            const page: unknown = args[1];
+            if (
+              typeof page !== 'number' ||
+              !Number.isInteger(page) ||
+              page < 0 ||
+              page >= count
+            )
+              return refused(NO_PAGE);
+            const links = checkLinks(pageLinks(found.document, page), count);
+            return links
+              ? ok(links)
+              : refused('Something went wrong with that PDF.');
+          }
+          case 'openLink':
+            // Nothing is opened from the bench: it says it wasn't.
+            return use(args[0])
+              ? ok(false)
+              : refused('That PDF isn’t open any more.');
           case 'estimate':
             return await estimate(args[0]);
           case 'compare':
