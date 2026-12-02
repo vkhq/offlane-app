@@ -94,6 +94,13 @@ const jobs: PdfJob[] = [
     },
   },
   { kind: 'render-for-text', input: '/a.pdf', pages: [0] },
+  {
+    kind: 'searchable',
+    input: '/a.pdf',
+    pages: [
+      { page: 0, lines: [{ text: 'Offlane', box: [0.1, 0.1, 0.5, 0.1] }] },
+    ],
+  },
 ];
 
 /** One ask of each kind, in the order the kinds are listed. */
@@ -159,6 +166,7 @@ describe('the worker’s handlers', () => {
           'stamp',
           'crop',
           'render-for-text',
+          'searchable',
         ].includes(job.kind)
       ) {
         continue;

@@ -25,6 +25,7 @@ import { runPictures } from './pictures';
 import { runPlace } from './place';
 import { runRedact } from './redact';
 import { runRenderForText } from './forText';
+import { runSearchable } from './searchable';
 import { answerPicture } from './render';
 import { answerSearch } from './search';
 import { runStamp } from './stamp';
@@ -70,6 +71,8 @@ export function runJob(
       return runCrop(job, context);
     case 'render-for-text':
       return runRenderForText(job, context);
+    case 'searchable':
+      return runSearchable(job, context);
     default:
       return unknownKind(job);
   }

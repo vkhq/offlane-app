@@ -84,13 +84,20 @@ function useRunOnce() {
 export function ExtractTextStory({
   markdown,
   pdf = false,
+  searchable = false,
 }: {
   markdown: boolean;
   /** Run on a PDF: two pages read from their text, one recognized. */
   pdf?: boolean;
+  /** Run on a scanned PDF, saving a searchable copy of it. */
+  searchable?: boolean;
 }) {
-  const source = pdf ? 'Harbour.pdf' : 'Harbour.jpg';
-  const format = markdown ? 'Markdown' : 'Plain Text';
+  const source = pdf || searchable ? 'Harbour.pdf' : 'Harbour.jpg';
+  const format = searchable
+    ? 'Searchable PDF'
+    : markdown
+      ? 'Markdown'
+      : 'Plain Text';
   useState(() => {
     const state = madeUpMac();
     const view = macView(state, [
@@ -122,7 +129,11 @@ export function ExtractTextStory({
       extractText,
     );
     const text = layoutText(lines, { format, keepLineBreaks: !markdown });
-    const output = markdown ? 'Harbour.md' : 'Harbour.txt';
+    const output = searchable
+      ? 'Harbour-searchable.pdf'
+      : markdown
+        ? 'Harbour.md'
+        : 'Harbour.txt';
     // Kept over ToolStory's own window.tools whenever it is set: a run
     // that ends with the text above saved, as main would tell the page.
     const listeners = new Set<(job: ToolJob) => void>();
@@ -148,10 +159,13 @@ export function ExtractTextStory({
               status: 'done',
               progress: 100,
               outputs: [output],
-              outputSize: new TextEncoder().encode(text).byteLength,
+              outputSize: searchable
+                ? 1_214_000
+                : new TextEncoder().encode(text).byteLength,
               ...(pdf && {
                 note: 'Read 2 pages from their text and recognized 1.',
               }),
+              ...(searchable && { note: 'Made 3 pages searchable.' }),
             });
           }
         }, 50);
@@ -184,7 +198,7 @@ export function ExtractTextStory({
             token: 'harbour',
             name: source,
             size: 1_200_000,
-            type: pdf ? 'application/pdf' : 'image/jpeg',
+            type: pdf || searchable ? 'application/pdf' : 'image/jpeg',
           },
         ],
         values: { format, keepLineBreaks: !markdown },

@@ -467,7 +467,7 @@ function placeOnPage(
 }
 
 /** Each page's size as seen, in order. */
-function pageSizes(pdf: PdfDocument, signal: AbortSignal): Size[] {
+export function pageSizes(pdf: PdfDocument, signal: AbortSignal): Size[] {
   const sizes: Size[] = [];
   const count = pdf.countPages();
   for (let index = 0; index < count; index++) {
