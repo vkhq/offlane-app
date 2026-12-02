@@ -759,6 +759,7 @@ describe('chaining tools', () => {
       'audio/*': 'audio',
       'image/*': 'image',
       'application/pdf': 'pdf',
+      '*/*': 'file',
     };
     const root = path.resolve('src/tools');
     let checked = 0;
@@ -770,9 +771,9 @@ describe('chaining tools', () => {
         if (!existsSync(path.join(dir, 'page.tsx'))) continue;
         const page = readFileSync(path.join(dir, 'page.tsx'), 'utf8');
         const manifest = readFileSync(path.join(dir, 'manifest.ts'), 'utf8');
-        // Allowing for a wrapper such as ordered(dropVideos()).
+        // Allowing for a wrapper such as ordered(dropVideos()) or withFolders().
         const input =
-          /input:\s*(?:(?:ordered|withSizes)\()?(drop\w*)\(([^)]*)\)/.exec(
+          /input:\s*(?:(?:ordered|withSizes|withFolders)\()?(drop\w*)\(([^)]*)\)/.exec(
             page,
           );
         const declared = /accepts:\s*\[([^\]]*)\]/.exec(manifest);
