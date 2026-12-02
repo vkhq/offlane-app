@@ -119,6 +119,7 @@ describe('the worker’s handlers', () => {
           'compress-compare',
           'pictures',
           'lock',
+          'unlock',
           'from-pictures',
         ].includes(job.kind)
       ) {
@@ -276,8 +277,11 @@ describe('real worker processes', () => {
       runner.run(jobs[0], { dir, signal }),
       new RegExp(GONE),
     );
+    // A kind of job not built yet.
+    const unbuilt = jobs.find((job) => job.kind === 'place');
+    assert.ok(unbuilt);
     await assert.rejects(
-      runner.run(jobs[5], { dir, signal }),
+      runner.run(unbuilt, { dir, signal }),
       new RegExp(NOT_BUILT),
     );
     assert.equal(forks.length, 2);

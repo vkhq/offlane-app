@@ -130,6 +130,11 @@ export interface DeskProps {
    *  way): a file given to a one-file Desk is offered a tab of its own
    *  instead of taking this one's place. */
   holding?: boolean;
+  /** The tool asks for the passwords of locked files itself, with one
+   *  field for all of them (Remove Password): a locked file waits in its
+   *  work rather than in a card of its own, and doesn't hold back the main
+   *  button, which unlocks it. */
+  takesLocked?: boolean;
   Refusal?: RefusalView;
   /** The tools that take files of a kind, for What's Next?. */
   nextTools?: (kind: FileKind) => NextTool[];
@@ -173,6 +178,7 @@ export function Desk({
   more,
   strip,
   holding = false,
+  takesLocked = false,
   Refusal,
   nextTools = () => [],
 }: DeskProps) {
@@ -338,6 +344,7 @@ export function Desk({
     documents,
     kind,
     mode,
+    takesLocked,
     onSplit: () =>
       openSeeded('/split-pdf', {
         items: [...documents.items],
@@ -426,8 +433,14 @@ export function Desk({
 
   const ready = readyDocs(docs);
   const waiting = docs.filter(
-    (doc) => doc.state === 'locked' || doc.state === 'failed',
+    (doc): doc is Extract<DeskDoc, { state: 'locked' | 'failed' }> =>
+      (doc.state === 'locked' && !takesLocked) || doc.state === 'failed',
   );
+  // The work is drawn once a file is open, or, for a tool that unlocks
+  // files itself, while one waits for its password.
+  const working =
+    ready.length > 0 ||
+    (takesLocked && docs.some((doc) => doc.state === 'locked'));
   const notices = deskNotices(docs, dismissed);
   // One file, waiting for its password or failed: it takes the place of
   // its first page, in the middle. With others, each waits in a row above
@@ -538,7 +551,7 @@ export function Desk({
                   alone
                     ? 'min-h-0 flex-1 items-center justify-center p-6'
                     : `items-start px-6 py-4 ${
-                        ready.length > 0 ? 'border-b border-line' : ''
+                        working ? 'border-b border-line' : ''
                       }`
                 }`}
               >
@@ -571,7 +584,7 @@ export function Desk({
                 )}
               </div>
             )}
-            {ready.length > 0 ? (
+            {working ? (
               <div className="min-h-0 flex-1">{work}</div>
             ) : (
               docs.some((doc) => doc.state === 'opening') && <Opening />

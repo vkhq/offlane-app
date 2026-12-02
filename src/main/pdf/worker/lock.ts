@@ -46,7 +46,7 @@ type PdfDocument = NonNullable<ReturnType<EngineDocument['asPDF']>>;
 const RESULT = 'locked.pdf';
 
 /** A password nobody chose, long enough that it can't be guessed. */
-const randomPassword = () => randomBytes(24).toString('base64url');
+export const randomPassword = () => randomBytes(24).toString('base64url');
 
 /**
  * How the copy is written: as every PDF is, and encrypted. Given as an
@@ -68,14 +68,14 @@ export function lockOptions(
 }
 
 /** What a PDF allows whoever opened it. */
-const allowedIn = (pdf: PdfDocument | EngineDocument): Limits => ({
+export const allowedIn = (pdf: PdfDocument | EngineDocument): Limits => ({
   print: pdf.hasPermission('print'),
   copy: pdf.hasPermission('copy'),
   edit: pdf.hasPermission('edit'),
 });
 
 /** Each page's size as seen, in order. */
-function pageSizes(pdf: PdfDocument, signal: AbortSignal): Size[] {
+export function pageSizes(pdf: PdfDocument, signal: AbortSignal): Size[] {
   const sizes: Size[] = [];
   const count = pdf.countPages();
   for (let index = 0; index < count; index++) {

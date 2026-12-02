@@ -19,6 +19,8 @@ export interface DeskShared {
   kind: 'pdf' | 'image';
   /** Whether the panel sits beside the work or is drawn out over it. */
   mode: 'side' | 'drawer';
+  /** The tool unlocks locked files itself (see DeskProps). */
+  takesLocked: boolean;
   /** Opens the tool that can split the work, with these files. */
   onSplit: () => void;
   /** The tools that take files of `kind`, for What's Next?: only the app,

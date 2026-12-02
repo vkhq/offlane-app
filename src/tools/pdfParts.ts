@@ -55,3 +55,6 @@ export { itemPreview } from '../renderer/sessions';
 export { addItems } from '../renderer/toolkit/pageDrops';
 // A page as it is and as it would be made, with a handle between them.
 export { BeforeAfter } from '../renderer/pdf/desk/BeforeAfter';
+// The icon and small button a card's parts use.
+export { Info } from '../renderer/components/icons';
+export { smallButton } from '../renderer/toolkit/styles';

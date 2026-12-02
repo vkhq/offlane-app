@@ -95,11 +95,11 @@ export function MainButton({
   saveBytes?: number;
   onPress: () => void | Promise<void>;
 }) {
-  const { documents, kind, mode, onSplit } = useDesk();
+  const { documents, kind, mode, onSplit, takesLocked } = useDesk();
   const whyId = useId();
   const signedId = useId();
   const { docs } = documents;
-  const off = mainReason({ docs, toolReason: reason, saveBytes });
+  const off = mainReason({ docs, toolReason: reason, saveBytes, takesLocked });
   const [pressing, setPressing] = useState(false);
   const [signed, setSigned] = useState<ReadyDoc[] | null>(null);
   const busy = useRef(false);
