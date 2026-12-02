@@ -603,22 +603,38 @@ export function registerIpc(deps: IpcDeps): void {
     }
     return found;
   });
-  handle(IPC.toolsSaveRecording, (data: unknown, type: unknown) => {
+  // A recording is written as it is made, a piece at a time, by the page
+  // that started it; only that page can add to it, finish it or throw it
+  // away (see tools/recordings.ts).
+  handleFrom(IPC.toolsRecordingBegin, (page, type: unknown) => {
+    if (!isString(type, 128)) throw new Error('Invalid recording');
+    return deps.recordings.begin(page.id, type);
+  });
+  handleFrom(IPC.toolsRecordingAppend, (page, id: unknown, data: unknown) => {
     const bytes =
       data instanceof ArrayBuffer
         ? new Uint8Array(data)
         : data instanceof Uint8Array
           ? data
           : null;
-    if (!bytes || !isString(type, 128)) throw new Error('Invalid recording');
-    const saved = deps.recordings.save(bytes, type);
+    if (!bytes) throw new Error('Invalid recording');
+    deps.recordings.append(page.id, assertId(id), bytes);
+  });
+  handleFrom(IPC.toolsRecordingFinish, (page, id: unknown) => {
+    const saved = deps.recordings.finish(page.id, assertId(id));
     // Registered like a dropped file, so `run` takes it by its token.
     return deps.sessions.addFile(saved.path, {
       name: saved.name,
-      size: bytes.byteLength,
+      size: saved.size,
       type: saved.type,
     });
   });
+  handleFrom(IPC.toolsRecordingDiscard, (page, id: unknown) =>
+    deps.recordings.discard(page.id, assertId(id)),
+  );
+  handleFrom(IPC.toolsRecordingLeftover, (page) =>
+    deps.recordings.leftover(page.id),
+  );
   // Files a tool page was given that only main can read: the files or
   // picture on the clipboard, read when ⌘V is pressed and only then, and
   // the files in a dropped folder. Each is registered like a dropped file,

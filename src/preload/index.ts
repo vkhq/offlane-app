@@ -163,7 +163,13 @@ const tools: ToolsApi = {
       ),
     });
   },
-  saveRecording: (data, type) => call(IPC.toolsSaveRecording, data, type),
+  recording: {
+    begin: (type) => call(IPC.toolsRecordingBegin, type),
+    append: (id, data) => call(IPC.toolsRecordingAppend, id, data),
+    finish: (id) => call(IPC.toolsRecordingFinish, id),
+    discard: (id) => call(IPC.toolsRecordingDiscard, id),
+    leftover: () => call(IPC.toolsRecordingLeftover),
+  },
   list: () => call(IPC.toolsList),
   cancel: (id) => call(IPC.toolsCancel, id),
   remove: (id) => call(IPC.toolsRemove, id),

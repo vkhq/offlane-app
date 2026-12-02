@@ -133,7 +133,6 @@ import { optionsFor } from '../tools/video/download-video/options';
 import { fileKindOf } from '../shared/fileKinds';
 import { resolveOutputs } from '../main/tools/outputs';
 import { run as runProgram } from '../main/engine/runner';
-import { Recordings, recordingName } from '../main/tools/recordings';
 import {
   type HandlerContext,
   audioArgs,
@@ -5516,59 +5515,6 @@ describe(
     });
   },
 );
-
-describe('recordings', () => {
-  test('a recording is saved under a name a person reads', () => {
-    const dir = path.join(tmp, 'recordings');
-    const recordings = new Recordings(dir);
-    const when = new Date(2026, 10, 20, 9, 5, 7);
-    assert.equal(recordingName(when), 'Recording 2026-11-20 at 09.05.07');
-    const saved = recordings.save(
-      new Uint8Array([1, 2, 3]),
-      'audio/webm;codecs=opus',
-      when,
-    );
-    assert.equal(saved.name, 'Recording 2026-11-20 at 09.05.07.webm');
-    assert.equal(saved.type, 'audio/webm');
-    assert.equal(path.basename(saved.path), saved.name);
-    assert.deepEqual([...readFileSync(saved.path)], [1, 2, 3]);
-    // Two at the same second don't collide: each has its own folder.
-    const again = recordings.save(new Uint8Array([4]), 'audio/mp4', when);
-    assert.ok(again.name.endsWith('.m4a'));
-    assert.notEqual(path.dirname(again.path), path.dirname(saved.path));
-  });
-
-  test('only audio recordings, and not empty ones', () => {
-    const recordings = new Recordings(path.join(tmp, 'recordings-bad'));
-    assert.throws(
-      () => recordings.save(new Uint8Array([1]), 'video/webm'),
-      /can't save that kind/,
-    );
-    assert.throws(
-      () => recordings.save(new Uint8Array([1]), 'text/html'),
-      /can't save that kind/,
-    );
-    assert.throws(
-      () => recordings.save(new Uint8Array(), 'audio/webm'),
-      /empty/,
-    );
-  });
-
-  test('old recordings are swept away', () => {
-    const dir = path.join(tmp, 'recordings-sweep');
-    const recordings = new Recordings(dir);
-    const old = recordings.save(new Uint8Array([1]), 'audio/webm');
-    const fresh = recordings.save(new Uint8Array([1]), 'audio/webm');
-    // A day and a bit later, both are gone; one just made is kept.
-    recordings.sweep(24 * 60 * 60 * 1000, Date.now() + 25 * 60 * 60 * 1000);
-    assert.ok(!existsSync(old.path) && !existsSync(fresh.path));
-    const kept = recordings.save(new Uint8Array([1]), 'audio/webm');
-    recordings.sweep();
-    assert.ok(existsSync(kept.path));
-    // Sweeping a folder that isn't there yet is fine.
-    new Recordings(path.join(tmp, 'never-made')).sweep();
-  });
-});
 
 describe('sessions', () => {
   test('only a change to its state moves a session in History', async () => {

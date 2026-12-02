@@ -896,6 +896,9 @@ app.whenReady().then(() => {
   updateDock();
   manager.start();
   recordings.sweep();
+  // In the same turn as the window is made, so it is done before the page
+  // can ask for a recording left unfinished.
+  recordings.recover();
   // Older sessions' History pictures, made again once at the larger size.
   void refreshThumbnails({
     sessions,
