@@ -57,7 +57,8 @@ const noRequireContext: Plugin = {
 /**
  * The app's list of tools, which webpack gathers from every tool's folder,
  * stood in for by an empty one: a tool's own page can then be shown on the
- * bench, offering no other tools, as the Desk on the bench does.
+ * bench, offering no other tools, as the Desk on the bench does. A story
+ * may add its own tool to it (globalThis.benchTools), so it counts as ready.
  */
 const noTools: Plugin = {
   name: 'no-tools',
@@ -71,7 +72,7 @@ const noTools: Plugin = {
               loader: 'ts',
               contents: [
                 'export const toolGroups = [];',
-                'export const tools = [];',
+                'export const tools = (globalThis.benchTools ??= []);',
                 'export const featuredTools = [];',
                 'export function pageOf() { throw new Error("No tools on the bench."); }',
                 'export const configOf = () => Promise.resolve(null);',

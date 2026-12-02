@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import type { FileKind } from '../../shared/fileKinds';
 import type { MediaRef } from '../../shared/types';
 import {
@@ -45,6 +47,7 @@ export function RunSection<O extends Options>({
   notice,
   onRun,
   held,
+  reason,
   shortcut,
   focusAction,
   ids,
@@ -72,6 +75,9 @@ export function RunSection<O extends Options>({
   onRun: () => void;
   /** Why the button is held whatever the values: the tool isn't ready. */
   held?: string | null;
+  /** Shown in place of the button: why this Mac can't run it (see
+   *  ReasonCard). */
+  reason?: ReactNode;
   /** Its key, shown on the button: only a page's first stage has one. */
   shortcut?: string;
   /** The button takes the focus as it first shows, so ↵ runs it. */
@@ -114,6 +120,7 @@ export function RunSection<O extends Options>({
               onFile={onFile}
               action={label}
               busy={busy || blocked !== null}
+              inPlaceOfAction={reason}
               disabled={locked}
               onRun={onRun}
               shortcut={shortcut}

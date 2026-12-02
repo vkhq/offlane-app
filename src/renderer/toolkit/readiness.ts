@@ -36,3 +36,17 @@ export const notReadyNote = (name: string) =>
 
 /** The label beside a tool that isn't ready. */
 export const COMING_SOON = 'Coming soon';
+
+/**
+ * What holds a tool's button, if anything. A tool with no back end yet is
+ * coming soon, whatever the Mac; otherwise the Mac's reason, if it can't
+ * run here (or isn't known yet). Null when it can run.
+ */
+export function heldBy<R>(
+  name: string,
+  soon: boolean,
+  reason: R | null,
+): { kind: 'soon'; note: string } | { kind: 'mac'; reason: R } | null {
+  if (soon) return { kind: 'soon', note: notReadyNote(name) };
+  return reason ? { kind: 'mac', reason } : null;
+}

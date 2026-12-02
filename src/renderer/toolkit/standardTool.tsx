@@ -27,8 +27,9 @@ import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, useRecording } from './Recorder';
 import { addItems, pageTakes } from './pageDrops';
-import { notReadyNote } from './readiness';
-import { useReadyIds } from './ready';
+import { heldBy } from './readiness';
+import { ReasonCard } from './ReasonCard';
+import { useMacReason, useReadyIds } from './ready';
 import { Refused } from './Refused';
 import { changeIt, type Round, resultGroups } from './rounds';
 import {
@@ -205,8 +206,16 @@ export function standardTool<O extends Options>(
     // A tool with no back end yet still opens, says so, and holds its
     // button; until that is known, it shows as it always has.
     const readyIds = useReadyIds();
-    const notReady = readyIds !== null && !readyIds.has(tool.id);
-    const unready = notReady ? notReadyNote(tool.name) : null;
+    // One that needs what this Mac can't do says why, in place of its
+    // button, with what to do about it.
+    const hold = heldBy(
+      tool.name,
+      readyIds !== null && !readyIds.has(tool.id),
+      useMacReason(tool),
+    );
+    const notReady = hold !== null;
+    const unready = hold?.kind === 'soon' ? hold.note : null;
+    const reason = hold?.kind === 'mac' ? hold.reason : null;
     const allJobs = useAllJobs();
     // How each of its runs stands, for History; one not yet heard of has
     // only just started.
@@ -624,7 +633,10 @@ export function standardTool<O extends Options>(
                 toolId={tool.id}
               />
             ) : (
-              <FlowNotice>{notice || recording.error || unready}</FlowNotice>
+              <>
+                <FlowNotice>{notice || recording.error || unready}</FlowNotice>
+                {reason && <ReasonCard reason={reason} fill />}
+              </>
             ))}
         </FlowNode>
 
@@ -648,6 +660,7 @@ export function standardTool<O extends Options>(
             notice={notice}
             onRun={() => void run()}
             held={unready}
+            reason={reason && <ReasonCard reason={reason} />}
             shortcut={RUN_SHORTCUT}
             focusAction={focusRun}
             ids={own}

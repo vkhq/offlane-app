@@ -27,6 +27,7 @@ import type { StorageApi } from '../shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
 import { signatures } from './signatures';
 import { toolSettings } from './toolSettings';
+import { mac } from './mac';
 import { windowActions } from './windowActions';
 import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
 import type {
@@ -285,6 +286,8 @@ contextBridge.exposeInMainWorld('toolkits', toolkits);
 contextBridge.exposeInMainWorld('storage', storage);
 contextBridge.exposeInMainWorld('toolSettings', toolSettings);
 contextBridge.exposeInMainWorld('signatures', signatures);
+// What tools' pages are told of this Mac.
+contextBridge.exposeInMainWorld('mac', mac);
 
 // Settings › Launcher. The launcher is macOS only, so only there; the
 // Settings window shows the group only when this exists.

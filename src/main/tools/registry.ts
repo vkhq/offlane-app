@@ -1,5 +1,6 @@
 import type { ExternalToolId } from '../../shared/externalTools';
 import type { FileKind } from '../../shared/fileKinds';
+import { type HelperNeed, isHelperNeed } from '../../shared/helper/reasons';
 import type { ToolInfo, ToolReadiness } from '../../shared/launcher/fileTools';
 import type { Launch } from '../../shared/launcher/launch';
 import { isToolkitId, type ToolkitId } from '../../shared/toolkits';
@@ -97,6 +98,26 @@ export function loadRequirements(): Map<string, readonly ToolkitId[]> {
     requirements.set(manifest.id, requires as ToolkitId[]);
   }
   return requirements;
+}
+
+/** What each tool needs of macOS, by tool id: only those that need
+ *  anything. An unknown need stops the app in development. */
+export function loadNeeds(): Map<string, readonly HelperNeed[]> {
+  const needs = new Map<string, readonly HelperNeed[]>();
+  for (const key of manifests.keys()) {
+    const manifest = manifests<{
+      default?: { id?: string; needs?: string[] };
+    }>(key).default;
+    if (!manifest?.id || !manifest.needs?.length) continue;
+    const unknown = manifest.needs.filter((need) => !isHelperNeed(need));
+    if (unknown.length > 0) {
+      throw new Error(
+        `Tool ${manifest.id} needs unknown things: ${unknown.join(', ')}`,
+      );
+    }
+    needs.set(manifest.id, manifest.needs as HelperNeed[]);
+  }
+  return needs;
 }
 
 /** Every tool's name, by tool id. */

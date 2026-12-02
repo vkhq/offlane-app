@@ -68,9 +68,21 @@ import { Recordings } from './tools/recordings';
 import {
   loadHandlers,
   loadLaunches,
+  loadNames,
+  loadNeeds,
   loadOptions,
   loadRequirements,
 } from './tools/registry';
+// What this Mac can do, for the tools that use macOS itself.
+import { MacCapabilities } from './helper/capabilities';
+import { runHelper } from './helper/run';
+import { registerMacIpc } from './helper/ipc';
+import {
+  MAC_IPC,
+  macChoices,
+  macView,
+  toolReason,
+} from '../shared/helper/reasons';
 import { ToolSettings } from './storage/tool-settings';
 import { OpenedFiles } from './openedFiles';
 import { DockProgress, underWay } from './dockProgress';
@@ -194,6 +206,29 @@ const manager = new DownloadManager({
 // The toolkits each tool needs, from its manifest.
 const requirements = loadRequirements();
 
+// What this Mac can do, for the tools that use macOS itself: asked once as
+// the app starts and again when it is come back to after a while; their
+// pages are told why one can't run, and their runs are refused.
+const toolNames = loadNames();
+const macTools = [...loadNeeds()].map(([id, needs]) => ({
+  id,
+  name: toolNames.get(id) ?? id,
+  needs,
+}));
+const macCapabilities = new MacCapabilities({
+  // Through the helper; where there is none yet, the ask fails and this Mac
+  // is unknown.
+  ask: (signal) => runHelper('capabilities', {}, { signal }),
+  onChange: (state) =>
+    mainWindow?.webContents.send(MAC_IPC.changed, macView(state, macTools)),
+});
+const macReason = (toolId: string) => {
+  const tool = macTools.find((one) => one.id === toolId);
+  return tool
+    ? toolReason(tool.name, tool.needs, macCapabilities.current())
+    : null;
+};
+
 // Every other tool's jobs, run by the handlers in src/tools.
 const tools = new ToolQueue({
   handlers: loadHandlers(),
@@ -209,6 +244,9 @@ const tools = new ToolQueue({
     isInside(dir, tmpdir()) || isInside(dir, realpathSync(tmpdir())),
   // Finished runs, still listed after a restart, as downloads are.
   file: path.join(userData, 'tools', 'jobs.json'),
+  // Refused where this Mac can't run the tool, or hasn't the language.
+  macReason,
+  macChoices: () => macChoices(macCapabilities.current()),
 });
 
 // The settings each tool was last run with, of those it says are worth
@@ -698,6 +736,13 @@ registerToolSettingsIpc({
   appOrigin: pageOrigin,
   all: () => toolSettings.all(),
 });
+// What tools' pages are told of this Mac; Settings open from a fixed list.
+registerMacIpc({
+  appOrigin: pageOrigin,
+  capabilities: macCapabilities,
+  tools: macTools,
+  openExternal: (url) => shell.openExternal(url),
+});
 // Saved signatures, for signing PDFs.
 registerSignaturesIpc({ appOrigin: pageOrigin, store: signatures });
 
@@ -780,6 +825,10 @@ if (!app.isPackaged && process.platform !== 'win32' && process.ppid > 1) {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  // Asked once now, and again on coming back to the app after a while, as
+  // its settings may have changed meanwhile.
+  macCapabilities.refresh();
+  app.on('browser-window-focus', () => macCapabilities.refreshIfStale());
   if (hidden) app.dock?.hide();
   else if (devIcon && process.platform === 'darwin') app.dock?.setIcon(devIcon);
   protocol.handle('app', serveRenderer);

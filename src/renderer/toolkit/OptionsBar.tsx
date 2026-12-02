@@ -1,16 +1,20 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import {
+  type MacChoiceSetting,
   type OptionValues,
   type Options,
   type Setting,
   type SettingValue,
   clock,
   inBar,
+  macChoiceName,
   parseClock,
 } from '../../shared/tools';
+import { firstChoice, orderChoices } from '../../shared/helper/reasons';
 import { ArrowRight, ChevronDown } from '../components/icons';
 import { FlowLink } from './Flow';
+import { useMacView } from './ready';
 import { barStep } from './runKeys';
 import { SelectMenu } from './SelectMenu';
 
@@ -41,6 +45,7 @@ export function OptionsBar<O extends Options>({
   shortcut,
   focusAction = false,
   beforeAction,
+  inPlaceOfAction,
 }: {
   options: O;
   values: OptionValues<O>;
@@ -65,6 +70,9 @@ export function OptionsBar<O extends Options>({
   /** A step between the bar and the action, such as a preview of what it
    *  will make (see RunSection); it brings its own link from the bar. */
   beforeAction?: ReactNode;
+  /** Shown instead of the action: why it can't run on this Mac (see
+   *  ReasonCard). */
+  inPlaceOfAction?: ReactNode;
 }) {
   // Only the options the choices made so far call for.
   const entries = Object.entries(options).filter(([key]) =>
@@ -115,7 +123,8 @@ export function OptionsBar<O extends Options>({
       )}
       {beforeAction && <div className="w-full">{beforeAction}</div>}
       {!disabled && (entries.length > 0 || beforeAction) && <FlowLink />}
-      {!disabled && (
+      {!disabled && inPlaceOfAction}
+      {!disabled && !inPlaceOfAction && (
         <button
           ref={button}
           type="button"
@@ -167,6 +176,8 @@ function shownValue(setting: Setting, value: SettingValue) {
       return value ? 'Set' : 'None';
     case 'info':
       return setting.value;
+    case 'macChoice':
+      return macChoiceName(setting, String(value)) ?? 'Choose…';
     default:
       return String(value) || 'None';
   }
@@ -289,6 +300,17 @@ function Title({
           onChange={(chosen) => choose(chosen, () => onChange(chosen === 'on'))}
         />
       );
+    case 'macChoice':
+      return (
+        <MacChoiceMenu
+          menu={menu}
+          setting={setting}
+          value={String(value)}
+          readOnly={readOnly}
+          resetChoice={resetChoice}
+          onChange={(chosen) => choose(chosen, () => onChange(chosen))}
+        />
+      );
     case 'info':
       // Nothing to choose: the one thing it can be, ticked.
       return (
@@ -397,6 +419,67 @@ function Title({
     default:
       return null;
   }
+}
+
+/**
+ * A language this Mac can work in (see MacChoiceSetting): its automatic
+ * choice first, if it has one, then the Mac's list, the person's own
+ * languages first. With none chosen and one to be, it takes the person's
+ * own as soon as the list is known; a choice the Mac no longer has is let
+ * go the same way, so the bar never shows one main would refuse.
+ */
+function MacChoiceMenu({
+  menu,
+  setting,
+  value,
+  readOnly,
+  resetChoice,
+  onChange,
+}: {
+  menu: Omit<
+    Parameters<typeof SelectMenu>[0],
+    'value' | 'choices' | 'onChange'
+  >;
+  setting: MacChoiceSetting;
+  value: string;
+  readOnly: boolean;
+  resetChoice: [string, string][];
+  onChange: (value: string) => void;
+}) {
+  const list = useMacView()?.choices[setting.source];
+  const preferred = navigator.languages;
+  const settled =
+    list === undefined ||
+    (value === '' ? !!setting.automatic : list.includes(value));
+  const fallback = settled
+    ? null
+    : setting.automatic
+      ? ''
+      : firstChoice(list ?? [], preferred);
+  const change = useRef(onChange);
+  change.current = onChange;
+  useEffect(() => {
+    if (!readOnly && fallback !== null && fallback !== value) {
+      change.current(fallback);
+    }
+  }, [readOnly, fallback, value]);
+  return (
+    <SelectMenu
+      {...menu}
+      value={value}
+      choices={[
+        ...(setting.automatic
+          ? [['', setting.automatic] as [string, string]]
+          : []),
+        ...orderChoices(list ?? [], preferred).map((code): [string, string] => [
+          code,
+          macChoiceName(setting, code) ?? code,
+        ]),
+        ...resetChoice,
+      ]}
+      onChange={onChange}
+    />
+  );
 }
 
 /** The file menu's "Choose File…": a value no file name can be. */

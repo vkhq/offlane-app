@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 
 import type { ExternalToolId } from '../../shared/externalTools';
 import type { FileKind } from '../../shared/fileKinds';
+import type { HelperNeed } from '../../shared/helper/reasons';
 import type { ToolkitId } from '../../shared/toolkits';
 import type { AppIcon } from '../components/icons';
 
@@ -41,6 +42,13 @@ export type ToolManifest = {
    * build reads it from the source.
    */
   requires?: ToolkitId[];
+  /**
+   * What it needs of macOS (see src/shared/helper/reasons.ts). Where this
+   * Mac can't do one, its page says why in place of its button, with what
+   * to do about it, and the main process refuses its runs. A literal list:
+   * the main build reads it from the source.
+   */
+  needs?: HelperNeed[];
   /**
    * A program the person installs themselves, which the app never ships
    * (see src/shared/externalTools.ts). The tool is hidden from the
