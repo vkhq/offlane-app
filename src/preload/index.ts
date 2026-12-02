@@ -187,6 +187,7 @@ const tools: ToolsApi = {
   playSource: (id) => call(IPC.toolsPlaySource, id),
   cancelSource: (id) => call(IPC.toolsCancelSource, id),
   originalText: (id) => call(IPC.toolsOriginalText, id),
+  subtitledVideo: (id, index) => call(IPC.toolsSubtitledVideo, id, index),
   preview: (id) => call(IPC.toolsPreview, id),
   preparePlayback: (id, audioTrack) =>
     call(IPC.toolsPreparePlayback, id, audioTrack),

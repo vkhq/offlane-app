@@ -25,6 +25,12 @@ export type ToolManifest = {
    */
   accepts?: FileKind[];
   /**
+   * It reads documents (text, Markdown, subtitles, Word and the rest that
+   * shared/text/detect.ts names), which have no kind of their own: a run's
+   * text outputs offer it as the next step, as a kind it accepts does.
+   */
+  readsText?: boolean;
+  /**
    * Its page works on one file at a time (it has an editor), so it isn't
    * offered several at once.
    */

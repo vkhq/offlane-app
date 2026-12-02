@@ -3,12 +3,20 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  LEADS,
   menuRows,
+  type NextOutput,
   nextRuns,
+  nextTools,
+  oneSubtitleFile,
   runnable,
+  SUBTITLES_INTO,
+  subtitleSeed,
   tabSeed,
+  takes,
 } from '../../renderer/toolkit/nextRuns';
-import type { FileKind } from '../../shared/fileKinds';
+import { type FileKind, fileKindOf } from '../../shared/fileKinds';
+import { SUBTITLE_ACCEPT } from '../../shared/media/subtitles';
 import { rowsForFiles } from '../../shared/launcher/fileRows';
 import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
 import type { HeldFacts } from '../../shared/launcher/held';
@@ -228,5 +236,184 @@ describe('the list’s lines', () => {
     const before = menuRows(list, [], () => false);
     const after = menuRows(list, runs, () => false);
     assert.equal(before[0].tool, after[0].tool);
+  });
+});
+
+describe('where a run’s results lead on', () => {
+  const listed = all.map((tool) => ({
+    id: tool.id,
+    name: tool.name,
+    group: tool.group,
+    accepts: tool.accepts as FileKind[],
+    readsText: tool.readsText,
+  }));
+  const fromTool = (id: string) => {
+    const tool = listed.find((one) => one.id === id);
+    assert.ok(tool, id);
+    return tool;
+  };
+  const output = (name: string): NextOutput => ({
+    name,
+    kind: fileKindOf(name),
+    source: 'tool',
+  });
+  /** The ids offered for `names`, made by `from`, in order. */
+  const offered = (from: string, ...names: string[]) =>
+    nextTools(listed, names.map(output), fromTool(from), null).map(
+      (tool) => tool.id,
+    );
+
+  test('every lead is a tool, led to from a tool', () => {
+    for (const [from, leads] of Object.entries(LEADS)) {
+      fromTool(from);
+      for (const id of leads) fromTool(id);
+    }
+  });
+
+  test('a recording is transcribed first', () => {
+    const ids = offered('record-audio', 'Recording 2026-12-02 at 10.42.07.m4a');
+    assert.equal(ids[0], 'transcribe');
+    // The other sound tools follow, as before.
+    assert.ok(ids.includes('convert-audio'));
+  });
+
+  test('a transcript is translated, summed up, or burnt into its video', () => {
+    assert.deepEqual(offered('transcribe', 'talk.srt'), [
+      'translate',
+      'summarize',
+      'burn-in-subtitles',
+      'batch-rename',
+    ]);
+    assert.deepEqual(offered('transcribe', 'talk.vtt'), [
+      'translate',
+      'summarize',
+      'burn-in-subtitles',
+      'batch-rename',
+    ]);
+    // Plain text has no times to burn in. Batch Rename takes any file.
+    assert.deepEqual(offered('transcribe', 'talk.txt'), [
+      'translate',
+      'summarize',
+      'batch-rename',
+    ]);
+  });
+
+  test('text read from a picture or a PDF is translated or summed up', () => {
+    assert.deepEqual(offered('extract-text', 'scan.txt'), [
+      'translate',
+      'summarize',
+      'batch-rename',
+    ]);
+    assert.deepEqual(offered('extract-text', 'scan.md'), [
+      'translate',
+      'summarize',
+      'batch-rename',
+    ]);
+    // A searchable PDF is a PDF: the PDF tools follow.
+    const pdf = offered('extract-text', 'scan-searchable.pdf');
+    assert.deepEqual(pdf.slice(0, 2), ['translate', 'summarize']);
+    assert.ok(pdf.includes('compress-pdf'));
+  });
+
+  test('translated subtitles are burnt in', () => {
+    assert.equal(offered('translate', 'talk-fr.srt')[0], 'burn-in-subtitles');
+    assert.ok(offered('translate', 'talk-fr.srt').includes('summarize'));
+    assert.ok(
+      !offered('translate', 'notes-fr.md').includes('burn-in-subtitles'),
+    );
+  });
+
+  test('a document from any tool leads to the tools that read text', () => {
+    // Its own group first, as for any tool that leads nowhere in particular.
+    assert.deepEqual(offered('summarize', 'report-summary.md'), [
+      'summarize',
+      'translate',
+      'batch-rename',
+    ]);
+  });
+
+  test('text tools aren’t offered for what isn’t a document', () => {
+    for (const name of ['archive.zip', 'clip.mp4', 'photo.png']) {
+      const ids = offered('transcribe', name);
+      assert.ok(!ids.includes('translate'), name);
+      assert.ok(!ids.includes('summarize'), name);
+      assert.ok(!ids.includes('burn-in-subtitles') || name === 'clip.mp4');
+    }
+    assert.equal(takes(fromTool('translate'), output('notes.docx')), true);
+    assert.equal(takes(fromTool('translate'), output('song.mp3')), false);
+  });
+
+  test('Burn In takes one subtitle file a tool made, not several or a download', () => {
+    assert.ok(
+      !offered('transcribe', 'a.srt', 'b.srt').includes('burn-in-subtitles'),
+    );
+    // Both are still translated or summed up together.
+    assert.deepEqual(offered('transcribe', 'a.srt', 'b.srt'), [
+      'translate',
+      'summarize',
+      'batch-rename',
+    ]);
+    assert.equal(
+      oneSubtitleFile([{ name: 'a.srt', kind: 'file', source: 'download' }]),
+      false,
+    );
+    assert.equal(oneSubtitleFile([output('a.srt')]), true);
+  });
+
+  test('tools that can’t run go last, whatever leads to them', () => {
+    const ready = new Set(listed.map((tool) => tool.id));
+    ready.delete('translate');
+    const ids = nextTools(
+      listed,
+      [output('talk.srt')],
+      fromTool('transcribe'),
+      ready,
+    ).map((tool) => tool.id);
+    assert.deepEqual(ids, [
+      'summarize',
+      'burn-in-subtitles',
+      'batch-rename',
+      'translate',
+    ]);
+  });
+
+  test('nothing made, nothing offered', () => {
+    assert.deepEqual(nextTools(listed, [], fromTool('transcribe'), null), []);
+  });
+
+  test('Burn In’s subtitle file is an option of its, with From File', () => {
+    const burnIn = all.find((tool) => tool.id === SUBTITLES_INTO.toolId);
+    const options = burnIn?.options as Record<
+      string,
+      { kind: string; options?: readonly string[] }
+    >;
+    assert.equal(options[SUBTITLES_INTO.option]?.kind, 'file');
+    assert.ok(
+      options.subtitles?.options?.includes(SUBTITLES_INTO.values.subtitles),
+    );
+    for (const extension of ['.srt', '.vtt']) {
+      assert.ok(SUBTITLE_ACCEPT.split(',').includes(extension));
+    }
+  });
+
+  test('Burn In opens with the subtitles chosen, and the video if known', () => {
+    assert.deepEqual(
+      subtitleSeed('srt-token', 'video-token', {
+        subtitles: 'Transcribe',
+        textSize: 'Large',
+      }),
+      {
+        items: ['video-token'],
+        opened: true,
+        values: { subtitles: 'From File', textSize: 'Large' },
+        attachments: { subtitleFile: 'srt-token' },
+      },
+    );
+    // Without a video, it waits for one: nothing marked as given.
+    assert.deepEqual(subtitleSeed('srt-token', null, {}), {
+      items: [],
+      values: { subtitles: 'From File' },
+      attachments: { subtitleFile: 'srt-token' },
+    });
   });
 });

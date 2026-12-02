@@ -63,6 +63,7 @@ import {
   readOutputText,
   resolveOutputs,
 } from './tools/outputs';
+import { videoUnderSubtitles } from '../shared/text/subtitleVideo';
 import { showsOriginal } from '../shared/textResult';
 import { renameInfo } from './tools/renameInfo';
 import type { SettingsStore } from './storage/settings';
@@ -835,6 +836,36 @@ export function registerIpc(deps: IpcDeps): void {
       throw new Error('That result is no longer there.');
     }
     return readOriginalText(input, output);
+  });
+  // The video a subtitle output's times are from, for Burn In Subtitles
+  // offered under it: by the same rules, for this run and every run it
+  // came through, and found from the queue's own records. The page gets it
+  // as a saved file's token, never its path.
+  handleFrom(IPC.toolsSubtitledVideo, (page, id: unknown, index: unknown) => {
+    const jobId = assertId(id);
+    if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
+    const output = deps.tools.outputsOf(jobId)[outputIndex(index)];
+    if (!output) throw new Error('That result is no longer there.');
+    const video = videoUnderSubtitles(
+      output,
+      {
+        // The latest, should a file have been made again where one was.
+        madeBy: (file) =>
+          deps.tools
+            .list()
+            .filter((job) => deps.tools.outputsOf(job.id).includes(file))
+            .at(-1),
+        sourceOf: (run) => deps.tools.sourceOf(run),
+        inputOf: (file) => deps.tools.inputOf(file),
+      },
+      (run) => mayReadRun(page, run),
+    );
+    if (!video || !existsSync(video)) return null;
+    return deps.sessions.addFile(video, {
+      name: path.basename(video),
+      size: statSync(video).size,
+      type: '',
+    });
   });
   // Copied, dragged out, or moved to the Trash from its card.
   registerResults(handle, {

@@ -22,6 +22,8 @@ export interface ToolFiles {
   name: string;
   accepts: string[];
   oneFile: boolean;
+  /** It reads documents as text (ToolManifest.readsText). */
+  readsText: boolean;
 }
 
 /** Every tool, with what it has; loaded as the tests run, as CommonJS. */
@@ -56,6 +58,7 @@ export function loadTools(): ToolFiles[] {
           ),
         ].map((match) => match[1]),
         oneFile: /oneFile: true/.test(manifest),
+        readsText: /readsText: true/.test(manifest),
       });
     }
   }

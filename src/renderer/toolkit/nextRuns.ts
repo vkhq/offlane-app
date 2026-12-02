@@ -1,9 +1,132 @@
-// What a What's Next? list offers to run at once on a run's outputs: the
-// rows the launcher offers for the same files that run as they are, or with
-// one of their choices, with the same refusals. Plain logic, no React, so
-// the unit tests load it; NextSteps.tsx shows it.
+// What a What's Next? list offers for a run's outputs: the tools that take
+// them, in the order people most often go on to them, and what can be run
+// at once: the rows the launcher offers for the same files that run as they
+// are, or with one of their choices, with the same refusals. Plain logic,
+// no React, so the unit tests load it; NextSteps.tsx shows it.
+import type { FileKind } from '../../shared/fileKinds';
 import type { WindowRow } from '../../shared/launcher/window';
+import { documentKindOf } from '../../shared/text/detect';
+import { isTimed, textKindOf } from '../../shared/textResult';
 import type { SettingValue } from '../../shared/tools';
+
+/** What the list knows of a tool, to offer it and put it in order. */
+export interface NextTool {
+  id: string;
+  name: string;
+  group: string;
+  accepts?: readonly FileKind[];
+  /** It reads documents as text (see ToolManifest.readsText). */
+  readsText?: boolean;
+}
+
+/** One of the outputs the list is for, by its name and kind. */
+export interface NextOutput {
+  name: string;
+  kind: FileKind;
+  /** What made it: a tool's run, or a download. */
+  source?: 'tool' | 'download';
+}
+
+/**
+ * What a tool's results most often go on to, first in their list and in
+ * this order: a recording is heard; a transcript is translated, summed up,
+ * or burnt into its video; text read from a picture is translated or summed
+ * up; translated subtitles are burnt in.
+ */
+export const LEADS: Readonly<Record<string, readonly string[]>> = {
+  'record-audio': ['transcribe'],
+  transcribe: ['translate', 'summarize', 'burn-in-subtitles'],
+  'extract-text': ['translate', 'summarize'],
+  translate: ['burn-in-subtitles'],
+};
+
+/**
+ * The tool that takes a subtitle file as one of its options rather than as
+ * its input, which is a video: picked for a subtitle file, it opens with
+ * that file chosen, and with its video when main knows it.
+ */
+export const SUBTITLES_INTO = {
+  toolId: 'burn-in-subtitles',
+  option: 'subtitleFile',
+  values: { subtitles: 'From File' },
+} as const;
+
+/** Whether `tool` takes `output` as its input: by its kind, or as a
+ *  document, for a tool that reads them. */
+export const takes = (tool: NextTool, output: NextOutput): boolean =>
+  !!tool.accepts?.includes(output.kind) ||
+  (!!tool.readsText &&
+    output.kind === 'file' &&
+    documentKindOf(output.name) !== null);
+
+/** Whether the outputs are one subtitle file a tool made, which
+ *  SUBTITLES_INTO's tool takes with its video. Only a tool's results can
+ *  be given again as a file to choose. */
+export function oneSubtitleFile(outputs: readonly NextOutput[]): boolean {
+  if (outputs.length !== 1 || outputs[0].source === 'download') return false;
+  const kind = textKindOf(outputs[0].name);
+  return !!kind && isTimed(kind);
+}
+
+/**
+ * The tools offered for the outputs: those that take them all, and, for one
+ * subtitle file, the tool that burns it into a video. In order: tools that
+ * can run first (all of them, until that is known), then where the tool
+ * that made them leads, then those of its group, then by name.
+ */
+export function nextTools<T extends NextTool>(
+  tools: readonly T[],
+  outputs: readonly NextOutput[],
+  from: { id: string; group: string } | undefined,
+  ready: ReadonlySet<string> | null,
+): T[] {
+  if (outputs.length === 0) return [];
+  const subtitles = oneSubtitleFile(outputs);
+  const leads = (from && LEADS[from.id]) ?? [];
+  const lead = (tool: T) => {
+    const at = leads.indexOf(tool.id);
+    return at === -1 ? leads.length : at;
+  };
+  const rank = (tool: T) => (ready === null || ready.has(tool.id) ? 0 : 1);
+  const away = (tool: T) => (tool.group === from?.group ? 0 : 1);
+  return tools
+    .filter(
+      (tool) =>
+        outputs.every((output) => takes(tool, output)) ||
+        (subtitles && tool.id === SUBTITLES_INTO.toolId),
+    )
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        lead(a) - lead(b) ||
+        away(a) - away(b) ||
+        a.name.localeCompare(b.name),
+    );
+}
+
+/**
+ * What SUBTITLES_INTO's tool opens with, in a tab of its own: the video as
+ * its file, when there is one, and the subtitle file chosen, with `values`
+ * (its form's, from the run's) to start from. Without a video, nothing is
+ * marked as given, so the page waits for one to be dropped.
+ */
+export function subtitleSeed<F>(
+  subtitles: F,
+  video: F | null,
+  values: Record<string, SettingValue>,
+): {
+  items: F[];
+  opened?: true;
+  values: Record<string, SettingValue>;
+  attachments: Record<string, F>;
+} {
+  return {
+    items: video ? [video] : [],
+    ...(video && { opened: true as const }),
+    values: { ...values, ...SUBTITLES_INTO.values },
+    attachments: { [SUBTITLES_INTO.option]: subtitles },
+  };
+}
 
 /** One run offered: a tool as it is, or one of its choices. */
 export interface NextRun {

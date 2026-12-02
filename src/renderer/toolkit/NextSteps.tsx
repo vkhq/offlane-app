@@ -9,7 +9,9 @@ import {
 import { createPortal } from 'react-dom';
 
 import { matches, named } from '../../shared/launcher/rank';
+import { startingValues } from '../../shared/toolSettings';
 import { ArrowRight } from '../components/icons';
+import { rememberedFor } from '../rememberedSettings';
 import { OpenSeededContext } from '../tabState';
 import { type Tool, configOf, toolGroups, tools } from '../tools';
 import { canvasMoveEvent } from './Canvas';
@@ -17,7 +19,11 @@ import {
   menuRows,
   type NextRun,
   nextRuns,
+  nextTools,
+  oneSubtitleFile,
   runnable,
+  SUBTITLES_INTO,
+  subtitleSeed,
   tabSeed,
 } from './nextRuns';
 import { readyOnly } from './readiness';
@@ -104,37 +110,67 @@ export function useOpenInTab() {
 }
 
 /**
+ * Opens the tool that burns subtitles into a video (SUBTITLES_INTO) in a
+ * new tab, with a run's subtitle file chosen, and the video its times are
+ * from as its file when main knows it (a transcript's own video, or the
+ * one under a translated transcript); without one, it waits for a video to
+ * be dropped. It starts from the person's own last choices. Both files are
+ * given as main registers them, by a token, never a path.
+ */
+function useOpenWithSubtitles() {
+  const openSeeded = useContext(OpenSeededContext);
+  return (tool: Tool, output: StepInput) => {
+    // Only a tool's results are files main can give again.
+    if (output.source !== 'tool') return Promise.resolve();
+    return Promise.all([
+      window.tools.outputFile(output.jobId, output.index),
+      window.tools.subtitledVideo(output.jobId, output.index).catch(() => null),
+      configOf(tool),
+    ])
+      .then(([subtitles, video, form]) => {
+        const values = form
+          ? startingValues(form.options, undefined, rememberedFor(tool.id))
+          : {};
+        openSeeded(`/${tool.id}`, subtitleSeed(subtitles, video, values));
+      })
+      .catch(warn(`${tool.name} could not be opened`));
+  };
+}
+
+/**
  * The tools a run's outputs can go on to: picking one adds a step as a
- * branch below the stage they came from, with these outputs as its input (it runs once per output,
- * as for several dropped files). A tool that can't be a step (a PDF tool's
- * Desk) opens in a new tab with them instead, never as a step that can't
- * be used. Tools that work first, then those in the same group as the tool
- * that made them, then by name. Outputs of mixed kinds offer what takes the
- * first one's kind, for those of that kind.
+ * branch below the stage they came from, with these outputs as its input
+ * (it runs once per output, as for several dropped files). A tool that
+ * can't be a step (a PDF tool's Desk) opens in a new tab with them instead,
+ * never as a step that can't be used; so does Burn In Subtitles for one
+ * subtitle file, as its input is the video. In the order nextTools gives:
+ * where the tool that made them leads first. Outputs of mixed kinds offer
+ * what takes the first one's kind, for those of that kind.
  */
 function useNext(all: StepInput[], from?: Tool) {
   const steps = useSteps();
   const stage = useContext(StageContext);
   const ready = useReadyIds();
   const openInTab = useOpenInTab();
+  const openWithSubtitles = useOpenWithSubtitles();
   const kind = all[0]?.kind;
   const outputs = all.filter((output) => output.kind === kind);
   if (!steps || !kind) return null;
 
   // Tools that can't run yet are left out, once that is known.
-  const rank = (tool: Tool) =>
-    (ready === null || ready.has(tool.id) ? 0 : 2) +
-    (tool.group === from?.group ? 0 : 1);
-  const next = readyOnly(tools, ready)
-    .filter((tool) => tool.accepts?.includes(kind))
-    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const next = nextTools(readyOnly(tools, ready), outputs, from, ready);
   if (next.length === 0) return null;
+  /** Tools that open in a tab of their own here, whatever their page. */
+  const tabbed: ReadonlySet<string> = new Set(
+    oneSubtitleFile(outputs) ? [SUBTITLES_INTO.toolId] : [],
+  );
 
   /** Adds its step, with a run's values; `run` starts it at once. A tool
    *  that can't be a step opens in a tab, where nothing runs unseen. Its
    *  page is loaded already (the list asked), so this is at once. */
-  const start = (tool: Tool, chosen?: NextRun, run = false) =>
-    configOf(tool)
+  const start = (tool: Tool, chosen?: NextRun, run = false) => {
+    if (tabbed.has(tool.id)) return openWithSubtitles(tool, outputs[0]);
+    return configOf(tool)
       .then((form) => {
         if (!form) return openInTab(tool, outputs, chosen);
         steps.add(tool.id, outputs, stage, {
@@ -143,8 +179,16 @@ function useNext(all: StepInput[], from?: Tool) {
         });
       })
       .catch(warn(`${tool.name} could not be added`));
-  return { next, start, outputs };
+  };
+  return { next, start, outputs, tabbed };
 }
+
+/** The tools marked New Tab: those whose page can't be a step, once that
+ *  is known, and those that open in a tab here whatever their page. */
+const inTabs = (known: Set<string> | null, tabbed: ReadonlySet<string>) =>
+  known === null && tabbed.size === 0
+    ? null
+    : new Set([...(known ?? []), ...tabbed]);
 
 /** The ids of those of `offered` that open in a tab of their own, as
  *  they can't be a step. One whose page won't load is listed as before:
@@ -251,7 +295,7 @@ export function NextSteps({
           anchor={button}
           tools={next.next}
           runs={runs}
-          tabs={tabs}
+          tabs={inTabs(tabs, next.tabbed)}
           onPick={(tool, run, now) => {
             setOpen(false);
             next.start(tool, run, now);
@@ -312,7 +356,7 @@ export function NextStepNode({
             anchor={button}
             tools={next.next}
             runs={runs}
-            tabs={tabs}
+            tabs={inTabs(tabs, next.tabbed)}
             onPick={(tool, run, now) => {
               setOpen(false);
               next.start(tool, run, now);

@@ -85,12 +85,15 @@ export function ExtractTextStory({
   markdown,
   pdf = false,
   searchable = false,
+  alsoReady = [],
 }: {
   markdown: boolean;
   /** Run on a PDF: two pages read from their text, one recognized. */
   pdf?: boolean;
   /** Run on a scanned PDF, saving a searchable copy of it. */
   searchable?: boolean;
+  /** Other tools a story lists, ready as this one is. */
+  alsoReady?: string[];
 }) {
   const source = pdf || searchable ? 'Harbour.pdf' : 'Harbour.jpg';
   const format = searchable
@@ -138,6 +141,7 @@ export function ExtractTextStory({
     // that ends with the text above saved, as main would tell the page.
     const listeners = new Set<(job: ToolJob) => void>();
     const ours = {
+      connected: () => Promise.resolve([extractText.id, ...alsoReady]),
       onJob: (listener: (job: ToolJob) => void) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
