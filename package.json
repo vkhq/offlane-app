@@ -12,7 +12,9 @@
   },
   "main": ".webpack/main/index.cjs",
   "scripts": {
+    "prestart": "scripts/stop-dev.sh",
     "start": "electron-forge start",
+    "stop": "scripts/stop-dev.sh",
     "package": "electron-forge package",
     "make": "electron-forge make",
     "release": "electron-forge release",
