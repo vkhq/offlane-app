@@ -1,9 +1,19 @@
 // Tools that can't run yet ("Coming soon"), as every list of tools in the
 // window shows them. Which are ready is the launcher's one notion of it
 // (readyToolIds). Plain logic, no React, so the unit tests load it.
-import { type EngineOffer, shortReason } from '../../shared/engines';
+import {
+  type EngineOffer,
+  firstEngine,
+  shortReason,
+} from '../../shared/engines';
 import type { MacView } from '../../shared/helper/reasons';
 import type { CantRun } from '../../shared/launcher/cantRun';
+import {
+  type EngineFiles,
+  runToolkits,
+  toolkitsForRun,
+} from '../../shared/media/engines';
+import type { ToolkitId } from '../../shared/toolkits';
 
 /** A tool in a list, and whether it is shown as coming soon. */
 export type Listed<T> = { tool: T; soon: boolean };
@@ -90,4 +100,28 @@ export function outOfReach(
   // Without an area, a version is said as "a newer macOS"; the words in
   // full name it.
   return { words: reason.words, short: shortReason('media', reason) };
+}
+
+/** No files: what a tool needs before it is given any. */
+const noFiles: EngineFiles = { inputs: [], attachments: {} };
+
+/**
+ * The toolkits a tool's page, and the lists of tools, say it needs, of
+ * those its manifest `requires`: all of them for a tool with no Engine
+ * option (no `offers`); for one with, only those the engine it would first
+ * run on uses (see toolkitsForRun), so a tool macOS's engine runs needs
+ * none. While the Mac is still being asked, none for macOS's, so nothing
+ * flashes as the app starts. A page then says what the engine chosen for
+ * its files needs.
+ */
+export function pageToolkits(
+  requires: readonly ToolkitId[],
+  offers: readonly EngineOffer[],
+): ToolkitId[] {
+  if (offers.length === 0) return [...requires];
+  const first = firstEngine(offers);
+  if (first?.kind === 'macos' && first.reason?.code === 'checking') {
+    return runToolkits(requires, first, noFiles);
+  }
+  return toolkitsForRun(requires, first, noFiles, offers);
 }

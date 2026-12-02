@@ -67,6 +67,7 @@ import { ToolQueue } from './tools/queue';
 import { Recordings } from './tools/recordings';
 import { systemAudioAnswer } from './media/systemAudio';
 import { systemAudioReason } from '../shared/media/recordInputs';
+import { toolkitsForRun } from '../shared/media/engines';
 import {
   loadHandlers,
   loadLaunches,
@@ -953,10 +954,15 @@ app.whenReady().then(() => {
     readPdf: pdfFound,
     sessionsChanged: () =>
       mainWindow?.webContents.send(IPC.sessionsChanged, null),
-    missingToolkit: (toolId) => {
-      const missing = (requirements.get(toolId) ?? []).find(
-        (id) => !toolkits.isInstalled(id),
-      );
+    // Only those the engine a run would use needs: none of FFmpeg's on
+    // macOS's media engine.
+    missingToolkit: (toolId, engine, names) => {
+      const missing = toolkitsForRun(
+        requirements.get(toolId) ?? [],
+        engine,
+        { inputs: names, attachments: {} },
+        engines.offersFor(toolId),
+      ).find((id) => !toolkits.isInstalled(id));
       return missing ? toolkitNames[missing] : null;
     },
     // Rows of tools this Mac can't run are dimmed with why; a language

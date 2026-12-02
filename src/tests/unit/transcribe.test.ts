@@ -4,7 +4,13 @@
 // end on the fake helper, with FFmpeg where it is here.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
@@ -533,8 +539,24 @@ describe('a run’s words so far', () => {
   });
 });
 
+/**
+ * `file` under a Matroska name, which macOS doesn't open: FFmpeg, which
+ * goes by what is in a file, then measures it and takes out its sound, as
+ * it does for any file macOS can't. Named as it was, but for that.
+ */
+function forFfmpeg(file: string): string {
+  const named = path.join(
+    freshDir('for-ffmpeg'),
+    `${path.basename(file, path.extname(file))}.mkv`,
+  );
+  copyFileSync(file, named);
+  return named;
+}
+
 // The tool itself, on the fake helper, which hears three lines in English
-// and has French to download.
+// and has French to download. Its files are ones only FFmpeg reads, so its
+// work is seen through FFmpeg's; macOS's own taking out of the sound is in
+// media/noToolkit.test.ts.
 describe('Transcribe, run', { skip: noFfmpeg ?? false }, () => {
   const fake = path.resolve(__dirname, '../fakes/helper.mjs');
   const log = path.join(freshDir('helper-log'), 'requests.log');
@@ -592,7 +614,7 @@ describe('Transcribe, run', { skip: noFfmpeg ?? false }, () => {
     const partials: string[] = [];
     queue.on('job-updated', (one) => one.partial && partials.push(one.partial));
     const [job] = queue.run('transcribe', {
-      files: [input],
+      files: [forFfmpeg(input)],
       links: [],
       values: { engine: 'macos', language: 'en-US', ...values },
     });
@@ -802,7 +824,7 @@ describe('Transcribe, run', { skip: noFfmpeg ?? false }, () => {
         engineOffers: (id) => engines.offersFor(id),
       });
       const [job] = queue.run('transcribe', {
-        files: [tone(2)],
+        files: [forFfmpeg(tone(2))],
         links: [],
         values: { engine: 'macos', language: 'en-US', format: 'SRT' },
       });

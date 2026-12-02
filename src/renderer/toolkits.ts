@@ -6,6 +6,8 @@ import {
   missingToolkits,
 } from '../shared/toolkits';
 import { liveStore } from './liveStore';
+import { useEngineOffers } from './toolkit/engines';
+import { pageToolkits } from './toolkit/readiness';
 import type { Tool } from './toolkit/types';
 
 // Every toolkit's status, kept in step with the main process: what is
@@ -14,6 +16,8 @@ import type { Tool } from './toolkit/types';
 // read it from here.
 
 const store = liveStore<ToolkitStatus[] | null>(null, (set) => {
+  // A page with no way to ask (a bench story) never knows.
+  if (!window.toolkits) return;
   window.toolkits.onChanged(set);
   void window.toolkits.list().then(set);
 });
@@ -28,15 +32,21 @@ export const useToolkit = (id: ToolkitId) =>
 
 /**
  * The toolkits a tool requires that aren't installed: empty when it is
- * ready to use. Null until the statuses arrive, so a page doesn't flash a
- * prompt for a toolkit that turns out to be there.
+ * ready to use. For a tool with an Engine option, only those the engine it
+ * would run on needs (see pageToolkits): macOS's media engine needs no
+ * FFmpeg. Null until the statuses and the engines arrive, so a page
+ * doesn't flash a prompt for a toolkit that turns out to be there, or not
+ * needed.
  */
 export function useMissingToolkits(
-  tool: Pick<Tool, 'requires'> | undefined,
+  tool: Pick<Tool, 'id' | 'requires'> | undefined,
 ): ToolkitStatus[] | null {
   const list = useToolkits();
+  const offers = useEngineOffers(tool?.id ?? '');
   if (!tool?.requires?.length) return [];
-  return list && missingToolkits(tool.requires, list);
+  // Where engines can't be asked at all, no tool has one.
+  if (!list || (offers === null && window.engines)) return null;
+  return missingToolkits(pageToolkits(tool.requires, offers ?? []), list);
 }
 
 /** "Needs the Media toolkit", for tooltips and quiet labels. */

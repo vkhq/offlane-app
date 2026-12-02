@@ -37,7 +37,11 @@ import { hostOf } from '../../shared/launcher/urls';
 import { handBackName } from '../../shared/launcher/window';
 import { MAX_HELD } from '../../shared/launcher/held';
 import { readSettings } from '../../shared/launcher/params';
-import { type CantRun, cantRun } from '../../shared/launcher/cantRun';
+import {
+  type CantRun,
+  cantRun,
+  launchEngine,
+} from '../../shared/launcher/cantRun';
 import {
   type Launch,
   type LaunchMac,
@@ -190,8 +194,14 @@ export interface LauncherDeps {
   /** History has changed. */
   sessionsChanged: () => void;
   /** The toolkit a tool needs that isn't installed, by name ("Media"), or
-   *  null: its rows say so, and open the tool, where it is installed. */
-  missingToolkit?: (toolId: string) => string | null;
+   *  null: its rows say so, and open the tool, where it is installed. For
+   *  a run on `engine` (null for a tool with no Engine option) and the
+   *  files called `names`, as macOS's engine may need none. */
+  missingToolkit?: (
+    toolId: string,
+    engine: EngineOffer | null,
+    names: readonly string[],
+  ) => string | null;
   /** What this Mac can do, for the tools that use macOS itself: their rows
    *  are dimmed with why one can't run, and a language only the Mac can
    *  give is chosen from its lists. */
@@ -358,6 +368,25 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       mac: mac.state(),
     });
   };
+  // The toolkit a run from here would need and hasn't, on the engine it
+  // would use for these files (see launchEngine).
+  const missingToolkitOf = (
+    toolId: string,
+    names: readonly string[] = [],
+  ): string | null => {
+    const options = optionsOf(toolId);
+    const engine =
+      options && deps.mac
+        ? launchEngine({
+            toolId,
+            options,
+            offers: deps.mac.offers(toolId),
+            values: quickRuns.valuesFor({ toolId }),
+            names,
+          })
+        : null;
+    return deps.missingToolkit?.(toolId, engine, names) ?? null;
+  };
   // What is known of held files: their size, length and picture size.
   const facts = new Facts({
     ffmpeg: deps.ffmpegTools ?? (() => null),
@@ -379,7 +408,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       const values = launch?.detail && quickRuns.valuesFor({ toolId });
       return (values && launch?.detail?.(values)) || undefined;
     },
-    missingToolkit: (toolId: string) => deps.missingToolkit?.(toolId) ?? null,
+    missingToolkit: missingToolkitOf,
     cantRun: cantRunOf,
     // What the person pinned for a kind of file comes first; what they hid
     // isn't offered.
@@ -985,7 +1014,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     ready,
     launches,
     optionsOf,
-    missingToolkit: (toolId) => deps.missingToolkit?.(toolId) ?? null,
+    missingToolkit: missingToolkitOf,
     cantRun: cantRunOf,
     pins,
     hints,

@@ -33,7 +33,16 @@ import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, recordChoice, useRecording } from './Recorder';
 import { addItems, pageTakes } from './pageDrops';
-import { engineFiles, engineReason, useEngineOffers } from './engines';
+import {
+  chosenEngine,
+  engineFiles,
+  engineReason,
+  useEngineOffers,
+} from './engines';
+import { ffmpegTakesSound, toolkitsForRun } from '../../shared/media/engines';
+import { missingToolkits } from '../../shared/toolkits';
+import { useToolkits } from '../toolkits';
+import { ToolkitNeeded } from './ToolkitNeeded';
 import { heldBy } from './readiness';
 import { ReasonCard } from './ReasonCard';
 import { useMacReason, useReadyIds } from './ready';
@@ -308,11 +317,8 @@ export function standardTool<O extends Options>(
         ),
       ),
     );
-    const ofEngine = engineReason(
-      options,
-      values,
-      useEngineOffers(tool.id, named),
-    );
+    const offers = useEngineOffers(tool.id, named);
+    const ofEngine = engineReason(options, values, offers);
     // The tool's own, once the Mac's and the engine's let it run.
     const ownReason = config.useReason?.(values) ?? null;
     const hold = heldBy(
@@ -322,7 +328,19 @@ export function standardTool<O extends Options>(
         ownReason?.reason ??
         null,
     );
-    const notReady = hold !== null;
+    // The toolkits the engine chosen for these files needs and hasn't: the
+    // page itself is held back by them only for a tool with no Engine
+    // option (see useMissingToolkits), as macOS's engine needs none.
+    const toolkitList = useToolkits();
+    const engine = chosenEngine(options, values, offers);
+    const toolkitsMissing =
+      hold === null && engine && toolkitList
+        ? missingToolkits(
+            toolkitsForRun(tool.requires ?? [], engine, named, offers ?? []),
+            toolkitList,
+          )
+        : [];
+    const notReady = hold !== null || toolkitsMissing.length > 0;
     const unready = hold?.kind === 'soon' ? hold.note : null;
     const reason = hold?.kind === 'mac' ? hold.reason : null;
     const onDownload =
@@ -820,7 +838,22 @@ export function standardTool<O extends Options>(
             onRun={() => void run()}
             held={unready}
             reason={
-              reason && <ReasonCard reason={reason} onDownload={onDownload} />
+              reason ? (
+                <ReasonCard reason={reason} onDownload={onDownload} />
+              ) : (
+                toolkitsMissing.length > 0 && (
+                  <ToolkitNeeded
+                    toolkits={toolkitsMissing}
+                    // On macOS's engine, only speech in a file macOS can't
+                    // open needs one.
+                    because={
+                      engine?.kind === 'macos'
+                        ? ffmpegTakesSound(named.inputs)
+                        : null
+                    }
+                  />
+                )
+              )
             }
             shortcut={RUN_SHORTCUT}
             focusAction={focusRun}

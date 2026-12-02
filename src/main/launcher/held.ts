@@ -61,8 +61,9 @@ export interface HeldDeps {
   lastFor?: (kind: FileKind) => string | undefined;
   /** What a tool's row says it will do: "quality 80". */
   detailOf?: (toolId: string) => string | undefined;
-  /** The toolkit a tool needs that isn't installed, by name, or null. */
-  missingToolkit?: (toolId: string) => string | null;
+  /** The toolkit a tool needs that isn't installed, by name, or null:
+   *  for a run on the files called `names`, as an engine may need none. */
+  missingToolkit?: (toolId: string, names?: readonly string[]) => string | null;
   /** Why this Mac can't run a tool now, or null (cantRun.ts). */
   cantRun?: (toolId: string) => CantRun | null;
   /** Reads what is typed as settings for files of a kind (params.ts). */
@@ -479,7 +480,10 @@ export class Held {
     const made = settings.flatMap((setting, at): HeldRow[] => {
       const tool = offered.find(({ id }) => id === setting.toolId);
       if (!tool) return [];
-      const toolkit = this.deps.missingToolkit?.(tool.id);
+      const toolkit = this.deps.missingToolkit?.(
+        tool.id,
+        facts.map((one) => one.name),
+      );
       const id = heldRowId(state.id, typedKey(tool.id, turn, at));
       values.set(id, setting.needsLength ? 'length' : setting.values);
       return [

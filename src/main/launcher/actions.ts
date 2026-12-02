@@ -170,8 +170,9 @@ export interface ActionDeps {
   launches: Pick<ReadonlyMap<string, Launch>, 'get'>;
   /** A tool's options, as its back end checks them; none without one. */
   optionsOf: (toolId: string) => Options | undefined;
-  /** The toolkit a tool needs that isn't installed, by name, or null. */
-  missingToolkit?: (toolId: string) => string | null;
+  /** The toolkit a tool needs that isn't installed, by name, or null:
+   *  for a run on the files called `names`, as an engine may need none. */
+  missingToolkit?: (toolId: string, names?: readonly string[]) => string | null;
   /** Why this Mac can't run a tool now, or null (cantRun.ts). */
   cantRun?: (toolId: string) => CantRun | null;
   /** The app a page opened now goes back to (handBackName), if any. */
@@ -626,6 +627,10 @@ export async function holdItems(
   return deps.held.state();
 }
 
+/** The names of a run's files, without their folders, for what it needs. */
+const namesOf = (paths: readonly string[]) =>
+  paths.map((file) => path.basename(file));
+
 /** Does what a quick conversion's card was asked; its arguments, from the
  *  page, are untrusted. */
 export async function runJobAction(
@@ -645,7 +650,10 @@ export async function runJobAction(
   // What failed tried again, unless its toolkit is missing: then its page,
   // where that is installed, as Change Settings opens it.
   if (settings) {
-    if (asked === 'retry' && !deps.missingToolkit?.(settings.toolId)) {
+    if (
+      asked === 'retry' &&
+      !deps.missingToolkit?.(settings.toolId, namesOf(settings.paths))
+    ) {
       return { job: deps.quickRuns.retry(String(id)) };
     }
     await openRunTool(settings, deps);
@@ -738,7 +746,7 @@ async function runFinished(
     case 'try-again': {
       // Its toolkit missing: its page, where that is installed.
       const settings = deps.quickRuns.settingsOf(row.id);
-      if (deps.missingToolkit?.(settings.toolId)) {
+      if (deps.missingToolkit?.(settings.toolId, namesOf(settings.paths))) {
         return openRunTool(settings, deps);
       }
       return { kind: 'done', hide: false, job: deps.quickRuns.retry(row.id) };

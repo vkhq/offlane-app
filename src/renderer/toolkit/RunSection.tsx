@@ -9,6 +9,8 @@ import {
   inBar,
 } from '../../shared/tools';
 import type { EngineFiles } from '../../shared/media/engines';
+import { missingToolkits } from '../../shared/toolkits';
+import { useToolkits } from '../toolkits';
 import { useEngineOffers } from './engines';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';
 import { GroupedResults, JobResults } from './JobList';
@@ -107,7 +109,13 @@ export function RunSection<O extends Options>({
   const blocked = locked ? null : (held ?? config.blocked?.(values) ?? null);
   // What its Engine option lists, if it has one.
   const engineOffers = useEngineOffers(tool.id, engineFiles);
-  const Preview = preview?.view;
+  // A preview is made by FFmpeg whatever the engine (macOS's has no way
+  // to give one frame), so it isn't shown while a toolkit the tool names
+  // is missing: on macOS's engine alone, the tool runs without it.
+  const toolkits = useToolkits();
+  const previewable =
+    !toolkits || missingToolkits(tool.requires, toolkits).length === 0;
+  const Preview = previewable ? preview?.view : undefined;
   const hasOptions = Object.keys(options).some((key) =>
     inBar(options, key, values),
   );
