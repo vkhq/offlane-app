@@ -120,3 +120,11 @@ export {
   useDeskRun,
 } from '../renderer/pdf/desk/useDeskRun';
 export { Strip } from '../renderer/pdf/desk/Strip';
+// The card a password tool's screen is, its fields, and what is typed in
+// them, kept only in memory and let go of after a while.
+export {
+  NewPasswordCard,
+  PasswordCard,
+  PasswordField,
+  useSecretTexts,
+} from '../renderer/pdf/desk/PasswordCard';

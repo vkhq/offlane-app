@@ -99,7 +99,9 @@ describe('the worker’s handlers', () => {
     );
     for (const job of jobs) {
       // Built, and tested with its own work.
-      if (['pages', 'compress', 'pictures'].includes(job.kind)) continue;
+      if (['pages', 'compress', 'pictures', 'lock'].includes(job.kind)) {
+        continue;
+      }
       const got: unknown[] = [];
       serveJob((message) => got.push(message))(run(job));
       await tick();
