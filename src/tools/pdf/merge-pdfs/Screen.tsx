@@ -7,12 +7,25 @@
 // will be, and whether each file gets a bookmark of its own or starts on an
 // odd page. The PDFs given are never changed.
 //
+// Pages shows every page of every file on one Board instead (Pages.tsx), to
+// be moved across files. Going there starts from the files' order and
+// ranges; coming back puts the Board as order and ranges when it can, and
+// asks first when it can't, as the order of files no longer says it.
+//
 // Kept apart from page.tsx, which gives it the app's Desk, so the bench can
 // show it with its own.
 
-import { type ComponentType, useId, useMemo } from 'react';
+import {
+  type ComponentType,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import { counted, readyDocs } from '../../../shared/pdf/desk';
+import type { BoardPage } from '../../../shared/pdf/board';
+import { type ReadyDoc, counted, readyDocs } from '../../../shared/pdf/desk';
 import {
   type DeskProps,
   type DeskItem,
@@ -24,33 +37,58 @@ import {
   type Tool,
   formatBytes,
   styles,
+  useDeskBoard,
   useDeskRun,
   useDocuments,
   useTabState,
 } from '../../pdfParts';
+import { useMergePages } from './Pages';
 import {
   CANT_SAVE,
+  CHECK_RANGES,
+  MIXED,
   type MergeFile,
   type SortBy,
+  boardBytes,
+  boardPagesOf,
+  boardReason,
+  boardRunOf,
   canSortByDate,
   chosenPages,
   estimateBytes,
+  filesOfBoard,
+  filesOnBoard,
   keepRange,
+  keptOf,
   mergeLabel,
   mergeReason,
   moveFile,
   nameFor,
   nudgeFile,
+  orderWith,
   pageCount,
   rangesFor,
   runOf,
   sortFiles,
+  tintsOf,
 } from './work';
 
 /** When a file given was last changed, if the page was told: a file kept
  *  with a session isn't. */
 const dateOf = (item: DeskItem | undefined) =>
   item instanceof File ? item.lastModified : undefined;
+
+/** What a merge needs of an open file. */
+const mergeFileOf = (doc: ReadyDoc): MergeFile => ({
+  key: doc.key,
+  id: doc.info.id,
+  name: doc.name,
+  bytes: doc.info.bytes,
+  pages: doc.info.pages,
+});
+
+/** No pages, the same each time, while there is no Board yet. */
+const NO_PAGES: readonly BoardPage[] = [];
 
 export function MergePdfs({
   tool,
@@ -84,37 +122,66 @@ export function MergePdfs({
 
   // The open files, and their ranges, in order.
   const ready = useMemo(() => readyDocs(docs), [docs]);
-  const files = useMemo<MergeFile[]>(
-    () =>
-      ready.map((doc) => ({
-        key: doc.key,
-        id: doc.info.id,
-        name: doc.name,
-        bytes: doc.info.bytes,
-        pages: doc.info.pages,
-      })),
-    [ready],
-  );
+  const files = useMemo<MergeFile[]>(() => ready.map(mergeFileOf), [ready]);
   const readyRanges = useMemo(
     () => ready.map((doc) => ranges[docs.indexOf(doc)] ?? ''),
     [ready, ranges, docs],
   );
-  const pages = pageCount(files, readyRanges, oddStart);
-  const bytes = estimateBytes(files, readyRanges);
-  const reason = useMemo(() => {
-    const why = mergeReason(files, readyRanges, oddStart);
-    if (why) return why;
-    return runOf(files, readyRanges, { oddStart }) ? '' : CANT_SAVE;
-  }, [files, readyRanges, oddStart]);
   const allValid = files.every(
     (file, place) => chosenPages(readyRanges[place], file).ok,
   );
+
+  // Files or Pages, kept with the tab. What a tab holds comes back from
+  // History, so anything but 'pages' is Files.
+  const [shown, setShown] = useTabState<unknown>('shown', 'files');
+  const onPages = shown === 'pages';
+  const [asking, setAsking] = useState(false);
+  const backButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (asking) backButton.current?.focus();
+  }, [asking]);
+
+  // The Board Pages shows, kept with the tab whichever is shown, so the
+  // one History opens again is there. A file's pages go on it as its range
+  // names them; a file added while on Pages has none typed, so gives all.
+  const rangeOf = useRef<(key: string) => string>(() => '');
+  rangeOf.current = (key) =>
+    ranges[docs.findIndex((doc) => doc.key === key)] ?? '';
+  const board = useDeskBoard({
+    documents,
+    pagesOf: (key, doc) => boardPagesOf(mergeFileOf(doc), rangeOf.current(key)),
+  });
+  const boardPages = board.history?.now.pages ?? NO_PAGES;
+  const tints = useMemo(() => tintsOf(files), [files]);
+  const pages = onPages
+    ? boardPages.length
+    : pageCount(files, readyRanges, oddStart);
+  const bytes = onPages
+    ? boardBytes(boardPages, files)
+    : estimateBytes(files, readyRanges);
+  const pagesView = useMergePages({ documents, board, files, tints, bytes });
+  const reason = useMemo(() => {
+    if (onPages) {
+      if (!board.history) return '';
+      const why = boardReason(boardPages, files);
+      if (why) return why;
+      return boardRunOf(boardPages, files) ? '' : CANT_SAVE;
+    }
+    const why = mergeReason(files, readyRanges, oddStart);
+    if (why) return why;
+    return runOf(files, readyRanges, { oddStart }) ? '' : CANT_SAVE;
+  }, [onPages, board.history, boardPages, files, readyRanges, oddStart]);
+  // The files the merge reads: on Pages, those with pages left on it.
+  const reading = onPages ? filesOnBoard(boardPages, files) : null;
 
   const run = useDeskRun({
     tool,
     documents,
     action,
     summary: docs.length > 0 ? counted(docs.length, 'PDF') : '',
+    unsaved: onPages && board.unsaved,
+    work: onPages ? board.work : null,
+    onSaved: board.saved,
   });
 
   const order = () => docs.map((doc) => doc.key);
@@ -127,11 +194,13 @@ export function MergePdfs({
   const sort = (by: SortBy) => reorder(sortFiles(sortable, by));
 
   const press = async () => {
-    const request = runOf(files, readyRanges, {
+    const choices = {
       name: typeof name === 'string' ? name : '',
       perFile: perFile !== false,
-      oddStart,
-    });
+    };
+    const request = onPages
+      ? boardRunOf(boardPages, files, choices)
+      : runOf(files, readyRanges, { ...choices, oddStart });
     if (!request) return;
     await run.run({
       keys: request.keys,
@@ -141,80 +210,161 @@ export function MergePdfs({
     });
   };
 
+  // Pages starts from the files as they are now, so what was done on
+  // Pages before is let go of: going back said so, or lost nothing.
+  const canShowPages = board.history !== null && allValid;
+  const showPages = () => {
+    if (onPages || !canShowPages) return;
+    setAsking(false);
+    board.reset();
+    setShown('pages');
+  };
+  // Asked first when the Board can't be put as files, unless the person
+  // already said to go back. It is looked at again then, as the pages may
+  // have been put back as they were while it asked.
+  const showFiles = (asked = false) => {
+    if (!onPages) return;
+    const asFiles = filesOfBoard(boardPages, files);
+    setAsking(!asFiles && !asked);
+    if (!asFiles) {
+      if (asked) setShown('files');
+      return;
+    }
+    // Each file in the place its pages had, giving those pages; files not
+    // open keep their places and ranges.
+    const texts = docs.map(
+      (doc, place) => asFiles.ranges.get(doc.key) ?? ranges[place] ?? '',
+    );
+    setKept(keptOf(given, texts));
+    reorder(orderWith(order(), asFiles.order));
+    setShown('files');
+  };
+
   const several = docs.length > 1;
+  const fileCards = (
+    <FileCards
+      label="PDFs, in the order they go"
+      onMove={(key, before) => reorder(moveFile(order(), key, before))}
+      onNudge={(key, nudge) => reorder(nudgeFile(order(), key, nudge))}
+      extra={(doc) => {
+        const place = docs.indexOf(doc);
+        const text = ranges[place] ?? '';
+        const file = files.find((each) => each.key === doc.key);
+        const chosen = file ? chosenPages(text, file) : null;
+        return (
+          <RangeField
+            name={doc.name}
+            count={doc.info.pages.length}
+            value={text}
+            problem={chosen && !chosen.ok ? chosen.message : null}
+            chosen={chosen?.ok ? chosen.pages.length : 0}
+            onChange={(value) => setRange(place, value)}
+          />
+        );
+      }}
+    />
+  );
+  const filesPanel = (
+    <PanelSection title="Files">
+      <p className="text-[13px] text-ink">
+        {allValid && files.length > 0
+          ? `${counted(docs.length, 'PDF')} · ${counted(pages, 'page')}`
+          : counted(docs.length, 'PDF')}
+      </p>
+      {files.length > 0 && (
+        <p className="text-[12px] text-ink-soft">About {formatBytes(bytes)}</p>
+      )}
+      <div className="flex flex-wrap gap-1">
+        <button
+          type="button"
+          disabled={!several}
+          onClick={() => sort('name')}
+          className={`${styles.smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+        >
+          Sort by Name
+        </button>
+        <button
+          type="button"
+          disabled={!several || !canSortByDate(sortable)}
+          title={
+            several && !canSortByDate(sortable)
+              ? 'Add the files again to sort them by date.'
+              : undefined
+          }
+          onClick={() => sort('date')}
+          className={`${styles.smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+        >
+          Sort by Date
+        </button>
+      </div>
+      <p className="text-[12px] text-ink-faint">
+        {several
+          ? 'Drag files into the order they go, or move one with ⌥ and the arrow keys.'
+          : 'Add another PDF to put after this one.'}
+      </p>
+    </PanelSection>
+  );
+
+  // The merge is named after the first file it reads when nothing is
+  // typed, as main names it.
+  const firstName = reading
+    ? ready.find((doc) => doc.key === reading[0]?.key)?.name
+    : docs[0]?.name;
   return (
     <div className="flex h-full min-w-0 flex-1">
       <DeskView
         tool={tool}
         documents={documents}
         several
-        cards
-        holding={run.working}
-        work={
-          <FileCards
-            label="PDFs, in the order they go"
-            onMove={(key, before) => reorder(moveFile(order(), key, before))}
-            onNudge={(key, nudge) => reorder(nudgeFile(order(), key, nudge))}
-            extra={(doc) => {
-              const place = docs.indexOf(doc);
-              const text = ranges[place] ?? '';
-              const file = files.find((each) => each.key === doc.key);
-              const chosen = file ? chosenPages(text, file) : null;
-              return (
-                <RangeField
-                  name={doc.name}
-                  count={doc.info.pages.length}
-                  value={text}
-                  problem={chosen && !chosen.ok ? chosen.message : null}
-                  chosen={chosen?.ok ? chosen.pages.length : 0}
-                  onChange={(value) => setRange(place, value)}
-                />
-              );
-            }}
-          />
-        }
+        cards={!onPages}
+        zoom={onPages ? pagesView.zoom : undefined}
+        history={onPages ? pagesView.history : undefined}
+        more={onPages ? pagesView.more : undefined}
+        holding={run.working || (onPages && board.unsaved)}
+        work={onPages ? pagesView.work : fileCards}
         panel={
           <>
-            <PanelSection title="Files">
-              <p className="text-[13px] text-ink">
-                {allValid && files.length > 0
-                  ? `${counted(docs.length, 'PDF')} · ${counted(pages, 'page')}`
-                  : counted(docs.length, 'PDF')}
-              </p>
-              {files.length > 0 && (
-                <p className="text-[12px] text-ink-soft">
-                  About {formatBytes(bytes)}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  disabled={!several}
-                  onClick={() => sort('name')}
-                  className={`${styles.smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
-                >
-                  Sort by Name
-                </button>
-                <button
-                  type="button"
-                  disabled={!several || !canSortByDate(sortable)}
-                  title={
-                    several && !canSortByDate(sortable)
-                      ? 'Add the files again to sort them by date.'
-                      : undefined
-                  }
-                  onClick={() => sort('date')}
-                  className={`${styles.smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
-                >
-                  Sort by Date
-                </button>
+            {docs.length > 0 && (
+              <ShownChoice
+                onPages={onPages}
+                canPages={canShowPages}
+                pagesOff={!onPages && !allValid ? CHECK_RANGES : ''}
+                onFiles={() => showFiles()}
+                onPagesChosen={showPages}
+              />
+            )}
+            {asking && onPages && (
+              <div
+                role="alertdialog"
+                aria-label="Back to Files"
+                className="mx-4 mt-2 flex flex-col gap-2 rounded-lg bg-group px-3 py-2.5"
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return;
+                  event.stopPropagation();
+                  setAsking(false);
+                }}
+              >
+                <p className="text-[12px] text-ink">{MIXED}</p>
+                <div className="flex justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setAsking(false)}
+                    className={styles.smallButton}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    ref={backButton}
+                    type="button"
+                    onClick={() => showFiles(true)}
+                    className="h-6.5 cursor-pointer rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+                  >
+                    Back to Files
+                  </button>
+                </div>
               </div>
-              <p className="text-[12px] text-ink-faint">
-                {several
-                  ? 'Drag files into the order they go, or move one with ⌥ and the arrow keys.'
-                  : 'Add another PDF to put after this one.'}
-              </p>
-            </PanelSection>
+            )}
+            {onPages ? pagesView.panel : filesPanel}
             <PanelSection title="More">
               <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
                 <input
@@ -225,26 +375,28 @@ export function MergePdfs({
                 />
                 Bookmark for Each File
               </label>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-                <input
-                  type="checkbox"
-                  checked={oddStart}
-                  onChange={(event) => setOddStart(event.target.checked)}
-                  className="size-3.5 cursor-pointer accent-brand"
-                />
-                Start Each File on an Odd Page
-              </label>
+              {!onPages && (
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                  <input
+                    type="checkbox"
+                    checked={oddStart}
+                    onChange={(event) => setOddStart(event.target.checked)}
+                    className="size-3.5 cursor-pointer accent-brand"
+                  />
+                  Start Each File on an Odd Page
+                </label>
+              )}
             </PanelSection>
             <SaveAs
               value={name}
               onChange={setName}
-              placeholder={nameFor(docs[0]?.name)}
+              placeholder={nameFor(firstName)}
             />
           </>
         }
         main={
           <MainButton
-            label={mergeLabel(docs.length)}
+            label={mergeLabel(reading ? reading.length : docs.length)}
             reason={reason}
             saveBytes={bytes}
             onPress={press}
@@ -252,6 +404,67 @@ export function MergePdfs({
         }
         strip={<Strip run={run} toolId={tool.id} />}
       />
+      {onPages && pagesView.dialog}
+    </div>
+  );
+}
+
+/** The arrow keys that go from one choice to the other. */
+const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
+
+/** Files or Pages: a card for each file, or every page on one Board. */
+function ShownChoice({
+  onPages,
+  canPages,
+  pagesOff,
+  onFiles,
+  onPagesChosen,
+}: {
+  onPages: boolean;
+  canPages: boolean;
+  /** Why Pages can't be shown, said under the choice, or ''. */
+  pagesOff: string;
+  onFiles: () => void;
+  onPagesChosen: () => void;
+}) {
+  const choices = [
+    { label: 'Files', on: !onPages, off: false, choose: onFiles },
+    { label: 'Pages', on: onPages, off: !canPages, choose: onPagesChosen },
+  ];
+  return (
+    <div className="flex flex-col gap-1 px-4 pt-1">
+      <div
+        role="radiogroup"
+        aria-label="Show"
+        className="flex rounded-lg bg-group p-0.5"
+      >
+        {choices.map(({ label, on, off, choose }) => (
+          <button
+            key={label}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            disabled={off}
+            tabIndex={on ? 0 : -1}
+            onClick={choose}
+            onKeyDown={(event) => {
+              // The arrows go from one to the other, as in any choice.
+              if (!ARROWS.has(event.key)) return;
+              event.preventDefault();
+              if (onPages) onFiles();
+              else onPagesChosen();
+            }}
+            className={`h-6.5 flex-1 cursor-pointer rounded-md text-[12px] font-medium disabled:cursor-default disabled:text-ink-faint ${
+              on
+                ? 'bg-canvas text-ink shadow-sm'
+                : 'text-ink-soft hover:text-ink'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {pagesOff && <p className="text-[12px] text-ink-faint">{pagesOff}</p>}
     </div>
   );
 }

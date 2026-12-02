@@ -69,8 +69,15 @@ export { itemPreview } from '../renderer/sessions';
 export { addItems } from '../renderer/toolkit/pageDrops';
 // A page as it is and as it would be made, with a handle between them.
 export { BeforeAfter } from '../renderer/pdf/desk/BeforeAfter';
-// The icon and small button a card's parts use.
-export { Info } from '../renderer/components/icons';
+// The icon and small button a card's parts use, and the icons of the
+// buttons that turn, duplicate and remove pages.
+export {
+  Files,
+  Info,
+  RotateCcw,
+  RotateCw,
+  Trash,
+} from '../renderer/components/icons';
 export { smallButton } from '../renderer/toolkit/styles';
 // The Viewer, what is in the bar for it, and things placed on its pages.
 export { Viewer } from '../renderer/pdf/viewer/Viewer';

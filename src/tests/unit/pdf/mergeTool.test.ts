@@ -34,14 +34,26 @@ import {
 } from '../../../shared/tools';
 import handler from '../../../tools/pdf/merge-pdfs/handler';
 import { options } from '../../../tools/pdf/merge-pdfs/options';
+import type { BoardPage } from '../../../shared/pdf/board';
 import {
   CANT_SAVE,
   NO_PAGES,
+  NO_PAGES_LEFT,
   ONE_FILE,
+  ONE_FILE_LEFT,
   ONE_ONLY,
   TOO_MANY_PAGES,
   type MergeFile,
+  boardBytes,
+  boardPagesOf,
+  boardReason,
+  boardRunOf,
   canSortByDate,
+  filesOfBoard,
+  filesOnBoard,
+  keptOf,
+  orderWith,
+  tintsOf,
   chosenPages,
   estimateBytes,
   keepRange,
@@ -636,5 +648,331 @@ describe('merging through the queue', () => {
     const beyond = await runTool(paths, save, { plan: past, name: '' });
     assert.equal(beyond.status, 'failed');
     assert.deepEqual(readdirSync(save), []);
+  });
+});
+
+// Pages: every page of every file on one Board.
+
+/** The Board pages for `file`, as Pages first puts them. */
+const onBoard = (one: MergeFile, range = '') => boardPagesOf(one, range);
+
+/** A page of `one`'s, as the Board has it: its key, page and turn. */
+const pageFrom = (
+  one: MergeFile,
+  page: number,
+  turn: BoardPage['turn'] = 0,
+  key = `${one.key}-${page}`,
+): BoardPage => ({
+  key,
+  doc: one.id,
+  page,
+  turn,
+  size: [one.pages[page].width, one.pages[page].height],
+});
+
+describe('Pages: going there from Files', () => {
+  test('each file puts the pages its range names, in that order, keyed after it', () => {
+    const lease = file('Lease', 4, { size: [842, 595] });
+    assert.deepEqual(onBoard(lease, '3, 1'), [
+      pageFrom(lease, 2),
+      pageFrom(lease, 0),
+    ]);
+    assert.deepEqual(
+      onBoard(lease).map(({ page }) => page),
+      [0, 1, 2, 3],
+    );
+    // The page's own size, before any turn.
+    assert.deepEqual(onBoard(lease)[0].size, [842, 595]);
+    // A range that can't be read puts every page, as nothing is lost.
+    assert.equal(onBoard(lease, 'x').length, 4);
+    // Keys are each a page's own: none twice.
+    const keys = onBoard(lease).map(({ key }) => key);
+    assert.equal(new Set(keys).size, keys.length);
+  });
+
+  test('files then ranges then back to Files gives the same order and ranges', () => {
+    const a = file('A', 5);
+    const b = file('B', 3);
+    const c = file('C', 2);
+    const files = [a, b, c];
+    for (const ranges of [
+      ['', '', ''],
+      ['2-4', 'last', ''],
+      ['5, 1-2', '3, 1', '2'],
+    ]) {
+      const pages = files.flatMap((one, i) => onBoard(one, ranges[i]));
+      const back = filesOfBoard(pages, files);
+      assert.ok(back, ranges.join('|'));
+      assert.deepEqual(back.order, ['A', 'B', 'C']);
+      for (const [i, one] of files.entries()) {
+        // Written perhaps another way, it names the same pages.
+        const text: string = back.ranges.get(one.key) ?? 'missing';
+        assert.deepEqual(
+          chosenPages(text, one),
+          chosenPages(ranges[i], one),
+          `${one.key}: ${text}`,
+        );
+      }
+    }
+  });
+});
+
+describe('Pages: going back to Files', () => {
+  const a = file('A', 4);
+  const b = file('B', 3);
+  const files = [a, b];
+
+  test('files moved whole come back in their new order, with their ranges', () => {
+    const pages = [
+      pageFrom(b, 2),
+      pageFrom(b, 0),
+      pageFrom(a, 0),
+      pageFrom(a, 1),
+      pageFrom(a, 2),
+      pageFrom(a, 3),
+    ];
+    const back = filesOfBoard(pages, files);
+    assert.ok(back);
+    assert.deepEqual(back.order, ['B', 'A']);
+    assert.equal(back.ranges.get('B'), '3, 1');
+    // All of a file, in order, is every page: nothing typed.
+    assert.equal(back.ranges.get('A'), '');
+  });
+
+  test('runs going up are joined, in the order they come', () => {
+    const pages = [
+      pageFrom(a, 2),
+      pageFrom(a, 3),
+      pageFrom(a, 0),
+      pageFrom(a, 1),
+      pageFrom(b, 1),
+    ];
+    const back = filesOfBoard(pages, files);
+    assert.ok(back);
+    assert.equal(back.ranges.get('A'), '3-4, 1-2');
+    assert.equal(back.ranges.get('B'), '2');
+  });
+
+  test('a file’s own labels are written when they read back the same', () => {
+    const book = file('Book', 4, { labels: made.labels });
+    const back = filesOfBoard(
+      [pageFrom(book, 0), pageFrom(book, 1), pageFrom(book, 3), pageFrom(b, 0)],
+      [book, b],
+    );
+    assert.ok(back);
+    const text = back.ranges.get('Book') ?? '';
+    assert.deepEqual(chosenPages(text, book), { ok: true, pages: [0, 1, 3] });
+  });
+
+  test('pages Files can’t show make it ask first', () => {
+    const whole = [...onBoard(a), ...onBoard(b)];
+    // Mixed across files.
+    assert.equal(
+      filesOfBoard(
+        [pageFrom(a, 0), pageFrom(b, 0), pageFrom(a, 1), pageFrom(b, 1)],
+        files,
+      ),
+      null,
+    );
+    // Turned.
+    assert.equal(
+      filesOfBoard([pageFrom(a, 0, 90), ...onBoard(b)], files),
+      null,
+    );
+    // A blank page.
+    const blank: BoardPage = {
+      key: 'blank',
+      doc: null,
+      page: 0,
+      turn: 0,
+      size: [595, 842],
+    };
+    assert.equal(filesOfBoard([...whole, blank], files), null);
+    // A page twice, which a range can't name.
+    assert.equal(
+      filesOfBoard([...whole, pageFrom(b, 2, 0, 'copy')], files),
+      null,
+    );
+    // A file with none of its pages left.
+    assert.equal(filesOfBoard(onBoard(a), files), null);
+    // A page from a file not open.
+    const gone = file('Gone', 1);
+    assert.equal(filesOfBoard([...whole, pageFrom(gone, 0)], files), null);
+    // As it was: it can.
+    assert.ok(filesOfBoard(whole, files));
+  });
+
+  test('files not open keep their places among the rest', () => {
+    assert.deepEqual(orderWith(['A', 'locked', 'B', 'C'], ['C', 'A', 'B']), [
+      'C',
+      'locked',
+      'A',
+      'B',
+    ]);
+    assert.deepEqual(orderWith(['A', 'B'], ['A', 'B']), ['A', 'B']);
+    assert.deepEqual(orderWith([], []), []);
+  });
+
+  test('ranges are kept by file, those left empty not at all', () => {
+    assert.deepEqual(
+      keptOf(
+        [
+          { name: 'A.pdf', size: 10 },
+          { name: 'B.pdf', size: 20 },
+        ],
+        ['', '2-3'],
+      ),
+      [{ name: 'B.pdf', size: 20, text: '2-3' }],
+    );
+  });
+});
+
+describe('Pages: what the page makes of the Board', () => {
+  const a = file('A', 4, { bytes: 4_000 });
+  const b = file('B', 2, { bytes: 1_000 });
+  const c = file('C', 1, { bytes: 500 });
+  const files = [a, b, c];
+
+  test('the plan is the Board as it is, reading only files with pages on it', () => {
+    const pages: BoardPage[] = [
+      pageFrom(c, 0),
+      pageFrom(a, 3, 90),
+      { key: 'blank', doc: null, page: 0, turn: 0, size: [400, 600] },
+      pageFrom(a, 0),
+      pageFrom(c, 0, 0, 'again'),
+    ];
+    const run = boardRunOf(pages, files, { name: ' Mixed ', perFile: false });
+    assert.ok(run);
+    // B gives no page, so isn't read.
+    assert.deepEqual(run.keys, ['A', 'C']);
+    assert.deepEqual(pagesOf(run.values.plan), [
+      ['p', 1, 0, 0],
+      ['p', 0, 3, 90],
+      ['b', 400, 600],
+      ['p', 0, 0, 0],
+      ['p', 1, 0, 0],
+    ]);
+    assert.equal(run.values.name, 'Mixed');
+    assert.equal(run.values.perFile, false);
+    assert.deepEqual(filesOnBoard(pages, files), [a, c]);
+    // As main checks it.
+    assert.ok(parseValues(options, run.values));
+  });
+
+  test('the main button says why it can’t be pressed', () => {
+    const whole = files.flatMap((one) => onBoard(one));
+    assert.equal(boardReason(whole, files), '');
+    assert.equal(boardReason(onBoard(a), [a]), ONE_ONLY);
+    assert.equal(boardReason([], files), NO_PAGES_LEFT);
+    assert.equal(boardReason(onBoard(a), files), ONE_FILE_LEFT);
+    assert.equal(boardRunOf(onBoard(a), files), null);
+    const big = file('Big', MAX_PLAN_PAGES / 2 + 1);
+    const many = [
+      ...onBoard(big),
+      ...onBoard({ ...big, key: 'Big2', id: 'Big2-id-0000000000000' }),
+    ];
+    assert.equal(
+      boardReason(many, [
+        big,
+        { ...big, key: 'Big2', id: 'Big2-id-0000000000000' },
+      ]),
+      TOO_MANY_PAGES,
+    );
+  });
+
+  test('about how big: each file’s size in the share of its pages on the Board', () => {
+    assert.equal(
+      boardBytes(
+        files.flatMap((one) => onBoard(one)),
+        files,
+      ),
+      5_500,
+    );
+    // Half of A, all of B, a page of C twice: a page given twice shares
+    // what is on it, so counts once.
+    const pages = [
+      pageFrom(a, 0),
+      pageFrom(a, 1),
+      ...onBoard(b),
+      pageFrom(c, 0),
+      pageFrom(c, 0, 0, 'again'),
+    ];
+    assert.equal(boardBytes(pages, files), 3_500);
+  });
+
+  test('each file has a tint by its place, past six round again', () => {
+    const seven = Array.from({ length: 7 }, (_, i) => file(`T${i}`, 1));
+    const tints = tintsOf(seven);
+    assert.deepEqual(
+      seven.map(({ id }) => tints.get(id)),
+      [0, 1, 2, 3, 4, 5, 0],
+    );
+  });
+});
+
+describe('Pages: merging through the queue', () => {
+  test('pages mixed across files, turned and with a blank page, save as the Board shows', async () => {
+    useWorker();
+    const { save, paths } = setup([
+      ['Words.pdf', await made.text(3)],
+      ['Sizes.pdf', await made.mixedSizes()],
+    ]);
+    const hashes = paths.map(hash);
+    const words = file('Words', 3);
+    const sizes = file('Sizes', made.mixedSizesPages.length, {
+      size: [1, 1],
+    });
+    sizes.pages = made.mixedSizesPages.map(([width, height], page) => ({
+      width,
+      height,
+      label: String(page + 1),
+    }));
+    const pages: BoardPage[] = [
+      pageFrom(sizes, 3),
+      pageFrom(words, 1),
+      pageFrom(sizes, 2, 90),
+      { key: 'blank', doc: null, page: 0, turn: 0, size: [300, 400] },
+      pageFrom(words, 0),
+      pageFrom(sizes, 0),
+    ];
+    const run = boardRunOf(pages, [words, sizes]);
+    assert.ok(run);
+    const done = await runTool(paths, save, run.values);
+    assert.equal(done.status, 'done', done.error ?? '');
+    assert.deepEqual(readdirSync(save), ['Words-merged.pdf']);
+    const pdf = await opened(path.join(save, 'Words-merged.pdf'));
+    const said = made.pageWords;
+    assert.deepEqual(textsOf(pdf), [
+      said(4),
+      said(2),
+      said(3),
+      '',
+      said(1),
+      said(1),
+    ]);
+    // Each page is the size it was, the turned one on its side.
+    const shapes = Array.from({ length: pdf.countPages() }, (_, i) => {
+      const [x0, y0, x1, y1] = pdf.loadPage(i).getBounds();
+      return [Math.round(x1 - x0), Math.round(y1 - y0)];
+    });
+    const [a4, , a5Landscape, a3] = made.mixedSizesPages;
+    assert.deepEqual(shapes, [
+      [...a3],
+      [595, 842],
+      [a5Landscape[1], a5Landscape[0]],
+      [300, 400],
+      [595, 842],
+      [...a4],
+    ]);
+    // A bookmark for each file, at the first of its pages, in the order
+    // those come.
+    assert.deepEqual(
+      marksOf(pdf).map(({ title, page }) => [title, page]),
+      [
+        ['Sizes', said(4)],
+        ['Words', said(2)],
+      ],
+    );
+    assert.deepEqual(paths.map(hash), hashes);
   });
 });

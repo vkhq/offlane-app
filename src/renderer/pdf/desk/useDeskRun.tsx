@@ -79,6 +79,10 @@ export interface DeskBoard {
   unsaved: boolean;
   /** Notes `work` as saved. */
   saved(work: string): void;
+  /** Starts the Board afresh from the open files, as `pagesOf` gives
+   *  their pages, with nothing to undo and nothing unsaved: for a screen
+   *  that shows its files another way between times (Merge's Files). */
+  reset(): void;
 }
 
 /**
@@ -230,6 +234,12 @@ export function useDeskBoard({
     work,
     unsaved: work !== null && base !== null && work !== base,
     saved: (done) => setBase(done),
+    reset: () => {
+      if (!live) return;
+      const board = boardOf(open.flatMap(fresh));
+      setLive({ slots, open, history: historyOf(board) });
+      setBase(workOf(keepBoard(board, slots)));
+    },
   };
 }
 
