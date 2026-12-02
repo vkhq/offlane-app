@@ -28,6 +28,7 @@ import {
   pageText,
   readLoadedPage,
 } from '../../src/main/pdf/worker/text';
+import { weightsFrom } from '../../src/main/pdf/worker/weights';
 import {
   COMPRESS_PRESETS,
   type PresetName,
@@ -61,6 +62,11 @@ import type {
   PdfOpened,
   Turn,
 } from '../../src/shared/pdf/types';
+import {
+  type WeightsPart,
+  checkWeightsPart,
+  gatherWeights,
+} from '../../src/shared/pdf/weights';
 import * as made from '../../src/tests/unit/pdf/documents';
 
 /** The password that opens the `locked` sample. Made up, for the bench. */
@@ -432,6 +438,26 @@ export function createBench(): Bench {
             return use(args[0])
               ? ok(false)
               : refused('That PDF isn’t open any more.');
+          case 'weights': {
+            // What each page takes, asked in parts as main asks the reader,
+            // each part checked as main checks it.
+            const found = use(args[0]);
+            if (!found || found.locked)
+              return refused('That PDF isn’t open any more.');
+            const parts: WeightsPart[] = [];
+            let from: number | null = 0;
+            while (from !== null) {
+              const part = checkWeightsPart(
+                await weightsFrom(found.document, from),
+                from,
+                found.document.countPages(),
+              );
+              if (!part) return refused('Something went wrong with that PDF.');
+              parts.push(part);
+              from = part.next;
+            }
+            return ok(gatherWeights(parts, found.document.countPages()));
+          }
           case 'estimate':
             return await estimate(args[0]);
           case 'compare':

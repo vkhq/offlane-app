@@ -33,6 +33,8 @@ export {
   SizeSlider,
   useThumbHeight,
 } from '../renderer/pdf/board/Board';
+// The frames and names of the parts a split PDF will be saved as.
+export { Cuts, PART_TINTS } from '../renderer/pdf/board/Cuts';
 // The page looked at closely, and Move To… for the panel.
 export { MoveTo } from '../renderer/pdf/board/MoveTo';
 export { Closer } from '../renderer/pdf/desk/Closer';

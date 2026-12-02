@@ -252,6 +252,7 @@ const pdf: PdfApi = {
   estimate: (id) => call(PDF_IPC.estimate, id),
   compare: (id, page, preset, width) =>
     call(PDF_IPC.compare, id, page, preset, width),
+  weights: (id) => call(PDF_IPC.weights, id),
 };
 
 const results: ResultsApi = {

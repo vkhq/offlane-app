@@ -15,6 +15,7 @@ import { answerLinks } from './links';
 import { runLock } from './lock';
 import { answerOpen } from './open';
 import { answerOutline } from './outline';
+import { answerWeights } from './weights';
 import { runPages } from './pages';
 import { answerUnlock } from './password';
 import { runPictures } from './pictures';
@@ -82,6 +83,8 @@ export function answerAsk(
       return answerPicture(ask, context);
     case 'links':
       return answerLinks(ask, context);
+    case 'weights':
+      return answerWeights(ask, context);
     default:
       return unknownKind(ask);
   }

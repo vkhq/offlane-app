@@ -17,6 +17,7 @@ import type {
   PdfOnDisk,
   PdfOpened,
 } from '../../../src/shared/pdf/types';
+import type { PageWeights } from '../../../src/shared/pdf/weights';
 
 /** The calls a page makes on window.pdf. */
 export interface PdfApi {
@@ -41,6 +42,7 @@ export interface PdfApi {
     preset: PresetName,
     width: number,
   ): Promise<CompressCompared>;
+  weights(id: PdfId): Promise<PageWeights>;
 }
 
 /** Makes one call and unwraps its envelope, as the preload does. */
@@ -78,6 +80,7 @@ const pdf: PdfApi = {
   estimate: (id) => call('estimate', id),
   compare: (id, page, preset, width) =>
     call('compare', id, page, preset, width),
+  weights: (id) => call('weights', id),
 };
 
 /** Puts the fake where the app's preload puts the real one. */

@@ -227,6 +227,18 @@ export function boardKey(
             do: 'command',
             command: { do: 'turn', keys: targets, by: shift ? -90 : 90 },
           };
+    case 'k': {
+      // Where the tool splits: a part starts at the focused page, or no
+      // longer does. The first page always starts one.
+      const at = focused(board);
+      if (at === null || shift || board.pages[0].key === at) return null;
+      return {
+        do: 'command',
+        command: board.cuts.includes(at)
+          ? { do: 'uncut', before: at }
+          : { do: 'cut', before: at },
+      };
+    }
     case 'Enter': {
       const at = focused(board) ?? targets[0];
       return at === undefined || shift ? null : { do: 'look', key: at };

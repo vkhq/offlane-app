@@ -212,6 +212,12 @@ export function registerPdfIpc(deps: {
     },
   );
 
+  // What each page takes of its file, so a part's size can be told before
+  // it is saved.
+  handleFrom(PDF_IPC.weights, (page, id: unknown) =>
+    reading.weights(page.id, id),
+  );
+
   // Around a PDF screen's document: whether its file changed since it was
   // opened, opening it again, and showing it in the Finder. Only the
   // page's own PDFs are answered; the path stays here.

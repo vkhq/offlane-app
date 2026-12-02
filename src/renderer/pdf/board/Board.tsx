@@ -20,6 +20,7 @@
 
 import {
   type CSSProperties,
+  type ReactNode,
   memo,
   useEffect,
   useId,
@@ -29,7 +30,14 @@ import {
   useState,
 } from 'react';
 
-import { Check, Minus, Plus, RotateCw, Trash } from '../../components/icons';
+import {
+  Check,
+  Minus,
+  Plus,
+  RotateCw,
+  Scissors,
+  Trash,
+} from '../../components/icons';
 import {
   type Board as BoardState,
   type BoardCommand,
@@ -46,6 +54,7 @@ import {
 } from '../../../shared/pdf/boardMenu';
 import { type BoardKeyAction, boardKey } from '../../../shared/pdf/boardKeys';
 import {
+  type Grid,
   cellAt,
   heightFrom,
   numberUnder,
@@ -102,6 +111,17 @@ export interface BoardProps {
    *  a page as ⌘-click does, and a rectangle drawn adds to the marks, so a
    *  stray click never loses the marks made before it. */
   marking?: boolean;
+  /** Drawn over the pages, where they are: the frames Split draws round
+   *  its parts. Given where every page is and which are drawn. */
+  overlay?: (view: BoardView) => ReactNode;
+}
+
+/** Where the Board's pages are, and which of them are drawn now (`first`
+ *  to `last`, not included), for what a tool draws over them. */
+export interface BoardView {
+  grid: Grid;
+  first: number;
+  last: number;
 }
 
 /** The tints that tell files apart, as a bar under each page: none is red,
@@ -141,6 +161,7 @@ export function Board({
   tints,
   faces,
   marking = false,
+  overlay,
 }: BoardProps) {
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -351,6 +372,15 @@ export function Board({
         }),
       onRemove: (key) =>
         void act({ do: 'command', command: { do: 'remove', keys: [key] } }),
+      onCut: (key) => {
+        const on = !latest.current.board.cuts.includes(key);
+        void act({
+          do: 'command',
+          command: on
+            ? { do: 'cut', before: key }
+            : { do: 'uncut', before: key },
+        });
+      },
     }),
     // `act` and `showMenu` read everything they need from refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -389,6 +419,7 @@ export function Board({
   const optionId = (place: number) => `${id}-page-${place}`;
   const canTurn = edits.has('turn');
   const canRemove = edits.has('remove') && board.pages.length > 1;
+  const canCut = edits.has('cut');
   const { rect } = marquee;
   const { carrying, gap } = drag;
   const gapMode: GapMode | null = edits.has('cut')
@@ -490,11 +521,19 @@ export function Board({
                 part={partOf(place, gap, grid.rowOf)}
                 canTurn={canTurn}
                 canRemove={canRemove}
+                cut={
+                  canCut && place > 0
+                    ? cuts.has(page.key)
+                      ? 'on'
+                      : 'off'
+                    : null
+                }
                 handlers={pageHandlers}
                 face={faces?.get(page.key)}
               />
             );
           })}
+          {overlay?.({ grid, first: drawn.first, last: drawn.last })}
           {gapMode && !carrying && (
             <Gaps
               targets={gapTargets(
@@ -573,6 +612,7 @@ interface PageHandlers {
   onMenu: (key: string) => void;
   onTurn: (key: string) => void;
   onRemove: (key: string) => void;
+  onCut: (key: string) => void;
 }
 
 /** One page on the Board: its thumbnail, and its buttons on hover. */
@@ -596,6 +636,7 @@ const Page = memo(function Page({
   part,
   canTurn,
   canRemove,
+  cut,
   handlers,
   face,
 }: {
@@ -622,6 +663,9 @@ const Page = memo(function Page({
   part: -1 | 0 | 1;
   canTurn: boolean;
   canRemove: boolean;
+  /** Where the tool splits: whether a part starts here; null where none
+   *  can (the first page, or a tool that doesn't split). */
+  cut: 'on' | 'off' | null;
   handlers: PageHandlers;
   face?: string;
 }) {
@@ -714,7 +758,7 @@ const Page = memo(function Page({
           {selected && <Check size={11} strokeWidth={3} />}
         </button>
       </span>
-      {roomy && (canTurn || canRemove) && (
+      {roomy && (canTurn || canRemove || cut) && (
         <span
           aria-hidden
           className={`absolute top-2.5 right-2.5 flex gap-0.5 ${onDemand}`}
@@ -739,6 +783,20 @@ const Page = memo(function Page({
               <Trash size={11} strokeWidth={2.5} />
             </button>
           )}
+          {cut && (
+            <button
+              type="button"
+              title={
+                cut === 'on'
+                  ? 'Remove Cut Before This Page (K)'
+                  : 'Cut Before This Page (K)'
+              }
+              {...quiet(() => handlers.onCut(key))}
+              className={cut === 'on' ? cutOnButton : hoverButton}
+            >
+              <Scissors size={11} strokeWidth={2.5} />
+            </button>
+          )}
         </span>
       )}
     </div>
@@ -754,6 +812,10 @@ const PARTED: Record<-1 | 0 | 1, string> = {
 
 const hoverButton =
   'grid size-4.5 cursor-pointer place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/70';
+
+/** The scissors on a page a part starts at. */
+const cutOnButton =
+  'grid size-4.5 cursor-pointer place-items-center rounded-full bg-brand text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)] hover:bg-brand/85';
 
 /** Where the size pages are drawn at is kept on this Mac, for every PDF
  *  tool. */

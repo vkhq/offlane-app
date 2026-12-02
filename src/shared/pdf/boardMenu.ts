@@ -113,6 +113,13 @@ export function pageMenu(
     lines.push({ id: 'duplicate', label: counted('Duplicate', keys.length) });
   if (edits.has('blank'))
     lines.push({ id: 'blank', label: 'Insert Blank Page After' });
+  // Where the tool splits, one page at a time: a part starts there.
+  if (edits.has('cut') && keys.length === 1 && keys[0] !== board.pages[0].key)
+    lines.push(
+      board.cuts.includes(keys[0])
+        ? { id: 'uncut', label: 'Remove Cut Before This Page' }
+        : { id: 'cut', label: 'Cut Before This Page' },
+    );
   if (edits.has('remove'))
     lines.push(null, {
       id: 'remove',
@@ -161,6 +168,9 @@ export function menuAction(
       return command({ do: 'duplicate', keys });
     case 'remove':
       return command({ do: 'remove', keys });
+    case 'cut':
+    case 'uncut':
+      return keys.length === 1 ? command({ do: id, before: keys[0] }) : null;
     case 'blank': {
       const after = placesOf(board.pages).get(keys[keys.length - 1]) ?? 0;
       return command({
