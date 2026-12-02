@@ -112,6 +112,7 @@ import {
   silence,
   tone,
 } from './fixtures/media';
+import { ffmpegEngines } from './fixtures/engines';
 import { gifDelays, gifPlays } from '../shared/gif';
 import { lengthAt, parseSpeed, tempoSteps } from '../shared/speed';
 import { boxOf, dragBox, isWhole, shapeBox } from '../shared/cropBox';
@@ -6546,6 +6547,7 @@ describe('launcher runs', { skip: !anyFfmpeg() && 'no FFmpeg here' }, () => {
         version: null,
       }),
       getOutputDir: () => path.join(dir, 'out'),
+      engineOffers: ffmpegEngines,
     });
     await fs.mkdir(path.join(dir, 'out'));
     const runs = new QuickRuns({
@@ -6645,6 +6647,7 @@ describe('Replace Audio', { skip: noFfmpeg ?? false }, () => {
         version: null,
       }),
       getOutputDir: () => dir,
+      engineOffers: ffmpegEngines,
     });
 
   /** Runs it on `video` with `audio` and waits for it to end. */
@@ -6914,6 +6917,7 @@ describe(
           version: null,
         }),
         getOutputDir: () => path.join(dir, 'out'),
+        engineOffers: ffmpegEngines,
       });
     };
     /** Writes `text` as `name` in a folder of its own, called `folder`. */

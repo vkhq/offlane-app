@@ -33,7 +33,7 @@ import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, recordChoice, useRecording } from './Recorder';
 import { addItems, pageTakes } from './pageDrops';
-import { engineReason, useEngineOffers } from './engines';
+import { engineFiles, engineReason, useEngineOffers } from './engines';
 import { heldBy } from './readiness';
 import { ReasonCard } from './ReasonCard';
 import { useMacReason, useReadyIds } from './ready';
@@ -298,7 +298,16 @@ export function standardTool<O extends Options>(
     // With an Engine option, only the engine chosen can hold it back:
     // another may run where macOS's can't.
     const macReason = useMacReason(tool);
-    const ofEngine = engineReason(options, values, useEngineOffers(tool.id));
+    // What it runs on, by name: an engine may not read all of it.
+    const named = engineFiles(
+      input.kind === 'record' ? [recording.file] : items,
+      attachments,
+    );
+    const ofEngine = engineReason(
+      options,
+      values,
+      useEngineOffers(tool.id, named),
+    );
     // The tool's own, once the Mac's and the engine's let it run.
     const ownReason = config.useReason?.(values) ?? null;
     const hold = heldBy(
@@ -815,6 +824,7 @@ export function standardTool<O extends Options>(
             media={media ?? files[0] ?? null}
             files={media ? [media] : files}
             attachments={attachments}
+            engineFiles={named}
           />
         )}
         {!ready && (

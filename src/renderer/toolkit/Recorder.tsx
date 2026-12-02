@@ -12,6 +12,7 @@ import { leftoverQuestion } from './leftover';
 import { Pause } from './playerIcons';
 import { SelectMenu } from './SelectMenu';
 import { smallButton, tile, zone } from './styles';
+import { WavRecorder } from './wavRecorder';
 
 export type RecordState =
   | 'idle'
@@ -26,9 +27,6 @@ type LeftoverRecording = { id: string; when: number };
 
 /** What `useRecording` gives a page. */
 export type Recording = ReturnType<typeof useRecording>;
-
-/** The formats asked of MediaRecorder, best first. */
-const formats = ['audio/webm;codecs=opus', 'audio/mp4'];
 
 /** Why the microphone couldn't be used, in words a person can act on. */
 function micError(error: unknown) {
@@ -81,7 +79,8 @@ async function systemSound(): Promise<MediaStream> {
 
 /**
  * Records from the microphone, the Mac's own sound, or both mixed into one
- * take, as `start`'s Input choice says. The microphone is taken as it is:
+ * take, as `start`'s Input choice says, as WAV: the one kind of file both
+ * engines read. The microphone is taken as it is:
  * no echo cancelling, noise suppression or volume levelling (Clean Up
  * Audio does that, if wanted). `pause` holds the take, clock and all, and
  * `resume` goes on with it in the same file.
@@ -110,7 +109,7 @@ export function useRecording() {
   const live = useRef<{
     /** Everything taken from: the microphone, the Mac's sound, or both. */
     streams: MediaStream[];
-    recorder: MediaRecorder;
+    recorder: WavRecorder;
     audio: AudioContext;
     frame: number;
     /** The recording's id in main, which each piece is sent with. */
@@ -244,29 +243,17 @@ export function useRecording() {
       audio = new AudioContext();
       const analyser = audio.createAnalyser();
       analyser.fftSize = 1024;
-      let stream = streams[0];
-      if (streams.length > 1) {
-        const mix = audio.createMediaStreamDestination();
-        for (const each of streams) {
-          const source = audio.createMediaStreamSource(each);
-          source.connect(mix);
-          source.connect(analyser);
-        }
-        stream = mix.stream;
-      } else {
-        audio.createMediaStreamSource(stream).connect(analyser);
+      // Everything taken from meets in one node, which the take is
+      // recorded from.
+      const take = audio.createGain();
+      take.connect(analyser);
+      for (const each of streams) {
+        audio.createMediaStreamSource(each).connect(take);
       }
       void audio.resume().catch(() => {});
-      const mimeType = formats.find((type) =>
-        MediaRecorder.isTypeSupported(type),
-      );
-      const recorder = new MediaRecorder(stream, {
-        ...(mimeType && { mimeType }),
-        audioBitsPerSecond: 256_000,
-      });
-      const id = await window.tools.recording.begin(
-        recorder.mimeType || mimeType || 'audio/webm',
-      );
+      // The Mac's sound is stereo; a microphone, one voice.
+      const recorder = new WavRecorder(audio, take, sources.system ? 2 : 1);
+      const id = await window.tools.recording.begin(recorder.mimeType);
       // Left, or started over, while the microphone was being asked for:
       // nothing is recorded.
       if (epoch.current !== started) {

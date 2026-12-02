@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import {
   type EngineOffer,
@@ -6,6 +6,7 @@ import {
   resolveEngine,
 } from '../../shared/engines';
 import type { Reason } from '../../shared/helper/reasons';
+import { type EngineFiles, offersForFiles } from '../../shared/media/engines';
 import { engineOption, type Options } from '../../shared/tools';
 import { liveStore } from '../liveStore';
 import { openSettings } from '../settingsModal';
@@ -28,10 +29,44 @@ const store = liveStore<EngineView | null>(null, (set) => {
     );
 });
 
-/** The engines tool `toolId` offers, kept up to date; null until known. */
-export function useEngineOffers(toolId: string): readonly EngineOffer[] | null {
+/** No files: what a tool offers before it is given any. */
+const noFiles: EngineFiles = { inputs: [], attachments: {} };
+
+/**
+ * The engines tool `toolId` offers, kept up to date; null until known.
+ * With `files`, as they stand for those files: macOS's is held back where
+ * it can't read one, as main holds it back for the run.
+ */
+export function useEngineOffers(
+  toolId: string,
+  files: EngineFiles = noFiles,
+): readonly EngineOffer[] | null {
   const view = useSyncExternalStore(store.subscribe, store.get);
-  return view ? (view[toolId] ?? []) : null;
+  const offers = view ? (view[toolId] ?? []) : null;
+  // Worked out again only when the names change, not at each render.
+  const key = JSON.stringify(files);
+  return useMemo(
+    () => offers && offersForFiles(toolId, offers, JSON.parse(key)),
+    [toolId, offers, key],
+  );
+}
+
+/** The names of `inputs` and of the file chosen for each file option, as
+ *  useEngineOffers takes them. */
+export function engineFiles(
+  inputs: readonly ({ name: string } | string | null | undefined)[],
+  attachments: Readonly<Record<string, { name: string } | undefined>>,
+): EngineFiles {
+  return {
+    inputs: inputs.flatMap((input) =>
+      input && typeof input !== 'string' ? [input.name] : [],
+    ),
+    attachments: Object.fromEntries(
+      Object.entries(attachments).flatMap(([key, file]) =>
+        file ? [[key, file.name]] : [],
+      ),
+    ),
+  };
 }
 
 /** The engine `values` run on, of `offers`; null for a tool without an

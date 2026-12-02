@@ -8,6 +8,7 @@ import {
   type SettingValue,
   inBar,
 } from '../../shared/tools';
+import type { EngineFiles } from '../../shared/media/engines';
 import { useEngineOffers } from './engines';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';
 import { GroupedResults, JobResults } from './JobList';
@@ -56,6 +57,7 @@ export function RunSection<O extends Options>({
   media,
   files,
   attachments,
+  engineFiles,
 }: {
   tool: Tool;
   config: StandardTool<O>;
@@ -97,12 +99,14 @@ export function RunSection<O extends Options>({
   files?: MediaRef[];
   /** The file chosen for each file option, for its preview. */
   attachments?: Record<string, File | SavedFile>;
+  /** The names of what it runs on, which its engines may not all read. */
+  engineFiles?: EngineFiles;
 }) {
   const { options, action, preview } = config;
   // Values it can't run with hold the button, saying why.
   const blocked = locked ? null : (held ?? config.blocked?.(values) ?? null);
   // What its Engine option lists, if it has one.
-  const engineOffers = useEngineOffers(tool.id);
+  const engineOffers = useEngineOffers(tool.id, engineFiles);
   const Preview = preview?.view;
   const hasOptions = Object.keys(options).some((key) =>
     inBar(options, key, values),

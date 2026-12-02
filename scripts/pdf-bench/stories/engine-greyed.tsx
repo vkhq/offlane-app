@@ -1,6 +1,6 @@
 // A media tool on macOS's engine, its Format menu open: MP3, which only
 // FFmpeg makes, is greyed with the words why, never changed for another.
-// A made-up page, as the media tools take their Engine option later.
+// A made-up page, as Record Audio's own shows its recorder first.
 
 import { useEffect, useState } from 'react';
 

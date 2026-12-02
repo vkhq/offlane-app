@@ -11,6 +11,7 @@ import type { SavedFile } from '../../../src/shared/types';
 import BurnIn from '../../../src/tools/video/burn-in-subtitles/page';
 import { ToolStory } from './compress-tool';
 import { madeUpMac } from './mac-reason';
+import { useMediaEngines } from './media-engine-unreadable';
 
 /** The tool, as its manifest says (a manifest brings its banner, which
  *  the bench doesn't serve). */
@@ -61,6 +62,8 @@ async function madeUpFrame(): Promise<Uint8Array> {
 }
 
 export function BurnInStory({ chosen }: { chosen: boolean }) {
+  // Its Engine option: macOS's own, or FFmpeg.
+  useMediaEngines(burnInTool, madeUpMac());
   useState(() => {
     // A Mac that can do everything, and the window's own calls a tool's
     // canvas makes, which do nothing here.

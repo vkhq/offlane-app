@@ -13,6 +13,7 @@ import { addActivity } from '../history';
 import { configOf, tools } from '../tools';
 import { useCanvas } from './Canvas';
 import { Arrow, FlowNode } from './Flow';
+import { engineFiles } from './engines';
 import { noteToolJobs, useAllJobs } from './jobs';
 import { notReadyNote } from './readiness';
 import { useReadyIds } from './ready';
@@ -374,6 +375,7 @@ function StepCard({ step }: { step: Step }) {
                   }))
             }
             attachments={step.attachments}
+            engineFiles={engineFiles(chosen, step.attachments ?? {})}
           />
         )}
       </div>
