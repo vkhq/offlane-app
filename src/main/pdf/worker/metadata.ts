@@ -51,7 +51,7 @@ import { type AskWork, type JobWork, WorkFailure } from './context';
 import { type EngineDocument, openPdf } from './engine';
 import { pageSizes } from './lock';
 import { heldDocument } from './open';
-import { openSource } from './source';
+import { openWhole } from './room';
 import { type Size, verifySaved } from './verify';
 import {
   NOT_SAVED,
@@ -603,7 +603,7 @@ export const runRemoveMetadata: JobWork<'remove-metadata'> = async (
   const { choice } = job;
   try {
     stopIfCancelled(signal);
-    const pdf = await openSource(job.input, password);
+    const pdf = await openWhole(job.input, password);
     const file = path.join(dir, RESULT);
     try {
       const before = await foundIn(pdf, signal);

@@ -35,7 +35,8 @@ import { type JobWork, WorkFailure } from './context';
 import { type Engine, type EngineDocument, loadEngine } from './engine';
 import { checkFilledIn, fillFields } from './fill';
 import { type Face, Faces, trueType } from './fonts';
-import { CHANGED, openSource } from './source';
+import { openWhole } from './room';
+import { CHANGED } from './source';
 import { type Size, sizeOf, verifySaved } from './verify';
 import { stopIfCancelled, tooBigInstead, writeChecked } from './write';
 
@@ -503,7 +504,7 @@ export const runPlace: JobWork<'place'> = async (
       letters,
       lineFace: letters.size > 0 ? await faces.face(0) : null,
     };
-    const pdf = await openSource(job.input, password);
+    const pdf = await openWhole(job.input, password);
     const file = path.join(dir, RESULT);
     try {
       const count = pdf.countPages();

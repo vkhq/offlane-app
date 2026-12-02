@@ -13,6 +13,7 @@
 import type { WorkerStarted } from '../messages';
 import { loadEngine } from './engine';
 import { type Send, serveJob, serveReader } from './serve';
+import { warmUp } from './warm';
 
 type Channel = { send: Send; listen: (take: (raw: unknown) => void) => void };
 
@@ -46,7 +47,10 @@ if (way) {
 }
 
 loadEngine()
-  .then(() => {
+  .then((engine) => {
+    // A reader draws as soon as it is asked; a job's first draw, if any,
+    // is a small part of its work.
+    if (role === 'reader') warmUp(engine);
     // Once per process, so starting a worker can be seen in the log.
     console.log(
       `PDF engine loaded in ${Math.round(performance.now() - started)} ms.`,

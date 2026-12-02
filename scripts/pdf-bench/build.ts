@@ -83,14 +83,27 @@ const noTools: Plugin = {
   },
 };
 
-export async function buildStory(story: string): Promise<Built> {
+/** How a story is built: for working on it, with React's checks and a
+ *  source map, or as the app ships, which is what speed is measured on. */
+export interface BuildOptions {
+  production?: boolean;
+}
+
+export async function buildStory(
+  story: string,
+  options: BuildOptions = {},
+): Promise<Built> {
   if (!(await storyNames()).includes(story))
     throw new Error(`There is no story called “${story}”.`);
-  return buildFile(story, path.join(storiesDir, `${story}.tsx`));
+  return buildFile(story, path.join(storiesDir, `${story}.tsx`), options);
 }
 
 /** Builds the story in `file`, to be served as `story`. */
-export async function buildFile(story: string, file: string): Promise<Built> {
+export async function buildFile(
+  story: string,
+  file: string,
+  { production = false }: BuildOptions = {},
+): Promise<Built> {
   const bundled = await build({
     stdin: {
       contents: [
@@ -118,8 +131,10 @@ export async function buildFile(story: string, file: string): Promise<Built> {
       '.png': 'file',
       '.jpg': 'file',
     },
-    define: { 'process.env.NODE_ENV': '"development"' },
-    sourcemap: 'inline',
+    define: {
+      'process.env.NODE_ENV': production ? '"production"' : '"development"',
+    },
+    sourcemap: production ? false : 'inline',
     logLevel: 'silent',
     plugins: [noTools, noRequireContext],
   });

@@ -24,7 +24,8 @@ import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import type { EngineDocument } from './engine';
 import { type Matrix, apply, seenToPage } from './place';
-import { CHANGED, openSource } from './source';
+import { openWhole } from './room';
+import { CHANGED } from './source';
 import { type Size, sizeOf, verifySaved } from './verify';
 import { stopIfCancelled, tooBigInstead, writeChecked } from './write';
 
@@ -141,7 +142,7 @@ export const runCrop: JobWork<'crop'> = async (
   const password = secrets.open?.[0] ?? '';
   try {
     stopIfCancelled(signal);
-    const pdf = await openSource(job.input, password);
+    const pdf = await openWhole(job.input, password);
     const file = path.join(dir, RESULT);
     try {
       const count = pdf.countPages();

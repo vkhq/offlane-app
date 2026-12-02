@@ -25,6 +25,7 @@ import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { type EngineDocument, loadEngine } from './engine';
 import { runJoin } from './join';
+import { refuseBigPlan } from './room';
 import { CHANGED, TAGS_LOST, UNREADABLE, hasTags, openSource } from './source';
 import { type Size, sizeOf, verifySaved } from './verify';
 import { stopIfCancelled, tooBigInstead, writeChecked } from './write';
@@ -500,6 +501,8 @@ export const runPages: JobWork<'pages'> = async (
   job,
   { dir, secrets, signal, progress },
 ): Promise<PdfJobResult> => {
+  // Before anything is made, so a part too big to save is said at once.
+  await refuseBigPlan(job.plan, job.inputs, secrets.open ?? []);
   if (job.inputs.length !== 1) {
     return runJoin(job, { dir, secrets, signal, progress });
   }

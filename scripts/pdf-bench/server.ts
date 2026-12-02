@@ -8,9 +8,10 @@
 //   npm run pdf-bench -- --shots           take every story's
 //
 // Options: --port <n>, --out <folder> (pictures; a temporary folder if not
-// given), --scale <1|2>. Pictures need a Chromium: CHROME_PATH, Playwright's
-// own, or one on the PATH. With none, it says so and exits with 2; with
-// anything to report, 1.
+// given), --scale <1|2>, --production (stories built as the app ships,
+// without React's checks, for measuring speed). Pictures need a Chromium:
+// CHROME_PATH, Playwright's own, or one on the PATH. With none, it says so
+// and exits with 2; with anything to report, 1.
 //
 // For development only: nothing in the app imports it, and it is never
 // shipped. It listens on this machine only.
@@ -35,6 +36,8 @@ const bodyLimit = 64 * 1024;
 
 const bench = createBench();
 const builds = new Map<string, Built>();
+/** Stories are built as the app ships, for measuring speed. */
+let production = false;
 
 function send(
   res: ServerResponse,
@@ -137,7 +140,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (!(await storyNames()).includes(story))
       return send(res, 404, 'text/plain', 'No such story.');
     try {
-      builds.set(story, await buildStory(story));
+      builds.set(story, await buildStory(story, { production }));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`The story “${story}” didn’t build:\n${message}`);
@@ -182,8 +185,10 @@ async function main() {
       port: { type: 'string' },
       out: { type: 'string' },
       scale: { type: 'string', default: '1' },
+      production: { type: 'boolean', default: false },
     },
   });
+  production = values.production;
 
   const stories = await storyNames();
   const asked = positionals.length > 0 ? positionals : stories;

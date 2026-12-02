@@ -50,7 +50,8 @@ import {
   loadEngine,
   openPdf,
 } from './engine';
-import { CHANGED, openSource } from './source';
+import { openWhole } from './room';
+import { CHANGED } from './source';
 import { type Size, sizeOf, verifySaved } from './verify';
 import {
   isOutOfMemory,
@@ -619,7 +620,7 @@ export const runRedact: JobWork<'redact'> = async (
   try {
     stopIfCancelled(signal);
     const engine = await loadEngine();
-    const pdf = await openSource(job.input, password);
+    const pdf = await openWhole(job.input, password);
     const file = path.join(dir, RESULT);
     let attachments = 0;
     try {

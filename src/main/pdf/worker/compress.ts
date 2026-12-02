@@ -35,6 +35,7 @@ import {
   savingOf,
 } from '../../../shared/pdf/compress';
 import type { PdfWeight } from '../../../shared/pdf/compress';
+import { TOO_BIG_TO_SAVE, tooBigToSave } from '../../../shared/pdf/desk';
 import type { CompressPreset } from '../../../shared/pdf/jobs';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
@@ -513,6 +514,13 @@ export async function compressOnce(
     const pictures = await survey(pdf, signal);
     try {
       const work = pictures.filter((picture) => !picture.leftAlone);
+      // Everything but the pictures drawn again is saved as it is: if that
+      // alone is too big to save, the engine would run out of memory
+      // saving it, so nothing is tried.
+      const redrawable = work.reduce((sum, picture) => sum + picture.bytes, 0);
+      if (tooBigToSave(source.length - redrawable)) {
+        throw new WorkFailure(TOO_BIG_TO_SAVE);
+      }
       for (const [done, picture] of work.entries()) {
         stopIfCancelled(signal);
         const redrawn = await redraw(picture, preset);
@@ -598,7 +606,12 @@ export async function estimateCompress(
     stopIfCancelled(signal);
     // Saved only once every picture has been looked at, as saving may
     // number objects anew.
-    const base = Math.min(source.length, saveSmaller(pdf).length);
+    // A file too big to save in one go would run the engine out of memory
+    // being saved whole, so it is taken to save nothing beside its
+    // pictures: an estimate that leans high, as the rest of it does.
+    const base = tooBigToSave(source.length)
+      ? source.length
+      : Math.min(source.length, saveSmaller(pdf).length);
     const sizes = judged.map(({ sampled, rest }) =>
       Math.min(source.length, fitEstimate(base, sampled, rest)),
     );

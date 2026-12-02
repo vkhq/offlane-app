@@ -696,8 +696,11 @@ const Page = memo(function Page({
   const style: CSSProperties = { left: at.x, top: at.y };
   // Shown while the pointer is over the page or the keys are on it; the
   // checkbox stays while the page is chosen, so the choice reads without
-  // its colour.
-  const onDemand = focused ? '' : 'opacity-0 group-hover:opacity-100';
+  // its colour. Hidden ones aren't drawn at all: each blurs what is behind
+  // it, and dozens of those, even unseen, slow every frame of a scroll.
+  const onDemand = focused
+    ? ''
+    : 'invisible opacity-0 group-hover:visible group-hover:opacity-100';
   const roomy = box.w >= BUTTONS_FIT;
   const numbered = selected && typeof mark === 'number';
 

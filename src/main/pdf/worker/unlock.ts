@@ -32,7 +32,7 @@ import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { openPdf } from './engine';
 import { allowedIn, pageSizes, randomPassword } from './lock';
-import { openSource } from './source';
+import { openWhole } from './room';
 import { type Size, verifySaved } from './verify';
 import {
   NOT_SAVED,
@@ -127,7 +127,7 @@ export const runUnlock: JobWork<'unlock'> = async (
   const password = secrets.open?.[0] ?? '';
   try {
     stopIfCancelled(signal);
-    const pdf = await openSource(job.input, password);
+    const pdf = await openWhole(job.input, password);
     let bytes: Uint8Array;
     let sizes: Size[];
     let kept: Limits | null;

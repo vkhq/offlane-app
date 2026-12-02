@@ -45,7 +45,8 @@ import {
   runsOf,
   seenToPage,
 } from './place';
-import { CHANGED, openSource } from './source';
+import { openWhole } from './room';
+import { CHANGED } from './source';
 import { type Size, sizeOf, verifySaved } from './verify';
 import { stopIfCancelled, tooBigInstead, writeChecked } from './write';
 
@@ -280,7 +281,7 @@ export const runStamp: JobWork<'stamp'> = async (
   try {
     stopIfCancelled(signal);
     const engine = await loadEngine();
-    const pdf = await openSource(job.input, password);
+    const pdf = await openWhole(job.input, password);
     const file = path.join(dir, RESULT);
     try {
       const count = pdf.countPages();

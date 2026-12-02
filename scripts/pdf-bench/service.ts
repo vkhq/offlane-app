@@ -99,6 +99,8 @@ const samples: Record<
   truncated: { name: 'Truncated.pdf', make: made.truncated },
   'not-pdf': { name: 'Notes.pdf', make: async () => made.notPdf() },
   'huge-500': { name: 'Huge.pdf', make: () => made.huge(500) },
+  'huge-300': { name: 'Longer.pdf', make: () => made.huge(300) },
+  'huge-5000': { name: 'Huger.pdf', make: () => made.huge(5_000) },
   cropped: { name: 'Cropped.pdf', make: made.cropped },
   attachments: { name: 'Attachments.pdf', make: made.attachments },
   'with-metadata': { name: 'Plan.pdf', make: made.withMetadata },

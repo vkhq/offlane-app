@@ -74,18 +74,19 @@ export function useRows(
     const element = scroller.current;
     if (!element) return;
     const was = kept.current;
+    // Where the view is scrolled to, as the last scroll said: reading it
+    // from the element would make the browser lay out the page again at
+    // once, on every frame of a scroll.
+    let at = top;
     if (
       (was.width !== view.width || was.height !== height) &&
       element.scrollTop > 0
     ) {
       element.scrollTop = topOfPage(grid, was.page);
-      setTop(element.scrollTop);
+      at = element.scrollTop;
+      setTop(at);
     }
-    kept.current = {
-      width: view.width,
-      height,
-      page: pageAtTop(grid, element.scrollTop),
-    };
+    kept.current = { width: view.width, height, page: pageAtTop(grid, at) };
   }, [scroller, grid, view.width, height, top]);
 
   const drawn = useMemo(
