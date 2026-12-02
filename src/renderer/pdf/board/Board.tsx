@@ -12,7 +12,8 @@
 // Pages are moved by dragging them, by ⌥ and the arrows, or by Move To…;
 // the spaces between pages take a click to insert pages there, or to cut
 // where the tool splits, and files from the Finder land where they are let
-// go.
+// go. Pages carried out of the window, or copied with ⌘C, become a PDF of
+// their own for the Finder, Mail or another tab.
 //
 // The Board holds no history of its own. It tells its tool what the person
 // did: `onBoard` for a change of choice or focus, which is not a step, and
@@ -70,7 +71,7 @@ import { type PageMark, PageThumb } from '../PageThumb';
 import { type GapMode, Gaps, InsertLine } from './Gap';
 import { MoveTo } from './MoveTo';
 import { usePageMenu } from './PageMenu';
-import { CarriedStack, useDrag } from './useDrag';
+import { CarriedStack, PagesOutLine, useDrag, usePagesOut } from './useDrag';
 import { useMarquee } from './useMarquee';
 import { useRows } from './useRows';
 
@@ -268,6 +269,10 @@ export function Board({
     adds: marking,
   });
 
+  // Pages a tool draws itself (a picture's sheet) aren't a PDF's, so they
+  // can't be taken out as one.
+  const canOut = faces === undefined;
+  const out = usePagesOut(board);
   const drag = useDrag({
     scroller,
     board,
@@ -276,6 +281,7 @@ export function Board({
     onBoard,
     onDrop: (command) => void act({ do: 'command', command }, true),
     onFiles,
+    onOut: canOut ? (keys) => out.take('drag', keys) : undefined,
     say,
   });
 
@@ -390,6 +396,21 @@ export function Board({
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' && (drag.cancel() || marquee.cancel())) {
       event.preventDefault();
+      return;
+    }
+    // ⌘C copies the chosen pages, or the focused one, as a PDF.
+    if (
+      canOut &&
+      event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      event.key.toLowerCase() === 'c'
+    ) {
+      const keys = targetsOf(board);
+      if (keys.length === 0) return;
+      event.preventDefault();
+      if (!event.repeat) out.take('copy', keys);
       return;
     }
     const action = boardKey(event, { board, boxes: grid.boxes });
@@ -565,6 +586,7 @@ export function Board({
       <div role="status" aria-live="polite" className="sr-only">
         {heard}
       </div>
+      <PagesOutLine note={out.note} onClear={out.clear} />
       {carrying && (
         <CarriedStack
           carrying={carrying}

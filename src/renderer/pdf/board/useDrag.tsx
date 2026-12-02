@@ -9,6 +9,11 @@
 // move apart and a line shows it. Held near the top or bottom of the view
 // the Board scrolls, faster nearer the edge. ⌥ held as they are let go
 // leaves them where they were and puts copies there instead.
+//
+// Carried out of the window, the pages become a PDF of their own that can
+// be dropped in the Finder, Mail or Messages: main makes the file and
+// begins a drag of it, and the Board's own drag ends, leaving the pages as
+// they were. ⌘C on the Board copies the same file; see usePagesOut.
 
 import {
   type DragEvent as ReactDragEvent,
@@ -33,6 +38,15 @@ import {
 } from '../../../shared/pdf/drag';
 import { type Grid, edgeSpeed } from '../../../shared/pdf/grid';
 import type { BoardCommand } from '../../../shared/pdf/board';
+import {
+  OUT_MAX_PAGES,
+  type OutHow,
+  TOO_MANY_OUT,
+  anyFromPdf,
+  copiedWords,
+  outPages,
+  outsideWindow,
+} from '../../../shared/pdf/out';
 import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
 import { ROW_DRAG } from '../../toolkit/pageDrops';
 import { PageThumb } from '../PageThumb';
@@ -93,6 +107,7 @@ export function useDrag({
   onBoard,
   onDrop,
   onFiles,
+  onOut,
   say,
 }: {
   scroller: RefObject<HTMLElement | null>;
@@ -105,6 +120,9 @@ export function useDrag({
   /** Files from the Finder let go at a gap. Without it, the Board leaves
    *  them to the page around it. */
   onFiles?: (files: File[], before: string | null) => void;
+  /** Pages carried out of the window, to be dragged on as a PDF. Without
+   *  it, letting go outside puts them back. */
+  onOut?: (keys: string[]) => void;
   /** Tells a screen reader. */
   say: (words: string) => void;
 }): Drag {
@@ -116,9 +134,27 @@ export function useDrag({
   const copying = useRef(false);
   const shownGap = useRef<DropGap | null>(null);
 
-  const latest = useRef({ board, grid, edits, onBoard, onDrop, onFiles, say });
+  const latest = useRef({
+    board,
+    grid,
+    edits,
+    onBoard,
+    onDrop,
+    onFiles,
+    onOut,
+    say,
+  });
   useLayoutEffect(() => {
-    latest.current = { board, grid, edits, onBoard, onDrop, onFiles, say };
+    latest.current = {
+      board,
+      grid,
+      edits,
+      onBoard,
+      onDrop,
+      onFiles,
+      onOut,
+      say,
+    };
   });
 
   const canMove = () => latest.current.edits.has('move');
@@ -326,6 +362,21 @@ export function useDrag({
           return;
         }
         now.at = { x: event.clientX, y: event.clientY };
+        // Out of the window: a drag of a PDF of them, which main begins,
+        // takes over from this one. The Board is left as it was.
+        const out = latest.current.onOut;
+        if (
+          out &&
+          latest.current.board.pages === now.pages &&
+          outsideWindow(now.at, {
+            width: window.innerWidth,
+            height: window.innerHeight,
+          })
+        ) {
+          stop();
+          out(now.keys);
+          return;
+        }
         setCopy(event.altKey);
         follow(now);
         return;
@@ -413,6 +464,105 @@ export function useDrag({
   };
 
   return { carrying, gap, stack, handlers, cancel };
+}
+
+/** What taking pages out has to say, and what clears it. */
+export interface PagesOutNote {
+  words: string;
+  /** A newer note, or none, each time it changes. */
+  serial: number;
+}
+
+/**
+ * Taking pages out of the Board as a PDF of their own: dragged out of the
+ * window (`drag`, from useDrag's `onOut`) or copied (`copy`, ⌘C). Main
+ * makes the file; what goes wrong, and a copy made, is said in `note` for
+ * a few seconds. A newer ask stops the one before it, which then says
+ * nothing.
+ */
+export function usePagesOut(board: Board): {
+  take: (how: OutHow, keys: string[]) => void;
+  note: PagesOutNote | null;
+  clear: () => void;
+} {
+  const [note, setNote] = useState<PagesOutNote | null>(null);
+  const serial = useRef(0);
+  const asked = useRef(0);
+  const latest = useRef(board);
+  useLayoutEffect(() => {
+    latest.current = board;
+  });
+
+  const tell = (words: string) => {
+    serial.current += 1;
+    setNote({ words, serial: serial.current });
+  };
+
+  // Each note stays a few seconds, longer than the words take to read.
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(null), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
+
+  const take = (how: OutHow, keys: string[]) => {
+    const pages = outPages(latest.current, keys);
+    // Blank pages alone have nothing on them to take out.
+    if (!anyFromPdf(pages)) return;
+    if (pages.length > OUT_MAX_PAGES) {
+      tell(TOO_MANY_OUT);
+      return;
+    }
+    // Only the app's preload has it; the bench's stands in for it.
+    if (!window.pdf?.pagesOut) return;
+    const mine = ++asked.current;
+    window.pdf
+      .pagesOut(pages, how)
+      .then((done) => {
+        if (mine !== asked.current) return;
+        if (done === 'copied') tell(copiedWords(pages.length));
+      })
+      .catch((error: unknown) => {
+        // Stopped by a newer ask, which says what it has to.
+        if (mine !== asked.current) return;
+        const words = error instanceof Error ? error.message : String(error);
+        if (words !== 'Cancelled') tell(words);
+      });
+  };
+
+  return { take, note, clear: () => setNote(null) };
+}
+
+/** How long a note about taking pages out stays, in milliseconds. */
+const NOTE_MS = 6000;
+
+/** A note about taking pages out, along the foot of the Board; a click
+ *  puts it away. */
+export function PagesOutLine({
+  note,
+  onClear,
+}: {
+  note: PagesOutNote | null;
+  onClear: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none absolute inset-x-0 bottom-4 z-30 flex justify-center px-4"
+    >
+      {note && (
+        <button
+          key={note.serial}
+          type="button"
+          onClick={onClear}
+          className="pointer-events-auto max-w-md cursor-pointer rounded-lg bg-ink px-3 py-2 text-left text-[12px] leading-snug text-canvas shadow-float"
+        >
+          {note.words}
+        </button>
+      )}
+    </div>
+  );
 }
 
 /**

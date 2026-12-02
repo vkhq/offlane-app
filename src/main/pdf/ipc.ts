@@ -17,6 +17,7 @@ import { PDF_IPC, type PdfOpened } from '../../shared/pdf/types';
 import type { PdfDocs } from './docs';
 import type { PdfLooks } from './looks';
 import { PdfError, isPdfId } from './messages';
+import type { PdfOut } from './out';
 import { PdfReading } from './reading';
 import type { PdfSecrets } from './secrets';
 
@@ -75,6 +76,8 @@ export function registerPdfIpc(deps: {
   openAddress?: (address: string) => Promise<void>;
   /** The time now, in milliseconds; tests give their own. */
   now?: () => number;
+  /** Pages taken out as a PDF of their own. */
+  out?: Pick<PdfOut, 'out' | 'dropWindow'>;
 }): void {
   const { handleFrom, docs, secrets } = deps;
   const watched = new WeakSet<PdfPage>();
@@ -89,6 +92,7 @@ export function registerPdfIpc(deps: {
       reading.stopAll(id);
       lastOpened.delete(id);
       deps.looks?.dropWindow(id);
+      deps.out?.dropWindow(id);
       docs.closeAll(id);
       secrets.dropWindow(id);
     };
@@ -252,5 +256,15 @@ export function registerPdfIpc(deps: {
         return looks.compare(page.id, id, at, preset, width);
       },
     );
+  }
+
+  // Pages dragged or copied out as a PDF of their own: only the page's own
+  // open PDFs, checked in out.ts.
+  const { out } = deps;
+  if (out) {
+    handleFrom(PDF_IPC.pagesOut, (page, pages: unknown, how: unknown) => {
+      watch(page);
+      return out.out(page.id, pages, how);
+    });
   }
 }

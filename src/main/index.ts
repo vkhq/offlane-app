@@ -41,6 +41,7 @@ import { secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
 import { registerPdfIpc } from './pdf/ipc';
 import { PdfLooks } from './pdf/looks';
+import { PdfOut } from './pdf/out';
 import { PdfPictures } from './pdf/pictures';
 import { pdfJobs } from './pdf/pool';
 import { pdfReader } from './pdf/reader';
@@ -48,6 +49,9 @@ import { pdfSecrets } from './pdf/secrets';
 import { reencodePng, serveSignatures, SignatureStore } from './pdf/signatures';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
 import { isInside } from './tools/outputFolder';
+import { copyFiles } from './clipboardFiles';
+import { electronFiles } from './electronClipboard';
+import { launcherNative } from './launcher/native';
 import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/hotkey';
 import { startedAtLogin } from './launcher/loginItem';
@@ -715,6 +719,27 @@ const pdfLooks = new PdfLooks({
   passwordOf: (owner, id) => pdfSecrets().forDoc(owner, id),
   jobs: pdfJobs,
 });
+// Pages dragged or copied out of a PDF screen, as a PDF made first in the
+// temporary folder and kept there a day.
+const pdfOut = new PdfOut({
+  docs: () => pdfDocs,
+  passwordOf: (owner, id) => pdfSecrets().forDoc(owner, id),
+  jobs: pdfJobs,
+  dir: path.join(tmpdir(), 'offlane-pages'),
+  drag: async (owner, file) => {
+    // As the Finder shows it.
+    const icon = await app.getFileIcon(file, { size: 'normal' });
+    const window = mainWindow;
+    // Let go of before it could begin, or asked by a page that is gone.
+    const buttons = launcherNative()?.dragState().buttons ?? 1;
+    if (!window || window.webContents.id !== owner || !(buttons & 1))
+      return false;
+    window.webContents.startDrag({ file, icon });
+    return true;
+  },
+  copy: (file) => copyFiles([file], electronFiles),
+});
+pdfOut.sweep().catch(() => {});
 registerPdfIpc({
   handleFrom: fromOrigin(pageOrigin).handleFrom,
   docs: pdfDocs,
@@ -722,6 +747,7 @@ registerPdfIpc({
   reveal: (file) => shell.showItemInFolder(file),
   looks: pdfLooks,
   openAddress: (address) => shell.openExternal(address),
+  out: pdfOut,
 });
 
 // Started again: its window comes forward, or opens, if only the launcher
