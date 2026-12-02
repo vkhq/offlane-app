@@ -116,8 +116,12 @@ const config: ForgeConfig = {
       'THIRD-PARTY-NOTICES.md',
       'assets/brand/trayTemplate.png',
       'assets/brand/trayTemplate@2x.png',
+      // The Mac helper (native/helper), signed with the rest of the app,
+      // at Resources/offlane-helper, where src/main/helper/run.ts looks.
+      'src/main/helper/bin/offlane-helper',
     ],
-    // No native programs are bundled, only the launcher's small native parts
+    // The only program bundled is the small Mac helper above; otherwise only
+    // the launcher's small native parts
     // (src/main/launcher/native_modules) and sharp's libvips for the image
     // tools (see hooks below): FFmpeg comes as a toolkit, downloaded
     // on demand into the user's data folder (see src/main/toolkits and

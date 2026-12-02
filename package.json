@@ -27,6 +27,7 @@
     "build:window-appearance": "scripts/build-window-appearance.sh",
     "build:quick-look": "scripts/build-quick-look.sh",
     "build:launcher-native": "scripts/build-launcher-native.sh",
+    "build:helper": "scripts/build-helper.sh",
     "test:unit": "tsx --test \"src/tests/unit/**/*.test.ts\"",
     "test:integration": "tsx src/tests/integration.ts",
     "test:e2e": "node src/tests/e2e/tabs.mjs",
