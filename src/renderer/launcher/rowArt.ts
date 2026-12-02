@@ -648,6 +648,13 @@ export const toolArt: Record<string, RowArt> = {
       ['cut', 'M7.75 15.75 14.25 6.25', 2.2],
     ],
   },
+  'crop-pdf': {
+    tile: 'pdf',
+    marks: [
+      ['soft', rect(6.5, 6.5, 9, 9, 1)],
+      ['white', 'M6.5 2.75v12.75h12.75M2.75 6.5h12.75v12.75', 2],
+    ],
+  },
   'merge-pdfs': {
     tile: 'pdf',
     marks: [

@@ -54,6 +54,7 @@ const jobs: PdfJob[] = [
   },
   { kind: 'unlock', input: '/a.pdf' },
   { kind: 'place', input: '/a.pdf', things: [], fields: [], flatten: false },
+  { kind: 'crop', input: '/a.pdf', pages: [0], box: [0, 0, 100, 100] },
   {
     kind: 'stamp',
     input: '/a.pdf',
@@ -107,6 +108,7 @@ const asks: ReaderAsk[] = [
   { do: 'links', doc, page: 0 },
   { do: 'weights', doc, from: 0 },
   { do: 'metadata', doc },
+  { do: 'ink', doc, page: 0 },
 ];
 
 const run = (job: unknown, id = 'job-1'): ToJob =>
@@ -154,6 +156,7 @@ describe('the worker’s handlers', () => {
           'redact',
           'remove-metadata',
           'stamp',
+          'crop',
         ].includes(job.kind)
       ) {
         continue;
@@ -197,6 +200,7 @@ describe('the worker’s handlers', () => {
       'links',
       'weights',
       'metadata',
+      'ink',
     ];
     assert.deepEqual(
       got,

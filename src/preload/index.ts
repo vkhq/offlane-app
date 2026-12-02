@@ -256,6 +256,7 @@ const pdf: PdfApi = {
   pagesOut: (pages, how) => call(PDF_IPC.pagesOut, pages, how),
   locale: () => call(PDF_IPC.locale),
   metadata: (id) => call(PDF_IPC.metadata, id),
+  ink: (id, page) => call(PDF_IPC.ink, id, page),
 };
 
 const results: ResultsApi = {

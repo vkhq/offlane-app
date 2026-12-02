@@ -9,7 +9,9 @@ import { answerClose } from './close';
 import { runCompress } from './compress';
 import { runCompressCompare, runCompressEstimate } from './compressLook';
 import type { AskContext, JobContext } from './context';
+import { runCrop } from './crop';
 import { answerFields } from './fields';
+import { answerInk } from './ink';
 import { runFromPictures } from './fromPictures';
 import { answerLinks } from './links';
 import { runLock } from './lock';
@@ -63,6 +65,8 @@ export function runJob(
       return runRemoveMetadata(job, context);
     case 'stamp':
       return runStamp(job, context);
+    case 'crop':
+      return runCrop(job, context);
     default:
       return unknownKind(job);
   }
@@ -96,6 +100,8 @@ export function answerAsk(
       return answerWeights(ask, context);
     case 'metadata':
       return answerMetadata(ask, context);
+    case 'ink':
+      return answerInk(ask, context);
     default:
       return unknownKind(ask);
   }

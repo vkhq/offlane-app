@@ -21,6 +21,7 @@ import {
 import { estimateCompress } from '../../src/main/pdf/worker/compress';
 import { comparePage } from '../../src/main/pdf/worker/compressLook';
 import { drawPage } from '../../src/main/pdf/worker/render';
+import { pageInk } from '../../src/main/pdf/worker/ink';
 import { pageLinks } from '../../src/main/pdf/worker/links';
 import { outlineOf } from '../../src/main/pdf/worker/outline';
 import {
@@ -435,6 +436,21 @@ export function createBench(): Bench {
             return links
               ? ok(links)
               : refused('Something went wrong with that PDF.');
+          }
+          case 'ink': {
+            // Where a page has anything drawn, found as the reader finds it.
+            const found = use(args[0]);
+            if (!found || found.locked)
+              return refused('That PDF isn’t open any more.');
+            const page: unknown = args[1];
+            if (
+              typeof page !== 'number' ||
+              !Number.isInteger(page) ||
+              page < 0 ||
+              page >= found.document.countPages()
+            )
+              return refused(NO_PAGE);
+            return ok(await pageInk(found.document, page));
           }
           case 'openLink':
             // Nothing is opened from the bench: it says it wasn't.

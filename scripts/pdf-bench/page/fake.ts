@@ -8,6 +8,7 @@
 
 import type { IpcResult } from '../../../src/shared/ipc';
 import type { PresetName } from '../../../src/shared/pdf/compress';
+import type { Box } from '../../../src/shared/pdf/jobs';
 import type { OutHow, OutPage, PagesOut } from '../../../src/shared/pdf/out';
 import type {
   CompressCompared,
@@ -47,6 +48,7 @@ export interface PdfApi {
   weights(id: PdfId): Promise<PageWeights>;
   pagesOut(pages: OutPage[], how: OutHow): Promise<PagesOut>;
   metadata(id: PdfId): Promise<MetadataFound>;
+  ink(id: PdfId, page: number): Promise<Box | null>;
 }
 
 /** Makes one call and unwraps its envelope, as the preload does. */
@@ -87,6 +89,7 @@ const pdf: PdfApi = {
   weights: (id) => call('weights', id),
   pagesOut: (pages, how) => call('pagesOut', pages, how),
   metadata: (id) => call('metadata', id),
+  ink: (id, page) => call('ink', id, page),
 };
 
 /** Puts the fake where the app's preload puts the real one. */

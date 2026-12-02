@@ -218,6 +218,11 @@ export function registerPdfIpc(deps: {
     },
   );
 
+  // Where a page has anything drawn, so its white margins can be trimmed.
+  handleFrom(PDF_IPC.ink, (page, id: unknown, at: unknown) =>
+    reading.ink(page.id, id, at),
+  );
+
   // What each page takes of its file, so a part's size can be told before
   // it is saved.
   handleFrom(PDF_IPC.weights, (page, id: unknown) =>

@@ -120,3 +120,9 @@ export {
   FormPanel,
   useFormFilling,
 } from '../renderer/pdf/sign/Fields';
+// A box's frame and grips, and a press that may become a drag: for a tool
+// that draws one box of its own over the pages (Crop Pages).
+export { Handles, snapNear, useDrag } from '../renderer/pdf/viewer/Handles';
+// One page's picture, asked for at a width, for a tool that draws pages
+// its own way.
+export { usePagePicture } from '../renderer/pdf/usePagePicture';
