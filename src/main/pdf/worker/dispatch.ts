@@ -20,6 +20,7 @@ import { runPages } from './pages';
 import { answerUnlock } from './password';
 import { runPictures } from './pictures';
 import { runPlace } from './place';
+import { runRedact } from './redact';
 import { answerPicture } from './render';
 import { answerSearch } from './search';
 import { answerText } from './text';
@@ -54,6 +55,8 @@ export function runJob(
       return runUnlock(job, context);
     case 'place':
       return runPlace(job, context);
+    case 'redact':
+      return runRedact(job, context);
     default:
       return unknownKind(job);
   }

@@ -66,6 +66,7 @@ const jobs: PdfJob[] = [
     preset: { dpi: 96, quality: 60 },
     width: 320,
   },
+  { kind: 'redact', input: '/a.pdf', marks: [{ page: 0, box: [0, 0, 9, 9] }] },
 ];
 
 /** One ask of each kind, in the order the kinds are listed. */
@@ -124,6 +125,7 @@ describe('the worker’s handlers', () => {
           'unlock',
           'from-pictures',
           'place',
+          'redact',
         ].includes(job.kind)
       ) {
         continue;
