@@ -44,7 +44,10 @@ export {
   withStep,
   type ToolEditorProps,
   type ToolPreviewProps,
+  type ToolListProps,
 } from '../renderer/toolkit/standardTool';
+// A pop-up button with a macOS-style menu, for a tool's own controls.
+export { SelectMenu } from '../renderer/toolkit/SelectMenu';
 export {
   AudioTrimEditor,
   GifClipEditor,

@@ -85,6 +85,13 @@ export type StandardTool<O extends Options> = {
    */
   editor?: ComponentType<ToolEditorProps>;
   /**
+   * Shown in place of the files once some are added, for a tool that works
+   * on all of them together and shows each one's outcome before it runs,
+   * as Batch Rename's rename list does. It sets the options marked
+   * `inList`, may put the files in order, and has the button itself.
+   */
+  list?: ComponentType<ToolListProps>;
+  /**
    * A step after the options showing what the tool will make, before it is
    * run, as Video to GIF's "GIF Preview" shows the GIF (its handler must
    * `preview`). For a tool with an editor, on the file it shows; gone
@@ -133,6 +140,29 @@ export type ToolEditorProps = {
   locked: boolean;
   /** Sets the words shown beside the options' choices (see OptionHints). */
   onHints: (hints: OptionHints) => void;
+};
+
+/** What a tool's list (see StandardTool.list) is given. */
+export type ToolListProps = {
+  /** The files added, in the order they were added or put in. */
+  items: Item[];
+  onItemsChange: (items: Item[]) => void;
+  options: Options;
+  values: Record<string, SettingValue>;
+  /** Sets some of the options at once. */
+  onChange: (patch: Record<string, SettingValue>) => void;
+  /** Run: shown as the record of what was done, not changed. */
+  locked: boolean;
+  /** Why the button is held whatever the list says, or null. */
+  held: string | null;
+  /** A run is starting. */
+  busy: boolean;
+  onRun: () => void;
+  /** What holds the button from what the list shows ("Nothing to
+   *  rename"), or null: ⌘↵ is held with it. */
+  onHeld: (reason: string | null) => void;
+  /** The button's key, to show on it. */
+  shortcut: string;
 };
 
 /** A dropped or picked file as an editor names it: by its token. */
@@ -193,7 +223,7 @@ export function standardTool<O extends Options>(
   config: StandardTool<O>,
 ): StandardToolPage {
   const page: ToolPage = function StandardToolPage({ tool }) {
-    const { input, options, action, editor: Editor } = config;
+    const { input, options, action, editor: Editor, list: List } = config;
     const [values, setValue, resetValues] = useToolForm(options, tool.id);
     const [items, setItems] = useTabState<Item[]>('items', []);
     /** The file picked for each file option, kept with the tab (sessions
@@ -205,6 +235,8 @@ export function standardTool<O extends Options>(
     const [notice, setNotice] = useTabState('notice', '');
     const [busy, setBusy] = useState(false);
     const [hints, setHints] = useState<OptionHints>({});
+    /** What the tool's list says holds its button (see ToolListProps). */
+    const [listHeld, setListHeld] = useState<string | null>(null);
     /** Files refused for their kind, with none added: said with where else
      *  they could go. */
     const [refusal, setRefusal] = useState<{
@@ -376,6 +408,7 @@ export function standardTool<O extends Options>(
     const starting = useRef(false);
     const run = async () => {
       if (!ready || locked || notReady || config.blocked?.(values)) return;
+      if (List && listHeld) return;
       if (starting.current) return;
       starting.current = true;
       try {
@@ -433,7 +466,12 @@ export function standardTool<O extends Options>(
     const runKey = useRef(run);
     runKey.current = run;
     const canRun =
-      ready && !locked && !busy && !notReady && !config.blocked?.(values);
+      ready &&
+      !locked &&
+      !busy &&
+      !notReady &&
+      !config.blocked?.(values) &&
+      !(List && listHeld);
     useEffect(() => {
       if (!canRun) return;
       const onKey = (event: KeyboardEvent) => {
@@ -457,7 +495,7 @@ export function standardTool<O extends Options>(
         ready,
         locked,
         blocked: notReady || !!config.blocked?.(values),
-        editor: !!Editor,
+        editor: !!Editor || !!List,
         choose: mustChoose(options, values),
       }),
     );
@@ -497,6 +535,8 @@ export function standardTool<O extends Options>(
     // A preview without an editor is of every file it will run on.
     const files = useMediaRefs(items, !!config.preview && !Editor);
     const startOverShown = ready || own.length > 0;
+    // A tool with a list shows it in place of the files once there are some.
+    const listing = !!List && input.kind === 'drop' && items.length > 0;
 
     // A drop anywhere on the page, or ⌘V outside a field, adds as the drop
     // zone does. Once what it has is kept as it is (it has run, a run is
@@ -533,6 +573,7 @@ export function standardTool<O extends Options>(
     };
     usePageInput({
       files: input.kind === 'drop',
+      folders: input.kind === 'drop' && !!input.folders,
       links: input.kind === 'link' || (input.kind === 'drop' && !!input.links),
       onItems: give,
       onLink: (url) => {
@@ -549,7 +590,7 @@ export function standardTool<O extends Options>(
     const bare = input.kind === 'drop' && count === 0 && !startOverShown;
 
     return (
-      <ToolLayout tool={tool} wide={!!Editor}>
+      <ToolLayout tool={tool} wide={!!Editor || !!List}>
         <FlowNode
           icon={step.icon}
           title={
@@ -622,7 +663,32 @@ export function standardTool<O extends Options>(
               onHints={setHints}
             />
           )}
-          {input.kind === 'drop' && !editing && (
+          {List && listing && (
+            <>
+              <List
+                items={items}
+                onItemsChange={(next) => {
+                  setOffer(null);
+                  setItems(next);
+                }}
+                options={options}
+                values={values}
+                onChange={(patch) => {
+                  for (const [key, value] of Object.entries(patch)) {
+                    setValue(key as keyof typeof options & string, value);
+                  }
+                }}
+                locked={locked}
+                held={unready}
+                busy={busy}
+                onRun={() => void run()}
+                onHeld={setListHeld}
+                shortcut={RUN_SHORTCUT}
+              />
+              <FlowNotice>{notice}</FlowNotice>
+            </>
+          )}
+          {input.kind === 'drop' && !editing && !listing && (
             <DropZone
               single={!!Editor}
               pageDrops

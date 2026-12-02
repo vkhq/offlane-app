@@ -23,7 +23,11 @@ import path from 'node:path';
 import { gifDelays } from '../shared/gif';
 import { IPC, type IpcResult, maxWaveformPeaks } from '../shared/ipc';
 import { SECRET_MARKERS } from '../shared/launcher/clipboard';
-import { PAGE_INPUT_IPC, type PageFiles } from '../shared/pageInput';
+import {
+  MAX_PAGE_FILES,
+  PAGE_INPUT_IPC,
+  type PageFiles,
+} from '../shared/pageInput';
 import { launcherNative } from './launcher/native';
 import {
   expandPaths,
@@ -54,6 +58,7 @@ import { fetchThumbnail } from './engine/thumbnail';
 import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
 import { TICKET_GONE } from './pdf/secrets';
 import { RunOwners, readOutputText, resolveOutputs } from './tools/outputs';
+import { renameInfo } from './tools/renameInfo';
 import type { SettingsStore } from './storage/settings';
 import type { ToolQueue } from './tools/queue';
 import type { Recordings } from './tools/recordings';
@@ -406,6 +411,23 @@ export function registerIpc(deps: IpcDeps): void {
     return jobs;
   });
   handle(IPC.toolsList, () => deps.tools.list());
+
+  // Batch Rename's list: what is known of the page's files and the names
+  // in their folders, by keys in place of paths (see tools/renameInfo.ts).
+  handle(IPC.toolsRenameInfo, (given: unknown) => {
+    if (!Array.isArray(given) || given.length > MAX_PAGE_FILES) {
+      throw new Error('Invalid request');
+    }
+    // A path from the preload, only ever for a file the person gave the
+    // page, or a saved file's token, whose path comes from our records. One
+    // no longer known is told as gone; the others still answer.
+    const files = given.map((file: unknown) => {
+      if (isString(file) && path.isAbsolute(file)) return file;
+      const token = (file as { token?: unknown } | null)?.token;
+      return isString(token, 64) ? deps.sessions.filePath(token) : null;
+    });
+    return renameInfo(files);
+  });
 
   // Sessions: saved from the page, listed and opened again from History.
   const sessionsChanged = () =>

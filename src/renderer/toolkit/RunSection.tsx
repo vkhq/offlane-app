@@ -110,7 +110,8 @@ export function RunSection<O extends Options>({
 
   return (
     <>
-      {(hasOptions || !locked) && (
+      {/* A tool with its own list has its options and button there. */}
+      {(hasOptions || !locked) && !config.list && (
         <>
           {hasOptions ? (
             <FlowLink label={`${tool.name} Options`} tone="info" />

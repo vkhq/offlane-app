@@ -14,6 +14,8 @@ import { OVERLAYS } from './runKeys';
 export type PageInputHandlers = {
   /** It takes files: a drop, or files or a picture pasted. */
   files: boolean;
+  /** A folder dropped is taken as itself, not as the files in it. */
+  folders?: boolean;
   /** It takes a pasted link. */
   links: boolean;
   /** Files given, with what to say of anything left out ('' for none). */
@@ -54,13 +56,14 @@ const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** A drop's files, each folder as the files directly inside it (main reads
- *  them), in the order dropped. */
+ *  them), or as itself where `keepFolders`, in the order dropped. */
 export async function gather(
   given: { file: File; folder: boolean }[],
+  keepFolders = false,
 ): Promise<{ items: Item[]; note: string }> {
   const read = await Promise.all(
     given.map(({ file, folder }) =>
-      folder
+      folder && !keepFolders
         ? window.pageInput.folder(file)
         : Promise.resolve<PageFiles | File>(file),
     ),
@@ -123,7 +126,7 @@ export function usePageInput(handlers: PageInputHandlers) {
         return [{ file, folder: !!item.webkitGetAsEntry()?.isDirectory }];
       });
       if (given.length === 0) return;
-      gather(given)
+      gather(given, latest.current.folders)
         .then(({ items, note }) => latest.current.onItems(items, note))
         .catch((error: unknown) => latest.current.onNotice(errorText(error)));
     };

@@ -184,6 +184,16 @@ const tools: ToolsApi = {
   cancelPreview: (id) => call(IPC.toolsCancelPreview, id),
   onPreviewProgress: (cb) => on<PreviewProgress>(IPC.toolPreviewProgress, cb),
   gifBytes: (id) => call(IPC.toolsGifBytes, id),
+  // As for a run: a dropped file goes by its path, a saved one by token.
+  renameInfo: (files) =>
+    call(
+      IPC.toolsRenameInfo,
+      files.map((file) =>
+        file instanceof File
+          ? webUtils.getPathForFile(file)
+          : { token: file.token },
+      ),
+    ),
 };
 
 // A file an editor shows, named by token or job, never by path.

@@ -20,6 +20,9 @@ export type DropInput = {
   /** Whether each file's size shows under its picture (see MediaStrip),
    *  where size is what the tool is about (Compress). */
   sizes?: boolean;
+  /** Whether a folder dropped is taken as itself, to work on, rather than
+   *  as the files in it (Batch Rename renames folders too). */
+  folders?: boolean;
 };
 
 export type LinkInput = {
@@ -56,6 +59,12 @@ export const dropFiles = () => drop('file', '*/*', 'any file type');
 export const withSizes = (input: DropInput): DropInput => ({
   ...input,
   sizes: true,
+});
+
+/** `input`, taking folders as themselves (see DropInput.folders). */
+export const withFolders = (input: DropInput): DropInput => ({
+  ...input,
+  folders: true,
 });
 
 /** `input`, with items that can be put in order (see DropInput.ordered). */
