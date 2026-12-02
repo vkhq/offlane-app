@@ -47,7 +47,11 @@
     },
     {
       "query": "pdf to",
-      "expectTop": ["tool:pdf-to-images", "tool:images-to-pdf"]
+      "expectTop": [
+        "tool:pdf-to-images",
+        "tool:extract-text",
+        "tool:images-to-pdf"
+      ]
     },
     {
       "query": "merge",

@@ -11,6 +11,7 @@ import { useTabScroll, useTabState } from '../tabState';
 import { matches, named } from '../../shared/launcher/rank';
 import { useListedGroups } from '../externalTools';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
+import { useOutOfReach } from '../toolkit/engines';
 import { useReadyIds } from '../toolkit/ready';
 import { type Tool, type ToolGroup, toolGroups } from '../tools';
 import { hasModifier } from './keys';
@@ -320,6 +321,9 @@ function ToolGroupSection({
  * at the bottom, with its name and description laid over it.
  */
 function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
+  // One this Mac can't run on any engine is dimmed too, saying why.
+  const why = useOutOfReach(tool);
+  const mark = soon ? COMING_SOON : why?.short;
   // The banner loads lazily, as its card nears the screen. Until it has
   // loaded the card is a plain light grey, so it is never an empty frame; the
   // banner then fades in over it, with the text, and the grey goes once it
@@ -348,19 +352,21 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
       to={`/${tool.id}`}
       draggable={false}
       style={toolColors(tool)}
+      title={soon ? undefined : why?.words}
       // A quarter of the row, less its share of the three 24px gaps. Under
       // the pointer, or in focus, it grows slightly and lifts on a shadow,
       // faded in from a clear one of the same shape so the filter animates.
-      // One that can't run yet still opens, to say so, but is dimmed.
+      // One that can't run yet, or can't run on this Mac, still opens, to
+      // say so, but is dimmed.
       className={`group w-[calc((100%-72px)/4)] shrink-0 snap-start drop-shadow-[0_12px_14px_rgb(0_0_0/0)] transition-[scale,filter] duration-300 ease-out outline-none hover:scale-[1.03] hover:drop-shadow-card-hover focus-visible:scale-[1.03] focus-visible:drop-shadow-card-hover motion-reduce:transition-none ${
-        soon ? 'opacity-60' : ''
+        mark ? 'opacity-60' : ''
       }`}
     >
       {/* Shaped by a squircle mask, which clips the image. The grey shows
           only until a banner has faded in, so it cannot fringe the image's
           curved edge. A tool with no banner shows its gradient instead. */}
       <div
-        className={`squircle relative aspect-square overflow-hidden ${
+        className={`squircle @container relative aspect-square overflow-hidden ${
           !tool.banner
             ? 'bg-linear-to-br from-(--gradient-from) to-(--gradient-to)'
             : bannerShown
@@ -390,10 +396,12 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
           <div className="absolute inset-x-0 bottom-0 h-3/4 bg-linear-to-t from-black/80 via-black/50 to-transparent" />
         )}
 
-        {/* In a corner of its own, so the name keeps its room. */}
-        {soon && (
-          <p className="absolute top-5 right-5 rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-medium text-white">
-            {COMING_SOON}
+        {/* In a corner of its own, so the name keeps its room: on one
+            line, and left out on a card too small for it above the name,
+            which is then only dimmed (the tooltip still says why). */}
+        {mark && (
+          <p className="absolute top-5 right-5 max-w-[calc(100%-40px)] truncate rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-medium text-white @max-[160px]:hidden">
+            {mark}
           </p>
         )}
 
@@ -421,13 +429,16 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
 /** A tool in the list view: its icon, name and description on one line. */
 function ToolRow({ tool, soon }: { tool: Tool; soon: boolean }) {
   const Icon = tool.icon;
+  const why = useOutOfReach(tool);
+  const mark = soon ? COMING_SOON : why?.short;
 
   return (
     <Link
       to={`/${tool.id}`}
       draggable={false}
+      title={soon ? undefined : why?.words}
       className={`group flex h-10 items-center gap-2.5 rounded-lg px-2 hover:bg-ink/3 ${
-        soon ? 'opacity-60' : ''
+        mark ? 'opacity-60' : ''
       }`}
     >
       <Icon size={17} className="shrink-0 text-ink-soft group-hover:text-ink" />
@@ -437,10 +448,8 @@ function ToolRow({ tool, soon }: { tool: Tool; soon: boolean }) {
       <span className="min-w-0 flex-1 truncate text-[14px] text-ink-soft">
         {tool.description}
       </span>
-      {soon && (
-        <span className="shrink-0 text-[12px] text-ink-faint">
-          {COMING_SOON}
-        </span>
+      {mark && (
+        <span className="shrink-0 text-[12px] text-ink-faint">{mark}</span>
       )}
       <ToolkitBadge tool={tool} />
       <ChevronRight

@@ -6,10 +6,13 @@ import {
   resolveEngine,
 } from '../../shared/engines';
 import type { Reason } from '../../shared/helper/reasons';
+import type { CantRun } from '../../shared/launcher/cantRun';
 import { type EngineFiles, offersForFiles } from '../../shared/media/engines';
 import { engineOption, type Options } from '../../shared/tools';
 import { liveStore } from '../liveStore';
 import { openSettings } from '../settingsModal';
+import { outOfReach } from './readiness';
+import { useMacView } from './ready';
 
 /** What main says each tool's engines are (see EngineView); null until it
  *  has. */
@@ -48,6 +51,17 @@ export function useEngineOffers(
   return useMemo(
     () => offers && offersForFiles(toolId, offers, JSON.parse(key)),
     [toolId, offers, key],
+  );
+}
+
+/** Why no engine of `tool` can run on this Mac, kept up to date; null
+ *  while one can, or it isn't known (see outOfReach). */
+export function useOutOfReach(tool: { id: string }): CantRun | null {
+  const offers = useEngineOffers(tool.id);
+  const view = useMacView();
+  return useMemo(
+    () => outOfReach(tool.id, offers, view),
+    [tool.id, offers, view],
   );
 }
 

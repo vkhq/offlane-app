@@ -16,6 +16,7 @@ import {
   House,
   Search,
 } from './icons';
+import { OutOfReachDot } from './OutOfReach';
 import { ToolkitBadge } from './Toolkits';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
 import { useReadyIds } from '../toolkit/ready';
@@ -447,7 +448,7 @@ export function Sidebar({
                 {...closeOnGo}
               >
                 <NavItem icon={tool.icon} label={tool.name} />
-                {soon(tool) && railSoon}
+                {soon(tool) ? railSoon : <OutOfReachDot tool={tool} />}
                 <ToolkitBadge tool={tool} />
               </NavLink>
             ))}
@@ -471,7 +472,7 @@ export function Sidebar({
                   {...closeOnGo}
                 >
                   <span className="truncate">{tool.name}</span>
-                  {soon(tool) && railSoon}
+                  {soon(tool) ? railSoon : <OutOfReachDot tool={tool} />}
                 </NavLink>
               ))
             )}
@@ -536,7 +537,7 @@ export function Sidebar({
                     {/* Solid when selected, as in the rail. */}
                     <tool.icon size={19} filled={isActive} className={icon} />
                     <span className="truncate">{tool.name}</span>
-                    {soon(tool) && <Soon />}
+                    {soon(tool) ? <Soon /> : <OutOfReachDot tool={tool} />}
                     <ToolkitBadge tool={tool} />
                   </>
                 )}

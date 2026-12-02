@@ -1,6 +1,9 @@
 // Tools that can't run yet ("Coming soon"), as every list of tools in the
 // window shows them. Which are ready is the launcher's one notion of it
 // (readyToolIds). Plain logic, no React, so the unit tests load it.
+import { type EngineOffer, shortReason } from '../../shared/engines';
+import type { MacView } from '../../shared/helper/reasons';
+import type { CantRun } from '../../shared/launcher/cantRun';
 
 /** A tool in a list, and whether it is shown as coming soon. */
 export type Listed<T> = { tool: T; soon: boolean };
@@ -49,4 +52,42 @@ export function heldBy<R>(
 ): { kind: 'soon'; note: string } | { kind: 'mac'; reason: R } | null {
   if (soon) return { kind: 'soon', note: notReadyNote(name) };
   return reason ? { kind: 'mac', reason } : null;
+}
+
+/** Reasons that say only that the Mac hasn't been asked yet, or couldn't
+ *  be: nothing is known to be missing, so no list marks a tool for them. */
+const NOT_KNOWN = new Set(['checking', 'unknown']);
+
+/**
+ * Why no engine of tool `id` can run on this Mac, as the window's lists of
+ * tools say it beside the tool: null while any engine can, or could once
+ * it is downloaded, and while what the Mac can do isn't known. A tool with
+ * an Engine option goes by its `offers`; one without (no offers), by
+ * main's reason for it in `view`. Until main has said what the engines are
+ * (`offers` null), nothing is said, so a tool with a downloaded engine is
+ * never marked for a moment as the app starts.
+ */
+export function outOfReach(
+  id: string,
+  offers: readonly EngineOffer[] | null,
+  view: MacView | null,
+): CantRun | null {
+  if (offers === null) return null;
+  if (offers.length > 0) {
+    if (offers.some((offer) => offer.ready || offer.download !== null)) {
+      return null;
+    }
+    const mac = offers.find((offer) => offer.kind === 'macos');
+    const reason = mac?.reason;
+    if (!mac || !reason || NOT_KNOWN.has(reason.code)) return null;
+    return { words: reason.words, short: shortReason(mac.area, reason) };
+  }
+  if (view?.status !== 'known' || !Object.hasOwn(view.reasons, id)) {
+    return null;
+  }
+  const reason = view.reasons[id];
+  if (NOT_KNOWN.has(reason.code)) return null;
+  // Without an area, a version is said as "a newer macOS"; the words in
+  // full name it.
+  return { words: reason.words, short: shortReason('media', reason) };
 }

@@ -18,9 +18,9 @@
   <img src="assets/homepage_screenshot.png" alt="Offlane's Home screen: tool cards grouped by category, with tabs along the top and a sidebar of tool groups" width="900">
 </p>
 
-Offlane brings nearly forty small tools together in one window: compress a video, turn part of it into a GIF, merge some PDFs, strip the location from a photo. Your files stay on your machine; nothing is uploaded to a server to be processed.
+Offlane brings nearly fifty small tools together in one window: compress a video, turn part of it into a GIF, merge some PDFs, strip the location from a photo. Your files stay on your machine; nothing is uploaded to a server to be processed.
 
-> **Early development.** There is no downloadable release yet. Compress Video works today; the other tools have their full interface but are still being connected. See [Tools](#tools).
+> **Early development.** There is no downloadable release yet. Every tool below works; see [Tools](#tools).
 
 ## Key features
 
@@ -33,16 +33,16 @@ Offlane brings nearly forty small tools together in one window: compress a video
 
 ## Tools
 
-| Group  | Tools                                                                                                                                                                                                           |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Video  | **Compress Video** ✓, Convert, Trim, **Resize Video** ✓, **Crop Video** ✓, **Rotate Video** ✓, **Change Aspect Ratio** ✓, **Change Speed** ✓, Merge, Mute, Replace Audio, Burn In Subtitles, **Video to GIF** ✓ |
-| Audio  | **Convert** ✓, **Trim** ✓, **Clean Up** ✓, Record, **Extract Audio** ✓                                                                                                                                          |
-| Images | Compress, Convert, Resize, Rotate, Remove Metadata, Remove Background                                                                                                                                           |
-| PDF    | Merge, Split, Compress, Organize, Delete Pages, Extract Pages, PDF to Images, Images to PDF, Add Password, Remove Password, Sign                                                                                |
-| Text   | Transcribe, Extract Text, Summarize, Translate                                                                                                                                                                  |
-| Files  | Batch Rename                                                                                                                                                                                                    |
+| Group  | Tools                                                                                                                                                                                                                               |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Video  | Compress Video, Convert Video, Trim Video, Resize Video, Crop Video, Rotate Video, Change Aspect Ratio, Change Speed, Merge Videos, Mute Video, Replace Audio, Burn In Subtitles, Video to GIF, Download Video                      |
+| Audio  | Convert Audio, Trim Audio, Clean Up Audio, Record Audio, Extract Audio                                                                                                                                                              |
+| Images | Compress Images, Convert Images, Resize Images, Rotate Images, Remove Metadata, Remove Background                                                                                                                                   |
+| PDF    | Organize PDF, Merge PDFs, Split PDF, Compress PDF, Delete Pages, Extract Pages, PDF to Images, Images to PDF, Add Password, Remove Password, Sign PDF, Add Page Numbers, Add Watermark, Crop Pages, Redact PDF, Remove PDF Metadata |
+| Text   | Transcribe, Extract Text, Translate, Summarize                                                                                                                                                                                      |
+| Files  | Batch Rename                                                                                                                                                                                                                        |
 
-✓ = working now. The rest are coming.
+Remove Background, Extract Text, Transcribe, Translate and Summarize run on macOS's own engines, on your Mac. Remove Background needs macOS 14, Transcribe and Summarize macOS 26, and Translate macOS 26.4; Summarize also needs Apple Intelligence turned on. On a Mac that can't run one, the tool says why and what to do.
 
 ## Build from source
 
