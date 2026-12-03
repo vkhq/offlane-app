@@ -23,7 +23,8 @@ import { after, describe, test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 
 import { PdfDocs } from '../../../main/pdf/docs';
-import { type PdfPage, registerPdfIpc } from '../../../main/pdf/ipc';
+import { NO_LINK } from '../../../main/methods/pdf';
+import type { PdfPage } from '../../../main/pdf/ipc';
 import { PdfLooks } from '../../../main/pdf/looks';
 import {
   CANCELLED,
@@ -62,6 +63,7 @@ import {
   type PdfOpened,
 } from '../../../shared/pdf/types';
 import * as made from './documents';
+import { type WiredDeps, wirePdf } from './wired';
 import { fakeClock, fakeForks, tick } from './fakeWorker';
 
 // The temporary folder is reached through a link on macOS; the reader is
@@ -825,7 +827,7 @@ describe('files made to do harm', () => {
         Promise.resolve().then(() =>
           call(PDF_IPC.openLink, page, info.id, 0, index),
         ),
-        PdfError,
+        { message: NO_LINK },
       );
     }
     const outline = (await call(PDF_IPC.outline, page, info.id)) as {
@@ -1135,7 +1137,7 @@ class FakePage extends EventEmitter implements PdfPage {
 }
 
 /** The handlers, registered over a reader in this process. */
-function registered(extra: Partial<Parameters<typeof registerPdfIpc>[0]> = {}) {
+function registered(extra: Partial<WiredDeps> = {}) {
   const reader = new PdfReader({ fork: inProcessWorker });
   const secrets = new PdfSecrets({ wait: () => Promise.resolve() });
   const { docs, give } = desk(reader, secrets);
@@ -1147,10 +1149,6 @@ function registered(extra: Partial<Parameters<typeof registerPdfIpc>[0]> = {}) {
         return Promise.reject(new Error('No job should run.'));
       },
     }) as unknown as PdfJobRunner;
-  const handlers = new Map<
-    string,
-    (page: PdfPage, ...args: unknown[]) => unknown
-  >();
   const looks = new PdfLooks({
     docs: () => docs,
     passwordOf: () => null,
@@ -1162,24 +1160,16 @@ function registered(extra: Partial<Parameters<typeof registerPdfIpc>[0]> = {}) {
     passwordOf: () => null,
     jobs,
     dir,
-    drag: () => Promise.resolve(false),
-    copy: () => Promise.resolve(),
   });
-  registerPdfIpc({
-    handleFrom: (channel, fn) => {
-      handlers.set(channel, fn as never);
-    },
+  const { call, handlers } = wirePdf({
     docs,
     secrets,
     looks,
     out,
+    drag: () => Promise.resolve(false),
+    copy: () => Promise.resolve(),
     ...extra,
   });
-  const call = (channel: string, page: PdfPage, ...args: unknown[]) => {
-    const handler = handlers.get(channel);
-    assert.ok(handler, channel);
-    return handler(page, ...args);
-  };
   return { call, docs, give, reader, looks, ran, handlers };
 }
 
@@ -1208,7 +1198,7 @@ describe('every call and picture with ids that aren\u2019t the page\u2019s', () 
         give('Closed.pdf', await made.text(2)),
       )) as PdfOpened,
     );
-    call(PDF_IPC.close, mine, closed.id);
+    await call(PDF_IPC.close, mine, closed.id);
     // One it has open now, to show the calls work at all.
     const ownInfo = readyInfo(
       (await call(
@@ -1278,19 +1268,19 @@ describe('every call and picture with ids that aren\u2019t the page\u2019s', () 
         );
         const what = `${channel} with ${JSON.stringify(id)}`;
         assert.ok('error' in outcome, `${what} was answered`);
-        assert.ok(outcome.error instanceof PdfError, what);
+        assert.ok(outcome.error instanceof Error, what);
         assert.ok(plain(outcome.error.message), outcome.error.message);
       }
     }
     // Closing what isn't its own does nothing; opening what isn't a token
     // is refused.
     for (const id of wrongIds)
-      assert.equal(call(PDF_IPC.close, mine, id), null);
+      assert.equal(await call(PDF_IPC.close, mine, id), null);
     for (const token of ['', 'no such token', 42, null, 'x'.repeat(65)]) {
       const outcome = await settled(async () =>
         call(PDF_IPC.open, mine, token),
       );
-      assert.ok('error' in outcome && outcome.error instanceof PdfError);
+      assert.ok('error' in outcome && outcome.error instanceof Error);
     }
 
     // Nothing was revealed, opened or run, and the other page's PDF is

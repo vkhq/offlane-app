@@ -9,12 +9,8 @@ import path from 'node:path';
 import { after, afterEach, describe, test } from 'node:test';
 
 import { PdfDocs } from '../../../main/pdf/docs';
-import {
-  NO_LINK,
-  OPEN_EVERY,
-  type PdfPage,
-  registerPdfIpc,
-} from '../../../main/pdf/ipc';
+import { NO_LINK, OPEN_EVERY } from '../../../main/methods/pdf';
+import type { PdfPage } from '../../../main/pdf/ipc';
 import { checkAnswer, checkAsk } from '../../../main/pdf/messages';
 import type { WorkerHandle } from '../../../main/pdf/pool';
 import { PdfReader } from '../../../main/pdf/reader';
@@ -37,6 +33,7 @@ import {
 } from '../../../shared/pdf/links';
 import { PDF_IPC, type PdfId, type PdfOpened } from '../../../shared/pdf/types';
 import * as made from './documents';
+import { wirePdf } from './wired';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'pdf-links-')));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -380,16 +377,9 @@ function registered() {
     reader: () => reader,
     resolve: (token) => tokens.get(token) ?? null,
   });
-  const handlers = new Map<
-    string,
-    (page: PdfPage, ...args: unknown[]) => unknown
-  >();
   const opened: string[] = [];
   let time = 10_000;
-  registerPdfIpc({
-    handleFrom: (channel, fn) => {
-      handlers.set(channel, fn as never);
-    },
+  const { call } = wirePdf({
     docs,
     secrets: new PdfSecrets(),
     openAddress: async (address) => {
@@ -397,8 +387,6 @@ function registered() {
     },
     now: () => time,
   });
-  const call = (channel: string, page: PdfPage, ...args: unknown[]) =>
-    Promise.resolve(handlers.get(channel)!(page, ...args));
   const give = (bytes: Uint8Array) => {
     const file = path.join(dir, `main-${next++}.pdf`);
     writeFileSync(file, bytes);

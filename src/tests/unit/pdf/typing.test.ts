@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { type PdfPage, registerPdfIpc } from '../../../main/pdf/ipc';
+import type { PdfPage } from '../../../main/pdf/ipc';
 import type { PdfDocs } from '../../../main/pdf/docs';
 import { PdfSecrets } from '../../../main/pdf/secrets';
 import { textFill } from '../../../main/pdf/worker/place';
@@ -41,6 +41,7 @@ import {
   usableLocale,
   writable,
 } from '../../../shared/pdf/typing';
+import { wirePdf } from './wired';
 
 const sizes: Sizes = [
   [595, 842],
@@ -360,24 +361,20 @@ describe('what is kept and sent', () => {
 
 describe('the Mac’s locale', () => {
   function locales(given?: () => string) {
-    const handlers = new Map<string, (page: PdfPage) => unknown>();
-    registerPdfIpc({
-      handleFrom: (channel, fn) => {
-        handlers.set(channel, fn as never);
-      },
+    const { call } = wirePdf({
       docs: {} as PdfDocs,
       secrets: new PdfSecrets(),
       ...(given && { locale: given }),
     });
     const page = { id: 1, once: () => {}, on: () => {} } as PdfPage;
-    return () => handlers.get(PDF_IPC.locale)!(page);
+    return () => call(PDF_IPC.locale, page);
   }
 
-  test('is said as a plain tag, or not at all', () => {
-    assert.equal(locales(() => 'en-GB')(), 'en-GB');
-    assert.equal(locales(() => 'zh-Hant_TW')(), 'zh-Hant_TW');
-    assert.equal(locales(() => 'en"; drop')(), '');
-    assert.equal(locales(() => '')(), '');
-    assert.equal(locales()(), '');
+  test('is said as a plain tag, or not at all', async () => {
+    assert.equal(await locales(() => 'en-GB')(), 'en-GB');
+    assert.equal(await locales(() => 'zh-Hant_TW')(), 'zh-Hant_TW');
+    assert.equal(await locales(() => 'en"; drop')(), '');
+    assert.equal(await locales(() => '')(), '');
+    assert.equal(await locales()(), '');
   });
 });

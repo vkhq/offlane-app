@@ -13,9 +13,8 @@ import {
   NOT_A_PASSWORD,
   NO_KEPT_PASSWORD,
   NO_PASSWORD,
-  type PdfPage,
-  registerPdfIpc,
-} from '../../../main/pdf/ipc';
+} from '../../../main/methods/pdf';
+import type { PdfPage } from '../../../main/pdf/ipc';
 import type { WorkerHandle } from '../../../main/pdf/pool';
 import { PdfReader } from '../../../main/pdf/reader';
 import {
@@ -34,6 +33,7 @@ import { localOwner, ownerKey } from '../../../shared/core/owner';
 import { PDF_IPC, type PdfId, type PdfOpened } from '../../../shared/pdf/types';
 import { isSecretTicket } from '../../../shared/tools';
 import * as made from './documents';
+import { wirePdf } from './wired';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'pdf-secrets-')));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -239,20 +239,10 @@ function setUp(secrets = new PdfSecrets({ wait: async () => {} })) {
     resolve: (token) => tokens.get(token) ?? null,
     secrets,
   });
-  const handlers = new Map<
-    string,
-    (page: PdfPage, ...args: unknown[]) => unknown
-  >();
-  registerPdfIpc({
-    handleFrom: (channel, fn) => {
-      handlers.set(channel, fn as never);
-    },
+  const { call } = wirePdf({
     docs,
     secrets,
   });
-  /** Calls a handler as main would, the envelope's error kept as text. */
-  const call = async (channel: string, page: PdfPage, ...args: unknown[]) =>
-    handlers.get(channel)!(page, ...args);
   let next = 0;
   const give = (name: string, bytes: Uint8Array) => {
     const file = path.join(dir, `${next}-${name}`);

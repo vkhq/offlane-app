@@ -1011,7 +1011,11 @@ registerEngineIpc({
   downloads: engineDownloads,
 });
 // Saved signatures, for signing PDFs.
-registerSignaturesIpc({ appOrigin: pageOrigin, store: signatures });
+registerSignaturesIpc({
+  registry: mainIpc.registry,
+  ipcHandle: mainIpc.ipcHandle,
+  store: signatures,
+});
 
 // PDFs open on the main window's pages, named there by id (see pdf/docs.ts).
 // The reader that opens them starts on first use. Their pages' pictures
@@ -1039,6 +1043,19 @@ const pdfOut = new PdfOut({
   passwordOf: (owner, id) => pdfSecrets().forDoc(owner, id),
   jobs: pdfJobs,
   dir: path.join(tmpdir(), 'offlane-pages'),
+});
+pdfOut.sweep().catch(() => {});
+const pdfIpc = registerPdfIpc({
+  registry: mainIpc.registry,
+  ipcHandle: mainIpc.ipcHandle,
+  handleFrom: fromOrigin(pageOrigin).handleFrom,
+  docs: pdfDocs,
+  secrets: pdfSecrets(),
+  pictures: pdfPictures,
+  reveal: (file) => shell.showItemInFolder(file),
+  looks: pdfLooks,
+  openAddress: (address) => shell.openExternal(address),
+  out: pdfOut,
   drag: async (owner, file) => {
     // As the Finder shows it.
     const icon = await app.getFileIcon(file, { size: 'normal' });
@@ -1055,18 +1072,10 @@ const pdfOut = new PdfOut({
     return true;
   },
   copy: (file) => copyFiles([file], electronFiles),
-});
-pdfOut.sweep().catch(() => {});
-registerPdfIpc({
-  handleFrom: fromOrigin(pageOrigin).handleFrom,
-  docs: pdfDocs,
-  secrets: pdfSecrets(),
-  reveal: (file) => shell.showItemInFolder(file),
-  looks: pdfLooks,
-  openAddress: (address) => shell.openExternal(address),
-  out: pdfOut,
   locale: () => app.getSystemLocale(),
 });
+// What a page had open is let go of when it goes, whichever page it was.
+app.on('web-contents-created', (_event, contents) => pdfIpc.watch(contents));
 
 // Started again: its window comes forward, or opens, if only the launcher
 // was running. Not when it was only to start in the background, or before

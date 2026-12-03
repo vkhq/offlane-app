@@ -16,7 +16,7 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
 import { PdfDocs } from '../../../main/pdf/docs';
-import { type PdfPage, registerPdfIpc } from '../../../main/pdf/ipc';
+import type { PdfPage } from '../../../main/pdf/ipc';
 import { PdfError } from '../../../main/pdf/messages';
 import type { WorkerHandle } from '../../../main/pdf/pool';
 import { PdfReader } from '../../../main/pdf/reader';
@@ -30,6 +30,7 @@ import {
 } from '../../../shared/core/owner';
 import { PDF_IPC, type PdfOpened } from '../../../shared/pdf/types';
 import * as made from './documents';
+import { wirePdf } from './wired';
 import { tick } from './fakeWorker';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'pdf-docs-')));
@@ -322,21 +323,12 @@ describe('the calls a page makes', () => {
   }
 
   function registered() {
-    const handlers = new Map<
-      string,
-      (page: PdfPage, ...args: unknown[]) => unknown
-    >();
     const setup = setUp();
     const secrets = new PdfSecrets();
-    const ipc = registerPdfIpc({
-      handleFrom: (channel, fn) => {
-        handlers.set(channel, fn as never);
-      },
+    const { call, ipc } = wirePdf({
       docs: setup.docs,
       secrets,
     });
-    const call = (channel: string, page: PdfPage, ...args: unknown[]) =>
-      handlers.get(channel)!(page, ...args);
     return { ...setup, call, ipc, secrets };
   }
 
@@ -346,9 +338,12 @@ describe('the calls a page makes', () => {
     const { token } = give('Asked.pdf', await made.text(1));
     const opened = ready((await call(PDF_IPC.open, page, token)) as PdfOpened);
     assert.ok(docs.find(ownerA, opened.id));
-    assert.equal(call(PDF_IPC.close, new FakePage(windowB), opened.id), null);
+    assert.equal(
+      await call(PDF_IPC.close, new FakePage(windowB), opened.id),
+      null,
+    );
     assert.ok(docs.find(ownerA, opened.id));
-    call(PDF_IPC.close, page, opened.id);
+    await call(PDF_IPC.close, page, opened.id);
     assert.equal(docs.find(ownerA, opened.id), null);
   });
 

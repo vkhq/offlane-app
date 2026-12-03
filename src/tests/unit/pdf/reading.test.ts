@@ -9,7 +9,7 @@ import path from 'node:path';
 import { after, afterEach, describe, test } from 'node:test';
 
 import { PdfDocs } from '../../../main/pdf/docs';
-import { type PdfPage, registerPdfIpc } from '../../../main/pdf/ipc';
+import type { PdfPage } from '../../../main/pdf/ipc';
 import {
   CANCELLED,
   type ReaderAnswers,
@@ -37,6 +37,7 @@ import {
 } from '../../../shared/pdf/text';
 import { PDF_IPC, type PdfId, type PdfOpened } from '../../../shared/pdf/types';
 import * as made from './documents';
+import { wirePdf } from './wired';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'pdf-reading-')));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -558,19 +559,10 @@ function registered() {
     reader: () => reader,
     resolve: (token) => tokens.get(token) ?? null,
   });
-  const handlers = new Map<
-    string,
-    (page: PdfPage, ...args: unknown[]) => unknown
-  >();
-  registerPdfIpc({
-    handleFrom: (channel, fn) => {
-      handlers.set(channel, fn as never);
-    },
+  const { call } = wirePdf({
     docs,
     secrets: new PdfSecrets(),
   });
-  const call = (channel: string, page: PdfPage, ...args: unknown[]) =>
-    Promise.resolve(handlers.get(channel)!(page, ...args));
   const give = (bytes: Uint8Array) => {
     const file = path.join(dir, `main-${next++}.pdf`);
     writeFileSync(file, bytes);

@@ -22,8 +22,8 @@ import type {} from '../../../../scripts/pdf-bench/stories/desk-several';
 import { buildStory } from '../../../../scripts/pdf-bench/build';
 import { createBench } from '../../../../scripts/pdf-bench/service';
 import { PdfDocs } from '../../../main/pdf/docs';
-import { NOT_OPEN, type PdfPage, registerPdfIpc } from '../../../main/pdf/ipc';
-import { PdfError } from '../../../main/pdf/messages';
+import type { PdfPage } from '../../../main/pdf/ipc';
+import { NOT_OPEN } from '../../../main/methods/pdf';
 import type { WorkerHandle } from '../../../main/pdf/pool';
 import { PdfReader } from '../../../main/pdf/reader';
 import { PdfSecrets } from '../../../main/pdf/secrets';
@@ -61,6 +61,7 @@ import {
   type PdfOpened,
 } from '../../../shared/pdf/types';
 import * as made from './documents';
+import { wirePdf } from './wired';
 
 const id1 = 'AAAAAAAAAAAAAAAAAAAAAAAA';
 const id2 = 'BBBBBBBBBBBBBBBBBBBBBBBB';
@@ -400,17 +401,10 @@ function registered() {
     resolve: (token) => tokens.get(token) ?? null,
   });
   const revealed: string[] = [];
-  const handlers = new Map<
-    string,
-    (page: PdfPage, ...args: unknown[]) => unknown
-  >();
-  registerPdfIpc({
-    handleFrom: (channel, fn) => {
-      handlers.set(channel, fn as never);
-    },
+  const { call } = wirePdf({
     docs,
     secrets: new PdfSecrets(),
-    reveal: (file) => revealed.push(file),
+    reveal: (file) => void revealed.push(file),
   });
   let next = 0;
   const give = (name: string, bytes: Uint8Array) => {
@@ -420,8 +414,6 @@ function registered() {
     tokens.set(token, file);
     return { token, file };
   };
-  const call = async (channel: string, page: PdfPage, ...args: unknown[]) =>
-    handlers.get(channel)!(page, ...args);
   return { call, give, revealed, reader };
 }
 
@@ -458,7 +450,7 @@ describe('main’s answers about a file', () => {
     const answer = (await call(PDF_IPC.reload, page, id)) as PdfOpened;
     assert.equal(answer.state, 'failed');
     assert.equal(answer.state === 'failed' && answer.reason, 'gone');
-    await assert.rejects(call(PDF_IPC.onDisk, page, id), PdfError);
+    await assert.rejects(call(PDF_IPC.onDisk, page, id), { message: NOT_OPEN });
   });
 
   test('shown in the Finder by main, which keeps the path', async () => {
@@ -481,7 +473,7 @@ describe('main’s answers about a file', () => {
         await assert.rejects(
           (async () => call(channel, theirs, asked))(),
           (error: unknown) => {
-            assert.ok(error instanceof PdfError);
+            assert.ok(error instanceof Error);
             assert.ok(!error.message.includes(dir));
             assert.ok(!error.message.includes(file));
             return true;
