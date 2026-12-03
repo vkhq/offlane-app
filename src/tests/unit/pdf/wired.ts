@@ -7,6 +7,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 
 import { Registry } from '../../../main/api/registry';
 import { ipcAdapter } from '../../../main/ipc/adapter';
+import { addPdfMethods, type PdfMethodsDeps } from '../../../main/methods/pdf';
 import {
   type PdfIpcDeps,
   type PdfPage,
@@ -19,11 +20,13 @@ const origin = 'app://bundle/main_window';
 
 export type PdfHandler = (page: PdfPage, ...args: unknown[]) => unknown;
 
-/** What tests give: everything but how handlers are registered. */
-export type WiredDeps = Omit<
-  PdfIpcDeps,
-  'registry' | 'ipcHandle' | 'handleFrom'
->;
+/** What tests give: the methods' parts and the screen's, as the core and
+ *  the app each give theirs. */
+export type WiredDeps = PdfMethodsDeps &
+  Omit<
+    PdfIpcDeps,
+    'registry' | 'ipcHandle' | 'handleFrom' | 'methods' | 'looks' | 'out'
+  >;
 
 /** A result's value, or its failure thrown as the page would read it. */
 function opened(result: IpcResult<unknown>): unknown {
@@ -53,8 +56,12 @@ export function wirePdf(deps: WiredDeps) {
       );
     },
   };
+  const methods = addPdfMethods(registry, deps);
   const ipc = registerPdfIpc({
     ...deps,
+    looks: deps.looks !== undefined,
+    out: deps.out !== undefined,
+    methods,
     registry,
     ipcHandle: ipcAdapter({ ipcMain, registry, appOrigin: origin }),
     handleFrom: (channel, fn) => handlers.set(channel, fn as PdfHandler),

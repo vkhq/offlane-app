@@ -1,60 +1,30 @@
-// The launcher, put together: its service (what finds, keeps and decides),
-// given what it needs of Electron, and its screen (the panel, the menu bar
-// icon, hotkeys, the pill), which shows the service and carries out what it
-// decides. Main starts it here and knows it only by `Launcher`.
+// The launcher's screen (the panel, the menu bar icon, hotkeys, the pill),
+// joined to its service, which the core makes and runs: the screen shows
+// what the service finds and carries out what it decides. Main starts it
+// here and knows it only by `Launcher`.
 import {
   app,
   type BrowserWindow,
   clipboard,
   dialog,
   type OpenDialogOptions,
-  powerMonitor,
   shell,
   systemPreferences,
   type Tray,
 } from 'electron';
 
 import { copyFiles } from '../clipboardFiles';
-import { readClipboardPng } from '../clipboardPng';
+import type { CoreLauncher } from '../compose';
+import { reveal } from '../coreElectron/shell';
 import { electronFiles } from '../electronClipboard';
-import type { DownloadManager } from '../downloads/manager';
-import type { ExternalTools } from '../engine/external';
-import type { SessionStore } from '../storage/sessions';
-import type { ToolSettings } from '../storage/tool-settings';
-import type { ToolQueue } from '../tools/queue';
-import {
-  loadAccepts,
-  loadLaunches,
-  loadNames,
-  loadReadiness,
-  loadRequirements,
-} from '../tools/registry';
-import type { EngineOffer } from '../../shared/engines';
-import type { Launch } from '../../shared/launcher/launch';
-import type { FilePreview } from '../../shared/types';
 import type { Registry } from '../api/registry';
-import { addLauncherMethods } from '../methods/launcher';
 import {
   type ChannelIpc,
   registerLauncherIpc,
   registerLauncherSettingsIpc,
 } from './ipc';
 import { launcherNative } from './native';
-import {
-  appForLink,
-  appIconOf,
-  aspectOf,
-  keychain,
-  makeNote,
-  makeThumbnail,
-  openInApp,
-  openPage,
-  readClipboardImage,
-  reveal,
-  showNotification,
-  thumbnailOf,
-  writeClipboardImage,
-} from './screen/electron';
+import { openInApp, openPage, writeClipboardImage } from './screen/electron';
 import { createExecutor } from './screen/executor';
 import { handBack } from './screen/handBack';
 import {
@@ -73,82 +43,35 @@ import {
   type PanelControl,
 } from './screen/window';
 import { registerWindowIpc } from './screen/windowIpc';
-import type { ReadPdf } from './service/facts';
-import {
-  type Choice,
-  createLauncherService,
-  type LauncherMac,
-  type LauncherService,
-} from './service';
-import type { AppIndex } from './service/providers/apps';
-import type { LauncherStore } from './service/store';
+import type { Choice, LauncherService } from './service';
 
 export type { LauncherMac } from './service';
 
-/** What the launcher needs from the rest of main. */
+/** What the launcher's screen needs from the rest of main. */
 export interface LauncherDeps {
+  /** The core's launcher: its service, and how the screen joins it. */
+  core: CoreLauncher;
   /** Whether the app has begun quitting, so the panel may really close. */
   isQuitting: () => boolean;
-  /** Programs the person installed: Download Video is listed only when
-   *  yt-dlp is turned on. */
-  externalTools: ExternalTools;
   /** The main window, where a picked tool opens; null once it's closed. */
   getMainWindow: () => BrowserWindow | null;
   /** Opens the main window again after it was closed. */
   createMainWindow: () => void;
-  /** Downloads, for the Pause and Resume All Downloads commands. */
-  manager: DownloadManager;
-  /** The tools' jobs, for quick conversions. */
-  tools: ToolQueue;
-  /** Where downloads and tools save, for Show Save Folder. */
-  getSaveFolder: () => string;
-  /** Every file downloads and tools made that is still there. */
-  savedFiles: () => string[];
-  /** Keeps a file's path by a token, for opening it in a tool. */
-  sessions: SessionStore;
-  /** A file's picture and length, for History. */
-  previewFile: (file: string) => Promise<FilePreview>;
-  /** The toolkit's ffmpeg and ffprobe, or null while it isn't installed:
-   *  what is held is looked at with them. Without, only sizes are known. */
-  ffmpegTools?: () => { ffmpeg: string; ffprobe: string } | null;
-  /** Opens a held PDF to say its pages, or that it is locked. Without, only
-   *  a PDF's size is known. */
-  readPdf?: ReadPdf;
-  /** History has changed. */
-  sessionsChanged: () => void;
-  /** The toolkit a tool needs that isn't installed, by name ("Media"), or
-   *  null: its rows say so, and open the tool, where it is installed. For
-   *  a run on `engine` (null for a tool with no Engine option) and the
-   *  files called `names`, as macOS's engine may need none. */
-  missingToolkit?: (
-    toolId: string,
-    engine: EngineOffer | null,
-    names: readonly string[],
-  ) => string | null;
-  /** What this Mac can do, for the tools that use macOS itself. */
-  mac?: LauncherMac;
-  /** The settings each tool was last run with, to run with again. */
-  toolSettings?: Pick<ToolSettings, 'get' | 'note'>;
-  /** Where the launcher keeps what it remembers: userData/launcher.json.
-   *  Its caches go beside it, in userData/launcher/. */
-  storeFile: string;
+  /** A tool run's outputs, for handing a hotkey's result back. */
+  outputsOf: (jobId: string) => string[];
   /** What every URL of the main window's page starts with: only it may
    *  change the launcher's settings. */
   appOrigin: string;
   /** Registers the pages' messages, each only for the page the app's table
    *  of channels gives it. */
   ipcMain: ChannelIpc;
-  /** The app's methods, which the launcher's join: its pages reach the
+  /** The app's methods, which hold the launcher's: its pages reach the
    *  service only through them. */
   registry: Registry;
 }
 
-/** The running launcher. */
+/** The launcher's screen, running. */
 export interface Launcher {
-  /** What it remembers of use (frecency) and its settings; flushed on quit. */
-  store: LauncherStore;
-  /** The installed apps, while the launcher is on. */
-  apps: () => AppIndex | null;
   /** Whether it can be opened with no window: it is on, and macOS gave it
    *  its hotkey. */
   reachable: () => boolean;
@@ -156,17 +79,6 @@ export interface Launcher {
   dismiss: () => boolean;
   /** Shows its panel holding these files; whether it is on to. */
   take: (files: string[]) => boolean;
-  /** Forgets everything it keeps, settings too, and starts afresh (for
-   *  Settings › Storage). */
-  reset: () => Promise<void>;
-  /** Deletes clipboard history, and starts it afresh if it is on (for
-   *  Settings › Storage). */
-  clearClipboard: () => Promise<void>;
-  /** Stops every script running, and what each started: on quit. */
-  stopScripts: () => void;
-  /** What this Mac can do, or what is downloaded, has changed: rows held
-   *  now are dimmed, or not, in place. */
-  macChanged: () => void;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -214,28 +126,21 @@ const DIALOGS: Record<
 };
 
 /**
- * Starts the launcher: its service, and, while it is turned on, its panel
- * and hotkey. macOS only for now. In the tests' hidden mode
- * (OFFLANE_HIDDEN=1), which runs with no window on screen, it never shows,
- * but Settings still works.
+ * Starts the launcher's screen and joins it to the service, which then
+ * turns it on, if it is: its panel and hotkey. macOS only for now. In the
+ * tests' hidden mode (OFFLANE_HIDDEN=1), which runs with no window on
+ * screen, it never shows, but Settings still works.
  */
-export function startLauncher(deps: LauncherDeps): Launcher | null {
-  if (process.platform !== 'darwin') return null;
-  const hidden = !app.isPackaged && process.env.OFFLANE_HIDDEN === '1';
-
+export function startLauncher(deps: LauncherDeps): Launcher {
   /** The panel while the launcher is on; null while it's off. */
   let panel: PanelControl | null = null;
   /** The hotkey held now, and whether macOS gave it to us. */
   let held: { accelerator: string; ok: boolean } | null = null;
   /** The menu bar icon, while the launcher is on and it is wanted. */
   let tray: Tray | null = null;
-  /** The service, once made: what the screen shows and asks. Its first
-   *  answers come only after it is made (it starts after). */
-  let service: LauncherService | null = null;
-  const serviceNow = (): LauncherService => {
-    if (!service) throw new Error('The launcher isn’t ready yet');
-    return service;
-  };
+  /** The service: what the screen shows and asks. */
+  const service: LauncherService = deps.core.service;
+  const serviceNow = (): LauncherService => service;
 
   // The page's messages are registered once, for the life of the app, so
   // they go through this stand-in, which forwards to the panel there is.
@@ -251,7 +156,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     ready: () => {
       panel?.ready();
       if (current.isVisible()) return;
-      service?.hidden();
+      service.hidden();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
     },
@@ -278,15 +183,15 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     trusted: () => trusted(false),
     readText: () => clipboard.readText(),
     hidePanel: () => current.hide(),
-    holdHistory: (on) => service?.holdHistory(on),
+    holdHistory: (on) => service.holdHistory(on),
   });
 
   // A hotkey's run, shown near the pointer while there is no panel.
-  const pill = new Pill((runId) => service?.pillOf(runId) ?? null);
+  const pill = new Pill((runId) => service.pillOf(runId));
   // The time left, beside the menu bar icon.
   const trayClock = new TrayClock(
     () => tray,
-    () => service?.nextTimer() ?? null,
+    () => service.nextTimer(),
   );
 
   const carryOut = createExecutor({
@@ -364,8 +269,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
 
   /** Puts the icon in the menu bar, or takes it out, as it should be now. */
   const syncTray = () => {
-    const wanted =
-      panel !== null && (service?.settings.get().showInMenuBar ?? false);
+    const wanted = panel !== null && service.settings.get().showInMenuBar;
     if (!wanted) {
       tray?.destroy();
       tray = null;
@@ -422,62 +326,17 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
     else later();
   };
 
-  /** Each tool's launch.ts, read once, when first wanted. */
-  let launchesRead: Map<string, Launch> | null = null;
-
-  const launcher = createLauncherService({
-    hidden,
-    externalTools: deps.externalTools,
-    manager: deps.manager,
-    tools: deps.tools,
-    catalog: {
-      ids: new Set(loadRequirements().keys()),
-      names: loadNames(),
-      accepts: loadAccepts(),
-      readiness: loadReadiness(),
-      launches: () => (launchesRead ??= loadLaunches()),
-    },
-    getSaveFolder: deps.getSaveFolder,
-    savedFiles: deps.savedFiles,
-    sessions: deps.sessions,
-    previewFile: deps.previewFile,
-    ffmpegTools: deps.ffmpegTools,
-    readPdf: deps.readPdf,
-    sessionsChanged: deps.sessionsChanged,
-    missingToolkit: deps.missingToolkit,
-    mac: deps.mac,
-    toolSettings: deps.toolSettings,
-    storeFile: deps.storeFile,
-    version: app.getVersion(),
-    home: app.getPath('home'),
-    locale: () => app.getSystemLocale(),
-    keys: keychain,
-    trash: (file) => shell.trashItem(file),
-    pasteboard: {
-      has: (format) => clipboard.has(format),
-      filePaths: () => launcherNative()?.filePaths() ?? [],
-      readPng: readClipboardPng,
-      readText: () => clipboard.readText(),
-      changeCount: () => launcherNative()?.changeCount() ?? null,
-      readImage: readClipboardImage,
-    },
-    native: launcherNative,
-    appForLink,
-    images: {
-      thumbnail: thumbnailOf,
-      appIcon: appIconOf,
-      clipThumbnail: makeThumbnail,
-      aspectOf,
-    },
-    notifier: { show: showNotification, make: makeNote },
-    face: {
+  const launcher = service;
+  // The service turns on, if it is, only now that the screen can answer it.
+  deps.core.attach(
+    {
       publish,
       visible: () => current.isVisible(),
       turnOn: () => {
         if (panel) return;
         panel = createPanel(
           deps.isQuitting,
-          () => service?.shown(),
+          () => service.shown(),
           frontWindow,
           () => launcherNative()?.dragState() ?? null,
         );
@@ -516,14 +375,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       runsChanged: () => pill.changed(),
     },
     carryOut,
-    onWake: (fn) => powerMonitor.on('resume', fn),
-    quit: () => app.quit(),
-  });
-  service = launcher;
-  // Turned on, if it is, only now that the screen can ask it things.
-  launcher.start();
+  );
 
-  addLauncherMethods(deps.registry, { service: launcher });
   registerLauncherIpc({
     ipcMain: deps.ipcMain,
     registry: deps.registry,
@@ -544,8 +397,8 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       handBack(jobId, {
         focused: () => deps.getMainWindow()?.isFocused() ?? false,
         hide: () => app.hide(),
-        knownJob: (id) => deps.tools.outputsOf(id).length > 0,
-        copyResult: (id) => copyFiles(deps.tools.outputsOf(id), electronFiles),
+        knownJob: (id) => deps.outputsOf(id).length > 0,
+        copyResult: (id) => copyFiles(deps.outputsOf(id), electronFiles),
       }),
     // ⌘⇧K: the launcher, holding what the page gave it, as it was given.
     openLauncher: async (request) => {
@@ -572,16 +425,12 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   });
 
   return {
-    store: launcher.store,
-    apps: () => launcher.apps(),
     reachable: () => panel !== null && held?.ok === true,
     dismiss: () => {
       const showing = current.isVisible();
       if (showing) void current.hide();
       return showing;
     },
-    reset: () => launcher.reset(),
-    clearClipboard: () => launcher.clearClipboard(),
     take: (files) => {
       if (!panel) return false;
       if (!current.isVisible()) current.show();
@@ -592,7 +441,5 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
         );
       return true;
     },
-    stopScripts: () => launcher.stopScripts(),
-    macChanged: () => launcher.macChanged(),
   };
 }

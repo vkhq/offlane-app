@@ -5,18 +5,12 @@
 //   2. validates its arguments, treating the renderer as untrusted input,
 //      so markup in a video title can never become yt-dlp options;
 //   3. answers with an { ok, value | error } envelope.
-import { BrowserWindow, clipboard, dialog, shell, webContents } from 'electron';
+import { BrowserWindow, clipboard, dialog, shell } from 'electron';
 
 import { existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import {
-  LOCAL_CONNECTION,
-  onConnection,
-  type OwnerKey,
-  pageOf,
-} from '../shared/core/owner';
 import { IPC } from '../shared/ipc';
 import { SECRET_MARKERS } from '../shared/launcher/clipboard';
 import { TOOL_SETTINGS_IPC } from '../shared/toolSettings';
@@ -30,9 +24,7 @@ import {
 } from './pageFiles';
 import { readClipboardPng } from './clipboardPng';
 import { isStorageItemId, type StorageReport } from '../shared/storage';
-import type { FilePreview, SavedFile, Settings } from '../shared/types';
-import type { DownloadManager } from './downloads/manager';
-import type { ExternalTools } from './engine/external';
+import type { SavedFile, Settings } from '../shared/types';
 import type { Player } from './player';
 import type { StorageInventory } from './storage/inventory';
 import { registerResults } from './results';
@@ -43,79 +35,25 @@ import {
   type PageIpcMain,
   screenHandlers,
 } from './ipc/adapter';
-import {
-  checkDownloadId,
-  type DownloadFile,
-  addDownloadMethods,
-} from './methods/downloads';
-import type { SessionStore } from './storage/sessions';
-import type { ToolSettings } from './storage/tool-settings';
-import { installedBrowsers } from './engine/browsers';
-import { fetchThumbnail } from './engine/thumbnail';
-import { addJobMethods } from './methods/jobs';
-import { addMediaMethods, mediaSources } from './methods/media';
-import { addResultMethods } from './methods/results';
-import {
-  addStorageMethods,
-  APP_STORAGE_ITEMS,
-  isAppStorageItem,
-} from './methods/storage';
-import { addSessionMethods } from './methods/sessions';
-import { addSettingsMethods } from './methods/settings';
-import { addToolkitMethods } from './methods/toolkits';
-import { addRecordingMethods } from './methods/recordings';
-import {
-  addToolMethods,
-  type CatalogEntry,
-  type ToolCatalog,
-} from './methods/tools';
-import { renameInfo } from './tools/renameInfo';
-import type { SettingsStore } from './storage/settings';
-import type { ToolQueue } from './tools/queue';
-import type { Recordings } from './tools/recordings';
-import type { Toolkits } from './toolkits/service';
+import { checkDownloadId, type DownloadFile } from './methods/downloads';
+import type { MediaFile } from './methods/media';
+import { APP_STORAGE_ITEMS, isAppStorageItem } from './methods/storage';
+import type { CatalogEntry } from './methods/tools';
 
 export type IpcDeps = {
   /** Registers the page's messages, each answered only for the page the
    *  table in ipc/pages.ts gives it (see pageGuard in ipc/adapter.ts). */
   ipcMain: PageIpcMain;
-  /** The one table of methods every page's requests call. */
+  /** The one table of methods every page's requests call, filled by the
+   *  core (see compose.ts). */
   registry: Registry;
-  manager: DownloadManager;
   /** Plays finished downloads in the app (see player.ts). */
   player: Player;
-  /** Tool sessions, for History (see storage/sessions.ts). */
-  sessions: SessionStore;
-  /** A file's picture and length, for History (see preview.ts). */
-  previewFile: (file: string) => Promise<FilePreview>;
-  /** The app's ffmpeg, for an editor's frames and waveform, or null. */
-  ffmpeg: () => string | null;
-  /** The app's ffprobe, for an editor's audio tracks, or null. */
-  ffprobe: () => string | null;
-  /** Every other tool's jobs (see src/tools). */
-  tools: ToolQueue;
-  /** What the tool list says of each tool (see methods/tools.ts). */
-  catalog: ToolCatalog;
-  /** Recordings made in the page, until a tool runs on them. */
-  recordings: Recordings;
-  /** Why the Mac's own sound can't be recorded here, or null when it can
-   *  (see shared/media/recordInputs.ts). */
-  systemAudioReason?: () => string | null;
-  settings: SettingsStore;
-  /** Installs, updates and removes toolkits (see toolkits/service.ts). */
-  toolkits: Toolkits;
-  /** yt-dlp as the person installed it (engine/external.ts). */
-  externalTools: ExternalTools;
-  /** What the app keeps on disk, for Settings › Storage. */
-  storage: StorageInventory;
-  /** The settings each tool was last run with: noted as a page runs it,
-   *  and read as a new page starts. */
-  toolSettings: Pick<ToolSettings, 'note' | 'all'>;
-  /** Tickets for passwords, which a run names in place of a password
-   *  (see pdf/secrets.ts). None: a run can't name one. */
-  secrets?: { claim: (owner: OwnerKey, ticket: unknown) => boolean };
-  /** Where tools' previews are written, each deleted once it is read. */
-  previewDir: string;
+  /** An editor's file, from the core's own records, to play it. */
+  mediaOf: (ref: unknown) => MediaFile;
+  /** What the app keeps on disk, for Settings › Storage: what only the
+   *  window holds is cleared through it. */
+  storage: Pick<StorageInventory, 'clear'>;
   /** URL prefix our page is loaded from. */
   appOrigin: string;
   getMainWindow: () => BrowserWindow | null;
@@ -140,9 +78,6 @@ const pageFile = (file: unknown) =>
 
 /** What the main window's handlers give back to whoever wires them up. */
 export interface MainIpc {
-  /** Lets go of what every page on `connection` owned: which runs it
-   *  started, and recordings it was making (kept on disk, to be offered). */
-  forgetConnection(connection: string): void;
   /** The one table of methods, and the adapter that answers a channel with
    *  one of them, for the other areas' channels to be added to. */
   registry: Registry;
@@ -150,8 +85,6 @@ export interface MainIpc {
 }
 
 export function registerIpc(deps: IpcDeps): MainIpc {
-  const { manager, settings } = deps;
-
   // What isn't a method is the app's own work for the page (a dialog, the
   // Finder, the clipboard, the player), behind the same checks.
   const { handleFrom, handle } = screenHandlers({
@@ -159,43 +92,9 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     appOrigin: deps.appOrigin,
   });
 
-  // A video's own picture from the site it came from, fetched and inlined
-  // here (the page may only show inline images), once per address.
-  const thumbnails = new Map<string, Promise<string | null>>();
-  const siteThumbnail = (url: string) => {
-    let image = thumbnails.get(url);
-    if (!image) {
-      image = fetchThumbnail(url, settings.get().proxy).catch(() => null);
-      thumbnails.set(url, image);
-    }
-    return image;
-  };
-  /**
-   * The site's picture for a file, if it was downloaded, or made by a tool
-   * (or several, one after another) from a file that was: so a muted or
-   * compressed download shows the video's own thumbnail, not a frame.
-   */
-  const sourceThumbnail = async (
-    file: string,
-    depth = 0,
-  ): Promise<string | null> => {
-    const download = manager
-      .list()
-      .find((job) => job.status === 'completed' && job.outputPath === file);
-    if (download?.thumbnail) return siteThumbnail(download.thumbnail);
-    const input = deps.tools.inputOf(file);
-    return input && depth < 10 ? sourceThumbnail(input, depth + 1) : null;
-  };
-
   // Downloads are methods: each channel is one line naming its method, and
   // what touches the screen asks for the file and does the rest here.
   const { registry } = deps;
-  addDownloadMethods(registry, {
-    manager,
-    ytdlpReady: () => void deps.externalTools.forJob(),
-    siteThumbnail,
-    previewFile: deps.previewFile,
-  });
   const ipcHandle = ipcAdapter({
     ipcMain: deps.ipcMain,
     registry,
@@ -267,11 +166,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
 
   // Settings and what each tool was last run with are methods. Settings ›
   // Privacy and the folder dialog touch the screen, so they stay here.
-  addSettingsMethods(registry, {
-    settings,
-    browsers: () => installedBrowsers(),
-    toolSettings: deps.toolSettings,
-  });
   ipcHandle(IPC.getSettings, 'settings.get');
   ipcHandle(IPC.browsers, 'settings.browsers');
   ipcHandle(TOOL_SETTINGS_IPC.all, 'toolSettings.all');
@@ -290,8 +184,13 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   });
   handleFrom(IPC.chooseDownloadDir, async (page) => {
     const window = deps.getMainWindow();
+    const { downloadDir } = await callForPage<Settings>(
+      registry,
+      page,
+      'settings.get',
+    );
     const options: Electron.OpenDialogOptions = {
-      defaultPath: settings.get().downloadDir,
+      defaultPath: downloadDir,
       properties: ['openDirectory', 'createDirectory'],
     };
     const result = window
@@ -307,48 +206,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // Tools and their jobs are methods: a page names its files by tokens or as
   // the person dropped or picked them, and what touches the screen asks for
   // a file and does the rest here.
-
-  // Whether `owner` names a page that is open now. A page on another
-  // connection counts as open until that connection closes and lets go of
-  // its runs (see ToolQueue.releaseConnection).
-  const pageOpen = (owner: OwnerKey) => {
-    if (!onConnection(owner, LOCAL_CONNECTION)) return true;
-    const page = Number(pageOf(owner));
-    if (!Number.isSafeInteger(page)) return false;
-    const contents = webContents.fromId(page);
-    return !!contents && !contents.isDestroyed();
-  };
-  const saveFile = (
-    file: string,
-    info: { name: string; size: number; type: string },
-  ) => deps.sessions.addFile(file, info);
-  const fileOfToken = (token: string) => deps.sessions.filePath(token);
-  addToolMethods(registry, {
-    queue: deps.tools,
-    catalog: deps.catalog,
-    fileOfToken,
-    download: (id) => manager.get(id),
-    secrets: deps.secrets,
-    noteSettings: (toolId, values) => deps.toolSettings.note(toolId, values),
-    renameInfo,
-  });
-  addJobMethods(registry, {
-    queue: deps.tools,
-    pageOpen,
-    saveFile,
-    fileOfToken,
-    mediaFile: (ref) => mediaOf(ref).file,
-    previewFile: deps.previewFile,
-    sourceThumbnail,
-    previewProgress: (_owner, progress) =>
-      deps.getMainWindow()?.webContents.send(IPC.toolPreviewProgress, progress),
-    previewDir: deps.previewDir,
-  });
-  addRecordingMethods(registry, {
-    recordings: deps.recordings,
-    saveFile,
-    systemAudioReason: deps.systemAudioReason,
-  });
   const byOutput = (id: unknown, index: unknown) => ({ id, index });
 
   // The ids of the tools a run can be started for, from the tool list.
@@ -390,12 +247,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
 
   // Sessions: saved from the page, listed and opened again from History,
   // and the files the page was given, named by tokens from then on.
-  addSessionMethods(registry, {
-    sessions: deps.sessions,
-    previewFile: deps.previewFile,
-    changed: () =>
-      deps.getMainWindow()?.webContents.send(IPC.sessionsChanged, null),
-  });
   ipcHandle(IPC.sessionsSave, 'sessions.save', (session) => session);
   ipcHandle(IPC.sessionsList, 'sessions.list');
   ipcHandle(IPC.sessionsGet, 'sessions.get', byId);
@@ -410,17 +261,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // token, or an earlier output, by its job; its path comes from our own
   // records. Its frames, waveform and audio tracks are methods; playing it
   // stays here.
-  const mediaFrom = {
-    fileOfToken,
-    queue: deps.tools,
-    download: (id: string) => manager.get(id),
-  };
-  const mediaOf = mediaSources(mediaFrom);
-  addMediaMethods(registry, {
-    ...mediaFrom,
-    ffmpeg: deps.ffmpeg,
-    ffprobe: deps.ffprobe,
-  });
+  const { mediaOf } = deps;
   ipcHandle(IPC.mediaAudioTracks, 'media.audioTracks', (media) => ({ media }));
   ipcHandle(IPC.mediaAudioInfo, 'media.audioInfo', (media) => ({ media }));
   ipcHandle(IPC.mediaFrame, 'media.frame', (media, seconds, height) => ({
@@ -601,16 +442,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // Copied, dragged out, or moved to the Trash from its card: which files
   // it has, and moving them, are methods; asking first, the clipboard and
   // the drag stay here (see results.ts).
-  addResultMethods(registry, {
-    queue: deps.tools,
-    downloadFile: (id) => {
-      const job = manager.get(id);
-      return job?.status === 'completed' ? job.outputPath : undefined;
-    },
-    trash: (file) => shell.trashItem(file),
-    forget: (source, id) =>
-      source === 'tool' ? deps.tools.remove(id) : void manager.remove(id),
-  });
   registerResults(handleFrom, {
     window: deps.getMainWindow,
     call: (page, method, params) => callForPage(registry, page, method, params),
@@ -664,10 +495,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // Toolkits and yt-dlp are methods: the page names a toolkit by id, and a
   // variant from its offers; where it is downloaded from is the catalog's
   // business, never the page's (see methods/toolkits.ts).
-  addToolkitMethods(registry, {
-    toolkits: deps.toolkits,
-    externalTools: deps.externalTools,
-  });
   ipcHandle(IPC.toolkitsList, 'toolkits.list');
   ipcHandle(IPC.toolkitsInstall, 'toolkits.install', (id, variant) => ({
     id,
@@ -706,7 +533,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // cleared, is the methods' business. What the window keeps for itself is
   // cleared here, as only the app has a window: after the rest, for Erase
   // All, with page data last, as it reloads the window.
-  addStorageMethods(registry, { storage: deps.storage });
   const report = (page: { id: number }) =>
     callForPage<StorageReport>(registry, page, 'storage.report');
   ipcHandle(IPC.storageReport, 'storage.report');
@@ -747,10 +573,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   });
 
   return {
-    forgetConnection(connection) {
-      deps.tools.releaseConnection(connection);
-      deps.recordings.forgetConnection(connection);
-    },
     registry,
     ipcHandle,
   };

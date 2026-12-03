@@ -1,8 +1,9 @@
 // The calls a main window page makes on window.pdf. Each channel is one PDF
-// method (see methods/pdf.ts), answered through the app's channel adapter
-// for the app's own page only, with the IpcResult envelope. The few that do
-// something on the screen (showing a file in the Finder, opening a link,
-// dragging or copying pages) ask the method first and do the rest here.
+// method (see methods/pdf.ts, registered by the core), answered through
+// the app's channel adapter for the app's own page only, with the IpcResult
+// envelope. The few that do something on the screen (showing a file in the
+// Finder, opening a link, dragging or copying pages) ask the method first
+// and do the rest here.
 //
 // A PDF belongs to the page that opened it: when that page goes, by its
 // window closing, a reload or its process ending, all it held is let go of,
@@ -16,7 +17,7 @@ import { PDF_IPC } from '../../shared/pdf/types';
 import type { PagesOut } from '../../shared/pdf/out';
 import type { Registry } from '../api/registry';
 import { callForPage, type ipcAdapter } from '../ipc/adapter';
-import { addPdfMethods, type PdfMethodsDeps } from '../methods/pdf';
+import type { PdfMethods } from '../methods/pdf';
 import { PdfError } from './messages';
 
 /** The part of a page's WebContents used here. */
@@ -49,9 +50,15 @@ export type HandleFrom = <A extends unknown[], R>(
   fn: (sender: PdfPage, ...args: A) => R | Promise<R>,
 ) => void;
 
-export type PdfIpcDeps = PdfMethodsDeps & {
-  /** The app's one table of methods, which the PDF methods join. */
+export type PdfIpcDeps = {
+  /** The app's one table of methods, which holds the PDF methods. */
   registry: Registry;
+  /** What lets go of a page's PDFs when it goes. */
+  methods: Pick<PdfMethods, 'dropOwner' | 'forgetConnection'>;
+  /** Whether making a PDF smaller can be looked at first, and pages taken
+   *  out as a PDF of their own: their channels are answered only then. */
+  looks: boolean;
+  out: boolean;
   /** Answers a channel with a method, for the app's page only. */
   ipcHandle: ReturnType<typeof ipcAdapter>;
   /** For the calls that do screen work after their method. */
@@ -69,8 +76,7 @@ export type PdfIpcDeps = PdfMethodsDeps & {
 };
 
 export function registerPdfIpc(deps: PdfIpcDeps): PdfIpc {
-  const { registry, ipcHandle, handleFrom } = deps;
-  const methods = addPdfMethods(registry, deps);
+  const { registry, ipcHandle, handleFrom, methods } = deps;
   const watched = new WeakSet<PdfPage>();
 
   const byId = (id: unknown) => ({ id });
