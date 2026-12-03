@@ -84,6 +84,7 @@ import { SpeechLanguages } from './helper/speechLanguages';
 // The engines tools run on: macOS's own, and downloaded ones.
 import { Engines, setEngines } from './engines';
 import { registerEngineIpc } from './engines/ipc';
+import { InstalledEngines } from './engines/installed';
 import { ENGINE_IPC, MACOS } from '../shared/engines';
 import {
   MAC_IPC,
@@ -240,6 +241,15 @@ const macReason = (toolId: string) => {
     : null;
 };
 
+// The downloaded engines' programs and models, each installed on its own.
+// Downloads the app quit in the middle of carry on from where they were.
+const installedEngines = new InstalledEngines({
+  root: path.join(userData, 'engines'),
+  target,
+});
+void installedEngines.resumeInterrupted();
+installedEngines.on('changed', () => sendEngines());
+
 // The engines each tool with an Engine option offers, from what this Mac
 // can do and what is downloaded; handlers run their work through them.
 const engines = new Engines({
@@ -251,6 +261,9 @@ const engines = new Engines({
   }),
   mac: () => macCapabilities.current(),
   run: runHelper,
+  // What is downloaded counts now; what could be is offered once the
+  // download sheet lists it.
+  installed: (id) => installedEngines.installedBytes(id),
   // FFmpeg comes in the Media toolkit, which Settings installs whole.
   toolkit: (id) => {
     const status = toolkits.list().find((one) => one.id === id);
@@ -1084,6 +1097,8 @@ app.on('before-quit', (event) => {
   step('scripts', () => launcher?.stopScripts());
   // Toolkit installs stop, and start again on the next launch.
   step('toolkits', () => toolkits.suspendAll());
+  // So do engine downloads, keeping what they had.
+  step('engines', () => installedEngines.suspendAll());
   // Tool jobs are cancelled outright; their unfinished outputs are deleted.
   step('tools', () => tools.stopAll());
   void manager
