@@ -7,7 +7,7 @@
 import { isSettingsAction, MAC_IPC } from '../../shared/helper/reasons';
 import type { Registry } from '../api/registry';
 import type { ipcAdapter } from '../ipc/adapter';
-import { fromOrigin } from '../launcher/ipc';
+import { type ChannelIpc, fromOrigin } from '../launcher/ipc';
 import { addMacMethods, type MacMethodsDeps } from '../methods/mac';
 import { SETTINGS_URLS } from './capabilities';
 
@@ -16,6 +16,8 @@ export function registerMacIpc(
     registry: Registry;
     ipcHandle: ReturnType<typeof ipcAdapter>;
     appOrigin: string;
+    /** Registers the page's messages (Electron's ipcMain, or a fake). */
+    ipcMain: ChannelIpc;
     /** Opens one of SETTINGS_URLS. */
     openExternal: (url: string) => Promise<void>;
   },
@@ -28,9 +30,12 @@ export function registerMacIpc(
   ipcHandle(MAC_IPC.installSpeech, 'mac.installSpeech', (language) => ({
     language,
   }));
-  fromOrigin(deps.appOrigin).handle(MAC_IPC.openSettings, (action: unknown) => {
-    // A name from the fixed list, never a URL from the page.
-    if (!isSettingsAction(action)) throw new Error('Unknown settings.');
-    return deps.openExternal(SETTINGS_URLS[action]);
-  });
+  fromOrigin(deps.appOrigin, deps.ipcMain).handle(
+    MAC_IPC.openSettings,
+    (action: unknown) => {
+      // A name from the fixed list, never a URL from the page.
+      if (!isSettingsAction(action)) throw new Error('Unknown settings.');
+      return deps.openExternal(SETTINGS_URLS[action]);
+    },
+  );
 }

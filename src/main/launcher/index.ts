@@ -7,7 +7,6 @@ import {
   type BrowserWindow,
   clipboard,
   dialog,
-  ipcMain,
   type OpenDialogOptions,
   powerMonitor,
   shell,
@@ -35,7 +34,11 @@ import type { Launch } from '../../shared/launcher/launch';
 import type { FilePreview } from '../../shared/types';
 import type { Registry } from '../api/registry';
 import { addLauncherMethods } from '../methods/launcher';
-import { registerLauncherIpc, registerLauncherSettingsIpc } from './ipc';
+import {
+  type ChannelIpc,
+  registerLauncherIpc,
+  registerLauncherSettingsIpc,
+} from './ipc';
 import { launcherNative } from './native';
 import {
   appForLink,
@@ -132,6 +135,9 @@ export interface LauncherDeps {
   /** What every URL of the main window's page starts with: only it may
    *  change the launcher's settings. */
   appOrigin: string;
+  /** Registers the pages' messages, each only for the page the app's table
+   *  of channels gives it. */
+  ipcMain: ChannelIpc;
   /** The app's methods, which the launcher's join: its pages reach the
    *  service only through them. */
   registry: Registry;
@@ -519,7 +525,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
 
   addLauncherMethods(deps.registry, { service: launcher });
   registerLauncherIpc({
-    ipcMain,
+    ipcMain: deps.ipcMain,
     registry: deps.registry,
     panel: current,
     carryOut,
@@ -529,6 +535,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   });
 
   registerWindowIpc({
+    ipcMain: deps.ipcMain,
     appOrigin: deps.appOrigin,
     // Files dropped or pasted on the main window's Home or History: the
     // rows the launcher would offer for them, to open a tool with.
@@ -552,7 +559,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   });
 
   registerLauncherSettingsIpc({
-    ipcMain,
+    ipcMain: deps.ipcMain,
     registry: deps.registry,
     appOrigin: deps.appOrigin,
     carryOut,

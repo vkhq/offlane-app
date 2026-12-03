@@ -6,9 +6,11 @@ import {
   WINDOW_IPC,
   type WindowActions,
 } from '../../../shared/launcher/window';
-import { fromOrigin } from '../ipc';
+import { type ChannelIpc, fromOrigin } from '../ipc';
 
 export interface WindowIpcDeps {
+  /** Registers the page's messages (Electron's ipcMain, or a fake). */
+  ipcMain: ChannelIpc;
   /** What every URL of the main window's page starts with. */
   appOrigin: string;
   /** The rows for files given to the window; `given` is untrusted. */
@@ -20,7 +22,7 @@ export interface WindowIpcDeps {
 }
 
 export function registerWindowIpc(deps: WindowIpcDeps): void {
-  const { handle } = fromOrigin(deps.appOrigin);
+  const { handle } = fromOrigin(deps.appOrigin, deps.ipcMain);
   handle(WINDOW_IPC.actionsFor, (given: unknown) => deps.actionsFor(given));
   handle(WINDOW_IPC.handBack, (jobId: unknown) => deps.handBack(jobId));
   handle(WINDOW_IPC.openLauncher, (request: unknown) =>

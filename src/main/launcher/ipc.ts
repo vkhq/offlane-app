@@ -21,11 +21,6 @@ import type { PanelHandle } from './screen/window';
 /** What registers a page's messages: Electron's `ipcMain`, or a fake. */
 export type ChannelIpc = Pick<IpcMain, 'handle' | 'on'>;
 
-/** Electron's own, loaded only when it is wanted, so the tables and the
- *  wiring here load in tests, which pass a fake. */
-const electronIpc = (): ChannelIpc =>
-  (require('electron') as typeof import('electron')).ipcMain;
-
 /** The page a message came from, by its window's number. */
 type Page = Pick<WebContents, 'id'>;
 
@@ -33,8 +28,10 @@ type Page = Pick<WebContents, 'id'>;
  * Handlers that take messages only from pages whose URL starts with
  * `origin`. As in ../ipc.ts, every request is answered with an IpcResult
  * and never throws across IPC; arguments are checked by each handler.
+ * `ipc` is the app's guarded ipcMain (see pageGuard in ../ipc/adapter.ts),
+ * never Electron's own, so the table of channels is always in the way.
  */
-export function fromOrigin(origin: string, ipc: ChannelIpc = electronIpc()) {
+export function fromOrigin(origin: string, ipc: ChannelIpc) {
   const allowed = (event: IpcMainEvent | IpcMainInvokeEvent) =>
     (event.senderFrame?.url ?? '').startsWith(origin);
 

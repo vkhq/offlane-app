@@ -1,18 +1,11 @@
 // The boundary between the renderer and the main process. Every handler:
-//   1. answers only our own page (a page that navigated elsewhere gets
-//      nothing);
+//   1. answers only the page the table in ipc/pages.ts gives its channel,
+//      here always the main window's (a page that navigated elsewhere, or
+//      the launcher's, gets nothing);
 //   2. validates its arguments, treating the renderer as untrusted input,
 //      so markup in a video title can never become yt-dlp options;
 //   3. answers with an { ok, value | error } envelope.
-import {
-  BrowserWindow,
-  clipboard,
-  dialog,
-  ipcMain,
-  type IpcMainInvokeEvent,
-  shell,
-  webContents,
-} from 'electron';
+import { BrowserWindow, clipboard, dialog, shell, webContents } from 'electron';
 
 import { existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,7 +17,7 @@ import {
   type OwnerKey,
   pageOf,
 } from '../shared/core/owner';
-import { IPC, type IpcResult } from '../shared/ipc';
+import { IPC } from '../shared/ipc';
 import { SECRET_MARKERS } from '../shared/launcher/clipboard';
 import { TOOL_SETTINGS_IPC } from '../shared/toolSettings';
 import { PAGE_INPUT_IPC, type PageFiles } from '../shared/pageInput';
@@ -37,14 +30,19 @@ import {
 } from './pageFiles';
 import { readClipboardPng } from './clipboardPng';
 import { isStorageItemId, type StorageReport } from '../shared/storage';
-import type { FilePreview, Settings } from '../shared/types';
+import type { FilePreview, SavedFile, Settings } from '../shared/types';
 import type { DownloadManager } from './downloads/manager';
 import type { ExternalTools } from './engine/external';
 import type { Player } from './player';
 import type { StorageInventory } from './storage/inventory';
 import { registerResults } from './results';
 import type { Registry } from './api/registry';
-import { callForPage, ipcAdapter } from './ipc/adapter';
+import {
+  callForPage,
+  ipcAdapter,
+  type PageIpcMain,
+  screenHandlers,
+} from './ipc/adapter';
 import {
   checkDownloadId,
   type DownloadFile,
@@ -53,7 +51,6 @@ import {
 import type { SessionStore } from './storage/sessions';
 import type { ToolSettings } from './storage/tool-settings';
 import { installedBrowsers } from './engine/browsers';
-import { ProbeError } from './engine/probe';
 import { fetchThumbnail } from './engine/thumbnail';
 import { addJobMethods } from './methods/jobs';
 import { addMediaMethods, mediaSources } from './methods/media';
@@ -77,9 +74,11 @@ import type { SettingsStore } from './storage/settings';
 import type { ToolQueue } from './tools/queue';
 import type { Recordings } from './tools/recordings';
 import type { Toolkits } from './toolkits/service';
-import { ToolkitMissingError } from './toolkits/store';
 
 export type IpcDeps = {
+  /** Registers the page's messages, each answered only for the page the
+   *  table in ipc/pages.ts gives it (see pageGuard in ipc/adapter.ts). */
+  ipcMain: PageIpcMain;
   /** The one table of methods every page's requests call. */
   registry: Registry;
   manager: DownloadManager;
@@ -153,60 +152,12 @@ export interface MainIpc {
 export function registerIpc(deps: IpcDeps): MainIpc {
   const { manager, settings } = deps;
 
-  /** Registers a handler behind the sender check and the envelope, told
-   *  which page asked. */
-  function handleFrom<A extends unknown[], R>(
-    channel: string,
-    fn: (sender: { id: number }, ...args: A) => R | Promise<R>,
-  ) {
-    ipcMain.handle(
-      channel,
-      async (
-        event: IpcMainInvokeEvent,
-        ...args: unknown[]
-      ): Promise<IpcResult<Awaited<R>>> => {
-        if (!(event.senderFrame?.url ?? '').startsWith(deps.appOrigin)) {
-          return { ok: false, error: { message: 'Forbidden' } };
-        }
-        try {
-          return {
-            ok: true,
-            value: await fn(event.sender, ...(args as A)),
-          };
-        } catch (error) {
-          if (error instanceof ProbeError) {
-            const { message, category, action, toolkit } = error.jobError;
-            return { ok: false, error: { message, category, action, toolkit } };
-          }
-          if (error instanceof ToolkitMissingError) {
-            return {
-              ok: false,
-              error: {
-                message: error.message,
-                category: 'toolkit_missing',
-                action: 'install_toolkit',
-                toolkit: error.toolkit,
-              },
-            };
-          }
-          return {
-            ok: false,
-            error: {
-              message: error instanceof Error ? error.message : String(error),
-            },
-          };
-        }
-      },
-    );
-  }
-
-  /** Registers a handler behind the sender check and the envelope. */
-  function handle<A extends unknown[], R>(
-    channel: string,
-    fn: (...args: A) => R | Promise<R>,
-  ) {
-    handleFrom(channel, (_sender, ...args: A) => fn(...args));
-  }
+  // What isn't a method is the app's own work for the page (a dialog, the
+  // Finder, the clipboard, the player), behind the same checks.
+  const { handleFrom, handle } = screenHandlers({
+    ipcMain: deps.ipcMain,
+    appOrigin: deps.appOrigin,
+  });
 
   // A video's own picture from the site it came from, fetched and inlined
   // here (the page may only show inline images), once per address.
@@ -246,7 +197,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     previewFile: deps.previewFile,
   });
   const ipcHandle = ipcAdapter({
-    ipcMain,
+    ipcMain: deps.ipcMain,
     registry,
     appOrigin: deps.appOrigin,
   });
@@ -401,10 +352,8 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   const byOutput = (id: unknown, index: unknown) => ({ id, index });
 
   // The ids of the tools a run can be started for, from the tool list.
-  handleFrom(IPC.toolsConnected, async (page) =>
-    (await callForPage<CatalogEntry[]>(registry, page, 'catalog.list')).map(
-      (tool) => tool.id,
-    ),
+  ipcHandle(IPC.toolsConnected, 'catalog.list', undefined, (tools) =>
+    (tools as CatalogEntry[]).map((tool) => tool.id),
   );
   // Each file is a path from the preload, for one the person dropped or
   // picked, or a saved session file's token; order is kept.
@@ -526,22 +475,33 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // so the page gets a token and never a path.
   const pasted = new PastedImages(path.join(tmpdir(), 'offlane-pasted'));
   pasted.sweep();
-  const saved = (found: FoundFiles) =>
-    found.paths.flatMap((file) => {
-      try {
-        return [
-          deps.sessions.addFile(file, {
-            name: path.basename(file),
-            size: statSync(file).size,
-            type:
-              path.extname(file).toLowerCase() === '.png' ? 'image/png' : '',
-          }),
-        ];
-      } catch {
-        return [];
-      }
-    });
-  handle(PAGE_INPUT_IPC.paste, async (): Promise<PageFiles> => {
+  // Each is saved as a dropped file is, by its method, as the page that was
+  // given it; one gone by then is left out.
+  const saved = async (page: { id: number }, found: FoundFiles) => {
+    const files = await Promise.all(
+      found.paths.map(async (file) => {
+        try {
+          return [
+            await callForPage<SavedFile>(registry, page, 'sessions.addFile', {
+              path: file,
+              file: {
+                name: path.basename(file),
+                size: statSync(file).size,
+                type:
+                  path.extname(file).toLowerCase() === '.png'
+                    ? 'image/png'
+                    : '',
+              },
+            }),
+          ];
+        } catch {
+          return [];
+        }
+      }),
+    );
+    return files.flat();
+  };
+  handleFrom(PAGE_INPUT_IPC.paste, async (page): Promise<PageFiles> => {
     const found = await readPaste(
       {
         concealed: async () => {
@@ -556,19 +516,22 @@ export function registerIpc(deps: IpcDeps): MainIpc {
       pasted,
     );
     return {
-      files: saved(found),
+      files: await saved(page, found),
       left: found.left,
       ...(found.concealed && { concealed: true }),
       ...(found.tooBig && { tooBig: true }),
     };
   });
-  handle(PAGE_INPUT_IPC.folder, (folder: unknown): PageFiles => {
-    if (!isString(folder) || !path.isAbsolute(folder)) {
-      throw new Error('Invalid folder');
-    }
-    const found = expandPaths([folder]);
-    return { files: saved(found), left: found.left };
-  });
+  handleFrom(
+    PAGE_INPUT_IPC.folder,
+    async (page, folder: unknown): Promise<PageFiles> => {
+      if (!isString(folder) || !path.isAbsolute(folder)) {
+        throw new Error('Invalid folder');
+      }
+      const found = expandPaths([folder]);
+      return { files: await saved(page, found), left: found.left };
+    },
+  );
   ipcHandle(IPC.toolsCancel, 'jobs.cancel', byId);
   ipcHandle(IPC.toolsRemove, 'jobs.remove', byId);
   // Batch Rename's Undo: what it renamed is renamed back, by the queue's
@@ -654,21 +617,29 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   });
   // A tool's output plays in the same player as a download, by the job's
   // id (both are random UUIDs, so they never clash).
-  handle(IPC.toolsPreparePlayback, (id: unknown, track: unknown) => {
-    const jobId = assertId(id);
-    const [output] = deps.tools.outputsOf(jobId);
-    if (!output) throw new Error('This file is not ready yet.');
-    if (!existsSync(output)) {
-      throw new Error('The file is no longer where it was saved.');
-    }
-    return deps.player.prepare(
-      jobId,
-      output,
-      typeof track === 'number' && Number.isInteger(track) && track >= 0
-        ? track
-        : 0,
-    );
-  });
+  handleFrom(
+    IPC.toolsPreparePlayback,
+    async (page, id: unknown, track: unknown) => {
+      const jobId = assertId(id);
+      const output = await callForPage<string | null>(
+        registry,
+        page,
+        'jobs.outputPath',
+        { id: jobId, index: 0 },
+      );
+      if (!output) throw new Error('This file is not ready yet.');
+      if (!existsSync(output)) {
+        throw new Error('The file is no longer where it was saved.');
+      }
+      return deps.player.prepare(
+        jobId,
+        output,
+        typeof track === 'number' && Number.isInteger(track) && track >= 0
+          ? track
+          : 0,
+      );
+    },
+  );
   handle(IPC.toolsCancelPlayback, (id: unknown) =>
     deps.player.cancel(assertId(id)),
   );

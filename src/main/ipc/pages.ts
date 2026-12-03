@@ -1,0 +1,335 @@
+// Which of the app's pages may send each message to main, and which method
+// it reaches. The app holds every scope, so the methods can't tell its pages
+// apart: this table is where they are kept apart, as they were before
+// methods, each page keeping exactly what its preload gives it. A channel
+// answers one page only, and a message from any other page, or from a page
+// that went elsewhere, is refused before it is looked at.
+//
+// Data and pure functions only: no Electron value is imported, so tests read
+// the table as it is.
+import { IPC } from '../../shared/ipc';
+import { ENGINE_DOWNLOADS_IPC } from '../../shared/engineDownloads';
+import { ENGINE_IPC } from '../../shared/engines';
+import { MAC_IPC } from '../../shared/helper/reasons';
+import {
+  APP_OPEN,
+  LAUNCHER_IPC,
+  LAUNCHER_SETTINGS_IPC,
+} from '../../shared/launcher/types';
+import { WINDOW_IPC } from '../../shared/launcher/window';
+import { PAGE_INPUT_IPC } from '../../shared/pageInput';
+import { SIGNATURES_IPC } from '../../shared/pdf/signatures';
+import { PDF_IPC } from '../../shared/pdf/types';
+import { RESULTS_IPC } from '../../shared/results';
+import { TOOL_SETTINGS_IPC } from '../../shared/toolSettings';
+
+/** The app's pages: the main window's, and the launcher's panel (and the
+ *  pill it shows, which is the same page). */
+export type PageName = 'main' | 'launcher';
+
+/** What every URL of each page starts with. */
+export type PageOrigins = Readonly<Record<PageName, string>>;
+
+/**
+ * One message a page may send. `method` is the one method it reaches: all
+ * of it, or, where the app does screen work too (a dialog, the Finder, the
+ * clipboard, a drag), the method it asks first. Null for the app's own
+ * work, which reaches no method at all.
+ */
+export type PageChannel = { page: PageName; method: string | null };
+
+/** The main window's own messages, which name no table of their own. */
+export const APP_IPC = {
+  /** page → main, one way: ⌘W with only the pinned Home tab left. */
+  quit: 'quit',
+  /** page → main, one way: whether a tool's canvas is on screen. */
+  canvasShown: 'canvas-shown',
+  userName: 'user-name',
+  version: 'app-version',
+  contextMenu: 'context-menu',
+} as const;
+
+const main = (method: string | null): PageChannel => ({
+  page: 'main',
+  method,
+});
+const launcher = (method: string | null): PageChannel => ({
+  page: 'launcher',
+  method,
+});
+
+/** Every message a page may send, by channel. */
+export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
+  Object.freeze({
+    // The window itself.
+    [APP_IPC.quit]: main(null),
+    [APP_IPC.canvasShown]: main(null),
+    [APP_IPC.userName]: main(null),
+    [APP_IPC.version]: main(null),
+    [APP_IPC.contextMenu]: main(null),
+
+    // Downloads.
+    [IPC.probe]: main('dl.probe'),
+    [IPC.enqueue]: main('dl.enqueue'),
+    [IPC.listJobs]: main('dl.list'),
+    [IPC.cancel]: main('dl.cancel'),
+    [IPC.pause]: main('dl.pause'),
+    [IPC.resume]: main('dl.resume'),
+    [IPC.retry]: main('dl.retry'),
+    [IPC.remove]: main('dl.remove'),
+    [IPC.downloadPreview]: main('dl.preview'),
+    [IPC.entryThumbnail]: main('dl.entryThumbnail'),
+    [IPC.revealFile]: main('dl.outputPath'),
+    [IPC.openFile]: main('dl.outputPath'),
+    [IPC.preparePlayback]: main('dl.outputPath'),
+    [IPC.cancelPlayback]: main(null),
+    [IPC.copyDebugInfo]: main('dl.debugInfo'),
+
+    // Settings and what each tool was last run with.
+    [IPC.getSettings]: main('settings.get'),
+    [IPC.browsers]: main('settings.browsers'),
+    [IPC.openPrivacySettings]: main(null),
+    [IPC.updateSettings]: main('settings.update'),
+    [IPC.chooseDownloadDir]: main('settings.update'),
+    [TOOL_SETTINGS_IPC.all]: main('toolSettings.all'),
+
+    // Toolkits and yt-dlp.
+    [IPC.toolkitsList]: main('toolkits.list'),
+    [IPC.toolkitsInstall]: main('toolkits.install'),
+    [IPC.toolkitsCancel]: main('toolkits.cancel'),
+    [IPC.toolkitsRemove]: main('toolkits.remove'),
+    [IPC.toolkitsCheckUpdates]: main('toolkits.checkUpdates'),
+    [IPC.externalToolsStatus]: main('external.status'),
+    [IPC.externalToolsRescan]: main('external.rescan'),
+    [IPC.externalToolsChoose]: main('external.setPath'),
+    [IPC.externalToolsForget]: main('external.forget'),
+    [IPC.externalToolsSetEnabled]: main('external.setEnabled'),
+
+    // Settings › Storage.
+    [IPC.storageReport]: main('storage.report'),
+    [IPC.storageClear]: main('storage.clear'),
+    [IPC.storageReveal]: main('storage.revealPath'),
+    [IPC.storageEraseAll]: main('storage.eraseAll'),
+
+    // Tools and their jobs.
+    [IPC.toolsConnected]: main('catalog.list'),
+    [IPC.toolsRun]: main('tools.run'),
+    [IPC.toolsRenameInfo]: main('tools.renameInfo'),
+    [IPC.toolsList]: main('jobs.list'),
+    [IPC.toolsCancel]: main('jobs.cancel'),
+    [IPC.toolsRemove]: main('jobs.remove'),
+    [IPC.toolsUndo]: main('jobs.undo'),
+    [IPC.toolsReveal]: main('jobs.revealPath'),
+    [IPC.toolsOpen]: main('jobs.outputPath'),
+    [IPC.toolsOutputFile]: main('jobs.outputFile'),
+    [IPC.toolsPreview]: main('jobs.preview'),
+    [IPC.toolsPreparePlayback]: main('jobs.outputPath'),
+    [IPC.toolsCancelPlayback]: main(null),
+    [IPC.toolsOutputText]: main('jobs.outputText'),
+    [IPC.toolsOriginalText]: main('jobs.originalText'),
+    [IPC.toolsSubtitledVideo]: main('jobs.subtitledVideo'),
+    [IPC.toolsPlaySource]: main('jobs.sourcePath'),
+    [IPC.toolsCancelSource]: main(null),
+    [IPC.toolsMakePreview]: main('jobs.makePreview'),
+    [IPC.toolsCancelPreview]: main('jobs.cancelPreview'),
+    [IPC.toolsGifBytes]: main('jobs.gifBytes'),
+    [IPC.toolsRecordingBegin]: main('recordings.begin'),
+    [IPC.toolsRecordingAppend]: main('recordings.append'),
+    [IPC.toolsRecordingFinish]: main('recordings.finish'),
+    [IPC.toolsRecordingDiscard]: main('recordings.discard'),
+    [IPC.toolsRecordingLeftover]: main('recordings.leftover'),
+    [IPC.toolsRecordingSystemAudio]: main('recordings.systemAudio'),
+
+    // History, and the files a page was given.
+    [IPC.sessionsSave]: main('sessions.save'),
+    [IPC.sessionsList]: main('sessions.list'),
+    [IPC.sessionsGet]: main('sessions.get'),
+    [IPC.sessionsRemove]: main('sessions.remove'),
+    [IPC.sessionsClear]: main('sessions.clear'),
+    [IPC.sessionsAddFile]: main('sessions.addFile'),
+    [IPC.sessionsPreview]: main('sessions.preview'),
+    [PAGE_INPUT_IPC.paste]: main('sessions.addFile'),
+    [PAGE_INPUT_IPC.folder]: main('sessions.addFile'),
+
+    // An editor's file. Playing it is the app's, as its player is.
+    [IPC.mediaFrame]: main('media.frame'),
+    [IPC.mediaWaveform]: main('media.waveform'),
+    [IPC.mediaAudioTracks]: main('media.audioTracks'),
+    [IPC.mediaAudioInfo]: main('media.audioInfo'),
+    [IPC.mediaPlay]: main(null),
+    [IPC.mediaCancelPlay]: main(null),
+    [IPC.mediaPlayTrack]: main(null),
+
+    // What runs and downloads made, copied, dragged out or trashed.
+    [RESULTS_IPC.copy]: main('results.files'),
+    [RESULTS_IPC.drag]: main('results.files'),
+    [RESULTS_IPC.trash]: main('results.trash'),
+
+    // PDFs and saved signatures.
+    [PDF_IPC.open]: main('pdf.open'),
+    [PDF_IPC.close]: main('pdf.close'),
+    [PDF_IPC.unlock]: main('pdf.unlock'),
+    [PDF_IPC.setSecret]: main('pdf.setSecret'),
+    [PDF_IPC.setSecrets]: main('pdf.setSecrets'),
+    [PDF_IPC.outline]: main('pdf.outline'),
+    [PDF_IPC.text]: main('pdf.text'),
+    [PDF_IPC.search]: main('pdf.search'),
+    [PDF_IPC.fields]: main('pdf.fields'),
+    [PDF_IPC.links]: main('pdf.links'),
+    [PDF_IPC.ink]: main('pdf.ink'),
+    [PDF_IPC.weights]: main('pdf.weights'),
+    [PDF_IPC.metadata]: main('pdf.metadata'),
+    [PDF_IPC.onDisk]: main('pdf.onDisk'),
+    [PDF_IPC.reload]: main('pdf.reload'),
+    [PDF_IPC.locale]: main('pdf.locale'),
+    [PDF_IPC.estimate]: main('pdf.estimate'),
+    [PDF_IPC.compare]: main('pdf.compare'),
+    [PDF_IPC.openLink]: main('pdf.linkToOpen'),
+    [PDF_IPC.reveal]: main('pdf.filePath'),
+    [PDF_IPC.pagesOut]: main('pdf.makePages'),
+    [SIGNATURES_IPC.list]: main('signatures.list'),
+    [SIGNATURES_IPC.picture]: main('signatures.picture'),
+    [SIGNATURES_IPC.add]: main('signatures.add'),
+    [SIGNATURES_IPC.remove]: main('signatures.remove'),
+
+    // Engines and this Mac.
+    [ENGINE_IPC.view]: main('engines.view'),
+    [ENGINE_DOWNLOADS_IPC.view]: main('engines.downloads'),
+    [ENGINE_DOWNLOADS_IPC.languages]: main('engines.languages'),
+    [ENGINE_DOWNLOADS_IPC.sheet]: main('engines.sheet'),
+    [ENGINE_DOWNLOADS_IPC.start]: main('engines.download'),
+    [ENGINE_DOWNLOADS_IPC.cancel]: main('engines.cancel'),
+    [ENGINE_DOWNLOADS_IPC.remove]: main('engines.remove'),
+    [ENGINE_DOWNLOADS_IPC.update]: main('engines.update'),
+    [MAC_IPC.view]: main('mac.view'),
+    [MAC_IPC.recheck]: main('mac.refresh'),
+    [MAC_IPC.installSpeech]: main('mac.installSpeech'),
+    [MAC_IPC.openSettings]: main(null),
+
+    // Settings › Launcher: the launcher's settings, from the main window.
+    [LAUNCHER_SETTINGS_IPC.get]: main('launcher.settings.get'),
+    [LAUNCHER_SETTINGS_IPC.set]: main('launcher.settings.set'),
+    [LAUNCHER_SETTINGS_IPC.resetLearning]: main(
+      'launcher.settings.resetLearning',
+    ),
+    [LAUNCHER_SETTINGS_IPC.resetDatabase]: main(
+      'launcher.settings.resetDatabase',
+    ),
+    [LAUNCHER_SETTINGS_IPC.removeBinding]: main('launcher.bindings.remove'),
+    [LAUNCHER_SETTINGS_IPC.removePin]: main('launcher.pins.remove'),
+    [LAUNCHER_SETTINGS_IPC.addExcludedApp]: main('launcher.excludedApps.add'),
+    [LAUNCHER_SETTINGS_IPC.removeExcludedApp]: main(
+      'launcher.excludedApps.remove',
+    ),
+    [LAUNCHER_SETTINGS_IPC.requestPermission]: main(
+      'launcher.permissions.request',
+    ),
+    [LAUNCHER_SETTINGS_IPC.openScriptsFolder]: main(
+      'launcher.scripts.openFolder',
+    ),
+    [LAUNCHER_SETTINGS_IPC.chooseScriptsFolder]: main(
+      'launcher.scripts.chooseFolder',
+    ),
+    [LAUNCHER_SETTINGS_IPC.turnOffScripts]: main('launcher.scripts.turnOff'),
+    [LAUNCHER_SETTINGS_IPC.startRecording]: main(null),
+    [LAUNCHER_SETTINGS_IPC.stopRecording]: main(null),
+    [LAUNCHER_SETTINGS_IPC.openLoginItems]: main(null),
+
+    // The main window's way into the launcher: rows for its files, back to
+    // the app it was opened from, and ⌘⇧K.
+    [WINDOW_IPC.actionsFor]: main(null),
+    [WINDOW_IPC.handBack]: main(null),
+    [WINDOW_IPC.openLauncher]: main(null),
+
+    // The launcher's page.
+    [LAUNCHER_IPC.state]: launcher('launcher.state'),
+    [LAUNCHER_IPC.search]: launcher('launcher.search'),
+    [LAUNCHER_IPC.cancel]: launcher('launcher.cancel'),
+    [LAUNCHER_IPC.searched]: launcher('launcher.searched'),
+    [LAUNCHER_IPC.actions]: launcher('launcher.actions'),
+    [LAUNCHER_IPC.run]: launcher('launcher.run'),
+    [LAUNCHER_IPC.undo]: launcher('launcher.undo'),
+    [LAUNCHER_IPC.icons]: launcher('launcher.icons'),
+    [LAUNCHER_IPC.viewSearch]: launcher('launcher.viewSearch'),
+    [LAUNCHER_IPC.formResolve]: launcher('launcher.resolveForm'),
+    [LAUNCHER_IPC.formSubmit]: launcher('launcher.submitForm'),
+    [LAUNCHER_IPC.formTool]: launcher('launcher.formTool'),
+    [LAUNCHER_IPC.holdItems]: launcher('launcher.hold'),
+    [LAUNCHER_IPC.holdFiles]: launcher('launcher.holdFiles'),
+    [LAUNCHER_IPC.holdLink]: launcher('launcher.holdLink'),
+    [LAUNCHER_IPC.paste]: launcher('launcher.paste'),
+    [LAUNCHER_IPC.choose]: launcher('launcher.choose'),
+    [LAUNCHER_IPC.release]: launcher('launcher.release'),
+    [LAUNCHER_IPC.dragOut]: launcher('launcher.dragOut'),
+    [LAUNCHER_IPC.typed]: launcher('launcher.typed'),
+    [LAUNCHER_IPC.jobAction]: launcher('launcher.jobAction'),
+    [LAUNCHER_IPC.hide]: launcher(null),
+    [LAUNCHER_IPC.keepOpen]: launcher(null),
+    [LAUNCHER_IPC.recordHotkey]: launcher(null),
+    [LAUNCHER_IPC.menuHeight]: launcher(null),
+    [LAUNCHER_IPC.menuReady]: launcher(null),
+    [LAUNCHER_IPC.ready]: launcher(null),
+    [LAUNCHER_IPC.painted]: launcher(null),
+  });
+
+/**
+ * What main sends a page, rather than hears from it: never answered, so a
+ * page that sends one is ignored, as no handler is registered for it.
+ */
+export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
+  [IPC.jobUpdated]: 'main',
+  [IPC.jobRemoved]: 'main',
+  [IPC.playbackProgress]: 'main',
+  [IPC.toolkitsChanged]: 'main',
+  [IPC.externalToolsChanged]: 'main',
+  [IPC.toolJobUpdated]: 'main',
+  [IPC.toolJobRemoved]: 'main',
+  [IPC.toolPreviewProgress]: 'main',
+  [IPC.sessionsChanged]: 'main',
+  [ENGINE_IPC.changed]: 'main',
+  [ENGINE_DOWNLOADS_IPC.changed]: 'main',
+  [MAC_IPC.changed]: 'main',
+  [APP_OPEN]: 'main',
+  [LAUNCHER_IPC.results]: 'launcher',
+  [LAUNCHER_IPC.viewPatch]: 'launcher',
+  [LAUNCHER_IPC.pushView]: 'launcher',
+  [LAUNCHER_IPC.held]: 'launcher',
+  [LAUNCHER_IPC.jobs]: 'launcher',
+  [LAUNCHER_IPC.finished]: 'launcher',
+  [LAUNCHER_IPC.context]: 'launcher',
+  [LAUNCHER_IPC.shown]: 'launcher',
+  [LAUNCHER_IPC.willHide]: 'launcher',
+  [LAUNCHER_IPC.keptOpen]: 'launcher',
+  [LAUNCHER_IPC.pill]: 'launcher',
+});
+
+/** The page and method of `channel`, or undefined for one no page sends. */
+export function channelOf(channel: string): PageChannel | undefined {
+  return Object.hasOwn(PAGE_CHANNELS, channel)
+    ? PAGE_CHANNELS[channel]
+    : undefined;
+}
+
+/**
+ * Whether `url` is one of `origin`'s: the origin itself, or it followed by a
+ * path, a query or a fragment. A URL that only starts with the same letters
+ * (`…/main_window2`) is another page's.
+ */
+export function isUnder(url: string, origin: string): boolean {
+  if (origin === '' || !url.startsWith(origin)) return false;
+  if (url.length === origin.length) return true;
+  return origin.endsWith('/') || '/?#'.includes(url[origin.length]);
+}
+
+/** Which of the app's pages `url` is, if any. */
+export function pageAt(
+  url: string | undefined,
+  origins: PageOrigins,
+): PageName | null {
+  if (typeof url !== 'string') return null;
+  const pages = (Object.keys(origins) as PageName[]).filter((page) =>
+    isUnder(url, origins[page]),
+  );
+  // Origins that nest would make a page both; it is then neither.
+  return pages.length === 1 ? pages[0] : null;
+}

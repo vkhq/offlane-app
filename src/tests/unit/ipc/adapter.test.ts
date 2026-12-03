@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { homedir } from 'node:os';
+import { describe, test } from 'node:test';
 
 import type { CallContext } from '../../../main/api/method';
 import { defineMethod } from '../../../main/api/method';
 import { Registry } from '../../../main/api/registry';
 import { ProbeError } from '../../../main/engine/probe';
-import { callForPage, ipcAdapter } from '../../../main/ipc/adapter';
+import {
+  callForPage,
+  type ChannelTable,
+  ipcAdapter,
+  screenHandlers,
+} from '../../../main/ipc/adapter';
 
 const origin = 'app://offlane/';
 
@@ -38,6 +44,14 @@ function fakeIpc() {
   };
   return { ipcMain, invoke };
 }
+
+/** The test's own channels, each the main window's, with its method. */
+const channels: ChannelTable = Object.fromEntries(
+  ['echo', 'probe', 'leak', 'nope', 'bytes', 'halfway'].map((name) => [
+    `test:${name}`,
+    { page: 'main', method: `test.${name}` },
+  ]),
+);
 
 function setup() {
   const seen: { ctx: CallContext; params: unknown }[] = [];
@@ -84,6 +98,7 @@ function setup() {
     ipcMain: ipc.ipcMain as never,
     registry,
     appOrigin: origin,
+    channels,
   });
   return { ...ipc, handle, registry, seen };
 }
@@ -223,5 +238,139 @@ test('a method that fails after sending bytes still fails', async () => {
   assert.deepEqual(await invoke('test:halfway', { url: origin }), {
     ok: false,
     error: { message: 'Stopped' },
+  });
+});
+
+test('a channel answers only with the method the table gives it', () => {
+  const { handle, registry } = setup();
+  registry.add(
+    defineMethod({
+      name: 'test.other',
+      scope: 'downloads',
+      params: () => null,
+      run: () => 'other',
+    }),
+  );
+  assert.throws(
+    () => handle('test:echo', 'test.other'),
+    /doesn’t answer with test.other/,
+  );
+  assert.throws(() => handle('test:unlisted', 'test.echo'), /No page sends/);
+});
+
+test('the real table refuses a channel no page sends', () => {
+  const { ipcMain } = fakeIpc();
+  const handle = ipcAdapter({
+    ipcMain: ipcMain as never,
+    registry: new Registry(),
+    appOrigin: origin,
+  });
+  assert.throws(() => handle('test:echo', 'test.echo'), /No page sends/);
+  // A real channel with another channel's method.
+  assert.throws(() => handle('dl:pause', 'dl.cancel'), /doesn’t answer/);
+});
+
+test('an answer is shaped as the page has always had it', async () => {
+  const { handle, invoke } = setup();
+  handle(
+    'test:echo',
+    'test.echo',
+    (list) => list,
+    (result) => (result as { id: string }[]).map(({ id }) => id),
+  );
+  assert.deepEqual(
+    await invoke('test:echo', { url: origin }, [{ id: 'a' }, { id: 'b' }]),
+    { ok: true, value: ['a', 'b'] },
+  );
+});
+
+test('a URL that only starts like the page’s is another page', async () => {
+  const page = 'app://bundle/main_window';
+  const ipc = fakeIpc();
+  const { registry, seen } = setup();
+  ipcAdapter({
+    ipcMain: ipc.ipcMain as never,
+    registry,
+    appOrigin: page,
+    channels,
+  })('test:echo', 'test.echo', (a) => a);
+  assert.deepEqual(await ipc.invoke('test:echo', { url: `${page}2/x` }, 'x'), {
+    ok: false,
+    error: { message: 'Forbidden' },
+  });
+  assert.equal(seen.length, 0);
+  assert.deepEqual(await ipc.invoke('test:echo', { url: `${page}/x` }, 'x'), {
+    ok: true,
+    value: 'x',
+  });
+});
+
+describe('the app’s own work for a page', () => {
+  function screen() {
+    const ipc = fakeIpc();
+    const { handleFrom, handle } = screenHandlers({
+      ipcMain: ipc.ipcMain as never,
+      appOrigin: origin,
+      channels,
+    });
+    return { ...ipc, handleFrom, handle };
+  }
+
+  test('is answered in the envelope, told which page asked', async () => {
+    const s = screen();
+    s.handleFrom('test:echo', (page, word: unknown) => `${page.id}:${word}`);
+    assert.deepEqual(
+      await s.invoke('test:echo', { url: origin, id: 5 }, 'hi'),
+      {
+        ok: true,
+        value: '5:hi',
+      },
+    );
+  });
+
+  test('refuses another page, and runs nothing for it', async () => {
+    const s = screen();
+    let ran = 0;
+    s.handle('test:echo', () => ++ran);
+    for (const url of [undefined, 'https://example.com/', 'app://offlane.x/']) {
+      assert.deepEqual(await s.invoke('test:echo', { url }), {
+        ok: false,
+        error: { message: 'Forbidden' },
+      });
+    }
+    assert.equal(ran, 0);
+  });
+
+  test('fails as a method fails: buttons kept, paths cut', async () => {
+    const s = screen();
+    s.handle('test:probe', () => {
+      throw new ProbeError({
+        category: 'geo_blocked',
+        message: 'Not here.',
+        raw: 'ERROR: geo',
+        action: 'set_proxy',
+        retryable: false,
+      });
+    });
+    s.handle('test:leak', () => {
+      throw new Error(`No file at ${homedir()}/Movies/clip.mp4`);
+    });
+    assert.deepEqual(await s.invoke('test:probe', { url: origin }), {
+      ok: false,
+      error: {
+        message: 'Not here.',
+        category: 'geo_blocked',
+        action: 'set_proxy',
+      },
+    });
+    assert.deepEqual(await s.invoke('test:leak', { url: origin }), {
+      ok: false,
+      error: { message: 'No file at clip.mp4' },
+    });
+  });
+
+  test('can’t be registered for a channel no page sends', () => {
+    const s = screen();
+    assert.throws(() => s.handle('test:unlisted', () => null), /No page sends/);
   });
 });

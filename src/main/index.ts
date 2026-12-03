@@ -40,6 +40,9 @@ import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
 import { Registry } from './api/registry';
 import { fromOrigin } from './launcher/ipc';
+import { pageGuard } from './ipc/adapter';
+import { menuLines } from './ipc/contextMenu';
+import { APP_IPC } from './ipc/pages';
 import { engineOption, secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
 import { pdfFound } from './pdf/facts';
@@ -59,6 +62,7 @@ import { launcherNative } from './launcher/native';
 import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/screen/hotkey';
 import { startedAtLogin } from './launcher/screen/loginItem';
+import { launcherOrigin } from './launcher/screen/window';
 import { Player } from './player';
 import { useMocks } from './mocks';
 import { fitPicture, previewFile } from './preview';
@@ -558,6 +562,14 @@ const pageUrl = MAIN_WINDOW_WEBPACK_ENTRY.startsWith('file:')
 // routes go after it with a slash.
 const pageOrigin = pageUrl.replace(/\/$/, '');
 
+// Every message a page sends main is registered through this: each channel
+// answers only the page ipc/pages.ts gives it, the main window's or the
+// launcher's, as each page's preload alone offers it.
+const pageIpc = pageGuard(ipcMain, {
+  main: pageOrigin,
+  launcher: launcherOrigin(),
+});
+
 // The app is light only, so the window's material, its native menus and its
 // controls stay light even when macOS is in Dark Mode.
 nativeTheme.themeSource = 'light';
@@ -622,7 +634,7 @@ function allowSystemAudioOnly() {
 
 /** Whether a tool's canvas is on screen, so Cmd +, − and 0 go to it. */
 let canvasShown = false;
-ipcMain.on('canvas-shown', (_event, shown: unknown) => {
+pageIpc.on(APP_IPC.canvasShown, (_event, shown: unknown) => {
   canvasShown = shown === true;
 });
 
@@ -948,6 +960,7 @@ const toolAccepts = loadAccepts();
 const registry = new Registry();
 
 const mainIpc = registerIpc({
+  ipcMain: pageIpc,
   registry,
   manager,
   player,
@@ -989,6 +1002,7 @@ const mainIpc = registerIpc({
 });
 // What tools' pages are told of this Mac; Settings open from a fixed list.
 registerMacIpc({
+  ipcMain: pageIpc,
   registry: mainIpc.registry,
   ipcHandle: mainIpc.ipcHandle,
   appOrigin: pageOrigin,
@@ -1055,7 +1069,7 @@ pdfOut.sweep().catch(() => {});
 const pdfIpc = registerPdfIpc({
   registry: mainIpc.registry,
   ipcHandle: mainIpc.ipcHandle,
-  handleFrom: fromOrigin(pageOrigin).handleFrom,
+  handleFrom: fromOrigin(pageOrigin, pageIpc).handleFrom,
   docs: pdfDocs,
   secrets: pdfSecrets(),
   pictures: pdfPictures,
@@ -1138,6 +1152,7 @@ app.whenReady().then(() => {
   // The launcher (./launcher): its floating panel, created hidden, and
   // the ⌥Space hotkey that shows it.
   launcher = startLauncher({
+    ipcMain: pageIpc,
     registry,
     isQuitting: () => quitting,
     externalTools,
@@ -1307,7 +1322,7 @@ app.on('before-quit', (event) => {
 });
 
 // Cmd+W with only the pinned Home tab left.
-ipcMain.on('quit', closeToLauncher);
+pageIpc.on(APP_IPC.quit, closeToLauncher);
 
 /**
  * The name of the person signed in to this computer, for the sidebar: their
@@ -1325,15 +1340,14 @@ const userName = (() => {
   return userInfo().username;
 })();
 
-ipcMain.handle('user-name', () => userName);
-ipcMain.handle('app-version', () => app.getVersion());
-
-/** A context menu line from the page: an item, or a divider. */
-type MenuLine = { id: string; label: string; enabled?: boolean } | null;
+pageIpc.handle(APP_IPC.userName, () => userName);
+pageIpc.handle(APP_IPC.version, () => app.getVersion());
 
 // Shows a native context menu at the pointer and answers with the id of the
-// chosen item, or null if it was dismissed.
-ipcMain.handle('context-menu', (event, lines: MenuLine[]) => {
+// chosen item, or null if it was dismissed. The page's lines are checked
+// first: a menu that isn't one is never shown.
+pageIpc.handle(APP_IPC.contextMenu, (event, given: unknown) => {
+  const lines = menuLines(given);
   const window = BrowserWindow.fromWebContents(event.sender) ?? undefined;
   return new Promise<string | null>((resolve) => {
     const template = lines.map(
@@ -1341,7 +1355,7 @@ ipcMain.handle('context-menu', (event, lines: MenuLine[]) => {
         line
           ? {
               label: line.label,
-              enabled: line.enabled ?? true,
+              enabled: line.enabled,
               click: () => resolve(line.id),
             }
           : { type: 'separator' },
