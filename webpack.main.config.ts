@@ -85,6 +85,10 @@ export const mainConfig: Configuration = {
         use: path.resolve('scripts/webpack/manifest-requires-loader.cjs'),
       },
     ],
+    // Node's createRequire is Node's: webpack would take it for its own,
+    // and a path known only at run time (the translation engine's) became
+    // undefined, so the engine couldn't start.
+    parser: { javascript: { createRequire: false } },
   },
   plugins: [...plugins, new RestartOnRebuild()],
   resolve: {
