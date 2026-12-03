@@ -111,6 +111,5 @@ export function engineReason(
   return offer.ready ? null : offer.reason;
 }
 
-/** Engines are downloaded and removed in Settings: Settings › Toolkits for
- *  now, where the Media toolkit is. */
-export const manageEngines = () => openSettings('toolkits');
+/** Engines are downloaded and removed in Settings › Engines. */
+export const manageEngines = () => openSettings('engines');

@@ -145,6 +145,7 @@ export function RunSection<O extends Options>({
               busy={busy || blocked !== null}
               inPlaceOfAction={reason}
               engineOffers={engineOffers}
+              toolId={tool.id}
               disabled={locked}
               onRun={onRun}
               shortcut={shortcut}

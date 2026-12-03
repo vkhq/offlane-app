@@ -18,6 +18,9 @@ import { firstChoice, orderChoices } from '../../shared/helper/reasons';
 import { type EngineOffer, canChoose, offerState } from '../../shared/engines';
 import { ArrowRight, ChevronDown } from '../components/icons';
 import { FlowLink } from './Flow';
+import { partsEngine } from '../../shared/engineDownloads';
+import { openDownloadSheet } from '../engines/downloads';
+import { openSettings } from '../settingsModal';
 import { chosenEngine, manageEngines } from './engines';
 import { useMacView } from './ready';
 import { barStep } from './runKeys';
@@ -52,6 +55,7 @@ export function OptionsBar<O extends Options>({
   beforeAction,
   inPlaceOfAction,
   engineOffers = null,
+  toolId,
 }: {
   options: O;
   values: OptionValues<O>;
@@ -82,6 +86,8 @@ export function OptionsBar<O extends Options>({
   /** The engines the tool offers (see EngineView), for its Engine option;
    *  null while they aren't known. */
   engineOffers?: readonly EngineOffer[] | null;
+  /** The tool, which switches to an engine downloaded from its menu. */
+  toolId?: string;
 }) {
   // The engine it runs on, which greys what that engine can't make.
   const engine = chosenEngine(options, values, engineOffers);
@@ -126,6 +132,7 @@ export function OptionsBar<O extends Options>({
               hints={hints?.[key]}
               engine={engine}
               offers={engineOffers}
+              toolId={toolId}
               readOnly={disabled}
               onReset={disabled ? undefined : onReset}
               onChange={(value) => onChange(key, value)}
@@ -209,6 +216,7 @@ function Title({
   hints,
   engine,
   offers,
+  toolId,
   readOnly,
   onReset,
   onChange,
@@ -220,6 +228,7 @@ function Title({
   /** The engine the tool runs on, if it has an Engine option. */
   engine: EngineOffer | null;
   offers: readonly EngineOffer[] | null;
+  toolId?: string;
   readOnly: boolean;
   onReset?: () => void;
   onChange: (value: SettingValue) => void;
@@ -319,6 +328,7 @@ function Title({
           menu={menu}
           engine={engine}
           offers={offers}
+          toolId={toolId}
           resetChoice={resetChoice}
           onChange={(chosen) => choose(chosen, () => onChange(chosen))}
         />
@@ -554,14 +564,16 @@ function MacChoiceMenu({
 /**
  * Which engine the tool runs on (see EngineSetting): one row per engine,
  * with what it would take on the right; macOS's greyed where it can't run
- * here. Choosing one that must be downloaded first opens where engines are
- * downloaded, and the choice stays as it was until it is. The row ticked
- * is the engine that will run, even when none was chosen.
+ * here. Choosing one that must be downloaded first opens the download
+ * sheet (a toolkit's, Settings › Toolkits), and the choice stays as it was
+ * until it is downloaded, when the tool switches to it. The row ticked is
+ * the engine that will run, even when none was chosen.
  */
 function EngineMenu({
   menu,
   engine,
   offers,
+  toolId,
   resetChoice,
   onChange,
 }: {
@@ -571,6 +583,7 @@ function EngineMenu({
   >;
   engine: EngineOffer | null;
   offers: readonly EngineOffer[] | null;
+  toolId?: string;
   resetChoice: [string, string][];
   onChange: (value: string) => void;
 }) {
@@ -596,9 +609,12 @@ function EngineMenu({
       dividerBefore={manageChoice}
       onChange={(chosen) => {
         const offer = list.find((one) => one.id === chosen);
-        // Downloads come first, where engines are kept.
-        if (chosen === manageChoice || (offer && !offer.ready)) {
-          manageEngines();
+        if (chosen === manageChoice) manageEngines();
+        // A download comes first: its sheet, or where its toolkit is.
+        else if (offer && !offer.ready) {
+          if (partsEngine(offer.area, offer.id)) {
+            void openDownloadSheet({ area: offer.area, id: offer.id, toolId });
+          } else openSettings('toolkits');
         } else onChange(chosen);
       }}
     />

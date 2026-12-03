@@ -22,6 +22,7 @@ import {
   ChevronRight,
   FileText,
   Folder,
+  Gauge,
   Info,
   LayoutGrid,
   RefreshCw,
@@ -33,6 +34,7 @@ import { goButton } from '../toolkit/styles';
 import { Row, Section, softButton, Switch } from './settingsParts';
 import { isMac } from './keys';
 import { LauncherSettings } from './LauncherSettings';
+import { EnginesSettings } from '../engines/EnginesSettings';
 import { ToolkitCard, installedLine, toolkitIntro } from './Toolkits';
 import { externalIntro, programLine, ytdlpStale } from './ExternalTools';
 import {
@@ -84,6 +86,14 @@ const navSections: { title: string; groups: Group[] }[] = [
         keywords:
           'toolkits install update remove media engine ffmpeg ffprobe codecs gpl lgpl x264 x265 pdf ocr ai found on this computer installed programs yt-dlp download video turn on enable',
         content: () => <Toolkits />,
+      },
+      {
+        id: 'engines',
+        name: 'Engines',
+        icon: Gauge,
+        keywords:
+          'engines download models macos apple intelligence whisper transcribe tesseract text recognition birefnet background mozilla translation translate qwen llama summarize languages remove update licences',
+        content: () => <EnginesSettings />,
       },
       {
         id: 'storage',

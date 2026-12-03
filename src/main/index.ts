@@ -85,6 +85,9 @@ import { SpeechLanguages } from './helper/speechLanguages';
 import { Engines, setEngines } from './engines';
 import { registerEngineIpc } from './engines/ipc';
 import { InstalledEngines } from './engines/installed';
+import { EngineDownloads } from './engines/downloads';
+import { ENGINE_DOWNLOADS_IPC } from '../shared/engineDownloads';
+import { publishedParts } from './toolkits/publishedParts';
 import { ENGINE_IPC, MACOS } from '../shared/engines';
 import {
   MAC_IPC,
@@ -252,17 +255,18 @@ installedEngines.on('changed', () => sendEngines());
 
 // The engines each tool with an Engine option offers, from what this Mac
 // can do and what is downloaded; handlers run their work through them.
+const engineTools = [...loadOptions()].flatMap(([id, options]) => {
+  const found = engineOption(options);
+  return found
+    ? [{ id, name: toolNames.get(id) ?? id, area: found[1].area }]
+    : [];
+});
 const engines = new Engines({
-  tools: [...loadOptions()].flatMap(([id, options]) => {
-    const found = engineOption(options);
-    return found
-      ? [{ id, name: toolNames.get(id) ?? id, area: found[1].area }]
-      : [];
-  }),
+  tools: engineTools,
   mac: () => macCapabilities.current(),
   run: runHelper,
-  // What is downloaded counts now; what could be is offered once the
-  // download sheet lists it.
+  // What is downloaded, and what could be, through the download sheet.
+  part: (id) => installedEngines.part(id),
   installed: (id) => installedEngines.installedBytes(id),
   // FFmpeg comes in the Media toolkit, which Settings installs whole.
   toolkit: (id) => {
@@ -277,10 +281,31 @@ const engines = new Engines({
   },
 });
 setEngines(engines);
+// What the download sheet and Settings › Engines ask for, checked against
+// what the app knows before anything is fetched.
+const engineDownloads = new EngineDownloads({
+  parts: installedEngines,
+  catalog: publishedParts,
+  tools: engineTools,
+  offers: (toolId) => engines.offersFor(toolId),
+});
+engineDownloads.on('changed', () => sendEngineDownloads());
+// Sent only when it has changed, as the engines are.
+let engineDownloadsSent = '';
+function sendEngineDownloads() {
+  if (!mainWindow) return;
+  const view = engineDownloads.view();
+  const said = JSON.stringify(view);
+  if (said === engineDownloadsSent) return;
+  engineDownloadsSent = said;
+  mainWindow.webContents.send(ENGINE_DOWNLOADS_IPC.changed, view);
+}
 // Sent only when it has changed: a toolkit's download says how it is going
 // many times a second, which changes no engine until it is done.
 let enginesSent = '';
 const sendEngines = () => {
+  // Settings › Engines follows the same changes: downloads, and the Mac.
+  sendEngineDownloads();
   const view = engines.view();
   const said = JSON.stringify(view);
   if (said === enginesSent || !mainWindow) return;
@@ -843,7 +868,11 @@ registerMacIpc({
   }),
 });
 // The engines each tool offers, for its Engine option.
-registerEngineIpc({ appOrigin: pageOrigin, engines });
+registerEngineIpc({
+  appOrigin: pageOrigin,
+  engines,
+  downloads: engineDownloads,
+});
 // Saved signatures, for signing PDFs.
 registerSignaturesIpc({ appOrigin: pageOrigin, store: signatures });
 

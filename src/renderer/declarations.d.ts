@@ -61,6 +61,8 @@ interface Window {
   mac: import('../shared/helper/reasons').MacApi;
   /** The engines each tool offers, for its Engine option. */
   engines: import('../shared/engines').EnginesApi;
+  /** Downloading engines: the sheet, their progress, Settings › Engines. */
+  engineDownloads: import('../shared/engineDownloads').EngineDownloadsApi;
   /** What can be done with files given to Home or History, as the
    *  launcher offers it; macOS only. */
   windowActions?: import('../shared/launcher/window').WindowActionsApi;

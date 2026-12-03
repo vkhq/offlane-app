@@ -13,7 +13,7 @@ import type {
   OptionValues,
   SettingValue,
 } from '../../shared/tools';
-import { isShown, summarizeOptions } from '../../shared/tools';
+import { engineOption, isShown, summarizeOptions } from '../../shared/tools';
 import { refusalNote, splitByKind } from '../../shared/acceptFiles';
 import { addActivity } from '../history';
 import type { MediaRef, SavedFile, SessionStatus } from '../../shared/types';
@@ -45,6 +45,13 @@ import { useToolkits } from '../toolkits';
 import { ToolkitNeeded } from './ToolkitNeeded';
 import { heldBy } from './readiness';
 import { ReasonCard } from './ReasonCard';
+import { secondEngine, secondEngineLabel } from '../../shared/engineDownloads';
+import {
+  dismissToolDownload,
+  openDownloadSheet,
+  useToolDownload,
+} from '../engines/downloads';
+import { EngineProgress } from '../engines/EngineProgress';
 import { useMacReason, useReadyIds } from './ready';
 import type { Reason } from '../../shared/helper/reasons';
 import { Refused } from './Refused';
@@ -345,6 +352,60 @@ export function standardTool<O extends Options>(
     const reason = hold?.kind === 'mac' ? hold.reason : null;
     const onDownload =
       reason && reason === ownReason?.reason ? ownReason.onDownload : undefined;
+    // Its Engine option, if it has one: a second engine is offered where
+    // the one chosen can't run, and an engine downloaded from this page is
+    // switched to once it is here.
+    const engineSetting = engineOption(options);
+    const chooseEngine = (id: string) => {
+      if (engineSetting) {
+        setValue(engineSetting[0] as keyof typeof options & string, id);
+      }
+    };
+    // Not while the Mac is still being asked: it may well run on macOS.
+    const second =
+      reason && reason === ofEngine && reason.code !== 'checking' && offers
+        ? secondEngine(offers)
+        : null;
+    const secondButton = second
+      ? {
+          ...secondEngineLabel(second),
+          onPress: () => {
+            if (second.ready) chooseEngine(second.id);
+            else {
+              void openDownloadSheet({
+                area: second.area,
+                id: second.id,
+                toolId: tool.id,
+              });
+            }
+          },
+        }
+      : undefined;
+    // A download asked for here, or one under way while it can't run,
+    // shown in the reason card's place.
+    const toolDownload = useToolDownload(
+      tool.id,
+      engineSetting?.[1].area ?? null,
+      offers,
+      reason !== null,
+      chooseEngine,
+    );
+    const downloadCard = (fill: boolean) =>
+      toolDownload && (
+        <EngineProgress
+          offer={toolDownload.offer}
+          download={toolDownload.download}
+          fill={fill}
+          onTryAgain={() =>
+            void openDownloadSheet({
+              area: toolDownload.offer.area,
+              id: toolDownload.offer.id,
+              toolId: tool.id,
+            })
+          }
+          onDismiss={() => dismissToolDownload(tool.id)}
+        />
+      );
     const allJobs = useAllJobs();
     // How each of its runs stands, for History; one not yet heard of has
     // only just started.
@@ -810,9 +871,15 @@ export function standardTool<O extends Options>(
             ) : (
               <>
                 <FlowNotice>{notice || recording.error || unready}</FlowNotice>
-                {reason && (
-                  <ReasonCard reason={reason} fill onDownload={onDownload} />
-                )}
+                {downloadCard(true) ||
+                  (reason && (
+                    <ReasonCard
+                      reason={reason}
+                      fill
+                      onDownload={onDownload}
+                      second={secondButton}
+                    />
+                  ))}
               </>
             ))}
         </FlowNode>
@@ -838,8 +905,13 @@ export function standardTool<O extends Options>(
             onRun={() => void run()}
             held={unready}
             reason={
-              reason ? (
-                <ReasonCard reason={reason} onDownload={onDownload} />
+              downloadCard(false) ||
+              (reason ? (
+                <ReasonCard
+                  reason={reason}
+                  onDownload={onDownload}
+                  second={secondButton}
+                />
               ) : (
                 toolkitsMissing.length > 0 && (
                   <ToolkitNeeded
@@ -853,7 +925,7 @@ export function standardTool<O extends Options>(
                     }
                   />
                 )
-              )
+              ))
             }
             shortcut={RUN_SHORTCUT}
             focusAction={focusRun}
