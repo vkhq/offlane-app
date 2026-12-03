@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, afterEach, describe, test } from 'node:test';
 
-import { Facts } from '../../../main/launcher/facts';
+import { Facts } from '../../../main/launcher/service/facts';
 import { pdfFound } from '../../../main/pdf/facts';
 import { PdfJobs, type WorkerHandle, setPdfJobs } from '../../../main/pdf/pool';
 import { PdfReader, setPdfReader } from '../../../main/pdf/reader';

@@ -5,7 +5,7 @@ import {
   openAtLogin,
   setOpenAtLogin,
   startedAtLogin,
-} from '../../main/launcher/loginItem';
+} from '../../main/launcher/screen/loginItem';
 
 type Status = 'not-registered' | 'enabled' | 'requires-approval' | 'not-found';
 

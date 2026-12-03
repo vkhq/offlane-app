@@ -62,7 +62,7 @@ import { StorageInventory } from '../main/storage/inventory';
 import { SessionStore } from '../main/storage/sessions';
 import { defaultSettings, mergeSettings } from '../main/storage/settings';
 import { type ToolHandler, ToolQueue } from '../main/tools/queue';
-import { QuickRuns } from '../main/launcher/features/quickrun';
+import { QuickRuns } from '../main/launcher/service/features/quickrun';
 import { loadTools as loadToolFiles } from './unit/toolLaunches';
 import {
   clock,

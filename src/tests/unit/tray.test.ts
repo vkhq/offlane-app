@@ -6,7 +6,7 @@ import {
   TRAY_OUTPUTS,
   trayMenu,
   type TrayState,
-} from '../../main/launcher/trayMenu';
+} from '../../main/launcher/screen/trayMenu';
 
 const calls: string[] = [];
 const actions = {

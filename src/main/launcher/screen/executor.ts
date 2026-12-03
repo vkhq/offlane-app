@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Carries out what the launcher's service decided, one effect after
+// another, in the order it listed them. It decides nothing itself: every
+// path and link in an effect came from the service. No Electron import:
+// what it needs of Electron is passed in, so unit tests can load it.
+import type { Effect, PasteContent } from '../../../shared/launcher/effects';
+import { LAUNCHER_IPC, type OpenRequest } from '../../../shared/launcher/types';
+
+/** The panel, as the executor uses it. */
+export interface ExecutorPanel {
+  show(): void;
+  hide(): Promise<void>;
+  isVisible(): boolean;
+  keepOpen(on: boolean): void;
+  preview(file: string): void;
+  dragOut(files: string[]): Promise<void>;
+}
+
+/** What carrying out effects needs of Electron and the rest of the screen. */
+export interface ExecutorDeps {
+  panel: ExecutorPanel;
+  /** Tells the launcher page something, if it is there. */
+  publish(channel: string, data: unknown): void;
+  /** Opens a web link, or another app's. */
+  openExternal(url: string): Promise<void>;
+  /** Opens a file or folder; empty for success, else why it failed. */
+  openPath(file: string): Promise<string>;
+  /** Opens a link or a file in one app. */
+  openIn(appPath: string, target: string): Promise<void>;
+  /** Shows these in Finder, with Finder in front. */
+  reveal(paths: string[]): Promise<void>;
+  writeText(text: string): Promise<void>;
+  writeFiles(files: string[]): Promise<void>;
+  writeImage(png: Uint8Array): Promise<void>;
+  /** Pastes into the app in front; whether it was pasted. */
+  paste(content: PasteContent, cursorBack: number): Promise<boolean>;
+  /** Opens a route of the main window's page, the panel gone first. */
+  openPage(request: OpenRequest): Promise<void>;
+  beep(): void;
+  menuBarNote(text: string): void;
+}
+
+/** Carries out one effect; what it answers (a paste's success). */
+async function carryOutOne(
+  effect: Effect,
+  deps: ExecutorDeps,
+): Promise<boolean> {
+  switch (effect.kind) {
+    case 'hide':
+      await deps.panel.hide();
+      return true;
+    case 'show':
+      if (!deps.panel.isVisible()) deps.panel.show();
+      return true;
+    case 'keepOpen':
+      deps.panel.keepOpen(true);
+      return true;
+    case 'toast':
+      if (deps.panel.isVisible()) {
+        deps.publish(LAUNCHER_IPC.context, { note: effect.text });
+      }
+      return true;
+    case 'pushView':
+      if (!deps.panel.isVisible()) deps.panel.show();
+      deps.publish(LAUNCHER_IPC.pushView, {
+        viewId: effect.viewId,
+        view: effect.view,
+      });
+      return true;
+    case 'open': {
+      const target = 'url' in effect ? effect.url : effect.path;
+      if (effect.app) await deps.openIn(effect.app, target);
+      else if ('url' in effect) await deps.openExternal(effect.url);
+      else {
+        // An empty string is success; anything else is why it failed.
+        const problem = await deps.openPath(effect.path);
+        if (problem) throw new Error(problem);
+      }
+      return true;
+    }
+    case 'reveal':
+      await deps.reveal(effect.paths);
+      return true;
+    case 'copy':
+      if ('text' in effect) await deps.writeText(effect.text);
+      else if ('files' in effect) await deps.writeFiles(effect.files);
+      else await deps.writeImage(effect.png);
+      return true;
+    case 'paste':
+      return deps.paste(effect.content, effect.cursorBack ?? 0);
+    case 'quickLook':
+      deps.panel.preview(effect.path);
+      return true;
+    case 'openPage':
+      await deps.openPage(effect.request);
+      return true;
+    case 'dragOut':
+      await deps.panel.dragOut(effect.files);
+      return true;
+    case 'beep':
+      deps.beep();
+      return true;
+    case 'menuBarNote':
+      deps.menuBarNote(effect.text);
+      return true;
+    default: {
+      // Every effect is carried out above; a new one must be added here.
+      const unknown: never = effect;
+      throw new Error(`Not an effect: ${JSON.stringify(unknown)}`);
+    }
+  }
+}
+
+/**
+ * Makes the screen's executor: it carries out effects in order, each once
+ * the one before has finished, and stops at the first that fails, whose
+ * error is the call's. It answers what the last one did.
+ */
+export function createExecutor(
+  deps: ExecutorDeps,
+): (effects: Effect[]) => Promise<boolean> {
+  return async (effects) => {
+    let answer = true;
+    for (const effect of effects) answer = await carryOutOne(effect, deps);
+    return answer;
+  };
+}

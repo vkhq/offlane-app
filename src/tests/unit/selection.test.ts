@@ -5,8 +5,8 @@ import type {
   LauncherNative,
   PasteboardItems,
 } from '../../main/launcher/native';
-import { Permissions } from '../../main/launcher/permissions';
-import { Selection } from '../../main/launcher/selection';
+import { Permissions } from '../../main/launcher/service/permissions';
+import { Selection } from '../../main/launcher/screen/selection';
 
 const TEXT = 'public.utf8-plain-text';
 

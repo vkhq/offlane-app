@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
-import { handBack } from '../../main/launcher/handBack';
-import { launcherPaths } from '../../main/launcher/windowActions';
+import { handBack } from '../../main/launcher/screen/handBack';
+import { launcherPaths } from '../../main/launcher/service/windowActions';
 import { isLauncherKey } from '../../renderer/components/useOpenLauncher';
 import {
   handBackLabel,

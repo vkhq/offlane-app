@@ -6,7 +6,7 @@ import {
   type QuickDeps,
   type QuickQueue,
   QuickRuns,
-} from '../../main/launcher/features/quickrun';
+} from '../../main/launcher/service/features/quickrun';
 import type { Launch } from '../../shared/launcher/launch';
 import type { Options, ToolJob } from '../../shared/tools';
 

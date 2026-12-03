@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
-import { Outputs } from '../../main/launcher/providers/outputs';
-import { checkSearch } from '../../main/launcher/search';
+import { Outputs } from '../../main/launcher/service/providers/outputs';
+import { checkSearch } from '../../main/launcher/service/search';
 import {
   backspaceStep,
   escapeStep,

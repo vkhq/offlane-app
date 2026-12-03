@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
-import { LauncherStore } from '../../main/launcher/store';
+import { LauncherStore } from '../../main/launcher/service/store';
 import { writeOutput } from '../../main/tools/output';
 import {
   isInside,

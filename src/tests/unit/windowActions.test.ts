@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
-import { Held } from '../../main/launcher/held';
+import { Held } from '../../main/launcher/service/held';
 import {
   actionsFor,
   checkGiven,
   type WindowActionsDeps,
-} from '../../main/launcher/windowActions';
+} from '../../main/launcher/service/windowActions';
 import {
   dialogKey,
   dropToolOf,

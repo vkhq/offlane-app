@@ -1,0 +1,102 @@
+// What the menu bar icon's menu lists. No Electron import but its types, so
+// unit tests can load it.
+import path from 'node:path';
+
+import type { MenuItemConstructorOptions } from 'electron';
+
+import type { JobStatus } from '../../../shared/types';
+import { TRAY_OUTPUTS, type TrayState } from '../service/menu';
+
+export { TRAY_OUTPUTS, type TrayState };
+
+/** The longest file name shown whole. */
+const MAX_NAME = 40;
+
+/** Downloads being worked on; those waiting their turn aren't. */
+const RUNNING: readonly JobStatus[] = ['probing', 'downloading', 'processing'];
+
+export interface TrayActions {
+  openLauncher(): void;
+  reveal(file: string): void;
+  openDownloads(): void;
+  openSettings(): void;
+  cancelTimer(id: string): void;
+  pauseClipboard(): void;
+  resumeClipboard(): void;
+}
+
+/** A long name loses its middle, so its ending still tells what it is; and
+ *  menus take a single & for a shortcut key. */
+export function menuName(name: string): string {
+  const letters = [...name];
+  const half = Math.floor((MAX_NAME - 1) / 2);
+  const short =
+    letters.length > MAX_NAME
+      ? `${letters.slice(0, MAX_NAME - 1 - half).join('')}…${letters.slice(-half).join('')}`
+      : name;
+  return short.replaceAll('&', '&&');
+}
+
+export function trayMenu(
+  { hotkey, outputs, downloads, runs = [], timers, clipboard }: TrayState,
+  actions: TrayActions,
+): MenuItemConstructorOptions[] {
+  const running = downloads.filter(({ status }) =>
+    RUNNING.includes(status),
+  ).length;
+  return [
+    {
+      label: 'Open Launcher',
+      click: () => actions.openLauncher(),
+      // Only shown: the hotkey is held elsewhere.
+      ...(hotkey && { accelerator: hotkey, registerAccelerator: false }),
+    },
+    { type: 'separator' },
+    ...(timers.length === 0
+      ? []
+      : [
+          { type: 'header' as const, label: 'Timers' },
+          ...timers.map(({ id, name, ends }) => ({
+            label: `${menuName(name)}, ends at ${ends}`,
+            submenu: [
+              { label: 'Cancel Timer', click: () => actions.cancelTimer(id) },
+            ],
+          })),
+          { type: 'separator' as const },
+        ]),
+    { type: 'header', label: 'Recent Outputs' },
+    ...(outputs.length === 0
+      ? [{ label: 'None Yet', enabled: false }]
+      : outputs.slice(0, TRAY_OUTPUTS).map((file) => ({
+          label: menuName(path.basename(file)),
+          toolTip: 'Show in Finder',
+          click: () => actions.reveal(file),
+        }))),
+    { type: 'separator' },
+    {
+      label: `Downloads: ${running || 'None'} Running`,
+      click: () => actions.openDownloads(),
+    },
+    // The launcher's runs, each shown in the launcher when picked.
+    ...runs.map(({ title, detail }) => ({
+      label: menuName(title),
+      sublabel: detail,
+      click: () => actions.openLauncher(),
+    })),
+    ...(clipboard === 'off'
+      ? []
+      : [
+          clipboard === 'paused'
+            ? {
+                label: 'Resume Clipboard History',
+                click: () => actions.resumeClipboard(),
+              }
+            : {
+                label: 'Pause Clipboard History for 5 Minutes',
+                click: () => actions.pauseClipboard(),
+              },
+        ]),
+    { type: 'separator' },
+    { label: 'Launcher Settings…', click: () => actions.openSettings() },
+  ];
+}
