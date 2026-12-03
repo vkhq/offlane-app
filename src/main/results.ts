@@ -1,55 +1,42 @@
 // Gets what runs and downloads made out of the app: copies it, drags it to
-// another app, or moves it to the Trash. Which files a result has comes from
-// main's own records, never from the page.
-import { existsSync } from 'node:fs';
+// another app, or moves it to the Trash. Which files a result has, and
+// moving them to the Trash, are methods (see methods/results.ts), which find
+// them in our own records, never from the page; asking the person first,
+// the clipboard and the drag are the window's, so they are done here.
 import path from 'node:path';
 
-import { app, type BrowserWindow, dialog, shell } from 'electron';
+import { app, type BrowserWindow, dialog } from 'electron';
 
-import {
-  checkResult,
-  resultFiles,
-  RESULTS_IPC,
-  trashQuestion,
-} from '../shared/results';
+import { RESULTS_IPC, trashQuestion } from '../shared/results';
 import { copyFiles } from './clipboardFiles';
 import { electronFiles } from './electronClipboard';
 import { launcherNative } from './launcher/native';
 
+/** The page an invoke came from, by its window's number. */
+type Page = { id: number };
+
 export interface ResultsDeps {
   window: () => BrowserWindow | null;
-  /** The files a tool's run made, or a download saved. */
-  toolFiles: (id: string) => readonly string[];
-  downloadFile: (id: string) => string | undefined;
-  /** Takes it off its list: nothing of it is left. */
-  forget: (source: 'tool' | 'download', id: string) => void;
+  /** Calls a method as the app for the page that asked; throws its error. */
+  call: (page: Page, method: string, params: unknown) => Promise<unknown>;
 }
 
-type Handle = (channel: string, fn: (given: unknown) => unknown) => void;
+type HandleFrom = (
+  channel: string,
+  fn: (page: Page, given: unknown) => unknown,
+) => void;
 
-const gone = () => new Error('The file is no longer where it was saved.');
-
-export function registerResults(handle: Handle, deps: ResultsDeps): void {
-  /** A result's files, all of them still there. */
-  const filesOf = (given: unknown) => {
-    const { source, id, index } = checkResult(given);
-    const saved =
-      source === 'tool'
-        ? deps.toolFiles(id)
-        : [deps.downloadFile(id)].filter((file) => file !== undefined);
-    const files = resultFiles(saved, index);
-    if (files.length === 0 || !files.every((file) => existsSync(file))) {
-      throw gone();
-    }
-    return { source, id, saved, files };
-  };
+export function registerResults(handle: HandleFrom, deps: ResultsDeps): void {
+  /** A result's files, all of them still there; the method checks `given`. */
+  const filesOf = async (page: Page, given: unknown) =>
+    (await deps.call(page, 'results.files', given)) as string[];
 
   /** Says why something couldn't be done, over the window. */
   const told =
-    <R>(does: (given: unknown) => Promise<R>) =>
-    async (given: unknown): Promise<R> => {
+    <R>(does: (page: Page, given: unknown) => Promise<R>) =>
+    async (page: Page, given: unknown): Promise<R> => {
       try {
-        return await does(given);
+        return await does(page, given);
       } catch (error) {
         const window = deps.window();
         const message = error instanceof Error ? error.message : String(error);
@@ -62,13 +49,15 @@ export function registerResults(handle: Handle, deps: ResultsDeps): void {
 
   handle(
     RESULTS_IPC.copy,
-    told(async (given) => copyFiles(filesOf(given).files, electronFiles)),
+    told(async (page, given) =>
+      copyFiles(await filesOf(page, given), electronFiles),
+    ),
   );
 
   handle(
     RESULTS_IPC.drag,
-    told(async (given) => {
-      const { files } = filesOf(given);
+    told(async (page, given) => {
+      const files = await filesOf(page, given);
       const icon = await app.getFileIcon(files[0], { size: 'normal' });
       // Let go of before it could begin.
       const buttons = launcherNative()?.dragState().buttons ?? 1;
@@ -79,8 +68,8 @@ export function registerResults(handle: Handle, deps: ResultsDeps): void {
 
   handle(
     RESULTS_IPC.trash,
-    told(async (given) => {
-      const { source, id, saved, files } = filesOf(given);
+    told(async (page, given) => {
+      const files = await filesOf(page, given);
       const window = deps.window();
       const question = {
         type: 'question' as const,
@@ -93,9 +82,8 @@ export function registerResults(handle: Handle, deps: ResultsDeps): void {
         ? await dialog.showMessageBox(window, question)
         : await dialog.showMessageBox(question);
       if (response !== 0) return false;
-      for (const file of files) await shell.trashItem(file);
-      if (!saved.some((file) => existsSync(file))) deps.forget(source, id);
-      return true;
+      // Found again by the method, so only what our records name goes.
+      return (await deps.call(page, 'results.trash', given)) as boolean;
     }),
   );
 }

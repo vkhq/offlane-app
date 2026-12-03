@@ -24,7 +24,7 @@ import {
   type OwnerKey,
   pageOf,
 } from '../shared/core/owner';
-import { IPC, type IpcResult, maxWaveformPeaks } from '../shared/ipc';
+import { IPC, type IpcResult } from '../shared/ipc';
 import { SECRET_MARKERS } from '../shared/launcher/clipboard';
 import { TOOL_SETTINGS_IPC } from '../shared/toolSettings';
 import { PAGE_INPUT_IPC, type PageFiles } from '../shared/pageInput';
@@ -36,7 +36,7 @@ import {
   readPaste,
 } from './pageFiles';
 import { readClipboardPng } from './clipboardPng';
-import { isStorageItemId, type StorageItemId } from '../shared/storage';
+import { isStorageItemId, type StorageReport } from '../shared/storage';
 import type { FilePreview, Settings } from '../shared/types';
 import type { DownloadManager } from './downloads/manager';
 import type { ExternalTools } from './engine/external';
@@ -55,8 +55,14 @@ import type { ToolSettings } from './storage/tool-settings';
 import { installedBrowsers } from './engine/browsers';
 import { ProbeError } from './engine/probe';
 import { fetchThumbnail } from './engine/thumbnail';
-import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
 import { addJobMethods } from './methods/jobs';
+import { addMediaMethods, mediaSources } from './methods/media';
+import { addResultMethods } from './methods/results';
+import {
+  addStorageMethods,
+  APP_STORAGE_ITEMS,
+  isAppStorageItem,
+} from './methods/storage';
 import { addSessionMethods } from './methods/sessions';
 import { addSettingsMethods } from './methods/settings';
 import { addToolkitMethods } from './methods/toolkits';
@@ -66,7 +72,6 @@ import {
   type CatalogEntry,
   type ToolCatalog,
 } from './methods/tools';
-import { resolveOutputs } from './tools/outputs';
 import { renameInfo } from './tools/renameInfo';
 import type { SettingsStore } from './storage/settings';
 import type { ToolQueue } from './tools/queue';
@@ -117,11 +122,6 @@ export type IpcDeps = {
 
 const isString = (value: unknown, max = 4096): value is string =>
   typeof value === 'string' && value.length <= max;
-
-const assertStorageItem = (value: unknown): StorageItemId => {
-  if (!isStorageItemId(value)) throw new Error('Unknown storage item');
-  return value;
-};
 
 const assertId = (value: unknown): string => {
   if (!isString(value, 64) || !/^[0-9a-f-]{36}$/i.test(value)) {
@@ -455,34 +455,33 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     file,
   }));
   ipcHandle(IPC.sessionsPreview, 'sessions.preview', (token) => ({ token }));
-  // An editor's file (see media.ts): one the user added, by its token, or
-  // an earlier output, by its job; its path comes from our own records.
-  const mediaOf = (raw: unknown): { id: string; file: string } => {
-    const ref = (raw ?? {}) as { source?: unknown; token?: unknown };
-    let id: string;
-    let file: string | null;
-    if (ref.source === 'file') {
-      if (!isString(ref.token, 64)) throw new Error('Invalid request');
-      id = `file-${ref.token}`;
-      file = deps.sessions.filePath(ref.token);
-    } else {
-      const output = raw as { jobId: string; index: number };
-      [file] = resolveOutputs([raw], {
-        toolOutputs: (jobId) => deps.tools.outputsOf(jobId),
-        download: (jobId) => manager.get(jobId),
-      });
-      id = output.index ? `${output.jobId}-${output.index}` : output.jobId;
-    }
-    if (!file || !existsSync(file)) {
-      throw new Error('That file is no longer available.');
-    }
-    return { id, file };
+  // An editor's file (see methods/media.ts): one the user added, by its
+  // token, or an earlier output, by its job; its path comes from our own
+  // records. Its frames, waveform and audio tracks are methods; playing it
+  // stays here.
+  const mediaFrom = {
+    fileOfToken,
+    queue: deps.tools,
+    download: (id: string) => manager.get(id),
   };
-  const ffmpegOrFail = () => {
-    const ffmpeg = deps.ffmpeg();
-    if (!ffmpeg) throw new Error('FFmpeg isn’t installed yet.');
-    return ffmpeg;
-  };
+  const mediaOf = mediaSources(mediaFrom);
+  addMediaMethods(registry, {
+    ...mediaFrom,
+    ffmpeg: deps.ffmpeg,
+    ffprobe: deps.ffprobe,
+  });
+  ipcHandle(IPC.mediaAudioTracks, 'media.audioTracks', (media) => ({ media }));
+  ipcHandle(IPC.mediaAudioInfo, 'media.audioInfo', (media) => ({ media }));
+  ipcHandle(IPC.mediaFrame, 'media.frame', (media, seconds, height) => ({
+    media,
+    seconds,
+    height,
+  }));
+  ipcHandle(IPC.mediaWaveform, 'media.waveform', (media, count, track) => ({
+    media,
+    count,
+    track,
+  }));
   handle(IPC.mediaPlay, (ref: unknown) => {
     const { id, file } = mediaOf(ref);
     return deps.player.prepare(id, file);
@@ -506,53 +505,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
       {},
       true,
     );
-  });
-  handle(IPC.mediaAudioTracks, (ref: unknown) => {
-    const { file } = mediaOf(ref);
-    const ffprobe = deps.ffprobe();
-    if (!ffprobe) throw new Error('FFmpeg isn’t installed yet.');
-    return audioTracks(ffprobe, file);
-  });
-  handle(IPC.mediaAudioInfo, (ref: unknown) => {
-    const { file } = mediaOf(ref);
-    const ffprobe = deps.ffprobe();
-    if (!ffprobe) throw new Error('FFmpeg isn’t installed yet.');
-    return audioFileInfo(ffprobe, file);
-  });
-  handle(IPC.mediaFrame, (ref: unknown, seconds: unknown, height: unknown) => {
-    const { file } = mediaOf(ref);
-    if (
-      typeof seconds !== 'number' ||
-      !Number.isFinite(seconds) ||
-      typeof height !== 'number' ||
-      !(height >= 16 && height <= 720)
-    ) {
-      throw new Error('Invalid request');
-    }
-    return frameAt(ffmpegOrFail(), file, seconds, height);
-  });
-  // Read once per file and length: it reads the whole of its sound.
-  const waveforms = new Map<string, Promise<number[] | null>>();
-  handle(IPC.mediaWaveform, (ref: unknown, count: unknown, track: unknown) => {
-    const { file } = mediaOf(ref);
-    const which = track ?? 0;
-    if (
-      !Number.isInteger(count) ||
-      (count as number) < 1 ||
-      (count as number) > maxWaveformPeaks ||
-      !Number.isInteger(which) ||
-      (which as number) < 0
-    ) {
-      throw new Error('Invalid request');
-    }
-    const key = `${file}:${count}:${which}`;
-    let found = waveforms.get(key);
-    if (!found) {
-      found = waveform(ffmpegOrFail(), file, count as number, which as number);
-      found.catch(() => waveforms.delete(key));
-      waveforms.set(key, found);
-    }
-    return found;
   });
   // A recording is written as it is made, a piece at a time, by the page
   // that started it; only that page can add to it, finish it or throw it
@@ -681,16 +633,22 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   handle(IPC.toolsCancelSource, (id: unknown) =>
     deps.player.cancel(sourceId(assertId(id))),
   );
-  // Copied, dragged out, or moved to the Trash from its card.
-  registerResults(handle, {
-    window: deps.getMainWindow,
-    toolFiles: (id) => deps.tools.outputsOf(id),
+  // Copied, dragged out, or moved to the Trash from its card: which files
+  // it has, and moving them, are methods; asking first, the clipboard and
+  // the drag stay here (see results.ts).
+  addResultMethods(registry, {
+    queue: deps.tools,
     downloadFile: (id) => {
       const job = manager.get(id);
       return job?.status === 'completed' ? job.outputPath : undefined;
     },
+    trash: (file) => shell.trashItem(file),
     forget: (source, id) =>
       source === 'tool' ? deps.tools.remove(id) : void manager.remove(id),
+  });
+  registerResults(handleFrom, {
+    window: deps.getMainWindow,
+    call: (page, method, params) => callForPage(registry, page, method, params),
   });
   // A tool's output plays in the same player as a download, by the job's
   // id (both are random UUIDs, so they never clash).
@@ -772,23 +730,47 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   }));
 
   // Storage: the page names an item; which files that is, and how they are
-  // cleared, is decided here.
-  const { storage } = deps;
-  handle(IPC.storageReport, () => storage.report());
-  handle(IPC.storageClear, async (id: unknown) => {
-    await storage.clear(assertStorageItem(id));
-    return storage.report();
+  // cleared, is the methods' business. What the window keeps for itself is
+  // cleared here, as only the app has a window: after the rest, for Erase
+  // All, with page data last, as it reloads the window.
+  addStorageMethods(registry, { storage: deps.storage });
+  const report = (page: { id: number }) =>
+    callForPage<StorageReport>(registry, page, 'storage.report');
+  ipcHandle(IPC.storageReport, 'storage.report');
+  handleFrom(IPC.storageClear, async (page, id: unknown) => {
+    if (!isStorageItemId(id) || !isAppStorageItem(id)) {
+      return callForPage<StorageReport>(registry, page, 'storage.clear', {
+        id,
+      });
+    }
+    await deps.storage.clear(id);
+    return report(page);
   });
-  handle(IPC.storageReveal, async (id: unknown) => {
-    const target = await storage.revealPath(assertStorageItem(id));
+  handleFrom(IPC.storageReveal, async (page, id: unknown) => {
+    const target = await callForPage<string | null>(
+      registry,
+      page,
+      'storage.revealPath',
+      { id },
+    );
     if (!target) return;
     // A folder opens; a file is shown selected in its folder.
     if (statSync(target).isDirectory()) await shell.openPath(target);
     else shell.showItemInFolder(target);
   });
-  handle(IPC.storageEraseAll, async () => {
-    await storage.eraseAll();
-    return storage.report();
+  handleFrom(IPC.storageEraseAll, async (page) => {
+    // Each is tried even if one before it failed; the first failure is
+    // what the page is told.
+    let failure: unknown = null;
+    const noted = (error: unknown) => {
+      failure ??= error;
+    };
+    await callForPage(registry, page, 'storage.eraseAll').catch(noted);
+    for (const id of APP_STORAGE_ITEMS) {
+      await deps.storage.clear(id).catch(noted);
+    }
+    if (failure) throw failure;
+    return report(page);
   });
 
   return {
