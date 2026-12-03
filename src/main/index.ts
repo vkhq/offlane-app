@@ -11,6 +11,7 @@ import {
   nativeTheme,
   net,
   protocol,
+  safeStorage,
   screen,
   session,
   systemPreferences,
@@ -18,8 +19,10 @@ import {
 } from 'electron';
 import started from 'electron-squirrel-startup';
 import { execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
-import { userInfo } from 'node:os';
+import { readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import type { Socket } from 'node:net';
+import { tmpdir, userInfo } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 import { displayName } from 'offlane-core/shared/brand';
@@ -33,15 +36,44 @@ import {
 import { setAppMenu } from './appMenu';
 import { contentSecurityPolicy } from '../shared/csp';
 
+import type { CoreClient } from 'offlane-core/client';
+import type { Core } from 'offlane-core/dist/core.js';
 import { IPC } from 'offlane-core/shared/ipc';
 import { appLookBase } from 'offlane-core/shared/pdf/looks';
+import type { StorageItemId } from 'offlane-core/shared/storage';
+import type { ToolJob } from 'offlane-core/shared/tools';
+import type { Job } from 'offlane-core/shared/types';
 import { coreDir, launcherNativeFile, loadCore, toolkitTarget } from './core';
-import { registerIpc } from './ipc';
+import {
+  APP_SECRET_FILE,
+  CORE_LOG_FILE,
+  coreArgs,
+  coreSocketPath,
+  CoreUnreachable,
+  developmentServerCheck,
+  loadPeerAddon,
+  packagedServerCheck,
+  reachCore,
+  reachCoreOrAsk,
+  readAppSecret,
+  startCore,
+} from './core/connect';
+import { CoreMirror } from './core/mirror';
+import { type IpcDeps, registerIpc } from './ipc';
 import { fromOrigin } from './launcher/ipc';
-import { pageGuard } from './ipc/adapter';
+import {
+  apiOf,
+  CORE_API_FILE,
+  coreModeOf,
+  forwardEvents,
+  type MethodTable,
+  pageGuard,
+  pageTopics,
+  socketMethods,
+} from './ipc/adapter';
 import { menuLines } from './ipc/contextMenu';
 import { APP_IPC, PAGE_EVENTS } from './ipc/pages';
-import { registerPdfIpc } from './pdf/ipc';
+import { type PdfIpcDeps, registerPdfIpc } from './pdf/ipc';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
 import { copyFiles } from './clipboardFiles';
 import { electronFiles } from './electronClipboard';
@@ -130,46 +162,273 @@ const pageOpen = (owner: OwnerKey) => {
   return !!contents && !contents.isDestroyed();
 };
 
+// What only the window holds is cleared by the app (Settings › Storage).
+const appStorage = {
+  'web-cache': async () => {
+    await session.defaultSession.clearCache();
+    await session.defaultSession.clearCodeCaches({});
+    await session.defaultSession.clearStorageData({
+      storages: ['shadercache', 'cachestorage', 'serviceworkers'],
+    });
+  },
+  electron: () =>
+    session.defaultSession.clearStorageData({ storages: ['cookies'] }),
+  // Last, as it reloads the window (Erase All runs these in order).
+  'page-data': async () => {
+    await session.defaultSession.clearStorageData({
+      storages: ['localstorage', 'indexdb'],
+    });
+    // The page still holds what was cleared; it starts afresh.
+    mainWindow?.webContents.reload();
+  },
+};
+
+// Which way the app reaches the core: in this process, as it ships for now,
+// or, while developing with OFFLANE_CORE=socket, the core's own process
+// over its socket, so the two can be compared.
+const coreMode = coreModeOf(process.env, app.isPackaged);
+
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
 // History, settings, PDFs and the launcher's service, every tool's handler
-// and launch among them, all the core's. What it says goes to the main
-// window's page.
-const core = composeCore({
-  dataRoot: userData,
-  isPackaged: app.isPackaged,
-  target,
-  electron: electronForCore(),
-  tools: bundledTools(),
-  launcher: process.platform === 'darwin',
-  pageOpen,
-  // What only the window holds is cleared by the app (Settings › Storage).
-  appStorage: {
-    'web-cache': async () => {
-      await session.defaultSession.clearCache();
-      await session.defaultSession.clearCodeCaches({});
-      await session.defaultSession.clearStorageData({
-        storages: ['shadercache', 'cachestorage', 'serviceworkers'],
-      });
+// and launch among them, all the core's. Made here only when the core runs
+// in this process: over the socket it is the core's process's alone.
+const core =
+  coreMode === 'inproc'
+    ? composeCore({
+        dataRoot: userData,
+        isPackaged: app.isPackaged,
+        target,
+        electron: electronForCore(),
+        tools: bundledTools(),
+        launcher: process.platform === 'darwin',
+        pageOpen,
+        appStorage,
+      })
+    : null;
+
+/** What the rest of main uses of the core, whichever way it is reached. */
+type AppCore = {
+  /** The methods the pages' channels call. */
+  registry: MethodTable;
+  /** Tool jobs and downloads, for the Dock's bar and for Quit. */
+  toolJobs(): ToolJob[];
+  downloadJobs(): Job[];
+  /** Told whenever a job changes. */
+  onJobs(listener: () => void): void;
+  player: IpcDeps['player'];
+  mediaOf: IpcDeps['mediaOf'];
+  storage: IpcDeps['storage'];
+  /** What lets go of a page's PDFs, and all else it held, when it goes. */
+  pdfMethods: PdfIpcDeps['methods'];
+  serveMedia(request: Request): Promise<Response>;
+  servePdf(request: Request, owner: OwnerKey | null): Promise<Response>;
+  /** Starts the core's work, or reaches the core; false when the person
+   *  chose to quit rather than try again. */
+  start(): Promise<boolean>;
+  /** The main window gained focus: what this Mac can do is looked at
+   *  again, if it hasn't been for a while. */
+  windowFocused(): void;
+  /** Whether quitting the app stops tool jobs, so is asked about first. */
+  quitStopsJobs: boolean;
+  /** What quitting the app does to the core. */
+  leave(): Promise<void>;
+};
+
+/** The tool jobs' and downloads' topics, which move the Dock's bar. */
+const jobTopics: readonly string[] = [
+  IPC.jobUpdated,
+  IPC.jobRemoved,
+  IPC.toolJobUpdated,
+  IPC.toolJobRemoved,
+];
+
+/** The core in this process: its own objects, called directly. */
+function inThisProcess(core: Core): AppCore {
+  const { local } = core;
+  // Only what the main window's page follows reaches it (see ipc/pages.ts).
+  core.hub.on(({ topic, data }) => {
+    if (Object.hasOwn(PAGE_EVENTS, topic) && PAGE_EVENTS[topic] === 'main') {
+      mainWindow?.webContents.send(topic, data);
+    }
+  });
+  return {
+    registry: core.registry,
+    toolJobs: () => local.tools.list(),
+    downloadJobs: () => local.manager.list(),
+    onJobs: (listener) =>
+      core.hub.on(({ topic }) => {
+        if (jobTopics.includes(topic)) listener();
+      }),
+    player: local.player,
+    mediaOf: local.mediaOf,
+    storage: local.storage,
+    pdfMethods: {
+      dropOwner: (owner) => core.forgetOwner(owner),
+      forgetConnection: (connection) => core.forgetConnection(connection),
     },
-    electron: () =>
-      session.defaultSession.clearStorageData({ storages: ['cookies'] }),
-    // Last, as it reloads the window (Erase All runs these in order).
-    'page-data': async () => {
-      await session.defaultSession.clearStorageData({
-        storages: ['localstorage', 'indexdb'],
-      });
-      // The page still holds what was cleared; it starts afresh.
-      mainWindow?.webContents.reload();
+    serveMedia: (request) => local.player.handle(request),
+    servePdf: async (request, owner) =>
+      request.url.startsWith(appLookBase)
+        ? local.pdfLooks.serve(request, owner)
+        : local.pdfPictures.serve(request, owner),
+    start: async () => {
+      // The core's own work starts: downloads, installs left unfinished,
+      // the Mac's answer.
+      core.start();
+      return true;
     },
-  },
-});
-const { manager, tools, player, pdfLooks, pdfPictures } = core.local;
-// Only what the main window's page follows reaches it (see ipc/pages.ts).
-core.hub.on(({ topic, data }) => {
-  if (Object.hasOwn(PAGE_EVENTS, topic) && PAGE_EVENTS[topic] === 'main') {
-    mainWindow?.webContents.send(topic, data);
-  }
-});
+    windowFocused: () => local.macCapabilities.refreshIfStale(),
+    // Quitting stops the core's work for now, so it asks first.
+    quitStopsJobs: true,
+    leave: () => core.shutdown(),
+  };
+}
+
+/**
+ * The core over its socket: each page's calls go on a connection of its
+ * own, and a copy of the core's lists (see core/mirror.ts) is what the Dock
+ * and Quit read. Playing a file and drawing a PDF's pages are still done by
+ * the core's objects in a process, so they aren't served this way yet.
+ */
+function overSocket(): AppCore {
+  const log = (line: string) => console.error(`[core] ${line}`);
+  const api = apiOf(
+    JSON.parse(readFileSync(path.join(builtCore, CORE_API_FILE), 'utf8')),
+  );
+  const uid = process.getuid?.() ?? -1;
+  const file = coreSocketPath(userData, tmpdir(), uid);
+  // A packaged app tells its proof only to a core whose signature it has
+  // checked; one run from a checkout has no signature to check.
+  let serverCheck: Promise<
+    (socket: Socket) => boolean | Promise<boolean>
+  > | null = null;
+  const verifyServer = async (socket: Socket) => {
+    serverCheck ??= app.isPackaged
+      ? packagedServerCheck(
+          loadPeerAddon(
+            path.join(builtCore, 'native', 'peer_identity.node'),
+            createRequire(__filename),
+          ),
+          uid,
+        )
+      : Promise.resolve(developmentServerCheck);
+    return (await serverCheck)(socket);
+  };
+  const reach = (): Promise<CoreClient> =>
+    file
+      ? reachCore({
+          file,
+          uid,
+          packaged: app.isPackaged,
+          version: app.getVersion(),
+          start: () =>
+            startCore({
+              execPath: process.execPath,
+              args: coreArgs(app.isPackaged, app.getAppPath()),
+              log,
+            }),
+          verifyServer,
+          appSecret: () =>
+            readAppSecret(
+              path.join(userData, APP_SECRET_FILE),
+              async (sealed) =>
+                (await safeStorage.decryptStringAsync(sealed)).result,
+            ),
+          log,
+        })
+      : Promise.reject(new CoreUnreachable('folder'));
+  const pages = socketMethods({ api, open: reach, log });
+
+  let client: CoreClient | null = null;
+  let mirror: CoreMirror | null = null;
+  let left = false;
+  const jobListeners: (() => void)[] = [];
+  const notYet = () =>
+    new Error('Playing isn’t ready with Offlane’s background part yet.');
+  const notServed = async () => new Response(null, { status: 503 });
+
+  return {
+    registry: pages,
+    toolJobs: () => mirror?.tools.list() ?? [],
+    downloadJobs: () => mirror?.downloads.list() ?? [],
+    onJobs: (listener) => jobListeners.push(listener),
+    player: {
+      prepare: async () => {
+        throw notYet();
+      },
+      cancel: () => {},
+      cancelStartingWith: () => {},
+    },
+    mediaOf: () => {
+      throw notYet();
+    },
+    // Only what the window holds is cleared here; the core's own items go
+    // to its method.
+    storage: {
+      clear: async (id: StorageItemId) => {
+        if (Object.hasOwn(appStorage, id)) {
+          await appStorage[id as keyof typeof appStorage]();
+        }
+      },
+    },
+    // A page's connection closes as it goes or loads afresh, and the core
+    // lets go of all it held; there is no connection of the app's own to
+    // forget.
+    pdfMethods: {
+      dropOwner: (owner) => pages.forgetOwner(owner),
+      forgetConnection: () => {},
+    },
+    serveMedia: notServed,
+    servePdf: notServed,
+    async start() {
+      const reached = await reachCoreOrAsk(
+        reach,
+        async (words) => {
+          const { response } = await dialog.showMessageBox({
+            type: 'warning',
+            ...words,
+          });
+          return response === words.defaultId ? 'retry' : 'quit';
+        },
+        path.join(app.getPath('logs'), CORE_LOG_FILE),
+      );
+      if (!reached) return false;
+      if (left) {
+        reached.close();
+        return false;
+      }
+      client = reached;
+      mirror = new CoreMirror(reached, { log });
+      mirror.onChange((part) => {
+        if (part !== 'tools' && part !== 'downloads') return;
+        for (const listener of jobListeners) listener();
+      });
+      void mirror.start().catch((error: unknown) => {
+        log(`The core's state couldn't be followed: ${String(error)}`);
+      });
+      // What the main window's page follows reaches it under the channel
+      // names it has always listened on.
+      forwardEvents(reached, pageTopics(api, 'main'), (topic, data) =>
+        mainWindow?.webContents.send(topic, data),
+      ).catch((error: unknown) => {
+        log(`The core's events couldn't be followed: ${String(error)}`);
+      });
+      return true;
+    },
+    windowFocused: () => mirror?.windowFocused(),
+    // The core carries on when the app goes, its jobs with it.
+    quitStopsJobs: false,
+    // Only the app's connections close: the core and its work carry on.
+    leave: async () => {
+      left = true;
+      mirror?.stop();
+      pages.closeAll();
+      client?.close();
+    },
+  };
+}
+
+const work: AppCore = core ? inThisProcess(core) : overSocket();
 
 // A packaged build has no server, and a page loaded from file:// cannot put its
 // routes in the URL (they would be other files) or come back to one on reload.
@@ -318,10 +577,13 @@ let askingToQuit = false;
  * Cmd+Option+Q, quitting by choice: with tool jobs under way, asks first,
  * Cancel chosen by default, as quitting cancels them. Not for a restart of
  * the app in development (SIGTERM), shutting down or logging out, which
- * quit as they always have.
+ * quit as they always have. Not when the core runs in its own process,
+ * where its jobs carry on after the app.
  */
 const quitByChoice = async (): Promise<void> => {
-  const question = quitQuestion(tasksRunning(tools.list()));
+  const question = work.quitStopsJobs
+    ? quitQuestion(tasksRunning(work.toolJobs()))
+    : null;
   if (!question) return app.quit();
   if (askingToQuit) return;
   askingToQuit = true;
@@ -455,29 +717,22 @@ const dockProgress = new DockProgress(() =>
   process.platform === 'darwin' ? mainWindow : null,
 );
 const updateDockProgress = () =>
-  dockProgress.update(underWay(tools.list(), manager.list()));
+  dockProgress.update(underWay(work.toolJobs(), work.downloadJobs()));
 
 // The Dock's bar follows every job's progress.
-const jobTopics: readonly string[] = [
-  IPC.jobUpdated,
-  IPC.jobRemoved,
-  IPC.toolJobUpdated,
-  IPC.toolJobRemoved,
-];
-core.hub.on(({ topic }) => {
-  if (jobTopics.includes(topic)) updateDockProgress();
-});
+work.onJobs(updateDockProgress);
 
 // The one table of methods the main window's page and the launcher's both
-// call, each limited to its own channels.
-const { registry } = core;
+// call, each limited to its own channels: the core's, in this process or
+// over its socket.
+const { registry } = work;
 
 const mainIpc = registerIpc({
   ipcMain: pageIpc,
   registry,
-  player,
-  mediaOf: core.local.mediaOf,
-  storage: core.local.storage,
+  player: work.player,
+  mediaOf: work.mediaOf,
+  storage: work.storage,
   appOrigin: pageOrigin,
   getMainWindow: () => mainWindow,
 });
@@ -499,10 +754,7 @@ const pdfIpc = registerPdfIpc({
   registry,
   ipcHandle: mainIpc.ipcHandle,
   handleFrom: fromOrigin(pageOrigin, pageIpc).handleFrom,
-  methods: {
-    dropOwner: (owner) => core.forgetOwner(owner),
-    forgetConnection: (connection) => core.forgetConnection(connection),
-  },
+  methods: work.pdfMethods,
   looks: true,
   out: true,
   reveal: (file) => shell.showItemInFolder(file),
@@ -554,25 +806,28 @@ if (!app.isPackaged && process.platform !== 'win32' && process.ppid > 1) {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
-  // The core's own work starts: downloads, installs left unfinished, the
-  // Mac's answer, which is asked again on coming back to the app after a
-  // while, as its settings may have changed meanwhile.
-  core.start();
-  app.on('browser-window-focus', () =>
-    core.local.macCapabilities.refreshIfStale(),
-  );
+const appReady = app.whenReady().then(async () => {
+  // The core's own work starts, or the core is reached (and started, if
+  // nothing answers); asking the person, if it can't be, whether to try
+  // again or quit. What this Mac can do is asked again on coming back to
+  // the app after a while, as its settings may have changed meanwhile.
+  if (!(await work.start())) {
+    app.quit();
+    return;
+  }
+  if (quitting) return;
+  app.on('browser-window-focus', () => work.windowFocused());
   if (hidden) app.dock?.hide();
   else if (devIcon && process.platform === 'darwin') app.dock?.setIcon(devIcon);
   protocol.handle('app', serveRenderer);
-  protocol.handle('media', (request) => player.handle(request));
+  protocol.handle('media', (request) => work.serveMedia(request));
   // Only the main window's page opens PDFs, so only its PDFs are drawn.
-  protocol.handle('pdf', (request) => {
-    const owner = mainWindow ? localOwner(mainWindow.webContents.id) : null;
-    return request.url.startsWith(appLookBase)
-      ? pdfLooks.serve(request, owner)
-      : pdfPictures.serve(request, owner);
-  });
+  protocol.handle('pdf', (request) =>
+    work.servePdf(
+      request,
+      mainWindow ? localOwner(mainWindow.webContents.id) : null,
+    ),
+  );
   allowMicrophoneOnly();
   allowSystemAudioOnly();
   // Started in the background: only the launcher, unless it can't be had.
@@ -581,16 +836,17 @@ app.whenReady().then(() => {
     (process.platform === 'darwin' && startedAtLogin(app));
   if (!background) createWindow();
   // The launcher (./launcher): its floating panel, created hidden, and
-  // the ⌥Space hotkey that shows it.
-  launcher = core.launcher
+  // the ⌥Space hotkey that shows it. Only with the core in this process
+  // for now: its screen doesn't reach the core over the socket yet.
+  launcher = core?.launcher
     ? startLauncher({
         core: core.launcher,
         ipcMain: pageIpc,
-        registry,
+        registry: core.registry,
         isQuitting: () => quitting,
         getMainWindow: () => mainWindow,
         createMainWindow: createWindow,
-        outputsOf: (jobId) => tools.outputsOf(jobId),
+        outputsOf: (jobId) => core.local.tools.outputsOf(jobId),
         appOrigin: pageOrigin,
       })
     : null;
@@ -621,6 +877,10 @@ app.whenReady().then(() => {
     if (!mainWindow) createWindow();
   });
 });
+appReady.catch((error: unknown) => {
+  console.error('[start] failed:', error);
+  app.exit(1);
+});
 
 /** The launcher, once started (null off macOS and in hidden test runs). */
 let launcher: Launcher | null = null;
@@ -630,12 +890,18 @@ let launcher: Launcher | null = null;
 let quitting = false;
 let coreStopped = false;
 
-/** Stops the core's work, then quits for good: once, however asked. */
+/** Stops the core's work (in this process), or lets go of the core (over
+ *  its socket), then quits for good: once, however asked. */
 const stopCoreThenQuit = (quit: () => void) =>
-  void core.shutdown().finally(() => {
-    coreStopped = true;
-    quit();
-  });
+  void work
+    .leave()
+    .catch((error: unknown) => {
+      console.error('[quit] the core couldn’t be let go of:', error);
+    })
+    .finally(() => {
+      coreStopped = true;
+      quit();
+    });
 
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
@@ -674,9 +940,11 @@ app.on('before-quit', () => {
 });
 
 // The windows have closed: the core's shutdown, which for now quitting the
-// app still asks for. Its jobs stop, its downloads stop keeping their .part
-// files (yt-dlp and ffmpeg run in their own process group, so they would
-// otherwise keep writing), and what it keeps is written; then the app ends.
+// app still asks for while the core runs in this process. Its jobs stop,
+// its downloads stop keeping their .part files (yt-dlp and ffmpeg run in
+// their own process group, so they would otherwise keep writing), and what
+// it keeps is written; then the app ends. Over the socket, the app's
+// connections close and the core carries on.
 // It ends with exit rather than quit: a quit asked for while this one is
 // held is ignored, and the app would wait for the 8-second stop. Hung off
 // this event, which a SIGTERM also brings, rather than a signal handler of

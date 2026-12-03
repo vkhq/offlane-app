@@ -11,12 +11,11 @@
 //
 // No Electron value is imported: the ways handlers are registered are
 // passed in, so unit tests call the handlers through fakes.
-import type { Registry } from 'offlane-core/dist/core.js';
 import type { PdfMethods } from 'offlane-core/dist/types/src/methods/pdf.js';
 import { localOwner, type OwnerKey } from 'offlane-core/shared/core/owner';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import type { PagesOut } from 'offlane-core/shared/pdf/out';
-import { callForPage, type ipcAdapter } from '../ipc/adapter';
+import { callForPage, type ipcAdapter, type MethodTable } from '../ipc/adapter';
 
 /** Said of a way out the page asks for that isn't one, as the core says it
  *  of pages it can't take out. */
@@ -54,7 +53,7 @@ export type HandleFrom = <A extends unknown[], R>(
 
 export type PdfIpcDeps = {
   /** The app's one table of methods, which holds the PDF methods. */
-  registry: Registry;
+  registry: MethodTable;
   /** What lets go of a page's PDFs when it goes. */
   methods: Pick<PdfMethods, 'dropOwner' | 'forgetConnection'>;
   /** Whether making a PDF smaller can be looked at first, and pages taken

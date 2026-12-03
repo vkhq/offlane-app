@@ -29,7 +29,7 @@ import {
   type StorageReport,
 } from 'offlane-core/shared/storage';
 import type { SavedFile, Settings } from 'offlane-core/shared/types';
-import type { Core, Registry } from 'offlane-core/dist/core.js';
+import type { Core } from 'offlane-core/dist/core.js';
 import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads.js';
 import type { MediaFile } from 'offlane-core/dist/types/src/methods/media.js';
 import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
@@ -37,6 +37,7 @@ import { registerResults } from './results';
 import {
   callForPage,
   ipcAdapter,
+  type MethodTable,
   type PageIpcMain,
   screenHandlers,
 } from './ipc/adapter';
@@ -45,16 +46,19 @@ export type IpcDeps = {
   /** Registers the page's messages, each answered only for the page the
    *  table in ipc/pages.ts gives it (see pageGuard in ipc/adapter.ts). */
   ipcMain: PageIpcMain;
-  /** The one table of methods every page's requests call, filled by the
-   *  core. */
-  registry: Registry;
+  /** The one table of methods every page's requests call: the core's, in
+   *  this process or over its socket. */
+  registry: MethodTable;
   /** Plays finished downloads in the app (the core's player). */
-  player: Core['local']['player'];
+  player: Pick<
+    Core['local']['player'],
+    'prepare' | 'cancel' | 'cancelStartingWith'
+  >;
   /** An editor's file, from the core's own records, to play it. */
   mediaOf: (ref: unknown) => MediaFile;
   /** What the app keeps on disk, for Settings › Storage: what only the
    *  window holds is cleared through it. */
-  storage: Pick<Core['local']['storage'], 'clear'>;
+  storage: { clear(id: StorageItemId): Promise<unknown> };
   /** URL prefix our page is loaded from. */
   appOrigin: string;
   getMainWindow: () => BrowserWindow | null;
@@ -94,7 +98,7 @@ const pageFile = (file: unknown) =>
 export interface MainIpc {
   /** The one table of methods, and the adapter that answers a channel with
    *  one of them, for the other areas' channels to be added to. */
-  registry: Registry;
+  registry: MethodTable;
   ipcHandle: ReturnType<typeof ipcAdapter>;
 }
 
