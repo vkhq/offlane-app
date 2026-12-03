@@ -8,6 +8,7 @@ import {
   type SettingValue,
   choiceUnavailable,
   clock,
+  engineOption,
   fitLanguage,
   inBar,
   isHexColour,
@@ -22,7 +23,12 @@ import { FlowLink } from './Flow';
 import { partsEngine } from '../../shared/engineDownloads';
 import { openDownloadSheet } from '../engines/downloads';
 import { openSettings } from '../settingsModal';
-import { chosenEngine, manageEngines, useLanguageChoices } from './engines';
+import {
+  addLanguage,
+  chosenEngine,
+  manageEngines,
+  useLanguageChoices,
+} from './engines';
 import { barStep } from './runKeys';
 import { SelectMenu } from './SelectMenu';
 
@@ -91,6 +97,7 @@ export function OptionsBar<O extends Options>({
 }) {
   // The engine it runs on, which greys what that engine can't make.
   const engine = chosenEngine(options, values, engineOffers);
+  const hasEngine = engineOption(options) !== null;
   // Only the options the choices made so far call for.
   const entries = Object.entries(options).filter(([key]) =>
     inBar(options, key, values),
@@ -131,6 +138,7 @@ export function OptionsBar<O extends Options>({
               value={values[key]}
               hints={hints?.[key]}
               engine={engine}
+              hasEngine={hasEngine}
               offers={engineOffers}
               toolId={toolId}
               readOnly={disabled}
@@ -215,6 +223,7 @@ function Title({
   value,
   hints,
   engine,
+  hasEngine,
   offers,
   toolId,
   readOnly,
@@ -227,6 +236,8 @@ function Title({
   hints?: Record<string, string>;
   /** The engine the tool runs on, if it has an Engine option. */
   engine: EngineOffer | null;
+  /** Whether the tool has an Engine option. */
+  hasEngine: boolean;
   offers: readonly EngineOffer[] | null;
   toolId?: string;
   readOnly: boolean;
@@ -239,6 +250,7 @@ function Title({
   const language = useLanguageChoices(
     given.kind === 'macChoice' ? given : null,
     engine,
+    hasEngine,
   );
   const setting: Setting = language.setting ?? given;
   const hinted =
@@ -372,6 +384,7 @@ function Title({
           menu={menu}
           setting={setting}
           list={language.list}
+          adds={language.adds}
           value={String(value)}
           readOnly={readOnly}
           resetChoice={resetChoice}
@@ -513,12 +526,15 @@ function Title({
  * engine's own, the person's own languages first. With none chosen and
  * one to be, it takes the person's own as soon as the list is known; a
  * choice the list doesn't have is let go the same way, so the bar never
- * shows one main would refuse.
+ * shows one main would refuse. For an engine whose languages are
+ * downloaded one by one, "Add Language…" ends the list: it opens where
+ * they are downloaded, and the choice stays as it was.
  */
 function MacChoiceMenu({
   menu,
   setting,
   list,
+  adds,
   value,
   readOnly,
   resetChoice,
@@ -531,6 +547,8 @@ function MacChoiceMenu({
   setting: MacChoiceSetting;
   /** Its languages (see useLanguageChoices); undefined while not known. */
   list: readonly string[] | undefined;
+  /** More can be downloaded: "Add Language…" ends the list. */
+  adds: boolean;
   value: string;
   readOnly: boolean;
   resetChoice: [string, string][];
@@ -569,12 +587,20 @@ function MacChoiceMenu({
           code,
           macChoiceName(setting, code) ?? code,
         ]),
+        ...(adds ? [[addChoice, 'Add Language…'] as [string, string]] : []),
         ...resetChoice,
       ]}
-      onChange={onChange}
+      dividerBefore={adds ? addChoice : undefined}
+      onChange={(chosen) => {
+        if (adds && chosen === addChoice) addLanguage();
+        else onChange(chosen);
+      }}
     />
   );
 }
+
+/** A language menu's "Add Language…": a value no language code can be. */
+const addChoice = '\u0000add-language';
 
 /**
  * Which engine the tool runs on (see EngineSetting): one row per engine,

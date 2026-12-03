@@ -91,6 +91,7 @@ import { publishedParts } from './toolkits/publishedParts';
 import { Whisper } from './engines/whisper';
 import { SubjectEngine } from './engines/subject';
 import { LlamaEngine, QWEN } from './engines/llama';
+import { Tesseract } from './engines/tesseract';
 import { ENGINE_IPC, MACOS } from '../shared/engines';
 import {
   MAC_IPC,
@@ -278,6 +279,9 @@ const engineTools = [...loadOptions()].flatMap(([id, options]) => {
     ? [{ id, name: toolNames.get(id) ?? id, area: found[1].area }]
     : [];
 });
+// Extract Text's downloaded engine, reading with the language files
+// downloaded, each checked against its hash before it is used.
+const tesseract = new Tesseract({ parts: installedEngines });
 const subjectEngine = new SubjectEngine({
   file: (id, relative) => installedEngines.file(id, relative),
   verify: (id) => installedEngines.verify(id),
@@ -297,7 +301,12 @@ const engines = new Engines({
       ? subjectEngine.run
       : id === QWEN.model.part
         ? llama.run
-        : whisper.runner(id),
+        : id === 'tesseract'
+          ? tesseract.run
+          : whisper.runner(id),
+  // Tesseract reads the languages whose files are downloaded; Whisper's
+  // are those it is defined with.
+  languages: (id) => (id === 'tesseract' ? tesseract.languages() : null),
   // FFmpeg comes in the Media toolkit, which Settings installs whole.
   toolkit: (id) => {
     const status = toolkits.list().find((one) => one.id === id);

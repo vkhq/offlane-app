@@ -82,25 +82,38 @@ export function useAreaEngine(area: EngineArea | null): EngineOffer | null {
  * A Language option as it stands with `engine` (the tool's own engine,
  * if it has one): the languages and Automatic of the engine that does its
  * work, a downloaded engine having its own (see languageChoices), else
- * this Mac's list; `list` is undefined while that isn't known.
+ * this Mac's list; `list` is undefined while that isn't known, which for
+ * a tool with an Engine option (`hasEngine`) includes while its engine
+ * isn't, so a language only a downloaded engine has isn't let go of for
+ * the Mac's list in the meantime. `adds` says the option ends with "Add
+ * Language…".
  */
 export function useLanguageChoices(
   setting: MacChoiceSetting | null,
   engine: EngineOffer | null,
-): { setting: MacChoiceSetting | null; list: readonly string[] | undefined } {
+  hasEngine: boolean,
+): {
+  setting: MacChoiceSetting | null;
+  list: readonly string[] | undefined;
+  adds: boolean;
+} {
   const view = useMacView();
   const area = setting ? SOURCE_AREA[setting.source] : null;
   const own = engine && engine.area === area;
   const other = useAreaEngine(own ? null : area);
-  if (!setting) return { setting, list: undefined };
-  const { list, automatic } = languageChoices(
+  if (!setting) return { setting, list: undefined, adds: false };
+  const { list, automatic, adds } = languageChoices(
     setting.source,
     view?.choices ?? {},
-    own ? engine : other,
+    hasEngine && !engine ? undefined : own ? engine : other,
     setting.automatic,
   );
   const { automatic: _was, ...rest } = setting;
-  return { setting: { ...rest, ...(automatic && { automatic }) }, list };
+  return {
+    setting: { ...rest, ...(automatic && { automatic }) },
+    list,
+    adds: !!adds,
+  };
 }
 
 /** Why no engine of `tool` can run on this Mac, kept up to date; null
@@ -162,3 +175,7 @@ export function engineReason(
 
 /** Engines are downloaded and removed in Settings › Engines. */
 export const manageEngines = () => openSettings('engines');
+
+/** "Add Language…", for an engine whose languages are downloaded one by
+ *  one: where engines are downloaded. */
+export const addLanguage = () => manageEngines();
