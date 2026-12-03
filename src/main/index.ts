@@ -71,6 +71,8 @@ import { systemAudioAnswer } from './media/systemAudio';
 import { systemAudioReason } from '../shared/media/recordInputs';
 import { toolkitsForRun } from '../shared/media/engines';
 import {
+  loadAccepts,
+  loadGroups,
   loadHandlers,
   loadLaunches,
   loadNames,
@@ -898,11 +900,34 @@ const recordings = new Recordings(path.join(tmpdir(), 'offlane-recordings'));
 const previewDir = path.join(userData, 'previews');
 rmSync(previewDir, { recursive: true, force: true });
 
+// The tool list callers read: each tool's manifest, and why this Mac can't
+// run it now.
+const toolGroups = loadGroups();
+const toolAccepts = loadAccepts();
 registerIpc({
   manager,
   player,
   sessions,
   recordings,
+  catalog: {
+    about: (toolId) => {
+      const name = toolNames.get(toolId);
+      return name
+        ? {
+            name,
+            group: toolGroups.get(toolId) ?? '',
+            accepts: toolAccepts.get(toolId)?.accepts ?? [],
+          }
+        : undefined;
+    },
+    macReason: (toolId) => macReason(toolId)?.words ?? null,
+    missingToolkit: (toolId) => {
+      const missing = (requirements.get(toolId) ?? []).find(
+        (id) => !toolkits.isInstalled(id),
+      );
+      return missing ? toolkitNames[missing] : null;
+    },
+  },
   systemAudioReason: () => systemAudioReason(process.getSystemVersion()),
   previewFile: (file) => previewFile(ffmpegTools(), file),
   ffmpeg: () => ffmpegTools()?.ffmpeg ?? null,

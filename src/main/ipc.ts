@@ -15,25 +15,18 @@ import {
 } from 'electron';
 
 import { existsSync, statSync } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
   LOCAL_CONNECTION,
-  localOwner,
   onConnection,
   type OwnerKey,
   pageOf,
 } from '../shared/core/owner';
-import { gifDelays } from '../shared/gif';
 import { IPC, type IpcResult, maxWaveformPeaks } from '../shared/ipc';
 import { SECRET_MARKERS } from '../shared/launcher/clipboard';
-import {
-  MAX_PAGE_FILES,
-  PAGE_INPUT_IPC,
-  type PageFiles,
-} from '../shared/pageInput';
+import { PAGE_INPUT_IPC, type PageFiles } from '../shared/pageInput';
 import { launcherNative } from './launcher/native';
 import {
   expandPaths,
@@ -44,7 +37,6 @@ import {
 import { readClipboardPng } from './clipboardPng';
 import { isStorageItemId, type StorageItemId } from '../shared/storage';
 import { isToolkitId, type ToolkitId } from '../shared/toolkits';
-import { checkListShown, isSecretTicket, secretKeys } from '../shared/tools';
 import type {
   FilePreview,
   SessionMeta,
@@ -69,16 +61,14 @@ import { installedBrowsers } from './engine/browsers';
 import { ProbeError } from './engine/probe';
 import { fetchThumbnail } from './engine/thumbnail';
 import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
-import { TICKET_GONE } from './pdf/secrets';
+import { addJobMethods } from './methods/jobs';
+import { addRecordingMethods } from './methods/recordings';
 import {
-  RunOwners,
-  checkOutputIndex,
-  readOriginalText,
-  readOutputText,
-  resolveOutputs,
-} from './tools/outputs';
-import { videoUnderSubtitles } from '../shared/text/subtitleVideo';
-import { showsOriginal } from '../shared/textResult';
+  addToolMethods,
+  type CatalogEntry,
+  type ToolCatalog,
+} from './methods/tools';
+import { resolveOutputs } from './tools/outputs';
 import { renameInfo } from './tools/renameInfo';
 import type { SettingsStore } from './storage/settings';
 import type { ToolQueue } from './tools/queue';
@@ -100,6 +90,8 @@ export type IpcDeps = {
   ffprobe: () => string | null;
   /** Every other tool's jobs (see src/tools). */
   tools: ToolQueue;
+  /** What the tool list says of each tool (see methods/tools.ts). */
+  catalog: ToolCatalog;
   /** Recordings made in the page, until a tool runs on them. */
   recordings: Recordings;
   /** Why the Mac's own sound can't be recorded here, or null when it can
@@ -144,9 +136,12 @@ const assertId = (value: unknown): string => {
   return value;
 };
 
-/** Which of a job's outputs: the first unless a whole number says; any
- *  other value is refused (see checkOutputIndex). */
-const outputIndex = (value: unknown) => checkOutputIndex(value);
+/** A file a page names for a run: a path only the preload can see, for one
+ *  the person dropped or picked, or a saved file's token. */
+const pageFile = (file: unknown) =>
+  typeof file === 'string'
+    ? { picked: file }
+    : { token: (file as { token?: unknown } | null)?.token };
 
 /** What the main window's handlers give back to whoever wires them up. */
 export interface MainIpc {
@@ -349,112 +344,91 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     return dir;
   });
 
-  const isStrings = (value: unknown): value is string[] =>
-    Array.isArray(value) &&
-    value.length <= 1000 &&
-    value.every((item) => isString(item));
+  // Tools and their jobs are methods: a page names its files by tokens or as
+  // the person dropped or picked them, and what touches the screen asks for
+  // a file and does the rest here.
 
-  handle(IPC.toolsConnected, () => deps.tools.connected());
-  // Which page started each run, for its text (see toolsOutputText).
-  const runOwners = new RunOwners();
-  deps.tools.on('job-removed', (id) => runOwners.forget(id));
-  handleFrom(IPC.toolsRun, (page, toolId: unknown, request: unknown) => {
-    const {
-      files: given,
+  // Whether `owner` names a page that is open now. A page on another
+  // connection counts as open until that connection closes and lets go of
+  // its runs (see ToolQueue.releaseConnection).
+  const pageOpen = (owner: OwnerKey) => {
+    if (!onConnection(owner, LOCAL_CONNECTION)) return true;
+    const page = Number(pageOf(owner));
+    if (!Number.isSafeInteger(page)) return false;
+    const contents = webContents.fromId(page);
+    return !!contents && !contents.isDestroyed();
+  };
+  const saveFile = (
+    file: string,
+    info: { name: string; size: number; type: string },
+  ) => deps.sessions.addFile(file, info);
+  const fileOfToken = (token: string) => deps.sessions.filePath(token);
+  addToolMethods(registry, {
+    queue: deps.tools,
+    catalog: deps.catalog,
+    fileOfToken,
+    download: (id) => manager.get(id),
+    secrets: deps.secrets,
+    noteSettings: (toolId, values) => deps.toolSettings?.note(toolId, values),
+    renameInfo,
+  });
+  addJobMethods(registry, {
+    queue: deps.tools,
+    pageOpen,
+    saveFile,
+    fileOfToken,
+    mediaFile: (ref) => mediaOf(ref).file,
+    previewFile: deps.previewFile,
+    sourceThumbnail,
+    previewProgress: (_owner, progress) =>
+      deps.getMainWindow()?.webContents.send(IPC.toolPreviewProgress, progress),
+    previewDir: deps.previewDir,
+  });
+  addRecordingMethods(registry, {
+    recordings: deps.recordings,
+    saveFile,
+    systemAudioReason: deps.systemAudioReason,
+  });
+  const byOutput = (id: unknown, index: unknown) => ({ id, index });
+
+  // The ids of the tools a run can be started for, from the tool list.
+  handleFrom(IPC.toolsConnected, async (page) =>
+    (await callForPage<CatalogEntry[]>(registry, page, 'catalog.list')).map(
+      (tool) => tool.id,
+    ),
+  );
+  // Each file is a path from the preload, for one the person dropped or
+  // picked, or a saved session file's token; order is kept.
+  ipcHandle(IPC.toolsRun, 'tools.run', (toolId, request) => {
+    const { files, links, outputs, values, attachments, shown } = (request ??
+      {}) as Record<string, unknown>;
+    return {
+      toolId,
+      files: Array.isArray(files) ? files.map(pageFile) : files,
       links,
       outputs,
       values,
-      attachments: attached = {},
-      shown: said,
-    } = (request ?? {}) as Record<string, unknown>;
-    if (
-      !isString(toolId, 128) ||
-      !Array.isArray(given) ||
-      !isStrings(links) ||
-      typeof attached !== 'object' ||
-      attached === null ||
-      Array.isArray(attached)
-    ) {
-      throw new Error('Invalid request');
-    }
-    // Each file is a path from the preload, or a saved session file's
-    // token, whose path comes from our own records; order is kept.
-    const pathOf = (file: unknown) => {
-      if (isString(file)) return file;
-      const token = (file as { token?: unknown } | null)?.token;
-      const found = isString(token, 64) ? deps.sessions.filePath(token) : null;
-      if (!found) throw new Error('A saved file is no longer known.');
-      return found;
+      attachments:
+        typeof attachments === 'object' &&
+        attachments !== null &&
+        !Array.isArray(attachments)
+          ? Object.fromEntries(
+              Object.entries(attachments).map(([key, file]) => [
+                key,
+                pageFile(file),
+              ]),
+            )
+          : attachments,
+      shown,
     };
-    const files = given.map(pathOf);
-    if (files.length > 1000) throw new Error('Invalid request');
-    // The file chosen for each file option, the same way.
-    const entries = Object.entries(attached);
-    if (entries.length > 20 || !entries.every(([key]) => isString(key, 128))) {
-      throw new Error('Invalid request');
-    }
-    const attachments = Object.fromEntries(
-      entries.map(([key, file]) => [key, pathOf(file)]),
-    );
-    // Earlier outputs, as in a chain of steps, come as references to the
-    // jobs that wrote them; their paths come from our own records.
-    const earlier = resolveOutputs(outputs, {
-      toolOutputs: (id) => deps.tools.outputsOf(id),
-      download: (id) => manager.get(id),
-    });
-    // A password is named by a ticket this page was given, good for this
-    // one run; any other value there is let go of in the queue.
-    for (const key of secretKeys(deps.tools.optionsOf(toolId) ?? {})) {
-      const ticket = (values as Record<string, unknown> | null)?.[key];
-      if (
-        isSecretTicket(ticket) &&
-        !deps.secrets?.claim(localOwner(page.id), ticket)
-      ) {
-        throw new Error(TICKET_GONE);
-      }
-    }
-    // What a tool's list showed of the files it was given: its shape is
-    // checked here, and what it says is held to by the tool's handler.
-    const shown =
-      said === undefined ? undefined : checkListShown(said, files.length);
-    if (shown === null || (shown && earlier.length > 0)) {
-      throw new Error('Invalid request');
-    }
-    // The queue checks each file exists and each link is http(s), and
-    // checks the values against the tool's own options.
-    const jobs = deps.tools.run(toolId, {
-      files: [...files, ...earlier],
-      links,
-      values,
-      attachments,
-      ...(shown && { shown }),
-    });
-    // Started: what it was run with is remembered, of what it keeps.
-    deps.toolSettings?.note(toolId, values);
-    runOwners.claim(
-      jobs.map((job) => job.id),
-      localOwner(page.id),
-    );
-    return jobs;
   });
-  handle(IPC.toolsList, () => deps.tools.list());
+  ipcHandle(IPC.toolsList, 'jobs.list');
 
   // Batch Rename's list: what is known of the page's files and the names
   // in their folders, by keys in place of paths (see tools/renameInfo.ts).
-  handle(IPC.toolsRenameInfo, (given: unknown) => {
-    if (!Array.isArray(given) || given.length > MAX_PAGE_FILES) {
-      throw new Error('Invalid request');
-    }
-    // A path from the preload, only ever for a file the person gave the
-    // page, or a saved file's token, whose path comes from our records. One
-    // no longer known is told as gone; the others still answer.
-    const files = given.map((file: unknown) => {
-      if (isString(file) && path.isAbsolute(file)) return file;
-      const token = (file as { token?: unknown } | null)?.token;
-      return isString(token, 64) ? deps.sessions.filePath(token) : null;
-    });
-    return renameInfo(files);
-  });
+  ipcHandle(IPC.toolsRenameInfo, 'tools.renameInfo', (given) => ({
+    files: Array.isArray(given) ? given.map(pageFile) : given,
+  }));
 
   // Sessions: saved from the page, listed and opened again from History.
   const sessionsChanged = () =>
@@ -632,40 +606,16 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   });
   // A recording is written as it is made, a piece at a time, by the page
   // that started it; only that page can add to it, finish it or throw it
-  // away (see tools/recordings.ts).
-  handleFrom(IPC.toolsRecordingBegin, (page, type: unknown) => {
-    if (!isString(type, 128)) throw new Error('Invalid recording');
-    return deps.recordings.begin(localOwner(page.id), type);
-  });
-  handleFrom(IPC.toolsRecordingAppend, (page, id: unknown, data: unknown) => {
-    const bytes =
-      data instanceof ArrayBuffer
-        ? new Uint8Array(data)
-        : data instanceof Uint8Array
-          ? data
-          : null;
-    if (!bytes) throw new Error('Invalid recording');
-    deps.recordings.append(localOwner(page.id), assertId(id), bytes);
-  });
-  handleFrom(IPC.toolsRecordingFinish, (page, id: unknown) => {
-    const saved = deps.recordings.finish(localOwner(page.id), assertId(id));
-    // Registered like a dropped file, so `run` takes it by its token.
-    return deps.sessions.addFile(saved.path, {
-      name: saved.name,
-      size: saved.size,
-      type: saved.type,
-    });
-  });
-  handleFrom(IPC.toolsRecordingDiscard, (page, id: unknown) =>
-    deps.recordings.discard(localOwner(page.id), assertId(id)),
-  );
-  handleFrom(IPC.toolsRecordingLeftover, (page) =>
-    deps.recordings.leftover(localOwner(page.id)),
-  );
-  handleFrom(
-    IPC.toolsRecordingSystemAudio,
-    () => deps.systemAudioReason?.() ?? null,
-  );
+  // away (see methods/recordings.ts).
+  ipcHandle(IPC.toolsRecordingBegin, 'recordings.begin', (type) => ({ type }));
+  ipcHandle(IPC.toolsRecordingAppend, 'recordings.append', (id, data) => ({
+    id,
+    data,
+  }));
+  ipcHandle(IPC.toolsRecordingFinish, 'recordings.finish', byId);
+  ipcHandle(IPC.toolsRecordingDiscard, 'recordings.discard', byId);
+  ipcHandle(IPC.toolsRecordingLeftover, 'recordings.leftover');
+  ipcHandle(IPC.toolsRecordingSystemAudio, 'recordings.systemAudio');
   // Files a tool page was given that only main can read: the files or
   // picture on the clipboard, read when ⌘V is pressed and only then, and
   // the files in a dropped folder. Each is registered like a dropped file,
@@ -715,164 +665,72 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     const found = expandPaths([folder]);
     return { files: saved(found), left: found.left };
   });
-  handle(IPC.toolsCancel, (id: unknown) => deps.tools.cancel(assertId(id)));
-  handle(IPC.toolsRemove, (id: unknown) => deps.tools.remove(assertId(id)));
+  ipcHandle(IPC.toolsCancel, 'jobs.cancel', byId);
+  ipcHandle(IPC.toolsRemove, 'jobs.remove', byId);
   // Batch Rename's Undo: what it renamed is renamed back, by the queue's
   // own journal of it.
-  handle(IPC.toolsUndo, (id: unknown) => deps.tools.undo(assertId(id)));
-  handle(IPC.toolsReveal, (id: unknown, index: unknown) => {
+  ipcHandle(IPC.toolsUndo, 'jobs.undo', byId);
+  handleFrom(IPC.toolsReveal, async (page, id: unknown, index: unknown) => {
     // The path comes from the queue's own record, never from the renderer.
-    const output = deps.tools.shownFiles(assertId(id))[outputIndex(index)];
-    if (output) shell.showItemInFolder(output);
+    const file = await callForPage<string | null>(
+      registry,
+      page,
+      'jobs.revealPath',
+      byOutput(id, index),
+    );
+    if (file) shell.showItemInFolder(file);
   });
-  // A frame of a finished output, for its card: made once per file.
-  const outputPreviews = new Map<string, Promise<FilePreview>>();
-  handle(IPC.toolsPreview, (id: unknown) => {
-    const [output] = deps.tools.outputsOf(assertId(id));
-    if (!output || !existsSync(output)) {
-      return { thumbnail: null, duration: null };
-    }
-    let preview = outputPreviews.get(output);
-    if (!preview) {
-      // The picture of the video it came from, if that was downloaded;
-      // else a frame of its own. Its length is always its own.
-      preview = Promise.all([
-        deps
-          .previewFile(output)
-          .catch(() => ({ thumbnail: null, duration: null })),
-        sourceThumbnail(output).catch(() => null),
-      ]).then(async ([own, source]) => {
-        // A GIF: its frames, and its length from their delays (FFmpeg
-        // reads it as a still picture).
-        const gif =
-          path.extname(output).toLowerCase() === '.gif'
-            ? await readFile(output)
-                .then((bytes) => gifDelays(bytes))
-                .catch(() => null)
-            : null;
-        return {
-          thumbnail: source ?? own.thumbnail,
-          duration: gif
-            ? gif.reduce((total, delay) => total + delay, 0) / 1000
-            : own.duration,
-          ...(gif && { frames: gif.length }),
-        };
-      });
-      outputPreviews.set(output, preview);
-    }
-    return preview;
-  });
-  handle(IPC.toolsOpen, async (id: unknown, index: unknown) => {
-    const output = deps.tools.outputsOf(assertId(id))[outputIndex(index)];
-    if (!output) return;
-    const error = await shell.openPath(output);
+  // A frame of a finished output, for its card.
+  ipcHandle(IPC.toolsPreview, 'jobs.preview', byId);
+  handleFrom(IPC.toolsOpen, async (page, id: unknown, index: unknown) => {
+    const file = await callForPage<string | null>(
+      registry,
+      page,
+      'jobs.outputPath',
+      byOutput(id, index),
+    );
+    if (!file) return;
+    const error = await shell.openPath(file);
     if (error) throw new Error(error);
   });
-  // A finished output given to another tool's page, as What's Next? does:
-  // registered like a dropped file, so the page names it by a token. The
-  // path comes from the queue's own record.
-  handle(IPC.toolsOutputFile, (id: unknown, index: unknown) => {
-    const output = deps.tools.outputsOf(assertId(id))[outputIndex(index)];
-    if (!output || !existsSync(output)) {
-      throw new Error('That result is no longer there.');
+  // A finished output given to another tool's page, as What's Next? does.
+  ipcHandle(IPC.toolsOutputFile, 'jobs.outputFile', byOutput);
+  // A run's text, what it was made from, and the file a transcript was
+  // made from go only to the main window's page, and only for a run it may
+  // read (see mayReadText in methods/jobs.ts).
+  const forMainPage = <T>(
+    page: { id: number },
+    method: string,
+    params: unknown,
+  ) => {
+    if (deps.getMainWindow()?.webContents.id !== page.id) {
+      throw new Error('Forbidden');
     }
-    return deps.sessions.addFile(output, {
-      name: path.basename(output),
-      size: statSync(output).size,
-      type:
-        path.extname(output).toLowerCase() === '.pdf' ? 'application/pdf' : '',
-    });
-  });
-  // Whether `page` may have run `id`'s text, or the file it was made from:
-  // only the main window's page, and only for a run it started (or one no
-  // open page started).
-  const mayReadRun = (page: { id: number }, id: string) => {
-    // A run another connection started counts as open until that
-    // connection closes and lets go of it.
-    const open = (owner: OwnerKey) => {
-      if (!onConnection(owner, LOCAL_CONNECTION)) return true;
-      const contents = webContents.fromId(Number(pageOf(owner)));
-      return !!contents && !contents.isDestroyed();
-    };
-    return (
-      deps.getMainWindow()?.webContents.id === page.id &&
-      runOwners.mayRead(id, localOwner(page.id), open)
-    );
+    return callForPage<T>(registry, page, method, params);
   };
-  // A text result's words, for its card: only to the main window's page,
-  // only for a run it started (or one no open page started), and only a
-  // text file of a run that finished; the path comes from the queue's own
-  // record. See readOutputText for what is read.
-  handleFrom(IPC.toolsOutputText, (page, id: unknown, index: unknown) => {
-    const jobId = assertId(id);
-    const at = outputIndex(index);
-    if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
-    const output = deps.tools.outputsOf(jobId)[at];
-    if (!output) throw new Error('That result is no longer there.');
-    return readOutputText(output);
-  });
+  handleFrom(IPC.toolsOutputText, (page, id: unknown, index: unknown) =>
+    forMainPage(page, 'jobs.outputText', byOutput(id, index)),
+  );
+  handleFrom(IPC.toolsOriginalText, (page, id: unknown) =>
+    forMainPage(page, 'jobs.originalText', byId(id)),
+  );
+  handleFrom(IPC.toolsSubtitledVideo, (page, id: unknown, index: unknown) =>
+    forMainPage(page, 'jobs.subtitledVideo', byOutput(id, index)),
+  );
   // The file a transcript was made from, played from its times on the
-  // transcript's card: held to the same page as its words, and only for a
-  // run whose times are that file's (see ToolQueue.sourceOf). Its path
-  // comes from the queue's own record; the page gets only a URL to play.
+  // transcript's card. Its path comes from the queue's own record; the page
+  // gets only a URL to play.
   const sourceId = (jobId: string) => `source-${jobId}`;
-  handleFrom(IPC.toolsPlaySource, (page, id: unknown) => {
+  handleFrom(IPC.toolsPlaySource, async (page, id: unknown) => {
     const jobId = assertId(id);
-    if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
-    const source = deps.tools.sourceOf(jobId);
-    if (!source) throw new Error('This transcript has no file to play.');
-    if (!existsSync(source)) {
-      throw new Error('The file it was made from is no longer there.');
-    }
+    const source = await forMainPage<string>(page, 'jobs.sourcePath', {
+      id: jobId,
+    });
     return deps.player.prepare(sourceId(jobId), source);
   });
   handle(IPC.toolsCancelSource, (id: unknown) =>
     deps.player.cancel(sourceId(assertId(id))),
   );
-  // What a translation was made from, beside it on its card: by the same
-  // rules, and only for a tool whose card shows it. The input is the one
-  // the queue ran it on; the page never names it.
-  handleFrom(IPC.toolsOriginalText, (page, id: unknown) => {
-    const jobId = assertId(id);
-    if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
-    const job = deps.tools.list().find((one) => one.id === jobId);
-    const output = deps.tools.outputsOf(jobId)[0];
-    const input = output && deps.tools.inputOf(output);
-    if (!job || !showsOriginal(job.toolId) || !input) {
-      throw new Error('That result is no longer there.');
-    }
-    return readOriginalText(input, output);
-  });
-  // The video a subtitle output's times are from, for Burn In Subtitles
-  // offered under it: by the same rules, for this run and every run it
-  // came through, and found from the queue's own records. The page gets it
-  // as a saved file's token, never its path.
-  handleFrom(IPC.toolsSubtitledVideo, (page, id: unknown, index: unknown) => {
-    const jobId = assertId(id);
-    if (!mayReadRun(page, jobId)) throw new Error('Forbidden');
-    const output = deps.tools.outputsOf(jobId)[outputIndex(index)];
-    if (!output) throw new Error('That result is no longer there.');
-    const video = videoUnderSubtitles(
-      output,
-      {
-        // The latest, should a file have been made again where one was.
-        madeBy: (file) =>
-          deps.tools
-            .list()
-            .filter((job) => deps.tools.outputsOf(job.id).includes(file))
-            .at(-1),
-        sourceOf: (run) => deps.tools.sourceOf(run),
-        inputOf: (file) => deps.tools.inputOf(file),
-      },
-      (run) => mayReadRun(page, run),
-    );
-    if (!video || !existsSync(video)) return null;
-    return deps.sessions.addFile(video, {
-      name: path.basename(video),
-      size: statSync(video).size,
-      type: '',
-    });
-  });
   // Copied, dragged out, or moved to the Trash from its card.
   registerResults(handle, {
     window: deps.getMainWindow,
@@ -905,99 +763,22 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     deps.player.cancel(assertId(id)),
   );
 
-  // Previews: a tool run on an editor's file without a job (see
-  // ToolQueue.preview), its file handed back as bytes and then deleted.
-  // One at a time per id: a new one with the same id stops the last.
-  const previewRuns = new Map<string, AbortController>();
-  handle(
+  // Previews: a tool run on an editor's file without a job, its file
+  // handed back as bytes and then deleted (see methods/jobs.ts).
+  ipcHandle(
     IPC.toolsMakePreview,
-    async (
-      id: unknown,
-      toolId: unknown,
-      ref: unknown,
-      values: unknown,
-      attached: unknown = {},
-    ) => {
-      const previewId = assertId(id);
-      if (!isString(toolId, 128)) throw new Error('Invalid request');
-      const { file } = mediaOf(ref);
-      // The file chosen for each file option, by the token it was saved
-      // with: its path comes from our own records, never from the page.
-      if (
-        typeof attached !== 'object' ||
-        attached === null ||
-        Array.isArray(attached)
-      ) {
-        throw new Error('Invalid request');
-      }
-      const given = Object.entries(attached);
-      if (
-        given.length > 20 ||
-        !given.every(
-          ([key, token]) => isString(key, 128) && isString(token, 64),
-        )
-      ) {
-        throw new Error('Invalid request');
-      }
-      const attachments = Object.fromEntries(
-        given.map(([key, token]) => {
-          const found = deps.sessions.filePath(token as string);
-          if (!found) throw new Error('A saved file is no longer known.');
-          return [key, found];
-        }),
-      );
-      previewRuns.get(previewId)?.abort();
-      const controller = new AbortController();
-      previewRuns.set(previewId, controller);
-      try {
-        const { output, note } = await deps.tools.preview(
-          toolId,
-          { file, values, attachments },
-          {
-            dir: deps.previewDir,
-            signal: controller.signal,
-            onProgress: (percent) =>
-              deps.getMainWindow()?.webContents.send(IPC.toolPreviewProgress, {
-                id: previewId,
-                percent,
-              }),
-          },
-        );
-        try {
-          const bytes = await readFile(output);
-          return {
-            bytes: new Uint8Array(bytes),
-            size: bytes.byteLength,
-            ...(note && { note }),
-          };
-        } finally {
-          await rm(output, { force: true });
-        }
-      } finally {
-        if (previewRuns.get(previewId) === controller) {
-          previewRuns.delete(previewId);
-        }
-      }
-    },
+    'jobs.makePreview',
+    (id, toolId, media, values, attachments = {}) => ({
+      id,
+      toolId,
+      media,
+      values,
+      attachments,
+    }),
   );
-  handle(IPC.toolsCancelPreview, (id: unknown) => {
-    previewRuns.get(assertId(id))?.abort();
-  });
-  // A finished GIF, for the app's GIF player, which draws its frames
-  // itself; the path comes from the queue's own record.
-  handle(IPC.toolsGifBytes, async (id: unknown) => {
-    const [output] = deps.tools.outputsOf(assertId(id));
-    if (!output || path.extname(output).toLowerCase() !== '.gif') {
-      throw new Error('This isn’t a GIF.');
-    }
-    if (!existsSync(output)) {
-      throw new Error('The file is no longer where it was saved.');
-    }
-    if (statSync(output).size > 1024 * 1024 * 1024) {
-      throw new Error('This GIF is too large to play in the app.');
-    }
-    return new Uint8Array(await readFile(output));
-  });
+  ipcHandle(IPC.toolsCancelPreview, 'jobs.cancelPreview', byId);
+  // A finished GIF, for the app's GIF player, which draws its frames itself.
+  ipcHandle(IPC.toolsGifBytes, 'jobs.gifBytes', byId);
 
   // Toolkits: the page names one by id, and a variant from its offers;
   // where it is downloaded from is the catalog's business, never the page's.
@@ -1074,7 +855,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
 
   return {
     forgetConnection(connection) {
-      runOwners.forgetConnection(connection);
+      deps.tools.releaseConnection(connection);
       deps.recordings.forgetConnection(connection);
     },
   };

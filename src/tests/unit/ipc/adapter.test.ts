@@ -182,3 +182,46 @@ test('the app’s own code calls a method for a page, and gets its error', async
     /No such method/,
   );
 });
+
+test('bytes a method sends after its answer reach the page as the answer', async () => {
+  const { handle, invoke, registry } = setup();
+  const bytes = new Uint8Array([1, 2, 3]);
+  registry.add(
+    defineMethod({
+      name: 'test.bytes',
+      scope: 'downloads',
+      params: () => null,
+      run: (ctx) => {
+        if (!ctx.binary) throw new Error('No binary answer');
+        ctx.binary(bytes);
+        return { binary: true, size: bytes.byteLength };
+      },
+    }),
+  );
+  handle('test:bytes', 'test.bytes');
+  assert.deepEqual(await invoke('test:bytes', { url: origin }), {
+    ok: true,
+    value: bytes,
+  });
+  assert.deepEqual(await callForPage(registry, { id: 2 }, 'test.bytes'), bytes);
+});
+
+test('a method that fails after sending bytes still fails', async () => {
+  const { handle, invoke, registry } = setup();
+  registry.add(
+    defineMethod({
+      name: 'test.halfway',
+      scope: 'downloads',
+      params: () => null,
+      run: (ctx) => {
+        ctx.binary?.(new Uint8Array([9]));
+        throw new Error('Stopped');
+      },
+    }),
+  );
+  handle('test:halfway', 'test.halfway');
+  assert.deepEqual(await invoke('test:halfway', { url: origin }), {
+    ok: false,
+    error: { message: 'Stopped' },
+  });
+});

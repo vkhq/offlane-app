@@ -9,6 +9,7 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 
 import {
+  type CallOutcome,
   type CoreError,
   errorData,
   toIpcResult,
@@ -37,14 +38,35 @@ type Sender = { id: number };
 /**
  * The context for a call the app makes for one of its pages. Nothing the
  * app's pages ask for can be cancelled yet, so the signal never fires.
+ * `binary` takes the bytes a method sends after its answer, when the caller
+ * can take them.
  */
-export function appContext(page: Sender): CallContext {
+export function appContext(
+  page: Sender,
+  binary?: (bytes: Uint8Array) => void,
+): CallContext {
   return {
     principal: app,
     scopes: appScopes,
     owner: localOwner(page.id),
     signal: new AbortController().signal,
+    ...(binary && { binary }),
     audit: () => {},
+  };
+}
+
+/**
+ * Keeps the bytes a method sends after its answer, so they can be the
+ * answer: a page gets them in one piece, as it did before methods.
+ */
+function bytesAfter() {
+  let bytes: Uint8Array | undefined;
+  return {
+    take: (sent: Uint8Array) => {
+      bytes = sent;
+    },
+    answer: (outcome: CallOutcome): CallOutcome =>
+      bytes && 'result' in outcome ? { result: bytes } : outcome,
   };
 }
 
@@ -70,7 +92,10 @@ export async function callForPage<T>(
   method: string,
   params?: unknown,
 ): Promise<T> {
-  const outcome = await registry.call(method, appContext(page), params);
+  const bytes = bytesAfter();
+  const outcome = bytes.answer(
+    await registry.call(method, appContext(page, bytes.take), params),
+  );
   if ('error' in outcome) throw outcomeError(outcome.error);
   return outcome.result as T;
 }
@@ -99,15 +124,18 @@ export function ipcAdapter(deps: IpcAdapterDeps) {
         ...args: unknown[]
       ): Promise<IpcResult<unknown>> => {
         if (!fromApp(event)) return forbidden;
+        const bytes = bytesAfter();
         let ctx: CallContext;
         let params: unknown;
         try {
-          ctx = appContext(event.sender);
+          ctx = appContext(event.sender, bytes.take);
           params = toParams(...args);
         } catch {
           return forbidden;
         }
-        return toIpcResult(await deps.registry.call(method, ctx, params));
+        return toIpcResult(
+          bytes.answer(await deps.registry.call(method, ctx, params)),
+        );
       },
     );
   }

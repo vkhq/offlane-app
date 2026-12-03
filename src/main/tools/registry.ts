@@ -132,6 +132,16 @@ export function loadNames(): Map<string, string> {
   return names;
 }
 
+/** The group each tool's folder is in ("video", "pdf"…), by tool id. */
+export function loadGroups(): Map<string, string> {
+  const groups = new Map<string, string>();
+  for (const key of manifests.keys()) {
+    const manifest = manifests<{ default?: { id?: string } }>(key).default;
+    if (manifest?.id) groups.set(manifest.id, key.split('/')[1]);
+  }
+  return groups;
+}
+
 /** Every tool, with the program it waits for if it waits for one. */
 export function loadReadiness(): ToolReadiness[] {
   const tools: ToolReadiness[] = [];
