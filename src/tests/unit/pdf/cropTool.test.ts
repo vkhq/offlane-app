@@ -38,6 +38,7 @@ import { type EngineDocument, openPdf } from '../../../main/pdf/worker/engine';
 import { inkBox, pageInk } from '../../../main/pdf/worker/ink';
 import { CHANGED, LOCKED } from '../../../main/pdf/worker/source';
 import { sizeOf } from '../../../main/pdf/worker/verify';
+import { localOwner } from '../../../shared/core/owner';
 import {
   type Box,
   type JobSecrets,
@@ -459,7 +460,7 @@ describe('asking where a page has ink, from a page', () => {
       },
     } as never);
     const doc = 'doc_0000000000000000';
-    assert.deepEqual(await reading.ink(1, doc, 3), [1, 2, 3, 4]);
+    assert.deepEqual(await reading.ink(localOwner(1), doc, 3), [1, 2, 3, 4]);
     assert.deepEqual(asked, [
       { ask: { do: 'ink', doc, page: 3 }, priority: 1 },
     ]);
@@ -470,7 +471,7 @@ describe('asking where a page has ink, from a page', () => {
       [doc, '2'],
       [doc, 20_000],
     ] as const) {
-      await assert.rejects(reading.ink(1, id, page), PdfError);
+      await assert.rejects(reading.ink(localOwner(1), id, page), PdfError);
     }
     assert.equal(asked.length, 1);
   });

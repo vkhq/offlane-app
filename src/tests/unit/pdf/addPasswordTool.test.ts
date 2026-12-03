@@ -23,6 +23,7 @@ import { TICKET_GONE, pdfSecrets } from '../../../main/pdf/secrets';
 import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
+import { localOwner } from '../../../shared/core/owner';
 import type { PdfJob } from '../../../shared/pdf/jobs';
 import { CHECKED, NO_NEW_PASSWORD } from '../../../shared/pdf/lock';
 import {
@@ -39,7 +40,7 @@ after(() => rmSync(root, { recursive: true, force: true }));
 afterEach(() => setPdfJobs(null));
 
 /** The window the screen is in, as main knows it. */
-const page = 41;
+const page = localOwner(41);
 
 /** A worker whose code runs in this process, with every message copied as
  *  it would be between processes. */

@@ -42,6 +42,12 @@ import {
 import { PdfSecrets } from '../../../main/pdf/secrets';
 import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
+import {
+  LOCAL_CONNECTION,
+  localOwner,
+  type OwnerKey,
+  ownerKey,
+} from '../../../shared/core/owner';
 import { boardOf } from '../../../shared/pdf/board';
 import type { PdfJob } from '../../../shared/pdf/jobs';
 import {
@@ -239,7 +245,7 @@ function setUp(
   const out = new PdfOut({
     docs: () => ({
       find: (owner, id) => {
-        const found = owner === 1 ? files[id as string] : undefined;
+        const found = owner === localOwner(1) ? files[id as string] : undefined;
         if (!found) return null;
         const doc: OpenDoc = {
           path: found.file,
@@ -252,7 +258,7 @@ function setUp(
       },
     }),
     passwordOf: (owner, id) =>
-      owner === 1 ? (files[id]?.password ?? null) : null,
+      owner === localOwner(1) ? (files[id]?.password ?? null) : null,
     jobs: () => realJobs,
     dir,
     drag: async (_owner, file) => {
@@ -306,7 +312,7 @@ describe('pages taken out, made for real', () => {
     const before = hashOf(file);
     const { out, copied } = setUp({ [ID]: { file, pages: 6 } });
     const done = await out.out(
-      1,
+      localOwner(1),
       [page(ID, 1), page(ID, 2), page(ID, 3)],
       'copy',
     );
@@ -327,7 +333,7 @@ describe('pages taken out, made for real', () => {
       [OTHER]: { file: two, pages: 2 },
     });
     await out.out(
-      1,
+      localOwner(1),
       [page(ID, 2), page(null, 0, 90), page(OTHER, 0, 90)],
       'copy',
     );
@@ -355,18 +361,21 @@ describe('pages taken out, made for real', () => {
     const { out, copied } = setUp({
       [ID]: { file, pages: 1, password: 'made-up 1' },
     });
-    assert.equal(await out.out(1, [page(ID, 0)], 'copy'), 'copied');
+    assert.equal(await out.out(localOwner(1), [page(ID, 0)], 'copy'), 'copied');
     assert.equal((await openPdf(readFileSync(copied[0]))).countPages(), 1);
   });
 
   test('dragged: kept for the drop; let go of first: nothing is left', async () => {
     const file = write('Drag.pdf', await made.text(2));
     const { out, dir, dragged, letGo } = setUp({ [ID]: { file, pages: 2 } });
-    assert.equal(await out.out(1, [page(ID, 0)], 'drag'), 'started');
+    assert.equal(
+      await out.out(localOwner(1), [page(ID, 0)], 'drag'),
+      'started',
+    );
     assert.equal(path.basename(dragged[0]), 'Drag, page 1.pdf');
     assert.ok(existsSync(dragged[0]));
     letGo();
-    assert.equal(await out.out(1, [page(ID, 1)], 'drag'), 'let-go');
+    assert.equal(await out.out(localOwner(1), [page(ID, 1)], 'drag'), 'let-go');
     // Only the first drag's folder is there.
     assert.deepEqual(readdirSync(dir), [
       path.basename(path.dirname(dragged[0])),
@@ -376,7 +385,7 @@ describe('pages taken out, made for real', () => {
   test('a name that would be a folder part is made safe', async () => {
     const file = write('a:b.pdf', await made.text(1));
     const { out, copied } = setUp({ [ID]: { file, pages: 1 } });
-    await out.out(1, [page(ID, 0)], 'copy');
+    await out.out(localOwner(1), [page(ID, 0)], 'copy');
     assert.equal(path.basename(copied[0]), 'a-b, page 1.pdf');
   });
 });
@@ -395,26 +404,39 @@ describe('pages that can’t be taken out', () => {
       [1, [page(ID, 2)]],
     ] as const) {
       await assert.rejects(
-        out.out(owner, pages, 'copy'),
+        out.out(localOwner(owner), pages, 'copy'),
         (error: Error) =>
           error instanceof PdfError && error.message === OUT_NOT_OPEN,
       );
     }
+    // The same page number on another connection is another owner.
+    await assert.rejects(
+      out.out(ownerKey('c7', 1), [page(ID, 0)], 'copy'),
+      (error: Error) =>
+        error instanceof PdfError && error.message === OUT_NOT_OPEN,
+    );
     assert.equal(existsSync(dir), false, 'nothing was made');
   });
 
   test('too many, a bad list, or a way out that isn’t one', async () => {
     const { out } = setUp({});
     const many = Array.from({ length: OUT_MAX_PAGES + 1 }, () => page(null, 0));
-    await assert.rejects(out.out(1, many, 'copy'), { message: TOO_MANY_OUT });
-    await assert.rejects(out.out(1, 'all', 'copy'), { message: OUT_REFUSED });
-    await assert.rejects(out.out(1, [page(null, 0)], 'print'), {
+    await assert.rejects(out.out(localOwner(1), many, 'copy'), {
+      message: TOO_MANY_OUT,
+    });
+    await assert.rejects(out.out(localOwner(1), 'all', 'copy'), {
+      message: OUT_REFUSED,
+    });
+    await assert.rejects(out.out(localOwner(1), [page(null, 0)], 'print'), {
       message: OUT_REFUSED,
     });
     // Blank pages alone have nothing on them to take out.
-    await assert.rejects(out.out(1, [page(null, 0), page(null, 0)], 'copy'), {
-      message: OUT_REFUSED,
-    });
+    await assert.rejects(
+      out.out(localOwner(1), [page(null, 0), page(null, 0)], 'copy'),
+      {
+        message: OUT_REFUSED,
+      },
+    );
   });
 
   test('a file over 20 MB is refused and removed', async () => {
@@ -427,7 +449,7 @@ describe('pages that can’t be taken out', () => {
       },
     };
     const { out, dir, copied } = setUp(await onePage(), { jobs: () => big });
-    await assert.rejects(out.out(1, [page(ID, 0)], 'copy'), {
+    await assert.rejects(out.out(localOwner(1), [page(ID, 0)], 'copy'), {
       message: TOO_BIG_OUT,
     });
     assert.deepEqual(copied, []);
@@ -439,7 +461,7 @@ describe('pages that can’t be taken out', () => {
       run: async () => ({ files: [path.join(root, 'Lease.pdf')] }),
     };
     const { out, copied } = setUp(await onePage(), { jobs: () => elsewhere });
-    await assert.rejects(out.out(1, [page(ID, 0)], 'copy'));
+    await assert.rejects(out.out(localOwner(1), [page(ID, 0)], 'copy'));
     assert.deepEqual(copied, []);
   });
 });
@@ -462,17 +484,33 @@ describe('one at a time', () => {
   test('asking again stops what the window was making', async () => {
     const runner = waiting();
     const { out, dir } = setUp(await onePage(), { jobs: () => runner });
-    const first = out.out(1, [page(ID, 0)], 'drag');
+    const first = out.out(localOwner(1), [page(ID, 0)], 'drag');
     const firstEnds = assert.rejects(first, { message: CANCELLED });
     // Waits until the first job has started.
     while (runner.started < 1) await new Promise((go) => setImmediate(go));
-    const second = out.out(1, [page(ID, 0)], 'drag');
+    const second = out.out(localOwner(1), [page(ID, 0)], 'drag');
     await firstEnds;
     while (runner.started < 2) await new Promise((go) => setImmediate(go));
-    out.dropWindow(1);
+    out.dropOwner(localOwner(1));
     await assert.rejects(second, { message: CANCELLED });
     assert.equal(out.busy, 0);
     assert.deepEqual(readdirSync(dir), [], 'their folders are gone');
+  });
+
+  test('a connection closing stops what its pages were making, and only those', async () => {
+    const runner = waiting();
+    const { out, dir } = setUp(await onePage(), { jobs: () => runner });
+    const making = out.out(localOwner(1), [page(ID, 0)], 'drag');
+    const stopped = assert.rejects(making, { message: CANCELLED });
+    while (runner.started < 1) await new Promise((go) => setImmediate(go));
+    // Another connection, even one whose name starts the same, leaves it.
+    out.forgetConnection('loc');
+    out.forgetConnection('c7');
+    assert.equal(out.busy, 1);
+    out.forgetConnection(LOCAL_CONNECTION);
+    await stopped;
+    assert.equal(out.busy, 0);
+    assert.deepEqual(readdirSync(dir), [], 'its folder is gone');
   });
 });
 
@@ -487,7 +525,7 @@ describe('kept a day', () => {
     writeFileSync(path.join(old, 'Old.pdf'), 'x');
     const then = (now - OUT_KEPT_MS - 60_000) / 1000;
     utimesSync(old, then, then);
-    await out.out(1, [page(ID, 0)], 'copy');
+    await out.out(localOwner(1), [page(ID, 0)], 'copy');
     const left = readdirSync(dir);
     assert.ok(!left.includes('old'));
     assert.ok(left.includes('fresh'));
@@ -509,7 +547,7 @@ describe('over IPC', () => {
       (page: PdfPage, ...args: unknown[]) => unknown
     >();
     const asked: unknown[][] = [];
-    const dropped: number[] = [];
+    const dropped: OwnerKey[] = [];
     const events = new EventEmitter();
     const sender = Object.assign(events, { id: 7 }) as unknown as PdfPage;
     registerPdfIpc({
@@ -521,7 +559,8 @@ describe('over IPC', () => {
           asked.push(args);
           return 'copied';
         },
-        dropWindow: (owner) => void dropped.push(owner),
+        dropOwner: (owner) => void dropped.push(owner),
+        forgetConnection: () => {},
       },
     });
     const sent = [page(null, 0)];
@@ -529,8 +568,8 @@ describe('over IPC', () => {
       await handlers.get(PDF_IPC.pagesOut)!(sender, sent, 'copy'),
       'copied',
     );
-    assert.deepEqual(asked, [[7, sent, 'copy']]);
+    assert.deepEqual(asked, [[localOwner(7), sent, 'copy']]);
     events.emit('destroyed');
-    assert.deepEqual(dropped, [7]);
+    assert.deepEqual(dropped, [localOwner(7)]);
   });
 });

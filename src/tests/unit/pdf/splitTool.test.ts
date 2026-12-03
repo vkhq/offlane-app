@@ -29,6 +29,7 @@ import { serveJob } from '../../../main/pdf/worker/serve';
 import { pageText } from '../../../main/pdf/worker/text';
 import { weightsFrom } from '../../../main/pdf/worker/weights';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
+import { localOwner } from '../../../shared/core/owner';
 import { type BoardPage, apply, boardOf } from '../../../shared/pdf/board';
 import { boardKey } from '../../../shared/pdf/boardKeys';
 import { menuAction, pageMenu } from '../../../shared/pdf/boardMenu';
@@ -390,7 +391,7 @@ describe('what pages take of the file', () => {
         };
       }) as never,
     });
-    const weights = await reading.weights(1, 'abcdefghijklmnop');
+    const weights = await reading.weights(localOwner(1), 'abcdefghijklmnop');
     assert.deepEqual(asked, [0, 2]);
     // Object 5 is used from page 0 to 2 across both parts: shared.
     assert.deepEqual(weights, {
@@ -398,7 +399,7 @@ describe('what pages take of the file', () => {
       shared: [[10, 0, 2]],
       common: 7,
     });
-    await assert.rejects(reading.weights(1, '../x'));
+    await assert.rejects(reading.weights(localOwner(1), '../x'));
   });
 
   test('many shared groups are folded, leaning high', () => {

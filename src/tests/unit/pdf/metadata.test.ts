@@ -28,6 +28,7 @@ import {
   verifyClean,
 } from '../../../main/pdf/worker/metadata';
 import { LOCKED } from '../../../main/pdf/worker/source';
+import { localOwner, type OwnerKey } from '../../../shared/core/owner';
 import { checkJob } from '../../../shared/pdf/jobs';
 import {
   ALL_CHOSEN,
@@ -341,14 +342,14 @@ describe('asking the reader', () => {
   test('main turns away an id that can’t be one before asking', async () => {
     const asked: unknown[] = [];
     const reading = new PdfReading({
-      read: (_owner: number, ask: unknown) => {
+      read: (_owner: OwnerKey, ask: unknown) => {
         asked.push(ask);
         return Promise.resolve(NOTHING_FOUND as never);
       },
     });
-    await assert.rejects(reading.metadata(1, '../x'));
+    await assert.rejects(reading.metadata(localOwner(1), '../x'));
     assert.deepEqual(
-      await reading.metadata(1, 'doc_aaaaaaaaaaaaaaaa'),
+      await reading.metadata(localOwner(1), 'doc_aaaaaaaaaaaaaaaa'),
       NOTHING_FOUND,
     );
     assert.deepEqual(asked, [{ do: 'metadata', doc: 'doc_aaaaaaaaaaaaaaaa' }]);

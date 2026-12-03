@@ -26,6 +26,7 @@ import {
   takeFileSecrets,
 } from '../../../main/pdf/secrets';
 import { serveReader } from '../../../main/pdf/worker/serve';
+import { localOwner } from '../../../shared/core/owner';
 import { PDF_IPC, type PdfOpened } from '../../../shared/pdf/types';
 import { isSecretTicket } from '../../../shared/tools';
 import * as made from './documents';
@@ -35,6 +36,9 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 
 const windowA = 1;
 const windowB = 2;
+/** The two windows, as what they own is named. */
+const ownerA = localOwner(windowA);
+const ownerB = localOwner(windowB);
 
 describe('a ticket for a run’s files', () => {
   const files = [
@@ -45,13 +49,13 @@ describe('a ticket for a run’s files', () => {
 
   test('holds each file’s password, taken once, job by job', () => {
     const secrets = new PdfSecrets();
-    const ticket = secrets.ticketForFiles(windowA, files);
+    const ticket = secrets.ticketForFiles(ownerA, files);
     assert.ok(isSecretTicket(ticket));
     assert.ok(!ticket.includes('made up'));
     // Not before a run claims it, and only in its own window.
     assert.equal(secrets.takeFiles(ticket, ['/made/up/Two.pdf']), null);
-    assert.equal(secrets.claim(windowB, ticket), false);
-    assert.equal(secrets.claim(windowA, ticket), true);
+    assert.equal(secrets.claim(ownerB, ticket), false);
+    assert.equal(secrets.claim(ownerA, ticket), true);
     // A plain take is not for it: it stands for files.
     assert.equal(secrets.take(ticket), null);
     // One job each: the second file first, then the first twice.
@@ -70,8 +74,8 @@ describe('a ticket for a run’s files', () => {
 
   test('one job with all of them takes them in its order', () => {
     const secrets = new PdfSecrets();
-    const ticket = secrets.ticketForFiles(windowA, files);
-    secrets.claim(windowA, ticket);
+    const ticket = secrets.ticketForFiles(ownerA, files);
+    secrets.claim(ownerA, ticket);
     assert.deepEqual(
       secrets.takeFiles(ticket, [
         '/made/up/One.pdf',
@@ -85,8 +89,8 @@ describe('a ticket for a run’s files', () => {
 
   test('a file it doesn’t name takes nothing', () => {
     const secrets = new PdfSecrets();
-    const ticket = secrets.ticketForFiles(windowA, files);
-    secrets.claim(windowA, ticket);
+    const ticket = secrets.ticketForFiles(ownerA, files);
+    secrets.claim(ownerA, ticket);
     assert.equal(
       secrets.takeFiles(ticket, ['/made/up/Two.pdf', '/made/up/Three.pdf']),
       null,
@@ -98,8 +102,8 @@ describe('a ticket for a run’s files', () => {
       { message: TICKET_GONE },
     );
     // A single password's ticket isn't one for files.
-    const single = secrets.ticket(windowA, 'made up');
-    secrets.claim(windowA, single);
+    const single = secrets.ticket(ownerA, 'made up');
+    secrets.claim(ownerA, single);
     assert.equal(secrets.takeFiles(single, ['/made/up/One.pdf']), null);
   });
 });
@@ -199,7 +203,7 @@ describe('one ticket for a run on locked and plain files', () => {
       ])) as string;
       assert.ok(isSecretTicket(ticket));
       assert.ok(!ticket.includes(password));
-      assert.ok(secrets.claim(windowA, ticket));
+      assert.ok(secrets.claim(ownerA, ticket));
       // The run is given the file through a link: it is the same file.
       const link = path.join(dir, 'Link to Locked.pdf');
       symlinkSync(locked.file, link);

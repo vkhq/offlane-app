@@ -23,6 +23,7 @@ import { pdfSecrets } from '../../../main/pdf/secrets';
 import { pixelSize } from '../../../main/pdf/worker/pictures';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
+import { localOwner } from '../../../shared/core/owner';
 import {
   ALREADY_SMALL,
   COMPRESS_PRESETS,
@@ -279,8 +280,10 @@ describe('Compress PDF', () => {
     const password = 'Grüße, “friend”';
     const { input, save } = setup(await made.locked(password), 'Locked.pdf');
     const secrets = pdfSecrets();
-    const ticket = secrets.ticketForFiles(7, [{ path: input, password }]);
-    assert.ok(secrets.claim(7, ticket));
+    const ticket = secrets.ticketForFiles(localOwner(7), [
+      { path: input, password },
+    ]);
+    assert.ok(secrets.claim(localOwner(7), ticket));
     const done = await runTool(input, save, {
       preset: 'Smaller',
       password: ticket,

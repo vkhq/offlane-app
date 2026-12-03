@@ -24,6 +24,7 @@ import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { pageText } from '../../../main/pdf/worker/text';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
+import { localOwner } from '../../../shared/core/owner';
 import { type BoardPage, boardOf } from '../../../shared/pdf/board';
 import { parsePlan } from '../../../shared/pdf/plan';
 import { click, selectWhich } from '../../../shared/pdf/select';
@@ -358,8 +359,10 @@ describe('saving through the queue', () => {
     const run = runOf(count, [0], '');
     assert.ok(run);
     const secrets = pdfSecrets();
-    const ticket = secrets.ticketForFiles(7, [{ path: input, password }]);
-    assert.ok(secrets.claim(7, ticket));
+    const ticket = secrets.ticketForFiles(localOwner(7), [
+      { path: input, password },
+    ]);
+    assert.ok(secrets.claim(localOwner(7), ticket));
     const done = await runTool(input, save, {
       ...run.values,
       password: ticket,

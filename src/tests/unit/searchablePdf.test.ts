@@ -32,6 +32,7 @@ import { type Engine, loadEngine } from '../../main/pdf/worker/engine';
 import { CHANGED } from '../../main/pdf/worker/source';
 import { serveJob, serveReader } from '../../main/pdf/worker/serve';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
+import { localOwner } from '../../shared/core/owner';
 import type { Capabilities } from '../../shared/helper/protocol';
 import type { MacState } from '../../shared/helper/reasons';
 import { type PdfJob, checkJob } from '../../shared/pdf/jobs';
@@ -750,8 +751,8 @@ describe('Extract Text, saving a searchable PDF', () => {
       .slice();
     scanned.destroy();
     const { input, save, log } = setup(bytes);
-    const ticket = pdfSecrets().ticket(1, 'Zanzibar');
-    assert.ok(pdfSecrets().claim(1, ticket));
+    const ticket = pdfSecrets().ticket(localOwner(1), 'Zanzibar');
+    assert.ok(pdfSecrets().claim(localOwner(1), ticket));
     const { job, outputs } = await extract(input, save, log, {
       password: ticket,
     });

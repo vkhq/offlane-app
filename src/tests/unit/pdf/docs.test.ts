@@ -23,6 +23,11 @@ import { PdfReader } from '../../../main/pdf/reader';
 import { PdfSecrets } from '../../../main/pdf/secrets';
 import { heldCounts } from '../../../main/pdf/worker/open';
 import { serveReader } from '../../../main/pdf/worker/serve';
+import {
+  LOCAL_CONNECTION,
+  localOwner,
+  ownerKey,
+} from '../../../shared/core/owner';
 import { PDF_IPC, type PdfOpened } from '../../../shared/pdf/types';
 import * as made from './documents';
 import { tick } from './fakeWorker';
@@ -78,19 +83,22 @@ const ready = (opened: PdfOpened) => {
 
 const windowA = 1;
 const windowB = 2;
+/** The two windows, as what they own is named. */
+const ownerA = localOwner(windowA);
+const ownerB = localOwner(windowB);
 
 describe('opening by token', () => {
   test('a page gets an id and what the file holds, with no path', async () => {
     const { docs, give } = setUp();
     const { token } = give('Lease.pdf', await made.text(3));
-    const opened = await docs.open(windowA, token);
+    const opened = await docs.open(ownerA, token);
     const info = ready(opened);
     assert.match(info.id, /^[A-Za-z0-9_-]{16,64}$/);
     assert.equal(info.name, '0-Lease.pdf');
     assert.equal(info.pages.length, 3);
     assert.equal(info.version, 1);
     assert.ok(!JSON.stringify(opened).includes('/'));
-    assert.ok(docs.find(windowA, info.id));
+    assert.ok(docs.find(ownerA, info.id));
   });
 
   test('every test document opens, and nothing told has a path in it', async () => {
@@ -118,21 +126,21 @@ describe('opening by token', () => {
       ['secret.pdf', await made.secretEverywhere(), 'ready'],
     ];
     for (const [name, bytes, state] of documents) {
-      const opened = await docs.open(windowA, give(name, bytes).token);
+      const opened = await docs.open(ownerA, give(name, bytes).token);
       assert.equal(opened.state, state, name);
       const told = JSON.stringify(opened);
       assert.ok(!told.includes('/'), `${name}: ${told}`);
       assert.ok(!told.includes(password), name);
     }
-    assert.equal(docs.count(windowA), documents.length - 1);
+    assert.equal(docs.count(ownerA), documents.length - 1);
   });
 
   test('a token that isn’t one, or stands for nothing, is refused', async () => {
     const { docs } = setUp();
     for (const token of [undefined, 3, '', 'a/b', 'x'.repeat(65), {}]) {
-      await assert.rejects(docs.open(windowA, token), PdfError);
+      await assert.rejects(docs.open(ownerA, token), PdfError);
     }
-    await assert.rejects(docs.open(windowA, 'unknown'), /Choose it again/);
+    await assert.rejects(docs.open(ownerA, 'unknown'), /Choose it again/);
   });
 
   test('a folder isn’t a PDF; a file that went is gone', async () => {
@@ -140,18 +148,18 @@ describe('opening by token', () => {
     const folder = path.join(dir, 'Folder.pdf');
     mkdirSync(folder);
     tokens.set('folder', folder);
-    assert.deepEqual(await docs.open(windowA, 'folder'), {
+    assert.deepEqual(await docs.open(ownerA, 'folder'), {
       state: 'failed',
       name: 'Folder.pdf',
       reason: 'not-pdf',
     });
     tokens.set('went', path.join(dir, 'Went.pdf'));
-    assert.deepEqual(await docs.open(windowA, 'went'), {
+    assert.deepEqual(await docs.open(ownerA, 'went'), {
       state: 'failed',
       name: 'Went.pdf',
       reason: 'gone',
     });
-    assert.equal(docs.count(windowA), 0);
+    assert.equal(docs.count(ownerA), 0);
   });
 
   test('a link opens the file it leads to, by the link’s name', async () => {
@@ -160,24 +168,24 @@ describe('opening by token', () => {
     const link = path.join(dir, 'Shortcut.pdf');
     symlinkSync(file, link);
     tokens.set('link', link);
-    const info = ready(await docs.open(windowA, 'link'));
+    const info = ready(await docs.open(ownerA, 'link'));
     assert.equal(info.name, 'Shortcut.pdf');
     assert.equal(info.pages.length, 2);
-    assert.equal(docs.find(windowA, info.id)?.path, file);
+    assert.equal(docs.find(ownerA, info.id)?.path, file);
   });
 
   test('a window may only have so many open', async () => {
     const { docs, give } = setUp({ perWindow: 2 });
     const bytes = await made.text(1);
-    ready(await docs.open(windowA, give('a.pdf', bytes).token));
-    ready(await docs.open(windowA, give('b.pdf', bytes).token));
-    assert.deepEqual(await docs.open(windowA, give('c.pdf', bytes).token), {
+    ready(await docs.open(ownerA, give('a.pdf', bytes).token));
+    ready(await docs.open(ownerA, give('b.pdf', bytes).token));
+    assert.deepEqual(await docs.open(ownerA, give('c.pdf', bytes).token), {
       state: 'failed',
       name: '2-c.pdf',
       reason: 'busy',
     });
     // Another window has its own.
-    ready(await docs.open(windowB, give('d.pdf', bytes).token));
+    ready(await docs.open(ownerB, give('d.pdf', bytes).token));
   });
 });
 
@@ -185,60 +193,92 @@ describe('ids belong to a window', () => {
   test('another window can’t use or close an id', async () => {
     const { docs, give } = setUp();
     const { token } = give('Mine.pdf', await made.text(1));
-    const { id } = ready(await docs.open(windowA, token));
-    assert.equal(docs.find(windowB, id), null);
-    assert.equal(docs.onDisk(windowB, id), null);
-    await assert.rejects(docs.reload(windowB, id));
-    docs.close(windowB, id);
-    assert.ok(docs.find(windowA, id));
+    const { id } = ready(await docs.open(ownerA, token));
+    assert.equal(docs.find(ownerB, id), null);
+    assert.equal(docs.onDisk(ownerB, id), null);
+    await assert.rejects(docs.reload(ownerB, id));
+    docs.close(ownerB, id);
+    assert.ok(docs.find(ownerA, id));
   });
 
   test('the same token in two windows is two ids', async () => {
     const { docs, give } = setUp();
     const { token } = give('Shared.pdf', await made.text(1));
-    const a = ready(await docs.open(windowA, token)).id;
-    const b = ready(await docs.open(windowB, token)).id;
+    const a = ready(await docs.open(ownerA, token)).id;
+    const b = ready(await docs.open(ownerB, token)).id;
     assert.notEqual(a, b);
-    docs.close(windowA, a);
-    assert.equal(docs.find(windowA, a), null);
-    assert.ok(docs.find(windowB, b));
+    docs.close(ownerA, a);
+    assert.equal(docs.find(ownerA, a), null);
+    assert.ok(docs.find(ownerB, b));
   });
 
   test('closing lets go of it here and in the reader', async () => {
     const { docs, give } = setUp();
     const { token } = give('Closing.pdf', await made.text(1));
     const before = heldCounts().known;
-    const { id } = ready(await docs.open(windowA, token));
+    const { id } = ready(await docs.open(ownerA, token));
     assert.equal(heldCounts().known, before + 1);
-    docs.close(windowA, id);
+    docs.close(ownerA, id);
     await tick();
     await tick();
-    assert.equal(docs.find(windowA, id), null);
+    assert.equal(docs.find(ownerA, id), null);
     assert.equal(heldCounts().known, before);
   });
 
   test('a window’s ids all go with it', async () => {
     const { docs, give } = setUp();
     const bytes = await made.text(1);
-    ready(await docs.open(windowA, give('a.pdf', bytes).token));
-    ready(await docs.open(windowA, give('b.pdf', bytes).token));
-    const kept = ready(await docs.open(windowB, give('c.pdf', bytes).token));
-    docs.closeAll(windowA);
-    assert.equal(docs.count(windowA), 0);
-    assert.ok(docs.find(windowB, kept.id));
+    ready(await docs.open(ownerA, give('a.pdf', bytes).token));
+    ready(await docs.open(ownerA, give('b.pdf', bytes).token));
+    const kept = ready(await docs.open(ownerB, give('c.pdf', bytes).token));
+    docs.closeAll(ownerA);
+    assert.equal(docs.count(ownerA), 0);
+    assert.ok(docs.find(ownerB, kept.id));
+  });
+
+  test('the same page number on another connection is another owner', async () => {
+    const { docs, give } = setUp();
+    const { token } = give('Theirs.pdf', await made.text(1));
+    const { id } = ready(await docs.open(ownerA, token));
+    const elsewhere = ownerKey('c7', windowA);
+    assert.equal(docs.find(elsewhere, id), null);
+    assert.equal(docs.onDisk(elsewhere, id), null);
+    await assert.rejects(docs.read(elsewhere, { do: 'outline', doc: id }));
+    await assert.rejects(docs.reload(elsewhere, id));
+    docs.close(elsewhere, id);
+    docs.closeAll(elsewhere);
+    assert.ok(docs.find(ownerA, id));
+  });
+
+  test('a connection closing lets go of every PDF on it, and only those', async () => {
+    const { docs, give } = setUp();
+    const bytes = await made.text(1);
+    const one = ownerKey('c7', 1);
+    const two = ownerKey('c7', 2);
+    const a = ready(await docs.open(one, give('a.pdf', bytes).token)).id;
+    const b = ready(await docs.open(two, give('b.pdf', bytes).token)).id;
+    const kept = ready(await docs.open(ownerA, give('c.pdf', bytes).token)).id;
+    const near = ready(
+      await docs.open(ownerKey('c70', 1), give('d.pdf', bytes).token),
+    ).id;
+    docs.forgetConnection('c7');
+    assert.equal(docs.find(one, a), null);
+    assert.equal(docs.find(two, b), null);
+    assert.ok(docs.find(ownerA, kept));
+    assert.ok(docs.find(ownerKey('c70', 1), near));
   });
 
   test('closed while it opens, it stays closed', async () => {
     const { docs, give } = setUp();
     const { token } = give('Quick.pdf', await made.text(1));
-    const opening = docs.open(windowA, token);
-    docs.closeAll(windowA);
+    const opening = docs.open(ownerA, token);
+    docs.closeAll(ownerA);
     assert.deepEqual(await opening, {
       state: 'failed',
       name: '0-Quick.pdf',
       reason: 'busy',
     });
-    assert.equal(docs.count(windowA), 0);
+    assert.equal(docs.count(ownerA), 0);
   });
 });
 
@@ -246,30 +286,30 @@ describe('a file that changes', () => {
   test('replaced while open: noticed, and reloaded as the next version', async () => {
     const { docs, give } = setUp();
     const { token, file } = give('Changing.pdf', await made.text(2));
-    const first = ready(await docs.open(windowA, token));
-    assert.equal(docs.onDisk(windowA, first.id), 'same');
+    const first = ready(await docs.open(ownerA, token));
+    assert.equal(docs.onDisk(ownerA, first.id), 'same');
     rmSync(file);
     writeFileSync(file, await made.text(5));
-    assert.equal(docs.onDisk(windowA, first.id), 'changed');
-    const again = ready(await docs.reload(windowA, first.id));
+    assert.equal(docs.onDisk(ownerA, first.id), 'changed');
+    const again = ready(await docs.reload(ownerA, first.id));
     assert.equal(again.id, first.id);
     assert.equal(again.version, 2);
     assert.equal(again.pages.length, 5);
-    assert.equal(docs.onDisk(windowA, first.id), 'same');
+    assert.equal(docs.onDisk(ownerA, first.id), 'same');
   });
 
   test('moved away while open: gone, and reloading says so', async () => {
     const { docs, give } = setUp();
     const { token, file } = give('Moving.pdf', await made.text(2));
-    const { id } = ready(await docs.open(windowA, token));
+    const { id } = ready(await docs.open(ownerA, token));
     rmSync(file);
-    assert.equal(docs.onDisk(windowA, id), 'gone');
-    assert.deepEqual(await docs.reload(windowA, id), {
+    assert.equal(docs.onDisk(ownerA, id), 'gone');
+    assert.deepEqual(await docs.reload(ownerA, id), {
       state: 'failed',
       name: '0-Moving.pdf',
       reason: 'gone',
     });
-    assert.equal(docs.find(windowA, id), null);
+    assert.equal(docs.find(ownerA, id), null);
   });
 });
 
@@ -287,16 +327,17 @@ describe('the calls a page makes', () => {
       (page: PdfPage, ...args: unknown[]) => unknown
     >();
     const setup = setUp();
-    registerPdfIpc({
+    const secrets = new PdfSecrets();
+    const ipc = registerPdfIpc({
       handleFrom: (channel, fn) => {
         handlers.set(channel, fn as never);
       },
       docs: setup.docs,
-      secrets: new PdfSecrets(),
+      secrets,
     });
     const call = (channel: string, page: PdfPage, ...args: unknown[]) =>
       handlers.get(channel)!(page, ...args);
-    return { ...setup, call };
+    return { ...setup, call, ipc, secrets };
   }
 
   test('open and close are answered for the page that asked', async () => {
@@ -304,11 +345,11 @@ describe('the calls a page makes', () => {
     const page = new FakePage(windowA);
     const { token } = give('Asked.pdf', await made.text(1));
     const opened = ready((await call(PDF_IPC.open, page, token)) as PdfOpened);
-    assert.ok(docs.find(windowA, opened.id));
+    assert.ok(docs.find(ownerA, opened.id));
     assert.equal(call(PDF_IPC.close, new FakePage(windowB), opened.id), null);
-    assert.ok(docs.find(windowA, opened.id));
+    assert.ok(docs.find(ownerA, opened.id));
     call(PDF_IPC.close, page, opened.id);
-    assert.equal(docs.find(windowA, opened.id), null);
+    assert.equal(docs.find(ownerA, opened.id), null);
   });
 
   test('a page that goes lets go of all it opened', async () => {
@@ -318,9 +359,29 @@ describe('the calls a page makes', () => {
       const bytes = await made.text(1);
       await call(PDF_IPC.open, page, give('a.pdf', bytes).token);
       await call(PDF_IPC.open, page, give('b.pdf', bytes).token);
-      assert.equal(docs.count(windowA), 2);
+      assert.equal(docs.count(ownerA), 2);
       page.emit(event);
-      assert.equal(docs.count(windowA), 0, event);
+      assert.equal(docs.count(ownerA), 0, event);
     }
+  });
+
+  test('the app’s own connection closing lets go of every page’s PDFs and tickets', async () => {
+    const { call, docs, give, ipc, secrets } = registered();
+    const bytes = await made.text(1);
+    const one = ready(
+      (await call(
+        PDF_IPC.open,
+        new FakePage(windowA),
+        give('a.pdf', bytes).token,
+      )) as PdfOpened,
+    );
+    await call(PDF_IPC.open, new FakePage(windowB), give('b.pdf', bytes).token);
+    const ticket = secrets.ticket(ownerA, 'unclaimed');
+    ipc.forgetConnection('c7');
+    assert.equal(docs.count(ownerA) + docs.count(ownerB), 2);
+    ipc.forgetConnection(LOCAL_CONNECTION);
+    assert.equal(docs.count(ownerA) + docs.count(ownerB), 0);
+    assert.equal(docs.find(ownerA, one.id), null);
+    assert.equal(secrets.claim(ownerA, ticket), false);
   });
 });

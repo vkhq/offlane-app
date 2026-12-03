@@ -19,10 +19,11 @@ import {
   recordingName,
 } from '../../main/tools/recordings';
 import { leftoverQuestion } from '../../renderer/toolkit/leftover';
+import { localOwner, ownerKey, pageOf } from '../../shared/core/owner';
 import { freshDir } from '../fixtures/texts';
 
-const page = 7;
-const otherPage = 8;
+const page = localOwner(7);
+const otherPage = localOwner(8);
 const when = new Date(2026, 10, 20, 9, 5, 7);
 const bytes = (...values: number[]) => new Uint8Array(values);
 
@@ -152,6 +153,45 @@ describe('recordings', () => {
     // And after another restart, it is a finished recording, not offered.
     assert.equal(restart(dir).leftover(page), null);
     assert.ok(existsSync(kept.path));
+  });
+
+  test('the same page number on another connection can’t touch a recording', () => {
+    const recordings = new Recordings(freshDir('recordings-connection'));
+    const id = recordings.begin(page, 'audio/webm');
+    const elsewhere = ownerKey('c7', pageOf(page));
+    for (const act of [
+      () => recordings.append(elsewhere, id, bytes(2)),
+      () => recordings.finish(elsewhere, id),
+      () => recordings.discard(elsewhere, id),
+    ]) {
+      assert.throws(act, /Invalid recording/);
+    }
+    recordings.append(page, id, bytes(1));
+    assert.equal(recordings.finish(page, id).size, 1);
+  });
+
+  test('a connection closing keeps what it was recording, to be offered', () => {
+    const dir = freshDir('recordings-forget');
+    const recordings = new Recordings(dir);
+    const theirs = ownerKey('c7', 1);
+    const cut = recordings.begin(theirs, 'audio/webm');
+    recordings.append(theirs, cut, bytes(5, 6));
+    const mine = recordings.begin(page, 'audio/webm');
+    recordings.forgetConnection('c7');
+    // No longer anyone's to add to, the page that began it included.
+    assert.throws(() => recordings.append(theirs, cut, bytes(7)), /Invalid/);
+    // Still on disk, and offered to the next page that asks.
+    assert.equal(recordings.leftover(otherPage)?.id, cut);
+    assert.throws(
+      () => recordings.append(otherPage, cut, bytes(7)),
+      /finished/,
+    );
+    const kept = recordings.finish(otherPage, cut);
+    assert.deepEqual([...readFileSync(kept.path)], [5, 6]);
+    // A recording on another connection carries on.
+    recordings.append(page, mine, bytes(1));
+    assert.equal(recordings.finish(page, mine).size, 1);
+    assert.equal(recordings.leftover(page), null);
   });
 
   test('a recording left by a crash is offered once, and deleted', () => {

@@ -30,7 +30,8 @@ import {
   pdfSecrets,
 } from '../../../main/pdf/secrets';
 import { serveReader } from '../../../main/pdf/worker/serve';
-import { PDF_IPC, type PdfOpened } from '../../../shared/pdf/types';
+import { localOwner, ownerKey } from '../../../shared/core/owner';
+import { PDF_IPC, type PdfId, type PdfOpened } from '../../../shared/pdf/types';
 import { isSecretTicket } from '../../../shared/tools';
 import * as made from './documents';
 
@@ -39,6 +40,9 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 
 const windowA = 1;
 const windowB = 2;
+/** The two windows, as what they own is named. */
+const ownerA = localOwner(windowA);
+const ownerB = localOwner(windowB);
 
 /** A clock the test moves by hand. */
 function clock() {
@@ -54,16 +58,16 @@ function clock() {
 describe('tickets', () => {
   test('a ticket is good for one run, in its own window', () => {
     const secrets = new PdfSecrets();
-    const ticket = secrets.ticket(windowA, 'Made-up 1');
+    const ticket = secrets.ticket(ownerA, 'Made-up 1');
     assert.ok(isSecretTicket(ticket));
     assert.ok(!ticket.includes('Made-up'));
     // Not taken before a run claims it.
     assert.equal(secrets.take(ticket), null);
     // Stolen: another window can't claim it.
-    assert.equal(secrets.claim(windowB, ticket), false);
-    assert.equal(secrets.claim(windowA, ticket), true);
+    assert.equal(secrets.claim(ownerB, ticket), false);
+    assert.equal(secrets.claim(ownerA, ticket), true);
     // Used: a second run can't claim it again.
-    assert.equal(secrets.claim(windowA, ticket), false);
+    assert.equal(secrets.claim(ownerA, ticket), false);
     assert.equal(secrets.take(ticket), 'Made-up 1');
     assert.equal(secrets.take(ticket), null);
     assert.deepEqual(secrets.counts(), { kept: 0, tickets: 0 });
@@ -72,17 +76,17 @@ describe('tickets', () => {
   test('an old ticket is worth nothing; a claimed one waits for its run', () => {
     const time = clock();
     const secrets = new PdfSecrets({ now: time.now });
-    const old = secrets.ticket(windowA, 'old');
+    const old = secrets.ticket(ownerA, 'old');
     time.pass(TICKET_LIFE_MS);
-    assert.equal(secrets.claim(windowA, old), false);
-    const queued = secrets.ticket(windowA, 'queued');
+    assert.equal(secrets.claim(ownerA, old), false);
+    const queued = secrets.ticket(ownerA, 'queued');
     time.pass(TICKET_LIFE_MS - 1);
-    assert.equal(secrets.claim(windowA, queued), true);
+    assert.equal(secrets.claim(ownerA, queued), true);
     // The run waited its turn behind others, longer than a minute.
     time.pass(TICKET_LIFE_MS * 10);
     assert.equal(secrets.take(queued), 'queued');
-    const forgotten = secrets.ticket(windowA, 'forgotten');
-    assert.ok(secrets.claim(windowA, forgotten));
+    const forgotten = secrets.ticket(ownerA, 'forgotten');
+    assert.ok(secrets.claim(ownerA, forgotten));
     time.pass(CLAIMED_LIFE_MS);
     assert.equal(secrets.take(forgotten), null);
     assert.deepEqual(secrets.counts(), { kept: 0, tickets: 0 });
@@ -91,41 +95,75 @@ describe('tickets', () => {
   test('anything that isn’t a ticket is refused', () => {
     const secrets = new PdfSecrets();
     for (const ticket of [undefined, null, 3, '', 'secret:', 'password', {}]) {
-      assert.equal(secrets.claim(windowA, ticket), false);
+      assert.equal(secrets.claim(ownerA, ticket), false);
       assert.equal(secrets.take(ticket), null);
     }
-    assert.equal(secrets.claim(windowA, `secret:${'a'.repeat(32)}`), false);
+    assert.equal(secrets.claim(ownerA, `secret:${'a'.repeat(32)}`), false);
   });
 
   test('a window going takes its tickets, but not those a run claimed', () => {
     const secrets = new PdfSecrets();
-    const waiting = secrets.ticket(windowA, 'one');
-    const running = secrets.ticket(windowA, 'two');
-    const other = secrets.ticket(windowB, 'three');
-    secrets.keep(windowA, 'a'.repeat(16), 'token', 'kept');
-    assert.ok(secrets.claim(windowA, running));
-    secrets.dropWindow(windowA);
-    assert.equal(secrets.claim(windowA, waiting), false);
+    const waiting = secrets.ticket(ownerA, 'one');
+    const running = secrets.ticket(ownerA, 'two');
+    const other = secrets.ticket(ownerB, 'three');
+    secrets.keep(ownerA, 'a'.repeat(16), 'token', 'kept');
+    assert.ok(secrets.claim(ownerA, running));
+    secrets.dropOwner(ownerA);
+    assert.equal(secrets.claim(ownerA, waiting), false);
     assert.equal(secrets.take(running), 'two');
-    assert.ok(secrets.claim(windowB, other));
-    assert.equal(secrets.forToken(windowA, 'token'), null);
+    assert.ok(secrets.claim(ownerB, other));
+    assert.equal(secrets.forToken(ownerA, 'token'), null);
+  });
+
+  test('the same page number on another connection can’t claim a ticket or learn a password', () => {
+    const secrets = new PdfSecrets();
+    const ticket = secrets.ticket(ownerA, 'mine');
+    const id = 'a'.repeat(16) as PdfId;
+    secrets.keep(ownerA, id, 'token', 'kept');
+    const elsewhere = ownerKey('c7', windowA);
+    assert.equal(secrets.claim(elsewhere, ticket), false);
+    assert.equal(secrets.forDoc(elsewhere, id), null);
+    assert.equal(secrets.forToken(elsewhere, 'token'), null);
+    secrets.dropOwner(elsewhere);
+    assert.ok(secrets.claim(ownerA, ticket));
+    assert.equal(secrets.forDoc(ownerA, id), 'kept');
+  });
+
+  test('a connection closing takes every page’s tickets and passwords on it, and only those', () => {
+    const secrets = new PdfSecrets();
+    const one = ownerKey('c7', 1);
+    const two = ownerKey('c7', 2);
+    const waiting = secrets.ticket(one, 'one');
+    const running = secrets.ticket(two, 'two');
+    const near = secrets.ticket(ownerKey('c70', 1), 'near');
+    const local = secrets.ticket(ownerA, 'local');
+    const id = 'b'.repeat(16) as PdfId;
+    secrets.keep(two, id, 'token', 'kept');
+    assert.ok(secrets.claim(two, running));
+    secrets.forgetConnection('c7');
+    assert.equal(secrets.claim(one, waiting), false);
+    assert.equal(secrets.forDoc(two, id), null);
+    // A run under way carries on without its connection.
+    assert.equal(secrets.take(running), 'two');
+    assert.ok(secrets.claim(ownerKey('c70', 1), near));
+    assert.ok(secrets.claim(ownerA, local));
   });
 
   test('a window holds only so many, the oldest going first', () => {
     const secrets = new PdfSecrets();
-    const first = secrets.ticket(windowA, 'first');
-    for (let n = 1; n < MAX_TICKETS; n++) secrets.ticket(windowA, `n${n}`);
-    const last = secrets.ticket(windowA, 'last');
-    assert.equal(secrets.claim(windowA, first), false);
-    assert.ok(secrets.claim(windowA, last));
+    const first = secrets.ticket(ownerA, 'first');
+    for (let n = 1; n < MAX_TICKETS; n++) secrets.ticket(ownerA, `n${n}`);
+    const last = secrets.ticket(ownerA, 'last');
+    assert.equal(secrets.claim(ownerA, first), false);
+    assert.ok(secrets.claim(ownerA, last));
     assert.equal(secrets.counts().tickets, MAX_TICKETS);
   });
 
   test('a handler takes the password once, in words for the person if not', () => {
-    const ticket = pdfSecrets().ticket(windowA, 'for the handler');
+    const ticket = pdfSecrets().ticket(ownerA, 'for the handler');
     assert.throws(() => takeSecret(ticket), { message: TICKET_GONE });
-    const claimed = pdfSecrets().ticket(windowA, 'for the handler');
-    assert.ok(pdfSecrets().claim(windowA, claimed));
+    const claimed = pdfSecrets().ticket(ownerA, 'for the handler');
+    assert.ok(pdfSecrets().claim(ownerA, claimed));
     assert.equal(takeSecret(claimed), 'for the handler');
     assert.throws(() => takeSecret(claimed), { message: TICKET_GONE });
   });
@@ -148,19 +186,19 @@ describe('tries', () => {
         });
       },
     });
-    await secrets.pace(windowA);
+    await secrets.pace(ownerA);
     assert.deepEqual(waited, []);
-    const second = secrets.pace(windowA);
+    const second = secrets.pace(ownerA);
     assert.deepEqual(waited, [TRY_GAP_MS]);
     // Clicking again while one waits is refused, not piled up.
-    await assert.rejects(secrets.pace(windowA), { message: TOO_FAST });
+    await assert.rejects(secrets.pace(ownerA), { message: TOO_FAST });
     // Another window has its own pace.
-    await secrets.pace(windowB);
+    await secrets.pace(ownerB);
     release();
     await second;
     // Long after, a try goes at once.
     time.pass(10_000);
-    await secrets.pace(windowA);
+    await secrets.pace(ownerA);
     assert.deepEqual(waited, [TRY_GAP_MS]);
   });
 });
@@ -274,7 +312,7 @@ describe('unlocking', () => {
       assert.equal(info.pages.length, 2);
       assert.equal(info.encrypted, 'password');
       assert.ok(!JSON.stringify(right).includes(password));
-      assert.equal(secrets.forDoc(windowA, id), password);
+      assert.equal(secrets.forDoc(ownerA, id), password);
     });
   }
 
@@ -352,10 +390,10 @@ describe('unlocking', () => {
     const token = give('Locked.pdf', await made.locked('Made up'));
     const { id } = (await call(PDF_IPC.open, page, token)) as { id: string };
     await call(PDF_IPC.unlock, page, id, 'Made up');
-    const reloaded = await docs.reload(windowA, id);
+    const reloaded = await docs.reload(ownerA, id);
     assert.equal(reloaded.state, 'ready');
     restart();
-    assert.equal(state(await docs.reload(windowA, id)), 'ready');
+    assert.equal(state(await docs.reload(ownerA, id)), 'ready');
   });
 
   test('closing it, or its page going, lets the password go', async () => {
@@ -422,7 +460,7 @@ describe('tickets from a page', () => {
       'New, “one”',
     )) as string;
     assert.ok(isSecretTicket(typed));
-    assert.ok(secrets.claim(windowA, typed));
+    assert.ok(secrets.claim(ownerA, typed));
     assert.equal(secrets.take(typed), 'New, “one”');
 
     const token = give('Locked.pdf', await made.locked('Made up'));
@@ -434,11 +472,11 @@ describe('tickets from a page', () => {
     );
     await call(PDF_IPC.unlock, page, id, 'Made up');
     const kept = (await call(PDF_IPC.setSecret, page, id, '')) as string;
-    assert.ok(secrets.claim(windowA, kept));
+    assert.ok(secrets.claim(ownerA, kept));
     assert.equal(secrets.take(kept), 'Made up');
     // A stolen one is no good in another window.
     const stolen = (await call(PDF_IPC.setSecret, page, id, '')) as string;
-    assert.equal(secrets.claim(windowB, stolen), false);
+    assert.equal(secrets.claim(ownerB, stolen), false);
   });
 
   test('nothing, or too much, gets no ticket', async () => {

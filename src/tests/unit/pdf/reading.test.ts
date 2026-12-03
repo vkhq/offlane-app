@@ -27,6 +27,7 @@ import { answerOutline } from '../../../main/pdf/worker/outline';
 import { answerSearch } from '../../../main/pdf/worker/search';
 import { NO_PAGE, answerText } from '../../../main/pdf/worker/text';
 import { serveReader } from '../../../main/pdf/worker/serve';
+import { localOwner, ownerKey } from '../../../shared/core/owner';
 import {
   type FormField,
   type Hit,
@@ -582,6 +583,9 @@ function registered() {
 
 const windowA = 1;
 const windowB = 2;
+/** The two windows, as what they own is named. */
+const ownerA = localOwner(windowA);
+const ownerB = localOwner(windowB);
 
 describe('a page asking main', () => {
   test('text, search, bookmarks and fields, checked on the way', async () => {
@@ -707,7 +711,7 @@ describe('searching in parts', () => {
 
   test('parts are asked for until all pages are searched', async () => {
     const { reading, asked } = onePageAParts(5);
-    const hits = await reading.search(windowA, id, 'x', 2);
+    const hits = await reading.search(ownerA, id, 'x', 2);
     assert.deepEqual(
       asked.map((ask) => (ask.do === 'search' ? ask.skip : -1)),
       [0, 1, 2, 3, 4],
@@ -720,14 +724,14 @@ describe('searching in parts', () => {
 
   test('no more than a thousand hits are asked for', async () => {
     const { reading, asked } = onePageAParts(5_000);
-    const hits = await reading.search(windowA, id, 'x');
+    const hits = await reading.search(ownerA, id, 'x');
     assert.equal(hits.length, 1_000);
     assert.equal(asked.length, 1_000);
   });
 
   test('500 pages, stopped half way by a newer search', async () => {
     const { reading, asked, hold } = onePageAParts(500);
-    const first = reading.search(windowA, id, 'one');
+    const first = reading.search(ownerA, id, 'one');
     let release = () => {};
     const waiting = new Promise<void>((resolve) => {
       release = resolve;
@@ -735,7 +739,7 @@ describe('searching in parts', () => {
     // Let the first search through 250 parts, then hold the reader.
     while (asked.length < 250) await new Promise((r) => setImmediate(r));
     hold(waiting);
-    const second = reading.search(windowA, id, 'two');
+    const second = reading.search(ownerA, id, 'two');
     release();
     await assert.rejects(first, new RegExp(CANCELLED));
     const firstAsks = asked.filter(
@@ -753,17 +757,53 @@ describe('searching in parts', () => {
         release = resolve;
       }),
     );
-    const mine = reading.search(windowA, id, 'x');
-    const theirs = reading.search(windowB, id, 'x');
-    reading.stopAll(windowA);
+    const mine = reading.search(ownerA, id, 'x');
+    const theirs = reading.search(ownerB, id, 'x');
+    reading.stopAll(ownerA);
     release();
     await assert.rejects(mine, new RegExp(CANCELLED));
     assert.equal((await theirs).length, 10);
   });
 
+  test('a connection closing stops the searches on it, and only those', async () => {
+    const { reading, hold } = onePageAParts(10);
+    let release = () => {};
+    hold(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const one = reading.search(ownerKey('c7', 1), id, 'x');
+    const two = reading.search(ownerKey('c7', 2), id, 'x');
+    const near = reading.search(ownerKey('c70', 1), id, 'x');
+    const local = reading.search(ownerA, id, 'x');
+    reading.forgetConnection('c7');
+    release();
+    await assert.rejects(one, new RegExp(CANCELLED));
+    await assert.rejects(two, new RegExp(CANCELLED));
+    assert.equal((await near).length, 10);
+    assert.equal((await local).length, 10);
+  });
+
+  test('a search on another connection is its own, with the same page number', async () => {
+    const { reading, hold } = onePageAParts(10);
+    let release = () => {};
+    hold(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const mine = reading.search(ownerA, id, 'x');
+    const theirs = reading.search(ownerKey('c7', windowA), id, 'x');
+    reading.stop(ownerKey('c7', windowA), id);
+    release();
+    await assert.rejects(theirs, new RegExp(CANCELLED));
+    assert.equal((await mine).length, 10);
+  });
+
   test('an empty search asks nothing', async () => {
     const { reading, asked } = onePageAParts(10);
-    assert.deepEqual(await reading.search(windowA, id, '   '), []);
+    assert.deepEqual(await reading.search(ownerA, id, '   '), []);
     assert.equal(asked.length, 0);
   });
 });

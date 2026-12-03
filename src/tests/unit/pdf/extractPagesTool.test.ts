@@ -23,6 +23,7 @@ import { TICKET_GONE, pdfSecrets } from '../../../main/pdf/secrets';
 import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
+import { localOwner } from '../../../shared/core/owner';
 import { type BoardPage, boardOf } from '../../../shared/pdf/board';
 import {
   markedBy,
@@ -581,8 +582,10 @@ describe('saving through the queue', () => {
     );
     assert.ok(run);
     const secrets = pdfSecrets();
-    const ticket = secrets.ticketForFiles(7, [{ path: input, password }]);
-    assert.ok(secrets.claim(7, ticket));
+    const ticket = secrets.ticketForFiles(localOwner(7), [
+      { path: input, password },
+    ]);
+    assert.ok(secrets.claim(localOwner(7), ticket));
     const done = await runTool(input, save, {
       ...run.values,
       password: ticket,

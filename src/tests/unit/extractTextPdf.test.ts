@@ -36,6 +36,7 @@ import { pdfSecrets } from '../../main/pdf/secrets';
 import { loadEngine } from '../../main/pdf/worker/engine';
 import { serveJob, serveReader } from '../../main/pdf/worker/serve';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
+import { localOwner } from '../../shared/core/owner';
 import type { Capabilities } from '../../shared/helper/protocol';
 import type { MacState } from '../../shared/helper/reasons';
 import {
@@ -578,8 +579,8 @@ describe('Extract Text, run on a PDF', () => {
     assert.equal(without.job.error, PAGES_LOCKED);
 
     const ticket = (word: string) => {
-      const made = pdfSecrets().ticket(1, word);
-      assert.ok(pdfSecrets().claim(1, made));
+      const made = pdfSecrets().ticket(localOwner(1), word);
+      assert.ok(pdfSecrets().claim(localOwner(1), made));
       return made;
     };
     const wrong = await extract(input, save, log, {
@@ -612,8 +613,8 @@ describe('Extract Text, run on a PDF', () => {
       .slice();
     scanned.destroy();
     const { input, save, log } = setup(bytes);
-    const ticket = pdfSecrets().ticket(1, 'Zanzibar');
-    assert.ok(pdfSecrets().claim(1, ticket));
+    const ticket = pdfSecrets().ticket(localOwner(1), 'Zanzibar');
+    assert.ok(pdfSecrets().claim(localOwner(1), ticket));
     const { job, sent } = await extract(input, save, log, {
       password: ticket,
     });

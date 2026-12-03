@@ -25,6 +25,7 @@ import {
   comparePage,
 } from '../../../main/pdf/worker/compressLook';
 import { serveJob } from '../../../main/pdf/worker/serve';
+import { LOCAL_CONNECTION, localOwner } from '../../../shared/core/owner';
 import {
   BIG_STEP,
   HALF,
@@ -191,7 +192,7 @@ function service(doc: Partial<OpenDoc> = {}, password: string | null = null) {
   };
   const looks = new PdfLooks({
     docs: () => ({
-      find: (owner, id) => (owner === 1 && id === ID ? open : null),
+      find: (owner, id) => (owner === localOwner(1) && id === ID ? open : null),
     }),
     passwordOf: () => password,
     jobs: () => runner,
@@ -219,15 +220,20 @@ describe('looks in main', () => {
       [1, OTHER],
       [1, 7],
     ] as const) {
-      assert.throws(() => looks.estimate(owner, id), {
+      assert.throws(() => looks.estimate(localOwner(owner), id), {
         message: LOOK_NOT_OPEN,
       });
-      await assert.rejects(looks.compare(owner, id, 0, 'smaller', 320), {
-        message: LOOK_NOT_OPEN,
-      });
+      await assert.rejects(
+        looks.compare(localOwner(owner), id, 0, 'smaller', 320),
+        {
+          message: LOOK_NOT_OPEN,
+        },
+      );
     }
     const locked = service({ locked: true }).looks;
-    assert.throws(() => locked.estimate(1, ID), { message: LOOK_NOT_OPEN });
+    assert.throws(() => locked.estimate(localOwner(1), ID), {
+      message: LOOK_NOT_OPEN,
+    });
   });
 
   test('a page, preset or width that isn’t one is refused', async () => {
@@ -241,17 +247,20 @@ describe('looks in main', () => {
       [0, 'smaller', 300],
       [0, 'smaller', '320'],
     ]) {
-      await assert.rejects(looks.compare(1, ID, page, preset, width), {
-        message: LOOK_REFUSED,
-      });
+      await assert.rejects(
+        looks.compare(localOwner(1), ID, page, preset, width),
+        {
+          message: LOOK_REFUSED,
+        },
+      );
     }
     assert.equal(runner.asked.length, 0);
   });
 
   test('an estimate asks for every preset once, with the password beside it', async () => {
     const { looks, runner } = service({}, 'pw');
-    const first = looks.estimate(1, ID);
-    const again = looks.estimate(1, ID);
+    const first = looks.estimate(localOwner(1), ID);
+    const again = looks.estimate(localOwner(1), ID);
     await asked(runner, 1);
     assert.equal(runner.asked.length, 1);
     const [{ job, options }] = runner.asked;
@@ -276,23 +285,23 @@ describe('looks in main', () => {
     });
     assert.equal(await again, value);
     // Kept for this version.
-    assert.equal(await looks.estimate(1, ID), value);
+    assert.equal(await looks.estimate(localOwner(1), ID), value);
     assert.equal(runner.asked.length, 1);
   });
 
   test('a new version, or a failure, is asked again', async () => {
     const { looks, runner, open } = service();
-    const failing = assert.rejects(looks.estimate(1, ID), {
+    const failing = assert.rejects(looks.estimate(localOwner(1), ID), {
       message: 'This PDF is damaged.',
     });
     await asked(runner, 1);
     runner.asked[0].fail(new PdfError('This PDF is damaged.'));
     await failing;
-    void looks.estimate(1, ID).catch(() => {});
+    void looks.estimate(localOwner(1), ID).catch(() => {});
     await asked(runner, 2);
     assert.equal(runner.asked.length, 2);
     open.version = 2;
-    void looks.estimate(1, ID).catch(() => {});
+    void looks.estimate(localOwner(1), ID).catch(() => {});
     await asked(runner, 3);
     assert.equal(runner.asked.length, 3);
   });
@@ -300,11 +309,14 @@ describe('looks in main', () => {
   test('the next comparison stops the last, and only the latest is served', async () => {
     const { looks, runner } = service();
     // Each failure is listened for as it is asked, as the page does.
-    const first = assert.rejects(looks.compare(1, ID, 0, 'smaller', 320), {
-      message: CANCELLED,
-    });
+    const first = assert.rejects(
+      looks.compare(localOwner(1), ID, 0, 'smaller', 320),
+      {
+        message: CANCELLED,
+      },
+    );
     await asked(runner, 1);
-    const second = looks.compare(1, ID, 2, 'best', 640);
+    const second = looks.compare(localOwner(1), ID, 2, 'best', 640);
     await asked(runner, 2);
     await first;
     assert.equal(runner.asked[0].options.signal.aborted, true);
@@ -315,35 +327,40 @@ describe('looks in main', () => {
     assert.deepEqual(job.preset, COMPRESS_PRESETS.best);
     runner.asked[1].answer({ kind: 'compare', before: png, after: png });
     const urls = await second;
-    const served = await looks.serve({ url: urls.before }, 1);
+    const served = await looks.serve({ url: urls.before }, localOwner(1));
     assert.equal(served.status, 200);
     assert.equal(served.headers.get('content-type'), 'image/png');
     assert.equal(served.headers.get('cache-control'), 'no-store');
     assert.deepEqual(new Uint8Array(await served.arrayBuffer()), png);
     // Another window, a made-up ticket, or after the PDF closed: nothing.
-    assert.equal(looks.serve({ url: urls.after }, 2).status, 404);
+    assert.equal(looks.serve({ url: urls.after }, localOwner(2)).status, 404);
     assert.equal(looks.serve({ url: urls.after }, null).status, 404);
     assert.equal(
-      looks.serve({ url: lookUrl(appLookBase, 'B'.repeat(24), 'after') }, 1)
-        .status,
+      looks.serve(
+        { url: lookUrl(appLookBase, 'B'.repeat(24), 'after') },
+        localOwner(1),
+      ).status,
       404,
     );
     assert.equal(
-      looks.serve({ url: urls.after, method: 'POST' }, 1).status,
+      looks.serve({ url: urls.after, method: 'POST' }, localOwner(1)).status,
       405,
     );
     looks.forget(ID as never);
-    assert.equal(looks.serve({ url: urls.after }, 1).status, 404);
+    assert.equal(looks.serve({ url: urls.after }, localOwner(1)).status, 404);
   });
 
   test('closing a PDF or its window stops and drops its looks', async () => {
     const { looks, runner } = service();
-    const estimating = assert.rejects(looks.estimate(1, ID), {
+    const estimating = assert.rejects(looks.estimate(localOwner(1), ID), {
       message: CANCELLED,
     });
-    const comparing = assert.rejects(looks.compare(1, ID, 0, 'smaller', 320), {
-      message: CANCELLED,
-    });
+    const comparing = assert.rejects(
+      looks.compare(localOwner(1), ID, 0, 'smaller', 320),
+      {
+        message: CANCELLED,
+      },
+    );
     await asked(runner, 2);
     looks.forget(ID as never);
     await estimating;
@@ -351,19 +368,39 @@ describe('looks in main', () => {
     assert.ok(runner.asked.every(({ options }) => options.signal.aborted));
     assert.deepEqual(looks.counts, { estimates: 0, comparing: 0, shown: 0 });
 
-    const again = assert.rejects(looks.compare(1, ID, 0, 'smaller', 320), {
+    const again = assert.rejects(
+      looks.compare(localOwner(1), ID, 0, 'smaller', 320),
+      {
+        message: CANCELLED,
+      },
+    );
+    await asked(runner, 3);
+    looks.dropOwner(localOwner(1));
+    await again;
+    assert.deepEqual(looks.counts, { estimates: 0, comparing: 0, shown: 0 });
+
+    // A connection closing stops what its pages asked for, and only that.
+    const estimate = assert.rejects(looks.estimate(localOwner(1), ID), {
       message: CANCELLED,
     });
-    await asked(runner, 3);
-    looks.dropWindow(1);
-    await again;
+    const compare = assert.rejects(
+      looks.compare(localOwner(1), ID, 0, 'smaller', 320),
+      { message: CANCELLED },
+    );
+    await asked(runner, 5);
+    looks.forgetConnection('c7');
+    looks.forgetConnection('loc');
+    assert.deepEqual(looks.counts, { estimates: 1, comparing: 1, shown: 0 });
+    looks.forgetConnection(LOCAL_CONNECTION);
+    await estimate;
+    await compare;
     assert.deepEqual(looks.counts, { estimates: 0, comparing: 0, shown: 0 });
   });
 
   test('a look that comes back with the wrong answer fails', async () => {
     const { looks, runner } = service();
     const comparing = assert.rejects(
-      looks.compare(1, ID, 0, 'smaller', 320),
+      looks.compare(localOwner(1), ID, 0, 'smaller', 320),
       PdfError,
     );
     await asked(runner, 1);
@@ -397,7 +434,7 @@ describe('looks over the real worker', () => {
     const looks = new PdfLooks({
       docs: () => ({
         find: (owner, id) =>
-          owner === 1 && id === ID
+          owner === localOwner(1) && id === ID
             ? { path: file, token: 't', version: 1, locked: false, pages: 2 }
             : null,
       }),
@@ -405,15 +442,15 @@ describe('looks over the real worker', () => {
       jobs: () => new PdfJobs({ fork: inProcess }),
       tempDir: root,
     });
-    const estimate = await looks.estimate(1, ID);
+    const estimate = await looks.estimate(localOwner(1), ID);
     assert.equal(estimate.bytes, bytes.length);
     assert.ok(estimate.sizes.smaller < bytes.length);
     assert.ok(estimate.sizes.smaller <= estimate.sizes.balanced);
     assert.ok(estimate.weight.pictures > estimate.weight.other);
 
-    const urls = await looks.compare(1, ID, 1, 'smaller', 320);
+    const urls = await looks.compare(localOwner(1), ID, 1, 'smaller', 320);
     for (const url of [urls.before, urls.after]) {
-      const served = await looks.serve({ url }, 1);
+      const served = await looks.serve({ url }, localOwner(1));
       const shown = await pixelsOf(new Uint8Array(await served.arrayBuffer()));
       assert.equal(shown.width, 320);
     }

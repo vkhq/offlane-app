@@ -24,6 +24,7 @@ import { type EngineDocument, openPdf } from '../../../main/pdf/worker/engine';
 import { SIGNATURES_LEFT } from '../../../main/pdf/worker/joinFields';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
+import { localOwner } from '../../../shared/core/owner';
 import { MAX_PLAN_PAGES } from '../../../shared/pdf/plan';
 import {
   type ToolJob,
@@ -596,11 +597,11 @@ describe('merging through the queue', () => {
     const run = runOf(every(1, count), ['', '']);
     assert.ok(run);
     const secrets = pdfSecrets();
-    const ticket = secrets.ticketForFiles(7, [
+    const ticket = secrets.ticketForFiles(localOwner(7), [
       { path: paths[0], password: '' },
       { path: paths[1], password },
     ]);
-    assert.ok(secrets.claim(7, ticket));
+    assert.ok(secrets.claim(localOwner(7), ticket));
     const done = await runTool(paths, save, {
       ...run.values,
       password: ticket,

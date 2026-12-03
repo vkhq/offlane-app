@@ -25,6 +25,7 @@ import {
 import type { WorkerHandle } from '../../../main/pdf/pool';
 import { type AskOptions, PdfReader } from '../../../main/pdf/reader';
 import { serveReader } from '../../../main/pdf/worker/serve';
+import { localOwner, type OwnerKey } from '../../../shared/core/owner';
 import {
   type PagePicture as AskedPicture,
   type PageWidth,
@@ -36,8 +37,8 @@ import { type FakeWorker, fakeForks, tick } from './fakeWorker';
 
 const doc = 'doc_aaaaaaaaaaaaaaaa';
 const other = 'doc_bbbbbbbbbbbbbbbb';
-const mine = 1;
-const theirs = 2;
+const mine = localOwner(1);
+const theirs = localOwner(2);
 
 /** The URL of a picture, the app's way, with anything not given as the
  *  usual. */
@@ -72,7 +73,7 @@ interface Asked {
 /** Open documents, as main keeps them, and a reader that waits to be told
  *  what to answer. */
 function setUp(deps: Partial<PicturesDeps> = {}) {
-  const open = new Map<string, OpenDoc & { owner: number }>([
+  const open = new Map<string, OpenDoc & { owner: OwnerKey }>([
     [
       doc,
       {
@@ -122,7 +123,7 @@ function setUp(deps: Partial<PicturesDeps> = {}) {
 const get = (
   pictures: PdfPictures,
   address: string,
-  owner: number | null = mine,
+  owner: OwnerKey | null = mine,
   signal?: AbortSignal,
 ) => pictures.serve({ url: address, method: 'GET', signal }, owner);
 

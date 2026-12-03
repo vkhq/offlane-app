@@ -24,6 +24,7 @@ import { homedir, tmpdir, totalmem, userInfo } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 import { brand, displayName } from '../shared/brand';
+import { localOwner } from '../shared/core/owner';
 import { setAppMenu } from './appMenu';
 import { contentSecurityPolicy } from '../shared/csp';
 
@@ -984,7 +985,11 @@ const pdfOut = new PdfOut({
     const window = mainWindow;
     // Let go of before it could begin, or asked by a page that is gone.
     const buttons = launcherNative()?.dragState().buttons ?? 1;
-    if (!window || window.webContents.id !== owner || !(buttons & 1))
+    if (
+      !window ||
+      localOwner(window.webContents.id) !== owner ||
+      !(buttons & 1)
+    )
       return false;
     window.webContents.startDrag({ file, icon });
     return true;
@@ -1041,7 +1046,7 @@ app.whenReady().then(() => {
   protocol.handle('media', (request) => player.handle(request));
   // Only the main window's page opens PDFs, so only its PDFs are drawn.
   protocol.handle('pdf', (request) => {
-    const owner = mainWindow?.webContents.id ?? null;
+    const owner = mainWindow ? localOwner(mainWindow.webContents.id) : null;
     return request.url.startsWith(appLookBase)
       ? pdfLooks.serve(request, owner)
       : pdfPictures.serve(request, owner);

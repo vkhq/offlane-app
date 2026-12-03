@@ -20,6 +20,13 @@ import { readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import {
+  LOCAL_CONNECTION,
+  localOwner,
+  onConnection,
+  type OwnerKey,
+  pageOf,
+} from '../shared/core/owner';
 import { gifDelays } from '../shared/gif';
 import { IPC, type IpcResult, maxWaveformPeaks } from '../shared/ipc';
 import { SECRET_MARKERS } from '../shared/launcher/clipboard';
@@ -103,7 +110,7 @@ export type IpcDeps = {
   toolSettings?: Pick<ToolSettings, 'note'>;
   /** Tickets for passwords, which a run names in place of a password
    *  (see pdf/secrets.ts). None: a run can't name one. */
-  secrets?: { claim: (owner: number, ticket: unknown) => boolean };
+  secrets?: { claim: (owner: OwnerKey, ticket: unknown) => boolean };
   /** Where tools' previews are written, each deleted once it is read. */
   previewDir: string;
   /** URL prefix our page is loaded from. */
@@ -135,7 +142,14 @@ const assertId = (value: unknown): string => {
  *  other value is refused (see checkOutputIndex). */
 const outputIndex = (value: unknown) => checkOutputIndex(value);
 
-export function registerIpc(deps: IpcDeps): void {
+/** What the main window's handlers give back to whoever wires them up. */
+export interface MainIpc {
+  /** Lets go of what every page on `connection` owned: which runs it
+   *  started, and recordings it was making (kept on disk, to be offered). */
+  forgetConnection(connection: string): void;
+}
+
+export function registerIpc(deps: IpcDeps): MainIpc {
   const { manager, settings } = deps;
 
   /** Registers a handler behind the sender check and the envelope, told
@@ -402,7 +416,10 @@ export function registerIpc(deps: IpcDeps): void {
     // one run; any other value there is let go of in the queue.
     for (const key of secretKeys(deps.tools.optionsOf(toolId) ?? {})) {
       const ticket = (values as Record<string, unknown> | null)?.[key];
-      if (isSecretTicket(ticket) && !deps.secrets?.claim(page.id, ticket)) {
+      if (
+        isSecretTicket(ticket) &&
+        !deps.secrets?.claim(localOwner(page.id), ticket)
+      ) {
         throw new Error(TICKET_GONE);
       }
     }
@@ -426,7 +443,7 @@ export function registerIpc(deps: IpcDeps): void {
     deps.toolSettings?.note(toolId, values);
     runOwners.claim(
       jobs.map((job) => job.id),
-      page.id,
+      localOwner(page.id),
     );
     return jobs;
   });
@@ -628,7 +645,7 @@ export function registerIpc(deps: IpcDeps): void {
   // away (see tools/recordings.ts).
   handleFrom(IPC.toolsRecordingBegin, (page, type: unknown) => {
     if (!isString(type, 128)) throw new Error('Invalid recording');
-    return deps.recordings.begin(page.id, type);
+    return deps.recordings.begin(localOwner(page.id), type);
   });
   handleFrom(IPC.toolsRecordingAppend, (page, id: unknown, data: unknown) => {
     const bytes =
@@ -638,10 +655,10 @@ export function registerIpc(deps: IpcDeps): void {
           ? data
           : null;
     if (!bytes) throw new Error('Invalid recording');
-    deps.recordings.append(page.id, assertId(id), bytes);
+    deps.recordings.append(localOwner(page.id), assertId(id), bytes);
   });
   handleFrom(IPC.toolsRecordingFinish, (page, id: unknown) => {
-    const saved = deps.recordings.finish(page.id, assertId(id));
+    const saved = deps.recordings.finish(localOwner(page.id), assertId(id));
     // Registered like a dropped file, so `run` takes it by its token.
     return deps.sessions.addFile(saved.path, {
       name: saved.name,
@@ -650,10 +667,10 @@ export function registerIpc(deps: IpcDeps): void {
     });
   });
   handleFrom(IPC.toolsRecordingDiscard, (page, id: unknown) =>
-    deps.recordings.discard(page.id, assertId(id)),
+    deps.recordings.discard(localOwner(page.id), assertId(id)),
   );
   handleFrom(IPC.toolsRecordingLeftover, (page) =>
-    deps.recordings.leftover(page.id),
+    deps.recordings.leftover(localOwner(page.id)),
   );
   handleFrom(
     IPC.toolsRecordingSystemAudio,
@@ -780,13 +797,16 @@ export function registerIpc(deps: IpcDeps): void {
   // only the main window's page, and only for a run it started (or one no
   // open page started).
   const mayReadRun = (page: { id: number }, id: string) => {
-    const open = (owner: number) => {
-      const contents = webContents.fromId(owner);
+    // A run another connection started counts as open until that
+    // connection closes and lets go of it.
+    const open = (owner: OwnerKey) => {
+      if (!onConnection(owner, LOCAL_CONNECTION)) return true;
+      const contents = webContents.fromId(Number(pageOf(owner)));
       return !!contents && !contents.isDestroyed();
     };
     return (
       deps.getMainWindow()?.webContents.id === page.id &&
-      runOwners.mayRead(id, page.id, open)
+      runOwners.mayRead(id, localOwner(page.id), open)
     );
   };
   // A text result's words, for its card: only to the main window's page,
@@ -1061,6 +1081,13 @@ export function registerIpc(deps: IpcDeps): void {
     }
     return externalTools.setEnabled(id, on);
   });
+
+  return {
+    forgetConnection(connection) {
+      runOwners.forgetConnection(connection);
+      deps.recordings.forgetConnection(connection);
+    },
+  };
 }
 
 const statuses = new Set<SessionStatus>([

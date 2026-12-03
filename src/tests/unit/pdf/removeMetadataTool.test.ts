@@ -24,6 +24,7 @@ import { openPdf } from '../../../main/pdf/worker/engine';
 import { foundIn } from '../../../main/pdf/worker/metadata';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
+import { localOwner } from '../../../shared/core/owner';
 import type { PdfJob } from '../../../shared/pdf/jobs';
 import {
   CHECKED_GONE,
@@ -42,7 +43,7 @@ after(() => rmSync(root, { recursive: true, force: true }));
 afterEach(() => setPdfJobs(null));
 
 /** The window the screen is in, as main knows it. */
-const page = 42;
+const page = localOwner(42);
 
 /** A worker whose code runs in this process, with every message copied as
  *  it would be between processes. */

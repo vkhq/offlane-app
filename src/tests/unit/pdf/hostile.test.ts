@@ -51,6 +51,7 @@ import {
   heldDocument,
 } from '../../../main/pdf/worker/open';
 import { serveReader } from '../../../main/pdf/worker/serve';
+import { localOwner, type OwnerKey } from '../../../shared/core/owner';
 import type { PdfJob } from '../../../shared/pdf/jobs';
 import { cleanName, shownName } from '../../../shared/pdf/names';
 import { appPageBase, pageUrl } from '../../../shared/pdf/pageUrl';
@@ -541,7 +542,7 @@ describe('copies cut short and flipped', () => {
       for (const copy of mine) {
         const token = give(copy.name, copy.bytes);
         const opened = await ask(`opening ${copy.name}`, () =>
-          docs.open(owner, token),
+          docs.open(localOwner(owner), token),
         );
         if (!('value' in opened)) continue;
         const told = opened.value as PdfOpened;
@@ -558,9 +559,9 @@ describe('copies cut short and flipped', () => {
         }
         if (told.state === 'locked') {
           await ask(`unlocking ${copy.name}`, () =>
-            docs.unlock(owner, told.id, 'not the password'),
+            docs.unlock(localOwner(owner), told.id, 'not the password'),
           );
-          docs.close(owner, told.id);
+          docs.close(localOwner(owner), told.id);
           continue;
         }
         const { id, pages } = told.info;
@@ -574,9 +575,11 @@ describe('copies cut short and flipped', () => {
           { do: 'fields', doc: id },
         ];
         for (const one of asks) {
-          await ask(`${one.do} of ${copy.name}`, () => docs.read(owner, one));
+          await ask(`${one.do} of ${copy.name}`, () =>
+            docs.read(localOwner(owner), one),
+          );
         }
-        docs.close(owner, id);
+        docs.close(localOwner(owner), id);
       }
       reader.stop();
       forks.push(started);
@@ -626,7 +629,9 @@ describe('files made to do harm', () => {
       ['Looping.pdf', hostile.loopingTree()],
       ['Self.pdf', hostile.selfListed()],
     ] as const) {
-      const opened = await timed(name, () => docs.open(1, give(name, bytes)));
+      const opened = await timed(name, () =>
+        docs.open(localOwner(1), give(name, bytes)),
+      );
       assert.deepEqual(opened, { state: 'failed', name, reason: 'damaged' });
       await jobsEndPlainly(put(name, bytes));
     }
@@ -640,7 +645,7 @@ describe('files made to do harm', () => {
       ['Thin.pdf', hostile.thinPage(), false],
     ] as const) {
       const info = readyInfo(
-        await timed(name, () => docs.open(1, give(name, bytes))),
+        await timed(name, () => docs.open(localOwner(1), give(name, bytes))),
       );
       const [page] = info.pages;
       assert.ok(page.width >= 1 && page.height >= 1);
@@ -648,25 +653,25 @@ describe('files made to do harm', () => {
         const ask = { do: 'picture', doc: info.id, page: 0, width } as const;
         if (!drawn) {
           await assert.rejects(
-            timed(`${name} at ${width}`, () => docs.read(1, ask)),
+            timed(`${name} at ${width}`, () => docs.read(localOwner(1), ask)),
             new PdfError(PAGE_NOT_DRAWN),
           );
           continue;
         }
         const picture = await timed(`${name} at ${width}`, () =>
-          docs.read(1, ask),
+          docs.read(localOwner(1), ask),
         );
         assert.equal(picture.width, width);
         // Never bigger than the reader allows, however long the page.
         assert.ok(picture.bytes.length < 20 * 1024 * 1024);
       }
       await timed(`${name}'s text`, () =>
-        docs.read(1, { do: 'text', doc: info.id, page: 0 }),
+        docs.read(localOwner(1), { do: 'text', doc: info.id, page: 0 }),
       );
       // Longer than a crop box may be: no margins to trim.
       assert.equal(
         await timed(`${name}'s ink`, () =>
-          docs.read(1, { do: 'ink', doc: info.id, page: 0 }),
+          docs.read(localOwner(1), { do: 'ink', doc: info.id, page: 0 }),
         ),
         null,
       );
@@ -683,10 +688,15 @@ describe('files made to do harm', () => {
       ['Unpacks.pdf', hostile.pictureBomb()],
     ] as const) {
       const info = readyInfo(
-        await timed(name, () => docs.open(1, give(name, bytes))),
+        await timed(name, () => docs.open(localOwner(1), give(name, bytes))),
       );
       const picture = await timed(`${name}'s picture`, () =>
-        docs.read(1, { do: 'picture', doc: info.id, page: 0, width: 1280 }),
+        docs.read(localOwner(1), {
+          do: 'picture',
+          doc: info.id,
+          page: 0,
+          width: 1280,
+        }),
       );
       assert.equal(picture.width, 1280);
     }
@@ -700,39 +710,65 @@ describe('files made to do harm', () => {
     // enough that opening the file still fits on a busy Mac.
     const { reader, docs, give, started } = realDesk({ askTimeoutMs: 4_000 });
     const info = readyInfo(
-      await docs.open(1, give('Drawing.pdf', hostile.drawingBomb())),
+      await docs.open(
+        localOwner(1),
+        give('Drawing.pdf', hostile.drawingBomb()),
+      ),
     );
     const other = readyInfo(
-      await docs.open(1, give('Plain.pdf', await made.text(2))),
+      await docs.open(localOwner(1), give('Plain.pdf', await made.text(2))),
     );
     const text = { do: 'text', doc: info.id, page: 1 } as const;
     await timed('the page that unpacks', () =>
-      assert.rejects(docs.read(1, text), new PdfError(READ_TOO_LONG)),
+      assert.rejects(
+        docs.read(localOwner(1), text),
+        new PdfError(READ_TOO_LONG),
+      ),
     );
     assert.equal(started(), 1);
     // Asked again, as a screen would, it fails at once without the reader
     // being stopped a second time; its picture is a page that can't be
     // shown, which the screen doesn't ask for again.
     const again = performance.now();
-    await assert.rejects(docs.read(1, text), new PdfError(READ_TOO_LONG));
     await assert.rejects(
-      docs.read(1, { do: 'picture', doc: info.id, page: 1, width: 160 }),
+      docs.read(localOwner(1), text),
+      new PdfError(READ_TOO_LONG),
+    );
+    await assert.rejects(
+      docs.read(localOwner(1), {
+        do: 'picture',
+        doc: info.id,
+        page: 1,
+        width: 160,
+      }),
       new PdfError(PAGE_NOT_DRAWN),
     );
     assert.ok(performance.now() - again < 1_000);
     // The rest of it, and other PDFs, are read as ever, by a new worker.
-    await docs.read(1, { do: 'picture', doc: info.id, page: 0, width: 160 });
-    const words = await docs.read(1, { do: 'text', doc: other.id, page: 1 });
+    await docs.read(localOwner(1), {
+      do: 'picture',
+      doc: info.id,
+      page: 0,
+      width: 160,
+    });
+    const words = await docs.read(localOwner(1), {
+      do: 'text',
+      doc: other.id,
+      page: 1,
+    });
     assert.equal(words.words.map((word) => word.text).join(' '), 'Page 2');
     assert.equal(started(), 2);
     assert.ok(!reader.down);
     // Opened again, it is tried again.
-    docs.close(1, info.id);
+    docs.close(localOwner(1), info.id);
     const reopened = readyInfo(
-      await docs.open(1, give('Drawing.pdf', hostile.drawingBomb())),
+      await docs.open(
+        localOwner(1),
+        give('Drawing.pdf', hostile.drawingBomb()),
+      ),
     );
     await assert.rejects(
-      docs.read(1, { ...text, doc: reopened.id }),
+      docs.read(localOwner(1), { ...text, doc: reopened.id }),
       new PdfError(READ_TOO_LONG),
     );
   });
@@ -740,9 +776,12 @@ describe('files made to do harm', () => {
   test('fields with damaged boxes are left out, not taken for a worker gone wrong', async () => {
     const { docs, give, started } = realDesk();
     const info = readyInfo(
-      await docs.open(1, give('Form.pdf', hostile.damagedFields())),
+      await docs.open(localOwner(1), give('Form.pdf', hostile.damagedFields())),
     );
-    const fields = await docs.read(1, { do: 'fields', doc: info.id });
+    const fields = await docs.read(localOwner(1), {
+      do: 'fields',
+      doc: info.id,
+    });
     assert.deepEqual(
       fields.map((field) => [field.name, field.box]),
       [['Sound', [72, 178, 228, 24]]],
@@ -813,7 +852,9 @@ describe('files made to do harm', () => {
     const { docs, give } = desk(new PdfReader({ fork: inProcessWorker }));
     // A right-to-left override makes "fdp.exe" read as "exe.pdf".
     const name = 'Invoice\n\u202Efdp.exe\u2066\u200B.pdf';
-    const info = readyInfo(await docs.open(1, give(name, await made.text(1))));
+    const info = readyInfo(
+      await docs.open(localOwner(1), give(name, await made.text(1))),
+    );
     assert.equal(info.name, 'Invoice fdp.exe.pdf');
     assert.ok(!UNTOLD.test(info.name));
     // A name that is nothing but such marks is still a name.
@@ -1257,8 +1298,8 @@ describe('every call and picture with ids that aren\u2019t the page\u2019s', () 
     assert.deepEqual(revealed, []);
     assert.deepEqual(opening, []);
     assert.deepEqual(ran, []);
-    assert.ok(docs.find(2, theirInfo.id));
-    assert.equal(docs.find(1, theirInfo.id), null);
+    assert.ok(docs.find(localOwner(2), theirInfo.id));
+    assert.equal(docs.find(localOwner(1), theirInfo.id), null);
     const links = await call(PDF_IPC.links, theirs, theirInfo.id, 0);
     assert.ok(Array.isArray(links) && links.length > 0);
   });
@@ -1277,22 +1318,24 @@ describe('every call and picture with ids that aren\u2019t the page\u2019s', () 
       tempDir: dir,
     });
     const mine = readyInfo(
-      await docs.open(1, give('Mine.pdf', await made.text(2))),
+      await docs.open(localOwner(1), give('Mine.pdf', await made.text(2))),
     );
     const theirs = readyInfo(
-      await docs.open(2, give('Theirs.pdf', await made.text(2))),
+      await docs.open(localOwner(2), give('Theirs.pdf', await made.text(2))),
     );
     const closed = readyInfo(
-      await docs.open(1, give('Closed.pdf', await made.text(2))),
+      await docs.open(localOwner(1), give('Closed.pdf', await made.text(2))),
     );
-    docs.close(1, closed.id);
+    docs.close(localOwner(1), closed.id);
     const url = (id: string, page = 0, version = 1) =>
       pageUrl(
         { id, page, width: 160, version, priority: 'visible' },
         appPageBase,
       );
-    const status = async (address: string, owner: number | null = 1) =>
-      (await pictures.serve({ url: address }, owner)).status;
+    const status = async (
+      address: string,
+      owner: OwnerKey | null = localOwner(1),
+    ) => (await pictures.serve({ url: address }, owner)).status;
 
     assert.equal(await status(url(mine.id)), 200);
     for (const address of [
@@ -1313,13 +1356,18 @@ describe('every call and picture with ids that aren\u2019t the page\u2019s', () 
       assert.equal(await status(address), 404, address);
     }
     assert.equal(await status(url(mine.id), null), 404);
-    assert.equal(await status(url(theirs.id), 2), 200);
+    assert.equal(await status(url(theirs.id), localOwner(2)), 200);
     assert.equal(
-      (await pictures.serve({ url: url(mine.id), method: 'POST' }, 1)).status,
+      (
+        await pictures.serve(
+          { url: url(mine.id), method: 'POST' },
+          localOwner(1),
+        )
+      ).status,
       405,
     );
     // Opened again as a new version, the old version's pictures are gone.
-    const reloaded = readyInfo(await docs.reload(1, mine.id));
+    const reloaded = readyInfo(await docs.reload(localOwner(1), mine.id));
     assert.equal(reloaded.version, 2);
     assert.equal(await status(url(mine.id, 0, 1)), 404);
     assert.equal(await status(url(mine.id, 0, 2)), 200);
@@ -1329,7 +1377,11 @@ describe('every call and picture with ids that aren\u2019t the page\u2019s', () 
       'pdf://look/not-a-ticket/before.png',
       `pdf://look/${'a'.repeat(32)}/after.png`,
     ]) {
-      assert.equal(looks.serve({ url: address }, 1).status, 404, address);
+      assert.equal(
+        looks.serve({ url: address }, localOwner(1)).status,
+        404,
+        address,
+      );
       assert.equal(looks.serve({ url: address }, null).status, 404, address);
     }
     reader.stop();
