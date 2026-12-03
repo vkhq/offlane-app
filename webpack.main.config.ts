@@ -90,7 +90,7 @@ export const mainConfig: Configuration = {
    * workers come built with it (see CopyCore).
    */
   entry: {
-    index: './src/main/index.ts',
+    index: './src/main/start.ts',
   },
   // index.cjs, as package.json's main says.
   output: { filename: '[name].cjs' },

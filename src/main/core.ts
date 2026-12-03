@@ -63,6 +63,39 @@ export function loadCore(
   return load(file) as BuiltCore;
 }
 
+/** What the core's own entry exports (its dist/main.js). Types only, as
+ *  for BuiltCore. */
+export type CoreMain = typeof import('offlane-core/dist/main');
+
+/** The core's own entry, in its folder: run when the binary is the core. */
+export const CORE_MAIN_FILE = 'main.js';
+
+/** The argument that makes the app's binary the core, as the core reads it. */
+export const CORE_ARG = '--core';
+
+/**
+ * Whether this process was started as the core: `--core`, exactly, among
+ * its arguments. Checked before anything else of the app loads, and without
+ * loading the core, which the app's own start would only pay for.
+ */
+export const wantsCore = (argv: readonly string[]): boolean =>
+  argv.includes(CORE_ARG);
+
+/** Loads the core's own entry from `dir`, as loadCore loads the core. */
+export function loadCoreMain(
+  dir: string,
+  load: (file: string) => unknown = createRequire(__filename),
+  exists: (file: string) => boolean = existsSync,
+): CoreMain {
+  const file = path.join(dir, CORE_MAIN_FILE);
+  if (!exists(file)) {
+    throw new Error(
+      `Offlane’s core isn’t built at ${dir}: run npm run build in the core, or unset OFFLANE_CORE_DIR.`,
+    );
+  }
+  return load(file) as CoreMain;
+}
+
 /** The launcher's native part, which the core's build carries for both. */
 export const launcherNativeFile = (dir: string): string =>
   path.join(dir, 'native', 'launcher_native.node');
