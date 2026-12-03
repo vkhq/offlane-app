@@ -5,13 +5,13 @@ name of its icon, what it accepts and needs) and its options come from
 the core's tool catalogue, in the `offlane-core` package
 (`offlane-core/shared` exports `catalog` and `groups`; a tool's own pure
 files are `offlane-core/tools/<group>/<id>/options` and the like). What only
-the app has is here, in `src/tools/<group>/<tool-id>/`:
+the app has is here, in `src/tools/<group>/<tool-id>/`. Its back end
+(`handler.ts`) and how the launcher offers it (`launch.ts`) are the core's
+too, in the package's `tools/<group>/<id>/`:
 
 ```
 src/tools/video/compress-video/
   page.tsx           its page: usually `standardTool({...})`, or a component of its own
-  handler.ts         its back end, run in the main process until main runs the core's
-  launch.ts          how the launcher offers it for files it holds (with a handler)
   banner.source.jpg  its card image on Home, full size (optional)
   banner.webp        made from it by `npm run banners`; the app finds it beside the page
 ```
@@ -29,11 +29,10 @@ npm run new-tool -- <group> <tool-id>
 ## The rules
 
 - **A tool imports only from its own folder, its own files in the
-  package (`offlane-core/tools/<group>/<id>/options`), and `../../ui`
-  (pages) or `../../backend` (handler).** It never imports from another
-  tool, and the app never imports a tool's folder. Lint enforces both (see
-  `.oxlintrc.json`). Anything two tools need goes into the toolkit
-  (`src/renderer/toolkit`, or `src/tools/backend.ts`).
+  package (`offlane-core/tools/<group>/<id>/options`), and `../../ui`.**
+  It never imports from another tool, and the app never imports a tool's
+  folder. Lint enforces both (see `.oxlintrc.json`). Anything two pages
+  need goes into the toolkit (`src/renderer/toolkit`).
 - **The folder's name is the tool's id and its route** (`/compress-video`),
   and its group is the parent folder, as in the core.
 - **Options are read by key, never by label** (`values.quality`). Labels and
@@ -105,19 +104,16 @@ is idle, so startup only loads the manifests.
 
 ## Handlers
 
-A `handler.ts` exports `defineHandler({ options, run })`. `run` gets one input
-at a time with checked values, and a context with `outputPath()`, `progress()`,
-`signal`, `ffmpeg()` and `run()` (spawns a program with an argv array, never a
-shell). Helpers like `probeMedia` and `runFfmpeg` are in `backend.ts`. The
-queue runs a few jobs at once, and deletes the outputs of a job that fails or
-is cancelled. A tool without a handler says "isn't connected yet" when run.
+A tool's `handler.ts` is the core's, and runs in the core's queue: a few
+jobs at once, with the outputs of a job that fails or is cancelled deleted.
+A tool without one says "isn't connected yet" when run.
 
 ## Launch
 
-A tool with a handler says in `launch.ts` how the launcher offers it when it
-holds files: `defineLaunch({ kind, action, ... })` from
-`offlane-core/tools/launch`. It is pure, like its options, so main, the pages
-and the tests load it; it never imports `../../ui` or `../../backend`.
+A tool with a handler says in the core's `launch.ts` how the launcher offers
+it when it holds files: `defineLaunch({ kind, action, ... })` from
+`offlane-core/tools/launch`. It is pure, like its options, so the launcher
+page and the tests here read it from the package.
 
 - **`kind`:** `instant` runs as it is (Compress Video); `choice` runs one of
   its `choices`, each a row ("Convert to MP3") with the values it sets;
@@ -136,4 +132,4 @@ and the tests load it; it never imports `../../ui` or `../../backend`.
   then dimmed with that reason, or left out when the name alone tells.
 
 Download Video is the exception: it keeps its own download manager
-(`src/main/downloads`), which handles probing, playlists, pause and resume.
+(the core's `downloads`), which handles probing, playlists, pause and resume.

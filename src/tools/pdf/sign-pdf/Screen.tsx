@@ -72,7 +72,7 @@ import {
   saveReason,
   stemOf,
   workOf,
-} from './work';
+} from 'offlane-core/tools/pdf/sign-pdf/work';
 
 /** Text picked up again in a new size or colour, as chosen while it is
  *  carried. */

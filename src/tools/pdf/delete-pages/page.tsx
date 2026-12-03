@@ -34,7 +34,13 @@ import {
   useThumbHeight,
 } from '../../ui';
 import { useBlankPages } from './useBlankPages';
-import { blankToMark, deleteReason, nameFor, runOf, stemOf } from './work';
+import {
+  blankToMark,
+  deleteReason,
+  nameFor,
+  runOf,
+  stemOf,
+} from 'offlane-core/tools/pdf/delete-pages/work';
 
 /** Nothing moves, turns or goes from the Board itself: pages are marked. */
 const NO_EDITS = new Set<never>();

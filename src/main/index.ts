@@ -35,8 +35,7 @@ import { contentSecurityPolicy } from '../shared/csp';
 
 import { IPC } from 'offlane-core/shared/ipc';
 import { appLookBase } from 'offlane-core/shared/pdf/looks';
-import { composeCore, SHUTDOWN_MS } from './compose';
-import { electronForCore } from './coreElectron';
+import { coreDir, launcherNativeFile, loadCore, toolkitTarget } from './core';
 import { registerIpc } from './ipc';
 import { fromOrigin } from './launcher/ipc';
 import { pageGuard } from './ipc/adapter';
@@ -46,29 +45,17 @@ import { registerPdfIpc } from './pdf/ipc';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
 import { copyFiles } from './clipboardFiles';
 import { electronFiles } from './electronClipboard';
-import { launcherNative } from './launcher/native';
+import { launcherNative, useLauncherNative } from './launcher/native';
 import { type Launcher, startLauncher } from './launcher';
 import { unregisterHotkeys } from './launcher/screen/hotkey';
 import { startedAtLogin } from './launcher/screen/loginItem';
 import { launcherOrigin } from './launcher/screen/window';
 import { systemAudioAnswer } from './media/systemAudio';
-import {
-  loadAccepts,
-  loadGroups,
-  loadHandlers,
-  loadLaunches,
-  loadNames,
-  loadNeeds,
-  loadOptions,
-  loadReadiness,
-  loadRequirements,
-} from './tools/registry';
 import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
 import { DockProgress, underWay } from './dockProgress';
 import { quitChosen, quitQuestion, tasksRunning } from './quitting';
-import { currentTarget } from './toolkits/catalog';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -95,8 +82,22 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+// Offlane's core, built on its own and copied beside main by the build, or
+// a checkout of it named by OFFLANE_CORE_DIR while developing (see
+// core.ts). It runs in this process for now; the launcher's screen uses
+// the native part it carries.
+const builtCore = coreDir({
+  isPackaged: app.isPackaged,
+  mainDir: __dirname,
+  env: process.env,
+  cwd: process.cwd(),
+});
+const { bundledTools, composeCore, electronForCore, SHUTDOWN_MS } =
+  loadCore(builtCore);
+useLauncherNative(launcherNativeFile(builtCore));
+
 // Toolkits are named for the computer they run on, as in vendor/.
-const target = currentTarget();
+const target = toolkitTarget();
 const userData = app.getPath('userData');
 
 /**
@@ -130,24 +131,15 @@ const pageOpen = (owner: OwnerKey) => {
 };
 
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
-// History, settings, PDFs and the launcher's service (see compose.ts), in
-// this process for now. What it says goes to the main window's page.
+// History, settings, PDFs and the launcher's service, every tool's handler
+// and launch among them, all the core's. What it says goes to the main
+// window's page.
 const core = composeCore({
   dataRoot: userData,
   isPackaged: app.isPackaged,
   target,
   electron: electronForCore(),
-  tools: {
-    handlers: loadHandlers(),
-    options: loadOptions(),
-    names: loadNames(),
-    groups: loadGroups(),
-    accepts: loadAccepts(),
-    needs: loadNeeds(),
-    requirements: loadRequirements(),
-    readiness: loadReadiness(),
-    launches: loadLaunches(),
-  },
+  tools: bundledTools(),
   launcher: process.platform === 'darwin',
   pageOpen,
   // What only the window holds is cleared by the app (Settings › Storage).

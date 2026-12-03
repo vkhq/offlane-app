@@ -44,7 +44,7 @@ import {
   styles,
   useThumbHeight,
 } from '../../pdfParts';
-import { type MergeFile, stemOf } from './work';
+import { type MergeFile, stemOf } from 'offlane-core/tools/pdf/merge-pdfs/work';
 
 /** The Select lines of the bar's More menu. */
 const SELECT: DeskMore['lines'] = [

@@ -70,20 +70,15 @@ describe('the tool catalogue and the app’s tool folders', () => {
     assert.deepEqual(foldersWith('options.ts'), []);
   });
 
-  test('main’s handlers and launches are the package’s tools’ own', () => {
-    // Main still runs the app's handlers and launches, which must be those
-    // of the same tools as the core's, until main runs the core's.
-    for (const file of ['handler.ts', 'launch.ts']) {
-      const here = foldersWith(file);
-      assert.ok(here.length > 0, file);
-      assert.deepEqual(
-        here,
-        catalogFolders.filter((folder) =>
-          existsSync(path.join(packageTools, folder, file)),
-        ),
-        file,
-      );
-    }
+  test('handlers and launches come only from the package', () => {
+    // The core runs every tool's back end, and the launcher page takes
+    // their launches from the package: a copy here would be run by nothing.
+    assert.deepEqual(foldersWith('handler.ts'), []);
+    assert.deepEqual(foldersWith('launch.ts'), []);
+    const launches = catalogFolders.filter((folder) =>
+      existsSync(path.join(packageTools, folder, 'launch.ts')),
+    );
+    assert.ok(launches.length > 30);
   });
 });
 

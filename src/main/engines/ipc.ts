@@ -2,7 +2,7 @@
 // What the main window's pages are told of the engines each tool offers:
 // names, whether each can run, why not, and what a download would take;
 // never a path. Each channel is one line naming its method, answered for
-// the app's page only (see ipc/adapter.ts and methods/engines.ts, which the
+// the app's page only (see ipc/adapter.ts and the core's methods/engines.ts, which the
 // core registers).
 // Downloads are asked for by engine (area and id), by an engine's
 // language (with its code), or by part id, which EngineDownloads checks

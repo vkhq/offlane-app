@@ -182,7 +182,7 @@ describe('building a story', () => {
       const file = path.join(dir, 'story.tsx');
       await writeFile(
         file,
-        `import ${JSON.stringify(path.join(src, 'main', 'tools', 'registry.ts'))};\nexport default () => null;\n`,
+        `import ${JSON.stringify(path.join(src, 'renderer', 'launcher', 'providers', 'tools.ts'))};\nexport default () => null;\n`,
       );
       await assert.rejects(buildFile('listed', file), /require\.context/);
     } finally {

@@ -2,7 +2,7 @@
 declare const __OFFLANE_OFFICIAL_BUILD__: boolean;
 
 // Webpack's require.context, which finds the tool folders (see
-// src/renderer/tools/index.ts and src/main/tools/registry.ts).
+// src/renderer/tools/index.ts and src/renderer/launcher/providers/tools.ts).
 
 interface WebpackContext {
   keys(): string[];

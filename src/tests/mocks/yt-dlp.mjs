@@ -2,7 +2,7 @@
 // A stand-in for yt-dlp, for the offline app tests (../e2e/download.mjs):
 // it answers the app's calls the way yt-dlp does, from canned data, and
 // never touches the network. The app runs it in place of the real one when
-// OFFLANE_MOCKS points at a folder holding it (see src/main/mocks.ts).
+// OFFLANE_MOCKS points at a folder holding it (see the core's mocks.ts).
 //
 // The video id in the link picks what happens:
 //   mock-ok            found, then downloads (the default for any other id)

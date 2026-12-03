@@ -38,7 +38,7 @@ import {
   type ResolutionName,
   picturePixels,
   picturesOf,
-} from './choices';
+} from 'offlane-core/tools/pdf/pdf-to-images/choices';
 import { options } from 'offlane-core/tools/pdf/pdf-to-images/options';
 
 /** Nothing moves, turns or goes here: pages are only chosen. */

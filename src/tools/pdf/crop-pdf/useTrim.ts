@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { Box } from 'offlane-core/shared/pdf/jobs';
 import type { PdfId } from 'offlane-core/shared/pdf/types';
-import { trimmed } from './work';
+import { trimmed } from 'offlane-core/tools/pdf/crop-pdf/work';
 
 /** How many pages are asked about at once: enough to keep the reader
  *  busy, few enough that pictures on screen still come first. */

@@ -2,8 +2,8 @@
 // What the launcher's screen does with Electron and macOS: open in an app,
 // put a picture on the clipboard, put the main window's page on a route.
 // Its service never imports this; what the service itself needs of
-// Electron (notifications, pictures, the Keychain) is the core's, in
-// ../../coreElectron.
+// Electron (notifications, pictures, the Keychain) the core takes from its
+// own electronForCore.
 import { execFile } from 'node:child_process';
 
 import { app, type BrowserWindow, clipboard, ClipboardItem } from 'electron';

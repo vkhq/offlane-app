@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Saved signatures, for the main window's page: each channel is one method
-// (see methods/signatures.ts, which the core registers), answered through
+// (see the core's methods/signatures.ts), answered through
 // the app's channel adapter for its own page only, with an IpcResult. What
 // the page sends is untrusted; the store checks it all.
 import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';

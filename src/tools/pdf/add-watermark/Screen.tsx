@@ -66,7 +66,7 @@ import {
   saveReason,
   stemOf,
   watermarkOf,
-} from './work';
+} from 'offlane-core/tools/pdf/add-watermark/work';
 
 type ScreenTool = Pick<Tool, 'id' | 'name' | 'description'>;
 

@@ -54,7 +54,7 @@ import {
   saveReason,
   stemOf,
   tintsOf,
-} from './work';
+} from 'offlane-core/tools/pdf/organize-pdf/work';
 
 /** The Select lines of the bar's More menu. */
 const SELECT: DeskMore['lines'] = [

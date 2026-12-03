@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { homedir } from 'node:os';
 import { describe, test } from 'node:test';
 
-import type { CallContext } from '../../../main/api/method';
-import { defineMethod } from '../../../main/api/method';
-import { Registry } from '../../../main/api/registry';
-import { ProbeError } from '../../../main/engine/probe';
+import type { CallContext, Method } from 'offlane-core/dist/core.js';
+import type { JobError } from 'offlane-core/shared/types';
+import { builtCore } from '../builtCore';
 import {
   callForPage,
   type ChannelTable,
@@ -14,6 +13,21 @@ import {
 } from '../../../main/ipc/adapter';
 
 const origin = 'app://offlane/';
+
+// The core's own table of methods, as the app is given it.
+const { Registry } = builtCore();
+
+/** A method, typed as the core's registry takes it. */
+const defineMethod = <P, R>(method: Method<P, R>) => method;
+
+/** A failed lookup, as the core throws one: an error carrying its job's
+ *  error, and the buttons that come with it. */
+const probeError = (jobError: JobError) =>
+  Object.assign(new Error(jobError.message), {
+    jobError,
+    category: jobError.category,
+    action: jobError.action,
+  });
 
 type Handler = (event: unknown, ...args: unknown[]) => Promise<unknown>;
 
@@ -73,7 +87,7 @@ function setup() {
       scope: 'downloads',
       params: () => null,
       run: () => {
-        throw new ProbeError({
+        throw probeError({
           category: 'geo_blocked',
           message: 'This video isn’t available in your country.',
           raw: 'ERROR: geo',
@@ -344,7 +358,7 @@ describe('the app’s own work for a page', () => {
   test('fails as a method fails: buttons kept, paths cut', async () => {
     const s = screen();
     s.handle('test:probe', () => {
-      throw new ProbeError({
+      throw probeError({
         category: 'geo_blocked',
         message: 'Not here.',
         raw: 'ERROR: geo',

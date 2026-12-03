@@ -10,7 +10,7 @@
 //     versions.json         what was fetched, from where, with which hash
 //
 // Nothing here is bundled into the app. FFmpeg is published as the Media
-// toolkit (`npm run publish-toolkits`). yt-dlp is for the tests and
+// toolkit by the core's own release. yt-dlp is for the tests and
 // OFFLANE_USE_VENDOR=1 only: the app never ships or downloads it, and uses
 // the person's own (see offlane-core/shared/externalTools.ts).
 //

@@ -54,7 +54,7 @@ import {
   sizeName,
   stemOf,
   styleChoices,
-} from './work';
+} from 'offlane-core/tools/pdf/add-page-numbers/work';
 
 type ScreenTool = Pick<Tool, 'id' | 'name' | 'description'>;
 

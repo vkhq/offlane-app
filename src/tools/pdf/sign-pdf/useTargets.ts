@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SnapTarget } from 'offlane-core/shared/pdf/snap';
 import type { FormField, Word } from 'offlane-core/shared/pdf/text';
 import type { PdfInfo } from 'offlane-core/shared/pdf/types';
-import { targetsFrom } from './work';
+import { targetsFrom } from 'offlane-core/tools/pdf/sign-pdf/work';
 
 const none: readonly SnapTarget[] = [];
 

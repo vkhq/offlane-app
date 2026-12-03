@@ -14,7 +14,7 @@ import {
   type LauncherSettingsState,
   type RunResult,
 } from 'offlane-core/shared/launcher/types';
-import type { Registry } from '../api/registry';
+import type { Registry } from 'offlane-core/dist/core.js';
 import { callForPage, ipcAdapter } from '../ipc/adapter';
 import type { PanelHandle } from './screen/window';
 
@@ -218,7 +218,7 @@ export function registerLauncherIpc({
 
   handle(LAUNCHER_IPC.hide, () => panel.hide());
   // Runs what the page picked, named only by item id and action; checked
-  // before anything is done (see service/actions.ts).
+  // before anything is done (see the core's launcher/actions.ts).
   handleFrom(LAUNCHER_IPC.run, (page, request: unknown) =>
     act(call<Acted<RunResult>>(page, methods[LAUNCHER_IPC.run], request)),
   );
@@ -288,7 +288,7 @@ export function registerLauncherIpc({
     ),
   );
   // Icons for the rows on screen, at most 30 a call, each an app in the
-  // index (see service/providers/icons.ts).
+  // index (see the core's launcher/providers/icons.ts).
   ipcHandle(LAUNCHER_IPC.icons, methods[LAUNCHER_IPC.icons], (keys) => ({
     keys,
   }));

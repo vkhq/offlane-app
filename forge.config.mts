@@ -8,24 +8,23 @@ import { WebpackPlugin } from '@electron-forge/plugin-webpack';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
 
-import { cp, readFile } from 'node:fs/promises';
+import { chmod, cp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { brand } from 'offlane-core/shared/brand';
 import { contentSecurityPolicy } from './src/shared/csp';
-import { mainConfig } from './webpack.main.config';
+import { coreDist, mainConfig } from './webpack.main.config';
 import { preloadConfig, rendererConfig } from './webpack.renderer.config';
 
 /**
- * The packages the workers load at run time (webpack leaves them out of
- * the bundle): for the image worker, sharp, what it depends on, and its
- * prebuilt native parts for the platform and architecture being packaged,
- * which npm installs only for the machine it runs on; for the PDF worker,
- * the PDF engine, which is the same everywhere, and Noto Sans, which it
- * writes typed text in. A Mac on Apple silicon
- * packaging for Intel needs `npm install --os=darwin --cpu=x64 sharp`
- * first; without them, packaging stops rather than making an app whose
- * image or PDF tools can't start.
+ * The packages the core loads at run time, which its build leaves out:
+ * sharp, what it depends on, and its prebuilt native parts for the
+ * platform and architecture being packaged, which npm installs only for the
+ * machine it runs on. The PDF engine and the fonts it writes in come built
+ * with the core (.webpack/core). A Mac on Apple silicon packaging for Intel
+ * needs `npm install --os=darwin --cpu=x64 sharp` first; without them,
+ * packaging stops rather than making an app whose image or PDF tools can't
+ * start.
  */
 async function runtimePackages(platform: string, arch: string) {
   const found = new Set<string>();
@@ -50,8 +49,6 @@ async function runtimePackages(platform: string, arch: string) {
   await visit('sharp', sharp);
   await visit(`@img/sharp-${platform}-${arch}`, sharp);
   await visit(`@img/sharp-libvips-${platform}-${arch}`, sharp);
-  await visit('mupdf', 'npm ci');
-  await visit('@fontsource-variable/noto-sans', 'npm ci');
   return [...found];
 }
 
@@ -71,12 +68,14 @@ const notarize =
 
 const config: ForgeConfig = {
   packagerConfig: {
-    // sharp and its libvips stay outside the archive, where the image
-    // worker can load them (AutoUnpackNativesPlugin adds every .node too),
-    // and so do the PDF engine, which reads its .wasm file from disk, and
-    // the faces the PDF worker reads to write text with.
+    // sharp and its libvips stay outside the archive, where the core and
+    // its image worker can load them (AutoUnpackNativesPlugin adds every
+    // .node too), and so do the core's own PDF engine, which reads its
+    // .wasm file from disk, the faces its PDF worker writes text with, and
+    // its native parts.
     asar: {
-      unpack: '**/node_modules/{sharp,@img,mupdf,@fontsource-variable}/**',
+      unpack:
+        '{**/node_modules/{sharp,@img}/**,**/.webpack/core/{mupdf,fonts,native}/**}',
     },
     // Permanent once released: see offlane-core/shared/brand.ts.
     appBundleId: brand.appBundleId,
@@ -120,16 +119,15 @@ const config: ForgeConfig = {
       'THIRD-PARTY-NOTICES.md',
       'assets/brand/trayTemplate.png',
       'assets/brand/trayTemplate@2x.png',
-      // The Mac helper (native/helper), signed with the rest of the app,
-      // at Resources/offlane-helper, where src/main/helper/run.ts looks.
-      'src/main/helper/bin/offlane-helper',
+      // The Mac helper, built with the core, signed with the rest of the
+      // app, at Resources/offlane-helper, where the core looks for it.
+      path.join(coreDist, 'native', 'offlane-helper'),
     ],
     // The only program bundled is the small Mac helper above; otherwise only
-    // the launcher's small native parts
-    // (src/main/launcher/native_modules) and sharp's libvips for the image
-    // tools (see hooks below): FFmpeg comes as a toolkit, downloaded
-    // on demand into the user's data folder (see src/main/toolkits and
-    // `npm run publish-toolkits`). yt-dlp is never shipped or downloaded;
+    // small native parts (the launcher's, from src/main/launcher/native_modules
+    // and the core's build) and sharp's libvips for the image tools (see
+    // hooks below): FFmpeg comes as a toolkit, downloaded on demand into the
+    // user's data folder by the core. yt-dlp is never shipped or downloaded;
     // the app uses one only if the person installed it themselves.
     osxSign: identity
       ? {
@@ -148,9 +146,16 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   hooks: {
-    // The webpack plugin packs only its own build; the packages the
-    // workers load at run time are copied in beside it, once the packager
-    // has pruned node_modules, so nothing prunes them.
+    // The helper must be runnable where it is copied from: npm unpacks the
+    // package's files without their execute bit.
+    prePackage: async () => {
+      await chmod(path.join(coreDist, 'native', 'offlane-helper'), 0o755);
+    },
+    // The webpack plugin packs only its own build; the packages the core
+    // loads at run time are copied in beside it, once the packager has
+    // pruned node_modules, so nothing prunes them. The helper's copy in the
+    // core's folder goes: a packaged core runs the one in Resources, signed
+    // there.
     packageAfterPrune: async (
       _config,
       buildPath,
@@ -158,6 +163,10 @@ const config: ForgeConfig = {
       platform,
       arch,
     ) => {
+      await rm(
+        path.join(buildPath, '.webpack', 'core', 'native', 'offlane-helper'),
+        { force: true },
+      );
       for (const name of await runtimePackages(platform, arch)) {
         await cp(
           path.join('node_modules', name),

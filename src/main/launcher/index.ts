@@ -14,10 +14,14 @@ import {
 } from 'electron';
 
 import { copyFiles } from '../clipboardFiles';
-import type { CoreLauncher } from '../compose';
-import { reveal } from '../coreElectron/shell';
+import type {
+  Choice,
+  CoreLauncher,
+  LauncherService,
+  Registry,
+} from 'offlane-core/dist/core.js';
 import { electronFiles } from '../electronClipboard';
-import type { Registry } from '../api/registry';
+import { reveal } from '../finder';
 import {
   type ChannelIpc,
   registerLauncherIpc,
@@ -43,9 +47,8 @@ import {
   type PanelControl,
 } from './screen/window';
 import { registerWindowIpc } from './screen/windowIpc';
-import type { Choice, LauncherService } from './service';
 
-export type { LauncherMac } from './service';
+export type { LauncherMac } from 'offlane-core/dist/types/src/launcher/index.js';
 
 /** What the launcher's screen needs from the rest of main. */
 export interface LauncherDeps {

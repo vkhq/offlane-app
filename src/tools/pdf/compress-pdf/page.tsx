@@ -53,7 +53,7 @@ import {
   savingLine,
   targetGuess,
   targetLine,
-} from './choices';
+} from 'offlane-core/tools/pdf/compress-pdf/choices';
 import { options } from 'offlane-core/tools/pdf/compress-pdf/options';
 import { type Estimated, useComparison, useEstimates } from './useLooks';
 

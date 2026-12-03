@@ -213,7 +213,7 @@ const shrunk = new Map<string, Promise<Small>>();
 
 /**
  * The most a session's picture is kept at, as the main process keeps files'
- * previews (previewBox in src/main/preview.ts): sharp on History's largest
+ * previews (previewBox in the core's preview.ts): sharp on History's largest
  * card on a 2x screen.
  */
 const pictureBox = { width: 640, height: 480 };

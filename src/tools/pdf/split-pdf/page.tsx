@@ -58,7 +58,7 @@ import {
   sizeTyped,
   splitOf,
   stemOf,
-} from './work';
+} from 'offlane-core/tools/pdf/split-pdf/work';
 
 /** All a Split Board may change: where parts start. */
 const CUT_ONLY: ReadonlySet<BoardEdit> = new Set(['cut']);

@@ -16,11 +16,9 @@ They import only from `src/shared/**`, and from main modules that take their
 dependencies as arguments. They never import `electron`, so they run under
 plain Node with no app or window.
 
-## Integration
-
-`integration.ts` runs the download engine and the FFmpeg installer under plain
-Node, against a local server, so it needs no internet. Fetch the binaries
-first (`npm run fetch-binaries`), then run `npm run test:integration`.
+The core the app ships is tested in its own repository. Tests here that
+need it load the offlane-core package's built `dist/core.js`, as main does
+(`unit/builtCore.ts`).
 
 ## End to end
 
@@ -49,7 +47,7 @@ npm run test:download:online   # vendor/'s real yt-dlp against YouTube
 
 Offline, the app runs with `OFFLANE_MOCKS` set to a folder holding a fake
 yt-dlp (`mocks/yt-dlp.mjs`) and the clip and thumbnail it hands out, and the
-main process's `fetch` serves only from that folder (`src/main/mocks.ts`).
+core's `fetch` serves only from that folder (the core's `mocks.ts`).
 The video id in a link picks the outcome: `mock-ok`, `mock-timeout` or
 `mock-download-fail`. Development builds only; a packaged app ignores it.
 

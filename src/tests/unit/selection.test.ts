@@ -5,7 +5,6 @@ import type {
   LauncherNative,
   PasteboardItems,
 } from '../../main/launcher/native';
-import { Permissions } from '../../main/launcher/service/permissions';
 import { Selection } from '../../main/launcher/screen/selection';
 
 const TEXT = 'public.utf8-plain-text';
@@ -258,50 +257,5 @@ describe('what is selected', () => {
     state.trusted = false;
     state.selected = 'a word';
     assert.equal(await selection.selectedText(), null);
-  });
-});
-
-describe('permissions', () => {
-  function makePermissions(
-    trusted: boolean,
-    finder: ReturnType<LauncherNative['automation']>,
-  ) {
-    const calls: string[] = [];
-    const permissions = new Permissions({
-      native: () => ({ automation: () => finder }) as unknown as LauncherNative,
-      trusted: (ask) => {
-        if (ask) calls.push('ask accessibility');
-        return trusted;
-      },
-      askFinder: async () => void calls.push('ask finder'),
-      openUrl: async (url) => void calls.push(url.split('?')[1]),
-    });
-    return { permissions, calls };
-  }
-
-  test('are listed as macOS says, without asking', () => {
-    const { permissions, calls } = makePermissions(false, 'granted');
-    assert.deepEqual(permissions.list(), [
-      { name: 'accessibility', state: 'denied' },
-      { name: 'finder', state: 'granted' },
-      { name: 'system-events', state: 'granted' },
-    ]);
-    assert.deepEqual(calls, []);
-  });
-
-  test('are asked for, or shown where they can be changed', async () => {
-    const asked = makePermissions(false, 'unasked');
-    await asked.permissions.request('accessibility');
-    await asked.permissions.request('finder');
-    assert.deepEqual(asked.calls, [
-      'ask accessibility',
-      'Privacy_Accessibility',
-      'ask finder',
-    ]);
-    const denied = makePermissions(true, 'denied');
-    await denied.permissions.request('finder');
-    assert.deepEqual(denied.calls, ['Privacy_Automation']);
-    await assert.rejects(denied.permissions.request('root'), /Not a/);
-    await assert.rejects(denied.permissions.request(null), /Not a/);
   });
 });

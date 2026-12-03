@@ -1,6 +1,6 @@
 // Gets what runs and downloads made out of the app: copies it, drags it to
 // another app, or moves it to the Trash. Which files a result has, and
-// moving them to the Trash, are methods (see methods/results.ts), which find
+// moving them to the Trash, are methods (see the core's methods/results.ts), which find
 // them in our own records, never from the page; asking the person first,
 // the clipboard and the drag are the window's, so they are done here.
 import path from 'node:path';

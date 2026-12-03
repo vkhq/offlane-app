@@ -22,9 +22,8 @@ import {
 import { localOwner } from 'offlane-core/shared/core/owner';
 import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import type { IpcResult } from 'offlane-core/shared/ipc';
-import { failed } from '../api/errors';
-import type { CallContext } from '../api/method';
-import type { Registry } from '../api/registry';
+import type { CallContext, Registry } from 'offlane-core/dist/core.js';
+import { failed } from './errors';
 import {
   isUnder,
   PAGE_CHANNELS,

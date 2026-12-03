@@ -75,7 +75,7 @@ import {
   runOf,
   sortFiles,
   tintsOf,
-} from './work';
+} from 'offlane-core/tools/pdf/merge-pdfs/work';
 
 /** When a file given was last changed, if the page was told: a file kept
  *  with a session isn't. */

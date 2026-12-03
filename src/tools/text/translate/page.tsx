@@ -1,7 +1,10 @@
 import { DOCUMENT_EXTENSIONS } from 'offlane-core/shared/text/detect';
 import { drop, standardTool } from '../../ui';
 import { options } from 'offlane-core/tools/text/translate/options';
-import { sameLanguage, translateAction } from './problems';
+import {
+  sameLanguage,
+  translateAction,
+} from 'offlane-core/tools/text/translate/problems';
 
 export default standardTool({
   // Documents and subtitles, as files: a link would have to be downloaded

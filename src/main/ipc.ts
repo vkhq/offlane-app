@@ -25,42 +25,53 @@ import {
 import { readClipboardPng } from './clipboardPng';
 import {
   isStorageItemId,
+  type StorageItemId,
   type StorageReport,
 } from 'offlane-core/shared/storage';
 import type { SavedFile, Settings } from 'offlane-core/shared/types';
-import type { Player } from './player';
-import type { StorageInventory } from './storage/inventory';
+import type { Core, Registry } from 'offlane-core/dist/core.js';
+import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads.js';
+import type { MediaFile } from 'offlane-core/dist/types/src/methods/media.js';
+import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
 import { registerResults } from './results';
-import type { Registry } from './api/registry';
 import {
   callForPage,
   ipcAdapter,
   type PageIpcMain,
   screenHandlers,
 } from './ipc/adapter';
-import { checkDownloadId, type DownloadFile } from './methods/downloads';
-import type { MediaFile } from './methods/media';
-import { APP_STORAGE_ITEMS, isAppStorageItem } from './methods/storage';
-import type { CatalogEntry } from './methods/tools';
 
 export type IpcDeps = {
   /** Registers the page's messages, each answered only for the page the
    *  table in ipc/pages.ts gives it (see pageGuard in ipc/adapter.ts). */
   ipcMain: PageIpcMain;
   /** The one table of methods every page's requests call, filled by the
-   *  core (see compose.ts). */
+   *  core. */
   registry: Registry;
-  /** Plays finished downloads in the app (see player.ts). */
-  player: Player;
+  /** Plays finished downloads in the app (the core's player). */
+  player: Core['local']['player'];
   /** An editor's file, from the core's own records, to play it. */
   mediaOf: (ref: unknown) => MediaFile;
   /** What the app keeps on disk, for Settings › Storage: what only the
    *  window holds is cleared through it. */
-  storage: Pick<StorageInventory, 'clear'>;
+  storage: Pick<Core['local']['storage'], 'clear'>;
   /** URL prefix our page is loaded from. */
   appOrigin: string;
   getMainWindow: () => BrowserWindow | null;
 };
+
+/** What Settings › Storage lists that only the app's window holds, which
+ *  the core leaves to it (see appStorage in index.ts): Chromium's caches,
+ *  its cookies and the page's own data, cleared in this order. */
+export const APP_STORAGE_ITEMS = [
+  'web-cache',
+  'electron',
+  'page-data',
+] as const satisfies readonly StorageItemId[];
+
+/** Whether an item is the app's window's own, which no method clears. */
+const isAppStorageItem = (id: StorageItemId): boolean =>
+  (APP_STORAGE_ITEMS as readonly StorageItemId[]).includes(id);
 
 const isString = (value: unknown, max = 4096): value is string =>
   typeof value === 'string' && value.length <= max;
@@ -148,7 +159,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     }
     // The audio was saved chosen language first, then the original.
     return deps.player.prepare(
-      checkDownloadId(id),
+      assertId(id),
       file.path,
       typeof track === 'number' && Number.isInteger(track) && track >= 0
         ? track
@@ -260,7 +271,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     file,
   }));
   ipcHandle(IPC.sessionsPreview, 'sessions.preview', (token) => ({ token }));
-  // An editor's file (see methods/media.ts): one the user added, by its
+  // An editor's file (see the core's methods/media.ts): one the user added, by its
   // token, or an earlier output, by its job; its path comes from our own
   // records. Its frames, waveform and audio tracks are methods; playing it
   // stays here.
@@ -303,7 +314,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   });
   // A recording is written as it is made, a piece at a time, by the page
   // that started it; only that page can add to it, finish it or throw it
-  // away (see methods/recordings.ts).
+  // away (see the core's methods/recordings.ts).
   ipcHandle(IPC.toolsRecordingBegin, 'recordings.begin', (type) => ({ type }));
   ipcHandle(IPC.toolsRecordingAppend, 'recordings.append', (id, data) => ({
     id,
@@ -408,7 +419,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   ipcHandle(IPC.toolsOutputFile, 'jobs.outputFile', byOutput);
   // A run's text, what it was made from, and the file a transcript was
   // made from go only to the main window's page, and only for a run it may
-  // read (see mayReadText in methods/jobs.ts).
+  // read (see mayReadText in the core's methods/jobs.ts).
   const forMainPage = <T>(
     page: { id: number },
     method: string,
@@ -479,7 +490,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   );
 
   // Previews: a tool run on an editor's file without a job, its file
-  // handed back as bytes and then deleted (see methods/jobs.ts).
+  // handed back as bytes and then deleted (see the core's methods/jobs.ts).
   ipcHandle(
     IPC.toolsMakePreview,
     'jobs.makePreview',
@@ -497,7 +508,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
 
   // Toolkits and yt-dlp are methods: the page names a toolkit by id, and a
   // variant from its offers; where it is downloaded from is the catalog's
-  // business, never the page's (see methods/toolkits.ts).
+  // business, never the page's (see the core's methods/toolkits.ts).
   ipcHandle(IPC.toolkitsList, 'toolkits.list');
   ipcHandle(IPC.toolkitsInstall, 'toolkits.install', (id, variant) => ({
     id,

@@ -46,7 +46,7 @@ import {
   restOf,
   runOf,
   stemOf,
-} from './work';
+} from 'offlane-core/tools/pdf/extract-pages/work';
 
 /** Nothing moves, turns or goes from the Board itself: pages are marked. */
 const NO_EDITS = new Set<never>();

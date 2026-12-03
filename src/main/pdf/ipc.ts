@@ -1,5 +1,5 @@
 // The calls a main window page makes on window.pdf. Each channel is one PDF
-// method (see methods/pdf.ts, registered by the core), answered through
+// method (registered by the core), answered through
 // the app's channel adapter for the app's own page only, with the IpcResult
 // envelope. The few that do something on the screen (showing a file in the
 // Finder, opening a link, dragging or copying pages) ask the method first
@@ -11,14 +11,16 @@
 //
 // No Electron value is imported: the ways handlers are registered are
 // passed in, so unit tests call the handlers through fakes.
+import type { Registry } from 'offlane-core/dist/core.js';
+import type { PdfMethods } from 'offlane-core/dist/types/src/methods/pdf.js';
 import { localOwner, type OwnerKey } from 'offlane-core/shared/core/owner';
-import { OUT_REFUSED } from './out';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import type { PagesOut } from 'offlane-core/shared/pdf/out';
-import type { Registry } from '../api/registry';
 import { callForPage, type ipcAdapter } from '../ipc/adapter';
-import type { PdfMethods } from '../methods/pdf';
-import { PdfError } from './messages';
+
+/** Said of a way out the page asks for that isn't one, as the core says it
+ *  of pages it can't take out. */
+export const OUT_REFUSED = 'Offlane can’t take those pages out.';
 
 /** The part of a page's WebContents used here. */
 export interface PdfPage {
@@ -153,7 +155,7 @@ export function registerPdfIpc(deps: PdfIpcDeps): PdfIpc {
     handleFrom(
       PDF_IPC.pagesOut,
       async (page, pages: unknown, how: unknown): Promise<PagesOut> => {
-        if (how !== 'drag' && how !== 'copy') throw new PdfError(OUT_REFUSED);
+        if (how !== 'drag' && how !== 'copy') throw new Error(OUT_REFUSED);
         const { made } = await callForPage<{ made: string }>(
           registry,
           page,
@@ -173,7 +175,7 @@ export function registerPdfIpc(deps: PdfIpcDeps): PdfIpc {
             { made },
           );
           if (how === 'copy') {
-            if (!deps.copy) throw new PdfError(OUT_REFUSED);
+            if (!deps.copy) throw new Error(OUT_REFUSED);
             await deps.copy(file);
             done = 'copied';
           } else {

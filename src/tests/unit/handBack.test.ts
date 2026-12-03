@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { after, describe, test } from 'node:test';
+import { describe, test } from 'node:test';
 
 import { handBack } from '../../main/launcher/screen/handBack';
-import { launcherPaths } from '../../main/launcher/service/windowActions';
 import { isLauncherKey } from '../../renderer/components/useOpenLauncher';
 import {
   handBackLabel,
@@ -101,17 +97,6 @@ describe('back to the app a tool was opened from', () => {
 });
 
 describe('⌘⇧K in the window', () => {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'offlane-k-')));
-  after(() => rmSync(dir, { recursive: true, force: true }));
-  const made = path.join(dir, 'made.mov');
-  writeFileSync(made, 'x');
-  const page = path.join(dir, 'page.mov');
-  writeFileSync(page, 'x');
-  const deps = {
-    filePath: (token: string) => (token === 'T' ? page : null),
-    jobOutputs: (id: string) => (id === JOB ? [made] : []),
-  };
-
   test('is ⌘⇧K alone, pressed once', () => {
     const press = { code: 'KeyK', metaKey: true, ctrlKey: false };
     const k = { ...press, altKey: false, shiftKey: true, repeat: false };
@@ -120,34 +105,5 @@ describe('⌘⇧K in the window', () => {
     assert.equal(isLauncherKey({ ...k, altKey: true }), false);
     assert.equal(isLauncherKey({ ...k, repeat: true }), false);
     assert.equal(isLauncherKey({ ...k, code: 'KeyL' }), false);
-  });
-
-  test('holds what the run made, else the page’s files', async () => {
-    assert.deepEqual(
-      await launcherPaths({ jobs: [JOB], files: [{ token: 'T' }] }, deps),
-      [made],
-    );
-    // A run that made nothing: the page's files.
-    assert.deepEqual(
-      await launcherPaths(
-        {
-          jobs: ['00000000-0000-4000-8000-000000000000'],
-          files: [{ token: 'T' }],
-        },
-        deps,
-      ),
-      [page],
-    );
-    assert.deepEqual(await launcherPaths({}, deps), []);
-  });
-
-  test('anything else from the page is refused', async () => {
-    await assert.rejects(launcherPaths(null, deps));
-    await assert.rejects(launcherPaths({ jobs: ['../x'] }, deps));
-    await assert.rejects(launcherPaths({ jobs: 'x' }, deps));
-    await assert.rejects(launcherPaths({ files: [{ token: 'forged' }] }, deps));
-    await assert.rejects(
-      launcherPaths({ files: [{ path: 'relative.mov' }] }, deps),
-    );
   });
 });

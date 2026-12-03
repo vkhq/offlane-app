@@ -58,10 +58,12 @@ function discover(): ToolEntry[] {
 
 const entries = discover();
 
-// How each tool behaves with files held, from its launch.ts: pure, so the
-// launcher page loads it as main does, without the tool's page.
+// How each tool behaves with files held, from its launch.ts in the
+// offlane-core package: pure, so the launcher page loads the same file the
+// core runs, without the tool's page. Reached by its folder, as the
+// package's exports name a tool's files one by one, never a folder of them.
 const launchModules = require.context(
-  '../../../tools',
+  '../../../../node_modules/offlane-core/tools',
   true,
   /^\.\/[^/]+\/[^/]+\/launch\.ts$/,
 );

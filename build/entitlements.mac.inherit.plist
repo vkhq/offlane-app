@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Every signed program that isn't an .app: Electron's own helpers, and
-     the Media toolkit's FFmpeg and FFprobe (npm run publish-toolkits).
+     the Media toolkit's FFmpeg and FFprobe, published with the core.
      The three cs.* keys date from when the app bundled yt-dlp (PyInstaller
      needs writable, executable memory and its own unsigned libraries) and
      a JavaScript runtime (JIT). Nothing bundled needs them now; drop them

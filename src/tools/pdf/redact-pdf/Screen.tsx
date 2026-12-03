@@ -82,7 +82,7 @@ import {
   stemOf,
   takenOn,
   workOf,
-} from './work';
+} from 'offlane-core/tools/pdf/redact-pdf/work';
 
 type ScreenTool = Pick<Tool, 'id' | 'name' | 'description'>;
 

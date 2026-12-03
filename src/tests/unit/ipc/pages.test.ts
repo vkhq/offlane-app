@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import { Registry } from '../../../main/api/registry';
 import { pageGuard } from '../../../main/ipc/adapter';
 import {
   APP_IPC,
@@ -21,21 +27,6 @@ import {
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
 } from '../../../main/launcher/ipc';
-import { addDownloadMethods } from '../../../main/methods/downloads';
-import { addEngineMethods } from '../../../main/methods/engines';
-import { addJobMethods } from '../../../main/methods/jobs';
-import { addLauncherMethods } from '../../../main/methods/launcher';
-import { addMacMethods } from '../../../main/methods/mac';
-import { addMediaMethods } from '../../../main/methods/media';
-import { addPdfMethods } from '../../../main/methods/pdf';
-import { addRecordingMethods } from '../../../main/methods/recordings';
-import { addResultMethods } from '../../../main/methods/results';
-import { addSessionMethods } from '../../../main/methods/sessions';
-import { addSettingsMethods } from '../../../main/methods/settings';
-import { addSignatureMethods } from '../../../main/methods/signatures';
-import { addStorageMethods } from '../../../main/methods/storage';
-import { addToolkitMethods } from '../../../main/methods/toolkits';
-import { addToolMethods } from '../../../main/methods/tools';
 import { ENGINE_DOWNLOADS_IPC } from 'offlane-core/shared/engineDownloads';
 import { ENGINE_IPC } from 'offlane-core/shared/engines';
 import { MAC_IPC } from 'offlane-core/shared/helper/reasons';
@@ -51,7 +42,7 @@ import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import { RESULTS_IPC } from 'offlane-core/shared/results';
 import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
-import { fakeLauncherService } from '../methods/launcherFake';
+import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const src = path.resolve(__dirname, '../../..');
 
@@ -135,30 +126,29 @@ describe('the table of channels', () => {
     assert.equal(new Set(allChannels).size, allChannels.length);
   });
 
-  test('each method a channel names is one the app has', () => {
-    const registry = new Registry();
-    addDownloadMethods(registry, { manager: { on: () => {} } } as never);
-    addLauncherMethods(registry, { service: fakeLauncherService().service });
-    // With every part a PDF screen may have, as the app has.
-    addPdfMethods(registry, { pictures: {}, looks: {}, out: {} } as never);
-    for (const add of [
-      addEngineMethods,
-      addJobMethods,
-      addMacMethods,
-      addMediaMethods,
-      addRecordingMethods,
-      addResultMethods,
-      addSessionMethods,
-      addSettingsMethods,
-      addSignatureMethods,
-      addStorageMethods,
-      addToolkitMethods,
-      addToolMethods,
-    ]) {
-      (add as (registry: Registry, deps: unknown) => void)(registry, {});
-    }
-    for (const [channel, { method }] of Object.entries(PAGE_CHANNELS)) {
-      if (method !== null) assert.ok(registry.has(method), channel);
+  test('each method a channel names is one the core it ships has', async () => {
+    // The release the app is built with, composed as main composes it,
+    // the launcher's service with it.
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'offlane-')));
+    const core = builtCore().composeCore({
+      dataRoot: path.join(root, 'data'),
+      isPackaged: false,
+      target: 'mac-arm64',
+      electron: fakeElectron(path.join(root, 'home')),
+      tools: oneTool(),
+      launcher: true,
+      pageOpen: () => true,
+      tempDir: path.join(root, 'temp'),
+      feed: null,
+      env: {},
+    });
+    try {
+      for (const [channel, { method }] of Object.entries(PAGE_CHANNELS)) {
+        if (method !== null) assert.ok(core.registry.has(method), channel);
+      }
+    } finally {
+      await core.shutdown();
+      rmSync(root, { recursive: true, force: true });
     }
   });
 

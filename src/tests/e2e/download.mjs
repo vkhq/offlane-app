@@ -7,7 +7,7 @@
 //                                  request leaves the machine
 //   npm run test:download:online   the real yt-dlp against YouTube
 //
-// Offline, the app runs with OFFLANE_MOCKS (see src/main/mocks.ts and
+// Offline, the app runs with OFFLANE_MOCKS (see the core's mocks.ts and
 // ../mocks/yt-dlp.mjs). Run `npm run fetch-binaries` first: the clip and
 // thumbnail the mocks hand out are made by the bundled ffmpeg. Set
 // FORGE_PORT and CDP_PORT (3100 and 9333 by default) to use other ports;

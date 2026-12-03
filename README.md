@@ -61,9 +61,10 @@ npm start
 | `npm run package`                           | Builds the app for your platform into `out/`                                |
 | `npm run make`                              | Builds installers (ZIP on macOS, Squirrel on Windows, deb and rpm on Linux) |
 | `npm run typecheck` / `npm run lint`        | Checks types, lint and formatting                                           |
-| `npm run test:integration`                  | Runs the integration tests                                                  |
 | `npm run new-tool -- <group> <id> "<Name>"` | Starts a new tool (see [src/tools/README.md](src/tools/README.md))          |
 | `npm run banners` / `npm run icons`         | Rebuilds the Home card images and the app icons                             |
+
+The app's work is done by Offlane's core, which comes built in the `offlane-core` package. To change both together, build a checkout of the core and start the app with `OFFLANE_CORE_DIR` naming it (`OFFLANE_CORE_DIR=../offlane-core npm start`); a packaged app always runs its own copy.
 
 A build you make yourself is not signed and has no auto-update. The tests are described in [src/tests/README.md](src/tests/README.md).
 

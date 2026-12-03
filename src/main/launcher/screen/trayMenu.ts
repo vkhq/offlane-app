@@ -5,9 +5,13 @@ import path from 'node:path';
 import type { MenuItemConstructorOptions } from 'electron';
 
 import type { JobStatus } from 'offlane-core/shared/types';
-import { TRAY_OUTPUTS, type TrayState } from '../service/menu';
+import type { TrayState } from 'offlane-core/dist/types/src/launcher/menu.js';
 
-export { TRAY_OUTPUTS, type TrayState };
+export type { TrayState };
+
+/** How many of the files Offlane made lately are listed, as the core's
+ *  menu counts them. */
+export const TRAY_OUTPUTS = 5;
 
 /** The longest file name shown whole. */
 const MAX_NAME = 40;

@@ -21,7 +21,7 @@ import {
   keptIn,
   marginsOf,
   wholeOf,
-} from './work';
+} from 'offlane-core/tools/pdf/crop-pdf/work';
 
 /** Room round the pages, in CSS pixels, for the grips and the shadow. */
 const ROOM = 32;

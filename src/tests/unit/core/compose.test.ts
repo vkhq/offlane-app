@@ -1,41 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The core, put together under plain Node: no Electron, no bundler, no
+// The core the app ships (the offlane-core package's build), put together
+// under plain Node as main puts it together: no Electron, no bundler, no
 // window. Its Electron comes as fakes and its tools as a small set of our
-// own, so these tests show it starts, answers, tells its hub and shuts down
-// cleanly, refuses callers what they may not do, and loads nothing of the
-// app's screen.
+// own, so these tests show the release starts, answers, tells its hub and
+// shuts down cleanly, and refuses callers what they may not do.
 import assert from 'node:assert/strict';
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import type { CoreEvent } from '../../../main/api/events';
-import type { CallContext } from '../../../main/api/method';
-import {
-  composeCore,
-  CORE_TOPICS,
-  type Core,
-  type ToolModules,
-} from '../../../main/compose';
-import type { CoreElectron } from '../../../main/coreElectron/types';
-import type { LauncherFace } from '../../../main/launcher/service';
+import type {
+  CallContext,
+  Core,
+  CoreEvent,
+  LauncherFace,
+} from 'offlane-core/dist/core.js';
 import { PAGE_EVENTS } from '../../../main/ipc/pages';
-import type { ToolHandler } from '../../../main/tools/queue';
+import { builtCore, fakeElectron, oneTool } from '../builtCore';
 import { errorCodes } from 'offlane-core/shared/core/errors';
 import { localOwner } from 'offlane-core/shared/core/owner';
 import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import { IPC } from 'offlane-core/shared/ipc';
 
-const src = path.resolve(__dirname, '../../..');
+const { composeCore, CORE_TOPICS } = builtCore();
 
 const context = (principal: Principal): CallContext => ({
   principal,
@@ -46,83 +34,6 @@ const context = (principal: Principal): CallContext => ({
 });
 const app = context({ kind: 'app' });
 const grant = context({ kind: 'grant', grant: 'g1', name: 'An AI App' });
-
-/** Electron, as the core is given it: answers that do nothing. */
-function fakeElectron(home: string): CoreElectron & { quits: number } {
-  const made = {
-    quits: 0,
-    app: {
-      version: () => '1.0.0',
-      home,
-      downloads: path.join(home, 'Downloads'),
-      logs: path.join(home, 'Logs'),
-      appPath: path.join(home, 'app'),
-      locale: () => 'en-GB',
-      preferredLanguages: () => ['en-GB'],
-      systemVersion: () => '15.4.0',
-      appForLink: async () => ({ name: 'Browser', path: '/x', icon: () => '' }),
-      quit: () => {
-        made.quits += 1;
-      },
-    },
-    keychain: {
-      available: async () => false,
-      encrypt: async () => {
-        throw new Error('No Keychain here');
-      },
-      decrypt: async () => {
-        throw new Error('No Keychain here');
-      },
-    },
-    fork: () => {
-      throw new Error('No workers here');
-    },
-    shell: { trashItem: async () => {} },
-    notifier: {
-      show: () => {},
-      make: () => {
-        throw new Error('No notifications here');
-      },
-    },
-    clipboard: {
-      has: async () => false,
-      filePaths: () => [],
-      readPng: async () => null,
-      readText: async () => '',
-      changeCount: () => null,
-      readImage: async () => null,
-    },
-    images: {
-      thumbnail: async () => '',
-      appIcon: async () => Buffer.alloc(0),
-      clipThumbnail: async () => {
-        throw new Error('No pictures here');
-      },
-      aspectOf: () => null,
-    },
-    onWake: () => {},
-  };
-  return made;
-}
-
-/** One tool of our own, that writes nothing. */
-const tools = (): ToolModules => {
-  const handler: ToolHandler = {
-    options: {},
-    run: async () => {},
-  } as unknown as ToolHandler;
-  return {
-    handlers: new Map([['test-tool', handler]]),
-    options: new Map([['test-tool', {}]]),
-    names: new Map([['test-tool', 'Test Tool']]),
-    groups: new Map([['test-tool', 'video']]),
-    accepts: new Map(),
-    needs: new Map(),
-    requirements: new Map([['test-tool', []]]),
-    readiness: [],
-    launches: new Map(),
-  };
-};
 
 describe('the core, composed under plain Node', () => {
   let root: string;
@@ -138,7 +49,7 @@ describe('the core, composed under plain Node', () => {
       isPackaged: false,
       target: 'darwin-arm64',
       electron,
-      tools: tools(),
+      tools: oneTool(),
       launcher: true,
       pageOpen: () => true,
       tempDir: path.join(root, 'temp'),
@@ -280,144 +191,5 @@ describe('the core, composed under plain Node', () => {
     assert.equal(outcome.error.message, 'Offlane is closing.');
     // Shutting down never quits the app: that is whoever runs it.
     assert.equal(electron.quits, 0);
-  });
-});
-
-// What compose.ts loads must be the core's alone: no Electron value, no
-// window or launcher screen, nothing of the renderer, and nothing that
-// needs the bundler. This is the line along which the core moves out, read
-// from the sources so a new import that crosses it fails here.
-
-interface Import {
-  spec: string;
-  /** `import type` or `export type`: gone once compiled. */
-  typeOnly: boolean;
-  /** A require() in a function body, loaded only when that runs. */
-  lazy: boolean;
-}
-
-function importsOf(file: string): Import[] {
-  const text = readFileSync(file, 'utf8');
-  const found: Import[] = [];
-  const statement =
-    /^\s*(import|export)\s+(type\s+)?([^'";]*?\bfrom\s+)?['"]([^'"]+)['"]/gm;
-  for (const match of text.matchAll(statement)) {
-    found.push({
-      spec: match[4] ?? '',
-      typeOnly: match[2] !== undefined,
-      lazy: false,
-    });
-  }
-  for (const match of text.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)) {
-    found.push({ spec: match[1] ?? '', typeOnly: false, lazy: true });
-  }
-  return found;
-}
-
-function resolve(from: string, spec: string): string | null {
-  if (!spec.startsWith('.')) return null;
-  const base = path.resolve(path.dirname(from), spec);
-  for (const candidate of [
-    `${base}.ts`,
-    `${base}.tsx`,
-    path.join(base, 'index.ts'),
-    base,
-  ]) {
-    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
-  }
-  return null;
-}
-
-const inside = (dir: string, file: string) =>
-  file === dir || file.startsWith(`${dir}${path.sep}`);
-const short = (file: string) => path.relative(src, file);
-
-/** Every file loaded when `start` runs, with the path that reached it. */
-function loaded(start: string): Map<string, string[]> {
-  const reached = new Map<string, string[]>();
-  const queue = [{ file: start, via: [start] }];
-  while (queue.length > 0) {
-    const next = queue.shift();
-    if (!next || reached.has(next.file)) continue;
-    reached.set(next.file, next.via);
-    for (const { spec, typeOnly, lazy } of importsOf(next.file)) {
-      if (typeOnly || lazy) continue;
-      const target = resolve(next.file, spec);
-      if (target) queue.push({ file: target, via: [...next.via, target] });
-    }
-  }
-  return reached;
-}
-
-describe('what the core loads', () => {
-  const main = path.join(src, 'main');
-  const graph = loaded(path.join(main, 'compose.ts'));
-  /** The app's own: windows, the launcher's screen and its glue, the
-   *  channels and what pages send, menus and the Dock. */
-  const appOnly = [
-    path.join(main, 'launcher', 'screen'),
-    path.join(main, 'coreElectron'),
-    path.join(main, 'ipc'),
-    path.join(src, 'renderer'),
-    path.join(src, 'preload'),
-    ...[
-      'index.ts',
-      'ipc.ts',
-      'results.ts',
-      'appMenu.ts',
-      'dockProgress.ts',
-      'openedFiles.ts',
-      'clipboardFiles.ts',
-      'electronClipboard.ts',
-      'clipboardPng.ts',
-      'launcher/index.ts',
-      'launcher/ipc.ts',
-    ].map((file) => path.join(main, file)),
-  ];
-
-  test('reads a real graph', () => {
-    assert.ok(graph.size > 100, `only ${graph.size} files`);
-    assert.ok(graph.has(path.join(main, 'launcher', 'service', 'index.ts')));
-    assert.ok(graph.has(path.join(main, 'tools', 'queue.ts')));
-  });
-
-  test('nothing of the app’s screen, its pages or their channels', () => {
-    const offenders = [...graph].flatMap(([file, via]) =>
-      appOnly.some((dir) => inside(dir, file))
-        ? [via.map(short).join(' → ')]
-        : [],
-    );
-    assert.deepEqual(offenders, []);
-  });
-
-  test('no Electron value, except where only Electron runs it', () => {
-    const offenders = [...graph].flatMap(([file, via]) =>
-      importsOf(file).some(
-        ({ spec, typeOnly, lazy }) => spec === 'electron' && !typeOnly && !lazy,
-      )
-        ? [via.map(short).join(' → ')]
-        : [],
-    );
-    assert.deepEqual(offenders, []);
-  });
-
-  test('nothing that needs the bundler', () => {
-    const offenders = [...graph].flatMap(([file, via]) =>
-      readFileSync(file, 'utf8').includes('require.context')
-        ? [via.map(short).join(' → ')]
-        : [],
-    );
-    assert.deepEqual(offenders, []);
-  });
-
-  test('the wrappers are the only files beside it that import Electron', () => {
-    const wrappers = readdirSync(path.join(main, 'coreElectron'));
-    assert.ok(wrappers.includes('types.ts'));
-    const typesFile = path.join(main, 'coreElectron', 'types.ts');
-    assert.ok(
-      importsOf(typesFile).every(
-        ({ spec, typeOnly }) => spec !== 'electron' || typeOnly,
-      ),
-    );
   });
 });

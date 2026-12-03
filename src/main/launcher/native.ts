@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+
 /** Everything on the clipboard: for each item, its content by macOS type. */
 export type PasteboardItems = [type: string, data: Buffer][][];
 
@@ -40,15 +42,25 @@ export interface LauncherNative {
 
 let native: LauncherNative | null | undefined;
 
+/** Where launcher_native.node is: in the core's build, which carries it for
+ *  both the core's clipboard watcher and the launcher's screen. */
+let nativeFile: string | null = null;
+
+/** Says where the native part is; set once, as main starts, before anything
+ *  asks for it. */
+export function useLauncherNative(file: string): void {
+  nativeFile = file;
+}
+
 /** The launcher's own native part; null if it doesn't load, and then what
  *  needs it does without. */
 export function launcherNative(): LauncherNative | null {
-  if (process.platform !== 'darwin') return null;
+  if (process.platform !== 'darwin' || !nativeFile) return null;
   if (native === undefined) {
     try {
-      // Required here, not imported, so it loads only on macOS.
-      native =
-        require('./native_modules/launcher_native.node') as LauncherNative;
+      // Required here, not imported, so it loads only on macOS, from the
+      // core's folder rather than main's bundle.
+      native = createRequire(__filename)(nativeFile) as LauncherNative;
     } catch (error) {
       console.warn('[launcher] Its native part didn’t load:', error);
       native = null;

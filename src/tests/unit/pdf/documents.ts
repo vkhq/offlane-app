@@ -8,7 +8,26 @@
 
 import sharp from 'sharp';
 
-import { type Engine, loadEngine } from '../../../main/pdf/worker/engine';
+/** The engine, the same release the core's PDF worker runs. */
+type Engine = typeof import('mupdf');
+
+let loading: Promise<Engine> | null = null;
+
+/** The engine, loaded once. Only tests and the bench make documents with
+ *  it: the app opens PDFs only in the core's worker. */
+function loadEngine(): Promise<Engine> {
+  // It prints to the console unless told otherwise, as it starts.
+  (globalThis as Record<string, unknown>)['$libmupdf_wasm_Module'] = {
+    print: () => {},
+    printErr: () => {},
+  };
+  loading ??= import('mupdf').then((engine) => {
+    // What it says about the documents made here is of no use to a test.
+    engine.setLog({ warning: () => {}, error: () => {} });
+    return engine as Engine;
+  });
+  return loading;
+}
 
 type PDFDocument = InstanceType<Engine['PDFDocument']>;
 type PDFObject = ReturnType<PDFDocument['newDictionary']>;

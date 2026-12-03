@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every tool's launch.ts, options, page and handler, for tests: each tool
-// from the core's catalogue, with what its folder in src/tools holds, as
+// from the core's catalogue, with its launch and handler from its folder in
+// the offlane-core package and its page from its folder in src/tools, as
 // the app finds them with require.context.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,6 +11,13 @@ import type { Launch } from 'offlane-core/shared/launcher/launch';
 import type { Options } from 'offlane-core/shared/tools';
 
 export const toolsDir = path.join(import.meta.dirname, '../../tools');
+
+/** The tools' folders in the offlane-core package: their launch.ts and
+ *  handler.ts, which the core runs. */
+export const coreToolsDir = path.join(
+  import.meta.dirname,
+  '../../../node_modules/offlane-core/tools',
+);
 
 export interface ToolFiles {
   id: string;
@@ -32,7 +40,8 @@ export interface ToolFiles {
 export function loadTools(): ToolFiles[] {
   return catalog.map(({ group, manifest, options }) => {
     const dir = path.join(toolsDir, group, manifest.id);
-    const launchFile = path.join(dir, 'launch.ts');
+    const coreDir = path.join(coreToolsDir, group, manifest.id);
+    const launchFile = path.join(coreDir, 'launch.ts');
     const page = readFileSync(path.join(dir, 'page.tsx'), 'utf8');
     return {
       id: manifest.id,
@@ -44,7 +53,7 @@ export function loadTools(): ToolFiles[] {
       // Download Video has none: its page builds them from what a link
       // offers.
       options: options as Options,
-      hasHandler: existsSync(path.join(dir, 'handler.ts')),
+      hasHandler: existsSync(path.join(coreDir, 'handler.ts')),
       pageAction: /action: '([^']+)'/.exec(page)?.[1] ?? '',
       name: manifest.name,
       accepts: manifest.accepts ?? [],

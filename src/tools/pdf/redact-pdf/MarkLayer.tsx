@@ -21,7 +21,7 @@ import {
 } from 'offlane-core/shared/pdf/place';
 import type { ViewBox } from 'offlane-core/shared/pdf/view';
 import type { ViewerState } from '../../pdfParts';
-import { drawnBox } from './work';
+import { drawnBox } from 'offlane-core/tools/pdf/redact-pdf/work';
 
 /** Where a box is being drawn: its page, where the drag began on it, and
  *  the box so far. */
