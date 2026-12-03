@@ -19,7 +19,7 @@ import {
 import started from 'electron-squirrel-startup';
 import { execFileSync } from 'node:child_process';
 import { realpathSync, rmSync, statSync } from 'node:fs';
-import { homedir, tmpdir, userInfo } from 'node:os';
+import { homedir, tmpdir, totalmem, userInfo } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 import { brand, displayName } from '../shared/brand';
@@ -90,6 +90,7 @@ import { ENGINE_DOWNLOADS_IPC } from '../shared/engineDownloads';
 import { publishedParts } from './toolkits/publishedParts';
 import { Whisper } from './engines/whisper';
 import { SubjectEngine } from './engines/subject';
+import { LlamaEngine, QWEN } from './engines/llama';
 import { ENGINE_IPC, MACOS } from '../shared/engines';
 import {
   MAC_IPC,
@@ -258,6 +259,16 @@ installedEngines.on('changed', () => sendEngines());
 const whisper = new Whisper({
   file: (id, relative) => installedEngines.file(id, relative),
 });
+// Summarize's downloaded model, run through llama.cpp's programs, each file
+// checked against its hash before it is used.
+const llama = new LlamaEngine(QWEN, {
+  file: (part, relative) => installedEngines.file(part, relative),
+});
+llama
+  .clearLeftovers()
+  .catch((error) =>
+    console.error('[engines] clearing old prompts failed:', error),
+  );
 
 // The engines each tool with an Engine option offers, from what this Mac
 // can do and what is downloaded; handlers run their work through them.
@@ -277,10 +288,16 @@ const engines = new Engines({
   run: runHelper,
   // What is downloaded, and what could be, through the download sheet.
   part: (id) => installedEngines.part(id),
+  // Qwen needs more memory than some Macs have.
+  memory: () => totalmem(),
   installed: (id) => installedEngines.installedBytes(id),
   // The downloaded engines that can run, each on its installed files.
   downloaded: (id) =>
-    id === 'birefnet-lite' ? subjectEngine.run : whisper.runner(id),
+    id === 'birefnet-lite'
+      ? subjectEngine.run
+      : id === QWEN.model.part
+        ? llama.run
+        : whisper.runner(id),
   // FFmpeg comes in the Media toolkit, which Settings installs whole.
   toolkit: (id) => {
     const status = toolkits.list().find((one) => one.id === id);
@@ -1149,6 +1166,8 @@ app.on('before-quit', (event) => {
   step('engines', () => installedEngines.suspendAll());
   // Tool jobs are cancelled outright; their unfinished outputs are deleted.
   step('tools', () => tools.stopAll());
+  // A model still writing is ended outright: it would hold 4 GB.
+  step('llama', () => llama.stop());
   void manager
     .shutdown()
     .catch((error) => console.error('[quit] downloads failed:', error))

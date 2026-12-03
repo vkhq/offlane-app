@@ -73,7 +73,8 @@ function useOpenEngineMenu() {
 }
 
 /** `tool`'s page on a Mac in `state`, with `installed` parts downloaded
- *  and `published` offered, its Engine menu open. */
+ *  and `published` offered, its Engine menu open; with `memory` bytes of
+ *  memory where that is given. */
 export function EngineStory({
   tool,
   Page,
@@ -81,6 +82,7 @@ export function EngineStory({
   state,
   installed,
   published = madeUpParts,
+  memory,
 }: {
   tool: Pick<Tool, 'id' | 'name' | 'description' | 'needs'>;
   Page: ComponentType<{ tool: Tool }>;
@@ -88,6 +90,7 @@ export function EngineStory({
   state: MacState;
   installed: string[];
   published?: Record<string, DownloadPart>;
+  memory?: number;
 }) {
   useState(() => {
     const view: EngineView = {
@@ -97,6 +100,7 @@ export function EngineStory({
         installed: (id) =>
           installed.includes(id) ? (madeUpParts[id]?.bytes ?? 0) : null,
         toolkit: () => null,
+        memory,
       }),
     };
     const engines: EnginesApi = {
