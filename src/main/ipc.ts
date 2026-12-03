@@ -37,7 +37,6 @@ import {
 } from './pageFiles';
 import { readClipboardPng } from './clipboardPng';
 import { isStorageItemId, type StorageItemId } from '../shared/storage';
-import { isToolkitId, type ToolkitId } from '../shared/toolkits';
 import type { FilePreview, Settings } from '../shared/types';
 import type { DownloadManager } from './downloads/manager';
 import type { ExternalTools } from './engine/external';
@@ -60,6 +59,7 @@ import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
 import { addJobMethods } from './methods/jobs';
 import { addSessionMethods } from './methods/sessions';
 import { addSettingsMethods } from './methods/settings';
+import { addToolkitMethods } from './methods/toolkits';
 import { addRecordingMethods } from './methods/recordings';
 import {
   addToolMethods,
@@ -118,11 +118,6 @@ export type IpcDeps = {
 const isString = (value: unknown, max = 4096): value is string =>
   typeof value === 'string' && value.length <= max;
 
-const assertToolkit = (value: unknown): ToolkitId => {
-  if (!isToolkitId(value)) throw new Error('Unknown toolkit');
-  return value;
-};
-
 const assertStorageItem = (value: unknown): StorageItemId => {
   if (!isStorageItemId(value)) throw new Error('Unknown storage item');
   return value;
@@ -147,6 +142,10 @@ export interface MainIpc {
   /** Lets go of what every page on `connection` owned: which runs it
    *  started, and recordings it was making (kept on disk, to be offered). */
   forgetConnection(connection: string): void;
+  /** The one table of methods, and the adapter that answers a channel with
+   *  one of them, for the other areas' channels to be added to. */
+  registry: Registry;
+  ipcHandle: ReturnType<typeof ipcAdapter>;
 }
 
 export function registerIpc(deps: IpcDeps): MainIpc {
@@ -731,24 +730,47 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // A finished GIF, for the app's GIF player, which draws its frames itself.
   ipcHandle(IPC.toolsGifBytes, 'jobs.gifBytes', byId);
 
-  // Toolkits: the page names one by id, and a variant from its offers;
-  // where it is downloaded from is the catalog's business, never the page's.
-  const { toolkits } = deps;
-  handle(IPC.toolkitsList, () => toolkits.list());
-  handle(IPC.toolkitsInstall, async (id: unknown, variant: unknown) => {
-    if (variant !== undefined && !isString(variant, 64)) {
-      throw new Error('Unknown variant');
+  // Toolkits and yt-dlp are methods: the page names a toolkit by id, and a
+  // variant from its offers; where it is downloaded from is the catalog's
+  // business, never the page's (see methods/toolkits.ts).
+  addToolkitMethods(registry, {
+    toolkits: deps.toolkits,
+    externalTools: deps.externalTools,
+  });
+  ipcHandle(IPC.toolkitsList, 'toolkits.list');
+  ipcHandle(IPC.toolkitsInstall, 'toolkits.install', (id, variant) => ({
+    id,
+    variant,
+  }));
+  ipcHandle(IPC.toolkitsCancel, 'toolkits.cancel', byId);
+  ipcHandle(IPC.toolkitsRemove, 'toolkits.remove', byId);
+  ipcHandle(IPC.toolkitsCheckUpdates, 'toolkits.checkUpdates');
+  // The page never names a path: a chosen yt-dlp comes from the system's
+  // own file dialog, shown here, and is then handed to its method.
+  ipcHandle(IPC.externalToolsStatus, 'external.status');
+  ipcHandle(IPC.externalToolsRescan, 'external.rescan');
+  handleFrom(IPC.externalToolsChoose, async (page) => {
+    const win = deps.getMainWindow();
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose yt-dlp',
+      buttonLabel: 'Use This yt-dlp',
+      properties: ['openFile'],
+    };
+    const picked = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
+    const file = picked.filePaths[0];
+    if (picked.canceled || !file) {
+      return callForPage(registry, page, 'external.status');
     }
-    await toolkits.install(assertToolkit(id), variant);
-    return toolkits.list();
+    return callForPage(registry, page, 'external.setPath', { path: file });
   });
-  handle(IPC.toolkitsCancel, (id: unknown) =>
-    toolkits.cancel(assertToolkit(id)),
-  );
-  handle(IPC.toolkitsRemove, async (id: unknown) => {
-    await toolkits.remove(assertToolkit(id));
-    return toolkits.list();
-  });
+  ipcHandle(IPC.externalToolsForget, 'external.forget');
+  ipcHandle(IPC.externalToolsSetEnabled, 'external.setEnabled', (id, on) => ({
+    id,
+    on,
+  }));
+
   // Storage: the page names an item; which files that is, and how they are
   // cleared, is decided here.
   const { storage } = deps;
@@ -769,45 +791,12 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     return storage.report();
   });
 
-  handle(IPC.toolkitsCheckUpdates, async () => {
-    await toolkits.checkForUpdates();
-    return toolkits.list();
-  });
-
-  // Programs the person installed: the page never names a path; a chosen
-  // yt-dlp comes from the system's own file dialog.
-  const { externalTools } = deps;
-  handle(IPC.externalToolsStatus, () => externalTools.status());
-  handle(IPC.externalToolsRescan, () => externalTools.scan());
-  handle(IPC.externalToolsChoose, async () => {
-    const win = deps.getMainWindow();
-    const options = {
-      title: 'Choose yt-dlp',
-      buttonLabel: 'Use This yt-dlp',
-      properties: ['openFile' as const],
-      ...(process.platform === 'win32'
-        ? { filters: [{ name: 'Programs', extensions: ['exe'] }] }
-        : {}),
-    };
-    const picked = win
-      ? await dialog.showOpenDialog(win, options)
-      : await dialog.showOpenDialog(options);
-    const file = picked.filePaths[0];
-    if (picked.canceled || !file) return externalTools.status();
-    return externalTools.choose(file);
-  });
-  handle(IPC.externalToolsForget, () => externalTools.forgetChosen());
-  handle(IPC.externalToolsSetEnabled, (id: unknown, on: unknown) => {
-    if (id !== 'ytdlp' || typeof on !== 'boolean') {
-      throw new Error('Unknown program');
-    }
-    return externalTools.setEnabled(id, on);
-  });
-
   return {
     forgetConnection(connection) {
       deps.tools.releaseConnection(connection);
       deps.recordings.forgetConnection(connection);
     },
+    registry,
+    ipcHandle,
   };
 }

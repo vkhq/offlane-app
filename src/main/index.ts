@@ -30,7 +30,8 @@ import { contentSecurityPolicy } from '../shared/csp';
 
 import { IPC } from '../shared/ipc';
 import { appLookBase } from '../shared/pdf/looks';
-import { toolkitNames } from '../shared/toolkits';
+import { type ToolkitId, toolkitNames } from '../shared/toolkits';
+import { inUseWords, type RunNeeds, runNeeds } from './methods/toolkits';
 import type { JobStatus, SessionStatus } from '../shared/types';
 import { DownloadManager } from './downloads/manager';
 import { resolveBinaries, resolveFfmpeg } from './engine/binaries';
@@ -192,7 +193,13 @@ for (const leftover of ['downloader', '.resume-downloader']) {
 }
 // A GPL FFmpeg installed before toolkits existed becomes the Media toolkit.
 migrateLegacyFfmpeg(path.join(userData, 'ffmpeg'), toolkitStore);
-const toolkits = new Toolkits({ store: toolkitStore, target, feed: FEED });
+const toolkits = new Toolkits({
+  store: toolkitStore,
+  target,
+  feed: FEED,
+  // Not removed, or switched for another variant, under a job using it.
+  inUse: (id) => toolkitInUse(id),
+});
 // Installs the app quit in the middle of start again, as downloads do.
 void toolkits.resumeInterrupted();
 
@@ -262,6 +269,8 @@ const macReason = (toolId: string) => {
 const installedEngines = new InstalledEngines({
   root: path.join(userData, 'engines'),
   target,
+  // Not removed under a job using it.
+  inUse: (id) => partInUse(id),
 });
 void installedEngines.resumeInterrupted();
 installedEngines.on('changed', () => sendEngines());
@@ -412,6 +421,35 @@ const tools = new ToolQueue({
   areaEngine: (toolId, area) =>
     engines.first(area, toolNames.get(toolId) ?? toolId),
 });
+
+// What each queued or running job needs, so that no toolkit or engine part
+// it uses is removed, or switched for another variant, under it; an update
+// keeps the old build until no job needs it (see methods/toolkits.ts).
+function runsInUse(): RunNeeds[] {
+  return runNeeds(tools.underWay(), {
+    nameOf: (toolId) => toolNames.get(toolId),
+    requires: (toolId) => requirements.get(toolId) ?? [],
+    catalog: publishedParts,
+  });
+}
+function toolkitInUse(id: ToolkitId): string | null {
+  return inUseWords(runsInUse().filter((run) => run.toolkits.includes(id)));
+}
+function partInUse(id: string): string | null {
+  return inUseWords(runsInUse().filter((run) => run.parts.includes(id)));
+}
+const sweepOldBuilds = () => {
+  toolkits
+    .sweep()
+    .catch((error) => console.error('[toolkits] sweeping failed:', error));
+  installedEngines
+    .sweep()
+    .catch((error) => console.error('[engines] sweeping failed:', error));
+};
+tools.on('job-updated', (job) => {
+  if (job.status !== 'queued' && job.status !== 'running') sweepOldBuilds();
+});
+sweepOldBuilds();
 
 // The settings each tool was last run with, of those it says are worth
 // remembering: run again from the launcher with them.
@@ -903,7 +941,7 @@ rmSync(previewDir, { recursive: true, force: true });
 // run it now.
 const toolGroups = loadGroups();
 const toolAccepts = loadAccepts();
-registerIpc({
+const mainIpc = registerIpc({
   manager,
   player,
   sessions,
@@ -944,6 +982,8 @@ registerIpc({
 });
 // What tools' pages are told of this Mac; Settings open from a fixed list.
 registerMacIpc({
+  registry: mainIpc.registry,
+  ipcHandle: mainIpc.ipcHandle,
   appOrigin: pageOrigin,
   capabilities: macCapabilities,
   tools: macTools,
@@ -965,7 +1005,8 @@ registerMacIpc({
 });
 // The engines each tool offers, for its Engine option.
 registerEngineIpc({
-  appOrigin: pageOrigin,
+  registry: mainIpc.registry,
+  ipcHandle: mainIpc.ipcHandle,
   engines,
   downloads: engineDownloads,
 });

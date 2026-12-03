@@ -1,42 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the main window's pages are told of this Mac: the lists their
 // language options offer and why a tool can't run, never the Mac's own
-// answer. Only the main window's page may ask, checked by its URL; each
-// request is answered with an IpcResult.
-import {
-  isSettingsAction,
-  MAC_IPC,
-  type MacView,
-  macView,
-  type NeedingTool,
-} from '../../shared/helper/reasons';
+// answer. Each channel names its method, answered for the app's page only
+// (see ipc/adapter.ts and methods/mac.ts); opening System Settings shows a
+// window, so it is done here, from a fixed list.
+import { isSettingsAction, MAC_IPC } from '../../shared/helper/reasons';
+import type { Registry } from '../api/registry';
+import type { ipcAdapter } from '../ipc/adapter';
 import { fromOrigin } from '../launcher/ipc';
-import { type MacCapabilities, SETTINGS_URLS } from './capabilities';
-import type { SpeechLanguages } from './speechLanguages';
+import { addMacMethods, type MacMethodsDeps } from '../methods/mac';
+import { SETTINGS_URLS } from './capabilities';
 
-export function registerMacIpc(deps: {
-  appOrigin: string;
-  capabilities: MacCapabilities;
-  /** The tools that need macOS, with their names. */
-  tools: readonly NeedingTool[];
-  /** Opens one of SETTINGS_URLS. */
-  openExternal: (url: string) => Promise<void>;
-  /** Downloads speech languages from Apple, when a person asks. */
-  speechLanguages: SpeechLanguages;
-}): void {
-  const { handle } = fromOrigin(deps.appOrigin);
-  handle(
-    MAC_IPC.view,
-    (): MacView => macView(deps.capabilities.current(), deps.tools),
-  );
-  handle(MAC_IPC.recheck, () => deps.capabilities.recheck());
-  handle(MAC_IPC.openSettings, (action: unknown) => {
+export function registerMacIpc(
+  deps: MacMethodsDeps & {
+    registry: Registry;
+    ipcHandle: ReturnType<typeof ipcAdapter>;
+    appOrigin: string;
+    /** Opens one of SETTINGS_URLS. */
+    openExternal: (url: string) => Promise<void>;
+  },
+): void {
+  const { ipcHandle } = deps;
+  addMacMethods(deps.registry, deps);
+  ipcHandle(MAC_IPC.view, 'mac.view');
+  ipcHandle(MAC_IPC.recheck, 'mac.refresh');
+  // Checked against this Mac's own list before anything is fetched.
+  ipcHandle(MAC_IPC.installSpeech, 'mac.installSpeech', (language) => ({
+    language,
+  }));
+  fromOrigin(deps.appOrigin).handle(MAC_IPC.openSettings, (action: unknown) => {
     // A name from the fixed list, never a URL from the page.
     if (!isSettingsAction(action)) throw new Error('Unknown settings.');
     return deps.openExternal(SETTINGS_URLS[action]);
-  });
-  // Checked against this Mac's own list before anything is fetched.
-  handle(MAC_IPC.installSpeech, async (language: unknown) => {
-    await deps.speechLanguages.install(language);
   });
 }
