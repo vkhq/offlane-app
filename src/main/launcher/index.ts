@@ -47,7 +47,7 @@ import {
   type LaunchMac,
   withLanguages,
 } from '../../shared/launcher/launch';
-import type { EngineOffer } from '../../shared/engines';
+import type { EngineArea, EngineOffer } from '../../shared/engines';
 import {
   macChoices,
   type MacState,
@@ -221,6 +221,9 @@ export interface LauncherMac {
   state(): MacState;
   /** The engines a tool's Engine option offers here; none without one. */
   offers(toolId: string): EngineOffer[];
+  /** The engine `area`'s work runs on for a tool whose Engine option is
+   *  for other work (what hears Burn In Subtitles' speech). */
+  first?(toolId: string, area: EngineArea): EngineOffer | null;
   /** Why macOS can't run a tool that has no Engine option, if it can't. */
   reason(toolId: string): Reason | null;
   /** The languages the person reads, in the system's order. */
@@ -366,6 +369,7 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
       macReason: mac.reason(toolId),
       values: quickRuns.valuesFor({ toolId }),
       mac: mac.state(),
+      ...(mac.first && { speech: mac.first(toolId, 'speech') }),
     });
   };
   // The toolkit a run from here would need and hasn't, on the engine it

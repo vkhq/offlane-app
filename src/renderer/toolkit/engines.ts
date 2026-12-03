@@ -1,14 +1,22 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
 import {
+  type EngineArea,
   type EngineOffer,
   type EngineView,
+  SOURCE_AREA,
+  firstEngine,
+  languageChoices,
   resolveEngine,
 } from '../../shared/engines';
 import type { Reason } from '../../shared/helper/reasons';
 import type { CantRun } from '../../shared/launcher/cantRun';
 import { type EngineFiles, offersForFiles } from '../../shared/media/engines';
-import { engineOption, type Options } from '../../shared/tools';
+import {
+  type MacChoiceSetting,
+  type Options,
+  engineOption,
+} from '../../shared/tools';
 import { liveStore } from '../liveStore';
 import { openSettings } from '../settingsModal';
 import { outOfReach } from './readiness';
@@ -52,6 +60,47 @@ export function useEngineOffers(
     () => offers && offersForFiles(toolId, offers, JSON.parse(key)),
     [toolId, offers, key],
   );
+}
+
+/**
+ * The engine `area`'s work runs on for a tool whose Engine option is for
+ * other work (Burn In Subtitles hears speech on the first: macOS's where it
+ * can, else one downloaded), as main resolves it; null for no area, or
+ * while it isn't known. Every tool with an Engine option for the area
+ * lists the same engines, so the first such tool's are taken.
+ */
+export function useAreaEngine(area: EngineArea | null): EngineOffer | null {
+  const view = useSyncExternalStore(store.subscribe, store.get);
+  return useMemo(() => {
+    if (!area || !view) return null;
+    const offers = Object.values(view).find((list) => list[0]?.area === area);
+    return offers ? firstEngine(offers) : null;
+  }, [area, view]);
+}
+
+/**
+ * A Language option as it stands with `engine` (the tool's own engine,
+ * if it has one): the languages and Automatic of the engine that does its
+ * work, a downloaded engine having its own (see languageChoices), else
+ * this Mac's list; `list` is undefined while that isn't known.
+ */
+export function useLanguageChoices(
+  setting: MacChoiceSetting | null,
+  engine: EngineOffer | null,
+): { setting: MacChoiceSetting | null; list: readonly string[] | undefined } {
+  const view = useMacView();
+  const area = setting ? SOURCE_AREA[setting.source] : null;
+  const own = engine && engine.area === area;
+  const other = useAreaEngine(own ? null : area);
+  if (!setting) return { setting, list: undefined };
+  const { list, automatic } = languageChoices(
+    setting.source,
+    view?.choices ?? {},
+    own ? engine : other,
+    setting.automatic,
+  );
+  const { automatic: _was, ...rest } = setting;
+  return { setting: { ...rest, ...(automatic && { automatic }) }, list };
 }
 
 /** Why no engine of `tool` can run on this Mac, kept up to date; null

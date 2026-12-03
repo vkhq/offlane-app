@@ -12,7 +12,7 @@ import {
 } from '../../shared/helper/speechDownload';
 import type { Options } from '../../shared/tools';
 import { liveStore } from '../liveStore';
-import { chosenEngine, useEngineOffers } from './engines';
+import { chosenEngine, useAreaEngine, useEngineOffers } from './engines';
 import { useMacReason, useMacView } from './ready';
 
 /** Each speech language's download from this window, by code: kept while
@@ -95,11 +95,12 @@ const TRANSCRIBE: { id: string; name: string; needs: HelperNeed[] } = {
 };
 
 /**
- * For a tool whose Engine option is for other work but which hears speech
- * on macOS's engine, as Burn In Subtitles' Transcribe does: why this Mac
+ * For a tool whose Engine option is for other work but which hears speech,
+ * as Burn In Subtitles' Transcribe does, on macOS's engine: why this Mac
  * can't transcribe at all ("Transcribe needs macOS 26 or later…"), else
- * why its Language can't be yet, with Download. Only while `hearing`: a
- * hook, so it is called on every render all the same.
+ * why its Language can't be yet, with Download. Nothing where a Whisper
+ * model downloaded hears it instead. Only while `hearing`: a hook, so it
+ * is called on every render all the same.
  */
 export function useMacSpeechReason(
   values: Readonly<Record<string, unknown>>,
@@ -107,11 +108,15 @@ export function useMacSpeechReason(
   language = 'language',
 ): { reason: Reason; onDownload?: () => void } | null {
   const mac = useMacReason(TRANSCRIBE);
+  // macOS's comes first where it can hear; else a Whisper model downloaded
+  // does, which needs nothing more.
+  const first = useAreaEngine('speech');
+  const downloaded = first?.kind === 'download' && first.ready;
   const hold = useLanguageHold(
     { kind: 'macos', ready: mac === null },
     values,
     language,
   );
-  if (!hearing) return null;
+  if (!hearing || downloaded) return null;
   return mac ? { reason: mac } : hold;
 }

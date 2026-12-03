@@ -8,6 +8,7 @@ import {
   type SettingValue,
   choiceUnavailable,
   clock,
+  fitLanguage,
   inBar,
   isHexColour,
   macChoiceName,
@@ -21,8 +22,7 @@ import { FlowLink } from './Flow';
 import { partsEngine } from '../../shared/engineDownloads';
 import { openDownloadSheet } from '../engines/downloads';
 import { openSettings } from '../settingsModal';
-import { chosenEngine, manageEngines } from './engines';
-import { useMacView } from './ready';
+import { chosenEngine, manageEngines, useLanguageChoices } from './engines';
 import { barStep } from './runKeys';
 import { SelectMenu } from './SelectMenu';
 
@@ -211,7 +211,7 @@ function shownValue(setting: Setting, value: SettingValue) {
 
 /** One option: its name in the bar, and the menu it opens. */
 function Title({
-  setting,
+  setting: given,
   value,
   hints,
   engine,
@@ -235,6 +235,12 @@ function Title({
   onFile: (file: File) => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
+  // A Language option lists what the engine doing its work can do.
+  const language = useLanguageChoices(
+    given.kind === 'macChoice' ? given : null,
+    engine,
+  );
+  const setting: Setting = language.setting ?? given;
   const hinted =
     setting.kind === 'select' && setting.hintInBar
       ? hints?.[String(value)]
@@ -365,6 +371,7 @@ function Title({
         <MacChoiceMenu
           menu={menu}
           setting={setting}
+          list={language.list}
           value={String(value)}
           readOnly={readOnly}
           resetChoice={resetChoice}
@@ -502,14 +509,16 @@ function Title({
 
 /**
  * A language this Mac can work in (see MacChoiceSetting): its automatic
- * choice first, if it has one, then the Mac's list, the person's own
- * languages first. With none chosen and one to be, it takes the person's
- * own as soon as the list is known; a choice the Mac no longer has is let
- * go the same way, so the bar never shows one main would refuse.
+ * choice first, if it has one, then the Mac's list, or a downloaded
+ * engine's own, the person's own languages first. With none chosen and
+ * one to be, it takes the person's own as soon as the list is known; a
+ * choice the list doesn't have is let go the same way, so the bar never
+ * shows one main would refuse.
  */
 function MacChoiceMenu({
   menu,
   setting,
+  list,
   value,
   readOnly,
   resetChoice,
@@ -520,21 +529,27 @@ function MacChoiceMenu({
     'value' | 'choices' | 'onChange'
   >;
   setting: MacChoiceSetting;
+  /** Its languages (see useLanguageChoices); undefined while not known. */
+  list: readonly string[] | undefined;
   value: string;
   readOnly: boolean;
   resetChoice: [string, string][];
   onChange: (value: string) => void;
 }) {
-  const list = useMacView()?.choices[setting.source];
   const preferred = navigator.languages;
   const settled =
     list === undefined ||
     (value === '' ? !!setting.automatic : list.includes(value));
+  // The same language without its region where the list has only that
+  // ("fr-FR" is "fr" to Whisper), so changing engine keeps it.
+  const fitted = value && list ? fitLanguage(list, value) : '';
   const fallback = settled
     ? null
-    : setting.automatic
-      ? ''
-      : firstChoice(list ?? [], preferred);
+    : list?.includes(fitted)
+      ? fitted
+      : setting.automatic
+        ? ''
+        : firstChoice(list ?? [], preferred);
   const change = useRef(onChange);
   change.current = onChange;
   useEffect(() => {

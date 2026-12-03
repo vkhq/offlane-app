@@ -88,6 +88,7 @@ import { InstalledEngines } from './engines/installed';
 import { EngineDownloads } from './engines/downloads';
 import { ENGINE_DOWNLOADS_IPC } from '../shared/engineDownloads';
 import { publishedParts } from './toolkits/publishedParts';
+import { Whisper } from './engines/whisper';
 import { ENGINE_IPC, MACOS } from '../shared/engines';
 import {
   MAC_IPC,
@@ -252,6 +253,10 @@ const installedEngines = new InstalledEngines({
 });
 void installedEngines.resumeInterrupted();
 installedEngines.on('changed', () => sendEngines());
+// Whisper runs its installed program and model, each checked first.
+const whisper = new Whisper({
+  file: (id, relative) => installedEngines.file(id, relative),
+});
 
 // The engines each tool with an Engine option offers, from what this Mac
 // can do and what is downloaded; handlers run their work through them.
@@ -268,6 +273,7 @@ const engines = new Engines({
   // What is downloaded, and what could be, through the download sheet.
   part: (id) => installedEngines.part(id),
   installed: (id) => installedEngines.installedBytes(id),
+  downloaded: (id) => whisper.runner(id),
   // FFmpeg comes in the Media toolkit, which Settings installs whole.
   toolkit: (id) => {
     const status = toolkits.list().find((one) => one.id === id);
@@ -333,6 +339,10 @@ const tools = new ToolQueue({
   macChoices: () => macChoices(macCapabilities.current()),
   // Refused unless the engine chosen can run.
   engineOffers: (toolId) => engines.offersFor(toolId),
+  // What hears Burn In Subtitles' speech, whose languages it is checked
+  // against.
+  areaEngine: (toolId, area) =>
+    engines.first(area, toolNames.get(toolId) ?? toolId),
 });
 
 // The settings each tool was last run with, of those it says are worth
@@ -1012,6 +1022,8 @@ app.whenReady().then(() => {
     mac: {
       state: () => macCapabilities.current(),
       offers: (toolId) => engines.offersFor(toolId),
+      first: (toolId, area) =>
+        engines.first(area, toolNames.get(toolId) ?? toolId),
       reason: macReason,
       preferred: () => app.getPreferredSystemLanguages(),
     },
