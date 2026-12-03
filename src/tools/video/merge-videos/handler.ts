@@ -11,7 +11,7 @@ import {
   undecodableName,
   writeOutput,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/merge-videos/options';
 import { type Clip, concatList, concatListOf, planMerge } from './plan';
 
 /**

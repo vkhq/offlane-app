@@ -11,9 +11,9 @@ import {
   ejectable,
   SystemCommands,
 } from '../../main/launcher/service/features/system';
-import { describeActions } from '../../shared/launcher/commands';
-import { Confirm } from '../../shared/launcher/confirm';
-import { SYSTEM_COMMANDS } from '../../shared/launcher/systemCommands';
+import { describeActions } from 'offlane-core/shared/launcher/commands';
+import { Confirm } from 'offlane-core/shared/launcher/confirm';
+import { SYSTEM_COMMANDS } from 'offlane-core/shared/launcher/systemCommands';
 
 const REFUSED = 'execution error: Not authorized to send Apple events. (-1743)';
 

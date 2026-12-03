@@ -1,4 +1,4 @@
-import type { LauncherItem } from '../../shared/launcher/types';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { X } from '../components/icons';
 import { toolIcon } from './ResultList';
 

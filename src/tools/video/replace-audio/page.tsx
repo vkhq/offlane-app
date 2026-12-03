@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 
-import { previewLine } from '../../../shared/media/replaceAudio';
-import type { MediaRef } from '../../../shared/types';
+import { previewLine } from 'offlane-core/shared/media/replaceAudio';
+import type { MediaRef } from 'offlane-core/shared/types';
 import {
   type ToolPreviewProps,
   dropVideos,
   savedFileOf,
   standardTool,
 } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/replace-audio/options';
 
 /** The most videos given a line of their own; the rest are counted. */
 const shownVideos = 5;

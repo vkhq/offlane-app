@@ -3,9 +3,9 @@
 // only while the main window is; so it is set through that window, even
 // minimised or hidden, as the icon still shows, never one that is destroyed,
 // and set again when it shows. No Electron import, so unit tests can load it.
-import type { JobStatus } from '../shared/types';
-import type { ToolJob } from '../shared/tools';
-import { Throttle, type ThrottleTimers } from '../shared/throttle';
+import type { JobStatus } from 'offlane-core/shared/types';
+import type { ToolJob } from 'offlane-core/shared/tools';
+import { Throttle, type ThrottleTimers } from 'offlane-core/shared/throttle';
 
 /** The least time between two changes to the bar: twice a second. */
 export const DOCK_MS = 500;

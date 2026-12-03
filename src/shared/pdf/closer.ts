@@ -7,11 +7,11 @@
 // No Electron, Node, React or engine imports, so the page and the unit tests
 // load it.
 
-import { type Board, placesOf } from './board';
+import { type Board, placesOf } from 'offlane-core/shared/pdf/board';
 import type { BoardKeyAction, BoardKeyEvent } from './boardKeys';
 import type { Size, ThumbLayout } from './thumb';
 import { toggle } from './select';
-import type { Turn } from './types';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 
 /** How big the page is drawn: fitted to the space, or at 100% or 200% of
  *  its size in points. */

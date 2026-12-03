@@ -5,15 +5,15 @@ import type {
   WebContents,
 } from 'electron';
 
-import type { LauncherMethodName } from '../../shared/core/launcherApi';
-import type { IpcResult } from '../../shared/ipc';
-import type { Acted, Effect } from '../../shared/launcher/effects';
+import type { LauncherMethodName } from 'offlane-core/shared/core/launcherApi';
+import type { IpcResult } from 'offlane-core/shared/ipc';
+import type { Acted, Effect } from 'offlane-core/shared/launcher/effects';
 import {
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
   type LauncherSettingsState,
   type RunResult,
-} from '../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/types';
 import type { Registry } from '../api/registry';
 import { callForPage, ipcAdapter } from '../ipc/adapter';
 import type { PanelHandle } from './screen/window';

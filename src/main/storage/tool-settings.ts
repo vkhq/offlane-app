@@ -5,10 +5,10 @@
 // drawn on one file. Checked as it is read and again as it is used, so a
 // file from before, or one changed by hand, can't put anything else in a
 // run. No Electron import, so unit tests can load it.
-import type { Launch, Values } from '../../shared/launcher/launch';
-import { rememberable } from '../../shared/launcher/launch';
-import type { Options, SettingValue } from '../../shared/tools';
-import { engineOption, parseValues } from '../../shared/tools';
+import type { Launch, Values } from 'offlane-core/shared/launcher/launch';
+import { rememberable } from 'offlane-core/shared/launcher/launch';
+import type { Options, SettingValue } from 'offlane-core/shared/tools';
+import { engineOption, parseValues } from 'offlane-core/shared/tools';
 import { JsonFile } from './json-file';
 
 /** tool-settings.json, version 1. */

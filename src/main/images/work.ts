@@ -16,7 +16,7 @@ import {
   CUTOUT_EXTENSIONS,
   type CutoutOp,
   subjectBox,
-} from '../../shared/images/cutout';
+} from 'offlane-core/shared/images/cutout';
 import { redactExif } from './exif';
 import {
   type ImageFormat,

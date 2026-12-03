@@ -13,7 +13,7 @@
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { textPictureName, textScale } from '../../../shared/pdf/forText';
+import { textPictureName, textScale } from 'offlane-core/shared/pdf/forText';
 import { CANCELLED, type PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { type Engine, type EngineDocument, loadEngine } from './engine';

@@ -7,21 +7,21 @@
 //
 // Data and pure functions only: no Electron value is imported, so tests read
 // the table as it is.
-import { IPC } from '../../shared/ipc';
-import { ENGINE_DOWNLOADS_IPC } from '../../shared/engineDownloads';
-import { ENGINE_IPC } from '../../shared/engines';
-import { MAC_IPC } from '../../shared/helper/reasons';
+import { IPC } from 'offlane-core/shared/ipc';
+import { ENGINE_DOWNLOADS_IPC } from 'offlane-core/shared/engineDownloads';
+import { ENGINE_IPC } from 'offlane-core/shared/engines';
+import { MAC_IPC } from 'offlane-core/shared/helper/reasons';
 import {
   APP_OPEN,
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
-} from '../../shared/launcher/types';
-import { WINDOW_IPC } from '../../shared/launcher/window';
-import { PAGE_INPUT_IPC } from '../../shared/pageInput';
-import { SIGNATURES_IPC } from '../../shared/pdf/signatures';
-import { PDF_IPC } from '../../shared/pdf/types';
-import { RESULTS_IPC } from '../../shared/results';
-import { TOOL_SETTINGS_IPC } from '../../shared/toolSettings';
+} from 'offlane-core/shared/launcher/types';
+import { WINDOW_IPC } from 'offlane-core/shared/launcher/window';
+import { PAGE_INPUT_IPC } from 'offlane-core/shared/pageInput';
+import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
+import { PDF_IPC } from 'offlane-core/shared/pdf/types';
+import { RESULTS_IPC } from 'offlane-core/shared/results';
+import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
 
 /** The app's pages: the main window's, and the launcher's panel (and the
  *  pill it shows, which is the same page). */

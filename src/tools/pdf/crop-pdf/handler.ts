@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { defineHandler, pdf, pdfPasswords } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/crop-pdf/options';
 import { SUFFIX, UNREADABLE, readWork } from './work';
 
 /**

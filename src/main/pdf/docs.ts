@@ -21,13 +21,13 @@ import { randomBytes } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { onConnection, type OwnerKey } from '../../shared/core/owner';
-import { shownName } from '../../shared/pdf/names';
+import { onConnection, type OwnerKey } from 'offlane-core/shared/core/owner';
+import { shownName } from 'offlane-core/shared/pdf/names';
 import {
   MAX_PDF_BYTES,
   type PdfId,
   type PdfOpened,
-} from '../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/types';
 import {
   PdfError,
   type ReaderAnswers,

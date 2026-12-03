@@ -1,5 +1,5 @@
 // What main reads for a tool page when it is given files by a drop or ⌘V
-// (see src/shared/pageInput.ts): a dropped folder's files, and the files or
+// (see offlane-core/shared/pageInput.ts): a dropped folder's files, and the files or
 // picture on the clipboard. A picture is written to a file of its own in
 // the system's temporary folder, as recordings are, and swept after a day.
 //
@@ -22,7 +22,7 @@ import {
   MAX_PAGE_FILES,
   MAX_PASTED_IMAGE_BYTES,
   pastedImageName,
-} from '../shared/pageInput';
+} from 'offlane-core/shared/pageInput';
 
 /** Paths found, and how many other things were left out. */
 export interface FoundFiles {

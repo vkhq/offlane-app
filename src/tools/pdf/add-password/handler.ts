@@ -1,6 +1,6 @@
-import { LOCKED_SUFFIX, NO_NEW_PASSWORD } from '../../../shared/pdf/lock';
+import { LOCKED_SUFFIX, NO_NEW_PASSWORD } from 'offlane-core/shared/pdf/lock';
 import { defineHandler, pdf, pdfPassword, pdfPasswords } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/add-password/options';
 
 /**
  * Saves a copy of each PDF that asks for a password to open, encrypted

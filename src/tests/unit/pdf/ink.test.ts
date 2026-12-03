@@ -37,7 +37,7 @@ import {
   undoInk,
   withMargin,
 } from '../../../renderer/pdf/sign/ink';
-import { MAX_LABEL } from '../../../shared/pdf/signatures';
+import { MAX_LABEL } from 'offlane-core/shared/pdf/signatures';
 
 /** A line along `path`, a point every `step` ms. */
 function line(path: [number, number][], step = 8): InkPoint[] {

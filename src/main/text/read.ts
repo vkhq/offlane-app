@@ -15,9 +15,9 @@ import { randomBytes } from 'node:crypto';
 import { constants, existsSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 
-import { isJobPath } from '../../shared/pdf/jobs';
-import { joinWords } from '../../shared/pdf/text';
-import { MAX_PDF_BYTES, type PdfId } from '../../shared/pdf/types';
+import { isJobPath } from 'offlane-core/shared/pdf/jobs';
+import { joinWords } from 'offlane-core/shared/pdf/text';
+import { MAX_PDF_BYTES, type PdfId } from 'offlane-core/shared/pdf/types';
 import {
   type DocumentKind,
   MAX_DOCUMENT_BYTES,
@@ -26,7 +26,7 @@ import {
   cutNote,
   decodeDocument,
   documentKindOf,
-} from '../../shared/text/detect';
+} from 'offlane-core/shared/text/detect';
 import { type PdfReader, pdfReader } from '../pdf/reader';
 
 /** macOS's converter between document formats, on every Mac. */

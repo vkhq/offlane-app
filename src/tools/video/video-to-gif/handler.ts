@@ -8,7 +8,7 @@ import {
   runFfmpeg,
   timeRange,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/video-to-gif/options';
 
 /** Above this, the result says how to make the GIF smaller. */
 const largeGif = 10 * 1024 * 1024;

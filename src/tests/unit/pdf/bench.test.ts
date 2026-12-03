@@ -22,8 +22,8 @@ import {
   createBench,
   samplePassword,
 } from '../../../../scripts/pdf-bench/service';
-import { pageUrl, plainPageBase } from '../../../shared/pdf/pageUrl';
-import type { PdfOpened } from '../../../shared/pdf/types';
+import { pageUrl, plainPageBase } from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfOpened } from 'offlane-core/shared/pdf/types';
 import { mixedSizesPages } from './documents';
 
 const src = path.resolve(import.meta.dirname, '..', '..', '..');

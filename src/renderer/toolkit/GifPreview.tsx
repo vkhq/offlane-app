@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { clock } from '../../shared/tools';
+import { clock } from 'offlane-core/shared/tools';
 import { formatBytes } from '../downloads';
 import { LoaderCircle, Maximize2 } from '../components/icons';
 import { PlayButton } from './editorVideo';

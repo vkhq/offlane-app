@@ -18,8 +18,11 @@ import { ClipHistory } from '../../main/launcher/service/features/clipboard/hist
 import { Snippets } from '../../main/launcher/service/features/snippets';
 import { LauncherStore } from '../../main/launcher/service/store';
 import { Views } from '../../main/launcher/service/views';
-import { checkItemId, checkRunRequest } from '../../shared/launcher/commands';
-import { quicklinkErrors } from '../../shared/launcher/quicklinks';
+import {
+  checkItemId,
+  checkRunRequest,
+} from 'offlane-core/shared/launcher/commands';
+import { quicklinkErrors } from 'offlane-core/shared/launcher/quicklinks';
 import {
   cursorBack,
   MAX_SNIPPET_TEXT,
@@ -27,13 +30,13 @@ import {
   snippetErrors,
   snippetIdOf,
   snippetItemId,
-} from '../../shared/launcher/snippets';
-import type { RunResult } from '../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/snippets';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
 import type {
   DetailView,
   FormView,
   ListView,
-} from '../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/views';
 
 const root = mkdtempSync(path.join(tmpdir(), 'launcher-snippets-'));
 /** Every store made, written before their folder goes. */

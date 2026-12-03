@@ -10,8 +10,13 @@
 //
 // No Electron, Node, React or engine imports, so the page and the unit tests
 // load it.
-import { type Box, type PageText, type Word, joinWords } from './text';
-import type { Turn } from './types';
+import {
+  type Box,
+  type PageText,
+  type Word,
+  joinWords,
+} from 'offlane-core/shared/pdf/text';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 
 /** Said when someone tries to select text in a PDF that asks not to have
  *  its text copied. */

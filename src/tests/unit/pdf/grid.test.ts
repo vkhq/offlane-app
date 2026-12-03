@@ -19,7 +19,7 @@ import {
   boardOf,
   gapAt,
   rowsOf,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import {
   EDGE_SPEED,
   EDGE_ZONE,
@@ -44,7 +44,7 @@ import {
   cellSize,
   thumbHeights,
 } from '../../../shared/pdf/thumb';
-import type { Turn } from '../../../shared/pdf/types';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 
 const a4: [number, number] = [595, 842];
 const across: [number, number] = [842, 595];

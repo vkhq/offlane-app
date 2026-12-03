@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch } from '../../launch';
+import { defineLaunch } from 'offlane-core/tools/launch';
 
 // The file is enough: the sound goes, and nothing else changes.
 export default defineLaunch({

@@ -1,4 +1,4 @@
-// Everything a tool's manifest.ts and page.tsx use, in one place, so a tool
+// Everything a tool's page.tsx and its screens use, in one place, so a tool
 // folder imports from here and not from around the app. Renderer only: a
 // handler.ts imports from ./backend instead.
 export * from '../renderer/components/icons';
@@ -31,7 +31,7 @@ export {
   useMacSpeechReason,
   useSpeechLanguageReason,
 } from '../renderer/toolkit/speechLanguage';
-export { summarizeOptions } from '../shared/tools';
+export { summarizeOptions } from 'offlane-core/shared/tools';
 export { savedFileOf, useSession } from '../renderer/sessions';
 export { JobResults, runStatus } from '../renderer/toolkit/JobList';
 export { NextStepNode, NextSteps } from '../renderer/toolkit/NextSteps';
@@ -70,12 +70,7 @@ export { GifPreview } from '../renderer/toolkit/GifPreview';
 export { BeforeAfter } from '../renderer/toolkit/BeforeAfter';
 // A tool's own preview step: what it will make, from the handler itself.
 export { useToolPreview } from '../renderer/toolkit/toolPreview';
-export {
-  defineTool,
-  type Tool,
-  type ToolPage,
-  type ToolPageProps,
-} from '../renderer/toolkit/types';
+export type { Tool, ToolPage, ToolPageProps } from '../renderer/toolkit/types';
 export { ProgressBar } from '../renderer/components/ProgressBar';
 export { useTabState } from '../renderer/tabState';
 export {

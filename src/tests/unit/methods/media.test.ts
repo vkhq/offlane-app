@@ -15,13 +15,13 @@ import {
   mediaSources,
 } from '../../../main/methods/media';
 import type { RunOwner } from '../../../main/tools/queue';
-import type { AudioFileInfo } from '../../../shared/audioTracks';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { type Scope, scopes } from '../../../shared/core/scopes';
-import { maxWaveformPeaks } from '../../../shared/ipc';
-import type { Job } from '../../../shared/types';
+import type { AudioFileInfo } from 'offlane-core/shared/audioTracks';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { type Scope, scopes } from 'offlane-core/shared/core/scopes';
+import { maxWaveformPeaks } from 'offlane-core/shared/ipc';
+import type { Job } from 'offlane-core/shared/types';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'media-methods-')));
 after(() => rmSync(dir, { recursive: true, force: true }));

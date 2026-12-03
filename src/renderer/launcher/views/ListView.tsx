@@ -1,12 +1,15 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
-import { SECONDARY_ACTION } from '../../../shared/launcher/commands';
-import type { ActionId, LauncherItem } from '../../../shared/launcher/types';
+import { SECONDARY_ACTION } from 'offlane-core/shared/launcher/commands';
+import type {
+  ActionId,
+  LauncherItem,
+} from 'offlane-core/shared/launcher/types';
 import {
   filterSections,
   type ListView as List,
   type ViewSection,
-} from '../../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/views';
 import { ChevronDown } from '../../components/icons';
 import { Footer } from '../Footer';
 import { keyedAction, keyStep } from '../keys';

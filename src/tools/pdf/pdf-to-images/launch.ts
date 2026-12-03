@@ -3,8 +3,8 @@ import {
   choicesFrom,
   defineLaunch,
   needsPassword,
-} from '../../launch';
-import { options } from './options';
+} from 'offlane-core/tools/launch';
+import { options } from 'offlane-core/tools/pdf/pdf-to-images/options';
 
 // One row a format, PNG first, then JPEG, each saving every page at the
 // resolution used last. WebP, and which pages, are chosen on its page. A

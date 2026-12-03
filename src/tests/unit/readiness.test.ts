@@ -6,7 +6,7 @@ import {
   readyOnly,
   soonLast,
 } from '../../renderer/toolkit/readiness';
-import { readyToolIds } from '../../shared/launcher/fileTools';
+import { readyToolIds } from 'offlane-core/shared/launcher/fileTools';
 
 const tools = [
   { id: 'merge-pdfs' },

@@ -12,7 +12,7 @@ import {
   type UnlockDoc,
   type UnlockView,
   docStatus,
-} from '../../../shared/pdf/unlock';
+} from 'offlane-core/shared/pdf/unlock';
 import { Info, PasswordCard, PasswordField, smallButton } from '../../pdfParts';
 
 export function UnlockCard({

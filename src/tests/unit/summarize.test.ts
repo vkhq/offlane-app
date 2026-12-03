@@ -12,8 +12,8 @@ import { after, describe, test } from 'node:test';
 import { Engines, setEngines } from '../../main/engines';
 import { HelperRunner, type HelperRun } from '../../main/helper/run';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
-import type { Capabilities } from '../../shared/helper/protocol';
-import { type MacState, macChoices } from '../../shared/helper/reasons';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import { type MacState, macChoices } from 'offlane-core/shared/helper/reasons';
 import {
   MAX_ROUNDS,
   PART_GAP,
@@ -27,8 +27,8 @@ import {
   summarizeInRounds,
   textBudget,
   tokensPerChar,
-} from '../../shared/text/chunks';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/text/chunks';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import handler from '../../tools/text/summarize/handler';
 import {
   FINAL_ANSWER_TOKENS,

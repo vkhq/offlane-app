@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { choiceId, choicesFrom, defineLaunch, reencodes } from '../../launch';
-import { presets } from './options';
+import {
+  choiceId,
+  choicesFrom,
+  defineLaunch,
+  reencodes,
+} from 'offlane-core/tools/launch';
+import { presets } from 'offlane-core/tools/video/resize-video/options';
 
 /** A preset's long side: "1920 × 1080" → 1920. */
 const longSide = (size: string) =>

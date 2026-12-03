@@ -8,15 +8,18 @@ import {
   firstEngine,
   languageChoices,
   resolveEngine,
-} from '../../shared/engines';
-import type { Reason } from '../../shared/helper/reasons';
-import type { CantRun } from '../../shared/launcher/cantRun';
-import { type EngineFiles, offersForFiles } from '../../shared/media/engines';
+} from 'offlane-core/shared/engines';
+import type { Reason } from 'offlane-core/shared/helper/reasons';
+import type { CantRun } from 'offlane-core/shared/launcher/cantRun';
+import {
+  type EngineFiles,
+  offersForFiles,
+} from 'offlane-core/shared/media/engines';
 import {
   type MacChoiceSetting,
   type Options,
   engineOption,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import { openLanguageSheet } from '../engines/downloads';
 import { liveStore } from '../liveStore';
 import { openSettings } from '../settingsModal';

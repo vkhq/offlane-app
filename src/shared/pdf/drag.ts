@@ -15,7 +15,7 @@ import {
   apply,
   gapAt,
   placesOf,
-} from './board';
+} from 'offlane-core/shared/pdf/board';
 import { GRID_SPACE, type Grid } from './grid';
 import { click, selectedInOrder } from './select';
 import { THUMB_PAD } from './thumb';

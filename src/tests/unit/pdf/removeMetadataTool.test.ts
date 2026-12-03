@@ -24,16 +24,16 @@ import { openPdf } from '../../../main/pdf/worker/engine';
 import { foundIn } from '../../../main/pdf/worker/metadata';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
-import type { PdfJob } from '../../../shared/pdf/jobs';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
 import {
   CHECKED_GONE,
   NOTHING_FOUND,
   NOTHING_TO_REMOVE,
-} from '../../../shared/pdf/metadata';
-import { type ToolJob, defaultValues } from '../../../shared/tools';
+} from 'offlane-core/shared/pdf/metadata';
+import { type ToolJob, defaultValues } from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/remove-pdf-metadata/handler';
-import { options } from '../../../tools/pdf/remove-pdf-metadata/options';
+import { options } from 'offlane-core/tools/pdf/remove-pdf-metadata/options';
 import * as made from './documents';
 
 const root = realpathSync(

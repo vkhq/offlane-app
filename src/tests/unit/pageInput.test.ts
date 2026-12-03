@@ -33,7 +33,7 @@ import {
   leftOutNote,
   MAX_PASTED_IMAGE_BYTES,
   pastedImageName,
-} from '../../shared/pageInput';
+} from 'offlane-core/shared/pageInput';
 
 describe('a drop or paste on a tool page', () => {
   test('files are taken; text, links and rows put in order are left be', () => {

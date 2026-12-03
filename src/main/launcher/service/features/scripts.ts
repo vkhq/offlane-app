@@ -25,10 +25,10 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 
-import { ITEM_ACTIONS } from '../../../../shared/launcher/commands';
-import type { CheckedRun } from '../../../../shared/launcher/commands';
-import { Confirm } from '../../../../shared/launcher/confirm';
-import { rankScored } from '../../../../shared/launcher/rank';
+import { ITEM_ACTIONS } from 'offlane-core/shared/launcher/commands';
+import type { CheckedRun } from 'offlane-core/shared/launcher/commands';
+import { Confirm } from 'offlane-core/shared/launcher/confirm';
+import { rankScored } from 'offlane-core/shared/launcher/rank';
 import {
   checkScriptArgs,
   cleanOutput,
@@ -43,14 +43,14 @@ import {
   scriptItemId,
   WHOLE_ESCAPE,
   type ScriptMeta,
-} from '../../../../shared/launcher/scripts';
+} from 'offlane-core/shared/launcher/scripts';
 import type {
   LauncherItem,
   RunDone,
   RunResult,
   ScoredItem,
-} from '../../../../shared/launcher/types';
-import type { DetailView, FormField } from '../../../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/types';
+import type { DetailView, FormField } from 'offlane-core/shared/launcher/views';
 import type { Learnt } from '../search';
 import type { Views } from '../views';
 

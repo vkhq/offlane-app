@@ -8,7 +8,7 @@
 //
 // A session with neither keeps the picture it has. None moves in History.
 import type { SessionStore } from './storage/sessions';
-import type { FilePreview } from '../shared/types';
+import type { FilePreview } from 'offlane-core/shared/types';
 
 type Deps = {
   sessions: SessionStore;

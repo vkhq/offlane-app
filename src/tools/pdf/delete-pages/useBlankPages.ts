@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 
-import type { PdfId } from '../../../shared/pdf/types';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 import { BLANK_LOOK_LIMIT } from './work';
 
 /** How long the pages' pictures are given before the reader is asked. */

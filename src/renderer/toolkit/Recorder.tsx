@@ -3,9 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   NO_SYSTEM_AUDIO,
   recordSources,
-} from '../../shared/media/recordInputs';
-import type { Options, SelectSetting, SettingValue } from '../../shared/tools';
-import type { SavedFile } from '../../shared/types';
+} from 'offlane-core/shared/media/recordInputs';
+import type {
+  Options,
+  SelectSetting,
+  SettingValue,
+} from 'offlane-core/shared/tools';
+import type { SavedFile } from 'offlane-core/shared/types';
 import { ChevronDown, Mic, Play, Square } from '../components/icons';
 import type { RecordInput } from './inputs';
 import { leftoverQuestion } from './leftover';

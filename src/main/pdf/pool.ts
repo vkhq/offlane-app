@@ -11,7 +11,7 @@
 // (`utilityProcess.fork`), and tests a fake.
 import path from 'node:path';
 
-import { brand } from '../../shared/brand';
+import { brand } from 'offlane-core/shared/brand';
 import {
   type JobSecrets,
   type PdfJob,
@@ -20,7 +20,7 @@ import {
   isJobPath,
   jobInputs,
   secretWords,
-} from '../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/jobs';
 import {
   CANCELLED,
   PdfError,

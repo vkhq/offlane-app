@@ -27,14 +27,14 @@ import {
   runRedact,
 } from '../../../main/pdf/worker/redact';
 import { pageText } from '../../../main/pdf/worker/text';
-import type { Box, JobSecrets, RedactMark } from '../../../shared/pdf/jobs';
+import type { Box, JobSecrets, RedactMark } from 'offlane-core/shared/pdf/jobs';
 import {
   NOT_REDACTED,
   REDACT_CHECKED,
   SPACING_HINTS,
   attachmentsRemoved,
   termPattern,
-} from '../../../shared/pdf/redact';
+} from 'offlane-core/shared/pdf/redact';
 import { locked, secret, secretEverywhere, withForm } from './documents';
 
 type PDFDocument = InstanceType<Engine['PDFDocument']>;

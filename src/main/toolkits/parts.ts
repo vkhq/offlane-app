@@ -12,7 +12,7 @@
 // functions, so they can be tested without a download.
 //
 // No Electron import.
-import type { DownloadPart } from '../../shared/engines';
+import type { DownloadPart } from 'offlane-core/shared/engines';
 import type { ToolkitCheck } from './catalog';
 
 /** How a file is pinned: by its SHA-256, or, for files whose release lists

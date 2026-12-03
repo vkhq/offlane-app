@@ -1,4 +1,4 @@
-import { type HeldState, shortLabel } from '../../shared/launcher/held';
+import { type HeldState, shortLabel } from 'offlane-core/shared/launcher/held';
 import { Link2, Plus, X } from '../components/icons';
 import { fileIcons } from './ResultList';
 

@@ -10,17 +10,17 @@ import {
   affinityKeys,
   bump,
   AFFINITY_HALF_LIFE,
-} from '../../shared/launcher/frecency';
+} from 'offlane-core/shared/launcher/frecency';
 import {
   matchScore,
   normalize,
   rank,
   type RankContext,
   suggest,
-} from '../../shared/launcher/rank';
+} from 'offlane-core/shared/launcher/rank';
 import { LauncherStore } from '../../main/launcher/service/store';
 import { allItems, appItems } from './launcherItems';
-import type { LauncherItem } from '../../shared/launcher/types';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 
 const tool = (title: string, keywords?: string[]): LauncherItem => ({
   id: `tool:${title.toLowerCase().replace(/ /g, '-')}`,

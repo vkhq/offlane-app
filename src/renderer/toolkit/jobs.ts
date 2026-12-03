@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import type { ToolJob } from '../../shared/tools';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { liveStore } from '../liveStore';
 
 // Ids of the tool jobs there are now, and whether the first full list has

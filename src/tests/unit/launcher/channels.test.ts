@@ -12,12 +12,12 @@ import {
 } from '../../../main/launcher/ipc';
 import type { PanelHandle } from '../../../main/launcher/screen/window';
 import { addLauncherMethods } from '../../../main/methods/launcher';
-import { launcherTopicNames } from '../../../shared/core/launcherApi';
-import type { Effect } from '../../../shared/launcher/effects';
+import { launcherTopicNames } from 'offlane-core/shared/core/launcherApi';
+import type { Effect } from 'offlane-core/shared/launcher/effects';
 import {
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
-} from '../../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/types';
 import { fakeLauncherService } from '../methods/launcherFake';
 
 const launcherOrigin = 'app://launcher/';

@@ -9,7 +9,7 @@ import {
   type KeyPress,
   mustChoose,
 } from '../../renderer/toolkit/runKeys';
-import type { Options } from '../../shared/tools';
+import type { Options } from 'offlane-core/shared/tools';
 
 const press = (over: Partial<KeyPress> = {}): KeyPress => ({
   key: 'Enter',

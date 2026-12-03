@@ -1,4 +1,4 @@
-import { type ReadyDoc, readyDocs } from '../../../shared/pdf/desk';
+import { type ReadyDoc, readyDocs } from 'offlane-core/shared/pdf/desk';
 import {
   ALL_CHOSEN,
   CLEAN_SUFFIX,
@@ -10,7 +10,7 @@ import {
   metadataRows,
   notReadReason,
   removeView,
-} from '../../../shared/pdf/metadata';
+} from 'offlane-core/shared/pdf/metadata';
 import {
   Desk,
   MainButton,

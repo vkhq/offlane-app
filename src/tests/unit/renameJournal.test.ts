@@ -19,18 +19,26 @@ import { describe, test } from 'node:test';
 import { isJournal, renameAll } from '../../main/tools/journal';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
 import { renameInfo, stampOf } from '../../main/tools/renameInfo';
-import { addAnswer, nothingKnown, renameFiles } from '../../shared/rename/info';
-import { orderFiles } from '../../shared/rename/order';
-import { planRenames } from '../../shared/rename/problems';
-import { shownFiles } from '../../shared/rename/run';
-import { type ListShown, parseValues, type ToolJob } from '../../shared/tools';
+import {
+  addAnswer,
+  nothingKnown,
+  renameFiles,
+} from 'offlane-core/shared/rename/info';
+import { orderFiles } from 'offlane-core/shared/rename/order';
+import { planRenames } from 'offlane-core/shared/rename/problems';
+import { shownFiles } from 'offlane-core/shared/rename/run';
+import {
+  type ListShown,
+  parseValues,
+  type ToolJob,
+} from 'offlane-core/shared/tools';
 import handler from '../../tools/files/batch-rename/handler';
 import {
   options,
   renameOrder,
   renameSettings,
   type RenameValues,
-} from '../../tools/files/batch-rename/options';
+} from 'offlane-core/tools/files/batch-rename/options';
 import { freshDir, renameFolder } from '../fixtures/texts';
 
 /** The values the page would run with: its defaults, with `raw` over them. */

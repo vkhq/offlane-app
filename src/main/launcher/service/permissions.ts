@@ -4,7 +4,7 @@ import {
   type Permission,
   PERMISSIONS,
   type PermissionRow,
-} from '../../../shared/launcher/permissions';
+} from 'offlane-core/shared/launcher/permissions';
 import type { LauncherNative } from '../native';
 
 const APPS = {

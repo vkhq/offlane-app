@@ -3,7 +3,7 @@
 // (see methods/signatures.ts, which the core registers), answered through
 // the app's channel adapter for its own page only, with an IpcResult. What
 // the page sends is untrusted; the store checks it all.
-import { SIGNATURES_IPC } from '../../shared/pdf/signatures';
+import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import type { ipcAdapter } from '../ipc/adapter';
 
 export function registerSignaturesIpc(deps: {

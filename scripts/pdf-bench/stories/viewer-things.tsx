@@ -24,12 +24,12 @@ import { ViewerBar } from '../../../src/renderer/pdf/viewer/Zoom';
 import { usePages } from '../../../src/renderer/pdf/viewer/usePages';
 import { smallButton } from '../../../src/renderer/toolkit/styles';
 import { seedTab } from '../../../src/renderer/tabState';
-import type { BoardPage } from '../../../src/shared/pdf/board';
-import { readyDocs } from '../../../src/shared/pdf/desk';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
 import { numberUnder } from '../../../src/shared/pdf/grid';
-import type { Carried, Thing } from '../../../src/shared/pdf/place';
-import type { SnapTarget } from '../../../src/shared/pdf/snap';
-import type { ViewerView } from '../../../src/shared/pdf/view';
+import type { Carried, Thing } from 'offlane-core/shared/pdf/place';
+import type { SnapTarget } from 'offlane-core/shared/pdf/snap';
+import type { ViewerView } from 'offlane-core/shared/pdf/view';
 
 /** A made-up signature: a few loops of ink, drawn here. */
 const scribble = `data:image/svg+xml,${encodeURIComponent(

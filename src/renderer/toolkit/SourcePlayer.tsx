@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
-import { cueClock } from '../../shared/textResult';
+import { cueClock } from 'offlane-core/shared/textResult';
 import { LoaderCircle, Play } from '../components/icons';
 import { type PlayerFile, usePlayback } from './PlayerModal';
 import { Pause } from './playerIcons';

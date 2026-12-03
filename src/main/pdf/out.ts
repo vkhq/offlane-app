@@ -27,8 +27,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { onConnection, type OwnerKey } from '../../shared/core/owner';
-import { cleanName } from '../../shared/pdf/names';
+import { onConnection, type OwnerKey } from 'offlane-core/shared/core/owner';
+import { cleanName } from 'offlane-core/shared/pdf/names';
 import {
   OUT_MAX_BYTES,
   OUT_MAX_PAGES,
@@ -36,9 +36,9 @@ import {
   TOO_BIG_OUT,
   TOO_MANY_OUT,
   outName,
-} from '../../shared/pdf/out';
-import { MAX_SIDE, MIN_SIDE, planOf } from '../../shared/pdf/plan';
-import type { PdfId, Turn } from '../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/out';
+import { MAX_SIDE, MIN_SIDE, planOf } from 'offlane-core/shared/pdf/plan';
+import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
 import type { OpenDoc } from './docs';
 import { CANCELLED, PdfError, isPdfId } from './messages';
 import type { PdfJobRunner } from './pool';

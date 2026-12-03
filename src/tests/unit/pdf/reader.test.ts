@@ -9,7 +9,7 @@ import {
   checkToReader,
 } from '../../../main/pdf/messages';
 import { PdfReader } from '../../../main/pdf/reader';
-import type { PdfOpened } from '../../../shared/pdf/types';
+import type { PdfOpened } from 'offlane-core/shared/pdf/types';
 import { type FakeWorker, fakeClock, fakeForks, tick } from './fakeWorker';
 
 const doc = 'doc_aaaaaaaaaaaaaaaa';

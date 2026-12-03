@@ -6,7 +6,7 @@ import {
   type BoardPage,
   apply,
   boardOf,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import type { BoardKeyEvent } from '../../../shared/pdf/boardKeys';
 import {
   CLOSE_PAD,

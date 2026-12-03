@@ -4,9 +4,9 @@ import {
   CLEAN_SUFFIX,
   type MetadataChoice,
   notCleaned,
-} from '../../../shared/pdf/metadata';
+} from 'offlane-core/shared/pdf/metadata';
 import { defineHandler, pdf, pdfPasswords } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/remove-pdf-metadata/options';
 
 /**
  * Saves a copy of each PDF without the metadata chosen: its author, title,

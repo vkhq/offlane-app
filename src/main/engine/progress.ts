@@ -8,7 +8,7 @@
 // A video+audio download is two transfers and then a merge. Showing each
 // stream's own 0–100 would make the bar jump back halfway, so the transfers
 // share 95% of one bar and post-processing gets the last 5%.
-import type { Progress } from '../../shared/types';
+import type { Progress } from 'offlane-core/shared/types';
 import { MARK } from './args';
 
 /** The part of yt-dlp's progress dict we use; every field may be missing. */

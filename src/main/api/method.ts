@@ -3,9 +3,9 @@
 // (a page through the app, or a client on its own connection): they see only
 // who is calling, what that caller may do and whom things it makes belong to.
 // This folder imports no Electron, so the core can carry it as it is.
-import type { OwnerKey } from '../../shared/core/owner';
-import type { Principal } from '../../shared/core/principal';
-import { isScope, type Scope } from '../../shared/core/scopes';
+import type { OwnerKey } from 'offlane-core/shared/core/owner';
+import type { Principal } from 'offlane-core/shared/core/principal';
+import { isScope, type Scope } from 'offlane-core/shared/core/scopes';
 
 export type { OwnerKey, Principal };
 

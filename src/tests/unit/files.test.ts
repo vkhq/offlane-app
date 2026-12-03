@@ -16,7 +16,7 @@ import {
   searchFiles,
   SPOTLIGHT_OFF,
 } from '../../main/launcher/service/providers/files';
-import type { ResultsChunk } from '../../shared/launcher/types';
+import type { ResultsChunk } from 'offlane-core/shared/launcher/types';
 
 const home = '/Users/me';
 const now = Date.UTC(2026, 10, 30);

@@ -20,7 +20,7 @@ import {
   useState,
 } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
 import {
   type Bookmark,
   type OutlineRow,
@@ -31,8 +31,8 @@ import {
   outlineRows,
   placesOf,
 } from '../../../shared/pdf/outlineView';
-import type { OutlineItem } from '../../../shared/pdf/text';
-import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+import type { OutlineItem } from 'offlane-core/shared/pdf/text';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 import { ChevronRight } from '../../components/icons';
 import { Strip } from './Strip';
 import type { Viewer } from './usePages';

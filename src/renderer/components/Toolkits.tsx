@@ -5,7 +5,7 @@ import {
   type ToolkitStatus,
   type ToolkitVariantOffer,
   isInstalling,
-} from '../../shared/toolkits';
+} from 'offlane-core/shared/toolkits';
 import { formatBytes } from '../downloads';
 import { FlowNode } from '../toolkit/Flow';
 import { goButton, smallButton, zone } from '../toolkit/styles';

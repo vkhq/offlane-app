@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch } from '../../launch';
+import { defineLaunch } from 'offlane-core/tools/launch';
 
 // What to redact is the person's to mark on its pages, so the launcher
 // opens it rather than running it.

@@ -23,14 +23,14 @@ import {
   useState,
 } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
-import { readyDocs } from '../../../shared/pdf/desk';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
 import { numberUnder } from '../../../shared/pdf/grid';
-import type { Box, RedactMark } from '../../../shared/pdf/jobs';
-import type { Thing } from '../../../shared/pdf/place';
-import { SPACING_HINTS } from '../../../shared/pdf/redact';
-import { MAX_QUERY, searchFor } from '../../../shared/pdf/text';
-import { shownSize } from '../../../shared/pdf/view';
+import type { Box, RedactMark } from 'offlane-core/shared/pdf/jobs';
+import type { Thing } from 'offlane-core/shared/pdf/place';
+import { SPACING_HINTS } from 'offlane-core/shared/pdf/redact';
+import { MAX_QUERY, searchFor } from 'offlane-core/shared/pdf/text';
+import { shownSize } from 'offlane-core/shared/pdf/view';
 import {
   type DeskProps,
   type Documents,

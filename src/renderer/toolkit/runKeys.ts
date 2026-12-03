@@ -1,7 +1,11 @@
 // When a tool's page runs it from the keyboard: ⌘↵ from anywhere on it, and
 // ↵ on its button, which takes the focus when the page opens with all it
 // needs. Plain logic, no React, so the unit tests load it.
-import { type Options, type SettingValue, inBar } from '../../shared/tools';
+import {
+  type Options,
+  type SettingValue,
+  inBar,
+} from 'offlane-core/shared/tools';
 
 /** The hint on the button. */
 export const RUN_SHORTCUT = '⌘↵';

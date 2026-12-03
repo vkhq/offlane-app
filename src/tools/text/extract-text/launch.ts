@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch, needsPassword } from '../../launch';
+import { defineLaunch, needsPassword } from 'offlane-core/tools/launch';
 
 // A picture or a PDF is enough: its text is read in the language the Mac
 // finds and saved in the format last chosen. A locked PDF opens the tool,

@@ -12,8 +12,8 @@
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import type { TextColour } from '../../../shared/pdf/jobs';
-import type { Carried, TextWrite, Thing } from '../../../shared/pdf/place';
+import type { TextColour } from 'offlane-core/shared/pdf/jobs';
+import type { Carried, TextWrite, Thing } from 'offlane-core/shared/pdf/place';
 import {
   EMPTY_WIDTH,
   LINE_HEIGHT,
@@ -24,7 +24,7 @@ import {
   linesOf,
   offeredSize,
   textWidth,
-} from '../../../shared/pdf/typing';
+} from 'offlane-core/shared/pdf/typing';
 import { SelectMenu } from '../../toolkit/SelectMenu';
 import { PanelSection } from '../desk/Panel';
 import type { Placing } from '../viewer/Things';

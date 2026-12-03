@@ -1,10 +1,12 @@
-import type { ExternalToolId } from '../../shared/externalTools';
-import type { FileKind } from '../../shared/fileKinds';
-import { type HelperNeed, isHelperNeed } from '../../shared/helper/reasons';
-import type { ToolInfo, ToolReadiness } from '../../shared/launcher/fileTools';
-import type { Launch } from '../../shared/launcher/launch';
-import { isToolkitId, type ToolkitId } from '../../shared/toolkits';
-import type { Options } from '../../shared/tools';
+import type { HelperNeed } from 'offlane-core/shared/helper/reasons';
+import type {
+  ToolInfo,
+  ToolReadiness,
+} from 'offlane-core/shared/launcher/fileTools';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
+import type { ToolkitId } from 'offlane-core/shared/toolkits';
+import type { Options } from 'offlane-core/shared/tools';
+import { catalog } from 'offlane-core/shared';
 import type { ToolHandler } from './queue';
 
 // A tool with a back end has a handler.ts in its folder,
@@ -15,19 +17,13 @@ const modules = require.context(
   /^\.\/[^/]+\/[^/]+\/handler\.ts$/,
 );
 
-const optionModules = require.context(
-  '../../tools',
-  true,
-  /^\.\/[^/]+\/[^/]+\/options\.ts$/,
-);
-
 /** Every tool's options, by tool id, whether it has a back end yet or not:
- *  its page may hold what was typed in them all the same. */
+ *  its page may hold what was typed in them all the same. They come from
+ *  the core's tool catalogue, as each tool's manifest does below. */
 export function loadOptions(): Map<string, Options> {
   const all = new Map<string, Options>();
-  for (const key of optionModules.keys()) {
-    const { options } = optionModules<{ options?: Options }>(key);
-    if (options) all.set(key.split('/')[2], options);
+  for (const { manifest, options } of catalog) {
+    if (options) all.set(manifest.id, options);
   }
   return all;
 }
@@ -71,132 +67,57 @@ export function loadLaunches(): Map<string, Launch> {
   return launches;
 }
 
-// Each tool's manifest, reduced for the main build to what main needs of it
-// (scripts/webpack/manifest-requires-loader.cjs).
-const manifests = require.context(
-  '../../tools',
-  true,
-  /^\.\/[^/]+\/[^/]+\/manifest\.ts$/,
-);
+// Each tool's manifest, from the core's tool catalogue. A manifest there
+// is plain data, with no icon or picture, so main reads it as it is; the
+// catalogue's build has already refused an unknown toolkit, need or kind.
 
-/** The toolkits each tool requires, by tool id. An unknown toolkit id
- *  stops the app in development, so a typo never leaves a tool unchecked. */
+/** The toolkits each tool requires, by tool id. */
 export function loadRequirements(): Map<string, readonly ToolkitId[]> {
-  const requirements = new Map<string, readonly ToolkitId[]>();
-  for (const key of manifests.keys()) {
-    const manifest = manifests<{
-      default?: { id?: string; requires?: string[] };
-    }>(key).default;
-    if (!manifest?.id) continue;
-    const requires = manifest.requires ?? [];
-    const unknown = requires.filter((id) => !isToolkitId(id));
-    if (unknown.length > 0) {
-      throw new Error(
-        `Tool ${manifest.id} requires unknown toolkits: ${unknown.join(', ')}`,
-      );
-    }
-    requirements.set(manifest.id, requires as ToolkitId[]);
-  }
-  return requirements;
+  return new Map(
+    catalog.map(({ manifest }) => [manifest.id, manifest.requires ?? []]),
+  );
 }
 
 /** What each tool needs of macOS, by tool id: only those that need
- *  anything. An unknown need stops the app in development. */
+ *  anything. */
 export function loadNeeds(): Map<string, readonly HelperNeed[]> {
-  const needs = new Map<string, readonly HelperNeed[]>();
-  for (const key of manifests.keys()) {
-    const manifest = manifests<{
-      default?: { id?: string; needs?: string[] };
-    }>(key).default;
-    if (!manifest?.id || !manifest.needs?.length) continue;
-    const unknown = manifest.needs.filter((need) => !isHelperNeed(need));
-    if (unknown.length > 0) {
-      throw new Error(
-        `Tool ${manifest.id} needs unknown things: ${unknown.join(', ')}`,
-      );
-    }
-    needs.set(manifest.id, manifest.needs as HelperNeed[]);
-  }
-  return needs;
+  return new Map(
+    catalog.flatMap(({ manifest: { id, needs } }) =>
+      needs?.length ? [[id, needs] as const] : [],
+    ),
+  );
 }
 
 /** Every tool's name, by tool id. */
 export function loadNames(): Map<string, string> {
-  const names = new Map<string, string>();
-  for (const key of manifests.keys()) {
-    const manifest = manifests<{ default?: { id?: string; name?: string } }>(
-      key,
-    ).default;
-    if (manifest?.id && manifest.name) names.set(manifest.id, manifest.name);
-  }
-  return names;
+  return new Map(catalog.map(({ manifest }) => [manifest.id, manifest.name]));
 }
 
 /** The group each tool's folder is in ("video", "pdf"…), by tool id. */
 export function loadGroups(): Map<string, string> {
-  const groups = new Map<string, string>();
-  for (const key of manifests.keys()) {
-    const manifest = manifests<{ default?: { id?: string } }>(key).default;
-    if (manifest?.id) groups.set(manifest.id, key.split('/')[1]);
-  }
-  return groups;
+  return new Map(catalog.map(({ group, manifest }) => [manifest.id, group]));
 }
 
 /** Every tool, with the program it waits for if it waits for one. */
 export function loadReadiness(): ToolReadiness[] {
-  const tools: ToolReadiness[] = [];
-  for (const key of manifests.keys()) {
-    const manifest = manifests<{
-      default?: { id?: string; enabledBy?: string };
-    }>(key).default;
-    if (!manifest?.id) continue;
-    tools.push({
-      id: manifest.id,
-      ...(manifest.enabledBy && {
-        enabledBy: manifest.enabledBy as ExternalToolId,
-      }),
-    });
-  }
-  return tools;
+  return catalog.map(({ manifest: { id, enabledBy } }) => ({
+    id,
+    ...(enabledBy && { enabledBy }),
+  }));
 }
 
-const kinds: readonly string[] = [
-  'video',
-  'audio',
-  'image',
-  'pdf',
-  'file',
-] satisfies FileKind[];
-
 /** The tools that take files, with their names and the kinds each accepts,
- *  by tool id. An unknown kind stops the app in development. */
+ *  by tool id. */
 export function loadAccepts(): Map<string, ToolInfo> {
   const tools = new Map<string, ToolInfo>();
-  for (const key of manifests.keys()) {
-    const manifest = manifests<{
-      default?: {
-        id?: string;
-        name?: string;
-        accepts?: string[];
-        enabledBy?: string;
-        oneFile?: boolean;
-      };
-    }>(key).default;
-    if (!manifest?.id || !manifest.name || !manifest.accepts?.length) continue;
-    const unknown = manifest.accepts.filter((kind) => !kinds.includes(kind));
-    if (unknown.length > 0) {
-      throw new Error(
-        `Tool ${manifest.id} accepts unknown kinds: ${unknown.join(', ')}`,
-      );
-    }
+  for (const { manifest } of catalog) {
+    if (!manifest.accepts?.length) continue;
     tools.set(manifest.id, {
       id: manifest.id,
       name: manifest.name,
-      accepts: manifest.accepts as FileKind[],
+      accepts: manifest.accepts,
       ...(manifest.oneFile && { oneFile: true }),
-      ...(manifest.enabledBy && {
-        enabledBy: manifest.enabledBy as ExternalToolId,
-      }),
+      ...(manifest.enabledBy && { enabledBy: manifest.enabledBy }),
     });
   }
   return tools;

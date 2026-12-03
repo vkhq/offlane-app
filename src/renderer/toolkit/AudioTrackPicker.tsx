@@ -5,9 +5,9 @@ import {
   formatName,
   originalFile,
   trackDetails,
-} from '../../shared/audioTracks';
-import { formatList, parseList } from '../../shared/tools';
-import type { MediaRef } from '../../shared/types';
+} from 'offlane-core/shared/audioTracks';
+import { formatList, parseList } from 'offlane-core/shared/tools';
+import type { MediaRef } from 'offlane-core/shared/types';
 import { LoaderCircle } from '../components/icons';
 import { AudioPlayer } from './AudioPlayer';
 import { PickBox } from './PickBox';

@@ -2,12 +2,15 @@
 // What this Mac can do, asked of the helper once at start and again when
 // the app is come back to after a while, and kept here: the one owner of
 // it. Pages and the launcher are given reasons and lists made from it (see
-// shared/helper/reasons.ts), never the answer itself. With no way to ask
+// offlane-core/shared/helper/reasons.ts), never the answer itself. With no way to ask
 // (no helper), or no answer in time, it is "unknown", so a page never says
 // "Checking…" for ever. No Electron import: tests drive it with a fake.
 
-import type { Capabilities } from '../../shared/helper/protocol';
-import type { MacState, SettingsAction } from '../../shared/helper/reasons';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import type {
+  MacState,
+  SettingsAction,
+} from 'offlane-core/shared/helper/reasons';
 
 /** How long the helper has to answer before the Mac counts as unknown. */
 export const ASK_TIMEOUT_MS = 30_000;

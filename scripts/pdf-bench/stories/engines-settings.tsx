@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import type { ToolkitStatus, ToolkitsApi } from '../../../src/shared/toolkits';
+import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import { SettingsModal } from '../../../src/renderer/components/SettingsModal';
 import { DownloadSheetHost } from '../../../src/renderer/engines/DownloadSheet';
 import { LanguageSheetHost } from '../../../src/renderer/engines/LanguageSheet';

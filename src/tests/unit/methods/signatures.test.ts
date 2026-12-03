@@ -8,11 +8,11 @@ import type { CallContext } from '../../../main/api/method';
 import { Registry } from '../../../main/api/registry';
 import { addSignatureMethods } from '../../../main/methods/signatures';
 import type { SignatureStore } from '../../../main/pdf/signatures';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { type Scope, scopes } from '../../../shared/core/scopes';
-import type { SignatureList } from '../../../shared/pdf/signatures';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { type Scope, scopes } from 'offlane-core/shared/core/scopes';
+import type { SignatureList } from 'offlane-core/shared/pdf/signatures';
 
 const context = (
   principal: Principal,

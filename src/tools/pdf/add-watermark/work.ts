@@ -5,7 +5,7 @@
 // can't be pressed, and what a run sends. Pure, so the page, the handler
 // and the tests all load it.
 
-import { parseRanges } from '../../../shared/pdf/ranges';
+import { parseRanges } from 'offlane-core/shared/pdf/ranges';
 import {
   FIRST_WATERMARK,
   MAX_WATERMARK_TEXT,
@@ -16,7 +16,7 @@ import {
   stampWork,
   watermarkText,
   watermarkedCount,
-} from '../../../shared/pdf/stamp';
+} from 'offlane-core/shared/pdf/stamp';
 
 /** Added to the file's name when nothing else is typed. */
 export const SUFFIX = '-watermarked';

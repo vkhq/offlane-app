@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import {
   QUICKLINK_ICONS,
   type QuicklinkIcon,
-} from '../../../../shared/launcher/quicklinkIcons';
+} from 'offlane-core/shared/launcher/quicklinkIcons';
 import {
   type AppIcon,
   ArrowDownToLine,

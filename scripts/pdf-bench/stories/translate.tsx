@@ -7,10 +7,10 @@
 
 import { useEffect, useState } from 'react';
 
-import { type EngineView, engineOffers } from '../../../src/shared/engines';
-import { type MacApi, macView } from '../../../src/shared/helper/reasons';
-import { translateDocument } from '../../../src/shared/text/translateJoin';
-import type { ToolJob } from '../../../src/shared/tools';
+import { type EngineView, engineOffers } from 'offlane-core/shared/engines';
+import { type MacApi, macView } from 'offlane-core/shared/helper/reasons';
+import { translateDocument } from 'offlane-core/shared/text/translateJoin';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import Translate from '../../../src/tools/text/translate/page';
 import { ToolStory } from './compress-tool';
 import { madeUpMac } from './mac-reason';

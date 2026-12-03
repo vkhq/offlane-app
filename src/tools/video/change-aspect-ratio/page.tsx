@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { AspectEditor, dropVideos, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/change-aspect-ratio/options';
 
 export default standardTool({
   input: dropVideos(),

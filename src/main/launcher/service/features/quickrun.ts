@@ -7,32 +7,32 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
-import type { FileKind } from '../../../../shared/fileKinds';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
 import {
   displayName,
   type HeldFacts,
   kindOf,
-} from '../../../../shared/launcher/held';
+} from 'offlane-core/shared/launcher/held';
 import {
   type Launch,
   type LaunchMac,
   launchValues,
   runs,
   type Values,
-} from '../../../../shared/launcher/launch';
-import { Confirm } from '../../../../shared/launcher/confirm';
+} from 'offlane-core/shared/launcher/launch';
+import { Confirm } from 'offlane-core/shared/launcher/confirm';
 import {
   type Fingerprint,
   UNDO_KEY_MS,
   undoNote,
   undoPlan,
-} from '../../../../shared/launcher/undo';
+} from 'offlane-core/shared/launcher/undo';
 import {
   FINISHED_MS,
   finishedItem,
   finishedRuns,
   runItemId,
-} from '../../../../shared/launcher/finished';
+} from 'offlane-core/shared/launcher/finished';
 import {
   allText,
   CANCEL_ASKS_MS,
@@ -41,10 +41,10 @@ import {
   type QuickJobAction,
   quickJobAsks,
   sizesSaid,
-} from '../../../../shared/launcher/quickJobs';
-import type { LauncherItem } from '../../../../shared/launcher/types';
-import type { Options, ToolJob } from '../../../../shared/tools';
-import { pastTense, progressive } from '../../../../shared/verbs';
+} from 'offlane-core/shared/launcher/quickJobs';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
+import type { Options, ToolJob } from 'offlane-core/shared/tools';
+import { pastTense, progressive } from 'offlane-core/shared/verbs';
 import type { SavePlace } from '../../../tools/outputFolder';
 import type { QuickRecord } from './quickHistory';
 

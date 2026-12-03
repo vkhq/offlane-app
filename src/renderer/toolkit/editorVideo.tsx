@@ -1,8 +1,8 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 
-import type { FrameSize } from '../../shared/frameSize';
-import { clock } from '../../shared/tools';
-import type { MediaRef, PlaybackSource } from '../../shared/types';
+import type { FrameSize } from 'offlane-core/shared/frameSize';
+import { clock } from 'offlane-core/shared/tools';
+import type { MediaRef, PlaybackSource } from 'offlane-core/shared/types';
 import { LoaderCircle, Play } from '../components/icons';
 import { Pause } from './playerIcons';
 

@@ -8,9 +8,12 @@
 // No Electron import, so the core can carry it as it is.
 import { existsSync } from 'node:fs';
 
-import type { AudioFileInfo, AudioTrack } from '../../shared/audioTracks';
-import { maxWaveformPeaks } from '../../shared/ipc';
-import type { Job } from '../../shared/types';
+import type {
+  AudioFileInfo,
+  AudioTrack,
+} from 'offlane-core/shared/audioTracks';
+import { maxWaveformPeaks } from 'offlane-core/shared/ipc';
+import type { Job } from 'offlane-core/shared/types';
 import { defineMethod, type CallContext } from '../api/method';
 import type { Registry } from '../api/registry';
 import { audioFileInfo, frameAt, waveform } from '../media';

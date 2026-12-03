@@ -21,9 +21,9 @@ import {
   undo,
   undoTitle,
   withBoard,
-} from '../../../src/shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import { selectPlaces, targetsOf } from '../../../src/shared/pdf/select';
-import type { PdfId, PdfInfo } from '../../../src/shared/pdf/types';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 import { pagesOf, useSamples } from './board';
 
 export default function BoardMove() {

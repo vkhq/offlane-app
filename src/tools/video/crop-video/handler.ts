@@ -9,7 +9,7 @@ import {
   runFfmpeg,
   sourceVideoBitrate,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/crop-video/options';
 
 /**
  * Keeps the box set in the editor and cuts away the rest, unscaled, so it

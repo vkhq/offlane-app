@@ -1,8 +1,8 @@
 import { stat } from 'node:fs/promises';
 
 import { defineHandler, pdf, pdfPasswords, readPlan } from '../../backend';
-import { sizeWords } from '../../../shared/pdf/compress';
-import { options } from './options';
+import { sizeWords } from 'offlane-core/shared/pdf/compress';
+import { options } from 'offlane-core/tools/pdf/split-pdf/options';
 import { FOLDER, overNote } from './work';
 
 /**

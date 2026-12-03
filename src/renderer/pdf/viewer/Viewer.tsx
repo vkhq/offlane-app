@@ -23,10 +23,14 @@ import {
   useState,
 } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
-import type { PagePriority } from '../../../shared/pdf/pageUrl';
-import type { PdfId, PdfInfo, Turn } from '../../../shared/pdf/types';
-import { type ViewBox, pictureFor, viewerKey } from '../../../shared/pdf/view';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import type { PagePriority } from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfId, PdfInfo, Turn } from 'offlane-core/shared/pdf/types';
+import {
+  type ViewBox,
+  pictureFor,
+  viewerKey,
+} from 'offlane-core/shared/pdf/view';
 import { numberUnder } from '../../../shared/pdf/grid';
 import { CircleAlert } from '../../components/icons';
 import { smallButton } from '../../toolkit/styles';

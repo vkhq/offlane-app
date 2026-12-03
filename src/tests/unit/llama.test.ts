@@ -27,9 +27,9 @@ import {
   engineForRun,
   engineOffers,
   offerState,
-} from '../../shared/engines';
-import type { Capabilities } from '../../shared/helper/protocol';
-import { type MacState, macChoices } from '../../shared/helper/reasons';
+} from 'offlane-core/shared/engines';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import { type MacState, macChoices } from 'offlane-core/shared/helper/reasons';
 import {
   LLAMA_CONTEXT,
   LLAMA_LEAST_MEMORY,
@@ -42,8 +42,8 @@ import {
   promptTooLong,
   tokenizeArgs,
   writtenText,
-} from '../../shared/llama';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/llama';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import handler from '../../tools/text/summarize/handler';
 import {
   FINAL_ANSWER_TOKENS,

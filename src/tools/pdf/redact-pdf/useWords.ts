@@ -8,8 +8,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { PageText } from '../../../shared/pdf/text';
-import type { PdfId } from '../../../shared/pdf/types';
+import type { PageText } from 'offlane-core/shared/pdf/text';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 
 /** Asks main for a page's words: window.pdf.text, or a stand-in. */
 export type ReadText = (id: PdfId, page: number) => Promise<PageText>;

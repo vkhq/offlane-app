@@ -10,7 +10,7 @@ import type {
   ToolkitId,
   ToolkitStatus,
   ToolkitVariantOffer,
-} from '../../shared/toolkits';
+} from 'offlane-core/shared/toolkits';
 import {
   type ReleaseOverlay,
   type ToolkitDefinition,

@@ -28,12 +28,12 @@ import {
   verifyUnlocked,
 } from '../../../main/pdf/worker/unlock';
 import { NOT_SAVED } from '../../../main/pdf/worker/write';
-import { mainReason, openingDoc } from '../../../shared/pdf/desk';
+import { mainReason, openingDoc } from 'offlane-core/shared/pdf/desk';
 import {
   type JobSecrets,
   type Limits,
   checkJob,
-} from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/jobs';
 import {
   CHECKED_NO_LIMITS,
   CHECKED_OPENS,
@@ -50,7 +50,7 @@ import {
   notDone,
   notOpened,
   unlockView,
-} from '../../../shared/pdf/unlock';
+} from 'offlane-core/shared/pdf/unlock';
 import * as made from './documents';
 
 // Words.

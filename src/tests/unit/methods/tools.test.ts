@@ -32,16 +32,16 @@ import {
   ToolQueue,
 } from '../../../main/tools/queue';
 import { Recordings } from '../../../main/tools/recordings';
-import { type CallOutcome, errorCodes } from '../../../shared/core/errors';
+import { type CallOutcome, errorCodes } from 'offlane-core/shared/core/errors';
 import {
   localOwner,
   type OwnerKey,
   ownerKey,
-} from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { grantableScopes, type Scope } from '../../../shared/core/scopes';
-import type { ToolJob } from '../../../shared/tools';
-import type { SavedFile } from '../../../shared/types';
+} from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { grantableScopes, type Scope } from 'offlane-core/shared/core/scopes';
+import type { ToolJob } from 'offlane-core/shared/tools';
+import type { SavedFile } from 'offlane-core/shared/types';
 
 // The temporary folder is reached through a link on macOS.
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'tool-methods-')));

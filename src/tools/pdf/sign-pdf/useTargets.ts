@@ -5,9 +5,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { SnapTarget } from '../../../shared/pdf/snap';
-import type { FormField, Word } from '../../../shared/pdf/text';
-import type { PdfInfo } from '../../../shared/pdf/types';
+import type { SnapTarget } from 'offlane-core/shared/pdf/snap';
+import type { FormField, Word } from 'offlane-core/shared/pdf/text';
+import type { PdfInfo } from 'offlane-core/shared/pdf/types';
 import { targetsFrom } from './work';
 
 const none: readonly SnapTarget[] = [];

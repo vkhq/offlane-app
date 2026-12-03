@@ -18,11 +18,11 @@ import {
   useState,
 } from 'react';
 
-import { readyDocs } from '../../../shared/pdf/desk';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
 import { numberUnder } from '../../../shared/pdf/grid';
-import type { Box } from '../../../shared/pdf/jobs';
-import { parseRanges } from '../../../shared/pdf/ranges';
-import type { PdfId } from '../../../shared/pdf/types';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
+import { parseRanges } from 'offlane-core/shared/pdf/ranges';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 import {
   type DeskProps,
   type Documents,

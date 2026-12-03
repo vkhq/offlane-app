@@ -33,8 +33,8 @@ import {
   undo,
   undoTitle,
   withBoard,
-} from '../../../src/shared/pdf/board';
-import { counted, readyDocs } from '../../../src/shared/pdf/desk';
+} from 'offlane-core/shared/pdf/board';
+import { counted, readyDocs } from 'offlane-core/shared/pdf/desk';
 import { selectPlaces } from '../../../src/shared/pdf/select';
 import type { PdfApi } from '../page/fake';
 

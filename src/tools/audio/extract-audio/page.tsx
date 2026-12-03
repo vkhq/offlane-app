@@ -1,6 +1,6 @@
-import { parseList } from '../../options';
+import { parseList } from 'offlane-core/tools/options';
 import { AudioTrackPicker, dropVideos, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/audio/extract-audio/options';
 
 /** How many tracks are ticked. */
 const ticked = (tracks: string) => parseList(tracks)?.length ?? 0;

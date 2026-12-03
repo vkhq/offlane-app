@@ -5,8 +5,8 @@ import {
   type SettingValue,
   parseValues,
   withoutSecrets,
-} from '../../shared/tools';
-import type { FilePreview } from '../../shared/types';
+} from 'offlane-core/shared/tools';
+import type { FilePreview } from 'offlane-core/shared/types';
 import { X } from '../components/icons';
 import { useDownloads } from '../downloads';
 import { addActivity } from '../history';

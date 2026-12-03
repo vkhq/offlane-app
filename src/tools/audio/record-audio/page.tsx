@@ -1,5 +1,5 @@
 import { standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/audio/record-audio/options';
 
 export default standardTool({
   input: {

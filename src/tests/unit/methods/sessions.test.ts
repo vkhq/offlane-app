@@ -10,16 +10,16 @@ import type { CallContext } from '../../../main/api/method';
 import { Registry } from '../../../main/api/registry';
 import { checkMeta, sessionMethods } from '../../../main/methods/sessions';
 import { SessionStore } from '../../../main/storage/sessions';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { type Scope, scopes } from '../../../shared/core/scopes';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { type Scope, scopes } from 'offlane-core/shared/core/scopes';
 import type {
   FilePreview,
   SavedFile,
   SessionRecord,
   SessionSummary,
-} from '../../../shared/types';
+} from 'offlane-core/shared/types';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'session-methods-')));
 after(() => rmSync(dir, { recursive: true, force: true }));

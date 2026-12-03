@@ -8,7 +8,7 @@
 // outwards to whole pixels, so nothing drawn is ever cut by it.
 //
 // No Electron import.
-import type { Box } from '../../../shared/pdf/jobs';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
 import type { AskWork } from './context';
 import { type EngineDocument, loadEngine } from './engine';
 import { heldDocument } from './open';

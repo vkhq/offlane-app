@@ -9,14 +9,14 @@
 // and screen readers; a thumbnail only draws one page as it is told.
 
 import { CircleAlert, RefreshCw } from '../components/icons';
-import { type PagePriority, widthFor } from '../../shared/pdf/pageUrl';
+import { type PagePriority, widthFor } from 'offlane-core/shared/pdf/pageUrl';
 import {
   THUMB_PAD,
   type ThumbLayout,
   WORDS_FIT,
   thumbLayout,
 } from '../../shared/pdf/thumb';
-import type { PdfId, Turn } from '../../shared/pdf/types';
+import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
 import { smallButton } from '../toolkit/styles';
 import {
   type PagePicture,

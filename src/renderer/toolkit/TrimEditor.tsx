@@ -9,9 +9,9 @@ import {
   useState,
 } from 'react';
 
-import { maxWaveformPeaks } from '../../shared/ipc';
-import { clock } from '../../shared/tools';
-import type { MediaRef } from '../../shared/types';
+import { maxWaveformPeaks } from 'offlane-core/shared/ipc';
+import { clock } from 'offlane-core/shared/tools';
+import type { MediaRef } from 'offlane-core/shared/types';
 import { useTabView } from '../tabState';
 import {
   ChevronLeft,

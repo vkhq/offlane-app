@@ -1,47 +1,53 @@
 # Tools
 
-Each tool is one folder, `src/tools/<group>/<tool-id>/`. The app finds it on its
-own, so adding a tool never means editing a shared list.
+A tool is two halves. What it is (its manifest: name, description, the
+name of its icon, what it accepts and needs) and its options come from
+the core's tool catalogue, in the `offlane-core` package
+(`offlane-core/shared` exports `catalog` and `groups`; a tool's own pure
+files are `offlane-core/tools/<group>/<id>/options` and the like). What only
+the app has is here, in `src/tools/<group>/<tool-id>/`:
 
 ```
 src/tools/video/compress-video/
-  manifest.ts        name, description, icon, banner: what the sidebar, Home and search show
-  options.ts         its options, by key, shared by the page and the handler
   page.tsx           its page: usually `standardTool({...})`, or a component of its own
-  handler.ts         its back end, run in the main process (optional)
+  handler.ts         its back end, run in the main process until main runs the core's
   launch.ts          how the launcher offers it for files it holds (with a handler)
   banner.source.jpg  its card image on Home, full size (optional)
-  banner.webp        made from it by `npm run banners`; the manifest imports this
+  banner.webp        made from it by `npm run banners`; the app finds it beside the page
 ```
 
-Start one with:
+A tool's icon is a name in its manifest (`'Minimize2'`); the app draws it
+from `src/renderer/tools/icons.ts`, which needs a line for a new name.
+
+Start a tool in the core (its `npm run new-tool`), install a core release
+that has it, then give it its page here with:
 
 ```sh
-npm run new-tool -- <group> <tool-id> "<Name>" [--handler]
+npm run new-tool -- <group> <tool-id>
 ```
 
 ## The rules
 
-- **A tool imports only from its own folder and from `../../ui` (pages),
-  `../../manifest` (manifest), `../../options` (options) or `../../backend`
-  (handler).** It never imports from another tool, and the app never imports
-  a tool's folder. Lint enforces both (see `.oxlintrc.json`). A manifest
-  never imports `../../ui`: the registry loads every manifest as it starts,
-  and `ui` reaches components that import the registry back, which breaks
-  hot reloading. Anything two tools need goes into the
-  toolkit (`src/renderer/toolkit`, or `src/tools/backend.ts`).
-- **The folder's name is the tool's id and its route** (`/compress-video`).
-  The group is the parent folder, which must be listed in `groups.ts`.
+- **A tool imports only from its own folder, its own files in the
+  package (`offlane-core/tools/<group>/<id>/options`), and `../../ui`
+  (pages) or `../../backend` (handler).** It never imports from another
+  tool, and the app never imports a tool's folder. Lint enforces both (see
+  `.oxlintrc.json`). Anything two tools need goes into the toolkit
+  (`src/renderer/toolkit`, or `src/tools/backend.ts`).
+- **The folder's name is the tool's id and its route** (`/compress-video`),
+  and its group is the parent folder, as in the core.
 - **Options are read by key, never by label** (`values.quality`). Labels and
   order can change freely; a tab keeps its values across such changes.
-- **A broken tool is left out, not fatal.** A manifest with the wrong id, an
-  unknown group or no page logs an error in the console and the rest still load.
+- **A broken tool is left out, not fatal.** A tool in the catalogue with no
+  page here, or in a group the catalogue doesn't list, logs an error in the
+  console and the rest still load. A test checks every tool in the
+  catalogue has a page and every page a tool.
 
 ## Pages
 
 `standardTool({ input, options, action })` gives the usual page, and a tool
-should need nothing else. A new tool is its manifest, options, a one-line page
-and a handler; everything below comes with `standardTool`, the same on its own
+should need nothing else. A new tool is its manifest, options and handler in
+the core and a one-line page here; everything below comes with `standardTool`, the same on its own
 page and when it is used as a later step, so never rebuild any of it:
 
 - **Input:** files (from `dropVideos()`, `dropPdfs()` and so on), a link or a
@@ -109,9 +115,9 @@ is cancelled. A tool without a handler says "isn't connected yet" when run.
 ## Launch
 
 A tool with a handler says in `launch.ts` how the launcher offers it when it
-holds files: `defineLaunch({ kind, action, ... })` from `../../launch`. It is
-pure, like `options.ts`, so main, the pages and the tests load it; it never
-imports `../../ui` or `../../backend`.
+holds files: `defineLaunch({ kind, action, ... })` from
+`offlane-core/tools/launch`. It is pure, like its options, so main, the pages
+and the tests load it; it never imports `../../ui` or `../../backend`.
 
 - **`kind`:** `instant` runs as it is (Compress Video); `choice` runs one of
   its `choices`, each a row ("Convert to MP3") with the values it sets;

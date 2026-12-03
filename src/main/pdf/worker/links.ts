@@ -2,7 +2,7 @@
 //
 // A link to a page of the same PDF is told with that page, and how far
 // down it, when it says. A link out of the PDF is told only if its address
-// is one that may ever be opened (see shared/pdf/links.ts); any other, a
+// is one that may ever be opened (see offlane-core/shared/pdf/links.ts); any other, a
 // script or a file among them, is left out, as is a link to a page the PDF
 // doesn't have. Boxes are kept within the page, and those too small to
 // click are left out.
@@ -13,7 +13,7 @@ import {
   type PageLink,
   linkBox,
   webAddress,
-} from '../../../shared/pdf/links';
+} from 'offlane-core/shared/pdf/links';
 import type { AskWork } from './context';
 import type { EngineDocument } from './engine';
 import { heldDocument } from './open';

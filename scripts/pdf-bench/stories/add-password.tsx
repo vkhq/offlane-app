@@ -14,13 +14,13 @@ import {
 } from '../../../src/renderer/pdf/desk/PasswordCard';
 import { useDocuments } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab } from '../../../src/renderer/tabState';
-import { readyDocs } from '../../../src/shared/pdf/desk';
-import type { Limits } from '../../../src/shared/pdf/jobs';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
+import type { Limits } from 'offlane-core/shared/pdf/jobs';
 import {
   LOCKED_SUFFIX,
   NO_LIMITS,
   lockReason,
-} from '../../../src/shared/pdf/lock';
+} from 'offlane-core/shared/pdf/lock';
 
 const tool = {
   id: 'add-password',

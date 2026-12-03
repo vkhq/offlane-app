@@ -38,7 +38,7 @@ import {
   MAX_PASSWORD_BYTES,
   checkJob,
   checkSecrets,
-} from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/jobs';
 import {
   CHECKED,
   LIMITS_KEPT,
@@ -52,8 +52,8 @@ import {
   repeatWords,
   strengthOf,
   suggestPassword,
-} from '../../../shared/pdf/lock';
-import { WORDS } from '../../../shared/pdf/words';
+} from 'offlane-core/shared/pdf/lock';
+import { WORDS } from 'offlane-core/shared/pdf/words';
 import * as made from './documents';
 
 describe('how strong a password looks', () => {

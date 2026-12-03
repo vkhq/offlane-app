@@ -12,9 +12,9 @@ import {
   type EngineView,
   type EnginesApi,
   engineOffers,
-} from '../../../src/shared/engines';
-import type { MacState } from '../../../src/shared/helper/reasons';
-import type { SavedFile } from '../../../src/shared/types';
+} from 'offlane-core/shared/engines';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
+import type { SavedFile } from 'offlane-core/shared/types';
 import RemoveBackground from '../../../src/tools/images/remove-background/page';
 import { MacStory, madeUpMac } from './mac-reason';
 

@@ -4,7 +4,7 @@ import {
   leftOutNote,
   MAX_PAGE_FILES,
   type PageFiles,
-} from '../../shared/pageInput';
+} from 'offlane-core/shared/pageInput';
 import type { Item } from './DropZone';
 import { toLink } from './links';
 import { dropAction, pasteIsPage } from './pageDrops';

@@ -15,9 +15,9 @@ import {
   marginOf,
   paperOf,
   readTurns,
-} from '../../../shared/pdf/sheets';
-import type { SheetPlan } from '../../../shared/pdf/jobs';
-import { options } from './options';
+} from 'offlane-core/shared/pdf/sheets';
+import type { SheetPlan } from 'offlane-core/shared/pdf/jobs';
+import { options } from 'offlane-core/tools/pdf/images-to-pdf/options';
 
 /** Said when a choice on the page isn't one the tool offers. */
 const NOT_A_CHOICE = 'Offlane can’t lay pictures out that way.';

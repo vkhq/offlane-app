@@ -4,8 +4,8 @@ import { describe, test } from 'node:test';
 import {
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
-import { byScore, rankScored } from '../../shared/launcher/rank';
+} from 'offlane-core/shared/launcher/commands';
+import { byScore, rankScored } from 'offlane-core/shared/launcher/rank';
 import type { AppEntry } from '../../main/launcher/service/providers/apps';
 import {
   AppSearch,

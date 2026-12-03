@@ -7,8 +7,8 @@
 // Downloads are asked for by engine (area and id), by an engine's
 // language (with its code), or by part id, which EngineDownloads checks
 // against what the app knows.
-import { ENGINE_DOWNLOADS_IPC } from '../../shared/engineDownloads';
-import { ENGINE_IPC } from '../../shared/engines';
+import { ENGINE_DOWNLOADS_IPC } from 'offlane-core/shared/engineDownloads';
+import { ENGINE_IPC } from 'offlane-core/shared/engines';
 import type { ipcAdapter } from '../ipc/adapter';
 
 export function registerEngineIpc(deps: {

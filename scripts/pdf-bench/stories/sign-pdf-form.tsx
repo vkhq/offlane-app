@@ -12,9 +12,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { Desk } from '../../../src/renderer/pdf/desk/Desk';
 import type { DeskItem } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab } from '../../../src/renderer/tabState';
-import type { SignaturesApi } from '../../../src/shared/pdf/signatures';
-import type { FormField } from '../../../src/shared/pdf/text';
-import type { ToolJob } from '../../../src/shared/tools';
+import type { SignaturesApi } from 'offlane-core/shared/pdf/signatures';
+import type { FormField } from 'offlane-core/shared/pdf/text';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { SignPdf } from '../../../src/tools/pdf/sign-pdf/Screen';
 
 const tool = {

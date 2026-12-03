@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import type { MenuItemConstructorOptions } from 'electron';
 
-import type { JobStatus } from '../../../shared/types';
+import type { JobStatus } from 'offlane-core/shared/types';
 import { TRAY_OUTPUTS, type TrayState } from '../service/menu';
 
 export { TRAY_OUTPUTS, type TrayState };

@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { FileKind } from '../../shared/fileKinds';
-import type { FrecencyTable } from '../../shared/launcher/frecency';
-import { normalize } from '../../shared/launcher/normalize';
-import { parseScope, type Scope } from '../../shared/launcher/query';
-import { byScore, rankScored, suggestScored } from '../../shared/launcher/rank';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { FrecencyTable } from 'offlane-core/shared/launcher/frecency';
+import { normalize } from 'offlane-core/shared/launcher/normalize';
+import { parseScope, type Scope } from 'offlane-core/shared/launcher/query';
+import {
+  byScore,
+  rankScored,
+  suggestScored,
+} from 'offlane-core/shared/launcher/rank';
 import { mixSuggestions, SUGGESTIONS } from '../../shared/launcher/suggestions';
-import type { LauncherItem, ScoredItem } from '../../shared/launcher/types';
+import type {
+  LauncherItem,
+  ScoredItem,
+} from 'offlane-core/shared/launcher/types';
 
 /** What use has taught the launcher, as main sends it on each show. */
 export interface Learnt {
@@ -124,7 +131,7 @@ export function useMainResults(
   return { apps: typed ? found : suggested, files: shownFiles, outputs, clips };
 }
 
-/** The items that match `text`, best first (see shared/launcher/rank.ts):
+/** The items that match `text`, best first (see offlane-core/shared/launcher/rank.ts):
  *  the page's tools and commands and main's apps, ranked by the same rule
  *  and merged by score, lifted by what was used often and lately, and what
  *  this query led to before. With a scope, only main's apps, or none. */

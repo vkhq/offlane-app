@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import type { Capabilities } from '../../shared/helper/protocol';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
 import {
   ACTION_TITLES,
   CHECKING,
@@ -20,7 +20,7 @@ import {
   speechLanguageReason,
   toolReason,
   translationLanguageReason,
-} from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/reasons';
 import { heldBy } from '../../renderer/toolkit/readiness';
 
 /** A Mac that can do everything, changed by `change`. */

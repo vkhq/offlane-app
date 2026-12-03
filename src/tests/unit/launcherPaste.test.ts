@@ -13,9 +13,12 @@ import {
   readPasted,
 } from '../../main/launcher/service/pasted';
 import { PastedImages } from '../../main/pageFiles';
-import { SECRET_MARKERS } from '../../shared/launcher/clipboard';
-import { pathsInText } from '../../shared/launcher/clipboardForms';
-import { EMPTY_FOLDER_NOTE, type HeldState } from '../../shared/launcher/held';
+import { SECRET_MARKERS } from 'offlane-core/shared/launcher/clipboard';
+import { pathsInText } from 'offlane-core/shared/launcher/clipboardForms';
+import {
+  EMPTY_FOLDER_NOTE,
+  type HeldState,
+} from 'offlane-core/shared/launcher/held';
 
 const root = mkdtempSync(path.join(tmpdir(), 'launcher-paste-'));
 after(() => rmSync(root, { recursive: true, force: true }));

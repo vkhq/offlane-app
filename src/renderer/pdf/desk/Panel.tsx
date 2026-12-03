@@ -4,7 +4,7 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
-import { MAX_NAME_BYTES } from '../../../shared/pdf/names';
+import { MAX_NAME_BYTES } from 'offlane-core/shared/pdf/names';
 import {
   type ReadyDoc,
   SIGNED,
@@ -13,7 +13,7 @@ import {
   signedToWarn,
   tooBigToSave,
   unchangedLine,
-} from '../../../shared/pdf/desk';
+} from 'offlane-core/shared/pdf/desk';
 import { smallButton } from '../../toolkit/styles';
 import { useDesk } from './context';
 

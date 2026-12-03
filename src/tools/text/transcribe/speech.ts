@@ -17,9 +17,9 @@ import {
   runEngine,
   runFfmpeg,
 } from '../../backend';
-import { MACOS } from '../../../shared/engines';
-import type { LanguageStatus } from '../../../shared/helper/protocol';
-import type { Segment } from '../../../shared/text/subtitles';
+import { MACOS } from 'offlane-core/shared/engines';
+import type { LanguageStatus } from 'offlane-core/shared/helper/protocol';
+import type { Segment } from 'offlane-core/shared/text/subtitles';
 import { MAX_SPEECH_SECONDS, speechTooLong } from './problems';
 
 /**

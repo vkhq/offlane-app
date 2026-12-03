@@ -6,9 +6,9 @@ import {
   useState,
 } from 'react';
 
-import type { FileKind } from '../../shared/fileKinds';
-import type { OutputRef, SettingValue } from '../../shared/tools';
-import type { SavedFile } from '../../shared/types';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { OutputRef, SettingValue } from 'offlane-core/shared/tools';
+import type { SavedFile } from 'offlane-core/shared/types';
 import { useTabState } from '../tabState';
 
 /** An earlier output a step works on, with what the page shows of it. */

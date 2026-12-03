@@ -9,8 +9,8 @@ import { MemoryRouter } from 'react-router-dom';
 
 import { seedTab } from '../../../src/renderer/tabState';
 import type { Tool } from '../../../src/renderer/toolkit/types';
-import type { RenameInfo } from '../../../src/shared/rename/info';
-import type { ToolJob } from '../../../src/shared/tools';
+import type { RenameInfo } from 'offlane-core/shared/rename/info';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import BatchRename from '../../../src/tools/files/batch-rename/page';
 
 export const batchRename = {

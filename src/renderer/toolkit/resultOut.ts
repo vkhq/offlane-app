@@ -1,6 +1,6 @@
 import type { DragEvent, KeyboardEvent } from 'react';
 
-import type { ResultRef } from '../../shared/results';
+import type { ResultRef } from 'offlane-core/shared/results';
 
 /** Main has said why it couldn't be done: a card has nowhere to. */
 const failed = (error: unknown) => console.error('[results] not done:', error);

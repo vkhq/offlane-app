@@ -4,20 +4,20 @@ import {
   isRetention,
   RETENTION_DAYS,
   type RetentionDays,
-} from '../../shared/launcher/clipboard';
+} from 'offlane-core/shared/launcher/clipboard';
 import {
   PERMISSION_TEXT,
   type PermissionRow,
-} from '../../shared/launcher/permissions';
+} from 'offlane-core/shared/launcher/permissions';
 import {
   acceleratorFromKey,
   FALLBACK_HOTKEY,
   formatAccelerator,
-} from '../../shared/launcher/hotkey';
+} from 'offlane-core/shared/launcher/hotkey';
 import type {
   LauncherSettingsPatch,
   LauncherSettingsState,
-} from '../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/types';
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
 import { LauncherPins } from './LauncherPins';

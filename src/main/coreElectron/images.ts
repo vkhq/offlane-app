@@ -3,7 +3,7 @@
 // types.ts).
 import { nativeImage } from 'electron';
 
-import { THUMBNAIL_PX } from '../../shared/launcher/clipboard';
+import { THUMBNAIL_PX } from 'offlane-core/shared/launcher/clipboard';
 import type { LauncherImages } from '../launcher/service';
 
 export const images: LauncherImages = {

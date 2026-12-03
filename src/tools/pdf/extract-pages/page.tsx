@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from 'react';
 
-import { counted, readyDocs } from '../../../shared/pdf/desk';
+import { counted, readyDocs } from 'offlane-core/shared/pdf/desk';
 import { type Which, selectWhich } from '../../../shared/pdf/select';
 import {
   Board,

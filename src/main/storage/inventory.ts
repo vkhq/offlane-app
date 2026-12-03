@@ -17,7 +17,7 @@ import type {
   StorageItem,
   StorageItemId,
   StorageReport,
-} from '../../shared/storage';
+} from 'offlane-core/shared/storage';
 
 type Action = () => Promise<void> | void;
 

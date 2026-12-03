@@ -10,7 +10,7 @@ import {
   runFfmpeg,
   sourceAudioKbps,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/audio/convert-audio/options';
 
 /** Formats whose files keep cover art. Ogg and Opus refuse it. */
 const keepsCover = ['MP3', 'M4A', 'ALAC', 'FLAC', 'AIFF'];

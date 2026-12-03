@@ -7,7 +7,7 @@ import {
   type BoardPage,
   boardOf,
   type Box,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import {
   type BoardKeyAction,
   type BoardKeyEvent,

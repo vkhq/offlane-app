@@ -27,15 +27,19 @@ import { answerOutline } from '../../../main/pdf/worker/outline';
 import { answerSearch } from '../../../main/pdf/worker/search';
 import { NO_PAGE, answerText } from '../../../main/pdf/worker/text';
 import { serveReader } from '../../../main/pdf/worker/serve';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
 import {
   type FormField,
   type Hit,
   type PageText,
   type SearchPart,
   joinWords,
-} from '../../../shared/pdf/text';
-import { PDF_IPC, type PdfId, type PdfOpened } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/text';
+import {
+  PDF_IPC,
+  type PdfId,
+  type PdfOpened,
+} from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 import { wirePdf } from './wired';
 

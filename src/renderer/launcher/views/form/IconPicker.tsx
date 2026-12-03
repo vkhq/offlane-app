@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { QUICKLINK_ICONS } from '../../../../shared/launcher/quicklinkIcons';
+import { QUICKLINK_ICONS } from 'offlane-core/shared/launcher/quicklinkIcons';
 import { ChevronDown } from '../../../components/icons';
 import { Menu } from './Menu';
 import { IconTile } from './parts';

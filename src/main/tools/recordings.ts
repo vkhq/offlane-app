@@ -35,7 +35,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-import { onConnection, type OwnerKey } from '../../shared/core/owner';
+import { onConnection, type OwnerKey } from 'offlane-core/shared/core/owner';
 import {
   MAX_WAV_DATA_BYTES,
   WAV_HEADER_BYTES,
@@ -45,7 +45,7 @@ import {
   wavDataBytes,
   wavFormatOf,
   wavHeader,
-} from '../../shared/media/wav';
+} from 'offlane-core/shared/media/wav';
 
 /** The kinds of recording the page makes, and their extensions. WAV is
  *  what it makes now; the others are kept for takes from before. */

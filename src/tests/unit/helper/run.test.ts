@@ -17,7 +17,7 @@ import {
   type HelperDeps,
   helperBinaryPath,
 } from '../../../main/helper/run';
-import type { HelperSegment } from '../../../shared/helper/protocol';
+import type { HelperSegment } from 'offlane-core/shared/helper/protocol';
 
 // The fake helper, run by this same Node, in a temporary folder of the
 // tests' own. As it really is: macOS's is reached through a link.

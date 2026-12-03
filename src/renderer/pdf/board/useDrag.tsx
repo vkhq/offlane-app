@@ -26,7 +26,7 @@ import {
 } from 'react';
 
 import { Plus } from '../../components/icons';
-import type { Board } from '../../../shared/pdf/board';
+import type { Board } from 'offlane-core/shared/pdf/board';
 import type { BoardEdit } from '../../../shared/pdf/boardMenu';
 import {
   type DropGap,
@@ -37,7 +37,7 @@ import {
   pickedHeard,
 } from '../../../shared/pdf/drag';
 import { type Grid, edgeSpeed } from '../../../shared/pdf/grid';
-import type { BoardCommand } from '../../../shared/pdf/board';
+import type { BoardCommand } from 'offlane-core/shared/pdf/board';
 import {
   OUT_MAX_PAGES,
   type OutHow,
@@ -46,8 +46,8 @@ import {
   copiedWords,
   outPages,
   outsideWindow,
-} from '../../../shared/pdf/out';
-import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/out';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 import { ROW_DRAG } from '../../toolkit/pageDrops';
 import { PageThumb } from '../PageThumb';
 

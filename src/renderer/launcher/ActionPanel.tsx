@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { GROUP_HEADINGS, panelList } from '../../shared/launcher/actionPanel';
-import type { ActionDescriptor, ActionId } from '../../shared/launcher/types';
+import type {
+  ActionDescriptor,
+  ActionId,
+} from 'offlane-core/shared/launcher/types';
 import { ActionGlyph } from './ActionGlyph';
 import { toolEntries } from './providers/tools';
 import { toolIcon } from './ResultList';

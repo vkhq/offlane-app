@@ -11,13 +11,13 @@ import {
   type EngineDownloadsView,
   type EngineLanguages,
   type EngineSheet,
-} from '../shared/engineDownloads';
+} from 'offlane-core/shared/engineDownloads';
 import {
   ENGINE_IPC,
   type EngineView,
   type EnginesApi,
-} from '../shared/engines';
-import type { IpcResult } from '../shared/ipc';
+} from 'offlane-core/shared/engines';
+import type { IpcResult } from 'offlane-core/shared/ipc';
 
 async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   const result = (await ipcRenderer.invoke(channel, ...args)) as IpcResult<T>;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { FormField } from '../../../../shared/launcher/views';
+import type { FormField } from 'offlane-core/shared/launcher/views';
 import { Folder, InsertText } from '../../../components/icons';
 import { Menu } from './Menu';
 import { BoxButton, boxClass, inputClass } from './parts';

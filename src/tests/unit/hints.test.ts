@@ -7,14 +7,17 @@ import { after, afterEach, describe, test } from 'node:test';
 
 import { Hints } from '../../main/launcher/service/features/hints';
 import { LauncherStore } from '../../main/launcher/service/store';
-import { checkItemId, checkRunRequest } from '../../shared/launcher/commands';
+import {
+  checkItemId,
+  checkRunRequest,
+} from 'offlane-core/shared/launcher/commands';
 import {
   HINT_OPENS,
   hintItems,
   hintOf,
   hintsToShow,
   showsHints,
-} from '../../shared/launcher/hints';
+} from 'offlane-core/shared/launcher/hints';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'launcher-hints-'));
 after(() => rmSync(dir, { recursive: true, force: true }));

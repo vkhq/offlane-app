@@ -7,7 +7,7 @@ import {
   defineLaunch,
   launchValues,
   rememberable,
-} from '../../shared/launcher/launch';
+} from 'offlane-core/shared/launcher/launch';
 import {
   defineOptions,
   editorValue,
@@ -18,7 +18,7 @@ import {
   text,
   time,
   toggle,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import { loadTools } from './toolLaunches';
 
 const options = defineOptions({

@@ -9,7 +9,7 @@ import type {
   NewSignature,
   SignatureInfo,
   SignaturesApi,
-} from '../../../src/shared/pdf/signatures';
+} from 'offlane-core/shared/pdf/signatures';
 import {
   MakeSignature,
   type Way,

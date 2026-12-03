@@ -14,9 +14,9 @@ import type {} from '../../../../scripts/pdf-bench/stories/viewer-long';
 import type {} from '../../../../scripts/pdf-bench/stories/viewer-mixed';
 import type {} from '../../../../scripts/pdf-bench/stories/viewer-zoomed';
 import { buildStory } from '../../../../scripts/pdf-bench/build';
-import { pageWidths } from '../../../shared/pdf/pageUrl';
+import { pageWidths } from 'offlane-core/shared/pdf/pageUrl';
 import { cellSize, ASPECT_LIMIT } from '../../../shared/pdf/thumb';
-import type { Turn } from '../../../shared/pdf/types';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 import {
   STRIP_SPACE,
   STRIP_THUMB,
@@ -51,7 +51,7 @@ import {
   windowOf,
   zoomAbout,
   zoomSteps,
-} from '../../../shared/pdf/view';
+} from 'offlane-core/shared/pdf/view';
 
 const a4: ViewPage = { size: [595, 842], turn: 0 };
 const letterWide: ViewPage = { size: [792, 612], turn: 0 };

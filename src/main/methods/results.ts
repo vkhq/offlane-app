@@ -9,7 +9,11 @@
 // to the Trash is passed in.
 import { existsSync } from 'node:fs';
 
-import { checkResult, type ResultRef, resultFiles } from '../../shared/results';
+import {
+  checkResult,
+  type ResultRef,
+  resultFiles,
+} from 'offlane-core/shared/results';
 import { defineMethod, type CallContext } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { ToolQueue } from '../tools/queue';

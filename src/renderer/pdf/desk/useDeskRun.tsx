@@ -21,8 +21,12 @@ import {
   undo,
   undoTitle,
   withBoard,
-} from '../../../shared/pdf/board';
-import { type ReadyDoc, deskTitle, readyDocs } from '../../../shared/pdf/desk';
+} from 'offlane-core/shared/pdf/board';
+import {
+  type ReadyDoc,
+  deskTitle,
+  readyDocs,
+} from 'offlane-core/shared/pdf/desk';
 import {
   type FileSlot,
   type KeptBoard,
@@ -34,8 +38,8 @@ import {
   restoreBoard,
   workOf,
 } from '../../../shared/pdf/deskRun';
-import type { SettingValue, ToolJob } from '../../../shared/tools';
-import { pastTense, progressive } from '../../../shared/verbs';
+import type { SettingValue, ToolJob } from 'offlane-core/shared/tools';
+import { pastTense, progressive } from 'offlane-core/shared/verbs';
 import { UNSAVED_KEY } from '../../components/tabWork';
 import { addActivity } from '../../history';
 import { useSession } from '../../sessions';

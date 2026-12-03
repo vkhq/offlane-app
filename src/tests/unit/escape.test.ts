@@ -8,13 +8,13 @@ import {
   tabStep,
   textAfterLetGo,
 } from '../../shared/launcher/escape';
-import type { LauncherItem } from '../../shared/launcher/types';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   checkRelease,
   heldAnnouncement,
   type HeldState,
   nothingMatches,
-} from '../../shared/launcher/held';
+} from 'offlane-core/shared/launcher/held';
 
 const nothing: EscapeState = {
   panel: false,

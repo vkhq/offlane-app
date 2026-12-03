@@ -12,7 +12,7 @@ import {
   handBackLabel,
   handBackName,
   handBackShown,
-} from '../../shared/launcher/window';
+} from 'offlane-core/shared/launcher/window';
 
 const OWN = 'com.example.offlane';
 const JOB = '0b7a5d3c-1111-4222-8333-944455556666';

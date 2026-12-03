@@ -13,7 +13,7 @@ import {
   useState,
 } from 'react';
 
-import type { Board, Box } from '../../../shared/pdf/board';
+import type { Board, Box } from 'offlane-core/shared/pdf/board';
 import { edgeSpeed } from '../../../shared/pdf/grid';
 import {
   type Rect,

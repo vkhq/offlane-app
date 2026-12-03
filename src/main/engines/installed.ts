@@ -22,8 +22,8 @@ import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { DownloadPart } from '../../shared/engines';
-import type { ToolkitInstallState } from '../../shared/toolkits';
+import type { DownloadPart } from 'offlane-core/shared/engines';
+import type { ToolkitInstallState } from 'offlane-core/shared/toolkits';
 import { isFile } from '../files';
 import { InstallCanceled, inside } from '../toolkits/installer';
 import {

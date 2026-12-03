@@ -5,7 +5,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 
-import type { FilePreview } from '../shared/types';
+import type { FilePreview } from 'offlane-core/shared/types';
 
 const execFileAsync = promisify(execFile);
 

@@ -10,7 +10,7 @@ import '@fontsource/homemade-apple/400.css';
 
 import { INK, type InkColour, MAX_TYPED, cleanTyped, fitWithin } from './ink';
 import { canvasPng, trimmed } from './Draw';
-import { MAX_SIGNATURE_SIDE } from '../../../shared/pdf/signatures';
+import { MAX_SIGNATURE_SIDE } from 'offlane-core/shared/pdf/signatures';
 
 export type HandFace = 'caveat' | 'dancing' | 'apple';
 

@@ -1,5 +1,5 @@
 import { TrimEditor, dropVideos, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/trim-video/options';
 
 export default standardTool({
   input: dropVideos(),

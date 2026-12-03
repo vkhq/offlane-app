@@ -9,9 +9,9 @@ import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { type Made, stripOf } from '../../../shared/pdf/deskRun';
-import { fileKindOf } from '../../../shared/fileKinds';
-import { handBackShown } from '../../../shared/launcher/window';
-import type { SavedFile } from '../../../shared/types';
+import { fileKindOf } from 'offlane-core/shared/fileKinds';
+import { handBackShown } from 'offlane-core/shared/launcher/window';
+import type { SavedFile } from 'offlane-core/shared/types';
 import { ProgressBar } from '../../components/ProgressBar';
 import {
   ArrowRight,

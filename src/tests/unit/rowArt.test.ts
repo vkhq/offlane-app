@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
-import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import {
@@ -14,20 +12,13 @@ import {
   type RowArt,
   toolArt,
 } from '../../renderer/launcher/rowArt';
-import { APP_COMMANDS } from '../../shared/launcher/commands';
-import { fallbackItems } from '../../shared/launcher/fallbacks';
-
-const tools = path.resolve(import.meta.dirname, '../../tools');
+import { catalog } from 'offlane-core/shared';
+import { APP_COMMANDS } from 'offlane-core/shared/launcher/commands';
+import { fallbackItems } from 'offlane-core/shared/launcher/fallbacks';
 
 describe('the pictures of the launcher’s rows', () => {
   test('every tool has one, and no tool that is gone', () => {
-    const ids = readdirSync(tools, { withFileTypes: true })
-      .filter((group) => group.isDirectory())
-      .flatMap((group) =>
-        readdirSync(path.join(tools, group.name)).filter((id) =>
-          existsSync(path.join(tools, group.name, id, 'manifest.ts')),
-        ),
-      );
+    const ids = catalog.map(({ manifest }) => manifest.id);
     assert.deepEqual(Object.keys(toolArt).sort(), ids.sort());
   });
 

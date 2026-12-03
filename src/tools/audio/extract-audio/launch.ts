@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { choiceId, choicesFrom, defineLaunch } from '../../launch';
-import { options } from './options';
+import { choiceId, choicesFrom, defineLaunch } from 'offlane-core/tools/launch';
+import { options } from 'offlane-core/tools/audio/extract-audio/options';
 
 // Its tracks are picked in its editor. A video with one has nothing to
 // pick, so it runs on that one; with several, or until it is known how

@@ -13,8 +13,8 @@ import {
   pillEnded,
   pillPlace,
   type PillView,
-} from '../../../shared/launcher/pill';
-import { LAUNCHER_IPC } from '../../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/pill';
+import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import { setDarkAppearance } from './appearance';
 import { pageUrl } from './window';
 

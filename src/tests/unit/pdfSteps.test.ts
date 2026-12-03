@@ -4,8 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import { options as compressOptions } from '../../tools/pdf/compress-pdf/options';
-import { options as pictureOptions } from '../../tools/pdf/pdf-to-images/options';
+import { options as compressOptions } from 'offlane-core/tools/pdf/compress-pdf/options';
+import { options as pictureOptions } from 'offlane-core/tools/pdf/pdf-to-images/options';
 
 const root = path.resolve('src/tools/pdf');
 

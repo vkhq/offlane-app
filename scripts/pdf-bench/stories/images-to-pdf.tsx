@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import { Desk } from '../../../src/renderer/pdf/desk/Desk';
 import { seedTab } from '../../../src/renderer/tabState';
-import type { ToolJob } from '../../../src/shared/tools';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { ImagesToPdf } from '../../../src/tools/pdf/images-to-pdf/Screen';
 
 const tool = {

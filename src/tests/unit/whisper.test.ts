@@ -27,22 +27,22 @@ import {
   engineDefinition,
   firstEngine,
   languageChoices,
-} from '../../shared/engines';
-import type { Capabilities } from '../../shared/helper/protocol';
+} from 'offlane-core/shared/engines';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
 import {
   type MacState,
   languageLabel,
   macChoices,
-} from '../../shared/helper/reasons';
-import { cantRun } from '../../shared/launcher/cantRun';
-import type { Segment } from '../../shared/text/subtitles';
-import { parseCues } from '../../shared/textResult';
+} from 'offlane-core/shared/helper/reasons';
+import { cantRun } from 'offlane-core/shared/launcher/cantRun';
+import type { Segment } from 'offlane-core/shared/text/subtitles';
+import { parseCues } from 'offlane-core/shared/textResult';
 import {
   type ToolJob,
   fitLanguage,
   macChoiceProblem,
   onEngines,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import {
   WHISPER_AUTOMATIC,
   WHISPER_LANGUAGES,
@@ -52,11 +52,11 @@ import {
   readWhisperLine,
   whisperArgs,
   whisperCode,
-} from '../../shared/whisper';
+} from 'offlane-core/shared/whisper';
 import transcribeHandler from '../../tools/text/transcribe/handler';
-import { options as transcribeOptions } from '../../tools/text/transcribe/options';
+import { options as transcribeOptions } from 'offlane-core/tools/text/transcribe/options';
 import burnHandler from '../../tools/video/burn-in-subtitles/handler';
-import { options as burnOptions } from '../../tools/video/burn-in-subtitles/options';
+import { options as burnOptions } from 'offlane-core/tools/video/burn-in-subtitles/options';
 import { clip, ffmpeg, ffprobe, noFfmpeg, tone } from '../fixtures/media';
 import { freshDir } from '../fixtures/texts';
 

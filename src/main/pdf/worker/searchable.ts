@@ -6,7 +6,7 @@
 // The text is in render mode 3, which draws nothing, in one font made for
 // the job that has no letters to draw: each letter is a number, and the
 // font's ToUnicode map says which letter each stands for (see
-// shared/pdf/searchable.ts). The font file in it holds only Noto Sans's
+// offlane-core/shared/pdf/searchable.ts). The font file in it holds only Noto Sans's
 // space, so it is a real, whole font as the standard asks, a few kilobytes
 // however much text there is.
 //
@@ -31,7 +31,7 @@ import {
   searchLetters,
   toUnicodeMap,
   visualOrder,
-} from '../../../shared/pdf/searchable';
+} from 'offlane-core/shared/pdf/searchable';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { type Engine, type EngineDocument, loadEngine } from './engine';

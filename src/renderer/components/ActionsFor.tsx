@@ -1,15 +1,18 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { splitByKind } from '../../shared/acceptFiles';
-import { heldSections, type HeldState } from '../../shared/launcher/held';
-import type { LauncherItem } from '../../shared/launcher/types';
+import {
+  heldSections,
+  type HeldState,
+} from 'offlane-core/shared/launcher/held';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   rowFiles,
   type WindowActions,
   type WindowRow,
   windowStep,
-} from '../../shared/launcher/window';
-import { leftOutNote } from '../../shared/pageInput';
+} from 'offlane-core/shared/launcher/window';
+import { leftOutNote } from 'offlane-core/shared/pageInput';
 import { basename } from '../app/basename';
 import { OpenSeededContext } from '../tabState';
 import type { Item } from '../toolkit/DropZone';

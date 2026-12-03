@@ -1,5 +1,5 @@
 // Makes one PDF of pictures, each laid on a sheet of its own, in the order
-// given, as shared/pdf/sheets.ts lays them out.
+// given, as offlane-core/shared/pdf/sheets.ts lays them out.
 //
 // A JPEG goes in as it is: its bytes become the picture in the PDF, so
 // nothing is lost to compressing it again, and the way up its camera
@@ -17,16 +17,16 @@ import path from 'node:path';
 
 import sharp from 'sharp';
 
-import { MAX_SAVE_BYTES } from '../../../shared/pdf/desk';
-import { cleanName } from '../../../shared/pdf/names';
+import { MAX_SAVE_BYTES } from 'offlane-core/shared/pdf/desk';
+import { cleanName } from 'offlane-core/shared/pdf/names';
 import {
   type SheetChoices,
   layOut,
   orientationOf,
   pictureMatrix,
   seenSize,
-} from '../../../shared/pdf/sheets';
-import type { Turn } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/sheets';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 import { sniffImage } from '../../images/formats';
 import { CANCELLED, type PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';

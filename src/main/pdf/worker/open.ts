@@ -23,7 +23,7 @@ import {
   type PdfId,
   type PdfOpened,
   type Turn,
-} from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/types';
 import { CANCELLED } from '../messages';
 import { type AskWork, WorkFailure } from './context';
 import {

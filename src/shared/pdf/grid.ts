@@ -6,7 +6,7 @@
 // No Electron, Node, React or engine imports, so the page and the unit tests
 // load it.
 
-import type { BoardPage, Box } from './board';
+import type { BoardPage, Box } from 'offlane-core/shared/pdf/board';
 import {
   CAPTION_HEIGHT,
   THUMB_PAD,

@@ -13,7 +13,7 @@ import {
   parentRow,
   placesOf,
 } from '../../../shared/pdf/outlineView';
-import type { OutlineItem } from '../../../shared/pdf/text';
+import type { OutlineItem } from 'offlane-core/shared/pdf/text';
 
 const a = 'doc_aaaaaaaaaaaaaaaa';
 const b = 'doc_bbbbbbbbbbbbbbbb';

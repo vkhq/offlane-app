@@ -24,29 +24,29 @@ import { PdfJobs, type WorkerHandle, setPdfJobs } from '../../../main/pdf/pool';
 import { PdfReader, setPdfReader } from '../../../main/pdf/reader';
 import { serveJob, serveReader } from '../../../main/pdf/worker/serve';
 import { type ToolHandler, ToolQueue } from '../../../main/tools/queue';
-import type { FileKind } from '../../../shared/fileKinds';
-import { toolsForKinds } from '../../../shared/launcher/fileTools';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import { toolsForKinds } from 'offlane-core/shared/launcher/fileTools';
 import {
   factsDetails,
   type HeldFacts,
   type HeldRow,
-} from '../../../shared/launcher/held';
+} from 'offlane-core/shared/launcher/held';
 import {
   dimRows,
   heldRows,
   heldStep,
   NEVER_RUN,
   quickActions,
-} from '../../../shared/launcher/heldRows';
+} from 'offlane-core/shared/launcher/heldRows';
 import {
   launchValues,
   NEEDS_PASSWORD,
   runs,
-} from '../../../shared/launcher/launch';
-import { windowStep } from '../../../shared/launcher/window';
-import { parsePlan } from '../../../shared/pdf/plan';
-import type { PdfJob } from '../../../shared/pdf/jobs';
-import type { ToolJob } from '../../../shared/tools';
+} from 'offlane-core/shared/launcher/launch';
+import { windowStep } from 'offlane-core/shared/launcher/window';
+import { parsePlan } from 'offlane-core/shared/pdf/plan';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { loadTools, type ToolFiles } from '../toolLaunches';
 import * as made from './documents';
 

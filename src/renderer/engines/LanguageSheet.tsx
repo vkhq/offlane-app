@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { EngineLanguages } from '../../shared/engineDownloads';
+import type { EngineLanguages } from 'offlane-core/shared/engineDownloads';
 import {
   languageRows,
   languagesIntro,
   languagesTitle,
-} from '../../shared/engineLanguages';
-import { engineDefinition, engineSize } from '../../shared/engines';
+} from 'offlane-core/shared/engineLanguages';
+import { engineDefinition, engineSize } from 'offlane-core/shared/engines';
 import { Check, CircleAlert, Search } from '../components/icons';
 import {
   type LanguageTarget,

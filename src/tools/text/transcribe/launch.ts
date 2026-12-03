@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { TRANSCRIPT_FORMATS } from '../../../shared/text/subtitles';
+import { TRANSCRIPT_FORMATS } from 'offlane-core/shared/text/subtitles';
 import {
   choiceId,
   choicesFrom,
   defineLaunch,
   type HeldFacts,
-} from '../../launch';
+} from 'offlane-core/tools/launch';
 
 /** Says there is nothing to hear in a file with no sound track. */
 const silent = ({ audioTracks, kind }: HeldFacts) =>

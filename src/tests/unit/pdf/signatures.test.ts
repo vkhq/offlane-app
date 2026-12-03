@@ -30,7 +30,7 @@ import {
   parseIndex,
   pictureOnly,
   pngFacts,
-} from '../../../shared/pdf/signatures';
+} from 'offlane-core/shared/pdf/signatures';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'signatures-')));
 after(() => rmSync(root, { recursive: true, force: true }));

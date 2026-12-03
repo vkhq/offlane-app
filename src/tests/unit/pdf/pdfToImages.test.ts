@@ -34,7 +34,7 @@ import {
   type JobSecrets,
   type PdfJob,
   checkJob,
-} from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/jobs';
 import * as made from './documents';
 
 type PicturesJob = Extract<PdfJob, { kind: 'pictures' }>;

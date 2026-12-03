@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 
-import { type FrameRect, parseRatio } from '../../shared/aspectFrame';
+import { type FrameRect, parseRatio } from 'offlane-core/shared/aspectFrame';
 import {
   type BoxHandle,
   boxOf,
@@ -15,8 +15,8 @@ import {
   isWhole,
   shapeBox,
   wholeBox,
-} from '../../shared/cropBox';
-import { sizeLabel } from '../../shared/frameSize';
+} from 'offlane-core/shared/cropBox';
+import { sizeLabel } from 'offlane-core/shared/frameSize';
 import {
   PlayButton,
   PlayClock,

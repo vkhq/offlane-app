@@ -13,9 +13,9 @@
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
-import { isJobPath } from '../../shared/pdf/jobs';
-import type { PageText } from '../../shared/pdf/text';
-import type { PdfId, PdfOpened } from '../../shared/pdf/types';
+import { isJobPath } from 'offlane-core/shared/pdf/jobs';
+import type { PageText } from 'offlane-core/shared/pdf/text';
+import type { PdfId, PdfOpened } from 'offlane-core/shared/pdf/types';
 import { CANCELLED, PdfError } from './messages';
 import { LONGEST_ASK_MS, pdfReader } from './reader';
 

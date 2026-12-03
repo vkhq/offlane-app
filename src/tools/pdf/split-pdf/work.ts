@@ -7,9 +7,13 @@
 // Board then shows; changing one by hand turns the way to My Cuts, keeping
 // the rest. Odd and even pages aren't runs of pages, so they are parts
 // without cuts; Blank Pages also leaves the blank pages out.
-import { cleanName, partNames, uniqueNames } from '../../../shared/pdf/names';
-import { MAX_PLAN_PARTS, type PagePlan } from '../../../shared/pdf/plan';
-import { MAX_PLAN_BYTES } from '../../../shared/tools';
+import {
+  cleanName,
+  partNames,
+  uniqueNames,
+} from 'offlane-core/shared/pdf/names';
+import { MAX_PLAN_PARTS, type PagePlan } from 'offlane-core/shared/pdf/plan';
+import { MAX_PLAN_BYTES } from 'offlane-core/shared/tools';
 import {
   type OutlineMark,
   type SplitPart,
@@ -20,13 +24,13 @@ import {
   oddEvenParts,
   outlineParts,
   partsAtCuts,
-} from '../../../shared/pdf/split';
-import type { OutlineItem } from '../../../shared/pdf/text';
+} from 'offlane-core/shared/pdf/split';
+import type { OutlineItem } from 'offlane-core/shared/pdf/text';
 import {
   type PageWeights,
   partBytes,
   sizeCutsOf,
-} from '../../../shared/pdf/weights';
+} from 'offlane-core/shared/pdf/weights';
 
 /** The ways to split, as the panel offers them. */
 export type SplitBy =

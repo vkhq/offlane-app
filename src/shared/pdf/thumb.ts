@@ -10,8 +10,12 @@
 // No Electron, Node, React or engine imports, so the page and the unit tests
 // load it.
 
-import { type PageWidth, pageWidths, widthFor } from './pageUrl';
-import type { PdfId, Turn } from './types';
+import {
+  type PageWidth,
+  pageWidths,
+  widthFor,
+} from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
 
 /** The heights a thumbnail's page is shown at, in CSS pixels: what the
  *  Board's size slider steps through. */

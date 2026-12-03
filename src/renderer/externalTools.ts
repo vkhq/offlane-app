@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type {
   ExternalToolId,
   ExternalToolsStatus,
-} from '../shared/externalTools';
+} from 'offlane-core/shared/externalTools';
 import { liveStore } from './liveStore';
 import type { Tool, ToolGroup } from './toolkit/types';
 

@@ -12,7 +12,7 @@ import {
   type MacChoices,
   type Reason,
   toolReason,
-} from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/reasons';
 import {
   defaultValues,
   defineOptions,
@@ -23,13 +23,13 @@ import {
   type Setting,
   shownWhen,
   summarizeOptions,
-} from '../../shared/tools';
-import { rememberable } from '../../shared/launcher/launch';
-import { differsFromDefaults } from '../../shared/toolSettings';
-import { options as transcribe } from '../../tools/text/transcribe/options';
-import { options as translate } from '../../tools/text/translate/options';
-import { options as extractText } from '../../tools/text/extract-text/options';
-import { options as burnIn } from '../../tools/video/burn-in-subtitles/options';
+} from 'offlane-core/shared/tools';
+import { rememberable } from 'offlane-core/shared/launcher/launch';
+import { differsFromDefaults } from 'offlane-core/shared/toolSettings';
+import { options as transcribe } from 'offlane-core/tools/text/transcribe/options';
+import { options as translate } from 'offlane-core/tools/text/translate/options';
+import { options as extractText } from 'offlane-core/tools/text/extract-text/options';
+import { options as burnIn } from 'offlane-core/tools/video/burn-in-subtitles/options';
 
 const options = defineOptions({
   from: macChoice('From', 'translation-languages', 'Detect Language'),

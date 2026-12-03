@@ -27,13 +27,13 @@ import { PdfJobs, type WorkerHandle, setPdfJobs } from '../../../main/pdf/pool';
 import { PdfReader, setPdfReader } from '../../../main/pdf/reader';
 import { serveJob, serveReader } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import type { PdfJob } from '../../../shared/pdf/jobs';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
 import {
   type ToolJob,
   onlyTickets,
   summarizeOptions,
   withoutSecrets,
-} from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import {
   NO_PAGES,
   choosePages,
@@ -42,7 +42,7 @@ import {
   oneSuffix,
 } from '../../../tools/pdf/pdf-to-images/choices';
 import handler from '../../../tools/pdf/pdf-to-images/handler';
-import { options } from '../../../tools/pdf/pdf-to-images/options';
+import { options } from 'offlane-core/tools/pdf/pdf-to-images/options';
 import * as made from './documents';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'pdf-to-images-')));

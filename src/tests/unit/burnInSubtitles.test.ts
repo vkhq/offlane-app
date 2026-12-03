@@ -25,7 +25,7 @@ import {
   subtitleLook,
   subtitleText,
   subtitlesFilter,
-} from '../../shared/media/subtitles';
+} from 'offlane-core/shared/media/subtitles';
 import {
   SUBTITLE_FONT_BROKEN,
   writeSubtitleFonts,
@@ -40,8 +40,8 @@ import {
   parseValues,
   select,
   shownWhen,
-} from '../../shared/tools';
-import { options } from '../../tools/video/burn-in-subtitles/options';
+} from 'offlane-core/shared/tools';
+import { options } from 'offlane-core/tools/video/burn-in-subtitles/options';
 import { ass, cueCases, cues, srt, vtt } from '../fixtures/texts';
 
 const encode = (text: string) => new TextEncoder().encode(text);

@@ -3,7 +3,7 @@
 // text-result for a plain text.
 
 import { TextResult } from '../../../src/renderer/toolkit/TextResult';
-import { madeOnThisMac } from '../../../src/shared/textResult';
+import { madeOnThisMac } from 'offlane-core/shared/textResult';
 import { Column, none } from './text-result';
 
 const lines = [

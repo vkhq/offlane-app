@@ -27,7 +27,7 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import type { ToolkitInstallState } from '../../shared/toolkits';
+import type { ToolkitInstallState } from 'offlane-core/shared/toolkits';
 import { InstallCanceled, inside, runCheck, unpack } from './installer';
 import {
   type PartFile,

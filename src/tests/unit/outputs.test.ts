@@ -12,8 +12,8 @@ import {
 import {
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
-import { parseScope } from '../../shared/launcher/query';
+} from 'offlane-core/shared/launcher/commands';
+import { parseScope } from 'offlane-core/shared/launcher/query';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'launcher-outputs-'));
 after(() => rmSync(dir, { recursive: true, force: true }));

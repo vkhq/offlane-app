@@ -6,17 +6,17 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
 import { Pins } from '../../main/launcher/service/features/pins';
-import type { FileKind } from '../../shared/fileKinds';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
 import { LauncherStore } from '../../main/launcher/service/store';
-import { firstSelected } from '../../shared/launcher/finished';
-import type { HeldRow } from '../../shared/launcher/held';
+import { firstSelected } from 'offlane-core/shared/launcher/finished';
+import type { HeldRow } from 'offlane-core/shared/launcher/held';
 import {
   arrangePins,
   MAX_PINS,
   pinnable,
   pinRows,
-} from '../../shared/launcher/pins';
-import type { LauncherItem } from '../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/pins';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'launcher-pins-'));
 after(() => rmSync(dir, { recursive: true, force: true }));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { choiceId, choicesFrom, defineLaunch } from '../../launch';
-import { options } from './options';
+import { choiceId, choicesFrom, defineLaunch } from 'offlane-core/tools/launch';
+import { options } from 'offlane-core/tools/images/resize-images/options';
 
 // One row a width, 1920 px and 1280 px first. A picture is never made
 // wider, so only a width narrower than it is offered.

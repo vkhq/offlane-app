@@ -47,7 +47,7 @@ import {
   commandHeard,
   pageHeard,
   placesOf,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import {
   type BoardEdit,
   PAGE_EDITS,
@@ -62,11 +62,11 @@ import {
   stepHeight,
   wheelStep,
 } from '../../../shared/pdf/grid';
-import type { PagePriority } from '../../../shared/pdf/pageUrl';
+import type { PagePriority } from 'offlane-core/shared/pdf/pageUrl';
 import { click, targetsOf, toggle } from '../../../shared/pdf/select';
 import { gapTargets, partOf } from '../../../shared/pdf/drag';
 import { type ThumbHeight, thumbHeights } from '../../../shared/pdf/thumb';
-import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 import { type PageMark, PageThumb } from '../PageThumb';
 import { type GapMode, Gaps, InsertLine } from './Gap';
 import { MoveTo } from './MoveTo';

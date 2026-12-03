@@ -1,61 +1,69 @@
 import { type LazyExoticComponent, lazy } from 'react';
 
-import { groups } from '../../tools/groups';
-import type { Options } from '../../shared/tools';
+import { catalog, groups } from 'offlane-core/shared';
+import type { Options } from 'offlane-core/shared/tools';
+import { WandSparkles } from '../components/icons';
 import type {
   StandardTool,
   StandardToolPage,
   SteppedToolPage,
 } from '../toolkit/standardTool';
-import type { Tool, ToolGroup, ToolManifest, ToolPage } from '../toolkit/types';
+import type { Tool, ToolGroup, ToolPage } from '../toolkit/types';
+import {
+  folderOfKey,
+  groupsWithIcons,
+  toolFolder,
+  toolsFromCatalog,
+} from './fromCatalog';
+import { iconNamed } from './icons';
 
 export type { Tool, ToolGroup } from '../toolkit/types';
 
-// Every tool is a folder, src/tools/<group>/<id>/, found here by the bundler:
-// adding a tool is adding its folder. Manifests load now, as the sidebar,
-// Home and search list them; each page loads the first time it is opened.
-const manifests = require.context(
-  '../../tools',
-  true,
-  /^\.\/[^/]+\/[^/]+\/manifest\.ts$/,
-);
+// What each tool is comes from the core's catalogue; its page and its
+// banner are in its folder here, src/tools/<group>/<id>/, found by the
+// bundler. Manifests are there at once, as the sidebar, Home and search list
+// them; each page loads the first time it is opened.
 const pages = require.context(
   '../../tools',
   true,
   /^\.\/[^/]+\/[^/]+\/page\.tsx$/,
   'lazy',
 );
+const bannerFiles = require.context(
+  '../../tools',
+  true,
+  /^\.\/[^/]+\/[^/]+\/banner\.webp$/,
+);
 
-const pageKey = (tool: Tool) => `./${tool.group}/${tool.id}/page.tsx`;
+const pageKey = (tool: Tool) => `./${toolFolder(tool.group, tool.id)}/page.tsx`;
+
+/** Each banner's address, by `<group>/<id>`: a picture is imported as the
+ *  address it is served at. */
+const banners = new Map(
+  bannerFiles.keys().map((key) => {
+    const file = bannerFiles<string | { default: string }>(key);
+    return [folderOfKey(key), typeof file === 'string' ? file : file.default];
+  }),
+);
+
+const pictures = {
+  icon: iconNamed,
+  fallbackIcon: WandSparkles,
+  banners,
+  pages: pages.keys().map(folderOfKey),
+};
 
 /**
- * The tools whose folders are well formed. One that is not is left out with
- * an error in the console, so a mistake in one tool never stops the others.
+ * The tools whose parts are all there. One that is not is left out with an
+ * error in the console, so a mistake in one tool never stops the others.
  */
 function discover(): Tool[] {
-  const found: Tool[] = [];
-  for (const key of manifests.keys()) {
-    const [, group, folder] = key.split('/');
-    const problem = (message: string) =>
-      console.error(`Tool ${key.slice(2)} is left out: ${message}`);
-    const manifest = manifests<{ default?: ToolManifest }>(key).default;
-    if (!manifest) {
-      problem('its manifest has no default export (see defineTool).');
-      continue;
-    }
-    const tool = { ...manifest, group };
-    if (manifest.id !== folder) {
-      problem(`its id "${manifest.id}" should be its folder's name.`);
-    } else if (!groups.some((known) => known.id === group)) {
-      problem(`"${group}" is not a group listed in src/tools/groups.ts.`);
-    } else if (!pages.keys().includes(pageKey(tool))) {
-      problem('it has no page.tsx.');
-    } else if (found.some((other) => other.id === tool.id)) {
-      problem(`another group already has a tool "${tool.id}".`);
-    } else {
-      found.push(tool);
-    }
-  }
+  const { tools: found, problems } = toolsFromCatalog(
+    catalog,
+    groups,
+    pictures,
+  );
+  for (const problem of problems) console.error(problem);
   return found;
 }
 
@@ -67,10 +75,12 @@ const found = discover();
  * sidebar, quick search and Home page all list tools from here. Every tool
  * gets its own route at `/<id>`.
  */
-export const toolGroups: ToolGroup[] = groups.map((group) => ({
-  ...group,
-  tools: found.filter((tool) => tool.group === group.id).sort(byName),
-}));
+export const toolGroups: ToolGroup[] = groupsWithIcons(groups, pictures).map(
+  (group) => ({
+    ...group,
+    tools: found.filter((tool) => tool.group === group.id).sort(byName),
+  }),
+);
 
 export const tools: Tool[] = toolGroups.flatMap((group) => group.tools);
 

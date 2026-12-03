@@ -1,7 +1,7 @@
 // A tool page run more than once (Change It): each run's results are kept,
 // as a group of their own with the settings they were made with, newest
 // first. Plain logic, no React, so the unit tests load it.
-import type { ToolJob } from '../../shared/tools';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { runsLock } from './runLock';
 
 /** One press of the page's button: the jobs it started, and its settings

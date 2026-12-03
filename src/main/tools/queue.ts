@@ -27,8 +27,8 @@ import {
   onConnection,
   type OwnerKey,
   ownerKey,
-} from '../../shared/core/owner';
-import type { Principal } from '../../shared/core/principal';
+} from 'offlane-core/shared/core/owner';
+import type { Principal } from 'offlane-core/shared/core/principal';
 import {
   type ListShown,
   type OptionValues,
@@ -41,19 +41,23 @@ import {
   onEngines,
   onlyTickets,
   parseValues,
-} from '../../shared/tools';
-import type { MacChoices, Reason } from '../../shared/helper/reasons';
+} from 'offlane-core/shared/tools';
+import type { MacChoices, Reason } from 'offlane-core/shared/helper/reasons';
 import {
   type EngineArea,
   type EngineOffer,
   engineForRun,
-} from '../../shared/engines';
+} from 'offlane-core/shared/engines';
 import {
   type EngineFiles,
   offersForFiles,
   runToolkits,
-} from '../../shared/media/engines';
-import { isTimed, playsSource, textKindOf } from '../../shared/textResult';
+} from 'offlane-core/shared/media/engines';
+import {
+  isTimed,
+  playsSource,
+  textKindOf,
+} from 'offlane-core/shared/textResult';
 import { validateUrl } from '../engine/args';
 import { run } from '../engine/runner';
 import { isFile } from '../files';
@@ -63,8 +67,8 @@ import {
   type JournalEntry,
   undoRenames,
 } from './journal';
-import { undoWords } from '../../shared/rename/run';
-import type { ToolkitId } from '../../shared/toolkits';
+import { undoWords } from 'offlane-core/shared/rename/run';
+import type { ToolkitId } from 'offlane-core/shared/toolkits';
 import type { ResolvedFfmpeg } from '../engine/binaries';
 import { ToolkitMissingError } from '../toolkits/store';
 import { plainFileError } from './output';
@@ -177,7 +181,7 @@ export type QueueDeps = {
   /** Where finished runs are kept, so they are still listed after the app
    *  restarts (as downloads are). None keeps them in memory only. */
   file?: string;
-  /** Why this Mac can't run a tool now (see shared/helper/reasons.ts);
+  /** Why this Mac can't run a tool now (see offlane-core/shared/helper/reasons.ts);
    *  null when it can. */
   macReason?: (toolId: string) => Reason | null;
   /** This Mac's lists, which a language option's value must be one of.

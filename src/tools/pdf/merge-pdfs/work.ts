@@ -4,9 +4,9 @@
 // files, as they are moved and sorted; and the same for Pages, where every
 // page of every file is on one Board. Pure, so the page, the handler and
 // the tests all load it.
-import type { BoardPage } from '../../../shared/pdf/board';
-import { counted } from '../../../shared/pdf/desk';
-import { naturalCompare } from '../../../shared/pdf/names';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import { counted } from 'offlane-core/shared/pdf/desk';
+import { naturalCompare } from 'offlane-core/shared/pdf/names';
 import {
   MAX_PLAN_PAGES,
   MAX_SIDE,
@@ -15,13 +15,13 @@ import {
   type PlanPage,
   parsePlan,
   planOf,
-} from '../../../shared/pdf/plan';
+} from 'offlane-core/shared/pdf/plan';
 import {
   MAX_RANGE_TEXT,
   parseRanges,
   rangeText,
-} from '../../../shared/pdf/ranges';
-import type { PdfId } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/ranges';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 
 /** Added to the first file's name when nothing else is typed. */
 export const SUFFIX = '-merged';

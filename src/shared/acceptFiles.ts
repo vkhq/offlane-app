@@ -1,9 +1,12 @@
 // Whether files dropped, browsed or opened in a tool are of a kind it takes,
 // what to say of those that aren't, and where they could go instead. No
 // Electron, Node or React import, so the unit tests load it.
-import type { ExternalToolId } from './externalTools';
-import { type FileKind, fileKindOf } from './fileKinds';
-import { type ToolInfo, toolsForKinds } from './launcher/fileTools';
+import type { ExternalToolId } from 'offlane-core/shared/externalTools';
+import { type FileKind, fileKindOf } from 'offlane-core/shared/fileKinds';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
 
 /** How many tools a refused file is offered to instead. */
 export const OPEN_INSTEAD = 3;

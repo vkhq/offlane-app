@@ -6,7 +6,7 @@
 // No Electron import, so tests load it under plain Node.
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 
-import { MAX_PDF_BYTES } from '../../../shared/pdf/types';
+import { MAX_PDF_BYTES } from 'offlane-core/shared/pdf/types';
 import { WorkFailure } from './context';
 import {
   type EngineDocument,

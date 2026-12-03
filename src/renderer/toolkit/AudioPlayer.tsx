@@ -16,7 +16,7 @@ import {
   step,
   usePlayback,
 } from './PlayerModal';
-import type { ResultRef } from '../../shared/results';
+import type { ResultRef } from 'offlane-core/shared/results';
 import { Pause } from './playerIcons';
 import { copyKey, dragProps } from './resultOut';
 

@@ -3,9 +3,9 @@
 // queue: worked out as main works them out, for a Mac whose helper is
 // known (macOS's engine ready) or isn't (only FFmpeg), with the Media
 // toolkit installed.
-import { type EngineOffer, engineOffers } from '../../shared/engines';
-import type { Capabilities } from '../../shared/helper/protocol';
-import type { MacState } from '../../shared/helper/reasons';
+import { type EngineOffer, engineOffers } from 'offlane-core/shared/engines';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 
 /** A Mac whose helper answered, able to do nothing but the media work. */
 export const knownMac: MacState = {

@@ -23,16 +23,19 @@ import {
   type ClipKind,
   clipTitle,
   MAX_PREVIEW,
-} from '../../shared/launcher/clipboard';
-import { checkItemId, checkRunRequest } from '../../shared/launcher/commands';
-import { parseScope } from '../../shared/launcher/query';
-import type { RunResult } from '../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/clipboard';
+import {
+  checkItemId,
+  checkRunRequest,
+} from 'offlane-core/shared/launcher/commands';
+import { parseScope } from 'offlane-core/shared/launcher/query';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
 import {
   type ListView,
   type OpenView,
   stackReducer,
   type ViewPatch,
-} from '../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/views';
 
 const root = mkdtempSync(path.join(tmpdir(), 'launcher-clipview-'));
 after(() => rmSync(root, { recursive: true, force: true }));

@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import { seedTab } from '../../../src/renderer/tabState';
 import type { Tool } from '../../../src/renderer/toolkit/types';
-import type { ToolkitStatus, ToolkitsApi } from '../../../src/shared/toolkits';
+import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import Transcribe from '../../../src/tools/text/transcribe/page';
 import { transcribeTool } from './engine-menu';
 import { madeUpMac } from './mac-reason';

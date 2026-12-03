@@ -1,13 +1,13 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
-import { automaticIcon } from '../../../shared/launcher/quicklinks';
+import { automaticIcon } from 'offlane-core/shared/launcher/quicklinks';
 import type {
   FormField,
   FormOption,
   FormToolResult,
   FormValues,
   FormView as Form,
-} from '../../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/views';
 import { Kbd } from '../Footer';
 import { Dropdown } from './form/Dropdown';
 import { HotkeyField } from './form/HotkeyField';

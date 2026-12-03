@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { trayMenu } from '../../main/launcher/screen/trayMenu';
-import { checkRunRequest, secondaryOf } from '../../shared/launcher/commands';
-import { firstSelected } from '../../shared/launcher/finished';
-import type { LauncherItem } from '../../shared/launcher/types';
+import {
+  checkRunRequest,
+  secondaryOf,
+} from 'offlane-core/shared/launcher/commands';
+import { firstSelected } from 'offlane-core/shared/launcher/finished';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   jobAnnouncement,
   type QuickJob,
   quickJobActions,
   runningSummary,
-} from '../../shared/launcher/quickJobs';
-import { Throttle } from '../../shared/throttle';
+} from 'offlane-core/shared/launcher/quickJobs';
+import { Throttle } from 'offlane-core/shared/throttle';
 import { runs } from './quickRunsFake';
 
 describe('runs under way, in the panel', () => {

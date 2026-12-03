@@ -11,7 +11,7 @@
 // (`utilityProcess.fork`), and tests a fake.
 import path from 'node:path';
 
-import { brand } from '../../shared/brand';
+import { brand } from 'offlane-core/shared/brand';
 import { checkFromWorker, type ImageJob, type ImageResult } from './messages';
 import { stoppable } from '../utilityWorker';
 import { ImageError } from './plan';

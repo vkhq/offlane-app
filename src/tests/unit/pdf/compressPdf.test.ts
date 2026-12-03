@@ -23,15 +23,15 @@ import { pdfSecrets } from '../../../main/pdf/secrets';
 import { pixelSize } from '../../../main/pdf/worker/pictures';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
+import { localOwner } from 'offlane-core/shared/core/owner';
 import {
   ALREADY_SMALL,
   COMPRESS_PRESETS,
   MAX_TARGET,
   MIN_TARGET,
-} from '../../../shared/pdf/compress';
-import type { PdfJob } from '../../../shared/pdf/jobs';
-import { type ToolJob, withoutSecrets } from '../../../shared/tools';
+} from 'offlane-core/shared/pdf/compress';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
+import { type ToolJob, withoutSecrets } from 'offlane-core/shared/tools';
 import {
   DEFAULT_TITLE,
   PRESET_TITLES,
@@ -47,7 +47,7 @@ import {
   titleOf,
 } from '../../../tools/pdf/compress-pdf/choices';
 import handler from '../../../tools/pdf/compress-pdf/handler';
-import { options } from '../../../tools/pdf/compress-pdf/options';
+import { options } from 'offlane-core/tools/pdf/compress-pdf/options';
 import {
   LONGEST_SIDE,
   picturePixels,

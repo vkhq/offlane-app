@@ -24,7 +24,7 @@ import {
   shownPart,
   textKindOf,
   wordsOf,
-} from '../../shared/textResult';
+} from 'offlane-core/shared/textResult';
 
 // The temporary folder is reached through a link on macOS.
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'text-result-')));

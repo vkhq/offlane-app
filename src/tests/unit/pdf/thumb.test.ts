@@ -12,7 +12,7 @@ import { describe, test } from 'node:test';
 import type {} from '../../../../scripts/pdf-bench/stories/page-thumb';
 import type {} from '../../../../scripts/pdf-bench/stories/page-thumb-large';
 import { buildStory } from '../../../../scripts/pdf-bench/build';
-import { pageUrl, pageWidths } from '../../../shared/pdf/pageUrl';
+import { pageUrl, pageWidths } from 'offlane-core/shared/pdf/pageUrl';
 import {
   ASPECT_LIMIT,
   CAPTION_HEIGHT,
@@ -24,7 +24,7 @@ import {
   thumbHeights,
   thumbLayout,
 } from '../../../shared/pdf/thumb';
-import type { Turn } from '../../../shared/pdf/types';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 
 const a4 = [595, 842] as const;
 const across = [842, 595] as const;

@@ -8,9 +8,9 @@
 // No Electron import: what needs the app is passed in.
 import path from 'node:path';
 
-import type { FileKind } from '../../shared/fileKinds';
-import { MAX_PAGE_FILES } from '../../shared/pageInput';
-import type { RenameInfo } from '../../shared/rename/info';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import { MAX_PAGE_FILES } from 'offlane-core/shared/pageInput';
+import type { RenameInfo } from 'offlane-core/shared/rename/info';
 import {
   checkListShown,
   engineOption,
@@ -18,8 +18,8 @@ import {
   type Options,
   secretKeys,
   type ToolJob,
-} from '../../shared/tools';
-import type { Job } from '../../shared/types';
+} from 'offlane-core/shared/tools';
+import type { Job } from 'offlane-core/shared/types';
 import type { CallContext } from '../api/method';
 import type { Registry } from '../api/registry';
 import { TICKET_GONE } from '../pdf/secrets';

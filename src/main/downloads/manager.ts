@@ -7,7 +7,7 @@
 //   • playlists as one job per item, never one giant yt-dlp run
 //
 // No Electron import, so the integration tests can drive it with plain Node.
-import { isLanguageCode } from '../../shared/languages';
+import { isLanguageCode } from 'offlane-core/shared/languages';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, readdirSync } from 'node:fs';
@@ -22,7 +22,7 @@ import {
   type ProbeResult,
   isQualityPreset,
   type Settings,
-} from '../../shared/types';
+} from 'offlane-core/shared/types';
 import { buildDownloadArgs, validateUrl } from '../engine/args';
 import { checkBrowserAccess } from '../engine/browsers';
 import type { Binaries } from '../engine/binaries';

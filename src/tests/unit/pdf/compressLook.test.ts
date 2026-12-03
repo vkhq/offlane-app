@@ -25,7 +25,7 @@ import {
   comparePage,
 } from '../../../main/pdf/worker/compressLook';
 import { serveJob } from '../../../main/pdf/worker/serve';
-import { LOCAL_CONNECTION, localOwner } from '../../../shared/core/owner';
+import { LOCAL_CONNECTION, localOwner } from 'offlane-core/shared/core/owner';
 import {
   BIG_STEP,
   HALF,
@@ -34,14 +34,14 @@ import {
   handleKey,
   handleWords,
 } from '../../../shared/pdf/beforeAfter';
-import { COMPRESS_PRESETS } from '../../../shared/pdf/compress';
-import type { PdfJob } from '../../../shared/pdf/jobs';
+import { COMPRESS_PRESETS } from 'offlane-core/shared/pdf/compress';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
 import {
   appLookBase,
   lookUrl,
   plainLookBase,
   readLookUrl,
-} from '../../../shared/pdf/looks';
+} from 'offlane-core/shared/pdf/looks';
 import * as made from './documents';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'compress-look-')));

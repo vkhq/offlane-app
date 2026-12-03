@@ -1,5 +1,5 @@
 import { defineHandler, runImage, widthOf } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/images/resize-images/options';
 
 /**
  * Makes each picture the chosen width, keeping its shape, in the format it

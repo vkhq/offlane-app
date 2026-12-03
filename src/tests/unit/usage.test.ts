@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { byScore, suggestScored } from '../../shared/launcher/rank';
-import type { FrecencyTable } from '../../shared/launcher/frecency';
+import { byScore, suggestScored } from 'offlane-core/shared/launcher/rank';
+import type { FrecencyTable } from 'offlane-core/shared/launcher/frecency';
 import type { AppEntry } from '../../main/launcher/service/providers/apps';
 import {
   AppUsage,

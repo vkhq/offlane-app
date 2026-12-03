@@ -4,7 +4,7 @@
 // The engine gives each character with its outline, in places on the page
 // as it is seen, in the order the text is read (it puts right text written
 // right to left, and opens out ligatures into their letters). How those
-// become words is decided in shared/pdf/text.ts.
+// become words is decided in offlane-core/shared/pdf/text.ts.
 //
 // No Electron import.
 import {
@@ -17,7 +17,7 @@ import {
   looksScanned,
   plainWords,
   wordsOf,
-} from '../../../shared/pdf/text';
+} from 'offlane-core/shared/pdf/text';
 import { type AskWork, WorkFailure } from './context';
 import { type Engine, type EngineDocument, loadEngine } from './engine';
 import { heldDocument } from './open';

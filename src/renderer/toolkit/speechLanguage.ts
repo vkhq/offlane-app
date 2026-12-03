@@ -1,16 +1,16 @@
 import { useSyncExternalStore } from 'react';
 
-import type { EngineOffer } from '../../shared/engines';
+import type { EngineOffer } from 'offlane-core/shared/engines';
 import {
   type HelperNeed,
   type Reason,
   languageLabel,
-} from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/reasons';
 import {
   type SpeechDownload,
   speechLanguageHold,
 } from '../../shared/helper/speechDownload';
-import type { Options } from '../../shared/tools';
+import type { Options } from 'offlane-core/shared/tools';
 import { liveStore } from '../liveStore';
 import { chosenEngine, useAreaEngine, useEngineOffers } from './engines';
 import { useMacReason, useMacView } from './ready';

@@ -28,7 +28,7 @@ import type {
   SessionStatus,
   SessionRecord,
   SessionSummary,
-} from '../../shared/types';
+} from 'offlane-core/shared/types';
 
 /** Bumped with each change to the tables; see `migrate`. */
 const version = 4;

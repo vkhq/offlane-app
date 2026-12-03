@@ -7,7 +7,7 @@ import {
   runFfmpeg,
   sameAudioFormat,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/audio/clean-up-audio/options';
 
 /** Loudness Normalize Volume aims for: podcasts' and streaming's usual
  *  -16 LUFS, peaks under -1.5 dBTP, a loudness range of up to 11 LU. */

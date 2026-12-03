@@ -29,10 +29,10 @@ import {
   CONFIRM_MS,
   confirmTime,
   setConfirmTime,
-} from '../../shared/launcher/confirm';
+} from 'offlane-core/shared/launcher/confirm';
 import { enterHolds } from '../../shared/launcher/returnOnFile';
-import type { LauncherItem } from '../../shared/launcher/types';
-import { defineOptions, type ToolJob } from '../../shared/tools';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
+import { defineOptions, type ToolJob } from 'offlane-core/shared/tools';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'save-beside-')));
 after(() => rmSync(root, { recursive: true, force: true }));

@@ -8,14 +8,14 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import type { Board } from '../../../shared/pdf/board';
+import type { Board } from 'offlane-core/shared/pdf/board';
 import {
   type Marked,
   markedBy,
   textOf,
   withMarks,
-} from '../../../shared/pdf/marking';
-import type { RangeContext } from '../../../shared/pdf/ranges';
+} from 'offlane-core/shared/pdf/marking';
+import type { RangeContext } from 'offlane-core/shared/pdf/ranges';
 import { useTabState } from '../../tabState';
 import { smallButton } from '../../toolkit/styles';
 import { PanelSection } from '../desk/Panel';

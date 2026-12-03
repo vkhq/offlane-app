@@ -18,8 +18,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Limits } from '../../../shared/pdf/jobs';
-import { limitsAny, permissionBits } from '../../../shared/pdf/lock';
+import type { Limits } from 'offlane-core/shared/pdf/jobs';
+import { limitsAny, permissionBits } from 'offlane-core/shared/pdf/lock';
 import {
   CHECKED_NO_LIMITS,
   CHECKED_OPENS,
@@ -27,7 +27,7 @@ import {
   NEEDS_OWNER,
   NOTHING_TO_REMOVE,
   NOT_OWNER,
-} from '../../../shared/pdf/unlock';
+} from 'offlane-core/shared/pdf/unlock';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { openPdf } from './engine';

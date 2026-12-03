@@ -33,14 +33,14 @@ import {
   outputFits,
   planarInput,
   readPreprocessor,
-} from '../../shared/images/birefnet';
-import { subjectBox } from '../../shared/images/cutout';
-import { checkHelperRequest } from '../../shared/helper/checks';
+} from 'offlane-core/shared/images/birefnet';
+import { subjectBox } from 'offlane-core/shared/images/cutout';
+import { checkHelperRequest } from 'offlane-core/shared/helper/checks';
 import type {
   HelperCommand,
   HelperRequests,
   HelperResults,
-} from '../../shared/helper/protocol';
+} from 'offlane-core/shared/helper/protocol';
 import type { HelperRun, HelperRunOptions } from '../helper/run';
 import { maxPixels } from '../images/plan';
 import { EngineError } from './index';

@@ -6,7 +6,7 @@ import {
   type QuickJobAction,
   quickJobActions,
   quickJobTitles,
-} from '../../shared/launcher/quickJobs';
+} from 'offlane-core/shared/launcher/quickJobs';
 import { Check, CircleAlert, LoaderCircle } from '../components/icons';
 
 type JobCardsProps = {

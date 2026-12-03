@@ -2,9 +2,9 @@
 // React, and nothing a page imports.
 import path from 'node:path';
 
-import { MACOS } from '../shared/engines';
-import type { Options } from '../shared/tools';
-import { undecodableName } from '../shared/undecodable';
+import { MACOS } from 'offlane-core/shared/engines';
+import type { Options } from 'offlane-core/shared/tools';
+import { undecodableName } from 'offlane-core/shared/undecodable';
 import {
   pickAacEncoder,
   pickEncoder,
@@ -328,7 +328,7 @@ export async function probeStreams(
 
 // Why a video can't be decoded here, or null if it can: Offlane ships no
 // decoder for formats whose patents are pooled.
-export { undecodableName } from '../shared/undecodable';
+export { undecodableName } from 'offlane-core/shared/undecodable';
 
 /** More of what `runFfmpeg` can do, for a tool that runs FFmpeg more than
  *  once or reads what it prints. */
@@ -864,10 +864,10 @@ export function timeRange(
 }
 
 // Speeds, as Change Speed's editor works them out too.
-export { lengthAt, parseSpeed, tempoSteps } from '../shared/speed';
+export { lengthAt, parseSpeed, tempoSteps } from 'offlane-core/shared/speed';
 
 // The box Crop Video keeps, as its editor works it out too.
-export { boxOf, isWhole, minCrop } from '../shared/cropBox';
+export { boxOf, isWhole, minCrop } from 'offlane-core/shared/cropBox';
 
 // Picture shapes, as Change Aspect Ratio's editor works them out too.
 export {
@@ -875,7 +875,7 @@ export {
   parseRatio,
   type AspectFit,
   type AspectPlan,
-} from '../shared/aspectFrame';
+} from 'offlane-core/shared/aspectFrame';
 
 // Picture sizes, as Resize Video's editor works them out too.
 export {
@@ -885,7 +885,7 @@ export {
   parseSize,
   sizeLabel,
   type FrameSize,
-} from '../shared/frameSize';
+} from 'offlane-core/shared/frameSize';
 
 // A video's audio tracks, as Extract Audio's track picker lists them too.
 export { audioTracks } from '../main/media';
@@ -894,7 +894,7 @@ export {
   codecName,
   channelsName,
   originalFile,
-} from '../shared/audioTracks';
+} from 'offlane-core/shared/audioTracks';
 
 // Subtitles burnt in by libass, drawn in the app's own Noto Sans, written
 // as TrueType into a folder of the run's own.

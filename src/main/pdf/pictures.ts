@@ -1,7 +1,7 @@
 // Pictures of the pages of open PDFs, served to the main window's page over
 // pdf://. The page asks for a URL that names the PDF by its id, the page, a
 // width from the fixed list, the PDF's version and how soon it is wanted;
-// main reads it back exactly as it was made (see shared/pdf/pageUrl.ts),
+// main reads it back exactly as it was made (see offlane-core/shared/pdf/pageUrl.ts),
 // and draws nothing for anything else.
 //
 // A picture is drawn only for a PDF the asking window has open, at the
@@ -23,12 +23,12 @@
 //
 // No Electron import: the app passes in its documents and reader, and turns
 // the request it is given into a `Response` here, which Electron serves.
-import type { OwnerKey } from '../../shared/core/owner';
+import type { OwnerKey } from 'offlane-core/shared/core/owner';
 import {
   type PagePicture as AskedPicture,
   readPageUrl,
-} from '../../shared/pdf/pageUrl';
-import type { PdfId } from '../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 import type { OpenDoc } from './docs';
 import {
   CANCELLED,

@@ -24,12 +24,12 @@ import {
   type EngineView,
   type EnginesApi,
   engineOffers,
-} from '../../../src/shared/engines';
+} from 'offlane-core/shared/engines';
 import {
   type HelperNeed,
   type MacApi,
   macView,
-} from '../../../src/shared/helper/reasons';
+} from 'offlane-core/shared/helper/reasons';
 import { madeUpParts } from './engine-menu';
 import { madeUpMac } from './mac-reason';
 

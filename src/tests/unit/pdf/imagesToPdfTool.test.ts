@@ -26,17 +26,17 @@ import { PdfJobs, type WorkerHandle, setPdfJobs } from '../../../main/pdf/pool';
 import { loadEngine } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import type { PdfJob } from '../../../shared/pdf/jobs';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
 import {
   TURNS_UNREADABLE,
   facingOf,
   marginOf,
   paperOf,
   writeTurns,
-} from '../../../shared/pdf/sheets';
-import { type ToolJob, summarizeOptions } from '../../../shared/tools';
+} from 'offlane-core/shared/pdf/sheets';
+import { type ToolJob, summarizeOptions } from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/images-to-pdf/handler';
-import { options } from '../../../tools/pdf/images-to-pdf/options';
+import { options } from 'offlane-core/tools/pdf/images-to-pdf/options';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'images-to-pdf-')));
 after(() => rmSync(root, { recursive: true, force: true }));

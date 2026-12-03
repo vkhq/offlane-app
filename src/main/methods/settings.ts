@@ -8,8 +8,8 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
-import type { RememberedSettings } from '../../shared/toolSettings';
-import type { BrowserChoice, Settings } from '../../shared/types';
+import type { RememberedSettings } from 'offlane-core/shared/toolSettings';
+import type { BrowserChoice, Settings } from 'offlane-core/shared/types';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { SettingsStore } from '../storage/settings';

@@ -10,8 +10,8 @@ import {
   type EngineView,
   type EnginesApi,
   engineOffers,
-} from '../../../src/shared/engines';
-import { languagesOf } from '../../../src/shared/text/translationRoutes';
+} from 'offlane-core/shared/engines';
+import { languagesOf } from 'offlane-core/shared/text/translationRoutes';
 import Translate from '../../../src/tools/text/translate/page';
 import { MacStory, madeUpMac } from './mac-reason';
 

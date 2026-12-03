@@ -142,7 +142,10 @@ describe('the launcher split into service and screen', () => {
   });
 
   test('the effects every face carries out are pure types and checks', () => {
-    const file = path.join(src, 'shared/launcher/effects.ts');
+    const file = path.join(
+      src,
+      '../node_modules/offlane-core/shared/launcher/effects.ts',
+    );
     const packages = importsOf(file).filter(
       ({ spec }) => !spec.startsWith('.'),
     );

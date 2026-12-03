@@ -6,12 +6,12 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
 import { ToolSettings } from '../../main/storage/tool-settings';
-import type { Launch } from '../../shared/launcher/launch';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
 import {
   differsFromDefaults,
   resetValues,
   startingValues,
-} from '../../shared/toolSettings';
+} from 'offlane-core/shared/toolSettings';
 import {
   defineOptions,
   editorValue,
@@ -23,7 +23,7 @@ import {
   text,
   time,
   toggle,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 
 const options = defineOptions({
   quality: quality(),

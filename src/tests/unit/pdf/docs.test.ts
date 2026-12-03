@@ -27,8 +27,8 @@ import {
   LOCAL_CONNECTION,
   localOwner,
   ownerKey,
-} from '../../../shared/core/owner';
-import { PDF_IPC, type PdfOpened } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/core/owner';
+import { PDF_IPC, type PdfOpened } from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 import { wirePdf } from './wired';
 import { tick } from './fakeWorker';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Saves a copy of a PDF with page numbers, or a watermark, on its pages.
 //
-// Each page is laid out here from a few settings (see shared/pdf/stamp.ts),
+// Each page is laid out here from a few settings (see offlane-core/shared/pdf/stamp.ts),
 // as only here are each page's size and the width of its text in the face
 // it is written in known: a number at the right edge ends at the margin
 // however wide it is, and a watermark spans the share of the page asked
@@ -24,7 +24,7 @@ import {
   turnAbout,
   watermarkSize,
   watermarked,
-} from '../../../shared/pdf/stamp';
+} from 'offlane-core/shared/pdf/stamp';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { type Engine, type EngineDocument, loadEngine } from './engine';

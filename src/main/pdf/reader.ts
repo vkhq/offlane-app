@@ -30,7 +30,7 @@
 //
 // No Electron import: the app passes in how a worker is started, and tests
 // a fake.
-import type { PdfId } from '../../shared/pdf/types';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 import {
   CANCELLED,
   PAGE_NOT_DRAWN,

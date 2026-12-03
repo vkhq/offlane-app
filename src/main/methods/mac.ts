@@ -12,8 +12,8 @@ import {
   type MacView,
   macView,
   type NeedingTool,
-} from '../../shared/helper/reasons';
-import type { Principal } from '../../shared/core/principal';
+} from 'offlane-core/shared/helper/reasons';
+import type { Principal } from 'offlane-core/shared/core/principal';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { MacCapabilities } from '../helper/capabilities';

@@ -17,20 +17,20 @@ import {
   MAX_JOB_PAGES,
   MAX_MARKS,
   type RedactMark,
-} from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/jobs';
 import {
   type Carried,
   MAX_THINGS,
   MIN_SIDE,
   type Size,
   type Thing,
-} from '../../../shared/pdf/place';
+} from 'offlane-core/shared/pdf/place';
 import {
   type MarkedWord,
   overlaps,
   termsOf,
   wordsTaken,
-} from '../../../shared/pdf/redact';
+} from 'offlane-core/shared/pdf/redact';
 import {
   type Word,
   around,
@@ -38,7 +38,7 @@ import {
   joinWords,
   searchFor,
   told,
-} from '../../../shared/pdf/text';
+} from 'offlane-core/shared/pdf/text';
 
 /** Added to the file's name when nothing else is typed. */
 export const SUFFIX = '-redacted';

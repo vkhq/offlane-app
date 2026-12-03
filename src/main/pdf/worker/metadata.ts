@@ -45,7 +45,7 @@ import {
   xmpOther,
   xmpValues,
   XMP_PROPERTIES,
-} from '../../../shared/pdf/metadata';
+} from 'offlane-core/shared/pdf/metadata';
 import { CANCELLED, type PdfJobResult } from '../messages';
 import { type AskWork, type JobWork, WorkFailure } from './context';
 import { type EngineDocument, openPdf } from './engine';

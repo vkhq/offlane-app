@@ -15,9 +15,9 @@ import {
   type BoardPage,
   apply,
   commandHeard,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import { leavesNone } from '../../../shared/pdf/boardMenu';
-import { counted } from '../../../shared/pdf/desk';
+import { counted } from 'offlane-core/shared/pdf/desk';
 import {
   type Which,
   selectAll,

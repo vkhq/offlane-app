@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
 
-import { matchQuality, MIN_MATCH, named } from '../../shared/launcher/rank';
+import {
+  matchQuality,
+  MIN_MATCH,
+  named,
+} from 'offlane-core/shared/launcher/rank';
 import { useListedGroups } from '../externalTools';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
 import { useReadyIds } from '../toolkit/ready';

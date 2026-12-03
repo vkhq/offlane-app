@@ -1,5 +1,5 @@
 import { dropVideos, standardTool, useMacSpeechReason } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/burn-in-subtitles/options';
 import { SubtitlePreview } from './SubtitlePreview';
 
 export default standardTool({

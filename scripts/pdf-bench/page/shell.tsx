@@ -7,7 +7,7 @@ import '@fontsource-variable/noto-sans';
 import type { ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { plainPageBase, setPageBase } from '../../../src/shared/pdf/pageUrl';
+import { plainPageBase, setPageBase } from 'offlane-core/shared/pdf/pageUrl';
 import { installPdf } from './fake';
 
 export function mount(Story: ComponentType) {

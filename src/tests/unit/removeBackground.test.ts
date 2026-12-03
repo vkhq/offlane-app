@@ -25,8 +25,8 @@ import type { OsImage } from '../../main/images/os-image';
 import { setImageRunner } from '../../main/images/pool';
 import { processImage } from '../../main/images/work';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
-import type { Capabilities } from '../../shared/helper/protocol';
-import type { MacState } from '../../shared/helper/reasons';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 import {
   BACKGROUNDS,
   CUTOUT_FORMATS,
@@ -38,15 +38,15 @@ import {
   noSubject,
   parseHex,
   subjectBox,
-} from '../../shared/images/cutout';
+} from 'offlane-core/shared/images/cutout';
 import {
   type ToolJob,
   defaultValues,
   parseValues,
   summarizeOptions,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import handler from '../../tools/images/remove-background/handler';
-import { options } from '../../tools/images/remove-background/options';
+import { options } from 'offlane-core/tools/images/remove-background/options';
 
 // The temporary folder is reached through a link on macOS.
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'remove-bg-')));

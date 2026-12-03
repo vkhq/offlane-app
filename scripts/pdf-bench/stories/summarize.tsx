@@ -8,13 +8,13 @@
 
 import { useEffect, useState } from 'react';
 
-import { type EngineView, engineOffers } from '../../../src/shared/engines';
+import { type EngineView, engineOffers } from 'offlane-core/shared/engines';
 import {
   type MacApi,
   type MacState,
   macView,
-} from '../../../src/shared/helper/reasons';
-import type { ToolJob } from '../../../src/shared/tools';
+} from 'offlane-core/shared/helper/reasons';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { tidySummary } from '../../../src/tools/text/summarize/instructions';
 import Summarize from '../../../src/tools/text/summarize/page';
 import { ToolStory } from './compress-tool';

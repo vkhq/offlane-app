@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch, needsPassword } from '../../launch';
+import { defineLaunch, needsPassword } from 'offlane-core/tools/launch';
 
 // One row a language this Mac translates into, the person's own first, its
 // source detected; the rest once something is typed. Until the Mac's

@@ -52,16 +52,16 @@ import {
   heldDocument,
 } from '../../../main/pdf/worker/open';
 import { serveReader } from '../../../main/pdf/worker/serve';
-import { localOwner, type OwnerKey } from '../../../shared/core/owner';
-import type { PdfJob } from '../../../shared/pdf/jobs';
-import { cleanName, shownName } from '../../../shared/pdf/names';
-import { appPageBase, pageUrl } from '../../../shared/pdf/pageUrl';
+import { localOwner, type OwnerKey } from 'offlane-core/shared/core/owner';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
+import { cleanName, shownName } from 'offlane-core/shared/pdf/names';
+import { appPageBase, pageUrl } from 'offlane-core/shared/pdf/pageUrl';
 import {
   PDF_IPC,
   type PdfId,
   type PdfInfo,
   type PdfOpened,
-} from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 import { type WiredDeps, wirePdf } from './wired';
 import { fakeClock, fakeForks, tick } from './fakeWorker';

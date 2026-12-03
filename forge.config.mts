@@ -11,7 +11,7 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 import { cp, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { brand } from './src/shared/brand';
+import { brand } from 'offlane-core/shared/brand';
 import { contentSecurityPolicy } from './src/shared/csp';
 import { mainConfig } from './webpack.main.config';
 import { preloadConfig, rendererConfig } from './webpack.renderer.config';
@@ -78,7 +78,7 @@ const config: ForgeConfig = {
     asar: {
       unpack: '**/node_modules/{sharp,@img,mupdf,@fontsource-variable}/**',
     },
-    // Permanent once released: see src/shared/brand.ts.
+    // Permanent once released: see offlane-core/shared/brand.ts.
     appBundleId: brand.appBundleId,
     // assets/brand/icon.icns on macOS, icon.ico on Windows; made from the
     // logo by `npm run icons`.

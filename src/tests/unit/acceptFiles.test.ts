@@ -6,7 +6,7 @@ import {
   refusalNote,
   splitByKind,
 } from '../../shared/acceptFiles';
-import type { ToolInfo } from '../../shared/launcher/fileTools';
+import type { ToolInfo } from 'offlane-core/shared/launcher/fileTools';
 
 const name = (item: string) => (item.startsWith('http') ? null : item);
 

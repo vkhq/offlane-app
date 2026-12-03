@@ -9,12 +9,16 @@
 //
 // No Electron, Node, React or engine imports, so the page and the unit tests
 // load it.
-import type { Box } from './jobs';
-import { turnBox } from './place';
-import type { Hit } from './text';
-import { MAX_HITS } from './text';
-import type { PdfId, Turn } from './types';
-import { type ViewBox, type ViewLayout, maxScroll } from './view';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
+import { turnBox } from 'offlane-core/shared/pdf/place';
+import type { Hit } from 'offlane-core/shared/pdf/text';
+import { MAX_HITS } from 'offlane-core/shared/pdf/text';
+import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
+import {
+  type ViewBox,
+  type ViewLayout,
+  maxScroll,
+} from 'offlane-core/shared/pdf/view';
 
 /** What is found on one of the Viewer's pages: a box for each line. */
 export interface Found {

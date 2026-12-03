@@ -13,7 +13,7 @@ import type {} from '../../../../scripts/pdf-bench/stories/viewer-text';
 import { buildStory } from '../../../../scripts/pdf-bench/build';
 import { loadEngine, openPdf } from '../../../main/pdf/worker/engine';
 import { pageText } from '../../../main/pdf/worker/text';
-import type { Box, PageText, Word } from '../../../shared/pdf/text';
+import type { Box, PageText, Word } from 'offlane-core/shared/pdf/text';
 import {
   COPY_LIMITED,
   ONLY_PICTURE,
@@ -23,7 +23,7 @@ import {
   type WordPlace,
   wordPlace,
 } from '../../../shared/pdf/textLayer';
-import type { Turn } from '../../../shared/pdf/types';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 
 /** The words on page `index` of `bytes`, as the worker reads them. */

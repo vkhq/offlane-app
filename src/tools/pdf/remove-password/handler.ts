@@ -1,8 +1,8 @@
 import path from 'node:path';
 
-import { UNLOCKED_SUFFIX, notDone } from '../../../shared/pdf/unlock';
+import { UNLOCKED_SUFFIX, notDone } from 'offlane-core/shared/pdf/unlock';
 import { defineHandler, pdf, pdfPassword, pdfPasswords } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/remove-password/options';
 
 /**
  * Saves a copy of each PDF that opens without a password, and without

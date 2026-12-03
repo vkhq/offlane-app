@@ -11,7 +11,7 @@
 // difference between them is what making the file smaller did.
 //
 // No Electron import, so tests load it under plain Node.
-import type { CompressPreset } from '../../../shared/pdf/jobs';
+import type { CompressPreset } from 'offlane-core/shared/pdf/jobs';
 import { CANCELLED, PAGE_NOT_DRAWN, type PdfJobResult } from '../messages';
 import {
   compressOnce,

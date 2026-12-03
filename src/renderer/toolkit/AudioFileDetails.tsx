@@ -1,7 +1,10 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
-import { type AudioFileInfo, soundDetails } from '../../shared/audioTracks';
-import type { MediaRef, SavedFile } from '../../shared/types';
+import {
+  type AudioFileInfo,
+  soundDetails,
+} from 'offlane-core/shared/audioTracks';
+import type { MediaRef, SavedFile } from 'offlane-core/shared/types';
 import { X } from '../components/icons';
 import { formatBytes } from '../downloads';
 import { savedFileOf } from '../sessions';

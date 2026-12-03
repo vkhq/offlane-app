@@ -1,4 +1,4 @@
-import { type WavFormat, pcm16, wavType } from '../../shared/media/wav';
+import { type WavFormat, pcm16, wavType } from 'offlane-core/shared/media/wav';
 
 /** Samples taken from the graph at a time: about a tenth of a second. */
 const BUFFER_FRAMES = 4096;

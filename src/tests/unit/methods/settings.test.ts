@@ -21,11 +21,11 @@ import {
   toolSettingsMethods,
 } from '../../../main/methods/settings';
 import { SettingsStore } from '../../../main/storage/settings';
-import type { Settings } from '../../../shared/types';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { type Scope, scopes } from '../../../shared/core/scopes';
+import type { Settings } from 'offlane-core/shared/types';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { type Scope, scopes } from 'offlane-core/shared/core/scopes';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'settings-methods-')));
 // Settings are written a moment after they change: each store is flushed

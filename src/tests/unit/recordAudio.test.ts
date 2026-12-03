@@ -12,10 +12,10 @@ import { describe, test } from 'node:test';
 import type { ResolvedFfmpeg } from '../../main/engine/binaries';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
 import { Recordings } from '../../main/tools/recordings';
-import { localOwner } from '../../shared/core/owner';
-import { type ToolJob, isShown } from '../../shared/tools';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { type ToolJob, isShown } from 'offlane-core/shared/tools';
 import handler from '../../tools/audio/record-audio/handler';
-import { options } from '../../tools/audio/record-audio/options';
+import { options } from 'offlane-core/tools/audio/record-audio/options';
 import {
   qualityKbps,
   recordingKbps,

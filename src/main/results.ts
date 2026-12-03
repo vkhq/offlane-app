@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import { app, type BrowserWindow, dialog } from 'electron';
 
-import { RESULTS_IPC, trashQuestion } from '../shared/results';
+import { RESULTS_IPC, trashQuestion } from 'offlane-core/shared/results';
 import { copyFiles } from './clipboardFiles';
 import { electronFiles } from './electronClipboard';
 import { launcherNative } from './launcher/native';

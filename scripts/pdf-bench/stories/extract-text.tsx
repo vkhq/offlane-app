@@ -6,11 +6,11 @@
 
 import { useEffect, useState } from 'react';
 
-import { type EngineView, engineOffers } from '../../../src/shared/engines';
-import type { RecognizedLine } from '../../../src/shared/helper/protocol';
-import { type MacApi, macView } from '../../../src/shared/helper/reasons';
-import { layoutText } from '../../../src/shared/text/layout';
-import type { ToolJob } from '../../../src/shared/tools';
+import { type EngineView, engineOffers } from 'offlane-core/shared/engines';
+import type { RecognizedLine } from 'offlane-core/shared/helper/protocol';
+import { type MacApi, macView } from 'offlane-core/shared/helper/reasons';
+import { layoutText } from 'offlane-core/shared/text/layout';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import ExtractText from '../../../src/tools/text/extract-text/page';
 import { ToolStory } from './compress-tool';
 import { madeUpMac } from './mac-reason';

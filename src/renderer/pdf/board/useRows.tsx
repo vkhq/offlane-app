@@ -12,7 +12,7 @@ import {
   useState,
 } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
 import {
   type Grid,
   type GridWindow,

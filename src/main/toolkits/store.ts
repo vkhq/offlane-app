@@ -16,7 +16,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
-import { type ToolkitId, toolkitNames } from '../../shared/toolkits';
+import { type ToolkitId, toolkitNames } from 'offlane-core/shared/toolkits';
 import { exeName, isFile, writeJsonAtomic } from '../files';
 
 export type InstalledToolkit = {

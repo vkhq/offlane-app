@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { type DeskDoc, SIGNED, mainReason } from '../../../shared/pdf/desk';
+import { type DeskDoc, SIGNED, mainReason } from 'offlane-core/shared/pdf/desk';
 import {
   type PressDoc,
   UNLOCKED_SUFFIX,
@@ -8,7 +8,7 @@ import {
   afterUnlock,
   notOpened,
   unlockView,
-} from '../../../shared/pdf/unlock';
+} from 'offlane-core/shared/pdf/unlock';
 import {
   Desk,
   MainButton,

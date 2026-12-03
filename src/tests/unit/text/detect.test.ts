@@ -14,7 +14,7 @@ import {
   detectEncoding,
   documentKindOf,
   wholeCharacters,
-} from '../../../shared/text/detect';
+} from 'offlane-core/shared/text/detect';
 import {
   type TextEncoding,
   txt,

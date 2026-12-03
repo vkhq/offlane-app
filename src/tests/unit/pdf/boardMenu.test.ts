@@ -10,7 +10,7 @@ import {
   type BoardPage,
   apply,
   boardOf,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import {
   type BoardEdit,
   PAGE_EDITS,

@@ -2,8 +2,8 @@
 // under it the words heard so far, the newest at the foot. See
 // transcribe-language for a language still to download.
 
-import { liveText } from '../../../src/shared/text/subtitles';
-import type { ToolJob } from '../../../src/shared/tools';
+import { liveText } from 'offlane-core/shared/text/subtitles';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { TranscribeStory } from './transcribe-language';
 
 const heard = [

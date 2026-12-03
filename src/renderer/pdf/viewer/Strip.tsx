@@ -9,21 +9,21 @@
 
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
 import { numberUnder } from '../../../shared/pdf/grid';
-import type { PagePriority } from '../../../shared/pdf/pageUrl';
+import type { PagePriority } from 'offlane-core/shared/pdf/pageUrl';
 import {
   ASPECT_LIMIT,
   CAPTION_HEIGHT,
   THUMB_PAD,
 } from '../../../shared/pdf/thumb';
-import type { PdfId, PdfInfo, Turn } from '../../../shared/pdf/types';
+import type { PdfId, PdfInfo, Turn } from 'offlane-core/shared/pdf/types';
 import {
   type StripCell,
   stripOf,
   stripScrollToShow,
   stripWindow,
-} from '../../../shared/pdf/view';
+} from 'offlane-core/shared/pdf/view';
 import { PageThumb } from '../PageThumb';
 import { type Viewer, pageWords } from './usePages';
 

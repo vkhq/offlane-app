@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import {
   acceleratorFromKey,
   formatAccelerator,
-} from '../../../../shared/launcher/hotkey';
+} from 'offlane-core/shared/launcher/hotkey';
 import { boxClass } from './parts';
 
 type HotkeyFieldProps = {

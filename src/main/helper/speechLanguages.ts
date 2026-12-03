@@ -7,9 +7,9 @@
 // download of every language at once. Once one ends, how this Mac stands
 // is asked again, so pages see the language as there. No Electron import:
 // tests drive it with fakes.
-import type { LanguageStatus } from '../../shared/helper/protocol';
-import { languageLabel } from '../../shared/helper/reasons';
-import { isLanguageCode } from '../../shared/languages';
+import type { LanguageStatus } from 'offlane-core/shared/helper/protocol';
+import { languageLabel } from 'offlane-core/shared/helper/reasons';
+import { isLanguageCode } from 'offlane-core/shared/languages';
 
 export class SpeechLanguages {
   private pending = new Map<string, Promise<LanguageStatus>>();

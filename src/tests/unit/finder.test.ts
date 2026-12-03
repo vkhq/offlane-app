@@ -9,10 +9,16 @@ import {
   selectionForTool,
 } from '../../main/launcher/service/providers/finder';
 import type { RunScript } from '../../main/launcher/service/applescript';
-import { actionTitle, checkRunRequest } from '../../shared/launcher/commands';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
-import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
-import { selectionLabel, shortLabel } from '../../shared/launcher/held';
+import {
+  actionTitle,
+  checkRunRequest,
+} from 'offlane-core/shared/launcher/commands';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
+import { FINDER_REFUSED_ID } from 'offlane-core/shared/launcher/finder';
+import { selectionLabel, shortLabel } from 'offlane-core/shared/launcher/held';
 
 const answering =
   (stdout: string, failure: string | null = null): RunScript =>

@@ -18,15 +18,15 @@ import {
   engineForRun,
   offerState,
   resolveEngine,
-} from '../../../shared/engines';
+} from 'offlane-core/shared/engines';
 import {
   type EngineFiles,
   macosCantRead,
   offersForFiles,
   replaceAudioGain,
   subtitleSize,
-} from '../../../shared/media/engines';
-import { TEXT_SIZES } from '../../../shared/media/subtitles';
+} from 'offlane-core/shared/media/engines';
+import { TEXT_SIZES } from 'offlane-core/shared/media/subtitles';
 import {
   MAX_WAV_DATA_BYTES,
   WAV_HEADER_BYTES,
@@ -36,17 +36,17 @@ import {
   wavFormatOf,
   wavHeader,
   wavType,
-} from '../../../shared/media/wav';
+} from 'offlane-core/shared/media/wav';
 import {
   type Options,
   choiceUnavailable,
   defaultValues,
   engineChoiceProblem,
   parseValues,
-} from '../../../shared/tools';
-import { options as recordOptions } from '../../../tools/audio/record-audio/options';
-import { options as burnOptions } from '../../../tools/video/burn-in-subtitles/options';
-import { options as replaceOptions } from '../../../tools/video/replace-audio/options';
+} from 'offlane-core/shared/tools';
+import { options as recordOptions } from 'offlane-core/tools/audio/record-audio/options';
+import { options as burnOptions } from 'offlane-core/tools/video/burn-in-subtitles/options';
+import { options as replaceOptions } from 'offlane-core/tools/video/replace-audio/options';
 import { knownMac, mediaOffers } from '../../fixtures/engines';
 
 const files = (

@@ -24,8 +24,8 @@ import {
   infosOf,
   keepsWork,
   openingDoc,
-} from '../../../shared/pdf/desk';
-import type { PdfId, PdfInfo, PdfOpened } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/desk';
+import type { PdfId, PdfInfo, PdfOpened } from 'offlane-core/shared/pdf/types';
 
 /** A file the Desk was given: one dropped or chosen, or one kept with a
  *  session. Links aren't PDFs a Desk can open. */

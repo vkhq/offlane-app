@@ -27,9 +27,9 @@ import {
   takeFileSecrets,
 } from '../../../main/pdf/secrets';
 import { serveReader } from '../../../main/pdf/worker/serve';
-import { localOwner } from '../../../shared/core/owner';
-import { PDF_IPC, type PdfOpened } from '../../../shared/pdf/types';
-import { isSecretTicket } from '../../../shared/tools';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { PDF_IPC, type PdfOpened } from 'offlane-core/shared/pdf/types';
+import { isSecretTicket } from 'offlane-core/shared/tools';
 import * as made from './documents';
 import { wirePdf } from './wired';
 

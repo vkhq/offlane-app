@@ -15,10 +15,10 @@ import { Viewer } from '../../../src/renderer/pdf/viewer/Viewer';
 import { ViewerBar } from '../../../src/renderer/pdf/viewer/Zoom';
 import { usePages } from '../../../src/renderer/pdf/viewer/usePages';
 import { seedTab } from '../../../src/renderer/tabState';
-import type { BoardPage } from '../../../src/shared/pdf/board';
-import { readyDocs } from '../../../src/shared/pdf/desk';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
 import { numberUnder } from '../../../src/shared/pdf/grid';
-import type { ViewerView } from '../../../src/shared/pdf/view';
+import type { ViewerView } from 'offlane-core/shared/pdf/view';
 
 /** The bench's samples by token, with the names it gives them. */
 const names: Record<string, string> = {

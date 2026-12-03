@@ -9,8 +9,8 @@
 // No Electron, Node, React or engine imports, so the page and the unit tests
 // load it.
 import type { FindPage } from './find';
-import type { OutlineItem } from './text';
-import type { PdfId } from './types';
+import type { OutlineItem } from 'offlane-core/shared/pdf/text';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 
 /** A bookmark with the PDF it is in. */
 export interface Bookmark {

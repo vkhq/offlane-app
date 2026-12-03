@@ -33,10 +33,10 @@ import {
   missedTarget,
   redrawnSize,
   savingOf,
-} from '../../../shared/pdf/compress';
-import type { PdfWeight } from '../../../shared/pdf/compress';
-import { TOO_BIG_TO_SAVE, tooBigToSave } from '../../../shared/pdf/desk';
-import type { CompressPreset } from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/compress';
+import type { PdfWeight } from 'offlane-core/shared/pdf/compress';
+import { TOO_BIG_TO_SAVE, tooBigToSave } from 'offlane-core/shared/pdf/desk';
+import type { CompressPreset } from 'offlane-core/shared/pdf/jobs';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { type EngineDocument, loadEngine, openPdf } from './engine';

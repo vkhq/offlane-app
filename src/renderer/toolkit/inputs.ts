@@ -1,9 +1,9 @@
 // What a standard tool takes in: dropped or browsed files, one link, or a
 // recording.
 
-import type { FileKind } from '../../shared/fileKinds';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
 
-export type { FileKind } from '../../shared/fileKinds';
+export type { FileKind } from 'offlane-core/shared/fileKinds';
 
 export type DropInput = {
   kind: 'drop';

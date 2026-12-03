@@ -17,14 +17,20 @@ import {
 import {
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
-import { heldRowId } from '../../shared/launcher/held';
-import { quickJobActions, sizesSaid } from '../../shared/launcher/quickJobs';
-import { namedFacts, quickActions } from '../../shared/launcher/heldRows';
-import type { Launch } from '../../shared/launcher/launch';
+} from 'offlane-core/shared/launcher/commands';
+import { heldRowId } from 'offlane-core/shared/launcher/held';
+import {
+  quickJobActions,
+  sizesSaid,
+} from 'offlane-core/shared/launcher/quickJobs';
+import {
+  namedFacts,
+  quickActions,
+} from 'offlane-core/shared/launcher/heldRows';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
 import { SessionStore } from '../../main/storage/sessions';
-import { pastTense } from '../../shared/verbs';
-import type { Options, ToolJob } from '../../shared/tools';
+import { pastTense } from 'offlane-core/shared/verbs';
+import type { Options, ToolJob } from 'offlane-core/shared/tools';
 import { loadTools } from './toolLaunches';
 
 /** Mute, as the tests run it: it runs as it is. */

@@ -21,14 +21,14 @@ import {
   useState,
 } from 'react';
 
-import { type Box, type Gap, gapAt } from '../../../shared/pdf/board';
+import { type Box, type Gap, gapAt } from 'offlane-core/shared/pdf/board';
 import {
   type DeskDoc,
   type ReadyDoc,
   WRONG_PASSWORD,
   counted,
   failedWords,
-} from '../../../shared/pdf/desk';
+} from 'offlane-core/shared/pdf/desk';
 import { dragBegins } from '../../../shared/pdf/drag';
 import { edgeSpeed } from '../../../shared/pdf/grid';
 import { CircleAlert, Lock, Plus, X } from '../../components/icons';

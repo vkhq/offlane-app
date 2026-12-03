@@ -29,10 +29,10 @@ import {
   type EngineOffer,
   MACOS,
   engineOffers,
-} from '../../../shared/engines';
-import type { Capabilities } from '../../../shared/helper/protocol';
-import type { MacState } from '../../../shared/helper/reasons';
-import { launchEngine } from '../../../shared/launcher/cantRun';
+} from 'offlane-core/shared/engines';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
+import { launchEngine } from 'offlane-core/shared/launcher/cantRun';
 import {
   type EngineFiles,
   ffmpegTakesSound,
@@ -40,13 +40,13 @@ import {
   macosTakesSound,
   runToolkits,
   toolkitsForRun,
-} from '../../../shared/media/engines';
-import type { ToolkitId } from '../../../shared/toolkits';
-import type { ToolJob } from '../../../shared/tools';
+} from 'offlane-core/shared/media/engines';
+import type { ToolkitId } from 'offlane-core/shared/toolkits';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import recordAudio from '../../../tools/audio/record-audio/handler';
 import transcribe from '../../../tools/text/transcribe/handler';
 import burnInSubtitles from '../../../tools/video/burn-in-subtitles/handler';
-import { options as replaceOptions } from '../../../tools/video/replace-audio/options';
+import { options as replaceOptions } from 'offlane-core/tools/video/replace-audio/options';
 import replaceAudio from '../../../tools/video/replace-audio/handler';
 import { freshDir, srt } from '../../fixtures/texts';
 

@@ -18,7 +18,7 @@ import {
   percentOf,
   sizeLabel,
   withinLimits,
-} from '../../shared/frameSize';
+} from 'offlane-core/shared/frameSize';
 import {
   PlayButton,
   PlayClock,

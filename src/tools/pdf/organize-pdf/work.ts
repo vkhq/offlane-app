@@ -2,9 +2,9 @@
 // which open files a save reads, what the saved file is called, and the
 // values a run is given. Pure, so the page, the handler and the tests all
 // load it.
-import type { BoardPage } from '../../../shared/pdf/board';
-import { planOf } from '../../../shared/pdf/plan';
-import type { PdfId } from '../../../shared/pdf/types';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import { planOf } from 'offlane-core/shared/pdf/plan';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 
 /** Added to the first file's name when nothing else is typed. */
 export const SUFFIX = '-organized';

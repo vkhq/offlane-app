@@ -6,7 +6,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { ITEM_ACTIONS } from '../../../../shared/launcher/commands';
+import { ITEM_ACTIONS } from 'offlane-core/shared/launcher/commands';
 import {
   MAX_QUICKLINKS,
   type Quicklink,
@@ -18,26 +18,26 @@ import {
   summaryOf,
   targetKind,
   wholeTemplate,
-} from '../../../../shared/launcher/quicklinks';
+} from 'offlane-core/shared/launcher/quicklinks';
 import {
   libraryItemId,
   quicklinkLibrary,
   SAVE_FOLDER,
-} from '../../../../shared/launcher/quicklinks-library';
-import { isQuicklinkIcon } from '../../../../shared/launcher/quicklinkIcons';
+} from 'offlane-core/shared/launcher/quicklinks-library';
+import { isQuicklinkIcon } from 'offlane-core/shared/launcher/quicklinkIcons';
 import {
   argumentsOf,
   type ArgumentSpec,
   fill,
-} from '../../../../shared/launcher/template';
-import type { RunResult } from '../../../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/template';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
 import type {
   FormField,
   FormOption,
   FormResult,
   FormValues,
   ViewSection,
-} from '../../../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/views';
 import type { AppEntry } from '../providers/apps';
 import { iconKey } from '../providers/icons';
 import type { LauncherStore } from '../store';

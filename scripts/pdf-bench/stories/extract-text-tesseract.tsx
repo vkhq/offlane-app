@@ -10,8 +10,8 @@ import {
   type EngineView,
   type EnginesApi,
   engineOffers,
-} from '../../../src/shared/engines';
-import { type MacApi, macView } from '../../../src/shared/helper/reasons';
+} from 'offlane-core/shared/engines';
+import { type MacApi, macView } from 'offlane-core/shared/helper/reasons';
 import ExtractText from '../../../src/tools/text/extract-text/page';
 import { ToolStory } from './compress-tool';
 import { madeUpMac } from './mac-reason';

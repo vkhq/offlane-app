@@ -5,7 +5,7 @@ import {
   probeMedia,
   runFfmpeg,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/compress-video/options';
 
 /** Bits per second when the source's own bitrate is unknown. */
 const fallbackBitrate = 4_000_000;

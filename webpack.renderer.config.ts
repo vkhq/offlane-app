@@ -2,7 +2,7 @@ import ReactRefreshPlugin from '@pmmmwh/react-refresh-webpack-plugin';
 import ReactRefreshTypeScript from 'react-refresh-typescript';
 import type { Configuration, RuleSetRule } from 'webpack';
 
-import { rules } from './webpack.rules';
+import { rules, typeScriptExclude } from './webpack.rules';
 import { plugins } from './webpack.plugins';
 
 const assetRules: RuleSetRule[] = [
@@ -77,11 +77,12 @@ export const rendererConfig = (
         ...rules.filter((rule) => !isTypeScriptRule(rule)),
         {
           test: /\.tsx?$/,
-          exclude: /(node_modules|\.webpack)/,
+          exclude: typeScriptExclude,
           use: {
             loader: 'ts-loader',
             options: {
               transpileOnly: true,
+              allowTsInNodeModules: true,
               getCustomTransformers: () => ({
                 before: [ReactRefreshTypeScript()],
               }),

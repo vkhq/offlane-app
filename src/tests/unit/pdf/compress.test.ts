@@ -52,13 +52,13 @@ import {
   sizeWords,
   weightOf,
   weightShares,
-} from '../../../shared/pdf/compress';
+} from 'offlane-core/shared/pdf/compress';
 import {
   type CompressPreset,
   type JobSecrets,
   type PdfJob,
   checkJob,
-} from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/jobs';
 import * as made from './documents';
 
 type PDFDocument = InstanceType<Engine['PDFDocument']>;

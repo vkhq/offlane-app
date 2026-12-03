@@ -14,7 +14,7 @@ import type {
   SessionMeta,
   SessionStatus,
   SessionSummary,
-} from '../../shared/types';
+} from 'offlane-core/shared/types';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { SessionStore } from '../storage/sessions';

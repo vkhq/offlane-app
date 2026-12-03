@@ -9,7 +9,7 @@ import {
   type Box,
   placesOf,
   rowsOf,
-} from './board';
+} from 'offlane-core/shared/pdf/board';
 import { between, selectAll, selectNone, targetsOf, toggle } from './select';
 
 /** The parts of a key press that matter here; a DOM `KeyboardEvent` has

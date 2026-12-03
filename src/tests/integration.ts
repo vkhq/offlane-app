@@ -25,7 +25,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { isQualityPreset, type Job, type Settings } from '../shared/types';
+import { catalog } from 'offlane-core/shared';
+import {
+  isQualityPreset,
+  type Job,
+  type Settings,
+} from 'offlane-core/shared/types';
 import { DownloadManager } from '../main/downloads/manager';
 import { buildDownloadArgs, validateUrl } from '../main/engine/args';
 import { isDemo, setDemo } from '../main/engine/demo';
@@ -35,7 +40,7 @@ import {
   ExternalTools,
   searchDirs,
 } from '../main/engine/external';
-import { ytdlpAgeDays } from '../shared/externalTools';
+import { ytdlpAgeDays } from 'offlane-core/shared/externalTools';
 import { classifyError, reason } from '../main/engine/errors';
 import { toProbeResult } from '../main/engine/probe';
 import { Player } from '../main/player';
@@ -48,7 +53,7 @@ import {
   brandServers,
   displayName,
   officialBuild,
-} from '../shared/brand';
+} from 'offlane-core/shared/brand';
 import { feedPublicKeys } from '../main/toolkits/trust';
 import { ToolkitInstaller } from '../main/toolkits/installer';
 import { Toolkits } from '../main/toolkits/service';
@@ -78,8 +83,8 @@ import {
   select,
   shownWhen,
   toggle,
-} from '../shared/tools';
-import { options as convertAudioOptions } from '../tools/audio/convert-audio/options';
+} from 'offlane-core/shared/tools';
+import { options as convertAudioOptions } from 'offlane-core/tools/audio/convert-audio/options';
 import compressVideo from '../tools/video/compress-video/handler';
 import muteVideo from '../tools/video/mute-video/handler';
 import trimVideo from '../tools/video/trim-video/handler';
@@ -90,7 +95,7 @@ import cropVideo from '../tools/video/crop-video/handler';
 import changeSpeed from '../tools/video/change-speed/handler';
 import videoToGif from '../tools/video/video-to-gif/handler';
 import burnInSubtitles from '../tools/video/burn-in-subtitles/handler';
-import { ASS_LOOK_KEPT, ASS_TAMED } from '../shared/media/subtitles';
+import { ASS_LOOK_KEPT, ASS_TAMED } from 'offlane-core/shared/media/subtitles';
 import {
   ass as fixtureAss,
   cueCases,
@@ -113,16 +118,16 @@ import {
   tone,
 } from './fixtures/media';
 import { ffmpegEngines } from './fixtures/engines';
-import { gifDelays, gifPlays } from '../shared/gif';
-import { lengthAt, parseSpeed, tempoSteps } from '../shared/speed';
-import { boxOf, dragBox, isWhole, shapeBox } from '../shared/cropBox';
+import { gifDelays, gifPlays } from 'offlane-core/shared/gif';
+import { lengthAt, parseSpeed, tempoSteps } from 'offlane-core/shared/speed';
+import { boxOf, dragBox, isWhole, shapeBox } from 'offlane-core/shared/cropBox';
 import {
   aspectPlan,
   barsOf,
   fitFrame,
   largestPart,
   parseRatio,
-} from '../shared/aspectFrame';
+} from 'offlane-core/shared/aspectFrame';
 import {
   atHeight,
   atWidth,
@@ -130,7 +135,7 @@ import {
   maxSide,
   parseSize,
   withinLimits,
-} from '../shared/frameSize';
+} from 'offlane-core/shared/frameSize';
 import { audioFileInfo, audioTracks, frameAt, waveform } from '../main/media';
 import {
   formatName,
@@ -138,9 +143,9 @@ import {
   soundDetails,
   tagLine,
   trackDetails,
-} from '../shared/audioTracks';
-import { optionsFor } from '../tools/video/download-video/options';
-import { fileKindOf } from '../shared/fileKinds';
+} from 'offlane-core/shared/audioTracks';
+import { optionsFor } from 'offlane-core/tools/video/download-video/options';
+import { fileKindOf } from 'offlane-core/shared/fileKinds';
 import { resolveOutputs } from '../main/tools/outputs';
 import { run as runProgram } from '../main/engine/runner';
 import {
@@ -771,16 +776,15 @@ describe('chaining tools', () => {
         const dir = path.join(groupDir, tool);
         if (!existsSync(path.join(dir, 'page.tsx'))) continue;
         const page = readFileSync(path.join(dir, 'page.tsx'), 'utf8');
-        const manifest = readFileSync(path.join(dir, 'manifest.ts'), 'utf8');
+        const declaredKinds = catalog.find(
+          ({ manifest }) => manifest.id === tool,
+        )?.manifest.accepts;
         // Allowing for a wrapper such as ordered(dropVideos()) or withFolders().
         const input =
           /input:\s*(?:(?:ordered|withSizes|withFolders)\()?(drop\w*)\(([^)]*)\)/.exec(
             page,
           );
-        const declared = /accepts:\s*\[([^\]]*)\]/.exec(manifest);
-        const accepts = declared
-          ? [...declared[1].matchAll(/'(\w+)'/g)].map((match) => match[1])
-          : null;
+        const accepts: string[] | null = declaredKinds ?? null;
         if (!input) {
           // A PDF screen takes files through its Desk, of the Desk's kind:
           // PDFs unless the screen, in any of its files, says another.
@@ -6531,13 +6535,12 @@ describe('launcher runs', { skip: !anyFfmpeg() && 'no FFmpeg here' }, () => {
         // Image and PDF tools run only in the app, in workers of their own,
         // and those that need macOS's own engines only through its helper.
         .filter(
-          ({ hasHandler, group, dir: folder }) =>
+          ({ id, hasHandler, group }) =>
             hasHandler &&
             group !== 'images' &&
             group !== 'pdf' &&
-            !readFileSync(path.join(folder, 'manifest.ts'), 'utf8').includes(
-              'needs:',
-            ),
+            !catalog.find(({ manifest }) => manifest.id === id)?.manifest.needs
+              ?.length,
         )
         .map(({ id, dir: folder }) => [
           id,

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 
-import type { FormField, FormOption } from '../../../../shared/launcher/views';
+import type { FormField, FormOption } from 'offlane-core/shared/launcher/views';
 import { ChevronDown } from '../../../components/icons';
 import { useIconKeys } from '../../useIcons';
 import { Menu } from './Menu';

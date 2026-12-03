@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 
-import type { FileKind } from '../../shared/fileKinds';
-import type { MediaRef, SavedFile } from '../../shared/types';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { MediaRef, SavedFile } from 'offlane-core/shared/types';
 import {
   type Options,
   type OptionValues,
   type SettingValue,
   inBar,
-} from '../../shared/tools';
-import type { EngineFiles } from '../../shared/media/engines';
-import { missingToolkits } from '../../shared/toolkits';
+} from 'offlane-core/shared/tools';
+import type { EngineFiles } from 'offlane-core/shared/media/engines';
+import { missingToolkits } from 'offlane-core/shared/toolkits';
 import { useToolkits } from '../toolkits';
 import { useEngineOffers } from './engines';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';

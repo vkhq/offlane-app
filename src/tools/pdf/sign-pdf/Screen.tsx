@@ -13,19 +13,19 @@
 
 import { type ComponentType, useMemo, useRef } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
-import { readyDocs } from '../../../shared/pdf/desk';
-import { fillWork, filledList } from '../../../shared/pdf/fill';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
+import { fillWork, filledList } from 'offlane-core/shared/pdf/fill';
 import { numberUnder } from '../../../shared/pdf/grid';
-import type { Carried, Thing } from '../../../shared/pdf/place';
-import type { SignaturesApi } from '../../../shared/pdf/signatures';
+import type { Carried, Thing } from 'offlane-core/shared/pdf/place';
+import type { SignaturesApi } from 'offlane-core/shared/pdf/signatures';
 import {
   type TextChoice,
   readChoice,
   textHeight,
   textWidth,
-} from '../../../shared/pdf/typing';
-import { shownSize } from '../../../shared/pdf/view';
+} from 'offlane-core/shared/pdf/typing';
+import { shownSize } from 'offlane-core/shared/pdf/view';
 import {
   Calendar,
   DateSettings,

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 
-import type { DetailView as Detail } from '../../../shared/launcher/views';
+import type { DetailView as Detail } from 'offlane-core/shared/launcher/views';
 import { ViewHeader } from './ViewHeader';
 
 /**

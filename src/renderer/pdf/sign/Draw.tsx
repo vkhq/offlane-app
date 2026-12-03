@@ -27,7 +27,7 @@ import {
   undoInk,
   withMargin,
 } from './ink';
-import { MAX_SIGNATURE_SIDE } from '../../../shared/pdf/signatures';
+import { MAX_SIGNATURE_SIDE } from 'offlane-core/shared/pdf/signatures';
 
 /** How many canvas pixels a kept signature has for each pixel of the pad:
  *  enough to print sharply at the size a signature is placed. */

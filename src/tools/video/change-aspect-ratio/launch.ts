@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { choiceId, choicesFrom, defineLaunch, reencodes } from '../../launch';
-import { options } from './options';
+import {
+  choiceId,
+  choicesFrom,
+  defineLaunch,
+  reencodes,
+} from 'offlane-core/tools/launch';
+import { options } from 'offlane-core/tools/video/change-aspect-ratio/options';
 
 /** The shape a preset names, width over height: "9:16 Vertical" → 0.5625. */
 const ratioOf = (aspect: string) => {

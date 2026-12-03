@@ -5,7 +5,7 @@
 import {
   WINDOW_IPC,
   type WindowActions,
-} from '../../../shared/launcher/window';
+} from 'offlane-core/shared/launcher/window';
 import { type ChannelIpc, fromOrigin } from '../ipc';
 
 export interface WindowIpcDeps {

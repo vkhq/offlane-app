@@ -12,34 +12,37 @@ import {
   type EngineOffer,
   type EngineSources,
   engineOffers,
-} from '../../shared/engines';
-import type { FileKind } from '../../shared/fileKinds';
-import type { Capabilities } from '../../shared/helper/protocol';
-import { macChoices, type MacState } from '../../shared/helper/reasons';
-import { type CantRun, cantRun } from '../../shared/launcher/cantRun';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
-import type { HeldRow, HeldState } from '../../shared/launcher/held';
-import { heldSections } from '../../shared/launcher/held';
+} from 'offlane-core/shared/engines';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import { macChoices, type MacState } from 'offlane-core/shared/helper/reasons';
+import { type CantRun, cantRun } from 'offlane-core/shared/launcher/cantRun';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
+import type { HeldRow, HeldState } from 'offlane-core/shared/launcher/held';
+import { heldSections } from 'offlane-core/shared/launcher/held';
 import {
   heldRows,
   heldStep,
   macDim,
   namedFacts,
-} from '../../shared/launcher/heldRows';
+} from 'offlane-core/shared/launcher/heldRows';
 import {
   checkLaunch,
   type Launch,
   type LaunchMac,
   launchValues,
   withLanguages,
-} from '../../shared/launcher/launch';
+} from 'offlane-core/shared/launcher/launch';
 import {
   allText,
   type QuickJob,
   quickJobActions,
   textToCopy,
-} from '../../shared/launcher/quickJobs';
-import type { Options } from '../../shared/tools';
+} from 'offlane-core/shared/launcher/quickJobs';
+import type { Options } from 'offlane-core/shared/tools';
 import { loadTools } from './toolLaunches';
 
 const tools = loadTools();

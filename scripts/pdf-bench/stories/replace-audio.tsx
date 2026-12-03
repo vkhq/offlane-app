@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import { seedTab } from '../../../src/renderer/tabState';
 import type { Tool } from '../../../src/renderer/toolkit/types';
-import type { MediaRef } from '../../../src/shared/types';
+import type { MediaRef } from 'offlane-core/shared/types';
 import ReplaceAudio from '../../../src/tools/video/replace-audio/page';
 
 /** The tool, as its manifest says (a manifest brings its banner, which

@@ -6,8 +6,8 @@ import {
   createExecutor,
   type ExecutorDeps,
 } from '../../../main/launcher/screen/executor';
-import type { Effect } from '../../../shared/launcher/effects';
-import { LAUNCHER_IPC } from '../../../shared/launcher/types';
+import type { Effect } from 'offlane-core/shared/launcher/effects';
+import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 
 /** Effects, and the lists they were carried out in. */
 function recording(fail?: (effect: Effect) => boolean) {

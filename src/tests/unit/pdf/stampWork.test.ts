@@ -27,7 +27,7 @@ import {
   PICTURE_BROKEN,
   runStamp,
 } from '../../../main/pdf/worker/stamp';
-import type { JobSecrets } from '../../../shared/pdf/jobs';
+import type { JobSecrets } from 'offlane-core/shared/pdf/jobs';
 import {
   FIRST_NUMBERS,
   FIRST_WATERMARK,
@@ -38,7 +38,7 @@ import {
   type Watermark,
   middleBox,
   watermarkSize,
-} from '../../../shared/pdf/stamp';
+} from 'offlane-core/shared/pdf/stamp';
 import * as made from './documents';
 
 let root = '';

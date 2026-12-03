@@ -30,10 +30,10 @@ import type { CoreElectron } from '../../../main/coreElectron/types';
 import type { LauncherFace } from '../../../main/launcher/service';
 import { PAGE_EVENTS } from '../../../main/ipc/pages';
 import type { ToolHandler } from '../../../main/tools/queue';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { IPC } from '../../../shared/ipc';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { IPC } from 'offlane-core/shared/ipc';
 
 const src = path.resolve(__dirname, '../../..');
 

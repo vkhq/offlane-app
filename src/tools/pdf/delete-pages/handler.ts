@@ -1,5 +1,5 @@
 import { defineHandler, pdf, pdfPasswords, readPlan } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/delete-pages/options';
 import { ONLY_DELETES, SUFFIX, onlyLeavesOut } from './work';
 
 /**

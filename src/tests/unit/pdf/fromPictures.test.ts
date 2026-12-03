@@ -30,8 +30,8 @@ import {
   type PdfJob,
   type SheetPlan,
   checkJob,
-} from '../../../shared/pdf/jobs';
-import { PAPER_SIZES } from '../../../shared/pdf/sheets';
+} from 'offlane-core/shared/pdf/jobs';
+import { PAPER_SIZES } from 'offlane-core/shared/pdf/sheets';
 
 let root = '';
 let cases = 0;

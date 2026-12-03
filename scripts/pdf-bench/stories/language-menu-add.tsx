@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { type MacApi, macView } from '../../../src/shared/helper/reasons';
+import { type MacApi, macView } from 'offlane-core/shared/helper/reasons';
 import { DownloadSheetHost } from '../../../src/renderer/engines/DownloadSheet';
 import { LanguageSheetHost } from '../../../src/renderer/engines/LanguageSheet';
 import ExtractText from '../../../src/tools/text/extract-text/page';

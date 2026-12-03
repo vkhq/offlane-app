@@ -10,12 +10,12 @@ import {
   type SettingValue,
   summarizeOptions,
   type ToolJob,
-} from '../../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import type {
   FilePreview,
   SessionRecord,
   SessionStatus,
-} from '../../../../shared/types';
+} from 'offlane-core/shared/types';
 import type { SessionStore } from '../../../storage/sessions';
 
 export interface QuickHistoryDeps {

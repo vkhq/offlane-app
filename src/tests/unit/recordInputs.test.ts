@@ -8,14 +8,18 @@ import {
   SYSTEM_AUDIO_NOT_YET,
   recordSources,
   systemAudioReason,
-} from '../../shared/media/recordInputs';
+} from 'offlane-core/shared/media/recordInputs';
 import {
   type DisplayRequest,
   systemAudioAnswer,
   underOrigin,
 } from '../../main/media/systemAudio';
-import { inBar, parseValues, summarizeOptions } from '../../shared/tools';
-import { options } from '../../tools/audio/record-audio/options';
+import {
+  inBar,
+  parseValues,
+  summarizeOptions,
+} from 'offlane-core/shared/tools';
+import { options } from 'offlane-core/tools/audio/record-audio/options';
 
 describe('Record Audio: Input', () => {
   test('each choice records from what it says', () => {

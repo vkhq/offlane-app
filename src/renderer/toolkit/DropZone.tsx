@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react';
 
-import type { SavedFile } from '../../shared/types';
+import type { SavedFile } from 'offlane-core/shared/types';
 import { formatBytes } from '../downloads';
 import {
   type AppIcon,

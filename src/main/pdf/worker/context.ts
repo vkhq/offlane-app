@@ -3,7 +3,7 @@
 // what is here and is listed once, in dispatch.ts.
 //
 // No Electron import.
-import type { JobSecrets, PdfJob } from '../../../shared/pdf/jobs';
+import type { JobSecrets, PdfJob } from 'offlane-core/shared/pdf/jobs';
 import type { PdfJobResult, ReaderAnswers, ReaderAsk } from '../messages';
 
 /** What a job is given beside the job itself. */

@@ -24,9 +24,9 @@ import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { pageText } from '../../../main/pdf/worker/text';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
-import { type BoardPage, boardOf } from '../../../shared/pdf/board';
-import { parsePlan } from '../../../shared/pdf/plan';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { type BoardPage, boardOf } from 'offlane-core/shared/pdf/board';
+import { parsePlan } from 'offlane-core/shared/pdf/plan';
 import { click, selectWhich } from '../../../shared/pdf/select';
 import {
   type ToolJob,
@@ -34,9 +34,9 @@ import {
   parseValues,
   summarizeOptions,
   withoutSecrets,
-} from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/delete-pages/handler';
-import { options } from '../../../tools/pdf/delete-pages/options';
+import { options } from 'offlane-core/tools/pdf/delete-pages/options';
 import {
   ALL_MARKED,
   NONE_MARKED,

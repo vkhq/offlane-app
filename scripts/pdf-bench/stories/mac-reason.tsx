@@ -4,13 +4,13 @@
 
 import { type ComponentType, useState } from 'react';
 
-import type { Capabilities } from '../../../src/shared/helper/protocol';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
 import {
   type HelperNeed,
   type MacApi,
   type MacState,
   macView,
-} from '../../../src/shared/helper/reasons';
+} from 'offlane-core/shared/helper/reasons';
 import type { Tool } from '../../../src/renderer/toolkit/types';
 import Summarize from '../../../src/tools/text/summarize/page';
 import { ToolStory } from './compress-tool';

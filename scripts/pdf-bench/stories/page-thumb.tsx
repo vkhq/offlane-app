@@ -9,7 +9,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { PageFrame, PageThumb } from '../../../src/renderer/pdf/PageThumb';
 import type { PagePicture } from '../../../src/renderer/pdf/usePagePicture';
 import { type ThumbHeight, thumbLayout } from '../../../src/shared/pdf/thumb';
-import type { PdfInfo } from '../../../src/shared/pdf/types';
+import type { PdfInfo } from 'offlane-core/shared/pdf/types';
 import { pdfApi } from '../page/fake';
 
 /** Opens a sample, and closes it again when the story goes. */

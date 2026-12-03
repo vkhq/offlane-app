@@ -1,7 +1,7 @@
-import { cutoutProblem } from '../../../shared/images/cutout';
+import { cutoutProblem } from 'offlane-core/shared/images/cutout';
 import { dropImages, standardTool } from '../../ui';
 import { CutoutPreview } from './CutoutPreview';
-import { options } from './options';
+import { options } from 'offlane-core/tools/images/remove-background/options';
 
 export default standardTool({
   input: dropImages(),

@@ -4,7 +4,7 @@ import {
   type ExternalToolsStatus,
   type FoundProgram,
   ytdlpAgeDays,
-} from '../../shared/externalTools';
+} from 'offlane-core/shared/externalTools';
 import { setExternalToolEnabled } from '../externalTools';
 import { FlowNode } from '../toolkit/Flow';
 import { goButton, zone } from '../toolkit/styles';
@@ -12,7 +12,7 @@ import { ToolLayout } from '../toolkit/ToolLayout';
 import type { Tool } from '../toolkit/types';
 import { CircleAlert } from './icons';
 
-// Programs the person installed themselves (see src/shared/externalTools.ts),
+// Programs the person installed themselves (see offlane-core/shared/externalTools.ts),
 // as Settings › Toolkits and a turned-off tool's page show them. Only what
 // was found is ever shown: a program that isn't there goes unmentioned.
 

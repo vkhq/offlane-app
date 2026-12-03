@@ -6,7 +6,7 @@
 // set against the file's own size.
 //
 // No Electron import, so tests load it under plain Node.
-import { type PdfWeight, weightOf } from '../../../shared/pdf/compress';
+import { type PdfWeight, weightOf } from 'offlane-core/shared/pdf/compress';
 import type { EngineDocument } from './engine';
 
 type PdfDocument = NonNullable<ReturnType<EngineDocument['asPDF']>>;

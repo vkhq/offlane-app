@@ -10,9 +10,9 @@
 
 import { type ComponentType, useMemo } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
 import type { BoardEdit } from '../../../shared/pdf/boardMenu';
-import { counted } from '../../../shared/pdf/desk';
+import { counted } from 'offlane-core/shared/pdf/desk';
 import {
   FACING_CHOICES,
   MARGIN_CHOICES,
@@ -24,7 +24,7 @@ import {
   sheetFace,
   shownLayout,
   writeTurns,
-} from '../../../shared/pdf/sheets';
+} from 'offlane-core/shared/pdf/sheets';
 import {
   Board,
   type DeskProps,

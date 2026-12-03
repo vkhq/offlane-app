@@ -9,8 +9,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { defaultDelay, gifDelays, gifPlays } from '../../shared/gif';
-import { clock } from '../../shared/tools';
+import { defaultDelay, gifDelays, gifPlays } from 'offlane-core/shared/gif';
+import { clock } from 'offlane-core/shared/tools';
 import { LoaderCircle, Play, X } from '../components/icons';
 import { Pause } from './playerIcons';
 

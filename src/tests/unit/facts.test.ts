@@ -16,7 +16,7 @@ import {
   durationText,
   factsDetails,
   sizeText,
-} from '../../shared/launcher/held';
+} from 'offlane-core/shared/launcher/held';
 
 const tools = { ffmpeg: '/kit/ffmpeg', ffprobe: '/kit/ffprobe' };
 const stat = async () => ({ size: 248_000_000, mtimeMs: 1 });

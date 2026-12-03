@@ -12,14 +12,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import type { Box } from '../../../shared/pdf/jobs';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
 import {
   type Size,
   pageUnder,
   pointOn,
   toPixels,
-} from '../../../shared/pdf/place';
-import type { ViewBox } from '../../../shared/pdf/view';
+} from 'offlane-core/shared/pdf/place';
+import type { ViewBox } from 'offlane-core/shared/pdf/view';
 import type { ViewerState } from '../../pdfParts';
 import { drawnBox } from './work';
 

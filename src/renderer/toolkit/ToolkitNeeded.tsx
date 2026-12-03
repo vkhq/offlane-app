@@ -1,4 +1,4 @@
-import type { ToolkitStatus } from '../../shared/toolkits';
+import type { ToolkitStatus } from 'offlane-core/shared/toolkits';
 import { ToolkitCard } from '../components/Toolkits';
 
 /**

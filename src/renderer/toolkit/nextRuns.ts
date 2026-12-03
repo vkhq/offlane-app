@@ -3,11 +3,11 @@
 // at once: the rows the launcher offers for the same files that run as they
 // are, or with one of their choices, with the same refusals. Plain logic,
 // no React, so the unit tests load it; NextSteps.tsx shows it.
-import type { FileKind } from '../../shared/fileKinds';
-import type { WindowRow } from '../../shared/launcher/window';
-import { documentKindOf } from '../../shared/text/detect';
-import { isTimed, textKindOf } from '../../shared/textResult';
-import type { SettingValue } from '../../shared/tools';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { WindowRow } from 'offlane-core/shared/launcher/window';
+import { documentKindOf } from 'offlane-core/shared/text/detect';
+import { isTimed, textKindOf } from 'offlane-core/shared/textResult';
+import type { SettingValue } from 'offlane-core/shared/tools';
 
 /** What the list knows of a tool, to offer it and put it in order. */
 export interface NextTool {

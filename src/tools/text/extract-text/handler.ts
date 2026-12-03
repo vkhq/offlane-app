@@ -7,25 +7,25 @@ import path from 'node:path';
 import type {
   HelperErrorCode,
   RecognizedLine,
-} from '../../../shared/helper/protocol';
+} from 'offlane-core/shared/helper/protocol';
 import {
   SIZE_BYTES,
   pictureSize,
   pictureTooLarge,
-} from '../../../shared/images/size';
-import { textPictureName } from '../../../shared/pdf/forText';
+} from 'offlane-core/shared/images/size';
+import { textPictureName } from 'offlane-core/shared/pdf/forText';
 import {
   MAX_SEARCH_CHARS,
   type SearchPage,
   fitLines,
   searchableNote,
-} from '../../../shared/pdf/searchable';
+} from 'offlane-core/shared/pdf/searchable';
 import {
   MAX_DOCUMENT_CHARS,
   capText,
   cutNote,
-} from '../../../shared/text/detect';
-import { type TextFormat, layoutText } from '../../../shared/text/layout';
+} from 'offlane-core/shared/text/detect';
+import { type TextFormat, layoutText } from 'offlane-core/shared/text/layout';
 import {
   type PageFacts,
   RECOGNIZE_BATCH,
@@ -35,7 +35,7 @@ import {
   pdfLines,
   readNote,
   readProgress,
-} from '../../../shared/text/pdfText';
+} from 'offlane-core/shared/text/pdfText';
 import {
   type HandlerContext,
   HelperError,
@@ -47,8 +47,8 @@ import {
   pdfText,
   runEngine,
 } from '../../backend';
-import type { OptionValues } from '../../options';
-import { options } from './options';
+import type { OptionValues } from 'offlane-core/tools/options';
+import { options } from 'offlane-core/tools/text/extract-text/options';
 
 /** What the person is told when recognition fails, by why: the helper's
  *  own message is for logs, and never shown. */

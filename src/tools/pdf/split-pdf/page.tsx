@@ -13,12 +13,12 @@ import {
   type BoardCommand,
   type BoardPage,
   placesOf,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import type { BoardEdit } from '../../../shared/pdf/boardMenu';
-import { sizeWords } from '../../../shared/pdf/compress';
-import { counted, readyDocs } from '../../../shared/pdf/desk';
-import type { PdfId } from '../../../shared/pdf/types';
-import type { PageWeights } from '../../../shared/pdf/weights';
+import { sizeWords } from 'offlane-core/shared/pdf/compress';
+import { counted, readyDocs } from 'offlane-core/shared/pdf/desk';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
+import type { PageWeights } from 'offlane-core/shared/pdf/weights';
 import {
   Board,
   Closer,

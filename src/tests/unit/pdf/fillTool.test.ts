@@ -32,12 +32,12 @@ import {
   titleOf,
   valueOf,
   withValue,
-} from '../../../shared/pdf/fill';
-import { type PdfJob, checkJob } from '../../../shared/pdf/jobs';
-import { type FormField, checkFields } from '../../../shared/pdf/text';
-import { type ToolJob, parseValues } from '../../../shared/tools';
+} from 'offlane-core/shared/pdf/fill';
+import { type PdfJob, checkJob } from 'offlane-core/shared/pdf/jobs';
+import { type FormField, checkFields } from 'offlane-core/shared/pdf/text';
+import { type ToolJob, parseValues } from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/sign-pdf/handler';
-import { options } from '../../../tools/pdf/sign-pdf/options';
+import { options } from 'offlane-core/tools/pdf/sign-pdf/options';
 import {
   NOTHING_DONE,
   NOTHING_PLACED,

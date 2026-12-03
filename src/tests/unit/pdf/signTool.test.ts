@@ -30,19 +30,19 @@ import { answerFields } from '../../../main/pdf/worker/fields';
 import { answerOpen, forget } from '../../../main/pdf/worker/open';
 import { answerText } from '../../../main/pdf/worker/text';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { type PdfJob, checkJob } from '../../../shared/pdf/jobs';
-import { MAX_THINGS, type Thing } from '../../../shared/pdf/place';
-import { MAX_TARGETS, usableTargets } from '../../../shared/pdf/snap';
-import type { FormField, Word } from '../../../shared/pdf/text';
+import { type PdfJob, checkJob } from 'offlane-core/shared/pdf/jobs';
+import { MAX_THINGS, type Thing } from 'offlane-core/shared/pdf/place';
+import { MAX_TARGETS, usableTargets } from 'offlane-core/shared/pdf/snap';
+import type { FormField, Word } from 'offlane-core/shared/pdf/text';
 import {
   type ToolJob,
   onlyTickets,
   parseValues,
   summarizeOptions,
   withoutSecrets,
-} from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/sign-pdf/handler';
-import { options } from '../../../tools/pdf/sign-pdf/options';
+import { options } from 'offlane-core/tools/pdf/sign-pdf/options';
 import {
   INITIALS_HEIGHT,
   MAX_LABELS,

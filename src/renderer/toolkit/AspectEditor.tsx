@@ -14,13 +14,13 @@ import {
   parseRatio,
   placePart,
   sameShape,
-} from '../../shared/aspectFrame';
+} from 'offlane-core/shared/aspectFrame';
 import {
   type FrameSize,
   maxSide,
   minSide,
   sizeLabel,
-} from '../../shared/frameSize';
+} from 'offlane-core/shared/frameSize';
 import {
   PlayButton,
   PlayClock,

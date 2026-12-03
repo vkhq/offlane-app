@@ -11,10 +11,10 @@ import { existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { IPC } from '../shared/ipc';
-import { SECRET_MARKERS } from '../shared/launcher/clipboard';
-import { TOOL_SETTINGS_IPC } from '../shared/toolSettings';
-import { PAGE_INPUT_IPC, type PageFiles } from '../shared/pageInput';
+import { IPC } from 'offlane-core/shared/ipc';
+import { SECRET_MARKERS } from 'offlane-core/shared/launcher/clipboard';
+import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
+import { PAGE_INPUT_IPC, type PageFiles } from 'offlane-core/shared/pageInput';
 import { launcherNative } from './launcher/native';
 import {
   expandPaths,
@@ -23,8 +23,11 @@ import {
   readPaste,
 } from './pageFiles';
 import { readClipboardPng } from './clipboardPng';
-import { isStorageItemId, type StorageReport } from '../shared/storage';
-import type { SavedFile, Settings } from '../shared/types';
+import {
+  isStorageItemId,
+  type StorageReport,
+} from 'offlane-core/shared/storage';
+import type { SavedFile, Settings } from 'offlane-core/shared/types';
 import type { Player } from './player';
 import type { StorageInventory } from './storage/inventory';
 import { registerResults } from './results';

@@ -22,10 +22,10 @@ import {
   writeOutput,
   writeSubtitleFonts,
 } from '../../backend';
-import type { OptionValues } from '../../options';
-import { MACOS, engineDefinition } from '../../../shared/engines';
-import type { HelperErrorCode } from '../../../shared/helper/protocol';
-import { subtitleSize } from '../../../shared/media/engines';
+import type { OptionValues } from 'offlane-core/tools/options';
+import { MACOS, engineDefinition } from 'offlane-core/shared/engines';
+import type { HelperErrorCode } from 'offlane-core/shared/helper/protocol';
+import { subtitleSize } from 'offlane-core/shared/media/engines';
 import {
   ASS_LOOK_KEPT,
   ASS_TAMED,
@@ -43,7 +43,7 @@ import {
   sampleSubtitles,
   subtitleLook,
   subtitlesFilter,
-} from '../../../shared/media/subtitles';
+} from 'offlane-core/shared/media/subtitles';
 import {
   languageProblem,
   speechTooLong,
@@ -53,7 +53,7 @@ import {
   speechLanguageStatus,
   transcribeSpeech,
 } from '../../text/transcribe/speech';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/burn-in-subtitles/options';
 
 type Context = HandlerContext<OptionValues<typeof options>>;
 

@@ -28,8 +28,8 @@ import {
   verifyClean,
 } from '../../../main/pdf/worker/metadata';
 import { LOCKED } from '../../../main/pdf/worker/source';
-import { localOwner, type OwnerKey } from '../../../shared/core/owner';
-import { checkJob } from '../../../shared/pdf/jobs';
+import { localOwner, type OwnerKey } from 'offlane-core/shared/core/owner';
+import { checkJob } from 'offlane-core/shared/pdf/jobs';
 import {
   ALL_CHOSEN,
   CHECKED_GONE,
@@ -57,7 +57,7 @@ import {
   xmpDate,
   xmpOther,
   xmpValues,
-} from '../../../shared/pdf/metadata';
+} from 'offlane-core/shared/pdf/metadata';
 import * as made from './documents';
 
 const places = made.metadataPlaces;

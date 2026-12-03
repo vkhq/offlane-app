@@ -1,4 +1,4 @@
-import { defineLaunch } from '../../launch';
+import { defineLaunch } from 'offlane-core/tools/launch';
 
 // Joins the pictures held into one PDF, so it is offered for two or more.
 // It opens with them in name order, where their order and the way each is

@@ -8,8 +8,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { Desk } from '../../../src/renderer/pdf/desk/Desk';
 import type { DeskItem } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab } from '../../../src/renderer/tabState';
-import { FIRST_NUMBERS } from '../../../src/shared/pdf/stamp';
-import type { ToolJob } from '../../../src/shared/tools';
+import { FIRST_NUMBERS } from 'offlane-core/shared/pdf/stamp';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { AddPageNumbers } from '../../../src/tools/pdf/add-page-numbers/Screen';
 
 const tool = {

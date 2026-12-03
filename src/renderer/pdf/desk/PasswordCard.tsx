@@ -18,7 +18,7 @@ import {
   useState,
 } from 'react';
 
-import type { Limits } from '../../../shared/pdf/jobs';
+import type { Limits } from 'offlane-core/shared/pdf/jobs';
 import {
   CANT_RECOVER,
   CLEAR_AFTER_MS,
@@ -27,7 +27,7 @@ import {
   repeatWords,
   strengthOf,
   suggestPassword,
-} from '../../../shared/pdf/lock';
+} from 'offlane-core/shared/pdf/lock';
 import { ChevronRight, Info, Lock } from '../../components/icons';
 import { Switch } from '../../components/settingsParts';
 import { smallButton } from '../../toolkit/styles';

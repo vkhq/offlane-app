@@ -1,8 +1,12 @@
 import { useEffect, useRef } from 'react';
 
-import { readyDocs } from '../../../shared/pdf/desk';
-import type { Limits } from '../../../shared/pdf/jobs';
-import { LOCKED_SUFFIX, NO_LIMITS, lockReason } from '../../../shared/pdf/lock';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
+import type { Limits } from 'offlane-core/shared/pdf/jobs';
+import {
+  LOCKED_SUFFIX,
+  NO_LIMITS,
+  lockReason,
+} from 'offlane-core/shared/pdf/lock';
 import {
   Desk,
   MainButton,

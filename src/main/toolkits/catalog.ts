@@ -15,7 +15,7 @@
 // update url, sha256, size and version.
 //
 // No Electron import.
-import { type ToolkitId, toolkitNames } from '../../shared/toolkits';
+import { type ToolkitId, toolkitNames } from 'offlane-core/shared/toolkits';
 import { published } from './published';
 
 export type ToolkitArchive = {

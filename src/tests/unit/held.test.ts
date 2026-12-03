@@ -8,9 +8,12 @@ import {
   actionTitle,
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
-import type { FileKind } from '../../shared/fileKinds';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
+} from 'offlane-core/shared/launcher/commands';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
 import {
   STREAM_HEAD,
   checkHoldItems,
@@ -28,7 +31,7 @@ import {
   MAX_HELD,
   parseHeldRowId,
   takesHeld,
-} from '../../shared/launcher/held';
+} from 'offlane-core/shared/launcher/held';
 
 const tools: ToolInfo[] = [
   { id: 'compress-video', name: 'Compress Video', accepts: ['video'] },

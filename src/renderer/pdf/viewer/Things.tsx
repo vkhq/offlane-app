@@ -23,8 +23,8 @@ import {
   useState,
 } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
-import type { Box } from '../../../shared/pdf/jobs';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
 import {
   type Carried,
   type Sizes,
@@ -51,8 +51,8 @@ import {
   undo as undoStep,
   undoTitle,
   redoTitle,
-} from '../../../shared/pdf/place';
-import { parseRanges } from '../../../shared/pdf/ranges';
+} from 'offlane-core/shared/pdf/place';
+import { parseRanges } from 'offlane-core/shared/pdf/ranges';
 import {
   type Guide,
   type SnapTarget,
@@ -60,13 +60,13 @@ import {
   snapMove,
   targetAt,
   usableTargets,
-} from '../../../shared/pdf/snap';
-import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/snap';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 import {
   type ViewBox,
   type ViewPage,
   shownSize,
-} from '../../../shared/pdf/view';
+} from 'offlane-core/shared/pdf/view';
 import { smallButton } from '../../toolkit/styles';
 import { Handles, snapNear, useDrag } from './Handles';
 import { type Viewer, pageWords } from './usePages';

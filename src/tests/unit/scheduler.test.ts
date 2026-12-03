@@ -7,11 +7,11 @@ import {
 } from '../../main/launcher/service/features/timers';
 import { type Clock, Scheduler } from '../../main/launcher/service/scheduler';
 import { Views } from '../../main/launcher/service/views';
-import { durationOf } from '../../shared/launcher/calc/time';
+import { durationOf } from 'offlane-core/shared/launcher/calc/time';
 import {
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
+} from 'offlane-core/shared/launcher/commands';
 import {
   type Job,
   MINUTE,
@@ -21,9 +21,9 @@ import {
   timerItemId,
   writeLeft,
   writeLength,
-} from '../../shared/launcher/timers';
-import type { RunResult } from '../../shared/launcher/types';
-import type { ViewPatch } from '../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/timers';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
+import type { ViewPatch } from 'offlane-core/shared/launcher/views';
 
 const t0 = Date.UTC(2026, 10, 30, 12);
 

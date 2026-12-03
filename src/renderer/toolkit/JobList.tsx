@@ -1,9 +1,12 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
-import { type AudioFileInfo, soundDetails } from '../../shared/audioTracks';
-import { type FileKind, fileKindOf } from '../../shared/fileKinds';
-import type { ToolJob } from '../../shared/tools';
-import type { FilePreview } from '../../shared/types';
+import {
+  type AudioFileInfo,
+  soundDetails,
+} from 'offlane-core/shared/audioTracks';
+import { type FileKind, fileKindOf } from 'offlane-core/shared/fileKinds';
+import type { ToolJob } from 'offlane-core/shared/tools';
+import type { FilePreview } from 'offlane-core/shared/types';
 import {
   type AppIcon,
   File as FileIcon,
@@ -20,15 +23,15 @@ import { useToolJobs } from './jobs';
 import { AudioPlayer } from './AudioPlayer';
 import { toolFile } from './PlayerModal';
 import { ResultCard, revealLabel } from './ResultCard';
-import type { ResultRef } from '../../shared/results';
+import type { ResultRef } from 'offlane-core/shared/results';
 import { copyResult, trashResult } from './resultOut';
 import { Results } from './Results';
 import { LiveText, RunTextResult } from './TextResult';
-import { textKindOf } from '../../shared/textResult';
+import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
 import { madeLabel } from './verbs';
-import { renamedTitle } from '../../shared/rename/run';
+import { renamedTitle } from 'offlane-core/shared/rename/run';
 
 /**
  * What a workflow step's runs came to, as the link down to them says it:

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { brand } from '../../shared/brand';
+import { brand } from 'offlane-core/shared/brand';
 import {
   type EngineSheet,
   ROLE_WORDS,
@@ -10,9 +10,9 @@ import {
   memoryNote,
   sheetTitle,
   spaceWords,
-} from '../../shared/engineDownloads';
-import { languageSheetTitle } from '../../shared/engineLanguages';
-import { engineDefinition, engineSize } from '../../shared/engines';
+} from 'offlane-core/shared/engineDownloads';
+import { languageSheetTitle } from 'offlane-core/shared/engineLanguages';
+import { engineDefinition, engineSize } from 'offlane-core/shared/engines';
 import { CircleAlert } from '../components/icons';
 import { goButton, smallButton } from '../toolkit/styles';
 import {

@@ -1,5 +1,5 @@
 import { drop, standardTool, useSpeechLanguageReason } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/text/transcribe/options';
 
 export default standardTool({
   input: drop('audio', 'audio/*,video/*', 'MP3, M4A, WAV, MP4 and MOV', true),

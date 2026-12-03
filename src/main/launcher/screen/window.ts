@@ -19,7 +19,7 @@ import {
   PREVIEW_TICK_MS,
   PreviewWatch,
 } from '../../../shared/launcher/preview';
-import { LAUNCHER_IPC } from '../../../shared/launcher/types';
+import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import { setDarkAppearance } from './appearance';
 import { quickLookState } from './quickLook';
 

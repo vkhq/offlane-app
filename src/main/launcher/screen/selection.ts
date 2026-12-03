@@ -2,7 +2,7 @@
 // selected there. Both need Accessibility; without it, what was to be pasted
 // is only copied. No Electron import: what reaches outside is passed in, so
 // unit tests can load it.
-import { MAX_CURSOR_BACK } from '../../../shared/launcher/snippets';
+import { MAX_CURSOR_BACK } from 'offlane-core/shared/launcher/snippets';
 import type { LauncherNative, PasteboardItems } from '../native';
 
 /** What is put back afterwards is at most this much. */

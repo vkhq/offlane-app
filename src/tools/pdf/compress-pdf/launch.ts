@@ -1,4 +1,4 @@
-import { defineLaunch, needsPassword } from '../../launch';
+import { defineLaunch, needsPassword } from 'offlane-core/tools/launch';
 
 // The file is enough: it runs at the preset used last, Balanced until one
 // is, aiming at no size. Whether a PDF is already as small as it gets

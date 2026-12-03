@@ -24,8 +24,12 @@ import {
   useState,
 } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
-import { type ReadyDoc, counted, readyDocs } from '../../../shared/pdf/desk';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import {
+  type ReadyDoc,
+  counted,
+  readyDocs,
+} from 'offlane-core/shared/pdf/desk';
 import {
   type DeskProps,
   type DeskItem,

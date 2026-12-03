@@ -1,5 +1,5 @@
 // Turns a job away before it starts when what it would save is too big for
-// the engine's memory (see shared/pdf/room.ts). Without this, such a job
+// the engine's memory (see offlane-core/shared/pdf/room.ts). Without this, such a job
 // fills the worker's memory until the engine gives up or the process is
 // ended, which takes seconds and gigabytes and ends in vaguer words.
 //
@@ -11,9 +11,9 @@
 // No Electron import, so tests load it under plain Node.
 import { statSync } from 'node:fs';
 
-import { TOO_BIG_TO_SAVE, tooBigToSave } from '../../../shared/pdf/desk';
-import type { PagePlan } from '../../../shared/pdf/plan';
-import { type FileSize, planTooBig } from '../../../shared/pdf/room';
+import { TOO_BIG_TO_SAVE, tooBigToSave } from 'offlane-core/shared/pdf/desk';
+import type { PagePlan } from 'offlane-core/shared/pdf/plan';
+import { type FileSize, planTooBig } from 'offlane-core/shared/pdf/room';
 import { WorkFailure } from './context';
 import { openSource } from './source';
 

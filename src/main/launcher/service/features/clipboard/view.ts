@@ -14,23 +14,23 @@ import {
   clipTitle,
   isClipKind,
   writeBytes,
-} from '../../../../../shared/launcher/clipboard';
-import { asWebLink } from '../../../../../shared/launcher/urls';
+} from 'offlane-core/shared/launcher/clipboard';
+import { asWebLink } from 'offlane-core/shared/launcher/urls';
 import {
   type CheckedItem,
   type CheckedRun,
   describeActions,
   orderActions,
-} from '../../../../../shared/launcher/commands';
-import { Confirm } from '../../../../../shared/launcher/confirm';
+} from 'offlane-core/shared/launcher/commands';
+import { Confirm } from 'offlane-core/shared/launcher/confirm';
 import type {
   ActionDescriptor,
   ActionId,
   LauncherItem,
   RunResult,
-} from '../../../../../shared/launcher/types';
-import type { ViewSection } from '../../../../../shared/launcher/views';
-import type { PasteContent } from '../../../../../shared/launcher/effects';
+} from 'offlane-core/shared/launcher/types';
+import type { ViewSection } from 'offlane-core/shared/launcher/views';
+import type { PasteContent } from 'offlane-core/shared/launcher/effects';
 import type { Views } from '../../views';
 import type { ClipHistory, ClipRow } from './history';
 

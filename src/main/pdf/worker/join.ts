@@ -18,8 +18,8 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { PlanPage } from '../../../shared/pdf/plan';
-import type { Turn } from '../../../shared/pdf/types';
+import type { PlanPage } from 'offlane-core/shared/pdf/plan';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { loadEngine } from './engine';

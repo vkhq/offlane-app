@@ -6,7 +6,7 @@ import {
   nothingKnown,
   renameFiles,
   type RenameInfo,
-} from '../../shared/rename/info';
+} from 'offlane-core/shared/rename/info';
 import {
   countsLine,
   dropPlace,
@@ -17,20 +17,20 @@ import {
   rowsToShow,
   scrollToRow,
 } from '../../shared/rename/list';
-import type { RenameFile } from '../../shared/rename/modes';
-import { orderFiles } from '../../shared/rename/order';
-import { checkRenames, planRenames } from '../../shared/rename/problems';
+import type { RenameFile } from 'offlane-core/shared/rename/modes';
+import { orderFiles } from 'offlane-core/shared/rename/order';
+import { checkRenames, planRenames } from 'offlane-core/shared/rename/problems';
 import {
   defaultValues,
   inBar,
   parseValues,
   summarizeOptions,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import {
   options,
   renameOrder,
   renameSettings,
-} from '../../tools/files/batch-rename/options';
+} from 'offlane-core/tools/files/batch-rename/options';
 
 const info = (
   files: RenameInfo['files'],

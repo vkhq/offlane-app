@@ -11,7 +11,7 @@ import {
   MAX_TITLE,
   type OutlineItem,
   told,
-} from '../../../shared/pdf/text';
+} from 'offlane-core/shared/pdf/text';
 import type { AskWork } from './context';
 import type { EngineDocument } from './engine';
 import { heldDocument } from './open';

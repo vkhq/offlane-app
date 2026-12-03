@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
-import type { FileKind } from '../../shared/fileKinds';
-import type { FilePreview } from '../../shared/types';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { FilePreview } from 'offlane-core/shared/types';
 import {
   type AppIcon,
   File as FileIcon,

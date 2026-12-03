@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 import { defineHandler, fileInput, probeMedia, runFfmpeg } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/mute-video/options';
 
 /** Containers that move their index to the front for quick playback. */
 const faststart = new Set(['mp4', 'm4v', 'mov']);

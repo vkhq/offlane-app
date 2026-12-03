@@ -9,10 +9,10 @@ import {
 import { Registry } from '../../../main/api/registry';
 import { ProbeError } from '../../../main/engine/probe';
 import { ToolkitMissingError } from '../../../main/toolkits/store';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import type { Scope } from '../../../shared/core/scopes';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import type { Scope } from 'offlane-core/shared/core/scopes';
 
 const home = '/Users/someone';
 

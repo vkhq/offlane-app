@@ -1,52 +1,34 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import {
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
+} from 'offlane-core/shared/launcher/commands';
 import {
   listsTool,
   readyToolIds,
   type ToolInfo,
   toolsForKinds,
-} from '../../shared/launcher/fileTools';
-import type { FileKind } from '../../shared/fileKinds';
+} from 'offlane-core/shared/launcher/fileTools';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import { catalog } from 'offlane-core/shared';
 
 const now = Date.UTC(2026, 10, 30);
 const root = path.join(__dirname, '..', '..', '..');
-const loader = createRequire(__filename)(
-  path.join(root, 'scripts', 'webpack', 'manifest-requires-loader.cjs'),
-) as (
-  this: { resourcePath: string; emitError: (error: Error) => void },
-  source: string,
-) => string;
-
-/** A manifest's source, through the main build's loader. */
-function reduce(source: string) {
-  const errors: string[] = [];
-  const out = loader.call(
-    { resourcePath: 'm.ts', emitError: ({ message }) => errors.push(message) },
-    source,
-  );
-  return {
-    errors,
-    value: JSON.parse(
-      out.slice('export default '.length).replace(/;\s*$/, ''),
-    ) as ToolInfo & {
-      requires: string[];
-    },
-  };
-}
-
 const toolsDir = path.join(root, 'src', 'tools');
-const all = readdirSync(toolsDir, { recursive: true, encoding: 'utf8' })
-  .filter((file) => /^[^/]+\/[^/]+\/manifest\.ts$/.test(file))
-  .map((file) => reduce(readFileSync(path.join(toolsDir, file), 'utf8')));
-const tools = all.map(({ value }) => value);
+
+// Every tool as main reads it from the core's catalogue: what the launcher
+// offers for files is decided from these.
+const tools: ToolInfo[] = catalog.map(({ manifest }) => ({
+  id: manifest.id,
+  name: manifest.name,
+  accepts: manifest.accepts ?? [],
+  ...(manifest.oneFile && { oneFile: true }),
+  ...(manifest.enabledBy && { enabledBy: manifest.enabledBy }),
+}));
 const toolsForKind = (
   kind: FileKind,
   ...rest: Parameters<typeof toolsForKinds> extends [unknown, ...infer Rest]
@@ -55,13 +37,9 @@ const toolsForKind = (
 ) => toolsForKinds([kind], ...rest);
 const ids = (list: ToolInfo[]) => list.map(({ id }) => id);
 
-describe('the main build’s manifests', () => {
-  test('every tool’s reduces without an error', () => {
-    assert.ok(all.length > 30);
-    assert.deepEqual(
-      all.flatMap(({ errors }) => errors),
-      [],
-    );
+describe('the tools main reads from the catalogue', () => {
+  test('every tool reaches main, with what it waits for', () => {
+    assert.ok(tools.length > 30);
     const download = tools.find(({ id }) => id === 'download-video');
     assert.equal(download?.enabledBy, 'ytdlp');
     assert.deepEqual(tools.find(({ id }) => id === 'transcribe')?.accepts, [
@@ -72,17 +50,13 @@ describe('the main build’s manifests', () => {
 
   test('what each tool needs of macOS reaches main', () => {
     const needs = (id: string) =>
-      (tools.find((tool) => tool.id === id) as { needs?: string[] }).needs;
+      catalog.find(({ manifest }) => manifest.id === id)?.manifest.needs ?? [];
     assert.deepEqual(needs('summarize'), ['model']);
     assert.deepEqual(needs('transcribe'), ['speech']);
     assert.deepEqual(needs('translate'), ['translation']);
     assert.deepEqual(needs('extract-text'), ['text']);
     assert.deepEqual(needs('remove-background'), ['subject']);
     assert.deepEqual(needs('trim-video'), []);
-    assert.deepEqual(
-      reduce("export default { id: 'x', name: 'X', needs: 'model' };").errors,
-      ['m.ts: needs must be a literal list'],
-    );
   });
 
   test('a tool is marked for one file exactly when its page has an editor', () => {
@@ -103,24 +77,6 @@ describe('the main build’s manifests', () => {
         .sort(),
       withEditor.sort(),
     );
-  });
-
-  test('anything but literals stops the build', () => {
-    for (const body of [
-      "id: 'x', name: 'X', accepts: kinds",
-      "id: 'x', name: 'X', accepts: ['video', kind]",
-      "id: 'x', name: 'X', requires: needs",
-      "id: 'x', name: title",
-      "name: 'X'",
-    ]) {
-      assert.ok(reduce(`defineTool({ ${body} })`).errors.length > 0, body);
-    }
-    const fine = reduce(
-      "defineTool({ id: 'x', name: 'It\\'s', accepts: ['pdf', // all\n 'image'] })",
-    );
-    assert.deepEqual(fine.errors, []);
-    assert.equal(fine.value.name, "It's");
-    assert.deepEqual(fine.value.accepts, ['pdf', 'image']);
   });
 });
 

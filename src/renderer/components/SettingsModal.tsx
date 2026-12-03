@@ -5,9 +5,9 @@ import type {
   StorageItem,
   StorageItemId,
   StorageReport,
-} from '../../shared/storage';
-import type { BrowserChoice, Settings } from '../../shared/types';
-import { brand, officialBuild } from '../../shared/brand';
+} from 'offlane-core/shared/storage';
+import type { BrowserChoice, Settings } from 'offlane-core/shared/types';
+import { brand, officialBuild } from 'offlane-core/shared/brand';
 import { changelog } from '../changelog';
 import { formatBytes } from '../downloads';
 import { useToolkits } from '../toolkits';

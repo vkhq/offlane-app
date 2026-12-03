@@ -29,7 +29,7 @@ import {
   readDocument,
   scannedNote,
 } from '../../../main/text/read';
-import { MAX_DOCUMENT_CHARS, cutNote } from '../../../shared/text/detect';
+import { MAX_DOCUMENT_CHARS, cutNote } from 'offlane-core/shared/text/detect';
 import {
   type TextEncoding,
   cues,

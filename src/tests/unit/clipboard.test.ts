@@ -22,8 +22,8 @@ import {
   COUNT_POLL_MS,
   POLL_MS,
   SECRET_MARKERS,
-} from '../../shared/launcher/clipboard';
-import type { Job } from '../../shared/launcher/timers';
+} from 'offlane-core/shared/launcher/clipboard';
+import type { Job } from 'offlane-core/shared/launcher/timers';
 
 const root = mkdtempSync(path.join(tmpdir(), 'launcher-clipboard-'));
 after(() => rmSync(root, { recursive: true, force: true }));

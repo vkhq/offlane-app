@@ -15,10 +15,10 @@ import {
   type BoardHistory,
   type BoardPage,
   boardOf,
-} from './board';
-import { fileKindOf } from '../fileKinds';
-import { MAX_PLAN_PAGES } from './plan';
-import type { PdfId, Turn } from './types';
+} from 'offlane-core/shared/pdf/board';
+import { fileKindOf } from 'offlane-core/shared/fileKinds';
+import { MAX_PLAN_PAGES } from 'offlane-core/shared/pdf/plan';
+import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
 
 /** One of the screen's files, by its place: open, with its id and page
  *  count, or not open (opening, locked, or failed). */

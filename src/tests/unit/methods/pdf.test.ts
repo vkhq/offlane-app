@@ -25,15 +25,15 @@ import type { PdfJobRunner, WorkerHandle } from '../../../main/pdf/pool';
 import { PdfReader } from '../../../main/pdf/reader';
 import { PdfSecrets } from '../../../main/pdf/secrets';
 import { serveReader } from '../../../main/pdf/worker/serve';
-import { errorCodes } from '../../../shared/core/errors';
+import { errorCodes } from 'offlane-core/shared/core/errors';
 import {
   type OwnerKey,
   localOwner,
   ownerKey,
-} from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { type Scope, scopes } from '../../../shared/core/scopes';
-import type { PdfOpened } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { type Scope, scopes } from 'offlane-core/shared/core/scopes';
+import type { PdfOpened } from 'offlane-core/shared/pdf/types';
 import * as made from '../pdf/documents';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'pdf-methods-')));

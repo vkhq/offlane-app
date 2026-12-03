@@ -1,6 +1,6 @@
-import { DOCUMENT_EXTENSIONS } from '../../../shared/text/detect';
+import { DOCUMENT_EXTENSIONS } from 'offlane-core/shared/text/detect';
 import { drop, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/text/summarize/options';
 
 export default standardTool({
   // Documents, PDFs and transcripts, as files: a link would have to be

@@ -18,9 +18,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { onConnection, type OwnerKey } from '../../shared/core/owner';
-import { COMPRESS_PRESETS, type PresetName } from '../../shared/pdf/compress';
-import type { PdfJob } from '../../shared/pdf/jobs';
+import { onConnection, type OwnerKey } from 'offlane-core/shared/core/owner';
+import {
+  COMPRESS_PRESETS,
+  type PresetName,
+} from 'offlane-core/shared/pdf/compress';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
 import {
   type CompressCompared,
   type CompressEstimate,
@@ -28,9 +31,9 @@ import {
   type LookSide,
   lookUrl,
   readLookUrl,
-} from '../../shared/pdf/looks';
-import { type PageWidth, pageWidths } from '../../shared/pdf/pageUrl';
-import type { PdfId } from '../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/looks';
+import { type PageWidth, pageWidths } from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 import type { OpenDoc } from './docs';
 import { CANCELLED, PdfError, type PdfLook, isPdfId } from './messages';
 import { noPicture } from './pictures';

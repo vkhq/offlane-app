@@ -8,23 +8,23 @@
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
-import type { FileKind } from '../../../shared/fileKinds';
-import { actionOf } from '../../../shared/launcher/actionHotkeys';
-import { isHeavy } from '../../../shared/launcher/confirm';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import { actionOf } from 'offlane-core/shared/launcher/actionHotkeys';
+import { isHeavy } from 'offlane-core/shared/launcher/confirm';
 import {
   type FileRowsDeps,
   rowsForFiles,
-} from '../../../shared/launcher/fileRows';
+} from 'offlane-core/shared/launcher/fileRows';
 import {
   commonKind,
   displayName,
   type HeldFacts,
   heldKindOf,
   selectionLabel,
-} from '../../../shared/launcher/held';
-import { namedFacts, rowProblem } from '../../../shared/launcher/heldRows';
-import { actionKeyOf } from '../../../shared/launcher/pins';
-import type { RunResult } from '../../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/held';
+import { namedFacts, rowProblem } from 'offlane-core/shared/launcher/heldRows';
+import { actionKeyOf } from 'offlane-core/shared/launcher/pins';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
 import type { QuickStart } from './features/quickrun';
 
 export interface ActionHotkeyDeps {

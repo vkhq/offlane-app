@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { decodeDocument } from '../../../shared/text/detect';
+import { decodeDocument } from 'offlane-core/shared/text/detect';
 import {
   type TextPart,
   joinParts,
@@ -13,7 +13,7 @@ import {
   splitMarkdown,
   splitPlain,
   splitText,
-} from '../../../shared/text/split';
+} from 'offlane-core/shared/text/split';
 import {
   cueCases,
   cues,

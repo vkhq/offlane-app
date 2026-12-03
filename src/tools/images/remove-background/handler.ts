@@ -11,17 +11,17 @@ import {
   runEngine,
   writeOutput,
 } from '../../backend';
-import type { OptionValues } from '../../options';
+import type { OptionValues } from 'offlane-core/tools/options';
 import {
   CUTOUT_EXTENSIONS,
   type CutoutChoice,
   PREVIEW_SIDE,
   cutoutChoice,
   noSubject,
-} from '../../../shared/images/cutout';
-import type { HelperErrorCode } from '../../../shared/helper/protocol';
-import { FIRST_MACOS } from '../../../shared/helper/reasons';
-import { options } from './options';
+} from 'offlane-core/shared/images/cutout';
+import type { HelperErrorCode } from 'offlane-core/shared/helper/protocol';
+import { FIRST_MACOS } from 'offlane-core/shared/helper/reasons';
+import { options } from 'offlane-core/tools/images/remove-background/options';
 
 type Context = HandlerContext<OptionValues<typeof options>>;
 

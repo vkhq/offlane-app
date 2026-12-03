@@ -1,5 +1,5 @@
 import { defineHandler, runImage } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/images/compress-images/options';
 
 /**
  * Makes each picture smaller in the format it came in, the right way up,

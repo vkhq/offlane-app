@@ -14,14 +14,14 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import type { PageText, Word } from '../../../shared/pdf/text';
+import type { PageText, Word } from 'offlane-core/shared/pdf/text';
 import {
   type WordPoint,
   copiedText,
   pressNote,
   wordPlace,
 } from '../../../shared/pdf/textLayer';
-import type { PdfId, Turn } from '../../../shared/pdf/types';
+import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
 
 export interface TextLayerProps {
   doc: PdfId | null;

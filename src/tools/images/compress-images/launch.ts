@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch } from '../../launch';
+import { defineLaunch } from 'offlane-core/tools/launch';
 
 // The file is enough. A picture already as small as it gets is left as it
 // is, and the run says so.

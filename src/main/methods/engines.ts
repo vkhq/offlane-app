@@ -15,8 +15,8 @@ import type {
   EngineDownloadsView,
   EngineLanguages,
   EngineSheet,
-} from '../../shared/engineDownloads';
-import type { EngineView } from '../../shared/engines';
+} from 'offlane-core/shared/engineDownloads';
+import type { EngineView } from 'offlane-core/shared/engines';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import { type EngineDownloads, pageMessage } from '../engines/downloads';

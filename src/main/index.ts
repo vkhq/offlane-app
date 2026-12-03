@@ -22,19 +22,19 @@ import { statSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
-import { displayName } from '../shared/brand';
+import { displayName } from 'offlane-core/shared/brand';
 import {
   LOCAL_CONNECTION,
   localOwner,
   onConnection,
   type OwnerKey,
   pageOf,
-} from '../shared/core/owner';
+} from 'offlane-core/shared/core/owner';
 import { setAppMenu } from './appMenu';
 import { contentSecurityPolicy } from '../shared/csp';
 
-import { IPC } from '../shared/ipc';
-import { appLookBase } from '../shared/pdf/looks';
+import { IPC } from 'offlane-core/shared/ipc';
+import { appLookBase } from 'offlane-core/shared/pdf/looks';
 import { composeCore, SHUTDOWN_MS } from './compose';
 import { electronForCore } from './coreElectron';
 import { registerIpc } from './ipc';
@@ -370,7 +370,7 @@ const createWindow = (): void => {
     minWidth: 940,
     // The page has no <title>, so this name stays: Window menu, Mission
     // Control, the Windows taskbar. "Offlane (unofficial build)" unless
-    // this is an official build (see shared/brand.ts).
+    // this is an official build (see offlane-core/shared/brand.ts).
     title: displayName,
     titleBarStyle: 'hiddenInset',
     // macOS takes the Dock icon from the app instead (set when ready).

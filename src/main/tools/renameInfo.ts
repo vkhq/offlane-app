@@ -13,7 +13,7 @@ import {
   MAX_FOLDER_NAMES,
   type RenameFileInfo,
   type RenameInfo,
-} from '../../shared/rename/info';
+} from 'offlane-core/shared/rename/info';
 
 /** A secret of this run of the app, so a folder's key and a file's stamp
  *  can't be worked back to its path or the numbers they come from. */

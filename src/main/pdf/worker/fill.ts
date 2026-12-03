@@ -15,12 +15,12 @@
 // No Electron import, so tests load it under plain Node.
 import { readFile } from 'node:fs/promises';
 
-import type { FieldValue } from '../../../shared/pdf/jobs';
+import type { FieldValue } from 'offlane-core/shared/pdf/jobs';
 import {
   type FieldKind,
   MAX_CHOICE,
   MAX_FIELD_NAME,
-} from '../../../shared/pdf/text';
+} from 'offlane-core/shared/pdf/text';
 import { WorkFailure } from './context';
 import { type EngineDocument, openPdf } from './engine';
 import { KINDS, type Widget, chosen, cleaned, fact, onState } from './fields';

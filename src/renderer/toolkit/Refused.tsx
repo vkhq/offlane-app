@@ -1,8 +1,8 @@
 import { useContext } from 'react';
 
 import { openInstead } from '../../shared/acceptFiles';
-import { readyToolIds } from '../../shared/launcher/fileTools';
-import type { ToolInfo } from '../../shared/launcher/fileTools';
+import { readyToolIds } from 'offlane-core/shared/launcher/fileTools';
+import type { ToolInfo } from 'offlane-core/shared/launcher/fileTools';
 import { OpenSeededContext } from '../tabState';
 import { tools } from '../tools';
 import { type Item, nameOf } from './DropZone';

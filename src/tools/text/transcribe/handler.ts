@@ -10,21 +10,21 @@ import {
   mediaFacts,
   writeOutput,
 } from '../../backend';
-import { MACOS, engineDefinition } from '../../../shared/engines';
-import { macosTakesSound } from '../../../shared/media/engines';
+import { MACOS, engineDefinition } from 'offlane-core/shared/engines';
+import { macosTakesSound } from 'offlane-core/shared/media/engines';
 import {
   type TranscriptFormat,
   liveText,
   transcriptExt,
   writeTranscript,
-} from '../../../shared/text/subtitles';
+} from 'offlane-core/shared/text/subtitles';
 import {
   NO_SOUND,
   NO_SPEECH,
   languageProblem,
   transcribeProblem,
 } from './problems';
-import { options } from './options';
+import { options } from 'offlane-core/tools/text/transcribe/options';
 import { speechLanguageStatus, transcribeSpeech } from './speech';
 
 /** The engine's own reason, in the person's words; anything else (a file

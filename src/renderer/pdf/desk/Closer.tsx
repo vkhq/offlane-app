@@ -31,7 +31,7 @@ import {
   commandHeard,
   pageHeard,
   placesOf,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import {
   type BoardEdit,
   PAGE_EDITS,
@@ -51,10 +51,10 @@ import {
   zoomWords,
 } from '../../../shared/pdf/closer';
 import { numberUnder } from '../../../shared/pdf/grid';
-import { widthFor } from '../../../shared/pdf/pageUrl';
+import { widthFor } from 'offlane-core/shared/pdf/pageUrl';
 import { toggle } from '../../../shared/pdf/select';
 import type { Size } from '../../../shared/pdf/thumb';
-import type { PdfId, PdfInfo, Turn } from '../../../shared/pdf/types';
+import type { PdfId, PdfInfo, Turn } from 'offlane-core/shared/pdf/types';
 import type { PageMark } from '../PageThumb';
 import { stopLoading, usePagePicture } from '../usePagePicture';
 import { smallButton } from '../../toolkit/styles';

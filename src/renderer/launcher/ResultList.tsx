@@ -1,29 +1,32 @@
 import { useMemo, useRef } from 'react';
 
-import type { FileKind } from '../../shared/fileKinds';
-import { CALC_ANSWER_ID } from '../../shared/launcher/calc/types';
-import { CLIP_LABELS, type ClipKind } from '../../shared/launcher/clipboard';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import { CALC_ANSWER_ID } from 'offlane-core/shared/launcher/calc/types';
+import {
+  CLIP_LABELS,
+  type ClipKind,
+} from 'offlane-core/shared/launcher/clipboard';
 import { rowShortcut } from '../../shared/launcher/commandHold';
-import type { CommandId } from '../../shared/launcher/commands';
-import { SEARCH_FILES_ID } from '../../shared/launcher/fallbacks';
+import type { CommandId } from 'offlane-core/shared/launcher/commands';
+import { SEARCH_FILES_ID } from 'offlane-core/shared/launcher/fallbacks';
 import { dragsOut } from '../../shared/launcher/escape';
-import { FINDER_REFUSED_ID } from '../../shared/launcher/finder';
+import { FINDER_REFUSED_ID } from 'offlane-core/shared/launcher/finder';
 import {
   heldAgainOf,
   heldFileOf,
   heldInsideOf,
   heldToolOf,
-} from '../../shared/launcher/held';
-import { PASTE_COPIED_ID } from '../../shared/launcher/pasteRow';
-import { AUTOMATION_REFUSED_ID } from '../../shared/launcher/systemCommands';
-import { isQuicklinkIcon } from '../../shared/launcher/quicklinkIcons';
+} from 'offlane-core/shared/launcher/held';
+import { PASTE_COPIED_ID } from 'offlane-core/shared/launcher/pasteRow';
+import { AUTOMATION_REFUSED_ID } from 'offlane-core/shared/launcher/systemCommands';
+import { isQuicklinkIcon } from 'offlane-core/shared/launcher/quicklinkIcons';
 import {
   ariaSelected,
   tickable,
   type Ticks,
 } from '../../shared/launcher/multiSelect';
-import type { LauncherItem } from '../../shared/launcher/types';
-import { COPIED_LINK_ID } from '../../shared/launcher/urls';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
+import { COPIED_LINK_ID } from 'offlane-core/shared/launcher/urls';
 import {
   type AppIcon,
   Check,

@@ -34,10 +34,10 @@ import {
   MACOS,
   offerState,
   resolveEngine,
-} from '../../shared/engines';
-import type { Capabilities } from '../../shared/helper/protocol';
-import type { MacState } from '../../shared/helper/reasons';
-import { rememberable } from '../../shared/launcher/launch';
+} from 'offlane-core/shared/engines';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
+import { rememberable } from 'offlane-core/shared/launcher/launch';
 import {
   choiceUnavailable,
   defaultValues,
@@ -48,13 +48,13 @@ import {
   parseValues,
   select,
   summarizeOptions,
-} from '../../shared/tools';
-import { startingValues } from '../../shared/toolSettings';
-import { options as extractText } from '../../tools/text/extract-text/options';
-import { options as removeBackground } from '../../tools/images/remove-background/options';
-import { options as summarize } from '../../tools/text/summarize/options';
-import { options as transcribe } from '../../tools/text/transcribe/options';
-import { options as translate } from '../../tools/text/translate/options';
+} from 'offlane-core/shared/tools';
+import { startingValues } from 'offlane-core/shared/toolSettings';
+import { options as extractText } from 'offlane-core/tools/text/extract-text/options';
+import { options as removeBackground } from 'offlane-core/tools/images/remove-background/options';
+import { options as summarize } from 'offlane-core/tools/text/summarize/options';
+import { options as transcribe } from 'offlane-core/tools/text/transcribe/options';
+import { options as translate } from 'offlane-core/tools/text/translate/options';
 
 const MB = 1024 * 1024;
 

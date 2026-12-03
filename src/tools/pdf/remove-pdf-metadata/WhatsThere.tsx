@@ -5,7 +5,7 @@
 
 import { useId } from 'react';
 
-import type { ChosenKind, MetadataRow } from '../../../shared/pdf/metadata';
+import type { ChosenKind, MetadataRow } from 'offlane-core/shared/pdf/metadata';
 import { Info, Tag, smallButton } from '../../pdfParts';
 
 /** A file still being read, or one that couldn't be, by name. */

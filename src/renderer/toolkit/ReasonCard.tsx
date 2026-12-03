@@ -4,7 +4,7 @@ import {
   ACTION_TITLES,
   isSettingsAction,
   type Reason,
-} from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/reasons';
 
 /**
  * Why a tool can't run on this Mac, shown in place of its button: the

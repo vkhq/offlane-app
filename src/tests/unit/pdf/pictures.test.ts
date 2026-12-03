@@ -25,13 +25,13 @@ import {
 import type { WorkerHandle } from '../../../main/pdf/pool';
 import { type AskOptions, PdfReader } from '../../../main/pdf/reader';
 import { serveReader } from '../../../main/pdf/worker/serve';
-import { localOwner, type OwnerKey } from '../../../shared/core/owner';
+import { localOwner, type OwnerKey } from 'offlane-core/shared/core/owner';
 import {
   type PagePicture as AskedPicture,
   type PageWidth,
   pageUrl,
-} from '../../../shared/pdf/pageUrl';
-import type { PdfOpened } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfOpened } from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 import { type FakeWorker, fakeForks, tick } from './fakeWorker';
 

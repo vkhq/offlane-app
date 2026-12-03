@@ -12,7 +12,7 @@ import {
   type EngineView,
   type EnginesApi,
   engineOffers,
-} from '../../../src/shared/engines';
+} from 'offlane-core/shared/engines';
 import Transcribe from '../../../src/tools/text/transcribe/page';
 import { madeUpParts, transcribeTool } from './engine-menu';
 import { madeUpMac } from './mac-reason';

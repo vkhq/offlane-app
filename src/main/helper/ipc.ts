@@ -5,7 +5,7 @@
 // (see ipc/adapter.ts and methods/mac.ts, which the core registers);
 // opening System Settings shows a window, so it is done here, from a fixed
 // list.
-import { isSettingsAction, MAC_IPC } from '../../shared/helper/reasons';
+import { isSettingsAction, MAC_IPC } from 'offlane-core/shared/helper/reasons';
 import type { ipcAdapter } from '../ipc/adapter';
 import { type ChannelIpc, fromOrigin } from '../launcher/ipc';
 import { SETTINGS_URLS } from './capabilities';

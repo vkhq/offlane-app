@@ -23,9 +23,9 @@
 import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 
-import { onConnection, type OwnerKey } from '../../shared/core/owner';
-import type { PdfId } from '../../shared/pdf/types';
-import { isSecretTicket } from '../../shared/tools';
+import { onConnection, type OwnerKey } from 'offlane-core/shared/core/owner';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
+import { isSecretTicket } from 'offlane-core/shared/tools';
 import { PdfError } from './messages';
 
 /** How long a ticket is good for once given, before a run claims it. */

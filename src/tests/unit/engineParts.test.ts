@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { ENGINES } from '../../shared/engines';
+import { ENGINES } from 'offlane-core/shared/engines';
 import { InstalledEngines, NotEnoughSpace } from '../../main/engines/installed';
 import { InstallCanceled } from '../../main/toolkits/installer';
 import {

@@ -1,5 +1,5 @@
 import { convertFormats, defineHandler, runImage } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/images/convert-images/options';
 
 /**
  * Saves each picture in the chosen format, the right way up, with its

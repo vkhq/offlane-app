@@ -21,7 +21,7 @@ import {
   useState,
 } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
 import {
   type Found,
   boxOnView,
@@ -35,8 +35,8 @@ import {
   stepFound,
   viewerFindKey,
 } from '../../../shared/pdf/find';
-import { type Hit, MAX_QUERY, around } from '../../../shared/pdf/text';
-import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+import { type Hit, MAX_QUERY, around } from 'offlane-core/shared/pdf/text';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 import { ChevronDown, Search } from '../../components/icons';
 import type { Viewer } from './usePages';
 

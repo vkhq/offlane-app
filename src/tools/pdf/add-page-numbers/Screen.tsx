@@ -11,10 +11,10 @@
 
 import { type ComponentType, useMemo, useRef, useState } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
-import { readyDocs } from '../../../shared/pdf/desk';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
 import { numberUnder } from '../../../shared/pdf/grid';
-import { toPixels } from '../../../shared/pdf/place';
+import { toPixels } from 'offlane-core/shared/pdf/place';
 import {
   MAX_START,
   NUMBER_SIZES,
@@ -23,9 +23,9 @@ import {
   SPOT_NAMES,
   numbersOf,
   spotBox,
-} from '../../../shared/pdf/stamp';
-import { LINE_HEIGHT } from '../../../shared/pdf/typing';
-import { shownSize } from '../../../shared/pdf/view';
+} from 'offlane-core/shared/pdf/stamp';
+import { LINE_HEIGHT } from 'offlane-core/shared/pdf/typing';
+import { shownSize } from 'offlane-core/shared/pdf/view';
 import {
   type DeskProps,
   MainButton,

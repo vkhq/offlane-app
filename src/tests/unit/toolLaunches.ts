@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Every tool's launch.ts, options, page and handler, for tests: found by
-// walking src/tools, as the app finds them with require.context.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+// Every tool's launch.ts, options, page and handler, for tests: each tool
+// from the core's catalogue, with what its folder in src/tools holds, as
+// the app finds them with require.context.
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { Launch } from '../../shared/launcher/launch';
-import type { Options } from '../../shared/tools';
+import { catalog } from 'offlane-core/shared';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
+import type { Options } from 'offlane-core/shared/tools';
 
 export const toolsDir = path.join(import.meta.dirname, '../../tools');
 
@@ -28,39 +30,26 @@ export interface ToolFiles {
 
 /** Every tool, with what it has; loaded as the tests run, as CommonJS. */
 export function loadTools(): ToolFiles[] {
-  const found: ToolFiles[] = [];
-  for (const group of readdirSync(toolsDir, { withFileTypes: true })) {
-    if (!group.isDirectory()) continue;
-    for (const id of readdirSync(path.join(toolsDir, group.name))) {
-      const dir = path.join(toolsDir, group.name, id);
-      if (!existsSync(path.join(dir, 'manifest.ts'))) continue;
-      const launchFile = path.join(dir, 'launch.ts');
-      const launch = existsSync(launchFile)
+  return catalog.map(({ group, manifest, options }) => {
+    const dir = path.join(toolsDir, group, manifest.id);
+    const launchFile = path.join(dir, 'launch.ts');
+    const page = readFileSync(path.join(dir, 'page.tsx'), 'utf8');
+    return {
+      id: manifest.id,
+      group,
+      dir,
+      launch: existsSync(launchFile)
         ? (require(launchFile) as { default: Launch }).default
-        : undefined;
-      const options = (
-        require(path.join(dir, 'options.ts')) as { options: Options }
-      ).options;
-      const page = readFileSync(path.join(dir, 'page.tsx'), 'utf8');
-      const manifest = readFileSync(path.join(dir, 'manifest.ts'), 'utf8');
-      found.push({
-        id,
-        group: group.name,
-        dir,
-        launch,
-        options,
-        hasHandler: existsSync(path.join(dir, 'handler.ts')),
-        pageAction: /action: '([^']+)'/.exec(page)?.[1] ?? '',
-        name: /name: '([^']+)'/.exec(manifest)?.[1] ?? id,
-        accepts: [
-          ...(/accepts: \[([^\]]*)\]/.exec(manifest)?.[1] ?? '').matchAll(
-            /'(\w+)'/g,
-          ),
-        ].map((match) => match[1]),
-        oneFile: /oneFile: true/.test(manifest),
-        readsText: /readsText: true/.test(manifest),
-      });
-    }
-  }
-  return found;
+        : undefined,
+      // Download Video has none: its page builds them from what a link
+      // offers.
+      options: options as Options,
+      hasHandler: existsSync(path.join(dir, 'handler.ts')),
+      pageAction: /action: '([^']+)'/.exec(page)?.[1] ?? '',
+      name: manifest.name,
+      accepts: manifest.accepts ?? [],
+      oneFile: manifest.oneFile === true,
+      readsText: manifest.readsText === true,
+    };
+  });
 }

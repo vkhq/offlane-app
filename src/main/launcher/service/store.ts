@@ -10,18 +10,18 @@ import {
   calcItemId,
   checkAnswer,
   MAX_CALC_HISTORY,
-} from '../../../shared/launcher/calc/types';
+} from 'offlane-core/shared/launcher/calc/types';
 import {
   type Binding,
   type Bindings,
   readBindings,
-} from '../../../shared/launcher/bindings';
+} from 'offlane-core/shared/launcher/bindings';
 import {
   MAX_QUICKLINKS,
   type Quicklink,
   quicklinkItemId,
   readQuicklink,
-} from '../../../shared/launcher/quicklinks';
+} from 'offlane-core/shared/launcher/quicklinks';
 import {
   affinityKeys,
   AFFINITY_HALF_LIFE,
@@ -30,31 +30,31 @@ import {
   isEntry,
   MAX_ENTRIES,
   prune,
-} from '../../../shared/launcher/frecency';
+} from 'offlane-core/shared/launcher/frecency';
 import {
   DEFAULT_CLIPBOARD,
   isRetention,
   readExcluded,
-} from '../../../shared/launcher/clipboard';
+} from 'offlane-core/shared/launcher/clipboard';
 import {
   DEFAULT_HOTKEY,
   isValidAccelerator,
-} from '../../../shared/launcher/hotkey';
-import { type Job, readJobs } from '../../../shared/launcher/timers';
+} from 'offlane-core/shared/launcher/hotkey';
+import { type Job, readJobs } from 'offlane-core/shared/launcher/timers';
 import {
   HINT_IDS,
   type HintId,
   HINT_OPENS,
   isHintId,
-} from '../../../shared/launcher/hints';
+} from 'offlane-core/shared/launcher/hints';
 import {
   isActionKey,
   MAX_HIDDEN,
   MAX_PINS,
   readIds,
   readItemIds,
-} from '../../../shared/launcher/pins';
-import type { LauncherSettings } from '../../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/pins';
+import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import { JsonFile } from '../../storage/json-file';
 
 /** launcher.json, version 1. */

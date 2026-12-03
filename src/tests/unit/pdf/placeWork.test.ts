@@ -44,8 +44,8 @@ import {
   textLines,
 } from '../../../main/pdf/worker/place';
 import { CANCELLED } from '../../../main/pdf/messages';
-import type { Box, JobSecrets, Placed } from '../../../shared/pdf/jobs';
-import { DATE_STYLES, formatDay } from '../../../shared/pdf/typing';
+import type { Box, JobSecrets, Placed } from 'offlane-core/shared/pdf/jobs';
+import { DATE_STYLES, formatDay } from 'offlane-core/shared/pdf/typing';
 import * as made from './documents';
 
 type PDFPage = Extract<

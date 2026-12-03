@@ -4,13 +4,13 @@
 // Apple (which the person may then download), or one being
 // downloaded now. Pure, so the page and its tests work it out the same.
 // No Electron, Node or React imports.
-import type { EngineOffer } from '../engines';
+import type { EngineOffer } from 'offlane-core/shared/engines';
 import {
   type MacView,
   type Reason,
   languageLabel,
   speechLanguageReason,
-} from './reasons';
+} from 'offlane-core/shared/helper/reasons';
 
 /** How a download of a speech language from Apple stands, on this page's
  *  side: under way, ended without it (and why), or done. */

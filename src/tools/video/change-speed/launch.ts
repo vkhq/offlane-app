@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { choiceId, choicesFrom, defineLaunch, reencodes } from '../../launch';
-import { speeds } from './options';
+import {
+  choiceId,
+  choicesFrom,
+  defineLaunch,
+  reencodes,
+} from 'offlane-core/tools/launch';
+import { speeds } from 'offlane-core/tools/video/change-speed/options';
 
 // One row a speed, as its options name it: 1.5×, 2× and 0.5× first. 1×
 // would change nothing.

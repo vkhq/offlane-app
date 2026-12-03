@@ -12,7 +12,7 @@ import {
   videoFormats,
   writeOutput,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/convert-video/options';
 import { type VideoFormat, planConvert, splitVideoArgs } from './plan';
 
 /**

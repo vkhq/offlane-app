@@ -20,12 +20,12 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { checkHelperRequest } from '../../shared/helper/checks';
+import { checkHelperRequest } from 'offlane-core/shared/helper/checks';
 import type {
   HelperCommand,
   HelperRequests,
   HelperResults,
-} from '../../shared/helper/protocol';
+} from 'offlane-core/shared/helper/protocol';
 import {
   LLAMA_MOST_OUTPUT,
   chatPrompt,
@@ -37,7 +37,7 @@ import {
   tokenizeArgs,
   tokenizeTimeoutMs,
   writtenText,
-} from '../../shared/llama';
+} from 'offlane-core/shared/llama';
 import { HelperError, type HelperRunOptions } from '../helper/run';
 import { EngineError } from './index';
 

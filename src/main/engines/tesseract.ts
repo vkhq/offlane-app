@@ -24,7 +24,7 @@ import type {
   HelperRequests,
   HelperResults,
   RecognizedLine,
-} from '../../shared/helper/protocol';
+} from 'offlane-core/shared/helper/protocol';
 import {
   languageParts,
   linesFromTsv,
@@ -34,7 +34,7 @@ import {
   tesseractChoices,
   tesseractFailure,
   tesseractTag,
-} from '../../shared/text/tesseract';
+} from 'offlane-core/shared/text/tesseract';
 import { run as runProgram } from '../engine/runner';
 import {
   HelperError,

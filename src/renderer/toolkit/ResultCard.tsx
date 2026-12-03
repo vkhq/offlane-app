@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { type AppIcon, Ellipsis, Play } from '../components/icons';
 import { ProgressBar } from '../components/ProgressBar';
 import { GifPlayerModal } from './GifView';
-import type { ResultRef } from '../../shared/results';
+import type { ResultRef } from 'offlane-core/shared/results';
 import { type PlayerFile, PlayerModal } from './PlayerModal';
 import { copyKey, dragProps } from './resultOut';
 

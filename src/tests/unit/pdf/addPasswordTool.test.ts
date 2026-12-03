@@ -23,16 +23,16 @@ import { TICKET_GONE, pdfSecrets } from '../../../main/pdf/secrets';
 import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
-import type { PdfJob } from '../../../shared/pdf/jobs';
-import { CHECKED, NO_NEW_PASSWORD } from '../../../shared/pdf/lock';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
+import { CHECKED, NO_NEW_PASSWORD } from 'offlane-core/shared/pdf/lock';
 import {
   type ToolJob,
   defaultValues,
   withoutSecrets,
-} from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/add-password/handler';
-import { options } from '../../../tools/pdf/add-password/options';
+import { options } from 'offlane-core/tools/pdf/add-password/options';
 import * as made from './documents';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'add-password-')));

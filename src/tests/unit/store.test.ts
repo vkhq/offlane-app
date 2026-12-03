@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 
-import { DEFAULT_EXCLUDED } from '../../shared/launcher/clipboard';
+import { DEFAULT_EXCLUDED } from 'offlane-core/shared/launcher/clipboard';
 import { LauncherStore } from '../../main/launcher/service/store';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'launcher-store-'));

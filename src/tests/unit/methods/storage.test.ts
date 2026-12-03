@@ -14,11 +14,11 @@ import {
   type StorageMethodsDeps,
 } from '../../../main/methods/storage';
 import { StorageInventory } from '../../../main/storage/inventory';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { type Scope, scopes } from '../../../shared/core/scopes';
-import type { StorageItemId, StorageReport } from '../../../shared/storage';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { type Scope, scopes } from 'offlane-core/shared/core/scopes';
+import type { StorageItemId, StorageReport } from 'offlane-core/shared/storage';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'storage-methods-')));
 after(() => rmSync(dir, { recursive: true, force: true }));

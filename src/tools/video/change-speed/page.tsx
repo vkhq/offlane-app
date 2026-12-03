@@ -1,5 +1,5 @@
 import { SpeedEditor, dropVideos, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/change-speed/options';
 
 export default standardTool({
   input: dropVideos(),

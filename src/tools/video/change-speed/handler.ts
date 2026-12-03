@@ -10,7 +10,7 @@ import {
   sourceVideoBitrate,
   tempoSteps,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/change-speed/options';
 
 /**
  * Plays the whole video faster or slower: its picture by retiming the

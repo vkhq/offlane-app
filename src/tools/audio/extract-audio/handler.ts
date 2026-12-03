@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { parseList } from '../../options';
+import { parseList } from 'offlane-core/tools/options';
 import {
   type AudioTrack,
   type HandlerContext,
@@ -12,7 +12,7 @@ import {
   probeMedia,
   runFfmpeg,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/audio/extract-audio/options';
 
 /** How a track is saved: its file type and the output's arguments. */
 type Plan = { ext: string; args: string[]; note?: string };

@@ -11,7 +11,7 @@ import {
   sizeLabel,
   sourceVideoBitrate,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/resize-video/options';
 
 /**
  * Scales the video to fit inside the size chosen (a preset, or Custom's

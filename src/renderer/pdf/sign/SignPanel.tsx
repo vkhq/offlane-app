@@ -22,8 +22,8 @@ import {
   type SignatureInfo,
   type SignatureList,
   type SignaturesApi,
-} from '../../../shared/pdf/signatures';
-import type { Carried } from '../../../shared/pdf/place';
+} from 'offlane-core/shared/pdf/signatures';
+import type { Carried } from 'offlane-core/shared/pdf/place';
 import { Check, type IconProps, Plus, X } from '../../components/icons';
 import { smallButton } from '../../toolkit/styles';
 import { PanelSection } from '../desk/Panel';

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { calculate } from '../../shared/launcher/calc';
-import { placeNames, placeOf } from '../../shared/launcher/calc/cities';
-import { looksNumeric } from '../../shared/launcher/calc/nl';
-import { checkAnswer, type Moment } from '../../shared/launcher/calc/types';
+import { placeNames, placeOf } from 'offlane-core/shared/launcher/calc/cities';
+import { looksNumeric } from 'offlane-core/shared/launcher/calc/nl';
+import {
+  checkAnswer,
+  type Moment,
+} from 'offlane-core/shared/launcher/calc/types';
 
 const result = (input: string, locale = 'en-US') =>
   calculate(input, locale)?.result ?? null;

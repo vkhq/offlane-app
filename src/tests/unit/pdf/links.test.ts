@@ -20,7 +20,7 @@ import { answerLinks, pageLinks } from '../../../main/pdf/worker/links';
 import { answerOpen, forget } from '../../../main/pdf/worker/open';
 import { serveReader } from '../../../main/pdf/worker/serve';
 import { pageText } from '../../../main/pdf/worker/text';
-import type { Box } from '../../../shared/pdf/jobs';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
 import {
   MAX_ADDRESS,
   MAX_LINKS,
@@ -30,8 +30,12 @@ import {
   linkBox,
   linkHeard,
   webAddress,
-} from '../../../shared/pdf/links';
-import { PDF_IPC, type PdfId, type PdfOpened } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/links';
+import {
+  PDF_IPC,
+  type PdfId,
+  type PdfOpened,
+} from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 import { wirePdf } from './wired';
 

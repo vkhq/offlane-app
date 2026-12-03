@@ -10,7 +10,7 @@
 // the PDF.
 //
 // No Electron import: tests call it with a fake of the documents.
-import { onConnection, type OwnerKey } from '../../shared/core/owner';
+import { onConnection, type OwnerKey } from 'offlane-core/shared/core/owner';
 import {
   type FormField,
   type Hit,
@@ -20,16 +20,16 @@ import {
   type PageText,
   type SearchPart,
   inPageOrder,
-} from '../../shared/pdf/text';
-import type { Box } from '../../shared/pdf/jobs';
-import type { PageLink } from '../../shared/pdf/links';
-import type { MetadataFound } from '../../shared/pdf/metadata';
-import { MAX_PDF_PAGES } from '../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/text';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
+import type { PageLink } from 'offlane-core/shared/pdf/links';
+import type { MetadataFound } from 'offlane-core/shared/pdf/metadata';
+import { MAX_PDF_PAGES } from 'offlane-core/shared/pdf/types';
 import {
   type PageWeights,
   type WeightsPart,
   gatherWeights,
-} from '../../shared/pdf/weights';
+} from 'offlane-core/shared/pdf/weights';
 import { CANCELLED, PdfError, isPdfId } from './messages';
 import type { PdfDocs } from './docs';
 

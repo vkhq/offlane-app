@@ -198,7 +198,7 @@ async function publishTarget(target) {
   const releases = {};
 
   // yt-dlp in vendor/ is for tests only: the app never ships or downloads
-  // it (see src/shared/externalTools.ts), so it isn't published.
+  // it (see offlane-core/shared/externalTools.ts), so it isn't published.
 
   // Media: the LGPL FFmpeg and FFprobe, with their licence.
   if (existsSync(path.join(binDir, exe(target, 'ffmpeg')))) {

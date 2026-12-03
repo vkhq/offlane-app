@@ -7,19 +7,25 @@ import {
   ActionHotkeys,
 } from '../../main/launcher/service/actionHotkey';
 import type { QuickStart } from '../../main/launcher/service/features/quickrun';
-import type { FileKind } from '../../shared/fileKinds';
-import { actionItemId, actionOf } from '../../shared/launcher/actionHotkeys';
-import { readBindings } from '../../shared/launcher/bindings';
-import { HEAVY_FILES } from '../../shared/launcher/confirm';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
-import type { Launch } from '../../shared/launcher/launch';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import {
+  actionItemId,
+  actionOf,
+} from 'offlane-core/shared/launcher/actionHotkeys';
+import { readBindings } from 'offlane-core/shared/launcher/bindings';
+import { HEAVY_FILES } from 'offlane-core/shared/launcher/confirm';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
 import {
   PILL_HEIGHT,
   PILL_WIDTH,
   pillEnded,
   pillPlace,
   pillView,
-} from '../../shared/launcher/pill';
+} from 'offlane-core/shared/launcher/pill';
 
 const tools: ToolInfo[] = [
   { id: 'mute-video', name: 'Mute Video', accepts: ['video'] },

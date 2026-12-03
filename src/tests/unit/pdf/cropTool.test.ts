@@ -38,13 +38,13 @@ import { type EngineDocument, openPdf } from '../../../main/pdf/worker/engine';
 import { inkBox, pageInk } from '../../../main/pdf/worker/ink';
 import { CHANGED, LOCKED } from '../../../main/pdf/worker/source';
 import { sizeOf } from '../../../main/pdf/worker/verify';
-import { localOwner } from '../../../shared/core/owner';
+import { localOwner } from 'offlane-core/shared/core/owner';
 import {
   type Box,
   type JobSecrets,
   MIN_CROP,
   checkJob,
-} from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/jobs';
 import {
   ALL_BLANK,
   BAD_RANGE,

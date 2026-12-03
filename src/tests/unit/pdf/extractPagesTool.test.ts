@@ -23,17 +23,17 @@ import { TICKET_GONE, pdfSecrets } from '../../../main/pdf/secrets';
 import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
-import { type BoardPage, boardOf } from '../../../shared/pdf/board';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { type BoardPage, boardOf } from 'offlane-core/shared/pdf/board';
 import {
   markedBy,
   markedPlaces,
   orderedRangeText,
   textOf,
   withMarks,
-} from '../../../shared/pdf/marking';
-import { MAX_PLAN_PARTS, parsePlan } from '../../../shared/pdf/plan';
-import { parseRanges } from '../../../shared/pdf/ranges';
+} from 'offlane-core/shared/pdf/marking';
+import { MAX_PLAN_PARTS, parsePlan } from 'offlane-core/shared/pdf/plan';
+import { parseRanges } from 'offlane-core/shared/pdf/ranges';
 import { click, selectWhich } from '../../../shared/pdf/select';
 import {
   onlyTickets,
@@ -41,10 +41,10 @@ import {
   summarizeOptions,
   type ToolJob,
   withoutSecrets,
-} from '../../../shared/tools';
-import { MAX_PLAN_BYTES } from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
+import { MAX_PLAN_BYTES } from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/extract-pages/handler';
-import { options } from '../../../tools/pdf/extract-pages/options';
+import { options } from 'offlane-core/tools/pdf/extract-pages/options';
 import {
   type ExtractChoice,
   FIRST_CHOICE,

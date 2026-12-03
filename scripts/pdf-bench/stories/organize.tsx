@@ -14,9 +14,9 @@ import {
   type BoardPage,
   apply,
   commandHeard,
-} from '../../../src/shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import { leavesNone } from '../../../src/shared/pdf/boardMenu';
-import { counted, readyDocs } from '../../../src/shared/pdf/desk';
+import { counted, readyDocs } from 'offlane-core/shared/pdf/desk';
 import {
   type Which,
   selectAll,
@@ -56,7 +56,7 @@ import {
 } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab, useTabState } from '../../../src/renderer/tabState';
 import * as styles from '../../../src/renderer/toolkit/styles';
-import type { ToolJob } from '../../../src/shared/tools';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import {
   CANT_SAVE,
   type OpenFile,

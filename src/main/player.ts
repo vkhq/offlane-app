@@ -26,13 +26,13 @@ import {
   canonicalLanguage,
   languageName,
   sameLanguage,
-} from '../shared/languages';
+} from 'offlane-core/shared/languages';
 import type {
   PlaybackProgress,
   PlaybackSource,
   PlaybackSubtitles,
   PlaybackTrack,
-} from '../shared/types';
+} from 'offlane-core/shared/types';
 import { run } from './engine/runner';
 import { pickH264Encoder } from './ffmpeg/encoders';
 

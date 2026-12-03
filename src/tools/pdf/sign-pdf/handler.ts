@@ -9,9 +9,9 @@ import {
   signaturePng,
   workFolderPrefix,
 } from '../../backend';
-import { readFilled } from '../../../shared/pdf/fill';
-import type { Placed } from '../../../shared/pdf/jobs';
-import { options } from './options';
+import { readFilled } from 'offlane-core/shared/pdf/fill';
+import type { Placed } from 'offlane-core/shared/pdf/jobs';
+import { options } from 'offlane-core/tools/pdf/sign-pdf/options';
 import { SIGNATURE_GONE, SUFFIX, UNREADABLE, readWork } from './work';
 
 /**

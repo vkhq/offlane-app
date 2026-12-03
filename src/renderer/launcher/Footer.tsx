@@ -1,7 +1,13 @@
-import { actionTitle, secondaryOf } from '../../shared/launcher/commands';
+import {
+  actionTitle,
+  secondaryOf,
+} from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
-import { heldToolOf } from '../../shared/launcher/held';
-import type { ActionId, LauncherItem } from '../../shared/launcher/types';
+import { heldToolOf } from 'offlane-core/shared/launcher/held';
+import type {
+  ActionId,
+  LauncherItem,
+} from 'offlane-core/shared/launcher/types';
 import { toolLaunches } from './providers/tools';
 
 /** What an action is called in the footer: a held row that runs says its

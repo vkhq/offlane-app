@@ -10,14 +10,17 @@ import {
 } from '../../main/launcher/service/features/bindings';
 import { LauncherStore } from '../../main/launcher/service/store';
 import { Views } from '../../main/launcher/service/views';
-import { aliasProblem, hotkeyProblem } from '../../shared/launcher/bindings';
+import {
+  aliasProblem,
+  hotkeyProblem,
+} from 'offlane-core/shared/launcher/bindings';
 import {
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
-import { rankScored } from '../../shared/launcher/rank';
-import type { LauncherItem } from '../../shared/launcher/types';
-import type { FormView } from '../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/commands';
+import { rankScored } from 'offlane-core/shared/launcher/rank';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
+import type { FormView } from 'offlane-core/shared/launcher/views';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'bindings-'));
 const stores: LauncherStore[] = [];

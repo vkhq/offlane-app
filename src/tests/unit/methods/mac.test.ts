@@ -12,15 +12,15 @@ import {
   mayRefresh,
   REFRESH_GAP_MS,
 } from '../../../main/methods/mac';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import {
   grantDefaultScopes,
   type Scope,
   scopes,
-} from '../../../shared/core/scopes';
-import type { MacState } from '../../../shared/helper/reasons';
+} from 'offlane-core/shared/core/scopes';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 
 const context = (
   principal: Principal,

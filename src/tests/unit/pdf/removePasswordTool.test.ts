@@ -23,21 +23,21 @@ import { pdfSecrets } from '../../../main/pdf/secrets';
 import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
-import type { PdfJob } from '../../../shared/pdf/jobs';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
 import {
   CHECKED_NO_LIMITS,
   CHECKED_OPENS,
   NEEDS_OWNER,
   NOT_OWNER,
-} from '../../../shared/pdf/unlock';
+} from 'offlane-core/shared/pdf/unlock';
 import {
   type ToolJob,
   defaultValues,
   withoutSecrets,
-} from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/remove-password/handler';
-import { options } from '../../../tools/pdf/remove-password/options';
+import { options } from 'offlane-core/tools/pdf/remove-password/options';
 import * as made from './documents';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'remove-password-')));

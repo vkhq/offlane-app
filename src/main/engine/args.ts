@@ -6,7 +6,7 @@
 // flag here is a constant, and user values (URL, proxy, rate limit) are
 // validated and passed as separate argv entries; there is never a shell.
 import { isBrowser } from './browsers';
-import type { QualityPreset, Settings } from '../../shared/types';
+import type { QualityPreset, Settings } from 'offlane-core/shared/types';
 import type { Binaries } from './binaries';
 
 /** Prefixes on the machine-readable lines we pick out of stdout. */

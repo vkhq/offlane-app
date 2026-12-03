@@ -6,8 +6,8 @@ import {
   useState,
 } from 'react';
 
-import { type FrameSize, sizeLabel } from '../../shared/frameSize';
-import type { SettingValue } from '../../shared/tools';
+import { type FrameSize, sizeLabel } from 'offlane-core/shared/frameSize';
+import type { SettingValue } from 'offlane-core/shared/tools';
 import {
   FlipSides,
   RotateSquareCcw,

@@ -15,12 +15,16 @@ import {
   macChoiceName,
   offeredLater,
   parseClock,
-} from '../../shared/tools';
-import { firstChoice, orderChoices } from '../../shared/helper/reasons';
-import { type EngineOffer, canChoose, offerState } from '../../shared/engines';
+} from 'offlane-core/shared/tools';
+import { firstChoice, orderChoices } from 'offlane-core/shared/helper/reasons';
+import {
+  type EngineOffer,
+  canChoose,
+  offerState,
+} from 'offlane-core/shared/engines';
 import { ArrowRight, ChevronDown } from '../components/icons';
 import { FlowLink } from './Flow';
-import { partsEngine } from '../../shared/engineDownloads';
+import { partsEngine } from 'offlane-core/shared/engineDownloads';
 import { openEngineSheet } from '../engines/downloads';
 import { openSettings } from '../settingsModal';
 import {

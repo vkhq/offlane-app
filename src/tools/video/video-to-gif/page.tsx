@@ -1,5 +1,5 @@
 import { GifClipEditor, GifPreview, dropVideos, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/video-to-gif/options';
 
 export default standardTool({
   input: dropVideos(),

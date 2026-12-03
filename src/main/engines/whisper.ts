@@ -11,7 +11,7 @@
 // only once checked against the hash they were installed with; nothing
 // else is run. The program is given a small environment of its own and a
 // folder of its own for its JSON, removed when it ends, however it ends.
-// Everything it prints is untrusted: lines are read with shared/whisper.ts
+// Everything it prints is untrusted: lines are read with offlane-core/shared/whisper.ts
 // and anything else is passed over. One runs at a time, as each holds its
 // whole model in memory; the rest wait their turn.
 //
@@ -21,14 +21,14 @@ import fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { engineDefinition } from '../../shared/engines';
+import { engineDefinition } from 'offlane-core/shared/engines';
 import {
   type HelperCommand,
   type HelperRequests,
   type HelperResults,
   LONGEST_TIMEOUT_MS,
-} from '../../shared/helper/protocol';
-import type { Segment } from '../../shared/text/subtitles';
+} from 'offlane-core/shared/helper/protocol';
+import type { Segment } from 'offlane-core/shared/text/subtitles';
 import {
   MAX_SEGMENTS,
   MAX_WHISPER_JSON,
@@ -37,7 +37,7 @@ import {
   readWhisperLine,
   whisperArgs,
   whisperCode,
-} from '../../shared/whisper';
+} from 'offlane-core/shared/whisper';
 import type { PublishedPart } from '../toolkits/parts';
 import { publishedParts } from '../toolkits/publishedParts';
 import type { HelperRun, HelperRunOptions } from '../helper/run';

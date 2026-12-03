@@ -12,7 +12,7 @@ import {
   type CutoutOp,
   MAX_SIDE,
   type Rgb,
-} from '../../shared/images/cutout';
+} from 'offlane-core/shared/images/cutout';
 import type { ExifDrop } from './exif';
 import { type ImageFormat, convertFormats } from './formats';
 import type { ImageOp } from './plan';

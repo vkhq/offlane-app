@@ -5,7 +5,7 @@ import {
   mixSuggestions,
   toolsToSuggest,
 } from '../../shared/launcher/suggestions';
-import type { LauncherItem, Source } from '../../shared/launcher/types';
+import type { LauncherItem, Source } from 'offlane-core/shared/launcher/types';
 
 const item = (source: Source, name: string): LauncherItem => ({
   id: `${source}:${name}`,

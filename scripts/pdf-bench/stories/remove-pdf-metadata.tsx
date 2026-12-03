@@ -14,7 +14,7 @@ import {
   useDocuments,
 } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab } from '../../../src/renderer/tabState';
-import { readyDocs } from '../../../src/shared/pdf/desk';
+import { readyDocs } from 'offlane-core/shared/pdf/desk';
 import {
   ALL_CHOSEN,
   CLEAN_SUFFIX,
@@ -22,7 +22,7 @@ import {
   type MetadataFound,
   metadataRows,
   removeView,
-} from '../../../src/shared/pdf/metadata';
+} from 'offlane-core/shared/pdf/metadata';
 import { useFound } from '../../../src/tools/pdf/remove-pdf-metadata/useFound';
 import {
   type Waiting,

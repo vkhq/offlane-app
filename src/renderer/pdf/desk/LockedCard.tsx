@@ -5,7 +5,7 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 
-import { WRONG_PASSWORD, type DeskDoc } from '../../../shared/pdf/desk';
+import { WRONG_PASSWORD, type DeskDoc } from 'offlane-core/shared/pdf/desk';
 import { Lock } from '../../components/icons';
 import { smallButton } from '../../toolkit/styles';
 import type { UnlockResult } from './useDocuments';

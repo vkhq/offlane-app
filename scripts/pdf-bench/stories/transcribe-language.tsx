@@ -12,13 +12,13 @@ import {
   type EngineView,
   type EnginesApi,
   engineOffers,
-} from '../../../src/shared/engines';
+} from 'offlane-core/shared/engines';
 import {
   type MacApi,
   type MacState,
   macView,
-} from '../../../src/shared/helper/reasons';
-import type { ToolJob } from '../../../src/shared/tools';
+} from 'offlane-core/shared/helper/reasons';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import Transcribe from '../../../src/tools/text/transcribe/page';
 import { transcribeTool } from './engine-menu';
 import { madeUpMac } from './mac-reason';

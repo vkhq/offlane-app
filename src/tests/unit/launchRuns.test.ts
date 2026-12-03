@@ -22,7 +22,7 @@ import { Engines, setEngines } from '../../main/engines';
 import type { HelperRun } from '../../main/helper/run';
 import { setImageRunner } from '../../main/images/pool';
 import type { ImageOp } from '../../main/images/plan';
-import type { CutoutOp } from '../../shared/images/cutout';
+import type { CutoutOp } from 'offlane-core/shared/images/cutout';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
 import {
   checkLaunch,
@@ -30,8 +30,8 @@ import {
   runs,
   type Values,
   withLanguages,
-} from '../../shared/launcher/launch';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/launcher/launch';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { loadTools, type ToolFiles } from './toolLaunches';
 
 const tools = loadTools();

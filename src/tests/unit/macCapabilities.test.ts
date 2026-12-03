@@ -10,8 +10,8 @@ import {
   SETTINGS_URLS,
   STALE_AFTER_MS,
 } from '../../main/helper/capabilities';
-import type { Capabilities } from '../../shared/helper/protocol';
-import type { MacState } from '../../shared/helper/reasons';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 
 const answer: Capabilities = {
   macos: '26.4',

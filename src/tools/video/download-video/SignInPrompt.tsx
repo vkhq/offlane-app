@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { BrowserChoice } from '../../../shared/types';
+import type { BrowserChoice } from 'offlane-core/shared/types';
 import { Check, LoaderCircle, Lock } from '../../ui';
 
 /** What a failed lookup or download said, when it asks for a sign-in. */

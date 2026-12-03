@@ -8,7 +8,7 @@ import {
   type CoreError,
   errorCodes,
   errorData,
-} from '../../shared/core/errors';
+} from 'offlane-core/shared/core/errors';
 import { ProbeError } from '../engine/probe';
 import { ToolkitMissingError } from '../toolkits/store';
 

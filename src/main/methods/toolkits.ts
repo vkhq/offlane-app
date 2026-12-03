@@ -12,13 +12,13 @@
 // under it. This file imports no Electron, so the core can carry it as it is.
 import path from 'node:path';
 
-import { ENGINES, type EngineArea } from '../../shared/engines';
-import type { ExternalToolsStatus } from '../../shared/externalTools';
+import { ENGINES, type EngineArea } from 'offlane-core/shared/engines';
+import type { ExternalToolsStatus } from 'offlane-core/shared/externalTools';
 import {
   isToolkitId,
   type ToolkitId,
   type ToolkitStatus,
-} from '../../shared/toolkits';
+} from 'offlane-core/shared/toolkits';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { ExternalTools } from '../engine/external';

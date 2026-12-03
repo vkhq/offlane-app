@@ -3,8 +3,14 @@
 // another, in the order it listed them. It decides nothing itself: every
 // path and link in an effect came from the service. No Electron import:
 // what it needs of Electron is passed in, so unit tests can load it.
-import type { Effect, PasteContent } from '../../../shared/launcher/effects';
-import { LAUNCHER_IPC, type OpenRequest } from '../../../shared/launcher/types';
+import type {
+  Effect,
+  PasteContent,
+} from 'offlane-core/shared/launcher/effects';
+import {
+  LAUNCHER_IPC,
+  type OpenRequest,
+} from 'offlane-core/shared/launcher/types';
 
 /** The panel, as the executor uses it. */
 export interface ExecutorPanel {

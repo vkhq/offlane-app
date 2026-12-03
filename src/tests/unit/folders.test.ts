@@ -21,12 +21,15 @@ import {
 import { Held } from '../../main/launcher/service/held';
 import { runHeldRow } from '../../main/launcher/service/heldRun';
 import { Intake } from '../../main/launcher/service/intake';
-import type { FileKind } from '../../shared/fileKinds';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
 import {
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
+} from 'offlane-core/shared/launcher/commands';
 import {
   EMPTY_FOLDER_NOTE,
   FOLDER_NOTE,
@@ -34,7 +37,7 @@ import {
   heldToolOf,
   type HeldState,
   parseHeldRowId,
-} from '../../shared/launcher/held';
+} from 'offlane-core/shared/launcher/held';
 
 // Reached through a link on macOS: the paths found are the real ones.
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'offlane-folders-')));

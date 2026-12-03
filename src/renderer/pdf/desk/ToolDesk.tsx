@@ -3,7 +3,7 @@
 // that take what a run made, which only the app, knowing every tool, can
 // offer. The bench shows the Desk without them.
 
-import type { FileKind } from '../../../shared/fileKinds';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
 import { useConnectedIds } from '../../toolkit/jobs';
 import { Refused } from '../../toolkit/Refused';
 import { tools } from '../../tools';

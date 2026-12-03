@@ -3,12 +3,12 @@
 // exposed to its page as `window.toolSettings`.
 import { ipcRenderer } from 'electron';
 
-import type { IpcResult } from '../shared/ipc';
+import type { IpcResult } from 'offlane-core/shared/ipc';
 import {
   type RememberedSettings,
   TOOL_SETTINGS_IPC,
   type ToolSettingsApi,
-} from '../shared/toolSettings';
+} from 'offlane-core/shared/toolSettings';
 
 export const toolSettings: ToolSettingsApi = {
   all: async () => {

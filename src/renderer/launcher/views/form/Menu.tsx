@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { normalize } from '../../../../shared/launcher/normalize';
+import { normalize } from 'offlane-core/shared/launcher/normalize';
 import { useMenuWindow } from './useMenuWindow';
 
 export interface MenuOption {

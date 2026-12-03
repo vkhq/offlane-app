@@ -20,7 +20,7 @@ import {
   MAX_PICTURE_PIXELS,
   pictureSize,
   pictureTooLarge,
-} from '../../shared/images/size';
+} from 'offlane-core/shared/images/size';
 import {
   ASS_TAMED,
   MAX_CUE_CHARS,
@@ -28,20 +28,20 @@ import {
   checkSubtitles,
   mostAtOnce,
   tameAss,
-} from '../../shared/media/subtitles';
-import { paragraphsOf, partsOf } from '../../shared/text/chunks';
-import { MAX_DOCUMENT_CHARS } from '../../shared/text/detect';
-import { translateDocument } from '../../shared/text/translateJoin';
-import { parseCues } from '../../shared/textResult';
-import { macChoiceProblem } from '../../shared/tools';
+} from 'offlane-core/shared/media/subtitles';
+import { paragraphsOf, partsOf } from 'offlane-core/shared/text/chunks';
+import { MAX_DOCUMENT_CHARS } from 'offlane-core/shared/text/detect';
+import { translateDocument } from 'offlane-core/shared/text/translateJoin';
+import { parseCues } from 'offlane-core/shared/textResult';
+import { macChoiceProblem } from 'offlane-core/shared/tools';
 import {
   MAX_SPEECH_SECONDS,
   speechTooLong,
 } from '../../tools/text/transcribe/problems';
-import { options as burnInOptions } from '../../tools/video/burn-in-subtitles/options';
-import { options as extractOptions } from '../../tools/text/extract-text/options';
-import { options as transcribeOptions } from '../../tools/text/transcribe/options';
-import { options as translateOptions } from '../../tools/text/translate/options';
+import { options as burnInOptions } from 'offlane-core/tools/video/burn-in-subtitles/options';
+import { options as extractOptions } from 'offlane-core/tools/text/extract-text/options';
+import { options as transcribeOptions } from 'offlane-core/tools/text/transcribe/options';
+import { options as translateOptions } from 'offlane-core/tools/text/translate/options';
 import { ass, freshDir, srt, vtt } from '../fixtures/texts';
 
 const encode = (text: string) => new TextEncoder().encode(text);

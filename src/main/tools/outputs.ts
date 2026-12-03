@@ -11,10 +11,10 @@ import {
   type OutputText,
   decodeText,
   textKindOf,
-} from '../../shared/textResult';
-import type { Job } from '../../shared/types';
+} from 'offlane-core/shared/textResult';
+import type { Job } from 'offlane-core/shared/types';
 import { type DocumentText, readDocument } from '../text/read';
-import type { OutputRef } from '../../shared/tools';
+import type { OutputRef } from 'offlane-core/shared/tools';
 
 export type OutputSources = {
   /** Full paths of a finished tool job's outputs (ToolQueue.outputsOf). */

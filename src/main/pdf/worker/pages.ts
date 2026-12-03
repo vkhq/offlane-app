@@ -17,10 +17,10 @@
 import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import { MAX_JOB_PAGES } from '../../../shared/pdf/jobs';
-import { uniqueNames } from '../../../shared/pdf/names';
-import type { PagePlan, PlanPage } from '../../../shared/pdf/plan';
-import type { Turn } from '../../../shared/pdf/types';
+import { MAX_JOB_PAGES } from 'offlane-core/shared/pdf/jobs';
+import { uniqueNames } from 'offlane-core/shared/pdf/names';
+import type { PagePlan, PlanPage } from 'offlane-core/shared/pdf/plan';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { type EngineDocument, loadEngine } from './engine';

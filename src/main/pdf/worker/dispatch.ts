@@ -3,7 +3,7 @@
 // never changes. TypeScript checks that no kind is left out.
 //
 // No Electron import.
-import type { PdfJob } from '../../../shared/pdf/jobs';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
 import type { PdfJobResult, ReaderAsk } from '../messages';
 import { answerClose } from './close';
 import { runCompress } from './compress';

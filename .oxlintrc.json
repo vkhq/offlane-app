@@ -17,31 +17,7 @@
               },
               {
                 "regex": "^(\\.\\./){3,}(renderer|main)/",
-                "message": "A tool imports the app through ../../ui (pages) or ../../backend (handlers)."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["src/tools/*/*/manifest.ts"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "regex": "^\\.\\./[^.]",
-                "message": "A tool never imports from another tool's folder. Move what they share into the toolkit."
-              },
-              {
-                "regex": "^(\\.\\./){3,}(renderer|main)/",
-                "message": "A tool imports the app through ../../ui (pages) or ../../backend (handlers)."
-              },
-              {
-                "regex": "^\\.\\./\\.\\./ui$",
-                "message": "A manifest imports ../../manifest, not ../../ui: ui reaches components that import the tool registry back, which breaks hot reloading."
+                "message": "A tool imports the app through ../../ui (pages) or ../../backend (handlers), and its manifest and options from the offlane-core package."
               }
             ]
           }
@@ -65,7 +41,7 @@
               },
               {
                 "regex": "^\\.\\./\\.\\./(ui|backend)$",
-                "message": "A launch.ts is pure: it imports ../../launch and its own options, never ../../ui or ../../backend, as main, the pages and the tests all load it."
+                "message": "A launch.ts is pure: it imports offlane-core/tools/launch and its own options from the package, never ../../ui or ../../backend, as main, the pages and the tests all load it."
               }
             ]
           }

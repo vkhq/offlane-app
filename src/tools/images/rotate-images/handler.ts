@@ -1,5 +1,5 @@
 import { defineHandler, runImage, turnOf } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/images/rotate-images/options';
 
 /**
  * Turns each picture by the rotation chosen, then mirrors it left to right

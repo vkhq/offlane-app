@@ -29,10 +29,10 @@ import {
 import { HelperError } from '../../main/helper/run';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
 import { publishedParts } from '../../main/toolkits/publishedParts';
-import { languageChoices } from '../../shared/engines';
-import type { MacState } from '../../shared/helper/reasons';
-import { macChoices } from '../../shared/helper/reasons';
-import { detectLanguage } from '../../shared/text/detectLanguage';
+import { languageChoices } from 'offlane-core/shared/engines';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
+import { macChoices } from 'offlane-core/shared/helper/reasons';
+import { detectLanguage } from 'offlane-core/shared/text/detectLanguage';
 import {
   directionPart,
   languagesOf,
@@ -42,8 +42,8 @@ import {
   routeStatus,
   sourcesOf,
   splitDirection,
-} from '../../shared/text/translationRoutes';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/text/translationRoutes';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import handler from '../../tools/text/translate/handler';
 import {
   pairProblem,

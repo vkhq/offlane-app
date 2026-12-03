@@ -9,10 +9,10 @@
 
 import { useId, useMemo, useState } from 'react';
 
-import type { Board as BoardState } from '../../../shared/pdf/board';
-import { counted, readyDocs } from '../../../shared/pdf/desk';
-import { sizeWords } from '../../../shared/pdf/compress';
-import { parseRanges, rangeText } from '../../../shared/pdf/ranges';
+import type { Board as BoardState } from 'offlane-core/shared/pdf/board';
+import { counted, readyDocs } from 'offlane-core/shared/pdf/desk';
+import { sizeWords } from 'offlane-core/shared/pdf/compress';
+import { parseRanges, rangeText } from 'offlane-core/shared/pdf/ranges';
 import { selectPlaces, selectedPlaces } from '../../../shared/pdf/select';
 import {
   Board,
@@ -39,7 +39,7 @@ import {
   picturePixels,
   picturesOf,
 } from './choices';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/pdf-to-images/options';
 
 /** Nothing moves, turns or goes here: pages are only chosen. */
 const NO_EDITS = new Set<never>();

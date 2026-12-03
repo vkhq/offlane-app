@@ -7,8 +7,8 @@ import {
   type QuickQueue,
   QuickRuns,
 } from '../../main/launcher/service/features/quickrun';
-import type { Launch } from '../../shared/launcher/launch';
-import type { Options, ToolJob } from '../../shared/tools';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
+import type { Options, ToolJob } from 'offlane-core/shared/tools';
 
 const mute: Launch = {
   kind: 'instant',

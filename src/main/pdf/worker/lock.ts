@@ -16,7 +16,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Limits } from '../../../shared/pdf/jobs';
+import type { Limits } from 'offlane-core/shared/pdf/jobs';
 import {
   CHECKED,
   LIMITS_KEPT,
@@ -24,7 +24,7 @@ import {
   keptLimits,
   limitsAny,
   permissionBits,
-} from '../../../shared/pdf/lock';
+} from 'offlane-core/shared/pdf/lock';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { type EngineDocument, openPdf } from './engine';

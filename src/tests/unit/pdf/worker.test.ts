@@ -19,7 +19,7 @@ import {
 import { NOT_OPEN } from '../../../main/pdf/worker/open';
 import { GONE } from '../../../main/pdf/worker/pages';
 import { serveJob, serveReader } from '../../../main/pdf/worker/serve';
-import { JOB_KINDS, type PdfJob } from '../../../shared/pdf/jobs';
+import { JOB_KINDS, type PdfJob } from 'offlane-core/shared/pdf/jobs';
 import { tick } from './fakeWorker';
 
 const doc = 'doc_aaaaaaaaaaaaaaaa';

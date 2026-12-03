@@ -2,7 +2,7 @@
 // is given joins what it has. Plain logic, no React, so the unit tests load
 // it; usePageInput.ts wires it to the page.
 import { splitByKind } from '../../shared/acceptFiles';
-import type { FileKind } from '../../shared/fileKinds';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
 
 /** The drag of a row being put in order, told apart from a file drop. */
 export const ROW_DRAG = 'application/x-offlane-row';

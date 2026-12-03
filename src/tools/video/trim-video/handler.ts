@@ -7,7 +7,7 @@ import {
   sourceVideoBitrate,
   timeRange,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/trim-video/options';
 
 /**
  * Keeps the part from Start to End, cut on the exact frame: it is

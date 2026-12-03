@@ -3,7 +3,10 @@
 // add or remove one. What a caller sends is untrusted; the store checks it
 // all, as it did before. This file imports no Electron, so the core can
 // carry it as it is.
-import type { SignatureInfo, SignatureList } from '../../shared/pdf/signatures';
+import type {
+  SignatureInfo,
+  SignatureList,
+} from 'offlane-core/shared/pdf/signatures';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { SignatureStore } from '../pdf/signatures';

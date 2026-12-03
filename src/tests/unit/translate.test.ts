@@ -24,8 +24,8 @@ import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
 import {
   HELPER_ERROR_CODES,
   type Capabilities,
-} from '../../shared/helper/protocol';
-import { type MacState, macChoices } from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/protocol';
+import { type MacState, macChoices } from 'offlane-core/shared/helper/reasons';
 import {
   BATCH_CHARS,
   BATCH_TEXTS,
@@ -36,14 +36,14 @@ import {
   translateDocument,
   unmask,
   unwrapped,
-} from '../../shared/text/translateJoin';
+} from 'offlane-core/shared/text/translateJoin';
 import { readOriginalText } from '../../main/tools/outputs';
 import {
   MAX_TEXT_BYTES,
   parseCues,
   showsOriginal,
-} from '../../shared/textResult';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/textResult';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import handler from '../../tools/text/translate/handler';
 import {
   NO_WORDS,

@@ -13,26 +13,33 @@ import path from 'node:path';
 import { realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir, totalmem } from 'node:os';
 
-import { brand } from '../shared/brand';
-import { ENGINE_DOWNLOADS_IPC } from '../shared/engineDownloads';
-import { ENGINE_IPC, MACOS } from '../shared/engines';
-import type { HelperNeed } from '../shared/helper/reasons';
+import { brand } from 'offlane-core/shared/brand';
+import { ENGINE_DOWNLOADS_IPC } from 'offlane-core/shared/engineDownloads';
+import { ENGINE_IPC, MACOS } from 'offlane-core/shared/engines';
+import type { HelperNeed } from 'offlane-core/shared/helper/reasons';
 import {
   MAC_IPC,
   macChoices,
   macView,
   toolReason,
-} from '../shared/helper/reasons';
-import { IPC } from '../shared/ipc';
-import type { ToolInfo, ToolReadiness } from '../shared/launcher/fileTools';
-import type { Launch } from '../shared/launcher/launch';
-import { toolkitsForRun } from '../shared/media/engines';
-import { systemAudioReason } from '../shared/media/recordInputs';
-import type { StorageItemId } from '../shared/storage';
-import { partDirection } from '../shared/text/translationRoutes';
-import { type ToolkitId, toolkitNames } from '../shared/toolkits';
-import { engineOption, type Options, secretKeys } from '../shared/tools';
-import type { JobStatus, SessionStatus } from '../shared/types';
+} from 'offlane-core/shared/helper/reasons';
+import { IPC } from 'offlane-core/shared/ipc';
+import type {
+  ToolInfo,
+  ToolReadiness,
+} from 'offlane-core/shared/launcher/fileTools';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
+import { toolkitsForRun } from 'offlane-core/shared/media/engines';
+import { systemAudioReason } from 'offlane-core/shared/media/recordInputs';
+import type { StorageItemId } from 'offlane-core/shared/storage';
+import { partDirection } from 'offlane-core/shared/text/translationRoutes';
+import { type ToolkitId, toolkitNames } from 'offlane-core/shared/toolkits';
+import {
+  engineOption,
+  type Options,
+  secretKeys,
+} from 'offlane-core/shared/tools';
+import type { JobStatus, SessionStatus } from 'offlane-core/shared/types';
 import { EventHub } from './api/events';
 import { Registry } from './api/registry';
 import type { CoreElectron } from './coreElectron/types';
@@ -113,7 +120,7 @@ import { isInside } from './tools/outputFolder';
 import { type ToolHandler, ToolQueue } from './tools/queue';
 import { Recordings } from './tools/recordings';
 import { renameInfo } from './tools/renameInfo';
-import type { OwnerKey } from '../shared/core/owner';
+import type { OwnerKey } from 'offlane-core/shared/core/owner';
 import { stoppable } from './utilityWorker';
 
 /** Every tool's modules, as the bundler finds them in src/tools (see
@@ -612,7 +619,7 @@ export function composeCore(options: ComposeOptions): Core {
 
   // Everything Offlane keeps on this computer, for Settings › Storage, and
   // how each kind is cleared: always by the part that owns it. The packaged
-  // app's bundle id (see shared/brand.ts).
+  // app's bundle id (see offlane-core/shared/brand.ts).
   const { home } = electron.app;
   const inventory = new StorageInventory({
     userData,

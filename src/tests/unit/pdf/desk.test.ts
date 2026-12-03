@@ -53,13 +53,13 @@ import {
   signedToWarn,
   tooBigToSave,
   unchangedLine,
-} from '../../../shared/pdf/desk';
-import type { IpcResult } from '../../../shared/ipc';
+} from 'offlane-core/shared/pdf/desk';
+import type { IpcResult } from 'offlane-core/shared/ipc';
 import {
   PDF_IPC,
   type PdfInfo,
   type PdfOpened,
-} from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 import { wirePdf } from './wired';
 

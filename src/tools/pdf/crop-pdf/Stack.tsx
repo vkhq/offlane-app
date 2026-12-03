@@ -9,10 +9,10 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 
-import type { Box } from '../../../shared/pdf/jobs';
-import { widthFor } from '../../../shared/pdf/pageUrl';
-import { snapMove } from '../../../shared/pdf/snap';
-import type { PdfId } from '../../../shared/pdf/types';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
+import { widthFor } from 'offlane-core/shared/pdf/pageUrl';
+import { snapMove } from 'offlane-core/shared/pdf/snap';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 import { Handles, snapNear, useDrag, usePagePicture } from '../../pdfParts';
 import {
   MIN_CROP,

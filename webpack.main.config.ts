@@ -1,5 +1,3 @@
-import path from 'node:path';
-
 import { requestAppRestart } from '@electron-forge/core-utils/restart';
 import type { Compiler, Configuration } from 'webpack';
 
@@ -74,17 +72,7 @@ export const mainConfig: Configuration = {
   externals: { sharp: 'commonjs sharp' },
   // Put your normal webpack config below here
   module: {
-    rules: [
-      ...rules,
-      // Tool manifests, reduced to the toolkits each tool requires (see the
-      // loader); main never sees their icons or anything React.
-      {
-        test: /[/\\]src[/\\]tools[/\\][^/\\]+[/\\][^/\\]+[/\\]manifest\.ts$/,
-        enforce: 'pre',
-        // Relative to the project, where Forge runs.
-        use: path.resolve('scripts/webpack/manifest-requires-loader.cjs'),
-      },
-    ],
+    rules,
     // Node's createRequire is Node's: webpack would take it for its own,
     // and a path known only at run time (the translation engine's) became
     // undefined, so the engine couldn't start.

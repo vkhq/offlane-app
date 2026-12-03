@@ -1,7 +1,7 @@
 // Download settings, with defaults and validation. Settings flow into yt-dlp
 // arguments (proxy, rate limit), so every value is checked here; the
 // renderer can propose changes but never write an unchecked value.
-import type { Settings } from '../../shared/types';
+import type { Settings } from 'offlane-core/shared/types';
 import { validateProxy, validateRateLimit } from '../engine/args';
 import { isBrowser } from '../engine/browsers';
 import { JsonFile } from './json-file';

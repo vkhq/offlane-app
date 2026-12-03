@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { changelog } from '../../../renderer/changelog';
-import { rank } from '../../../shared/launcher/rank';
-import { madeLabel, pastTense, progressive } from '../../../shared/verbs';
+import { rank } from 'offlane-core/shared/launcher/rank';
+import { madeLabel, pastTense, progressive } from 'offlane-core/shared/verbs';
 import { toolItems } from '../launcherItems';
 import { loadTools } from '../toolLaunches';
 

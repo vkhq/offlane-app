@@ -3,8 +3,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { pageUrl, widthFor } from '../../../src/shared/pdf/pageUrl';
-import type { PdfOpened } from '../../../src/shared/pdf/types';
+import { pageUrl, widthFor } from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfOpened } from 'offlane-core/shared/pdf/types';
 import { pdfApi } from '../page/fake';
 
 /** How tall each thumbnail is, in CSS pixels. */

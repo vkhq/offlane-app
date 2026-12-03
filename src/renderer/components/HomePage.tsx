@@ -8,7 +8,7 @@ import {
 import { Link } from 'react-router-dom';
 
 import { useTabScroll, useTabState } from '../tabState';
-import { matches, named } from '../../shared/launcher/rank';
+import { matches, named } from 'offlane-core/shared/launcher/rank';
 import { useListedGroups } from '../externalTools';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
 import { useOutOfReach } from '../toolkit/engines';

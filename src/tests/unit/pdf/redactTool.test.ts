@@ -19,10 +19,10 @@ import {
   MAX_MARKS,
   type RedactMark,
   checkJob,
-} from '../../../shared/pdf/jobs';
-import type { Thing } from '../../../shared/pdf/place';
-import { REDACT_CHECKED } from '../../../shared/pdf/redact';
-import type { Word } from '../../../shared/pdf/text';
+} from 'offlane-core/shared/pdf/jobs';
+import type { Thing } from 'offlane-core/shared/pdf/place';
+import { REDACT_CHECKED } from 'offlane-core/shared/pdf/redact';
+import type { Word } from 'offlane-core/shared/pdf/text';
 import {
   MARK_CARRIED,
   MARK_NAME,

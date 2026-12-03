@@ -7,15 +7,15 @@ import {
   addLauncherMethods,
   launcherMethods,
 } from '../../../main/methods/launcher';
-import { errorCodes } from '../../../shared/core/errors';
-import { launcherMethodNames } from '../../../shared/core/launcherApi';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { launcherMethodNames } from 'offlane-core/shared/core/launcherApi';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import {
   grantableScopes,
   type Scope,
   scopes,
-} from '../../../shared/core/scopes';
+} from 'offlane-core/shared/core/scopes';
 import { fakeLauncherService } from './launcherFake';
 
 const context = (

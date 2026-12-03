@@ -24,14 +24,14 @@ import { setImageRunner } from '../../../main/images/pool';
 import type { ImageOp } from '../../../main/images/plan';
 import { setPdfJobs } from '../../../main/pdf/pool';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { type PdfJob, checkJob } from '../../../shared/pdf/jobs';
+import { type PdfJob, checkJob } from 'offlane-core/shared/pdf/jobs';
 import {
   FIRST_NUMBERS,
   FIRST_WATERMARK,
   STAMP_UNREADABLE,
   stampWork,
-} from '../../../shared/pdf/stamp';
-import type { ToolJob } from '../../../shared/tools';
+} from 'offlane-core/shared/pdf/stamp';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import numbersHandler from '../../../tools/pdf/add-page-numbers/handler';
 import {
   NOTHING_TO_NUMBER,

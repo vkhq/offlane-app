@@ -1,5 +1,5 @@
 import { CropEditor, dropVideos, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/crop-video/options';
 
 export default standardTool({
   input: dropVideos(),

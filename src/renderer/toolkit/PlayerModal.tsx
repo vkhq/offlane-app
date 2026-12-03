@@ -14,7 +14,7 @@ import type {
   MediaRef,
   PlaybackProgress,
   PlaybackSource,
-} from '../../shared/types';
+} from 'offlane-core/shared/types';
 import {
   Captions,
   Languages,

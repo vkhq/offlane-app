@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { Views } from '../../main/launcher/service/views';
-import type { LauncherItem } from '../../shared/launcher/types';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   applyPatch,
   type DetailView,
@@ -12,7 +12,7 @@ import {
   type StackAction,
   stackReducer,
   type ViewPatch,
-} from '../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/views';
 
 const item = (title: string): LauncherItem => ({
   id: `tool:${title}`,

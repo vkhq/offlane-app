@@ -13,24 +13,31 @@ import {
 import type {
   ExternalToolsApi,
   ExternalToolsStatus,
-} from '../shared/externalTools';
-import { IPC, type IpcResult } from '../shared/ipc';
+} from 'offlane-core/shared/externalTools';
+import { IPC, type IpcResult } from 'offlane-core/shared/ipc';
 import {
   APP_OPEN,
   LAUNCHER_SETTINGS_IPC,
   type LauncherSettingsApi,
   type OpenRequest,
-} from '../shared/launcher/types';
-import { PAGE_INPUT_IPC, type PageInputApi } from '../shared/pageInput';
-import { PDF_IPC, type PdfApi } from '../shared/pdf/types';
-import type { StorageApi } from '../shared/storage';
-import type { ToolkitStatus, ToolkitsApi } from '../shared/toolkits';
+} from 'offlane-core/shared/launcher/types';
+import {
+  PAGE_INPUT_IPC,
+  type PageInputApi,
+} from 'offlane-core/shared/pageInput';
+import { PDF_IPC, type PdfApi } from 'offlane-core/shared/pdf/types';
+import type { StorageApi } from 'offlane-core/shared/storage';
+import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import { signatures } from './signatures';
 import { toolSettings } from './toolSettings';
 import { mac } from './mac';
 import { engineDownloads, engines } from './engines';
 import { windowActions } from './windowActions';
-import type { PreviewProgress, ToolJob, ToolsApi } from '../shared/tools';
+import type {
+  PreviewProgress,
+  ToolJob,
+  ToolsApi,
+} from 'offlane-core/shared/tools';
 import type {
   DownloaderApi,
   Job,
@@ -39,9 +46,9 @@ import type {
   SavedFile,
   MediaApi,
   SessionsApi,
-} from '../shared/types';
+} from 'offlane-core/shared/types';
 
-import { RESULTS_IPC, type ResultsApi } from '../shared/results';
+import { RESULTS_IPC, type ResultsApi } from 'offlane-core/shared/results';
 
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 

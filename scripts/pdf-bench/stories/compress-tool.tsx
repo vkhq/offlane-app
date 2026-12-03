@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import { seedTab } from '../../../src/renderer/tabState';
 import type { Tool } from '../../../src/renderer/toolkit/types';
-import type { ToolJob } from '../../../src/shared/tools';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import CompressPdf from '../../../src/tools/pdf/compress-pdf/page';
 
 /** The bench's samples by token, with the names it gives them. */

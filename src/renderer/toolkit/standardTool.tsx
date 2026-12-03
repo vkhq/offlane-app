@@ -12,14 +12,22 @@ import type {
   Options,
   OptionValues,
   SettingValue,
-} from '../../shared/tools';
-import { engineOption, isShown, summarizeOptions } from '../../shared/tools';
+} from 'offlane-core/shared/tools';
+import {
+  engineOption,
+  isShown,
+  summarizeOptions,
+} from 'offlane-core/shared/tools';
 import { refusalNote, splitByKind } from '../../shared/acceptFiles';
 import { addActivity } from '../history';
-import type { MediaRef, SavedFile, SessionStatus } from '../../shared/types';
+import type {
+  MediaRef,
+  SavedFile,
+  SessionStatus,
+} from 'offlane-core/shared/types';
 import { savedFileOf, useSession } from '../sessions';
 import { OpenSeededContext, useTabState, useTabView } from '../tabState';
-import { handBackShown } from '../../shared/launcher/window';
+import { handBackShown } from 'offlane-core/shared/launcher/window';
 import { HandBack } from './HandBack';
 import { CloudUpload, Link2, Mic } from '../components/icons';
 import { DropZone, type Item, nameOf } from './DropZone';
@@ -39,13 +47,19 @@ import {
   engineReason,
   useEngineOffers,
 } from './engines';
-import { ffmpegTakesSound, toolkitsForRun } from '../../shared/media/engines';
-import { missingToolkits } from '../../shared/toolkits';
+import {
+  ffmpegTakesSound,
+  toolkitsForRun,
+} from 'offlane-core/shared/media/engines';
+import { missingToolkits } from 'offlane-core/shared/toolkits';
 import { useToolkits } from '../toolkits';
 import { ToolkitNeeded } from './ToolkitNeeded';
 import { heldBy } from './readiness';
 import { ReasonCard } from './ReasonCard';
-import { secondEngine, secondEngineLabel } from '../../shared/engineDownloads';
+import {
+  secondEngine,
+  secondEngineLabel,
+} from 'offlane-core/shared/engineDownloads';
 import {
   dismissToolDownload,
   openDownloadSheet,
@@ -54,7 +68,7 @@ import {
 } from '../engines/downloads';
 import { EngineProgress } from '../engines/EngineProgress';
 import { useMacReason, useReadyIds } from './ready';
-import type { Reason } from '../../shared/helper/reasons';
+import type { Reason } from 'offlane-core/shared/helper/reasons';
 import { Refused } from './Refused';
 import { changeIt, type Round, resultGroups } from './rounds';
 import {

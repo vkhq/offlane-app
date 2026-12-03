@@ -11,11 +11,11 @@ import {
   type DownloadMethodsDeps,
   mayTouchDownload,
 } from '../../../main/methods/downloads';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import type { Scope } from '../../../shared/core/scopes';
-import type { DownloadRequest, Job } from '../../../shared/types';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import type { Scope } from 'offlane-core/shared/core/scopes';
+import type { DownloadRequest, Job } from 'offlane-core/shared/types';
 
 type Manager = DownloadMethodsDeps['manager'];
 

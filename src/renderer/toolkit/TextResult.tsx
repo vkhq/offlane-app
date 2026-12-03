@@ -21,9 +21,9 @@ import {
   shownPart,
   showsOriginal,
   wordsOf,
-} from '../../shared/textResult';
-import type { ResultRef } from '../../shared/results';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/textResult';
+import type { ResultRef } from 'offlane-core/shared/results';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { Ellipsis } from '../components/icons';
 import { revealLabel } from './ResultCard';
 import { copyKey, dragProps } from './resultOut';

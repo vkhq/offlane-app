@@ -8,8 +8,8 @@ import {
   runJobAction,
 } from '../../../main/launcher/service/actions';
 import { Effects } from '../../../main/launcher/service/effects';
-import type { Effect } from '../../../shared/launcher/effects';
-import type { RunResult } from '../../../shared/launcher/types';
+import type { Effect } from 'offlane-core/shared/launcher/effects';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
 
 // Each action of the launcher used to call Electron itself: hide the panel,
 // open a file, write the clipboard. Now it lists effects, and the screen

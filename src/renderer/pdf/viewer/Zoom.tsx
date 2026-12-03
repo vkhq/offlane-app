@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 
-import { ZOOM_MIN, pageFromField, percent } from '../../../shared/pdf/view';
+import { ZOOM_MIN, pageFromField, percent } from 'offlane-core/shared/pdf/view';
 import { Minus, PanelLeft, Plus } from '../../components/icons';
 import { SelectMenu } from '../../toolkit/SelectMenu';
 import type { Viewer } from './usePages';

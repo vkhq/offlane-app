@@ -13,7 +13,7 @@ import { describe, test } from 'node:test';
 import type {} from '../../../../scripts/pdf-bench/stories/viewer-things';
 import type {} from '../../../../scripts/pdf-bench/stories/viewer-things-mixed';
 import { buildStory } from '../../../../scripts/pdf-bench/build';
-import type { Box } from '../../../shared/pdf/jobs';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
 import {
   BIG_NUDGE,
   COPY_OFFSET,
@@ -50,14 +50,14 @@ import {
   undo,
   undoTitle,
   unturnBox,
-} from '../../../shared/pdf/place';
-import type { Turn } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/place';
+import type { Turn } from 'offlane-core/shared/pdf/types';
 import {
   type ViewPage,
   layoutOf,
   shownSize,
   zoomSteps,
-} from '../../../shared/pdf/view';
+} from 'offlane-core/shared/pdf/view';
 
 const TURNS: readonly Turn[] = [0, 90, 180, 270];
 

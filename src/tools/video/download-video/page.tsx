@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { parseValues } from '../../../shared/tools';
+import { parseValues } from 'offlane-core/shared/tools';
 import type {
   JobStatus,
   QualityPreset,
   SessionStatus,
-} from '../../../shared/types';
+} from 'offlane-core/shared/types';
 import {
   ClearButton,
   FlowLink,
@@ -31,7 +31,7 @@ import {
 } from '../../ui';
 import { DownloadResults, FfmpegRow } from './DownloadList';
 import { type Found, FoundCard, keepThumbnail, thumbnailOf } from './FoundCard';
-import { optionsFor } from './options';
+import { optionsFor } from 'offlane-core/tools/video/download-video/options';
 import { type SignInNeed, SignInPrompt, signInNeed } from './SignInPrompt';
 
 const input = {

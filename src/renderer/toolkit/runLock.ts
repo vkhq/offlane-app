@@ -1,6 +1,6 @@
 // Whether a workflow's runs make what they ran on a record. Plain logic, no
 // React, so the unit tests load it.
-import type { ToolJob } from '../../shared/tools';
+import type { ToolJob } from 'offlane-core/shared/tools';
 
 /**
  * Whether a workflow's runs fix what they ran on: once any is under way or

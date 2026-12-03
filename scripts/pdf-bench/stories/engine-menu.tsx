@@ -11,8 +11,8 @@ import {
   type EngineView,
   type EnginesApi,
   engineOffers,
-} from '../../../src/shared/engines';
-import type { MacState } from '../../../src/shared/helper/reasons';
+} from 'offlane-core/shared/engines';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 import type { Tool } from '../../../src/renderer/toolkit/types';
 import Transcribe from '../../../src/tools/text/transcribe/page';
 import { MacStory, madeUpMac } from './mac-reason';

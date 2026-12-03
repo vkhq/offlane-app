@@ -6,12 +6,12 @@ import {
   type SettingValue,
   secretKeys,
   withoutSecrets,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import {
   differsFromDefaults,
   resetValues,
   startingValues,
-} from '../../shared/toolSettings';
+} from 'offlane-core/shared/toolSettings';
 import { rememberedFor } from '../rememberedSettings';
 import { SECRET_KEY, useTabState } from '../tabState';
 

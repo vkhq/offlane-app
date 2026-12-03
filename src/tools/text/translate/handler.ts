@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { writeFile } from 'node:fs/promises';
 
-import { MACOS, engineDefinition } from '../../../shared/engines';
+import { MACOS, engineDefinition } from 'offlane-core/shared/engines';
 import {
   type TranslatedKind,
   batchesOf,
   translateDocument,
-} from '../../../shared/text/translateJoin';
+} from 'offlane-core/shared/text/translateJoin';
 import {
   DocumentError,
   EngineError,
@@ -15,7 +15,7 @@ import {
   readDocument,
   runEngine,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/text/translate/options';
 import {
   LAYOUT_NOTE,
   NO_WORDS,

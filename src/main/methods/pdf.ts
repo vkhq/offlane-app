@@ -15,16 +15,16 @@
 // What a caller sends is checked here for its shape, and again where it is
 // used, exactly as before (docs.ts, reading.ts, looks.ts, out.ts). This
 // file imports no Electron, so the core can carry it as it is.
-import { onConnection, type OwnerKey } from '../../shared/core/owner';
-import { isPassword } from '../../shared/pdf/jobs';
-import { webAddress } from '../../shared/pdf/links';
-import { readLookUrl, appLookBase } from '../../shared/pdf/looks';
+import { onConnection, type OwnerKey } from 'offlane-core/shared/core/owner';
+import { isPassword } from 'offlane-core/shared/pdf/jobs';
+import { webAddress } from 'offlane-core/shared/pdf/links';
+import { readLookUrl, appLookBase } from 'offlane-core/shared/pdf/looks';
 import {
   type PagePicture as AskedPicture,
   pageUrl,
   readPageUrl,
-} from '../../shared/pdf/pageUrl';
-import type { PdfOpened } from '../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfOpened } from 'offlane-core/shared/pdf/types';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { PdfDocs } from '../pdf/docs';

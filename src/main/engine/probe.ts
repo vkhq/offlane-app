@@ -6,14 +6,14 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { canonicalLanguage } from '../../shared/languages';
+import { canonicalLanguage } from 'offlane-core/shared/languages';
 import type {
   AudioLanguage,
   FormatSummary,
   JobError,
   PlaylistEntry,
   ProbeResult,
-} from '../../shared/types';
+} from 'offlane-core/shared/types';
 import { buildProbeArgs, type CommonOptions } from './args';
 import { isDemo, runDemo } from './demo';
 import { classifyError, engineStartError } from './errors';

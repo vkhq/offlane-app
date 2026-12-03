@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { BeforeAfter, useToolPreview } from '../../ui';
 import type { ToolPreviewProps } from '../../ui';
-import { fitPicture } from '../../../shared/images/cutout';
+import { fitPicture } from 'offlane-core/shared/images/cutout';
 import { HALF } from '../../../shared/pdf/beforeAfter';
 
 /** The tallest the preview is shown, in CSS pixels. */

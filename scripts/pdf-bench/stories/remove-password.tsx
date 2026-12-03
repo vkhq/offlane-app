@@ -15,12 +15,12 @@ import {
   useDocuments,
 } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab } from '../../../src/renderer/tabState';
-import type { DeskDoc } from '../../../src/shared/pdf/desk';
+import type { DeskDoc } from 'offlane-core/shared/pdf/desk';
 import {
   UNLOCKED_SUFFIX,
   type UnlockDoc,
   unlockView,
-} from '../../../src/shared/pdf/unlock';
+} from 'offlane-core/shared/pdf/unlock';
 import { UnlockCard } from '../../../src/tools/pdf/remove-password/UnlockCard';
 
 const tool = {

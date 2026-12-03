@@ -1,4 +1,8 @@
-import { defineLaunch, needsPassword, type Values } from '../../launch';
+import {
+  defineLaunch,
+  needsPassword,
+  type Values,
+} from 'offlane-core/tools/launch';
 import { FIRST_CHOICE, namesOf, runOf, splitOf } from './work';
 
 /**

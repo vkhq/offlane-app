@@ -6,21 +6,21 @@
 // Calls the bench can't answer yet are still here, and fail as a call main
 // refused would, so a screen that makes one finds out plainly.
 
-import type { IpcResult } from '../../../src/shared/ipc';
-import type { PresetName } from '../../../src/shared/pdf/compress';
-import type { Box } from '../../../src/shared/pdf/jobs';
-import type { OutHow, OutPage, PagesOut } from '../../../src/shared/pdf/out';
+import type { IpcResult } from 'offlane-core/shared/ipc';
+import type { PresetName } from 'offlane-core/shared/pdf/compress';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
+import type { OutHow, OutPage, PagesOut } from 'offlane-core/shared/pdf/out';
 import type {
   CompressCompared,
   CompressEstimate,
-} from '../../../src/shared/pdf/looks';
+} from 'offlane-core/shared/pdf/looks';
 import type {
   PdfId,
   PdfOnDisk,
   PdfOpened,
-} from '../../../src/shared/pdf/types';
-import type { PageWeights } from '../../../src/shared/pdf/weights';
-import type { MetadataFound } from '../../../src/shared/pdf/metadata';
+} from 'offlane-core/shared/pdf/types';
+import type { PageWeights } from 'offlane-core/shared/pdf/weights';
+import type { MetadataFound } from 'offlane-core/shared/pdf/metadata';
 
 /** The calls a page makes on window.pdf. */
 export interface PdfApi {

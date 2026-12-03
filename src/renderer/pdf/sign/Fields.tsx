@@ -33,10 +33,10 @@ import {
   placeKey,
   valueOf,
   withValue,
-} from '../../../shared/pdf/fill';
-import { toPixels } from '../../../shared/pdf/place';
-import type { FormField } from '../../../shared/pdf/text';
-import type { PdfInfo } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/fill';
+import { toPixels } from 'offlane-core/shared/pdf/place';
+import type { FormField } from 'offlane-core/shared/pdf/text';
+import type { PdfInfo } from 'offlane-core/shared/pdf/types';
 import { Check } from '../../components/icons';
 import { smallButton } from '../../toolkit/styles';
 import { PanelSection } from '../desk/Panel';

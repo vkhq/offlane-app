@@ -13,7 +13,7 @@ import {
   sizeLabel,
   sourceVideoBitrate,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/change-aspect-ratio/options';
 
 /**
  * Gives the video a new shape (a preset's, or Custom's width and height).

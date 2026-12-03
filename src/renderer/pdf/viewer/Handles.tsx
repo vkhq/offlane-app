@@ -9,15 +9,15 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
-import type { Box } from '../../../shared/pdf/jobs';
-import { MIN_SIDE, type Size } from '../../../shared/pdf/place';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
+import { MIN_SIDE, type Size } from 'offlane-core/shared/pdf/place';
 import {
   type Grip,
   SNAP_PIXELS,
   type SnapTarget,
   type Snapped,
   snapResize,
-} from '../../../shared/pdf/snap';
+} from 'offlane-core/shared/pdf/snap';
 
 /** How far, in CSS pixels, a pointer must go before a press is a drag:
  *  less is a click, and moves nothing. */

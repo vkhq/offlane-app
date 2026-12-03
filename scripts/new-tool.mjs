@@ -1,72 +1,60 @@
-// Starts a new tool: writes src/tools/<group>/<id>/ with a manifest, options
-// and a standard page, which is all the app needs to list and open it.
+// Starts a new tool's page: writes src/tools/<group>/<id>/page.tsx, a
+// standard page for a tool the offlane-core package already has. A tool's
+// manifest, options, handler and launch are the core's, made there with its
+// own `npm run new-tool`; once a core release with it is installed here,
+// this gives it its page.
 //
-//   npm run new-tool -- <group> <id> "<Name>" [--handler]
+//   npm run new-tool -- <group> <id>
 //
-// --handler also writes a handler.ts, the tool's back end, and a launch.ts,
-// how the launcher offers it for files it holds. For a card image
-// on Home, add a banner.source.jpg beside the manifest, run `npm run banners`
-// to make banner.webp from it, and import banner.webp in the manifest.
+// For a card image on Home, add a banner.source.jpg beside the page and run
+// `npm run banners` to make banner.webp from it; the app finds it there.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const [group, id, name] = process.argv
+const [group, id] = process.argv
   .slice(2)
   .filter((arg) => !arg.startsWith('--'));
-const withHandler = process.argv.includes('--handler');
 
 const fail = (message) => {
   console.error(message);
   process.exit(1);
 };
 
-if (!group || !id || !name) {
-  fail('Usage: npm run new-tool -- <group> <id> "<Name>" [--handler]');
+if (!group || !id) fail('Usage: npm run new-tool -- <group> <id>');
+if (
+  !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(group) ||
+  !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)
+) {
+  fail('A group and an id are lowercase words joined by hyphens.');
 }
-if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) {
-  fail(`The id "${id}" should be lowercase words joined by hyphens.`);
+const core = path.join('node_modules', 'offlane-core', 'tools', group, id);
+const manifestFile = path.join(core, 'manifest.ts');
+if (!existsSync(manifestFile)) {
+  fail(
+    `The installed offlane-core has no tool ${group}/${id}. Make it in the core first, then install a release that has it.`,
+  );
 }
-const groups = readFileSync('src/tools/groups.ts', 'utf8');
-if (!groups.includes(`id: '${group}'`)) {
-  fail(`"${group}" is not a group in src/tools/groups.ts. Add it there first.`);
+const name = /\bname: '((?:[^'\\]|\\.)*)'/.exec(
+  readFileSync(manifestFile, 'utf8'),
+)?.[1];
+if (!name) fail(`${manifestFile} gives no name.`);
+if (!existsSync(path.join(core, 'options.ts'))) {
+  fail(`${core} has no options.ts: a standard page needs its options.`);
 }
+
 const dir = path.join('src/tools', group, id);
-if (existsSync(dir)) fail(`${dir} already exists.`);
+const page = path.join(dir, 'page.tsx');
+if (existsSync(page)) fail(`${page} already exists.`);
 mkdirSync(dir, { recursive: true });
 
 // Every new source file says its licence; older files gain the line over time.
 // REUSE-IgnoreStart
 const spdx = '// SPDX-License-Identifier: GPL-3.0-or-later\n';
 // REUSE-IgnoreEnd
-const write = (file, text) => writeFileSync(path.join(dir, file), spdx + text);
-
-write(
-  'manifest.ts',
-  `import { WandSparkles, defineTool } from '../../manifest';
-
-export default defineTool({
-  id: '${id}',
-  name: '${name}',
-  description: 'What ${name} does, in one sentence.',
-  icon: WandSparkles,
-});
-`,
-);
-
-write(
-  'options.ts',
-  `import { defineOptions, select } from '../../options';
-
-export const options = defineOptions({
-  format: select('Format', ['MP4', 'MOV']),
-});
-`,
-);
-
-write(
-  'page.tsx',
-  `import { dropFiles, standardTool } from '../../ui';
-import { options } from './options';
+writeFileSync(
+  page,
+  `${spdx}import { options } from 'offlane-core/tools/${group}/${id}/options';
+import { dropFiles, standardTool } from '../../ui';
 
 export default standardTool({
   input: dropFiles(),
@@ -76,38 +64,6 @@ export default standardTool({
 `,
 );
 
-if (withHandler) {
-  // Until it says otherwise, the launcher opens it with the files held:
-  // an editor. Make it 'instant' or 'choice' once the file alone, or one
-  // of a few choices, is enough to run it.
-  write(
-    'launch.ts',
-    `import { defineLaunch } from '../../launch';
-
-export default defineLaunch({
-  kind: 'editor',
-  action: '${name}',
-});
-`,
-  );
-  write(
-    'handler.ts',
-    `import { defineHandler } from '../../backend';
-import { options } from './options';
-
-export default defineHandler({
-  options,
-  async run(context) {
-    const output = context.outputPath('-done', context.values.format.toLowerCase());
-    // Do the work here, e.g. with runFfmpeg from ../../backend, writing to
-    // \`output\` and reporting context.progress(percent) as it goes.
-    throw new Error(\`${name} has no back end yet (would write \${output}).\`);
-  },
-});
-`,
-  );
-}
-
 console.log(
-  `Wrote ${dir}. It shows up in the sidebar, Home and search once the app reloads.`,
+  `Wrote ${page}. It shows up in the sidebar, Home and search once the app reloads.`,
 );

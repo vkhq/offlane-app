@@ -19,8 +19,8 @@ import path from 'node:path';
 
 import sharp from 'sharp';
 
-import type { PdfJob } from '../../../shared/pdf/jobs';
-import { cleanName, partNumber } from '../../../shared/pdf/names';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
+import { cleanName, partNumber } from 'offlane-core/shared/pdf/names';
 import { CANCELLED, type PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import { type Engine, type EngineDocument, loadEngine } from './engine';

@@ -35,16 +35,16 @@ import type { ToolkitRelease } from '../../../main/toolkits/catalog';
 import { Toolkits } from '../../../main/toolkits/service';
 import { ToolkitStore } from '../../../main/toolkits/store';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import type { ExternalToolsStatus } from '../../../shared/externalTools';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
+import type { ExternalToolsStatus } from 'offlane-core/shared/externalTools';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import {
   grantDefaultScopes,
   type Scope,
   scopes,
-} from '../../../shared/core/scopes';
-import type { ToolkitId } from '../../../shared/toolkits';
+} from 'offlane-core/shared/core/scopes';
+import type { ToolkitId } from 'offlane-core/shared/toolkits';
 
 const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'toolkit-methods-')));
 after(() => rmSync(tmp, { recursive: true, force: true }));

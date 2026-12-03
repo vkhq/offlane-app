@@ -15,7 +15,7 @@ import {
   numberText,
   numberedCount,
   stampWork,
-} from '../../../shared/pdf/stamp';
+} from 'offlane-core/shared/pdf/stamp';
 
 /** Added to the file's name when nothing else is typed. */
 export const SUFFIX = '-numbered';

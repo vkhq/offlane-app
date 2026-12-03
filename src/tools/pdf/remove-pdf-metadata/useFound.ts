@@ -4,8 +4,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { ReadyDoc } from '../../../shared/pdf/desk';
-import type { MetadataFound } from '../../../shared/pdf/metadata';
+import type { ReadyDoc } from 'offlane-core/shared/pdf/desk';
+import type { MetadataFound } from 'offlane-core/shared/pdf/metadata';
 
 /** How one file's metadata stands. */
 export type Found =

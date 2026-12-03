@@ -6,9 +6,9 @@
 
 import { useState } from 'react';
 
-import { type MacApi, macView } from '../../../src/shared/helper/reasons';
-import { SAMPLE_NOTE } from '../../../src/shared/media/subtitles';
-import type { SavedFile } from '../../../src/shared/types';
+import { type MacApi, macView } from 'offlane-core/shared/helper/reasons';
+import { SAMPLE_NOTE } from 'offlane-core/shared/media/subtitles';
+import type { SavedFile } from 'offlane-core/shared/types';
 import BurnIn from '../../../src/tools/video/burn-in-subtitles/page';
 import { ToolStory } from './compress-tool';
 import { madeUpMac } from './mac-reason';

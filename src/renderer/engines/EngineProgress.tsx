@@ -4,9 +4,9 @@ import {
   type EngineDownload,
   downloadLine,
   downloadPercent,
-} from '../../shared/engineDownloads';
-import type { EngineOffer } from '../../shared/engines';
-import { languageLabel } from '../../shared/helper/reasons';
+} from 'offlane-core/shared/engineDownloads';
+import type { EngineOffer } from 'offlane-core/shared/engines';
+import { languageLabel } from 'offlane-core/shared/helper/reasons';
 import { ProgressBar } from '../components/ProgressBar';
 import { cancelEngineDownload } from './downloads';
 

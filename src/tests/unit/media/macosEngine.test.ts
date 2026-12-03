@@ -23,17 +23,17 @@ import { HelperRunner } from '../../../main/helper/run';
 import { setAfconvert } from '../../../main/media/afconvert';
 import { type ToolHandler, ToolQueue } from '../../../main/tools/queue';
 import { Recordings } from '../../../main/tools/recordings';
-import { localOwner } from '../../../shared/core/owner';
-import { MACOS } from '../../../shared/engines';
-import type { MacState } from '../../../shared/helper/reasons';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { MACOS } from 'offlane-core/shared/engines';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 import {
   WAV_HEADER_BYTES,
   pcm16,
   wavFormatOf,
   wavHeader,
   wavType,
-} from '../../../shared/media/wav';
-import type { ToolJob } from '../../../shared/tools';
+} from 'offlane-core/shared/media/wav';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import recordAudio from '../../../tools/audio/record-audio/handler';
 import burnInSubtitles from '../../../tools/video/burn-in-subtitles/handler';
 import replaceAudio from '../../../tools/video/replace-audio/handler';

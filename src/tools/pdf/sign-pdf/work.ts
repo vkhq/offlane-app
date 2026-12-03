@@ -9,20 +9,20 @@ import {
   type FieldValue,
   type TextColour,
   isTextColour,
-} from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/jobs';
 import {
   type Carried,
   type Thing,
   MAX_THINGS,
   TEXT_SIZES,
-} from '../../../shared/pdf/place';
+} from 'offlane-core/shared/pdf/place';
 import {
   type SignatureInfo,
   isSignatureId,
-} from '../../../shared/pdf/signatures';
-import { MAX_TARGETS, type SnapTarget } from '../../../shared/pdf/snap';
-import { type FormField, type Word, fold } from '../../../shared/pdf/text';
-import { isBlank } from '../../../shared/pdf/typing';
+} from 'offlane-core/shared/pdf/signatures';
+import { MAX_TARGETS, type SnapTarget } from 'offlane-core/shared/pdf/snap';
+import { type FormField, type Word, fold } from 'offlane-core/shared/pdf/text';
+import { isBlank } from 'offlane-core/shared/pdf/typing';
 
 /** Added to the file's name when nothing else is typed. */
 export const SUFFIX = '-signed';

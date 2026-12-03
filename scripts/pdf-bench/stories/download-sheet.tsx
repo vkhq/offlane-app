@@ -13,24 +13,24 @@ import {
   engineFamilies,
   partsEngine,
   partsToFetch,
-} from '../../../src/shared/engineDownloads';
+} from 'offlane-core/shared/engineDownloads';
 import {
   engineLanguages,
   languageEngine,
   languageParts,
-} from '../../../src/shared/engineLanguages';
+} from 'offlane-core/shared/engineLanguages';
 import {
   type EngineArea,
   type EngineView,
   type EnginesApi,
   engineOffers,
-} from '../../../src/shared/engines';
-import { tesseractChoices } from '../../../src/shared/text/tesseract';
+} from 'offlane-core/shared/engines';
+import { tesseractChoices } from 'offlane-core/shared/text/tesseract';
 import {
   languagesOf,
   partDirection,
-} from '../../../src/shared/text/translationRoutes';
-import type { MacState } from '../../../src/shared/helper/reasons';
+} from 'offlane-core/shared/text/translationRoutes';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 import { DownloadSheetHost } from '../../../src/renderer/engines/DownloadSheet';
 import { LanguageSheetHost } from '../../../src/renderer/engines/LanguageSheet';
 import {

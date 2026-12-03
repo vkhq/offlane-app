@@ -19,7 +19,7 @@ import path from 'node:path';
 import {
   checkHelperRequest,
   parseHelperLine,
-} from '../../shared/helper/checks';
+} from 'offlane-core/shared/helper/checks';
 import {
   type HelperCommand,
   type HelperErrorCode,
@@ -30,7 +30,7 @@ import {
   MAX_LINE_BYTES,
   type TimeoutHints,
   helperTimeoutMs,
-} from '../../shared/helper/protocol';
+} from 'offlane-core/shared/helper/protocol';
 
 /** Why a request to the helper didn't give a result. `message` is for logs
  *  and debug info; what the person is told comes from `code`. */

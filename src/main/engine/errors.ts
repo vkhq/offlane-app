@@ -4,7 +4,11 @@
 // Rules go from most to least specific and the first match wins. They are
 // loose, case-insensitive fragments, because exact wording changes between
 // yt-dlp versions and differs per site.
-import type { ErrorAction, ErrorCategory, JobError } from '../../shared/types';
+import type {
+  ErrorAction,
+  ErrorCategory,
+  JobError,
+} from 'offlane-core/shared/types';
 import { ToolkitMissingError } from '../toolkits/store';
 import { ExternalToolError } from './external';
 

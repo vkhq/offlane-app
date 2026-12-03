@@ -9,7 +9,7 @@ import {
   tickedInOrder,
   toggleTick,
 } from '../../shared/launcher/multiSelect';
-import type { LauncherItem } from '../../shared/launcher/types';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 
 const file = (
   name: string,

@@ -1,6 +1,6 @@
-import { DOCUMENT_EXTENSIONS } from '../../../shared/text/detect';
+import { DOCUMENT_EXTENSIONS } from 'offlane-core/shared/text/detect';
 import { drop, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/text/translate/options';
 import { sameLanguage, translateAction } from './problems';
 
 export default standardTool({

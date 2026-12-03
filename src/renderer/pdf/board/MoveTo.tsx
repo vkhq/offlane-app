@@ -5,7 +5,7 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 
-import type { Board, BoardCommand } from '../../../shared/pdf/board';
+import type { Board, BoardCommand } from 'offlane-core/shared/pdf/board';
 import { type MoveWhere, moveToCommand } from '../../../shared/pdf/drag';
 import { smallButton } from '../../toolkit/styles';
 

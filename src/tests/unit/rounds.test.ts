@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { changeIt, resultGroups } from '../../renderer/toolkit/rounds';
-import type { ToolJob } from '../../shared/tools';
+import type { ToolJob } from 'offlane-core/shared/tools';
 
 const job = (id: string, status: ToolJob['status']) =>
   ({ id, status }) as ToolJob;

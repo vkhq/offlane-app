@@ -15,7 +15,7 @@ import type {
   SessionMeta,
   SessionStatus,
   SessionSummary,
-} from '../shared/types';
+} from 'offlane-core/shared/types';
 import {
   TabContext,
   clearTabPage,

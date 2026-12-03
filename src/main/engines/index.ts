@@ -20,14 +20,14 @@ import {
   engineOffers,
   firstEngine,
   MACOS,
-} from '../../shared/engines';
+} from 'offlane-core/shared/engines';
 import type {
   HelperCommand,
   HelperRequests,
   HelperResults,
-} from '../../shared/helper/protocol';
-import type { MacState } from '../../shared/helper/reasons';
-import type { ToolkitId } from '../../shared/toolkits';
+} from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
+import type { ToolkitId } from 'offlane-core/shared/toolkits';
 import type { HelperRun, HelperRunOptions } from '../helper/run';
 
 /** A tool with an Engine option, as main knows it. */

@@ -33,8 +33,8 @@ import { setImageRunner } from '../../main/images/pool';
 import { processImage } from '../../main/images/work';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
 import { publishedParts } from '../../main/toolkits/publishedParts';
-import type { Capabilities } from '../../shared/helper/protocol';
-import type { MacState } from '../../shared/helper/reasons';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 import {
   type ModelInput,
   inputShape,
@@ -43,8 +43,8 @@ import {
   outputFits,
   planarInput,
   readPreprocessor,
-} from '../../shared/images/birefnet';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/images/birefnet';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import handler from '../../tools/images/remove-background/handler';
 
 // The temporary folder is reached through a link on macOS.

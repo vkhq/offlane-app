@@ -29,14 +29,14 @@ import { serveJob } from '../../../main/pdf/worker/serve';
 import { pageText } from '../../../main/pdf/worker/text';
 import { weightsFrom } from '../../../main/pdf/worker/weights';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
-import { type BoardPage, apply, boardOf } from '../../../shared/pdf/board';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { type BoardPage, apply, boardOf } from 'offlane-core/shared/pdf/board';
 import { boardKey } from '../../../shared/pdf/boardKeys';
 import { menuAction, pageMenu } from '../../../shared/pdf/boardMenu';
-import { sizeWords } from '../../../shared/pdf/compress';
+import { sizeWords } from 'offlane-core/shared/pdf/compress';
 import { gridOf } from '../../../shared/pdf/grid';
 import { framesOf, partFirsts } from '../../../shared/pdf/parts';
-import { parsePlan } from '../../../shared/pdf/plan';
+import { parsePlan } from 'offlane-core/shared/pdf/plan';
 import {
   FILE_OVERHEAD,
   MAX_SHARED,
@@ -46,10 +46,10 @@ import {
   gatherWeights,
   partBytes,
   sizeCutsOf,
-} from '../../../shared/pdf/weights';
-import { type ToolJob, parseValues } from '../../../shared/tools';
+} from 'offlane-core/shared/pdf/weights';
+import { type ToolJob, parseValues } from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/split-pdf/handler';
-import { options } from '../../../tools/pdf/split-pdf/options';
+import { options } from 'offlane-core/tools/pdf/split-pdf/options';
 import {
   ALL_BLANK,
   EVERY_TYPED,

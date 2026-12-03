@@ -5,10 +5,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { PresetName } from '../../../shared/pdf/compress';
-import type { ReadyDoc } from '../../../shared/pdf/desk';
-import type { CompressEstimate } from '../../../shared/pdf/looks';
-import type { PdfId } from '../../../shared/pdf/types';
+import type { PresetName } from 'offlane-core/shared/pdf/compress';
+import type { ReadyDoc } from 'offlane-core/shared/pdf/desk';
+import type { CompressEstimate } from 'offlane-core/shared/pdf/looks';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 
 /** How one file's likely sizes stand. */
 export type Estimated =

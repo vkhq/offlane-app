@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { splitTags } from '../../../../shared/launcher/quicklinks';
+import { splitTags } from 'offlane-core/shared/launcher/quicklinks';
 import { X } from '../../../components/icons';
 import { boxClass, inputClass } from './parts';
 

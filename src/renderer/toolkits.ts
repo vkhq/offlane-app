@@ -4,7 +4,7 @@ import {
   type ToolkitId,
   type ToolkitStatus,
   missingToolkits,
-} from '../shared/toolkits';
+} from 'offlane-core/shared/toolkits';
 import { liveStore } from './liveStore';
 import { useEngineOffers } from './toolkit/engines';
 import { pageToolkits } from './toolkit/readiness';

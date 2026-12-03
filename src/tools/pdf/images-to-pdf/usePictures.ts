@@ -19,8 +19,8 @@ import {
   keyOf,
   useTabState,
 } from '../../pdfParts';
-import type { DeskDoc } from '../../../shared/pdf/desk';
-import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+import type { DeskDoc } from 'offlane-core/shared/pdf/desk';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 
 /** What is known of a picture's look: its small picture as a data: URL,
  *  and its shape, width over height; null for each until they come, or

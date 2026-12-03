@@ -5,4 +5,4 @@ export {
   madeLabel,
   pastTense,
   progressive,
-} from '../../shared/verbs';
+} from 'offlane-core/shared/verbs';

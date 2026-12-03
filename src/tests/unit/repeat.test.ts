@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { Held } from '../../main/launcher/service/held';
-import type { FileKind } from '../../shared/fileKinds';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
 import {
   heldAgainOf,
   heldToolOf,
   type HeldState,
   repeatHint,
   repeatRow,
-} from '../../shared/launcher/held';
-import type { Launch } from '../../shared/launcher/launch';
+} from 'offlane-core/shared/launcher/held';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
 import { runs } from './quickRunsFake';
 
 const compress: Launch = {

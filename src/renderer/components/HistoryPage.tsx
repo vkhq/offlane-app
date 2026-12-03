@@ -1,6 +1,6 @@
 import { type CSSProperties, useRef, useState } from 'react';
 
-import type { SessionStatus, SessionSummary } from '../../shared/types';
+import type { SessionStatus, SessionSummary } from 'offlane-core/shared/types';
 import { useDownloads } from '../downloads';
 import { clearActivities } from '../history';
 import {

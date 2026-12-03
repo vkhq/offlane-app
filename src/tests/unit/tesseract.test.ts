@@ -31,13 +31,16 @@ import {
   MACOS,
   engineOffers,
   languageChoices,
-} from '../../shared/engines';
+} from 'offlane-core/shared/engines';
 import type {
   Capabilities,
   RecognizedLine,
-} from '../../shared/helper/protocol';
-import { type MacState, languageLabel } from '../../shared/helper/reasons';
-import { isLanguageCode } from '../../shared/languages';
+} from 'offlane-core/shared/helper/protocol';
+import {
+  type MacState,
+  languageLabel,
+} from 'offlane-core/shared/helper/reasons';
+import { isLanguageCode } from 'offlane-core/shared/languages';
 import {
   TESSERACT_LANGUAGES,
   languageParts,
@@ -49,15 +52,15 @@ import {
   tesseractCode,
   tesseractFailure,
   tesseractTag,
-} from '../../shared/text/tesseract';
+} from 'offlane-core/shared/text/tesseract';
 import {
   type ToolJob,
   defaultValues,
   macChoiceProblem,
   onEngines,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import handler from '../../tools/text/extract-text/handler';
-import { options } from '../../tools/text/extract-text/options';
+import { options } from 'offlane-core/tools/text/extract-text/options';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 

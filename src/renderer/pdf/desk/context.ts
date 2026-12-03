@@ -4,7 +4,7 @@
 
 import { createContext, useContext } from 'react';
 
-import type { FileKind } from '../../../shared/fileKinds';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
 import type { Documents } from './useDocuments';
 
 /** A tool that can work on what a run made next. */

@@ -1,7 +1,7 @@
 import { defineHandler, pdf, pdfPasswords } from '../../backend';
-import { COMPRESS_PRESETS } from '../../../shared/pdf/compress';
+import { COMPRESS_PRESETS } from 'offlane-core/shared/pdf/compress';
 import { SUFFIX, parseTarget, presetOf } from './choices';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/compress-pdf/options';
 
 /**
  * Makes a PDF smaller by drawing its pictures again at the preset's dots an

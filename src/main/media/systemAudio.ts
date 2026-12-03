@@ -9,7 +9,7 @@
 // No Electron import, so tests load it under plain Node: index.ts passes
 // in the main window's frame and this Mac's version.
 
-import { systemAudioReason } from '../../shared/media/recordInputs';
+import { systemAudioReason } from 'offlane-core/shared/media/recordInputs';
 
 /** A display-media request, as much of Electron's as is checked here. */
 export type DisplayRequest<F> = {

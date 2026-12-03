@@ -1,4 +1,4 @@
-import type { RememberedSettings } from '../shared/toolSettings';
+import type { RememberedSettings } from 'offlane-core/shared/toolSettings';
 import { liveStore } from './liveStore';
 
 /**

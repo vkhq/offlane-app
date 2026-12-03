@@ -9,7 +9,7 @@ import { mkdtemp, rm, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { checkHelperPath } from '../../shared/helper/checks';
+import { checkHelperPath } from 'offlane-core/shared/helper/checks';
 
 /** Said when the save folder's own path can't be given to the helper. */
 export const SAVE_FOLDER_NAME =

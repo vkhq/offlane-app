@@ -1,5 +1,5 @@
 // yt-dlp as the person installed it: the app never ships or downloads it
-// (see src/shared/externalTools.ts). This finds it, checks it runs, and
+// (see offlane-core/shared/externalTools.ts). This finds it, checks it runs, and
 // keeps whether Download Video is turned on, which is the person's choice
 // and off until they make it.
 //
@@ -20,7 +20,7 @@ import path from 'node:path';
 import type {
   ExternalToolId,
   ExternalToolsStatus,
-} from '../../shared/externalTools';
+} from 'offlane-core/shared/externalTools';
 import { exeName, isFile } from '../files';
 import { JsonFile } from '../storage/json-file';
 import { run } from './runner';

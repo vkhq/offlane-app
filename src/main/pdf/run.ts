@@ -14,10 +14,14 @@ import {
   type PdfJob,
   checkJob,
   isJobPath,
-} from '../../shared/pdf/jobs';
-import { cleanName, partNumber, uniqueNames } from '../../shared/pdf/names';
-import { type PagePlan, parsePlan } from '../../shared/pdf/plan';
-import { MAX_PLAN_BYTES } from '../../shared/tools';
+} from 'offlane-core/shared/pdf/jobs';
+import {
+  cleanName,
+  partNumber,
+  uniqueNames,
+} from 'offlane-core/shared/pdf/names';
+import { type PagePlan, parsePlan } from 'offlane-core/shared/pdf/plan';
+import { MAX_PLAN_BYTES } from 'offlane-core/shared/tools';
 import { placeFile, plainFileError, workFolderPrefix } from '../tools/output';
 import type { HandlerContext } from '../tools/queue';
 import { CANCELLED, PdfError } from './messages';

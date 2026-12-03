@@ -11,12 +11,12 @@ import { after, describe, test } from 'node:test';
 import { Engines, setEngines } from '../../main/engines';
 import { HelperRunner, type HelperRun } from '../../main/helper/run';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
-import { MACOS } from '../../shared/engines';
+import { MACOS } from 'offlane-core/shared/engines';
 import type {
   Capabilities,
   HelperErrorCode,
-} from '../../shared/helper/protocol';
-import { type MacState, macChoices } from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/protocol';
+import { type MacState, macChoices } from 'offlane-core/shared/helper/reasons';
 import {
   NONE_HEARD,
   SAMPLE_LINE,
@@ -24,22 +24,22 @@ import {
   heardSubtitles,
   previewTime,
   sampleSubtitles,
-} from '../../shared/media/subtitles';
-import { CUE_LINE_CHARS } from '../../shared/text/subtitles';
+} from 'offlane-core/shared/media/subtitles';
+import { CUE_LINE_CHARS } from 'offlane-core/shared/text/subtitles';
 import {
   defaultValues,
   isShown,
   offeredLater,
   parseValues,
   type ToolJob,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import { languageProblem } from '../../tools/text/transcribe/problems';
 import handler, {
   HEARD,
   NO_SOUND,
   heardProblem,
 } from '../../tools/video/burn-in-subtitles/handler';
-import { options } from '../../tools/video/burn-in-subtitles/options';
+import { options } from 'offlane-core/tools/video/burn-in-subtitles/options';
 import { clip, ffmpeg, ffprobe, noFfmpeg, probe } from '../fixtures/media';
 import { freshDir } from '../fixtures/texts';
 

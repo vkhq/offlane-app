@@ -5,8 +5,8 @@ import {
   checkItemId,
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
-import { Confirm, CONFIRM_MS } from '../../shared/launcher/confirm';
+} from 'offlane-core/shared/launcher/commands';
+import { Confirm, CONFIRM_MS } from 'offlane-core/shared/launcher/confirm';
 import { PreviewWatch } from '../../shared/launcher/preview';
 
 const toolIds = new Set<string>();

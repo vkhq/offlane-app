@@ -27,7 +27,7 @@ import {
   turnOf,
   unlockHeld,
 } from '../../../main/pdf/worker/open';
-import type { PdfId, PdfInfo, PdfOpened } from '../../../shared/pdf/types';
+import type { PdfId, PdfInfo, PdfOpened } from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 
 // The temporary folder is reached through a link on macOS; the reader is

@@ -1,5 +1,5 @@
 // The launcher's service, as methods: what its page and Settings › Launcher
-// ask of it, each by name (see shared/core/launcherApi.ts). Every one needs
+// ask of it, each by name (see offlane-core/shared/core/launcherApi.ts). Every one needs
 // `launcher`, which only Offlane's own app holds and no grant ever may: the
 // launcher keeps clipboard history, snippets and scripts. What a call asks
 // the screen to do comes back as effects beside its answer, for whoever
@@ -10,14 +10,17 @@
 import type {
   LauncherMethodName,
   LauncherMethods,
-} from '../../shared/core/launcherApi';
-import { checkHoldItems, checkRelease } from '../../shared/launcher/held';
-import { isValidAccelerator } from '../../shared/launcher/hotkey';
-import { checkTypedRequest } from '../../shared/launcher/params';
+} from 'offlane-core/shared/core/launcherApi';
+import {
+  checkHoldItems,
+  checkRelease,
+} from 'offlane-core/shared/launcher/held';
+import { isValidAccelerator } from 'offlane-core/shared/launcher/hotkey';
+import { checkTypedRequest } from 'offlane-core/shared/launcher/params';
 import {
   PERMISSIONS,
   type Permission,
-} from '../../shared/launcher/permissions';
+} from 'offlane-core/shared/launcher/permissions';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import type {

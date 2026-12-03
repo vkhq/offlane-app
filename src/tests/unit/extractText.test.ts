@@ -20,25 +20,25 @@ import { after, describe, test } from 'node:test';
 
 import { Engines, setEngines } from '../../main/engines';
 import { HelperRunner } from '../../main/helper/run';
-import { LIMITS } from '../../shared/helper/checks';
+import { LIMITS } from 'offlane-core/shared/helper/checks';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
 import type {
   Capabilities,
   RecognizedLine,
-} from '../../shared/helper/protocol';
-import type { MacState } from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 import {
   escapeMarkdown,
   joinLines,
   layoutParagraphs,
   layoutText,
-} from '../../shared/text/layout';
-import { type ToolJob, defaultValues } from '../../shared/tools';
+} from 'offlane-core/shared/text/layout';
+import { type ToolJob, defaultValues } from 'offlane-core/shared/tools';
 import handler, {
   recognitionProblem,
 } from '../../tools/text/extract-text/handler';
 import launch from '../../tools/text/extract-text/launch';
-import { options } from '../../tools/text/extract-text/options';
+import { options } from 'offlane-core/tools/text/extract-text/options';
 
 /** A line of `text` with its box: left, top, width, and a height that
  *  stands for the size of its text. */

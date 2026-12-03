@@ -8,7 +8,7 @@
 // - Two languages with no model between them go through English, when
 //   both of those directions are downloaded.
 // - "Detect Language" is told by a small detector of our own
-//   (shared/text/detectLanguage.ts), among the languages Mozilla's models
+//   (offlane-core/shared/text/detectLanguage.ts), among the languages Mozilla's models
 //   translate.
 // - A direction that isn't downloaded is "language-missing", as a pair
 //   macOS hasn't added is; one no model can make is
@@ -26,15 +26,15 @@ import type {
   HelperCommand,
   HelperRequests,
   HelperResults,
-} from '../../shared/helper/protocol';
-import { detectLanguage } from '../../shared/text/detectLanguage';
+} from 'offlane-core/shared/helper/protocol';
+import { detectLanguage } from 'offlane-core/shared/text/detectLanguage';
 import {
   type Direction,
   directionPart,
   languagesOf,
   routeOf,
   routeStatus,
-} from '../../shared/text/translationRoutes';
+} from 'offlane-core/shared/text/translationRoutes';
 import {
   HelperError,
   type HelperRun,

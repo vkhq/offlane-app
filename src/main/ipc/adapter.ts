@@ -18,10 +18,10 @@ import {
   type CoreError,
   errorData,
   toIpcResult,
-} from '../../shared/core/errors';
-import { localOwner } from '../../shared/core/owner';
-import { type Principal, scopesFor } from '../../shared/core/principal';
-import type { IpcResult } from '../../shared/ipc';
+} from 'offlane-core/shared/core/errors';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import type { IpcResult } from 'offlane-core/shared/ipc';
 import { failed } from '../api/errors';
 import type { CallContext } from '../api/method';
 import type { Registry } from '../api/registry';

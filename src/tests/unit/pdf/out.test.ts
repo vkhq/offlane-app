@@ -49,11 +49,11 @@ import {
   localOwner,
   type OwnerKey,
   ownerKey,
-} from '../../../shared/core/owner';
-import { boardOf } from '../../../shared/pdf/board';
-import type { PdfJob } from '../../../shared/pdf/jobs';
-import { errorCodes } from '../../../shared/core/errors';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
+} from 'offlane-core/shared/core/owner';
+import { boardOf } from 'offlane-core/shared/pdf/board';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import {
   OUT_MAX_BYTES,
   OUT_MAX_PAGES,
@@ -66,8 +66,8 @@ import {
   outName,
   outPages,
   outsideWindow,
-} from '../../../shared/pdf/out';
-import { PDF_IPC } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/out';
+import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 import { type WiredDeps, wirePdf } from './wired';
 

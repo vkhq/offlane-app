@@ -36,8 +36,8 @@ import {
   isOutOfMemory,
   writeChecked,
 } from '../../../main/pdf/worker/write';
-import type { JobSecrets, PdfJob } from '../../../shared/pdf/jobs';
-import type { PagePlan, PlanPage } from '../../../shared/pdf/plan';
+import type { JobSecrets, PdfJob } from 'offlane-core/shared/pdf/jobs';
+import type { PagePlan, PlanPage } from 'offlane-core/shared/pdf/plan';
 import * as made from './documents';
 import { tick } from './fakeWorker';
 

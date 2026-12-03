@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { ReactNode } from 'react';
 
-import { lengthAt, parseSpeed } from '../../shared/speed';
-import { clock } from '../../shared/tools';
+import { lengthAt, parseSpeed } from 'offlane-core/shared/speed';
+import { clock } from 'offlane-core/shared/tools';
 import { Minus, Plus } from '../components/icons';
 import {
   PlayButton,

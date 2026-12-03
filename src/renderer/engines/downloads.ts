@@ -10,9 +10,12 @@ import {
   type EngineDownload,
   type EngineDownloadsView,
   isGoing,
-} from '../../shared/engineDownloads';
-import { languageKey, needsLanguage } from '../../shared/engineLanguages';
-import type { EngineArea, EngineOffer } from '../../shared/engines';
+} from 'offlane-core/shared/engineDownloads';
+import {
+  languageKey,
+  needsLanguage,
+} from 'offlane-core/shared/engineLanguages';
+import type { EngineArea, EngineOffer } from 'offlane-core/shared/engines';
 import { liveStore } from '../liveStore';
 
 const errorText = (error: unknown) =>

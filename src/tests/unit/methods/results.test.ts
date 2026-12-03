@@ -16,10 +16,10 @@ import type { CallContext } from '../../../main/api/method';
 import { Registry } from '../../../main/api/registry';
 import { addResultMethods } from '../../../main/methods/results';
 import type { RunOwner } from '../../../main/tools/queue';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
-import { type Scope, scopes } from '../../../shared/core/scopes';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
+import { type Scope, scopes } from 'offlane-core/shared/core/scopes';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'result-methods-')));
 after(() => rmSync(dir, { recursive: true, force: true }));

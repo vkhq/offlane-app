@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 
 import { TextResult } from '../../../src/renderer/toolkit/TextResult';
-import type { OutputText } from '../../../src/shared/textResult';
+import type { OutputText } from 'offlane-core/shared/textResult';
 
 /** The column of a tool's page, on its canvas, around a result. */
 export function Column({ children }: { children: ReactNode }) {

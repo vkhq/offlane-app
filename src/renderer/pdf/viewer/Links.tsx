@@ -25,21 +25,21 @@ import {
   useState,
 } from 'react';
 
-import type { BoardPage } from '../../../shared/pdf/board';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
 import { boxOnView, linkScroll } from '../../../shared/pdf/find';
 import {
   type PageLink,
   addressShown,
   linkHeard,
-} from '../../../shared/pdf/links';
+} from 'offlane-core/shared/pdf/links';
 import { placesOf } from '../../../shared/pdf/outlineView';
-import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 import {
   type ViewBox,
   type ViewPlace,
   placeAt,
   scrollTo,
-} from '../../../shared/pdf/view';
+} from 'offlane-core/shared/pdf/view';
 import { ChevronLeft, Globe } from '../../components/icons';
 import type { Viewer } from './usePages';
 

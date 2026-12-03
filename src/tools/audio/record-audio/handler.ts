@@ -2,8 +2,8 @@
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 
-import { MACOS } from '../../../shared/engines';
-import { WAV_HEADER_BYTES, wavFormatOf } from '../../../shared/media/wav';
+import { MACOS } from 'offlane-core/shared/engines';
+import { WAV_HEADER_BYTES, wavFormatOf } from 'offlane-core/shared/media/wav';
 import {
   AFCONVERT_EXTENSIONS,
   type HandlerContext,
@@ -19,8 +19,8 @@ import {
   runFfmpeg,
   writeOutput,
 } from '../../backend';
-import type { OptionValues } from '../../options';
-import { options } from './options';
+import type { OptionValues } from 'offlane-core/tools/options';
+import { options } from 'offlane-core/tools/audio/record-audio/options';
 import { recordingKbps } from './quality';
 
 type Context = HandlerContext<OptionValues<typeof options>>;

@@ -23,24 +23,24 @@ import { TICKET_GONE, pdfSecrets } from '../../../main/pdf/secrets';
 import { openPdf } from '../../../main/pdf/worker/engine';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
+import { localOwner } from 'offlane-core/shared/core/owner';
 import {
   type Board,
   type BoardCommand,
   type BoardPage,
   apply,
   boardOf,
-} from '../../../shared/pdf/board';
-import type { PdfJob } from '../../../shared/pdf/jobs';
+} from 'offlane-core/shared/pdf/board';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
 import {
   type ToolJob,
   onlyTickets,
   parseValues,
   summarizeOptions,
   withoutSecrets,
-} from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/organize-pdf/handler';
-import { options } from '../../../tools/pdf/organize-pdf/options';
+import { options } from 'offlane-core/tools/pdf/organize-pdf/options';
 import {
   CANT_SAVE,
   NOTHING_CHANGED,

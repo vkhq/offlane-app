@@ -5,14 +5,14 @@ import { CopiedLink } from '../../main/launcher/service/copiedLink';
 import {
   checkRunRequest,
   describeActions,
-} from '../../shared/launcher/commands';
+} from 'offlane-core/shared/launcher/commands';
 import {
   asWebLink,
   COPIED_LINK_ID,
   copiedLinkItem,
   hostOf,
   offersLink,
-} from '../../shared/launcher/urls';
+} from 'offlane-core/shared/launcher/urls';
 
 const video = 'https://www.youtube.com/watch?v=abc';
 

@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import {
   FRECENCY_HALF_LIFE,
   valueAt,
-} from '../../../../shared/launcher/frecency';
+} from 'offlane-core/shared/launcher/frecency';
 
 /** One app's use: how many times it was opened, and when last (ms). */
 export interface AppUse {

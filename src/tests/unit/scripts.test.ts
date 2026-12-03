@@ -20,14 +20,14 @@ import {
   ScriptCommands,
 } from '../../main/launcher/service/features/scripts';
 import { Views } from '../../main/launcher/service/views';
-import { checkRunRequest } from '../../shared/launcher/commands';
-import { scriptIdOf } from '../../shared/launcher/scripts';
-import type { RunResult } from '../../shared/launcher/types';
+import { checkRunRequest } from 'offlane-core/shared/launcher/commands';
+import { scriptIdOf } from 'offlane-core/shared/launcher/scripts';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
 import type {
   DetailView,
   FormView,
   ViewPatch,
-} from '../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/views';
 
 // Small scripts of the tests' own, run with /bin/sh in a temporary folder
 // that goes when they are done.

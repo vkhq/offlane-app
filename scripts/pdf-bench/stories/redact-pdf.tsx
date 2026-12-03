@@ -8,7 +8,7 @@
 
 import { Desk } from '../../../src/renderer/pdf/desk/Desk';
 import type { Tool } from '../../../src/renderer/toolkit/types';
-import type { Thing } from '../../../src/shared/pdf/place';
+import type { Thing } from 'offlane-core/shared/pdf/place';
 import { RedactPdf } from '../../../src/tools/pdf/redact-pdf/Screen';
 import { markOf } from '../../../src/tools/pdf/redact-pdf/work';
 import { ToolStory } from './compress-tool';

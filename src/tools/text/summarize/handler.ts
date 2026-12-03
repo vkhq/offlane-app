@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { writeFile } from 'node:fs/promises';
 
-import { engineDefinition } from '../../../shared/engines';
+import { engineDefinition } from 'offlane-core/shared/engines';
 import {
   type PartAnswer,
   PART_GAP,
@@ -11,7 +11,7 @@ import {
   summarizeInRounds,
   textBudget,
   tokensPerChar,
-} from '../../../shared/text/chunks';
+} from 'offlane-core/shared/text/chunks';
 import {
   DocumentError,
   HelperError,
@@ -29,7 +29,7 @@ import {
   styleOf,
   tidySummary,
 } from './instructions';
-import { options } from './options';
+import { options } from 'offlane-core/tools/text/summarize/options';
 import {
   DECLINED,
   NO_WORDS,

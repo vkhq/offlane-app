@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import type { Job } from '../shared/types';
+import type { Job } from 'offlane-core/shared/types';
 import { liveStore } from './liveStore';
 
 // Ids of the downloads there are now, and whether the first full list has

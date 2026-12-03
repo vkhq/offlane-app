@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch, reencodes } from '../../launch';
+import { defineLaunch, reencodes } from 'offlane-core/tools/launch';
 
 // The box is drawn on the video.
 export default defineLaunch({

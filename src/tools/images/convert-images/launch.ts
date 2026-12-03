@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { already, choiceId, choicesFrom, defineLaunch } from '../../launch';
-import { options } from './options';
+import {
+  already,
+  choiceId,
+  choicesFrom,
+  defineLaunch,
+} from 'offlane-core/tools/launch';
+import { options } from 'offlane-core/tools/images/convert-images/options';
 
 /** The file names each format is saved with, so one isn't offered for a
  *  picture already in it. */

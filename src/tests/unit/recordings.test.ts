@@ -19,7 +19,7 @@ import {
   recordingName,
 } from '../../main/tools/recordings';
 import { leftoverQuestion } from '../../renderer/toolkit/leftover';
-import { localOwner, ownerKey, pageOf } from '../../shared/core/owner';
+import { localOwner, ownerKey, pageOf } from 'offlane-core/shared/core/owner';
 import { freshDir } from '../fixtures/texts';
 
 const page = localOwner(7);

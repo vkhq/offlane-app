@@ -7,17 +7,23 @@ import { describe, test } from 'node:test';
 import {
   launcherMethodNames,
   launcherTopicNames,
-} from '../../../shared/core/launcherApi';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
+} from 'offlane-core/shared/core/launcherApi';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import {
   grantableScopes,
   type Scope,
   scopes,
-} from '../../../shared/core/scopes';
+} from 'offlane-core/shared/core/scopes';
 import { isTopic, mayHear, topicScopes } from '../../../shared/core/topics';
-import { LAUNCHER_IPC } from '../../../shared/launcher/types';
+import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 
 const shared = path.resolve(__dirname, '../../../shared');
+/** The core's shared code, which most of the app's imports reach. */
+const coreShared = path.resolve(
+  __dirname,
+  '../../../../node_modules/offlane-core/shared',
+);
+const fromCore = 'offlane-core/shared/';
 
 /** What a file imports, by the specifier written, types included. */
 function importsOf(file: string): string[] {
@@ -50,6 +56,15 @@ function packagesReached(start: string): Map<string, string> {
     if (seen.has(file)) continue;
     seen.add(file);
     for (const spec of importsOf(file)) {
+      if (spec.startsWith(fromCore)) {
+        const target = resolve(
+          path.join(coreShared, 'index.ts'),
+          `./${spec.slice(fromCore.length)}`,
+        );
+        if (target) queue.push(target);
+        else packages.set(spec, path.relative(shared, file));
+        continue;
+      }
       if (!spec.startsWith('.')) {
         packages.set(spec, path.relative(shared, file));
         continue;
@@ -67,9 +82,12 @@ const node = new Set([
 ]);
 
 describe('the launcher’s contract', () => {
-  for (const file of ['core/launcherApi.ts', 'core/topics.ts']) {
-    test(`${file} reaches no Electron, Node or React`, () => {
-      const reached = [...packagesReached(path.join(shared, file))].filter(
+  for (const file of [
+    path.join(coreShared, 'core/launcherApi.ts'),
+    path.join(shared, 'core/topics.ts'),
+  ]) {
+    test(`${path.basename(file)} reaches no Electron, Node or React`, () => {
+      const reached = [...packagesReached(file)].filter(
         ([spec]) =>
           spec === 'electron' || spec.startsWith('react') || node.has(spec),
       );

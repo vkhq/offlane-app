@@ -5,8 +5,8 @@ import {
   choicesFrom,
   defineLaunch,
   reencodes,
-} from '../../launch';
-import { options } from './options';
+} from 'offlane-core/tools/launch';
+import { options } from 'offlane-core/tools/video/convert-video/options';
 import { copiesVideo, type VideoFormat } from './plan';
 
 /** The file names each format is saved with, so one isn't offered for a

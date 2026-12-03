@@ -17,9 +17,9 @@ import {
   summaryOf,
   targetKind,
   wholeTemplate,
-} from '../../shared/launcher/quicklinks';
-import { quicklinkLibrary } from '../../shared/launcher/quicklinks-library';
-import type { FormView, ViewPatch } from '../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/quicklinks';
+import { quicklinkLibrary } from 'offlane-core/shared/launcher/quicklinks-library';
+import type { FormView, ViewPatch } from 'offlane-core/shared/launcher/views';
 
 const yt: Quicklink = {
   id: 'yt',

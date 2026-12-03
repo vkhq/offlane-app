@@ -1,4 +1,4 @@
-/** Set by webpack from OFFLANE_OFFICIAL_BUILD (see shared/brand.ts). */
+/** Set by webpack from OFFLANE_OFFICIAL_BUILD (see offlane-core/shared/brand.ts). */
 declare const __OFFLANE_OFFICIAL_BUILD__: boolean;
 
 // Webpack's require.context, which finds the tool folders (see

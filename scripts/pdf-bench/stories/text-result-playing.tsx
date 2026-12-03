@@ -6,8 +6,8 @@
 import { useState } from 'react';
 
 import { RunTextResult } from '../../../src/renderer/toolkit/TextResult';
-import type { PlaybackSource } from '../../../src/shared/types';
-import type { ToolJob } from '../../../src/shared/tools';
+import type { PlaybackSource } from 'offlane-core/shared/types';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { Column, none } from './text-result';
 
 const lines = [

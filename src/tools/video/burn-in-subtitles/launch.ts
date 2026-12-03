@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch, reencodes } from '../../launch';
+import { defineLaunch, reencodes } from 'offlane-core/tools/launch';
 
 // It needs a subtitle file chosen on its page: never run straight away.
 export default defineLaunch({

@@ -25,7 +25,7 @@ import {
   boardOf,
   historyOf,
   run,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import {
   type FileSlot,
   type KeptBoard,
@@ -42,7 +42,7 @@ import {
   stripOf,
   workOf,
 } from '../../../shared/pdf/deskRun';
-import type { PdfId } from '../../../shared/pdf/types';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 
 /** Made-up ids, of the shape main gives. */
 const id = (n: number): PdfId => `made-up-id-${String(n).padStart(6, '0')}`;

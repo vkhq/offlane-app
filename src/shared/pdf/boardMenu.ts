@@ -6,7 +6,11 @@
 // No Electron, Node, React or engine imports, so the page and the unit tests
 // load it.
 
-import { type Board, type BoardCommand, placesOf } from './board';
+import {
+  type Board,
+  type BoardCommand,
+  placesOf,
+} from 'offlane-core/shared/pdf/board';
 import type { BoardKeyAction } from './boardKeys';
 import { selectAll } from './select';
 

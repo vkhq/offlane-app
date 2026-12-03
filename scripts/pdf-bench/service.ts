@@ -34,20 +34,20 @@ import { foundIn } from '../../src/main/pdf/worker/metadata';
 import {
   COMPRESS_PRESETS,
   type PresetName,
-} from '../../src/shared/pdf/compress';
-import type { IpcResult } from '../../src/shared/ipc';
+} from 'offlane-core/shared/pdf/compress';
+import type { IpcResult } from 'offlane-core/shared/ipc';
 import {
   lookUrl,
   plainLookBase,
   readLookUrl,
-} from '../../src/shared/pdf/looks';
+} from 'offlane-core/shared/pdf/looks';
 import {
   pageWidths,
   plainPageBase,
   readPageUrl,
-} from '../../src/shared/pdf/pageUrl';
-import { checkLinks } from '../../src/shared/pdf/links';
-import { checkMetadataFound } from '../../src/shared/pdf/metadata';
+} from 'offlane-core/shared/pdf/pageUrl';
+import { checkLinks } from 'offlane-core/shared/pdf/links';
+import { checkMetadataFound } from 'offlane-core/shared/pdf/metadata';
 import {
   type Hit,
   MAX_HITS,
@@ -57,19 +57,19 @@ import {
   findIn,
   inPageOrder,
   searchFor,
-} from '../../src/shared/pdf/text';
+} from 'offlane-core/shared/pdf/text';
 import type {
   PageInfo,
   PdfId,
   PdfInfo,
   PdfOpened,
   Turn,
-} from '../../src/shared/pdf/types';
+} from 'offlane-core/shared/pdf/types';
 import {
   type WeightsPart,
   checkWeightsPart,
   gatherWeights,
-} from '../../src/shared/pdf/weights';
+} from 'offlane-core/shared/pdf/weights';
 import * as made from '../../src/tests/unit/pdf/documents';
 
 /** The password that opens the `locked` sample. Made up, for the bench. */

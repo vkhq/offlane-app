@@ -29,7 +29,7 @@ import {
 } from 'react';
 
 import { refusalNote, splitByKind } from '../../../shared/acceptFiles';
-import type { FileKind } from '../../../shared/fileKinds';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
 import {
   type DeskDoc,
   deskNotices,
@@ -38,7 +38,7 @@ import {
   failedWords,
   panelMode,
   readyDocs,
-} from '../../../shared/pdf/desk';
+} from 'offlane-core/shared/pdf/desk';
 import { deskTakes } from '../../../shared/pdf/deskRun';
 import {
   ChevronDown,

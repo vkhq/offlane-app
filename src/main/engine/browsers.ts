@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { BrowserChoice, JobError } from '../../shared/types';
+import type { BrowserChoice, JobError } from 'offlane-core/shared/types';
 
 /**
  * yt-dlp's name for each browser, where its app is on a Mac, and the folder

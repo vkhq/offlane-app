@@ -19,16 +19,16 @@ import { InstalledEngines } from '../../../main/engines/installed';
 import { engineMethods } from '../../../main/methods/engines';
 import { inUseWords, type RunNeeds } from '../../../main/methods/toolkits';
 import type { PublishedPart } from '../../../main/toolkits/parts';
-import { errorCodes } from '../../../shared/core/errors';
-import { localOwner, ownerKey } from '../../../shared/core/owner';
-import { type Principal, scopesFor } from '../../../shared/core/principal';
+import { errorCodes } from 'offlane-core/shared/core/errors';
+import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
+import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import {
   grantDefaultScopes,
   type Scope,
   scopes,
-} from '../../../shared/core/scopes';
-import type { EngineDownloadsView } from '../../../shared/engineDownloads';
-import type { EngineView } from '../../../shared/engines';
+} from 'offlane-core/shared/core/scopes';
+import type { EngineDownloadsView } from 'offlane-core/shared/engineDownloads';
+import type { EngineView } from 'offlane-core/shared/engines';
 
 const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'engine-methods-')));
 after(() => rmSync(tmp, { recursive: true, force: true }));

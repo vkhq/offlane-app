@@ -10,9 +10,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open as openFile } from 'node:fs/promises';
 
-import { ITEM_ACTIONS } from '../../../../shared/launcher/commands';
-import { Confirm } from '../../../../shared/launcher/confirm';
-import { rankScored } from '../../../../shared/launcher/rank';
+import { ITEM_ACTIONS } from 'offlane-core/shared/launcher/commands';
+import { Confirm } from 'offlane-core/shared/launcher/confirm';
+import { rankScored } from 'offlane-core/shared/launcher/rank';
 import {
   cursorBack,
   keywordKey,
@@ -26,29 +26,29 @@ import {
   type SnippetInput,
   snippetItemId,
   snippetName,
-} from '../../../../shared/launcher/snippets';
+} from 'offlane-core/shared/launcher/snippets';
 import {
   type ArgumentSpec,
   argumentsOf,
   fill,
-} from '../../../../shared/launcher/template';
-import type { CheckedRun } from '../../../../shared/launcher/commands';
+} from 'offlane-core/shared/launcher/template';
+import type { CheckedRun } from 'offlane-core/shared/launcher/commands';
 import type {
   LauncherItem,
   RunDone,
   RunResult,
   ScoredItem,
-} from '../../../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/types';
 import type {
   FormField,
   FormResult,
   FormValues,
   ViewSection,
-} from '../../../../shared/launcher/views';
+} from 'offlane-core/shared/launcher/views';
 import type { LauncherDatabase } from '../database';
 import type { LauncherDb } from '../db';
 import type { Learnt } from '../search';
-import type { PasteContent } from '../../../../shared/launcher/effects';
+import type { PasteContent } from 'offlane-core/shared/launcher/effects';
 import type { Views } from '../views';
 
 /** Its name as a user of the database. */

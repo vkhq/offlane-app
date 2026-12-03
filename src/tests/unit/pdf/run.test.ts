@@ -33,10 +33,10 @@ import {
 } from '../../../main/pdf/run';
 import { workFolderPrefix } from '../../../main/tools/output';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { rememberable } from '../../../shared/launcher/launch';
-import { type Fingerprint, undoPlan } from '../../../shared/launcher/undo';
-import type { PdfJob } from '../../../shared/pdf/jobs';
-import type { PagePlan } from '../../../shared/pdf/plan';
+import { rememberable } from 'offlane-core/shared/launcher/launch';
+import { type Fingerprint, undoPlan } from 'offlane-core/shared/launcher/undo';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
+import type { PagePlan } from 'offlane-core/shared/pdf/plan';
 import {
   MAX_PLAN_BYTES,
   type ToolJob,
@@ -46,7 +46,7 @@ import {
   plan,
   summarizeOptions,
   text as textOption,
-} from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import { text as textPdf } from './documents';
 import { tick } from './fakeWorker';
 

@@ -8,8 +8,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { matches, named } from '../../shared/launcher/rank';
-import { startingValues } from '../../shared/toolSettings';
+import { matches, named } from 'offlane-core/shared/launcher/rank';
+import { startingValues } from 'offlane-core/shared/toolSettings';
 import { ArrowRight } from '../components/icons';
 import { rememberedFor } from '../rememberedSettings';
 import { OpenSeededContext } from '../tabState';

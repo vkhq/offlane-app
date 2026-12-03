@@ -14,7 +14,7 @@ import type {
   SignatureInfo,
   SignatureKind,
   SignaturesApi,
-} from '../../../shared/pdf/signatures';
+} from 'offlane-core/shared/pdf/signatures';
 import { Draw, drawnPng } from './Draw';
 import { FromPicture, type Picture, picturePng } from './FromPicture';
 import { type HandFace, TypeIt, typedPng } from './TypeIt';

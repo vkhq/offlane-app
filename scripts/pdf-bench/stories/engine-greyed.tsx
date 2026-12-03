@@ -4,9 +4,9 @@
 
 import { useEffect, useState } from 'react';
 
-import type { EngineView, EnginesApi } from '../../../src/shared/engines';
-import { engineOffers } from '../../../src/shared/engines';
-import { defineOptions, engine, select } from '../../../src/shared/tools';
+import type { EngineView, EnginesApi } from 'offlane-core/shared/engines';
+import { engineOffers } from 'offlane-core/shared/engines';
+import { defineOptions, engine, select } from 'offlane-core/shared/tools';
 import { dropFiles, standardTool } from '../../../src/tools/ui';
 import { MacStory, madeUpMac } from './mac-reason';
 

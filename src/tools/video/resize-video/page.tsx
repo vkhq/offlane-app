@@ -1,5 +1,5 @@
 import { ResizeEditor, dropVideos, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/resize-video/options';
 
 export default standardTool({
   input: dropVideos(),

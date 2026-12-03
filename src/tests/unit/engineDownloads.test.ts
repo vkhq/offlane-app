@@ -40,14 +40,14 @@ import {
   sheetTitle,
   spaceWords,
   spokenSize,
-} from '../../shared/engineDownloads';
+} from 'offlane-core/shared/engineDownloads';
 import {
   type DownloadPart,
   type EngineOffer,
   engineForRun,
   resolveEngine,
-} from '../../shared/engines';
-import type { MacState } from '../../shared/helper/reasons';
+} from 'offlane-core/shared/engines';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
 import { EngineDownloads, pageMessage } from '../../main/engines/downloads';
 import { Engines } from '../../main/engines/index';
 import { InstalledEngines } from '../../main/engines/installed';

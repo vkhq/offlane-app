@@ -1,4 +1,4 @@
-import { handBackLabel } from '../../shared/launcher/window';
+import { handBackLabel } from 'offlane-core/shared/launcher/window';
 import { ChevronLeft } from '../components/icons';
 import { smallButton } from './styles';
 

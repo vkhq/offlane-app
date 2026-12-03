@@ -3,17 +3,23 @@ import { describe, test } from 'node:test';
 
 import { Held } from '../../main/launcher/service/held';
 import { runHeldRow } from '../../main/launcher/service/heldRun';
-import type { FileKind } from '../../shared/fileKinds';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
 import {
   heldItem,
   type HeldState,
   heldToolOf,
   withTyped,
-} from '../../shared/launcher/held';
-import { typedRunsFor } from '../../shared/launcher/heldRows';
-import { checkTypedRequest, readSettings } from '../../shared/launcher/params';
-import type { LauncherItem } from '../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/held';
+import { typedRunsFor } from 'offlane-core/shared/launcher/heldRows';
+import {
+  checkTypedRequest,
+  readSettings,
+} from 'offlane-core/shared/launcher/params';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { loadTools } from './toolLaunches';
 
 const all = loadTools();

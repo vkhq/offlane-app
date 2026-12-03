@@ -7,8 +7,8 @@ import {
   type CallOutcome,
   type CoreError,
   errorCodes,
-} from '../../shared/core/errors';
-import { mayHold } from '../../shared/core/principal';
+} from 'offlane-core/shared/core/errors';
+import { mayHold } from 'offlane-core/shared/core/principal';
 import { badParams, defaultHidden, failed } from './errors';
 import { type CallContext, defineMethod, type Method } from './method';
 

@@ -16,9 +16,13 @@ import {
   type PresetName,
   sizeWords,
   weightShares,
-} from '../../../shared/pdf/compress';
-import { type ReadyDoc, counted, readyDocs } from '../../../shared/pdf/desk';
-import { widthFor } from '../../../shared/pdf/pageUrl';
+} from 'offlane-core/shared/pdf/compress';
+import {
+  type ReadyDoc,
+  counted,
+  readyDocs,
+} from 'offlane-core/shared/pdf/desk';
+import { widthFor } from 'offlane-core/shared/pdf/pageUrl';
 import { HALF } from '../../../shared/pdf/beforeAfter';
 import {
   BeforeAfter,
@@ -50,7 +54,7 @@ import {
   targetGuess,
   targetLine,
 } from './choices';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/compress-pdf/options';
 import { type Estimated, useComparison, useEstimates } from './useLooks';
 
 /**

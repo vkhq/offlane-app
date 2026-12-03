@@ -16,7 +16,7 @@ import {
   MAX_TOOLS,
   ToolSettings,
 } from '../../main/storage/tool-settings';
-import type { Launch } from '../../shared/launcher/launch';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
 import {
   defineOptions,
   editorValue,
@@ -27,7 +27,7 @@ import {
   select,
   time,
   toggle,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 import { loadTools } from './toolLaunches';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'tool-settings-')));

@@ -7,7 +7,7 @@ import {
   sameAudioFormat,
   timeRange,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/audio/trim-audio/options';
 
 /**
  * Keeps the part of an audio file from Start to End, cut on the exact

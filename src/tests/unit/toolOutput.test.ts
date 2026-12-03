@@ -15,8 +15,8 @@ import { after, describe, test } from 'node:test';
 
 import { writeOutput, workFolderPrefix } from '../../main/tools/output';
 import { ToolQueue, type ToolHandler } from '../../main/tools/queue';
-import { defineOptions } from '../../shared/tools';
-import type { ToolJob } from '../../shared/tools';
+import { defineOptions } from 'offlane-core/shared/tools';
+import type { ToolJob } from 'offlane-core/shared/tools';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'tool-output-')));
 after(() => rmSync(root, { recursive: true, force: true }));

@@ -26,7 +26,10 @@ import { pipeline } from 'node:stream/promises';
 
 import extractZip from 'extract-zip';
 
-import type { ToolkitId, ToolkitInstallState } from '../../shared/toolkits';
+import type {
+  ToolkitId,
+  ToolkitInstallState,
+} from 'offlane-core/shared/toolkits';
 import { run } from '../engine/runner';
 import type { ToolkitArchive, ToolkitCheck, ToolkitRelease } from './catalog';
 import type { InstalledToolkit, ToolkitStore } from './store';

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import type { FileKind } from '../../shared/fileKinds';
-import type { HeldFacts } from '../../shared/launcher/held';
-import { readSettings } from '../../shared/launcher/params';
-import { parseValues, defaultValues } from '../../shared/tools';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { HeldFacts } from 'offlane-core/shared/launcher/held';
+import { readSettings } from 'offlane-core/shared/launcher/params';
+import { parseValues, defaultValues } from 'offlane-core/shared/tools';
 import { loadTools } from './toolLaunches';
 
 const tools = loadTools();

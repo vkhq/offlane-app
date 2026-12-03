@@ -11,7 +11,7 @@ import {
   isStorageItemId,
   type StorageItemId,
   type StorageReport,
-} from '../../shared/storage';
+} from 'offlane-core/shared/storage';
 import { defineMethod } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { StorageInventory } from '../storage/inventory';

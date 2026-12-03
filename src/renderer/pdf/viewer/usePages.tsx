@@ -1,7 +1,7 @@
 // What a Viewer is showing, shared by the pages, the column of thumbnails
 // and the controls in the Desk's bar: the zoom, the page the view is on,
 // and the way to go to another. Where everything goes is worked out in
-// `shared/pdf/view.ts`; this follows the view's size and scrolling, keeps
+// `offlane-core/shared/pdf/view.ts`; this follows the view's size and scrolling, keeps
 // the place when the zoom or the window changes, and tells the tool how
 // the view was left so its tab can open there again.
 
@@ -35,9 +35,9 @@ import {
   stepZoom,
   windowOf,
   zoomAbout,
-} from '../../../shared/pdf/view';
-import type { BoardPage } from '../../../shared/pdf/board';
-import type { PdfId, PdfInfo } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/view';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
+import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 
 export interface Viewer {
   /** The Viewer's scroller, given as its ref: a tool makes its Viewer's

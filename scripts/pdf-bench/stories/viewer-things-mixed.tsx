@@ -3,7 +3,7 @@
 // as far from the same corner whatever the page's size; a signature on a
 // turned page; and a box too large for a small page, kept on it.
 
-import type { Thing } from '../../../src/shared/pdf/place';
+import type { Thing } from 'offlane-core/shared/pdf/place';
 import { ThingsStory } from './viewer-things';
 
 const things: Thing[] = [

@@ -21,13 +21,13 @@ import {
   languageEngine,
   languageKey,
   languageParts,
-} from '../../shared/engineLanguages';
+} from 'offlane-core/shared/engineLanguages';
 import {
   type EngineArea,
   type EngineDefinition,
   type EngineOffer,
   isEngineArea,
-} from '../../shared/engines';
+} from 'offlane-core/shared/engines';
 import {
   type EngineDownload,
   type EngineDownloadsView,
@@ -41,8 +41,8 @@ import {
   partsEngine,
   partsToFetch,
   spaceWords,
-} from '../../shared/engineDownloads';
-import { ENGINES } from '../../shared/engines';
+} from 'offlane-core/shared/engineDownloads';
+import { ENGINES } from 'offlane-core/shared/engines';
 import { InstallCanceled } from '../toolkits/installer';
 import {
   type PublishedPart,

@@ -16,14 +16,14 @@ import { loadEngine } from '../../../main/pdf/worker/engine';
 import { openWhole, refuseBigPlan } from '../../../main/pdf/worker/room';
 import { GONE } from '../../../main/pdf/worker/source';
 import { warmUp } from '../../../main/pdf/worker/warm';
-import { MAX_SAVE_BYTES, TOO_BIG_TO_SAVE } from '../../../shared/pdf/desk';
-import type { PdfJob } from '../../../shared/pdf/jobs';
-import type { PagePlan, PlanPage } from '../../../shared/pdf/plan';
+import { MAX_SAVE_BYTES, TOO_BIG_TO_SAVE } from 'offlane-core/shared/pdf/desk';
+import type { PdfJob } from 'offlane-core/shared/pdf/jobs';
+import type { PagePlan, PlanPage } from 'offlane-core/shared/pdf/plan';
 import {
   BLANK_PAGE_BYTES,
   partBytes,
   planTooBig,
-} from '../../../shared/pdf/room';
+} from 'offlane-core/shared/pdf/room';
 import * as made from './documents';
 
 const MB = 1024 * 1024;

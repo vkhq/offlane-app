@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import type { FileKind } from '../../shared/fileKinds';
-import { toolsForKinds } from '../../shared/launcher/fileTools';
-import { checkRunRequest } from '../../shared/launcher/commands';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import { toolsForKinds } from 'offlane-core/shared/launcher/fileTools';
+import { checkRunRequest } from 'offlane-core/shared/launcher/commands';
 import {
   heldChoiceOf,
   heldFilesOf,
@@ -17,7 +17,7 @@ import {
   type HeldState,
   heldToolOf,
   parseHeldRowId,
-} from '../../shared/launcher/held';
+} from 'offlane-core/shared/launcher/held';
 import {
   dimRows,
   heldRows,
@@ -25,7 +25,7 @@ import {
   kindTitle,
   MAX_ROWS,
   namedFacts,
-} from '../../shared/launcher/heldRows';
+} from 'offlane-core/shared/launcher/heldRows';
 import { loadTools } from './toolLaunches';
 
 const tools = loadTools();

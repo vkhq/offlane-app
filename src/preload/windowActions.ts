@@ -5,13 +5,13 @@
 // token main handed out for it.
 import { ipcRenderer, webUtils } from 'electron';
 
-import type { IpcResult } from '../shared/ipc';
-import type { SavedFile } from '../shared/types';
+import type { IpcResult } from 'offlane-core/shared/ipc';
+import type { SavedFile } from 'offlane-core/shared/types';
 import {
   type GivenFile,
   WINDOW_IPC,
   type WindowActionsApi,
-} from '../shared/launcher/window';
+} from 'offlane-core/shared/launcher/window';
 
 /** Invokes a channel and unwraps the { ok, value | error } envelope. */
 async function call<T>(channel: string, ...args: unknown[]): Promise<T> {

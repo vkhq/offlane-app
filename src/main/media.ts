@@ -10,7 +10,7 @@ import {
   type AudioFileInfo,
   type ProbedAudioStream,
   audioTracksFrom,
-} from '../shared/audioTracks';
+} from 'offlane-core/shared/audioTracks';
 
 /** Frames made at once; the track asks for several together. */
 const framesAtOnce = 3;
@@ -182,7 +182,7 @@ export async function waveform(
 }
 
 /**
- * `file`'s audio tracks (see shared/audioTracks.ts), its size and its
+ * `file`'s audio tracks (see offlane-core/shared/audioTracks.ts), its size and its
  * length, read with ffprobe; no tracks for a file without sound. A file
  * of one stream whose stream doesn't say its bitrate (FLAC, Opus, Vorbis)
  * takes the file's. Throws when ffprobe can't read it.

@@ -16,12 +16,15 @@ import {
   dropToolOf,
   moveSelection,
 } from '../../renderer/components/dropActions';
-import type { FileKind } from '../../shared/fileKinds';
-import { rowsForFiles } from '../../shared/launcher/fileRows';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
-import type { HeldRow } from '../../shared/launcher/held';
-import type { Launch } from '../../shared/launcher/launch';
-import { rowFiles, windowStep } from '../../shared/launcher/window';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
+import { rowsForFiles } from 'offlane-core/shared/launcher/fileRows';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
+import type { HeldRow } from 'offlane-core/shared/launcher/held';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
+import { rowFiles, windowStep } from 'offlane-core/shared/launcher/window';
 
 const tools: ToolInfo[] = [
   { id: 'compress-video', name: 'Compress Video', accepts: ['video'] },

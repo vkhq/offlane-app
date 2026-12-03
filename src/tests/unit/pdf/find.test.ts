@@ -20,10 +20,10 @@ import {
   stepFound,
   viewerFindKey,
 } from '../../../shared/pdf/find';
-import type { Box } from '../../../shared/pdf/jobs';
-import { MAX_HITS, type Hit } from '../../../shared/pdf/text';
-import type { Turn } from '../../../shared/pdf/types';
-import { type ViewPage, layoutOf } from '../../../shared/pdf/view';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
+import { MAX_HITS, type Hit } from 'offlane-core/shared/pdf/text';
+import type { Turn } from 'offlane-core/shared/pdf/types';
+import { type ViewPage, layoutOf } from 'offlane-core/shared/pdf/view';
 
 const a = 'doc_aaaaaaaaaaaaaaaa';
 const b = 'doc_bbbbbbbbbbbbbbbb';

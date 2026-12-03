@@ -4,7 +4,7 @@
 // it are removed, and a black box is drawn where it was. Notes, links and
 // form fields over a marked place are removed with it.
 //
-// Words are taken whole (see shared/pdf/redact.ts), and each word taken is
+// Words are taken whole (see offlane-core/shared/pdf/redact.ts), and each word taken is
 // then taken out of every piece of text the file holds off its pages: its
 // title and other details, bookmarks, page labels, notes, field values,
 // links' addresses and the names of attached files. A link to an address
@@ -21,7 +21,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Box, RedactMark } from '../../../shared/pdf/jobs';
+import type { Box, RedactMark } from 'offlane-core/shared/pdf/jobs';
 import {
   MAX_TERM,
   NOT_REDACTED,
@@ -36,12 +36,12 @@ import {
   withoutSpokenTerms,
   withoutTerms,
   wordsTaken,
-} from '../../../shared/pdf/redact';
+} from 'offlane-core/shared/pdf/redact';
 import {
   type ReadBlock,
   type ReadWord,
   wordsOf,
-} from '../../../shared/pdf/text';
+} from 'offlane-core/shared/pdf/text';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import {
@@ -59,7 +59,7 @@ import {
   tooBigInstead,
   writeChecked,
 } from './write';
-import { decodeWindows1252 } from '../../../shared/text/windows1252';
+import { decodeWindows1252 } from 'offlane-core/shared/text/windows1252';
 
 type PdfDocument = NonNullable<ReturnType<EngineDocument['asPDF']>>;
 type PdfObject = ReturnType<PdfDocument['newDictionary']>;

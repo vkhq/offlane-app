@@ -13,7 +13,7 @@ import {
   type PdfPage,
   registerPdfIpc,
 } from '../../../main/pdf/ipc';
-import type { IpcResult } from '../../../shared/ipc';
+import type { IpcResult } from 'offlane-core/shared/ipc';
 
 /** Where the app's page is loaded from, in these tests. */
 const origin = 'app://bundle/main_window';

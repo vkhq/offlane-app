@@ -32,8 +32,8 @@ import {
 import { GONE, shown, withoutGone } from '../../../main/pdf/worker/joinOutline';
 import { runPages } from '../../../main/pdf/worker/pages';
 import { CHANGED, LOCKED, TAGS_LOST } from '../../../main/pdf/worker/source';
-import type { JobSecrets } from '../../../shared/pdf/jobs';
-import type { PagePlan, PlanPage } from '../../../shared/pdf/plan';
+import type { JobSecrets } from 'offlane-core/shared/pdf/jobs';
+import type { PagePlan, PlanPage } from 'offlane-core/shared/pdf/plan';
 import * as made from './documents';
 
 type PDFDocument = NonNullable<ReturnType<EngineDocument['asPDF']>>;

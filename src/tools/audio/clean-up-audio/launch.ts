@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch } from '../../launch';
+import { defineLaunch } from 'offlane-core/tools/launch';
 
 // The file is enough: it is cleaned up as it was last time, or by default
 // if that turned everything off.

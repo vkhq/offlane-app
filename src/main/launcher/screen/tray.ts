@@ -2,8 +2,8 @@ import path from 'node:path';
 
 import { app, Menu, type MenuItemConstructorOptions, Tray } from 'electron';
 
-import { brand } from '../../../shared/brand';
-import { SECOND, writeLeft } from '../../../shared/launcher/timers';
+import { brand } from 'offlane-core/shared/brand';
+import { SECOND, writeLeft } from 'offlane-core/shared/launcher/timers';
 
 /** Black on transparent, and named …Template, so macOS draws it to suit the
  *  menu bar; the @2x beside it is found by name. */

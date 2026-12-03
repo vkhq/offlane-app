@@ -11,10 +11,10 @@
 //
 // No Electron value is imported: the ways handlers are registered are
 // passed in, so unit tests call the handlers through fakes.
-import { localOwner, type OwnerKey } from '../../shared/core/owner';
+import { localOwner, type OwnerKey } from 'offlane-core/shared/core/owner';
 import { OUT_REFUSED } from './out';
-import { PDF_IPC } from '../../shared/pdf/types';
-import type { PagesOut } from '../../shared/pdf/out';
+import { PDF_IPC } from 'offlane-core/shared/pdf/types';
+import type { PagesOut } from 'offlane-core/shared/pdf/out';
 import type { Registry } from '../api/registry';
 import { callForPage, type ipcAdapter } from '../ipc/adapter';
 import type { PdfMethods } from '../methods/pdf';

@@ -19,14 +19,14 @@ import { Engines, setEngines } from '../../main/engines';
 import { HelperRunner, type HelperRun } from '../../main/helper/run';
 import { SpeechLanguages } from '../../main/helper/speechLanguages';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
-import type { EngineOffer } from '../../shared/engines';
-import type { Capabilities } from '../../shared/helper/protocol';
+import type { EngineOffer } from 'offlane-core/shared/engines';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
 import {
   type MacState,
   type MacView,
   macChoices,
   macView,
-} from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/reasons';
 import {
   CUE_LINE_CHARS,
   CUE_MAX_SECONDS,
@@ -41,12 +41,12 @@ import {
   writeSrt,
   writeTranscript,
   writeVtt,
-} from '../../shared/text/subtitles';
-import { parseCues } from '../../shared/textResult';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/text/subtitles';
+import { parseCues } from 'offlane-core/shared/textResult';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { speechLanguageHold } from '../../shared/helper/speechDownload';
 import handler from '../../tools/text/transcribe/handler';
-import { options } from '../../tools/text/transcribe/options';
+import { options } from 'offlane-core/tools/text/transcribe/options';
 import {
   NO_SOUND,
   languageProblem,

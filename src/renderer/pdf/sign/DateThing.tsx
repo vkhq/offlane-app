@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 
-import type { Carried, TextWrite } from '../../../shared/pdf/place';
+import type { Carried, TextWrite } from 'offlane-core/shared/pdf/place';
 import {
   DATE_STYLES,
   DEFAULT_DATE_STYLE,
@@ -18,7 +18,7 @@ import {
   isDay,
   textWidth,
   usableLocale,
-} from '../../../shared/pdf/typing';
+} from 'offlane-core/shared/pdf/typing';
 import { SelectMenu } from '../../toolkit/SelectMenu';
 import { smallButton } from '../../toolkit/styles';
 import { type TextOnPage, measureText } from './TextThing';

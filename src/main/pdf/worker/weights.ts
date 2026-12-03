@@ -1,7 +1,7 @@
 // What each page of an open PDF takes of its file: the objects it uses
 // (its contents, pictures, fonts, notes on it) and how big each is, with
 // the first and last page using it. Main gathers the answers (see
-// shared/pdf/weights.ts) so Split PDF can say how big each part will be,
+// offlane-core/shared/pdf/weights.ts) so Split PDF can say how big each part will be,
 // and cut parts under a size.
 //
 // Each ask looks through pages for a short while and then answers with how
@@ -17,7 +17,7 @@
 import {
   MAX_PART_OBJECTS,
   type WeightsPart,
-} from '../../../shared/pdf/weights';
+} from 'offlane-core/shared/pdf/weights';
 import { CANCELLED } from '../messages';
 import { type AskWork, WorkFailure } from './context';
 import type { EngineDocument } from './engine';

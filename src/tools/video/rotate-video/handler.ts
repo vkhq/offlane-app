@@ -7,7 +7,7 @@ import {
   runFfmpeg,
   sourceVideoBitrate,
 } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/video/rotate-video/options';
 
 /** FFmpeg's filter for each turn, on the picture as it is seen. */
 const turns: Record<string, string | null> = {

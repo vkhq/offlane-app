@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { SettingValue, ToolPreview } from '../../shared/tools';
-import type { MediaRef, SavedFile } from '../../shared/types';
+import type { SettingValue, ToolPreview } from 'offlane-core/shared/tools';
+import type { MediaRef, SavedFile } from 'offlane-core/shared/types';
 import { savedFileOf } from '../sessions';
 import { mediaKeyOf } from './editorVideo';
 

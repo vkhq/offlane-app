@@ -1,5 +1,5 @@
 import { defineHandler, pdf, pdfPasswords, readPlan } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/extract-pages/options';
 import { FOLDER, ONLY_TAKES, SUFFIX, onlyTakesOut } from './work';
 
 /**

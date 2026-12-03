@@ -8,8 +8,12 @@
 // and does the rest itself. This file imports no Electron.
 import { existsSync } from 'node:fs';
 
-import type { Principal } from '../../shared/core/principal';
-import type { DownloadRequest, FilePreview, Job } from '../../shared/types';
+import type { Principal } from 'offlane-core/shared/core/principal';
+import type {
+  DownloadRequest,
+  FilePreview,
+  Job,
+} from 'offlane-core/shared/types';
 import { defineMethod, type Method } from '../api/method';
 import type { Registry } from '../api/registry';
 import type { DownloadManager } from '../downloads/manager';

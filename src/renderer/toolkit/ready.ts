@@ -4,8 +4,8 @@ import {
   type MacView,
   type Reason,
   toolReason,
-} from '../../shared/helper/reasons';
-import { readyToolIds } from '../../shared/launcher/fileTools';
+} from 'offlane-core/shared/helper/reasons';
+import { readyToolIds } from 'offlane-core/shared/launcher/fileTools';
 import { liveStore } from '../liveStore';
 import { tools } from '../tools';
 import { useConnectedIds } from './jobs';

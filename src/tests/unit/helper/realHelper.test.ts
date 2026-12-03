@@ -17,7 +17,7 @@ import { after, describe, test } from 'node:test';
 import sharp from 'sharp';
 
 import { HelperError, HelperRunner } from '../../../main/helper/run';
-import { checkCapabilities } from '../../../shared/helper/checks';
+import { checkCapabilities } from 'offlane-core/shared/helper/checks';
 
 const binary = path.resolve(
   __dirname,

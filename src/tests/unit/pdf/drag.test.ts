@@ -15,7 +15,7 @@ import {
   apply,
   boardOf,
   gapAt,
-} from '../../../shared/pdf/board';
+} from 'offlane-core/shared/pdf/board';
 import {
   DRAG_START,
   GAP_WIDTH,

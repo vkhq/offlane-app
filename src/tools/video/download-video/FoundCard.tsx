@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 
-import type { ProbeResult } from '../../../shared/types';
+import type { ProbeResult } from 'offlane-core/shared/types';
 import { RoundCheckbox } from '../../ui';
 
 export type Found = ProbeResult & { probeToken: string };

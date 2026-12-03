@@ -1,5 +1,5 @@
 import { AudioTrimEditor, drop, standardTool } from '../../ui';
-import { options } from './options';
+import { options } from 'offlane-core/tools/audio/trim-audio/options';
 
 export default standardTool({
   // Files only: a link would need downloading first (Download Video).

@@ -1,5 +1,5 @@
 import { defineHandler, runImage } from '../../backend';
-import { options } from './options';
+import { options } from 'offlane-core/tools/images/remove-metadata/options';
 
 /**
  * Takes the chosen details out of each picture: where it was taken, the

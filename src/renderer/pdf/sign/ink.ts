@@ -5,7 +5,7 @@
 // typed signature may say. Points in, shapes out: no DOM, React or Node,
 // so the unit tests run all of it.
 
-import { MAX_LABEL } from '../../../shared/pdf/signatures';
+import { MAX_LABEL } from 'offlane-core/shared/pdf/signatures';
 
 /** One point of a line on the pad, in CSS pixels from its top left, and
  *  when the pointer was there, in milliseconds. */

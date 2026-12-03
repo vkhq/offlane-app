@@ -22,7 +22,7 @@ import { PdfSecrets } from '../../main/pdf/secrets';
 import { SessionStore, withoutPasswords } from '../../main/storage/sessions';
 import { ToolSettings } from '../../main/storage/tool-settings';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
-import { localOwner } from '../../shared/core/owner';
+import { localOwner } from 'offlane-core/shared/core/owner';
 import {
   type ToolJob,
   defineOptions,
@@ -32,7 +32,7 @@ import {
   secretKeys,
   select,
   withoutSecrets,
-} from '../../shared/tools';
+} from 'offlane-core/shared/tools';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'passwords-')));
 after(() => rmSync(root, { recursive: true, force: true }));

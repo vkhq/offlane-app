@@ -3,7 +3,12 @@
 // for `withBoard` rather than a command.
 // No Electron, Node, React or engine imports, so the page and the unit tests
 // load it.
-import { type Board, type Box, isLandscape, placesOf } from './board';
+import {
+  type Board,
+  type Box,
+  isLandscape,
+  placesOf,
+} from 'offlane-core/shared/pdf/board';
 
 /** Keys from `a` to `b`, both included, in the Board's order. */
 export function between(board: Board, a: string, b: string): string[] {

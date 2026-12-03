@@ -7,8 +7,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { Box } from '../../../shared/pdf/jobs';
-import type { PdfId } from '../../../shared/pdf/types';
+import type { Box } from 'offlane-core/shared/pdf/jobs';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 import { trimmed } from './work';
 
 /** How many pages are asked about at once: enough to keep the reader

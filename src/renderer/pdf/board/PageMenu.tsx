@@ -5,7 +5,7 @@
 
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 
-import type { Board } from '../../../shared/pdf/board';
+import type { Board } from 'offlane-core/shared/pdf/board';
 import {
   type BoardEdit,
   menuAction,

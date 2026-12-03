@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { fileKindOf } from '../../../shared/fileKinds';
-import type { ResultRef } from '../../../shared/results';
-import type { Job } from '../../../shared/types';
+import { fileKindOf } from 'offlane-core/shared/fileKinds';
+import type { ResultRef } from 'offlane-core/shared/results';
+import type { Job } from 'offlane-core/shared/types';
 import {
   AudioPlayer,
   AudioWaveform,

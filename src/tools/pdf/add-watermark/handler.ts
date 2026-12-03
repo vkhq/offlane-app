@@ -11,8 +11,8 @@ import {
   sniffImage,
   workFolderPrefix,
 } from '../../backend';
-import { STAMP_UNREADABLE, readStamp } from '../../../shared/pdf/stamp';
-import { options } from './options';
+import { STAMP_UNREADABLE, readStamp } from 'offlane-core/shared/pdf/stamp';
+import { options } from 'offlane-core/tools/pdf/add-watermark/options';
 import { NO_PICTURE, NOT_A_PICTURE, PICTURE_UNREADABLE, SUFFIX } from './work';
 
 /** A file's first bytes, enough to tell what kind of picture it is; empty

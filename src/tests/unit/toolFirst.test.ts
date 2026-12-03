@@ -11,15 +11,15 @@ import {
   escapeStep,
   tabStep,
 } from '../../shared/launcher/escape';
-import type { HeldRow, HeldState } from '../../shared/launcher/held';
+import type { HeldRow, HeldState } from 'offlane-core/shared/launcher/held';
 import {
   checkKinds,
   firstChoice,
   fitsTool,
   toolFirstStep,
   toolFirstVerb,
-} from '../../shared/launcher/toolFirst';
-import type { LauncherItem } from '../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/toolFirst';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 
 const tool: LauncherItem = {
   id: 'tool:compress-video',

@@ -2,7 +2,7 @@
 // Electron import but its types, so unit tests can load it.
 import type { App } from 'electron';
 
-import type { OpenAtLogin } from '../../../shared/launcher/types';
+import type { OpenAtLogin } from 'offlane-core/shared/launcher/types';
 
 type LoginApp = Pick<
   App,

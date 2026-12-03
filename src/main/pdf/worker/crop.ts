@@ -19,7 +19,7 @@
 // No Electron import, so tests load it under plain Node.
 import path from 'node:path';
 
-import { type Box, MIN_CROP } from '../../../shared/pdf/jobs';
+import { type Box, MIN_CROP } from 'offlane-core/shared/pdf/jobs';
 import type { PdfJobResult } from '../messages';
 import { type JobWork, WorkFailure } from './context';
 import type { EngineDocument } from './engine';

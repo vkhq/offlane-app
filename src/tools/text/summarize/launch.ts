@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { defineLaunch, needsPassword } from '../../launch';
+import { defineLaunch, needsPassword } from 'offlane-core/tools/launch';
 
 // A document is enough: it is summarized at the length and in the style
 // used last, a paragraph of medium length until others are chosen. Apple

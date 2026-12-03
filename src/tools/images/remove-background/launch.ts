@@ -2,8 +2,8 @@
 import {
   type CutoutValues,
   cutoutProblem,
-} from '../../../shared/images/cutout';
-import { defineLaunch } from '../../launch';
+} from 'offlane-core/shared/images/cutout';
+import { defineLaunch } from 'offlane-core/tools/launch';
 
 // A picture is enough: its subject is cut out onto the background and in
 // the format used last, a transparent PNG until another is chosen. Its

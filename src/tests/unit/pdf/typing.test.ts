@@ -9,7 +9,7 @@ import type { PdfPage } from '../../../main/pdf/ipc';
 import type { PdfDocs } from '../../../main/pdf/docs';
 import { PdfSecrets } from '../../../main/pdf/secrets';
 import { textFill } from '../../../main/pdf/worker/place';
-import { checkJob } from '../../../shared/pdf/jobs';
+import { checkJob } from 'offlane-core/shared/pdf/jobs';
 import {
   type Sizes,
   type Thing,
@@ -20,8 +20,8 @@ import {
   run,
   undo,
   undoTitle,
-} from '../../../shared/pdf/place';
-import { PDF_IPC } from '../../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/place';
+import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import {
   DATE_STYLES,
   DEFAULT_CHOICE,
@@ -40,7 +40,7 @@ import {
   textWidth,
   usableLocale,
   writable,
-} from '../../../shared/pdf/typing';
+} from 'offlane-core/shared/pdf/typing';
 import { wirePdf } from './wired';
 
 const sizes: Sizes = [

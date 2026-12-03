@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 
 import { app, type BrowserWindow, clipboard, ClipboardItem } from 'electron';
 
-import { APP_OPEN, type OpenRequest } from '../../../shared/launcher/types';
+import { APP_OPEN, type OpenRequest } from 'offlane-core/shared/launcher/types';
 
 /** Opens a link or a file in one app; no shell, so nothing in it is run. */
 export function openInApp(appPath: string, target: string): Promise<void> {

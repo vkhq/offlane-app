@@ -5,7 +5,7 @@ import {
   type Fingerprint,
   undoNote,
   undoPlan,
-} from '../../shared/launcher/undo';
+} from 'offlane-core/shared/launcher/undo';
 import { runs } from './quickRunsFake';
 
 const print = (more: Partial<Fingerprint> = {}): Fingerprint => ({

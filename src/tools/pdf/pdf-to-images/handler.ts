@@ -6,7 +6,7 @@ import {
   formatOf,
   oneSuffix,
 } from './choices';
-import { options } from './options';
+import { options } from 'offlane-core/tools/pdf/pdf-to-images/options';
 
 /**
  * Saves each chosen page of a PDF as a picture, PNG, JPEG or WebP, at the

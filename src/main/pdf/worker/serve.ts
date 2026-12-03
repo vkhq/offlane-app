@@ -4,7 +4,7 @@
 // channel to main; tests call it directly.
 //
 // No Electron import.
-import { secretWords } from '../../../shared/pdf/jobs';
+import { secretWords } from 'offlane-core/shared/pdf/jobs';
 import {
   CANCELLED,
   type FromJob,

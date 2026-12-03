@@ -11,15 +11,15 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import { type OwnerKey } from '../../shared/core/owner';
-import { mayHold } from '../../shared/core/principal';
-import type { Scope } from '../../shared/core/scopes';
-import type { OutputText } from '../../shared/textResult';
-import { showsOriginal } from '../../shared/textResult';
-import { videoUnderSubtitles } from '../../shared/text/subtitleVideo';
-import { gifDelays } from '../../shared/gif';
-import type { ToolJob, ToolPreview } from '../../shared/tools';
-import type { FilePreview, SavedFile } from '../../shared/types';
+import { type OwnerKey } from 'offlane-core/shared/core/owner';
+import { mayHold } from 'offlane-core/shared/core/principal';
+import type { Scope } from 'offlane-core/shared/core/scopes';
+import type { OutputText } from 'offlane-core/shared/textResult';
+import { showsOriginal } from 'offlane-core/shared/textResult';
+import { videoUnderSubtitles } from 'offlane-core/shared/text/subtitleVideo';
+import { gifDelays } from 'offlane-core/shared/gif';
+import type { ToolJob, ToolPreview } from 'offlane-core/shared/tools';
+import type { FilePreview, SavedFile } from 'offlane-core/shared/types';
 import type { CallContext } from '../api/method';
 import type { Registry } from '../api/registry';
 import {

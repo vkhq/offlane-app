@@ -5,12 +5,16 @@ import {
   addAnswer,
   nothingKnown,
   renameFiles,
-} from '../../../shared/rename/info';
-import { orderFiles } from '../../../shared/rename/order';
-import { planRenames } from '../../../shared/rename/problems';
-import { heldToShown, inputsProblem } from '../../../shared/rename/run';
+} from 'offlane-core/shared/rename/info';
+import { orderFiles } from 'offlane-core/shared/rename/order';
+import { planRenames } from 'offlane-core/shared/rename/problems';
+import { heldToShown, inputsProblem } from 'offlane-core/shared/rename/run';
 import { defineHandler, renameAll, renameInfo, stampOf } from '../../backend';
-import { options, renameOrder, renameSettings } from './options';
+import {
+  options,
+  renameOrder,
+  renameSettings,
+} from 'offlane-core/tools/files/batch-rename/options';
 
 /** A locale the page gave, if it is one; else this process's own. */
 function localeOf(given: string): string | undefined {

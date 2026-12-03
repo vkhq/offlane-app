@@ -16,9 +16,9 @@ import {
   type PagePriority,
   type PageWidth,
   pageUrl,
-} from '../../shared/pdf/pageUrl';
+} from 'offlane-core/shared/pdf/pageUrl';
 import { PictureMemory, pictureKey } from '../../shared/pdf/thumb';
-import type { PdfId } from '../../shared/pdf/types';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 
 /** Every page's pictures, shared by every thumbnail on this page. */
 const memory = new PictureMemory();

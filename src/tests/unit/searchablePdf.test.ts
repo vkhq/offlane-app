@@ -32,10 +32,10 @@ import { type Engine, loadEngine } from '../../main/pdf/worker/engine';
 import { CHANGED } from '../../main/pdf/worker/source';
 import { serveJob, serveReader } from '../../main/pdf/worker/serve';
 import { type ToolHandler, ToolQueue } from '../../main/tools/queue';
-import { localOwner } from '../../shared/core/owner';
-import type { Capabilities } from '../../shared/helper/protocol';
-import type { MacState } from '../../shared/helper/reasons';
-import { type PdfJob, checkJob } from '../../shared/pdf/jobs';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import type { Capabilities } from 'offlane-core/shared/helper/protocol';
+import type { MacState } from 'offlane-core/shared/helper/reasons';
+import { type PdfJob, checkJob } from 'offlane-core/shared/pdf/jobs';
 import {
   MAX_SEARCH_CHARS,
   MAX_SEARCH_LINE,
@@ -52,10 +52,10 @@ import {
   toUnicodeMap,
   utf16Hex,
   visualOrder,
-} from '../../shared/pdf/searchable';
-import { type ToolJob, defaultValues } from '../../shared/tools';
+} from 'offlane-core/shared/pdf/searchable';
+import { type ToolJob, defaultValues } from 'offlane-core/shared/tools';
 import handler, { saveAs } from '../../tools/text/extract-text/handler';
-import { options } from '../../tools/text/extract-text/options';
+import { options } from 'offlane-core/tools/text/extract-text/options';
 import * as made from './pdf/documents';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'searchable-')));

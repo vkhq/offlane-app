@@ -24,18 +24,18 @@ import { type EngineDocument, openPdf } from '../../../main/pdf/worker/engine';
 import { SIGNATURES_LEFT } from '../../../main/pdf/worker/joinFields';
 import { serveJob } from '../../../main/pdf/worker/serve';
 import { ToolQueue, type ToolHandler } from '../../../main/tools/queue';
-import { localOwner } from '../../../shared/core/owner';
-import { MAX_PLAN_PAGES } from '../../../shared/pdf/plan';
+import { localOwner } from 'offlane-core/shared/core/owner';
+import { MAX_PLAN_PAGES } from 'offlane-core/shared/pdf/plan';
 import {
   type ToolJob,
   onlyTickets,
   parseValues,
   summarizeOptions,
   withoutSecrets,
-} from '../../../shared/tools';
+} from 'offlane-core/shared/tools';
 import handler from '../../../tools/pdf/merge-pdfs/handler';
-import { options } from '../../../tools/pdf/merge-pdfs/options';
-import type { BoardPage } from '../../../shared/pdf/board';
+import { options } from 'offlane-core/tools/pdf/merge-pdfs/options';
+import type { BoardPage } from 'offlane-core/shared/pdf/board';
 import {
   CANT_SAVE,
   NO_PAGES,

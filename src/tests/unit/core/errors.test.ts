@@ -7,8 +7,8 @@ import {
   errorCodes,
   fromIpcResult,
   toIpcResult,
-} from '../../../shared/core/errors';
-import type { IpcResult } from '../../../shared/ipc';
+} from 'offlane-core/shared/core/errors';
+import type { IpcResult } from 'offlane-core/shared/ipc';
 
 test('a result becomes an envelope and back', () => {
   for (const value of [1, 'text', null, undefined, { a: [1, 2] }]) {

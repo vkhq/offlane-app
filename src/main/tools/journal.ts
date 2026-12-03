@@ -17,7 +17,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-import { tempName, type UndoOutcome } from '../../shared/rename/run';
+import { tempName, type UndoOutcome } from 'offlane-core/shared/rename/run';
 
 /** One file a run renamed: where, from what, to what, and which file it
  *  was, so Undo renames back only that one. */

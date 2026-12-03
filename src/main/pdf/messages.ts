@@ -12,12 +12,15 @@
 // No Electron or engine import: tests and every process load it.
 import path from 'node:path';
 
-import type { PdfWeight } from '../../shared/pdf/compress';
+import type { PdfWeight } from 'offlane-core/shared/pdf/compress';
 import {
   type MetadataFound,
   checkMetadataFound,
-} from '../../shared/pdf/metadata';
-import { type WeightsPart, checkWeightsPart } from '../../shared/pdf/weights';
+} from 'offlane-core/shared/pdf/metadata';
+import {
+  type WeightsPart,
+  checkWeightsPart,
+} from 'offlane-core/shared/pdf/weights';
 import {
   type Box,
   type JobSecrets,
@@ -28,14 +31,14 @@ import {
   isJobPath,
   isPassword,
   jobInputs,
-} from '../../shared/pdf/jobs';
-import { type PageLink, checkLinks } from '../../shared/pdf/links';
+} from 'offlane-core/shared/pdf/jobs';
+import { type PageLink, checkLinks } from 'offlane-core/shared/pdf/links';
 import {
   type PagePriority,
   type PageWidth,
   pagePriorities,
   pageWidths,
-} from '../../shared/pdf/pageUrl';
+} from 'offlane-core/shared/pdf/pageUrl';
 import {
   type FormField,
   type OutlineItem,
@@ -45,8 +48,8 @@ import {
   checkOutline,
   checkPageText,
   checkSearchPart,
-} from '../../shared/pdf/text';
-import type { PdfId, PdfOpened } from '../../shared/pdf/types';
+} from 'offlane-core/shared/pdf/text';
+import type { PdfId, PdfOpened } from 'offlane-core/shared/pdf/types';
 
 /** Something went wrong with a PDF, said in words a person can read. */
 export class PdfError extends Error {

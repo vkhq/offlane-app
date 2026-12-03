@@ -15,13 +15,16 @@ import {
   tabSeed,
   takes,
 } from '../../renderer/toolkit/nextRuns';
-import { type FileKind, fileKindOf } from '../../shared/fileKinds';
-import { SUBTITLE_ACCEPT } from '../../shared/media/subtitles';
-import { rowsForFiles } from '../../shared/launcher/fileRows';
-import { type ToolInfo, toolsForKinds } from '../../shared/launcher/fileTools';
-import type { HeldFacts } from '../../shared/launcher/held';
-import type { Launch } from '../../shared/launcher/launch';
-import type { WindowRow } from '../../shared/launcher/window';
+import { type FileKind, fileKindOf } from 'offlane-core/shared/fileKinds';
+import { SUBTITLE_ACCEPT } from 'offlane-core/shared/media/subtitles';
+import { rowsForFiles } from 'offlane-core/shared/launcher/fileRows';
+import {
+  type ToolInfo,
+  toolsForKinds,
+} from 'offlane-core/shared/launcher/fileTools';
+import type { HeldFacts } from 'offlane-core/shared/launcher/held';
+import type { Launch } from 'offlane-core/shared/launcher/launch';
+import type { WindowRow } from 'offlane-core/shared/launcher/window';
 import { loadTools } from './toolLaunches';
 
 const all = loadTools();

@@ -2,7 +2,11 @@
 // which rows are in view, where a dragged row would land, and the words of
 // its foot and its button. No React, Node or Electron here.
 
-import { type RenameRow, problemWords, renameCounts } from './problems';
+import {
+  type RenameRow,
+  problemWords,
+  renameCounts,
+} from 'offlane-core/shared/rename/problems';
 
 /**
  * The rows to draw for a list scrolled to `scrollTop` and `height` pixels

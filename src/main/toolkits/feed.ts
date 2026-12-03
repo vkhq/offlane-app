@@ -9,8 +9,8 @@
 // No Electron import.
 import { createPublicKey, verify } from 'node:crypto';
 
-import { brandServers } from '../../shared/brand';
-import { isToolkitId } from '../../shared/toolkits';
+import { brandServers } from 'offlane-core/shared/brand';
+import { isToolkitId } from 'offlane-core/shared/toolkits';
 import type {
   ReleaseOverlay,
   ToolkitArchive,
@@ -22,7 +22,7 @@ import { feedPublicKeys } from './trust';
 /** Where the signed feed is: `<url>`, with its signature at `<url>.sig`. */
 export type FeedSource = { url: string; publicKeys: readonly string[] };
 
-// Official builds only (see shared/brand.ts).
+// Official builds only (see offlane-core/shared/brand.ts).
 const FEED_URL = brandServers.toolkitFeedUrl;
 
 export const FEED: FeedSource | null = FEED_URL

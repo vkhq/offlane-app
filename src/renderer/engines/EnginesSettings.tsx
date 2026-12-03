@@ -13,13 +13,13 @@ import {
   familyState,
   familyUpdate,
   isGoing,
-} from '../../shared/engineDownloads';
-import { engineSize, shortReason } from '../../shared/engines';
+} from 'offlane-core/shared/engineDownloads';
+import { engineSize, shortReason } from 'offlane-core/shared/engines';
 import {
   ACTION_TITLES,
   type ReasonAction,
   isSettingsAction,
-} from '../../shared/helper/reasons';
+} from 'offlane-core/shared/helper/reasons';
 import {
   ArrowDownToLine,
   ChevronRight,

@@ -2,9 +2,12 @@
 // topic needs. A topic is heard only by a caller holding its scope, so a
 // caller that may not call a method can't learn the same thing by
 // listening. Names and checks only: no Electron, Node or React.
-import { type LauncherTopic, launcherTopicNames } from './launcherApi';
-import { mayHold, type Principal } from './principal';
-import type { Scope } from './scopes';
+import {
+  type LauncherTopic,
+  launcherTopicNames,
+} from 'offlane-core/shared/core/launcherApi';
+import { mayHold, type Principal } from 'offlane-core/shared/core/principal';
+import type { Scope } from 'offlane-core/shared/core/scopes';
 
 export type Topic = LauncherTopic;
 

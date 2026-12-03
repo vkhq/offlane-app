@@ -24,8 +24,8 @@ import {
 } from '../../../main/pdf/worker/engine';
 import { answerOpen, forget } from '../../../main/pdf/worker/open';
 import { CHANGED, runPlace } from '../../../main/pdf/worker/place';
-import type { FieldValue, JobSecrets } from '../../../shared/pdf/jobs';
-import type { FormField } from '../../../shared/pdf/text';
+import type { FieldValue, JobSecrets } from 'offlane-core/shared/pdf/jobs';
+import type { FormField } from 'offlane-core/shared/pdf/text';
 
 type PDFDocument = InstanceType<Engine['PDFDocument']>;
 type PDFObject = ReturnType<PDFDocument['newDictionary']>;

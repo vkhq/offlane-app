@@ -1,7 +1,7 @@
 import { globalShortcut } from 'electron';
 
 // The launcher's system-wide hotkey. Which ones are allowed, and how they
-// are shown, is in src/shared/launcher/hotkey.ts.
+// are shown, is in offlane-core/shared/launcher/hotkey.ts.
 
 /**
  * Registers a system-wide hotkey. `ok` is false when it couldn't be had:

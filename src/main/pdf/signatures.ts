@@ -42,7 +42,7 @@ import {
   type SignatureEntry,
   type SignatureInfo,
   type SignatureList,
-} from '../../shared/pdf/signatures';
+} from 'offlane-core/shared/pdf/signatures';
 
 /** Wraps the key, as the launcher's database does, and says whether it can
  *  be used at all. In the app, safeStorage's async calls. */

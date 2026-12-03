@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { defineHandler, pdf, pdfPasswords } from '../../backend';
-import { STAMP_UNREADABLE, readStamp } from '../../../shared/pdf/stamp';
-import { options } from './options';
+import { STAMP_UNREADABLE, readStamp } from 'offlane-core/shared/pdf/stamp';
+import { options } from 'offlane-core/tools/pdf/add-page-numbers/options';
 import { SUFFIX } from './work';
 
 /**

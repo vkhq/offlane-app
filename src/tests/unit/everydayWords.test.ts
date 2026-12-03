@@ -9,9 +9,9 @@ import { describe, test } from 'node:test';
 
 import { changelog } from '../../renderer/changelog';
 import { outOfReach } from '../../renderer/toolkit/readiness';
-import type { EngineOffer } from '../../shared/engines';
-import type { MacView, Reason } from '../../shared/helper/reasons';
-import { rank } from '../../shared/launcher/rank';
+import type { EngineOffer } from 'offlane-core/shared/engines';
+import type { MacView, Reason } from 'offlane-core/shared/helper/reasons';
+import { rank } from 'offlane-core/shared/launcher/rank';
 import { toolItems } from './launcherItems';
 import { loadTools } from './toolLaunches';
 

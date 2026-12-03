@@ -23,8 +23,8 @@ import {
   useDocuments,
 } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab, useTabState } from '../../../src/renderer/tabState';
-import { counted } from '../../../src/shared/pdf/desk';
-import type { ToolJob } from '../../../src/shared/tools';
+import { counted } from 'offlane-core/shared/pdf/desk';
+import type { ToolJob } from 'offlane-core/shared/tools';
 
 /** How the stand-in queue ends the run. */
 export type Outcome = 'done' | 'several' | 'working' | 'failed';

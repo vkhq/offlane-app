@@ -4,8 +4,8 @@
 // here never reaches a job, so every field a request has belongs here.
 //
 // No Electron import, so the integration tests can check it.
-import { isLanguageCode } from '../../shared/languages';
-import type { DownloadRequest } from '../../shared/types';
+import { isLanguageCode } from 'offlane-core/shared/languages';
+import type { DownloadRequest } from 'offlane-core/shared/types';
 import { validateUrl } from '../engine/args';
 
 const isString = (value: unknown, max = 4096): value is string =>

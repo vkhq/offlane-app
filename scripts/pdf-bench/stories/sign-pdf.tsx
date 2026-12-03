@@ -14,15 +14,15 @@ import { MemoryRouter } from 'react-router-dom';
 import { Desk } from '../../../src/renderer/pdf/desk/Desk';
 import type { DeskItem } from '../../../src/renderer/pdf/desk/useDocuments';
 import { seedTab } from '../../../src/renderer/tabState';
-import type { Thing } from '../../../src/shared/pdf/place';
-import { formatDay } from '../../../src/shared/pdf/typing';
+import type { Thing } from 'offlane-core/shared/pdf/place';
+import { formatDay } from 'offlane-core/shared/pdf/typing';
 import type {
   SignatureInfo,
   SignatureList,
   SignaturesApi,
-} from '../../../src/shared/pdf/signatures';
-import type { PageText, Word } from '../../../src/shared/pdf/text';
-import type { ToolJob } from '../../../src/shared/tools';
+} from 'offlane-core/shared/pdf/signatures';
+import type { PageText, Word } from 'offlane-core/shared/pdf/text';
+import type { ToolJob } from 'offlane-core/shared/tools';
 import { SignPdf } from '../../../src/tools/pdf/sign-pdf/Screen';
 import { markOf } from '../../../src/tools/pdf/sign-pdf/work';
 

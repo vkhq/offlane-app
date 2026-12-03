@@ -17,7 +17,7 @@ import {
   type ListedFile,
   nothingKnown,
   renameFiles,
-} from '../../../shared/rename/info';
+} from 'offlane-core/shared/rename/info';
 import {
   countsLine,
   dropPlace,
@@ -28,14 +28,14 @@ import {
   rowsToShow,
   scrollToRow,
 } from '../../../shared/rename/list';
-import { moveItem, orderFiles } from '../../../shared/rename/order';
-import { shownFiles, waitingReason } from '../../../shared/rename/run';
+import { moveItem, orderFiles } from 'offlane-core/shared/rename/order';
+import { shownFiles, waitingReason } from 'offlane-core/shared/rename/run';
 import {
   planRenames,
   problemWords,
   type RenameRow,
-} from '../../../shared/rename/problems';
-import { MAX_PAGE_FILES } from '../../../shared/pageInput';
+} from 'offlane-core/shared/rename/problems';
+import { MAX_PAGE_FILES } from 'offlane-core/shared/pageInput';
 import {
   ArrowRight,
   Check,
@@ -54,7 +54,7 @@ import {
   renameOrder,
   renameSettings,
   type RenameValues,
-} from './options';
+} from 'offlane-core/tools/files/batch-rename/options';
 
 /** Each row's height, in pixels: the list draws only the rows in view, so
  *  it has to know where each one is without measuring. */

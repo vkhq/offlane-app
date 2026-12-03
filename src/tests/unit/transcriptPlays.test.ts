@@ -11,8 +11,8 @@ import {
   lineAfterKey,
   parseCues,
   playsSource,
-} from '../../shared/textResult';
-import type { ToolJob } from '../../shared/tools';
+} from 'offlane-core/shared/textResult';
+import type { ToolJob } from 'offlane-core/shared/tools';
 
 // The temporary folder is reached through a link on macOS.
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'plays-')));

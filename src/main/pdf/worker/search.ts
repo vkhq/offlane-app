@@ -14,7 +14,7 @@ import {
   findIn,
   nearPage,
   searchFor,
-} from '../../../shared/pdf/text';
+} from 'offlane-core/shared/pdf/text';
 import { CANCELLED } from '../messages';
 import { type AskWork, WorkFailure } from './context';
 import { heldDocument } from './open';

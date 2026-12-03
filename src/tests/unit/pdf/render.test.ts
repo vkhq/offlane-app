@@ -35,8 +35,8 @@ import {
   pictureShape,
   shareOf,
 } from '../../../main/pdf/worker/render';
-import { pagePriorities, pageWidths } from '../../../shared/pdf/pageUrl';
-import type { PdfId } from '../../../shared/pdf/types';
+import { pagePriorities, pageWidths } from 'offlane-core/shared/pdf/pageUrl';
+import type { PdfId } from 'offlane-core/shared/pdf/types';
 import * as made from './documents';
 
 const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'pdf-render-')));

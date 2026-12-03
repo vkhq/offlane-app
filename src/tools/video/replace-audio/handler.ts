@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import path from 'node:path';
 
-import { MACOS } from '../../../shared/engines';
-import type { HelperErrorCode } from '../../../shared/helper/protocol';
-import { replaceAudioGain } from '../../../shared/media/engines';
+import { MACOS } from 'offlane-core/shared/engines';
+import type { HelperErrorCode } from 'offlane-core/shared/helper/protocol';
+import { replaceAudioGain } from 'offlane-core/shared/media/engines';
 import {
   type Volume,
   replaceAudioArgs,
   replaceAudioOutput,
   volumes,
-} from '../../../shared/media/replaceAudio';
+} from 'offlane-core/shared/media/replaceAudio';
 import {
   EngineError,
   type HandlerContext,
@@ -26,8 +26,8 @@ import {
   sourceVideoBitrate,
   writeOutput,
 } from '../../backend';
-import type { OptionValues } from '../../options';
-import { options } from './options';
+import type { OptionValues } from 'offlane-core/tools/options';
+import { options } from 'offlane-core/tools/video/replace-audio/options';
 
 type Context = HandlerContext<OptionValues<typeof options>>;
 

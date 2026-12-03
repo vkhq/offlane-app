@@ -3,15 +3,15 @@
 // handler will accept. How a typed range and clicks mark pages is shared
 // with Extract Pages, in marking.ts. Pure, so the page, the handler and the
 // tests all load it.
-import { type Marked } from '../../../shared/pdf/marking';
-import { type PagePlan, type PlanPage } from '../../../shared/pdf/plan';
+import { type Marked } from 'offlane-core/shared/pdf/marking';
+import { type PagePlan, type PlanPage } from 'offlane-core/shared/pdf/plan';
 
 export {
   type Marked,
   markedBy,
   textOf,
   withMarks,
-} from '../../../shared/pdf/marking';
+} from 'offlane-core/shared/pdf/marking';
 
 /** Added to the file's name when nothing else is typed. */
 export const SUFFIX = '-pages-deleted';

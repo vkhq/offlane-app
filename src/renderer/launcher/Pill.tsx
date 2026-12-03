@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { PillView } from '../../shared/launcher/pill';
+import type { PillView } from 'offlane-core/shared/launcher/pill';
 import { Check, CircleAlert, LoaderCircle } from '../components/icons';
 
 /**

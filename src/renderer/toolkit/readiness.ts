@@ -5,15 +5,15 @@ import {
   type EngineOffer,
   firstEngine,
   shortReason,
-} from '../../shared/engines';
-import type { MacView } from '../../shared/helper/reasons';
-import type { CantRun } from '../../shared/launcher/cantRun';
+} from 'offlane-core/shared/engines';
+import type { MacView } from 'offlane-core/shared/helper/reasons';
+import type { CantRun } from 'offlane-core/shared/launcher/cantRun';
 import {
   type EngineFiles,
   runToolkits,
   toolkitsForRun,
-} from '../../shared/media/engines';
-import type { ToolkitId } from '../../shared/toolkits';
+} from 'offlane-core/shared/media/engines';
+import type { ToolkitId } from 'offlane-core/shared/toolkits';
 
 /** A tool in a list, and whether it is shown as coming soon. */
 export type Listed<T> = { tool: T; soon: boolean };

@@ -6,7 +6,7 @@
 // none of these scopes, so an AI app can never start a silent recorder.
 //
 // No Electron import: what needs the app is passed in.
-import type { SavedFile } from '../../shared/types';
+import type { SavedFile } from 'offlane-core/shared/types';
 import type { Registry } from '../api/registry';
 import type { Recordings } from '../tools/recordings';
 import { checkJobId } from './jobs';
@@ -22,7 +22,7 @@ export type RecordingMethodsDeps = {
     info: { name: string; size: number; type: string },
   ) => SavedFile;
   /** Why the Mac's own sound can't be recorded here, or null when it can
-   *  (see shared/media/recordInputs.ts). */
+   *  (see offlane-core/shared/media/recordInputs.ts). */
   systemAudioReason?: () => string | null;
 };
 

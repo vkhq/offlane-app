@@ -7,8 +7,8 @@ import {
   describeActions,
   ITEM_ACTIONS,
   SECONDARY_ACTION,
-} from '../../shared/launcher/commands';
-import type { ActionDescriptor } from '../../shared/launcher/types';
+} from 'offlane-core/shared/launcher/commands';
+import type { ActionDescriptor } from 'offlane-core/shared/launcher/types';
 import { toolItems } from './launcherItems';
 
 /** Every kind of item, as main checks it. */
