@@ -43,7 +43,7 @@ import type { ExternalTools } from './engine/external';
 import type { Player } from './player';
 import type { StorageInventory } from './storage/inventory';
 import { registerResults } from './results';
-import { Registry } from './api/registry';
+import type { Registry } from './api/registry';
 import { callForPage, ipcAdapter } from './ipc/adapter';
 import {
   checkDownloadId,
@@ -80,6 +80,8 @@ import type { Toolkits } from './toolkits/service';
 import { ToolkitMissingError } from './toolkits/store';
 
 export type IpcDeps = {
+  /** The one table of methods every page's requests call. */
+  registry: Registry;
   manager: DownloadManager;
   /** Plays finished downloads in the app (see player.ts). */
   player: Player;
@@ -236,7 +238,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
 
   // Downloads are methods: each channel is one line naming its method, and
   // what touches the screen asks for the file and does the rest here.
-  const registry = new Registry();
+  const { registry } = deps;
   addDownloadMethods(registry, {
     manager,
     ytdlpReady: () => void deps.externalTools.forJob(),

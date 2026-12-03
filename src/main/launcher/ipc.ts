@@ -1,38 +1,40 @@
-import {
-  ipcMain,
-  type IpcMainEvent,
-  type IpcMainInvokeEvent,
-  type WebContents,
+import type {
+  IpcMain,
+  IpcMainEvent,
+  IpcMainInvokeEvent,
+  WebContents,
 } from 'electron';
 
+import type { LauncherMethodName } from '../../shared/core/launcherApi';
 import type { IpcResult } from '../../shared/ipc';
 import type { Acted, Effect } from '../../shared/launcher/effects';
 import {
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
+  type LauncherSettingsState,
+  type RunResult,
 } from '../../shared/launcher/types';
-import type { LauncherService } from './service';
+import type { Registry } from '../api/registry';
+import { callForPage, ipcAdapter } from '../ipc/adapter';
 import type { PanelHandle } from './screen/window';
 
-export interface LauncherIpcDeps {
-  /** What decides: every request is passed to it as it came. */
-  service: LauncherService;
-  /** The panel, for what only it does (hiding, its menu, dragging). */
-  panel: PanelHandle;
-  /** Carries out what the service decided, in order. */
-  carryOut: (effects: Effect[]) => Promise<boolean>;
-  /** What every URL of the launcher page starts with. */
-  launcherOrigin: string;
-  /** Stops every hotkey while a new one is pressed, or starts them again. */
-  recordHotkey: (recording: boolean) => void;
-}
+/** What registers a page's messages: Electron's `ipcMain`, or a fake. */
+export type ChannelIpc = Pick<IpcMain, 'handle' | 'on'>;
+
+/** Electron's own, loaded only when it is wanted, so the tables and the
+ *  wiring here load in tests, which pass a fake. */
+const electronIpc = (): ChannelIpc =>
+  (require('electron') as typeof import('electron')).ipcMain;
+
+/** The page a message came from, by its window's number. */
+type Page = Pick<WebContents, 'id'>;
 
 /**
  * Handlers that take messages only from pages whose URL starts with
  * `origin`. As in ../ipc.ts, every request is answered with an IpcResult
  * and never throws across IPC; arguments are checked by each handler.
  */
-export function fromOrigin(origin: string) {
+export function fromOrigin(origin: string, ipc: ChannelIpc = electronIpc()) {
   const allowed = (event: IpcMainEvent | IpcMainInvokeEvent) =>
     (event.senderFrame?.url ?? '').startsWith(origin);
 
@@ -42,7 +44,7 @@ export function fromOrigin(origin: string) {
     channel: string,
     fn: (sender: WebContents, ...args: A) => R | Promise<R>,
   ) {
-    ipcMain.handle(
+    ipc.handle(
       channel,
       async (
         event: IpcMainInvokeEvent,
@@ -73,19 +75,32 @@ export function fromOrigin(origin: string) {
     handleFrom(channel, (_sender, ...args: A) => fn(...args));
   }
 
-  /** A one-way message: no answer, and anything not from the page ignored. */
-  function on(channel: string, fn: (...args: unknown[]) => void) {
-    ipcMain.on(channel, (event, ...args: unknown[]) => {
+  /** A one-way message, given first the page that sent it: no answer, and
+   *  anything not from the page ignored. What `fn` gives back, if it is a
+   *  promise, is waited on only to log its failure. */
+  function onFrom(
+    channel: string,
+    fn: (sender: WebContents, ...args: unknown[]) => unknown,
+  ) {
+    ipc.on(channel, (event: IpcMainEvent, ...args: unknown[]) => {
       if (!allowed(event)) return;
-      try {
-        fn(...args);
-      } catch (error) {
+      const failed = (error: unknown) =>
         console.error(`[launcher] ${channel} failed:`, error);
+      try {
+        const done = fn(event.sender, ...args);
+        if (done instanceof Promise) done.catch(failed);
+      } catch (error) {
+        failed(error);
       }
     });
   }
 
-  return { handle, handleFrom, on };
+  /** A one-way message: no answer, and anything not from the page ignored. */
+  function on(channel: string, fn: (...args: unknown[]) => void) {
+    onFrom(channel, (_sender, ...args) => fn(...args));
+  }
+
+  return { handle, handleFrom, on, onFrom };
 }
 
 /** Carries out what a call of the service decided, then answers it. */
@@ -97,95 +112,210 @@ export function acting(carryOut: (effects: Effect[]) => Promise<boolean>) {
   };
 }
 
+type LauncherChannel = (typeof LAUNCHER_IPC)[keyof typeof LAUNCHER_IPC];
+type SettingsChannel =
+  (typeof LAUNCHER_SETTINGS_IPC)[keyof typeof LAUNCHER_SETTINGS_IPC];
+
+/** The launcher page's messages that the service answers, each by the one
+ *  method it calls. */
+export const LAUNCHER_PAGE_METHODS = {
+  [LAUNCHER_IPC.state]: 'launcher.state',
+  [LAUNCHER_IPC.search]: 'launcher.search',
+  [LAUNCHER_IPC.cancel]: 'launcher.cancel',
+  [LAUNCHER_IPC.searched]: 'launcher.searched',
+  [LAUNCHER_IPC.actions]: 'launcher.actions',
+  [LAUNCHER_IPC.run]: 'launcher.run',
+  [LAUNCHER_IPC.undo]: 'launcher.undo',
+  [LAUNCHER_IPC.icons]: 'launcher.icons',
+  [LAUNCHER_IPC.viewSearch]: 'launcher.viewSearch',
+  [LAUNCHER_IPC.formResolve]: 'launcher.resolveForm',
+  [LAUNCHER_IPC.formSubmit]: 'launcher.submitForm',
+  [LAUNCHER_IPC.formTool]: 'launcher.formTool',
+  [LAUNCHER_IPC.holdItems]: 'launcher.hold',
+  [LAUNCHER_IPC.holdFiles]: 'launcher.holdFiles',
+  [LAUNCHER_IPC.holdLink]: 'launcher.holdLink',
+  [LAUNCHER_IPC.paste]: 'launcher.paste',
+  [LAUNCHER_IPC.choose]: 'launcher.choose',
+  [LAUNCHER_IPC.release]: 'launcher.release',
+  [LAUNCHER_IPC.dragOut]: 'launcher.dragOut',
+  [LAUNCHER_IPC.typed]: 'launcher.typed',
+  [LAUNCHER_IPC.jobAction]: 'launcher.jobAction',
+} as const satisfies Partial<Record<LauncherChannel, LauncherMethodName>>;
+
+/** The launcher page's messages only its screen answers: the panel's own
+ *  work, which no other face would ask for. */
+export const LAUNCHER_PAGE_SCREEN: readonly LauncherChannel[] = [
+  LAUNCHER_IPC.hide,
+  LAUNCHER_IPC.keepOpen,
+  LAUNCHER_IPC.recordHotkey,
+  LAUNCHER_IPC.menuHeight,
+  LAUNCHER_IPC.menuReady,
+  LAUNCHER_IPC.ready,
+  LAUNCHER_IPC.painted,
+];
+
+/** Settings › Launcher's messages that the service answers. */
+export const LAUNCHER_SETTINGS_METHODS = {
+  [LAUNCHER_SETTINGS_IPC.get]: 'launcher.settings.get',
+  [LAUNCHER_SETTINGS_IPC.set]: 'launcher.settings.set',
+  [LAUNCHER_SETTINGS_IPC.resetLearning]: 'launcher.settings.resetLearning',
+  [LAUNCHER_SETTINGS_IPC.resetDatabase]: 'launcher.settings.resetDatabase',
+  [LAUNCHER_SETTINGS_IPC.removeBinding]: 'launcher.bindings.remove',
+  [LAUNCHER_SETTINGS_IPC.removePin]: 'launcher.pins.remove',
+  [LAUNCHER_SETTINGS_IPC.addExcludedApp]: 'launcher.excludedApps.add',
+  [LAUNCHER_SETTINGS_IPC.removeExcludedApp]: 'launcher.excludedApps.remove',
+  [LAUNCHER_SETTINGS_IPC.requestPermission]: 'launcher.permissions.request',
+  [LAUNCHER_SETTINGS_IPC.openScriptsFolder]: 'launcher.scripts.openFolder',
+  [LAUNCHER_SETTINGS_IPC.chooseScriptsFolder]: 'launcher.scripts.chooseFolder',
+  [LAUNCHER_SETTINGS_IPC.turnOffScripts]: 'launcher.scripts.turnOff',
+} as const satisfies Partial<Record<SettingsChannel, LauncherMethodName>>;
+
+/** Settings › Launcher's messages only the app answers: hotkeys held off
+ *  while one is pressed, and System Settings. */
+export const LAUNCHER_SETTINGS_SCREEN: readonly SettingsChannel[] = [
+  LAUNCHER_SETTINGS_IPC.startRecording,
+  LAUNCHER_SETTINGS_IPC.stopRecording,
+  LAUNCHER_SETTINGS_IPC.openLoginItems,
+];
+
+export interface LauncherIpcDeps {
+  ipcMain: ChannelIpc;
+  /** The methods, the launcher's among them, which every request calls. */
+  registry: Registry;
+  /** The panel, for what only it does (hiding, its menu, dragging). */
+  panel: PanelHandle;
+  /** Carries out what the service decided, in order. */
+  carryOut: (effects: Effect[]) => Promise<boolean>;
+  /** What every URL of the launcher page starts with. */
+  launcherOrigin: string;
+  /** Stops every hotkey while a new one is pressed, or starts them again. */
+  recordHotkey: (recording: boolean) => void;
+}
+
 /** The launcher page's messages to main; only the launcher page may send
- *  them, checked by its URL. Each is passed to the service, whose answer
- *  is carried out here. */
+ *  them, checked by its URL. Each names one method of the service, called
+ *  as the app for that page; what the service decided the screen must do
+ *  is carried out here before the page is answered. */
 export function registerLauncherIpc({
-  service,
+  ipcMain,
+  registry,
   panel,
   carryOut,
   launcherOrigin,
   recordHotkey,
 }: LauncherIpcDeps): void {
-  const { handle, on } = fromOrigin(launcherOrigin);
+  const ipcHandle = ipcAdapter({
+    ipcMain,
+    registry,
+    appOrigin: launcherOrigin,
+  });
+  const { handle, handleFrom, on, onFrom } = fromOrigin(
+    launcherOrigin,
+    ipcMain,
+  );
   const act = acting(carryOut);
+  const methods = LAUNCHER_PAGE_METHODS;
+  const call = <T>(page: Page, method: LauncherMethodName, params?: unknown) =>
+    callForPage<T>(registry, page, method, params);
+  const given = (request: unknown) => request;
 
   handle(LAUNCHER_IPC.hide, () => panel.hide());
   // Runs what the page picked, named only by item id and action; checked
   // before anything is done (see service/actions.ts).
-  handle(LAUNCHER_IPC.run, (request: unknown) => act(service.run(request)));
-  // Every action for the selected item, for the ⌘K panel; checked the same.
-  handle(LAUNCHER_IPC.actions, (request: unknown) => service.actions(request));
-  handle(LAUNCHER_IPC.search, (request: unknown) => service.search(request));
-  on(LAUNCHER_IPC.cancel, () => service.cancelSearch());
-  // Holds the files behind rows listed this show (⇥), by their ids.
-  handle(LAUNCHER_IPC.holdItems, (request: unknown) =>
-    service.holdItems(request),
+  handleFrom(LAUNCHER_IPC.run, (page, request: unknown) =>
+    act(call<Acted<RunResult>>(page, methods[LAUNCHER_IPC.run], request)),
   );
+  // Every action for the selected item, for the ⌘K panel; checked the same.
+  ipcHandle(LAUNCHER_IPC.actions, methods[LAUNCHER_IPC.actions], given);
+  ipcHandle(LAUNCHER_IPC.search, methods[LAUNCHER_IPC.search], given);
+  onFrom(LAUNCHER_IPC.cancel, (page) =>
+    call(page, methods[LAUNCHER_IPC.cancel]),
+  );
+  // Holds the files behind rows listed this show (⇥), by their ids.
+  ipcHandle(LAUNCHER_IPC.holdItems, methods[LAUNCHER_IPC.holdItems], given);
   // Lets go of what is held: all of it, or the file added last.
-  handle(LAUNCHER_IPC.release, (request: unknown) => service.release(request));
+  ipcHandle(LAUNCHER_IPC.release, methods[LAUNCHER_IPC.release], given);
   // What is dropped: files by the paths the preload found for them, or a
   // link; and what is pasted or chosen, which main finds itself.
-  handle(LAUNCHER_IPC.holdFiles, (paths: unknown, add: unknown) => {
+  handleFrom(LAUNCHER_IPC.holdFiles, (page, paths: unknown, add: unknown) => {
     panel.droppedOn();
-    return service.holdFiles(paths, add === true, 'drop');
+    return call(page, methods[LAUNCHER_IPC.holdFiles], {
+      paths,
+      add: add === true,
+    });
   });
-  handle(LAUNCHER_IPC.holdLink, (url: unknown) => {
+  handleFrom(LAUNCHER_IPC.holdLink, async (page, url: unknown) => {
     panel.droppedOn();
-    service.holdLink(url);
+    await call(page, methods[LAUNCHER_IPC.holdLink], { url });
   });
-  handle(LAUNCHER_IPC.paste, () => service.paste());
-  handle(LAUNCHER_IPC.choose, () => service.chooseFiles());
-  on(LAUNCHER_IPC.dragOut, (id) => {
-    act(service.dragOut(id)).catch((error) =>
-      console.error('[launcher] drag failed:', error),
-    );
-  });
+  ipcHandle(LAUNCHER_IPC.paste, methods[LAUNCHER_IPC.paste]);
+  ipcHandle(LAUNCHER_IPC.choose, methods[LAUNCHER_IPC.choose]);
+  onFrom(LAUNCHER_IPC.dragOut, (page, id) =>
+    act(call<Acted<void>>(page, methods[LAUNCHER_IPC.dragOut], { id })),
+  );
   on(LAUNCHER_IPC.keepOpen, (keep) => panel.keepOpen(keep === true));
   // Rows for a view the service searches; only one opened this show.
-  handle(
+  ipcHandle(
     LAUNCHER_IPC.viewSearch,
-    (viewId: unknown, query: unknown, filter: unknown) =>
-      service.viewSearch(viewId, query, filter),
+    methods[LAUNCHER_IPC.viewSearch],
+    (viewId, query, filter) => ({ viewId, query, filter }),
   );
   // A form filled in; only one opened this show.
-  handle(LAUNCHER_IPC.formSubmit, (viewId: unknown, values: unknown) =>
-    service.formSubmit(viewId, values),
+  ipcHandle(
+    LAUNCHER_IPC.formSubmit,
+    methods[LAUNCHER_IPC.formSubmit],
+    (viewId, values) => ({ viewId, values }),
   );
-  handle(LAUNCHER_IPC.formResolve, (viewId: unknown, text: unknown) =>
-    service.formResolve(viewId, text),
+  ipcHandle(
+    LAUNCHER_IPC.formResolve,
+    methods[LAUNCHER_IPC.formResolve],
+    (viewId, text) => ({ viewId, text }),
   );
-  handle(LAUNCHER_IPC.formTool, (viewId: unknown, tool: unknown) =>
-    service.formTool(viewId, tool),
+  ipcHandle(
+    LAUNCHER_IPC.formTool,
+    methods[LAUNCHER_IPC.formTool],
+    (viewId, tool) => ({ viewId, tool }),
   );
   // What is typed while files are held, read as settings.
-  handle(LAUNCHER_IPC.typed, (request: unknown) => service.typed(request));
+  ipcHandle(LAUNCHER_IPC.typed, methods[LAUNCHER_IPC.typed], given);
   // ⌘Z with nothing typed: the newest run, if it has just ended.
-  handle(LAUNCHER_IPC.undo, () => service.undo());
+  ipcHandle(LAUNCHER_IPC.undo, methods[LAUNCHER_IPC.undo]);
   // A button of a quick conversion's card.
-  handle(LAUNCHER_IPC.jobAction, (id: unknown, action: unknown) =>
-    act(service.jobAction(id, action)),
+  handleFrom(LAUNCHER_IPC.jobAction, (page, id: unknown, action: unknown) =>
+    act(
+      call<Acted<{ ask?: string; job?: string }>>(
+        page,
+        methods[LAUNCHER_IPC.jobAction],
+        { id, action },
+      ),
+    ),
   );
   // Icons for the rows on screen, at most 30 a call, each an app in the
   // index (see service/providers/icons.ts).
-  handle(LAUNCHER_IPC.icons, (keys: unknown) => service.icons(keys));
+  ipcHandle(LAUNCHER_IPC.icons, methods[LAUNCHER_IPC.icons], (keys) => ({
+    keys,
+  }));
   // Asked on every show.
-  handle(LAUNCHER_IPC.state, () => service.state());
+  ipcHandle(LAUNCHER_IPC.state, methods[LAUNCHER_IPC.state]);
   on(LAUNCHER_IPC.recordHotkey, (recording) =>
     recordHotkey(recording === true),
   );
   on(LAUNCHER_IPC.menuHeight, (height) => panel.sizeMenu(height));
   on(LAUNCHER_IPC.menuReady, () => panel.showMenu());
   on(LAUNCHER_IPC.ready, () => panel.ready());
-  on(LAUNCHER_IPC.searched, (text) => service.searched(text));
+  onFrom(LAUNCHER_IPC.searched, (page, text) =>
+    call(page, methods[LAUNCHER_IPC.searched], { text }),
+  );
   on(LAUNCHER_IPC.painted, () => panel.painted());
 }
 
 /** What Settings › Launcher can do that only the screen does. */
 export interface LauncherSettingsDeps {
+  ipcMain: ChannelIpc;
+  /** The methods, the launcher's among them, which every request calls. */
+  registry: Registry;
   /** What every URL of the main window's page starts with. */
   appOrigin: string;
-  service: LauncherService;
   carryOut: (effects: Effect[]) => Promise<boolean>;
   startRecording: () => void;
   stopRecording: () => void;
@@ -193,43 +323,83 @@ export interface LauncherSettingsDeps {
 }
 
 /** Settings › Launcher's messages to main; only the main window's page may
- *  send them, checked by its URL. */
+ *  send them, checked by its URL. Each names one method of the service, as
+ *  the launcher page's do. */
 export function registerLauncherSettingsIpc({
+  ipcMain,
+  registry,
   appOrigin,
-  service,
   carryOut,
   startRecording,
   stopRecording,
   openLoginItems,
 }: LauncherSettingsDeps): void {
-  const { handle } = fromOrigin(appOrigin);
+  const ipcHandle = ipcAdapter({ ipcMain, registry, appOrigin });
+  const { handle, handleFrom } = fromOrigin(appOrigin, ipcMain);
   const act = acting(carryOut);
-  const { settings } = service;
-  handle(LAUNCHER_SETTINGS_IPC.get, () => settings.state());
-  handle(LAUNCHER_SETTINGS_IPC.set, (patch: unknown) => settings.set(patch));
+  const methods = LAUNCHER_SETTINGS_METHODS;
+
+  ipcHandle(LAUNCHER_SETTINGS_IPC.get, methods[LAUNCHER_SETTINGS_IPC.get]);
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.set,
+    methods[LAUNCHER_SETTINGS_IPC.set],
+    (patch) => patch,
+  );
   handle(LAUNCHER_SETTINGS_IPC.startRecording, () => startRecording());
   handle(LAUNCHER_SETTINGS_IPC.stopRecording, () => stopRecording());
-  handle(LAUNCHER_SETTINGS_IPC.resetLearning, () => settings.resetLearning());
-  handle(LAUNCHER_SETTINGS_IPC.removeBinding, (itemId: unknown) =>
-    settings.removeBinding(itemId),
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.resetLearning,
+    methods[LAUNCHER_SETTINGS_IPC.resetLearning],
   );
-  handle(LAUNCHER_SETTINGS_IPC.removePin, (id: unknown) =>
-    settings.removePin(id),
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.removeBinding,
+    methods[LAUNCHER_SETTINGS_IPC.removeBinding],
+    (itemId) => ({ itemId }),
+  );
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.removePin,
+    methods[LAUNCHER_SETTINGS_IPC.removePin],
+    (id) => ({ id }),
   );
   handle(LAUNCHER_SETTINGS_IPC.openLoginItems, () => openLoginItems());
-  handle(LAUNCHER_SETTINGS_IPC.resetDatabase, () => settings.resetDatabase());
-  handle(LAUNCHER_SETTINGS_IPC.addExcludedApp, () => settings.addExcludedApp());
-  handle(LAUNCHER_SETTINGS_IPC.removeExcludedApp, (bundleId: unknown) =>
-    settings.removeExcludedApp(bundleId),
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.resetDatabase,
+    methods[LAUNCHER_SETTINGS_IPC.resetDatabase],
   );
-  handle(LAUNCHER_SETTINGS_IPC.requestPermission, (name: unknown) =>
-    act(settings.requestPermission(name)),
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.addExcludedApp,
+    methods[LAUNCHER_SETTINGS_IPC.addExcludedApp],
   );
-  handle(LAUNCHER_SETTINGS_IPC.openScriptsFolder, () =>
-    act(settings.openScriptsFolder()),
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.removeExcludedApp,
+    methods[LAUNCHER_SETTINGS_IPC.removeExcludedApp],
+    (bundleId) => ({ bundleId }),
   );
-  handle(LAUNCHER_SETTINGS_IPC.chooseScriptsFolder, () =>
-    settings.chooseScriptsFolder(),
+  handleFrom(LAUNCHER_SETTINGS_IPC.requestPermission, (page, name: unknown) =>
+    act(
+      callForPage<Acted<void>>(
+        registry,
+        page,
+        methods[LAUNCHER_SETTINGS_IPC.requestPermission],
+        { name },
+      ),
+    ),
   );
-  handle(LAUNCHER_SETTINGS_IPC.turnOffScripts, () => settings.turnOffScripts());
+  handleFrom(LAUNCHER_SETTINGS_IPC.openScriptsFolder, (page) =>
+    act(
+      callForPage<Acted<LauncherSettingsState>>(
+        registry,
+        page,
+        methods[LAUNCHER_SETTINGS_IPC.openScriptsFolder],
+      ),
+    ),
+  );
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.chooseScriptsFolder,
+    methods[LAUNCHER_SETTINGS_IPC.chooseScriptsFolder],
+  );
+  ipcHandle(
+    LAUNCHER_SETTINGS_IPC.turnOffScripts,
+    methods[LAUNCHER_SETTINGS_IPC.turnOffScripts],
+  );
 }

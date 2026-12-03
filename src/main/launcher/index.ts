@@ -7,6 +7,7 @@ import {
   type BrowserWindow,
   clipboard,
   dialog,
+  ipcMain,
   type OpenDialogOptions,
   powerMonitor,
   shell,
@@ -32,6 +33,8 @@ import {
 import type { EngineOffer } from '../../shared/engines';
 import type { Launch } from '../../shared/launcher/launch';
 import type { FilePreview } from '../../shared/types';
+import type { Registry } from '../api/registry';
+import { addLauncherMethods } from '../methods/launcher';
 import { registerLauncherIpc, registerLauncherSettingsIpc } from './ipc';
 import { launcherNative } from './native';
 import {
@@ -129,6 +132,9 @@ export interface LauncherDeps {
   /** What every URL of the main window's page starts with: only it may
    *  change the launcher's settings. */
   appOrigin: string;
+  /** The app's methods, which the launcher's join: its pages reach the
+   *  service only through them. */
+  registry: Registry;
 }
 
 /** The running launcher. */
@@ -511,8 +517,10 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   // Turned on, if it is, only now that the screen can ask it things.
   launcher.start();
 
+  addLauncherMethods(deps.registry, { service: launcher });
   registerLauncherIpc({
-    service: launcher,
+    ipcMain,
+    registry: deps.registry,
     panel: current,
     carryOut,
     launcherOrigin: launcherOrigin(),
@@ -544,8 +552,9 @@ export function startLauncher(deps: LauncherDeps): Launcher | null {
   });
 
   registerLauncherSettingsIpc({
+    ipcMain,
+    registry: deps.registry,
     appOrigin: deps.appOrigin,
-    service: launcher,
     carryOut,
     startRecording,
     stopRecording,

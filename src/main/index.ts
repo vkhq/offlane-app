@@ -38,6 +38,7 @@ import { resolveBinaries, resolveFfmpeg } from './engine/binaries';
 import { setDemo } from './engine/demo';
 import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
+import { Registry } from './api/registry';
 import { fromOrigin } from './launcher/ipc';
 import { engineOption, secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
@@ -941,7 +942,13 @@ rmSync(previewDir, { recursive: true, force: true });
 // run it now.
 const toolGroups = loadGroups();
 const toolAccepts = loadAccepts();
+
+// The one table of methods the main window's page and the launcher's both
+// call, each limited to its own channels.
+const registry = new Registry();
+
 const mainIpc = registerIpc({
+  registry,
   manager,
   player,
   sessions,
@@ -1131,6 +1138,7 @@ app.whenReady().then(() => {
   // The launcher (./launcher): its floating panel, created hidden, and
   // the ⌥Space hotkey that shows it.
   launcher = startLauncher({
+    registry,
     isQuitting: () => quitting,
     externalTools,
     getMainWindow: () => mainWindow,

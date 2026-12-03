@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { builtinModules } from 'node:module';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { describe, test } from 'node:test';
+
+import {
+  launcherMethodNames,
+  launcherTopicNames,
+} from '../../../shared/core/launcherApi';
+import { type Principal, scopesFor } from '../../../shared/core/principal';
+import {
+  grantableScopes,
+  type Scope,
+  scopes,
+} from '../../../shared/core/scopes';
+import { isTopic, mayHear, topicScopes } from '../../../shared/core/topics';
+import { LAUNCHER_IPC } from '../../../shared/launcher/types';
+
+const shared = path.resolve(__dirname, '../../../shared');
+
+/** What a file imports, by the specifier written, types included. */
+function importsOf(file: string): string[] {
+  const text = readFileSync(file, 'utf8');
+  const statement =
+    /^\s*(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\bfrom\s+)?['"]([^'"]+)['"]/gm;
+  return [
+    ...[...text.matchAll(statement)].map((match) => match[1] ?? ''),
+    ...[
+      ...text.matchAll(/\b(?:require|import)\(\s*['"]([^'"]+)['"]\s*\)/g),
+    ].map((match) => match[1] ?? ''),
+  ];
+}
+
+function resolve(from: string, spec: string): string | null {
+  const base = path.resolve(path.dirname(from), spec);
+  for (const candidate of [`${base}.ts`, path.join(base, 'index.ts'), base]) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+}
+
+/** Every package a file reaches, through the files it imports. */
+function packagesReached(start: string): Map<string, string> {
+  const seen = new Set<string>();
+  const packages = new Map<string, string>();
+  const queue = [start];
+  while (queue.length > 0) {
+    const file = queue.shift() as string;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const spec of importsOf(file)) {
+      if (!spec.startsWith('.')) {
+        packages.set(spec, path.relative(shared, file));
+        continue;
+      }
+      const target = resolve(file, spec);
+      if (target) queue.push(target);
+    }
+  }
+  return packages;
+}
+
+const node = new Set([
+  ...builtinModules,
+  ...builtinModules.map((name) => `node:${name}`),
+]);
+
+describe('the launcher’s contract', () => {
+  for (const file of ['core/launcherApi.ts', 'core/topics.ts']) {
+    test(`${file} reaches no Electron, Node or React`, () => {
+      const reached = [...packagesReached(path.join(shared, file))].filter(
+        ([spec]) =>
+          spec === 'electron' || spec.startsWith('react') || node.has(spec),
+      );
+      assert.deepEqual(reached, []);
+    });
+  }
+
+  test('its methods are named under launcher', () => {
+    assert.ok(launcherMethodNames.length > 30);
+    for (const name of launcherMethodNames) {
+      assert.match(name, /^launcher(\.[a-z][a-zA-Z0-9]*)+$/);
+    }
+    assert.equal(new Set(launcherMethodNames).size, launcherMethodNames.length);
+  });
+
+  test('its topics are the channels the page already listens on', () => {
+    const channels: readonly string[] = Object.values(LAUNCHER_IPC);
+    for (const topic of launcherTopicNames) {
+      assert.ok(channels.includes(topic), topic);
+    }
+  });
+});
+
+describe('who may hear the launcher’s topics', () => {
+  const grant: Principal = { kind: 'grant', grant: 'g1', name: 'An AI App' };
+
+  test('each one needs the launcher scope', () => {
+    for (const topic of launcherTopicNames) {
+      assert.equal(topicScopes[topic], 'launcher');
+      assert.ok(isTopic(topic));
+    }
+  });
+
+  test('the app hears each one', () => {
+    const app: Principal = { kind: 'app' };
+    for (const topic of launcherTopicNames) {
+      assert.ok(mayHear(app, scopesFor(app), topic), topic);
+    }
+  });
+
+  const refused: [string, Principal, ReadonlySet<Scope>][] = [
+    ['a grant with what grants may hold', grant, new Set(grantableScopes)],
+    // Handed every scope by mistake: a grant still may never hold it.
+    ['a grant handed every scope', grant, new Set(scopes)],
+    [
+      'the app, without the scope',
+      { kind: 'app' },
+      new Set(scopes.filter((scope) => scope !== 'launcher')),
+    ],
+    [
+      'a launcher face without it',
+      { kind: 'launcher' },
+      new Set(['catalog.read']),
+    ],
+  ];
+  for (const [who, principal, held] of refused) {
+    test(`refused: ${who}`, () => {
+      for (const topic of launcherTopicNames) {
+        assert.equal(mayHear(principal, held, topic), false, topic);
+      }
+    });
+  }
+
+  test('a name that isn’t a topic is heard by nobody', () => {
+    const app: Principal = { kind: 'app' };
+    for (const topic of [
+      'launcher:anything',
+      'toString',
+      '__proto__',
+      'constructor',
+      '',
+      42,
+      null,
+    ]) {
+      assert.equal(isTopic(topic), false, String(topic));
+      assert.equal(mayHear(app, new Set(scopes), topic), false, String(topic));
+    }
+  });
+});
