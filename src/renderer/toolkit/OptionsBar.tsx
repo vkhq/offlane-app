@@ -21,7 +21,7 @@ import { type EngineOffer, canChoose, offerState } from '../../shared/engines';
 import { ArrowRight, ChevronDown } from '../components/icons';
 import { FlowLink } from './Flow';
 import { partsEngine } from '../../shared/engineDownloads';
-import { openDownloadSheet } from '../engines/downloads';
+import { openEngineSheet } from '../engines/downloads';
 import { openSettings } from '../settingsModal';
 import {
   addLanguage,
@@ -385,6 +385,7 @@ function Title({
           setting={setting}
           list={language.list}
           adds={language.adds}
+          toolId={toolId}
           value={String(value)}
           readOnly={readOnly}
           resetChoice={resetChoice}
@@ -527,14 +528,15 @@ function Title({
  * one to be, it takes the person's own as soon as the list is known; a
  * choice the list doesn't have is let go the same way, so the bar never
  * shows one main would refuse. For an engine whose languages are
- * downloaded one by one, "Add Language…" ends the list: it opens where
- * they are downloaded, and the choice stays as it was.
+ * downloaded one by one, "Add Language…" ends the list: it opens the
+ * sheet of the engine's languages, and the choice stays as it was.
  */
 function MacChoiceMenu({
   menu,
   setting,
   list,
   adds,
+  toolId,
   value,
   readOnly,
   resetChoice,
@@ -547,8 +549,11 @@ function MacChoiceMenu({
   setting: MacChoiceSetting;
   /** Its languages (see useLanguageChoices); undefined while not known. */
   list: readonly string[] | undefined;
-  /** More can be downloaded: "Add Language…" ends the list. */
-  adds: boolean;
+  /** The engine more can be downloaded for: "Add Language…" ends the
+   *  list. */
+  adds: Pick<EngineOffer, 'id' | 'area'> | null;
+  /** The tool whose page this is. */
+  toolId?: string;
   value: string;
   readOnly: boolean;
   resetChoice: [string, string][];
@@ -592,7 +597,7 @@ function MacChoiceMenu({
       ]}
       dividerBefore={adds ? addChoice : undefined}
       onChange={(chosen) => {
-        if (adds && chosen === addChoice) addLanguage();
+        if (adds && chosen === addChoice) addLanguage(adds, toolId);
         else onChange(chosen);
       }}
     />
@@ -654,7 +659,7 @@ function EngineMenu({
         // A download comes first: its sheet, or where its toolkit is.
         else if (offer && !offer.ready) {
           if (partsEngine(offer.area, offer.id)) {
-            void openDownloadSheet({ area: offer.area, id: offer.id, toolId });
+            openEngineSheet({ area: offer.area, id: offer.id, toolId });
           } else openSettings('toolkits');
         } else onChange(chosen);
       }}

@@ -15,14 +15,28 @@ import {
   partsToFetch,
 } from '../../../src/shared/engineDownloads';
 import {
+  engineLanguages,
+  languageEngine,
+  languageParts,
+} from '../../../src/shared/engineLanguages';
+import {
   type EngineArea,
   type EngineView,
   type EnginesApi,
   engineOffers,
 } from '../../../src/shared/engines';
+import { tesseractChoices } from '../../../src/shared/text/tesseract';
+import {
+  languagesOf,
+  partDirection,
+} from '../../../src/shared/text/translationRoutes';
 import type { MacState } from '../../../src/shared/helper/reasons';
 import { DownloadSheetHost } from '../../../src/renderer/engines/DownloadSheet';
-import { openDownloadSheet } from '../../../src/renderer/engines/downloads';
+import { LanguageSheetHost } from '../../../src/renderer/engines/LanguageSheet';
+import {
+  openDownloadSheet,
+  openLanguageSheet,
+} from '../../../src/renderer/engines/downloads';
 import type { Tool } from '../../../src/renderer/toolkit/types';
 import {
   RELEASES_HOST,
@@ -60,11 +74,27 @@ export function fakeEngineWindow({
   going?: EngineDownloadsView['downloads'];
 }) {
   const size = (id: string) => published(id)?.bytes ?? 0;
+  const has = (id: string) => installed.includes(id);
+  // Tesseract's and Mozilla's languages, from the files installed.
+  const tessdata = installed.flatMap((id) => {
+    const found = /^tessdata-(?:fast|best)-(.+)$/.exec(id);
+    return found ? [found[1]] : [];
+  });
+  const directions = installed.flatMap((id) => {
+    const found = partDirection(id);
+    return found ? [found] : [];
+  });
   const offers = engineOffers(area, tool.name, {
     mac: state,
     part: published,
-    installed: (id) => (installed.includes(id) ? size(id) : null),
+    installed: (id) => (has(id) ? size(id) : null),
     toolkit: () => null,
+    languages: (id) =>
+      id === 'tesseract'
+        ? tesseractChoices(tessdata)
+        : id === 'mozilla-translation'
+          ? languagesOf(directions)
+          : null,
   });
   const view: EngineView = { [tool.id]: offers };
   const engines: EnginesApi = {
@@ -119,14 +149,35 @@ export function fakeEngineWindow({
   };
   const engineDownloads: EngineDownloadsApi = {
     view: () => Promise.resolve(downloads),
-    sheet: (sheetArea, id): Promise<EngineSheet> => {
+    languages: (listArea, id) => {
+      const engine = languageEngine(listArea, id)!;
+      return Promise.resolve({
+        engine: { id: engine.id, area: engine.area, name: engine.name },
+        languages: engineLanguages(
+          engine.id,
+          publishedParts.map((part) => part.id),
+          published,
+          has,
+        ),
+      });
+    },
+    sheet: (sheetArea, id, language): Promise<EngineSheet> => {
       const engine = partsEngine(sheetArea, id)!;
+      const own =
+        language === undefined
+          ? []
+          : (languageParts(engine.id, language, (one) => !!published(one)) ??
+            []);
       const parts =
-        partsToFetch(engine, (part) => installed.includes(part), published) ??
-        [];
+        partsToFetch(
+          { parts: [...new Set([...engine.parts, ...own])] },
+          has,
+          published,
+        ) ?? [];
       const bytes = parts.reduce((sum, part) => sum + part.bytes, 0);
       return Promise.resolve({
         engine: { id: engine.id, area: engine.area, name: engine.name },
+        ...(language !== undefined && { language }),
         parts,
         bytes,
         host: RELEASES_HOST,
@@ -147,12 +198,15 @@ export function fakeEngineWindow({
   Object.assign(window, { engines, engineDownloads, media });
 }
 
-/** `tool`'s page with the sheet for engine `id` open over it. */
+/** `tool`'s page with the sheet for engine `id` open over it: for its
+ *  `language`, if given, or its language sheet (`languages`). */
 export function SheetStory({
   tool,
   Page,
   area,
   id,
+  language,
+  languages = false,
   state = madeUpMac(),
   installed = [],
   free,
@@ -162,6 +216,8 @@ export function SheetStory({
   Page: ComponentType<{ tool: Tool }>;
   area: EngineArea;
   id: string;
+  language?: string;
+  languages?: boolean;
   state?: MacState;
   installed?: string[];
   free?: number;
@@ -173,11 +229,20 @@ export function SheetStory({
     return null;
   });
   useEffect(() => {
-    void openDownloadSheet({ area, id, toolId: tool.id });
-  }, [area, id, tool.id]);
+    if (languages) openLanguageSheet({ area, id, toolId: tool.id });
+    else {
+      void openDownloadSheet({
+        area,
+        id,
+        ...(language !== undefined && { language }),
+        toolId: tool.id,
+      });
+    }
+  }, [area, id, language, languages, tool.id]);
   return (
     <>
       <MacStory tool={tool} Page={Page} state={state} files={files} />
+      <LanguageSheetHost />
       <DownloadSheetHost />
     </>
   );

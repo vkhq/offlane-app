@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import type { ToolkitStatus, ToolkitsApi } from '../../../src/shared/toolkits';
 import { SettingsModal } from '../../../src/renderer/components/SettingsModal';
 import { DownloadSheetHost } from '../../../src/renderer/engines/DownloadSheet';
+import { LanguageSheetHost } from '../../../src/renderer/engines/LanguageSheet';
 import { openSettings } from '../../../src/renderer/settingsModal';
 import { fakeEngineWindow } from './download-sheet';
 import { madeUpMac } from './mac-reason';
@@ -62,6 +63,7 @@ export default function EnginesSettingsStory() {
   return (
     <>
       <SettingsModal />
+      <LanguageSheetHost />
       <DownloadSheetHost />
     </>
   );

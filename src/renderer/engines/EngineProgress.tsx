@@ -6,6 +6,7 @@ import {
   downloadPercent,
 } from '../../shared/engineDownloads';
 import type { EngineOffer } from '../../shared/engines';
+import { languageLabel } from '../../shared/helper/reasons';
 import { ProgressBar } from '../components/ProgressBar';
 import { cancelEngineDownload } from './downloads';
 
@@ -18,12 +19,16 @@ import { cancelEngineDownload } from './downloads';
  */
 export function EngineProgress({
   offer,
+  language,
   download,
   fill = false,
   onTryAgain,
   onDismiss,
 }: {
   offer: Pick<EngineOffer, 'id' | 'area' | 'name'>;
+  /** The engine's language being downloaded, by its code, if that is
+   *  what is coming. */
+  language?: string;
   /** Null while main hasn't said it has started. */
   download: EngineDownload | null;
   fill?: boolean;
@@ -32,10 +37,15 @@ export function EngineProgress({
 }) {
   const [pressed, setPressed] = useState(false);
   const failed = download?.state === 'error' ? download : null;
+  // "French for Tesseract", or the engine's name.
+  const what =
+    language === undefined
+      ? offer.name
+      : `${languageLabel(language)} for ${offer.name}`;
   const cancel = () => {
     if (pressed) return;
     setPressed(true);
-    void cancelEngineDownload(offer.area, offer.id).finally(() =>
+    void cancelEngineDownload(offer.area, offer.id, language).finally(() =>
       setPressed(false),
     );
   };
@@ -50,7 +60,7 @@ export function EngineProgress({
       {failed ? (
         <>
           <p className="text-[13px] leading-5 text-ink">
-            {offer.name} couldn’t be downloaded. {failed.message}
+            {what} couldn’t be downloaded. {failed.message}
           </p>
           <div className="flex gap-2">
             <button
@@ -72,10 +82,10 @@ export function EngineProgress({
       ) : (
         <>
           <p className="text-[13px] leading-5 font-medium text-ink">
-            Downloading {offer.name}…
+            Downloading {what}…
           </p>
           <ProgressBar
-            label={`Downloading ${offer.name}`}
+            label={`Downloading ${what}`}
             value={download ? downloadPercent(download) : null}
           />
           <p className="text-[12px] text-ink-soft tabular-nums">

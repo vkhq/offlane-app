@@ -1,14 +1,17 @@
 // What the page knows of engine downloads, kept in step with main: how
 // each is going and what Settings › Engines lists; the sheet asked for,
-// if one is; and, by tool, the engine a person asked to download from that
-// tool's page, which the tool switches to once it is there.
+// if one is, and the language sheet; and, by tool, the engine (or the
+// engine's language) a person asked to download from that tool's page,
+// which the tool switches to once it is there.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
 import {
   type EngineDownload,
   type EngineDownloadsView,
+  isGoing,
 } from '../../shared/engineDownloads';
+import { languageKey, needsLanguage } from '../../shared/engineLanguages';
 import type { EngineArea, EngineOffer } from '../../shared/engines';
 import { liveStore } from '../liveStore';
 
@@ -45,6 +48,9 @@ export const setEngineDownloadsView = (view: EngineDownloadsView) =>
 export type SheetTarget = {
   area: EngineArea;
   id: string;
+  /** One of the engine's languages, by its code, to download that (and
+   *  whatever of the engine isn't here yet). */
+  language?: string;
   /** The tool whose page asked: it switches to the engine once it is
    *  downloaded. */
   toolId?: string;
@@ -86,7 +92,13 @@ export function openDownloadSheet(target: SheetTarget): Promise<boolean> {
       done: (started) => {
         setAsked(null);
         if (started && target.toolId) {
-          setPending(target.toolId, { engine: target.id, seen: false });
+          setPending(target.toolId, {
+            engine: target.id,
+            ...(target.language !== undefined && {
+              language: target.language,
+            }),
+            seen: false,
+          });
         }
         resolve(started);
       },
@@ -94,12 +106,55 @@ export function openDownloadSheet(target: SheetTarget): Promise<boolean> {
   });
 }
 
+// The language sheet: the languages an engine offers, to choose one.
+
+/** An engine to choose a language of, and who asked. */
+export type LanguageTarget = Omit<SheetTarget, 'language'>;
+
+let languagesAsked: LanguageTarget | null = null;
+const languageListeners = new Set<() => void>();
+const setLanguagesAsked = (next: LanguageTarget | null) => {
+  languagesAsked = next;
+  languageListeners.forEach((listener) => listener());
+};
+
+/** The language sheet asked for, if one is. */
+export const useLanguagesAsked = () =>
+  useSyncExternalStore(
+    (listener) => {
+      languageListeners.add(listener);
+      return () => languageListeners.delete(listener);
+    },
+    () => languagesAsked,
+  );
+
+/** Shows the languages engine `target` offers, to choose one to download;
+ *  not while a sheet of either kind is showing. */
+export function openLanguageSheet(target: LanguageTarget): void {
+  if (languagesAsked || asked) return;
+  setLanguagesAsked(target);
+}
+
+/** Closes the language sheet. */
+export const closeLanguageSheet = () => setLanguagesAsked(null);
+
+/**
+ * What choosing to download an engine opens: its sheet, or for one with
+ * no language of its own (Mozilla's), its language sheet, as the engine
+ * alone would do nothing.
+ */
+export function openEngineSheet(target: SheetTarget): void {
+  if (target.language === undefined && needsLanguage(target.area, target.id)) {
+    openLanguageSheet(target);
+  } else void openDownloadSheet(target);
+}
+
 // Downloads asked for from a tool's page.
 
-/** The engine a tool's page asked to download, and whether its download
- *  has been seen under way yet (until it has, its absence means only that
- *  main hasn't said so). */
-type Pending = { engine: string; seen: boolean };
+/** The engine a tool's page asked to download, with the language when
+ *  one was, and whether its download has been seen under way yet (until
+ *  it has, its absence means only that main hasn't said so). */
+type Pending = { engine: string; language?: string; seen: boolean };
 
 const pending = liveStore<Record<string, Pending>>({}, () => {});
 
@@ -115,7 +170,7 @@ function setPending(toolId: string, value: Pending | null) {
  * for from that tool, until it is done (when `use` switches the tool's
  * Engine option to it), stopped, or its failure is put aside; else, while
  * the tool can't run (`blocked`), any engine of its area under way. Null
- * when there is none.
+ * when there is none. A language is done once the engine lists it.
  */
 export function useToolDownload(
   toolId: string,
@@ -123,15 +178,29 @@ export function useToolDownload(
   offers: readonly EngineOffer[] | null,
   blocked: boolean,
   use: (engine: string) => void,
-): { offer: EngineOffer; download: EngineDownload | null } | null {
+): {
+  offer: EngineOffer;
+  language?: string;
+  download: EngineDownload | null;
+} | null {
   const view = useEngineDownloads();
   const asks = useSyncExternalStore(pending.subscribe, pending.get);
   const ask = asks[toolId] ?? null;
   const offer = ask && offers?.find((one) => one.id === ask.engine);
-  const download = ask && view ? (view.downloads[ask.engine] ?? null) : null;
+  const key =
+    ask &&
+    (ask.language === undefined
+      ? ask.engine
+      : languageKey(ask.engine, ask.language));
+  const download = key && view ? (view.downloads[key] ?? null) : null;
   // Done: the tool runs on it from now on. Seen going and now gone without
   // being done: stopped, so nothing more is shown.
-  const ready = !!offer?.ready;
+  // A language counts once the engine lists it and nothing of it is still
+  // coming: one of Mozilla's directions may have been here before.
+  const ready =
+    !!offer?.ready &&
+    (ask?.language === undefined ||
+      (!!offer.languages?.includes(ask.language) && !isGoing(download)));
   const gone = !!ask?.seen && !download && !ready;
   useEffect(() => {
     if (!ask) return;
@@ -143,7 +212,13 @@ export function useToolDownload(
       setPending(toolId, { ...ask, seen: true });
     }
   });
-  if (ask && offer && !ready && !gone) return { offer, download };
+  if (ask && offer && !ready && !gone) {
+    return {
+      offer,
+      ...(ask.language !== undefined && { language: ask.language }),
+      download,
+    };
+  }
   if (!blocked || !view || !offers) return null;
   for (const candidate of offers) {
     const going = view.downloads[candidate.id];
@@ -168,11 +243,17 @@ async function act(action: () => Promise<void>): Promise<string | null> {
   }
 }
 
-export const startEngineDownload = (area: EngineArea, id: string) =>
-  act(() => window.engineDownloads.start(area, id));
+export const startEngineDownload = (
+  area: EngineArea,
+  id: string,
+  language?: string,
+) => act(() => window.engineDownloads.start(area, id, language));
 
-export const cancelEngineDownload = (area: EngineArea, id: string) =>
-  act(() => window.engineDownloads.cancel(area, id));
+export const cancelEngineDownload = (
+  area: EngineArea,
+  id: string,
+  language?: string,
+) => act(() => window.engineDownloads.cancel(area, id, language));
 
 export const removeEnginePart = (id: string) =>
   act(() => window.engineDownloads.remove(id));

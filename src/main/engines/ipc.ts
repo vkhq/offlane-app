@@ -3,8 +3,8 @@
 // names, whether each can run, why not, and what a download would take;
 // never a path. Only the main window's page may ask, checked by its URL;
 // each request is answered with an IpcResult. Downloads are asked for by
-// engine (area and id) or part id, which EngineDownloads checks against
-// what the app knows.
+// engine (area and id), by an engine's language (with its code), or by
+// part id, which EngineDownloads checks against what the app knows.
 import { ENGINE_DOWNLOADS_IPC } from '../../shared/engineDownloads';
 import { ENGINE_IPC, type EngineView } from '../../shared/engines';
 import { fromOrigin } from '../launcher/ipc';
@@ -31,14 +31,23 @@ export function registerEngineIpc(deps: {
   };
   handle(ENGINE_IPC.view, (): EngineView => deps.engines.view());
   handle(ENGINE_DOWNLOADS_IPC.view, () => downloads.view());
-  handle(ENGINE_DOWNLOADS_IPC.sheet, (area: unknown, id: unknown) =>
-    safe(() => downloads.sheet(area, id)),
+  handle(ENGINE_DOWNLOADS_IPC.languages, (area: unknown, id: unknown) =>
+    safe(() => downloads.languages(area, id)),
   );
-  handle(ENGINE_DOWNLOADS_IPC.start, (area: unknown, id: unknown) =>
-    safe(() => downloads.start(area, id)),
+  handle(
+    ENGINE_DOWNLOADS_IPC.sheet,
+    (area: unknown, id: unknown, language?: unknown) =>
+      safe(() => downloads.sheet(area, id, language)),
   );
-  handle(ENGINE_DOWNLOADS_IPC.cancel, (area: unknown, id: unknown) =>
-    safe(() => downloads.cancel(area, id)),
+  handle(
+    ENGINE_DOWNLOADS_IPC.start,
+    (area: unknown, id: unknown, language?: unknown) =>
+      safe(() => downloads.start(area, id, language)),
+  );
+  handle(
+    ENGINE_DOWNLOADS_IPC.cancel,
+    (area: unknown, id: unknown, language?: unknown) =>
+      safe(() => downloads.cancel(area, id, language)),
   );
   handle(ENGINE_DOWNLOADS_IPC.remove, (id: unknown) =>
     safe(() => downloads.remove(id)),

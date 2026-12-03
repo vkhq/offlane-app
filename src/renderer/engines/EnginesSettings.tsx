@@ -8,6 +8,8 @@ import {
   downloadLine,
   downloadPercent,
   enginesOnDisk,
+  familyAction,
+  familyDownload,
   familyState,
   familyUpdate,
   isGoing,
@@ -32,6 +34,8 @@ import { useToolkit } from '../toolkits';
 import {
   cancelEngineDownload,
   openDownloadSheet,
+  openEngineSheet,
+  openLanguageSheet,
   removeEnginePart,
   updateEngineFamily,
   useEngineDownloads,
@@ -40,8 +44,9 @@ import {
 // Settings › Engines: what each tool can run on, one row per engine:
 // macOS's own, each downloaded engine with what it holds, and the Media
 // toolkit. A row opens to its files, with their versions and licences.
-// Downloads go through the sheet; Remove asks once more; an update is
-// offered, never made by itself.
+// Downloads go through the sheet (an engine whose languages come one by
+// one adds them through its language sheet first); Remove asks once more;
+// an update is offered, never made by itself.
 
 /** A destructive action's final button. */
 const dangerButton = goButton.replace('bg-ink', 'bg-brand');
@@ -169,14 +174,11 @@ function FamilyRow({
   const [error, setError] = useState('');
   const going = isGoing(family.download);
   const update = familyUpdate(family);
-  // The engine whose download is under way, to stop it.
-  const downloading = family.engines.find((engine) =>
-    isGoing(downloads[engine.id]),
-  );
-  // What Download… offers: the first of its engines not on this Mac.
-  const next = family.offered
-    ? family.engines.find((engine) => !engine.ready)
-    : undefined;
+  // The download under way, to stop it.
+  const downloading = familyDownload(family, downloads);
+  // What it offers beside Remove: its languages, or to download an engine
+  // not on this Mac.
+  const action = familyAction(family);
   const installed = family.parts.length > 0;
   const program = family.parts.find((part) => part.role === 'program');
 
@@ -196,7 +198,7 @@ function FamilyRow({
           type="button"
           aria-expanded={open}
           aria-label={`${family.name}, its files`}
-          disabled={!installed && !next}
+          disabled={!installed && !action}
           onClick={() => setOpen(!open)}
           className="grid size-6 shrink-0 cursor-pointer place-items-center self-start rounded-md text-ink-faint hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-0"
         >
@@ -220,7 +222,11 @@ function FamilyRow({
                 type="button"
                 onClick={() =>
                   void act(() =>
-                    cancelEngineDownload(downloading.area, downloading.id),
+                    cancelEngineDownload(
+                      downloading.area,
+                      downloading.id,
+                      downloading.language,
+                    ),
                   )
                 }
                 className={smallButton}
@@ -249,15 +255,23 @@ function FamilyRow({
                   Update
                 </button>
               ) : (
-                next && (
+                action && (
                   <button
                     type="button"
                     onClick={() =>
-                      void openDownloadSheet({ area: next.area, id: next.id })
+                      action.kind === 'languages'
+                        ? openLanguageSheet({
+                            area: action.area,
+                            id: action.id,
+                          })
+                        : void openDownloadSheet({
+                            area: action.area,
+                            id: action.id,
+                          })
                     }
                     className={installed ? smallButton : goButton}
                   >
-                    Download…
+                    {action.kind === 'languages' ? action.words : 'Download…'}
                   </button>
                 )
               )}
@@ -397,7 +411,7 @@ function Files({
               type="button"
               aria-label={`Download ${engine.name}…`}
               onClick={() =>
-                void openDownloadSheet({ area: engine.area, id: engine.id })
+                openEngineSheet({ area: engine.area, id: engine.id })
               }
               className={smallButton}
             >

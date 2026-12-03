@@ -49,6 +49,7 @@ import { secondEngine, secondEngineLabel } from '../../shared/engineDownloads';
 import {
   dismissToolDownload,
   openDownloadSheet,
+  openEngineSheet,
   useToolDownload,
 } from '../engines/downloads';
 import { EngineProgress } from '../engines/EngineProgress';
@@ -372,7 +373,7 @@ export function standardTool<O extends Options>(
           onPress: () => {
             if (second.ready) chooseEngine(second.id);
             else {
-              void openDownloadSheet({
+              openEngineSheet({
                 area: second.area,
                 id: second.id,
                 toolId: tool.id,
@@ -394,12 +395,16 @@ export function standardTool<O extends Options>(
       toolDownload && (
         <EngineProgress
           offer={toolDownload.offer}
+          language={toolDownload.language}
           download={toolDownload.download}
           fill={fill}
           onTryAgain={() =>
             void openDownloadSheet({
               area: toolDownload.offer.area,
               id: toolDownload.offer.id,
+              ...(toolDownload.language !== undefined && {
+                language: toolDownload.language,
+              }),
               toolId: tool.id,
             })
           }

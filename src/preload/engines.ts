@@ -9,6 +9,7 @@ import {
   ENGINE_DOWNLOADS_IPC,
   type EngineDownloadsApi,
   type EngineDownloadsView,
+  type EngineLanguages,
   type EngineSheet,
 } from '../shared/engineDownloads';
 import {
@@ -41,9 +42,31 @@ export const engines: EnginesApi = {
 
 export const engineDownloads: EngineDownloadsApi = {
   view: () => call<EngineDownloadsView>(ENGINE_DOWNLOADS_IPC.view),
-  sheet: (area, id) => call<EngineSheet>(ENGINE_DOWNLOADS_IPC.sheet, area, id),
-  start: (area, id) => call<void>(ENGINE_DOWNLOADS_IPC.start, area, id),
-  cancel: (area, id) => call<void>(ENGINE_DOWNLOADS_IPC.cancel, area, id),
+  languages: (area, id) =>
+    call<EngineLanguages>(ENGINE_DOWNLOADS_IPC.languages, area, id),
+  // A language is sent only when there is one, so main sees none at all
+  // for an engine's own download.
+  sheet: (area, id, language) =>
+    call<EngineSheet>(
+      ENGINE_DOWNLOADS_IPC.sheet,
+      area,
+      id,
+      ...(language === undefined ? [] : [language]),
+    ),
+  start: (area, id, language) =>
+    call<void>(
+      ENGINE_DOWNLOADS_IPC.start,
+      area,
+      id,
+      ...(language === undefined ? [] : [language]),
+    ),
+  cancel: (area, id, language) =>
+    call<void>(
+      ENGINE_DOWNLOADS_IPC.cancel,
+      area,
+      id,
+      ...(language === undefined ? [] : [language]),
+    ),
   remove: (id) => call<void>(ENGINE_DOWNLOADS_IPC.remove, id),
   update: (program) => call<void>(ENGINE_DOWNLOADS_IPC.update, program),
   onChanged: (listener) => listen(ENGINE_DOWNLOADS_IPC.changed, listener),

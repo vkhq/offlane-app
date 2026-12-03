@@ -15,6 +15,7 @@ import { HomePage } from './HomePage';
 import { openSettings, openSettingsPath, settingsPath } from '../settingsModal';
 import { SettingsModal } from './SettingsModal';
 import { DownloadSheetHost } from '../engines/DownloadSheet';
+import { LanguageSheetHost } from '../engines/LanguageSheet';
 import {
   type BusyRun,
   stopRuns,
@@ -501,6 +502,7 @@ export function AppShell() {
 
       <SettingsModal />
       {/* Over a tool's page or Settings, before any engine downloads. */}
+      <LanguageSheetHost />
       <DownloadSheetHost />
 
       {splash.show && <ToolkitSplash onDone={splash.done} />}

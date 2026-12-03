@@ -11,6 +11,7 @@ import {
   sheetTitle,
   spaceWords,
 } from '../../shared/engineDownloads';
+import { languageSheetTitle } from '../../shared/engineLanguages';
 import { engineDefinition, engineSize } from '../../shared/engines';
 import { CircleAlert } from '../components/icons';
 import { goButton, smallButton } from '../toolkit/styles';
@@ -19,6 +20,7 @@ import {
   startEngineDownload,
   useSheetAsked,
 } from './downloads';
+import { Sheet, cancelButton } from './Sheet';
 
 // The sheet shown before any engine is downloaded, over a tool's page or
 // Settings: every file that would come, what it is, its licence, who made
@@ -33,7 +35,7 @@ export function DownloadSheetHost() {
   return (
     <DownloadSheet
       // A new ask starts afresh.
-      key={`${ask.area}/${ask.id}`}
+      key={`${ask.area}/${ask.id}/${ask.language ?? ''}`}
       target={ask}
       onClose={ask.done}
     />
@@ -72,7 +74,7 @@ export function DownloadSheet({
   useEffect(() => {
     let live = true;
     window.engineDownloads
-      .sheet(target.area, target.id)
+      .sheet(target.area, target.id, target.language)
       .then((sheet) => {
         if (!live) return;
         if (sheet.parts.length === 0 || sheet.busy) close.current(true);
@@ -89,29 +91,7 @@ export function DownloadSheet({
     return () => {
       live = false;
     };
-  }, [target.area, target.id]);
-
-  // The focus goes back where it was once the sheet closes.
-  useEffect(() => {
-    const before = document.activeElement;
-    return () => {
-      if (before instanceof HTMLElement && before.isConnected) {
-        before.focus({ preventScroll: true });
-      }
-    };
-  }, []);
-
-  // Esc is Cancel, and closes only the sheet, not Settings under it.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopImmediatePropagation();
-      event.preventDefault();
-      close.current(false);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
+  }, [target.area, target.id, target.language]);
 
   const sheet = loaded.state === 'ready' ? loaded.sheet : null;
   const room = sheet ? enoughSpace(sheet.space) : true;
@@ -135,6 +115,7 @@ export function DownloadSheet({
     const failed = await startEngineDownload(
       sheet.engine.area,
       sheet.engine.id,
+      sheet.language,
     );
     if (failed) {
       setError(failed);
@@ -144,106 +125,25 @@ export function DownloadSheet({
 
   // Known before main answers, from the engines the app knows.
   const known = engineDefinition(target.area, target.id);
-  const title = known ? sheetTitle(known) : 'Download';
+  const title = !known
+    ? 'Download'
+    : target.language !== undefined
+      ? languageSheetTitle(known, target.language)
+      : sheetTitle(known);
   const memory = memoryNote(target.id);
+  const cancel = () => {
+    if (!pressed) onClose(false);
+  };
 
   return (
-    <div
-      className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-8 py-10"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !pressed) onClose(false);
-      }}
-    >
-      <div
-        ref={dialog}
-        role="dialog"
-        aria-modal
-        aria-labelledby="download-sheet-title"
-        // Tab stays inside the sheet while it shows.
-        onKeyDown={(event) => {
-          if (event.key !== 'Tab') return;
-          const stops = [
-            ...event.currentTarget.querySelectorAll<HTMLElement>(
-              'button, a[href]',
-            ),
-          ];
-          if (stops.length === 0) return;
-          const at = stops.indexOf(document.activeElement as HTMLElement);
-          const to = event.shiftKey
-            ? at <= 0
-              ? stops.length - 1
-              : at - 1
-            : at === stops.length - 1
-              ? 0
-              : at + 1;
-          event.preventDefault();
-          stops[to].focus();
-        }}
-        className="flex max-h-full w-full max-w-160 flex-col overflow-hidden rounded-2xl bg-canvas/95 shadow-popup backdrop-blur-2xl"
-      >
-        <div className="flex flex-col gap-3 overflow-y-auto px-7 pt-6 pb-4">
-          <h2
-            id="download-sheet-title"
-            className="text-[16px] leading-snug font-semibold"
-          >
-            {title}
-          </h2>
-          {loaded.state === 'loading' && (
-            <p role="status" className="text-[13px] text-ink-soft">
-              Checking what’s needed…
-            </p>
-          )}
-          {loaded.state === 'failed' && (
-            <p role="alert" className="flex gap-1.5 text-[13px] text-ink">
-              <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand" />
-              {loaded.message}
-            </p>
-          )}
-          {sheet && (
-            <>
-              <p className="text-[13px] text-ink-soft">
-                These files will be downloaded and kept on this Mac:
-              </p>
-              <PartsTable sheet={sheet} />
-              <div className="flex flex-col gap-0.5 text-[12px] text-ink-soft">
-                <p>From {sheet.host}, checked before use.</p>
-                <p>
-                  Kept in {brand.productName}’s folder; remove them any time in
-                  Settings › Engines.
-                </p>
-                <p>
-                  Nothing you work on is sent anywhere: these files only come
-                  in.
-                </p>
-                {memory && <p>{memory}</p>}
-              </div>
-              {licences && <LicenceList sheet={sheet} />}
-              {!room && (
-                <p
-                  role="alert"
-                  className="flex gap-1.5 text-[13px] text-ink"
-                  data-no-room
-                >
-                  <CircleAlert
-                    size={14}
-                    className="mt-0.5 shrink-0 text-brand"
-                  />
-                  {spaceWords(sheet.space)}
-                </p>
-              )}
-              {error && (
-                <p role="alert" className="flex gap-1.5 text-[13px] text-ink">
-                  <CircleAlert
-                    size={14}
-                    className="mt-0.5 shrink-0 text-brand"
-                  />
-                  {error}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-        <div className="flex items-center gap-2 border-t border-rule px-7 py-3.5">
+    <Sheet
+      titleId="download-sheet-title"
+      title={title}
+      held={pressed}
+      onClose={() => close.current(false)}
+      panel={dialog}
+      footer={
+        <>
           <div className="flex-1">
             {sheet && (
               <button
@@ -259,10 +159,8 @@ export function DownloadSheet({
           <button
             type="button"
             data-cancel
-            onClick={() => {
-              if (!pressed) onClose(false);
-            }}
-            className="h-7.5 shrink-0 cursor-pointer rounded-lg bg-group px-3.5 text-[13px] font-medium hover:bg-field"
+            onClick={cancel}
+            className={cancelButton}
           >
             Cancel
           </button>
@@ -277,9 +175,57 @@ export function DownloadSheet({
           >
             Download
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      {loaded.state === 'loading' && (
+        <p role="status" className="text-[13px] text-ink-soft">
+          Checking what’s needed…
+        </p>
+      )}
+      {loaded.state === 'failed' && (
+        <p role="alert" className="flex gap-1.5 text-[13px] text-ink">
+          <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand" />
+          {loaded.message}
+        </p>
+      )}
+      {sheet && (
+        <>
+          <p className="text-[13px] text-ink-soft">
+            These files will be downloaded and kept on this Mac:
+          </p>
+          <PartsTable sheet={sheet} />
+          <div className="flex flex-col gap-0.5 text-[12px] text-ink-soft">
+            <p>From {sheet.host}, checked before use.</p>
+            <p>
+              Kept in {brand.productName}’s folder; remove them any time in
+              Settings › Engines.
+            </p>
+            <p>
+              Nothing you work on is sent anywhere: these files only come in.
+            </p>
+            {memory && <p>{memory}</p>}
+          </div>
+          {licences && <LicenceList sheet={sheet} />}
+          {!room && (
+            <p
+              role="alert"
+              className="flex gap-1.5 text-[13px] text-ink"
+              data-no-room
+            >
+              <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand" />
+              {spaceWords(sheet.space)}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="flex gap-1.5 text-[13px] text-ink">
+              <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand" />
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </Sheet>
   );
 }
 
