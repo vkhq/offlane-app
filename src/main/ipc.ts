@@ -26,6 +26,7 @@ import {
 } from '../shared/core/owner';
 import { IPC, type IpcResult, maxWaveformPeaks } from '../shared/ipc';
 import { SECRET_MARKERS } from '../shared/launcher/clipboard';
+import { TOOL_SETTINGS_IPC } from '../shared/toolSettings';
 import { PAGE_INPUT_IPC, type PageFiles } from '../shared/pageInput';
 import { launcherNative } from './launcher/native';
 import {
@@ -37,12 +38,7 @@ import {
 import { readClipboardPng } from './clipboardPng';
 import { isStorageItemId, type StorageItemId } from '../shared/storage';
 import { isToolkitId, type ToolkitId } from '../shared/toolkits';
-import type {
-  FilePreview,
-  SessionMeta,
-  SessionStatus,
-  Settings,
-} from '../shared/types';
+import type { FilePreview, Settings } from '../shared/types';
 import type { DownloadManager } from './downloads/manager';
 import type { ExternalTools } from './engine/external';
 import type { Player } from './player';
@@ -62,6 +58,8 @@ import { ProbeError } from './engine/probe';
 import { fetchThumbnail } from './engine/thumbnail';
 import { audioFileInfo, audioTracks, frameAt, waveform } from './media';
 import { addJobMethods } from './methods/jobs';
+import { addSessionMethods } from './methods/sessions';
+import { addSettingsMethods } from './methods/settings';
 import { addRecordingMethods } from './methods/recordings';
 import {
   addToolMethods,
@@ -104,8 +102,9 @@ export type IpcDeps = {
   externalTools: ExternalTools;
   /** What the app keeps on disk, for Settings › Storage. */
   storage: StorageInventory;
-  /** The settings each tool was last run with, noted as a page runs it. */
-  toolSettings?: Pick<ToolSettings, 'note'>;
+  /** The settings each tool was last run with: noted as a page runs it,
+   *  and read as a new page starts. */
+  toolSettings: Pick<ToolSettings, 'note' | 'all'>;
   /** Tickets for passwords, which a run names in place of a password
    *  (see pdf/secrets.ts). None: a run can't name one. */
   secrets?: { claim: (owner: OwnerKey, ticket: unknown) => boolean };
@@ -314,23 +313,30 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     ),
   );
 
-  handle(IPC.getSettings, () => settings.get());
-  handle(IPC.browsers, () => installedBrowsers());
+  // Settings and what each tool was last run with are methods. Settings ›
+  // Privacy and the folder dialog touch the screen, so they stay here.
+  addSettingsMethods(registry, {
+    settings,
+    browsers: () => installedBrowsers(),
+    toolSettings: deps.toolSettings,
+  });
+  ipcHandle(IPC.getSettings, 'settings.get');
+  ipcHandle(IPC.browsers, 'settings.browsers');
+  ipcHandle(TOOL_SETTINGS_IPC.all, 'toolSettings.all');
   handle(IPC.openPrivacySettings, async () => {
     if (process.platform !== 'darwin') return;
     await shell.openExternal(
       'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles',
     );
   });
-  handle(IPC.updateSettings, (patch: unknown) => {
-    if (typeof patch !== 'object' || patch === null) {
-      throw new Error('Invalid settings');
-    }
-    // The folder changes only through chooseDownloadDir's native dialog.
+  // The folder changes only through chooseDownloadDir's native dialog, so
+  // one a page names is let go of here.
+  ipcHandle(IPC.updateSettings, 'settings.update', (patch) => {
+    if (typeof patch !== 'object' || patch === null) return patch;
     const { downloadDir: _, ...rest } = patch as Partial<Settings>;
-    return settings.update(rest);
+    return rest;
   });
-  handle(IPC.chooseDownloadDir, async () => {
+  handleFrom(IPC.chooseDownloadDir, async (page) => {
     const window = deps.getMainWindow();
     const options: Electron.OpenDialogOptions = {
       defaultPath: settings.get().downloadDir,
@@ -340,7 +346,9 @@ export function registerIpc(deps: IpcDeps): MainIpc {
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options);
     const dir = result.canceled ? null : (result.filePaths[0] ?? null);
-    if (dir) settings.update({ downloadDir: dir });
+    if (!dir) return null;
+    // Checked as any change is: it must be a folder of the person's own.
+    await callForPage(registry, page, 'settings.update', { downloadDir: dir });
     return dir;
   });
 
@@ -369,7 +377,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     fileOfToken,
     download: (id) => manager.get(id),
     secrets: deps.secrets,
-    noteSettings: (toolId, values) => deps.toolSettings?.note(toolId, values),
+    noteSettings: (toolId, values) => deps.toolSettings.note(toolId, values),
     renameInfo,
   });
   addJobMethods(registry, {
@@ -430,81 +438,24 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     files: Array.isArray(given) ? given.map(pageFile) : given,
   }));
 
-  // Sessions: saved from the page, listed and opened again from History.
-  const sessionsChanged = () =>
-    deps.getMainWindow()?.webContents.send(IPC.sessionsChanged, null);
-  handle(IPC.sessionsSave, (input: unknown) => {
-    const { id, toolId, title, summary, meta, state } = (input ?? {}) as Record<
-      string,
-      unknown
-    >;
-    if (
-      !isString(id, 64) ||
-      !/^[0-9a-f-]{36}$/i.test(id) ||
-      !isString(toolId, 128) ||
-      !isString(title, 100_000) ||
-      !isString(summary, 100_000) ||
-      typeof state !== 'string' ||
-      state.length > 8 * 1024 * 1024
-    ) {
-      throw new Error('Invalid session');
-    }
-    const saved = deps.sessions.save({
-      id,
-      toolId,
-      title: title.slice(0, 500),
-      summary: summary.slice(0, 500),
-      meta: checkMeta(meta),
-      state,
-    });
-    sessionsChanged();
-    return saved;
+  // Sessions: saved from the page, listed and opened again from History,
+  // and the files the page was given, named by tokens from then on.
+  addSessionMethods(registry, {
+    sessions: deps.sessions,
+    previewFile: deps.previewFile,
+    changed: () =>
+      deps.getMainWindow()?.webContents.send(IPC.sessionsChanged, null),
   });
-  handle(IPC.sessionsList, () => deps.sessions.list());
-  handle(IPC.sessionsGet, (id: unknown) => deps.sessions.get(assertId(id)));
-  handle(IPC.sessionsRemove, (id: unknown) => {
-    deps.sessions.remove(assertId(id));
-    sessionsChanged();
-  });
-  handle(IPC.sessionsClear, () => {
-    deps.sessions.clear();
-    sessionsChanged();
-  });
-  handle(IPC.sessionsAddFile, (filePath: unknown, file: unknown) => {
-    const { name, size, type } = (file ?? {}) as Record<string, unknown>;
-    if (
-      !isString(filePath) ||
-      !path.isAbsolute(filePath) ||
-      !isString(name, 1024) ||
-      typeof size !== 'number' ||
-      !isString(type, 256)
-    ) {
-      throw new Error('Invalid file');
-    }
-    return deps.sessions.addFile(filePath, { name, size, type });
-  });
-  // Made once per file, and kept with it; asked again while it is being
-  // made, it answers both at once.
-  const previews = new Map<string, Promise<FilePreview>>();
-  handle(IPC.sessionsPreview, (token: unknown) => {
-    const none = { thumbnail: null, duration: null };
-    const file = isString(token, 64) ? deps.sessions.filePath(token) : null;
-    if (!file || typeof token !== 'string') return none;
-    const kept = deps.sessions.preview(token);
-    if (kept) return kept;
-    let pending = previews.get(token);
-    if (!pending) {
-      pending = deps
-        .previewFile(file)
-        .then((preview) => {
-          deps.sessions.setPreview(token, preview);
-          return preview;
-        })
-        .finally(() => previews.delete(token));
-      previews.set(token, pending);
-    }
-    return pending;
-  });
+  ipcHandle(IPC.sessionsSave, 'sessions.save', (session) => session);
+  ipcHandle(IPC.sessionsList, 'sessions.list');
+  ipcHandle(IPC.sessionsGet, 'sessions.get', byId);
+  ipcHandle(IPC.sessionsRemove, 'sessions.remove', byId);
+  ipcHandle(IPC.sessionsClear, 'sessions.clear');
+  ipcHandle(IPC.sessionsAddFile, 'sessions.addFile', (filePath, file) => ({
+    path: filePath,
+    file,
+  }));
+  ipcHandle(IPC.sessionsPreview, 'sessions.preview', (token) => ({ token }));
   // An editor's file (see media.ts): one the user added, by its token, or
   // an earlier output, by its job; its path comes from our own records.
   const mediaOf = (raw: unknown): { id: string; file: string } => {
@@ -859,47 +810,4 @@ export function registerIpc(deps: IpcDeps): MainIpc {
       deps.recordings.forgetConnection(connection);
     },
   };
-}
-
-const statuses = new Set<SessionStatus>([
-  'draft',
-  'running',
-  'paused',
-  'done',
-  'failed',
-  'cancelled',
-]);
-
-/** A session's meta from the page, keeping only what is well formed. */
-function checkMeta(value: unknown): SessionMeta {
-  const input = (value ?? {}) as Record<string, unknown>;
-  const meta: SessionMeta = {};
-  const { thumbnail, duration, aspect, jobs, doing, done, playlist } = input;
-  if (
-    isString(thumbnail, 512 * 1024) &&
-    /^data:image\/(jpeg|png|webp);base64,/.test(thumbnail)
-  ) {
-    meta.thumbnail = thumbnail;
-  }
-  if (typeof duration === 'number' && Number.isFinite(duration)) {
-    meta.duration = Math.max(0, duration);
-  }
-  if (typeof aspect === 'number' && aspect > 0.1 && aspect < 10) {
-    meta.aspect = aspect;
-  }
-  if (jobs && typeof jobs === 'object') {
-    const entries = Object.entries(jobs as Record<string, unknown>)
-      .filter(
-        (entry): entry is [string, SessionStatus] =>
-          entry[0].length <= 64 && statuses.has(entry[1] as SessionStatus),
-      )
-      .slice(0, 1000);
-    meta.jobs = Object.fromEntries(entries);
-  }
-  if (isString(doing, 64)) meta.doing = doing;
-  if (isString(done, 64)) meta.done = done;
-  if (Number.isInteger(playlist) && (playlist as number) > 0) {
-    meta.playlist = playlist as number;
-  }
-  return meta;
 }

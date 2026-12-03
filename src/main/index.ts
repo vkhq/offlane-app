@@ -37,7 +37,6 @@ import { resolveBinaries, resolveFfmpeg } from './engine/binaries';
 import { setDemo } from './engine/demo';
 import { ExternalTools } from './engine/external';
 import { registerIpc } from './ipc';
-import { registerToolSettingsIpc } from './toolSettingsIpc';
 import { fromOrigin } from './launcher/ipc';
 import { engineOption, secretKeys } from '../shared/tools';
 import { PdfDocs } from './pdf/docs';
@@ -942,11 +941,6 @@ registerIpc({
   previewDir,
   appOrigin: pageOrigin,
   getMainWindow: () => mainWindow,
-});
-// What a new tool page starts from: what each tool was last run with.
-registerToolSettingsIpc({
-  appOrigin: pageOrigin,
-  all: () => toolSettings.all(),
 });
 // What tools' pages are told of this Mac; Settings open from a fixed list.
 registerMacIpc({
