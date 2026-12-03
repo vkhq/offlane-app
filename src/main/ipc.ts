@@ -4,7 +4,6 @@
 //   2. validates its arguments, treating the renderer as untrusted input,
 //      so markup in a video title can never become yt-dlp options;
 //   3. answers with an { ok, value | error } envelope.
-import { cleanDownloadRequest } from './downloads/requests';
 import {
   BrowserWindow,
   clipboard,
@@ -57,6 +56,13 @@ import type { ExternalTools } from './engine/external';
 import type { Player } from './player';
 import type { StorageInventory } from './storage/inventory';
 import { registerResults } from './results';
+import { Registry } from './api/registry';
+import { callForPage, ipcAdapter } from './ipc/adapter';
+import {
+  checkDownloadId,
+  type DownloadFile,
+  addDownloadMethods,
+} from './methods/downloads';
 import type { SessionStore } from './storage/sessions';
 import type { ToolSettings } from './storage/tool-settings';
 import { installedBrowsers } from './engine/browsers';
@@ -207,49 +213,9 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     handleFrom(channel, (_sender, ...args: A) => fn(...args));
   }
 
-  handle(IPC.probe, (url: unknown) => {
-    if (!isString(url)) throw new Error('Invalid URL');
-    return manager.probe(url);
-  });
-
-  handle(IPC.enqueue, (requests: unknown) => {
-    // Nothing is queued while Download Video is off or yt-dlp is gone.
-    deps.externalTools.forJob();
-    if (
-      !Array.isArray(requests) ||
-      requests.length === 0 ||
-      requests.length > 1000
-    ) {
-      throw new Error('Nothing to download');
-    }
-    const clean = requests.map(cleanDownloadRequest);
-    return manager.enqueue(clean);
-  });
-
-  handle(IPC.listJobs, () => manager.list());
-  handle(IPC.cancel, (id: unknown) => manager.cancel(assertId(id)));
-  handle(IPC.pause, (id: unknown) => manager.pause(assertId(id)));
-  handle(IPC.resume, (id: unknown) => manager.resume(assertId(id)));
-  handle(IPC.retry, (id: unknown) => manager.retry(assertId(id)));
-  handle(IPC.remove, (id: unknown) => manager.remove(assertId(id)));
-
-  handle(IPC.revealFile, (id: unknown) => {
-    // The path comes from our own job record, never from the renderer.
-    const job = manager.get(assertId(id));
-    if (job?.outputPath) shell.showItemInFolder(job.outputPath);
-  });
-
-  // A picture for a download's card when the lookup gave none (a playlist's
-  // videos): the site's thumbnail, known once the download has looked its
-  // video up, fetched and inlined here (the page may only show inline
-  // images); else, once saved, a frame of the file. Each is fetched once.
+  // A video's own picture from the site it came from, fetched and inlined
+  // here (the page may only show inline images), once per address.
   const thumbnails = new Map<string, Promise<string | null>>();
-  const frames = new Map<string, Promise<string | null>>();
-  handle(IPC.entryThumbnail, (token: unknown, index: unknown) => {
-    if (!isString(token, 64) || typeof index !== 'number') return null;
-    return manager.entryThumbnail(token, index);
-  });
-  /** A video's own picture from the site it came from, fetched once. */
   const siteThumbnail = (url: string) => {
     let image = thumbnails.get(url);
     if (!image) {
@@ -274,59 +240,83 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     const input = deps.tools.inputOf(file);
     return input && depth < 10 ? sourceThumbnail(input, depth + 1) : null;
   };
-  handle(IPC.downloadPreview, async (id: unknown) => {
-    const job = manager.get(assertId(id));
-    if (!job) return null;
-    if (job.thumbnail) {
-      const found = await siteThumbnail(job.thumbnail);
-      if (found) return found;
-    }
-    const file = job.status === 'completed' ? job.outputPath : undefined;
-    if (!file || !existsSync(file)) return null;
-    let frame = frames.get(file);
-    if (!frame) {
-      frame = deps
-        .previewFile(file)
-        .then((preview) => preview.thumbnail)
-        .catch(() => null);
-      frames.set(file, frame);
-    }
-    return frame;
+
+  // Downloads are methods: each channel is one line naming its method, and
+  // what touches the screen asks for the file and does the rest here.
+  const registry = new Registry();
+  addDownloadMethods(registry, {
+    manager,
+    ytdlpReady: () => void deps.externalTools.forJob(),
+    siteThumbnail,
+    previewFile: deps.previewFile,
+  });
+  const ipcHandle = ipcAdapter({
+    ipcMain,
+    registry,
+    appOrigin: deps.appOrigin,
+  });
+  const byId = (id: unknown) => ({ id });
+
+  ipcHandle(IPC.probe, 'dl.probe', (url) => ({ url }));
+  ipcHandle(IPC.enqueue, 'dl.enqueue', (requests) => ({ requests }));
+  ipcHandle(IPC.listJobs, 'dl.list');
+  ipcHandle(IPC.cancel, 'dl.cancel', byId);
+  ipcHandle(IPC.pause, 'dl.pause', byId);
+  ipcHandle(IPC.resume, 'dl.resume', byId);
+  ipcHandle(IPC.retry, 'dl.retry', byId);
+  ipcHandle(IPC.remove, 'dl.remove', byId);
+  ipcHandle(IPC.downloadPreview, 'dl.preview', byId);
+  // A playlist video's picture, named by the lookup and its place in it.
+  ipcHandle(IPC.entryThumbnail, 'dl.entryThumbnail', (token, index) => ({
+    token,
+    index,
+  }));
+
+  /** The file a download saved, asked for as the page that wants it. */
+  const downloadFile = (page: { id: number }, id: unknown) =>
+    callForPage<DownloadFile | null>(registry, page, 'dl.outputPath', { id });
+
+  handleFrom(IPC.revealFile, async (page, id: unknown) => {
+    // The path comes from our own job record, never from the renderer.
+    const file = await downloadFile(page, id);
+    if (file) shell.showItemInFolder(file.path);
   });
 
-  handle(IPC.openFile, async (id: unknown) => {
+  handleFrom(IPC.openFile, async (page, id: unknown) => {
     // As above: only a path from our own job record is ever opened.
-    const job = manager.get(assertId(id));
-    if (!job?.outputPath) return;
-    const error = await shell.openPath(job.outputPath);
+    const file = await downloadFile(page, id);
+    if (!file) return;
+    const error = await shell.openPath(file.path);
     if (error) throw new Error(error);
   });
 
-  handle(IPC.preparePlayback, (id: unknown, track: unknown) => {
-    const job = manager.get(assertId(id));
-    if (job?.status !== 'completed' || !job.outputPath) {
+  handleFrom(IPC.preparePlayback, async (page, id: unknown, track: unknown) => {
+    const file = await downloadFile(page, id);
+    if (!file?.completed) {
       throw new Error('This download has not finished.');
     }
-    if (!existsSync(job.outputPath)) {
+    if (!existsSync(file.path)) {
       throw new Error('The file is no longer where it was saved.');
     }
     // The audio was saved chosen language first, then the original.
     return deps.player.prepare(
-      job.id,
-      job.outputPath,
+      checkDownloadId(id),
+      file.path,
       typeof track === 'number' && Number.isInteger(track) && track >= 0
         ? track
         : 0,
       {
-        languages: [job.audioLanguage, job.originalLanguage],
-        original: job.originalLanguage,
+        languages: [file.audioLanguage, file.originalLanguage],
+        original: file.originalLanguage,
       },
     );
   });
   handle(IPC.cancelPlayback, (id: unknown) => deps.player.cancel(assertId(id)));
 
-  handle(IPC.copyDebugInfo, (id: unknown) =>
-    clipboard.writeText(manager.debugInfo(assertId(id))),
+  handleFrom(IPC.copyDebugInfo, async (page, id: unknown) =>
+    clipboard.writeText(
+      await callForPage<string>(registry, page, 'dl.debugInfo', { id }),
+    ),
   );
 
   handle(IPC.getSettings, () => settings.get());
