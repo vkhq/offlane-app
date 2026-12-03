@@ -89,6 +89,7 @@ import { EngineDownloads } from './engines/downloads';
 import { ENGINE_DOWNLOADS_IPC } from '../shared/engineDownloads';
 import { publishedParts } from './toolkits/publishedParts';
 import { Whisper } from './engines/whisper';
+import { SubjectEngine } from './engines/subject';
 import { ENGINE_IPC, MACOS } from '../shared/engines';
 import {
   MAC_IPC,
@@ -266,6 +267,10 @@ const engineTools = [...loadOptions()].flatMap(([id, options]) => {
     ? [{ id, name: toolNames.get(id) ?? id, area: found[1].area }]
     : [];
 });
+const subjectEngine = new SubjectEngine({
+  file: (id, relative) => installedEngines.file(id, relative),
+  verify: (id) => installedEngines.verify(id),
+});
 const engines = new Engines({
   tools: engineTools,
   mac: () => macCapabilities.current(),
@@ -273,7 +278,9 @@ const engines = new Engines({
   // What is downloaded, and what could be, through the download sheet.
   part: (id) => installedEngines.part(id),
   installed: (id) => installedEngines.installedBytes(id),
-  downloaded: (id) => whisper.runner(id),
+  // The downloaded engines that can run, each on its installed files.
+  downloaded: (id) =>
+    id === 'birefnet-lite' ? subjectEngine.run : whisper.runner(id),
   // FFmpeg comes in the Media toolkit, which Settings installs whole.
   toolkit: (id) => {
     const status = toolkits.list().find((one) => one.id === id);
