@@ -684,13 +684,15 @@ app.on('before-quit', () => {
 // The windows have closed: the core's shutdown, which for now quitting the
 // app still asks for. Its jobs stop, its downloads stop keeping their .part
 // files (yt-dlp and ffmpeg run in their own process group, so they would
-// otherwise keep writing), and what it keeps is written; then Electron is
-// let quit. Hung off this event, which a SIGTERM also brings, rather than
-// a signal handler of its own, which Electron never runs.
+// otherwise keep writing), and what it keeps is written; then the app ends.
+// It ends with exit rather than quit: a quit asked for while this one is
+// held is ignored, and the app would wait for the 8-second stop. Hung off
+// this event, which a SIGTERM also brings, rather than a signal handler of
+// its own, which Electron never runs.
 app.on('will-quit', (event) => {
   if (coreStopped) return;
   event.preventDefault();
-  stopCoreThenQuit(() => app.quit());
+  stopCoreThenQuit(() => app.exit(0));
 });
 
 // Cmd+W with only the pinned Home tab left.
