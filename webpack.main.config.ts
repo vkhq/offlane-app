@@ -61,6 +61,10 @@ export const mainConfig: Configuration = {
     // which webpack is told to leave alone, as the engine reads its
     // WebAssembly from disk beside its own .js (see forge.config.mts).
     'pdf-worker': './src/main/pdf/worker/index.ts',
+    // Translate's downloaded engine, a utility process of its own
+    // (src/main/engines/translation.ts). It runs the engine's own code
+    // from where it was downloaded, with Node's require, never bundled.
+    'translation-worker': './src/main/engines/translationWorkerMain.ts',
   },
   // index.cjs, as package.json's main says, and the workers beside it.
   output: { filename: '[name].cjs' },

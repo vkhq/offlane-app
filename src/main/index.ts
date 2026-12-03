@@ -15,6 +15,7 @@ import {
   screen,
   session,
   systemPreferences,
+  utilityProcess,
 } from 'electron';
 import started from 'electron-squirrel-startup';
 import { execFileSync } from 'node:child_process';
@@ -92,6 +93,12 @@ import { Whisper } from './engines/whisper';
 import { SubjectEngine } from './engines/subject';
 import { LlamaEngine, QWEN } from './engines/llama';
 import { Tesseract } from './engines/tesseract';
+import {
+  ENGINE_PART as TRANSLATION_ENGINE,
+  MozillaTranslation,
+} from './engines/translation';
+import { stoppable } from './utilityWorker';
+import { partDirection } from '../shared/text/translationRoutes';
 import { ENGINE_IPC, MACOS } from '../shared/engines';
 import {
   MAC_IPC,
@@ -282,6 +289,24 @@ const engineTools = [...loadOptions()].flatMap(([id, options]) => {
 // Extract Text's downloaded engine, reading with the language files
 // downloaded, each checked against its hash before it is used.
 const tesseract = new Tesseract({ parts: installedEngines });
+// Translate's downloaded engine: Mozilla's, in a worker of its own, with
+// the directions published for it. A worker with nothing to do lets go of
+// its models when downloads change, so none removed stays loaded.
+const mozillaTranslation = new MozillaTranslation({
+  published: publishedParts.flatMap((part) => {
+    const direction =
+      part.program === TRANSLATION_ENGINE ? partDirection(part.id) : null;
+    return direction ? [direction] : [];
+  }),
+  installed: (id) => installedEngines.installed(id),
+  start: () =>
+    stoppable(
+      utilityProcess.fork(path.join(__dirname, 'translation-worker.cjs'), [], {
+        serviceName: `${brand.productName} Translation`,
+      }),
+    ),
+});
+installedEngines.on('changed', () => mozillaTranslation.stopIfIdle());
 const subjectEngine = new SubjectEngine({
   file: (id, relative) => installedEngines.file(id, relative),
   verify: (id) => installedEngines.verify(id),
@@ -303,10 +328,18 @@ const engines = new Engines({
         ? llama.run
         : id === 'tesseract'
           ? tesseract.run
-          : whisper.runner(id),
-  // Tesseract reads the languages whose files are downloaded; Whisper's
+          : id === 'mozilla-translation'
+            ? mozillaTranslation.run
+            : whisper.runner(id),
+  // Tesseract reads the languages whose files are downloaded, and Mozilla's
+  // engine translates between those of its models downloaded; Whisper's
   // are those it is defined with.
-  languages: (id) => (id === 'tesseract' ? tesseract.languages() : null),
+  languages: (id) =>
+    id === 'tesseract'
+      ? tesseract.languages()
+      : id === 'mozilla-translation'
+        ? mozillaTranslation.languages()
+        : null,
   // FFmpeg comes in the Media toolkit, which Settings installs whole.
   toolkit: (id) => {
     const status = toolkits.list().find((one) => one.id === id);
@@ -1177,6 +1210,8 @@ app.on('before-quit', (event) => {
   step('tools', () => tools.stopAll());
   // A model still writing is ended outright: it would hold 4 GB.
   step('llama', () => llama.stop());
+  // A translation under way stops with its worker.
+  step('translation', () => mozillaTranslation.stop());
   void manager
     .shutdown()
     .catch((error) => console.error('[quit] downloads failed:', error))
