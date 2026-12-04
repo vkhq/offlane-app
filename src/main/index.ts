@@ -76,6 +76,7 @@ import {
 import { menuLines } from './ipc/contextMenu';
 import { APP_IPC, PAGE_EVENTS } from './ipc/pages';
 import { type PdfIpcDeps, registerPdfIpc } from './pdf/ipc';
+import { socketPdfPictures } from './pdf/protocol';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
 import { copyFiles } from './clipboardFiles';
 import { electronFiles } from './electronClipboard';
@@ -298,8 +299,8 @@ function inThisProcess(core: Core): AppCore {
 /**
  * The core over its socket: each page's calls go on a connection of its
  * own, and a copy of the core's lists (see core/mirror.ts) is what the Dock
- * and Quit read. Playing a file and drawing a PDF's pages are still done by
- * the core's objects in a process, so they aren't served this way yet.
+ * and Quit read. Playing a file is still done by the core's objects in a
+ * process, so it isn't served this way yet.
  */
 function overSocket(): AppCore {
   const log = (line: string) => console.error(`[core] ${line}`);
@@ -397,7 +398,9 @@ function overSocket(): AppCore {
       forgetConnection: () => {},
     },
     serveMedia: notServed,
-    servePdf: notServed,
+    // A PDF's pictures are drawn by the core and sent as bytes, on the
+    // connection of the page that opened it.
+    servePdf: socketPdfPictures(pages),
     async start() {
       const reached = await reachCoreOrAsk(
         reach,
