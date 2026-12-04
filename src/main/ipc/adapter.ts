@@ -340,24 +340,6 @@ export function coreModeOf(
   return packaged && notYet.length > 0 ? 'inproc' : 'socket';
 }
 
-/**
- * The methods a page calls, with those not yet done over the socket
- * answered at once with `words`, so the page says plainly that it isn't
- * ready, before anything is begun that couldn't be finished.
- */
-export function withNotReady(
-  table: MethodTable,
-  notReady: Readonly<Record<string, string>>,
-): MethodTable {
-  return {
-    has: (name) => table.has(name),
-    call: async (name, ctx, params) =>
-      Object.hasOwn(notReady, name)
-        ? { error: { code: errorCodes.failed, message: notReady[name] } }
-        : table.call(name, ctx, params),
-  };
-}
-
 /** The description of the core's API that its build writes beside it. */
 export const CORE_API_FILE = 'core-api.schema.json';
 

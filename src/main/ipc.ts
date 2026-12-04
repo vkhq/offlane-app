@@ -7,7 +7,7 @@
 //   3. answers with an { ok, value | error } envelope.
 import { BrowserWindow, clipboard, dialog, shell } from 'electron';
 
-import { existsSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -28,12 +28,15 @@ import {
   type StorageItemId,
   type StorageReport,
 } from 'offlane-core/shared/storage';
-import type { SavedFile, Settings } from 'offlane-core/shared/types';
-import type { Core } from 'offlane-core/dist/core.js';
+import type {
+  PlaybackSource,
+  SavedFile,
+  Settings,
+} from 'offlane-core/shared/types';
 import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads.js';
-import type { MediaFile } from 'offlane-core/dist/types/src/methods/media.js';
 import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
 import { registerResults } from './results';
+import { registerPlaying } from './media/playing';
 import {
   callForPage,
   ipcAdapter,
@@ -49,13 +52,13 @@ export type IpcDeps = {
   /** The one table of methods every page's requests call: the core's, in
    *  this process or over its socket. */
   registry: MethodTable;
-  /** Plays finished downloads in the app (the core's player). */
-  player: Pick<
-    Core['local']['player'],
-    'prepare' | 'cancel' | 'cancelStartingWith'
-  >;
-  /** An editor's file, from the core's own records, to play it. */
-  mediaOf: (ref: unknown) => MediaFile;
+  /**
+   * What a page is given for a file the core made playable (its answer to
+   * `media.prepare`), as the page `page` will play it: never its path. In
+   * one process the core's player serves it; over the socket the app keeps
+   * the file for the page and serves it itself (see media/served.ts).
+   */
+  played: (page: { id: number }, answer: unknown) => PlaybackSource;
   /** What the app keeps on disk, for Settings › Storage: what only the
    *  window holds is cleared through it. */
   storage: {
@@ -84,13 +87,6 @@ const isAppStorageItem = (id: StorageItemId): boolean =>
 
 const isString = (value: unknown, max = 4096): value is string =>
   typeof value === 'string' && value.length <= max;
-
-const assertId = (value: unknown): string => {
-  if (!isString(value, 64) || !/^[0-9a-f-]{36}$/i.test(value)) {
-    throw new Error('Invalid job id');
-  }
-  return value;
-};
 
 /** A file a page names for a run: a path only the preload can see, for one
  *  the person dropped or picked, or a saved file's token. */
@@ -158,28 +154,14 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     if (error) throw new Error(error);
   });
 
-  handleFrom(IPC.preparePlayback, async (page, id: unknown, track: unknown) => {
-    const file = await downloadFile(page, id);
-    if (!file?.completed) {
-      throw new Error('This download has not finished.');
-    }
-    if (!existsSync(file.path)) {
-      throw new Error('The file is no longer where it was saved.');
-    }
-    // The audio was saved chosen language first, then the original.
-    return deps.player.prepare(
-      assertId(id),
-      file.path,
-      typeof track === 'number' && Number.isInteger(track) && track >= 0
-        ? track
-        : 0,
-      {
-        languages: [file.audioLanguage, file.originalLanguage],
-        original: file.originalLanguage,
-      },
-    );
+  // Playing a file: making it playable is a method, serving it the app's
+  // (see media/playing.ts).
+  registerPlaying({
+    handleFrom,
+    registry,
+    played: deps.played,
+    mainPage: () => deps.getMainWindow()?.webContents.id ?? null,
   });
-  handle(IPC.cancelPlayback, (id: unknown) => deps.player.cancel(assertId(id)));
 
   handleFrom(IPC.copyDebugInfo, async (page, id: unknown) =>
     clipboard.writeText(
@@ -282,9 +264,8 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   ipcHandle(IPC.sessionsPreview, 'sessions.preview', (token) => ({ token }));
   // An editor's file (see the core's methods/media.ts): one the user added, by its
   // token, or an earlier output, by its job; its path comes from our own
-  // records. Its frames, waveform and audio tracks are methods; playing it
-  // stays here.
-  const { mediaOf } = deps;
+  // records. Its frames, waveform and audio tracks are methods, and so is
+  // making it playable (above).
   ipcHandle(IPC.mediaAudioTracks, 'media.audioTracks', (media) => ({ media }));
   ipcHandle(IPC.mediaAudioInfo, 'media.audioInfo', (media) => ({ media }));
   ipcHandle(IPC.mediaFrame, 'media.frame', (media, seconds, height) => ({
@@ -297,30 +278,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     count,
     track,
   }));
-  handle(IPC.mediaPlay, (ref: unknown) => {
-    const { id, file } = mediaOf(ref);
-    return deps.player.prepare(id, file);
-  });
-  handle(IPC.mediaCancelPlay, (ref: unknown) => {
-    const { id } = mediaOf(ref);
-    deps.player.cancel(id);
-    deps.player.cancelStartingWith(`${id}-a`);
-  });
-  // One audio track heard alone, under an id of its own per track, so it
-  // never replaces the file's video, or another track, in another player.
-  handle(IPC.mediaPlayTrack, (ref: unknown, track: unknown) => {
-    const { id, file } = mediaOf(ref);
-    if (!Number.isInteger(track) || (track as number) < 0) {
-      throw new Error('Invalid request');
-    }
-    return deps.player.prepare(
-      `${id}-a${track as number}`,
-      file,
-      track as number,
-      {},
-      true,
-    );
-  });
   // A recording is written as it is made, a piece at a time, by the page
   // that started it; only that page can add to it, finish it or throw it
   // away (see the core's methods/recordings.ts).
@@ -448,20 +405,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   handleFrom(IPC.toolsSubtitledVideo, (page, id: unknown, index: unknown) =>
     forMainPage(page, 'jobs.subtitledVideo', byOutput(id, index)),
   );
-  // The file a transcript was made from, played from its times on the
-  // transcript's card. Its path comes from the queue's own record; the page
-  // gets only a URL to play.
-  const sourceId = (jobId: string) => `source-${jobId}`;
-  handleFrom(IPC.toolsPlaySource, async (page, id: unknown) => {
-    const jobId = assertId(id);
-    const source = await forMainPage<string>(page, 'jobs.sourcePath', {
-      id: jobId,
-    });
-    return deps.player.prepare(sourceId(jobId), source);
-  });
-  handle(IPC.toolsCancelSource, (id: unknown) =>
-    deps.player.cancel(sourceId(assertId(id))),
-  );
   // Copied, dragged out, or moved to the Trash from its card: which files
   // it has, and moving them, are methods; asking first, the clipboard and
   // the drag stay here (see results.ts).
@@ -469,35 +412,6 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     window: deps.getMainWindow,
     call: (page, method, params) => callForPage(registry, page, method, params),
   });
-  // A tool's output plays in the same player as a download, by the job's
-  // id (both are random UUIDs, so they never clash).
-  handleFrom(
-    IPC.toolsPreparePlayback,
-    async (page, id: unknown, track: unknown) => {
-      const jobId = assertId(id);
-      const output = await callForPage<string | null>(
-        registry,
-        page,
-        'jobs.outputPath',
-        { id: jobId, index: 0 },
-      );
-      if (!output) throw new Error('This file is not ready yet.');
-      if (!existsSync(output)) {
-        throw new Error('The file is no longer where it was saved.');
-      }
-      return deps.player.prepare(
-        jobId,
-        output,
-        typeof track === 'number' && Number.isInteger(track) && track >= 0
-          ? track
-          : 0,
-      );
-    },
-  );
-  handle(IPC.toolsCancelPlayback, (id: unknown) =>
-    deps.player.cancel(assertId(id)),
-  );
-
   // Previews: a tool run on an editor's file without a job, its file
   // handed back as bytes and then deleted (see the core's methods/jobs.ts).
   ipcHandle(

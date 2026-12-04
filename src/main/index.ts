@@ -78,12 +78,13 @@ import {
   CORE_API_FILE,
   coreModeOf,
   forwardEvents,
+  localPage,
   type MethodTable,
   pageGuard,
   pageTopics,
   socketMethods,
-  withNotReady,
 } from './ipc/adapter';
+import { inPieces } from './ipc/pieces';
 import { menuLines } from './ipc/contextMenu';
 import { APP_IPC, PAGE_EVENTS, pageAt } from './ipc/pages';
 import { type PdfIpcDeps, registerPdfIpc } from './pdf/ipc';
@@ -100,6 +101,7 @@ import { unregisterHotkeys } from './launcher/screen/hotkey';
 import { startedAtLogin } from './launcher/screen/loginItem';
 import { openPage } from './launcher/screen/electron';
 import { launcherOrigin } from './launcher/screen/window';
+import { checkPrepared, ServedMedia } from './media/served';
 import { systemAudioAnswer } from './media/systemAudio';
 import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
@@ -257,12 +259,13 @@ type AppCore = {
   /** The launcher's screen's way to its service, once the core has been
    *  started or reached; null where there is no launcher. */
   launcherLink(): LauncherLink | null;
-  player: IpcDeps['player'];
-  mediaOf: IpcDeps['mediaOf'];
+  /** What a page is given for a file the core made playable. */
+  played: IpcDeps['played'];
   storage: IpcDeps['storage'];
   /** What lets go of a page's PDFs, and all else it held, when it goes. */
   pdfMethods: PdfIpcDeps['methods'];
-  serveMedia(request: Request): Promise<Response>;
+  /** Answers a media:// request from the page `page` (null: none). */
+  serveMedia(request: Request, page: number | null): Promise<Response>;
   servePdf(request: Request, owner: OwnerKey | null): Promise<Response>;
   /** Starts the core's work, or reaches the core; false when the person
    *  chose to quit rather than try again. */
@@ -312,8 +315,9 @@ function inThisProcess(core: Core): AppCore {
       }),
     outputsOf: (jobId) => local.tools.outputsOf(jobId),
     launcherLink: () => (core.launcher ? localLink(core.launcher) : null),
-    player: local.player,
-    mediaOf: local.mediaOf,
+    // The core's player serves what it made playable, under the URL it
+    // gave; the page is never given the file's path.
+    played: (_page, answer) => checkPrepared(answer).source,
     storage: local.storage,
     pdfMethods: {
       dropOwner: (owner) => core.forgetOwner(owner),
@@ -348,8 +352,9 @@ function inThisProcess(core: Core): AppCore {
 /**
  * The core over its socket: each page's calls go on a connection of its
  * own, and a copy of the core's lists (see core/mirror.ts) is what the Dock
- * and Quit read. Playing a file is still done by the core's objects in a
- * process, so it isn't served this way yet.
+ * and Quit read. A file the core makes playable is served by the app (see
+ * media/served.ts), and bytes go to and from the core in pieces (see
+ * ipc/pieces.ts).
  */
 function overSocket(): AppCore {
   const log = (line: string) => console.error(`[core] ${line}`);
@@ -413,12 +418,11 @@ function overSocket(): AppCore {
         })
       : Promise.reject(new CoreUnreachable('folder'));
   const pages = socketMethods({ api, open: reach, log });
-  // A recording's pieces are bytes, which the core takes only in its own
-  // process for now: refused as it would begin, rather than part-way.
-  const pageMethods = withNotReady(pages, {
-    'recordings.begin':
-      'Recording isn’t ready with Offlane’s background part yet.',
-  });
+  // A recording's pieces and a GIF's bytes go in pieces the socket takes.
+  const pageMethods = inPieces(pages);
+  // The files the core made playable, each served to the page it was
+  // made playable for.
+  const served = new ServedMedia();
 
   let client: LastingClient | null = null;
   let life: CoreLife | null = null;
@@ -427,9 +431,6 @@ function overSocket(): AppCore {
   let left = false;
   const jobListeners: (() => void)[] = [];
   const showListeners: ((data: unknown) => void)[] = [];
-  const notYet = () =>
-    new Error('Playing isn’t ready with Offlane’s background part yet.');
-  const notServed = async () => new Response(null, { status: 503 });
 
   return {
     registry: pageMethods,
@@ -442,16 +443,7 @@ function overSocket(): AppCore {
       return job?.status === 'done' ? job.outputs : [];
     },
     launcherLink: () => screen,
-    player: {
-      prepare: async () => {
-        throw notYet();
-      },
-      cancel: () => {},
-      cancelStartingWith: () => {},
-    },
-    mediaOf: () => {
-      throw notYet();
-    },
+    played: (page, answer) => served.keep(page.id, answer),
     // Only what the window holds is cleared here; the core's own items go
     // to its method.
     storage: {
@@ -467,13 +459,17 @@ function overSocket(): AppCore {
       },
     },
     // A page's connection closes as it goes or loads afresh, and the core
-    // lets go of all it held; there is no connection of the app's own to
-    // forget.
+    // lets go of all it held, and the files it was given to play are no
+    // longer served; there is no connection of the app's own to forget.
     pdfMethods: {
-      dropOwner: (owner) => pages.forgetOwner(owner),
+      dropOwner: (owner) => {
+        const page = localPage(owner);
+        if (page !== null) served.forgetPage(page);
+        pages.forgetOwner(owner);
+      },
       forgetConnection: () => {},
     },
-    serveMedia: notServed,
+    serveMedia: (request, page) => served.handle(request, page),
     // A PDF's pictures are drawn by the core and sent as bytes, on the
     // connection of the page that opened it.
     servePdf: socketPdfPictures(pages),
@@ -960,8 +956,7 @@ const { registry } = work;
 const mainIpc = registerIpc({
   ipcMain: pageIpc,
   registry,
-  player: work.player,
-  mediaOf: work.mediaOf,
+  played: work.played,
   storage: work.storage,
   appOrigin: pageOrigin,
   getMainWindow: () => mainWindow,
@@ -1135,7 +1130,10 @@ const appReady = app.whenReady().then(async () => {
   if (hidden) app.dock?.hide();
   else if (devIcon && process.platform === 'darwin') app.dock?.setIcon(devIcon);
   protocol.handle('app', serveRenderer);
-  protocol.handle('media', (request) => work.serveMedia(request));
+  // Only the main window's page plays files, so only its files are served.
+  protocol.handle('media', (request) =>
+    work.serveMedia(request, mainWindow ? mainWindow.webContents.id : null),
+  );
   // Only the main window's page opens PDFs, so only its PDFs are drawn.
   protocol.handle('pdf', (request) =>
     work.servePdf(

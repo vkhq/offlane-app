@@ -5,7 +5,13 @@
 // fake clients; then the same channels are answered by the released core,
 // run in this process as a development core, on a real Unix socket.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,9 +38,10 @@ import {
   type PageClient,
   pageTopics,
   socketMethods,
-  withNotReady,
 } from '../../../main/ipc/adapter';
 import { PAGE_CHANNELS, PAGE_EVENTS } from '../../../main/ipc/pages';
+import { inPieces, RECORDING_PIECE_BYTES } from '../../../main/ipc/pieces';
+import { ServedMedia } from '../../../main/media/served';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
 
@@ -71,30 +78,6 @@ describe('which way the core is reached', () => {
     assert.equal(coreModeOf({}, true), 'inproc');
     assert.equal(coreModeOf({}, true, ['playing files']), 'inproc');
     assert.equal(coreModeOf({}, true, []), 'socket');
-  });
-
-  test('what isn’t ready over the socket says so, and nothing else changes', async () => {
-    const called: string[] = [];
-    const table = withNotReady(
-      {
-        has: (name) => name === 'recordings.begin' || name === 'dl.list',
-        call: async (name) => {
-          called.push(name);
-          return { result: name };
-        },
-      },
-      { 'recordings.begin': 'Not ready yet.' },
-    );
-    const ctx = appContext({ id: 1 });
-    assert.ok(table.has('recordings.begin'));
-    assert.equal(table.has('nothing'), false);
-    const refused = await table.call('recordings.begin', ctx, { type: 'mic' });
-    assert.ok('error' in refused);
-    assert.equal(refused.error.message, 'Not ready yet.');
-    assert.deepEqual(await table.call('dl.list', ctx, undefined), {
-      result: 'dl.list',
-    });
-    assert.deepEqual(called, ['dl.list']);
   });
 });
 
@@ -565,6 +548,97 @@ describe('the released core, over its socket', () => {
     methods.forgetOwner(localOwner(4));
     const after = await discard(4, second);
     assert.ok('error' in after, JSON.stringify(after));
+    methods.closeAll();
+  });
+
+  test('a recording’s pieces reach the core in pieces it takes, in order', async () => {
+    const methods = socketMethods({ api: shipped, open: reach });
+    const pieced = inPieces(methods);
+    const id = await callForPage<string>(
+      pieced,
+      { id: 4 },
+      'recordings.begin',
+      {
+        type: 'audio/webm',
+      },
+    );
+    // More than one call's worth, as a page's piece can be.
+    const piece = Uint8Array.from(
+      { length: RECORDING_PIECE_BYTES * 2 + 123 },
+      (_, i) => i % 251,
+    );
+    await callForPage(pieced, { id: 4 }, 'recordings.append', {
+      id,
+      data: piece.buffer,
+    });
+    await callForPage(pieced, { id: 4 }, 'recordings.append', {
+      id,
+      data: new Uint8Array([1, 2, 3]),
+    });
+    // Another page can't add to it.
+    const refused = await pieced.call(
+      'recordings.append',
+      appContext({ id: 9 }),
+      { id, data: new Uint8Array([1]).buffer },
+    );
+    assert.ok('error' in refused, JSON.stringify(refused));
+    const saved = await callForPage<{ size: number; token: string }>(
+      pieced,
+      { id: 4 },
+      'recordings.finish',
+      { id },
+    );
+    assert.equal(saved.size, piece.byteLength + 3);
+    methods.closeAll();
+  });
+
+  test('a file made playable by the core is served to its page alone', async () => {
+    const methods = socketMethods({ api: shipped, open: reach });
+    const file = path.join(root, 'clip.mp4');
+    const bytes = Buffer.from(
+      Array.from({ length: 5000 }, (_, i) => (i * 13) % 256),
+    );
+    writeFileSync(file, bytes);
+    const { token } = await callForPage<{ token: string }>(
+      methods,
+      { id: 4 },
+      'sessions.addFile',
+      {
+        path: file,
+        file: { name: 'clip.mp4', size: bytes.byteLength, type: 'video/mp4' },
+      },
+    );
+    const media = { source: 'file', token };
+    const answer = await callForPage(methods, { id: 4 }, 'media.prepare', {
+      media,
+      track: 0,
+      alone: false,
+    });
+    const served = new ServedMedia();
+    const source = served.keep(4, answer);
+    assert.equal('path' in source, false);
+    assert.equal(source.prepared, 'direct');
+
+    const part = await served.handle(
+      new Request(source.url, { headers: { range: 'bytes=100-199' } }),
+      4,
+    );
+    assert.equal(part.status, 206);
+    assert.deepEqual(
+      Buffer.from(await part.arrayBuffer()),
+      bytes.subarray(100, 200),
+    );
+    assert.equal((await served.handle(new Request(source.url), 9)).status, 404);
+    // Stopping is answered, as the page's own; nothing waits now.
+    assert.equal(
+      await callForPage(methods, { id: 4 }, 'media.cancel', { media }),
+      null,
+    );
+    // A path is never a reference the core plays.
+    const refused = await methods.call('media.prepare', appContext({ id: 4 }), {
+      media: { source: 'file', token: file },
+    });
+    assert.ok('error' in refused, JSON.stringify(refused));
     methods.closeAll();
   });
 

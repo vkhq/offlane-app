@@ -5,7 +5,13 @@
 // own, so these tests show the release starts, answers, tells its hub and
 // shuts down cleanly, and refuses callers what they may not do.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -16,7 +22,9 @@ import type {
   CoreEvent,
   LauncherFace,
 } from 'offlane-core/dist/core.js';
+import { callForPage } from '../../../main/ipc/adapter';
 import { PAGE_EVENTS } from '../../../main/ipc/pages';
+import { checkPrepared } from '../../../main/media/served';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 import { errorCodes } from 'offlane-core/shared/core/errors';
 import { localOwner } from 'offlane-core/shared/core/owner';
@@ -172,6 +180,35 @@ describe('the core, composed under plain Node', () => {
     for (const topic of CORE_TOPICS) {
       assert.equal(PAGE_EVENTS[topic], 'main', topic);
     }
+  });
+
+  test('in this process, a file it makes playable is served by its player at the URL the page is given', async () => {
+    const file = path.join(root, 'clip.mp4');
+    const bytes = Buffer.from(Array.from({ length: 3000 }, (_, i) => i % 199));
+    writeFileSync(file, bytes);
+    const { token } = await callForPage<{ token: string }>(
+      core.registry,
+      { id: 1 },
+      'sessions.addFile',
+      {
+        path: file,
+        file: { name: 'clip.mp4', size: bytes.byteLength, type: 'video/mp4' },
+      },
+    );
+    const { source } = checkPrepared(
+      await callForPage(core.registry, { id: 1 }, 'media.prepare', {
+        media: { source: 'file', token },
+      }),
+    );
+    assert.equal('path' in source, false);
+    const part = await core.local.player.handle(
+      new Request(source.url, { headers: { range: 'bytes=10-29' } }),
+    );
+    assert.equal(part.status, 206);
+    assert.deepEqual(
+      Buffer.from(await part.arrayBuffer()),
+      bytes.subarray(10, 30),
+    );
   });
 
   test('shuts down once, writes what it keeps, then answers no call', async () => {
