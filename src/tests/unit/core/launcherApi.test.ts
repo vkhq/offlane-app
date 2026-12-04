@@ -105,7 +105,17 @@ describe('the launcher’s contract', () => {
 
   test('its topics are the channels the page already listens on', () => {
     const channels: readonly string[] = Object.values(LAUNCHER_IPC);
+    // These are for the launcher's screen in the app's main process (what
+    // the core asks of it, Settings › Launcher, the menu bar's menu), not
+    // for the page.
+    const forMain = new Set([
+      'launcher:settings',
+      'launcher:menu',
+      'launcher:screen',
+      'launcher:detached',
+    ]);
     for (const topic of launcherTopicNames) {
+      if (forMain.has(topic)) continue;
       assert.ok(channels.includes(topic), topic);
     }
   });
