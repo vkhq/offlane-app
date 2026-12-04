@@ -106,13 +106,15 @@ describe('the launcher’s contract', () => {
   test('its topics are the channels the page already listens on', () => {
     const channels: readonly string[] = Object.values(LAUNCHER_IPC);
     // These are for the launcher's screen in the app's main process (what
-    // the core asks of it, Settings › Launcher, the menu bar's menu), not
+    // the core asks of it, Settings › Launcher, the menu bar's menu), or for
+    // a launcher of its own that draws the search in the core's order, not
     // for the page.
     const forMain = new Set([
       'launcher:settings',
       'launcher:menu',
       'launcher:screen',
       'launcher:detached',
+      'launcher:native-results',
     ]);
     for (const topic of launcherTopicNames) {
       if (forMain.has(topic)) continue;
