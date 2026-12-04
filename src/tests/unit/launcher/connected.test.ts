@@ -1,0 +1,788 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The launcher's screen joined to the core over its socket: what it tells
+// the core, what it does when asked and how it answers, what it refuses to
+// do, and how it joins again after losing the core. First with a fake
+// client, then with the released core on a real Unix socket.
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, before, describe, test } from 'node:test';
+
+import type { CoreClient, CoreEvent } from 'offlane-core/client';
+import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
+import { launcherTopicNames } from 'offlane-core/shared/core/launcherApi';
+import type { Topic } from 'offlane-core/shared/core/topics';
+import type { Effect } from 'offlane-core/shared/launcher/effects';
+import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
+import type { CoreMain } from '../../../main/core';
+import { coreSocketPath, reachCore } from '../../../main/core/connect';
+import { apiOf, CORE_API_FILE, pageTopics } from '../../../main/ipc/adapter';
+import { localLink } from '../../../main/launcher/screen/link';
+import {
+  connectedScreen,
+  lookOf,
+  MAX_SELECTION,
+  menuOf,
+  SCREEN_TOPICS,
+  type ScreenClient,
+} from '../../../main/launcher/screen/connected';
+import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
+
+/** The description of the API of the core the app ships. */
+const shipped = apiOf(
+  JSON.parse(readFileSync(path.join(builtCoreDir, CORE_API_FILE), 'utf8')),
+);
+const topics = launcherTopicNames.filter((topic) =>
+  shipped.topics.has(topic),
+) as Topic[];
+const panelTopics = pageTopics(shipped, 'launcher');
+
+/** Lets what was started finish. */
+const settle = async (times = 3) => {
+  for (let i = 0; i < times; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
+type Listener = (...args: never[]) => void;
+
+/** The app's connection to the core, answering from `answers`, keeping
+ *  every call, and told events and states by the test. */
+class FakeClient implements ScreenClient {
+  state: CoreClient['state'] = 'connected';
+  readonly calls: { method: string; params: unknown }[] = [];
+  readonly subscribed: Topic[][] = [];
+  private readonly listeners = new Map<string, Set<Listener>>();
+  constructor(
+    private readonly answers: Record<string, (params: unknown) => unknown> = {},
+  ) {}
+  call = (async (method: string, params?: unknown) => {
+    this.calls.push({ method, params });
+    if (this.state !== 'connected') throw new Error('Not connected');
+    return this.answers[method]?.(params);
+  }) as ScreenClient['call'];
+  subscribe = async (given: readonly Topic[]) => {
+    this.subscribed.push([...given]);
+    return [...given];
+  };
+  on = ((name: string, listener: Listener) => {
+    const set = this.listeners.get(name) ?? new Set();
+    set.add(listener);
+    this.listeners.set(name, set);
+    return () => set.delete(listener);
+  }) as ScreenClient['on'];
+  event(topic: string, data: unknown) {
+    for (const listener of this.listeners.get('event') ?? []) {
+      (listener as (event: CoreEvent) => void)({ topic, data });
+    }
+  }
+  become(state: CoreClient['state']) {
+    this.state = state;
+    for (const listener of this.listeners.get('state') ?? []) {
+      (listener as (state: CoreClient['state']) => void)(state);
+    }
+  }
+  /** The calls of one method, by their params. */
+  of(method: string): unknown[] {
+    return this.calls
+      .filter((call) => call.method === method)
+      .map(({ params }) => params);
+  }
+}
+
+/** The screen's face, keeping what it is asked to do. */
+function fakeFace(overrides: Partial<LauncherFace> = {}) {
+  const done: { what: string; args: unknown[] }[] = [];
+  const keep =
+    (what: string, answer?: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) => {
+      done.push({ what, args });
+      return answer?.(...args);
+    };
+  let menuBar = false;
+  const presses = new Map<string, () => void>();
+  const face: LauncherFace = {
+    publish: keep('publish'),
+    visible: () => false,
+    turnOn: keep('turnOn'),
+    turnOff: keep('turnOff'),
+    holdHotkey: keep('holdHotkey', () => true) as LauncherFace['holdHotkey'],
+    hotkey: () => null,
+    registerHotkey: keep('registerHotkey', (accelerator, onPress) => {
+      presses.set(accelerator as string, onPress as () => void);
+      return { ok: accelerator !== 'Cmd+Taken' };
+    }) as LauncherFace['registerHotkey'],
+    unregisterHotkey: keep('unregisterHotkey'),
+    syncMenuBar: keep('syncMenuBar', () => {
+      menuBar = true;
+    }) as LauncherFace['syncMenuBar'],
+    menuBarShown: () => menuBar,
+    choose: keep('choose', async () => [
+      '/Users/a/one.mov',
+    ]) as LauncherFace['choose'],
+    canPaste: () => true,
+    pasteReady: () => false,
+    selectedText: keep(
+      'selectedText',
+      async () => 'picked',
+    ) as LauncherFace['selectedText'],
+    trusted: keep('trusted', () => true) as LauncherFace['trusted'],
+    openAtLogin: () => 'off',
+    setOpenAtLogin: keep('setOpenAtLogin'),
+    afterFirstPaint: (fn) => fn(),
+    followRun: keep('followRun'),
+    runsChanged: keep('runsChanged'),
+    ...overrides,
+  };
+  const did = (what: string) =>
+    done.filter((entry) => entry.what === what).map(({ args }) => args);
+  return { face, did, presses };
+}
+
+/** Effects carried out, kept. */
+function fakeCarryOut(ok = true) {
+  const carried: Effect[][] = [];
+  const carryOut: CarryOut = async (effects) => {
+    carried.push(effects);
+    return ok;
+  };
+  return { carryOut, carried };
+}
+
+/** A screen joined on a fake client. */
+async function joined(
+  answers?: Record<string, (params: unknown) => unknown>,
+  overrides?: Partial<LauncherFace>,
+) {
+  const client = new FakeClient(answers);
+  const link = connectedScreen({ client, topics, pageTopics: panelTopics });
+  const face = fakeFace(overrides);
+  const carry = fakeCarryOut();
+  link.join(face.face, carry.carryOut);
+  await settle();
+  return { client, link, ...face, ...carry };
+}
+
+describe('the launcher’s screen joins the core', () => {
+  test('it follows the launcher’s topics, then says it is the screen', async () => {
+    const { client } = await joined();
+    assert.deepEqual(client.subscribed, [topics]);
+    const order = client.calls.map(({ method }) => method);
+    assert.equal(order[0], 'launcher.attach');
+    assert.deepEqual(client.of('launcher.context')[0], {
+      canPaste: true,
+      pasteReady: false,
+      trusted: true,
+      openAtLogin: 'off',
+      visible: false,
+      menuBar: false,
+    });
+    // The main window has drawn (the fake draws at once).
+    assert.deepEqual(client.of('launcher.context')[1], { firstPaint: true });
+  });
+
+  test('every launcher topic the core describes is followed', () => {
+    assert.deepEqual([...topics].sort(), [...launcherTopicNames].sort());
+  });
+
+  test('only one screen joins', async () => {
+    const { link, face, carryOut } = await joined();
+    assert.throws(() => link.join(face, carryOut));
+  });
+});
+
+describe('what the core tells the screen', () => {
+  test('the panel’s topics go to its page as they are', async () => {
+    const { client, did } = await joined();
+    for (const topic of panelTopics) client.event(topic, { from: topic });
+    assert.deepEqual(
+      did('publish'),
+      panelTopics.map((topic) => [topic, { from: topic }]),
+    );
+    assert.ok(panelTopics.includes(LAUNCHER_IPC.results as Topic));
+  });
+
+  test('what is meant for main never reaches the page', async () => {
+    const { client, did } = await joined();
+    assert.deepEqual(
+      panelTopics.filter((topic) =>
+        (Object.values(SCREEN_TOPICS) as string[]).includes(topic),
+      ),
+      [],
+    );
+    client.event(SCREEN_TOPICS.screen, { request: 'runsChanged' });
+    client.event(SCREEN_TOPICS.settings, {
+      showInMenuBar: true,
+      showOn: 'cursor',
+    });
+    client.event(SCREEN_TOPICS.menu, menu());
+    client.event('dl:job-updated', { id: 'x' });
+    client.event('launcher:made-up', {});
+    assert.deepEqual(did('publish'), []);
+  });
+
+  test('settings: the screen draws by them, and says whether the icon shows', async () => {
+    const { client, link, did } = await joined();
+    assert.deepEqual(link.look(), { showInMenuBar: false, showOn: 'cursor' });
+    client.event(SCREEN_TOPICS.settings, {
+      showInMenuBar: true,
+      showOn: 'key-window',
+      extra: 1,
+    });
+    await settle();
+    assert.deepEqual(link.look(), {
+      showInMenuBar: true,
+      showOn: 'key-window',
+    });
+    assert.equal(did('syncMenuBar').length, 1);
+    assert.deepEqual(client.of('launcher.context').at(-1), { menuBar: true });
+    // Told again, unchanged: the icon is redrawn, the core told nothing.
+    const told = client.of('launcher.context').length;
+    client.event(SCREEN_TOPICS.settings, {
+      showInMenuBar: true,
+      showOn: 'key-window',
+    });
+    await settle();
+    assert.equal(client.of('launcher.context').length, told);
+  });
+
+  test('settings or a menu that aren’t whole are left alone', async () => {
+    const { client, link, did } = await joined();
+    for (const bad of [
+      null,
+      'x',
+      { showInMenuBar: 'yes', showOn: 'cursor' },
+      { showInMenuBar: true, showOn: 'elsewhere' },
+    ]) {
+      client.event(SCREEN_TOPICS.settings, bad);
+    }
+    client.event(SCREEN_TOPICS.menu, { ...menu(), outputs: [1] });
+    assert.deepEqual(link.look(), { showInMenuBar: false, showOn: 'cursor' });
+    assert.equal(link.nextTimer(), null);
+    assert.equal(did('syncMenuBar').length, 0);
+  });
+
+  test('the menu: its timer from what was told, its lines asked afresh', async () => {
+    const asked = { ...menu(), outputs: ['/Users/a/new.mp4'] };
+    const { client, link } = await joined({
+      'launcher.menu': () => asked,
+    });
+    client.event(SCREEN_TOPICS.menu, { ...menu(), nextTimer: 5000 });
+    assert.equal(link.nextTimer(), 5000);
+    const drawn = await link.menu('Alt+Space');
+    assert.deepEqual(client.of('launcher.menu'), [{ hotkey: 'Alt+Space' }]);
+    assert.deepEqual(drawn.outputs, ['/Users/a/new.mp4']);
+    // The core gone: the last it said.
+    client.become('reconnecting');
+    assert.deepEqual((await link.menu(null)).outputs, ['/Users/a/new.mp4']);
+  });
+});
+
+describe('what the core asks of the screen', () => {
+  const ask = (client: FakeClient, request: Record<string, unknown>) =>
+    client.event(SCREEN_TOPICS.screen, request);
+
+  test('the panel is made, or let go of', async () => {
+    const { client, did } = await joined();
+    ask(client, { request: 'turnOn' });
+    ask(client, { request: 'turnOff' });
+    assert.equal(did('turnOn').length, 1);
+    assert.equal(did('turnOff').length, 1);
+  });
+
+  test('the hotkey: taken, and answered by its request’s id', async () => {
+    const { client } = await joined(undefined, {
+      holdHotkey: async () => false,
+    });
+    ask(client, { request: 'holdHotkey', id: 'h1', accelerator: 'Alt+Space' });
+    await settle();
+    assert.deepEqual(client.of('launcher.hotkeyResult'), [
+      { id: 'h1', ok: false },
+    ]);
+  });
+
+  test('an item’s hotkey: taken, pressed, let go of', async () => {
+    const { client, did, presses } = await joined();
+    ask(client, { request: 'registerHotkey', id: 'r1', accelerator: 'Cmd+1' });
+    ask(client, {
+      request: 'registerHotkey',
+      id: 'r2',
+      accelerator: 'Cmd+Taken',
+    });
+    await settle();
+    assert.deepEqual(client.of('launcher.hotkeyResult'), [
+      { id: 'r1', ok: true },
+      { id: 'r2', ok: false },
+    ]);
+    presses.get('Cmd+1')!();
+    assert.deepEqual(client.of('launcher.hotkeyPressed'), [
+      { accelerator: 'Cmd+1' },
+    ]);
+    ask(client, { request: 'unregisterHotkey', accelerator: 'Cmd+1' });
+    assert.deepEqual(did('unregisterHotkey'), [['Cmd+1']]);
+  });
+
+  test('a hotkey it wasn’t given, or never asked for, isn’t let go of', async () => {
+    const { client, did } = await joined();
+    ask(client, {
+      request: 'registerHotkey',
+      id: 'r2',
+      accelerator: 'Cmd+Taken',
+    });
+    await settle();
+    // Another app's, which this screen never held.
+    ask(client, { request: 'unregisterHotkey', accelerator: 'Cmd+Taken' });
+    ask(client, { request: 'unregisterHotkey', accelerator: 'Alt+Space' });
+    assert.deepEqual(did('unregisterHotkey'), []);
+  });
+
+  test('a dialog: what was chosen, nothing, or an app', async () => {
+    let chosen: string[] = ['/Users/a/one.mov', '/Users/a/two.mov'];
+    const { client } = await joined(undefined, {
+      choose: async () => chosen,
+    });
+    ask(client, { request: 'choose', id: 'c1', choice: 'files' });
+    await settle();
+    chosen = [];
+    ask(client, { request: 'choose', id: 'c2', choice: 'files' });
+    await settle();
+    chosen = ['/Applications/Notes.app'];
+    ask(client, { request: 'choose', id: 'c3', choice: 'app' });
+    await settle();
+    assert.deepEqual(client.of('launcher.chosen'), [
+      { id: 'c1', paths: ['/Users/a/one.mov', '/Users/a/two.mov'] },
+      { id: 'c2', cancelled: true },
+      { id: 'c3', app: '/Applications/Notes.app' },
+    ]);
+  });
+
+  test('a dialog that isn’t one of the app’s is never shown', async () => {
+    const { client, did } = await joined();
+    for (const choice of ['anything', 'constructor', '__proto__', 7]) {
+      ask(client, { request: 'choose', id: 'c1', choice });
+    }
+    await settle();
+    assert.deepEqual(did('choose'), []);
+    assert.deepEqual(client.of('launcher.chosen'), []);
+  });
+
+  test('the selection, cut to what the core takes', async () => {
+    const long = 'x'.repeat(MAX_SELECTION + 10);
+    let text: string | null = long;
+    const { client } = await joined(undefined, {
+      selectedText: async () => text,
+    });
+    ask(client, { request: 'selection', id: 's1' });
+    await settle();
+    text = null;
+    ask(client, { request: 'selection', id: 's2' });
+    await settle();
+    const told = client
+      .of('launcher.context')
+      .filter((context) => 'selection' in (context as object));
+    assert.deepEqual(told, [
+      { selection: { id: 's1', text: 'x'.repeat(MAX_SELECTION) } },
+      { selection: { id: 's2', text: null } },
+    ]);
+  });
+
+  test('effects the core started: carried out, and said whether they were', async () => {
+    const effects: Effect[] = [{ type: 'hide' } as unknown as Effect];
+    const { client, carried } = await joined();
+    ask(client, { request: 'effects', id: 'e1', effects });
+    await settle();
+    assert.deepEqual(carried, [effects]);
+    assert.deepEqual(client.of('launcher.carriedOut'), [
+      { id: 'e1', ok: true },
+    ]);
+  });
+
+  test('Accessibility and Open at Login, then how they stand', async () => {
+    let atLogin: 'on' | 'off' = 'off';
+    const asked: boolean[] = [];
+    const { client } = await joined(undefined, {
+      // macOS says yes once it has asked the person.
+      trusted: (ask) => {
+        asked.push(ask);
+        return ask;
+      },
+      openAtLogin: () => atLogin,
+      setOpenAtLogin: (on) => {
+        atLogin = on ? 'on' : 'off';
+      },
+    });
+    ask(client, { request: 'askAccessibility' });
+    ask(client, { request: 'openAtLogin', on: true });
+    await settle();
+    assert.deepEqual(asked, [false, true]);
+    // After what was said on joining (not trusted, off) and the first frame.
+    assert.deepEqual(client.of('launcher.context').slice(2), [
+      { trusted: true },
+      { openAtLogin: 'on' },
+    ]);
+  });
+
+  test('a run followed, and moving on', async () => {
+    const { client, did } = await joined();
+    ask(client, { request: 'followRun', runId: 'run-1' });
+    ask(client, { request: 'runsChanged' });
+    assert.deepEqual(did('followRun'), [['run-1']]);
+    assert.equal(did('runsChanged').length, 1);
+  });
+
+  test('a request that isn’t whole does nothing and is answered by nothing', async () => {
+    const { client, did, carried } = await joined();
+    const before = client.calls.length;
+    for (const bad of [
+      { request: 'holdHotkey', accelerator: 'Alt+Space' },
+      { request: 'holdHotkey', id: '', accelerator: 'Alt+Space' },
+      { request: 'holdHotkey', id: 'x'.repeat(65), accelerator: 'Alt+Space' },
+      { request: 'registerHotkey', id: 'r', accelerator: 'K'.repeat(101) },
+      { request: 'registerHotkey', id: 'r', accelerator: 3 },
+      { request: 'choose', choice: 'files' },
+      { request: 'selection' },
+      { request: 'effects', id: 'e', effects: 'hide' },
+      { request: 'openAtLogin', on: 'yes' },
+      { request: 'followRun', runId: 4 },
+      { request: 'eraseEverything' },
+    ]) {
+      ask(client, bad);
+    }
+    client.event(SCREEN_TOPICS.screen, ['turnOn']);
+    client.event(SCREEN_TOPICS.screen, null);
+    await settle();
+    assert.equal(client.calls.length, before);
+    for (const what of [
+      'holdHotkey',
+      'registerHotkey',
+      'choose',
+      'selectedText',
+      'setOpenAtLogin',
+      'followRun',
+      'turnOn',
+    ]) {
+      assert.deepEqual(did(what), [], what);
+    }
+    assert.deepEqual(carried, []);
+  });
+});
+
+describe('the screen’s own calls', () => {
+  test('shown: how pasting stands, then that it shows', async () => {
+    let ready = false;
+    const { client, link } = await joined(undefined, {
+      pasteReady: () => ready,
+    });
+    ready = true;
+    link.shown();
+    link.hidden();
+    await settle();
+    const after = client.calls.slice(-3).map(({ method, params }) => ({
+      method,
+      params,
+    }));
+    assert.deepEqual(after, [
+      { method: 'launcher.context', params: { pasteReady: true } },
+      { method: 'launcher.shown', params: undefined },
+      { method: 'launcher.hidden', params: undefined },
+    ]);
+  });
+
+  test('each goes to its method, by what it names', async () => {
+    const { client, link } = await joined({
+      'launcher.pillOf': () => ({ title: 'Compress' }),
+      'launcher.launcherPaths': () => ['/Users/a/x.mov'],
+    });
+    link.holdHistory(true);
+    link.cancelTimer('t1');
+    link.pauseClipboard();
+    link.resumeClipboard();
+    link.say('Done');
+    assert.deepEqual(await link.pillOf('run-1'), { title: 'Compress' });
+    assert.deepEqual(await link.launcherPaths({ jobs: ['j'] }), [
+      '/Users/a/x.mov',
+    ]);
+    await link.holdFiles(['/Users/a/x.mov'], 'dock');
+    await link.windowActions([{ token: 't' }]);
+    await link.openPage('/history');
+    const made = client.calls
+      .filter(({ method }) => method !== 'launcher.context')
+      .slice(1);
+    assert.deepEqual(made, [
+      { method: 'launcher.holdHistory', params: { on: true } },
+      { method: 'launcher.cancelTimer', params: { id: 't1' } },
+      { method: 'launcher.pauseClipboard', params: undefined },
+      { method: 'launcher.resumeClipboard', params: undefined },
+      { method: 'launcher.say', params: { note: 'Done' } },
+      { method: 'launcher.pillOf', params: { runId: 'run-1' } },
+      { method: 'launcher.launcherPaths', params: { jobs: ['j'] } },
+      {
+        method: 'launcher.holdFiles',
+        params: { paths: ['/Users/a/x.mov'], add: false, via: 'dock' },
+      },
+      { method: 'launcher.windowActions', params: { given: [{ token: 't' }] } },
+      { method: 'launcher.openPage', params: { route: '/history' } },
+    ]);
+  });
+
+  test('a pill the core can’t say is no pill', async () => {
+    const { link } = await joined({
+      'launcher.pillOf': () => {
+        throw new Error('gone');
+      },
+    });
+    assert.equal(await link.pillOf('run-1'), null);
+  });
+});
+
+describe('losing the core and finding it again', () => {
+  test('item hotkeys are let go of; joined again, it says it all again', async () => {
+    const { client, did } = await joined();
+    client.event(SCREEN_TOPICS.screen, {
+      request: 'registerHotkey',
+      id: 'r1',
+      accelerator: 'Cmd+1',
+    });
+    await settle();
+    client.become('reconnecting');
+    assert.deepEqual(did('unregisterHotkey'), [['Cmd+1']]);
+    // Said while away: nothing is sent.
+    const away = client.calls.length;
+    client.event(SCREEN_TOPICS.menu, menu());
+    assert.equal(client.calls.length, away);
+
+    client.become('connected');
+    await settle();
+    assert.equal(client.of('launcher.attach').length, 2);
+    // Everything is told again, as the core has forgotten it.
+    assert.deepEqual(client.of('launcher.context').at(-2), {
+      canPaste: true,
+      pasteReady: false,
+      trusted: true,
+      openAtLogin: 'off',
+      visible: false,
+      menuBar: true,
+    });
+  });
+
+  test('another screen took it: this one lets go, and doesn’t take it back', async () => {
+    const { client, did } = await joined();
+    client.event(SCREEN_TOPICS.screen, {
+      request: 'registerHotkey',
+      id: 'r1',
+      accelerator: 'Cmd+1',
+    });
+    await settle();
+    client.event(SCREEN_TOPICS.detached, null);
+    assert.equal(did('turnOff').length, 1);
+    assert.deepEqual(did('unregisterHotkey'), [['Cmd+1']]);
+    // Nothing it is asked now is done.
+    client.event(SCREEN_TOPICS.screen, { request: 'turnOn' });
+    client.event(LAUNCHER_IPC.results, {});
+    assert.equal(did('turnOn').length, 0);
+    assert.equal(did('publish').length, 0);
+    client.become('reconnecting');
+    client.become('connected');
+    await settle();
+    assert.equal(client.of('launcher.attach').length, 1);
+  });
+});
+
+describe('the service in this process', () => {
+  test('the screen joins it, and its calls are the service’s own', async () => {
+    const calls: unknown[][] = [];
+    const kept =
+      (name: string, answer?: unknown) =>
+      (...args: unknown[]) => {
+        calls.push([name, ...args]);
+        return answer;
+      };
+    const service = {
+      settings: { get: () => ({ showInMenuBar: true, showOn: 'cursor' }) },
+      shown: kept('shown'),
+      hidden: kept('hidden'),
+      holdHistory: kept('holdHistory'),
+      pillOf: kept('pillOf', null),
+      nextTimer: kept('nextTimer', 9),
+      menu: kept('menu', menu()),
+      holdFiles: kept('holdFiles', Promise.resolve(null)),
+    };
+    const attached: unknown[] = [];
+    const link = localLink({
+      service,
+      attach: (face: unknown, carryOut: unknown) =>
+        attached.push(face, carryOut),
+    } as never);
+    const { face } = fakeFace();
+    const { carryOut } = fakeCarryOut();
+    link.join(face, carryOut);
+    assert.deepEqual(attached, [face, carryOut]);
+    assert.equal(link.look().showInMenuBar, true);
+    // Answered at once, as before: no waiting in this process.
+    assert.equal(link.pillOf('r'), null);
+    assert.equal(link.nextTimer(), 9);
+    assert.deepEqual(link.menu('Alt+Space'), menu());
+    link.shown();
+    link.hidden();
+    link.holdHistory(true);
+    await link.holdFiles(['/Users/a/x.mov'], 'app');
+    assert.deepEqual(calls, [
+      ['pillOf', 'r'],
+      ['nextTimer'],
+      ['menu', 'Alt+Space'],
+      ['shown'],
+      ['hidden'],
+      ['holdHistory', true],
+      ['holdFiles', ['/Users/a/x.mov'], false, 'app'],
+    ]);
+  });
+});
+
+describe('what the screen takes from the core', () => {
+  test('settings', () => {
+    assert.deepEqual(lookOf({ showInMenuBar: false, showOn: 'cursor' }), {
+      showInMenuBar: false,
+      showOn: 'cursor',
+    });
+    assert.equal(lookOf([]), null);
+    assert.equal(lookOf({ showOn: 'cursor' }), null);
+  });
+
+  test('a menu', () => {
+    assert.deepEqual(menuOf({ ...menu(), nextTimer: 'soon' })?.nextTimer, null);
+    assert.equal(menuOf({ ...menu(), hotkey: 4 }), null);
+    assert.equal(menuOf({ ...menu(), downloads: [null] }), null);
+    assert.equal(menuOf({ ...menu(), clipboard: 'maybe' }), null);
+    assert.equal(menuOf({ ...menu(), runs: 'x' }), null);
+    assert.equal(menuOf(null), null);
+  });
+});
+
+/** A menu as the core tells it. */
+function menu() {
+  return {
+    hotkey: 'Alt+Space',
+    outputs: [],
+    downloads: [],
+    timers: [],
+    clipboard: 'off',
+    nextTimer: null,
+  };
+}
+
+describe('the released core, over its socket', () => {
+  let root: string;
+  let data: string;
+  let willQuit: ((hold: () => void) => void) | undefined;
+  /** The core has stopped, and written what it keeps. */
+  let exited = false;
+  const clients: CoreClient[] = [];
+  const uid = process.getuid?.() ?? 0;
+
+  before(() => {
+    root = realpathSync(mkdtempSync(path.join(tmpdir(), 'offlane-')));
+    data = path.join(root, 'data');
+    builtCore();
+    const main = createRequire(__filename)(
+      path.join(builtCoreDir, 'main.js'),
+    ) as CoreMain;
+    const { composeCore } = builtCore();
+    void main.runCore({
+      host: {
+        packaged: false,
+        getPath: (name) => path.join(root, name === 'logs' ? 'logs' : 'data'),
+        moveProfile: () => {},
+        stayOutOfDock: () => {},
+        whenReady: async () => {},
+        onWillQuit: (listener) => {
+          willQuit = listener;
+        },
+        exit: () => {
+          exited = true;
+        },
+      },
+      compose: (options) =>
+        composeCore({
+          ...options,
+          tempDir: path.join(root, 'temp'),
+          feed: null,
+          env: {},
+        }),
+      electron: () => fakeElectron(path.join(root, 'home')),
+      tools: oneTool,
+      openLog: () => ({ write: () => {}, close: () => {} }),
+      route: () => {},
+      life: null,
+      bundle: null,
+    });
+  });
+
+  after(async () => {
+    for (const client of clients) client.close();
+    // Only once it has stopped is its folder taken away: the launcher
+    // writes what it learnt as it stops.
+    willQuit?.(() => {});
+    for (let i = 0; i < 200 && !exited; i += 1) {
+      await new Promise((wait) => setTimeout(wait, 50));
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  /** Joins the core as the app does. */
+  const reach = async () => {
+    const client = await reachCore({
+      file: coreSocketPath(data, tmpdir(), uid)!,
+      uid,
+      packaged: false,
+      version: '2.0.0',
+      start: () => {},
+      verifyServer: () => true,
+      appSecret: async () => null,
+    });
+    clients.push(client);
+    return client;
+  };
+
+  /** Waits until `ready` says so, or ten seconds have gone: the whole
+   *  suite runs at once. */
+  const until = async (ready: () => boolean) => {
+    for (let i = 0; i < 200 && !ready(); i += 1) {
+      await new Promise((wait) => setTimeout(wait, 50));
+    }
+    return ready();
+  };
+
+  test('the core turns its screen on, gives it its hotkey and settings', async () => {
+    const client = await reach();
+    const link = connectedScreen({ client, topics, pageTopics: panelTopics });
+    const { face, did } = fakeFace();
+    await link.join(face, fakeCarryOut().carryOut);
+    // Joined: the panel was made as the core asked, before the app goes on
+    // to decide whether the launcher can be reached.
+    assert.equal(did('turnOn').length, 1);
+
+    assert.ok(await until(() => did('holdHotkey').length > 0), 'hotkey');
+    assert.ok(
+      await until(() => did('syncMenuBar').length > 0),
+      'settings or menu told',
+    );
+    // Its own calls are the core's to answer, on this connection.
+    assert.equal(await link.nextTimer(), null);
+    const drawn = await link.menu(null);
+    assert.ok(Array.isArray(drawn.outputs));
+    assert.equal(await link.pillOf('no-such-run'), null);
+    link.shown();
+    link.hidden();
+    // A second screen takes it: this one is told, and lets go.
+    const other = await reach();
+    const second = fakeFace();
+    connectedScreen({ client: other, topics, pageTopics: panelTopics }).join(
+      second.face,
+      fakeCarryOut().carryOut,
+    );
+    assert.ok(await until(() => did('turnOff').length > 0), 'let go');
+    assert.ok(await until(() => second.did('turnOn').length > 0));
+  });
+});

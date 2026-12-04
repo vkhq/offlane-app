@@ -1,0 +1,443 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The launcher's screen joined to the core in its own process, over the
+// app's connection to it. The screen says it is the launcher's screen
+// (`launcher.attach`), follows the launcher's topics, and does what the core
+// asks of it on `launcher:screen`, answering each request by its method:
+// the same face the service in this process would call, reached by
+// messages. What only the screen knows (whether it may paste, whether
+// Offlane opens at login, whether the menu bar icon shows) it tells the
+// core as it changes, since the core can't ask it and wait.
+// No Electron import: the client and the face are passed in, so unit tests
+// drive this with fakes, and with the released core on a real socket.
+import type { CoreClient, CoreEvent } from 'offlane-core/client';
+import type {
+  LauncherChoice,
+  LauncherMenuState,
+  LauncherScreenContext,
+} from 'offlane-core/shared/core/launcherApi';
+import type { Topic } from 'offlane-core/shared/core/topics';
+import type { Effect } from 'offlane-core/shared/launcher/effects';
+import type { PillView } from 'offlane-core/shared/launcher/pill';
+import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
+import type { TrayState } from 'offlane-core/dist/types/src/launcher/menu.js';
+import type { LauncherLink, ScreenLook } from './link';
+
+/** The connection the screen talks on: the app's own to the core. */
+export type ScreenClient = Pick<
+  CoreClient,
+  'call' | 'on' | 'subscribe' | 'state'
+>;
+
+/** The topics the app's main takes for itself; every other launcher topic
+ *  is the panel's page's, sent on to it as it is. */
+export const SCREEN_TOPICS = {
+  settings: 'launcher:settings',
+  menu: 'launcher:menu',
+  screen: 'launcher:screen',
+  detached: 'launcher:detached',
+} as const;
+
+/** The most of a selection the core takes; more is cut, not refused. */
+export const MAX_SELECTION = 200_000;
+
+/** Lets what the core asked as the screen joined be carried out: its
+ *  requests come before its answer, and are taken up a moment after. */
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/** The longest request id and hotkey taken from the core. */
+const MAX_ID = 64;
+const MAX_ACCELERATOR = 100;
+
+/** The dialogs there are, by what the core may ask the person to choose. */
+const CHOICES: Readonly<Record<LauncherChoice, true>> = {
+  files: true,
+  'file-or-folder': true,
+  'snippets-file': true,
+  'scripts-folder': true,
+  app: true,
+};
+
+/** Until the core says otherwise: no menu bar icon, at the pointer. */
+const PLAIN_LOOK: ScreenLook = { showInMenuBar: false, showOn: 'cursor' };
+
+/** A menu with nothing in it, for when the core can't be asked. */
+const EMPTY_MENU: TrayState = {
+  hotkey: null,
+  outputs: [],
+  downloads: [],
+  timers: [],
+  clipboard: 'off',
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= MAX_ID;
+
+const isAccelerator = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= MAX_ACCELERATOR;
+
+/** The settings the screen draws itself by, if `data` holds them. */
+export function lookOf(data: unknown): ScreenLook | null {
+  if (!isRecord(data)) return null;
+  const { showInMenuBar, showOn } = data;
+  if (typeof showInMenuBar !== 'boolean') return null;
+  if (showOn !== 'cursor' && showOn !== 'key-window') return null;
+  return { showInMenuBar, showOn };
+}
+
+/** The menu bar's menu, if `data` is one the tray can draw. */
+export function menuOf(data: unknown): LauncherMenuState | null {
+  if (!isRecord(data)) return null;
+  const { hotkey, outputs, downloads, timers, clipboard, nextTimer } = data;
+  if (hotkey !== null && typeof hotkey !== 'string') return null;
+  if (!Array.isArray(outputs) || !outputs.every((o) => typeof o === 'string'))
+    return null;
+  if (!Array.isArray(downloads) || !downloads.every(isRecord)) return null;
+  if (!Array.isArray(timers) || !timers.every(isRecord)) return null;
+  if (clipboard !== 'off' && clipboard !== 'on' && clipboard !== 'paused')
+    return null;
+  if (data.runs !== undefined && !Array.isArray(data.runs)) return null;
+  const next =
+    typeof nextTimer === 'number' && Number.isFinite(nextTimer)
+      ? nextTimer
+      : null;
+  return { ...(data as unknown as LauncherMenuState), nextTimer: next };
+}
+
+export interface ConnectedScreenDeps {
+  client: ScreenClient;
+  /** The launcher topics the core describes: those it can be told. */
+  topics: readonly Topic[];
+  /** Of those, the ones the panel's page listens on. */
+  pageTopics: readonly Topic[];
+  log?: (line: string) => void;
+}
+
+/**
+ * The launcher's screen's way to the core over its socket. Joined once the
+ * screen is made; joined again each time the client reaches the core
+ * afresh, as the core forgets a screen whose connection went.
+ */
+export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
+  const { client, log = () => {} } = deps;
+  const forwarded = new Set<string>(deps.pageTopics);
+  let face: LauncherFace | null = null;
+  let carryOut: CarryOut | null = null;
+  let look: ScreenLook = PLAIN_LOOK;
+  let menu: LauncherMenuState | null = null;
+  /** Item hotkeys the core asked for and macOS gave, held for it. */
+  const items = new Set<string>();
+  /** What was told of the screen on this connection, so only changes go. */
+  let told: LauncherScreenContext = {};
+  /** Another connection became the screen: this one stops being it. */
+  let detached = false;
+  /** Each joining, so what an older one started is left alone. */
+  let joining = 0;
+
+  const failed = (what: string) => (error: unknown) =>
+    log(
+      `[launcher] ${what}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+
+  /** A method of the screen's, its answer not needed. */
+  const send = (method: string, params?: unknown): void => {
+    if (client.state !== 'connected') return;
+    client.call(method, params).catch(failed(`${method} failed`));
+  };
+
+  /** Tells the core what changed of what only the screen knows. */
+  const report = (context: LauncherScreenContext): void => {
+    const changed: LauncherScreenContext = {};
+    for (const [name, value] of Object.entries(context) as [
+      keyof LauncherScreenContext,
+      unknown,
+    ][]) {
+      if (name !== 'selection' && name !== 'firstPaint' && told[name] === value)
+        continue;
+      (changed as Record<string, unknown>)[name] = value;
+    }
+    if (Object.keys(changed).length === 0) return;
+    told = { ...told, ...changed };
+    send('launcher.context', changed);
+  };
+
+  /** What the screen knows of itself now. */
+  const ownContext = (now: LauncherFace): LauncherScreenContext => ({
+    canPaste: now.canPaste(),
+    pasteReady: now.pasteReady(),
+    trusted: now.trusted(false),
+    openAtLogin: now.openAtLogin(),
+  });
+
+  /** Lets go of the item hotkeys held for the core, which has forgotten
+   *  them (its screen's connection went) or no longer wants them. */
+  const releaseItems = () => {
+    for (const accelerator of items) face?.unregisterHotkey(accelerator);
+    items.clear();
+  };
+
+  /** Redraws the menu bar icon as the core now wants it, and tells the
+   *  core whether it shows. */
+  const syncMenuBar = (now: LauncherFace) => {
+    now.syncMenuBar();
+    report({ menuBar: now.menuBarShown() });
+  };
+
+  /** Carries out one thing the core asked, and answers it if it waits. */
+  const carry = async (
+    now: LauncherFace,
+    act: CarryOut,
+    asked: Record<string, unknown>,
+  ): Promise<void> => {
+    switch (asked.request) {
+      case 'turnOn':
+        now.turnOn();
+        return;
+      case 'turnOff':
+        releaseItems();
+        now.turnOff();
+        return;
+      case 'holdHotkey': {
+        const { id, accelerator } = asked;
+        if (!isId(id) || !isAccelerator(accelerator)) break;
+        let ok = false;
+        try {
+          ok = await now.holdHotkey(accelerator);
+        } catch (error) {
+          failed(`The hotkey ${accelerator} couldn’t be taken`)(error);
+        }
+        send('launcher.hotkeyResult', { id, ok });
+        return;
+      }
+      case 'registerHotkey': {
+        const { id, accelerator } = asked;
+        if (!isId(id) || !isAccelerator(accelerator)) break;
+        let ok = false;
+        try {
+          ok = now.registerHotkey(accelerator, () =>
+            send('launcher.hotkeyPressed', { accelerator }),
+          ).ok;
+        } catch (error) {
+          failed(`The hotkey ${accelerator} couldn’t be taken`)(error);
+        }
+        if (ok) items.add(accelerator);
+        send('launcher.hotkeyResult', { id, ok });
+        return;
+      }
+      case 'unregisterHotkey': {
+        const { accelerator } = asked;
+        if (!isAccelerator(accelerator) || !items.has(accelerator)) return;
+        items.delete(accelerator);
+        now.unregisterHotkey(accelerator);
+        return;
+      }
+      case 'choose': {
+        const { id, choice } = asked;
+        if (
+          !isId(id) ||
+          typeof choice !== 'string' ||
+          !Object.hasOwn(CHOICES, choice)
+        )
+          break;
+        const paths = await now
+          .choose(choice as LauncherChoice)
+          .catch((error: unknown) => {
+            failed('The dialog couldn’t be shown')(error);
+            return [] as string[];
+          });
+        if (paths.length === 0) {
+          send('launcher.chosen', { id, cancelled: true });
+        } else if (choice === 'app') {
+          send('launcher.chosen', { id, app: paths[0] });
+        } else {
+          send('launcher.chosen', { id, paths });
+        }
+        return;
+      }
+      case 'selection': {
+        const { id } = asked;
+        if (!isId(id)) break;
+        const text = await now.selectedText().catch((error: unknown) => {
+          failed('The selection couldn’t be read')(error);
+          return null;
+        });
+        report({
+          selection: {
+            id,
+            text: text === null ? null : text.slice(0, MAX_SELECTION),
+          },
+        });
+        return;
+      }
+      case 'askAccessibility':
+        report({ trusted: now.trusted(true) });
+        return;
+      case 'openAtLogin': {
+        if (typeof asked.on !== 'boolean') break;
+        try {
+          now.setOpenAtLogin(asked.on);
+        } catch (error) {
+          failed('Open at Login couldn’t be changed')(error);
+        }
+        report({ openAtLogin: now.openAtLogin() });
+        return;
+      }
+      case 'followRun':
+        if (isId(asked.runId)) now.followRun(asked.runId);
+        return;
+      case 'runsChanged':
+        now.runsChanged();
+        return;
+      case 'effects': {
+        const { id, effects } = asked;
+        if (!isId(id) || !Array.isArray(effects)) break;
+        const ok = await act(effects as Effect[]).catch((error: unknown) => {
+          failed('What the launcher decided couldn’t be done')(error);
+          return false;
+        });
+        send('launcher.carriedOut', { id, ok });
+        return;
+      }
+    }
+    log(
+      `[launcher] The core asked something not understood: ${String(asked.request).slice(0, 40)}`,
+    );
+  };
+
+  const onEvent = ({ topic, data }: CoreEvent): void => {
+    const now = face;
+    const act = carryOut;
+    if (!now || !act || detached) return;
+    if (forwarded.has(topic)) {
+      now.publish(topic, data);
+      return;
+    }
+    switch (topic) {
+      case SCREEN_TOPICS.settings: {
+        const given = lookOf(data);
+        if (!given) return;
+        look = given;
+        syncMenuBar(now);
+        return;
+      }
+      case SCREEN_TOPICS.menu: {
+        const given = menuOf(data);
+        if (!given) return;
+        menu = given;
+        syncMenuBar(now);
+        return;
+      }
+      case SCREEN_TOPICS.screen:
+        if (isRecord(data)) {
+          carry(now, act, data).catch(failed('A request of the core’s failed'));
+        }
+        return;
+      case SCREEN_TOPICS.detached:
+        // Another of Offlane's screens has the launcher now: this one lets
+        // go of its panel and hotkeys, and doesn't take it back.
+        detached = true;
+        releaseItems();
+        now.turnOff();
+        return;
+    }
+  };
+
+  /** Says to the core, on the connection there is now, that this is the
+   *  launcher's screen, and tells it what the screen knows. */
+  const attach = async (now: LauncherFace): Promise<void> => {
+    joining += 1;
+    const mine = joining;
+    told = {};
+    await client.subscribe(deps.topics);
+    await client.call('launcher.attach');
+    if (mine !== joining || detached) return;
+    report({
+      ...ownContext(now),
+      visible: now.visible(),
+      menuBar: now.menuBarShown(),
+    });
+    // Work the core holds back until the main window has drawn.
+    now.afterFirstPaint(() => {
+      if (mine === joining) report({ firstPaint: true });
+    });
+  };
+
+  return {
+    join(given, act) {
+      if (face) throw new Error('The launcher’s screen has joined already.');
+      face = given;
+      carryOut = act;
+      client.on('event', onEvent);
+      client.on('state', (state) => {
+        if (state !== 'connected') {
+          // The core forgets the screen with its connection, the hotkeys
+          // it was given with it; pressing one now would reach nothing.
+          joining += 1;
+          releaseItems();
+          return;
+        }
+        if (detached) return;
+        attach(given).catch(
+          failed('The launcher couldn’t join the core again'),
+        );
+      });
+      if (client.state !== 'connected') return Promise.resolve();
+      return attach(given)
+        .then(settle)
+        .catch(failed('The launcher couldn’t join the core'));
+    },
+    look: () => look,
+    shown() {
+      // Whether it may paste is read as the panel shows, so the core
+      // decides by how things are now.
+      if (face) report(ownContext(face));
+      send('launcher.shown');
+    },
+    hidden: () => send('launcher.hidden'),
+    holdHistory: (on) => send('launcher.holdHistory', { on }),
+    pillOf: async (runId): Promise<PillView | null> => {
+      try {
+        return await client.call<PillView | null>('launcher.pillOf', {
+          runId,
+        });
+      } catch (error) {
+        failed('The run couldn’t be followed')(error);
+        return null;
+      }
+    },
+    nextTimer: () => menu?.nextTimer ?? null,
+    menu: async (hotkey): Promise<TrayState> => {
+      try {
+        const fresh = menuOf({
+          ...(await client.call<Record<string, unknown>>('launcher.menu', {
+            hotkey,
+          })),
+          nextTimer: menu?.nextTimer ?? null,
+        });
+        if (fresh) {
+          menu = fresh;
+          return fresh;
+        }
+      } catch (error) {
+        failed('The menu couldn’t be asked for')(error);
+      }
+      return menu ?? EMPTY_MENU;
+    },
+    cancelTimer: (id) => send('launcher.cancelTimer', { id }),
+    pauseClipboard: () => send('launcher.pauseClipboard'),
+    resumeClipboard: () => send('launcher.resumeClipboard'),
+    openPage: (route) => client.call('launcher.openPage', { route }),
+    windowActions: (given) => client.call('launcher.windowActions', { given }),
+    launcherPaths: (request) => client.call('launcher.launcherPaths', request),
+    holdFiles: (paths, via) =>
+      client.call('launcher.holdFiles', { paths, add: false, via }),
+    say: (note) => send('launcher.say', { note }),
+    refresh() {
+      if (face && !detached) report(ownContext(face));
+    },
+  };
+}

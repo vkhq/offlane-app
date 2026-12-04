@@ -17,12 +17,27 @@ const iconFile = () =>
 
 /**
  * The menu bar icon. Its menu is made each time it opens, so what it lists is
- * never old.
+ * never old: at once, or once the core has said what it lists.
  */
-export function createTray(menu: () => MenuItemConstructorOptions[]): Tray {
+export function createTray(
+  menu: () =>
+    | MenuItemConstructorOptions[]
+    | Promise<MenuItemConstructorOptions[]>,
+): Tray {
   const tray = new Tray(iconFile());
   tray.setToolTip(brand.productName);
-  const open = () => tray.popUpContextMenu(Menu.buildFromTemplate(menu()));
+  const popUp = (items: MenuItemConstructorOptions[]) => {
+    if (!tray.isDestroyed()) {
+      tray.popUpContextMenu(Menu.buildFromTemplate(items));
+    }
+  };
+  const open = () => {
+    const items = menu();
+    if (!(items instanceof Promise)) return popUp(items);
+    items.then(popUp, (error: unknown) =>
+      console.error('[launcher] The menu couldn’t be made:', error),
+    );
+  };
   tray.on('click', open);
   tray.on('right-click', open);
   return tray;

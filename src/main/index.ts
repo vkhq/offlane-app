@@ -26,6 +26,7 @@ import { tmpdir, userInfo } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 import { displayName } from 'offlane-core/shared/brand';
+import { launcherTopicNames } from 'offlane-core/shared/core/launcherApi';
 import {
   LOCAL_CONNECTION,
   localOwner,
@@ -41,6 +42,7 @@ import type { Core } from 'offlane-core/dist/core.js';
 import { IPC } from 'offlane-core/shared/ipc';
 import { appLookBase } from 'offlane-core/shared/pdf/looks';
 import type { StorageItemId } from 'offlane-core/shared/storage';
+import type { Topic } from 'offlane-core/shared/core/topics';
 import type { ToolJob } from 'offlane-core/shared/tools';
 import type { Job } from 'offlane-core/shared/types';
 import { coreDir, launcherNativeFile, loadCore, toolkitTarget } from './core';
@@ -79,6 +81,8 @@ import { copyFiles } from './clipboardFiles';
 import { electronFiles } from './electronClipboard';
 import { launcherNative, useLauncherNative } from './launcher/native';
 import { type Launcher, startLauncher } from './launcher';
+import { connectedScreen } from './launcher/screen/connected';
+import { type LauncherLink, localLink } from './launcher/screen/link';
 import { unregisterHotkeys } from './launcher/screen/hotkey';
 import { startedAtLogin } from './launcher/screen/loginItem';
 import { launcherOrigin } from './launcher/screen/window';
@@ -215,6 +219,11 @@ type AppCore = {
   downloadJobs(): Job[];
   /** Told whenever a job changes. */
   onJobs(listener: () => void): void;
+  /** What a finished tool job made, for handing a hotkey's result back. */
+  outputsOf(jobId: string): string[];
+  /** The launcher's screen's way to its service, once the core has been
+   *  started or reached; null where there is no launcher. */
+  launcherLink(): LauncherLink | null;
   player: IpcDeps['player'];
   mediaOf: IpcDeps['mediaOf'];
   storage: IpcDeps['storage'];
@@ -259,6 +268,8 @@ function inThisProcess(core: Core): AppCore {
       core.hub.on(({ topic }) => {
         if (jobTopics.includes(topic)) listener();
       }),
+    outputsOf: (jobId) => local.tools.outputsOf(jobId),
+    launcherLink: () => (core.launcher ? localLink(core.launcher) : null),
     player: local.player,
     mediaOf: local.mediaOf,
     storage: local.storage,
@@ -341,6 +352,7 @@ function overSocket(): AppCore {
 
   let client: CoreClient | null = null;
   let mirror: CoreMirror | null = null;
+  let screen: LauncherLink | null = null;
   let left = false;
   const jobListeners: (() => void)[] = [];
   const notYet = () =>
@@ -352,6 +364,12 @@ function overSocket(): AppCore {
     toolJobs: () => mirror?.tools.list() ?? [],
     downloadJobs: () => mirror?.downloads.list() ?? [],
     onJobs: (listener) => jobListeners.push(listener),
+    // As the core's queue says it: only a finished job's.
+    outputsOf: (jobId) => {
+      const job = mirror?.tools.get(jobId);
+      return job?.status === 'done' ? job.outputs : [];
+    },
+    launcherLink: () => screen,
     player: {
       prepare: async () => {
         throw notYet();
@@ -413,6 +431,18 @@ function overSocket(): AppCore {
       ).catch((error: unknown) => {
         log(`The core's events couldn't be followed: ${String(error)}`);
       });
+      // The launcher's screen is the core's launcher's, on the app's own
+      // connection: what the core tells it and asks of it comes there.
+      if (process.platform === 'darwin') {
+        screen = connectedScreen({
+          client: reached,
+          topics: launcherTopicNames.filter((topic) =>
+            api.topics.has(topic),
+          ) as Topic[],
+          pageTopics: pageTopics(api, 'launcher'),
+          log,
+        });
+      }
       return true;
     },
     windowFocused: () => mirror?.windowFocused(),
@@ -569,6 +599,13 @@ const updateDock = (): void => {
     });
   }
 };
+
+/** How long a start in the background waits for the launcher to join the
+ *  core before opening the window instead. */
+const LAUNCHER_JOIN_MS = 2000;
+
+const later = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Asking before quitting by choice: one question at a time. */
 let askingToQuit = false;
@@ -816,7 +853,10 @@ const appReady = app.whenReady().then(async () => {
     return;
   }
   if (quitting) return;
-  app.on('browser-window-focus', () => work.windowFocused());
+  app.on('browser-window-focus', () => {
+    work.windowFocused();
+    launcher?.refresh();
+  });
   if (hidden) app.dock?.hide();
   else if (devIcon && process.platform === 'darwin') app.dock?.setIcon(devIcon);
   protocol.handle('app', serveRenderer);
@@ -836,17 +876,18 @@ const appReady = app.whenReady().then(async () => {
     (process.platform === 'darwin' && startedAtLogin(app));
   if (!background) createWindow();
   // The launcher (./launcher): its floating panel, created hidden, and
-  // the ⌥Space hotkey that shows it. Only with the core in this process
-  // for now: its screen doesn't reach the core over the socket yet.
-  launcher = core?.launcher
+  // the ⌥Space hotkey that shows it, joined to the core's launcher in this
+  // process or over its socket.
+  const link = work.launcherLink();
+  launcher = link
     ? startLauncher({
-        core: core.launcher,
+        link,
         ipcMain: pageIpc,
-        registry: core.registry,
+        registry,
         isQuitting: () => quitting,
         getMainWindow: () => mainWindow,
         createMainWindow: createWindow,
-        outputsOf: (jobId) => core.local.tools.outputsOf(jobId),
+        outputsOf: (jobId) => work.outputsOf(jobId),
         appOrigin: pageOrigin,
       })
     : null;
@@ -859,6 +900,12 @@ const appReady = app.whenReady().then(async () => {
           app.quit();
         }),
     });
+  }
+  // Over the core's socket the panel is made once the core has said so:
+  // waited for, a little, before deciding whether it can be reached.
+  if (background && launcher) {
+    await Promise.race([launcher.joined, later(LAUNCHER_JOIN_MS)]);
+    if (quitting) return;
   }
   if (background && !launcher?.reachable()) createWindow();
   // Held in the launcher; with it off, the window is brought forward.

@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the launcher's screen asks of the launcher's service, whichever way
+// it reaches it: the service's own object, while the core runs in the
+// app's process, or the core's methods over its socket (see connected.ts).
+// The screen is written against this alone, so the two ways can't drift.
+// No Electron import, so unit tests can load it.
+import type {
+  CarryOut,
+  CoreLauncher,
+  LauncherFace,
+} from 'offlane-core/dist/core.js';
+import type { TrayState } from 'offlane-core/dist/types/src/launcher/menu.js';
+import type { Acted } from 'offlane-core/shared/launcher/effects';
+import type { PillView } from 'offlane-core/shared/launcher/pill';
+import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
+import type { WindowActions } from 'offlane-core/shared/launcher/window';
+
+/** What the screen needs to know of the launcher's settings to draw it. */
+export type ScreenLook = Pick<LauncherSettings, 'showInMenuBar' | 'showOn'>;
+
+/** The screen's way to the launcher's service. */
+export interface LauncherLink {
+  /** Joins the screen to the service: what the service asks of its face,
+   *  and how what it decides is carried out. Once. Settles once the
+   *  service has had its first say (turned the panel on, say), or failed
+   *  to; never rejects. */
+  join(face: LauncherFace, carryOut: CarryOut): Promise<void>;
+  /** The settings the screen draws itself by, as they are now. */
+  look(): ScreenLook;
+  /** The panel is about to show. */
+  shown(): void;
+  /** The panel has hidden and its page cleared itself. */
+  hidden(): void;
+  /** Copies are left alone while `on`: Offlane itself is writing them. */
+  holdHistory(on: boolean): void;
+  /** A hotkey's run, as the pill shows it; null once it has gone. */
+  pillOf(runId: string): PillView | null | Promise<PillView | null>;
+  /** When the next timer ends, for the menu bar; null with none. */
+  nextTimer(): number | null;
+  /** The menu bar icon's menu, given the panel's hotkey. */
+  menu(hotkey: string | null): TrayState | Promise<TrayState>;
+  cancelTimer(id: string): void;
+  pauseClipboard(): void;
+  resumeClipboard(): void;
+  /** Opens a route of the main window's page, from the menu bar. */
+  openPage(route: string): Promise<Acted<void>>;
+  /** The rows offered for files given to the main window; untrusted. */
+  windowActions(given: unknown): Promise<WindowActions>;
+  /** The files ⌘⇧K in the main window hands the launcher; untrusted. */
+  launcherPaths(request: unknown): Promise<string[]>;
+  /** Holds files given from the Dock or the main window. */
+  holdFiles(paths: string[], via: 'dock' | 'app'): Promise<unknown>;
+  /** A note for the panel, now or when it next shows. */
+  say(note: string): void;
+  /** Offlane has come to the front: what only the screen knows (whether
+   *  it may paste, whether it opens at login) may have changed meanwhile. */
+  refresh(): void;
+}
+
+/** The service in this process, called directly, as it always was. */
+export function localLink(core: CoreLauncher): LauncherLink {
+  const { service } = core;
+  return {
+    // Joined at once: the service has had its say when this returns.
+    join: (face, carryOut) => {
+      core.attach(face, carryOut);
+      return Promise.resolve();
+    },
+    look: () => service.settings.get(),
+    shown: () => service.shown(),
+    hidden: () => service.hidden(),
+    holdHistory: (on) => service.holdHistory(on),
+    pillOf: (runId) => service.pillOf(runId),
+    nextTimer: () => service.nextTimer(),
+    menu: (hotkey) => service.menu(hotkey),
+    cancelTimer: (id) => service.cancelTimer(id),
+    pauseClipboard: () => service.pauseClipboard(),
+    resumeClipboard: () => service.resumeClipboard(),
+    openPage: (route) => service.openPage(route),
+    windowActions: (given) => service.windowActions(given),
+    launcherPaths: (request) => service.launcherPaths(request),
+    holdFiles: (paths, via) => service.holdFiles(paths, false, via),
+    say: (note) => service.say(note),
+    // The service asks the screen itself whenever it needs to know.
+    refresh: () => {},
+  };
+}

@@ -14,8 +14,7 @@ import {
   type LauncherSettingsState,
   type RunResult,
 } from 'offlane-core/shared/launcher/types';
-import type { Registry } from 'offlane-core/dist/core.js';
-import { callForPage, ipcAdapter } from '../ipc/adapter';
+import { callForPage, ipcAdapter, type MethodTable } from '../ipc/adapter';
 import type { PanelHandle } from './screen/window';
 
 /** What registers a page's messages: Electron's `ipcMain`, or a fake. */
@@ -178,7 +177,7 @@ export const LAUNCHER_SETTINGS_SCREEN: readonly SettingsChannel[] = [
 export interface LauncherIpcDeps {
   ipcMain: ChannelIpc;
   /** The methods, the launcher's among them, which every request calls. */
-  registry: Registry;
+  registry: MethodTable;
   /** The panel, for what only it does (hiding, its menu, dragging). */
   panel: PanelHandle;
   /** Carries out what the service decided, in order. */
@@ -310,7 +309,7 @@ export function registerLauncherIpc({
 export interface LauncherSettingsDeps {
   ipcMain: ChannelIpc;
   /** The methods, the launcher's among them, which every request calls. */
-  registry: Registry;
+  registry: MethodTable;
   /** What every URL of the main window's page starts with. */
   appOrigin: string;
   carryOut: (effects: Effect[]) => Promise<boolean>;

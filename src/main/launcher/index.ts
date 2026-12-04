@@ -1,7 +1,9 @@
 // The launcher's screen (the panel, the menu bar icon, hotkeys, the pill),
 // joined to its service, which the core makes and runs: the screen shows
-// what the service finds and carries out what it decides. Main starts it
-// here and knows it only by `Launcher`.
+// what the service finds and carries out what it decides. It reaches the
+// service through a link (see screen/link.ts): the service's own object
+// while the core runs in this process, or the core's methods over its
+// socket. Main starts it here and knows it only by `Launcher`.
 import {
   app,
   type BrowserWindow,
@@ -14,13 +16,9 @@ import {
 } from 'electron';
 
 import { copyFiles } from '../clipboardFiles';
-import type {
-  Choice,
-  CoreLauncher,
-  LauncherService,
-  Registry,
-} from 'offlane-core/dist/core.js';
+import type { Choice, LauncherFace } from 'offlane-core/dist/core.js';
 import { electronFiles } from '../electronClipboard';
+import type { MethodTable } from '../ipc/adapter';
 import { reveal } from '../finder';
 import {
   type ChannelIpc,
@@ -31,6 +29,7 @@ import { launcherNative } from './native';
 import { openInApp, openPage, writeClipboardImage } from './screen/electron';
 import { createExecutor } from './screen/executor';
 import { handBack } from './screen/handBack';
+import type { LauncherLink } from './screen/link';
 import {
   registerHotkey,
   setHotkeysSuspended,
@@ -52,8 +51,9 @@ export type { LauncherMac } from 'offlane-core/dist/types/src/launcher/index.js'
 
 /** What the launcher's screen needs from the rest of main. */
 export interface LauncherDeps {
-  /** The core's launcher: its service, and how the screen joins it. */
-  core: CoreLauncher;
+  /** The screen's way to the launcher's service, in this process or in
+   *  the core's own. */
+  link: LauncherLink;
   /** Whether the app has begun quitting, so the panel may really close. */
   isQuitting: () => boolean;
   /** The main window, where a picked tool opens; null once it's closed. */
@@ -70,7 +70,7 @@ export interface LauncherDeps {
   ipcMain: ChannelIpc;
   /** The app's methods, which hold the launcher's: its pages reach the
    *  service only through them. */
-  registry: Registry;
+  registry: MethodTable;
 }
 
 /** The launcher's screen, running. */
@@ -82,6 +82,12 @@ export interface Launcher {
   dismiss: () => boolean;
   /** Shows its panel holding these files; whether it is on to. */
   take: (files: string[]) => boolean;
+  /** Offlane has come to the front: what only the screen knows may have
+   *  changed meanwhile (Accessibility given in System Settings, say). */
+  refresh: () => void;
+  /** Settles once the service has had its first say: until then, over the
+   *  core's socket, the panel may not have been made yet. */
+  joined: Promise<void>;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -142,8 +148,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   /** The menu bar icon, while the launcher is on and it is wanted. */
   let tray: Tray | null = null;
   /** The service: what the screen shows and asks. */
-  const service: LauncherService = deps.core.service;
-  const serviceNow = (): LauncherService => service;
+  const { link } = deps;
 
   // The page's messages are registered once, for the life of the app, so
   // they go through this stand-in, which forwards to the panel there is.
@@ -159,7 +164,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     ready: () => {
       panel?.ready();
       if (current.isVisible()) return;
-      service.hidden();
+      link.hidden();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
     },
@@ -186,15 +191,15 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     trusted: () => trusted(false),
     readText: () => clipboard.readText(),
     hidePanel: () => current.hide(),
-    holdHistory: (on) => service.holdHistory(on),
+    holdHistory: (on) => link.holdHistory(on),
   });
 
   // A hotkey's run, shown near the pointer while there is no panel.
-  const pill = new Pill((runId) => service.pillOf(runId));
+  const pill = new Pill((runId) => link.pillOf(runId));
   // The time left, beside the menu bar icon.
   const trayClock = new TrayClock(
     () => tray,
-    () => service.nextTimer(),
+    () => link.nextTimer(),
   );
 
   const carryOut = createExecutor({
@@ -263,7 +268,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
 
   /** Opens a route of the main window's page, from the menu bar. */
   const openRoute = (route: string) =>
-    void serviceNow()
+    void link
       .openPage(route)
       .then(({ effects }) => carryOut(effects))
       .catch((error) =>
@@ -272,30 +277,34 @@ export function startLauncher(deps: LauncherDeps): Launcher {
 
   /** Puts the icon in the menu bar, or takes it out, as it should be now. */
   const syncTray = () => {
-    const wanted = panel !== null && service.settings.get().showInMenuBar;
+    const wanted = panel !== null && link.look().showInMenuBar;
     if (!wanted) {
       tray?.destroy();
       tray = null;
       return;
     }
-    tray ??= createTray(() =>
-      trayMenu(serviceNow().menu(held?.ok ? held.accelerator : null), {
-        openLauncher: () => current.show(),
-        reveal: (file) => void reveal(file),
-        // Those under way are listed there.
-        openDownloads: () => openRoute('/history'),
-        openSettings: () => openRoute('/settings/launcher'),
-        cancelTimer: (id) => serviceNow().cancelTimer(id),
-        pauseClipboard: () => serviceNow().pauseClipboard(),
-        resumeClipboard: () => serviceNow().resumeClipboard(),
-      }),
-    );
+    const actions = {
+      openLauncher: () => current.show(),
+      reveal: (file: string) => void reveal(file),
+      // Those under way are listed there.
+      openDownloads: () => openRoute('/history'),
+      openSettings: () => openRoute('/settings/launcher'),
+      cancelTimer: (id: string) => link.cancelTimer(id),
+      pauseClipboard: () => link.pauseClipboard(),
+      resumeClipboard: () => link.resumeClipboard(),
+    };
+    tray ??= createTray(() => {
+      const menu = link.menu(held?.ok ? held.accelerator : null);
+      return menu instanceof Promise
+        ? menu.then((state) => trayMenu(state, actions))
+        : trayMenu(menu, actions);
+    });
     trayClock.update();
   };
 
   /** The middle of the window in front, if the panel is to show by it. */
   const frontWindow = () => {
-    if (serviceNow().settings.get().showOn !== 'key-window') return null;
+    if (link.look().showOn !== 'key-window') return null;
     const native = launcherNative();
     const front = native?.frontmostApp();
     const bounds = front ? native?.windowBounds(front.pid) : null;
@@ -329,56 +338,54 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     else later();
   };
 
-  const launcher = service;
-  // The service turns on, if it is, only now that the screen can answer it.
-  deps.core.attach(
-    {
-      publish,
-      visible: () => current.isVisible(),
-      turnOn: () => {
-        if (panel) return;
-        panel = createPanel(
-          deps.isQuitting,
-          () => service.shown(),
-          frontWindow,
-          () => launcherNative()?.dragState() ?? null,
-        );
-      },
-      turnOff: () => {
-        if (held?.ok) unregisterHotkey(held.accelerator);
-        held = null;
-        // Gone for good (not just hidden): its page and memory are freed.
-        pill.destroy();
-        panel?.window.destroy();
-        panel = null;
-      },
-      holdHotkey,
-      hotkey: () => held,
-      // While they are suspended, as they are while one is pressed, none can
-      // be taken or let go of.
-      registerHotkey: (accelerator, onPress) => {
-        stopRecording();
-        return registerHotkey(accelerator, onPress);
-      },
-      unregisterHotkey: (accelerator) => {
-        stopRecording();
-        unregisterHotkey(accelerator);
-      },
-      syncMenuBar: syncTray,
-      menuBarShown: () => tray !== null,
-      choose,
-      canPaste: () => selection.available(),
-      pasteReady: () => selection.ready(),
-      selectedText: async () => (await selection.selectedText())?.text ?? null,
-      trusted,
-      openAtLogin: () => openAtLogin(app),
-      setOpenAtLogin: (on) => setOpenAtLogin(app, on),
-      afterFirstPaint,
-      followRun: (runId) => pill.follow(runId),
-      runsChanged: () => pill.changed(),
+  // What the service asks of the screen, and how it answers.
+  const face: LauncherFace = {
+    publish,
+    visible: () => current.isVisible(),
+    turnOn: () => {
+      if (panel) return;
+      panel = createPanel(
+        deps.isQuitting,
+        () => link.shown(),
+        frontWindow,
+        () => launcherNative()?.dragState() ?? null,
+      );
     },
-    carryOut,
-  );
+    turnOff: () => {
+      if (held?.ok) unregisterHotkey(held.accelerator);
+      held = null;
+      // Gone for good (not just hidden): its page and memory are freed.
+      pill.destroy();
+      panel?.window.destroy();
+      panel = null;
+    },
+    holdHotkey,
+    hotkey: () => held,
+    // While they are suspended, as they are while one is pressed, none can
+    // be taken or let go of.
+    registerHotkey: (accelerator, onPress) => {
+      stopRecording();
+      return registerHotkey(accelerator, onPress);
+    },
+    unregisterHotkey: (accelerator) => {
+      stopRecording();
+      unregisterHotkey(accelerator);
+    },
+    syncMenuBar: syncTray,
+    menuBarShown: () => tray !== null,
+    choose,
+    canPaste: () => selection.available(),
+    pasteReady: () => selection.ready(),
+    selectedText: async () => (await selection.selectedText())?.text ?? null,
+    trusted,
+    openAtLogin: () => openAtLogin(app),
+    setOpenAtLogin: (on) => setOpenAtLogin(app, on),
+    afterFirstPaint,
+    followRun: (runId) => pill.follow(runId),
+    runsChanged: () => pill.changed(),
+  };
+  // The service turns on, if it is, only now that the screen can answer it.
+  const joined = link.join(face, carryOut);
 
   registerLauncherIpc({
     ipcMain: deps.ipcMain,
@@ -395,7 +402,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     appOrigin: deps.appOrigin,
     // Files dropped or pasted on the main window's Home or History: the
     // rows the launcher would offer for them, to open a tool with.
-    actionsFor: (given) => launcher.windowActions(given),
+    actionsFor: (given) => link.windowActions(given),
     handBack: (jobId) =>
       handBack(jobId, {
         focused: () => deps.getMainWindow()?.isFocused() ?? false,
@@ -405,12 +412,12 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       }),
     // ⌘⇧K: the launcher, holding what the page gave it, as it was given.
     openLauncher: async (request) => {
-      const paths = await launcher.launcherPaths(request);
+      const paths = await link.launcherPaths(request);
       if (!panel) throw new Error('Turn the launcher on in Settings first');
       // Gone to another app while that was looked up: left there.
       if (!deps.getMainWindow()?.isFocused()) return;
       current.show();
-      if (paths.length > 0) await launcher.holdFiles(paths, false, 'app');
+      if (paths.length > 0) await link.holdFiles(paths, 'app');
     },
   });
 
@@ -437,12 +444,14 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     take: (files) => {
       if (!panel) return false;
       if (!current.isVisible()) current.show();
-      launcher
-        .holdFiles(files, false, 'dock')
+      link
+        .holdFiles(files, 'dock')
         .catch((error) =>
-          launcher.say(error instanceof Error ? error.message : String(error)),
+          link.say(error instanceof Error ? error.message : String(error)),
         );
       return true;
     },
+    refresh: () => link.refresh(),
+    joined,
   };
 }

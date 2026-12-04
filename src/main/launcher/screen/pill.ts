@@ -29,7 +29,13 @@ export class Pill {
   private loaded = false;
   private last: PillView | null = null;
 
-  constructor(private readonly viewOf: (runId: string) => PillView | null) {}
+  constructor(
+    /** How a run goes: at once from the service in this process, or once
+     *  the core has answered. */
+    private readonly viewOf: (
+      runId: string,
+    ) => PillView | null | Promise<PillView | null>,
+  ) {}
 
   /** Follows a run from now on, near the pointer, in place of any before;
    *  shown without taking the keys from the app in front. */
@@ -48,8 +54,21 @@ export class Pill {
 
   /** Its run has changed: said, and once it has ended, gone in a moment. */
   changed(): void {
-    if (!this.following || !this.window || this.window.isDestroyed()) return;
-    const view = this.viewOf(this.following);
+    const runId = this.following;
+    if (!runId || !this.window || this.window.isDestroyed()) return;
+    const view = this.viewOf(runId);
+    if (!(view instanceof Promise)) return this.show(runId, view);
+    view.then(
+      (answer) => this.show(runId, answer),
+      (error: unknown) =>
+        console.warn('[launcher] The run couldn’t be followed:', error),
+    );
+  }
+
+  /** Says how the run goes, if it is still the one followed. */
+  private show(runId: string, view: PillView | null): void {
+    if (this.following !== runId) return;
+    if (!this.window || this.window.isDestroyed()) return;
     if (view) this.last = view;
     this.send();
     if (pillEnded(view) && !this.hiding) {
