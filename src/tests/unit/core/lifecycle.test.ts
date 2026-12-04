@@ -385,6 +385,25 @@ describe('starting a core', () => {
     assert.equal(await start(), true);
     assert.equal(starts, 2);
   });
+
+  test('a core that ended as it started doesn’t hold up the next', async () => {
+    let starts = 0;
+    let alive = true;
+    const start = coreStarter({
+      start: () => {
+        starts += 1;
+        return () => alive;
+      },
+      starting: async () => false,
+      now: () => 0,
+    });
+    assert.equal(await start(), true);
+    // Still coming up: none more.
+    assert.equal(await start(), false);
+    alive = false;
+    assert.equal(await start(), true);
+    assert.equal(starts, 2);
+  });
 });
 
 describe('the app’s connection, made to last', () => {

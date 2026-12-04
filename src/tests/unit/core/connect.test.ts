@@ -173,14 +173,15 @@ describe('starting the core', () => {
   test('in a session of its own, tied to nothing of the app’s', () => {
     const seen: { file?: string; args?: string[]; options?: unknown } = {};
     let unrefs = 0;
-    const listeners: string[] = [];
-    startCore({
+    const listeners = new Map<string, () => void>();
+    const running = startCore({
       execPath: '/Applications/Offlane.app/Contents/MacOS/Offlane',
       args: ['--core'],
       spawn: ((file: string, args: string[], options: unknown) => {
         Object.assign(seen, { file, args, options });
         return {
-          on: (name: string) => listeners.push(name),
+          on: (name: string, listener: () => void) =>
+            listeners.set(name, listener),
           unref: () => (unrefs += 1),
         };
       }) as never,
@@ -189,7 +190,11 @@ describe('starting the core', () => {
     assert.deepEqual(seen.args, ['--core']);
     assert.deepEqual(seen.options, { detached: true, stdio: 'ignore' });
     assert.equal(unrefs, 1);
-    assert.deepEqual(listeners, ['error']);
+    assert.deepEqual([...listeners.keys()].sort(), ['error', 'exit']);
+    // It says whether the core it started still runs.
+    assert.equal(running(), true);
+    listeners.get('exit')?.();
+    assert.equal(running(), false);
   });
 
   test('a binary that can’t be started is written down, not thrown', () => {
@@ -203,6 +208,17 @@ describe('starting the core', () => {
       log: (line) => lines.push(line),
     });
     assert.equal(lines.length, 1);
+  });
+
+  test('a binary that can’t be started is not running', () => {
+    const running = startCore({
+      execPath: '/nowhere',
+      args: [],
+      spawn: (() => {
+        throw new Error('EACCES');
+      }) as never,
+    });
+    assert.equal(running(), false);
   });
 });
 
@@ -514,21 +530,46 @@ describe('when it fails', () => {
     );
   });
 
-  test('Try Again tries again; Quit gives up', async () => {
+  test('a core gone as it was first reached is started once more, unasked', async () => {
     const client = {} as CoreClient;
     let tries = 0;
-    const answers: ('retry' | 'quit')[] = ['retry'];
+    let asked = 0;
     const reached = await reachCoreOrAsk(
       async () => {
         tries += 1;
         if (tries < 2) throw new CoreUnreachable('unreachable');
         return client;
       },
-      async () => answers.shift() ?? 'quit',
+      async () => {
+        asked += 1;
+        return 'quit';
+      },
       '/l',
     );
     assert.equal(reached, client);
-    assert.equal(tries, 2);
+    assert.deepEqual({ tries, asked }, { tries: 2, asked: 0 });
+  });
+
+  test('Try Again tries again; Quit gives up', async () => {
+    const client = {} as CoreClient;
+    let tries = 0;
+    let asked = 0;
+    const answers: ('retry' | 'quit')[] = ['retry'];
+    const reached = await reachCoreOrAsk(
+      async () => {
+        tries += 1;
+        if (tries < 3) throw new CoreUnreachable('unreachable');
+        return client;
+      },
+      async () => {
+        asked += 1;
+        return answers.shift() ?? 'quit';
+      },
+      '/l',
+    );
+    assert.equal(reached, client);
+    // Once more on its own, then once the person said to.
+    assert.deepEqual({ tries, asked }, { tries: 3, asked: 1 });
     assert.equal(
       await reachCoreOrAsk(
         async () => {

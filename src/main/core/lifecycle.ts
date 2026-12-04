@@ -235,8 +235,9 @@ export async function coreStarting(
 }
 
 export type StarterDeps = {
-  /** Starts the core, not waiting for it. */
-  start: () => void;
+  /** Starts the core, not waiting for it; answers whether that core is
+   *  still running, when it can tell. */
+  start: () => (() => boolean) | void;
   /** Whether a core is starting already (see coreStarting). */
   starting: () => Promise<boolean>;
   now?: () => number;
@@ -252,7 +253,11 @@ export type StarterDeps = {
 export function coreStarter(deps: StarterDeps): () => Promise<boolean> {
   const { now = Date.now, log = () => {} } = deps;
   let last: number | null = null;
-  const comingUp = () => last !== null && now() - last < STARTING_MS;
+  let running: (() => boolean) | null = null;
+  // One started a moment ago is let come up, unless it has ended already
+  // (it crashed or was stopped as it started): then another may start.
+  const comingUp = () =>
+    last !== null && now() - last < STARTING_MS && (running?.() ?? true);
   return async () => {
     if (comingUp()) return false;
     const already = await deps.starting();
@@ -263,7 +268,7 @@ export function coreStarter(deps: StarterDeps): () => Promise<boolean> {
       return false;
     }
     last = now();
-    deps.start();
+    running = deps.start() ?? null;
     return true;
   };
 }

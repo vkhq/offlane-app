@@ -138,7 +138,7 @@ export function startCore({
   args,
   spawn = nodeSpawn,
   log = () => {},
-}: StartCore): void {
+}: StartCore): () => boolean {
   let child: ChildProcess;
   try {
     child = spawn(execPath, [...args], {
@@ -147,12 +147,19 @@ export function startCore({
     });
   } catch (error) {
     log(`The core couldn't be started: ${String(error)}`);
-    return;
+    return () => false;
   }
-  child.on('error', (error) =>
-    log(`The core couldn't be started: ${String(error)}`),
-  );
+  let ended = false;
+  child.on('error', (error) => {
+    ended = true;
+    log(`The core couldn't be started: ${String(error)}`);
+  });
+  child.on('exit', () => {
+    ended = true;
+  });
   child.unref();
+  // Whether the core started here is still running.
+  return () => !ended;
 }
 
 const HEX_SECRET = /^[0-9a-f]{64}$/;
@@ -527,11 +534,19 @@ export async function reachCoreOrAsk(
   ask: (words: ReturnType<typeof startFailure>) => Promise<'retry' | 'quit'>,
   logFile: string,
 ): Promise<CoreClient | null> {
+  // A core that went away while it was being reached for the first time
+  // (it stopped or crashed as it started) is started once more before the
+  // person is asked: reaching it afresh starts a new one.
+  let triedAgain = false;
   for (;;) {
     try {
       return await reach();
     } catch (error) {
       if (!(error instanceof CoreUnreachable)) throw error;
+      if (error.fault === 'unreachable' && !triedAgain) {
+        triedAgain = true;
+        continue;
+      }
       if ((await ask(startFailure(logFile))) === 'quit') return null;
     }
   }
