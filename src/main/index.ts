@@ -18,11 +18,10 @@ import {
   webContents,
 } from 'electron';
 import started from 'electron-squirrel-startup';
-import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Socket } from 'node:net';
-import { tmpdir, userInfo } from 'node:os';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 import { displayName } from 'offlane-core/shared/brand';
@@ -103,6 +102,7 @@ import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
 import { DockProgress, underWay } from './dockProgress';
 import { quitChosen, quitQuestion, tasksRunning } from './quitting';
+import { userName } from './userName';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -1103,23 +1103,11 @@ app.on('will-quit', (event) => {
 // Cmd+W with only the pinned Home tab left.
 pageIpc.on(APP_IPC.quit, closeToLauncher);
 
-/**
- * The name of the person signed in to this computer, for the sidebar: their
- * full name on macOS (as in System Settings), else their account name.
- */
-const userName = (() => {
-  try {
-    if (process.platform === 'darwin') {
-      const full = execFileSync('id', ['-F'], { encoding: 'utf8' }).trim();
-      if (full) return full;
-    }
-  } catch {
-    // No full name to be had; the account name will do.
-  }
-  return userInfo().username;
-})();
+// The person's name for the sidebar, looked up once without holding up the
+// app's start (see userName.ts).
+const sidebarName = userName();
 
-pageIpc.handle(APP_IPC.userName, () => userName);
+pageIpc.handle(APP_IPC.userName, () => sidebarName);
 pageIpc.handle(APP_IPC.version, () => app.getVersion());
 
 // Shows a native context menu at the pointer and answers with the id of the
