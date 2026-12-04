@@ -16,13 +16,15 @@ if (wantsCore(process.argv)) {
     cwd: process.cwd(),
   });
   try {
-    // runCore writes down why it couldn't start and exits with 1 itself;
-    // anything it lets through ends the process the same way.
+    // runCore writes down why it couldn't start and ends the process itself,
+    // with the code its starter should see: 0 under launchd when another
+    // core is already serving, so launchd doesn't start it again every few
+    // seconds, else 1. What it lets through after is only written down:
+    // ending the process here too would replace that code with 1.
     loadCoreMain(dir)
       .runCore()
       .catch((error: unknown) => {
         console.error("Offlane's core couldn't start:", error);
-        app.exit(1);
       });
   } catch (error) {
     console.error("Offlane's core couldn't start:", error);
