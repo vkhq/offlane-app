@@ -49,6 +49,7 @@ import type {
 } from 'offlane-core/shared/types';
 
 import { RESULTS_IPC, type ResultsApi } from 'offlane-core/shared/results';
+import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 
@@ -60,6 +61,25 @@ let openListener: ((request: OpenRequest) => void) | null = null;
 ipcRenderer.on(APP_OPEN, (_event, request: OpenRequest) => {
   if (openListener) openListener(request);
   else openRequests.push(request);
+});
+
+// Whether Offlane's core is away, as main last said; kept here, as it may
+// say so before the page listens.
+let coreAway: CoreAway = null;
+const coreAwayListeners = new Set<(away: CoreAway) => void>();
+ipcRenderer.on(CORE_STATE_IPC.main, (_event, away: unknown) => {
+  coreAway = typeof away === 'string' ? away : null;
+  for (const listener of coreAwayListeners) listener(coreAway);
+});
+
+contextBridge.exposeInMainWorld('coreState', {
+  /** Calls `cb` with the words to show while the core is away, or null,
+   *  now and on every change. Returns an unsubscribe. */
+  onAway: (cb: (away: CoreAway) => void): (() => void) => {
+    coreAwayListeners.add(cb);
+    cb(coreAway);
+    return () => coreAwayListeners.delete(cb);
+  },
 });
 
 contextBridge.exposeInMainWorld('app', {

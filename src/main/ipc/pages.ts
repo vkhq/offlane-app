@@ -22,6 +22,7 @@ import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import { RESULTS_IPC } from 'offlane-core/shared/results';
 import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
+import { CORE_STATE_IPC } from '../../shared/coreState';
 
 /** The app's pages: the main window's, and the launcher's panel (and the
  *  pill it shows, which is the same page). */
@@ -301,6 +302,9 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [LAUNCHER_IPC.willHide]: 'launcher',
   [LAUNCHER_IPC.keptOpen]: 'launcher',
   [LAUNCHER_IPC.pill]: 'launcher',
+  // Whether the core is away (see core/lifecycle.ts).
+  [CORE_STATE_IPC.main]: 'main',
+  [CORE_STATE_IPC.launcher]: 'launcher',
 });
 
 /** The page and method of `channel`, or undefined for one no page sends. */

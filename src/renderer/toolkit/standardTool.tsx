@@ -79,6 +79,7 @@ import {
   OVERLAYS,
   RUN_SHORTCUT,
 } from './runKeys';
+import { useCoreAway } from '../coreState';
 import { StartAnew } from './StartAnew';
 import { ToolLayout } from './ToolLayout';
 import { usePageInput } from './usePageInput';
@@ -618,8 +619,11 @@ export function standardTool<O extends Options>(
     // option counts.
     const runKey = useRef(run);
     runKey.current = run;
+    // Nothing runs while Offlane's core is away.
+    const coreAway = useCoreAway();
     const canRun =
       ready &&
+      coreAway === null &&
       !locked &&
       !busy &&
       !notReady &&

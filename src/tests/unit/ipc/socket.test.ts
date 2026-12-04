@@ -33,6 +33,7 @@ import {
   socketMethods,
 } from '../../../main/ipc/adapter';
 import { PAGE_CHANNELS, PAGE_EVENTS } from '../../../main/ipc/pages';
+import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
 
 /** The description of the API of the core the app ships. */
@@ -91,10 +92,13 @@ describe('what the core’s description offers', () => {
     const mainEvents = Object.keys(PAGE_EVENTS).filter(
       (topic) => PAGE_EVENTS[topic] === 'main',
     );
-    // Opening a file is the launcher telling the window, never the core.
+    // Opening a file is the launcher telling the window, never the core,
+    // and whether the core is away is the app's own to say.
     assert.deepEqual(
       [...topics].sort(),
-      mainEvents.filter((topic) => topic !== APP_OPEN).sort(),
+      mainEvents
+        .filter((topic) => topic !== APP_OPEN && topic !== CORE_STATE_IPC.main)
+        .sort(),
     );
     assert.ok(!topics.includes(LAUNCHER_IPC.results as Topic));
   });

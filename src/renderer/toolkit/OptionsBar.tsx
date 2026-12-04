@@ -34,6 +34,7 @@ import {
   useLanguageChoices,
 } from './engines';
 import { barStep } from './runKeys';
+import { useCoreAway } from '../coreState';
 import { SelectMenu } from './SelectMenu';
 
 /**
@@ -107,6 +108,10 @@ export function OptionsBar<O extends Options>({
     inBar(options, key, values),
   );
   const button = useRef<HTMLButtonElement>(null);
+  // While Offlane's core is away nothing can run: the action is held, and
+  // says why.
+  const away = useCoreAway();
+  const held = busy || away !== null;
   // Without scrolling: the canvas shows what it wants in view itself.
   useEffect(() => {
     if (focusAction) button.current?.focus({ preventScroll: true });
@@ -163,9 +168,10 @@ export function OptionsBar<O extends Options>({
           ref={button}
           type="button"
           data-run-button
-          aria-disabled={busy}
+          aria-disabled={held}
+          title={away ?? undefined}
           onClick={() => {
-            if (!busy) onRun();
+            if (!held) onRun();
           }}
           aria-keyshortcuts={shortcut ? 'Meta+Enter' : undefined}
           className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:opacity-40"

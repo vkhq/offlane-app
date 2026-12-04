@@ -36,6 +36,12 @@ interface Window {
       ) => void,
     ) => () => void;
   };
+  /** Whether Offlane's core is away; the main window's page only. */
+  coreState?: {
+    onAway: (
+      cb: (away: import('../shared/coreState').CoreAway) => void,
+    ) => () => void;
+  };
   downloader: import('offlane-core/shared/types').DownloaderApi;
   /** Copying, dragging out and trashing what was made. */
   results: import('offlane-core/shared/results').ResultsApi;

@@ -105,6 +105,7 @@ import { AUTOMATION_REFUSED_ID } from 'offlane-core/shared/launcher/systemComman
 import { newTimerItem, readTimer } from 'offlane-core/shared/launcher/timers';
 import { copiedLinkItem, offersLink } from 'offlane-core/shared/launcher/urls';
 import { MapPin, Search } from '../components/icons';
+import { useLauncherCoreAway } from '../coreState';
 import { ActionPanel } from './ActionPanel';
 import { Footer } from './Footer';
 import { HeldChip } from './HeldChip';
@@ -160,6 +161,9 @@ const afterPaint = (fn: () => void) =>
  */
 export function LauncherApp() {
   const [query, setQuery] = useState('');
+  /** While Offlane's core is away: the words said in place of a note, the
+   *  rows dimmed until it is back. */
+  const coreAway = useLauncherCoreAway();
   /** The selected row's item; null, or one no longer listed, is the first. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [enabledExternal, setEnabledExternal] = useState<ExternalToolId[]>([]);
@@ -1374,7 +1378,7 @@ export function LauncherApp() {
           filter={view.filter}
           selectedId={view.selectedId}
           inputRef={inputRef}
-          toast={toast}
+          toast={coreAway ?? toast}
           frontApp={frontApp}
           aliases={learnt.aliases}
           onQuery={views.setQuery}
@@ -1780,7 +1784,7 @@ export function LauncherApp() {
           stops clear of it. */}
           <div
             ref={listRef}
-            className={`min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14 ${dragging && dropItems.length === 0 ? 'opacity-40' : ''}`}
+            className={`min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14 ${dragging && dropItems.length === 0 ? 'opacity-40' : coreAway ? 'opacity-50' : ''}`}
           >
             <ResultList
               sections={
@@ -1841,7 +1845,7 @@ export function LauncherApp() {
           {!dragging && (
             <Footer
               item={rows[selected]}
-              toast={toast}
+              toast={coreAway ?? toast}
               frontApp={frontApp}
               ticked={tickedInOrder(ticks, rows).length}
               details={attached?.details ?? runningSummary(jobs) ?? undefined}

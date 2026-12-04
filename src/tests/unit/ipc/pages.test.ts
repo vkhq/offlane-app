@@ -42,6 +42,7 @@ import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import { RESULTS_IPC } from 'offlane-core/shared/results';
 import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
+import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const src = path.resolve(__dirname, '../../..');
@@ -61,6 +62,7 @@ const TABLES: Record<string, Record<string, string>> = {
   PDF_IPC,
   WINDOW_IPC,
   APP_IPC,
+  CORE_STATE_IPC,
 };
 
 /** Every channel any table or constant names. */

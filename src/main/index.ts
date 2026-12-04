@@ -61,6 +61,15 @@ import {
   startCore,
 } from './core/connect';
 import { CoreMirror } from './core/mirror';
+import {
+  carriedVersion,
+  CoreLife,
+  coreStarter,
+  coreStarting,
+  LastingClient,
+  LOCK_FILE,
+} from './core/lifecycle';
+import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { type IpcDeps, registerIpc } from './ipc';
 import { fromOrigin } from './launcher/ipc';
 import {
@@ -74,7 +83,7 @@ import {
   socketMethods,
 } from './ipc/adapter';
 import { menuLines } from './ipc/contextMenu';
-import { APP_IPC, PAGE_EVENTS } from './ipc/pages';
+import { APP_IPC, PAGE_EVENTS, pageAt } from './ipc/pages';
 import { type PdfIpcDeps, registerPdfIpc } from './pdf/ipc';
 import { socketPdfPictures } from './pdf/protocol';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
@@ -304,11 +313,27 @@ function inThisProcess(core: Core): AppCore {
  */
 function overSocket(): AppCore {
   const log = (line: string) => console.error(`[core] ${line}`);
-  const api = apiOf(
-    JSON.parse(readFileSync(path.join(builtCore, CORE_API_FILE), 'utf8')),
+  const schema: unknown = JSON.parse(
+    readFileSync(path.join(builtCore, CORE_API_FILE), 'utf8'),
   );
+  const api = apiOf(schema);
   const uid = process.getuid?.() ?? -1;
   const file = coreSocketPath(userData, tmpdir(), uid);
+  // The app's one way to start a core, whichever part of it finds none:
+  // not while one is starting (its lock says so), nor twice at once.
+  const startOne = coreStarter({
+    start: () =>
+      startCore({
+        execPath: process.execPath,
+        args: coreArgs(app.isPackaged, app.getAppPath()),
+        log,
+      }),
+    starting: () =>
+      file
+        ? coreStarting(path.join(path.dirname(file), LOCK_FILE))
+        : Promise.resolve(false),
+    log,
+  });
   // A packaged app tells its proof only to a core whose signature it has
   // checked; one run from a checkout has no signature to check.
   let serverCheck: Promise<
@@ -334,10 +359,8 @@ function overSocket(): AppCore {
           packaged: app.isPackaged,
           version: app.getVersion(),
           start: () =>
-            startCore({
-              execPath: process.execPath,
-              args: coreArgs(app.isPackaged, app.getAppPath()),
-              log,
+            void startOne().catch((error: unknown) => {
+              log(`The core couldn't be started: ${String(error)}`);
             }),
           verifyServer,
           appSecret: () =>
@@ -351,7 +374,8 @@ function overSocket(): AppCore {
       : Promise.reject(new CoreUnreachable('folder'));
   const pages = socketMethods({ api, open: reach, log });
 
-  let client: CoreClient | null = null;
+  let client: LastingClient | null = null;
+  let life: CoreLife | null = null;
   let mirror: CoreMirror | null = null;
   let screen: LauncherLink | null = null;
   let left = false;
@@ -418,8 +442,20 @@ function overSocket(): AppCore {
         reached.close();
         return false;
       }
-      client = reached;
-      mirror = new CoreMirror(reached, { log });
+      // The app's own connection, made anew whenever the core's client
+      // gives up, so what follows it never has to; and, while the core is
+      // away, the pages told so and a core started if it stays away.
+      const lasting = new LastingClient(reached, { reach, log });
+      client = lasting;
+      life = new CoreLife({
+        client: lasting,
+        start: startOne,
+        carried: carriedVersion(schema),
+        show: showCoreAway,
+        log,
+      });
+      life.start();
+      mirror = new CoreMirror(lasting, { log });
       mirror.onChange((part) => {
         if (part !== 'tools' && part !== 'downloads') return;
         for (const listener of jobListeners) listener();
@@ -429,7 +465,7 @@ function overSocket(): AppCore {
       });
       // What the main window's page follows reaches it under the channel
       // names it has always listened on.
-      forwardEvents(reached, pageTopics(api, 'main'), (topic, data) =>
+      forwardEvents(lasting, pageTopics(api, 'main'), (topic, data) =>
         mainWindow?.webContents.send(topic, data),
       ).catch((error: unknown) => {
         log(`The core's events couldn't be followed: ${String(error)}`);
@@ -438,7 +474,7 @@ function overSocket(): AppCore {
       // connection: what the core tells it and asks of it comes there.
       if (process.platform === 'darwin') {
         screen = connectedScreen({
-          client: reached,
+          client: lasting,
           topics: launcherTopicNames.filter((topic) =>
             api.topics.has(topic),
           ) as Topic[],
@@ -454,6 +490,7 @@ function overSocket(): AppCore {
     // Only the app's connections close: the core and its work carry on.
     leave: async () => {
       left = true;
+      life?.stop();
       mirror?.stop();
       pages.closeAll();
       client?.close();
@@ -516,6 +553,30 @@ const pageOrigin = pageUrl.replace(/\/$/, '');
 const pageIpc = pageGuard(ipcMain, {
   main: pageOrigin,
   launcher: launcherOrigin(),
+});
+
+// While the core is away, each page is told so on its own channel: the
+// main window shows it and holds its runs, the launcher dims its rows. A
+// page that loads (or loads afresh) while it is away is told as it does.
+let coreAway: CoreAway = null;
+function tellCoreAway(contents: Electron.WebContents): void {
+  if (contents.isDestroyed()) return;
+  const page = pageAt(contents.getURL(), {
+    main: pageOrigin,
+    launcher: launcherOrigin(),
+  });
+  if (page) contents.send(CORE_STATE_IPC[page], coreAway);
+}
+function showCoreAway(away: CoreAway): void {
+  coreAway = away;
+  for (const contents of webContents.getAllWebContents()) {
+    tellCoreAway(contents);
+  }
+}
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('did-finish-load', () => {
+    if (coreAway !== null) tellCoreAway(contents);
+  });
 });
 
 // The app is light only, so the window's material, its native menus and its

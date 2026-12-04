@@ -24,6 +24,7 @@ import {
 } from '../busyTabs';
 import { useFinishedTabs, useTabNames } from '../tabNames';
 import { StopRunsDialog } from './StopRunsDialog';
+import { CoreAwayBar } from './CoreAwayBar';
 import { hasModifier } from './keys';
 import { QuickSearch } from './QuickSearch';
 import { useOpenLauncher } from './useOpenLauncher';
@@ -447,6 +448,7 @@ export function AppShell() {
           sidebarShown={railShown}
           onToggleSidebar={toggleRail}
         />
+        <CoreAwayBar />
         {/* The page area. Every page (Home, History, the tools) has no
             card: it runs to the window's edges, clear, on the same wash and
             veil as the sidebar, so the sidebar's and the tab bar's colours
