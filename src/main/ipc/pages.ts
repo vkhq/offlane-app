@@ -25,6 +25,7 @@ import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
 import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
+import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 
 /** The app's pages: the main window's, and the launcher's panel (and the
  *  pill it shows, which is the same page). */
@@ -258,6 +259,10 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_SETTINGS_IPC.startRecording]: main(null),
     [LAUNCHER_SETTINGS_IPC.stopRecording]: main(null),
     [LAUNCHER_SETTINGS_IPC.openLoginItems]: main(null),
+    // Which launcher draws the launcher: the app's own or the native one.
+    // The app's to decide; no method is reached.
+    [LAUNCHER_KIND_IPC.get]: main(null),
+    [LAUNCHER_KIND_IPC.set]: main(null),
 
     // The main window's way into the launcher: rows for its files, back to
     // the app it was opened from, and ⌘⇧K.

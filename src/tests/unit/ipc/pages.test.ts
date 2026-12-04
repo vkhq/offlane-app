@@ -45,6 +45,7 @@ import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
 import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
+import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const src = path.resolve(__dirname, '../../..');
@@ -64,6 +65,7 @@ const TABLES: Record<string, Record<string, string>> = {
   PDF_IPC,
   WINDOW_IPC,
   CONNECTED_APPS_IPC,
+  LAUNCHER_KIND_IPC,
   BACKGROUND_IPC,
   APP_IPC,
   CORE_STATE_IPC,
@@ -236,6 +238,9 @@ describe('the table of channels', () => {
         // Hotkeys held off while one is pressed.
         LAUNCHER_SETTINGS_IPC.startRecording,
         LAUNCHER_SETTINGS_IPC.stopRecording,
+        // Which launcher draws the launcher: the app's own or the native one.
+        LAUNCHER_KIND_IPC.get,
+        LAUNCHER_KIND_IPC.set,
         // The main window's way into the launcher's screen.
         WINDOW_IPC.actionsFor,
         WINDOW_IPC.handBack,

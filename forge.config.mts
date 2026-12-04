@@ -13,6 +13,13 @@ import path from 'node:path';
 
 import { brand } from 'offlane-core/shared/brand';
 import { CORE_AGENT_PLIST } from './src/main/loginItem';
+import {
+  fetchNativeLauncher,
+  nativeLauncherPinOf,
+  nativeLauncherSigning,
+  placeNativeLauncher,
+  teamOf,
+} from './src/build/nativeLauncher';
 import { contentSecurityPolicy } from './src/shared/csp';
 import { coreDist, mainConfig } from './webpack.main.config';
 import { preloadConfig, rendererConfig } from './webpack.renderer.config';
@@ -54,18 +61,33 @@ async function runtimePackages(platform: string, arch: string) {
 }
 
 // Signing and notarizing run only when the credentials are in the
-// environment, so local builds stay unsigned.
+// environment, so local builds stay unsigned. Notarizing takes a profile
+// stored with `xcrun notarytool store-credentials` (APPLE_KEYCHAIN_PROFILE),
+// or an Apple ID and an app-specific password.
 const identity = process.env.APPLE_SIGNING_IDENTITY;
-const notarize =
-  process.env.APPLE_ID &&
-  process.env.APPLE_APP_SPECIFIC_PASSWORD &&
-  process.env.APPLE_TEAM_ID
+const keychainProfile = process.env.APPLE_KEYCHAIN_PROFILE;
+const notarize = keychainProfile
+  ? { keychainProfile }
+  : process.env.APPLE_ID &&
+      process.env.APPLE_APP_SPECIFIC_PASSWORD &&
+      process.env.APPLE_TEAM_ID
     ? {
         appleId: process.env.APPLE_ID,
         appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
         teamId: process.env.APPLE_TEAM_ID,
       }
     : undefined;
+// The team the app is signed for, which the native launcher's requirement
+// names. Known before packaging starts, so a build that can't say it stops
+// before anything is signed.
+const team = identity ? teamOf(identity, process.env.APPLE_TEAM_ID) : null;
+
+/** Where the native launcher's release is kept once fetched. */
+const NATIVE_LAUNCHER_CACHE = path.join(
+  'node_modules',
+  '.cache',
+  'offlane-launcher',
+);
 
 const config: ForgeConfig = {
   packagerConfig: {
@@ -133,14 +155,16 @@ const config: ForgeConfig = {
     osxSign: identity
       ? {
           identity,
-          // The app gets its own entitlements; every other binary gets the
-          // inherited set.
-          optionsForFile: (filePath) => ({
-            hardenedRuntime: true,
-            entitlements: filePath.endsWith('.app')
-              ? 'build/entitlements.mac.plist'
-              : 'build/entitlements.mac.inherit.plist',
-          }),
+          // The native launcher, and its program, are signed as itself
+          // (before the app, as everything inside it is). The app gets its
+          // own entitlements; every other binary gets the inherited set.
+          optionsForFile: (filePath) =>
+            (team && nativeLauncherSigning(filePath, team)) || {
+              hardenedRuntime: true,
+              entitlements: filePath.endsWith('.app')
+                ? 'build/entitlements.mac.plist'
+                : 'build/entitlements.mac.inherit.plist',
+            },
         }
       : undefined,
     osxNotarize: identity ? notarize : undefined,
@@ -185,6 +209,18 @@ const config: ForgeConfig = {
           path.join('build', CORE_AGENT_PLIST),
           path.join(agents, CORE_AGENT_PLIST),
         );
+        // The native launcher, which Settings › Launcher may choose in
+        // place of the app's own: the release pinned in package.json,
+        // fetched once, checked against its SHA-256 and put in
+        // Contents/Library/LoginItems. Packaging stops if it doesn't match.
+        const pin = nativeLauncherPinOf(
+          JSON.parse(await readFile('package.json', 'utf8')),
+        );
+        await placeNativeLauncher({
+          zip: await fetchNativeLauncher(pin, NATIVE_LAUNCHER_CACHE),
+          pin,
+          contents: path.resolve(buildPath, '..', '..'),
+        });
       }
       for (const name of await runtimePackages(platform, arch)) {
         await cp(

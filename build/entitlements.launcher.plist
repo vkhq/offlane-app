@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The native launcher, at Contents/Library/LoginItems/Offlane Launcher.app,
+     under the hardened runtime with nothing relaxed, as its own build signs
+     it. Not sandboxed: it reads the front app's selected text and posts keys.
+     It reads the launcher's secret from a login-Keychain item whose access
+     list names it by its signature, so it needs no access group. -->
+<plist version="1.0">
+<dict>
+</dict>
+</plist>

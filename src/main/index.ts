@@ -18,6 +18,7 @@ import {
   webContents,
 } from 'electron';
 import started from 'electron-squirrel-startup';
+import { execFile } from 'node:child_process';
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Socket } from 'node:net';
@@ -107,6 +108,19 @@ import { type Launcher, startLauncher } from './launcher';
 import { connectedScreen } from './launcher/screen/connected';
 import { type LauncherLink, localLink } from './launcher/screen/link';
 import { unregisterHotkeys } from './launcher/screen/hotkey';
+import { registerLauncherKindIpc } from './launcher/screen/kindIpc';
+import {
+  kindViewOf,
+  LAUNCHER_KIND_FILE,
+  NativeLauncher,
+  nativeLauncherIn,
+  readLauncherKind,
+  type RunResult,
+  startPlanOf,
+  switchLauncher,
+  writeLauncherKind,
+} from './launcher/screen/nativeLauncher';
+import type { LauncherKind } from '../shared/launcherKind';
 import { openPage } from './launcher/screen/electron';
 import { launcherOrigin } from './launcher/screen/window';
 import { checkPrepared, ServedMedia } from './media/served';
@@ -236,6 +250,51 @@ const coreMode = coreModeOf(process.env);
 // What starts at login: the core's own agent, which then opens the app in
 // the background; or, with the core in this process, the app itself.
 const loginKind = loginKindOf(coreMode);
+
+/** Runs a program, never through a shell, answering its exit code and
+ *  what it wrote; rejects only when it couldn't be run at all. */
+const runProgram = (file: string, args: string[]): Promise<RunResult> =>
+  new Promise((resolve, reject) => {
+    execFile(
+      file,
+      args,
+      { timeout: 10_000, maxBuffer: 64 * 1024 },
+      (error, stdout) => {
+        const code = (error as { code?: unknown } | null)?.code;
+        if (error && typeof code !== 'number') {
+          reject(error);
+          return;
+        }
+        resolve({ code: error ? (code as number) : 0, stdout: String(stdout) });
+      },
+    );
+  });
+
+// The native launcher, which comes inside a packaged Offlane.app and may be
+// chosen in Settings › Launcher in place of the app's own. It reaches the
+// core over its socket, so not with the core in this process; and there is
+// none in development.
+const nativeBundle =
+  process.platform === 'darwin' && app.isPackaged && coreMode === 'socket'
+    ? nativeLauncherIn(
+        process.execPath,
+        (folder) =>
+          statSync(folder, { throwIfNoEntry: false })?.isDirectory() ?? false,
+      )
+    : null;
+const nativeLauncher = nativeBundle
+  ? new NativeLauncher({
+      bundle: nativeBundle,
+      run: runProgram,
+      kill: (pid, signal) => process.kill(pid, signal),
+      uid: process.getuid?.() ?? -1,
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    })
+  : null;
+/** Which launcher the person chose: the app's own unless the file says. */
+const launcherKindFile = path.join(userData, LAUNCHER_KIND_FILE);
+/** The launcher in use in this run, set as the app starts. */
+let launcherInUse: LauncherKind = 'classic';
 
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
 // History, settings, PDFs and the launcher's service, every tool's handler
@@ -819,6 +878,13 @@ const quitByChoice = async (ask = true): Promise<void> => {
         }
       }
     }
+    // Cmd+Option+Q quits the launcher too, as it does the app's own: the
+    // native one, if it is the one in use. Cmd+Q leaves it running.
+    if (ask && launcherInUse === 'native' && nativeLauncher) {
+      await nativeLauncher.quit().catch((error: unknown) => {
+        console.error('[quit] the native launcher couldn’t be quit:', error);
+      });
+    }
     app.quit();
   } finally {
     askingToQuit = false;
@@ -1185,7 +1251,70 @@ const appReady = app.whenReady().then(async () => {
       console.error('[login] what starts at login couldn’t be moved:', error);
     }
   }
+  // The native launcher, if it is chosen and here: opened (it may be
+  // running already), and the app's own panel stands down. If it won't
+  // start, the app's own is used this time, so there is a launcher. With
+  // the app's own chosen, one left running is quit, so that only one
+  // launcher holds the hotkey. Started only to make the launcher ready (by
+  // the core at login), with the native one in use, the app has nothing
+  // left to do, and goes; the core and the native launcher carry on.
+  const plan = startPlanOf({
+    kind: readLauncherKind(launcherKindFile),
+    offered: nativeLauncher !== null,
+    background,
+  });
+  if (nativeLauncher && plan.native) {
+    try {
+      await nativeLauncher.open();
+      launcherInUse = 'native';
+    } catch (error) {
+      console.error(
+        '[launcher] the native launcher couldn’t be opened; using the app’s own:',
+        error,
+      );
+    }
+  }
+  // One left running with the app's own chosen is looked for while the
+  // window opens, and gone before the app's panel asks for the hotkey.
+  const strayQuit =
+    nativeLauncher && launcherInUse === 'classic'
+      ? nativeLauncher.quit().catch((error: unknown) => {
+          console.error(
+            '[launcher] the native launcher couldn’t be quit:',
+            error,
+          );
+        })
+      : Promise.resolve();
+  if (quitting) return;
+  if (launcherInUse === 'native' && plan.quitApp && !showJobArg(process.argv)) {
+    app.quit();
+    return;
+  }
+  // Settings › Launcher's choice of launcher, switched while the app runs:
+  // answered from before the window's page can ask.
+  registerLauncherKindIpc({
+    ipcMain: pageIpc,
+    appOrigin: pageOrigin,
+    view: () => kindViewOf(launcherInUse, nativeLauncher !== null),
+    choose: async (kind) => {
+      const screen = launcher;
+      if (!screen) throw new Error('This copy of Offlane has no launcher.');
+      await switchLauncher(kind, {
+        native: nativeLauncher,
+        screen,
+        inUse: () => launcherInUse,
+        save: (chosen) => {
+          writeLauncherKind(launcherKindFile, chosen);
+          launcherInUse = chosen;
+        },
+        log: (line) => console.error(line),
+      });
+      updateDock();
+    },
+  });
   if (!background) createWindow();
+  await strayQuit;
+  if (quitting) return;
   // The launcher (./launcher): its floating panel, created hidden, and
   // the ⌥Space hotkey that shows it, joined to the core's launcher in this
   // process or over its socket.
@@ -1201,6 +1330,7 @@ const appReady = app.whenReady().then(async () => {
         outputsOf: (jobId) => work.outputsOf(jobId),
         appOrigin: pageOrigin,
         loginKind,
+        standingDown: launcherInUse === 'native',
       })
     : null;
   if (process.platform === 'darwin') {

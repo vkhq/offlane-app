@@ -38,6 +38,10 @@
     "icons": "node scripts/make-icons.mjs",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
+  "nativeLauncher": {
+    "version": "0.1.0",
+    "sha256": "14dc157ca402e6edd8788aff50c42153cc5e65f2a7a10a2d443379d8d1f0d923"
+  },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",
     "@electron-forge/core-utils": "^8.0.1",

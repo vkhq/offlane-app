@@ -25,6 +25,14 @@ export interface LauncherLink {
    *  service has had its first say (turned the panel on, say), or failed
    *  to; never rejects. */
   join(face: LauncherFace, carryOut: CarryOut): Promise<void>;
+  /** Stops being the launcher's screen, while another launcher (the native
+   *  one) is in use: the item hotkeys held for the core are let go of, and
+   *  nothing the core asks is done until `rejoin`. The face's own panel and
+   *  hotkey are the caller's to let go of. */
+  leave(): void;
+  /** Becomes the launcher's screen again after `leave`, taking it from any
+   *  other. Settles as `join` does; never rejects. */
+  rejoin(): Promise<void>;
   /** The settings the screen draws itself by, as they are now. */
   look(): ScreenLook;
   /** The panel is about to show. */
@@ -66,6 +74,12 @@ export function localLink(core: CoreLauncher): LauncherLink {
       core.attach(face, carryOut);
       return Promise.resolve();
     },
+    // Another launcher can only reach a core in its own process, so this
+    // screen is the only one there can be, and never stands down.
+    leave: () => {
+      throw new Error('The launcher in this process can’t stand down.');
+    },
+    rejoin: () => Promise.resolve(),
     look: () => service.settings.get(),
     shown: () => service.shown(),
     hidden: () => service.hidden(),

@@ -80,6 +80,10 @@ export interface LauncherDeps {
    *  launcher's Open at Login row shows and changes it, as Settings ›
    *  Background's Start at Login does. */
   loginKind: LoginKind;
+  /** The native launcher is in use: the screen starts stood down, with no
+   *  panel, menu bar icon or hotkey, and doesn't join the core until it
+   *  steps in. */
+  standingDown?: boolean;
 }
 
 /** The launcher's screen, running. */
@@ -97,6 +101,12 @@ export interface Launcher {
   /** Settles once the service has had its first say: until then, over the
    *  core's socket, the panel may not have been made yet. */
   joined: Promise<void>;
+  /** Lets go of the panel, its menu bar icon and every hotkey, and stops
+   *  being the launcher's screen: the native launcher is to be used. */
+  standDown: () => void;
+  /** Becomes the launcher's screen again, the native one having gone.
+   *  Never rejects. */
+  stepIn: () => Promise<void>;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -156,6 +166,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   let held: { accelerator: string; ok: boolean } | null = null;
   /** The menu bar icon, while the launcher is on and it is wanted. */
   let tray: Tray | null = null;
+  /** Stood down while the native launcher is in use. */
+  let standing = deps.standingDown === true;
   /** The service: what the screen shows and asks. */
   const { link } = deps;
 
@@ -353,7 +365,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     publish,
     visible: () => current.isVisible(),
     turnOn: () => {
-      if (panel) return;
+      // Stood down, the native launcher draws the launcher.
+      if (panel || standing) return;
       panel = createPanel(
         deps.isQuitting,
         () => link.shown(),
@@ -395,7 +408,14 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     runsChanged: () => pill.changed(),
   };
   // The service turns on, if it is, only now that the screen can answer it.
-  const joined = link.join(face, carryOut);
+  // Not while the native launcher is in use: joining would take the
+  // launcher from it.
+  let hasJoined = false;
+  const join = () => {
+    hasJoined = true;
+    return link.join(face, carryOut);
+  };
+  const joined = standing ? Promise.resolve() : join();
 
   registerLauncherIpc({
     ipcMain: deps.ipcMain,
@@ -423,7 +443,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     // ⌘⇧K: the launcher, holding what the page gave it, as it was given.
     openLauncher: async (request) => {
       const paths = await link.launcherPaths(request);
-      if (!panel) throw new Error('Turn the launcher on in Settings first');
+      if (!panel) {
+        throw new Error(
+          standing
+            ? 'The native launcher is in use: open it with its hotkey.'
+            : 'Turn the launcher on in Settings first',
+        );
+      }
       // Gone to another app while that was looked up: left there.
       if (!deps.getMainWindow()?.isFocused()) return;
       current.show();
@@ -460,5 +486,18 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     },
     refresh: () => link.refresh(),
     joined,
+    standDown: () => {
+      if (standing) return;
+      standing = true;
+      if (hasJoined) link.leave();
+      if (recordingTimer) stopRecording();
+      face.turnOff();
+      syncTray();
+    },
+    stepIn: () => {
+      if (!standing) return Promise.resolve();
+      standing = false;
+      return hasJoined ? link.rejoin() : join();
+    },
   };
 }

@@ -591,6 +591,74 @@ describe('losing the core and finding it again', () => {
   });
 });
 
+describe('standing down for the native launcher', () => {
+  test('its item hotkeys are let go of, and nothing the core asks is done', async () => {
+    const { client, link, did } = await joined();
+    client.event(SCREEN_TOPICS.screen, {
+      request: 'registerHotkey',
+      id: 'r1',
+      accelerator: 'Cmd+1',
+    });
+    await settle();
+    link.leave();
+    assert.deepEqual(did('unregisterHotkey'), [['Cmd+1']]);
+    const before = client.calls.length;
+    // The core, not yet told of the native launcher, still asks this
+    // screen: none of it is done, nor answered.
+    client.event(SCREEN_TOPICS.screen, { request: 'turnOn' });
+    client.event(SCREEN_TOPICS.screen, {
+      request: 'holdHotkey',
+      id: 'h1',
+      accelerator: 'Alt+Space',
+    });
+    client.event(SCREEN_TOPICS.screen, {
+      request: 'registerHotkey',
+      id: 'r2',
+      accelerator: 'Cmd+2',
+    });
+    client.event(LAUNCHER_IPC.results, {});
+    link.refresh();
+    await settle();
+    assert.equal(did('turnOn').length, 0);
+    assert.equal(did('holdHotkey').length, 0);
+    assert.equal(did('registerHotkey').length, 1);
+    assert.equal(did('publish').length, 0);
+    assert.equal(client.calls.length, before);
+  });
+
+  test('the core found again meanwhile: it doesn’t join', async () => {
+    const { client, link } = await joined();
+    link.leave();
+    client.become('reconnecting');
+    client.become('connected');
+    await settle();
+    assert.equal(client.of('launcher.attach').length, 1);
+  });
+
+  test('stepping back in, it joins again and does what it is asked', async () => {
+    const { client, link, did } = await joined();
+    link.leave();
+    // The native launcher took the launcher meanwhile.
+    client.event(SCREEN_TOPICS.detached, null);
+    await link.rejoin();
+    assert.equal(client.of('launcher.attach').length, 2);
+    client.event(SCREEN_TOPICS.screen, { request: 'turnOn' });
+    assert.equal(did('turnOn').length, 1);
+  });
+
+  test('stepping in before joining at all does nothing of itself', async () => {
+    const client = new FakeClient();
+    const link = connectedScreen({ client, topics, pageTopics: panelTopics });
+    await link.rejoin();
+    assert.equal(client.calls.length, 0);
+  });
+
+  test('the service in this process can’t stand down', () => {
+    const link = localLink({} as never);
+    assert.throws(() => link.leave(), /can’t stand down/);
+  });
+});
+
 describe('the service in this process', () => {
   test('the screen joins it, and its calls are the service’s own', async () => {
     const calls: unknown[][] = [];

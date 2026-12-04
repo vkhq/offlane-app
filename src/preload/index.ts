@@ -52,6 +52,10 @@ import type {
 
 import { RESULTS_IPC, type ResultsApi } from 'offlane-core/shared/results';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
+import {
+  LAUNCHER_KIND_IPC,
+  type LauncherKindApi,
+} from '../shared/launcherKind';
 
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 
@@ -377,5 +381,12 @@ if (process.platform === 'darwin') {
       call(LAUNCHER_SETTINGS_IPC.requestPermission, name),
   };
   contextBridge.exposeInMainWorld('launcherSettings', launcherSettings);
+  // Settings › Launcher's choice between the app's own launcher and the
+  // native one.
+  const launcherKind: LauncherKindApi = {
+    get: () => call(LAUNCHER_KIND_IPC.get),
+    set: (kind) => call(LAUNCHER_KIND_IPC.set, kind),
+  };
+  contextBridge.exposeInMainWorld('launcherKind', launcherKind);
   contextBridge.exposeInMainWorld('windowActions', windowActions);
 }

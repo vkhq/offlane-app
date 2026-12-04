@@ -61,6 +61,9 @@ interface Window {
   launcher: import('../preload/launcher').LauncherApi;
   /** Settings › Launcher, in the main window; macOS only. */
   launcherSettings?: import('offlane-core/shared/launcher/types').LauncherSettingsApi;
+  /** Settings › Launcher's choice of launcher, Classic or Native; macOS
+   *  only. */
+  launcherKind?: import('../shared/launcherKind').LauncherKindApi;
   /** What each tool was last run with, to start a new page from. */
   toolSettings: import('offlane-core/shared/toolSettings').ToolSettingsApi;
   /** Saved signatures, to sign PDFs with. */

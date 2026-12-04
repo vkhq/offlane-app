@@ -6,7 +6,9 @@
 // the same face the service in this process would call, reached by
 // messages. What only the screen knows (whether it may paste, whether
 // Offlane opens at login, whether the menu bar icon shows) it tells the
-// core as it changes, since the core can't ask it and wait.
+// core as it changes, since the core can't ask it and wait. While the
+// native launcher is in use, the screen stands down: it lets go of what it
+// held and does nothing the core asks until it steps back in.
 // No Electron import: the client and the face are passed in, so unit tests
 // drive this with fakes, and with the released core on a real socket.
 import type { CoreClient, CoreEvent } from 'offlane-core/client';
@@ -169,6 +171,9 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
   let told: LauncherScreenContext = {};
   /** Another connection became the screen: this one stops being it. */
   let detached = false;
+  /** The app stood its screen down for the native launcher: nothing the
+   *  core asks is done, and it isn't joined again, until it steps back in. */
+  let left = false;
   /** Each joining, so what an older one started is left alone. */
   let joining = 0;
 
@@ -345,7 +350,7 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
   const onEvent = ({ topic, data }: CoreEvent): void => {
     const now = face;
     const act = carryOut;
-    if (!now || !act || detached) return;
+    if (!now || !act || detached || left) return;
     if (forwarded.has(topic)) {
       now.publish(topic, data);
       return;
@@ -388,7 +393,7 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     told = {};
     await client.subscribe(deps.topics);
     await client.call('launcher.attach');
-    if (mine !== joining || detached) return;
+    if (mine !== joining || detached || left) return;
     report({
       ...ownContext(now),
       visible: now.visible(),
@@ -414,13 +419,31 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
           releaseItems();
           return;
         }
-        if (detached) return;
+        if (detached || left) return;
         attach(given).catch(
           failed('The launcher couldn’t join the core again'),
         );
       });
       if (client.state !== 'connected') return Promise.resolve();
       return attach(given)
+        .then(settle)
+        .catch(failed('The launcher couldn’t join the core'));
+    },
+    leave() {
+      left = true;
+      // An attach under way finds it has been overtaken, and says nothing.
+      joining += 1;
+      releaseItems();
+    },
+    rejoin() {
+      const now = face;
+      if (!now) return Promise.resolve();
+      left = false;
+      // Taking it back from the native launcher is the point: the core tells
+      // that one it has been replaced.
+      detached = false;
+      if (client.state !== 'connected') return Promise.resolve();
+      return attach(now)
         .then(settle)
         .catch(failed('The launcher couldn’t join the core'));
     },
@@ -471,7 +494,7 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
       client.call('launcher.holdFiles', { paths, add: false, via }),
     say: (note) => send('launcher.say', { note }),
     refresh() {
-      if (face && !detached) report(ownContext(face));
+      if (face && !detached && !left) report(ownContext(face));
     },
   };
 }
