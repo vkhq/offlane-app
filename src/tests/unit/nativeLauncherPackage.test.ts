@@ -112,11 +112,12 @@ describe('the pin', () => {
       ),
     );
     const pin = nativeLauncherPinOf(manifest);
-    assert.equal(pin.version, '0.1.0');
+    // Whichever release is pinned: its version names the tag and the zip.
+    assert.match(pin.version, /^\d+\.\d+\.\d+$/);
     assert.match(pin.sha256, /^[0-9a-f]{64}$/);
     assert.equal(
       zipUrlOf(pin),
-      'https://github.com/vkhq/offlane-launcher-native-macos/releases/download/v0.1.0/Offlane-Launcher-0.1.0.zip',
+      `https://github.com/vkhq/offlane-launcher-native-macos/releases/download/v${pin.version}/Offlane-Launcher-${pin.version}.zip`,
     );
   });
 
