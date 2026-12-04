@@ -29,6 +29,7 @@ import { PDF_IPC, type PdfApi } from 'offlane-core/shared/pdf/types';
 import type { StorageApi } from 'offlane-core/shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import { signatures } from './signatures';
+import { connectedApps } from './connectedApps';
 import { toolSettings } from './toolSettings';
 import { mac } from './mac';
 import { engineDownloads, engines } from './engines';
@@ -340,6 +341,8 @@ contextBridge.exposeInMainWorld('toolkits', toolkits);
 contextBridge.exposeInMainWorld('storage', storage);
 contextBridge.exposeInMainWorld('toolSettings', toolSettings);
 contextBridge.exposeInMainWorld('signatures', signatures);
+// Settings › Connected Apps: the AI apps let use Offlane.
+contextBridge.exposeInMainWorld('connectedApps', connectedApps);
 // What tools' pages are told of this Mac.
 contextBridge.exposeInMainWorld('mac', mac);
 // The engines each tool offers, for its Engine option.

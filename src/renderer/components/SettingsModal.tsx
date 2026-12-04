@@ -25,6 +25,7 @@ import {
   Gauge,
   Info,
   LayoutGrid,
+  Link2,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -35,6 +36,7 @@ import { Row, Section, softButton, Switch } from './settingsParts';
 import { isMac } from './keys';
 import { LauncherSettings } from './LauncherSettings';
 import { EnginesSettings } from '../engines/EnginesSettings';
+import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
 import { ToolkitCard, installedLine, toolkitIntro } from './Toolkits';
 import { externalIntro, programLine, ytdlpStale } from './ExternalTools';
 import {
@@ -94,6 +96,14 @@ const navSections: { title: string; groups: Group[] }[] = [
         keywords:
           'engines download models macos apple intelligence whisper transcribe tesseract text recognition birefnet background mozilla translation translate qwen llama summarize languages remove update licences',
         content: () => <EnginesSettings />,
+      },
+      {
+        id: 'connected-apps',
+        name: 'Connected Apps',
+        icon: Link2,
+        keywords:
+          'connected apps ai claude mcp agent assistant access key token grant revoke permissions folders activity',
+        content: () => <ConnectedApps />,
       },
       {
         id: 'storage',

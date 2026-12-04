@@ -22,6 +22,7 @@ import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import { RESULTS_IPC } from 'offlane-core/shared/results';
 import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
+import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
 
 /** The app's pages: the main window's, and the launcher's panel (and the
@@ -192,6 +193,17 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [SIGNATURES_IPC.picture]: main('signatures.picture'),
     [SIGNATURES_IPC.add]: main('signatures.add'),
     [SIGNATURES_IPC.remove]: main('signatures.remove'),
+
+    // Settings › Connected Apps: the AI apps let in, as the core's grants.
+    // The folder dialog and the clipboard are the app's own; the folders
+    // the dialog gives reach a grant only through Add.
+    [CONNECTED_APPS_IPC.list]: main('grants.list'),
+    [CONNECTED_APPS_IPC.activity]: main('audit.list'),
+    [CONNECTED_APPS_IPC.chooseFolder]: main(null),
+    [CONNECTED_APPS_IPC.add]: main('grants.create'),
+    [CONNECTED_APPS_IPC.revoke]: main('grants.revoke'),
+    [CONNECTED_APPS_IPC.rotate]: main('grants.rotate'),
+    [CONNECTED_APPS_IPC.copy]: main(null),
 
     // Engines and this Mac.
     [ENGINE_IPC.view]: main('engines.view'),

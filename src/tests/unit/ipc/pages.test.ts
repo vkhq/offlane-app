@@ -42,6 +42,7 @@ import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import { RESULTS_IPC } from 'offlane-core/shared/results';
 import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
+import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
@@ -61,6 +62,7 @@ const TABLES: Record<string, Record<string, string>> = {
   SIGNATURES_IPC,
   PDF_IPC,
   WINDOW_IPC,
+  CONNECTED_APPS_IPC,
   APP_IPC,
   CORE_STATE_IPC,
 };
@@ -206,6 +208,10 @@ describe('the table of channels', () => {
         IPC.mediaPlay,
         IPC.mediaCancelPlay,
         IPC.mediaPlayTrack,
+        // Settings › Connected Apps: the folder dialog, and copying a key
+        // so clipboard histories don't keep it.
+        CONNECTED_APPS_IPC.chooseFolder,
+        CONNECTED_APPS_IPC.copy,
         // System Settings.
         IPC.openPrivacySettings,
         MAC_IPC.openSettings,

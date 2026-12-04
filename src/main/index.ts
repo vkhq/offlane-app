@@ -87,6 +87,7 @@ import { APP_IPC, PAGE_EVENTS, pageAt } from './ipc/pages';
 import { type PdfIpcDeps, registerPdfIpc } from './pdf/ipc';
 import { socketPdfPictures } from './pdf/protocol';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
+import { bridgeProgram, registerConnectedAppsIpc } from './connectedApps';
 import { copyFiles } from './clipboardFiles';
 import { electronFiles } from './electronClipboard';
 import { launcherNative, useLauncherNative } from './launcher/native';
@@ -848,6 +849,39 @@ registerMacIpc({
 registerEngineIpc({ ipcHandle: mainIpc.ipcHandle });
 // Saved signatures, for signing PDFs.
 registerSignaturesIpc({ ipcHandle: mainIpc.ipcHandle });
+
+// Settings › Connected Apps: the AI apps the person lets use Offlane. The
+// folder dialog is shown here; what a page picked is let go of as it goes.
+const connectedApps = registerConnectedAppsIpc({
+  ipcMain: pageIpc,
+  appOrigin: pageOrigin,
+  registry,
+  home: app.getPath('home'),
+  chooseFolder: async (page) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose a Folder',
+      buttonLabel: 'Choose',
+      properties: ['openDirectory'],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+  program: () =>
+    bridgeProgram({
+      packaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      exists: (file) =>
+        statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
+    }),
+  clipboard: electronFiles,
+});
+app.on('web-contents-created', (_event, contents) => {
+  const page = contents.id;
+  contents.once('destroyed', () => connectedApps.forgetPage(page));
+});
 
 // PDFs open on the main window's pages, named there by id; what touches
 // the screen (the Finder, links, dragging and copying pages) is done here.
