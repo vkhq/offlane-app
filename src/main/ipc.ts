@@ -58,7 +58,12 @@ export type IpcDeps = {
   mediaOf: (ref: unknown) => MediaFile;
   /** What the app keeps on disk, for Settings › Storage: what only the
    *  window holds is cleared through it. */
-  storage: { clear(id: StorageItemId): Promise<unknown> };
+  storage: {
+    clear(id: StorageItemId): Promise<unknown>;
+    /** After Erase All, what else is done: the core in its own process
+     *  starts again empty. */
+    erased?(): Promise<void>;
+  };
   /** URL prefix our page is loaded from. */
   appOrigin: string;
   getMainWindow: () => BrowserWindow | null;
@@ -587,7 +592,10 @@ export function registerIpc(deps: IpcDeps): MainIpc {
       await deps.storage.clear(id).catch(noted);
     }
     if (failure) throw failure;
-    return report(page);
+    // What is left is told as it is now, before the core starts again.
+    const left = await report(page);
+    await deps.storage.erased?.();
+    return left;
   });
 
   return {

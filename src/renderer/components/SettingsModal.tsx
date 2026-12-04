@@ -26,6 +26,7 @@ import {
   Info,
   LayoutGrid,
   Link2,
+  Power,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -36,6 +37,7 @@ import { Row, Section, softButton, Switch } from './settingsParts';
 import { isMac } from './keys';
 import { LauncherSettings } from './LauncherSettings';
 import { EnginesSettings } from '../engines/EnginesSettings';
+import { Background } from '../settings/background/Background';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
 import { ToolkitCard, installedLine, toolkitIntro } from './Toolkits';
 import { externalIntro, programLine, ytdlpStale } from './ExternalTools';
@@ -104,6 +106,14 @@ const navSections: { title: string; groups: Group[] }[] = [
         keywords:
           'connected apps ai claude mcp agent assistant access key token grant revoke permissions folders activity',
         content: () => <ConnectedApps />,
+      },
+      {
+        id: 'background',
+        name: 'Background',
+        icon: Power,
+        keywords:
+          'background core running jobs quit stop restart memory process downloads connected apps login keeps working',
+        content: () => <Background />,
       },
       {
         id: 'storage',

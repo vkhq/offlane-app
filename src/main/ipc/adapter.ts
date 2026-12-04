@@ -310,17 +310,52 @@ export function screenHandlers(deps: {
 export type CoreMode = 'inproc' | 'socket';
 
 /**
+ * What a page can do with the core in this process that it can't yet do
+ * with the core in its own: the core plays files and takes a recording's
+ * pieces only through its objects in this process. Each comes off this
+ * list once the core offers it as a method and the app uses that.
+ */
+export const NOT_YET_OVER_SOCKET: readonly string[] = Object.freeze([
+  'playing files',
+  'recording audio',
+]);
+
+/**
  * The way this run of the app reaches the core: in this process, or the
- * core's own process over its socket. A development build may be told
- * which by `OFFLANE_CORE`, so both can be compared; a packaged app runs the
- * core in its own process for now, whatever its environment says.
+ * core's own process over its socket. Over its socket is the default, so
+ * quitting the app leaves the core and its work running. `OFFLANE_CORE`
+ * (`inproc` or `socket`, exactly) chooses either way instead, in any
+ * build: `inproc` is the way back while both are kept. A packaged app
+ * keeps the core in this process, unless told otherwise, while anything
+ * it does today couldn't be done over the socket (`notYet`), as a person's
+ * app must not lose what it could do.
  */
 export function coreModeOf(
   env: Readonly<Record<string, string | undefined>>,
   packaged: boolean,
+  notYet: readonly string[] = NOT_YET_OVER_SOCKET,
 ): CoreMode {
-  if (packaged) return 'inproc';
-  return env.OFFLANE_CORE?.trim() === 'socket' ? 'socket' : 'inproc';
+  const asked = env.OFFLANE_CORE?.trim();
+  if (asked === 'socket' || asked === 'inproc') return asked;
+  return packaged && notYet.length > 0 ? 'inproc' : 'socket';
+}
+
+/**
+ * The methods a page calls, with those not yet done over the socket
+ * answered at once with `words`, so the page says plainly that it isn't
+ * ready, before anything is begun that couldn't be finished.
+ */
+export function withNotReady(
+  table: MethodTable,
+  notReady: Readonly<Record<string, string>>,
+): MethodTable {
+  return {
+    has: (name) => table.has(name),
+    call: async (name, ctx, params) =>
+      Object.hasOwn(notReady, name)
+        ? { error: { code: errorCodes.failed, message: notReady[name] } }
+        : table.call(name, ctx, params),
+  };
 }
 
 /** The description of the core's API that its build writes beside it. */

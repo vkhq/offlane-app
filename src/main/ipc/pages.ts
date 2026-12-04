@@ -22,6 +22,7 @@ import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import { RESULTS_IPC } from 'offlane-core/shared/results';
 import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
+import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
 
@@ -204,6 +205,12 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [CONNECTED_APPS_IPC.revoke]: main('grants.revoke'),
     [CONNECTED_APPS_IPC.rotate]: main('grants.rotate'),
     [CONNECTED_APPS_IPC.copy]: main(null),
+
+    // Settings › Background: the core's own process, what it is doing,
+    // Stop and Restart, asked on the app's own connection.
+    [BACKGROUND_IPC.status]: main('core.status'),
+    [BACKGROUND_IPC.stop]: main('core.stop'),
+    [BACKGROUND_IPC.restart]: main('core.restart'),
 
     // Engines and this Mac.
     [ENGINE_IPC.view]: main('engines.view'),

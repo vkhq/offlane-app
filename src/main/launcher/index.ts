@@ -289,6 +289,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       // Those under way are listed there.
       openDownloads: () => openRoute('/history'),
       openSettings: () => openRoute('/settings/launcher'),
+      openBackground: () => openRoute('/settings/background'),
       cancelTimer: (id: string) => link.cancelTimer(id),
       pauseClipboard: () => link.pauseClipboard(),
       resumeClipboard: () => link.resumeClipboard(),

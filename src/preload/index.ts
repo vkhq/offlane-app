@@ -30,6 +30,7 @@ import type { StorageApi } from 'offlane-core/shared/storage';
 import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import { signatures } from './signatures';
 import { connectedApps } from './connectedApps';
+import { background } from './background';
 import { toolSettings } from './toolSettings';
 import { mac } from './mac';
 import { engineDownloads, engines } from './engines';
@@ -343,6 +344,8 @@ contextBridge.exposeInMainWorld('toolSettings', toolSettings);
 contextBridge.exposeInMainWorld('signatures', signatures);
 // Settings › Connected Apps: the AI apps let use Offlane.
 contextBridge.exposeInMainWorld('connectedApps', connectedApps);
+// Settings › Background: Offlane's background part, Stop and Restart.
+contextBridge.exposeInMainWorld('background', background);
 // What tools' pages are told of this Mac.
 contextBridge.exposeInMainWorld('mac', mac);
 // The engines each tool offers, for its Engine option.

@@ -42,6 +42,7 @@ import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import { RESULTS_IPC } from 'offlane-core/shared/results';
 import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
+import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
@@ -63,6 +64,7 @@ const TABLES: Record<string, Record<string, string>> = {
   PDF_IPC,
   WINDOW_IPC,
   CONNECTED_APPS_IPC,
+  BACKGROUND_IPC,
   APP_IPC,
   CORE_STATE_IPC,
 };
@@ -145,6 +147,17 @@ describe('the table of channels', () => {
       tempDir: path.join(root, 'temp'),
       feed: null,
       env: {},
+    });
+    // The core's own methods (core.*), which its own process adds to the
+    // same table.
+    builtCore().addCoreMethods(core.registry, {
+      life: {
+        status: () => {
+          throw new Error('Not asked here');
+        },
+        stop: () => ({ stopping: true }),
+      },
+      restartWhenIdle: () => ({ stopping: true }),
     });
     try {
       for (const [channel, { method }] of Object.entries(PAGE_CHANNELS)) {

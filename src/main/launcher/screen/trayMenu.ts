@@ -4,10 +4,13 @@ import path from 'node:path';
 
 import type { MenuItemConstructorOptions } from 'electron';
 
+import type { LauncherMenu } from 'offlane-core/shared/core/launcherApi';
 import type { JobStatus } from 'offlane-core/shared/types';
-import type { TrayState } from 'offlane-core/dist/types/src/launcher/menu.js';
+import type { TrayState as CoreTrayState } from 'offlane-core/dist/types/src/launcher/menu.js';
 
-export type { TrayState };
+/** What the menu lists, with what the core is doing in the background
+ *  when it runs in its own process. */
+export type TrayState = CoreTrayState & Pick<LauncherMenu, 'background'>;
 
 /** How many of the files Offlane made lately are listed, as the core's
  *  menu counts them. */
@@ -24,6 +27,8 @@ export interface TrayActions {
   reveal(file: string): void;
   openDownloads(): void;
   openSettings(): void;
+  /** Settings › Background. */
+  openBackground(): void;
   cancelTimer(id: string): void;
   pauseClipboard(): void;
   resumeClipboard(): void;
@@ -42,7 +47,15 @@ export function menuName(name: string): string {
 }
 
 export function trayMenu(
-  { hotkey, outputs, downloads, runs = [], timers, clipboard }: TrayState,
+  {
+    hotkey,
+    outputs,
+    downloads,
+    runs = [],
+    timers,
+    clipboard,
+    background,
+  }: TrayState,
   actions: TrayActions,
 ): MenuItemConstructorOptions[] {
   const running = downloads.filter(({ status }) =>
@@ -81,6 +94,16 @@ export function trayMenu(
       label: `Downloads: ${running || 'None'} Running`,
       click: () => actions.openDownloads(),
     },
+    // What the core is doing in the background, which goes on after the
+    // app quits: "Background: 2 Jobs", and toolkit and engine downloads,
+    // each opening Settings › Background.
+    ...[
+      ...(background?.jobsLine ? [background.jobsLine] : []),
+      ...(background?.downloads ?? []),
+    ].map((line) => ({
+      label: menuName(line),
+      click: () => actions.openBackground(),
+    })),
     // The launcher's runs, each shown in the launcher when picked.
     ...runs.map(({ title, detail }) => ({
       label: menuName(title),

@@ -19,7 +19,7 @@ import type { Topic } from 'offlane-core/shared/core/topics';
 import type { Effect } from 'offlane-core/shared/launcher/effects';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
-import type { TrayState } from 'offlane-core/dist/types/src/launcher/menu.js';
+import type { TrayState } from './trayMenu';
 import type { LauncherLink, ScreenLook } from './link';
 
 /** The connection the screen talks on: the app's own to the core. */
@@ -105,7 +105,41 @@ export function menuOf(data: unknown): LauncherMenuState | null {
     typeof nextTimer === 'number' && Number.isFinite(nextTimer)
       ? nextTimer
       : null;
-  return { ...(data as unknown as LauncherMenuState), nextTimer: next };
+  const { background: _given, ...rest } = data;
+  const background = menuBackgroundOf(data.background);
+  return {
+    ...(rest as unknown as LauncherMenuState),
+    ...(background && { background }),
+    nextTimer: next,
+  };
+}
+
+/** The longest line of the menu's background part kept. */
+const MAX_LINE = 200;
+/** The most download lines kept. */
+const MAX_LINES = 16;
+
+/**
+ * The menu's background part ("Background: 2 Jobs", downloads under way),
+ * as the core said it: only strings, short ones, and not many; undefined
+ * when it isn't one, so the menu shows none.
+ */
+export function menuBackgroundOf(
+  raw: unknown,
+): LauncherMenuState['background'] {
+  if (!isRecord(raw)) return undefined;
+  const { jobs, jobsLine, downloads } = raw;
+  if (typeof jobs !== 'number' || !Number.isFinite(jobs)) return undefined;
+  if (jobsLine !== null && typeof jobsLine !== 'string') return undefined;
+  if (!Array.isArray(downloads)) return undefined;
+  return {
+    jobs,
+    jobsLine: jobsLine === null ? null : jobsLine.slice(0, MAX_LINE),
+    downloads: downloads
+      .filter((line): line is string => typeof line === 'string')
+      .slice(0, MAX_LINES)
+      .map((line) => line.slice(0, MAX_LINE)),
+  };
 }
 
 export interface ConnectedScreenDeps {

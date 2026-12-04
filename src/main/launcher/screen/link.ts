@@ -9,7 +9,7 @@ import type {
   CoreLauncher,
   LauncherFace,
 } from 'offlane-core/dist/core.js';
-import type { TrayState } from 'offlane-core/dist/types/src/launcher/menu.js';
+import type { TrayState } from './trayMenu';
 import type { Acted } from 'offlane-core/shared/launcher/effects';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';

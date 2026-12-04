@@ -14,6 +14,7 @@ const actions = {
   reveal: (file: string) => void calls.push(`reveal ${file}`),
   openDownloads: () => void calls.push('downloads'),
   openSettings: () => void calls.push('settings'),
+  openBackground: () => void calls.push('background'),
   cancelTimer: (id: string) => void calls.push(`cancel ${id}`),
   pauseClipboard: () => void calls.push('pause clipboard'),
   resumeClipboard: () => void calls.push('resume clipboard'),
@@ -34,6 +35,29 @@ const labels = (state?: Partial<TrayState>) =>
   menu(state).map(({ label, type }) => label ?? type);
 
 describe('trayMenu', () => {
+  test('says what the core does in the background, each line opening Settings › Background', () => {
+    const items = menu({
+      background: {
+        jobs: 2,
+        jobsLine: 'Background: 2 Jobs',
+        downloads: ['Whisper Small: 40%'],
+      },
+    });
+    const at = items.findIndex(({ label }) => label === 'Background: 2 Jobs');
+    assert.ok(at > 0);
+    assert.equal(items[at - 1].label, 'Downloads: None Running');
+    assert.equal(items[at + 1].label, 'Whisper Small: 40%');
+    calls.length = 0;
+    items[at].click?.({} as never, undefined, {} as never);
+    items[at + 1].click?.({} as never, undefined, {} as never);
+    assert.deepEqual(calls, ['background', 'background']);
+    // With nothing in the background, nothing is said.
+    assert.deepEqual(
+      labels({ background: { jobs: 0, jobsLine: null, downloads: [] } }),
+      labels(),
+    );
+  });
+
   test('lists everything, with nothing made or running', () => {
     assert.deepEqual(labels(), [
       'Open Launcher',

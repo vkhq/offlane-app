@@ -120,6 +120,7 @@ test('the menu bar lists the runs under way under Downloads', () => {
       reveal: () => {},
       openDownloads: () => {},
       openSettings: () => {},
+      openBackground: () => {},
       cancelTimer: () => {},
       pauseClipboard: () => {},
       resumeClipboard: () => {},

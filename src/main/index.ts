@@ -18,7 +18,7 @@ import {
   webContents,
 } from 'electron';
 import started from 'electron-squirrel-startup';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -41,7 +41,7 @@ import type { Core } from 'offlane-core/dist/core.js';
 import { IPC } from 'offlane-core/shared/ipc';
 import { appLookBase } from 'offlane-core/shared/pdf/looks';
 import type { StorageItemId } from 'offlane-core/shared/storage';
-import type { Topic } from 'offlane-core/shared/core/topics';
+import { APP_SHOW_TOPIC, type Topic } from 'offlane-core/shared/core/topics';
 import type { ToolJob } from 'offlane-core/shared/tools';
 import type { Job } from 'offlane-core/shared/types';
 import { coreDir, launcherNativeFile, loadCore, toolkitTarget } from './core';
@@ -68,7 +68,9 @@ import {
   LastingClient,
   LOCK_FILE,
 } from './core/lifecycle';
+import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
+import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { type IpcDeps, registerIpc } from './ipc';
 import { fromOrigin } from './launcher/ipc';
 import {
@@ -80,6 +82,7 @@ import {
   pageGuard,
   pageTopics,
   socketMethods,
+  withNotReady,
 } from './ipc/adapter';
 import { menuLines } from './ipc/contextMenu';
 import { APP_IPC, PAGE_EVENTS, pageAt } from './ipc/pages';
@@ -95,13 +98,23 @@ import { connectedScreen } from './launcher/screen/connected';
 import { type LauncherLink, localLink } from './launcher/screen/link';
 import { unregisterHotkeys } from './launcher/screen/hotkey';
 import { startedAtLogin } from './launcher/screen/loginItem';
+import { openPage } from './launcher/screen/electron';
 import { launcherOrigin } from './launcher/screen/window';
 import { systemAudioAnswer } from './media/systemAudio';
 import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
 import { DockProgress, underWay } from './dockProgress';
-import { quitChosen, quitQuestion, tasksRunning } from './quitting';
+import {
+  commandQ,
+  NOTICE_SEEN_TEXT,
+  noticeSeen,
+  QUIT_NOTICE_FILE,
+  quitChosen,
+  quitPlan,
+  type QuitWords,
+} from './quitting';
+import { jobRoute, showJobArg, showJobEvent } from './showJob';
 import { userName } from './userName';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
@@ -146,6 +159,10 @@ useLauncherNative(launcherNativeFile(builtCore));
 // Toolkits are named for the computer they run on, as in vendor/.
 const target = toolkitTarget();
 const userData = app.getPath('userData');
+
+/** Says the quit notice was seen, so the app doesn't show it again. The
+ *  app's own, cleared with the page's data (Settings › Storage). */
+const quitNoticeFile = path.join(userData, QUIT_NOTICE_FILE);
 
 /**
  * The app icon in development, where Electron would show its own. Packaged
@@ -193,14 +210,19 @@ const appStorage = {
     await session.defaultSession.clearStorageData({
       storages: ['localstorage', 'indexdb'],
     });
+    // The app's own memory of what it was told: the quit notice shows
+    // again.
+    rmSync(quitNoticeFile, { force: true });
     // The page still holds what was cleared; it starts afresh.
     mainWindow?.webContents.reload();
   },
 };
 
-// Which way the app reaches the core: in this process, as it ships for now,
-// or, while developing with OFFLANE_CORE=socket, the core's own process
-// over its socket, so the two can be compared.
+// Which way the app reaches the core: the core's own process over its
+// socket, so quitting the app leaves it and its work running; or, as the
+// way back (OFFLANE_CORE=inproc), in this process. A packaged app keeps it
+// in this process while playing files and recording can't yet be done over
+// the socket (see coreModeOf).
 const coreMode = coreModeOf(process.env, app.isPackaged);
 
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
@@ -252,6 +274,15 @@ type AppCore = {
   quitStopsJobs: boolean;
   /** What quitting the app does to the core. */
   leave(): Promise<void>;
+  /** Settings › Background's way to the core in its own process; null
+   *  while it runs in this one. */
+  background(): BackgroundCore | null;
+  /** The jobs the core has now, asked afresh, to check one it was asked
+   *  to show. */
+  jobsNow(): Promise<{ tools: ToolJob[]; downloads: Job[] }>;
+  /** Told when the core asks for a job to be shown (its notification was
+   *  clicked); what it says is checked by whoever listens. */
+  onShowJob(listener: (data: unknown) => void): void;
 };
 
 /** The tool jobs' and downloads' topics, which move the Dock's bar. */
@@ -300,9 +331,17 @@ function inThisProcess(core: Core): AppCore {
       return true;
     },
     windowFocused: () => local.macCapabilities.refreshIfStale(),
-    // Quitting stops the core's work for now, so it asks first.
+    // Quitting stops the core's work, so it asks first.
     quitStopsJobs: true,
     leave: () => core.shutdown(),
+    background: () => null,
+    jobsNow: async () => ({
+      tools: local.tools.list(),
+      downloads: local.manager.list(),
+    }),
+    // The core in this process posts its notifications itself, and never
+    // asks the app to show a job.
+    onShowJob: () => {},
   };
 }
 
@@ -374,6 +413,12 @@ function overSocket(): AppCore {
         })
       : Promise.reject(new CoreUnreachable('folder'));
   const pages = socketMethods({ api, open: reach, log });
+  // A recording's pieces are bytes, which the core takes only in its own
+  // process for now: refused as it would begin, rather than part-way.
+  const pageMethods = withNotReady(pages, {
+    'recordings.begin':
+      'Recording isn’t ready with Offlane’s background part yet.',
+  });
 
   let client: LastingClient | null = null;
   let life: CoreLife | null = null;
@@ -381,12 +426,13 @@ function overSocket(): AppCore {
   let screen: LauncherLink | null = null;
   let left = false;
   const jobListeners: (() => void)[] = [];
+  const showListeners: ((data: unknown) => void)[] = [];
   const notYet = () =>
     new Error('Playing isn’t ready with Offlane’s background part yet.');
   const notServed = async () => new Response(null, { status: 503 });
 
   return {
-    registry: pages,
+    registry: pageMethods,
     toolJobs: () => mirror?.tools.list() ?? [],
     downloadJobs: () => mirror?.downloads.list() ?? [],
     onJobs: (listener) => jobListeners.push(listener),
@@ -413,6 +459,11 @@ function overSocket(): AppCore {
         if (Object.hasOwn(appStorage, id)) {
           await appStorage[id as keyof typeof appStorage]();
         }
+      },
+      // Erase All: the core, its data cleared, starts again empty, so
+      // nothing it held in memory outlives what was erased. Its jobs stop.
+      erased: async () => {
+        await client?.call('core.restart', { force: true });
       },
     },
     // A page's connection closes as it goes or loads afresh, and the core
@@ -471,6 +522,17 @@ function overSocket(): AppCore {
       ).catch((error: unknown) => {
         log(`The core's events couldn't be followed: ${String(error)}`);
       });
+      // A notification of the core's was clicked: it asks the app, on the
+      // app's own connection, to show the job.
+      if (api.topics.has(APP_SHOW_TOPIC)) {
+        forwardEvents(lasting, [APP_SHOW_TOPIC as Topic], (_topic, data) => {
+          for (const listener of showListeners) listener(data);
+        }).catch((error: unknown) => {
+          log(
+            `The core's requests to show a job couldn't be followed: ${String(error)}`,
+          );
+        });
+      }
       // The launcher's screen is the core's launcher's, on the app's own
       // connection: what the core tells it and asks of it comes there.
       if (process.platform === 'darwin') {
@@ -489,6 +551,7 @@ function overSocket(): AppCore {
     // The core carries on when the app goes, its jobs with it.
     quitStopsJobs: false,
     // Only the app's connections close: the core and its work carry on.
+    // Never the core's stop: quitting the app is one client going.
     leave: async () => {
       left = true;
       life?.stop();
@@ -496,6 +559,30 @@ function overSocket(): AppCore {
       pages.closeAll();
       client?.close();
     },
+    background: () => {
+      const lasting = client;
+      if (!lasting || left) return null;
+      return {
+        call: (method, params) => lasting.call(method, params),
+        installs: () =>
+          installLines(
+            mirror?.toolkits() ?? [],
+            mirror?.engineDownloads()?.downloads ?? {},
+          ),
+      };
+    },
+    jobsNow: async () => {
+      if (!client) return { tools: [], downloads: [] };
+      const [tools, downloads] = await Promise.all([
+        client.call('jobs.list') as Promise<ToolJob[]>,
+        client.call('dl.list', {}) as Promise<Job[]>,
+      ]);
+      return {
+        tools: Array.isArray(tools) ? tools : [],
+        downloads: Array.isArray(downloads) ? downloads : [],
+      };
+    },
+    onShowJob: (listener) => showListeners.push(listener),
   };
 }
 
@@ -672,41 +759,82 @@ const LAUNCHER_JOIN_MS = 2000;
 const later = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Asking before quitting by choice: one question at a time. */
+/** Asking or telling before quitting by choice: one dialog at a time. */
 let askingToQuit = false;
 
+const readQuitNotice = (): string | null => {
+  try {
+    return readFileSync(quitNoticeFile, 'utf8');
+  } catch {
+    return null;
+  }
+};
+
+/** A dialog over the main window if there is one, else on its own. */
+const showQuitDialog = (words: QuitWords, type: 'warning' | 'info') => {
+  const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  const options = { type, ...words };
+  return window
+    ? dialog.showMessageBox(window, options)
+    : dialog.showMessageBox(options);
+};
+
 /**
- * Cmd+Option+Q, quitting by choice: with tool jobs under way, asks first,
- * Cancel chosen by default, as quitting cancels them. Not for a restart of
- * the app in development (SIGTERM), shutting down or logging out, which
- * quit as they always have. Not when the core runs in its own process,
- * where its jobs carry on after the app.
+ * Quitting the app's process by choice: Cmd+Option+Q, or Cmd+Q with the
+ * launcher off. Over the core's socket the core carries on, its jobs with
+ * it: nothing is asked, and the first time work is under way the app says
+ * so before it goes. With the core in this process (the way back), tool
+ * jobs under way are asked about first, Cancel chosen by default, as
+ * quitting cancels them. Not for a restart of the app in development
+ * (SIGTERM), shutting down or logging out, which quit as they always have.
  */
-const quitByChoice = async (): Promise<void> => {
-  const question = work.quitStopsJobs
-    ? quitQuestion(tasksRunning(work.toolJobs()))
-    : null;
-  if (!question) return app.quit();
+const quitByChoice = async (ask = true): Promise<void> => {
   if (askingToQuit) return;
   askingToQuit = true;
   try {
-    const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
-    const { response } = window
-      ? await dialog.showMessageBox(window, { type: 'warning', ...question })
-      : await dialog.showMessageBox({ type: 'warning', ...question });
-    if (quitChosen(response)) app.quit();
+    const plan = quitPlan({
+      coreInApp: work.quitStopsJobs,
+      ask,
+      toolJobs: work.toolJobs(),
+      downloads: work.downloadJobs(),
+      noticeSeen: noticeSeen(readQuitNotice()),
+    });
+    if (plan.question) {
+      const { response } = await showQuitDialog(plan.question, 'warning');
+      if (!quitChosen(response)) return;
+    }
+    if (plan.notice) {
+      const { checkboxChecked } = await showQuitDialog(plan.notice, 'info');
+      if (checkboxChecked) {
+        try {
+          writeFileSync(quitNoticeFile, NOTICE_SEEN_TEXT, { mode: 0o600 });
+        } catch (error) {
+          console.error('[quit] the notice couldn’t be marked seen:', error);
+        }
+      }
+    }
+    app.quit();
   } finally {
     askingToQuit = false;
   }
 };
 
 /** Cmd+Q, and Cmd+W with nothing left to close: the window goes, and the
- *  launcher and any work under way carry on. Without the launcher, quits. */
+ *  launcher and any work under way carry on. Without the launcher, quits
+ *  the app's process (and only the app's: the core carries on). */
 const closeToLauncher = (): void => {
-  // Pressed in the launcher, it only puts that away.
-  if (launcher?.dismiss()) return;
-  if (launcher?.reachable()) mainWindow?.close();
-  else app.quit();
+  const what = commandQ({
+    // Pressed in the launcher, it only puts that away.
+    dismissed: launcher?.dismiss() ?? false,
+    reachable: launcher?.reachable() ?? false,
+  });
+  if (what === 'close-window') mainWindow?.close();
+  if (what === 'quit') {
+    void quitByChoice(false).catch((error: unknown) => {
+      console.error('[quit] telling failed:', error);
+      app.quit();
+    });
+  }
 };
 
 const createWindow = (): void => {
@@ -883,6 +1011,52 @@ app.on('web-contents-created', (_event, contents) => {
   contents.once('destroyed', () => connectedApps.forgetPage(page));
 });
 
+// Settings › Background: the core in its own process, what it is doing,
+// Stop and Restart. Once it has said it is stopping, the app goes too: it
+// can do nothing without it. Its connection is let go of at once, as the
+// core answers and before it has gone, so nothing reaches for it again and
+// starts another; then the app quits, without asking, as nothing is left
+// running.
+registerBackgroundIpc({
+  ipcMain: pageIpc,
+  appOrigin: pageOrigin,
+  core: () => work.background(),
+  stopped: () => {
+    work.leave().catch((error: unknown) => {
+      console.error('[quit] the core couldn’t be let go of:', error);
+    });
+    setTimeout(() => app.quit(), 0);
+  },
+});
+
+/**
+ * Shows the job the core was asked to show (its notification was
+ * clicked): on its tool's page, or History for a download, in the main
+ * window, brought forward. Only once the core says it has such a job now;
+ * otherwise nothing is shown.
+ */
+const showJob = async (id: string | null): Promise<void> => {
+  if (!id || hidden || quitting) return;
+  const jobs = await work.jobsNow();
+  const route = jobRoute(id, jobs.tools, jobs.downloads);
+  if (!route || quitting) return;
+  await openPage(
+    { path: route },
+    {
+      hidePanel: async () => {
+        launcher?.dismiss();
+      },
+      getMainWindow: () => mainWindow,
+      createMainWindow: createWindow,
+    },
+  );
+};
+const showJobOrSay = (id: string | null) =>
+  void showJob(id).catch((error: unknown) => {
+    console.error('[show] the job couldn’t be shown:', error);
+  });
+work.onShowJob((data) => showJobOrSay(showJobEvent(data)));
+
 // PDFs open on the main window's pages, named there by id; what touches
 // the screen (the Finder, links, dragging and copying pages) is done here.
 const pdfIpc = registerPdfIpc({
@@ -920,6 +1094,9 @@ app.on('web-contents-created', (_event, contents) => pdfIpc.watch(contents));
 app.on('second-instance', async (_event, argv) => {
   if (hidden || quitting || !app.isReady() || argv.includes('--background'))
     return;
+  // Started by a notification of the core's: its job is shown.
+  const job = showJobArg(argv);
+  if (job) return showJobOrSay(job);
   if (!mainWindow) createWindow();
   // Until the Dock icon is back, the app can't come to the front.
   await app.dock?.show();
@@ -1014,6 +1191,9 @@ const appReady = app.whenReady().then(async () => {
     app.focus({ steal: true });
   });
   updateDock();
+
+  // Started by a notification of the core's: its job is shown.
+  showJobOrSay(showJobArg(process.argv));
 
   // On macOS, clicking the Dock icon with the main window closed opens it
   // again. Not by counting windows: the launcher's hidden panel is always

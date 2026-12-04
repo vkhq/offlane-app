@@ -24,6 +24,7 @@ import {
   connectedScreen,
   lookOf,
   MAX_SELECTION,
+  menuBackgroundOf,
   menuOf,
   SCREEN_TOPICS,
   type ScreenClient,
@@ -657,6 +658,38 @@ describe('what the screen takes from the core', () => {
     assert.equal(menuOf({ ...menu(), clipboard: 'maybe' }), null);
     assert.equal(menuOf({ ...menu(), runs: 'x' }), null);
     assert.equal(menuOf(null), null);
+  });
+
+  test('a menu’s background part, only as strings, short and few', () => {
+    const background = {
+      jobs: 2,
+      jobsLine: 'Background: 2 Jobs',
+      downloads: ['Whisper Small: 40%'],
+    };
+    assert.deepEqual(menuOf({ ...menu(), background })?.background, background);
+    // A damaged part is left out, and the rest of the menu kept.
+    for (const bad of [
+      'x',
+      { jobs: '2', jobsLine: null, downloads: [] },
+      { jobs: 2, jobsLine: 3, downloads: [] },
+      { jobs: 2, jobsLine: null, downloads: 'x' },
+    ]) {
+      const read = menuOf({ ...menu(), background: bad });
+      assert.ok(read);
+      assert.equal('background' in read, false);
+    }
+    assert.deepEqual(
+      menuBackgroundOf({
+        jobs: 1,
+        jobsLine: 'x'.repeat(500),
+        downloads: [1, 'a', ...Array.from({ length: 40 }, () => 'b')],
+      }),
+      {
+        jobs: 1,
+        jobsLine: 'x'.repeat(200),
+        downloads: ['a', ...Array.from({ length: 15 }, () => 'b')],
+      },
+    );
   });
 });
 

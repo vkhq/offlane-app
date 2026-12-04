@@ -28,9 +28,11 @@ import {
   forwardEvents,
   ipcAdapter,
   localPage,
+  NOT_YET_OVER_SOCKET,
   type PageClient,
   pageTopics,
   socketMethods,
+  withNotReady,
 } from '../../../main/ipc/adapter';
 import { PAGE_CHANNELS, PAGE_EVENTS } from '../../../main/ipc/pages';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
@@ -44,17 +46,55 @@ const shipped = apiOf(
 const origin = 'app://offlane/';
 
 describe('which way the core is reached', () => {
-  test('a development build follows OFFLANE_CORE', () => {
+  test('with no OFFLANE_CORE, a development build reaches it over its socket', () => {
+    assert.equal(coreModeOf({}, false), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: '' }, false), 'socket');
+  });
+
+  test('OFFLANE_CORE chooses either way, in any build', () => {
     assert.equal(coreModeOf({ OFFLANE_CORE: 'socket' }, false), 'socket');
     assert.equal(coreModeOf({ OFFLANE_CORE: ' socket ' }, false), 'socket');
     assert.equal(coreModeOf({ OFFLANE_CORE: 'inproc' }, false), 'inproc');
-    assert.equal(coreModeOf({}, false), 'inproc');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'inproc' }, true), 'inproc');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'inproc' }, true, []), 'inproc');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'socket' }, true), 'socket');
   });
 
-  test('anything else, and any packaged app, keeps the core in process', () => {
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'Socket' }, false), 'inproc');
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'sockets' }, false), 'inproc');
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'socket' }, true), 'inproc');
+  test('anything else is the default', () => {
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'Socket' }, false), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'Inproc' }, false), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'sockets' }, true), 'inproc');
+  });
+
+  test('a packaged app keeps the core in process while something can’t be done over the socket', () => {
+    assert.ok(NOT_YET_OVER_SOCKET.length > 0);
+    assert.equal(coreModeOf({}, true), 'inproc');
+    assert.equal(coreModeOf({}, true, ['playing files']), 'inproc');
+    assert.equal(coreModeOf({}, true, []), 'socket');
+  });
+
+  test('what isn’t ready over the socket says so, and nothing else changes', async () => {
+    const called: string[] = [];
+    const table = withNotReady(
+      {
+        has: (name) => name === 'recordings.begin' || name === 'dl.list',
+        call: async (name) => {
+          called.push(name);
+          return { result: name };
+        },
+      },
+      { 'recordings.begin': 'Not ready yet.' },
+    );
+    const ctx = appContext({ id: 1 });
+    assert.ok(table.has('recordings.begin'));
+    assert.equal(table.has('nothing'), false);
+    const refused = await table.call('recordings.begin', ctx, { type: 'mic' });
+    assert.ok('error' in refused);
+    assert.equal(refused.error.message, 'Not ready yet.');
+    assert.deepEqual(await table.call('dl.list', ctx, undefined), {
+      result: 'dl.list',
+    });
+    assert.deepEqual(called, ['dl.list']);
   });
 });
 

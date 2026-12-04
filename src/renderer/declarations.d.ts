@@ -67,6 +67,8 @@ interface Window {
   signatures: import('offlane-core/shared/pdf/signatures').SignaturesApi;
   /** Settings › Connected Apps: the AI apps let use Offlane. */
   connectedApps: import('../shared/connectedApps').ConnectedAppsApi;
+  /** Settings › Background: Offlane's background part. */
+  background: import('../shared/background').BackgroundApi;
   /** What tools' pages are told of this Mac: languages and reasons. */
   mac: import('offlane-core/shared/helper/reasons').MacApi;
   /** The engines each tool offers, for its Engine option. */
