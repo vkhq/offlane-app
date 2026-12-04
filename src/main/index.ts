@@ -146,8 +146,8 @@ if (!app.requestSingleInstanceLock()) {
 
 // Offlane's core, built on its own and copied beside main by the build, or
 // a checkout of it named by OFFLANE_CORE_DIR while developing (see
-// core.ts). It runs in this process for now; the launcher's screen uses
-// the native part it carries.
+// core.ts). It runs in a process of its own, or in this one as the way
+// back; the launcher's screen uses the native part it carries.
 const builtCore = coreDir({
   isPackaged: app.isPackaged,
   mainDir: __dirname,
@@ -222,10 +222,8 @@ const appStorage = {
 
 // Which way the app reaches the core: the core's own process over its
 // socket, so quitting the app leaves it and its work running; or, as the
-// way back (OFFLANE_CORE=inproc), in this process. A packaged app keeps it
-// in this process while playing files and recording can't yet be done over
-// the socket (see coreModeOf).
-const coreMode = coreModeOf(process.env, app.isPackaged);
+// way back (OFFLANE_CORE=inproc), in this process (see coreModeOf).
+const coreMode = coreModeOf(process.env);
 
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
 // History, settings, PDFs and the launcher's service, every tool's handler

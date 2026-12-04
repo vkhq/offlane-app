@@ -34,7 +34,6 @@ import {
   forwardEvents,
   ipcAdapter,
   localPage,
-  NOT_YET_OVER_SOCKET,
   type PageClient,
   pageTopics,
   socketMethods,
@@ -53,31 +52,23 @@ const shipped = apiOf(
 const origin = 'app://offlane/';
 
 describe('which way the core is reached', () => {
-  test('with no OFFLANE_CORE, a development build reaches it over its socket', () => {
-    assert.equal(coreModeOf({}, false), 'socket');
-    assert.equal(coreModeOf({ OFFLANE_CORE: '' }, false), 'socket');
+  test('with no OFFLANE_CORE, any build reaches it over its socket', () => {
+    assert.equal(coreModeOf({}), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: '' }), 'socket');
   });
 
-  test('OFFLANE_CORE chooses either way, in any build', () => {
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'socket' }, false), 'socket');
-    assert.equal(coreModeOf({ OFFLANE_CORE: ' socket ' }, false), 'socket');
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'inproc' }, false), 'inproc');
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'inproc' }, true), 'inproc');
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'inproc' }, true, []), 'inproc');
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'socket' }, true), 'socket');
+  test('OFFLANE_CORE chooses either way', () => {
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'socket' }), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: ' socket ' }), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'inproc' }), 'inproc');
+    assert.equal(coreModeOf({ OFFLANE_CORE: ' inproc ' }), 'inproc');
   });
 
-  test('anything else is the default', () => {
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'Socket' }, false), 'socket');
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'Inproc' }, false), 'socket');
-    assert.equal(coreModeOf({ OFFLANE_CORE: 'sockets' }, true), 'inproc');
-  });
-
-  test('a packaged app keeps the core in process while something can’t be done over the socket', () => {
-    assert.ok(NOT_YET_OVER_SOCKET.length > 0);
-    assert.equal(coreModeOf({}, true), 'inproc');
-    assert.equal(coreModeOf({}, true, ['playing files']), 'inproc');
-    assert.equal(coreModeOf({}, true, []), 'socket');
+  test('anything else is the default, never the way back', () => {
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'Socket' }), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'Inproc' }), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'sockets' }), 'socket');
+    assert.equal(coreModeOf({ OFFLANE_CORE: 'in-process' }), 'socket');
   });
 });
 
