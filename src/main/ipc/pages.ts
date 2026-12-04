@@ -211,6 +211,10 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [BACKGROUND_IPC.status]: main('core.status'),
     [BACKGROUND_IPC.stop]: main('core.stop'),
     [BACKGROUND_IPC.restart]: main('core.restart'),
+    // Start at Login is macOS's to keep, asked by the app itself.
+    [BACKGROUND_IPC.startAtLogin]: main(null),
+    [BACKGROUND_IPC.setStartAtLogin]: main(null),
+    [BACKGROUND_IPC.openLoginItems]: main(null),
 
     // Engines and this Mac.
     [ENGINE_IPC.view]: main('engines.view'),

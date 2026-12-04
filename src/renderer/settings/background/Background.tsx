@@ -1,12 +1,18 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { catalog } from 'offlane-core/shared';
+import type { OpenAtLogin } from 'offlane-core/shared/launcher/types';
 import {
   type BackgroundAnswer,
   type BackgroundView,
   memoryWords,
 } from '../../../shared/background';
-import { Row, Section, softButton } from '../../components/settingsParts';
+import {
+  Row,
+  Section,
+  softButton,
+  Switch,
+} from '../../components/settingsParts';
 import { goButton } from '../../toolkit/styles';
 import {
   appsLine,
@@ -18,7 +24,8 @@ import {
 
 // Settings › Background: Offlane's background part, which runs the jobs,
 // downloads and the launcher, and carries on after the app quits. What it
-// is doing, and Stop and Restart, each asked first when jobs would stop.
+// is doing, and Stop and Restart, each asked first when jobs would stop;
+// and whether it starts when the person logs in.
 
 const toolNames = new Map(
   catalog.map((entry) => [entry.manifest.id, entry.manifest.name]),
@@ -76,7 +83,102 @@ type Asking =
       refused: Extract<BackgroundAnswer, { done: false }>;
     };
 
+/**
+ * Start at Login: the same setting as the launcher's Open at Login. Shown
+ * whichever way the background part runs, as either way something starts
+ * at login; in development, turned off, as it can't be had there.
+ */
+function StartAtLogin() {
+  const [state, setState] = useState<OpenAtLogin | null | undefined>();
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const load = () =>
+      void window.background
+        .startAtLogin()
+        .then(setState, (failure: unknown) => setError(errorText(failure)));
+    load();
+    // Back from System Settings, where Login Items may have changed.
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
+  }, []);
+
+  if (state === undefined) {
+    return error ? (
+      <p role="alert" className="text-[13px] text-brand">
+        {error}
+      </p>
+    ) : null;
+  }
+
+  const set = async (on: boolean) => {
+    setError('');
+    try {
+      setState(await window.background.setStartAtLogin(on));
+    } catch (failure) {
+      setError(errorText(failure));
+      // How it stands after macOS refused.
+      setState(await window.background.startAtLogin().catch(() => state));
+    }
+  };
+
+  return (
+    <Section title="At Login">
+      <Row
+        label="Start at Login"
+        note={
+          error ? (
+            <span role="alert" className="text-brand">
+              {error}
+            </span>
+          ) : state === null ? (
+            'Only in the installed app, not in development.'
+          ) : state === 'needs-approval' ? (
+            <span className="text-red-600">
+              macOS has it turned off. Turn Offlane on in System Settings ›
+              General › Login Items.
+            </span>
+          ) : (
+            'Starts Offlane’s background part when you log in, with the launcher ready and no window.'
+          )
+        }
+      >
+        {state === 'needs-approval' && (
+          <button
+            type="button"
+            onClick={() =>
+              window.background
+                .openLoginItems()
+                .catch((failure: unknown) => setError(errorText(failure)))
+            }
+            className={softButton}
+          >
+            Open Login Items
+          </button>
+        )}
+        <Switch
+          label="Start at login"
+          checked={state === 'on'}
+          disabled={state === null}
+          onChange={(on) => void set(on).catch(() => {})}
+        />
+      </Row>
+    </Section>
+  );
+}
+
 export function Background() {
+  // Each a section of its own, spaced as the Settings window spaces them.
+  return (
+    <>
+      <BackgroundPart />
+      <StartAtLogin />
+    </>
+  );
+}
+
+/** What the background part is doing, with Stop and Restart. */
+function BackgroundPart() {
   const [view, setView] = useState<BackgroundView | null>(null);
   const [error, setError] = useState('');
   const [asking, setAsking] = useState<Asking | null>(null);

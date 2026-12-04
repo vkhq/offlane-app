@@ -229,6 +229,10 @@ describe('the table of channels', () => {
         IPC.openPrivacySettings,
         MAC_IPC.openSettings,
         LAUNCHER_SETTINGS_IPC.openLoginItems,
+        BACKGROUND_IPC.openLoginItems,
+        // Start at Login, which macOS keeps.
+        BACKGROUND_IPC.startAtLogin,
+        BACKGROUND_IPC.setStartAtLogin,
         // Hotkeys held off while one is pressed.
         LAUNCHER_SETTINGS_IPC.startRecording,
         LAUNCHER_SETTINGS_IPC.stopRecording,

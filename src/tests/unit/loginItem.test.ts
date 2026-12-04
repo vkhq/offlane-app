@@ -1,94 +1,286 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 
+import { brand } from 'offlane-core/shared/brand';
 import {
+  appOpenedAtLogin,
+  CORE_AGENT_PLIST,
+  loginKindOf,
+  loginMoveOf,
   openAtLogin,
   setOpenAtLogin,
-  startedAtLogin,
-} from '../../main/launcher/screen/loginItem';
+  settleLoginItem,
+  startsInBackground,
+} from '../../main/loginItem';
 
 type Status = 'not-registered' | 'enabled' | 'requires-approval' | 'not-found';
+type Service = 'agentService' | 'mainAppService';
+type Asked = { openAtLogin?: boolean; type?: string; serviceName?: string };
 
-/** A stand-in for Electron's app: what macOS answers, and what it does when
- *  asked to add or remove it. */
+/**
+ * A stand-in for Electron's app: what macOS answers for the app's own login
+ * item and for the core's agent, each kept apart, and what it does when
+ * asked to add or remove one.
+ */
 const fake = (
-  status: Status,
+  statuses: Partial<Record<Service, Status>> = {},
   {
     isPackaged = true,
     wasOpenedAtLogin = false,
     added = 'enabled' as Status,
     removed = 'not-registered' as Status,
+    refuse = [] as Service[],
   } = {},
 ) => {
-  const state = { status, asked: [] as unknown[] };
+  const state = {
+    status: {
+      agentService: 'not-registered',
+      mainAppService: 'not-registered',
+      ...statuses,
+    } as Record<Service, Status>,
+    asked: [] as Asked[],
+  };
+  const serviceOf = (options?: Asked): Service => {
+    if (options?.type === 'agentService') {
+      // An agent is found only by its plist's name.
+      assert.equal(options.serviceName, CORE_AGENT_PLIST);
+      return 'agentService';
+    }
+    return 'mainAppService';
+  };
   return {
     state,
     isPackaged,
-    getLoginItemSettings: () => ({
-      status: state.status,
-      openAtLogin: state.status === 'enabled',
-      wasOpenedAtLogin,
-      executableWillLaunchAtLogin: false,
-      launchItems: [],
-    }),
-    setLoginItemSettings: (settings: { openAtLogin?: boolean }) => {
+    getLoginItemSettings: (options?: Asked) => {
+      const status = state.status[serviceOf(options)];
+      return {
+        status,
+        openAtLogin: status === 'enabled',
+        wasOpenedAtLogin,
+        executableWillLaunchAtLogin: false,
+        launchItems: [],
+      };
+    },
+    setLoginItemSettings: (settings: Asked) => {
       state.asked.push(settings);
-      state.status = settings.openAtLogin ? added : removed;
+      const service = serviceOf(settings);
+      if (refuse.includes(service)) return;
+      state.status[service] = settings.openAtLogin ? added : removed;
     },
   };
 };
 
-test('how it stands is what macOS says', () => {
-  assert.equal(openAtLogin(fake('enabled')), 'on');
-  assert.equal(openAtLogin(fake('requires-approval')), 'needs-approval');
-  assert.equal(openAtLogin(fake('not-registered')), 'off');
-  assert.equal(openAtLogin(fake('not-found')), 'off');
+const AGENT = {
+  type: 'agentService',
+  serviceName: CORE_AGENT_PLIST,
+} as const;
+const APP = { type: 'mainAppService' } as const;
+
+test('with the core in its own process, its agent starts at login', () => {
+  assert.equal(loginKindOf('socket'), 'core');
+  assert.equal(loginKindOf('inproc'), 'app');
+  assert.equal(CORE_AGENT_PLIST, 'app.offlane.desktop.core.plist');
+});
+
+test('how it stands is what macOS says, for the one asked about', () => {
+  const app = fake({
+    agentService: 'enabled',
+    mainAppService: 'requires-approval',
+  });
+  assert.equal(openAtLogin(app, 'core'), 'on');
+  assert.equal(openAtLogin(app, 'app'), 'needs-approval');
+  assert.equal(openAtLogin(fake(), 'core'), 'off');
+  assert.equal(openAtLogin(fake({ agentService: 'not-found' }), 'core'), 'off');
 });
 
 test('in development it is never touched', () => {
-  const app = fake('not-registered', { isPackaged: false });
-  assert.equal(openAtLogin(app), null);
-  assert.throws(() => setOpenAtLogin(app, true), /installed app/);
+  const app = fake({}, { isPackaged: false });
+  assert.equal(openAtLogin(app, 'core'), null);
+  assert.equal(openAtLogin(app, 'app'), null);
+  assert.throws(() => setOpenAtLogin(app, 'core', true), /installed app/);
+  assert.equal(
+    settleLoginItem(
+      fake({ mainAppService: 'enabled' }, { isPackaged: false }),
+      'core',
+    ),
+    null,
+  );
   assert.deepEqual(app.state.asked, []);
 });
 
-test('turned on and off', () => {
-  const app = fake('not-registered');
-  setOpenAtLogin(app, true);
-  assert.equal(openAtLogin(app), 'on');
-  setOpenAtLogin(app, false);
-  assert.equal(openAtLogin(app), 'off');
+test('turning it on registers the agent; off unregisters it', () => {
+  const app = fake();
+  setOpenAtLogin(app, 'core', true);
+  assert.equal(openAtLogin(app, 'core'), 'on');
+  setOpenAtLogin(app, 'core', false);
+  assert.equal(openAtLogin(app, 'core'), 'off');
   assert.deepEqual(app.state.asked, [
-    { openAtLogin: true, type: 'mainAppService' },
-    { openAtLogin: false, type: 'mainAppService' },
+    { openAtLogin: true, ...AGENT },
+    { openAtLogin: false, ...AGENT },
   ]);
+  // The app's own login item is left alone.
+  assert.equal(app.state.status.mainAppService, 'not-registered');
+});
+
+test('with the core in the app, the app itself starts at login, as before', () => {
+  const app = fake();
+  setOpenAtLogin(app, 'app', true);
+  assert.deepEqual(app.state.asked, [{ openAtLogin: true, ...APP }]);
+  assert.equal(app.state.status.agentService, 'not-registered');
 });
 
 test('macOS may want it approved, which is not a failure', () => {
-  const app = fake('not-registered', { added: 'requires-approval' });
-  setOpenAtLogin(app, true);
-  assert.equal(openAtLogin(app), 'needs-approval');
+  const app = fake({}, { added: 'requires-approval' });
+  setOpenAtLogin(app, 'core', true);
+  assert.equal(openAtLogin(app, 'core'), 'needs-approval');
 });
 
 test('a silent refusal is said', () => {
   assert.throws(
-    () => setOpenAtLogin(fake('not-found', { added: 'not-found' }), true),
+    () =>
+      setOpenAtLogin(
+        fake({ agentService: 'not-found' }, { added: 'not-found' }),
+        'core',
+        true,
+      ),
     /didn’t add/,
   );
   assert.throws(
-    () => setOpenAtLogin(fake('enabled', { removed: 'enabled' }), false),
+    () =>
+      setOpenAtLogin(
+        fake({ agentService: 'enabled' }, { removed: 'enabled' }),
+        'core',
+        false,
+      ),
     /didn’t remove/,
   );
 });
 
-test('started at login only if asked to be', () => {
+test('what moves: the other one, only when it was asked for', () => {
+  assert.deepEqual(loginMoveOf('core', { core: 'off', app: 'on' }), {
+    from: 'app',
+    to: 'core',
+  });
+  assert.deepEqual(
+    loginMoveOf('core', { core: 'off', app: 'needs-approval' }),
+    {
+      from: 'app',
+      to: 'core',
+    },
+  );
+  assert.deepEqual(loginMoveOf('app', { core: 'on', app: 'off' }), {
+    from: 'core',
+    to: 'app',
+  });
+  // The other is off: nothing to move, whatever this one is.
+  assert.equal(loginMoveOf('core', { core: 'off', app: 'off' }), null);
+  assert.equal(loginMoveOf('core', { core: 'on', app: 'off' }), null);
+  assert.equal(loginMoveOf('app', { core: 'off', app: 'on' }), null);
+});
+
+test('the app’s old login item becomes the agent, once', () => {
+  const app = fake({ mainAppService: 'enabled' });
+  assert.deepEqual(settleLoginItem(app, 'core'), { from: 'app', to: 'core' });
+  assert.equal(app.state.status.agentService, 'enabled');
+  assert.equal(app.state.status.mainAppService, 'not-registered');
+  // The agent first, so the person's choice is never lost on the way.
+  assert.deepEqual(app.state.asked, [
+    { openAtLogin: true, ...AGENT },
+    { openAtLogin: false, ...APP },
+  ]);
+  // The next start finds nothing to move.
+  assert.equal(settleLoginItem(app, 'core'), null);
+  assert.equal(app.state.asked.length, 2);
+});
+
+test('with nothing on at login, nothing is registered', () => {
+  const app = fake();
+  assert.equal(settleLoginItem(app, 'core'), null);
+  assert.equal(settleLoginItem(app, 'app'), null);
+  assert.deepEqual(app.state.asked, []);
+});
+
+test('if macOS won’t take the agent, the app’s login item stays on', () => {
+  const app = fake({ mainAppService: 'enabled' }, { refuse: ['agentService'] });
+  assert.throws(() => settleLoginItem(app, 'core'), /didn’t add/);
+  assert.equal(app.state.status.mainAppService, 'enabled');
+  assert.deepEqual(app.state.asked, [{ openAtLogin: true, ...AGENT }]);
+});
+
+test('with the core in the app, the agent moves back to the app', () => {
+  // Otherwise a core started at login would be a second owner of the data
+  // the app's own core holds.
+  const app = fake({ agentService: 'enabled' });
+  assert.deepEqual(settleLoginItem(app, 'app'), { from: 'core', to: 'app' });
+  assert.equal(app.state.status.mainAppService, 'enabled');
+  assert.equal(app.state.status.agentService, 'not-registered');
+});
+
+test('opened at login by the app’s own item only if it was asked to', () => {
   const opened = { wasOpenedAtLogin: true };
-  assert.equal(startedAtLogin(fake('enabled', opened)), true);
-  assert.equal(startedAtLogin(fake('enabled')), false);
-  // It was open at logout, and macOS opened it again.
-  assert.equal(startedAtLogin(fake('not-registered', opened)), false);
   assert.equal(
-    startedAtLogin(fake('enabled', { ...opened, isPackaged: false })),
+    appOpenedAtLogin(fake({ mainAppService: 'enabled' }, opened)),
+    true,
+  );
+  assert.equal(appOpenedAtLogin(fake({ mainAppService: 'enabled' })), false);
+  // It was open at logout, and macOS opened it again.
+  assert.equal(appOpenedAtLogin(fake({}, opened)), false);
+  // The agent's start comes with --background, not this.
+  assert.equal(
+    appOpenedAtLogin(fake({ agentService: 'enabled' }, opened)),
     false,
   );
+  assert.equal(
+    appOpenedAtLogin(
+      fake({ mainAppService: 'enabled' }, { ...opened, isPackaged: false }),
+    ),
+    false,
+  );
+});
+
+test('the agent’s plist starts the app’s own binary as the core, at login', () => {
+  const root = path.resolve(__dirname, '../../..');
+  const plist = readFileSync(
+    path.join(root, 'build', CORE_AGENT_PLIST),
+    'utf8',
+  );
+  /** The string after a key. */
+  const after = (key: string) =>
+    new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`).exec(
+      plist,
+    )?.[1];
+  // The core knows launchd started it by this label.
+  assert.equal(after('Label'), CORE_AGENT_PLIST.replace(/\.plist$/, ''));
+  assert.equal(after('BundleProgram'), `Contents/MacOS/${brand.productName}`);
+  assert.match(
+    plist,
+    /<key>ProgramArguments<\/key>\s*<array>\s*<string>[^<]+<\/string>\s*<string>--core<\/string>\s*<string>--login<\/string>\s*<\/array>/,
+  );
+  assert.match(plist, /<key>RunAtLoad<\/key>\s*<true\/>/);
+  // Started again after a crash, never after Stop.
+  assert.match(
+    plist,
+    /<key>KeepAlive<\/key>\s*<dict>\s*<key>SuccessfulExit<\/key>\s*<false\/>\s*<\/dict>/,
+  );
+  assert.match(
+    plist,
+    new RegExp(
+      `<key>AssociatedBundleIdentifiers</key>\\s*<array>\\s*<string>${brand.appBundleId.replaceAll('.', '\\.')}</string>`,
+    ),
+  );
+  // Packaged where macOS finds an agent the app registers.
+  const forge = readFileSync(path.join(root, 'forge.config.mts'), 'utf8');
+  assert.match(forge, /'Library',\s*'LaunchAgents'/);
+  assert.match(forge, /path\.join\('build', CORE_AGENT_PLIST\)/);
+});
+
+test('--background makes no window, nor does the app’s own login item', () => {
+  // The core's agent opens the app so at login.
+  assert.equal(startsInBackground(['Offlane', '--background'], false), true);
+  assert.equal(startsInBackground(['Offlane'], true), true);
+  assert.equal(startsInBackground(['Offlane'], false), false);
+  // Only the argument itself, not one that begins like it.
+  assert.equal(startsInBackground(['Offlane', '--backgrounds'], false), false);
 });

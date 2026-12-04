@@ -71,6 +71,15 @@ import {
 import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { type BackgroundCore, registerBackgroundIpc } from './background';
+import {
+  appOpenedAtLogin,
+  LOGIN_ITEMS_SETTINGS,
+  loginKindOf,
+  openAtLogin,
+  setOpenAtLogin,
+  settleLoginItem,
+  startsInBackground,
+} from './loginItem';
 import { type IpcDeps, registerIpc } from './ipc';
 import { fromOrigin } from './launcher/ipc';
 import {
@@ -98,7 +107,6 @@ import { type Launcher, startLauncher } from './launcher';
 import { connectedScreen } from './launcher/screen/connected';
 import { type LauncherLink, localLink } from './launcher/screen/link';
 import { unregisterHotkeys } from './launcher/screen/hotkey';
-import { startedAtLogin } from './launcher/screen/loginItem';
 import { openPage } from './launcher/screen/electron';
 import { launcherOrigin } from './launcher/screen/window';
 import { checkPrepared, ServedMedia } from './media/served';
@@ -224,6 +232,10 @@ const appStorage = {
 // socket, so quitting the app leaves it and its work running; or, as the
 // way back (OFFLANE_CORE=inproc), in this process (see coreModeOf).
 const coreMode = coreModeOf(process.env);
+
+// What starts at login: the core's own agent, which then opens the app in
+// the background; or, with the core in this process, the app itself.
+const loginKind = loginKindOf(coreMode);
 
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
 // History, settings, PDFs and the launcher's service, every tool's handler
@@ -1020,6 +1032,19 @@ registerBackgroundIpc({
     });
     setTimeout(() => app.quit(), 0);
   },
+  // The same setting as the launcher's Open at Login, whose screen tells
+  // the core's launcher how it now stands.
+  login: {
+    now: () => openAtLogin(app, loginKind),
+    set: (on) => {
+      try {
+        setOpenAtLogin(app, loginKind, on);
+      } finally {
+        launcher?.refresh();
+      }
+    },
+    openSettings: () => shell.openExternal(LOGIN_ITEMS_SETTINGS),
+  },
 });
 
 /**
@@ -1085,7 +1110,7 @@ app.on('web-contents-created', (_event, contents) => pdfIpc.watch(contents));
 // was running. Not when it was only to start in the background, or before
 // the first window is made.
 app.on('second-instance', async (_event, argv) => {
-  if (hidden || quitting || !app.isReady() || argv.includes('--background'))
+  if (hidden || quitting || !app.isReady() || startsInBackground(argv, false))
     return;
   // Started by a notification of the core's: its job is shown.
   const job = showJobArg(argv);
@@ -1142,9 +1167,24 @@ const appReady = app.whenReady().then(async () => {
   allowMicrophoneOnly();
   allowSystemAudioOnly();
   // Started in the background: only the launcher, unless it can't be had.
-  const background =
-    process.argv.includes('--background') ||
-    (process.platform === 'darwin' && startedAtLogin(app));
+  // The core's agent opens the app so at login; before it had one, macOS
+  // opened the app itself, as it still does with the core in this process.
+  const background = startsInBackground(
+    process.argv,
+    process.platform === 'darwin' && appOpenedAtLogin(app),
+  );
+  // What starts at login is moved to the one this run uses, if the other
+  // was asked for: the app's own login item becomes the core's agent, so
+  // exactly one thing starts at login. Only once that is known, above,
+  // whether the old one opened this run.
+  if (process.platform === 'darwin') {
+    try {
+      const moved = settleLoginItem(app, loginKind);
+      if (moved) console.log(`[login] moved from ${moved.from} to ${moved.to}`);
+    } catch (error) {
+      console.error('[login] what starts at login couldn’t be moved:', error);
+    }
+  }
   if (!background) createWindow();
   // The launcher (./launcher): its floating panel, created hidden, and
   // the ⌥Space hotkey that shows it, joined to the core's launcher in this
@@ -1160,6 +1200,7 @@ const appReady = app.whenReady().then(async () => {
         createMainWindow: createWindow,
         outputsOf: (jobId) => work.outputsOf(jobId),
         appOrigin: pageOrigin,
+        loginKind,
       })
     : null;
   if (process.platform === 'darwin') {

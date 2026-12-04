@@ -8,9 +8,10 @@ import {
   askCore,
   type BackgroundCore,
   backgroundStatus,
-  forceOf,
+  flagOf,
   NO_BACKGROUND,
   registerBackgroundIpc,
+  type StartAtLogin,
 } from '../../main/background';
 import {
   BACKGROUND_IPC,
@@ -50,6 +51,21 @@ const status = {
   startedAtLogin: false,
   appOpenFailed: false,
 };
+
+/** Start at Login as macOS would keep it, noting what it was asked. */
+function fakeLogin(start: 'on' | 'off' | null = 'off') {
+  const state = { now: start, set: [] as boolean[], opened: 0 };
+  const login: StartAtLogin = {
+    now: () => state.now,
+    set: (on) => {
+      if (state.now === null) throw new Error('Only the installed app');
+      state.set.push(on);
+      state.now = on ? 'on' : 'off';
+    },
+    openSettings: async () => void (state.opened += 1),
+  };
+  return { state, login };
+}
 
 /** A core that answers from a table, noting what it was asked. */
 function fakeCore(answers: Record<string, unknown>) {
@@ -247,10 +263,10 @@ describe('Settings › Background’s requests', () => {
       { method: 'core.stop', params: { force: false } },
       { method: 'core.restart', params: { force: false } },
     ]);
-    assert.equal(forceOf(true), true);
-    assert.equal(forceOf(false), false);
+    assert.equal(flagOf(true), true);
+    assert.equal(flagOf(false), false);
     for (const bad of ['true', 1, null, undefined, {}]) {
-      assert.throws(() => forceOf(bad), /Invalid request/);
+      assert.throws(() => flagOf(bad), /Invalid request/);
     }
   });
 
@@ -275,6 +291,7 @@ describe('Settings › Background’s requests', () => {
       appOrigin: 'app://bundle/main_window',
       core: () => core,
       stopped: () => void (stopped += 1),
+      login: fakeLogin().login,
     });
     const from = (url: string) => ({ senderFrame: { url }, sender: { id: 1 } });
     const main = from('app://bundle/main_window/');
@@ -300,5 +317,80 @@ describe('Settings › Background’s requests', () => {
       value: { done: true },
     });
     assert.equal(stopped, 1);
+  });
+});
+
+describe('Start at Login in Settings › Background', () => {
+  const setUp = (start: 'on' | 'off' | null = 'off') => {
+    const handlers = new Map<
+      string,
+      (event: unknown, ...args: unknown[]) => unknown
+    >();
+    const { state, login } = fakeLogin(start);
+    registerBackgroundIpc({
+      ipcMain: {
+        handle: (
+          channel: string,
+          fn: (event: unknown, ...args: unknown[]) => unknown,
+        ) => void handlers.set(channel, fn),
+      } as never,
+      appOrigin: 'app://bundle/main_window',
+      // Shown whichever way the core runs: here, in the app's process.
+      core: () => null,
+      stopped: () => {},
+      login,
+    });
+    const from = (url: string) => ({ senderFrame: { url }, sender: { id: 1 } });
+    return {
+      state,
+      main: from('app://bundle/main_window/'),
+      elsewhere: from('https://example.com/'),
+      get: handlers.get(BACKGROUND_IPC.startAtLogin)!,
+      set: handlers.get(BACKGROUND_IPC.setStartAtLogin)!,
+      open: handlers.get(BACKGROUND_IPC.openLoginItems)!,
+    };
+  };
+
+  test('turned on and off, answering how it then stands', async () => {
+    const { state, main, get, set } = setUp();
+    assert.deepEqual(await get(main), { ok: true, value: 'off' });
+    assert.deepEqual(await set(main, true), { ok: true, value: 'on' });
+    assert.deepEqual(await set(main, false), { ok: true, value: 'off' });
+    assert.deepEqual(state.set, [true, false]);
+  });
+
+  test('only a boolean from the main window’s page changes it', async () => {
+    const { state, main, elsewhere, set, open } = setUp();
+    assert.deepEqual(await set(elsewhere, true), {
+      ok: false,
+      error: { message: 'Forbidden' },
+    });
+    assert.deepEqual(await open(elsewhere), {
+      ok: false,
+      error: { message: 'Forbidden' },
+    });
+    for (const bad of ['true', 1, null, undefined, {}]) {
+      assert.equal(((await set(main, bad)) as { ok: boolean }).ok, false);
+    }
+    assert.deepEqual(state.set, []);
+    assert.equal(state.opened, 0);
+  });
+
+  test('in development it shows, but can’t be turned on', async () => {
+    const { state, main, get, set } = setUp(null);
+    assert.deepEqual(await get(main), { ok: true, value: null });
+    const refused = (await set(main, true)) as {
+      ok: boolean;
+      error?: { message: string };
+    };
+    assert.equal(refused.ok, false);
+    assert.match(refused.error?.message ?? '', /installed app/);
+    assert.deepEqual(state.set, []);
+  });
+
+  test('Login Items is opened when asked', async () => {
+    const { state, main, open } = setUp();
+    assert.deepEqual(await open(main), { ok: true, value: undefined });
+    assert.equal(state.opened, 1);
   });
 });

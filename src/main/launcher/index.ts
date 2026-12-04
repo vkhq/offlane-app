@@ -21,6 +21,12 @@ import { electronFiles } from '../electronClipboard';
 import type { MethodTable } from '../ipc/adapter';
 import { reveal } from '../finder';
 import {
+  LOGIN_ITEMS_SETTINGS,
+  type LoginKind,
+  openAtLogin,
+  setOpenAtLogin,
+} from '../loginItem';
+import {
   type ChannelIpc,
   registerLauncherIpc,
   registerLauncherSettingsIpc,
@@ -35,7 +41,6 @@ import {
   setHotkeysSuspended,
   unregisterHotkey,
 } from './screen/hotkey';
-import { openAtLogin, setOpenAtLogin } from './screen/loginItem';
 import { Pill } from './screen/pill';
 import { Selection } from './screen/selection';
 import { createTray, TrayClock } from './screen/tray';
@@ -71,6 +76,10 @@ export interface LauncherDeps {
   /** The app's methods, which hold the launcher's: its pages reach the
    *  service only through them. */
   registry: MethodTable;
+  /** What starts at login in this run: the core's agent, or the app. The
+   *  launcher's Open at Login row shows and changes it, as Settings ›
+   *  Background's Start at Login does. */
+  loginKind: LoginKind;
 }
 
 /** The launcher's screen, running. */
@@ -379,8 +388,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     pasteReady: () => selection.ready(),
     selectedText: async () => (await selection.selectedText())?.text ?? null,
     trusted,
-    openAtLogin: () => openAtLogin(app),
-    setOpenAtLogin: (on) => setOpenAtLogin(app, on),
+    openAtLogin: () => openAtLogin(app, deps.loginKind),
+    setOpenAtLogin: (on) => setOpenAtLogin(app, deps.loginKind, on),
     afterFirstPaint,
     followRun: (runId) => pill.follow(runId),
     runsChanged: () => pill.changed(),
@@ -429,10 +438,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     carryOut,
     startRecording,
     stopRecording,
-    openLoginItems: () =>
-      shell.openExternal(
-        'x-apple.systempreferences:com.apple.LoginItems-Settings.extension',
-      ),
+    openLoginItems: () => shell.openExternal(LOGIN_ITEMS_SETTINGS),
   });
 
   return {

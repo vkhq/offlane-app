@@ -8,10 +8,11 @@ import { WebpackPlugin } from '@electron-forge/plugin-webpack';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
 
-import { chmod, cp, readFile, rm } from 'node:fs/promises';
+import { chmod, cp, mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { brand } from 'offlane-core/shared/brand';
+import { CORE_AGENT_PLIST } from './src/main/loginItem';
 import { contentSecurityPolicy } from './src/shared/csp';
 import { coreDist, mainConfig } from './webpack.main.config';
 import { preloadConfig, rendererConfig } from './webpack.renderer.config';
@@ -167,6 +168,24 @@ const config: ForgeConfig = {
         path.join(buildPath, '.webpack', 'core', 'native', 'offlane-helper'),
         { force: true },
       );
+      // The core's launch agent, for Start at Login: in the bundle's
+      // Contents/Library/LaunchAgents, where macOS looks for an agent the
+      // app registers, and sealed by the app's signature, which comes
+      // after this. buildPath is Contents/Resources/app.
+      if (platform === 'darwin') {
+        const agents = path.resolve(
+          buildPath,
+          '..',
+          '..',
+          'Library',
+          'LaunchAgents',
+        );
+        await mkdir(agents, { recursive: true });
+        await cp(
+          path.join('build', CORE_AGENT_PLIST),
+          path.join(agents, CORE_AGENT_PLIST),
+        );
+      }
       for (const name of await runtimePackages(platform, arch)) {
         await cp(
           path.join('node_modules', name),

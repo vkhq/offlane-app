@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings › Background, for the main window's page: Offlane's background
-// part (the core), what it is doing, and Stop and Restart. Every channel
-// asks the core's own `core.*` methods as the app, on the app's own
-// connection, and hands the page only what Settings shows.
+// part (the core), what it is doing, Stop and Restart, and Start at Login.
+// The first three ask the core's own `core.*` methods as the app, on the
+// app's own connection, and hand the page only what Settings shows. Start
+// at Login is macOS's to keep, so the app asks it itself.
 //
 // With the core in this process there is no background part: the page is
 // told so, and Stop and Restart are refused. Stop stops the core and then
@@ -12,6 +13,8 @@
 //
 // Electron values are passed in, so tests load this without it.
 import type { IpcMain } from 'electron';
+
+import type { OpenAtLogin } from 'offlane-core/shared/launcher/types';
 
 import {
   BACKGROUND_IPC,
@@ -30,6 +33,16 @@ export interface BackgroundCore {
   installs(): string[];
 }
 
+/** Start at Login, as this run of the app has it. */
+export interface StartAtLogin {
+  /** How it stands; null in development, where it can't be turned on. */
+  now(): OpenAtLogin | null;
+  /** Turns it on or off; throws, saying why, when macOS won't. */
+  set(on: boolean): void;
+  /** Opens System Settings › General › Login Items. */
+  openSettings(): Promise<void>;
+}
+
 export type BackgroundIpcDeps = {
   ipcMain: Pick<IpcMain, 'handle'>;
   appOrigin: string;
@@ -37,15 +50,16 @@ export type BackgroundIpcDeps = {
   core: () => BackgroundCore | null;
   /** The core said it is stopping: the app goes too. */
   stopped: () => void;
+  login: StartAtLogin;
 };
 
 /** Words for a Stop or Restart asked where there is no background part. */
 export const NO_BACKGROUND =
   'In this build, Offlane’s background part runs inside the app.';
 
-/** The page's `force`: true only when it is exactly true. Anything else
- *  is refused, rather than taken as "don't force". */
-export function forceOf(raw: unknown): boolean {
+/** A yes or no from the page (Stop's `force`, Start at Login's `on`): a
+ *  boolean, exactly. Anything else is refused, rather than taken as no. */
+export function flagOf(raw: unknown): boolean {
   if (typeof raw !== 'boolean') throw new Error('Invalid request');
   return raw;
 }
@@ -81,11 +95,17 @@ export function registerBackgroundIpc(deps: BackgroundIpcDeps): void {
   });
   handle(BACKGROUND_IPC.status, () => backgroundStatus(deps.core()));
   handle(BACKGROUND_IPC.stop, async (force: unknown) => {
-    const answer = await askCore(deps.core(), 'core.stop', forceOf(force));
+    const answer = await askCore(deps.core(), 'core.stop', flagOf(force));
     if (answer.done) deps.stopped();
     return answer;
   });
   handle(BACKGROUND_IPC.restart, (force: unknown) =>
-    askCore(deps.core(), 'core.restart', forceOf(force)),
+    askCore(deps.core(), 'core.restart', flagOf(force)),
   );
+  handle(BACKGROUND_IPC.startAtLogin, () => deps.login.now());
+  handle(BACKGROUND_IPC.setStartAtLogin, (on: unknown) => {
+    deps.login.set(flagOf(on));
+    return deps.login.now();
+  });
+  handle(BACKGROUND_IPC.openLoginItems, () => deps.login.openSettings());
 }

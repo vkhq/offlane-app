@@ -9,12 +9,16 @@
 import type { EngineDownload } from 'offlane-core/shared/engineDownloads';
 import { downloadPercent } from 'offlane-core/shared/engineDownloads';
 import { ENGINES } from 'offlane-core/shared/engines';
+import type { OpenAtLogin } from 'offlane-core/shared/launcher/types';
 import type { ToolkitStatus } from 'offlane-core/shared/toolkits';
 
 export const BACKGROUND_IPC = {
   status: 'background:status',
   stop: 'background:stop',
   restart: 'background:restart',
+  startAtLogin: 'background:start-at-login',
+  setStartAtLogin: 'background:set-start-at-login',
+  openLoginItems: 'background:open-login-items',
 } as const;
 
 /** How many started something, by who started it: "You", or an AI app's
@@ -66,6 +70,13 @@ export interface BackgroundApi {
   stop(force: boolean): Promise<BackgroundAnswer>;
   /** Restarts the core. Without `force`, refused while jobs run. */
   restart(force: boolean): Promise<BackgroundAnswer>;
+  /** Whether Offlane starts at login; null in development, where it
+   *  can't. The launcher's Open at Login is the same setting. */
+  startAtLogin(): Promise<OpenAtLogin | null>;
+  /** Turns starting at login on or off, answering how it then stands. */
+  setStartAtLogin(on: boolean): Promise<OpenAtLogin | null>;
+  /** Opens System Settings › General › Login Items. */
+  openLoginItems(): Promise<void>;
 }
 
 /** The longest name or line passed on; the core's own are far shorter. */
