@@ -14,7 +14,10 @@
 #   gh workflow run build.yml -f core_ref=main -f launcher_ref=main),
 # after Update dependencies takes in a new core or launcher, and on a tag
 # v1.2.3, which builds both architectures, signed and notarized, and
-# publishes them as a GitHub release.
+# publishes them as a GitHub release: the versioned zips, version-less
+# copies (Offlane-mac-<arch>.zip, for releases/latest/download) and
+# latest.json, which the install script reads. A tag with a dash in it
+# (v1.0.0-rc.1) makes a pre-release.
 #
 # Signing and notarizing use the `release` environment's secrets:
 # APPLE_DEVELOPER_ID_P12 (the Developer ID Application certificate and key,
@@ -449,6 +452,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
       - uses: actions/download-artifact@v8
         with:
           pattern: offlane-mac-*
@@ -463,5 +472,12 @@ jobs:
             cp release/offlane-mac-$arch/*.zip release/offlane-mac-$arch/*.sha256 files/
             cp release/offlane-mac-$arch/build-info.json "files/build-info-$arch.json"
           done
+          # Version-less copies of the zips, with their checksums, and
+          # latest.json, so the newest release can be found by a fixed name.
+          node scripts/ci/release-files.mts "$TAG" files "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # A tag with a dash in it (v1.0.0-rc.1) is a pre-release, which
+          # releases/latest never points at.
+          prerelease=()
+          case "$TAG" in *-*) prerelease=(--prerelease) ;; esac
           gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Offlane ${TAG#v}" --generate-notes
+            --title "Offlane ${TAG#v}" --generate-notes "${prerelease[@]}"
