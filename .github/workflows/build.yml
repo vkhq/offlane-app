@@ -291,7 +291,20 @@ jobs:
 
       - name: sharp for Intel
         if: matrix.arch == 'x64'
-        run: npm install --no-audit --no-fund --os=darwin --cpu=x64 sharp
+        # Only sharp's own Intel packages are added, unpacked beside the
+        # Apple silicon ones: `npm install --cpu=x64` would re-resolve the
+        # whole tree for Intel and drop the build tools' arm64 binaries
+        # (lightningcss), which this arm64 runner runs.
+        run: |
+          versions="$(node -p 'const o = JSON.parse(require("fs").readFileSync("node_modules/sharp/package.json", "utf8")).optionalDependencies; ["sharp-darwin-x64", "sharp-libvips-darwin-x64"].map((n) => `@img/${n}@${o["@img/" + n]}`).join(" ")')"
+          cd "$RUNNER_TEMP"
+          npm pack --silent $versions
+          for name in sharp-darwin-x64 sharp-libvips-darwin-x64; do
+            dir="$GITHUB_WORKSPACE/node_modules/@img/$name"
+            rm -rf "$dir" && mkdir -p "$dir"
+            tar -xzf img-$name-*.tgz -C "$dir" --strip-components=1
+          done
+          ls "$GITHUB_WORKSPACE/node_modules/@img"
 
       - name: Native launcher built from ${{ needs.plan.outputs.launcher_ref }}
         if: needs.plan.outputs.launcher_ref != ''
