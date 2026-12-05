@@ -1,0 +1,629 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The install script, run with sh against fake macOS tools: uname, sw_vers,
+// sysctl, curl, ditto, codesign, spctl, plutil, osascript, launchctl, pkill,
+// pgrep, open, id and sudo are small scripts on a PATH of their own, which
+// log what they were asked and serve releases from a temporary folder. The
+// "zips" are tar files the fake ditto unpacks, holding an Info.plist written
+// as JSON, which the fake plutil reads. Nothing here touches the real
+// /Applications, the network or a running app.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, describe, test } from 'node:test';
+
+const SCRIPT = path.resolve('scripts/install.sh');
+const SH = '/bin/sh';
+const REAL_MV = '/bin/mv';
+const asRoot = process.getuid?.() === 0;
+
+const roots: string[] = [];
+after(() => {
+  for (const root of roots) {
+    // A folder a test made read-only must be writable again to be removed.
+    spawnSync('chmod', ['-R', 'u+w', root]);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** The fake tools. Each logs its name and arguments, one call a line. */
+const FAKES: Record<string, string> = {
+  uname: `case "$1" in -s) echo "\${FAKE_OS:-Darwin}" ;; -m) echo "\${FAKE_MACHINE:-arm64}" ;; *) echo Darwin ;; esac`,
+  sw_vers: `echo "\${FAKE_MACOS:-14.5}"`,
+  sysctl: `[ -n "\${FAKE_TRANSLATED:-}" ] || exit 1; echo "$FAKE_TRANSLATED"`,
+  id: `echo "\${FAKE_UID:-501}"`,
+  curl: `out=; url=; proto=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out=$2; shift 2 ;;
+    --proto) proto=$2; shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+echo "url $url proto $proto" >> "$FAKE_STATE/calls"
+case "$url" in file://*) ;; *) exit 7 ;; esac
+file=\${url#file://}
+[ -f "$file" ] || exit 22
+cat "$file" > "$out"`,
+  ditto: `if [ "$1" = -x ]; then mkdir -p "$4" && tar -xf "$3" -C "$4"; else cp -R "$1" "$2"; fi`,
+  codesign: `[ -z "\${FAKE_CODESIGN_FAIL:-}" ]`,
+  spctl: `[ -z "\${FAKE_SPCTL_FAIL:-}" ]`,
+  plutil: `exec "$FAKE_NODE" "$FAKE_BIN/plutil.cjs" "$@"`,
+  osascript: `rm -f "$FAKE_STATE/running"`,
+  launchctl: `:`,
+  pkill: `rm -f "$FAKE_STATE/running"`,
+  pgrep: `[ -e "$FAKE_STATE/running" ]`,
+  open: `:`,
+  sudo: `exec "$@"`,
+  // The real mv, unless FAKE_MV_FAIL names part of the path being moved.
+  mv: `if [ -n "\${FAKE_MV_FAIL:-}" ]; then
+  for a in "$@"; do case "$a" in *"$FAKE_MV_FAIL"*) echo "mv: refused" >&2; exit 1 ;; esac; break; done
+fi
+exec ${REAL_MV} "$@"`,
+};
+
+/** plutil -extract <key.path> raw -o - <file>, for JSON files only. */
+const PLUTIL = `const [, , flag, keyPath, , , , file] = process.argv;
+if (flag !== '-extract') process.exit(2);
+let value;
+try { value = JSON.parse(require('fs').readFileSync(file, 'utf8')); } catch { process.exit(1); }
+for (const key of keyPath.split('.')) {
+  if (value === null || typeof value !== 'object' || !(key in value)) process.exit(1);
+  value = value[key];
+}
+if (typeof value === 'object') process.exit(1);
+process.stdout.write(String(value) + '\\n');
+`;
+
+type Setup = {
+  root: string;
+  bin: string;
+  state: string;
+  server: string;
+  apps: string;
+  home: string;
+  userApps: string;
+  tmp: string;
+};
+
+const setup = (): Setup => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'install-sh-')));
+  roots.push(root);
+  const s: Setup = {
+    root,
+    bin: path.join(root, 'bin'),
+    state: path.join(root, 'state'),
+    server: path.join(root, 'server'),
+    apps: path.join(root, 'Applications'),
+    // A home folder with a space in it, as some are.
+    home: path.join(root, 'Home Folder'),
+    userApps: path.join(root, 'Home Folder', 'Applications'),
+    tmp: path.join(root, 'tmp'),
+  };
+  for (const dir of [s.bin, s.state, s.server, s.apps, s.home, s.tmp]) {
+    mkdirSync(dir, { recursive: true });
+  }
+  for (const [name, body] of Object.entries(FAKES)) {
+    const logged = `#!/bin/sh\nprintf '%s' ${name} >> "$FAKE_STATE/calls"; for a in "$@"; do printf ' [%s]' "$a" >> "$FAKE_STATE/calls"; done; echo >> "$FAKE_STATE/calls"\n${body}\n`;
+    writeFileSync(path.join(s.bin, name), logged, { mode: 0o755 });
+  }
+  writeFileSync(path.join(s.bin, 'plutil.cjs'), PLUTIL);
+  return s;
+};
+
+const sha = (bytes: Buffer | string) =>
+  createHash('sha256').update(bytes).digest('hex');
+
+/** An app folder as a release holds it: an Info.plist (as JSON) and an
+ *  executable that says which build it is. */
+const makeApp = (
+  where: string,
+  version: string,
+  arch: string,
+  id = 'app.offlane.desktop',
+) => {
+  mkdirSync(path.join(where, 'Contents', 'MacOS'), { recursive: true });
+  writeFileSync(
+    path.join(where, 'Contents', 'Info.plist'),
+    JSON.stringify({
+      CFBundleIdentifier: id,
+      CFBundleShortVersionString: version,
+    }),
+  );
+  writeFileSync(
+    path.join(where, 'Contents', 'MacOS', 'Offlane'),
+    `Offlane ${version} ${arch}\n`,
+  );
+};
+
+type Publish = {
+  latest?: boolean;
+  appVersion?: string;
+  appId?: string;
+  json?: (latest: Record<string, unknown>) => Record<string, unknown>;
+  corrupt?: string;
+};
+
+/** Publishes a release on the fake server: both zips, their .sha256 files
+ *  and latest.json, under download/v<version>/ and, for the newest,
+ *  latest/download/. */
+const publish = (s: Setup, version: string, options: Publish = {}) => {
+  const dir = path.join(s.server, 'download', `v${version}`);
+  mkdirSync(dir, { recursive: true });
+  const latest: Record<string, unknown> = { version };
+  for (const arch of ['arm64', 'x64']) {
+    const build = path.join(s.root, `build-${version}-${arch}`);
+    rmSync(build, { recursive: true, force: true });
+    makeApp(
+      path.join(build, 'Offlane.app'),
+      options.appVersion ?? version,
+      arch,
+      options.appId,
+    );
+    const file = `Offlane-${version}-mac-${arch}.zip`;
+    const zip = path.join(dir, file);
+    const made = spawnSync('tar', ['-cf', zip, '-C', build, 'Offlane.app']);
+    assert.equal(made.status, 0, made.stderr.toString());
+    const sum = sha(readFileSync(zip));
+    writeFileSync(`${zip}.sha256`, `${sum}  ${file}\n`);
+    if (options.corrupt === arch) writeFileSync(zip, 'not the zip');
+    latest[arch] = {
+      file,
+      url: `file://${s.server}/download/v${version}/${file}`,
+      sha256: sum,
+    };
+  }
+  const json = options.json ? options.json(latest) : latest;
+  writeFileSync(path.join(dir, 'latest.json'), JSON.stringify(json));
+  if (options.latest !== false) {
+    mkdirSync(path.join(s.server, 'latest', 'download'), { recursive: true });
+    writeFileSync(
+      path.join(s.server, 'latest', 'download', 'latest.json'),
+      JSON.stringify(json),
+    );
+  }
+};
+
+type Run = { status: number | null; out: string; calls: string[] };
+
+const run = (
+  s: Setup,
+  args: string[] = [],
+  env: Record<string, string> = {},
+  script = SCRIPT,
+): Run => {
+  rmSync(path.join(s.state, 'calls'), { force: true });
+  const result = spawnSync(SH, [script, ...args], {
+    input: '',
+    encoding: 'utf8',
+    env: {
+      PATH: `${s.bin}:/usr/bin:/bin`,
+      HOME: s.home,
+      TMPDIR: s.tmp,
+      FAKE_STATE: s.state,
+      FAKE_BIN: s.bin,
+      FAKE_NODE: process.execPath,
+      OFFLANE_INSTALL_RELEASES: `file://${s.server}`,
+      OFFLANE_INSTALL_APPLICATIONS: s.apps,
+      ...env,
+    },
+  });
+  const log = path.join(s.state, 'calls');
+  return {
+    status: result.status,
+    out: `${result.stdout}${result.stderr}`,
+    calls: existsSync(log)
+      ? readFileSync(log, 'utf8').split('\n').filter(Boolean)
+      : [],
+  };
+};
+
+const ok = (r: Run) => assert.equal(r.status, 0, r.out);
+const refused = (r: Run, message: RegExp) => {
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, message);
+};
+
+/** Which build is at a path: "Offlane <version> <arch>". */
+const buildAt = (app: string) =>
+  readFileSync(path.join(app, 'Contents', 'MacOS', 'Offlane'), 'utf8').trim();
+
+/** Everything in a folder, so a test can say nothing was added or left. */
+const listing = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []);
+
+const touched = (r: Run) =>
+  r.calls.filter((c) => /^(osascript|launchctl|pkill|open|sudo)\b/.test(c));
+
+describe('which build it picks', () => {
+  test('Apple silicon gets arm64', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    ok(run(s, ['--no-open']));
+    assert.equal(
+      buildAt(path.join(s.apps, 'Offlane.app')),
+      'Offlane 1.2.0 arm64',
+    );
+  });
+
+  test('Intel gets x64', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    ok(run(s, ['--no-open'], { FAKE_MACHINE: 'x86_64' }));
+    assert.equal(
+      buildAt(path.join(s.apps, 'Offlane.app')),
+      'Offlane 1.2.0 x64',
+    );
+  });
+
+  test('a Rosetta shell on Apple silicon still gets arm64', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    ok(run(s, ['--no-open'], { FAKE_MACHINE: 'x86_64', FAKE_TRANSLATED: '1' }));
+    assert.equal(
+      buildAt(path.join(s.apps, 'Offlane.app')),
+      'Offlane 1.2.0 arm64',
+    );
+  });
+
+  test('another processor, another system or an old macOS is refused', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    refused(
+      run(s, [], { FAKE_MACHINE: 'ppc' }),
+      /isn't one Offlane is built for/,
+    );
+    refused(run(s, [], { FAKE_OS: 'Linux' }), /for macOS only/);
+    refused(run(s, [], { FAKE_MACOS: '12.7.4' }), /needs macOS 13/);
+    assert.deepEqual(listing(s.apps), []);
+  });
+
+  test('root is refused without --system', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    refused(run(s, [], { FAKE_UID: '0' }), /don't run this as root/);
+    refused(
+      run(s, ['--uninstall', '--zap', '--system', '--yes'], { FAKE_UID: '0' }),
+      /not as root/,
+    );
+    assert.deepEqual(listing(s.apps), []);
+  });
+});
+
+describe('a fresh install', () => {
+  test('goes into /Applications, fetched over HTTPS only, then opens', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    const r = run(s);
+    ok(r);
+    const app = path.join(s.apps, 'Offlane.app');
+    assert.equal(buildAt(app), 'Offlane 1.2.0 arm64');
+    assert.deepEqual(listing(s.apps), ['Offlane.app']);
+    assert.ok(r.calls.includes(`open [${app}]`), r.calls.join('\n'));
+    assert.match(r.out, /installed at .*Applications\/Offlane\.app/);
+    // Only the test's local folder is let through besides HTTPS.
+    for (const call of r.calls.filter((c) => c.startsWith('url '))) {
+      assert.match(call, /proto =https,file$/);
+    }
+    assert.ok(
+      r.calls.some((c) => c.startsWith('curl') && c.includes('[--tlsv1.2]')),
+    );
+    assert.ok(
+      r.calls.some((c) => c.startsWith('codesign') && c.includes('JXN3BBVV75')),
+    );
+    assert.ok(r.calls.some((c) => c.startsWith('spctl')));
+    // The temporary folder is gone.
+    assert.deepEqual(listing(s.tmp), []);
+  });
+
+  test('goes into ~/Applications when /Applications can’t be written', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    // Root can write anywhere, so there the folder is missing instead.
+    let apps = s.apps;
+    if (asRoot) apps = path.join(s.root, 'missing', 'Applications');
+    else chmodSync(s.apps, 0o555);
+    const r = run(s, ['--no-open'], { OFFLANE_INSTALL_APPLICATIONS: apps });
+    ok(r);
+    assert.equal(
+      buildAt(path.join(s.userApps, 'Offlane.app')),
+      'Offlane 1.2.0 arm64',
+    );
+    assert.deepEqual(listing(apps), []);
+    assert.ok(!r.calls.some((c) => c.startsWith('sudo')));
+  });
+
+  test('--dir installs there, and --version picks that release', () => {
+    const s = setup();
+    publish(s, '1.1.0', { latest: false });
+    publish(s, '1.2.0');
+    const dir = path.join(s.root, 'Other Apps');
+    ok(run(s, ['--no-open', '--dir', dir, '--version', 'v1.1.0']));
+    assert.equal(buildAt(path.join(dir, 'Offlane.app')), 'Offlane 1.1.0 arm64');
+    assert.deepEqual(listing(s.apps), []);
+  });
+});
+
+describe('an upgrade', () => {
+  test('replaces the copy in ~/Applications where it is, quitting it first', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    makeApp(path.join(s.userApps, 'Offlane.app'), '1.1.0', 'arm64');
+    writeFileSync(path.join(s.state, 'running'), '');
+    const r = run(s, ['--no-open']);
+    ok(r);
+    assert.equal(
+      buildAt(path.join(s.userApps, 'Offlane.app')),
+      'Offlane 1.2.0 arm64',
+    );
+    assert.deepEqual(listing(s.userApps), ['Offlane.app']);
+    assert.deepEqual(listing(s.apps), []);
+    assert.ok(!existsSync(path.join(s.state, 'running')));
+    assert.ok(
+      r.calls.includes(
+        'launchctl [bootout] [gui/501/app.offlane.desktop.core]',
+      ),
+      r.calls.join('\n'),
+    );
+    assert.ok(r.calls.some((c) => c.startsWith('osascript')));
+    assert.match(
+      r.out,
+      /Offlane 1\.1\.0 is at .*; it will be replaced by 1\.2\.0/,
+    );
+  });
+
+  test('replaces the copy in /Applications and leaves exactly one', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    makeApp(path.join(s.apps, 'Offlane.app'), '1.1.0', 'arm64');
+    ok(run(s, ['--no-open']));
+    ok(run(s, ['--no-open']));
+    assert.deepEqual(listing(s.apps), ['Offlane.app']);
+    assert.equal(
+      buildAt(path.join(s.apps, 'Offlane.app')),
+      'Offlane 1.2.0 arm64',
+    );
+    assert.ok(!existsSync(s.userApps));
+  });
+
+  test('an Offlane.app that is a link is refused and left alone', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    const elsewhere = path.join(s.root, 'elsewhere');
+    makeApp(elsewhere, '1.0.0', 'arm64');
+    symlinkSync(elsewhere, path.join(s.apps, 'Offlane.app'));
+    refused(run(s, ['--no-open']), /is a link, not an app/);
+    assert.ok(lstatSync(path.join(s.apps, 'Offlane.app')).isSymbolicLink());
+    assert.equal(buildAt(elsewhere), 'Offlane 1.0.0 arm64');
+  });
+
+  test('a swap that fails puts the old copy back', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    makeApp(path.join(s.apps, 'Offlane.app'), '1.1.0', 'arm64');
+    const r = run(s, ['--no-open'], { FAKE_MV_FAIL: '.Offlane.app.new-' });
+    refused(r, /the old copy is back at/);
+    assert.equal(
+      buildAt(path.join(s.apps, 'Offlane.app')),
+      'Offlane 1.1.0 arm64',
+    );
+    assert.deepEqual(listing(s.apps), ['Offlane.app']);
+    assert.deepEqual(listing(s.tmp), []);
+  });
+});
+
+describe('nothing is touched when a check fails', () => {
+  const failing: [string, Publish, Record<string, string>, RegExp][] = [
+    ['a checksum mismatch', { corrupt: 'arm64' }, {}, /SHA-256 doesn't match/],
+    [
+      'a failed signature check',
+      {},
+      { FAKE_CODESIGN_FAIL: '1' },
+      /signature didn't check out/,
+    ],
+    ['a failed notarization check', {}, { FAKE_SPCTL_FAIL: '1' }, /notarized/],
+    [
+      'an app that isn’t Offlane',
+      { appId: 'com.example.other' },
+      {},
+      /isn't Offlane/,
+    ],
+    [
+      'an app of another version',
+      { appVersion: '1.1.9' },
+      {},
+      /isn't version 1\.2\.0/,
+    ],
+  ];
+  for (const [what, options, env, message] of failing) {
+    test(what, () => {
+      const s = setup();
+      publish(s, '1.2.0', options);
+      makeApp(path.join(s.apps, 'Offlane.app'), '1.1.0', 'arm64');
+      writeFileSync(path.join(s.state, 'running'), '');
+      const r = run(s, [], env);
+      refused(r, message);
+      assert.deepEqual(listing(s.apps), ['Offlane.app']);
+      assert.equal(
+        buildAt(path.join(s.apps, 'Offlane.app')),
+        'Offlane 1.1.0 arm64',
+      );
+      assert.deepEqual(touched(r), []);
+      assert.ok(existsSync(path.join(s.state, 'running')), 'Offlane was quit');
+      assert.deepEqual(listing(s.tmp), []);
+    });
+  }
+});
+
+describe('latest.json', () => {
+  test('a version other than the one asked for is refused', () => {
+    const s = setup();
+    publish(s, '1.2.0', { json: (l) => ({ ...l, version: '1.3.0' }) });
+    refused(
+      run(s, ['--version', '1.2.0']),
+      /asked for 1\.2\.0, but the release says it is 1\.3\.0/,
+    );
+    assert.deepEqual(listing(s.apps), []);
+  });
+
+  test('an odd version, a path in file or another address is refused', () => {
+    const cases: [
+      (l: Record<string, unknown>) => Record<string, unknown>,
+      RegExp,
+    ][] = [
+      [(l) => ({ ...l, version: '1.2.0/../../x' }), /odd version/],
+      [(l) => ({ ...l, version: '1.2.0\nrm -rf /' }), /odd version/],
+      [(l) => ({ ...l, version: '$(touch pwned)' }), /odd version/],
+      [
+        (l) => ({
+          ...l,
+          arm64: { ...(l.arm64 as object), file: '../../evil.zip' },
+        }),
+        /unexpected file/,
+      ],
+      [
+        (l) => ({
+          ...l,
+          arm64: { ...(l.arm64 as object), url: 'file:///etc/passwd' },
+        }),
+        /unexpected address/,
+      ],
+      [
+        (l) => ({ ...l, arm64: { ...(l.arm64 as object), sha256: 'x' } }),
+        /no SHA-256/,
+      ],
+    ];
+    for (const [json, message] of cases) {
+      const s = setup();
+      publish(s, '1.2.0', { json });
+      const r = run(s, ['--no-open']);
+      refused(r, message);
+      assert.deepEqual(listing(s.apps), []);
+      assert.ok(!existsSync(path.join(s.root, 'pwned')));
+    }
+  });
+
+  test('a releases address that isn’t HTTPS is refused', () => {
+    const s = setup();
+    refused(
+      run(s, [], { OFFLANE_INSTALL_RELEASES: 'http://example.invalid' }),
+      /must start with https/,
+    );
+  });
+});
+
+describe('removing it', () => {
+  const ZAP = [
+    'Library/Application Support/Offlane',
+    'Library/Caches/offlane-helper',
+    'Library/Caches/app.offlane.desktop',
+    'Library/Caches/app.offlane.desktop.ShipIt',
+    'Library/HTTPStorages/app.offlane.desktop',
+    'Library/Logs/Offlane',
+    'Library/Preferences/app.offlane.desktop.plist',
+    'Library/Preferences/app.offlane.launcher.plist',
+    'Library/Saved Application State/app.offlane.desktop.savedState',
+  ];
+  const withData = (s: Setup) => {
+    for (const p of ZAP) {
+      const full = path.join(s.home, p);
+      mkdirSync(path.dirname(full), { recursive: true });
+      if (p.endsWith('.plist')) writeFileSync(full, 'x');
+      else mkdirSync(full, { recursive: true });
+    }
+    writeFileSync(
+      path.join(s.home, 'Library', 'Preferences', 'other.plist'),
+      'x',
+    );
+    makeApp(path.join(s.apps, 'Offlane.app'), '1.1.0', 'arm64');
+    makeApp(path.join(s.userApps, 'Offlane.app'), '1.1.0', 'arm64');
+  };
+
+  test('--uninstall removes every copy and stops the core, keeping data', () => {
+    const s = setup();
+    withData(s);
+    const r = run(s, ['--uninstall']);
+    ok(r);
+    assert.deepEqual(listing(s.apps), []);
+    assert.deepEqual(listing(s.userApps), []);
+    assert.ok(
+      r.calls.includes(
+        'launchctl [bootout] [gui/501/app.offlane.desktop.core]',
+      ),
+    );
+    for (const p of ZAP) assert.ok(existsSync(path.join(s.home, p)), p);
+    assert.ok(!r.calls.some((c) => c.startsWith('url ')), 'nothing downloaded');
+  });
+
+  test('--uninstall --zap also deletes the data, and nothing else', () => {
+    const s = setup();
+    withData(s);
+    const r = run(s, ['--uninstall', '--zap', '--yes']);
+    ok(r);
+    assert.deepEqual(listing(s.apps), []);
+    for (const p of ZAP) assert.ok(!existsSync(path.join(s.home, p)), p);
+    assert.ok(
+      existsSync(path.join(s.home, 'Library', 'Preferences', 'other.plist')),
+    );
+    // Each path is named before it goes.
+    for (const p of ZAP) assert.ok(r.out.includes(path.join(s.home, p)), p);
+  });
+
+  test('--zap without --yes, with no one to ask, deletes nothing', () => {
+    const s = setup();
+    withData(s);
+    refused(run(s, ['--uninstall', '--zap']), /add --yes/);
+    assert.deepEqual(listing(s.apps), ['Offlane.app']);
+    for (const p of ZAP) assert.ok(existsSync(path.join(s.home, p)), p);
+  });
+
+  test('the script and the cask list the same data', () => {
+    const script = readFileSync(SCRIPT, 'utf8');
+    const listed = script
+      .split("zap_paths() {\n  cat <<'EOF'\n")[1]
+      .split('\nEOF')[0]
+      .split('\n');
+    assert.deepEqual(
+      listed,
+      ZAP.map((p) => `~/${p}`),
+    );
+  });
+});
+
+describe('a script cut off part way', () => {
+  test('runs nothing', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    const full = readFileSync(SCRIPT, 'utf8');
+    const last = full.lastIndexOf('main "$@"');
+    const cuts = [
+      200,
+      Math.floor(full.length / 4),
+      Math.floor(full.length / 2),
+      Math.floor((full.length * 3) / 4),
+      last - 1,
+      last + 'main "$'.length,
+    ];
+    for (const cut of cuts) {
+      const file = path.join(s.root, `cut-${cut}.sh`);
+      writeFileSync(file, full.slice(0, cut));
+      const r = run(s, [], {}, file);
+      assert.deepEqual(r.calls, [], `cut at ${cut}: ${r.out}`);
+      assert.deepEqual(listing(s.apps), [], `cut at ${cut}`);
+    }
+  });
+});

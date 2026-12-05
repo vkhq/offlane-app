@@ -44,6 +44,9 @@ jobs:
       - run: npm ci
       - name: Lint and format
         run: npm run lint
+      - name: Install script
+        # POSIX sh, as people pipe it to sh. shellcheck is on GitHub's Macs.
+        run: shellcheck -s sh scripts/install.sh
       - name: Types
         run: npm run typecheck
       - name: Unit tests
