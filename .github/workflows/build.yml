@@ -439,7 +439,12 @@ jobs:
 
   release:
     needs: [plan, package]
-    if: needs.plan.outputs.release == 'true'
+    # always(): the core and launcher jobs package waits for are skipped on a
+    # release (it uses the pinned parts), and a skipped job further up would
+    # otherwise skip this one too.
+    if: >-
+      always() && needs.plan.outputs.release == 'true'
+      && needs.package.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
