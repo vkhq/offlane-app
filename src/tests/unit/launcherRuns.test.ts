@@ -109,7 +109,6 @@ test('the menu bar lists the runs under way under Downloads', () => {
   const menu = trayMenu(
     {
       hotkey: null,
-      outputs: [],
       downloads: [],
       runs: [{ title: 'Muting a.mov', detail: '40%' }],
       timers: [],
@@ -117,7 +116,6 @@ test('the menu bar lists the runs under way under Downloads', () => {
     },
     {
       openLauncher: () => {},
-      reveal: () => {},
       openDownloads: () => {},
       openSettings: () => {},
       openBackground: () => {},

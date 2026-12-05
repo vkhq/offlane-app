@@ -458,12 +458,13 @@ export function LauncherApp() {
       return [{ heading: 'Clipboard History', items: clips }];
     }
     // What goes by just what is typed comes before even a copied link.
-    const exact =
-      searching &&
-      list[0] &&
-      isAlias(query, learnt.aliases[list[0].id] ?? list[0].alias)
-        ? [list[0]]
-        : [];
+    // Looked for in the whole list: with the apps on top, it needn't be first.
+    const aliased = searching
+      ? list.find((item) =>
+          isAlias(query, learnt.aliases[item.id] ?? item.alias),
+        )
+      : undefined;
+    const exact = aliased ? [aliased] : [];
     const named = alias ? [quicklinkItem(alias.link, alias.text)] : exact;
     const allow: LauncherItem[] = refused
       ? [

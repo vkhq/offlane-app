@@ -65,7 +65,6 @@ const PLAIN_LOOK: ScreenLook = { showInMenuBar: false, showOn: 'cursor' };
 /** A menu with nothing in it, for when the core can't be asked. */
 const EMPTY_MENU: TrayState = {
   hotkey: null,
-  outputs: [],
   downloads: [],
   timers: [],
   clipboard: 'off',
@@ -94,10 +93,8 @@ export function lookOf(data: unknown): ScreenLook | null {
 /** The menu bar's menu, if `data` is one the tray can draw. */
 export function menuOf(data: unknown): LauncherMenuState | null {
   if (!isRecord(data)) return null;
-  const { hotkey, outputs, downloads, timers, clipboard, nextTimer } = data;
+  const { hotkey, downloads, timers, clipboard, nextTimer } = data;
   if (hotkey !== null && typeof hotkey !== 'string') return null;
-  if (!Array.isArray(outputs) || !outputs.every((o) => typeof o === 'string'))
-    return null;
   if (!Array.isArray(downloads) || !downloads.every(isRecord)) return null;
   if (!Array.isArray(timers) || !timers.every(isRecord)) return null;
   if (clipboard !== 'off' && clipboard !== 'on' && clipboard !== 'paused')
@@ -107,7 +104,8 @@ export function menuOf(data: unknown): LauncherMenuState | null {
     typeof nextTimer === 'number' && Number.isFinite(nextTimer)
       ? nextTimer
       : null;
-  const { background: _given, ...rest } = data;
+  // An older core still says its outputs: the menu no longer lists them.
+  const { background: _given, outputs: _outputs, ...rest } = data;
   const background = menuBackgroundOf(data.background);
   return {
     ...(rest as unknown as LauncherMenuState),

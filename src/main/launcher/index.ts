@@ -306,7 +306,6 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     }
     const actions = {
       openLauncher: () => current.show(),
-      reveal: (file: string) => void reveal(file),
       // Those under way are listed there.
       openDownloads: () => openRoute('/history'),
       openSettings: () => openRoute('/settings/launcher'),

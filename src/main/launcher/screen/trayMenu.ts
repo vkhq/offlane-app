@@ -1,7 +1,5 @@
 // What the menu bar icon's menu lists. No Electron import but its types, so
 // unit tests can load it.
-import path from 'node:path';
-
 import type { MenuItemConstructorOptions } from 'electron';
 
 import type { LauncherMenu } from 'offlane-core/shared/core/launcherApi';
@@ -12,10 +10,6 @@ import type { TrayState as CoreTrayState } from 'offlane-core/dist/types/src/lau
  *  when it runs in its own process. */
 export type TrayState = CoreTrayState & Pick<LauncherMenu, 'background'>;
 
-/** How many of the files Offlane made lately are listed, as the core's
- *  menu counts them. */
-export const TRAY_OUTPUTS = 5;
-
 /** The longest file name shown whole. */
 const MAX_NAME = 40;
 
@@ -24,7 +18,6 @@ const RUNNING: readonly JobStatus[] = ['probing', 'downloading', 'processing'];
 
 export interface TrayActions {
   openLauncher(): void;
-  reveal(file: string): void;
   openDownloads(): void;
   openSettings(): void;
   /** Settings › Background. */
@@ -47,15 +40,7 @@ export function menuName(name: string): string {
 }
 
 export function trayMenu(
-  {
-    hotkey,
-    outputs,
-    downloads,
-    runs = [],
-    timers,
-    clipboard,
-    background,
-  }: TrayState,
+  { hotkey, downloads, runs = [], timers, clipboard, background }: TrayState,
   actions: TrayActions,
 ): MenuItemConstructorOptions[] {
   const running = downloads.filter(({ status }) =>
@@ -81,15 +66,6 @@ export function trayMenu(
           })),
           { type: 'separator' as const },
         ]),
-    { type: 'header', label: 'Recent Outputs' },
-    ...(outputs.length === 0
-      ? [{ label: 'None Yet', enabled: false }]
-      : outputs.slice(0, TRAY_OUTPUTS).map((file) => ({
-          label: menuName(path.basename(file)),
-          toolTip: 'Show in Finder',
-          click: () => actions.reveal(file),
-        }))),
-    { type: 'separator' },
     {
       label: `Downloads: ${running || 'None'} Running`,
       click: () => actions.openDownloads(),

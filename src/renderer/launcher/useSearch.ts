@@ -5,6 +5,7 @@ import type { FrecencyTable } from 'offlane-core/shared/launcher/frecency';
 import { normalize } from 'offlane-core/shared/launcher/normalize';
 import { parseScope, type Scope } from 'offlane-core/shared/launcher/query';
 import {
+  appsFirst,
   byScore,
   rankScored,
   suggestScored,
@@ -131,11 +132,12 @@ export function useMainResults(
   return { apps: typed ? found : suggested, files: shownFiles, outputs, clips };
 }
 
-/** The items that match `text`, apps on top (see offlane-core/shared/launcher/rank.ts):
- *  the page's tools and commands and main's apps, ranked by the same rule
- *  and merged by score, lifted by what was used often and lately, and what
- *  this query led to before; then the apps among them moved first, each
- *  group still best first. With a scope, only main's apps, or none. */
+/** The items that match `text`, as the core orders them (offlane-core's
+ *  shared/launcher/rank.ts and src/launcher/ordered.ts): the page's tools
+ *  and commands and main's apps, ranked by the same rule and merged by
+ *  score, lifted by what was used often and lately, and what this query led
+ *  to before; then the apps on top (appsFirst). With a scope, only main's
+ *  apps, or none. */
 export function useSearch(
   { scope, text }: { scope: Scope | null; text: string },
   items: readonly LauncherItem[],
@@ -146,15 +148,12 @@ export function useSearch(
     const local = scope
       ? []
       : rankScored(text, items, { ...learnt, now: Date.now() }, MAX_RESULTS);
-    const ranked = [...local, ...(scope && scope !== 'apps' ? [] : fromMain)]
-      .sort(byScore)
-      .slice(0, MAX_RESULTS)
-      .map(({ item }) => item);
-    // Apps first, then everything else, each still best first.
-    return [
-      ...ranked.filter(({ source }) => source === 'app'),
-      ...ranked.filter(({ source }) => source !== 'app'),
-    ];
+    return appsFirst(
+      [...local, ...(scope && scope !== 'apps' ? [] : fromMain)]
+        .sort(byScore)
+        .slice(0, MAX_RESULTS)
+        .map(({ item }) => item),
+    );
   }, [scope, text, items, learnt, fromMain]);
 }
 

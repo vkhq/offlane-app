@@ -3,7 +3,6 @@ import { describe, test } from 'node:test';
 
 import {
   menuName,
-  TRAY_OUTPUTS,
   trayMenu,
   type TrayState,
 } from '../../main/launcher/screen/trayMenu';
@@ -11,7 +10,6 @@ import {
 const calls: string[] = [];
 const actions = {
   openLauncher: () => void calls.push('launcher'),
-  reveal: (file: string) => void calls.push(`reveal ${file}`),
   openDownloads: () => void calls.push('downloads'),
   openSettings: () => void calls.push('settings'),
   openBackground: () => void calls.push('background'),
@@ -23,7 +21,6 @@ const menu = (state: Partial<TrayState> = {}) =>
   trayMenu(
     {
       hotkey: 'Alt+Space',
-      outputs: [],
       downloads: [],
       timers: [],
       clipboard: 'off',
@@ -58,12 +55,9 @@ describe('trayMenu', () => {
     );
   });
 
-  test('lists everything, with nothing made or running', () => {
+  test('lists everything, with nothing running, and no outputs', () => {
     assert.deepEqual(labels(), [
       'Open Launcher',
-      'separator',
-      'Recent Outputs',
-      'None Yet',
       'separator',
       'Downloads: None Running',
       'separator',
@@ -75,18 +69,6 @@ describe('trayMenu', () => {
     assert.equal(menu()[0].accelerator, 'Alt+Space');
     assert.equal(menu()[0].registerAccelerator, false);
     assert.equal(menu({ hotkey: null })[0].accelerator, undefined);
-  });
-
-  test('the newest few outputs, by name', () => {
-    const outputs = Array.from({ length: 8 }, (_, i) => `/out/${i}.mp4`);
-    const listed = labels({ outputs }).filter((label) =>
-      label?.endsWith('.mp4'),
-    );
-    assert.equal(TRAY_OUTPUTS, 5);
-    assert.deepEqual(
-      listed,
-      outputs.slice(0, 5).map((file) => file.slice(5)),
-    );
   });
 
   test('counts downloads under way, not waiting, paused or done', () => {
@@ -107,15 +89,10 @@ describe('trayMenu', () => {
 
   test('each item does its own thing', () => {
     calls.length = 0;
-    for (const { click } of menu({ outputs: ['/out/a.mp4'] })) {
+    for (const { click } of menu()) {
       (click as (() => void) | undefined)?.();
     }
-    assert.deepEqual(calls, [
-      'launcher',
-      'reveal /out/a.mp4',
-      'downloads',
-      'settings',
-    ]);
+    assert.deepEqual(calls, ['launcher', 'downloads', 'settings']);
   });
 });
 

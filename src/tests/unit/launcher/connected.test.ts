@@ -259,14 +259,17 @@ describe('what the core tells the screen', () => {
     ]) {
       client.event(SCREEN_TOPICS.settings, bad);
     }
-    client.event(SCREEN_TOPICS.menu, { ...menu(), outputs: [1] });
+    client.event(SCREEN_TOPICS.menu, { ...menu(), timers: 1 });
     assert.deepEqual(link.look(), { showInMenuBar: false, showOn: 'cursor' });
     assert.equal(link.nextTimer(), null);
     assert.equal(did('syncMenuBar').length, 0);
   });
 
   test('the menu: its timer from what was told, its lines asked afresh', async () => {
-    const asked = { ...menu(), outputs: ['/Users/a/new.mp4'] };
+    const asked = {
+      ...menu(),
+      timers: [{ id: 't1', name: 'Tea', ends: '15:42' }],
+    };
     const { client, link } = await joined({
       'launcher.menu': () => asked,
     });
@@ -274,10 +277,10 @@ describe('what the core tells the screen', () => {
     assert.equal(link.nextTimer(), 5000);
     const drawn = await link.menu('Alt+Space');
     assert.deepEqual(client.of('launcher.menu'), [{ hotkey: 'Alt+Space' }]);
-    assert.deepEqual(drawn.outputs, ['/Users/a/new.mp4']);
+    assert.deepEqual(drawn.timers, asked.timers);
     // The core gone: the last it said.
     client.become('reconnecting');
-    assert.deepEqual((await link.menu(null)).outputs, ['/Users/a/new.mp4']);
+    assert.deepEqual((await link.menu(null)).timers, asked.timers);
   });
 });
 
@@ -765,7 +768,6 @@ describe('what the screen takes from the core', () => {
 function menu() {
   return {
     hotkey: 'Alt+Space',
-    outputs: [],
     downloads: [],
     timers: [],
     clipboard: 'off',
@@ -872,7 +874,7 @@ describe('the released core, over its socket', () => {
     // Its own calls are the core's to answer, on this connection.
     assert.equal(await link.nextTimer(), null);
     const drawn = await link.menu(null);
-    assert.ok(Array.isArray(drawn.outputs));
+    assert.ok(Array.isArray(drawn.timers));
     assert.equal(await link.pillOf('no-such-run'), null);
     link.shown();
     link.hidden();
