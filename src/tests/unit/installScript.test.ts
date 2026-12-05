@@ -19,6 +19,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -28,6 +29,7 @@ import { after, describe, test } from 'node:test';
 
 const SCRIPT = path.resolve('scripts/install.sh');
 const SH = '/bin/sh';
+const MIB = 1024 * 1024;
 const REAL_MV = '/bin/mv';
 const asRoot = process.getuid?.() === 0;
 
@@ -40,25 +42,53 @@ after(() => {
   }
 });
 
+/** Finds the running processes that pkill or pgrep's arguments match,
+ *  writes them to $FAKE_STATE/matched, and fails when there are none. */
+const MATCH = `how=; pattern=
+for a in "$@"; do
+  case "$a" in -x) how=x ;; -f) how=f ;; -*) ;; *) pattern=$a ;; esac
+done
+: > "$FAKE_STATE/matched"
+[ -e "$FAKE_STATE/running" ] || exit 1
+while IFS= read -r line; do
+  if [ "$how" = f ]; then
+    printf '%s\\n' "$line" | grep -q -E -- "$pattern" || continue
+  elif [ "$how" = x ]; then
+    [ "\${line##*/}" = "$pattern" ] || continue
+  else
+    continue
+  fi
+  printf '%s\\n' "$line" >> "$FAKE_STATE/matched"
+done < "$FAKE_STATE/running"
+[ -s "$FAKE_STATE/matched" ] || exit 1`;
+
 /** The fake tools. Each logs its name and arguments, one call a line. */
 const FAKES: Record<string, string> = {
   uname: `case "$1" in -s) echo "\${FAKE_OS:-Darwin}" ;; -m) echo "\${FAKE_MACHINE:-arm64}" ;; *) echo Darwin ;; esac`,
   sw_vers: `echo "\${FAKE_MACOS:-14.5}"`,
   sysctl: `[ -n "\${FAKE_TRANSLATED:-}" ] || exit 1; echo "$FAKE_TRANSLATED"`,
   id: `echo "\${FAKE_UID:-501}"`,
-  curl: `out=; url=; proto=
+  // Like the real curl, it refuses a scheme --proto doesn't allow (exit 1)
+  // and a file larger than --max-filesize (exit 63), writing nothing.
+  curl: `out=; url=; proto=; max=
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out=$2; shift 2 ;;
     --proto) proto=$2; shift 2 ;;
+    --max-filesize) max=$2; shift 2 ;;
     -*) shift ;;
     *) url=$1; shift ;;
   esac
 done
 echo "url $url proto $proto" >> "$FAKE_STATE/calls"
+case ",\${proto#=}," in *",\${url%%://*},"*) ;; *) exit 1 ;; esac
 case "$url" in file://*) ;; *) exit 7 ;; esac
 file=\${url#file://}
 [ -f "$file" ] || exit 22
+if [ -n "$max" ] && [ "$(wc -c < "$file" | tr -d ' ')" -gt "$max" ]; then
+  echo "curl: (63) Maximum file size exceeded" >&2
+  exit 63
+fi
 cat "$file" > "$out"`,
   // The "zips" are tar files, so their names are listed with tar.
   zipinfo: `[ "$1" = -1 ] && tar -tf "$2"`,
@@ -66,10 +96,19 @@ cat "$file" > "$out"`,
   codesign: `[ -z "\${FAKE_CODESIGN_FAIL:-}" ]`,
   spctl: `[ -z "\${FAKE_SPCTL_FAIL:-}" ]`,
   plutil: `exec "$FAKE_NODE" "$FAKE_BIN/plutil.cjs" "$@"`,
-  osascript: `rm -f "$FAKE_STATE/running"`,
+  // Quits every Offlane that is running, unless FAKE_QUIT_IGNORED says the
+  // app doesn't answer, so that pkill has to stop it.
+  osascript: `[ -n "\${FAKE_QUIT_IGNORED:-}" ] || rm -f "$FAKE_STATE/running"`,
   launchctl: `:`,
-  pkill: `rm -f "$FAKE_STATE/running"`,
-  pgrep: `[ -e "$FAKE_STATE/running" ]`,
+  // The running processes are the lines of $FAKE_STATE/running, each a
+  // command line. As with the real tools, -x matches the process's name
+  // exactly and -f matches the whole command line as a regular expression;
+  // pkill stops only the processes that match.
+  pkill: `${MATCH}
+[ -s "$FAKE_STATE/running" ] || exit 1
+grep -v -x -F -f "$FAKE_STATE/matched" "$FAKE_STATE/running" > "$FAKE_STATE/left" || :
+${REAL_MV} "$FAKE_STATE/left" "$FAKE_STATE/running"`,
+  pgrep: MATCH,
   open: `:`,
   sudo: `exec "$@"`,
   // The real mv, unless FAKE_MV_FAIL names part of the path being moved.
@@ -132,12 +171,15 @@ const sha = (bytes: Buffer | string) =>
   createHash('sha256').update(bytes).digest('hex');
 
 /** An app folder as a release holds it: an Info.plist (as JSON) and an
- *  executable that says which build it is. */
+ *  executable that says which build it is. A padded app is a little over
+ *  1 MiB, so its zip is too, as a real release's is: a download capped at
+ *  1 MiB fails. */
 const makeApp = (
   where: string,
   version: string,
   arch: string,
   id = 'app.offlane.desktop',
+  padded = false,
 ) => {
   mkdirSync(path.join(where, 'Contents', 'MacOS'), { recursive: true });
   writeFileSync(
@@ -151,6 +193,13 @@ const makeApp = (
     path.join(where, 'Contents', 'MacOS', 'Offlane'),
     `Offlane ${version} ${arch}\n`,
   );
+  if (padded) {
+    mkdirSync(path.join(where, 'Contents', 'Resources'), { recursive: true });
+    writeFileSync(
+      path.join(where, 'Contents', 'Resources', 'padding'),
+      Buffer.alloc(MIB + 4096),
+    );
+  }
 };
 
 type Publish = {
@@ -178,6 +227,7 @@ const publish = (s: Setup, version: string, options: Publish = {}) => {
       options.appVersion ?? version,
       arch,
       options.appId,
+      true,
     );
     const file = `Offlane-${version}-mac-${arch}.zip`;
     const zip = path.join(dir, file);
@@ -188,6 +238,7 @@ const publish = (s: Setup, version: string, options: Publish = {}) => {
     }
     const made = spawnSync('tar', ['-cf', zip, '-C', build, ...names]);
     assert.equal(made.status, 0, made.stderr.toString());
+    assert.ok(statSync(zip).size > MIB);
     const sum = sha(readFileSync(zip));
     writeFileSync(`${zip}.sha256`, `${sum}  ${file}\n`);
     if (options.corrupt === arch) writeFileSync(zip, 'not the zip');
@@ -254,6 +305,21 @@ const buildAt = (app: string) =>
 
 /** Everything in a folder, so a test can say nothing was added or left. */
 const listing = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []);
+
+/** Marks processes as running, by their command lines. */
+const running = (s: Setup, ...lines: string[]) =>
+  writeFileSync(
+    path.join(s.state, 'running'),
+    lines.map((l) => `${l}\n`).join(''),
+  );
+const stillRunning = (s: Setup) => {
+  const file = path.join(s.state, 'running');
+  return existsSync(file)
+    ? readFileSync(file, 'utf8').split('\n').filter(Boolean)
+    : [];
+};
+const LAUNCHER =
+  '/Applications/Offlane Launcher.app/Contents/MacOS/Offlane Launcher';
 
 const touched = (r: Run) =>
   r.calls.filter((c) => /^(osascript|launchctl|pkill|open|sudo)\b/.test(c));
@@ -372,7 +438,10 @@ describe('an upgrade', () => {
     const s = setup();
     publish(s, '1.2.0');
     makeApp(path.join(s.userApps, 'Offlane.app'), '1.1.0', 'arm64');
-    writeFileSync(path.join(s.state, 'running'), '');
+    running(
+      s,
+      path.join(s.userApps, 'Offlane.app', 'Contents', 'MacOS', 'Offlane'),
+    );
     const r = run(s, ['--no-open']);
     ok(r);
     assert.equal(
@@ -392,6 +461,45 @@ describe('an upgrade', () => {
     assert.match(
       r.out,
       /Offlane 1\.1\.0 is at .*; it will be replaced by 1\.2\.0/,
+    );
+  });
+
+  test('an Offlane that ignores Quit is stopped, and only that copy', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    makeApp(path.join(s.userApps, 'Offlane.app'), '1.1.0', 'arm64');
+    const old = path.join(
+      s.userApps,
+      'Offlane.app',
+      'Contents',
+      'MacOS',
+      'Offlane',
+    );
+    const helper = path.join(
+      s.userApps,
+      'Offlane.app',
+      'Contents',
+      'Frameworks',
+      'Offlane Helper.app',
+      'Contents',
+      'MacOS',
+      'Offlane Helper',
+    );
+    // Another copy, in a folder whose name the old copy's path starts with.
+    const other = path.join(
+      `${s.userApps} 2`,
+      'Offlane.app',
+      'Contents',
+      'MacOS',
+      'Offlane',
+    );
+    running(s, old, helper, LAUNCHER, other);
+    const r = run(s, ['--no-open'], { FAKE_QUIT_IGNORED: '1' });
+    ok(r);
+    assert.deepEqual(stillRunning(s), [other]);
+    assert.equal(
+      buildAt(path.join(s.userApps, 'Offlane.app')),
+      'Offlane 1.2.0 arm64',
     );
   });
 
@@ -532,6 +640,15 @@ describe('latest.json', () => {
     }
   });
 
+  test('one over 1 MiB is refused', () => {
+    const s = setup();
+    publish(s, '1.2.0', {
+      json: (l) => ({ ...l, padding: 'x'.repeat(MIB) }),
+    });
+    refused(run(s, ['--no-open']), /couldn't download .*latest\.json/);
+    assert.deepEqual(listing(s.apps), []);
+  });
+
   test('a releases address that isn’t HTTPS is refused', () => {
     const s = setup();
     refused(
@@ -571,8 +688,15 @@ describe('removing it', () => {
   test('--uninstall removes every copy and stops the core, keeping data', () => {
     const s = setup();
     withData(s);
-    const r = run(s, ['--uninstall']);
+    running(
+      s,
+      path.join(s.apps, 'Offlane.app', 'Contents', 'MacOS', 'Offlane'),
+      path.join(s.userApps, 'Offlane.app', 'Contents', 'MacOS', 'Offlane'),
+      LAUNCHER,
+    );
+    const r = run(s, ['--uninstall'], { FAKE_QUIT_IGNORED: '1' });
     ok(r);
+    assert.deepEqual(stillRunning(s), []);
     assert.deepEqual(listing(s.apps), []);
     assert.deepEqual(listing(s.userApps), []);
     assert.ok(

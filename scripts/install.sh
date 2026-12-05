@@ -123,19 +123,21 @@ privileged() {
   fi
 }
 
-# Fetches a URL into a file. Only HTTPS with TLS 1.2 or newer, redirects
+# Fetches a small file (latest.json, a .sha256) into a file, refusing
+# anything over 1 MiB. Only HTTPS with TLS 1.2 or newer, redirects
 # included, unless a test points the script at local files.
 fetch() {
   curl -fL --proto "$protocols" --tlsv1.2 --retry 2 -sS --max-filesize 1048576 -o "$2" "$1"
 }
 
-# The same for the app itself, with a progress bar when someone is
-# watching.
+# The same for the app's zip, which is far over 1 MiB, so its cap is 2 GiB.
+# It shows a progress bar when someone is watching, and is quiet but for
+# errors otherwise (in CI, or with stderr sent to a file).
 fetch_big() {
   if [ -t 2 ]; then
-    curl -fL --proto "$protocols" --tlsv1.2 --retry 2 --progress-bar -o "$2" "$1"
+    curl -fL --proto "$protocols" --tlsv1.2 --retry 2 --progress-bar --max-filesize 2147483648 -o "$2" "$1"
   else
-    fetch "$1" "$2"
+    curl -fL --proto "$protocols" --tlsv1.2 --retry 2 -sS --max-filesize 2147483648 -o "$2" "$1"
   fi
 }
 
