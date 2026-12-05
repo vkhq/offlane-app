@@ -44,7 +44,7 @@ import { appLookBase } from 'offlane-core/shared/pdf/looks';
 import type { StorageItemId } from 'offlane-core/shared/storage';
 import { APP_SHOW_TOPIC, type Topic } from 'offlane-core/shared/core/topics';
 import type { ToolJob } from 'offlane-core/shared/tools';
-import type { Job } from 'offlane-core/shared/types';
+import type { Job, SavedFile } from 'offlane-core/shared/types';
 import { coreDir, launcherNativeFile, loadCore, toolkitTarget } from './core';
 import {
   APP_SECRET_FILE,
@@ -85,6 +85,7 @@ import { type IpcDeps, registerIpc } from './ipc';
 import { fromOrigin } from './launcher/ipc';
 import {
   apiOf,
+  callForPage,
   CORE_API_FILE,
   coreModeOf,
   forwardEvents,
@@ -128,6 +129,14 @@ import { systemAudioAnswer } from './media/systemAudio';
 import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
+import {
+  type DeepLink,
+  deepLinkArg,
+  DeepLinks,
+  type KnownTools,
+  parseDeepLink,
+  URL_SCHEME,
+} from './deepLink';
 import { DockProgress, underWay } from './dockProgress';
 import {
   commandQ,
@@ -156,6 +165,14 @@ const openedFiles = new OpenedFiles();
 app.on('open-file', (event, file) => {
   event.preventDefault();
   openedFiles.add(file);
+});
+// Links into the app (offlane://…). macOS sends them as events, the one it
+// was opened with before it is ready; Windows and Linux start the app with
+// one as an argument (see second-instance and appReady).
+const deepLinks = new DeepLinks();
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  deepLinks.add(url);
 });
 
 if (!app.requestSingleInstanceLock()) {
@@ -1181,6 +1198,14 @@ app.on('second-instance', async (_event, argv) => {
   // Started by a notification of the core's: its job is shown.
   const job = showJobArg(argv);
   if (job) return showJobOrSay(job);
+  // Started with a link (Windows, Linux): it is opened here.
+  const link = deepLinkArg(argv);
+  if (link) return deepLinks.add(link);
+  await showMainWindow();
+});
+
+/** The main window, opened if it was closed, brought to the front. */
+const showMainWindow = async (): Promise<void> => {
   if (!mainWindow) createWindow();
   // Until the Dock icon is back, the app can't come to the front.
   await app.dock?.show();
@@ -1188,7 +1213,96 @@ app.on('second-instance', async (_event, argv) => {
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   app.focus({ steal: true });
-});
+};
+
+/** The tools a link may open, worked out once. */
+let knownTools: KnownTools | null = null;
+const toolsForLinks = (): KnownTools => {
+  if (!knownTools) {
+    const { names, accepts } = bundledTools();
+    knownTools = {
+      ids: new Set(names.keys()),
+      takeFiles: new Set(
+        [...accepts]
+          .filter(([, info]) => info.accepts.length > 0)
+          .map(([id]) => id),
+      ),
+    };
+  }
+  return knownTools;
+};
+
+/**
+ * A sign-in done in the browser, handed back. The accounts work takes
+ * these; until it is built, one is only noted (never its code or state),
+ * and the window comes forward so the person isn't left in the browser.
+ */
+const signedIn = async (
+  _handBack: Extract<DeepLink, { kind: 'sign-in' }>,
+): Promise<void> => {
+  console.log('[link] a sign-in came back, but this build has no accounts');
+  await showMainWindow();
+};
+
+/**
+ * Opens what a link into the app names: a page in the main window, with
+ * the files or link it names added, as the launcher opens one. Files are
+ * added as the main window's, as if dropped there, so its page never
+ * learns their paths; one that isn't there, or isn't a file, is left out.
+ * Nothing is started. A link that isn't one of ours opens nothing.
+ */
+const openDeepLink = async (raw: string): Promise<void> => {
+  if (hidden || quitting) return;
+  const link = parseDeepLink(raw, toolsForLinks());
+  if (!link) {
+    // Not echoed: it may hold a sign-in's code.
+    console.warn('[link] not a link Offlane opens');
+    return;
+  }
+  if (link.kind === 'sign-in') return signedIn(link);
+  const deps = {
+    hidePanel: async () => {
+      launcher?.dismiss();
+    },
+    getMainWindow: () => mainWindow,
+    createMainWindow: createWindow,
+  };
+  if (!link.files) {
+    await openPage(
+      { path: link.path, ...(link.link !== undefined && { link: link.link }) },
+      deps,
+    );
+    return;
+  }
+  if (!mainWindow) createWindow();
+  const window = mainWindow;
+  if (!window) return;
+  const page = { id: window.webContents.id };
+  const items = (
+    await Promise.all(
+      link.files.map(async (file): Promise<SavedFile[]> => {
+        try {
+          const stat = statSync(file);
+          if (!stat.isFile()) return [];
+          return [
+            await callForPage<SavedFile>(registry, page, 'sessions.addFile', {
+              path: file,
+              file: { name: path.basename(file), size: stat.size, type: '' },
+            }),
+          ];
+        } catch {
+          return [];
+        }
+      }),
+    )
+  ).flat();
+  if (quitting || window.isDestroyed()) return;
+  await openPage({ path: link.path, ...(items.length > 0 && { items }) }, deps);
+};
+const openDeepLinkOrSay = (raw: string) =>
+  void openDeepLink(raw).catch((error: unknown) => {
+    console.error('[link] couldn’t be opened:', error);
+  });
 
 // In development, `npm start` may go without telling the app (killed, say).
 // It would live on unseen, and keep the next `npm start` from starting.
@@ -1361,6 +1475,18 @@ const appReady = app.whenReady().then(async () => {
 
   // Started by a notification of the core's: its job is shown.
   showJobOrSay(showJobArg(process.argv));
+
+  // Links into the app: the one it was started with (Windows, Linux), any
+  // macOS sent before now, and those to come. A packaged build makes
+  // itself what opens them (macOS also learns so from its Info.plist), in
+  // case another copy of the app had; a development build never takes
+  // them from the installed app.
+  if (app.isPackaged && !app.isDefaultProtocolClient(URL_SCHEME)) {
+    app.setAsDefaultProtocolClient(URL_SCHEME);
+  }
+  const startLink = deepLinkArg(process.argv);
+  if (startLink) deepLinks.add(startLink);
+  deepLinks.ready(openDeepLinkOrSay);
 
   // On macOS, clicking the Dock icon with the main window closed opens it
   // again. Not by counting windows: the launcher's hidden panel is always

@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  deepLinkArg,
+  DeepLinks,
+  type KnownTools,
+  MAX_FILES,
+  parseDeepLink,
+} from '../../main/deepLink';
+
+const tools: KnownTools = {
+  ids: new Set(['compress-video', 'download-video', 'record-audio']),
+  takeFiles: new Set(['compress-video']),
+};
+const parse = (raw: string) => parseDeepLink(raw, tools);
+const code = 'c0de_C0DE-c0de_C0DE-c0de';
+const state = 'St4te-st4te_St4te-st4te';
+
+test('a link names Home, History or Settings', () => {
+  for (const raw of ['offlane://', 'offlane://home', 'offlane:home']) {
+    assert.deepEqual(parse(raw), { kind: 'page', path: '/' }, raw);
+  }
+  assert.deepEqual(parse('offlane://history'), {
+    kind: 'page',
+    path: '/history',
+  });
+  assert.deepEqual(parse('offlane://HISTORY/'), {
+    kind: 'page',
+    path: '/history',
+  });
+  assert.deepEqual(parse('offlane://settings'), {
+    kind: 'page',
+    path: '/settings',
+  });
+  assert.deepEqual(parse('offlane://settings/background'), {
+    kind: 'page',
+    path: '/settings/background',
+  });
+  assert.equal(parse('offlane://history/x'), null);
+  assert.equal(parse('offlane://settings/a/b'), null);
+  assert.equal(parse('offlane://settings/a.b'), null);
+  assert.equal(parse('offlane://settings/%3Cb%3E'), null);
+});
+
+test('a link opens a tool there is a page for, and no other route', () => {
+  assert.deepEqual(parse('offlane://compress-video'), {
+    kind: 'page',
+    path: '/compress-video',
+  });
+  assert.equal(parse('offlane://no-such-tool'), null);
+  assert.equal(parse('offlane://compress-video/extra'), null);
+  assert.equal(parse('offlane://%2e%2e'), null);
+  assert.equal(parse('offlane://compress-video%2F..'), null);
+});
+
+test('a tool that takes files opens with them, never with a relative path', () => {
+  const a = encodeURIComponent('/Users/me/Movies/a clip.mov');
+  const b = encodeURIComponent('C:\\Videos\\b.mp4');
+  assert.deepEqual(parse(`offlane://compress-video?file=${a}&file=${b}`), {
+    kind: 'page',
+    path: '/compress-video',
+    files: ['/Users/me/Movies/a clip.mov', 'C:\\Videos\\b.mp4'],
+  });
+  // The same file twice is added once.
+  assert.deepEqual(parse(`offlane://compress-video?file=${a}&file=${a}`), {
+    kind: 'page',
+    path: '/compress-video',
+    files: ['/Users/me/Movies/a clip.mov'],
+  });
+  assert.equal(parse('offlane://compress-video?file=Movies/a.mov'), null);
+  assert.equal(parse('offlane://compress-video?file='), null);
+  assert.equal(parse('offlane://compress-video?file=%2Fa%00b'), null);
+  // Not for a tool that takes none.
+  assert.equal(parse(`offlane://record-audio?file=${a}`), null);
+  assert.equal(parse(`offlane://download-video?file=${a}`), null);
+  const many = Array.from(
+    { length: MAX_FILES + 1 },
+    (_, i) => `file=%2Fv${i}.mov`,
+  ).join('&');
+  assert.equal(parse(`offlane://compress-video?${many}`), null);
+});
+
+test('a tool that takes a web link opens with one, and only a web link', () => {
+  const video = encodeURIComponent('https://example.com/watch?v=1&t=2');
+  assert.deepEqual(parse(`offlane://download-video?link=${video}`), {
+    kind: 'page',
+    path: '/download-video',
+    link: 'https://example.com/watch?v=1&t=2',
+  });
+  for (const link of [
+    'file:///etc/passwd',
+    'javascript:alert(1)',
+    'offlane://history',
+    'not a link',
+  ]) {
+    assert.equal(
+      parse(`offlane://download-video?link=${encodeURIComponent(link)}`),
+      null,
+      link,
+    );
+  }
+  assert.equal(parse(`offlane://compress-video?link=${video}`), null);
+  assert.equal(
+    parse(`offlane://download-video?link=${video}&link=${video}`),
+    null,
+  );
+  assert.equal(
+    parse(`offlane://download-video?link=${video}&file=%2Fa.mov`),
+    null,
+  );
+});
+
+test('a sign-in comes back with a code and its state, as made', () => {
+  assert.deepEqual(parse(`offlane://auth?code=${code}&state=${state}`), {
+    kind: 'sign-in',
+    code,
+    state,
+  });
+  assert.equal(parse(`offlane://auth?code=${code}`), null);
+  assert.equal(parse(`offlane://auth?state=${state}`), null);
+  assert.equal(parse(`offlane://auth?code=short&state=${state}`), null);
+  assert.equal(parse(`offlane://auth?code=${code}!&state=${state}`), null);
+  assert.equal(parse(`offlane://auth/x?code=${code}&state=${state}`), null);
+});
+
+test('anything else is no link of ours', () => {
+  for (const raw of [
+    'https://offlane.app/history',
+    'offlanex://history',
+    'not a url',
+    '',
+    `offlane://history?${'x'.repeat(17_000)}`,
+  ]) {
+    assert.equal(parse(raw), null, raw.slice(0, 40));
+  }
+});
+
+test('the link is found among the arguments the app was started with', () => {
+  assert.equal(
+    deepLinkArg(['Offlane.exe', '--flag', 'offlane://history']),
+    'offlane://history',
+  );
+  assert.equal(deepLinkArg(['Offlane.exe', 'OFFLANE://x']), 'OFFLANE://x');
+  assert.equal(deepLinkArg(['Offlane.exe', '--show-job', 'x']), null);
+});
+
+test('links that came early wait until the app is ready, a few at most', () => {
+  const links = new DeepLinks();
+  for (let i = 0; i < 12; i++) links.add(`offlane://${i}`);
+  const given: string[] = [];
+  links.ready((raw) => given.push(raw));
+  assert.equal(given.length, 8);
+  assert.equal(given[0], 'offlane://0');
+  links.add('offlane://later');
+  assert.equal(given.at(-1), 'offlane://later');
+});

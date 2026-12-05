@@ -12,6 +12,7 @@ import { chmod, cp, mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { brand } from 'offlane-core/shared/brand';
+import { URL_SCHEME } from './src/main/deepLink';
 import { CORE_AGENT_PLIST } from './src/main/loginItem';
 import {
   fetchNativeLauncher,
@@ -102,6 +103,9 @@ const config: ForgeConfig = {
     },
     // Permanent once released: see offlane-core/shared/brand.ts.
     appBundleId: brand.appBundleId,
+    // Links into the app (offlane://…): macOS learns from Info.plist that
+    // Offlane opens them. See src/main/deepLink.ts.
+    protocols: [{ name: brand.productName, schemes: [URL_SCHEME] }],
     // assets/brand/icon.icns on macOS, icon.ico on Windows; made from the
     // logo by `npm run icons`.
     icon: 'assets/brand/icon',
@@ -239,8 +243,18 @@ const config: ForgeConfig = {
         'https://raw.githubusercontent.com/vkhq/offlane-app/main/assets/brand/icon.ico',
     }),
     new MakerZIP({}, ['darwin']),
-    new MakerRpm({ options: { icon: 'assets/brand/icon.png' } }),
-    new MakerDeb({ options: { icon: 'assets/brand/icon.png' } }),
+    new MakerRpm({
+      options: {
+        icon: 'assets/brand/icon.png',
+        mimeType: [`x-scheme-handler/${URL_SCHEME}`],
+      },
+    }),
+    new MakerDeb({
+      options: {
+        icon: 'assets/brand/icon.png',
+        mimeType: [`x-scheme-handler/${URL_SCHEME}`],
+      },
+    }),
   ],
   plugins: [
     new AutoUnpackNativesPlugin({}),

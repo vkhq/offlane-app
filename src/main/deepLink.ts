@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Links into the app: `offlane://…`, opened from a web page, a script, a
+// Shortcut or another app. Each names a page to open, and what to open it
+// with, or brings back a sign-in done in the browser. Anything could have
+// made one, so each part is checked here and nothing in a link is run,
+// started or sent anywhere: a tool only opens with its files or link added,
+// for the person to start. No Electron import, so unit tests can load it.
+//
+//   offlane://                              Home
+//   offlane://history                       History
+//   offlane://settings[/<group>]            Settings, on a group
+//   offlane://<tool-id>                     a tool, in a new tab
+//   offlane://<tool-id>?file=<path>[&file=…]  …with these files added
+//   offlane://<tool-id>?link=<https link>   …with this link pasted in
+//   offlane://auth?code=<code>&state=<state>  a sign-in, handed back
+
+/** The scheme the app is registered for. Forks: change it with the brand. */
+export const URL_SCHEME = 'offlane';
+
+/** Longest link taken, in characters: more is no link of ours. */
+const MAX_LENGTH = 16 * 1024;
+
+/** Most files one link opens a tool with. */
+export const MAX_FILES = 50;
+
+/** Longest web link a tool is opened with. */
+const MAX_WEB_LINK = 2048;
+
+/** A tool's id, as its page's route takes it. */
+const TOOL_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** A Settings group's id. */
+const GROUP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** A one-time sign-in code or its state: URL-safe base64, as made. */
+const HAND_BACK = /^[A-Za-z0-9_-]{16,512}$/;
+
+/** The tools that are opened with a web link rather than files. */
+const LINK_TOOLS: ReadonlySet<string> = new Set(['download-video']);
+
+export type DeepLink =
+  | {
+      kind: 'page';
+      /** The route, as the main window's page takes it. */
+      path: string;
+      /** Absolute paths to add, for a tool that takes files. */
+      files?: string[];
+      /** A web link to paste in, for a tool that takes one. */
+      link?: string;
+    }
+  | { kind: 'sign-in'; code: string; state: string };
+
+/** What the app knows of its tools, to check a link against. */
+export interface KnownTools {
+  /** Every tool there is a page for. */
+  ids: ReadonlySet<string>;
+  /** Those that take files. */
+  takeFiles: ReadonlySet<string>;
+}
+
+/**
+ * The page or sign-in `raw` names, or null if it is no link of ours, or any
+ * part of it isn't what such a link holds: a tool there is no page for, a
+ * file path that isn't absolute, a link that isn't http(s), files for a
+ * tool that takes a link, or the other way round.
+ */
+export function parseDeepLink(raw: string, tools: KnownTools): DeepLink | null {
+  if (typeof raw !== 'string' || raw.length > MAX_LENGTH) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== `${URL_SCHEME}:`) return null;
+  // `offlane://history/x` has host "history" and path "/x"; `offlane:history`
+  // has none, and its path holds it all.
+  const parts = [url.host, ...url.pathname.split('/')]
+    .filter((part) => part !== '')
+    .map((part) => part.toLowerCase());
+  const [first = '', ...rest] = parts;
+  const { searchParams: query } = url;
+
+  if (first === '' || first === 'home') {
+    return rest.length === 0 ? { kind: 'page', path: '/' } : null;
+  }
+  if (first === 'history') {
+    return rest.length === 0 ? { kind: 'page', path: '/history' } : null;
+  }
+  if (first === 'settings') {
+    if (rest.length === 0) return { kind: 'page', path: '/settings' };
+    const [group] = rest;
+    return rest.length === 1 && GROUP_ID.test(group)
+      ? { kind: 'page', path: `/settings/${group}` }
+      : null;
+  }
+  if (first === 'auth') {
+    const code = query.get('code');
+    const state = query.get('state');
+    if (rest.length > 0 || !code || !state) return null;
+    if (!HAND_BACK.test(code) || !HAND_BACK.test(state)) return null;
+    return { kind: 'sign-in', code, state };
+  }
+  if (rest.length > 0 || !TOOL_ID.test(first) || !tools.ids.has(first)) {
+    return null;
+  }
+  const page: DeepLink = { kind: 'page', path: `/${first}` };
+  const files = query.getAll('file');
+  const links = query.getAll('link');
+  if (files.length > 0 && links.length > 0) return null;
+  if (files.length > 0) {
+    if (!tools.takeFiles.has(first) || files.length > MAX_FILES) return null;
+    if (!files.every(isAbsolutePath)) return null;
+    return { ...page, files: [...new Set(files)] };
+  }
+  if (links.length > 0) {
+    const [link] = links;
+    if (links.length > 1 || !LINK_TOOLS.has(first) || !isWebLink(link)) {
+      return null;
+    }
+    return { ...page, link };
+  }
+  return page;
+}
+
+/**
+ * The link among `argv`, if the app was started with one (Windows and
+ * Linux pass it as an argument; macOS sends it as an event instead).
+ */
+export function deepLinkArg(argv: readonly string[]): string | null {
+  const prefix = `${URL_SCHEME}:`;
+  return (
+    argv.find(
+      (arg) => typeof arg === 'string' && arg.toLowerCase().startsWith(prefix),
+    ) ?? null
+  );
+}
+
+/** An absolute path on macOS or Linux, or a drive path on Windows. */
+function isAbsolutePath(file: string): boolean {
+  if (file.length === 0 || file.length > 4096 || file.includes('\0')) {
+    return false;
+  }
+  return file.startsWith('/') || /^[A-Za-z]:[\\/]/.test(file);
+}
+
+function isWebLink(link: string): boolean {
+  if (link.length > MAX_WEB_LINK) return false;
+  try {
+    const { protocol } = new URL(link);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Links that came before the app could act on them (macOS sends the one
+ * the app was opened with before it is ready), kept until it can, then
+ * handed over as they come.
+ */
+export class DeepLinks {
+  private waiting: string[] = [];
+  private give: ((raw: string) => void) | null = null;
+
+  add(raw: string): void {
+    if (this.give) this.give(raw);
+    // A few at most: a page can't queue up the app's work.
+    else if (this.waiting.length < 8) this.waiting.push(raw);
+  }
+
+  ready(give: (raw: string) => void): void {
+    this.give = give;
+    const waiting = this.waiting;
+    this.waiting = [];
+    for (const raw of waiting) give(raw);
+  }
+}
