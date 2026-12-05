@@ -449,8 +449,9 @@ export function LauncherApp() {
         { heading: 'Files', items: files.items.filter(fits) },
       ];
     }
-    const made = { heading: 'Recent Outputs', items: outputs };
-    if (scope === 'outputs') return [made];
+    if (scope === 'outputs') {
+      return [{ heading: 'Recent Outputs', items: outputs }];
+    }
     if (scope === 'files') return [found];
     if (scope === 'apps') return [{ heading: 'Apps', items: results }];
     if (scope === 'clipboard') {
@@ -512,7 +513,6 @@ export function LauncherApp() {
           },
           { heading: 'Finder Selection', items: finderItems(finder, query) },
           { heading: 'Suggestions', items: list },
-          made,
           {
             heading: 'Commands',
             items: [
