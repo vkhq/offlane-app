@@ -303,7 +303,9 @@ export function ResultList({
           <div key={heading} role="group" aria-labelledby={headingId}>
             <p
               id={headingId}
-              className="flex h-8 items-end px-2 pb-1.5 text-[11px] font-medium text-launcher-soft"
+              // It names its group; it isn't a row to choose.
+              role="presentation"
+              className="flex h-launcher-heading items-end px-2 pb-1.5 text-launcher-caption font-medium text-launcher-soft"
             >
               {heading}
             </p>
@@ -360,7 +362,7 @@ export function ResultList({
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
                   aria-description={item.dimmed}
-                  className={`flex ${answer ? 'h-14' : 'h-9.5'} items-center gap-3 rounded-[10px] px-2 text-[13px] font-medium ${
+                  className={`flex ${answer ? 'h-launcher-answer' : 'h-launcher-row'} items-center gap-3 rounded-launcher-row-css squircle px-2 text-launcher-body font-medium ${
                     active ? 'bg-launcher-active' : ''
                   } ${item.dimmed ? 'opacity-40' : ''}`}
                 >
@@ -368,7 +370,7 @@ export function ResultList({
                     // An app's own icon, drawn as it is (it has its own shape);
                     // an empty square of the same size until it comes. Bigger
                     // than a tile, as app icons have a clear margin all round.
-                    <span className="-m-0.5 size-6.5 shrink-0">
+                    <span className="-m-0.5 size-launcher-app-icon shrink-0">
                       {image && (
                         <img
                           src={image}
@@ -381,12 +383,12 @@ export function ResultList({
                   ) : item.detail?.image || item.detail?.colour ? (
                     <ClipSample
                       item={item}
-                      className="size-5.5 shrink-0 overflow-hidden rounded-md border border-launcher-line"
+                      className="size-launcher-tile shrink-0 overflow-hidden rounded-launcher-tile-css squircle border border-launcher-line"
                     />
                   ) : ticked ? (
                     // A file chosen with others.
-                    <span className="flex size-5.5 shrink-0 items-center justify-center rounded-md bg-brand">
-                      <Check size={14} className="text-white" />
+                    <span className="flex size-launcher-tile shrink-0 items-center justify-center rounded-launcher-tile-css squircle bg-brand">
+                      <Check size={14} className="text-launcher-ink" />
                     </span>
                   ) : 'marks' in look ? (
                     <RowIcon art={look} />
@@ -394,7 +396,7 @@ export function ResultList({
                     <LineIcon {...look} />
                   )}
                   <span
-                    className={`truncate text-white ${answer ? 'text-[22px]' : ''} ${isFile(item) || item.source === 'calc' ? 'max-w-[70%] shrink-0' : ''}`}
+                    className={`truncate text-launcher-ink ${answer ? 'text-launcher-answer' : ''} ${isFile(item) || item.source === 'calc' ? 'max-w-[70%] shrink-0' : ''}`}
                   >
                     {item.title}
                   </span>
@@ -407,7 +409,7 @@ export function ResultList({
                   )}
                   {aliasOf(item, aliases) &&
                     aliasOf(item, aliases) !== item.title && (
-                      <span className="shrink-0 rounded-[5px] border border-launcher-line px-1.5 text-[11px] text-launcher-soft">
+                      <span className="shrink-0 rounded-launcher-keycap-css squircle border border-launcher-line px-1.5 text-launcher-caption text-launcher-soft">
                         {aliasOf(item, aliases)}
                       </span>
                     )}

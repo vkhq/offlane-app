@@ -1391,8 +1391,11 @@ export function LauncherApp() {
         />
       ) : (
         <>
-          <label className="flex h-16 shrink-0 items-center gap-3 px-4">
-            <Search size={22} className="shrink-0 text-white opacity-40" />
+          <label className="flex h-launcher-header shrink-0 items-center gap-3 px-4">
+            <Search
+              size={22}
+              className="shrink-0 text-launcher-ink opacity-40"
+            />
             {toolFirst && !attached && (
               <ToolChip
                 tool={toolFirst.item}
@@ -1752,7 +1755,7 @@ export function LauncherApp() {
                   else if (step === 'hide') void window.launcher.hide();
                 }
               }}
-              className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-white caret-white outline-none select-text placeholder:text-launcher-faint"
+              className="min-w-0 flex-1 bg-transparent text-launcher-large font-medium text-launcher-ink caret-launcher-ink outline-none select-text placeholder:text-launcher-faint"
             />
             {keptOpen && (
               <button
@@ -1768,7 +1771,7 @@ export function LauncherApp() {
                   window.launcher.keepOpen(false);
                   inputRef.current?.focus();
                 }}
-                className="flex size-6.5 shrink-0 items-center justify-center rounded-md border border-launcher-line bg-launcher-line text-white"
+                className="flex size-launcher-chip shrink-0 items-center justify-center rounded-launcher-chip-css squircle border border-launcher-line bg-launcher-line text-launcher-ink"
               >
                 <MapPin size={14} />
               </button>
@@ -1807,29 +1810,29 @@ export function LauncherApp() {
               onRun={(item) => run(item)}
             />
             {files.note && (!attached || adding) && (
-              <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
+              <p className="px-4 pt-1 pb-3 text-launcher-small text-launcher-soft">
                 {files.note}
               </p>
             )}
             {typedNow?.note && (
-              <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
+              <p className="px-4 pt-1 pb-3 text-launcher-small text-launcher-soft">
                 {typedNow.note}
               </p>
             )}
             {attached?.note && !adding && (
-              <p className="px-4 pt-1 pb-3 text-[12px] text-launcher-soft">
+              <p className="px-4 pt-1 pb-3 text-launcher-small text-launcher-soft">
                 {attached.note}
               </p>
             )}
             {toolFirst && !attached && !searching && rows.length === 0 && (
-              <p className="pt-3 pb-6 text-center text-[13px] font-medium text-launcher-soft">
+              <p className="pt-3 pb-6 text-center text-launcher-body font-medium text-launcher-soft">
                 Type part of a file’s name
               </p>
             )}
             {searching &&
               rows.length === 0 &&
               ((attached && !adding) || (files.done && !files.note)) && (
-                <p className="pt-3 pb-6 text-center text-[13px] font-medium text-launcher-soft">
+                <p className="pt-3 pb-6 text-center text-launcher-body font-medium text-launcher-soft">
                   {attached && !adding
                     ? nothingMatches(query, attached)
                     : scope === 'files' && text.trim().length < 2
@@ -1876,9 +1879,9 @@ export function LauncherApp() {
       {dragging && (
         <div
           role="status"
-          className="pointer-events-none absolute inset-0 z-50 flex items-end justify-center rounded-xl border-2 border-brand pb-3"
+          className="pointer-events-none absolute inset-0 z-50 flex items-end justify-center rounded-launcher-panel-css squircle border-2 border-brand pb-3"
         >
-          <span className="flex h-9 items-center rounded-full bg-brand px-4 text-[12px] font-medium text-white">
+          <span className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle bg-brand px-4 text-launcher-small font-medium text-launcher-ink">
             {dropNote}
           </span>
         </div>
