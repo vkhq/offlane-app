@@ -123,7 +123,13 @@ const elsewhere: [string, string, string][] = [
   ['de-DE', '2,5 km in m', '2.500 m'],
   ['de-DE', '19% of 49,90', '9,481'],
   ['fr-FR', '1 234,5 + 1', '1\u202f235,5'],
-  ['de-CH', "1'234.5 + 1", '1’235.5'],
+  // The Swiss grouping mark is ’ in some ICU versions and ' in others, so
+  // the answer uses whichever the running ICU gives.
+  [
+    'de-CH',
+    "1'234.5 + 1",
+    `1${new Intl.NumberFormat('de-CH').format(1000).charAt(1)}235.5`,
+  ],
   ['en-IN', '1,00,000 * 2', '2,00,000'],
   ['en-DE', '2,5 * 2', '5'],
   ['ar-EG', '1000 * 2', '2,000'],
