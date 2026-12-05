@@ -77,7 +77,7 @@ jobs:
       core_ref: ${{ steps.plan.outputs.core_ref }}
       launcher_ref: ${{ steps.plan.outputs.launcher_ref }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: plan
@@ -136,7 +136,7 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: app
           persist-credentials: false
@@ -150,15 +150,15 @@ jobs:
           else
             echo "ref=$(node -p "require('./app/package.json').dependencies['offlane-core'].match(/download\/(v[^/]+)\//)[1]")" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: vkhq/offlane-core
           ref: ${{ steps.which.outputs.ref }}
           path: core
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
       - name: Core's packages
         working-directory: core
         run: npm ci --ignore-scripts
@@ -176,14 +176,14 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: vkhq/offlane-core
           ref: ${{ needs.plan.outputs.core_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       - run: npm ci
       - name: Native parts
@@ -205,7 +205,7 @@ jobs:
           tarball="$(npm pack --silent)"
           mv "$tarball" offlane-core-build.tgz
           echo "$(git rev-parse HEAD) $(node -p "require('./package.json').version")" > offlane-core-build.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offlane-core-build
           path: |
@@ -220,15 +220,15 @@ jobs:
     runs-on: xcode-27 # macOS 27 with Xcode 27.1 and Swift 6.4, as the launcher's own workflows use
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: vkhq/offlane-launcher-native-macos
           ref: ${{ needs.plan.outputs.launcher_ref }}
           fetch-depth: 0 # the build number counts commits
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       - run: scripts/bootstrap.sh
       - name: Build and zip
@@ -238,7 +238,7 @@ jobs:
           mkdir -p launcher-build
           cp "$zip" "$zip.sha256" launcher-build/
           git rev-parse HEAD > launcher-build/commit.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offlane-launcher-build
           path: launcher-build/
@@ -263,12 +263,12 @@ jobs:
       ARCH: ${{ matrix.arch }}
       SIGN: ${{ needs.plan.outputs.sign }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       - run: npm ci
       - name: Version from the tag
@@ -277,7 +277,7 @@ jobs:
 
       - name: offlane-core built from ${{ needs.plan.outputs.core_ref }}
         if: needs.plan.outputs.core_ref != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: offlane-core-build
           path: ${{ runner.temp }}/core
@@ -295,7 +295,7 @@ jobs:
 
       - name: Native launcher built from ${{ needs.plan.outputs.launcher_ref }}
         if: needs.plan.outputs.launcher_ref != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: offlane-launcher-build
           path: ${{ runner.temp }}/launcher
@@ -413,7 +413,7 @@ jobs:
             require("fs").writeFileSync("upload/build-info.json", JSON.stringify(info, null, 2) + "\n");
             console.log(JSON.stringify(info, null, 2));
           ' "$ARCH" "$SIGN" "$CORE_REF" "$core_built" "$LAUNCHER_REF" "$launcher_built"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: offlane-mac-${{ matrix.arch }}
           path: upload/
@@ -431,7 +431,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: offlane-mac-*
           path: release
