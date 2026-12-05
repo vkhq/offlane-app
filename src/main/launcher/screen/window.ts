@@ -5,6 +5,7 @@ import { app, BrowserWindow, screen } from 'electron';
 import {
   MENU_FRAME,
   PANEL_HEIGHT,
+  PANEL_RADIUS,
   PANEL_WIDTH,
   panelHeight,
 } from '../../../shared/launcher/size';
@@ -20,7 +21,11 @@ import {
   PreviewWatch,
 } from '../../../shared/launcher/preview';
 import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
-import { setDarkAppearance } from './appearance';
+import {
+  canRoundCorners,
+  setContinuousCorners,
+  setDarkAppearance,
+} from './appearance';
 import { quickLookState } from './quickLook';
 
 declare const LAUNCHER_WINDOW_WEBPACK_ENTRY: string;
@@ -116,6 +121,9 @@ export function createPanel(
    *  where macOS can't be asked. */
   dragState: () => DragLook | null = () => null,
 ): PanelControl {
+  // Its own continuous corner, set below, where the native part can; the
+  // system's rounded one otherwise.
+  const continuous = canRoundCorners();
   const window = new BrowserWindow({
     type: 'panel',
     show: false,
@@ -130,7 +138,7 @@ export function createPanel(
     skipTaskbar: true,
     hiddenInMissionControl: true,
     hasShadow: true,
-    roundedCorners: true,
+    roundedCorners: !continuous,
     // macOS's HUD material, translucent and blurring what lies behind, made
     // dark below. Kept active, as the panel is shown while another app
     // stays the active one.
@@ -151,6 +159,9 @@ export function createPanel(
   });
   // Dark even while the rest of the app is light.
   setDarkAppearance(window);
+  // The panel's corner, as the native launcher's: its material and the page
+  // are clipped to it, and its shadow follows.
+  if (continuous) setContinuousCorners(window, PANEL_RADIUS);
   // Above other apps' windows, full-screen ones included, on every Space;
   // skipTransformProcessType keeps the Dock icon from flickering.
   window.setAlwaysOnTop(true, 'pop-up-menu');

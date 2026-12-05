@@ -8,5 +8,5 @@ cd "$(dirname "$0")/../src/main/launcher/native_modules"
 headers="$(node -p 'require("node:path").resolve(process.execPath, "../../include/node")')"
 clang++ -std=c++17 -fobjc-arc -O2 -arch arm64 -arch x86_64 \
   -mmacosx-version-min=12.0 -bundle -undefined dynamic_lookup \
-  -framework AppKit -I "$headers" \
+  -framework AppKit -framework QuartzCore -I "$headers" \
   window_appearance.mm -o window_appearance.node
