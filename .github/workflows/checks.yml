@@ -19,8 +19,10 @@ on:
 permissions:
   contents: read
 
+# A newer push to a branch or pull request replaces an older one's checks;
+# called from another workflow, each run keeps its own.
 concurrency:
-  group: checks-${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  group: checks-${{ github.workflow == 'Checks' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
