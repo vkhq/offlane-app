@@ -8,6 +8,7 @@ import { describe, test } from 'node:test';
 
 import {
   coreDir,
+  devUserData,
   launcherNativeFile,
   loadCore,
   toolkitTarget,
@@ -17,6 +18,26 @@ const mainDir =
   '/Applications/Offlane.app/Contents/Resources/app.asar/.webpack/main';
 const own =
   '/Applications/Offlane.app/Contents/Resources/app.asar/.webpack/core';
+
+describe('the data folder while developing', () => {
+  const appData = '/Users/someone/Library/Application Support';
+
+  test('npm run dev keeps its own, apart from the installed app', () => {
+    assert.equal(
+      devUserData(false, { OFFLANE_DEV_DATA: '1' }, appData),
+      path.join(appData, 'Offlane Dev'),
+    );
+  });
+
+  test('otherwise, and always when packaged, Electron’s own is kept', () => {
+    assert.equal(devUserData(false, {}, appData), null);
+    assert.equal(
+      devUserData(false, { OFFLANE_DEV_DATA: 'yes' }, appData),
+      null,
+    );
+    assert.equal(devUserData(true, { OFFLANE_DEV_DATA: '1' }, appData), null);
+  });
+});
 
 describe('where the core is loaded from', () => {
   test('a packaged app runs only its own copy, whatever it is told', () => {

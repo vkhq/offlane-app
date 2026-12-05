@@ -8,7 +8,7 @@ import { WebpackPlugin } from '@electron-forge/plugin-webpack';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
 
-import { chmod, cp, mkdir, readFile, rm } from 'node:fs/promises';
+import { chmod, cp, lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { brand } from 'offlane-core/shared/brand';
@@ -16,6 +16,7 @@ import { URL_SCHEME } from './src/main/deepLink';
 import { CORE_AGENT_PLIST } from './src/main/loginItem';
 import {
   fetchNativeLauncher,
+  nativeLauncherOverride,
   nativeLauncherPinOf,
   nativeLauncherSigning,
   placeNativeLauncher,
@@ -67,17 +68,27 @@ async function runtimePackages(platform: string, arch: string) {
 // or an Apple ID and an app-specific password.
 const identity = process.env.APPLE_SIGNING_IDENTITY;
 const keychainProfile = process.env.APPLE_KEYCHAIN_PROFILE;
+// On GitHub's runners, an App Store Connect API key: APPLE_API_KEY names
+// its .p8 file (see .github/workflows/build.yml).
 const notarize = keychainProfile
   ? { keychainProfile }
-  : process.env.APPLE_ID &&
-      process.env.APPLE_APP_SPECIFIC_PASSWORD &&
-      process.env.APPLE_TEAM_ID
+  : process.env.APPLE_API_KEY &&
+      process.env.APPLE_API_KEY_ID &&
+      process.env.APPLE_API_ISSUER
     ? {
-        appleId: process.env.APPLE_ID,
-        appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
-        teamId: process.env.APPLE_TEAM_ID,
+        appleApiKey: process.env.APPLE_API_KEY,
+        appleApiKeyId: process.env.APPLE_API_KEY_ID,
+        appleApiIssuer: process.env.APPLE_API_ISSUER,
       }
-    : undefined;
+    : process.env.APPLE_ID &&
+        process.env.APPLE_APP_SPECIFIC_PASSWORD &&
+        process.env.APPLE_TEAM_ID
+      ? {
+          appleId: process.env.APPLE_ID,
+          appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
+          teamId: process.env.APPLE_TEAM_ID,
+        }
+      : undefined;
 // The team the app is signed for, which the native launcher's requirement
 // names. Known before packaging starts, so a build that can't say it stops
 // before anything is signed.
@@ -178,6 +189,17 @@ const config: ForgeConfig = {
     // The helper must be runnable where it is copied from: npm unpacks the
     // package's files without their execute bit.
     prePackage: async () => {
+      // `npm run dev` links node_modules/offlane-core to a checkout while it
+      // runs; a package is only ever made from the released core.
+      if (
+        (
+          await lstat(path.join('node_modules', 'offlane-core'))
+        ).isSymbolicLink()
+      ) {
+        throw new Error(
+          'node_modules/offlane-core links to a checkout of the core (left by npm run dev): run npm ci, then package again.',
+        );
+      }
       await chmod(path.join(coreDist, 'native', 'offlane-helper'), 0o755);
     },
     // The webpack plugin packs only its own build; the packages the core
@@ -217,11 +239,18 @@ const config: ForgeConfig = {
         // place of the app's own: the release pinned in package.json,
         // fetched once, checked against its SHA-256 and put in
         // Contents/Library/LoginItems. Packaging stops if it doesn't match.
-        const pin = nativeLauncherPinOf(
-          JSON.parse(await readFile('package.json', 'utf8')),
-        );
+        // A launcher built from a branch, when the build workflow gives
+        // one, takes the release's place.
+        const built = nativeLauncherOverride(process.env);
+        const pin =
+          built?.pin ??
+          nativeLauncherPinOf(
+            JSON.parse(await readFile('package.json', 'utf8')),
+          );
         await placeNativeLauncher({
-          zip: await fetchNativeLauncher(pin, NATIVE_LAUNCHER_CACHE),
+          zip:
+            built?.zip ??
+            (await fetchNativeLauncher(pin, NATIVE_LAUNCHER_CACHE)),
           pin,
           contents: path.resolve(buildPath, '..', '..'),
         });

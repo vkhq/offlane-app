@@ -63,6 +63,24 @@ export function loadCore(
   return load(file) as BuiltCore;
 }
 
+/** The data folder `npm run dev` gives the app and its core, beside the
+ *  installed app's, so neither app's core ever serves the other. */
+export const DEV_DATA_NAME = 'Offlane Dev';
+
+/**
+ * Where the app and its core keep their data while developing with
+ * OFFLANE_DEV_DATA=1: a folder of their own, with its own socket. Null
+ * otherwise, and always in a packaged app, which keeps Electron's own.
+ */
+export function devUserData(
+  isPackaged: boolean,
+  env: Readonly<Record<string, string | undefined>>,
+  appData: string,
+): string | null {
+  if (isPackaged || env.OFFLANE_DEV_DATA !== '1') return null;
+  return path.join(appData, DEV_DATA_NAME);
+}
+
 /** What the core's own entry exports (its dist/main.js). Types only, as
  *  for BuiltCore. */
 export type CoreMain = typeof import('offlane-core/dist/main');

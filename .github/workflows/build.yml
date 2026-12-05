@@ -1,0 +1,449 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds Offlane.app on GitHub's Macs, from this repository together with
+# the parts it is made with:
+#
+# - offlane-core: the release package.json pins, or, when `core_ref` is
+#   given, that branch, tag or commit, built here with its native parts, as
+#   the core's own release workflow builds it;
+# - the native launcher: the release package.json pins (`nativeLauncher`),
+#   or, when `launcher_ref` is given, that ref, built here;
+# - toolkits: never bundled (the core downloads them on demand), so every
+#   download the core in this build points at is checked to be published.
+#
+# Runs on every push to main, by hand (Run workflow, or
+#   gh workflow run build.yml -f core_ref=main -f launcher_ref=main),
+# after Update dependencies takes in a new core or launcher, and on a tag
+# v1.2.3, which builds both architectures, signed and notarized, and
+# publishes them as a GitHub release.
+#
+# Signing and notarizing use the `release` environment's secrets:
+# APPLE_DEVELOPER_ID_P12 (the Developer ID Application certificate and key,
+# base64), APPLE_DEVELOPER_ID_P12_PASSWORD, APPLE_TEAM_ID, and an App Store
+# Connect API key for notarizing: APPLE_API_KEY_P8 (as Apple gives it, or
+# base64), APPLE_API_KEY_ID, APPLE_API_ISSUER. Once they are there, set the
+# repository variable SIGNING_READY to true. Until then builds are unsigned,
+# and the native launcher in one can't connect to its core, which trusts
+# only a launcher signed by the same team; a tag fails rather than release
+# an unsigned build.
+#
+# Each build is uploaded as an artifact, offlane-mac-<arch>: the zip, its
+# SHA-256 and build-info.json saying what it was built from.
+# scripts/install-build.sh installs the latest one on this Mac.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSES/**'
+      - '.github/pull_request_template.md'
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: offlane-core branch, tag or commit to build with (empty = the release package.json pins)
+        type: string
+        default: ''
+      launcher_ref:
+        description: offlane-launcher-native-macos ref to build with (empty = the release package.json pins)
+        type: string
+        default: ''
+      arch:
+        description: Architectures
+        type: choice
+        options: [arm64, x64, both]
+        default: arm64
+      sign:
+        description: Sign and notarize (needs the release environment's secrets)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ inputs.core_ref }}-${{ inputs.launcher_ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      arches: ${{ steps.plan.outputs.arches }}
+      sign: ${{ steps.plan.outputs.sign }}
+      release: ${{ steps.plan.outputs.release }}
+      core_ref: ${{ steps.plan.outputs.core_ref }}
+      launcher_ref: ${{ steps.plan.outputs.launcher_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          ARCH: ${{ inputs.arch }}
+          SIGN: ${{ inputs.sign }}
+          SIGNING_READY: ${{ vars.SIGNING_READY }}
+          CORE_REF: ${{ inputs.core_ref }}
+          LAUNCHER_REF: ${{ inputs.launcher_ref }}
+        run: |
+          pinned="$(node -p "require('./package.json').dependencies['offlane-core'].match(/download\/(v[^/]+)\//)[1]")"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            # A release: both architectures, signed, from the pinned parts.
+            if [ "$SIGNING_READY" != true ]; then
+              echo "::error::A release must be signed: add the release environment's secrets, then set the repository variable SIGNING_READY to true."
+              exit 1
+            fi
+            echo 'arches=["arm64","x64"]' >> "$GITHUB_OUTPUT"
+            echo "sign=true" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "core_ref=" >> "$GITHUB_OUTPUT"
+            echo "launcher_ref=" >> "$GITHUB_OUTPUT"
+            echo "core_source=$pinned" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "${ARCH:-arm64}" in
+            both) echo 'arches=["arm64","x64"]' >> "$GITHUB_OUTPUT" ;;
+            *) echo "arches=[\"${ARCH:-arm64}\"]" >> "$GITHUB_OUTPUT" ;;
+          esac
+          # Pushes to main are signed, and a run by hand as asked, once the
+          # release environment has its secrets (SIGNING_READY says so).
+          sign="${SIGN:-true}"
+          if [ "$sign" = true ] && [ "$SIGNING_READY" != true ]; then
+            echo "::warning::Building unsigned: the repository variable SIGNING_READY isn't true yet (see the top of build.yml)."
+            sign=false
+          fi
+          echo "sign=$sign" >> "$GITHUB_OUTPUT"
+          echo "release=false" >> "$GITHUB_OUTPUT"
+          echo "core_ref=$CORE_REF" >> "$GITHUB_OUTPUT"
+          echo "launcher_ref=$LAUNCHER_REF" >> "$GITHUB_OUTPUT"
+          {
+            echo "### What this build is made from"
+            echo "- offlane-core: ${CORE_REF:-$pinned (pinned)}"
+            echo "- native launcher: ${LAUNCHER_REF:-$(node -p "require('./package.json').nativeLauncher.version") (pinned)}"
+            echo "- architectures: ${ARCH:-arm64}; signed: $sign"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  # Every toolkit download the core in this build points at is published.
+  toolkits:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: app
+          persist-credentials: false
+      - name: Which core
+        id: which
+        env:
+          CORE_REF: ${{ needs.plan.outputs.core_ref }}
+        run: |
+          if [ -n "$CORE_REF" ]; then
+            echo "ref=$CORE_REF" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=$(node -p "require('./app/package.json').dependencies['offlane-core'].match(/download\/(v[^/]+)\//)[1]")" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: vkhq/offlane-core
+          ref: ${{ steps.which.outputs.ref }}
+          path: core
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Core's packages
+        working-directory: core
+        run: npm ci --ignore-scripts
+      - name: Check the toolkit downloads
+        working-directory: core
+        run: npx tsx ../app/scripts/ci/check-toolkit-downloads.mts .
+
+  # offlane-core from a ref: its native parts, then dist/, packed as its
+  # release workflow packs it.
+  core:
+    needs: plan
+    if: needs.plan.outputs.core_ref != ''
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: vkhq/offlane-core
+          ref: ${{ needs.plan.outputs.core_ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Native parts
+        run: |
+          sh scripts/build-peer-identity.sh native-out
+          sh scripts/build-keychain-item.sh native-out
+          bash scripts/build-launcher-native.sh native-out
+          bash scripts/build-helper.sh native-out
+      - name: Build
+        env:
+          OFFLANE_OFFICIAL_BUILD: ${{ needs.plan.outputs.sign == 'true' && '1' || '0' }}
+        run: |
+          npm run build
+          mkdir -p dist/native
+          cp -R native-out/. dist/native/
+          chmod 755 dist/native/offlane-helper
+      - name: Pack
+        run: |
+          tarball="$(npm pack --silent)"
+          mv "$tarball" offlane-core-build.tgz
+          echo "$(git rev-parse HEAD) $(node -p "require('./package.json').version")" > offlane-core-build.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offlane-core-build
+          path: |
+            offlane-core-build.tgz
+            offlane-core-build.txt
+          retention-days: 7
+
+  # The native launcher from a ref, as its release workflow builds it.
+  launcher:
+    needs: plan
+    if: needs.plan.outputs.launcher_ref != ''
+    runs-on: xcode-27 # macOS 27 with Xcode 27.1 and Swift 6.4, as the launcher's own workflows use
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: vkhq/offlane-launcher-native-macos
+          ref: ${{ needs.plan.outputs.launcher_ref }}
+          fetch-depth: 0 # the build number counts commits
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: scripts/bootstrap.sh
+      - name: Build and zip
+        run: |
+          app="$(scripts/make-app.sh | tail -1)"
+          zip="$(scripts/release-zip.sh "$app" | tail -1)"
+          mkdir -p launcher-build
+          cp "$zip" "$zip.sha256" launcher-build/
+          git rev-parse HEAD > launcher-build/commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offlane-launcher-build
+          path: launcher-build/
+          retention-days: 7
+
+  package:
+    needs: [plan, checks, toolkits, core, launcher]
+    # Runs when the jobs it needs succeeded or were skipped (no ref given).
+    if: >-
+      always() && needs.plan.result == 'success' && needs.checks.result == 'success'
+      && needs.toolkits.result == 'success'
+      && (needs.core.result == 'success' || needs.core.result == 'skipped')
+      && (needs.launcher.result == 'success' || needs.launcher.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.plan.outputs.arches) }}
+    runs-on: macos-latest
+    timeout-minutes: 75
+    environment: ${{ needs.plan.outputs.sign == 'true' && 'release' || '' }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      SIGN: ${{ needs.plan.outputs.sign }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Version from the tag
+        if: github.ref_type == 'tag'
+        run: npm pkg set "version=${GITHUB_REF_NAME#v}"
+
+      - name: offlane-core built from ${{ needs.plan.outputs.core_ref }}
+        if: needs.plan.outputs.core_ref != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: offlane-core-build
+          path: ${{ runner.temp }}/core
+      - name: Use that core
+        if: needs.plan.outputs.core_ref != ''
+        run: |
+          # In this runner only: package.json and the lockfile name the
+          # tarball just built, in place of the release.
+          npm pkg set "dependencies.offlane-core=file:$RUNNER_TEMP/core/offlane-core-build.tgz"
+          npm install --no-audit --no-fund
+
+      - name: sharp for Intel
+        if: matrix.arch == 'x64'
+        run: npm install --no-audit --no-fund --os=darwin --cpu=x64 sharp
+
+      - name: Native launcher built from ${{ needs.plan.outputs.launcher_ref }}
+        if: needs.plan.outputs.launcher_ref != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: offlane-launcher-build
+          path: ${{ runner.temp }}/launcher
+      - name: Use that launcher
+        if: needs.plan.outputs.launcher_ref != ''
+        run: |
+          zip="$(ls "$RUNNER_TEMP"/launcher/Offlane-Launcher-*.zip)"
+          echo "OFFLANE_NATIVE_LAUNCHER_ZIP=$zip" >> "$GITHUB_ENV"
+          echo "OFFLANE_NATIVE_LAUNCHER_SHA256=$(cut -d' ' -f1 "$zip.sha256")" >> "$GITHUB_ENV"
+
+      - name: Signing certificate
+        if: env.SIGN == 'true'
+        env:
+          MAC_CERT_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$MAC_CERT_P12" ]; then
+            echo "::error::The release environment has no APPLE_DEVELOPER_ID_P12. Add the signing secrets, or run with sign off."
+            exit 1
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          echo "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          read -r -a existing <<<"$(security list-keychains -d user | tr -d '"' | xargs)"
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          rm "$RUNNER_TEMP/cert.p12"
+          # The identity by name, "Developer ID Application: … (TEAMID)",
+          # which names the team the native launcher's requirement uses.
+          identity="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
+          [ -n "$identity" ] || { echo "No Developer ID Application identity in the certificate." >&2; exit 1; }
+          echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+          [ -z "$TEAM_ID" ] || echo "APPLE_TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
+      - name: Notary key
+        if: env.SIGN == 'true'
+        env:
+          NOTARY_KEY: ${{ secrets.APPLE_API_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          if [ -z "$NOTARY_KEY" ] || [ -z "$NOTARY_KEY_ID" ] || [ -z "$NOTARY_ISSUER" ]; then
+            echo "::error::The release environment needs APPLE_API_KEY_P8, APPLE_API_KEY_ID and APPLE_API_ISSUER to notarize."
+            exit 1
+          fi
+          if grep -q -- "-----BEGIN PRIVATE KEY-----" <<<"$NOTARY_KEY"; then
+            printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          else
+            echo "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          fi
+          {
+            echo "APPLE_API_KEY=$RUNNER_TEMP/notary.p8"
+            echo "APPLE_API_KEY_ID=$NOTARY_KEY_ID"
+            echo "APPLE_API_ISSUER=$NOTARY_ISSUER"
+          } >> "$GITHUB_ENV"
+
+      - name: Make
+        env:
+          # Only signed builds from this workflow are official (see
+          # offlane-core/shared/brand.ts).
+          OFFLANE_OFFICIAL_BUILD: ${{ needs.plan.outputs.sign == 'true' && '1' || '0' }}
+        run: npx electron-forge make --platform=darwin --arch="$ARCH"
+
+      - name: Check what was built
+        run: |
+          app="out/Offlane-darwin-$ARCH/Offlane.app"
+          contents="$app/Contents"
+          test -d "$contents/Library/LoginItems/Offlane Launcher.app"
+          ls "$contents/Library/LaunchAgents/"*.plist
+          test -x "$contents/Resources/offlane-helper"
+          test -d "$contents/Resources/app.asar.unpacked/.webpack/core/native"
+          test -f "$contents/Resources/app.asar.unpacked/node_modules/@img/sharp-darwin-$ARCH/package.json" ||
+            ls "$contents/Resources/app.asar.unpacked/node_modules/@img/"
+          lipo -archs "$contents/MacOS/Offlane"
+          if [ "$SIGN" = true ]; then
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign -dv "$contents/Library/LoginItems/Offlane Launcher.app" 2>&1 | grep -E 'Identifier|TeamIdentifier'
+            spctl --assess --type execute --verbose=4 "$app"
+            xcrun stapler validate "$app"
+          fi
+
+      - name: Zip, SHA-256 and what it was built from
+        id: zip
+        env:
+          CORE_REF: ${{ needs.plan.outputs.core_ref }}
+          LAUNCHER_REF: ${{ needs.plan.outputs.launcher_ref }}
+        run: |
+          zip="$(ls out/make/zip/darwin/"$ARCH"/*.zip)"
+          mkdir -p upload
+          version="$(node -p "require('./package.json').version")"
+          name="Offlane-$version-mac-$ARCH.zip"
+          cp "$zip" "upload/$name"
+          (cd upload && shasum -a 256 "$name" > "$name.sha256")
+          core_built="$(cat "$RUNNER_TEMP/core/offlane-core-build.txt" 2>/dev/null || true)"
+          launcher_built="$(cat "$RUNNER_TEMP/launcher/commit.txt" 2>/dev/null || true)"
+          node -e '
+            const [arch, sign, coreRef, coreBuilt, launcherRef, launcherBuilt] = process.argv.slice(1);
+            const app = require("./package.json");
+            const core = require("./node_modules/offlane-core/package.json");
+            const info = {
+              app: { version: app.version, commit: process.env.GITHUB_SHA, ref: process.env.GITHUB_REF },
+              core: coreRef
+                ? { version: core.version, ref: coreRef, commit: coreBuilt.split(" ")[0] }
+                : { version: core.version, pinned: app.dependencies["offlane-core"] },
+              nativeLauncher: launcherRef
+                ? { ref: launcherRef, commit: launcherBuilt.trim(), zip: process.env.OFFLANE_NATIVE_LAUNCHER_ZIP.split("/").pop() }
+                : { version: app.nativeLauncher.version, pinned: true },
+              arch, signed: sign === "true",
+              run: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+            };
+            require("fs").writeFileSync("upload/build-info.json", JSON.stringify(info, null, 2) + "\n");
+            console.log(JSON.stringify(info, null, 2));
+          ' "$ARCH" "$SIGN" "$CORE_REF" "$core_built" "$LAUNCHER_REF" "$launcher_built"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offlane-mac-${{ matrix.arch }}
+          path: upload/
+          retention-days: 30
+      - name: Remove the signing keychain
+        if: always() && env.SIGN == 'true'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8"
+
+  release:
+    needs: [plan, package]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: offlane-mac-*
+          path: release
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir files
+          for arch in arm64 x64; do
+            cp release/offlane-mac-$arch/*.zip release/offlane-mac-$arch/*.sha256 files/
+            cp release/offlane-mac-$arch/build-info.json "files/build-info-$arch.json"
+          done
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Offlane ${TAG#v}" --generate-notes

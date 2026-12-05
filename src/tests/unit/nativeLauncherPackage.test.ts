@@ -26,6 +26,7 @@ import {
   type Extract,
   fetchNativeLauncher,
   inNativeLauncher,
+  nativeLauncherOverride,
   nativeLauncherPinOf,
   nativeLauncherSigning,
   type NativeLauncherPin,
@@ -368,5 +369,41 @@ describe('signing it', () => {
     assert.equal(teamOf('0123456789ABCDEF', 'ABCDE12345'), 'ABCDE12345');
     assert.throws(() => teamOf('0123456789ABCDEF'), /APPLE_TEAM_ID/);
     assert.throws(() => teamOf('x', 'not a team'), /APPLE_TEAM_ID/);
+  });
+});
+
+describe('a native launcher built from a branch', () => {
+  const sha256 = 'a'.repeat(64);
+
+  test('none is given unless the build workflow says so', () => {
+    assert.equal(nativeLauncherOverride({}), null);
+  });
+
+  test('its zip and SHA-256 stand in for the pin', () => {
+    assert.deepEqual(
+      nativeLauncherOverride({
+        OFFLANE_NATIVE_LAUNCHER_ZIP: '/tmp/x/Offlane-Launcher-0.1.3.zip',
+        OFFLANE_NATIVE_LAUNCHER_SHA256: sha256.toUpperCase(),
+      }),
+      {
+        zip: '/tmp/x/Offlane-Launcher-0.1.3.zip',
+        pin: { version: '0.1.3', sha256 },
+      },
+    );
+  });
+
+  test('half of one, or a zip not named as released, stops packaging', () => {
+    assert.throws(() =>
+      nativeLauncherOverride({ OFFLANE_NATIVE_LAUNCHER_ZIP: '/tmp/a.zip' }),
+    );
+    assert.throws(() =>
+      nativeLauncherOverride({ OFFLANE_NATIVE_LAUNCHER_SHA256: sha256 }),
+    );
+    assert.throws(() =>
+      nativeLauncherOverride({
+        OFFLANE_NATIVE_LAUNCHER_ZIP: '/tmp/launcher.zip',
+        OFFLANE_NATIVE_LAUNCHER_SHA256: sha256,
+      }),
+    );
   });
 });

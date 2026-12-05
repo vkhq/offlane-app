@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Takes in each new release of offlane-core and of the native launcher:
+# moves package.json's pins (and the lockfile) to it, runs the checks, and,
+# when they pass, commits to main and starts the Build workflow on it. When
+# they fail, nothing is committed and an issue says why, so a release that
+# needs changes in the app waits for them.
+#
+# Runs every 30 minutes, by hand, and at once when the core's or the
+# launcher's release workflow tells this repository of a release (a
+# repository_dispatch, sent when that repository has an
+# OFFLANE_APP_DISPATCH_TOKEN secret).
+name: Update dependencies
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [offlane-core-released, offlane-launcher-released]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-deps
+  cancel-in-progress: false
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    outputs:
+      core: ${{ steps.look.outputs.core }}
+      launcher: ${{ steps.look.outputs.launcher }}
+      launcher_sha256: ${{ steps.look.outputs.launcher_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+          pinned_core="$(node -p "require('./package.json').dependencies['offlane-core'].match(/download\/v([^/]+)\//)[1]")"
+          pinned_launcher="$(node -p "require('./package.json').nativeLauncher.version")"
+          latest_core="$(gh release view --repo vkhq/offlane-core --json tagName --jq .tagName | sed 's/^v//')"
+          latest_launcher="$(gh release view --repo vkhq/offlane-launcher-native-macos --json tagName --jq .tagName | sed 's/^v//')"
+          echo "offlane-core: pinned $pinned_core, latest $latest_core"
+          echo "native launcher: pinned $pinned_launcher, latest $latest_launcher"
+          if newer "$latest_core" "$pinned_core"; then
+            echo "core=$latest_core" >> "$GITHUB_OUTPUT"
+          fi
+          if newer "$latest_launcher" "$pinned_launcher"; then
+            gh release download "v$latest_launcher" --repo vkhq/offlane-launcher-native-macos \
+              --pattern "Offlane-Launcher-$latest_launcher.zip.sha256" --output launcher.sha256
+            echo "launcher=$latest_launcher" >> "$GITHUB_OUTPUT"
+            echo "launcher_sha256=$(cut -d' ' -f1 launcher.sha256)" >> "$GITHUB_OUTPUT"
+          fi
+
+  update:
+    needs: look
+    if: needs.look.outputs.core != '' || needs.look.outputs.launcher != ''
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # to push the commit to main
+      actions: write # to start the Build workflow on it
+      issues: write # to say why a release can't be taken in yet
+    env:
+      CORE: ${{ needs.look.outputs.core }}
+      LAUNCHER: ${{ needs.look.outputs.launcher }}
+      LAUNCHER_SHA256: ${{ needs.look.outputs.launcher_sha256 }}
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Move the pins
+        id: pins
+        run: |
+          parts=()
+          if [ -n "$CORE" ]; then
+            npm pkg set "dependencies.offlane-core=https://github.com/vkhq/offlane-core/releases/download/v$CORE/offlane-core-$CORE.tgz"
+            parts+=("offlane-core $CORE")
+          fi
+          if [ -n "$LAUNCHER" ]; then
+            npm pkg set "nativeLauncher.version=$LAUNCHER" "nativeLauncher.sha256=$LAUNCHER_SHA256"
+            parts+=("the native launcher $LAUNCHER")
+          fi
+          npm install --no-audit --no-fund
+          what="$(printf '%s and ' "${parts[@]}")"
+          echo "what=${what% and }" >> "$GITHUB_OUTPUT"
+      - name: Already reported?
+        id: reported
+        env:
+          WHAT: ${{ steps.pins.outputs.what }}
+        run: |
+          # A release whose checks failed is tried again only once its
+          # issue is closed, so a failing one is reported once.
+          open="$(gh issue list --state open --search "in:title \"Can't take in $WHAT yet\"" --json number --jq 'length')"
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          [ "$open" = 0 ] || echo "Already reported in an open issue; not tried again until it is closed."
+      - name: Checks
+        id: checks
+        if: steps.reported.outputs.open == '0'
+        run: |
+          set -o pipefail
+          { npm run lint && npm run typecheck && npm run test:unit; } 2>&1 | tee "$RUNNER_TEMP/checks.log"
+      - name: Commit to main and build
+        if: steps.checks.outcome == 'success'
+        env:
+          WHAT: ${{ steps.pins.outputs.what }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "Use $WHAT"
+          git push origin HEAD:main
+          gh workflow run build.yml --ref main
+      - name: Say why it can't be taken in yet
+        if: failure() && steps.checks.outcome == 'failure'
+        env:
+          WHAT: ${{ steps.pins.outputs.what }}
+        run: |
+          title="Can't take in $WHAT yet"
+          body="$(printf 'The checks failed with %s pinned, so main was left as it is.\n\nRun: %s/%s/actions/runs/%s\n\n```\n%s\n```\n' \
+            "$WHAT" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$(tail -60 "$RUNNER_TEMP/checks.log")")"
+          gh issue create --title "$title" --body "$body"

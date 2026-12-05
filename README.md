@@ -58,13 +58,16 @@ npm start
 | Command                                     | What it does                                                                |
 | ------------------------------------------- | --------------------------------------------------------------------------- |
 | `npm start`                                 | Runs the app in development                                                 |
+| `npm run dev`                               | Runs the app on a checkout of the core, restarting as the core changes      |
 | `npm run package`                           | Builds the app for your platform into `out/`                                |
 | `npm run make`                              | Builds installers (ZIP on macOS, Squirrel on Windows, deb and rpm on Linux) |
 | `npm run typecheck` / `npm run lint`        | Checks types, lint and formatting                                           |
 | `npm run new-tool -- <group> <id> "<Name>"` | Starts a new tool (see [src/tools/README.md](src/tools/README.md))          |
 | `npm run banners` / `npm run icons`         | Rebuilds the Home card images and the app icons                             |
 
-The app's work is done by Offlane's core, which comes built in the `offlane-core` package. To change both together, build a checkout of the core and start the app with `OFFLANE_CORE_DIR` naming it (`OFFLANE_CORE_DIR=../offlane-core npm start`); a packaged app always runs its own copy.
+The app's work is done by Offlane's core, which comes built in the `offlane-core` package. To change both together, clone the core beside this repository and run `npm run dev` (or name another checkout with `OFFLANE_CORE_DIR`). It keeps the core built as you edit it or pull changes into it, links the app to it, and restarts the core and the app after each change. The app keeps its data in an `Offlane Dev` folder of its own while it does, so an installed Offlane is never the one it talks to (`npm run dev -- --shared-data` shares the installed app's). A packaged app always runs its own copy of the core.
+
+Release builds are made on GitHub by the [Build workflow](.github/workflows/build.yml), with the core, the native launcher and the toolkits they download checked together; it can also build with a branch of the core or of the native launcher. [Update dependencies](.github/workflows/update-deps.yml) takes in each new release of either. `scripts/install-build.sh` installs the newest build on your Mac.
 
 A build you make yourself is not signed and has no auto-update. The tests are described in [src/tests/README.md](src/tests/README.md).
 

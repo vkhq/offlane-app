@@ -113,6 +113,33 @@ export async function fetchNativeLauncher(
   return file;
 }
 
+/**
+ * A native launcher built elsewhere, to package in place of the pinned
+ * release: OFFLANE_NATIVE_LAUNCHER_ZIP names its zip, as its release
+ * script names it (Offlane-Launcher-<version>.zip), and
+ * OFFLANE_NATIVE_LAUNCHER_SHA256 the SHA-256 its build wrote beside it,
+ * which the zip is still checked against. The build workflow sets them
+ * when it builds the launcher from a branch. Null when neither is set;
+ * throws when only one is, or either isn't what it should be.
+ */
+export function nativeLauncherOverride(
+  env: Readonly<Record<string, string | undefined>>,
+): { zip: string; pin: NativeLauncherPin } | null {
+  const zip = env.OFFLANE_NATIVE_LAUNCHER_ZIP?.trim();
+  const sha256 = env.OFFLANE_NATIVE_LAUNCHER_SHA256?.trim().toLowerCase();
+  if (!zip && !sha256) return null;
+  if (!zip || !sha256) {
+    throw new Error(
+      'Set both OFFLANE_NATIVE_LAUNCHER_ZIP and OFFLANE_NATIVE_LAUNCHER_SHA256, or neither.',
+    );
+  }
+  const version = /^Offlane-Launcher-(\d+\.\d+\.\d+)\.zip$/.exec(
+    path.basename(zip),
+  )?.[1];
+  const pin = nativeLauncherPinOf({ nativeLauncher: { version, sha256 } });
+  return { zip: path.resolve(zip), pin };
+}
+
 /** Unpacks a zip into a folder, as Finder would, keeping what macOS keeps
  *  beside files. */
 export type Extract = (zip: string, into: string) => Promise<void>;

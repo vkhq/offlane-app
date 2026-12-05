@@ -6,7 +6,17 @@
 // ever made in it. Otherwise this is the app, whose code is index.ts.
 import { app } from 'electron';
 
-import { coreDir, loadCoreMain, wantsCore } from './core';
+import { coreDir, devUserData, loadCoreMain, wantsCore } from './core';
+
+// `npm run dev` keeps the app and its core apart from the installed app's,
+// set before anything reads the data folder; the core it starts inherits
+// the same environment, so finds the same folder.
+const devData = devUserData(
+  app.isPackaged,
+  process.env,
+  app.getPath('appData'),
+);
+if (devData) app.setPath('userData', devData);
 
 if (wantsCore(process.argv)) {
   const dir = coreDir({

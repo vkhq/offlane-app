@@ -1,0 +1,3 @@
+# The larger macOS runner the native launcher's workflows build on.
+self-hosted-runner:
+  labels: [xcode-27]
