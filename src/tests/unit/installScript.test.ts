@@ -544,9 +544,9 @@ describe('latest.json', () => {
 describe('removing it', () => {
   const ZAP = [
     'Library/Application Support/Offlane',
-    'Library/Caches/offlane-helper',
     'Library/Caches/app.offlane.desktop',
     'Library/Caches/app.offlane.desktop.ShipIt',
+    'Library/Caches/offlane-helper',
     'Library/HTTPStorages/app.offlane.desktop',
     'Library/Logs/Offlane',
     'Library/Preferences/app.offlane.desktop.plist',

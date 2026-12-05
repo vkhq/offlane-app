@@ -47,13 +47,14 @@ EOF
 }
 
 # Data and settings that --zap deletes, relative to the home folder. The
-# Homebrew cask's zap names the same paths; keep the two lists the same.
+# Homebrew cask's zap names the same paths in the same order (sorted, as
+# Homebrew's style check wants); keep the two lists the same.
 zap_paths() {
   cat <<'EOF'
 ~/Library/Application Support/Offlane
-~/Library/Caches/offlane-helper
 ~/Library/Caches/app.offlane.desktop
 ~/Library/Caches/app.offlane.desktop.ShipIt
+~/Library/Caches/offlane-helper
 ~/Library/HTTPStorages/app.offlane.desktop
 ~/Library/Logs/Offlane
 ~/Library/Preferences/app.offlane.desktop.plist
