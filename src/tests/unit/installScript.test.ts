@@ -60,6 +60,8 @@ case "$url" in file://*) ;; *) exit 7 ;; esac
 file=\${url#file://}
 [ -f "$file" ] || exit 22
 cat "$file" > "$out"`,
+  // The "zips" are tar files, so their names are listed with tar.
+  zipinfo: `[ "$1" = -1 ] && tar -tf "$2"`,
   ditto: `if [ "$1" = -x ]; then mkdir -p "$4" && tar -xf "$3" -C "$4"; else cp -R "$1" "$2"; fi`,
   codesign: `[ -z "\${FAKE_CODESIGN_FAIL:-}" ]`,
   spctl: `[ -z "\${FAKE_SPCTL_FAIL:-}" ]`,
@@ -157,6 +159,8 @@ type Publish = {
   appId?: string;
   json?: (latest: Record<string, unknown>) => Record<string, unknown>;
   corrupt?: string;
+  /** A file beside Offlane.app in the zip. */
+  stray?: boolean;
 };
 
 /** Publishes a release on the fake server: both zips, their .sha256 files
@@ -177,7 +181,12 @@ const publish = (s: Setup, version: string, options: Publish = {}) => {
     );
     const file = `Offlane-${version}-mac-${arch}.zip`;
     const zip = path.join(dir, file);
-    const made = spawnSync('tar', ['-cf', zip, '-C', build, 'Offlane.app']);
+    const names = ['Offlane.app'];
+    if (options.stray) {
+      writeFileSync(path.join(build, 'stray.txt'), 'x');
+      names.push('stray.txt');
+    }
+    const made = spawnSync('tar', ['-cf', zip, '-C', build, ...names]);
     assert.equal(made.status, 0, made.stderr.toString());
     const sum = sha(readFileSync(zip));
     writeFileSync(`${zip}.sha256`, `${sum}  ${file}\n`);
@@ -436,6 +445,12 @@ describe('nothing is touched when a check fails', () => {
       /signature didn't check out/,
     ],
     ['a failed notarization check', {}, { FAKE_SPCTL_FAIL: '1' }, /notarized/],
+    [
+      'a zip with files outside the app',
+      { stray: true },
+      {},
+      /outside Offlane/,
+    ],
     [
       'an app that isn’t Offlane',
       { appId: 'com.example.other' },

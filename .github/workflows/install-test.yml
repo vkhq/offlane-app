@@ -45,6 +45,9 @@ jobs:
         run: |
           if [ -n "$ASKED" ]; then
             version="${ASKED#v}"
+            case "$version" in
+              '' | *[!0-9A-Za-z.-]*) echo "::error::$ASKED isn't a version." && exit 1 ;;
+            esac
             args="--version $version"
           else
             curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/latest.json" \

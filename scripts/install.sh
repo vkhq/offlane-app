@@ -125,7 +125,7 @@ privileged() {
 # Fetches a URL into a file. Only HTTPS with TLS 1.2 or newer, redirects
 # included, unless a test points the script at local files.
 fetch() {
-  curl -fL --proto "$protocols" --tlsv1.2 --retry 2 -sS -o "$2" "$1"
+  curl -fL --proto "$protocols" --tlsv1.2 --retry 2 -sS --max-filesize 1048576 -o "$2" "$1"
 }
 
 # The same for the app itself, with a progress bar when someone is
@@ -295,11 +295,30 @@ download_release() {
   say "SHA-256 checked: $sha"
 }
 
+# Every name in the zip must be inside Offlane.app (or the __MACOSX folder
+# a Mac's own zips add), with no absolute path and no "..", so unpacking
+# can't write anywhere but the temporary folder.
+check_zip_names() {
+  zipinfo -1 "$1" >"$work/names" 2>/dev/null || return 1
+  [ -s "$work/names" ] || return 1
+  while IFS= read -r name; do
+    case $name in
+      Offlane.app/* | __MACOSX/*) ;;
+      *) return 1 ;;
+    esac
+    case /$name/ in
+      */../* | */./*) return 1 ;;
+    esac
+  done <"$work/names"
+  return 0
+}
+
 # Unpacks with ditto, which keeps the signature, permissions and extended
 # attributes, then checks that the app is Offlane, at the version asked
 # for, signed by Offlane's developer and notarized by Apple. Nothing in any
 # Applications folder has been touched yet.
 unpack_and_check() {
+  check_zip_names "$zip" || die "the download holds files outside $APP_NAME."
   ditto -x -k "$zip" "$work/unpacked" || die "couldn't unpack the download."
   new_app=$work/unpacked/$APP_NAME
   if [ -L "$new_app" ] || [ ! -d "$new_app/Contents" ]; then
@@ -573,9 +592,12 @@ main() {
     esac
   fi
   [ "$zap" = 0 ] || [ "$uninstall" = 1 ] || die "--zap goes with --uninstall."
-  [ -n "${HOME:-}" ] || die "HOME isn't set."
-
   uid=$(id -u)
+  if [ -z "${HOME:-}" ]; then
+    # sudo can clear HOME; root's own is the only sensible one then.
+    [ "$uid" = 0 ] || die "HOME isn't set."
+    HOME=/var/root
+  fi
   if [ "$uid" = 0 ] && [ "$system" = 0 ]; then
     die "don't run this as root. Run it as yourself; add --system to install into /Applications for everyone."
   fi
