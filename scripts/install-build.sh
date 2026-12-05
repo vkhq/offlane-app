@@ -47,7 +47,7 @@ fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-echo "Downloading offlane-mac-$arch from run $run…"
+echo "Downloading offlane-mac-$arch from run ${run}…"
 gh run download "$run" --repo "$REPO" --name "offlane-mac-$arch" --dir "$work"
 (cd "$work" && shasum -a 256 -c ./*.sha256)
 node -e 'const i=require(process.argv[1]); console.log(`App ${i.app.version} (${i.app.commit.slice(0,7)}), core ${i.core.version}${i.core.ref ? ` from ${i.core.ref}` : ""}, native launcher ${i.nativeLauncher.version ?? i.nativeLauncher.ref}, ${i.signed ? "signed" : "UNSIGNED"}`)' "$work/build-info.json"
