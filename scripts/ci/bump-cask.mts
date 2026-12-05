@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Moves the Homebrew cask to a new release: sets its `version` and both
-// `sha256` values, from the release's .sha256 files. The cask must have
-// exactly one of each, in the form the tap's cask uses:
+// `sha256` values, from the release's .sha256 files or its latest.json.
+// The cask must have exactly one of each, in the form the tap's cask uses:
 //
 //   version "1.2.3"
 //   sha256 arm:   "<64 hex>",
@@ -11,8 +11,15 @@
 // release, so a fix published for an older version never moves it back.
 //
 //   node scripts/ci/bump-cask.mts <cask> <version> <arm64 .sha256> <x64 .sha256>
+//   node scripts/ci/bump-cask.mts <cask> --latest-json <latest.json>
 //
-// Runs with Node alone: it imports nothing outside Node.
+// latest.json is the file each release publishes: its version, and for each
+// architecture the zip's name, URL and SHA-256. Only the version and the
+// checksums are used; the zip names must match the version, so a file that
+// doesn't describe one release is refused.
+//
+// The Homebrew tap runs it, from the release's own tag, with Node alone:
+// it imports nothing outside Node.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -83,19 +90,68 @@ export const bumpCask = (text: string, bump: Bump): BumpResult => {
 export const shaOfFile = (text: string): string =>
   text.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const [cask, version, armFile, x64File] = process.argv.slice(2);
-  if (!cask || !version || !armFile || !x64File) {
-    console.error(
-      'Usage: node scripts/ci/bump-cask.mts <cask> <version> <arm64 .sha256> <x64 .sha256>',
-    );
-    process.exit(2);
+/** The version and checksums a release's latest.json gives, checked to be
+ *  of the right types; bumpCask checks their form. */
+export const bumpOfLatest = (text: string): Bump => {
+  let latest: unknown;
+  try {
+    latest = JSON.parse(text);
+  } catch {
+    throw new Error("latest.json isn't JSON.");
   }
-  const result = bumpCask(readFileSync(cask, 'utf8'), {
+  const field = (value: unknown, key: string): unknown =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)[key]
+      : undefined;
+  const version = field(latest, 'version');
+  if (typeof version !== 'string') {
+    throw new Error('latest.json has no version.');
+  }
+  const sha = (arch: 'arm64' | 'x64'): string => {
+    const entry = field(latest, arch);
+    const value = field(entry, 'sha256');
+    if (typeof value !== 'string') {
+      throw new Error(`latest.json has no ${arch} SHA-256.`);
+    }
+    if (field(entry, 'file') !== `Offlane-${version}-mac-${arch}.zip`) {
+      throw new Error(
+        `latest.json's ${arch} zip isn't for ${JSON.stringify(version)}.`,
+      );
+    }
+    return value;
+  };
+  return { version, arm64: sha('arm64'), x64: sha('x64') };
+};
+
+const USAGE = `Usage:
+  node scripts/ci/bump-cask.mts <cask> <version> <arm64 .sha256> <x64 .sha256>
+  node scripts/ci/bump-cask.mts <cask> --latest-json <latest.json>`;
+
+/** The bump the command line asks for, or null for a wrong one. */
+const bumpOfArgs = (args: string[]): Bump | null => {
+  if (args.length === 3 && args[1] === '--latest-json' && args[2]) {
+    return bumpOfLatest(readFileSync(args[2], 'utf8'));
+  }
+  const [, version, armFile, x64File] = args;
+  if (args.length !== 4 || !version || !armFile || !x64File) return null;
+  if (version.startsWith('-')) return null;
+  return {
     version,
     arm64: shaOfFile(readFileSync(armFile, 'utf8')),
     x64: shaOfFile(readFileSync(x64File, 'utf8')),
-  });
+  };
+};
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const args = process.argv.slice(2);
+  const cask = args[0];
+  const bump = cask ? bumpOfArgs(args) : null;
+  if (!cask || !bump) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  const { version } = bump;
+  const result = bumpCask(readFileSync(cask, 'utf8'), bump);
   if (result.kind === 'changed') {
     writeFileSync(cask, result.text);
     console.log(`The cask moved from ${result.from} to ${version}.`);

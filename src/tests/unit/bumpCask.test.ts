@@ -15,7 +15,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
-import { bumpCask, compareVersions } from '../../../scripts/ci/bump-cask.mjs';
+import {
+  bumpCask,
+  bumpOfLatest,
+  compareVersions,
+} from '../../../scripts/ci/bump-cask.mjs';
 
 const ZERO = '0'.repeat(64);
 const A = 'a'.repeat(64);
@@ -103,6 +107,74 @@ describe('bumping the cask', () => {
   });
 });
 
+/** A release's latest.json, as the release workflow writes it. */
+const latest = (version = '1.2.0', arm = A, intel = B) =>
+  JSON.stringify({
+    version,
+    arm64: {
+      file: `Offlane-${version}-mac-arm64.zip`,
+      url: `https://github.com/vkhq/offlane-app/releases/download/v${version}/Offlane-${version}-mac-arm64.zip`,
+      sha256: arm,
+    },
+    x64: {
+      file: `Offlane-${version}-mac-x64.zip`,
+      url: `https://github.com/vkhq/offlane-app/releases/download/v${version}/Offlane-${version}-mac-x64.zip`,
+      sha256: intel,
+    },
+  });
+
+describe('reading latest.json', () => {
+  test('gives the version and both checksums', () => {
+    assert.deepEqual(bumpOfLatest(latest()), {
+      version: '1.2.0',
+      arm64: A,
+      x64: B,
+    });
+  });
+
+  test('a pre-release, an odd version or a bad checksum in it is refused', () => {
+    for (const version of ['1.0.0-rc.1', '1.0', '1.0.0"\nsystem "x']) {
+      assert.throws(
+        () => bumpCask(cask(), bumpOfLatest(latest(version))),
+        /isn't a release version/,
+        version,
+      );
+    }
+    for (const sha of ['A'.repeat(64), 'a'.repeat(63), `${A}\n`, '']) {
+      assert.throws(
+        () => bumpCask(cask(), bumpOfLatest(latest('1.2.0', sha))),
+        /SHA-256/,
+      );
+    }
+  });
+
+  test('one that is not a release description is refused', () => {
+    const odd = [
+      'not json',
+      'null',
+      '[]',
+      '{}',
+      JSON.stringify({ version: 1, arm64: {}, x64: {} }),
+      JSON.stringify({ version: '1.2.0', arm64: { sha256: A } }),
+      latest().replace('"sha256":"b', '"sha256":["b'),
+      latest().replace(
+        'Offlane-1.2.0-mac-x64.zip"',
+        'Offlane-1.1.0-mac-x64.zip"',
+      ),
+    ];
+    for (const text of odd) {
+      assert.throws(() => bumpOfLatest(text), /latest\.json/, text);
+    }
+  });
+
+  test('never moves the cask back', () => {
+    assert.deepEqual(bumpCask(cask('1.10.0'), bumpOfLatest(latest('1.9.3'))), {
+      kind: 'newer',
+      current: '1.10.0',
+    });
+  });
+});
+
 describe('the command', () => {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'bump-cask-')));
   after(() => rmSync(dir, { recursive: true, force: true }));
@@ -116,7 +188,7 @@ describe('the command', () => {
     path.join(dir, 'x64.sha256'),
     `${B}  Offlane-1.2.0-mac-x64.zip\n`,
   );
-  // Plain Node, as the release workflow runs it: no tsx.
+  // Plain Node, as the tap's workflow runs it: no tsx.
   const run = () =>
     execFileSync(
       process.execPath,
@@ -129,6 +201,36 @@ describe('the command', () => {
       ],
       { encoding: 'utf8' },
     );
+
+  const runLatest = (json: string) => {
+    const file = path.join(dir, 'latest.json');
+    writeFileSync(file, json);
+    return execFileSync(
+      process.execPath,
+      [script, path.join(dir, 'offlane.rb'), '--latest-json', file],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+  };
+
+  test('writes the cask from latest.json, then has nothing to do', () => {
+    writeFileSync(file, cask());
+    assert.match(runLatest(latest()), /moved from 1\.0\.0 to 1\.2\.0/);
+    assert.equal(readFileSync(file, 'utf8'), cask('1.2.0', A, B));
+    assert.match(runLatest(latest()), /already at 1\.2\.0/);
+    assert.match(runLatest(latest('1.1.0')), /newer than 1\.1\.0/);
+    assert.equal(readFileSync(file, 'utf8'), cask('1.2.0', A, B));
+  });
+
+  test('fails on a pre-release or a wrong command line, leaving the cask', () => {
+    writeFileSync(file, cask());
+    assert.throws(() => runLatest(latest('1.3.0-rc.1')));
+    assert.throws(() =>
+      execFileSync(process.execPath, [script, file, '--latest-json'], {
+        stdio: 'ignore',
+      }),
+    );
+    assert.equal(readFileSync(file, 'utf8'), cask());
+  });
 
   test('writes the cask from the .sha256 files, then has nothing to do', () => {
     writeFileSync(file, cask());
