@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Installs a published release on one of GitHub's Macs with the install
+# script from this commit, and checks each step for real: a fresh install,
+# a second run, a replacement while Offlane is running, another folder,
+# and removal with --zap. Each step's result goes into the run's summary.
+#
+# Runs after each release (the Build workflow calls it with the tag's
+# version) and by hand: gh workflow run install-test.yml -f version=1.2.3,
+# or with no version for the newest release. It uses this repository's
+# releases.
+name: Install test
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to install, such as 1.2.3 (empty = the newest)
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      version:
+        description: Release to install, such as 1.2.3 (empty = the newest)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      ASKED: ${{ inputs.version }}
+      OFFLANE_INSTALL_RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
+      APP: /Applications/Offlane.app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Which release
+        id: which
+        run: |
+          if [ -n "$ASKED" ]; then
+            version="${ASKED#v}"
+            args="--version $version"
+          else
+            curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/latest.json" \
+              "$OFFLANE_INSTALL_RELEASES/latest/download/latest.json"
+            version="$(plutil -extract version raw -o - "$RUNNER_TEMP/latest.json")"
+            args=""
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        id: install
+        env:
+          VERSION: ${{ steps.which.outputs.version }}
+          ARGS: ${{ steps.which.outputs.args }}
+        run: |
+          # shellcheck disable=SC2086 # ARGS is empty or two words.
+          sh scripts/install.sh --yes --no-open $ARGS
+          test -d "$APP"
+          installed="$(plutil -extract CFBundleShortVersionString raw -o - "$APP/Contents/Info.plist")"
+          echo "Installed version: $installed"
+          [ "$installed" = "$VERSION" ]
+          spctl -a -vv "$APP" 2>&1 | tee "$RUNNER_TEMP/spctl.txt"
+          grep -q "Notarized Developer ID" "$RUNNER_TEMP/spctl.txt"
+
+      - name: Install again
+        id: reinstall
+        env:
+          ARGS: ${{ steps.which.outputs.args }}
+        run: |
+          # shellcheck disable=SC2086
+          sh scripts/install.sh --yes --no-open $ARGS
+          # Exactly one copy, where the first run put it, and nothing left
+          # aside from the swap.
+          copies=""
+          for path in /Applications/Offlane.app* /Applications/.Offlane.app* "$HOME"/Applications/Offlane.app*; do
+            if [ -e "$path" ]; then copies="$copies$path;"; fi
+          done
+          echo "Copies: $copies"
+          [ "$copies" = "$APP;" ]
+
+      - name: Replace while running
+        id: running
+        env:
+          VERSION: ${{ steps.which.outputs.version }}
+          ARGS: ${{ steps.which.outputs.args }}
+        run: |
+          open -g "$APP"
+          pid=
+          for _ in $(seq 1 60); do
+            pid="$(pgrep -f "^$APP/Contents/MacOS/Offlane" | head -1 || true)"
+            [ -n "$pid" ] && break
+            sleep 1
+          done
+          [ -n "$pid" ] || { echo "Offlane didn't start." >&2; exit 1; }
+          echo "Offlane is running as process $pid."
+          before="$(stat -f %i "$APP")"
+          # shellcheck disable=SC2086
+          sh scripts/install.sh --yes --no-open $ARGS
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "Offlane (process $pid) is still running." >&2
+            exit 1
+          fi
+          after="$(stat -f %i "$APP")"
+          [ "$before" != "$after" ] || { echo "The copy wasn't replaced." >&2; exit 1; }
+          [ "$(plutil -extract CFBundleShortVersionString raw -o - "$APP/Contents/Info.plist")" = "$VERSION" ]
+          for path in /Applications/Offlane.app.old-* /Applications/.Offlane.app.new-*; do
+            if [ -e "$path" ]; then echo "Left behind: $path" >&2; exit 1; fi
+          done
+
+      - name: Install into another folder
+        id: other
+        env:
+          VERSION: ${{ steps.which.outputs.version }}
+          ARGS: ${{ steps.which.outputs.args }}
+        run: |
+          # shellcheck disable=SC2086
+          sh scripts/install.sh --yes --no-open --dir "$HOME/Applications" $ARGS
+          app="$HOME/Applications/Offlane.app"
+          test -d "$app"
+          [ "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = "$VERSION" ]
+          codesign --verify --deep --strict "$app"
+
+      - name: Uninstall with --zap
+        id: uninstall
+        run: |
+          # Opened once, so the core's job and some data exist to remove.
+          open -g "$APP"
+          sleep 10
+          sh scripts/install.sh --uninstall --zap --yes
+          left=0
+          for app in "$APP" "$HOME/Applications/Offlane.app"; do
+            if [ -e "$app" ]; then echo "Still there: $app" >&2; left=1; fi
+          done
+          if launchctl print "gui/$(id -u)/app.offlane.desktop.core" >/dev/null 2>&1; then
+            echo "The core's launchd job is still loaded." >&2
+            left=1
+          fi
+          # The same list the script deletes.
+          sed -n "/^zap_paths() {/,/^EOF/p" scripts/install.sh | grep '^~/' |
+            while IFS= read -r path; do
+              full="$HOME/${path#\~/}"
+              if [ -e "$full" ]; then echo "Still there: $full" >&2; exit 1; fi
+            done || left=1
+          [ "$left" = 0 ]
+
+      - name: Summary
+        if: always()
+        env:
+          VERSION: ${{ steps.which.outputs.version || inputs.version || 'unknown' }}
+          INSTALL: ${{ steps.install.outcome }}
+          REINSTALL: ${{ steps.reinstall.outcome }}
+          RUNNING: ${{ steps.running.outcome }}
+          OTHER: ${{ steps.other.outcome }}
+          UNINSTALL: ${{ steps.uninstall.outcome }}
+        run: |
+          mark() { case "$1" in success) echo "✅ passed" ;; skipped) echo "⏭️ not run" ;; *) echo "❌ $1" ;; esac; }
+          {
+            echo "### Install test of Offlane $VERSION"
+            echo
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| Install into /Applications, notarized | $(mark "$INSTALL") |"
+            echo "| Install again: one copy | $(mark "$REINSTALL") |"
+            echo "| Replace while running | $(mark "$RUNNING") |"
+            echo "| Install into ~/Applications with --dir | $(mark "$OTHER") |"
+            echo "| Uninstall with --zap | $(mark "$UNINSTALL") |"
+          } >> "$GITHUB_STEP_SUMMARY"

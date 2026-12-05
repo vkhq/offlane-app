@@ -19,7 +19,8 @@
 # latest.json, which the install script reads. A tag with a dash in it
 # (v1.0.0-rc.1) makes a pre-release.
 # After a full release, the Homebrew cask in vkhq/homebrew-tap is moved to
-# it (the `tap` job below).
+# it (the `tap` job below), and every release is installed on a Mac with
+# the install script (install-test.yml).
 #
 # Signing and notarizing use the `release` environment's secrets:
 # APPLE_DEVELOPER_ID_P12 (the Developer ID Application certificate and key,
@@ -578,3 +579,11 @@ jobs:
           git add Casks/offlane.rb
           git commit -m "offlane ${TAG#v}"
           git push origin HEAD
+
+  # Installs the new release on a Mac with the install script, for real.
+  install-test:
+    needs: release
+    if: always() && needs.release.result == 'success'
+    uses: ./.github/workflows/install-test.yml
+    with:
+      version: ${{ github.ref_name }}
