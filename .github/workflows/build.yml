@@ -477,6 +477,9 @@ jobs:
           # Version-less copies of the zips, with their checksums, and
           # latest.json, so the newest release can be found by a fixed name.
           node scripts/ci/release-files.mts "$TAG" files "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # The install script as it was at this tag, so a pinned version
+          # can be installed with its own script.
+          cp scripts/install.sh files/install.sh
           # A tag with a dash in it (v1.0.0-rc.1) is a pre-release, which
           # releases/latest never points at.
           prerelease=()

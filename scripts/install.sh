@@ -1,0 +1,606 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Installs Offlane on a Mac, upgrades it, or removes it.
+#
+#   curl -fsSL https://raw.githubusercontent.com/vkhq/offlane-app/main/scripts/install.sh | sh
+#   sh install.sh [options]          (sh install.sh --help lists them)
+#
+# It downloads the release for this Mac's processor, checks its SHA-256,
+# its signature and Apple's notarization, and only then quits a running
+# Offlane and puts the new copy in place. The old copy is renamed aside
+# first and put back if anything goes wrong, so there is always one.
+#
+# Where it goes: an Offlane already in /Applications or ~/Applications is
+# replaced where it is; otherwise /Applications when this account can write
+# to it, else ~/Applications. No password is asked for unless --system is
+# given.
+#
+# Everything is inside main, called on the last line, so a download cut
+# off part way runs nothing. POSIX sh: it is piped to sh.
+
+# What the app is called, and where its releases are.
+APP_NAME=Offlane.app
+BUNDLE_ID=app.offlane.desktop
+CORE_JOB=app.offlane.desktop.core
+LAUNCHER_PROCESS='Offlane Launcher'
+TEAM_ID=JXN3BBVV75
+RELEASES=https://github.com/vkhq/offlane-app/releases
+MIN_MACOS=13
+
+usage() {
+  cat <<'EOF'
+Installs Offlane, or upgrades the copy already installed.
+
+Usage: sh install.sh [options]
+
+  --version <x.y.z>  Install this release instead of the newest.
+  --dir <folder>     Install into this folder.
+  --system           Install into /Applications, asking for an
+                     administrator's password if this account can't write
+                     there. Needed to run as root.
+  --no-open          Don't open Offlane afterwards.
+  --yes              Don't ask before going ahead.
+  --uninstall        Quit Offlane and remove it. Its data and settings stay.
+  --zap              With --uninstall: also delete its data and settings.
+  --help             Show this.
+EOF
+}
+
+# Data and settings that --zap deletes, relative to the home folder. The
+# Homebrew cask's zap names the same paths; keep the two lists the same.
+zap_paths() {
+  cat <<'EOF'
+~/Library/Application Support/Offlane
+~/Library/Caches/offlane-helper
+~/Library/Caches/app.offlane.desktop
+~/Library/Caches/app.offlane.desktop.ShipIt
+~/Library/HTTPStorages/app.offlane.desktop
+~/Library/Logs/Offlane
+~/Library/Preferences/app.offlane.desktop.plist
+~/Library/Preferences/app.offlane.launcher.plist
+~/Library/Saved Application State/app.offlane.desktop.savedState
+EOF
+}
+
+say() { printf '%s\n' "$*"; }
+warn() { printf '%s\n' "$*" >&2; }
+die() {
+  printf 'Offlane was not installed: %s\n' "$*" >&2
+  exit 1
+}
+die_uninstall() {
+  printf 'Offlane was not removed: %s\n' "$*" >&2
+  exit 1
+}
+
+# A release version: digits and dots, then an optional pre-release part
+# after a dash, made of letters, digits and dots. Nothing that could name a
+# path or reach a shell gets through.
+is_version() {
+  case $1 in
+    '' | *[!0-9A-Za-z.-]* | [!0-9]* | *- | *-*-*) return 1 ;;
+  esac
+  core=${1%%-*}
+  case $core in
+    *[!0-9.]* | .* | *. | *..*) return 1 ;;
+  esac
+  dots=$(printf '%s' "$core" | tr -cd '.')
+  [ "$dots" = .. ]
+}
+
+is_sha256() {
+  [ "${#1}" -eq 64 ] || return 1
+  case $1 in *[!0-9a-f]*) return 1 ;; esac
+  return 0
+}
+
+# Escapes a path for pgrep and pkill, which read a regular expression.
+as_pattern() {
+  printf '%s' "$1" | sed 's/[][\.*^$+?(){}|]/\\&/g'
+}
+
+# Asks before going ahead, but only when someone can answer: when stdin
+# isn't a terminal (as with curl | sh), or with --yes, it goes ahead.
+confirm() {
+  [ "$assume_yes" = 1 ] && return 0
+  [ -t 0 ] || return 0
+  printf '%s [y/N] ' "$1"
+  read -r answer || return 1
+  case $answer in
+    y | Y | yes | Yes | YES) return 0 ;;
+  esac
+  return 1
+}
+
+# Runs a command as the owner of the install folder: through sudo when
+# --system was given and this account can't write there.
+privileged() {
+  if [ "$use_sudo" = 1 ]; then
+    sudo "$@"
+  else
+    "$@"
+  fi
+}
+
+# Fetches a URL into a file. Only HTTPS with TLS 1.2 or newer, redirects
+# included, unless a test points the script at local files.
+fetch() {
+  curl -fL --proto "$protocols" --tlsv1.2 --retry 2 -sS -o "$2" "$1"
+}
+
+# The same for the app itself, with a progress bar when someone is
+# watching.
+fetch_big() {
+  if [ -t 2 ]; then
+    curl -fL --proto "$protocols" --tlsv1.2 --retry 2 --progress-bar -o "$2" "$1"
+  else
+    fetch "$1" "$2"
+  fi
+}
+
+# Reads one value from a JSON file with plutil, which every Mac has.
+json_value() {
+  plutil -extract "$2" raw -o - "$1" 2>/dev/null
+}
+
+check_mac() {
+  [ "$(uname -s)" = Darwin ] || die "this script is for macOS only."
+  macos=$(sw_vers -productVersion 2>/dev/null) || die "couldn't read the macOS version."
+  major=${macos%%.*}
+  case $major in
+    '' | *[!0-9]*) die "couldn't read the macOS version ($macos)." ;;
+  esac
+  [ "$major" -ge "$MIN_MACOS" ] ||
+    die "Offlane needs macOS $MIN_MACOS (Ventura) or newer; this Mac has macOS $macos."
+}
+
+# arm64 on Apple silicon, even in a shell that runs under Rosetta, where
+# uname says x86_64; x64 on Intel.
+detect_arch() {
+  case $(uname -m) in
+    arm64) arch=arm64 ;;
+    x86_64)
+      if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ]; then
+        arch=arm64
+      else
+        arch=x64
+      fi
+      ;;
+    *) die "this Mac's processor ($(uname -m)) isn't one Offlane is built for." ;;
+  esac
+}
+
+# Quits Offlane: its window, the native launcher, and its core, which runs
+# as a launchd job and would otherwise be started again from the old copy.
+# Waits until each has exited, then stops whatever is left.
+quit_offlane() {
+  say "Quitting Offlane…"
+  osascript -e "if application id \"$BUNDLE_ID\" is running then tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+  pkill -x "$LAUNCHER_PROCESS" >/dev/null 2>&1 || true
+  if [ "$uid" != 0 ]; then
+    launchctl bootout "gui/$uid/$CORE_JOB" >/dev/null 2>&1 || true
+  fi
+  for running in "$@"; do
+    pattern="^$(as_pattern "$running")/Contents/"
+    pkill -TERM -f "$pattern" >/dev/null 2>&1 || true
+    tries=0
+    while pgrep -f "$pattern" >/dev/null 2>&1; do
+      tries=$((tries + 1))
+      if [ "$tries" -gt 50 ]; then
+        pkill -KILL -f "$pattern" >/dev/null 2>&1 || true
+        break
+      fi
+      sleep 0.2
+    done
+  done
+  pkill -KILL -x "$LAUNCHER_PROCESS" >/dev/null 2>&1 || true
+}
+
+# Removed by the trap on exit: the temporary folder, a copy left part way
+# into the install folder, and, if the swap was cut short, the old copy put
+# back where it was.
+cleanup() {
+  if [ -n "$aside" ] && [ -d "$aside" ] && [ ! -e "$target" ]; then
+    privileged mv "$aside" "$target" 2>/dev/null &&
+      warn "Put the old copy back at $target."
+  fi
+  if [ -n "$staged" ] && [ -e "$staged" ]; then
+    privileged rm -rf "$staged" 2>/dev/null || true
+  fi
+  if [ -n "$work" ] && [ -d "$work" ]; then
+    rm -rf "$work"
+  fi
+}
+
+# The device a folder is on, to tell whether a rename can move it.
+device_of() {
+  stat -c %d "$1" 2>/dev/null || stat -f %d "$1" 2>/dev/null
+}
+
+# An Offlane.app at a path, which must be a real folder: a link there is
+# refused rather than followed.
+check_not_link() {
+  if [ -L "$1" ]; then
+    die "$1 is a link, not an app. Remove it, or choose another folder with --dir."
+  fi
+}
+
+choose_folder() {
+  system_apps=${OFFLANE_INSTALL_APPLICATIONS:-/Applications}
+  user_apps=$HOME/Applications
+  if [ -n "$dir" ]; then
+    dest=$dir
+  elif [ "$system" = 1 ]; then
+    dest=$system_apps
+  elif [ -e "$system_apps/$APP_NAME" ] || [ -L "$system_apps/$APP_NAME" ]; then
+    dest=$system_apps
+    if [ ! -w "$system_apps" ]; then
+      die "Offlane is in $system_apps, which this account can't change. Run again with --system to replace it there (an administrator's password is needed), or with --dir \"$user_apps\" to install a copy of your own."
+    fi
+  elif [ -e "$user_apps/$APP_NAME" ] || [ -L "$user_apps/$APP_NAME" ]; then
+    dest=$user_apps
+  elif [ -d "$system_apps" ] && [ -w "$system_apps" ]; then
+    dest=$system_apps
+  else
+    dest=$user_apps
+  fi
+  dest=${dest%/}
+  [ -n "$dest" ] || dest=/
+  target=$dest/$APP_NAME
+  check_not_link "$target"
+  use_sudo=0
+  if [ "$system" = 1 ] && [ "$uid" != 0 ] && [ ! -w "$dest" ]; then
+    use_sudo=1
+  fi
+}
+
+download_release() {
+  if [ -n "$want_version" ]; then
+    latest_url=$releases/download/v$want_version/latest.json
+  else
+    latest_url=$releases/latest/download/latest.json
+  fi
+  say "Looking for the release: $latest_url"
+  fetch "$latest_url" "$work/latest.json" || die "couldn't download $latest_url."
+
+  version=$(json_value "$work/latest.json" version) ||
+    die "the release's latest.json has no version."
+  is_version "$version" || die "the release's latest.json names an odd version."
+  if [ -n "$want_version" ] && [ "$version" != "$want_version" ]; then
+    die "asked for $want_version, but the release says it is $version."
+  fi
+  file=$(json_value "$work/latest.json" "$arch.file") || file=
+  sha=$(json_value "$work/latest.json" "$arch.sha256") || sha=
+  url=$(json_value "$work/latest.json" "$arch.url") || url=
+  # Only the name and URL the release must have are accepted, so a
+  # latest.json can't point anywhere else or name a path.
+  expected_file=Offlane-$version-mac-$arch.zip
+  expected_url=$releases/download/v$version/$expected_file
+  [ "$file" = "$expected_file" ] ||
+    die "the release's latest.json names an unexpected file for $arch."
+  [ "$url" = "$expected_url" ] ||
+    die "the release's latest.json points at an unexpected address for $arch."
+  is_sha256 "$sha" || die "the release's latest.json has no SHA-256 for $arch."
+
+  zip=$work/$expected_file
+  say "Downloading Offlane $version for $arch: $url"
+  fetch_big "$url" "$zip" || die "couldn't download $url."
+  fetch "$url.sha256" "$zip.sha256" || die "couldn't download $url.sha256."
+  listed=$(sed -n '1s/[[:space:]].*//p' "$zip.sha256" | tr 'A-F' 'a-f')
+  [ "$listed" = "$sha" ] ||
+    die "the release's checksum files disagree, so the download can't be trusted."
+  actual=$(shasum -a 256 "$zip" | sed 's/[[:space:]].*//')
+  [ "$actual" = "$sha" ] ||
+    die "the download's SHA-256 doesn't match the release, so it was not used."
+  say "SHA-256 checked: $sha"
+}
+
+# Unpacks with ditto, which keeps the signature, permissions and extended
+# attributes, then checks that the app is Offlane, at the version asked
+# for, signed by Offlane's developer and notarized by Apple. Nothing in any
+# Applications folder has been touched yet.
+unpack_and_check() {
+  ditto -x -k "$zip" "$work/unpacked" || die "couldn't unpack the download."
+  new_app=$work/unpacked/$APP_NAME
+  if [ -L "$new_app" ] || [ ! -d "$new_app/Contents" ]; then
+    die "the download holds no $APP_NAME."
+  fi
+  plist=$new_app/Contents/Info.plist
+  [ "$(json_value "$plist" CFBundleIdentifier)" = "$BUNDLE_ID" ] ||
+    die "the download isn't Offlane."
+  [ "$(json_value "$plist" CFBundleShortVersionString)" = "$version" ] ||
+    die "the app in the download isn't version $version."
+  codesign --verify --deep --strict \
+    -R "=anchor apple generic and identifier \"$BUNDLE_ID\" and certificate leaf[subject.OU] = \"$TEAM_ID\"" \
+    "$new_app" >/dev/null 2>&1 ||
+    die "the app's signature didn't check out, so it was not installed."
+  spctl -a -t exec "$new_app" >/dev/null 2>&1 ||
+    die "macOS didn't accept the app as notarized, so it was not installed."
+  say "Signature and notarization checked."
+}
+
+# Puts the new copy in place without ever leaving the folder without one:
+# the new copy is first moved next to the old one, the old one is renamed
+# aside, the new one renamed into place, and only then the old one deleted.
+# If the rename fails, the old one is renamed back.
+swap_in() {
+  if [ ! -d "$dest" ]; then
+    say "Creating $dest"
+    privileged mkdir -p "$dest" || die "couldn't create $dest."
+  fi
+  staged=$dest/.$APP_NAME.new-$$
+  aside_name=$dest/$APP_NAME.old-$$
+  if [ -e "$staged" ] || [ -L "$staged" ] || [ -e "$aside_name" ] || [ -L "$aside_name" ]; then
+    die "$staged or $aside_name is in the way; remove it and run again."
+  fi
+
+  say "Copying the new Offlane to $staged"
+  if [ "$use_sudo" = 0 ] && [ "$(device_of "$work")" = "$(device_of "$dest")" ]; then
+    mv "$new_app" "$staged" || die "couldn't move the new copy to $dest."
+  else
+    privileged ditto "$new_app" "$staged" || die "couldn't copy the new copy to $dest."
+  fi
+  if [ -L "$staged" ] || [ ! -d "$staged/Contents" ]; then
+    die "the copy at $staged isn't an app."
+  fi
+
+  quit_offlane "$target"
+
+  if [ -e "$target" ]; then
+    say "Moving the old copy aside to $aside_name"
+    privileged mv "$target" "$aside_name" || die "couldn't move the old copy aside."
+    aside=$aside_name
+  fi
+  say "Putting the new copy at $target"
+  if privileged mv "$staged" "$target" && [ ! -L "$target" ] && [ -d "$target/Contents" ]; then
+    staged=
+    if [ -n "$aside" ]; then
+      say "Deleting the old copy at $aside"
+      privileged rm -rf "$aside" || warn "Couldn't delete the old copy at $aside; you can delete it yourself."
+      aside=
+    fi
+  else
+    if [ -n "$aside" ]; then
+      # Whatever reached the app's place is the new copy, or part of it.
+      if [ -e "$target" ] || [ -L "$target" ]; then
+        privileged rm -rf "$target"
+      fi
+      if privileged mv "$aside" "$target"; then
+        aside=
+        die "couldn't put the new copy in place; the old copy is back at $target."
+      fi
+      die "couldn't put the new copy in place, and the old copy is still at $aside."
+    fi
+    die "couldn't put the new copy at $target."
+  fi
+}
+
+install_offlane() {
+  check_mac
+  detect_arch
+  choose_folder
+  work=$(mktemp -d "${TMPDIR:-/tmp}/offlane-install.XXXXXX") ||
+    die "couldn't make a temporary folder."
+
+  download_release
+  unpack_and_check
+
+  if [ -e "$target" ]; then
+    old=$(json_value "$target/Contents/Info.plist" CFBundleShortVersionString) || old=
+    say "Offlane ${old:-(unknown version)} is at $target; it will be replaced by $version."
+  else
+    say "Offlane $version will be installed at $target"
+  fi
+  other=
+  for folder in "$system_apps" "$user_apps"; do
+    if [ "$folder" != "$dest" ] && [ -d "$folder/$APP_NAME" ]; then
+      other=$folder/$APP_NAME
+    fi
+  done
+  confirm "Go ahead?" || die "you said no."
+
+  swap_in
+
+  say "Offlane $version is installed at $target"
+  if [ -n "$other" ]; then
+    say "There is another copy at $other; it was left as it is."
+  fi
+  if [ "$open_after" = 1 ]; then
+    if [ "$uid" = 0 ]; then
+      say "Open Offlane from $dest as yourself; it wasn't opened as root."
+    else
+      say "Opening Offlane…"
+      open "$target" || warn "Couldn't open Offlane; open it from $dest."
+    fi
+  fi
+}
+
+uninstall_offlane() {
+  [ "$(uname -s)" = Darwin ] || die_uninstall "this script is for macOS only."
+  system_apps=${OFFLANE_INSTALL_APPLICATIONS:-/Applications}
+  user_apps=$HOME/Applications
+  if [ -n "$dir" ]; then
+    folders=${dir%/}
+  else
+    folders="$system_apps
+$user_apps"
+  fi
+  if [ "$zap" = 1 ] && [ "$assume_yes" != 1 ] && [ ! -t 0 ]; then
+    die_uninstall "--zap deletes Offlane's data and settings; add --yes to do that without being asked."
+  fi
+
+  found=
+  say "This removes:"
+  old_ifs=$IFS
+  IFS='
+'
+  for folder in $folders; do
+    if [ -e "$folder/$APP_NAME" ] || [ -L "$folder/$APP_NAME" ]; then
+      say "  $folder/$APP_NAME"
+      found=1
+    fi
+  done
+  IFS=$old_ifs
+  agent=$HOME/Library/LaunchAgents/$CORE_JOB.plist
+  [ -e "$agent" ] && say "  $agent"
+  if [ "$zap" = 1 ]; then
+    zap_paths | while IFS= read -r path; do
+      full=$HOME/${path#\~/}
+      if [ -e "$full" ] || [ -L "$full" ]; then
+        say "  $full"
+      fi
+    done
+  fi
+  [ -n "$found" ] || say "  (no Offlane.app in $(printf '%s' "$folders" | tr '\n' ',' | sed 's/,/, /g'))"
+  confirm "Go ahead?" || die_uninstall "you said no."
+
+  IFS='
+'
+  apps=
+  for folder in $folders; do
+    [ -e "$folder/$APP_NAME" ] && [ ! -L "$folder/$APP_NAME" ] && apps="$apps$folder/$APP_NAME
+"
+  done
+  IFS=$old_ifs
+  # Each copy's processes are named by path; read the list a line at a
+  # time so paths with spaces stay whole.
+  set --
+  while IFS= read -r app; do
+    [ -n "$app" ] && set -- "$@" "$app"
+  done <<EOF
+$apps
+EOF
+  quit_offlane "$@"
+
+  if [ "$uid" != 0 ] && [ -e "$agent" ]; then
+    say "Deleting $agent"
+    rm -f "$agent" || warn "Couldn't delete $agent."
+  fi
+  failed=
+  IFS='
+'
+  for folder in $folders; do
+    app=$folder/$APP_NAME
+    if [ -e "$app" ] || [ -L "$app" ]; then
+      use_sudo=0
+      if [ ! -w "$folder" ] && [ "$system" = 1 ] && [ "$uid" != 0 ]; then
+        use_sudo=1
+      fi
+      say "Deleting $app"
+      if ! privileged rm -rf "$app"; then
+        warn "Couldn't delete $app. If it is in /Applications, run again with --system."
+        failed=1
+      fi
+    fi
+  done
+  IFS=$old_ifs
+  if [ "$zap" = 1 ]; then
+    zap_paths | while IFS= read -r path; do
+      full=$HOME/${path#\~/}
+      if [ -e "$full" ] || [ -L "$full" ]; then
+        say "Deleting $full"
+        rm -rf "$full" || warn "Couldn't delete $full."
+      fi
+    done
+  fi
+  [ -z "$failed" ] || die_uninstall "some copies couldn't be deleted."
+  if [ -n "$found" ]; then
+    say "Offlane is removed."
+  else
+    say "Offlane wasn't installed."
+  fi
+}
+
+main() {
+  set -u
+  want_version=
+  dir=
+  system=0
+  open_after=1
+  assume_yes=0
+  uninstall=0
+  zap=0
+  aside=
+  staged=
+  target=
+  work=
+  use_sudo=0
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --version)
+        [ $# -ge 2 ] || die "--version needs a version, such as --version 1.2.3."
+        want_version=$2
+        shift 2
+        ;;
+      --version=*)
+        want_version=${1#--version=}
+        shift
+        ;;
+      --dir)
+        [ $# -ge 2 ] || die "--dir needs a folder."
+        dir=$2
+        shift 2
+        ;;
+      --dir=*)
+        dir=${1#--dir=}
+        shift
+        ;;
+      --system) system=1 && shift ;;
+      --no-open) open_after=0 && shift ;;
+      --yes | -y) assume_yes=1 && shift ;;
+      --uninstall) uninstall=1 && shift ;;
+      --zap) zap=1 && shift ;;
+      --help | -h)
+        usage
+        return 0
+        ;;
+      *)
+        usage >&2
+        die "unknown option $1."
+        ;;
+    esac
+  done
+
+  want_version=${want_version#v}
+  if [ -n "$want_version" ] && ! is_version "$want_version"; then
+    die "$want_version isn't a version, such as 1.2.3."
+  fi
+  if [ -n "$dir" ]; then
+    [ "$system" = 0 ] || die "use --dir or --system, not both."
+    case $dir in
+      /*) ;;
+      *) dir=$(pwd)/$dir ;;
+    esac
+  fi
+  [ "$zap" = 0 ] || [ "$uninstall" = 1 ] || die "--zap goes with --uninstall."
+  [ -n "${HOME:-}" ] || die "HOME isn't set."
+
+  uid=$(id -u)
+  if [ "$uid" = 0 ] && [ "$system" = 0 ]; then
+    die "don't run this as root. Run it as yourself; add --system to install into /Applications for everyone."
+  fi
+  if [ "$uid" = 0 ] && [ "$zap" = 1 ]; then
+    die_uninstall "run --zap as the person whose data it is, not as root."
+  fi
+
+  # For tests only: another releases address, which may be a local folder.
+  releases=${OFFLANE_INSTALL_RELEASES:-$RELEASES}
+  protocols='=https'
+  case $releases in
+    https://*) ;;
+    file://*) [ -n "${OFFLANE_INSTALL_RELEASES:-}" ] && protocols='=https,file' ;;
+    *) die "the releases address must start with https://." ;;
+  esac
+
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+
+  if [ "$uninstall" = 1 ]; then
+    uninstall_offlane
+  else
+    install_offlane
+  fi
+}
+
+main "$@"
