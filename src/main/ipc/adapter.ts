@@ -127,9 +127,17 @@ const forbidden: IpcResult<never> = {
 
 /** An error that carries a failed call's words and the page's buttons. */
 function outcomeError(error: CoreError): Error {
-  const { message, data } = error;
-  return Object.assign(new Error(message), errorData(data));
+  const { code, message, data } = error;
+  // The core's code goes with it for the app's own code to read (see
+  // coreCodeOf); a page is never sent it, as `failed` reads only the rest.
+  return Object.assign(new Error(message), errorData(data), { coreCode: code });
 }
+
+/** The core's error code on an error `callForPage` threw, if it has one. */
+export const coreCodeOf = (error: unknown): number | undefined => {
+  const code = (error as { coreCode?: unknown } | null)?.coreCode;
+  return typeof code === 'number' ? code : undefined;
+};
 
 /**
  * Calls a method as the app for one of its pages, from the app's own code

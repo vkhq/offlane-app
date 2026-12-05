@@ -146,7 +146,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
 
     // History, and the files a page was given.
     [IPC.sessionsSave]: main('sessions.save'),
-    [IPC.sessionsList]: main('sessions.list'),
+    [IPC.sessionsList]: main('sessions.page'),
     [IPC.sessionsGet]: main('sessions.get'),
     [IPC.sessionsRemove]: main('sessions.remove'),
     [IPC.sessionsClear]: main('sessions.clear'),

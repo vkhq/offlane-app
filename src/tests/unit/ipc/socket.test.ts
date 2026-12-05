@@ -12,6 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -30,6 +31,7 @@ import {
   appContext,
   callForPage,
   CORE_API_FILE,
+  coreCodeOf,
   coreModeOf,
   forwardEvents,
   ipcAdapter,
@@ -38,6 +40,7 @@ import {
   pageTopics,
   socketMethods,
 } from '../../../main/ipc/adapter';
+import { historyList } from '../../../main/ipc/historyList';
 import { PAGE_CHANNELS, PAGE_EVENTS } from '../../../main/ipc/pages';
 import { inPieces, RECORDING_PIECE_BYTES } from '../../../main/ipc/pieces';
 import { ServedMedia } from '../../../main/media/served';
@@ -493,7 +496,6 @@ describe('the released core, over its socket', () => {
     });
     handle(IPC.listJobs, 'dl.list');
     handle(IPC.toolsList, 'jobs.list');
-    handle(IPC.sessionsList, 'sessions.list');
     const invoke = (channel: string, page: number, ...args: unknown[]) =>
       handlers.get(channel)!(
         { senderFrame: { url: `${origin}index.html` }, sender: { id: page } },
@@ -502,11 +504,7 @@ describe('the released core, over its socket', () => {
 
     assert.deepEqual(await invoke(IPC.listJobs, 4), { ok: true, value: [] });
     assert.deepEqual(await invoke(IPC.toolsList, 4), { ok: true, value: [] });
-    assert.deepEqual(await invoke(IPC.sessionsList, 9), {
-      ok: true,
-      value: [],
-    });
-    assert.equal(methods.size, 2);
+    assert.equal(methods.size, 1);
 
     // The app's own code calls for a page the same way.
     const settings = await callForPage<{ downloadDir: string }>(
@@ -515,6 +513,44 @@ describe('the released core, over its socket', () => {
       'settings.get',
     );
     assert.equal(typeof settings.downloadDir, 'string');
+    methods.closeAll();
+  });
+
+  test('History comes whole however large, a page at a time', async () => {
+    const methods = socketMethods({ api: shipped, open: reach });
+    const list = () =>
+      historyList(
+        (method, params) => callForPage(methods, { id: 4 }, method, params),
+        coreCodeOf,
+      );
+    assert.deepEqual(await list(), []);
+    // Sessions whose pictures together are several times what one answer
+    // over the socket may carry, as a History soon is.
+    const thumbnail = `data:image/jpeg;base64,${'A'.repeat(400 * 1024)}`;
+    const ids: string[] = [];
+    for (let at = 0; at < 6; at += 1) {
+      const id = randomUUID();
+      ids.unshift(id);
+      await callForPage(methods, { id: 4 }, 'sessions.save', {
+        id,
+        toolId: 'convert-video',
+        title: `Session ${at}`,
+        summary: '',
+        meta: { thumbnail },
+        state: '{}',
+      });
+    }
+    // The whole list in one answer is too large to send…
+    await assert.rejects(
+      callForPage(methods, { id: 4 }, 'sessions.list'),
+      /too large/,
+    );
+    // …but page by page, every session comes, newest first.
+    assert.deepEqual(
+      (await list()).map((session) => session.id),
+      ids,
+    );
+    await callForPage(methods, { id: 4 }, 'sessions.clear');
     methods.closeAll();
   });
 

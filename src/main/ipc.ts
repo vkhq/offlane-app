@@ -35,10 +35,12 @@ import type {
 } from 'offlane-core/shared/types';
 import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads.js';
 import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
+import { historyList } from './ipc/historyList';
 import { registerResults } from './results';
 import { registerPlaying } from './media/playing';
 import {
   callForPage,
+  coreCodeOf,
   ipcAdapter,
   type MethodTable,
   type PageIpcMain,
@@ -253,7 +255,14 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // Sessions: saved from the page, listed and opened again from History,
   // and the files the page was given, named by tokens from then on.
   ipcHandle(IPC.sessionsSave, 'sessions.save', (session) => session);
-  ipcHandle(IPC.sessionsList, 'sessions.list');
+  // The list comes a page at a time: the whole of it, with its pictures,
+  // is more than one answer from the core may carry.
+  handleFrom(IPC.sessionsList, (page) =>
+    historyList(
+      (method, params) => callForPage(registry, page, method, params),
+      coreCodeOf,
+    ),
+  );
   ipcHandle(IPC.sessionsGet, 'sessions.get', byId);
   ipcHandle(IPC.sessionsRemove, 'sessions.remove', byId);
   ipcHandle(IPC.sessionsClear, 'sessions.clear');
