@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Installs a published release on one of GitHub's Macs with the install
 # script from this commit, and checks each step for real: a fresh install,
-# a second run, a replacement while Offlane is running, another folder,
-# and removal with --zap. Each step's result goes into the run's summary.
+# a second run, the launcher's connection to the core (the one a new
+# install uses, then the native one), a replacement while Offlane is
+# running, another folder, and removal with --zap. Each step's result goes
+# into the run's summary.
 #
 # Runs after each release (the Build workflow calls it with the tag's
 # version) and by hand: gh workflow run install-test.yml -f version=1.2.3,
@@ -89,6 +91,16 @@ jobs:
           echo "Copies: $copies"
           [ "$copies" = "$APP;" ]
 
+      # Opens Offlane and leaves it running, with the native launcher
+      # chosen, for the steps after.
+      - name: The launcher connects
+        id: launcher
+        run: bash scripts/ci/check-launcher.sh default "$APP"
+
+      - name: The native launcher connects
+        id: native
+        run: bash scripts/ci/check-launcher.sh native "$APP"
+
       - name: Replace while running
         id: running
         env:
@@ -160,6 +172,8 @@ jobs:
           VERSION: ${{ steps.which.outputs.version || inputs.version || 'unknown' }}
           INSTALL: ${{ steps.install.outcome }}
           REINSTALL: ${{ steps.reinstall.outcome }}
+          LAUNCHER: ${{ steps.launcher.outcome }}
+          NATIVE: ${{ steps.native.outcome }}
           RUNNING: ${{ steps.running.outcome }}
           OTHER: ${{ steps.other.outcome }}
           UNINSTALL: ${{ steps.uninstall.outcome }}
@@ -172,6 +186,8 @@ jobs:
             echo "|---|---|"
             echo "| Install into /Applications, notarized | $(mark "$INSTALL") |"
             echo "| Install again: one copy | $(mark "$REINSTALL") |"
+            echo "| The launcher of a new install connects to the core | $(mark "$LAUNCHER") |"
+            echo "| The native launcher, once chosen, connects to the core | $(mark "$NATIVE") |"
             echo "| Replace while running | $(mark "$RUNNING") |"
             echo "| Install into ~/Applications with --dir | $(mark "$OTHER") |"
             echo "| Uninstall with --zap | $(mark "$UNINSTALL") |"
