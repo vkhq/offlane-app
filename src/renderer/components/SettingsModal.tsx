@@ -9,6 +9,7 @@ import type {
 import type { BrowserChoice, Settings } from 'offlane-core/shared/types';
 import { brand, officialBuild } from 'offlane-core/shared/brand';
 import { changelog } from '../changelog';
+import { appSettingChanges, settingsChanged } from '../usage/track';
 import { formatBytes } from '../downloads';
 import { useToolkits } from '../toolkits';
 import {
@@ -441,6 +442,8 @@ function Preferences() {
     setError('');
     try {
       setSettings(await window.downloader.updateSettings(patch));
+      // Counted for anonymous usage data, for the settings on its list.
+      settingsChanged(appSettingChanges(patch));
     } catch (failure) {
       setError(errorText(failure));
     }

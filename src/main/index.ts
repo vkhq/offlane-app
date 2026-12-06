@@ -1338,7 +1338,11 @@ const openDeepLink = async (raw: string): Promise<void> => {
   };
   if (!link.files) {
     await openPage(
-      { path: link.path, ...(link.link !== undefined && { link: link.link }) },
+      {
+        path: link.path,
+        via: 'link',
+        ...(link.link !== undefined && { link: link.link }),
+      },
       deps,
     );
     return;
@@ -1369,7 +1373,10 @@ const openDeepLink = async (raw: string): Promise<void> => {
     )
   ).flat();
   if (quitting || window.isDestroyed()) return;
-  await openPage({ path: link.path, ...(items.length > 0 && { items }) }, deps);
+  await openPage(
+    { path: link.path, via: 'link', ...(items.length > 0 && { items }) },
+    deps,
+  );
 };
 const openDeepLinkOrSay = (raw: string) =>
   void openDeepLink(raw).catch((error: unknown) => {

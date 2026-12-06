@@ -113,7 +113,12 @@ export function HomePage() {
 
   return (
     // Plain white: the window frame around it carries the app's colour.
-    <main className="relative flex min-w-0 flex-1 flex-col">
+    // Marked as Home, so a tool opened by one of its links is counted as
+    // opened from here (see `useToolLinkReports`).
+    <main
+      data-opens-via="home"
+      className="relative flex min-w-0 flex-1 flex-col"
+    >
       <div ref={scroller} className="relative flex-1 overflow-y-auto pb-10">
         <div className="relative flex h-72 flex-col items-center justify-end px-10 pb-8 text-center">
           <h1 className="font-serif text-[36px] leading-tight font-semibold tracking-[-0.02em]">

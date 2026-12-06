@@ -19,6 +19,11 @@ import type {
   LauncherSettingsState,
 } from 'offlane-core/shared/launcher/types';
 import type { LauncherKind, LauncherKindView } from '../../shared/launcherKind';
+import {
+  launcherKindChange,
+  launcherSettingChanges,
+  settingsChanged,
+} from '../usage/track';
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
 import { LauncherPins } from './LauncherPins';
@@ -63,6 +68,9 @@ export function LauncherSettings() {
     try {
       const next = await api.set(patch);
       setState(next);
+      // Counted for anonymous usage data, for the settings on its list; a
+      // hotkey that couldn't be had changed nothing.
+      if (!next.rejected) settingsChanged(launcherSettingChanges(patch));
       if (next.rejected) {
         setError(
           `${formatAccelerator(next.rejected)} couldn't be set: an item in the launcher or another app is using it, or macOS refused it. ${formatAccelerator(next.hotkey)} still works.`,
@@ -546,6 +554,7 @@ function LauncherKindRow() {
     setBusy(true);
     try {
       setView(await api.set(value));
+      settingsChanged(launcherKindChange(value));
     } catch (failure) {
       setError(errorText(failure));
     } finally {

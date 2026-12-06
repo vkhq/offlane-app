@@ -20,6 +20,7 @@ import { dropAction, pasteIsPage } from '../toolkit/pageDrops';
 import { OVERLAYS } from '../toolkit/runKeys';
 import { gather, isTextField } from '../toolkit/usePageInput';
 import { tools } from '../tools';
+import { toolOpened } from '../usage/track';
 import { dialogKey, dropToolOf, moveSelection } from './dropActions';
 import { Search } from './icons';
 
@@ -155,6 +156,7 @@ export function ActionsFor() {
             ? splitByKind(kept, nameOf, tool.accepts).accepted
             : [];
           if (tool && taken.length > 0) {
+            toolOpened(`/${tool.id}`, 'drop');
             latest.current.openSeeded(`/${tool.id}`, {
               items: tool.oneFile ? taken.slice(0, 1) : taken,
               opened: true,
@@ -226,6 +228,7 @@ export function ActionsFor() {
     if (step.step === 'say') return setNote(step.note);
     const files = rowFiles<Given>(row as WindowRow, given, nameOf);
     close();
+    toolOpened(`/${row.toolId}`, 'drop');
     openSeeded(`/${row.toolId}`, {
       items: files,
       opened: true,

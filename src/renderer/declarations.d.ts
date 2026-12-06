@@ -31,9 +31,7 @@ interface Window {
     /** Opens pages picked in the launcher (`path`): a tool in a new tab,
      *  History, Settings' modal. Returns an unsubscribe. */
     onOpen: (
-      cb: (
-        request: import('offlane-core/shared/launcher/types').OpenRequest,
-      ) => void,
+      cb: (request: import('../shared/usage').PageRequest) => void,
     ) => () => void;
   };
   /** Whether Offlane's core is away; the main window's page only. */

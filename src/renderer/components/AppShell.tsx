@@ -12,7 +12,13 @@ import { OpenSeededContext, TabProvider } from '../tabState';
 import { pageOf, preloadPages, tools } from '../tools';
 import { HistoryPage } from './HistoryPage';
 import { HomePage } from './HomePage';
-import { openSettings, openSettingsPath, settingsPath } from '../settingsModal';
+import {
+  openSettings,
+  openSettingsPath,
+  settingsPath,
+  useSettingsModal,
+} from '../settingsModal';
+import { askedVia, linkVia, pageShown, toolOpened } from '../usage/track';
 import { SettingsModal } from './SettingsModal';
 import { DownloadSheetHost } from '../engines/DownloadSheet';
 import { LanguageSheetHost } from '../engines/LanguageSheet';
@@ -129,6 +135,29 @@ function useLinkClicks(open: (path: string, background: boolean) => void) {
     window.addEventListener('click', onClick, true);
     return () => window.removeEventListener('click', onClick, true);
   }, [open]);
+}
+
+/**
+ * Counts a tool opened by one of the window's own links, for anonymous
+ * usage data: a click, ⌘Click or ↵ on a link to a tool's page, in a part of
+ * the window that says which it is (Home, the sidebar). Only the tool's id
+ * and that part are reported.
+ */
+function useToolLinkReports() {
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0) return;
+      const link = (event.target as Element).closest?.('a[href]');
+      const href = link?.getAttribute('href');
+      if (!link || !href?.startsWith(`${basename}/`)) return;
+      const via = linkVia(
+        link.closest('[data-opens-via]')?.getAttribute('data-opens-via'),
+      );
+      if (via) toolOpened(href.slice(basename.length), via);
+    };
+    window.addEventListener('click', onClick, true);
+    return () => window.removeEventListener('click', onClick, true);
+  }, []);
 }
 
 /**
@@ -307,6 +336,7 @@ export function AppShell() {
         return;
       }
       const url = sessionUrl(session.toolId, id);
+      toolOpened(url, 'history');
       const showing = tabs.find((tab) => pathOf(tab) === url);
       if (showing) select(showing.id);
       else open(url);
@@ -324,8 +354,11 @@ export function AppShell() {
   useEffect(
     () =>
       window.app.onOpen(
-        ({ path, background, items, values, link, start, from }) => {
+        ({ path, background, items, values, link, start, from, via }) => {
           if (openSettingsPath(path)) return;
+          // Counted as opened from the launcher or by a link, as main says.
+          const asked = askedVia(via);
+          if (asked) toolOpened(path, asked);
           // A tool opened from another app offers to go back to it once
           // it has run (not kept with History's sessions).
           const back =
@@ -378,6 +411,22 @@ export function AppShell() {
   };
 
   useLinkClicks(open);
+  useToolLinkReports();
+  // The screen showing, for anonymous usage data: Settings while its modal
+  // is open, else the active tab's page. Reported when it changes, and not
+  // while the window is hidden; see `pageViews`.
+  const settings = useSettingsModal();
+  const screen = !settings.open
+    ? pathOf(active)
+    : settings.group
+      ? `${settingsPath}/${settings.group}`
+      : settingsPath;
+  useEffect(() => {
+    const say = () => pageShown(screen, document.visibilityState === 'visible');
+    say();
+    document.addEventListener('visibilitychange', say);
+    return () => document.removeEventListener('visibilitychange', say);
+  }, [screen]);
   useOpenLauncher({ id: active.id, path: pathOf(active) });
   useShortcuts({
     back: () => step(-1),
@@ -489,6 +538,7 @@ export function AppShell() {
             // Home tab, and History selects its tab, or opens one if none is
             // showing it, as Cmd+Y does.
             if (openSettingsPath(path)) return;
+            toolOpened(path, 'search');
             if (path === '/') go(path);
             else if (singlePages.includes(path)) open(path);
             // From the + button or Cmd+T the pick always gets a new tab, and

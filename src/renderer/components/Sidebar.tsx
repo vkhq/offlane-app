@@ -333,9 +333,12 @@ export function Sidebar({
     // Docked beside the page, the full height of the window. Hiding folds
     // its width to nothing, sliding the card out past the left edge; it
     // stays mounted so it can slide back in, but inert. Its card clips
-    // itself, so the tool panel can float past its edge.
+    // itself, so the tool panel can float past its edge. Marked as the
+    // sidebar, so a tool opened by one of its links is counted as opened
+    // from here (see `useToolLinkReports`).
     <aside
       ref={aside}
+      data-opens-via="sidebar"
       inert={!shown}
       className={`relative shrink-0 transition-[width] duration-300 ease-out motion-reduce:transition-none ${
         shown ? 'w-55' : 'w-0'

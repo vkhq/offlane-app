@@ -246,7 +246,10 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       ),
     openPage: (request) => {
       const via = openingFrom;
-      return openPage(request, {
+      // A page picked in the panel says so, for the window to count a tool
+      // opened from the launcher; one from the menu bar's menu doesn't.
+      const asked = via === 'launcher' ? { ...request, via } : request;
+      return openPage(asked, {
         hidePanel: () => current.hide(),
         getMainWindow: deps.getMainWindow,
         createMainWindow: deps.createMainWindow,

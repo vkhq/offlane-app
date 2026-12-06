@@ -5,6 +5,7 @@
 // sees (a screen shown, a tool opened), as names from the core's fixed list.
 //
 // No Electron, Node or React here: the preload and the pages load it.
+import type { OpenRequest } from 'offlane-core/shared/launcher/types';
 import {
   USAGE_TOPIC,
   type UsageSent,
@@ -20,6 +21,14 @@ export const USAGE_IPC = {
   /** main → page: how sharing stands, whenever it changes. */
   changed: USAGE_TOPIC,
 } as const;
+
+/**
+ * A page main asks the window to open, with how it came to be asked for
+ * where a tool opened that way is counted: picked in the launcher, or opened
+ * by an `offlane://` link. Only which of the two, never the row or the link.
+ * A page opened any other way (a job shown from the menu bar) says nothing.
+ */
+export type PageRequest = OpenRequest & { via?: 'launcher' | 'link' };
 
 /** `window.usage`: the main window's page only. */
 export interface UsageApi {

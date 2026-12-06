@@ -19,7 +19,6 @@ import {
   APP_OPEN,
   LAUNCHER_SETTINGS_IPC,
   type LauncherSettingsApi,
-  type OpenRequest,
 } from 'offlane-core/shared/launcher/types';
 import {
   PAGE_INPUT_IPC,
@@ -31,6 +30,7 @@ import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import { signatures } from './signatures';
 import { connectedApps } from './connectedApps';
 import { background } from './background';
+import type { PageRequest } from '../shared/usage';
 import { usage } from './usage';
 import { toolSettings } from './toolSettings';
 import { mac } from './mac';
@@ -63,9 +63,9 @@ type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 // Pages picked in the launcher, to open here. One can arrive before
 // the page is listening (a window just opened for it), so they wait here
 // until it is.
-const openRequests: OpenRequest[] = [];
-let openListener: ((request: OpenRequest) => void) | null = null;
-ipcRenderer.on(APP_OPEN, (_event, request: OpenRequest) => {
+const openRequests: PageRequest[] = [];
+let openListener: ((request: PageRequest) => void) | null = null;
+ipcRenderer.on(APP_OPEN, (_event, request: PageRequest) => {
   if (openListener) openListener(request);
   else openRequests.push(request);
 });
@@ -100,7 +100,7 @@ contextBridge.exposeInMainWorld('app', {
     ipcRenderer.invoke('context-menu', lines),
   /** A page picked in the launcher; any that came before this is called
    *  are passed on at once. Returns an unsubscribe. */
-  onOpen: (cb: (request: OpenRequest) => void): (() => void) => {
+  onOpen: (cb: (request: PageRequest) => void): (() => void) => {
     openListener = cb;
     for (const request of openRequests.splice(0)) cb(request);
     return () => {

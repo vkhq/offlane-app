@@ -8,7 +8,8 @@ import { execFile } from 'node:child_process';
 
 import { app, type BrowserWindow, clipboard, ClipboardItem } from 'electron';
 
-import { APP_OPEN, type OpenRequest } from 'offlane-core/shared/launcher/types';
+import { APP_OPEN } from 'offlane-core/shared/launcher/types';
+import type { PageRequest } from '../../../shared/usage';
 
 /** Opens a link or a file in one app; no shell, so nothing in it is run. */
 export function openInApp(appPath: string, target: string): Promise<void> {
@@ -38,7 +39,7 @@ export function writeClipboardImage(png: Uint8Array): Promise<void> {
  * except for a background tab, which opens behind whatever you were doing.
  */
 export async function openPage(
-  request: OpenRequest,
+  request: PageRequest,
   {
     hidePanel,
     getMainWindow,
