@@ -22,6 +22,7 @@ import {
   placeNativeLauncher,
   teamOf,
 } from './src/build/nativeLauncher';
+import { usageConfigResources } from './src/build/usageConfig';
 import { contentSecurityPolicy } from './src/shared/csp';
 import { coreDist, mainConfig } from './webpack.main.config';
 import { preloadConfig, rendererConfig } from './webpack.renderer.config';
@@ -160,6 +161,9 @@ const config: ForgeConfig = {
       // The Mac helper, built with the core, signed with the rest of the
       // app, at Resources/offlane-helper, where the core looks for it.
       path.join(coreDist, 'native', 'offlane-helper'),
+      // Where usage data goes, at Resources/usage.json: only in a build
+      // whose workflow wrote the file. Without it the app never sends any.
+      ...usageConfigResources(),
     ],
     // The only program bundled is the small Mac helper above; otherwise only
     // small native parts (the launcher's, from src/main/launcher/native_modules

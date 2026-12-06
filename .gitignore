@@ -155,3 +155,6 @@ vendor/
 
 # macOS Finder files
 .DS_Store
+
+# Where usage data goes, written by the build workflow from its secrets
+build/usage.json
