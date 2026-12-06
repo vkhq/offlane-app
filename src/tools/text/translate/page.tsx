@@ -7,13 +7,11 @@ import {
 } from 'offlane-core/tools/text/translate/problems';
 
 export default standardTool({
-  // Documents and subtitles, as files: a link would have to be downloaded
-  // first.
+  // Documents and subtitles.
   input: drop(
     'file',
     DOCUMENT_EXTENSIONS.map((extension) => `.${extension}`).join(','),
     'TXT, Markdown, SRT, VTT, Word, RTF, HTML and PDF',
-    false,
   ),
   options,
   action: 'Translate',

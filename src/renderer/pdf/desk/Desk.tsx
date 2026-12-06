@@ -68,11 +68,10 @@ import { type DeskItem, type Documents, keyOf } from './useDocuments';
 /** What a Desk takes: PDFs, or for a tool that makes one of them, pictures. */
 export type DeskKind = 'pdf' | 'image';
 
-/** The drop zone's input for each kind, as files only, as a Desk opens no
- *  links. */
+/** The drop zone's input for each kind. */
 const inputs: Record<DeskKind, DropInput> = {
-  pdf: { ...dropPdfs(), links: false },
-  image: { ...dropImages(), links: false },
+  pdf: dropPdfs(),
+  image: dropImages(),
 };
 
 /** Something is over the Desk, so files given aren't added: a dialog, a
@@ -410,8 +409,6 @@ export function Desk({
             single={!several}
             pageDrops
             onItemsChange={(items) => give(items)}
-            link=""
-            onLinkChange={() => {}}
             onNotice={setNotice}
           />
           <p className="pt-3 text-center text-[12px] text-ink-soft">

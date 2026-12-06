@@ -1,10 +1,4 @@
-import {
-  type DragEvent,
-  type KeyboardEvent,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type DragEvent, type KeyboardEvent, useRef, useState } from 'react';
 
 import type { SavedFile } from 'offlane-core/shared/types';
 import { formatBytes } from '../downloads';
@@ -14,7 +8,6 @@ import {
   File as FileIcon,
   FileText,
   FolderOpen,
-  Globe,
   Image,
   Link2,
   Music,
@@ -22,12 +15,10 @@ import {
   Plus,
   X,
 } from '../components/icons';
-import { UrlInput } from '../components/UrlInput';
 import { itemPreview } from '../sessions';
 import { AddedSound } from './AudioFileDetails';
 import { type MediaItem, MediaStrip } from './MediaStrip';
 import type { DropInput, FileKind } from './inputs';
-import { invalidLink, toLink } from './links';
 import { addItems, ROW_DRAG as rowDrag } from './pageDrops';
 import { iconButton, row, rowLabel, smallButton, tile, zone } from './styles';
 
@@ -78,7 +69,7 @@ export const kindIcons: Record<FileKind, AppIcon> = {
 /**
  * "Add Files": a drop zone with a Browse button until something is added,
  * then what was added, with a row to add more. Files can be dropped on
- * either. An "Add from URL" row follows where the input allows links.
+ * either.
  *
  * Videos show as every stage's files do (see MediaStrip): the drop zone
  * stays, so adding more is always in reach, and under it a strip of their
@@ -92,8 +83,6 @@ export function DropZone({
   input,
   items,
   onItemsChange,
-  link,
-  onLinkChange,
   onNotice,
   accepts,
   onRefused,
@@ -116,9 +105,6 @@ export function DropZone({
    *  added, removed or moved. */
   locked?: boolean;
   onItemsChange: (items: Item[]) => void;
-  /** The "Add from URL" field's text. */
-  link: string;
-  onLinkChange: (link: string) => void;
   /** Reports a problem, or '' once it is resolved. */
   onNotice: (notice: string) => void;
 }) {
@@ -126,7 +112,6 @@ export function DropZone({
   /** The row being dragged into place, and the row it would go to. */
   const [dragging, setDragging] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
-  const urlId = useId();
   const keys = keysOf(items);
   const move = (from: number, to: number) => {
     if (to < 0 || to >= items.length || from === to) return;
@@ -151,16 +136,6 @@ export function DropZone({
     if (refused.length > 0) onRefused?.(refused, added);
   };
 
-  const addLink = (text: string) => {
-    const url = toLink(text);
-    if (url) {
-      add([url]);
-      onLinkChange('');
-    } else {
-      onNotice(invalidLink);
-    }
-  };
-
   const drop = (event: DragEvent) => {
     event.preventDefault();
     setOver(false);
@@ -170,12 +145,9 @@ export function DropZone({
       event.stopPropagation();
       return endDrag();
     }
+    // Only files are taken: a link dragged from a browser arrives as text.
     const { files } = event.dataTransfer;
-    // A link dragged from a browser arrives as text, not as a file.
-    if (files.length > 0) {
-      if (!pageDrops) add([...files]);
-    } else if (input.links)
-      addLink(event.dataTransfer.getData('text/uri-list').split('\n')[0]);
+    if (files.length > 0 && !pageDrops) add([...files]);
   };
 
   const browse = () => picker.current?.click();
@@ -195,32 +167,9 @@ export function DropZone({
     </li>
   );
 
-  const urlRow = (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        addLink(link);
-      }}
-      className={`${row} ${items.length === 0 || strip ? 'mt-2' : ''}`}
-    >
-      <span className={tile}>
-        <Globe size={15} />
-      </span>
-      <label htmlFor={urlId} className={rowLabel}>
-        Add from URL
-      </label>
-      <UrlInput
-        id={urlId}
-        value={link}
-        onChange={onLinkChange}
-        className="h-7.5 w-60 rounded-lg px-2.5"
-      />
-    </form>
-  );
-
   return (
     // Once there are files, a card like the results': white, lifted, with a
-    // hairline between its rows (Add from URL among them). Videos keep the
+    // hairline between its rows. Videos keep the
     // drop zone, their strip in a card of its own below it (see MediaStrip).
     <div
       className={
@@ -330,7 +279,6 @@ export function DropZone({
           {!locked && (
             <ul className="divide-y divide-hairline rounded-2xl bg-canvas px-4 shadow-card">
               {addMore}
-              {input.links && <li>{urlRow}</li>}
             </ul>
           )}
         </div>
@@ -411,8 +359,6 @@ export function DropZone({
           {addMore}
         </ul>
       )}
-
-      {input.links && !locked && !(players && items.length > 0) && urlRow}
 
       {strip && items.length > 0 && (
         <div

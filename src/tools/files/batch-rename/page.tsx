@@ -5,7 +5,7 @@ import { RenameList } from './RenameList';
 // Files and folders, never links: only what is on this Mac can be renamed.
 // A folder dropped is renamed itself; what is in it is left alone.
 export default standardTool({
-  input: withFolders(drop('file', '*/*', 'any file or folder', false)),
+  input: withFolders(drop('file', '*/*', 'any file or folder')),
   options,
   action: 'Rename',
   list: RenameList,

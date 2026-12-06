@@ -731,11 +731,10 @@ export function standardTool<O extends Options>(
     usePageInput({
       files: input.kind === 'drop',
       folders: input.kind === 'drop' && !!input.folders,
-      links: input.kind === 'link' || (input.kind === 'drop' && !!input.links),
+      links: input.kind === 'link',
       onItems: give,
       onLink: (url) => {
-        if (input.kind === 'drop') give([url], '');
-        else if (input.kind === 'link' && !locked && !busy) {
+        if (input.kind === 'link' && !locked && !busy) {
           setLink(url);
           setNotice('');
         }
@@ -862,8 +861,6 @@ export function standardTool<O extends Options>(
                 // Adding files starts the session, and puts it in the URL.
                 if (next.length > items.length) session.record();
               }}
-              link={link}
-              onLinkChange={setLink}
               onNotice={setNotice}
             />
           )}

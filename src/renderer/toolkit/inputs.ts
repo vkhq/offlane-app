@@ -12,8 +12,6 @@ export type DropInput = {
   accept: string;
   /** The same filter in words, shown beside the import methods. */
   formats: string;
-  /** Whether items can also be added by URL, not just as files. */
-  links: boolean;
   /** Whether the order matters (as for Merge): items can then be dragged,
    *  or moved with Alt+↑ and Alt+↓, into place. */
   ordered?: boolean;
@@ -44,18 +42,18 @@ export type RecordInput = {
 
 export type Input = DropInput | LinkInput | RecordInput;
 
+// Files only, whatever their kind: a link would have to be downloaded
+// first, and Download Video is the tool for that.
 export const drop = (
   files: FileKind,
   accept: string,
   formats: string,
-  links = true,
-): DropInput => ({ kind: 'drop', files, accept, formats, links });
+): DropInput => ({ kind: 'drop', files, accept, formats });
 
-// Video tools take files only; Download Video is the tool for links.
-export const dropVideos = (links = false) =>
-  drop('video', 'video/*', 'MP4, MOV, WebM, MKV and AVI', links);
-export const dropAudio = (links = true) =>
-  drop('audio', 'audio/*', 'MP3, M4A, WAV, FLAC and OGG', links);
+export const dropVideos = () =>
+  drop('video', 'video/*', 'MP4, MOV, WebM, MKV and AVI');
+export const dropAudio = () =>
+  drop('audio', 'audio/*', 'MP3, M4A, WAV, FLAC and OGG');
 export const dropImages = () =>
   drop('image', 'image/*', 'JPEG, PNG, WebP, HEIC and TIFF');
 export const dropPdfs = () => drop('pdf', 'application/pdf', 'PDF');
