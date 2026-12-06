@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Starts the Homebrew tap's update (bump.yml in vkhq/homebrew-tap) for a
+# full release at once, rather than leaving it to the tap's hourly run, and
+# waits for it, so a failed update shows up here.
+#
+# Runs after each full release (the Build workflow calls it with the tag's
+# version) and by hand: gh workflow run tap.yml -f version=1.2.3. The tap
+# answers that it is already at a version with success, so running it again
+# is harmless.
+#
+# It acts on the tap through a GitHub App installed only there, with the
+# `release` environment's variable TAP_APP_CLIENT_ID and secret
+# TAP_APP_PRIVATE_KEY. Its token is limited to that one repository and to
+# starting and reading Actions runs. Without them, this warns and does
+# nothing, and the tap's hourly run still picks the release up.
+name: Tap
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Full release to bring the cask to, such as 1.2.3
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Full release to bring the cask to, such as 1.2.3
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions: {}
+    timeout-minutes: 30
+    steps:
+      - name: Check the version and the app's settings
+        id: check
+        env:
+          ASKED: ${{ inputs.version }}
+          CLIENT_ID: ${{ vars.TAP_APP_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+        run: |
+          version="${ASKED#v}"
+          # The tap's cask follows full releases only, so a pre-release or
+          # anything else is a mistake worth failing on.
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$ASKED isn't a full release version, such as 1.2.3."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -z "$CLIENT_ID" ] || [ -z "$PRIVATE_KEY" ]; then
+            echo "::warning::The release environment has no TAP_APP_CLIENT_ID or TAP_APP_PRIVATE_KEY, so the tap wasn't updated now. Its hourly run will pick up $version."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/create-github-app-token@v3
+        if: steps.check.outputs.ready == 'true'
+        id: token
+        with:
+          client-id: ${{ vars.TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: vkhq
+          repositories: homebrew-tap
+          permission-actions: write
+
+      - name: Start the tap's update and wait for it
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+          TAP: vkhq/homebrew-tap
+        run: |
+          # A minute's margin covers the difference between this runner's
+          # clock and GitHub's.
+          since="$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)"
+          if ! out="$(gh workflow run bump.yml -R "$TAP" -f version="$VERSION" 2>&1)"; then
+            echo "$out"
+            echo "::error::The tap's update couldn't be started."
+            exit 1
+          fi
+          echo "$out"
+          # Newer gh prints the run it started; otherwise it is the newest
+          # run started by hand since just before this one asked for it.
+          run_id="$(grep -oE '/actions/runs/[0-9]+' <<< "$out" | head -n 1 | cut -d/ -f4 || true)"
+          for _ in $(seq 1 30); do
+            [ -n "$run_id" ] && break
+            sleep 5
+            run_id="$(gh run list -R "$TAP" --workflow bump.yml --event workflow_dispatch \
+              --limit 20 --json databaseId,createdAt \
+              --jq "[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | last | .databaseId // empty")"
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::The tap's update was asked for, but its run couldn't be found."
+            echo "The tap's update for $VERSION was asked for, but its run couldn't be found." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$TAP/actions/runs/$run_id"
+          echo "The tap's update: $url"
+          result=success
+          gh run watch "$run_id" -R "$TAP" --exit-status --interval 10 || result=failure
+          echo "Tap update to $VERSION: $result ($url)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$result" != success ]; then
+            echo "::error::The tap's update to $VERSION failed: $url"
+            exit 1
+          fi

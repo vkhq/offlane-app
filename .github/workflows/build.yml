@@ -19,8 +19,10 @@
 # latest.json, which the install script reads. A tag with a dash in it
 # (v1.0.0-rc.1) makes a pre-release.
 # Every release is then installed on a Mac with the install script
-# (install-test.yml). The Homebrew cask in vkhq/homebrew-tap follows full
-# releases by itself: the tap reads each one's latest.json.
+# (install-test.yml). The Homebrew cask in vkhq/homebrew-tap follows each
+# full release at once: tap.yml starts the tap's update and waits for it.
+# The tap's own hourly run, which reads the newest latest.json, stays as a
+# fallback.
 #
 # Signing and notarizing use the `release` environment's secrets:
 # APPLE_DEVELOPER_ID_P12 (the Developer ID Application certificate and key,
@@ -495,3 +497,13 @@ jobs:
     uses: ./.github/workflows/install-test.yml
     with:
       version: ${{ github.ref_name }}
+
+  # Brings the Homebrew cask to the new release now. Full releases only: a
+  # tag with a dash in it is a pre-release, which the cask never follows.
+  tap:
+    needs: release
+    if: always() && needs.release.result == 'success' && !contains(github.ref_name, '-')
+    uses: ./.github/workflows/tap.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit
