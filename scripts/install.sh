@@ -2,8 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Installs Offlane on a Mac, upgrades it, or removes it.
 #
-#   curl -fsSL https://raw.githubusercontent.com/vkhq/offlane-app/main/scripts/install.sh | sh
+#   curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh
 #   sh install.sh [options]          (sh install.sh --help lists them)
+#
+# That address is the copy attached to the newest release, which the
+# install test ran against that release, so people only ever get a script
+# that was tested with a release. Each release carries the script as it
+# was at its tag; a change here reaches people with the next release.
 #
 # It downloads the release for this Mac's processor, checks its SHA-256,
 # its signature and Apple's notarization, and only then quits a running

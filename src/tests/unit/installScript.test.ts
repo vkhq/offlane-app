@@ -743,6 +743,19 @@ describe('removing it', () => {
   });
 });
 
+describe('where people get it', () => {
+  test('the one-liner fetches the copy attached to the newest release', () => {
+    const script = readFileSync(SCRIPT, 'utf8');
+    assert.ok(
+      script.includes(
+        'curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh',
+      ),
+    );
+    // Never the branch's copy, which no release was tested with.
+    assert.doesNotMatch(script, /raw\.githubusercontent\.com/);
+  });
+});
+
 describe('a script cut off part way', () => {
   test('runs nothing', () => {
     const s = setup();
