@@ -46,6 +46,7 @@ import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
+import { USAGE_IPC } from '../../../shared/usage';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const src = path.resolve(__dirname, '../../..');
@@ -69,6 +70,7 @@ const TABLES: Record<string, Record<string, string>> = {
   BACKGROUND_IPC,
   APP_IPC,
   CORE_STATE_IPC,
+  USAGE_IPC,
 };
 
 /** Every channel any table or constant names. */

@@ -65,6 +65,9 @@ export interface LauncherDeps {
   getMainWindow: () => BrowserWindow | null;
   /** Opens the main window again after it was closed. */
   createMainWindow: () => void;
+  /** Told when the launcher opened the main window or brought it forward:
+   *  from a row, or from the menu bar's menu. */
+  windowShown?: (via: 'launcher' | 'menu_bar') => void;
   /** A tool run's outputs, for handing a hotkey's result back. */
   outputsOf: (jobId: string) => string[];
   /** What every URL of the main window's page starts with: only it may
@@ -223,6 +226,9 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     () => link.nextTimer(),
   );
 
+  /** Where a page of the main window is being opened from: a row, unless
+   *  the menu bar's menu is opening one just now. */
+  let openingFrom: 'launcher' | 'menu_bar' = 'launcher';
   const carryOut = createExecutor({
     panel: current,
     publish,
@@ -238,12 +244,15 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         'text' in content ? content : { png: Buffer.from(content.png) },
         { cursorBack },
       ),
-    openPage: (request) =>
-      openPage(request, {
+    openPage: (request) => {
+      const via = openingFrom;
+      return openPage(request, {
         hidePanel: () => current.hide(),
         getMainWindow: deps.getMainWindow,
         createMainWindow: deps.createMainWindow,
-      }),
+        shown: () => deps.windowShown?.(via),
+      });
+    },
     beep: () => shell.beep(),
     menuBarNote: (text) => trayClock.say(text),
   });
@@ -291,7 +300,14 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   const openRoute = (route: string) =>
     void link
       .openPage(route)
-      .then(({ effects }) => carryOut(effects))
+      .then(async ({ effects }) => {
+        openingFrom = 'menu_bar';
+        try {
+          await carryOut(effects);
+        } finally {
+          openingFrom = 'launcher';
+        }
+      })
       .catch((error) =>
         console.error(`[launcher] Couldn’t open ${route}:`, error),
       );

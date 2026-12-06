@@ -43,23 +43,31 @@ export async function openPage(
     hidePanel,
     getMainWindow,
     createMainWindow,
+    shown,
   }: {
     hidePanel: () => Promise<void>;
     getMainWindow: () => BrowserWindow | null;
     /** Opens the main window (after it was closed); it is then the one
      *  getMainWindow answers. */
     createMainWindow: () => void;
+    /** Told when the main window was opened, or brought forward from
+     *  behind; not when it was in front already. */
+    shown?: () => void;
   },
 ): Promise<void> {
   // The panel goes first. Bringing the main window forward at the same
   // time would hold up the panel's page as it clears itself.
   await hidePanel();
   let window = getMainWindow();
+  // Whether the person will see the window come: it is opened, or brought
+  // forward when something else had their attention.
+  const comes = !window || (!request.background && !window.isFocused());
   if (!window) {
     createMainWindow();
     window = getMainWindow();
   }
   if (!window) return;
+  if (comes) shown?.();
   if (!request.background) {
     // A window just made brings the Dock icon back, and until macOS has done
     // so the app can't come to the front.

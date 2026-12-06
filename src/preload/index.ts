@@ -31,6 +31,7 @@ import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import { signatures } from './signatures';
 import { connectedApps } from './connectedApps';
 import { background } from './background';
+import { usage } from './usage';
 import { toolSettings } from './toolSettings';
 import { mac } from './mac';
 import { engineDownloads, engines } from './engines';
@@ -350,6 +351,8 @@ contextBridge.exposeInMainWorld('signatures', signatures);
 contextBridge.exposeInMainWorld('connectedApps', connectedApps);
 // Settings › Background: Offlane's background part, Stop and Restart.
 contextBridge.exposeInMainWorld('background', background);
+// Sharing anonymous usage data: the person's answer, and what is sent.
+contextBridge.exposeInMainWorld('usage', usage);
 // What tools' pages are told of this Mac.
 contextBridge.exposeInMainWorld('mac', mac);
 // The engines each tool offers, for its Engine option.

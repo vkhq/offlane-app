@@ -72,6 +72,9 @@ interface Window {
   connectedApps: import('../shared/connectedApps').ConnectedAppsApi;
   /** Settings › Background: Offlane's background part. */
   background: import('../shared/background').BackgroundApi;
+  /** Sharing anonymous usage data: the person's answer, what was sent, and
+   *  reporting what the window saw. */
+  usage: import('../shared/usage').UsageApi;
   /** What tools' pages are told of this Mac: languages and reasons. */
   mac: import('offlane-core/shared/helper/reasons').MacApi;
   /** The engines each tool offers, for its Engine option. */

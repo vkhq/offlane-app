@@ -98,6 +98,7 @@ import {
 import { inPieces } from './ipc/pieces';
 import { menuLines } from './ipc/contextMenu';
 import { APP_IPC, PAGE_EVENTS, pageAt } from './ipc/pages';
+import { registerUsageIpc, startOf, usageTeller } from './ipc/usage';
 import { type PdfIpcDeps, registerPdfIpc } from './pdf/ipc';
 import { socketPdfPictures } from './pdf/protocol';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
@@ -162,8 +163,12 @@ if (started) {
 // Dropped on the Dock icon, or opened with Offlane, perhaps before it is
 // ready.
 const openedFiles = new OpenedFiles();
+/** Whether the app was opened with files, or with a link, before it had
+ *  started: only that it was, for saying how it came to start. */
+const openedWith = { files: false, link: false };
 app.on('open-file', (event, file) => {
   event.preventDefault();
+  openedWith.files = true;
   openedFiles.add(file);
 });
 // Links into the app (offlane://…). macOS sends them as events, the one it
@@ -172,6 +177,7 @@ app.on('open-file', (event, file) => {
 const deepLinks = new DeepLinks();
 app.on('open-url', (event, url) => {
   event.preventDefault();
+  openedWith.link = true;
   deepLinks.add(url);
 });
 
@@ -372,6 +378,12 @@ type AppCore = {
   /** Told when the core asks for a job to be shown (its notification was
    *  clicked); what it says is checked by whoever listens. */
   onShowJob(listener: (data: unknown) => void): void;
+  /** Calls one of the core's usage methods for the app itself, and not for
+   *  a page: on the app's own connection, where there is one. */
+  usage(method: string, params?: unknown): Promise<unknown>;
+  /** Told each time the app's own connection to the core is made again,
+   *  when the core has forgotten what that connection told it. */
+  onBack(listener: () => void): void;
 };
 
 /** The tool jobs' and downloads' topics, which move the Dock's bar. */
@@ -432,6 +444,11 @@ function inThisProcess(core: Core): AppCore {
     // The core in this process posts its notifications itself, and never
     // asks the app to show a job.
     onShowJob: () => {},
+    // As the app, for no page of its own: no window has the number 0.
+    usage: (method, params) =>
+      callForPage(core.registry, { id: 0 }, method, params),
+    // There is no connection to lose.
+    onBack: () => {},
   };
 }
 
@@ -517,6 +534,7 @@ function overSocket(): AppCore {
   let left = false;
   const jobListeners: (() => void)[] = [];
   const showListeners: ((data: unknown) => void)[] = [];
+  const backListeners: (() => void)[] = [];
 
   return {
     registry: pageMethods,
@@ -581,6 +599,10 @@ function overSocket(): AppCore {
       // away, the pages told so and a core started if it stays away.
       const lasting = new LastingClient(reached, { reach, log });
       client = lasting;
+      lasting.on('state', (state) => {
+        if (state !== 'connected') return;
+        for (const listener of backListeners) listener();
+      });
       life = new CoreLife({
         client: lasting,
         start: startOne,
@@ -665,10 +687,30 @@ function overSocket(): AppCore {
       };
     },
     onShowJob: (listener) => showListeners.push(listener),
+    usage: (method, params) => {
+      // The app is going: its connection closes, and the core forgets
+      // what it was told on it, so there is nothing left to say.
+      if (left) return Promise.resolve(null);
+      const lasting = client;
+      if (!lasting) {
+        return Promise.reject(new Error('The core isn’t reached.'));
+      }
+      return lasting.call(method, params);
+    },
+    onBack: (listener) => backListeners.push(listener),
   };
 }
 
 const work: AppCore = core ? inThisProcess(core) : overSocket();
+
+// What the app itself tells the core for anonymous usage data, which the
+// core keeps only if the person turned sharing on: that the app started,
+// that its window came forward, and whether the window is focused.
+const usage = usageTeller({
+  call: (method, params) => work.usage(method, params),
+  log: (line) => console.error(`[usage] ${line}`),
+});
+work.onBack(() => usage.connected());
 
 // A packaged build has no server, and a page loaded from file:// cannot put its
 // routes in the URL (they would be other files) or come back to one on reload.
@@ -759,6 +801,12 @@ nativeTheme.themeSource = 'light';
  * it. Development builds only, when OFFLANE_HIDDEN is 1.
  */
 const hidden = !app.isPackaged && process.env.OFFLANE_HIDDEN === '1';
+
+/** The main window opened or came forward, and by which way. Never in a
+ *  hidden run, where no window is on screen. */
+const windowShown = (via: Parameters<typeof usage.windowShown>[0]): void => {
+  if (!hidden) usage.windowShown(via);
+};
 
 /**
  * Media permissions: our page may use the microphone (Record Audio) and
@@ -1020,8 +1068,14 @@ const createWindow = (): void => {
   });
   window.on('closed', () => {
     if (mainWindow === window) mainWindow = null;
+    // A window that is gone no longer has the person's attention.
+    usage.focus(false);
     updateDock();
   });
+  // While the window is focused the person is using Offlane, which is the
+  // time the core counts.
+  window.on('focus', () => usage.focus(true));
+  window.on('blur', () => usage.focus(false));
   // Shown, or new: the Dock's bar is set on it as things stand.
   window.on('show', () => dockProgress.windowShown());
   window.on('close', () => dockProgress.windowClosing());
@@ -1130,6 +1184,11 @@ registerBackgroundIpc({
   },
 });
 
+// Sharing anonymous usage data: the person's answer and what was sent, from
+// the core, and the page's reports of what the window saw, checked here
+// before they go on.
+registerUsageIpc({ ipcMain: pageIpc, appOrigin: pageOrigin, registry });
+
 /**
  * Shows the job the core was asked to show (its notification was
  * clicked): on its tool's page, or History for a download, in the main
@@ -1201,11 +1260,14 @@ app.on('second-instance', async (_event, argv) => {
   // Started with a link (Windows, Linux): it is opened here.
   const link = deepLinkArg(argv);
   if (link) return deepLinks.add(link);
-  await showMainWindow();
+  await showMainWindow('start');
 });
 
 /** The main window, opened if it was closed, brought to the front. */
-const showMainWindow = async (): Promise<void> => {
+const showMainWindow = async (
+  via: Parameters<typeof windowShown>[0],
+): Promise<void> => {
+  if (!mainWindow?.isFocused()) windowShown(via);
   if (!mainWindow) createWindow();
   // Until the Dock icon is back, the app can't come to the front.
   await app.dock?.show();
@@ -1241,7 +1303,7 @@ const signedIn = async (
   _handBack: Extract<DeepLink, { kind: 'sign-in' }>,
 ): Promise<void> => {
   console.log('[link] a sign-in came back, but this build has no accounts');
-  await showMainWindow();
+  await showMainWindow('link');
 };
 
 /**
@@ -1260,12 +1322,19 @@ const openDeepLink = async (raw: string): Promise<void> => {
     return;
   }
   if (link.kind === 'sign-in') return signedIn(link);
+  // Said once for each link, whichever of the steps below brings the
+  // window: only that a link did, never the link.
+  let said = false;
   const deps = {
     hidePanel: async () => {
       launcher?.dismiss();
     },
     getMainWindow: () => mainWindow,
     createMainWindow: createWindow,
+    shown: () => {
+      if (!said) windowShown('link');
+      said = true;
+    },
   };
   if (!link.files) {
     await openPage(
@@ -1274,7 +1343,10 @@ const openDeepLink = async (raw: string): Promise<void> => {
     );
     return;
   }
-  if (!mainWindow) createWindow();
+  if (!mainWindow) {
+    createWindow();
+    deps.shown();
+  }
   const window = mainWindow;
   if (!window) return;
   const page = { id: window.webContents.id };
@@ -1426,7 +1498,20 @@ const appReady = app.whenReady().then(async () => {
       updateDock();
     },
   });
-  if (!background) createWindow();
+  // The app has started, and stays: how it came to, and which launcher it
+  // uses. Only which of a few ways, never the link or the files.
+  usage.loaded({
+    start: startOf({
+      background,
+      link: openedWith.link || deepLinkArg(process.argv) !== null,
+      files: openedWith.files,
+    }),
+    launcher_kind: launcherInUse,
+  });
+  if (!background) {
+    createWindow();
+    windowShown('start');
+  }
   await strayQuit;
   if (quitting) return;
   // The launcher (./launcher): its floating panel, created hidden, and
@@ -1444,6 +1529,7 @@ const appReady = app.whenReady().then(async () => {
         outputsOf: (jobId) => work.outputsOf(jobId),
         appOrigin: pageOrigin,
         loginKind,
+        windowShown,
         standingDown: launcherInUse === 'native',
       })
     : null;
@@ -1463,7 +1549,10 @@ const appReady = app.whenReady().then(async () => {
     await Promise.race([launcher.joined, later(LAUNCHER_JOIN_MS)]);
     if (quitting) return;
   }
-  if (background && !launcher?.reachable()) createWindow();
+  if (background && !launcher?.reachable()) {
+    createWindow();
+    windowShown('start');
+  }
   // Held in the launcher; with it off, the window is brought forward.
   openedFiles.ready((files) => {
     if (hidden || quitting || launcher?.take(files)) return;
@@ -1492,6 +1581,9 @@ const appReady = app.whenReady().then(async () => {
   // again. Not by counting windows: the launcher's hidden panel is always
   // one.
   app.on('activate', () => {
+    // The Dock icon was clicked: the window opens, or comes forward unless
+    // it was in front already.
+    if (!mainWindow?.isFocused()) windowShown('dock');
     if (!mainWindow) createWindow();
   });
 });

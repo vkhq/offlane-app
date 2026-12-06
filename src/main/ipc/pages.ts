@@ -26,6 +26,7 @@ import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
+import { USAGE_IPC } from '../../shared/usage';
 
 /** The app's pages: the main window's, and the launcher's panel (and the
  *  pill it shows, which is the same page). */
@@ -217,6 +218,14 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [BACKGROUND_IPC.setStartAtLogin]: main(null),
     [BACKGROUND_IPC.openLoginItems]: main(null),
 
+    // Sharing anonymous usage data: the person's answer, what was sent,
+    // and what the window reports of itself, checked before it goes on.
+    [USAGE_IPC.state]: main('usage.state'),
+    [USAGE_IPC.set]: main('usage.set'),
+    [USAGE_IPC.asked]: main('usage.asked'),
+    [USAGE_IPC.track]: main('usage.track'),
+    [USAGE_IPC.recent]: main('usage.recent'),
+
     // Engines and this Mac.
     [ENGINE_IPC.view]: main('engines.view'),
     [ENGINE_DOWNLOADS_IPC.view]: main('engines.downloads'),
@@ -318,6 +327,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [ENGINE_IPC.changed]: 'main',
   [ENGINE_DOWNLOADS_IPC.changed]: 'main',
   [MAC_IPC.changed]: 'main',
+  // How sharing anonymous usage data stands, whenever it changes.
+  [USAGE_IPC.changed]: 'main',
   [APP_OPEN]: 'main',
   [LAUNCHER_IPC.results]: 'launcher',
   [LAUNCHER_IPC.viewPatch]: 'launcher',
