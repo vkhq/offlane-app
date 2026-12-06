@@ -39,6 +39,8 @@ import { TabBar } from './TabBar';
 import { ToolkitGate, ToolkitSplash } from './Toolkits';
 import { ExternalGate } from './ExternalTools';
 import { isToolOn, useExternalTools } from '../externalTools';
+import { sharing } from '../settings/privacy/useSharing';
+import { AskStep } from '../usage/AskCard';
 import { useMissingToolkits, useToolkits } from '../toolkits';
 import {
   type Tab,
@@ -237,9 +239,15 @@ function useToolkitSplash() {
       .getSettings()
       .then((settings) => setOnboarded(settings.toolkitsOnboarded));
   }, []);
+  // The question about usage data waits its turn: a new install is asked
+  // in a step of its own once this screen closes, any other on Home.
+  useEffect(() => {
+    if (onboarded !== null) sharing.launched(!onboarded);
+  }, [onboarded]);
   const done = () => {
     setOnboarded(true);
     void window.downloader.updateSettings({ toolkitsOnboarded: true });
+    sharing.toolkitsChosen();
   };
   // Shown until it has been closed once (and again after Settings › Storage
   // erases everything), whether or not anything is left to download: a
@@ -558,6 +566,7 @@ export function AppShell() {
       <DownloadSheetHost />
 
       {splash.show && <ToolkitSplash onDone={splash.done} />}
+      <AskStep />
 
       {stopping && (
         <StopRunsDialog

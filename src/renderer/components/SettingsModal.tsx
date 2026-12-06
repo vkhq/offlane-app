@@ -27,6 +27,7 @@ import {
   Info,
   LayoutGrid,
   Link2,
+  Lock,
   Power,
   RefreshCw,
   Search,
@@ -40,6 +41,7 @@ import { LauncherSettings } from './LauncherSettings';
 import { EnginesSettings } from '../engines/EnginesSettings';
 import { Background } from '../settings/background/Background';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
+import { Privacy } from '../settings/privacy/Privacy';
 import { ToolkitCard, installedLine, toolkitIntro } from './Toolkits';
 import { externalIntro, programLine, ytdlpStale } from './ExternalTools';
 import {
@@ -123,6 +125,14 @@ const navSections: { title: string; groups: Group[] }[] = [
         keywords:
           'storage disk space data cache files delete clear erase reset privacy history downloads where saved size',
         content: () => <Storage />,
+      },
+      {
+        id: 'privacy',
+        name: 'Privacy',
+        icon: Lock,
+        keywords:
+          'privacy share anonymous usage data analytics statistics telemetry tracking events sent recent opt in out',
+        content: () => <Privacy />,
       },
       {
         id: 'shortcuts',

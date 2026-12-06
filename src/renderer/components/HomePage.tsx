@@ -27,6 +27,7 @@ import {
   Search,
 } from './icons';
 import { ToolkitBadge } from './Toolkits';
+import { AskCard } from '../usage/AskCard';
 
 /**
  * How a group's tools are laid out: one scrolling row of cards, wrapping rows
@@ -152,6 +153,8 @@ export function HomePage() {
             </span>
           </label>
         </div>
+
+        <AskCard />
 
         {/* The column every row sits in, centred. For cards it is sized so
             they come out at 80% of the width four would have filling the
