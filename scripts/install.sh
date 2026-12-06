@@ -5,6 +5,11 @@
 #   curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh
 #   sh install.sh [options]          (sh install.sh --help lists them)
 #
+# When it is piped to sh, options go after sh -s --:
+#
+#   curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh -s -- --version 1.0.1
+#   curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh -s -- --uninstall --zap --yes
+#
 # That address is the copy attached to the newest release, which the
 # install test ran against that release, so people only ever get a script
 # that was tested with a release. Each release carries the script as it
@@ -48,6 +53,11 @@ Usage: sh install.sh [options]
   --uninstall        Quit Offlane and remove it. Its data and settings stay.
   --zap              With --uninstall: also delete its data and settings.
   --help             Show this.
+
+When the script is piped to sh, options go after sh -s --:
+
+  curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh -s -- --version 1.0.1
+  curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh -s -- --uninstall --zap --yes
 EOF
 }
 

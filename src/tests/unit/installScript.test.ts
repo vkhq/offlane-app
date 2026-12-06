@@ -261,28 +261,36 @@ const publish = (s: Setup, version: string, options: Publish = {}) => {
 
 type Run = { status: number | null; out: string; calls: string[] };
 
+/** Runs the script with sh against the fakes. Piped, it is fed to
+ *  sh -s -- on stdin, as curl … | sh -s -- does, instead of named as a
+ *  file. */
 const run = (
   s: Setup,
   args: string[] = [],
   env: Record<string, string> = {},
   script = SCRIPT,
+  piped = false,
 ): Run => {
   rmSync(path.join(s.state, 'calls'), { force: true });
-  const result = spawnSync(SH, [script, ...args], {
-    input: '',
-    encoding: 'utf8',
-    env: {
-      PATH: `${s.bin}:/usr/bin:/bin`,
-      HOME: s.home,
-      TMPDIR: s.tmp,
-      FAKE_STATE: s.state,
-      FAKE_BIN: s.bin,
-      FAKE_NODE: process.execPath,
-      OFFLANE_INSTALL_RELEASES: `file://${s.server}`,
-      OFFLANE_INSTALL_APPLICATIONS: s.apps,
-      ...env,
+  const result = spawnSync(
+    SH,
+    piped ? ['-s', '--', ...args] : [script, ...args],
+    {
+      input: piped ? readFileSync(script, 'utf8') : '',
+      encoding: 'utf8',
+      env: {
+        PATH: `${s.bin}:/usr/bin:/bin`,
+        HOME: s.home,
+        TMPDIR: s.tmp,
+        FAKE_STATE: s.state,
+        FAKE_BIN: s.bin,
+        FAKE_NODE: process.execPath,
+        OFFLANE_INSTALL_RELEASES: `file://${s.server}`,
+        OFFLANE_INSTALL_APPLICATIONS: s.apps,
+        ...env,
+      },
     },
-  });
+  );
   const log = path.join(s.state, 'calls');
   return {
     status: result.status,
@@ -722,6 +730,15 @@ describe('removing it', () => {
     for (const p of ZAP) assert.ok(r.out.includes(path.join(s.home, p)), p);
   });
 
+  test('--uninstall --zap --yes works through the pipe too', () => {
+    const s = setup();
+    withData(s);
+    ok(run(s, ['--uninstall', '--zap', '--yes'], {}, SCRIPT, true));
+    assert.deepEqual(listing(s.apps), []);
+    assert.deepEqual(listing(s.userApps), []);
+    for (const p of ZAP) assert.ok(!existsSync(path.join(s.home, p)), p);
+  });
+
   test('--zap without --yes, with no one to ask, deletes nothing', () => {
     const s = setup();
     withData(s);
@@ -753,6 +770,33 @@ describe('where people get it', () => {
     );
     // Never the branch's copy, which no release was tested with.
     assert.doesNotMatch(script, /raw\.githubusercontent\.com/);
+  });
+
+  test('options after sh -s -- reach it through the pipe', () => {
+    const s = setup();
+    publish(s, '1.0.1', { latest: false });
+    publish(s, '1.2.0');
+    const dir = path.join(s.root, 'Other Apps');
+    const r = run(
+      s,
+      ['--version', '1.0.1', '--dir', dir, '--no-open'],
+      {},
+      SCRIPT,
+      true,
+    );
+    ok(r);
+    assert.equal(buildAt(path.join(dir, 'Offlane.app')), 'Offlane 1.0.1 arm64');
+    assert.deepEqual(listing(s.apps), []);
+    assert.ok(!r.calls.some((c) => c.startsWith('open')), r.calls.join('\n'));
+  });
+
+  test('--help shows how to pass options through the pipe', () => {
+    const s = setup();
+    const r = run(s, ['--help'], {}, SCRIPT, true);
+    ok(r);
+    assert.match(r.out, /\| sh -s -- --version 1\.0\.1$/m);
+    assert.match(r.out, /\| sh -s -- --uninstall --zap --yes$/m);
+    assert.deepEqual(r.calls, []);
   });
 });
 
