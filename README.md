@@ -20,7 +20,43 @@
 
 Offlane brings nearly fifty small tools together in one window: compress a video, turn part of it into a GIF, merge some PDFs, strip the location from a photo. Your files stay on your machine; nothing is uploaded to a server to be processed.
 
-> **Early development.** There is no downloadable release yet. Every tool below works; see [Tools](#tools).
+> **Early development.** Every tool below works; see [Tools](#tools).
+
+## Install
+
+Offlane needs macOS 13 or newer.
+
+**Homebrew:**
+
+```sh
+brew tap vkhq/tap
+brew trust --cask vkhq/tap/offlane
+brew install --cask offlane
+```
+
+Homebrew asks you to trust a cask that comes from a tap other than its own, which is what `brew trust` does.
+
+**Script:**
+
+```sh
+curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh
+```
+
+Before it installs anything, it checks the download's SHA-256 checksum, its signature and Apple's notarization. Options go after `sh -s --`, for example to install a given version:
+
+```sh
+curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh -s -- --version 1.0.1
+```
+
+**Download:** get the zip for your Mac from [Releases](https://github.com/vkhq/offlane-app/releases) and move Offlane to Applications.
+
+**Uninstall:** `brew uninstall --cask offlane` (add `--zap` to delete its data and settings too), or with the script:
+
+```sh
+curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+Add `--zap --yes` to that to delete its data and settings too.
 
 ## Key features
 
