@@ -6,6 +6,12 @@
 # running, another folder, and removal with --zap. Each step's result goes
 # into the run's summary.
 #
+# A second job does it as a standard account, one that can't write to
+# /Applications or use sudo: the script must install into that account's
+# own Applications folder without asking for a password, leave
+# /Applications alone, upgrade that copy on a second run, and remove it.
+# The account is made for the test and deleted at its end.
+#
 # Runs after each release (the Build workflow calls it with the tag's
 # version) and by hand: gh workflow run install-test.yml -f version=1.2.3,
 # or with no version for the newest release. It uses this repository's
@@ -29,42 +35,54 @@ on:
 permissions:
   contents: read
 
+env:
+  OFFLANE_INSTALL_RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
+
 jobs:
+  # Looked up once, so every job installs the same release even if another
+  # is published meanwhile.
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ASKED: ${{ inputs.version }}
+    outputs:
+      version: ${{ steps.which.outputs.version }}
+      args: ${{ steps.which.outputs.args }}
+    steps:
+      - name: Which release
+        id: which
+        run: |
+          if [ -n "$ASKED" ]; then
+            version="${ASKED#v}"
+            args="--version $version"
+          else
+            curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/latest.json" \
+              "$OFFLANE_INSTALL_RELEASES/latest/download/latest.json"
+            version="$(jq -r '.version // empty' "$RUNNER_TEMP/latest.json")"
+            args=""
+          fi
+          case "$version" in
+            '' | *[!0-9A-Za-z.-]*) echo "::error::The release asked for, or the newest one, has no usable version." && exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
   install:
+    needs: release
     runs-on: macos-latest
     timeout-minutes: 30
     env:
-      ASKED: ${{ inputs.version }}
-      OFFLANE_INSTALL_RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
+      VERSION: ${{ needs.release.outputs.version }}
+      ARGS: ${{ needs.release.outputs.args }}
       APP: /Applications/Offlane.app
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Which release
-        id: which
-        run: |
-          if [ -n "$ASKED" ]; then
-            version="${ASKED#v}"
-            case "$version" in
-              '' | *[!0-9A-Za-z.-]*) echo "::error::$ASKED isn't a version." && exit 1 ;;
-            esac
-            args="--version $version"
-          else
-            curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/latest.json" \
-              "$OFFLANE_INSTALL_RELEASES/latest/download/latest.json"
-            version="$(plutil -extract version raw -o - "$RUNNER_TEMP/latest.json")"
-            args=""
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "args=$args" >> "$GITHUB_OUTPUT"
-
       - name: Install
         id: install
-        env:
-          VERSION: ${{ steps.which.outputs.version }}
-          ARGS: ${{ steps.which.outputs.args }}
         run: |
           # shellcheck disable=SC2086 # ARGS is empty or two words.
           sh scripts/install.sh --yes --no-open $ARGS
@@ -77,8 +95,6 @@ jobs:
 
       - name: Install again
         id: reinstall
-        env:
-          ARGS: ${{ steps.which.outputs.args }}
         run: |
           # shellcheck disable=SC2086
           sh scripts/install.sh --yes --no-open $ARGS
@@ -103,9 +119,6 @@ jobs:
 
       - name: Replace while running
         id: running
-        env:
-          VERSION: ${{ steps.which.outputs.version }}
-          ARGS: ${{ steps.which.outputs.args }}
         run: |
           open -g "$APP"
           pid=
@@ -132,9 +145,6 @@ jobs:
 
       - name: Install into another folder
         id: other
-        env:
-          VERSION: ${{ steps.which.outputs.version }}
-          ARGS: ${{ steps.which.outputs.args }}
         run: |
           # shellcheck disable=SC2086
           sh scripts/install.sh --yes --no-open --dir "$HOME/Applications" $ARGS
@@ -169,7 +179,7 @@ jobs:
       - name: Summary
         if: always()
         env:
-          VERSION: ${{ steps.which.outputs.version || inputs.version || 'unknown' }}
+          VERSION: ${{ needs.release.outputs.version || inputs.version || 'unknown' }}
           INSTALL: ${{ steps.install.outcome }}
           REINSTALL: ${{ steps.reinstall.outcome }}
           LAUNCHER: ${{ steps.launcher.outcome }}
@@ -191,4 +201,183 @@ jobs:
             echo "| Replace while running | $(mark "$RUNNING") |"
             echo "| Install into ~/Applications with --dir | $(mark "$OTHER") |"
             echo "| Uninstall with --zap | $(mark "$UNINSTALL") |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  standard-account:
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      ARGS: ${{ needs.release.outputs.args }}
+      TEST_USER: offlanetest
+      TEST_HOME: /Users/offlanetest
+      # Where the script is put for the account to read: it can't see into
+      # the runner's own folders.
+      SHARED: /private/tmp/offlane-install-test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Create a standard account
+        id: account
+        run: |
+          password="$(openssl rand -base64 24)"
+          echo "::add-mask::$password"
+          # No -admin, so it is a standard account. sysadminctl answers
+          # success even when it made nothing, so what it made is looked at.
+          sudo sysadminctl -addUser "$TEST_USER" -fullName "Offlane Install Test" \
+            -password "$password" -home "$TEST_HOME"
+          id "$TEST_USER"
+          if dseditgroup -o checkmember -m "$TEST_USER" admin >/dev/null 2>&1; then
+            echo "$TEST_USER is an administrator." >&2
+            exit 1
+          fi
+          # The home folder is otherwise only made at the first login.
+          if [ ! -d "$TEST_HOME" ]; then
+            sudo createhomedir -c -u "$TEST_USER" >/dev/null 2>&1 || true
+          fi
+          if [ ! -d "$TEST_HOME" ]; then
+            sudo mkdir -p "$TEST_HOME"
+            sudo chown "$TEST_USER":staff "$TEST_HOME"
+          fi
+          # From a folder the account can be in, which the checkout isn't.
+          cd /private/tmp
+          if sudo -u "$TEST_USER" -H sudo -n true 2>/dev/null; then
+            echo "$TEST_USER can use sudo." >&2
+            exit 1
+          fi
+          if sudo -u "$TEST_USER" -H test -w /Applications; then
+            echo "$TEST_USER can write to /Applications, so this wouldn't test anything." >&2
+            exit 1
+          fi
+          mkdir -p "$SHARED"
+          cp "$GITHUB_WORKSPACE/scripts/install.sh" "$SHARED/install.sh"
+          chmod 755 "$SHARED"
+          chmod 644 "$SHARED/install.sh"
+
+      - name: Install as the standard account
+        id: install
+        run: |
+          set -o pipefail
+          # Nothing to answer a question with: a password asked for fails.
+          as_user() {
+            (cd "$SHARED" && sudo -u "$TEST_USER" -H env TMPDIR=/private/tmp \
+              OFFLANE_INSTALL_RELEASES="$OFFLANE_INSTALL_RELEASES" "$@" </dev/null)
+          }
+          # /Applications as it is: when it last changed, and what is in it.
+          applications() { stat -f '%m' /Applications && ls -A /Applications; }
+          before="$(applications)"
+          # shellcheck disable=SC2086 # ARGS is empty or two words.
+          as_user sh install.sh --yes --no-open $ARGS 2>&1 | tee "$RUNNER_TEMP/standard.txt"
+          if grep -qi password "$RUNNER_TEMP/standard.txt"; then
+            echo "A password was asked for." >&2
+            exit 1
+          fi
+          app="$TEST_HOME/Applications/Offlane.app"
+          sudo test -d "$app"
+          [ "$(sudo stat -f %Su "$app")" = "$TEST_USER" ]
+          installed="$(sudo plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")"
+          echo "Installed version: $installed"
+          [ "$installed" = "$VERSION" ]
+          sudo codesign --verify --deep --strict "$app"
+          if [ "$(applications)" != "$before" ] || [ -e /Applications/Offlane.app ]; then
+            echo "/Applications was changed:" >&2
+            applications >&2
+            exit 1
+          fi
+
+      - name: Install again as the standard account
+        id: reinstall
+        run: |
+          set -o pipefail
+          as_user() {
+            (cd "$SHARED" && sudo -u "$TEST_USER" -H env TMPDIR=/private/tmp \
+              OFFLANE_INSTALL_RELEASES="$OFFLANE_INSTALL_RELEASES" "$@" </dev/null)
+          }
+          applications() { stat -f '%m' /Applications && ls -A /Applications; }
+          app="$TEST_HOME/Applications/Offlane.app"
+          before="$(applications)"
+          inode="$(sudo stat -f %i "$app")"
+          # shellcheck disable=SC2086
+          as_user sh install.sh --yes --no-open $ARGS 2>&1 | tee "$RUNNER_TEMP/standard.txt"
+          if grep -qi password "$RUNNER_TEMP/standard.txt"; then
+            echo "A password was asked for." >&2
+            exit 1
+          fi
+          # The copy that was there was the one replaced, and it is the only
+          # thing in that folder: nothing was left aside from the swap.
+          grep -q "is at $app; it will be replaced" "$RUNNER_TEMP/standard.txt"
+          [ "$(sudo stat -f %i "$app")" != "$inode" ] || { echo "The copy wasn't replaced." >&2; exit 1; }
+          [ "$(sudo plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = "$VERSION" ]
+          found="$(sudo ls -A "$TEST_HOME/Applications")"
+          echo "In $TEST_HOME/Applications: $found"
+          [ "$found" = "Offlane.app" ]
+          if [ "$(applications)" != "$before" ] || [ -e /Applications/Offlane.app ]; then
+            echo "/Applications was changed:" >&2
+            applications >&2
+            exit 1
+          fi
+
+      - name: Uninstall with --zap as the standard account
+        id: uninstall
+        run: |
+          (cd "$SHARED" && sudo -u "$TEST_USER" -H env TMPDIR=/private/tmp \
+            sh install.sh --uninstall --zap --yes </dev/null)
+          left=0
+          if sudo test -e "$TEST_HOME/Applications/Offlane.app"; then
+            echo "Still there: $TEST_HOME/Applications/Offlane.app" >&2
+            left=1
+          fi
+          # The same list the script deletes, and the core's launchd job.
+          {
+            sed -n "/^zap_paths() {/,/^EOF/p" scripts/install.sh | grep '^~/'
+            # shellcheck disable=SC2088 # Kept as the list writes it.
+            echo "~/Library/LaunchAgents/app.offlane.desktop.core.plist"
+          } > "$RUNNER_TEMP/paths.txt"
+          while IFS= read -r path; do
+            full="$TEST_HOME/${path#\~/}"
+            if sudo test -e "$full"; then echo "Still there: $full" >&2; left=1; fi
+          done < "$RUNNER_TEMP/paths.txt"
+          [ "$left" = 0 ]
+
+      - name: Delete the standard account
+        id: delete
+        if: always()
+        run: |
+          if id "$TEST_USER" >/dev/null 2>&1; then
+            sudo sysadminctl -deleteUser "$TEST_USER" || true
+            # If that left it, the account's record is deleted directly.
+            if id "$TEST_USER" >/dev/null 2>&1; then
+              sudo dscl . -delete "/Users/$TEST_USER"
+            fi
+          fi
+          sudo rm -rf "$TEST_HOME" "$SHARED"
+          if id "$TEST_USER" >/dev/null 2>&1 || [ -e "$TEST_HOME" ]; then
+            echo "$TEST_USER or its home folder is still there." >&2
+            exit 1
+          fi
+
+      - name: Summary
+        if: always()
+        env:
+          VERSION: ${{ needs.release.outputs.version || inputs.version || 'unknown' }}
+          ACCOUNT: ${{ steps.account.outcome }}
+          INSTALL: ${{ steps.install.outcome }}
+          REINSTALL: ${{ steps.reinstall.outcome }}
+          UNINSTALL: ${{ steps.uninstall.outcome }}
+          DELETE: ${{ steps.delete.outcome }}
+        run: |
+          mark() { case "$1" in success) echo "✅ passed" ;; skipped) echo "⏭️ not run" ;; *) echo "❌ $1" ;; esac; }
+          {
+            echo "### Install test of Offlane $VERSION as a standard account"
+            echo
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| A standard account, with no sudo and no way to write to /Applications | $(mark "$ACCOUNT") |"
+            echo "| Install into its ~/Applications, no password asked, /Applications untouched | $(mark "$INSTALL") |"
+            echo "| Install again: that copy is upgraded | $(mark "$REINSTALL") |"
+            echo "| Uninstall with --zap | $(mark "$UNINSTALL") |"
+            echo "| The account is deleted | $(mark "$DELETE") |"
           } >> "$GITHUB_STEP_SUMMARY"
