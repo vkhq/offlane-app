@@ -11,10 +11,12 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
+  closeSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -797,6 +799,71 @@ describe('where people get it', () => {
     assert.match(r.out, /\| sh -s -- --version 1\.0\.1$/m);
     assert.match(r.out, /\| sh -s -- --uninstall --zap --yes$/m);
     assert.deepEqual(r.calls, []);
+  });
+});
+
+describe('what it says', () => {
+  const ESC = '\u001b';
+
+  test('after an install, how to start, with the launcher’s shortcut', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    const opened = run(s);
+    ok(opened);
+    assert.match(opened.out, /Offlane is open now\. Press ⌥Space/);
+    const app = path.join(s.root, 'Other Apps');
+    const closed = run(s, ['--no-open', '--dir', app]);
+    ok(closed);
+    assert.match(
+      closed.out,
+      /Next: open Offlane from .*Other Apps, then press ⌥Space/,
+    );
+    assert.doesNotMatch(closed.out, /open now/);
+  });
+
+  test('after --uninstall, that it is gone and what --zap would add', () => {
+    const s = setup();
+    makeApp(path.join(s.apps, 'Offlane.app'), '1.1.0', 'arm64');
+    const kept = run(s, ['--uninstall']);
+    ok(kept);
+    assert.match(kept.out, /^Offlane is removed\.$/m);
+    assert.match(kept.out, /--uninstall --zap also deletes them/);
+    makeApp(path.join(s.apps, 'Offlane.app'), '1.1.0', 'arm64');
+    const zapped = run(s, ['--uninstall', '--zap', '--yes']);
+    ok(zapped);
+    assert.match(zapped.out, /Offlane is removed, with its data and settings/);
+    assert.doesNotMatch(zapped.out, /also deletes/);
+  });
+
+  test('output to a pipe or a file has no colour codes', () => {
+    const s = setup();
+    publish(s, '1.2.0');
+    const piped = [
+      run(s),
+      run(s, ['--uninstall']),
+      run(s, [], { FAKE_CODESIGN_FAIL: '1' }),
+    ];
+    for (const r of piped) assert.ok(!r.out.includes(ESC), r.out);
+    assert.equal(piped[2].status, 1);
+
+    const file = path.join(s.root, 'output.txt');
+    const fd = openSync(file, 'w');
+    try {
+      spawnSync(SH, [SCRIPT, '--no-open', '--version', '9'], {
+        stdio: ['ignore', fd, fd],
+        env: { PATH: `${s.bin}:/usr/bin:/bin`, HOME: s.home },
+      });
+      spawnSync(SH, [SCRIPT, '--help'], {
+        stdio: ['ignore', fd, fd],
+        env: { PATH: `${s.bin}:/usr/bin:/bin`, HOME: s.home },
+      });
+    } finally {
+      closeSync(fd);
+    }
+    const written = readFileSync(file, 'utf8');
+    assert.match(written, /isn't a version/);
+    assert.match(written, /Usage:/);
+    assert.ok(!written.includes(ESC), written);
   });
 });
 

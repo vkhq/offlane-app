@@ -78,14 +78,42 @@ zap_paths() {
 EOF
 }
 
+# Colour is for someone watching: main turns it on for stdout and stderr
+# each only when that one is a terminal and NO_COLOR isn't set, so output
+# sent to a pipe or a file stays plain. The codes are written with printf,
+# since tput isn't on every Mac's PATH.
 say() { printf '%s\n' "$*"; }
 warn() { printf '%s\n' "$*" >&2; }
+# A secondary line, such as a step on the way: dim.
+note() {
+  if [ "$colour_out" = 1 ]; then
+    printf '\033[2m%s\033[0m\n' "$*"
+  else
+    say "$*"
+  fi
+}
+# The line that says it worked: green.
+success() {
+  if [ "$colour_out" = 1 ]; then
+    printf '\033[32m%s\033[0m\n' "$*"
+  else
+    say "$*"
+  fi
+}
+# An error that stops the script: red.
+error() {
+  if [ "$colour_err" = 1 ]; then
+    printf '\033[31m%s\033[0m\n' "$*" >&2
+  else
+    warn "$*"
+  fi
+}
 die() {
-  printf 'Offlane was not installed: %s\n' "$*" >&2
+  error "Offlane was not installed: $*"
   exit 1
 }
 die_uninstall() {
-  printf 'Offlane was not removed: %s\n' "$*" >&2
+  error "Offlane was not removed: $*"
   exit 1
 }
 
@@ -192,7 +220,7 @@ detect_arch() {
 # as a launchd job and would otherwise be started again from the old copy.
 # Waits until each has exited, then stops whatever is left.
 quit_offlane() {
-  say "Quitting Offlane…"
+  note "Quitting Offlane…"
   osascript -e "if application id \"$BUNDLE_ID\" is running then tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
   pkill -x "$LAUNCHER_PROCESS" >/dev/null 2>&1 || true
   if [ "$uid" != 0 ]; then
@@ -278,7 +306,7 @@ download_release() {
   else
     latest_url=$releases/latest/download/latest.json
   fi
-  say "Looking for the release: $latest_url"
+  note "Looking for the release: $latest_url"
   fetch "$latest_url" "$work/latest.json" || die "couldn't download $latest_url."
 
   version=$(json_value "$work/latest.json" version) ||
@@ -301,7 +329,7 @@ download_release() {
   is_sha256 "$sha" || die "the release's latest.json has no SHA-256 for $arch."
 
   zip=$work/$expected_file
-  say "Downloading Offlane $version for $arch: $url"
+  note "Downloading Offlane $version for $arch: $url"
   fetch_big "$url" "$zip" || die "couldn't download $url."
   fetch "$url.sha256" "$zip.sha256" || die "couldn't download $url.sha256."
   listed=$(sed -n '1s/[[:space:]].*//p' "$zip.sha256" | tr 'A-F' 'a-f')
@@ -310,7 +338,7 @@ download_release() {
   actual=$(shasum -a 256 "$zip" | sed 's/[[:space:]].*//')
   [ "$actual" = "$sha" ] ||
     die "the download's SHA-256 doesn't match the release, so it was not used."
-  say "SHA-256 checked: $sha"
+  note "SHA-256 checked: $sha"
 }
 
 # Every name in the zip must be inside Offlane.app (or the __MACOSX folder
@@ -353,7 +381,7 @@ unpack_and_check() {
     die "the app's signature didn't check out, so it was not installed."
   spctl -a -t exec "$new_app" >/dev/null 2>&1 ||
     die "macOS didn't accept the app as notarized, so it was not installed."
-  say "Signature and notarization checked."
+  note "Signature and notarization checked."
 }
 
 # Puts the new copy in place without ever leaving the folder without one:
@@ -362,7 +390,7 @@ unpack_and_check() {
 # If the rename fails, the old one is renamed back.
 swap_in() {
   if [ ! -d "$dest" ]; then
-    say "Creating $dest"
+    note "Creating $dest"
     privileged mkdir -p "$dest" || die "couldn't create $dest."
   fi
   staged=$dest/.$APP_NAME.new-$$
@@ -371,7 +399,7 @@ swap_in() {
     die "$staged or $aside_name is in the way; remove it and run again."
   fi
 
-  say "Copying the new Offlane to $staged"
+  note "Copying the new Offlane to $staged"
   if [ "$use_sudo" = 0 ] && [ "$(device_of "$work")" = "$(device_of "$dest")" ]; then
     mv "$new_app" "$staged" || die "couldn't move the new copy to $dest."
   else
@@ -384,15 +412,15 @@ swap_in() {
   quit_offlane "$target"
 
   if [ -e "$target" ]; then
-    say "Moving the old copy aside to $aside_name"
+    note "Moving the old copy aside to $aside_name"
     privileged mv "$target" "$aside_name" || die "couldn't move the old copy aside."
     aside=$aside_name
   fi
-  say "Putting the new copy at $target"
+  note "Putting the new copy at $target"
   if privileged mv "$staged" "$target" && [ ! -L "$target" ] && [ -d "$target/Contents" ]; then
     staged=
     if [ -n "$aside" ]; then
-      say "Deleting the old copy at $aside"
+      note "Deleting the old copy at $aside"
       privileged rm -rf "$aside" || warn "Couldn't delete the old copy at $aside; you can delete it yourself."
       aside=
     fi
@@ -438,17 +466,27 @@ install_offlane() {
 
   swap_in
 
-  say "Offlane $version is installed at $target"
+  opened=0
+  if [ "$open_after" = 1 ] && [ "$uid" != 0 ]; then
+    note "Opening Offlane…"
+    if open "$target"; then
+      opened=1
+    else
+      warn "Couldn't open Offlane; open it from $dest."
+    fi
+  fi
+  success "Offlane $version is installed at $target"
   if [ -n "$other" ]; then
     say "There is another copy at $other; it was left as it is."
   fi
-  if [ "$open_after" = 1 ]; then
-    if [ "$uid" = 0 ]; then
-      say "Open Offlane from $dest as yourself; it wasn't opened as root."
-    else
-      say "Opening Offlane…"
-      open "$target" || warn "Couldn't open Offlane; open it from $dest."
-    fi
+  # What to do next. The launcher comes with the app and is on until the
+  # person turns it off; ⌥Space is its shortcut until they pick another.
+  if [ "$opened" = 1 ]; then
+    say "Next: Offlane is open now. Press ⌥Space to open its launcher from any app."
+  elif [ "$open_after" = 1 ] && [ "$uid" = 0 ]; then
+    say "Next: open Offlane from $dest as yourself (it wasn't opened as root), then press ⌥Space to open its launcher from any app."
+  else
+    say "Next: open Offlane from $dest, then press ⌥Space to open its launcher from any app."
   fi
 }
 
@@ -510,7 +548,7 @@ EOF
   quit_offlane "$@"
 
   if [ "$uid" != 0 ] && [ -e "$agent" ]; then
-    say "Deleting $agent"
+    note "Deleting $agent"
     rm -f "$agent" || warn "Couldn't delete $agent."
   fi
   failed=
@@ -523,7 +561,7 @@ EOF
       if [ ! -w "$folder" ] && [ "$system" = 1 ] && [ "$uid" != 0 ]; then
         use_sudo=1
       fi
-      say "Deleting $app"
+      note "Deleting $app"
       if ! privileged rm -rf "$app"; then
         warn "Couldn't delete $app. If it is in /Applications, run again with --system."
         failed=1
@@ -535,21 +573,32 @@ EOF
     zap_paths | while IFS= read -r path; do
       full=$HOME/${path#\~/}
       if [ -e "$full" ] || [ -L "$full" ]; then
-        say "Deleting $full"
+        note "Deleting $full"
         rm -rf "$full" || warn "Couldn't delete $full."
       fi
     done
   fi
   [ -z "$failed" ] || die_uninstall "some copies couldn't be deleted."
-  if [ -n "$found" ]; then
-    say "Offlane is removed."
+  if [ -n "$found" ] && [ "$zap" = 1 ]; then
+    success "Offlane is removed, with its data and settings."
+  elif [ -n "$found" ]; then
+    success "Offlane is removed."
   else
     say "Offlane wasn't installed."
+  fi
+  if [ -n "$found" ] && [ "$zap" != 1 ]; then
+    note "Its data and settings were kept; --uninstall --zap also deletes them."
   fi
 }
 
 main() {
   set -u
+  colour_out=0
+  colour_err=0
+  if [ -z "${NO_COLOR:-}" ]; then
+    [ -t 1 ] && colour_out=1
+    [ -t 2 ] && colour_err=1
+  fi
   want_version=
   dir=
   system=0
