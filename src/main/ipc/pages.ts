@@ -22,6 +22,7 @@ import { SIGNATURES_IPC } from 'offlane-core/shared/pdf/signatures';
 import { PDF_IPC } from 'offlane-core/shared/pdf/types';
 import { RESULTS_IPC } from 'offlane-core/shared/results';
 import { TOOL_SETTINGS_IPC } from 'offlane-core/shared/toolSettings';
+import { ACCOUNT_IPC } from '../../shared/account';
 import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
@@ -329,6 +330,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [MAC_IPC.changed]: 'main',
   // How sharing anonymous usage data stands, whenever it changes.
   [USAGE_IPC.changed]: 'main',
+  // How the person's Offlane account stands, whenever it changes.
+  [ACCOUNT_IPC.changed]: 'main',
   [APP_OPEN]: 'main',
   [LAUNCHER_IPC.results]: 'launcher',
   [LAUNCHER_IPC.viewPatch]: 'launcher',
