@@ -57,6 +57,10 @@ import type {
   LauncherSettings,
   RunResult,
 } from 'offlane-core/shared/launcher/types';
+import {
+  DEFAULT_MOVE_KEYS,
+  type MoveKeys,
+} from 'offlane-core/shared/launcher/moveKeys';
 import { isAlias } from 'offlane-core/shared/launcher/rank';
 import {
   type QuickJob,
@@ -118,7 +122,16 @@ import { HeldChip } from './HeldChip';
 import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
-import { keyedAction, keyStep } from './keys';
+import {
+  KEYS_VIEW_ID,
+  keyedAction,
+  keysView,
+  lineStep,
+  moveFor,
+  movedIndex,
+  isKey,
+  reloads,
+} from './keys';
 import { answerItem, useCalculator } from './providers/calculator';
 import { commandItems, launcherSettingsItem } from './providers/commands';
 import {
@@ -210,6 +223,9 @@ export function LauncherApp() {
   /** What ↵ does on a file found, as Settings › Launcher says. */
   const [returnOnFile, setReturnOnFile] =
     useState<LauncherSettings['returnOnFile']>('open');
+  /** The sets of ⌃ keys that move the selection, as Settings › Launcher
+   *  has them. */
+  const [moveKeys, setMoveKeys] = useState<MoveKeys>(DEFAULT_MOVE_KEYS);
   const commands = useMemo(
     () =>
       clipboardOn
@@ -1180,6 +1196,7 @@ export function LauncherApp() {
         setQuicklinks(state.quicklinks);
         setPinState(state.pins);
         setReturnOnFile(state.returnOnFile);
+        setMoveKeys(state.moveKeys);
         setPast(state.past);
         setHints(state.hints);
         setWalkthrough(state.walkthrough);
@@ -1465,6 +1482,7 @@ export function LauncherApp() {
           toast={coreAway ?? toast}
           frontApp={frontApp}
           aliases={learnt.aliases}
+          moveKeys={moveKeys}
           onQuery={views.setQuery}
           onFilter={views.setFilter}
           onSelect={views.select}
@@ -1565,7 +1583,8 @@ export function LauncherApp() {
                   pressed.current = true;
                   setSelectedId((current) => current ?? selectedItem.current);
                 }
-                const step = keyStep(event);
+                const move = moveFor(event, moveKeys);
+                const step = lineStep(move);
                 // Any key but ↑ and ↓ leaves the search recalled as it is.
                 if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
                   recall.current = null;
@@ -1613,6 +1632,11 @@ export function LauncherApp() {
                   event.preventDefault();
                   const count = rows.length;
                   if (count > 0) select((selected + step + count) % count);
+                } else if (move) {
+                  // The page keys: a page of rows, stopping at the ends.
+                  event.preventDefault();
+                  if (rows.length > 0)
+                    select(movedIndex(move, selected, rows.length));
                 } else if (
                   (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
                   event.shiftKey &&
@@ -1697,30 +1721,20 @@ export function LauncherApp() {
                   // ⌘⇧P pins a copy, ⌃X deletes one.
                   event.preventDefault();
                   if (!event.repeat) run(item, keyed);
-                } else if (
-                  commandOnly &&
-                  event.shiftKey &&
-                  event.key.toLowerCase() === 'o'
-                ) {
+                } else if (isKey(event, 'add-files')) {
                   // ⌘⇧O: search for files to add to what is held.
                   event.preventDefault();
                   if (attached?.what === 'files') toggleAdding();
-                } else if (commandOnly && event.key === 'o') {
+                } else if (isKey(event, 'choose-files')) {
                   // ⌘O: choose files, to hold or to add.
                   event.preventDefault();
                   if (!event.repeat) void chooseFiles();
-                } else if (
-                  commandOnly &&
-                  event.shiftKey &&
-                  event.key.toLowerCase() === 'l'
-                ) {
+                } else if (isKey(event, 'keep-open')) {
                   // ⌘⇧L: keep it open, or no longer.
                   event.preventDefault();
                   if (!event.repeat) window.launcher.keepOpen(!keptOpen);
                 } else if (
-                  commandOnly &&
-                  !event.shiftKey &&
-                  event.key === 'z' &&
+                  isKey(event, 'undo') &&
                   undoKeyIsLaunchers({
                     typed: query !== '',
                     sinceEditMs: Date.now() - lastEdit.current,
@@ -1735,20 +1749,16 @@ export function LauncherApp() {
                   // back. With text otherwise, it is the field's own.
                   event.preventDefault();
                   if (!event.repeat) undoLatest();
-                } else if (
-                  commandOnly &&
-                  !event.shiftKey &&
-                  event.key === '.'
-                ) {
+                } else if (isKey(event, 'cancel')) {
                   // ⌘.: cancels a run under way.
                   event.preventDefault();
                   if (!event.repeat) cancelRun();
-                } else if (commandOnly && event.key.toLowerCase() === 'r') {
+                } else if (isKey(event, 'repeat') || reloads(event)) {
                   // ⌘R: with files held, what was done last to files of
                   // their kind; on a run that ended, its files held again
                   // to choose from. Never a reload of the page.
                   event.preventDefault();
-                  if (event.repeat || event.shiftKey) return;
+                  if (event.repeat || reloads(event)) return;
                   if (attached && !adding) {
                     const again = repeatRow(attached);
                     if (again) run(heldItem(again), 'do');
@@ -1757,16 +1767,23 @@ export function LauncherApp() {
                   } else if (item?.actions.includes('repeat')) {
                     run(item, 'repeat');
                   }
-                } else if (commandOnly && event.key === ',') {
+                } else if (isKey(event, 'settings')) {
                   // ⌘,: Settings › Launcher.
                   event.preventDefault();
                   if (!event.repeat) {
                     run(launcherSettingsItem, 'run', undefined, '');
                   }
-                } else if (commandOnly && event.key === 'k') {
+                } else if (isKey(event, 'keys')) {
+                  // ⌘/: every key the launcher has, as a page.
+                  event.preventDefault();
+                  if (!event.repeat) {
+                    setActionPanel(null);
+                    views.push(KEYS_VIEW_ID, keysView(moveKeys));
+                  }
+                } else if (isKey(event, 'actions')) {
                   event.preventDefault();
                   toggleActionPanel();
-                } else if (commandOnly && event.key === 'y') {
+                } else if (isKey(event, 'quick-look')) {
                   // ⌘Y: Quick Look, for a file or what is attached.
                   event.preventDefault();
                   if (attached) previewAttached();
@@ -2006,6 +2023,7 @@ export function LauncherApp() {
       {actionPanel && (
         <ActionPanel
           title={actionPanel.item.title}
+          moveKeys={moveKeys}
           actions={actionPanel.actions}
           confirming={confirming}
           onRun={(action) =>
