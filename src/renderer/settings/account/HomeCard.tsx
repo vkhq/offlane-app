@@ -35,7 +35,7 @@ export function AccountCard() {
   const create = () => {
     offer.answer();
     // Settings shows at once. If the browser's page couldn't be opened, its
-    // own Create Account and Sign In are there to try again.
+    // own Sign In is there to try again.
     openSettings(ACCOUNT_GROUP);
     account.signIn().catch((error: unknown) => {
       console.warn('The sign-in page was not opened:', error);

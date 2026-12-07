@@ -18,8 +18,9 @@ export const WAITING = 'Finish signing in in your browser';
 export const WAITING_NOTE =
   'Offlane is waiting for you to sign in there. Its page opened in your browser.';
 
-/** Beside the email address until its owner has confirmed it. */
-export const NOT_VERIFIED = 'Email not verified';
+/** The one way in. An account is made the first time its owner signs in,
+ *  so there is no second button for making one. */
+export const SIGN_IN = 'Sign In';
 
 /** Under the last check when the sign-in service couldn't be reached. */
 export const OFFLINE_NOTE =
@@ -105,7 +106,12 @@ export function checkedWords(
 export type AccountView =
   /** Nothing of accounts: sign-in is turned off, or not known yet. */
   | { kind: 'none' }
-  | { kind: 'signedOut'; notice: string }
+  | {
+      kind: 'signedOut';
+      /** The one button, and what it says. */
+      action: string;
+      notice: string;
+    }
   | { kind: 'signingIn'; notice: string }
   | {
       kind: 'signedIn';
@@ -115,8 +121,6 @@ export type AccountView =
       /** The email address under a name, or empty when it is the title or
        *  there is none. */
       email: string;
-      /** Whether "Email not verified" shows. */
-      unverified: boolean;
       /** When the sign-in service last answered. */
       checked: string;
       /** What is wrong, under the last check, or empty. */
@@ -135,7 +139,8 @@ export function accountView(
 ): AccountView {
   if (state === null || state.kind === 'unavailable') return { kind: 'none' };
   const said = NOTICE_TEXT[noticeFor(notice, state)];
-  if (state.kind === 'signedOut') return { kind: 'signedOut', notice: said };
+  if (state.kind === 'signedOut')
+    return { kind: 'signedOut', action: SIGN_IN, notice: said };
   if (state.kind === 'signingIn') return { kind: 'signingIn', notice: said };
   const name = state.user.name?.trim() ?? '';
   const email = state.user.email?.trim() ?? '';
@@ -143,8 +148,6 @@ export function accountView(
     kind: 'signedIn',
     title: name || email || 'Signed In',
     email: name ? email : '',
-    // An account with no email address has none to verify.
-    unverified: email !== '' && !state.user.emailVerified,
     checked: checkedWords(state.checkedAt, now, locale),
     problem:
       state.problem === 'offline'

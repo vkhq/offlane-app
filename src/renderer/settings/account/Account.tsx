@@ -8,7 +8,6 @@ import { account, useAccount } from './useAccount';
 import {
   accountView,
   DELETE_QUESTION,
-  NOT_VERIFIED,
   WAITING,
   WAITING_NOTE,
   WHAT_FOR,
@@ -92,17 +91,9 @@ export function Account() {
               type="button"
               disabled={busy}
               onClick={() => run(account.signIn)}
-              className={softButton}
-            >
-              Create Account
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run(account.signIn)}
               className={brandButton}
             >
-              Sign In
+              {view.action}
             </button>
           </Footer>
         }
@@ -182,17 +173,7 @@ export function Account() {
       >
         <Row
           label={<span className="select-text">{view.title}</span>}
-          note={
-            (view.email || view.unverified) && (
-              <>
-                {view.email && (
-                  <span className="select-text">{view.email}</span>
-                )}
-                {view.email && view.unverified && ' · '}
-                {view.unverified && NOT_VERIFIED}
-              </>
-            )
-          }
+          note={view.email && <span className="select-text">{view.email}</span>}
         />
         <Row
           label="Signed In"

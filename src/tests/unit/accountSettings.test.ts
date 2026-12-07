@@ -19,6 +19,7 @@ import {
   type Notice,
   noticeFor,
   OFFLINE_NOTE,
+  SIGN_IN,
   SIGN_IN_AGAIN_NOTE,
 } from '../../renderer/settings/account/view';
 import { type AccountApi, LINK_EXPIRED_TEXT } from '../../shared/account';
@@ -77,8 +78,39 @@ describe('what Settings › Account shows', () => {
   });
 
   test('signed out, and signing in', () => {
-    assert.deepEqual(accountView(OUT), { kind: 'signedOut', notice: '' });
+    assert.deepEqual(accountView(OUT), {
+      kind: 'signedOut',
+      action: 'Sign In',
+      notice: '',
+    });
     assert.deepEqual(accountView(WAITING), { kind: 'signingIn', notice: '' });
+  });
+
+  test('signed out there is one way in, whatever was just said', () => {
+    const notices: Notice[] = [
+      'none',
+      'linkExpired',
+      'deleteNeedsSignIn',
+      'deleted',
+    ];
+    for (const notice of notices) {
+      const view = accountView(OUT, notice);
+      assert.equal(view.kind, 'signedOut');
+      // The notice aside, the button is all there is: nothing else to press.
+      assert.deepEqual(
+        Object.keys(view).filter((key) => key !== 'notice'),
+        ['kind', 'action'],
+      );
+      assert.equal(view.kind === 'signedOut' && view.action, SIGN_IN);
+    }
+    // Nothing on any face offers to make an account, or names who signs
+    // the person in.
+    const faces = [OUT, WAITING, signedIn(), signedIn({ problem: 'offline' })];
+    for (const state of faces)
+      assert.doesNotMatch(
+        JSON.stringify(accountView(state, 'none', NOW, 'en-GB')),
+        /create|google|apple|github|twitter/i,
+      );
   });
 
   test('signed in: name, email and the last check', () => {
@@ -86,7 +118,6 @@ describe('what Settings › Account shows', () => {
       kind: 'signedIn',
       title: 'Sam Example',
       email: 'sam@example.com',
-      unverified: false,
       checked: 'Last checked 10:42',
       problem: '',
       signInAgain: false,
@@ -108,15 +139,34 @@ describe('what Settings › Account shows', () => {
   test('with neither it still says someone is signed in', () => {
     const view = accountView(signedIn({ name: null, email: null }));
     assert.equal(view.kind === 'signedIn' && view.title, 'Signed In');
-    // No address, so none to verify.
-    assert.equal(view.kind === 'signedIn' && view.unverified, false);
+    assert.equal(view.kind === 'signedIn' && view.email, '');
   });
 
-  test('"Email not verified" only for an address that isn’t', () => {
-    const not = accountView(signedIn({ emailVerified: false }));
-    assert.equal(not.kind === 'signedIn' && not.unverified, true);
-    const is = accountView(signedIn({ emailVerified: true }));
-    assert.equal(is.kind === 'signedIn' && is.unverified, false);
+  test('an address that isn’t verified shows exactly as one that is', () => {
+    // With a name, without one, with no address, and with each problem.
+    const people = [
+      {},
+      { name: null },
+      { name: null, email: null },
+      { problem: 'offline' as const },
+      { problem: 'signInAgain' as const },
+    ];
+    for (const person of people) {
+      const not = accountView(
+        signedIn({ ...person, emailVerified: false }),
+        'none',
+        NOW,
+        'en-GB',
+      );
+      const is = accountView(
+        signedIn({ ...person, emailVerified: true }),
+        'none',
+        NOW,
+        'en-GB',
+      );
+      assert.deepEqual(not, is);
+      assert.doesNotMatch(JSON.stringify(not), /verif/i);
+    }
   });
 
   test('offline, and a session that is over', () => {
@@ -173,6 +223,7 @@ describe('the line about what just happened', () => {
     assert.equal(accountView(OUT, 'linkExpired').kind, 'signedOut');
     assert.deepEqual(accountView(OUT, 'linkExpired'), {
       kind: 'signedOut',
+      action: SIGN_IN,
       notice: LINK_EXPIRED_TEXT,
     });
     const good = accountView(signedIn(), 'linkExpired');
@@ -197,6 +248,7 @@ describe('the line about what just happened', () => {
     assert.deepEqual(kept('deleted'), ['not known', 'signed out']);
     assert.deepEqual(accountView(OUT, 'deleted'), {
       kind: 'signedOut',
+      action: SIGN_IN,
       notice: DELETED,
     });
     const someone = accountView(signedIn(), 'deleted');
