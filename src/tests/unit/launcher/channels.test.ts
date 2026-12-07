@@ -10,6 +10,7 @@ import {
   LAUNCHER_PAGE_SCREEN,
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
+  LAUNCHER_WALKTHROUGH_METHODS,
   acting,
   registerLauncherIpc,
   registerLauncherSettingsIpc,
@@ -21,6 +22,7 @@ import {
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
 } from 'offlane-core/shared/launcher/types';
+import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const launcherOrigin = 'app://launcher/';
@@ -102,11 +104,21 @@ function standIn(service: object, calls: Calls): void {
       value: undefined,
       effects: [{ kind: 'dragOut', files: ['/Users/someone/a.mp4'] }],
     })),
+    walkthroughNext: answer('walkthroughNext', (from: string) =>
+      from === 'try' ? null : { step: 'accessibility', number: 2, count: 3 },
+    ),
+    walkthroughSkip: answer('walkthroughSkip'),
   });
   const { settings } = service as { settings: object };
   Object.assign(settings, {
     state: answer('settings.state', state),
     removePin: answer('settings.removePin', state),
+    // ⌘Space stands for a hotkey another app holds: the one before stays.
+    set: answer('settings.set', async (patch: { hotkey?: string }) =>
+      patch.hotkey === 'Command+Space'
+        ? { ...state, hotkey: 'Alt+Space', rejected: patch.hotkey }
+        : { ...state, hotkey: patch.hotkey },
+    ),
     requestPermission: answer('settings.requestPermission', async () =>
       acted(undefined),
     ),
@@ -256,6 +268,7 @@ describe('the launcher’s channels', () => {
     const expected = [
       ...Object.values(LAUNCHER_IPC).filter((channel) => !toPage.has(channel)),
       ...Object.values(LAUNCHER_SETTINGS_IPC),
+      ...Object.values(WALKTHROUGH_IPC),
     ].sort();
     assert.deepEqual(registered, expected);
   });
@@ -264,6 +277,7 @@ describe('the launcher’s channels', () => {
     for (const method of [
       ...Object.values(LAUNCHER_PAGE_METHODS),
       ...Object.values(LAUNCHER_SETTINGS_METHODS),
+      ...Object.values(LAUNCHER_WALKTHROUGH_METHODS),
     ]) {
       assert.ok(w.registry.has(method), method);
     }
@@ -403,6 +417,131 @@ describe('the launcher’s channels', () => {
         'carryOut',
       ],
     );
+  });
+
+  describe('the first-run walkthrough', () => {
+    test('a step’s button reaches the service, which answers the next', async () => {
+      const next = await w.invoke(
+        WALKTHROUGH_IPC.next,
+        launcherOrigin,
+        'hotkey',
+      );
+      assert.deepEqual(next, {
+        ok: true,
+        value: { step: 'accessibility', number: 2, count: 3 },
+      });
+      const last = await w.invoke(WALKTHROUGH_IPC.next, launcherOrigin, 'try');
+      assert.deepEqual(last, { ok: true, value: null });
+      assert.deepEqual(w.calls, [
+        { name: 'walkthroughNext', args: ['hotkey'] },
+        { name: 'walkthroughNext', args: ['try'] },
+      ]);
+    });
+
+    test('a step that isn’t one is refused, and nothing is kept', async () => {
+      for (const from of ['done', '', 3, null, { step: 'try' }]) {
+        const answer = await w.invoke(
+          WALKTHROUGH_IPC.next,
+          launcherOrigin,
+          from,
+        );
+        assert.equal((answer as { ok: boolean }).ok, false, String(from));
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('skipping reaches the service, whatever the page sent with it', async () => {
+      const answer = await w.invoke(
+        WALKTHROUGH_IPC.skip,
+        launcherOrigin,
+        'hotkey',
+      );
+      assert.deepEqual(answer, { ok: true, value: undefined });
+      assert.deepEqual(w.calls, [{ name: 'walkthroughSkip', args: [] }]);
+    });
+
+    test('a hotkey is set, and the page is told only that it was', async () => {
+      const answer = await w.invoke(
+        WALKTHROUGH_IPC.hotkey,
+        launcherOrigin,
+        'Control+Alt+L',
+      );
+      assert.deepEqual(answer, { ok: true, value: { set: true } });
+      // Nothing but the hotkey is in what the settings are asked to change.
+      assert.deepEqual(w.calls, [
+        { name: 'settings.set', args: [{ hotkey: 'Control+Alt+L' }] },
+      ]);
+    });
+
+    test('a hotkey that couldn’t be had says so, and which still works', async () => {
+      const answer = await w.invoke(
+        WALKTHROUGH_IPC.hotkey,
+        launcherOrigin,
+        'Command+Space',
+      );
+      assert.deepEqual(answer, {
+        ok: true,
+        value: {
+          set: false,
+          note: '⌘Space is in use by another app, or macOS refused it. ⌥Space still works.',
+        },
+      });
+    });
+
+    test('anything but a hotkey is refused, and no setting changes', async () => {
+      for (const sent of [
+        { enabled: false },
+        { hotkey: 'Control+Alt+L', enabled: false },
+        'Space',
+        'Shift+A',
+        'rm -rf',
+        '',
+        null,
+        undefined,
+        42,
+        ['Control+Alt+L'],
+        `Control+Alt+${'L'.repeat(80)}`,
+      ]) {
+        const answer = await w.invoke(
+          WALKTHROUGH_IPC.hotkey,
+          launcherOrigin,
+          sent,
+        );
+        assert.deepEqual(
+          answer,
+          { ok: false, error: { message: 'Not a hotkey' } },
+          JSON.stringify(sent),
+        );
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('Accessibility is asked for, and no other permission can be', async () => {
+      const answer = await w.invoke(
+        WALKTHROUGH_IPC.allow,
+        launcherOrigin,
+        'finder',
+      );
+      assert.deepEqual(answer, { ok: true, value: undefined });
+      assert.deepEqual(w.calls, [
+        { name: 'settings.requestPermission', args: ['accessibility'] },
+        { name: 'carryOut', args: [[{ kind: 'toast', text: 'Done' }]] },
+      ]);
+    });
+
+    test('the main window, or a page gone elsewhere, reaches none of it', async () => {
+      const forbidden = { ok: false, error: { message: 'Forbidden' } };
+      for (const channel of Object.values(WALKTHROUGH_IPC)) {
+        for (const url of [appOrigin, 'https://example.com/']) {
+          assert.deepEqual(
+            await w.invoke(channel, url, 'Control+Alt+L'),
+            forbidden,
+            channel,
+          );
+        }
+      }
+      assert.deepEqual(w.calls, []);
+    });
   });
 
   describe('no channel answers the other page', () => {

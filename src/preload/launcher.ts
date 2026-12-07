@@ -36,6 +36,14 @@ import {
   type SearchResponse,
 } from 'offlane-core/shared/launcher/types';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
+import type {
+  WalkStep,
+  Walkthrough,
+} from 'offlane-core/shared/launcher/walkthrough';
+import {
+  type HotkeyAnswer,
+  WALKTHROUGH_IPC,
+} from '../shared/launcher/walkthrough';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 
 /** Listens for a message from main; returns a function that stops it. */
@@ -309,6 +317,40 @@ const launcher = {
     )) as IpcResult<LauncherState>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
+  },
+  /** The button of the first-run walkthrough's step `from` was pressed:
+   *  the step to show next, or null after the last. */
+  walkthroughNext: async (from: WalkStep): Promise<Walkthrough | null> => {
+    const answer = (await ipcRenderer.invoke(
+      WALKTHROUGH_IPC.next,
+      from,
+    )) as IpcResult<Walkthrough | null>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** The walkthrough was skipped: it isn't shown again. */
+  walkthroughSkip: async (): Promise<void> => {
+    const answer = (await ipcRenderer.invoke(
+      WALKTHROUGH_IPC.skip,
+    )) as IpcResult<void>;
+    if (!answer.ok) throw new Error(answer.error.message);
+  },
+  /** Tries a new hotkey for the launcher, pressed in the walkthrough:
+   *  whether it was set, or why not. */
+  walkthroughHotkey: async (accelerator: string): Promise<HotkeyAnswer> => {
+    const answer = (await ipcRenderer.invoke(
+      WALKTHROUGH_IPC.hotkey,
+      accelerator,
+    )) as IpcResult<HotkeyAnswer>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Asks macOS for Accessibility, from the walkthrough. */
+  walkthroughAllow: async (): Promise<void> => {
+    const answer = (await ipcRenderer.invoke(
+      WALKTHROUGH_IPC.allow,
+    )) as IpcResult<void>;
+    if (!answer.ok) throw new Error(answer.error.message);
   },
   /** The panel is about to show. */
   onShown: (cb: () => void) => on(LAUNCHER_IPC.shown, cb),

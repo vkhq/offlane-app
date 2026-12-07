@@ -104,6 +104,11 @@
   --spacing-launcher-card-button: 28px;
   /* A quicklink's icon on its tile, in a field. */
   --spacing-launcher-icon-tile: 18px;
+  /* The first-run walkthrough: the most its words run across, its hotkey's
+     box, and the box something not yet tried is ticked in. */
+  --spacing-launcher-walk-text: 480px;
+  --spacing-launcher-walk-hotkey: 160px;
+  --spacing-launcher-walk-tick: 14px;
 
   /* Corners, measured in points on the native launcher, where each is a
      continuous corner. */

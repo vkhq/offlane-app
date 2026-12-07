@@ -104,6 +104,11 @@ import type { FormValues } from 'offlane-core/shared/launcher/views';
 import { AUTOMATION_REFUSED_ID } from 'offlane-core/shared/launcher/systemCommands';
 import { newTimerItem, readTimer } from 'offlane-core/shared/launcher/timers';
 import { copiedLinkItem, offersLink } from 'offlane-core/shared/launcher/urls';
+import type {
+  WalkStep,
+  Walkthrough,
+} from 'offlane-core/shared/launcher/walkthrough';
+import { walkPlace } from '../../shared/launcher/walkthrough';
 import { MapPin, Search } from '../components/icons';
 import { useLauncherCoreAway } from '../coreState';
 import { ActionPanel } from './ActionPanel';
@@ -137,6 +142,7 @@ import { DetailView } from './views/DetailView';
 import { FormView } from './views/FormView';
 import { ListView } from './views/ListView';
 import { useViewStack } from './views/useViewStack';
+import { focusWalkCard, WalkCard, WalkPage } from './Walkthrough';
 
 /** How many files are listed among other results. */
 const INLINE_FILES = 5;
@@ -193,6 +199,8 @@ export function LauncherApp() {
   const recall = useRef<Recall>(null);
   /** The first-run hints still to show. */
   const [hints, setHints] = useState<HintId[]>([]);
+  /** The step of the first-run walkthrough to show, until it is done. */
+  const [walkthrough, setWalkthrough] = useState<Walkthrough | null>(null);
   /** The screenshot or download made just now, as main offered it. */
   const [justNow, setJustNow] = useState<LauncherItem | null>(null);
   /** The item selected as last drawn, for a row that comes late. */
@@ -1134,6 +1142,7 @@ export function LauncherApp() {
         setReturnOnFile(state.returnOnFile);
         setPast(state.past);
         setHints(state.hints);
+        setWalkthrough(state.walkthrough);
         setConfirmTime(state.confirmMs);
         setLearnt({
           frecency: state.frecency,
@@ -1142,6 +1151,35 @@ export function LauncherApp() {
         });
       })
       .catch((error) => console.error('[launcher] state failed:', error));
+
+  /** Where the walkthrough is drawn now, if it is. */
+  const walkAt = walkPlace({
+    walkthrough,
+    view: !!view,
+    held: attached !== null,
+  });
+  const walkFailed = (error: unknown) =>
+    setToast(error instanceof Error ? error.message : String(error));
+  /** The button of the walkthrough's step `from`: the next step, or none
+   *  after the last, as main keeps count. */
+  const walkNext = (from: WalkStep) =>
+    void window.launcher
+      .walkthroughNext(from)
+      .then((next) => {
+        setWalkthrough(next);
+        // The card's buttons go with it: the keys, to the search field.
+        inputRef.current?.focus();
+      })
+      .catch(walkFailed);
+  /** Ends the walkthrough at once: it isn't shown again. */
+  const walkSkip = () =>
+    void window.launcher
+      .walkthroughSkip()
+      .then(() => {
+        setWalkthrough(null);
+        inputRef.current?.focus();
+      })
+      .catch(walkFailed);
 
   // Which hidden-until-enabled tools to list: asked at start and on every
   // show, as they may have been turned on in Settings since.
@@ -1168,6 +1206,10 @@ export function LauncherApp() {
         if (context.copied) setCopied(context.copied);
         if (context.note) setToast(context.note);
         if (context.frontApp) setFrontApp(context.frontApp);
+        // One of the things the walkthrough asks for was done: it is ticked.
+        if (context.walkthrough !== undefined) {
+          setWalkthrough(context.walkthrough);
+        }
         if (context.justNow) {
           // Late, it never takes the selection: what is selected stays.
           const keep = selectedItem.current;
@@ -1389,6 +1431,23 @@ export function LauncherApp() {
           onActions={(item) => toggleActionPanel(item)}
           onBack={back}
         />
+      ) : walkthrough && walkAt === 'page' ? (
+        <WalkPage
+          walkthrough={walkthrough}
+          note={coreAway ?? toast}
+          onNext={() => walkNext(walkthrough.step)}
+          onSkip={walkSkip}
+          onHotkey={async (accelerator) => {
+            const answer = await window.launcher.walkthroughHotkey(accelerator);
+            // The step says the hotkey as it is now.
+            if (answer.set) void refreshState();
+            return answer.set ? null : answer.note;
+          }}
+          onAllow={() =>
+            void window.launcher.walkthroughAllow().catch(walkFailed)
+          }
+          onRefresh={refreshState}
+        />
       ) : (
         <>
           <label className="flex h-launcher-header shrink-0 items-center gap-3 px-4">
@@ -1477,7 +1536,7 @@ export function LauncherApp() {
                       startsRecall({
                         query,
                         selected,
-                        cards: jobs.length > 0,
+                        cards: jobs.length > 0 || walkAt === 'card',
                         busy: !!attached || !!toolFirst || !!view,
                       })))
                     ? recallStep(past, recall.current, step < 0 ? -1 : 1)
@@ -1495,12 +1554,13 @@ export function LauncherApp() {
                 const commandOnly =
                   event.metaKey && !event.ctrlKey && !event.altKey;
                 if (
-                  jobs.length > 0 &&
                   step < 0 &&
                   selected === 0 &&
-                  focusJobs()
+                  ((walkAt === 'card' && focusWalkCard()) ||
+                    (jobs.length > 0 && focusJobs()))
                 ) {
-                  // Up from the first row: to the jobs' buttons.
+                  // Up from the first row: to the walkthrough's buttons, or
+                  // the jobs'.
                   event.preventDefault();
                 } else if (recalled) {
                   // ↑ in the empty field: what was searched before; ↓ back.
@@ -1784,6 +1844,15 @@ export function LauncherApp() {
             onAction={(id, action) => void jobAction(id, action)}
             onUndo={undoLatest}
           />
+          {walkthrough && walkAt === 'card' && (
+            <WalkCard
+              walkthrough={walkthrough}
+              inputRef={inputRef}
+              onNext={() => walkNext(walkthrough.step)}
+              onSkip={walkSkip}
+              onAbove={() => jobs.length > 0 && focusJobs()}
+            />
+          )}
           {/* The list runs on under the bar, fading out; a selected row always
           stops clear of it. */}
           <div

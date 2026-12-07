@@ -26,6 +26,7 @@ import { ACCOUNT_IPC } from '../../shared/account';
 import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
+import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { USAGE_IPC } from '../../shared/usage';
 
@@ -319,6 +320,12 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_IPC.menuReady]: launcher(null),
     [LAUNCHER_IPC.ready]: launcher(null),
     [LAUNCHER_IPC.painted]: launcher(null),
+    // Its first-run walkthrough: the buttons, a new hotkey (the one setting
+    // the panel's page may change) and asking for Accessibility.
+    [WALKTHROUGH_IPC.next]: launcher('launcher.walkthrough.next'),
+    [WALKTHROUGH_IPC.skip]: launcher('launcher.walkthrough.skip'),
+    [WALKTHROUGH_IPC.hotkey]: launcher('launcher.settings.set'),
+    [WALKTHROUGH_IPC.allow]: launcher('launcher.permissions.request'),
   });
 
 /**
