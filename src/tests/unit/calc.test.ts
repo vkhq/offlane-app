@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { calculate } from '../../shared/launcher/calc';
 import { placeNames, placeOf } from 'offlane-core/shared/launcher/calc/cities';
 import { looksNumeric } from 'offlane-core/shared/launcher/calc/nl';
+import { numberStyle } from 'offlane-core/shared/launcher/calc/numbers';
 import {
   checkAnswer,
   type Moment,
@@ -544,4 +545,102 @@ test('times and dates say what they read', () => {
   assert.equal(read('days until 25 dec'), 'Nov 30, 2026 → Dec 25, 2026');
   assert.equal(read('next fri'), 'in 4 days');
   assert.equal(read('100 MB in 3 min'), '100 MB over 3:00');
+});
+
+// The decimal sign chosen in Settings, whatever the Region's is.
+const styled = (
+  input: string,
+  setting: 'system' | 'comma' | 'point',
+  locale: string,
+) => calculate(input, locale, undefined, numberStyle(setting, locale));
+
+test('a decimal comma is read and written where the Region has a point', () => {
+  assert.deepEqual(styled('1.234,5 + 1', 'comma', 'en-US'), {
+    result: '1.235,5',
+    copy: '1235,5',
+    expression: '1234,5 + 1',
+  });
+  assert.equal(styled('10 / 4', 'comma', 'en-US')?.result, '2,5');
+  assert.equal(styled('2,5 km in m', 'comma', 'en-US')?.result, '2.500 m');
+  assert.equal(styled('max(1,5; 2,5)', 'comma', 'en-US')?.result, '2,5');
+});
+
+test('a decimal point is read and written where the Region has a comma', () => {
+  assert.deepEqual(styled('1,234.5 + 1', 'point', 'de-DE'), {
+    result: '1,235.5',
+    copy: '1235.5',
+    expression: '1234.5 + 1',
+  });
+  assert.equal(styled('10 / 4', 'point', 'de-DE')?.result, '2.5');
+});
+
+test('the Region’s own signs are kept when none is chosen', () => {
+  for (const locale of ['en-US', 'de-DE', 'fr-FR', 'de-CH']) {
+    for (const input of ['1000 * 1234.5', '10 / 4', '2^80', '1/3']) {
+      assert.deepEqual(
+        styled(input, 'system', locale),
+        calculate(input, locale),
+        `${input} in ${locale}`,
+      );
+    }
+  }
+});
+
+test('a Region that groups with spaces keeps them with the sign chosen', () => {
+  assert.equal(styled('10 / 4 * 1000', 'comma', 'fr-FR')?.copy, '2500');
+  // French groups with a narrow space that doesn't break.
+  assert.equal(styled('1 000,5 * 2', 'comma', 'fr-FR')?.result, '2\u202f001');
+  assert.equal(styled('1 000.5 * 2', 'point', 'fr-FR')?.result, '2\u202f001');
+});
+
+test('a number that could be read two ways is read by the sign chosen', () => {
+  // The other sign groups digits in threes: "1.234" is 1234 with a comma.
+  assert.equal(styled('1.234 * 2', 'comma', 'en-US')?.copy, '2468');
+  assert.equal(styled('1.234 * 2', 'point', 'de-DE')?.copy, '2.468');
+  assert.equal(styled('1,234 * 2', 'point', 'de-DE')?.copy, '2468');
+  assert.equal(styled('1,234 * 2', 'comma', 'en-US')?.copy, '2,468');
+  // A point that can't be grouping is a decimal sign, whichever is chosen.
+  assert.equal(styled('1.5 * 2', 'comma', 'en-US')?.result, '3');
+  assert.equal(styled('0.5 + 1', 'comma', 'en-US')?.result, '1,5');
+});
+
+test('what is written with the wrong sign is no calculation', () => {
+  assert.equal(styled('1,5 * 2', 'point', 'de-DE'), null);
+  assert.equal(styled('1.234,5 + 1', 'point', 'de-DE'), null);
+  assert.equal(styled('1,234.5 + 1', 'comma', 'en-US'), null);
+});
+
+test('what is copied has the sign chosen, and can be typed back', () => {
+  for (const [setting, locale] of [
+    ['comma', 'en-US'],
+    ['point', 'de-DE'],
+    ['comma', 'fr-FR'],
+    ['point', 'de-CH'],
+  ] as const) {
+    const sign = setting === 'comma' ? ',' : '.';
+    for (const input of ['10 / 4', '1/3', '2^80', '1e-9 * 2', '1000 / 8']) {
+      const answer = styled(input, setting, locale);
+      assert.ok(answer, `${input} has an answer`);
+      const other = sign === ',' ? '.' : ',';
+      assert.ok(!answer.copy.includes(other), `${answer.copy} has no ${other}`);
+      for (const text of [answer.copy, answer.result]) {
+        assert.equal(
+          styled(`${text} * 1`, setting, locale)?.copy,
+          answer.copy,
+          `${text} is read back (${setting}, ${locale})`,
+        );
+      }
+    }
+  }
+  assert.equal(styled('1/3', 'comma', 'en-US')?.copy, '0,3333333333');
+  assert.equal(styled('2^80', 'comma', 'en-US')?.copy, '1,20892582E24');
+});
+
+test('video sums and time spans are written with the sign chosen', () => {
+  assert.equal(
+    styled('100 MB in 2:30', 'comma', 'en-US')?.result,
+    '≈5,33 Mbps',
+  );
+  assert.equal(styled('1,5 h + 30 min', 'comma', 'en-US')?.result, '2 h');
+  assert.equal(styled('1,5 h + 30 min', 'point', 'de-DE'), null);
 });

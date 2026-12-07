@@ -7,11 +7,14 @@ import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { answerItem } from '../../../renderer/launcher/providers/calculator';
 import { swatchOf } from '../../../shared/launcher/swatch';
 
+/** The signs the rows' numbers are written with. */
+const POINT = { decimal: '.', group: ',' };
+
 /** The row of what is typed, if it is a question about colours. */
 function rowOf(typed: string): LauncherItem {
   const answer = readColour(typed);
   assert.ok(answer, `${typed} is read as a colour`);
-  return answerItem(answer, 'en-GB');
+  return answerItem(answer, POINT);
 }
 
 const withSwatch = (swatch: unknown): Pick<LauncherItem, 'calc'> => ({
@@ -44,7 +47,7 @@ describe('a calculation’s swatch', () => {
   test('is on no row but a colour’s', () => {
     const sum = answerItem(
       { result: '4', copy: '4', expression: '2 + 2' },
-      'en-GB',
+      POINT,
     );
     assert.equal(swatchOf(sum), null);
     assert.equal(swatchOf({}), null);
@@ -83,7 +86,7 @@ describe('a typed colour’s row', () => {
     assert.ok(!rowOf('#fff on #e5432a').actions.includes('copy-hex'));
     const sum = answerItem(
       { result: '4', copy: '4', expression: '2 + 2' },
-      'en-GB',
+      POINT,
     );
     assert.deepEqual(sum.actions, ['copy-result', 'copy-expression']);
   });
