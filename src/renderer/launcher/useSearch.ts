@@ -25,7 +25,7 @@ export interface Learnt {
 }
 
 /** The most results listed; the list scrolls. */
-const MAX_RESULTS = 60;
+export const MAX_RESULTS = 60;
 
 /** The Files section: what main has found so far. */
 export interface FileResults {

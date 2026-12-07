@@ -89,6 +89,7 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
+import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import {
   firstChoice,
   fitsTool,
@@ -128,6 +129,7 @@ import {
 import { ResultList, RESULTS_ID, resultId } from './ResultList';
 import {
   type Learnt,
+  MAX_RESULTS,
   useMainResults,
   useSearch,
   useSuggestions,
@@ -335,21 +337,38 @@ export function LauncherApp() {
   // "o gif" searches only outputs for "gif"; and so on.
   const { scope, text } = parseScope(query, { clipboard: clipboardOn });
   // Not of only one kind of thing, nor with files attached.
+  // "#work": the quicklinks tagged work, and nothing else, if there are any.
+  const tagged = useMemo(
+    () =>
+      scope || attached || toolFirst
+        ? null
+        : taggedRows(
+            query,
+            quicklinks,
+            { ...learnt, now: Date.now() },
+            MAX_RESULTS,
+          ),
+    [scope, attached, toolFirst, query, quicklinks, learnt],
+  );
   // "yt cats": the quicklink that goes by yt, first, filled with cats.
   const alias = useMemo(
     () =>
-      scope || attached || toolFirst ? null : matchAlias(query, quicklinks),
-    [scope, attached, toolFirst, query, quicklinks],
+      scope || attached || toolFirst || tagged
+        ? null
+        : matchAlias(query, quicklinks),
+    [scope, attached, toolFirst, tagged, query, quicklinks],
   );
   const calc = useCalculator(
-    scope || attached || alias || toolFirst ? null : query,
+    scope || attached || alias || toolFirst || tagged ? null : query,
     locale,
   );
   // "timer 25m": the row that starts it, first.
   const timer = useMemo(
     () =>
-      scope || attached || alias || toolFirst ? null : readTimer(query, locale),
-    [scope, attached, alias, toolFirst, query, locale],
+      scope || attached || alias || toolFirst || tagged
+        ? null
+        : readTimer(query, locale),
+    [scope, attached, alias, toolFirst, tagged, query, locale],
   );
   const results = useSearch({ scope, text }, items, learnt, fromMain);
   // Files held and something typed: main reads it as settings, if it can.
@@ -457,6 +476,7 @@ export function LauncherApp() {
     if (scope === 'clipboard') {
       return [{ heading: 'Clipboard History', items: clips }];
     }
+    if (tagged) return [{ heading: TAGGED_HEADING, items: tagged }];
     // What goes by just what is typed comes before even a copied link.
     // Looked for in the whole list: with the apps on top, it needn't be first.
     const aliased = searching
@@ -537,6 +557,7 @@ export function LauncherApp() {
     timer,
     calc,
     locale,
+    tagged,
     alias,
     refused,
     learnt.aliases,
