@@ -26,6 +26,7 @@ import {
   LAUNCHER_PAGE_SCREEN,
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
+  LAUNCHER_WALKTHROUGH_METHODS,
 } from '../../../main/launcher/ipc';
 import { ENGINE_DOWNLOADS_IPC } from 'offlane-core/shared/engineDownloads';
 import { ENGINE_IPC } from 'offlane-core/shared/engines';
@@ -46,6 +47,7 @@ import { ACCOUNT_IPC } from '../../../shared/account';
 import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
+import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { USAGE_IPC } from '../../../shared/usage';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
@@ -73,6 +75,7 @@ const TABLES: Record<string, Record<string, string>> = {
   CORE_STATE_IPC,
   USAGE_IPC,
   ACCOUNT_IPC,
+  WALKTHROUGH_IPC,
 };
 
 /** Every channel any table or constant names. */
@@ -188,6 +191,26 @@ describe('the table of channels', () => {
     for (const channel of LAUNCHER_SETTINGS_SCREEN) {
       assert.deepEqual(channelOf(channel), { page: 'main', method: null });
     }
+    for (const [channel, method] of Object.entries(
+      LAUNCHER_WALKTHROUGH_METHODS,
+    )) {
+      assert.deepEqual(channelOf(channel), { page: 'launcher', method });
+    }
+  });
+
+  test('the launcher’s page reaches the settings only to set its hotkey', () => {
+    const reaching = Object.entries(PAGE_CHANNELS)
+      .filter(
+        ([, { page, method }]) =>
+          page === 'launcher' &&
+          (method?.startsWith('launcher.settings.') ||
+            method === 'launcher.permissions.request'),
+      )
+      .map(([channel]) => channel);
+    assert.deepEqual(reaching.sort(), [
+      WALKTHROUGH_IPC.allow,
+      WALKTHROUGH_IPC.hotkey,
+    ]);
   });
 
   test('the launcher’s page reaches only the launcher’s methods', () => {

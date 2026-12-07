@@ -14,6 +14,11 @@ import {
   type LauncherSettingsState,
   type RunResult,
 } from 'offlane-core/shared/launcher/types';
+import {
+  hotkeyAnswer,
+  hotkeyPatch,
+  WALKTHROUGH_IPC,
+} from '../../shared/launcher/walkthrough';
 import { callForPage, ipcAdapter, type MethodTable } from '../ipc/adapter';
 import type { PanelHandle } from './screen/window';
 
@@ -149,6 +154,19 @@ export const LAUNCHER_PAGE_SCREEN: readonly LauncherChannel[] = [
   LAUNCHER_IPC.ready,
   LAUNCHER_IPC.painted,
 ];
+
+/** The launcher page's messages for its first-run walkthrough, each by the
+ *  one method it calls. The hotkey's reaches the settings, but only with
+ *  a hotkey; Accessibility's asks for that permission and no other. */
+export const LAUNCHER_WALKTHROUGH_METHODS = {
+  [WALKTHROUGH_IPC.next]: 'launcher.walkthrough.next',
+  [WALKTHROUGH_IPC.skip]: 'launcher.walkthrough.skip',
+  [WALKTHROUGH_IPC.hotkey]: 'launcher.settings.set',
+  [WALKTHROUGH_IPC.allow]: 'launcher.permissions.request',
+} as const satisfies Record<
+  (typeof WALKTHROUGH_IPC)[keyof typeof WALKTHROUGH_IPC],
+  LauncherMethodName
+>;
 
 /** Settings › Launcher's messages that the service answers. */
 export const LAUNCHER_SETTINGS_METHODS = {
@@ -303,6 +321,34 @@ export function registerLauncherIpc({
     call(page, methods[LAUNCHER_IPC.searched], { text }),
   );
   on(LAUNCHER_IPC.painted, () => panel.painted());
+
+  // The first-run walkthrough: its buttons, which the service keeps count
+  // of, and the two things its steps change.
+  const walk = LAUNCHER_WALKTHROUGH_METHODS;
+  ipcHandle(WALKTHROUGH_IPC.next, walk[WALKTHROUGH_IPC.next], (from) => ({
+    from,
+  }));
+  ipcHandle(WALKTHROUGH_IPC.skip, walk[WALKTHROUGH_IPC.skip]);
+  // A new hotkey, tried at once. The page is told only whether it was set:
+  // the settings themselves are the main window's to see.
+  handleFrom(WALKTHROUGH_IPC.hotkey, async (page, accelerator: unknown) =>
+    hotkeyAnswer(
+      await call<LauncherSettingsState>(
+        page,
+        walk[WALKTHROUGH_IPC.hotkey],
+        hotkeyPatch(accelerator),
+      ),
+    ),
+  );
+  // Accessibility, asked for as Settings › Launcher asks: the page names
+  // no permission, so it can ask for no other.
+  handleFrom(WALKTHROUGH_IPC.allow, (page) =>
+    act(
+      call<Acted<void>>(page, walk[WALKTHROUGH_IPC.allow], {
+        name: 'accessibility',
+      }),
+    ),
+  );
 }
 
 /** What Settings › Launcher can do that only the screen does. */
