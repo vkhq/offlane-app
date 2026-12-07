@@ -126,6 +126,12 @@ jobs:
           echo "Copies: $copies"
           [ "$copies" = "$APP;" ]
 
+      # Offlane keeps the secrets its app and launcher prove themselves
+      # to the core with in this account's default keychain: how that is
+      # before Offlane is opened, for reading beside a failure below.
+      - name: The Keychain before Offlane is opened
+        run: bash scripts/ci/prepare-keychain.sh state
+
       # Opens Offlane and leaves it running, with the native launcher
       # chosen, for the steps after.
       - name: The launcher connects
@@ -135,6 +141,13 @@ jobs:
       - name: The native launcher connects
         id: native
         run: bash scripts/ci/check-launcher.sh native "$APP"
+
+      # Only the items' attributes: their secrets are never asked for.
+      - name: The Keychain after a launcher didn't connect
+        if: failure() && (steps.launcher.outcome == 'failure' || steps.native.outcome == 'failure')
+        run: |
+          bash scripts/ci/prepare-keychain.sh state
+          bash scripts/ci/prepare-keychain.sh items
 
       - name: Replace while running
         id: running

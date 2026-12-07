@@ -186,24 +186,61 @@ export function proofFor(
 /** Opens text the core sealed with the Keychain (Electron's safeStorage). */
 export type Unseal = (sealed: Buffer) => Promise<string>;
 
+/** An error's code, if it has one that is only a short word: all that is
+ *  ever said of an error met on the way to a secret. */
+const CODE = /^[A-Za-z0-9_-]{1,40}$/;
+const codeOf = (error: unknown): string | null => {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === 'number' && Number.isSafeInteger(code)) {
+    return String(code);
+  }
+  return typeof code === 'string' && CODE.test(code) ? code : null;
+};
+
+/** `step`, with the error's code after it when there is one. */
+const reasonOf = (step: string, error: unknown): string => {
+  const code = codeOf(error);
+  return code ? `${step} ${code}` : step;
+};
+
 /**
  * The app's secret, as the core keeps it: the sealed base64 text of its 32
  * bytes. Null while there is none, or when it can't be opened: the core
  * makes it the first time it checks a proof, and makes a new one when its
  * own copy can't be opened. Read afresh for each connection, since the core
  * may have made a new one since. Never kept, and never in an error.
+ *
+ * `failed` is told which step gave none: reading the file ("read", with
+ * the error's code, ENOENT while there is none yet), opening it with the
+ * Keychain ("unseal", with a code if the error has one), or its size
+ * ("size"). Only that: never the error's text, the file's bytes or the
+ * secret.
  */
 export async function readAppSecret(
   file: string,
   unseal: Unseal,
   read: (file: string) => Promise<Buffer> = readFile,
+  failed: (why: string) => void = () => {},
 ): Promise<Uint8Array | null> {
+  let sealed: Buffer;
   try {
-    const secret = Buffer.from(await unseal(await read(file)), 'base64');
-    return secret.length === SECRET_BYTES ? secret : null;
-  } catch {
+    sealed = await read(file);
+  } catch (error) {
+    failed(reasonOf('read', error));
     return null;
   }
+  let secret: Buffer;
+  try {
+    secret = Buffer.from(await unseal(sealed), 'base64');
+  } catch (error) {
+    failed(reasonOf('unseal', error));
+    return null;
+  }
+  if (secret.length !== SECRET_BYTES) {
+    failed('size');
+    return null;
+  }
+  return secret;
 }
 
 /**

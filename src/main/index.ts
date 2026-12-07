@@ -516,6 +516,10 @@ function overSocket(): AppCore {
               path.join(userData, APP_SECRET_FILE),
               async (sealed) =>
                 (await safeStorage.decryptStringAsync(sealed)).result,
+              undefined,
+              // Which step gave no secret, so a hello the core then turns
+              // away explains itself in what the app writes.
+              (why) => log(`The app's secret couldn't be had (${why}).`),
             ),
           log,
         })

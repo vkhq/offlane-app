@@ -283,6 +283,58 @@ describe('the secrets', () => {
     );
   });
 
+  test('the app’s says which step gave none, and nothing of the error but its code', async () => {
+    const whys: string[] = [];
+    const failed = (why: string) => whys.push(why);
+    const failing = (error: unknown) => async () => {
+      throw error;
+    };
+    const whole = async () => sealed(secret.toString('base64'));
+    await readAppSecret(
+      '/x',
+      unseal,
+      failing(Object.assign(new Error('no /x'), { code: 'ENOENT' })),
+      failed,
+    );
+    await readAppSecret(
+      '/x',
+      unseal,
+      failing(
+        Object.assign(new Error('x'), { code: 'not a code, a sentence' }),
+      ),
+      failed,
+    );
+    await readAppSecret(
+      '/x',
+      failing(new Error(`couldn't open ${secret.toString('base64')}`)),
+      whole,
+      failed,
+    );
+    await readAppSecret(
+      '/x',
+      failing(Object.assign(new Error('refused'), { code: -25308 })),
+      whole,
+      failed,
+    );
+    await readAppSecret(
+      '/x',
+      unseal,
+      async () => sealed(Buffer.alloc(16).toString('base64')),
+      failed,
+    );
+    assert.deepEqual(whys, [
+      'read ENOENT',
+      'read',
+      'unseal',
+      'unseal -25308',
+      'size',
+    ]);
+    // One that is read says nothing.
+    whys.length = 0;
+    assert.ok(await readAppSecret('/x', unseal, whole, failed));
+    assert.deepEqual(whys, []);
+  });
+
   test('the development one is read as hex, and only whole', async () => {
     assert.equal(
       await readDevSecret('/x', async () => secret),
