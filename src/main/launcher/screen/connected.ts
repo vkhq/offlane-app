@@ -19,7 +19,11 @@ import type {
 } from 'offlane-core/shared/core/launcherApi';
 import type { Topic } from 'offlane-core/shared/core/topics';
 import type { Effect } from 'offlane-core/shared/launcher/effects';
-import { isShowOn } from 'offlane-core/shared/launcher/panel';
+import {
+  isInterfaceSize,
+  isReturnAfter,
+  isShowOn,
+} from 'offlane-core/shared/launcher/panel';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
 import type { TrayState } from './trayMenu';
@@ -61,8 +65,15 @@ const CHOICES: Readonly<Record<LauncherChoice, true>> = {
   app: true,
 };
 
-/** Until the core says otherwise: no menu bar icon, at the pointer. */
-const PLAIN_LOOK: ScreenLook = { showInMenuBar: false, showOn: 'cursor' };
+/** Until the core says otherwise: no menu bar icon, at the pointer, drawn
+ *  as it always was. */
+const PLAIN_LOOK: ScreenLook = {
+  showInMenuBar: false,
+  showOn: 'cursor',
+  returnAfter: 0,
+  interfaceSize: 'default',
+  slimStart: false,
+};
 
 /** A menu with nothing in it, for when the core can't be asked. */
 const EMPTY_MENU: TrayState = {
@@ -86,10 +97,22 @@ const isAccelerator = (value: unknown): value is string =>
 /** The settings the screen draws itself by, if `data` holds them. */
 export function lookOf(data: unknown): ScreenLook | null {
   if (!isRecord(data)) return null;
-  const { showInMenuBar, showOn } = data;
+  const { showInMenuBar, showOn, returnAfter, interfaceSize, slimStart } = data;
   if (typeof showInMenuBar !== 'boolean') return null;
   if (!isShowOn(showOn)) return null;
-  return { showInMenuBar, showOn };
+  // A core from before the panel had these says nothing of them: it is
+  // drawn as it always was.
+  return {
+    showInMenuBar,
+    showOn,
+    returnAfter: isReturnAfter(returnAfter)
+      ? returnAfter
+      : PLAIN_LOOK.returnAfter,
+    interfaceSize: isInterfaceSize(interfaceSize)
+      ? interfaceSize
+      : PLAIN_LOOK.interfaceSize,
+    slimStart: slimStart === true,
+  };
 }
 
 /** The menu bar's menu, if `data` is one the tray can draw. */
@@ -460,7 +483,16 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
       // Whether it may paste is read as the panel shows, so the core
       // decides by how things are now.
       if (face) report(ownContext(face));
-      send('launcher.shown');
+      if (client.state !== 'connected') return false;
+      // The core says whether the panel's place was kept. Not answered,
+      // it is taken as lost: the page clears itself, as it always did.
+      return client
+        .call<{ kept?: unknown } | undefined>('launcher.shown')
+        .then((answer) => answer?.kept === true)
+        .catch((error) => {
+          failed('launcher.shown failed')(error);
+          return false;
+        });
     },
     hidden: () => send('launcher.hidden'),
     holdHistory: (on) => send('launcher.holdHistory', { on }),

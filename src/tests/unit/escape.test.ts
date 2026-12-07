@@ -8,6 +8,7 @@ import {
   tabStep,
   textAfterLetGo,
 } from '../../shared/launcher/escape';
+import { ESCAPE_KEY, escapeDoes } from 'offlane-core/shared/launcher/panel';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   checkRelease,
@@ -43,11 +44,62 @@ function ladder(state: EscapeState): string[] {
 }
 
 describe('Esc steps back one thing at a time', () => {
-  test('with everything open: panel, view, text, what is held, launcher', () => {
+  test('with everything open: panel, text, view, what is held, launcher', () => {
     assert.deepEqual(
       ladder({ ...nothing, panel: true, view: true, text: 'x', held: true }),
-      ['close-panel', 'back', 'clear-text', 'let-go', 'hide'],
+      ['close-panel', 'clear-text', 'back', 'let-go', 'hide'],
     );
+  });
+
+  test('set to close, nothing is cleared: a view is left, then it hides', () => {
+    const close = { ...nothing, key: 'close' as const };
+    assert.deepEqual(ladder({ ...close, text: 'x', held: true }), ['hide']);
+    assert.deepEqual(ladder({ ...close, view: true, text: 'x' }), [
+      'back',
+      'hide',
+    ]);
+    assert.deepEqual(
+      ladder({ ...close, panel: true, inJobs: true, adding: true }),
+      ['close-panel', 'hide'],
+    );
+    assert.deepEqual(ladder({ ...close, toolFirst: true }), ['hide']);
+    // Said outright, clearing first is what it does unless told.
+    assert.deepEqual(
+      ladder({ ...nothing, key: 'clear-first', text: 'x', held: true }),
+      ladder({ ...nothing, text: 'x', held: true }),
+    );
+  });
+
+  test('agrees with the core, which decides it for every launcher', () => {
+    const same: Record<string, string> = {
+      'close-menu': 'close-panel',
+      clear: 'clear-text',
+      pop: 'back',
+      release: 'let-go',
+      hide: 'hide',
+    };
+    for (const key of ESCAPE_KEY) {
+      for (const panel of [false, true]) {
+        for (const view of [false, true]) {
+          for (const text of ['', 'x']) {
+            for (const held of [false, true]) {
+              assert.equal(
+                escapeStep({ ...nothing, key, panel, view, text, held }),
+                same[
+                  escapeDoes(key, {
+                    menuOpen: panel,
+                    views: view ? 1 : 0,
+                    query: text,
+                    held,
+                  })
+                ],
+                JSON.stringify({ key, panel, view, text, held }),
+              );
+            }
+          }
+        }
+      }
+    }
   });
 
   test('with the keys on a job card, they come back to the field first', () => {

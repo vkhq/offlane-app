@@ -26,6 +26,7 @@ import { ACCOUNT_IPC } from '../../shared/account';
 import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
+import { PANEL_IPC } from '../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { USAGE_IPC } from '../../shared/usage';
@@ -320,6 +321,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_IPC.menuReady]: launcher(null),
     [LAUNCHER_IPC.ready]: launcher(null),
     [LAUNCHER_IPC.painted]: launcher(null),
+    // The panel's own height, while only its search field shows.
+    [PANEL_IPC.slim]: launcher(null),
     // Its first-run walkthrough: the buttons, a new hotkey (the one setting
     // the panel's page may change) and asking for Accessibility.
     [WALKTHROUGH_IPC.next]: launcher('launcher.walkthrough.next'),
@@ -333,6 +336,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
  * page that sends one is ignored, as no handler is registered for it.
  */
 export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
+  // The launcher's hidden panel is to forget what it kept of its place.
+  [PANEL_IPC.forget]: 'launcher',
   [IPC.jobUpdated]: 'main',
   [IPC.jobRemoved]: 'main',
   [IPC.playbackProgress]: 'main',

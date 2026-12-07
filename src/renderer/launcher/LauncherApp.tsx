@@ -1,11 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { ExternalToolId } from 'offlane-core/shared/externalTools';
 import {
+  arrangeFallbacks,
+  DEFAULT_NO_MATCH,
   fallbackItems,
+  type NoMatchRows,
   SEARCH_FILES_ID,
 } from 'offlane-core/shared/launcher/fallbacks';
+import {
+  type EscapeKey,
+  type InterfaceSize,
+  showsSlim,
+} from 'offlane-core/shared/launcher/panel';
 import { settingItems } from 'offlane-core/shared/launcher/settingsPanes';
 import { separatorsOf } from 'offlane-core/shared/launcher/calc/nl';
 import type { NumberStyle } from 'offlane-core/shared/launcher/calc/numbers';
@@ -59,7 +67,7 @@ import type {
   LauncherSettings,
   RunResult,
 } from 'offlane-core/shared/launcher/types';
-import { isAlias } from 'offlane-core/shared/launcher/rank';
+import { isAlias, type Strictness } from 'offlane-core/shared/launcher/rank';
 import {
   type QuickJob,
   type QuickJobAction,
@@ -215,6 +223,16 @@ export function LauncherApp() {
   /** What ↵ does on a file found, as Settings › Launcher says. */
   const [returnOnFile, setReturnOnFile] =
     useState<LauncherSettings['returnOnFile']>('open');
+  /** What Esc does with something typed, as Settings › Launcher says. */
+  const [escapeKey, setEscapeKey] = useState<EscapeKey>('clear-first');
+  /** How large the panel is drawn; main makes its window to match. */
+  const [interfaceSize, setInterfaceSize] = useState<InterfaceSize>('default');
+  /** Slim Start: only the search field shows until something is typed. */
+  const [slimStart, setSlimStart] = useState(false);
+  /** How strictly what is typed is matched. */
+  const [strictness, setStrictness] = useState<Strictness>('default');
+  /** Which rows are offered for whatever was typed, and in what order. */
+  const [noMatchRows, setNoMatchRows] = useState<NoMatchRows>(DEFAULT_NO_MATCH);
   const commands = useMemo(
     () =>
       clipboardOn
@@ -341,6 +359,7 @@ export function LauncherApp() {
     files,
     outputs,
     clips,
+    fallbacks: scriptFallbacks,
     // Nothing is searched for while something is held: only what can be
     // done with it is listed.
   } = useMainResults(
@@ -387,7 +406,13 @@ export function LauncherApp() {
         : readTimer(query, locale),
     [scope, attached, alias, toolFirst, tagged, query, locale],
   );
-  const results = useSearch({ scope, text }, items, learnt, fromMain);
+  const results = useSearch(
+    { scope, text },
+    items,
+    learnt,
+    fromMain,
+    strictness,
+  );
   // Files held and something typed: main reads it as settings, if it can.
   const asksTyped =
     attached?.what === 'files' && !adding && query.trim() !== '';
@@ -526,9 +551,14 @@ export function LauncherApp() {
       hits.length > 0 ||
       files.items.length > 0 ||
       files.done;
+    // The person's scripts that take what is typed come last, unless
+    // Settings › Launcher orders the rows another way; rows hidden there
+    // are left out.
     const fallbacks = {
       heading: `Use “${text.trim()}” with…`,
-      items: ready ? fallbackItems : [],
+      items: ready
+        ? arrangeFallbacks([...fallbackItems, ...scriptFallbacks], noMatchRows)
+        : [],
     };
     const suggested = new Set(list.map(({ id }) => id));
     return searching
@@ -600,10 +630,34 @@ export function LauncherApp() {
     files.items,
     files.done,
     finished,
+    scriptFallbacks,
+    noMatchRows,
   ]);
+  // Slim Start: only the search field shows, and there are no rows, until
+  // something is typed, unless there is something that has to be seen. The
+  // core decides (showsSlim), as it does for every launcher.
+  const slim = showsSlim(slimStart, {
+    query,
+    held: attached !== null || toolFirst !== null || dragging !== null,
+    views: view ? 1 : 0,
+    walkthrough: walkthrough !== null,
+    runs: finished.length > 0 || jobs.length > 0,
+    note:
+      refused !== null ||
+      finder !== null ||
+      toast !== null ||
+      coreAway !== null,
+  });
+  // Main makes the panel as tall as what shows.
+  useLayoutEffect(() => window.launcher.slim(slim), [slim]);
+  // The size everything is drawn at: a token of the launcher's CSS, by name.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.launcherSize = interfaceSize;
+  }, [interfaceSize]);
   // What was pinned, at the top of the empty launcher; what was hidden,
   // nowhere; and the first-run hints, after everything else.
   const sections = useMemo(() => {
+    if (slim) return [];
     const arranged = arrangePins(
       listed,
       pinState,
@@ -648,6 +702,7 @@ export function LauncherApp() {
     view,
     finished.length,
     jobs.length,
+    slim,
   ]);
   const rows = useMemo(
     () => sections.flatMap((section) => section.items),
@@ -1195,6 +1250,11 @@ export function LauncherApp() {
         setQuicklinks(state.quicklinks);
         setPinState(state.pins);
         setReturnOnFile(state.returnOnFile);
+        setEscapeKey(state.escapeKey);
+        setInterfaceSize(state.interfaceSize);
+        setSlimStart(state.slimStart);
+        setStrictness(state.matchStrictness);
+        setNoMatchRows(state.noMatchRows);
         setPast(state.past);
         setHints(state.hints);
         setWalkthrough(state.walkthrough);
@@ -1243,14 +1303,27 @@ export function LauncherApp() {
   useEffect(() => {
     const refresh = refreshState;
     void refresh();
-    return window.launcher.onShown(() => {
+    return window.launcher.onShown((shown) => {
+      // Drawn as main has sized the panel, from the first frame. And with
+      // what it had as it hid only if the core kept its place: otherwise
+      // what was typed and the views go now, before anything is seen.
+      flushSync(() => {
+        setInterfaceSize(shown.interfaceSize);
+        setSlimStart(shown.slimStart);
+        if (shown.kept) return;
+        setQuery('');
+        setSelectedId(null);
+        clearViews();
+      });
       // Showing: the cursor goes to the search box. Main keeps the panel
-      // transparent until a fresh frame is drawn, then reveals it.
+      // transparent until a fresh frame is drawn, then reveals it. What
+      // was typed before is selected, so typing starts afresh.
       inputRef.current?.focus();
+      if (shown.kept) inputRef.current?.select();
       afterPaint(() => window.launcher.painted());
       void refresh();
     });
-  }, []);
+  }, [clearViews]);
 
   // A copied link follows just after showing, usually before it is seen;
   // Finder's selection a moment later.
@@ -1345,6 +1418,7 @@ export function LauncherApp() {
   // Esc goes back from a view, wherever in it the keyboard is; the ⌘K panel
   // takes it first (and stops it there).
   const back = views.pop;
+  const clearViewQuery = views.setQuery;
   useEffect(() => {
     if (!view) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1354,25 +1428,29 @@ export function LauncherApp() {
         panel: false,
         view: true,
         inJobs: false,
-        text: '',
+        // What is typed in a list's own field is cleared first.
+        text: view.view.type === 'list' ? view.query : '',
         held: false,
+        key: escapeKey,
       });
-      if (step === 'back') back();
+      if (step === 'clear-text') clearViewQuery('');
+      else if (step === 'back') back();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [view, back]);
+  }, [view, back, clearViewQuery, escapeKey]);
 
   // Hiding: clear the page first, and tell main once that is drawn, so the
-  // next show never flashes the old query.
+  // next show never flashes the old query. Told to keep its place, what is
+  // typed and the views stay: the next show says whether they still may.
   useEffect(
     () =>
-      window.launcher.onWillHide(() => {
+      window.launcher.onWillHide((keep) => {
         window.launcher.cancel();
         hideLater.cancel();
         commandHold.stop();
         flushSync(() => {
-          setQuery('');
+          if (!keep) setQuery('');
           setSelectedId(null);
           setActionPanel(null);
           setConfirming(null);
@@ -1400,11 +1478,23 @@ export function LauncherApp() {
           setJobs([]);
           setFinished([]);
           setFocusJob(null);
-          clearViews();
+          if (!keep) clearViews();
         });
         afterPaint(() => window.launcher.ready());
       }),
     [clearViews, hideLater, commandHold, stopDrag],
+  );
+
+  // Hidden with its place kept, and nobody came back in time: what was
+  // typed and the views go, as what the core found for them has.
+  useEffect(
+    () =>
+      window.launcher.onForget(() => {
+        setQuery('');
+        setSelectedId(null);
+        clearViews();
+      }),
+    [clearViews],
   );
 
   // ⌘ held alone, anywhere in the panel; put away by any other key,
@@ -1444,7 +1534,7 @@ export function LauncherApp() {
     : 'Drop to see what you can do';
 
   return (
-    <div className="relative flex h-screen flex-col">
+    <div className="relative flex h-full flex-col">
       {view?.view.type === 'detail' ? (
         <DetailView key={view.viewId} view={view.view} onBack={back} />
       ) : view?.view.type === 'form' ? (
@@ -1866,6 +1956,7 @@ export function LauncherApp() {
                     held: attached !== null,
                     adding,
                     toolFirst: toolFirst !== null && !attached,
+                    key: escapeKey,
                   });
                   if (step === 'clear-text') {
                     setQuery('');
@@ -1917,9 +2008,10 @@ export function LauncherApp() {
             />
           )}
           {/* The list runs on under the bar, fading out; a selected row always
-          stops clear of it. */}
+          stops clear of it. Slim, there is neither list nor bar. */}
           <div
             ref={listRef}
+            hidden={slim}
             className={`min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14 ${dragging && dropItems.length === 0 ? 'opacity-40' : coreAway ? 'opacity-50' : ''}`}
           >
             <ResultList
@@ -1978,7 +2070,7 @@ export function LauncherApp() {
             {attached ? heldAnnouncement(attached) : ''}
           </p>
           {/* Where a drag says what dropping does. */}
-          {!dragging && (
+          {!dragging && !slim && (
             <Footer
               item={rows[selected]}
               toast={coreAway ?? toast}

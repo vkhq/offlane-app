@@ -14,6 +14,7 @@ import {
   FALLBACK_HOTKEY,
   formatAccelerator,
 } from 'offlane-core/shared/launcher/hotkey';
+import { isShowOn } from 'offlane-core/shared/launcher/panel';
 import type {
   LauncherSettingsPatch,
   LauncherSettingsState,
@@ -26,6 +27,7 @@ import {
 } from '../usage/track';
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
+import { LauncherPanel } from './LauncherPanel';
 import { LauncherPins } from './LauncherPins';
 import { Row, Section, softButton, Switch } from './settingsParts';
 
@@ -182,11 +184,12 @@ export function LauncherSettings() {
             value={state.showOn}
             options={[
               { value: 'cursor', label: 'Display with the Pointer' },
+              { value: 'main', label: 'Main Display' },
               { value: 'key-window', label: 'Display with the Front Window' },
             ]}
-            onChange={(value) =>
-              save({ showOn: value === 'key-window' ? value : 'cursor' })
-            }
+            onChange={(value) => {
+              if (isShowOn(value)) void save({ showOn: value });
+            }}
           />
         </Row>
         <Row
@@ -297,6 +300,7 @@ export function LauncherSettings() {
         onState={setState}
         onError={(failure) => setError(errorText(failure))}
       />
+      <LauncherPanel state={state} save={(patch) => void save(patch)} />
       <LauncherChoices state={state} save={(patch) => void save(patch)} />
       <Section title="Finder">
         <Row
