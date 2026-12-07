@@ -369,9 +369,12 @@ describe('what reaches the status branch', () => {
       ],
     );
     const log = fileOf(at.origin, `${ID}.log`).split('\n');
-    assert.equal(log.length, LOG_LINES + 1);
-    assert.match(log[0], /^== Checks: failure \(/);
-    assert.equal(log[1], 'checks\tUnit tests\tline 6');
+    // The commit alone on the first line, then the log as it always was.
+    assert.equal(log.length, LOG_LINES + 2);
+    assert.equal(log[0], commit);
+    assert.equal(log[0], status.commit);
+    assert.match(log[1], /^== Checks: failure \(/);
+    assert.equal(log[2], 'checks\tUnit tests\tline 6');
     assert.deepEqual(asked[1], [
       'run',
       'view',
@@ -450,6 +453,32 @@ describe('what reaches the status branch', () => {
     assert.match(said, /isn't a ci\/ branch/);
     assert.deepEqual(asked, []);
     assert.equal(published(at.origin), null);
+  });
+
+  test("a new push's log names the new commit on its first line", () => {
+    const at = remoteWith(BRANCH);
+    const old = at.tips[BRANCH];
+    told(at, [run(old, 'Checks', 1, 'failure')], { 1: logLines('checks', 1) });
+    assert.equal(fileOf(at.origin, `${ID}.log`).split('\n')[0], old);
+
+    git(at.seed, 'commit', '--quiet', '--allow-empty', '-m', 'More');
+    git(at.seed, 'push', '--quiet', at.origin, BRANCH);
+    const next = git(at.seed, 'rev-parse', 'HEAD');
+    told(
+      at,
+      [run(next, 'Checks', 2, 'failure')],
+      { 2: logLines('checks', 1) },
+      { commit: next },
+    );
+    // A reader holding the new json and a cached copy of the old log sees
+    // that their commits differ.
+    assert.notEqual(next, old);
+    assert.equal(JSON.parse(fileOf(at.origin, `${ID}.json`)).commit, next);
+    assert.deepEqual(fileOf(at.origin, `${ID}.log`).split('\n'), [
+      next,
+      `== Checks: failure (https://github.com/${REPOSITORY}/actions/runs/2)`,
+      'checks\tUnit tests\tline 1',
+    ]);
   });
 
   test('each update replaces the one commit; green takes the old log away', () => {
@@ -670,7 +699,9 @@ describe('run as the workflow runs it', () => {
       done.stdout.trim(),
       `${ID}.json and ${ID}.log written: failure.`,
     );
-    assert.match(fileOf(at.origin, `${ID}.log`), /\nchecks\tUnit tests\tboom$/);
+    const log = fileOf(at.origin, `${ID}.log`);
+    assert.equal(log.split('\n')[0], commit);
+    assert.match(log, /\nchecks\tUnit tests\tboom$/);
   });
 
   test('a log gitleaks flags is withheld, and the run still succeeds', () => {

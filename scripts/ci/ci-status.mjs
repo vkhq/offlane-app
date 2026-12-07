@@ -7,8 +7,12 @@
 // - `<id>.json`: the commit, each workflow's result, the overall result,
 //   the time, and whether there is a log to read. `<id>` is the branch's
 //   name after `ci/`.
-// - `<id>.log`: only when something failed, the failing steps' log, the
-//   last 200 lines of each job.
+// - `<id>.log`: only when something failed. Its first line is the full id
+//   of the commit the results are for, alone on the line; the failing
+//   steps' log follows, the last 200 lines of each job. The two files are
+//   fetched one by one, and a cache may answer for either, so a reader
+//   compares that line with the json's commit: a log that names another
+//   commit is a stale one, not this result's.
 //
 // Everything in them is already public in the runs' own pages. Even so,
 // like every commit made on a runner, this one is scanned for secrets
@@ -137,7 +141,8 @@ export const lastLines = (log, keep = LOG_LINES) => {
 };
 
 /**
- * What `<id>.log` holds: for each run that didn't succeed, a line naming it
+ * What `<id>.log` holds after its first line, the commit, which `report`
+ * puts in front: for each run that didn't succeed, a line naming it
  * and the end of its failing steps' log. A run with no such log (a
  * cancelled one, say) still gets its line, so the file names every run
  * that needs a look.
@@ -341,10 +346,13 @@ export const report = ({
       ? `No run for ${commit.slice(0, 10)}: nothing written.`
       : 'A run for this commit is still going: nothing written.';
   }
+  // The log starts with the commit it is for, alone on its line, so that a
+  // reader who got the json and the log separately can tell an old log
+  // from this one.
   const failedLog =
     status.result === 'success'
       ? null
-      : logOf(runs, (run) =>
+      : `${commit}\n${logOf(runs, (run) =>
           gh([
             'run',
             'view',
@@ -353,7 +361,7 @@ export const report = ({
             repository,
             '--log-failed',
           ]),
-        );
+        )}`;
   // Both files are scanned before anything is committed. A flagged log is
   // left out rather than failing the whole thing: the result still gets
   // out, and the json says why no log comes with it.

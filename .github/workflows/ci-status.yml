@@ -4,7 +4,9 @@
 #
 # - `<id>.json`: the commit, each workflow's result, the time, and whether
 #   there is a log to read;
-# - `<id>.log`: only on a failure, the failing steps' log.
+# - `<id>.log`: only on a failure, the full id of the commit on a first
+#   line of its own, then the failing steps' log. A reader that fetched the
+#   two files separately uses that line to tell a stale log from this one.
 #
 # `<id>` is the branch's name after `ci/`. The files say nothing the runs'
 # own pages don't, and can be read like any other file of this repository,
