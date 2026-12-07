@@ -498,7 +498,10 @@ export function LauncherApp() {
       ? [
           { heading: 'Permission Needed', items: allow },
           { heading: 'Timer', items: timer ? [newTimerItem(timer)] : [] },
-          { heading: 'Calculator', items: calc ? [answerItem(calc)] : [] },
+          {
+            heading: 'Calculator',
+            items: calc ? [answerItem(calc, locale)] : [],
+          },
           { heading: 'Results', items: hits },
           // The first few: Search Files lists them all.
           { heading: 'Files', items: files.items.slice(0, INLINE_FILES) },
@@ -533,6 +536,7 @@ export function LauncherApp() {
     suggestions,
     timer,
     calc,
+    locale,
     alias,
     refused,
     learnt.aliases,

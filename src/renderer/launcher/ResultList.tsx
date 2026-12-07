@@ -25,6 +25,7 @@ import {
   tickable,
   type Ticks,
 } from '../../shared/launcher/multiSelect';
+import { type Swatch, swatchOf } from '../../shared/launcher/swatch';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { COPIED_LINK_ID } from 'offlane-core/shared/launcher/urls';
 import {
@@ -205,6 +206,27 @@ export function ClipSample({
   );
 }
 
+/**
+ * A calculation's colour in its row's tile, in place of the calculator's
+ * picture. A contrast shows the text's colour as a dot on its ground, a
+ * quarter of the tile in radius: the less the two differ, the less of the
+ * dot is seen. Not announced: the row's title already says the colour, or
+ * the ratio, in words.
+ */
+function CalcSwatch({ swatch }: { swatch: Swatch }) {
+  // As SVG's fills: each is a colour, checked by swatchOf.
+  return (
+    <svg
+      viewBox="0 0 4 4"
+      aria-hidden
+      className="size-launcher-tile shrink-0 overflow-hidden rounded-launcher-tile-css squircle border border-launcher-line"
+    >
+      <rect width="4" height="4" fill={swatch.ground} />
+      {swatch.text && <circle cx="2" cy="2" r="1" fill={swatch.text} />}
+    </svg>
+  );
+}
+
 /** The alias a row goes by: one the person gave it, or its own (a
  *  snippet's keyword). */
 const aliasOf = (
@@ -318,6 +340,7 @@ export function ResultList({
               const answer = item.id === CALC_ANSWER_ID;
               const shortcut = numbered ? rowShortcut(index) : null;
               const ticked = ticks?.ids.includes(item.id) ?? false;
+              const swatch = swatchOf(item);
               return (
                 <div
                   key={item.id}
@@ -385,6 +408,8 @@ export function ResultList({
                       item={item}
                       className="size-launcher-tile shrink-0 overflow-hidden rounded-launcher-tile-css squircle border border-launcher-line"
                     />
+                  ) : swatch ? (
+                    <CalcSwatch swatch={swatch} />
                   ) : ticked ? (
                     // A file chosen with others.
                     <span className="flex size-launcher-tile shrink-0 items-center justify-center rounded-launcher-tile-css squircle bg-brand">
