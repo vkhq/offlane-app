@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Moves the Homebrew cask to a new release: sets its `version` and both
-// `sha256` values, from the release's .sha256 files or its latest.json.
-// The cask must have exactly one of each, in the form the tap's cask uses:
+// Moves the Homebrew cask to a new release: sets its `version` and its
+// `sha256`, from the release's .sha256 file or its latest.json. Offlane is
+// built for Apple silicon only, so the cask has one checksum, the arm64
+// zip's. The cask must have exactly one of each, in the form the tap's cask
+// uses:
 //
 //   version "1.2.3"
-//   sha256 arm:   "<64 hex>",
-//          intel: "<64 hex>"
+//   sha256 "<64 hex>"
 //
-// A cask already at that release is left as it is, and so is one at a newer
-// release, so a fix published for an older version never moves it back.
+// A cask of any other shape, such as one with a checksum for each of two
+// architectures, is refused and left as it is. A cask already at that
+// release is left as it is, and so is one at a newer release, so a fix
+// published for an older version never moves it back.
 //
-//   node scripts/ci/bump-cask.mts <cask> <version> <arm64 .sha256> <x64 .sha256>
+//   node scripts/ci/bump-cask.mts <cask> <version> <arm .sha256>
 //   node scripts/ci/bump-cask.mts <cask> --latest-json <latest.json>
 //
-// latest.json is the file each release publishes: its version, and for each
-// architecture the zip's name, URL and SHA-256. Only the version and the
-// checksums are used; the zip names must match the version, so a file that
-// doesn't describe one release is refused.
+// latest.json is the file each release publishes: its version, and under
+// `arm64` the zip's name, URL and SHA-256. Only the version and that
+// checksum are used, and anything else in the file, such as an older
+// release's `x64`, is ignored; the zip's name must match the version, so a
+// file that doesn't describe one release is refused.
 //
 // The Homebrew tap runs it, from the release's own tag, with Node alone:
 // it imports nothing outside Node.
@@ -27,10 +31,9 @@ import { pathToFileURL } from 'node:url';
 const VERSION = /^\d+\.\d+\.\d+$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const VERSION_LINE = /^([ \t]*)version "([^"\n]*)"[ \t]*$/gm;
-const SHA_BLOCK =
-  /^([ \t]*)sha256 arm:([ \t]*)"([0-9a-f]{64})",([ \t]*\n[ \t]*)intel:([ \t]*)"([0-9a-f]{64})"[ \t]*$/gm;
+const SHA_LINE = /^([ \t]*)sha256 "([0-9a-f]{64})"[ \t]*$/gm;
 
-export type Bump = { version: string; arm64: string; x64: string };
+export type Bump = { version: string; arm64: string };
 export type BumpResult =
   | { kind: 'changed'; text: string; from: string }
   | { kind: 'same' }
@@ -61,28 +64,22 @@ export const bumpCask = (text: string, bump: Bump): BumpResult => {
   if (!VERSION.test(bump.version)) {
     throw new Error(`${JSON.stringify(bump.version)} isn't a release version.`);
   }
-  for (const sha of [bump.arm64, bump.x64]) {
-    if (!SHA256.test(sha)) throw new Error('A SHA-256 isn’t one.');
-  }
+  if (!SHA256.test(bump.arm64)) throw new Error('The SHA-256 isn’t one.');
   const current = once(text, VERSION_LINE, '`version` line')[2];
-  const shas = once(text, SHA_BLOCK, '`sha256 arm: …, intel: …`');
+  const sha = once(text, SHA_LINE, '`sha256 "…"` line')[2];
   if (!VERSION.test(current)) {
     throw new Error(`The cask's version ${JSON.stringify(current)} isn't one.`);
   }
   const order = compareVersions(bump.version, current);
   if (order < 0) return { kind: 'newer', current };
-  if (order === 0 && shas[3] === bump.arm64 && shas[6] === bump.x64) {
-    return { kind: 'same' };
-  }
+  if (order === 0 && sha === bump.arm64) return { kind: 'same' };
   const next = text
     .replace(VERSION_LINE, (_line, indent: string) => {
       return `${indent}version "${bump.version}"`;
     })
-    .replace(
-      SHA_BLOCK,
-      (_block, indent: string, gapA: string, _a, between: string, gapI) =>
-        `${indent}sha256 arm:${gapA}"${bump.arm64}",${between}intel:${gapI}"${bump.x64}"`,
-    );
+    .replace(SHA_LINE, (_line, indent: string) => {
+      return `${indent}sha256 "${bump.arm64}"`;
+    });
   return { kind: 'changed', text: next, from: current };
 };
 
@@ -90,8 +87,9 @@ export const bumpCask = (text: string, bump: Bump): BumpResult => {
 export const shaOfFile = (text: string): string =>
   text.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
 
-/** The version and checksums a release's latest.json gives, checked to be
- *  of the right types; bumpCask checks their form. */
+/** The version and the arm64 checksum a release's latest.json gives,
+ *  checked to be of the right types; bumpCask checks their form. Nothing
+ *  else in the file is read. */
 export const bumpOfLatest = (text: string): Bump => {
   let latest: unknown;
   try {
@@ -107,24 +105,21 @@ export const bumpOfLatest = (text: string): Bump => {
   if (typeof version !== 'string') {
     throw new Error('latest.json has no version.');
   }
-  const sha = (arch: 'arm64' | 'x64'): string => {
-    const entry = field(latest, arch);
-    const value = field(entry, 'sha256');
-    if (typeof value !== 'string') {
-      throw new Error(`latest.json has no ${arch} SHA-256.`);
-    }
-    if (field(entry, 'file') !== `Offlane-${version}-mac-${arch}.zip`) {
-      throw new Error(
-        `latest.json's ${arch} zip isn't for ${JSON.stringify(version)}.`,
-      );
-    }
-    return value;
-  };
-  return { version, arm64: sha('arm64'), x64: sha('x64') };
+  const entry = field(latest, 'arm64');
+  const sha = field(entry, 'sha256');
+  if (typeof sha !== 'string') {
+    throw new Error('latest.json has no arm64 SHA-256.');
+  }
+  if (field(entry, 'file') !== `Offlane-${version}-mac-arm64.zip`) {
+    throw new Error(
+      `latest.json's arm64 zip isn't for ${JSON.stringify(version)}.`,
+    );
+  }
+  return { version, arm64: sha };
 };
 
 const USAGE = `Usage:
-  node scripts/ci/bump-cask.mts <cask> <version> <arm64 .sha256> <x64 .sha256>
+  node scripts/ci/bump-cask.mts <cask> <version> <arm .sha256>
   node scripts/ci/bump-cask.mts <cask> --latest-json <latest.json>`;
 
 /** The bump the command line asks for, or null for a wrong one. */
@@ -132,14 +127,10 @@ const bumpOfArgs = (args: string[]): Bump | null => {
   if (args.length === 3 && args[1] === '--latest-json' && args[2]) {
     return bumpOfLatest(readFileSync(args[2], 'utf8'));
   }
-  const [, version, armFile, x64File] = args;
-  if (args.length !== 4 || !version || !armFile || !x64File) return null;
+  const [, version, armFile] = args;
+  if (args.length !== 3 || !version || !armFile) return null;
   if (version.startsWith('-')) return null;
-  return {
-    version,
-    arm64: shaOfFile(readFileSync(armFile, 'utf8')),
-    x64: shaOfFile(readFileSync(x64File, 'utf8')),
-  };
+  return { version, arm64: shaOfFile(readFileSync(armFile, 'utf8')) };
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
