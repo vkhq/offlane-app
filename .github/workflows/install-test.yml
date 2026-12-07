@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Installs a published release on GitHub's Macs, one with Apple silicon
-# and one with an Intel processor, with the install script from this
-# commit, and checks each step for real: a fresh install,
-# the build for that Mac's processor, a second run, the launcher's connection to the core (the one a new
-# install uses, then the native one), a replacement while Offlane is
-# running, another folder, and removal with --zap. Each step's result goes
-# into the run's summary.
+# Installs a published release on one of GitHub's Macs with Apple silicon,
+# with the install script from this commit, and checks each step for real:
+# a fresh install, that the app's program is built for Apple silicon, a
+# second run, the launcher's connection to the core (the one a new install
+# uses, then the native one), a replacement while Offlane is running,
+# another folder, and removal with --zap. Each step's result goes into the
+# run's summary.
 #
 # A second job does it as a standard account, one that can't write to
 # /Applications or use sudo: the script must install into that account's
@@ -71,12 +71,7 @@ jobs:
 
   install:
     needs: release
-    strategy:
-      # Each Mac's result is wanted, whatever the other's.
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     timeout-minutes: 30
     env:
       VERSION: ${{ needs.release.outputs.version }}
@@ -99,18 +94,13 @@ jobs:
           spctl -a -vv "$APP" 2>&1 | tee "$RUNNER_TEMP/spctl.txt"
           grep -q "Notarized Developer ID" "$RUNNER_TEMP/spctl.txt"
 
-      # The same step on both Macs: the app's own program must be built
-      # for this Mac's processor alone, so an Intel Mac got the x64 build.
-      - name: The build for this processor
+      # The app's own program must be built for Apple silicon alone.
+      - name: The build is for Apple silicon
         id: build
         run: |
-          case "$(uname -m)" in
-            arm64) want=arm64 ;;
-            *) want=x86_64 ;;
-          esac
           archs="$(lipo -archs "$APP/Contents/MacOS/Offlane")"
           echo "This Mac: $(uname -m). Offlane's program: $archs."
-          [ "$archs" = "$want" ]
+          [ "$archs" = arm64 ]
 
       - name: Install again
         id: reinstall
@@ -214,7 +204,7 @@ jobs:
         if: always()
         env:
           VERSION: ${{ needs.release.outputs.version || inputs.version || 'unknown' }}
-          RUNNER: ${{ matrix.os }}
+          RUNNER: macos-latest
           INSTALL: ${{ steps.install.outcome }}
           BUILD: ${{ steps.build.outcome }}
           REINSTALL: ${{ steps.reinstall.outcome }}
@@ -231,7 +221,7 @@ jobs:
             echo "| Step | Result |"
             echo "|---|---|"
             echo "| Install into /Applications, notarized | $(mark "$INSTALL") |"
-            echo "| The build for this processor ($(uname -m)) | $(mark "$BUILD") |"
+            echo "| The build is for Apple silicon (arm64) | $(mark "$BUILD") |"
             echo "| Install again: one copy | $(mark "$REINSTALL") |"
             echo "| The launcher of a new install connects to the core | $(mark "$LAUNCHER") |"
             echo "| The native launcher, once chosen, connects to the core | $(mark "$NATIVE") |"
@@ -242,12 +232,7 @@ jobs:
 
   standard-account:
     needs: release
-    strategy:
-      # Each Mac's result is wanted, whatever the other's.
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     timeout-minutes: 30
     env:
       VERSION: ${{ needs.release.outputs.version }}
@@ -405,7 +390,7 @@ jobs:
         if: always()
         env:
           VERSION: ${{ needs.release.outputs.version || inputs.version || 'unknown' }}
-          RUNNER: ${{ matrix.os }}
+          RUNNER: macos-latest
           ACCOUNT: ${{ steps.account.outcome }}
           INSTALL: ${{ steps.install.outcome }}
           REINSTALL: ${{ steps.reinstall.outcome }}
