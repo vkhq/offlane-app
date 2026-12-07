@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { looksNumeric } from 'offlane-core/shared/launcher/calc/nl';
+import { readColour } from 'offlane-core/shared/launcher/calc/colour';
+import {
+  looksNumeric,
+  separatorsOf,
+} from 'offlane-core/shared/launcher/calc/nl';
 import {
   CALC_ANSWER_ID,
   type CalcAnswer,
   type CalcOutcome,
 } from 'offlane-core/shared/launcher/calc/types';
-import { ITEM_ACTIONS } from 'offlane-core/shared/launcher/commands';
+import { calcRow } from 'offlane-core/shared/launcher/commands';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 
 type Calculate = (input: string, locale?: string) => CalcOutcome | null;
@@ -35,7 +39,13 @@ export function useCalculator(
   locale: string | undefined,
 ): CalcOutcome | null {
   const [ready, setReady] = useState(calculate !== null);
-  const wanted = query !== null && looksNumeric(query);
+  // A question about colours needs no engine, and often has no digit in it
+  // ("mix red and blue"), so it is answered before anything is loaded.
+  const colour = useMemo(
+    () => (query === null ? null : readColour(query)),
+    [query],
+  );
+  const wanted = query !== null && colour === null && looksNumeric(query);
 
   useEffect(() => {
     if (!wanted || ready) return;
@@ -50,16 +60,18 @@ export function useCalculator(
   }, [wanted, ready, query]);
 
   return useMemo(
-    () => (ready && wanted ? (calculate?.(query, locale) ?? null) : null),
-    [ready, wanted, query, locale],
+    () =>
+      colour ?? (ready && wanted ? (calculate?.(query, locale) ?? null) : null),
+    [colour, ready, wanted, query, locale],
   );
 }
 
-/** An answer's row. */
-export const answerItem = (answer: CalcAnswer): LauncherItem => ({
+/** An answer's row, built as every launcher builds it: with the colours to
+ *  show beside an answer that is one, and what can be done to it. */
+export const answerItem = (
+  answer: CalcAnswer,
+  locale: string | undefined,
+): LauncherItem => ({
   id: CALC_ANSWER_ID,
-  source: 'calc',
-  title: answer.result,
-  subtitle: answer.expression,
-  actions: [...ITEM_ACTIONS.calc],
+  ...calcRow(answer, separatorsOf(locale)),
 });
