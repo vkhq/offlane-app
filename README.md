@@ -88,7 +88,7 @@ Builds you make yourself never send anything.
 
 | Group  | Tools                                                                                                                                                                                                                               |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Video  | Compress Video, Convert Video, Trim Video, Resize Video, Crop Video, Rotate Video, Change Aspect Ratio, Change Speed, Merge Videos, Mute Video, Replace Audio, Burn In Subtitles, Video to GIF, Download Video                      |
+| Video  | Compress Video, Convert Video, Trim Video, Resize Video, Crop Video, Rotate Video, Change Aspect Ratio, Change Speed, Merge Videos, Mute Video, Replace Audio, Burn In Subtitles, Video to GIF                                      |
 | Audio  | Convert Audio, Trim Audio, Clean Up Audio, Record Audio, Extract Audio                                                                                                                                                              |
 | Images | Compress Images, Convert Images, Resize Images, Rotate Images, Remove Metadata, Remove Background                                                                                                                                   |
 | PDF    | Organize PDF, Merge PDFs, Split PDF, Compress PDF, Delete Pages, Extract Pages, PDF to Images, Images to PDF, Add Password, Remove Password, Sign PDF, Add Page Numbers, Add Watermark, Crop Pages, Redact PDF, Remove PDF Metadata |
