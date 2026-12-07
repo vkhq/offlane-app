@@ -13,13 +13,12 @@
 # Users who want GPL encoders such as x264 install the GPL build from
 # Settings.
 #
-# Usage: scripts/build-ffmpeg-lgpl-mac.sh [arm64|x86_64 ...]   (default: host)
-# Output: vendor/.ffmpeg-mac/<arch>/{ffmpeg,ffprobe,version.txt,licenses/}
+# Usage: scripts/build-ffmpeg-lgpl-mac.sh
+# Output: vendor/.ffmpeg-mac/arm64/{ffmpeg,ffprobe,version.txt,licenses/}
 #         licenses/ holds every component's licence and SOURCES.txt, the
 #         list of source tarballs (with SHA-256) the build was made from.
 # Needs: Xcode command line tools, pkg-config, python3 (for meson and ninja,
 # installed at pinned versions into vendor/.cache/build-tools).
-# Building x86_64 on Apple silicon uses nasm if installed, else no x86 asm.
 set -euo pipefail
 
 VERSION=9.0.2
@@ -70,8 +69,9 @@ fribidi:COPYING harfbuzz:COPYING libass:COPYING
 [[ "$(uname)" == Darwin ]] || { echo "macOS only" >&2; exit 1; }
 command -v pkg-config >/dev/null || { echo "pkg-config is needed (brew install pkg-config)" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 is needed" >&2; exit 1; }
-archs=("$@")
-[[ ${#archs[@]} -gt 0 ]] || archs=("$(uname -m)")
+# Offlane is built for Apple silicon only, whatever kind of shell this is.
+[[ $# -eq 0 ]] || { echo "This script takes no arguments: it builds for Apple silicon (arm64)." >&2; exit 2; }
+archs=(arm64)
 JOBS="$(sysctl -n hw.ncpu)"
 
 mkdir -p "$WORK"
@@ -133,11 +133,11 @@ unpack() {
 
 for arch in "${archs[@]}"; do
   echo "▶ ffmpeg $VERSION (LGPL) for $arch"
-  host_triple="$([[ "$arch" == arm64 ]] && echo aarch64-apple-darwin || echo x86_64-apple-darwin)"
+  host_triple=aarch64-apple-darwin
+  # A shell that runs under Rosetta says it is another machine, so the
+  # build is set up as a cross build there.
   cross=0
   [[ "$arch" == "$(uname -m)" ]] || cross=1
-  have_nasm=0
-  command -v nasm >/dev/null && have_nasm=1
 
   build="$WORK/build-$arch"
   prefix="$WORK/deps-$arch"
@@ -163,7 +163,7 @@ strip = 'strip'
 pkg-config = 'pkg-config'
 [host_machine]
 system = 'darwin'
-cpu_family = '$([[ "$arch" == arm64 ]] && echo aarch64 || echo x86_64)'
+cpu_family = 'aarch64'
 cpu = '$arch'
 endian = 'little'
 EOF
@@ -207,13 +207,7 @@ EOF
           libvpx)
             # Any darwin20+ target only adds -arch; the minimum macOS comes
             # from --extra-cflags. (Not looked up: `configure --help` exits 1.)
-            if [[ "$arch" == arm64 ]]; then
-              target=arm64-darwin20-gcc
-            elif [[ $have_nasm == 1 ]]; then
-              target=x86_64-darwin20-gcc
-            else
-              target=generic-gnu
-            fi
+            target=arm64-darwin20-gcc
             # libvpx's configure picks its own -arch from the target.
             env -u CC -u CXX ./configure --prefix="$prefix" --target="$target" \
               --disable-shared --enable-static --enable-pic \
@@ -239,11 +233,8 @@ EOF
               -Dintrospection=disabled -Dbenchmark=disabled
             "$MESON" install -C _build ;;
           libass)
-            asm=()
-            [[ "$arch" == arm64 || $have_nasm == 1 ]] || asm=(--disable-asm)
             ./configure "${autotools[@]}" --disable-fontconfig --enable-coretext \
-              --disable-require-system-font-provider --disable-libunibreak \
-              "${asm[@]+"${asm[@]}"}"
+              --disable-require-system-font-provider --disable-libunibreak
             make -j"$JOBS" install ;;
         esac
       ) > "$log" 2>&1 &
@@ -263,10 +254,6 @@ EOF
   extra=()
   if [[ $cross == 1 ]]; then
     extra+=(--enable-cross-compile --target-os=darwin)
-  fi
-  if [[ "$arch" == x86_64 && $have_nasm == 0 ]]; then
-    echo "  ! nasm not found: building without x86 assembly (slower)."
-    extra+=(--disable-x86asm)
   fi
 
   # pkg-config sees only $prefix (PKG_CONFIG_LIBDIR above), and every

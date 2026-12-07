@@ -122,7 +122,6 @@ describe('loading the core', () => {
 
 test('toolkits are for this kind of Mac, named as the core names them', () => {
   assert.equal(toolkitTarget('darwin', 'arm64'), 'mac-arm64');
-  assert.equal(toolkitTarget('darwin', 'x64'), 'mac-x64');
   assert.equal(toolkitTarget('linux', 'x64'), 'linux-x64');
 });
 

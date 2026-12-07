@@ -13,11 +13,11 @@
 # Runs on every push to main, by hand (Run workflow, or
 #   gh workflow run build.yml -f core_ref=main -f launcher_ref=main),
 # after Update dependencies takes in a new core or launcher, and on a tag
-# v1.2.3, which builds both architectures, signed and notarized, and
-# publishes them as a GitHub release: the versioned zips, version-less
-# copies (Offlane-mac-<arch>.zip, for releases/latest/download) and
-# latest.json, which the install script reads. A tag with a dash in it
-# (v1.0.0-rc.1) makes a pre-release.
+# v1.2.3, which builds it signed and notarized and publishes it as a GitHub
+# release: the versioned zip, a version-less copy (Offlane-mac-arm64.zip,
+# for releases/latest/download) and latest.json, which the install script
+# reads. A tag with a dash in it (v1.0.0-rc.1) makes a pre-release.
+# Offlane is built for Apple silicon (arm64) only.
 # Every release is then installed on a Mac with the install script
 # (install-test.yml). The Homebrew cask in vkhq/homebrew-tap follows each
 # full release at once: tap.yml starts the tap's update and waits for it.
@@ -34,7 +34,7 @@
 # only a launcher signed by the same team; a tag fails rather than release
 # an unsigned build.
 #
-# Each build is uploaded as an artifact, offlane-mac-<arch>: the zip, its
+# Each build is uploaded as an artifact, offlane-mac-arm64: the zip, its
 # SHA-256 and build-info.json saying what it was built from.
 # scripts/install-build.sh installs the latest one on this Mac.
 name: Build
@@ -58,11 +58,6 @@ on:
         description: offlane-launcher-native-macos ref to build with (empty = the release package.json pins)
         type: string
         default: ''
-      arch:
-        description: Architectures
-        type: choice
-        options: [arm64, x64, both]
-        default: arm64
       sign:
         description: Sign and notarize (needs the release environment's secrets)
         type: boolean
@@ -79,7 +74,6 @@ jobs:
   plan:
     runs-on: ubuntu-24.04
     outputs:
-      arches: ${{ steps.plan.outputs.arches }}
       sign: ${{ steps.plan.outputs.sign }}
       release: ${{ steps.plan.outputs.release }}
       core_ref: ${{ steps.plan.outputs.core_ref }}
@@ -90,7 +84,6 @@ jobs:
           persist-credentials: false
       - id: plan
         env:
-          ARCH: ${{ inputs.arch }}
           SIGN: ${{ inputs.sign }}
           SIGNING_READY: ${{ vars.SIGNING_READY }}
           CORE_REF: ${{ inputs.core_ref }}
@@ -98,12 +91,11 @@ jobs:
         run: |
           pinned="$(node -p "require('./package.json').dependencies['offlane-core'].match(/download\/(v[^/]+)\//)[1]")"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            # A release: both architectures, signed, from the pinned parts.
+            # A release: signed, from the pinned parts.
             if [ "$SIGNING_READY" != true ]; then
               echo "::error::A release must be signed: add the release environment's secrets, then set the repository variable SIGNING_READY to true."
               exit 1
             fi
-            echo 'arches=["arm64","x64"]' >> "$GITHUB_OUTPUT"
             echo "sign=true" >> "$GITHUB_OUTPUT"
             echo "release=true" >> "$GITHUB_OUTPUT"
             echo "core_ref=" >> "$GITHUB_OUTPUT"
@@ -111,10 +103,6 @@ jobs:
             echo "core_source=$pinned" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          case "${ARCH:-arm64}" in
-            both) echo 'arches=["arm64","x64"]' >> "$GITHUB_OUTPUT" ;;
-            *) echo "arches=[\"${ARCH:-arm64}\"]" >> "$GITHUB_OUTPUT" ;;
-          esac
           # Pushes to main are signed, and a run by hand as asked, once the
           # release environment has its secrets (SIGNING_READY says so).
           sign="${SIGN:-true}"
@@ -130,7 +118,7 @@ jobs:
             echo "### What this build is made from"
             echo "- offlane-core: ${CORE_REF:-$pinned (pinned)}"
             echo "- native launcher: ${LAUNCHER_REF:-$(node -p "require('./package.json').nativeLauncher.version") (pinned)}"
-            echo "- architectures: ${ARCH:-arm64}; signed: $sign"
+            echo "- signed: $sign"
           } >> "$GITHUB_STEP_SUMMARY"
 
   checks:
@@ -260,15 +248,12 @@ jobs:
       && needs.toolkits.result == 'success'
       && (needs.core.result == 'success' || needs.core.result == 'skipped')
       && (needs.launcher.result == 'success' || needs.launcher.result == 'skipped')
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: ${{ fromJSON(needs.plan.outputs.arches) }}
     runs-on: macos-latest
     timeout-minutes: 75
     environment: ${{ needs.plan.outputs.sign == 'true' && 'release' || '' }}
     env:
-      ARCH: ${{ matrix.arch }}
+      # The one architecture Offlane is built for: Apple silicon.
+      ARCH: arm64
       SIGN: ${{ needs.plan.outputs.sign }}
     steps:
       - uses: actions/checkout@v7
@@ -296,23 +281,6 @@ jobs:
           # tarball just built, in place of the release.
           npm pkg set "dependencies.offlane-core=file:$RUNNER_TEMP/core/offlane-core-build.tgz"
           npm install --no-audit --no-fund
-
-      - name: sharp for Intel
-        if: matrix.arch == 'x64'
-        # Only sharp's own Intel packages are added, unpacked beside the
-        # Apple silicon ones: `npm install --cpu=x64` would re-resolve the
-        # whole tree for Intel and drop the build tools' arm64 binaries
-        # (lightningcss), which this arm64 runner runs.
-        run: |
-          versions="$(node -p 'const o = JSON.parse(require("fs").readFileSync("node_modules/sharp/package.json", "utf8")).optionalDependencies; ["sharp-darwin-x64", "sharp-libvips-darwin-x64"].map((n) => `@img/${n}@${o["@img/" + n]}`).join(" ")')"
-          cd "$RUNNER_TEMP"
-          npm pack --silent $versions
-          for name in sharp-darwin-x64 sharp-libvips-darwin-x64; do
-            dir="$GITHUB_WORKSPACE/node_modules/@img/$name"
-            rm -rf "$dir" && mkdir -p "$dir"
-            tar -xzf img-$name-*.tgz -C "$dir" --strip-components=1
-          done
-          ls "$GITHUB_WORKSPACE/node_modules/@img"
 
       - name: Native launcher built from ${{ needs.plan.outputs.launcher_ref }}
         if: needs.plan.outputs.launcher_ref != ''
@@ -410,7 +378,10 @@ jobs:
           test -d "$contents/Resources/app.asar.unpacked/.webpack/core/native"
           test -f "$contents/Resources/app.asar.unpacked/node_modules/@img/sharp-darwin-$ARCH/package.json" ||
             ls "$contents/Resources/app.asar.unpacked/node_modules/@img/"
-          lipo -archs "$contents/MacOS/Offlane"
+          # The app's own program is for Apple silicon alone.
+          archs="$(lipo -archs "$contents/MacOS/Offlane")"
+          echo "Offlane's program: $archs."
+          [ "$archs" = arm64 ]
           # The usage config is in the app exactly when this build has one,
           # and is the file that was written. Compared, never printed.
           if [ -f build/usage.json ]; then
@@ -459,7 +430,7 @@ jobs:
           ' "$ARCH" "$SIGN" "$CORE_REF" "$core_built" "$LAUNCHER_REF" "$launcher_built"
       - uses: actions/upload-artifact@v7
         with:
-          name: offlane-mac-${{ matrix.arch }}
+          name: offlane-mac-arm64
           path: upload/
           retention-days: 30
       - name: Remove the signing keychain
@@ -488,7 +459,7 @@ jobs:
           node-version: 26
       - uses: actions/download-artifact@v8
         with:
-          pattern: offlane-mac-*
+          name: offlane-mac-arm64
           path: release
       - name: GitHub release
         env:
@@ -496,11 +467,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir files
-          for arch in arm64 x64; do
-            cp release/offlane-mac-$arch/*.zip release/offlane-mac-$arch/*.sha256 files/
-            cp release/offlane-mac-$arch/build-info.json "files/build-info-$arch.json"
-          done
-          # Version-less copies of the zips, with their checksums, and
+          cp release/*.zip release/*.sha256 files/
+          cp release/build-info.json files/build-info-arm64.json
+          # A version-less copy of the zip, with its checksum, and
           # latest.json, so the newest release can be found by a fixed name.
           node scripts/ci/release-files.mts "$TAG" files "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           # The install script as it was at this tag, so a pinned version

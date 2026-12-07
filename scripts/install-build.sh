@@ -1,9 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Installs the newest Offlane.app built by the Build workflow on GitHub into
-# /Applications, for this Mac's architecture: downloads it, checks its
-# SHA-256, quits the running Offlane (its window, its core and the native
-# launcher), puts the new one in place and opens it.
+# /Applications: downloads it, checks its SHA-256, quits the running Offlane
+# (its window, its core and the native launcher), puts the new one in place
+# and opens it.
 #
 #   scripts/install-build.sh                 newest successful build of main
 #   scripts/install-build.sh --run <id>      that run's build
@@ -25,11 +25,13 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case "$(uname -m)" in
-  arm64) arch=arm64 ;;
-  x86_64) arch=x64 ;;
-  *) echo "Unknown architecture $(uname -m)" >&2; exit 1 ;;
-esac
+# Builds are for Apple silicon only. The hardware is asked, not the shell,
+# which says x86_64 when it runs under Rosetta.
+if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != 1 ]; then
+  echo "Offlane needs a Mac with Apple silicon." >&2
+  exit 1
+fi
+arch=arm64
 
 if [ -z "$run" ]; then
   run="$(gh run list --repo "$REPO" --workflow build.yml --branch main \

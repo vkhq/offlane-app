@@ -54,12 +54,6 @@ const TARGETS = {
     ffmpeg: { asset: 'ffmpeg-n9.0-latest-winarm64-lgpl-9.0.zip' },
     exe: '.exe',
   },
-  'mac-x64': {
-    // The macOS yt-dlp build is universal.
-    ytdlp: { asset: 'yt-dlp_macos.zip', exeInZip: 'yt-dlp_macos' },
-    ffmpeg: { buildArch: 'x86_64' },
-    exe: '',
-  },
   'mac-arm64': {
     ytdlp: { asset: 'yt-dlp_macos.zip', exeInZip: 'yt-dlp_macos' },
     ffmpeg: { buildArch: 'arm64' },

@@ -120,7 +120,7 @@ export const launcherNativeFile = (dir: string): string =>
 
 /**
  * The computer toolkits are built for, named as the core's builds and the
- * development vendor/ folder name it: "mac-arm64" or "mac-x64".
+ * development vendor/ folder name it: "mac-arm64" on a Mac.
  */
 export function toolkitTarget(
   platform: string = process.platform,

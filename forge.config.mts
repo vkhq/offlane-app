@@ -32,10 +32,8 @@ import { preloadConfig, rendererConfig } from './webpack.renderer.config';
  * sharp, what it depends on, and its prebuilt native parts for the
  * platform and architecture being packaged, which npm installs only for the
  * machine it runs on. The PDF engine and the fonts it writes in come built
- * with the core (.webpack/core). A Mac on Apple silicon packaging for Intel
- * needs `npm install --os=darwin --cpu=x64 sharp` first; without them,
- * packaging stops rather than making an app whose image or PDF tools can't
- * start.
+ * with the core (.webpack/core). Without them, packaging stops rather than
+ * making an app whose image or PDF tools can't start.
  */
 async function runtimePackages(platform: string, arch: string) {
   const found = new Set<string>();
