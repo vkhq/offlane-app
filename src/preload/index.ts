@@ -54,6 +54,7 @@ import type {
 
 import { RESULTS_IPC, type ResultsApi } from 'offlane-core/shared/results';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
+import { KEYS_IPC, type KeysApi } from '../shared/launcher/keysPage';
 import {
   LAUNCHER_KIND_IPC,
   type LauncherKindApi,
@@ -387,6 +388,12 @@ if (process.platform === 'darwin') {
       call(LAUNCHER_SETTINGS_IPC.requestPermission, name),
   };
   contextBridge.exposeInMainWorld('launcherSettings', launcherSettings);
+  // Settings › Keys and Names: every short name and hotkey in the launcher.
+  const launcherKeys: KeysApi = {
+    get: (from) => call(KEYS_IPC.get, from),
+    set: (itemId, change) => call(KEYS_IPC.set, itemId, change),
+  };
+  contextBridge.exposeInMainWorld('launcherKeys', launcherKeys);
   // Settings › Launcher's choice between the app's own launcher and the
   // native one.
   const launcherKind: LauncherKindApi = {

@@ -32,6 +32,7 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Tag,
   User,
   X,
 } from './icons';
@@ -45,6 +46,8 @@ import { useAccount } from '../settings/account/useAccount';
 import { ACCOUNT_GROUP, hasAccountEntry } from '../settings/account/view';
 import { Background } from '../settings/background/Background';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
+import { KeysAndNames } from '../settings/keys/KeysAndNames';
+import { KEYS_GROUP } from '../settings/keys/group';
 import { Privacy } from '../settings/privacy/Privacy';
 import { ToolkitCard, installedLine, toolkitIntro } from './Toolkits';
 import { externalIntro, programLine, ytdlpStale } from './ExternalTools';
@@ -164,6 +167,19 @@ const navSections: { title: string; groups: Group[] }[] = [
               keywords:
                 'launcher hotkey shortcut menu bar icon open at login startup search anywhere reset learning ranking clipboard history copy paste permissions accessibility automation display excluded apps',
               content: () => <LauncherSettings />,
+            },
+          ]
+        : []),
+      // The launcher's short names and hotkeys, where there is a launcher.
+      ...(window.launcherKeys
+        ? [
+            {
+              id: KEYS_GROUP,
+              name: 'Keys and Names',
+              icon: Tag,
+              keywords:
+                'keys names launcher hotkey hotkeys shortcut shortcuts alias aliases short name keyword snippet quicklink conflict clash taken macos suggested remove',
+              content: () => <KeysAndNames />,
             },
           ]
         : []),

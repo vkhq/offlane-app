@@ -25,6 +25,8 @@ import {
   launcherSettingChanges,
   settingsChanged,
 } from '../usage/track';
+import { KEYS_GROUP } from '../settings/keys/group';
+import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
 import { LauncherPanel } from './LauncherPanel';
@@ -251,49 +253,18 @@ export function LauncherSettings() {
         </Row>
       </Section>
       <Section title="Aliases and Hotkeys">
-        {state.bindings.length === 0 ? (
-          <Row
-            label="None Yet"
-            note="In the launcher, press ⌘K on an app, tool, command, setting or quicklink to give it an alias or a hotkey."
-          />
-        ) : (
-          state.bindings.map(({ itemId, title, alias, hotkey, hotkeyOk }) => (
-            <Row
-              key={itemId}
-              label={title}
-              note={
-                hotkey && !hotkeyOk ? (
-                  <span className="text-red-600">
-                    {formatAccelerator(hotkey)} is in use by another app
-                  </span>
-                ) : undefined
-              }
-            >
-              {alias && (
-                <span className="rounded-md bg-group px-2 py-0.5 text-xs text-ink-soft">
-                  {alias}
-                </span>
-              )}
-              {hotkey && (
-                <span className="rounded-md bg-group px-2 py-0.5 text-xs text-ink">
-                  {formatAccelerator(hotkey)}
-                </span>
-              )}
-              <button
-                type="button"
-                aria-label={`Delete alias and hotkey of ${title}`}
-                onClick={() =>
-                  api
-                    .removeBinding(itemId)
-                    .then(setState, (failure) => setError(errorText(failure)))
-                }
-                className={softButton}
-              >
-                Delete
-              </button>
-            </Row>
-          ))
-        )}
+        <Row
+          label="Keys and Names"
+          note="Every alias and hotkey you gave something in the launcher, to change or remove, with any that clash with macOS or each other."
+        >
+          <button
+            type="button"
+            onClick={() => setSettingsGroup(KEYS_GROUP)}
+            className={softButton}
+          >
+            Open
+          </button>
+        </Row>
       </Section>
       <LauncherPins
         api={api}

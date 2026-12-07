@@ -59,6 +59,9 @@ interface Window {
   launcher: import('../preload/launcher').LauncherApi;
   /** Settings › Launcher, in the main window; macOS only. */
   launcherSettings?: import('offlane-core/shared/launcher/types').LauncherSettingsApi;
+  /** Settings › Keys and Names: the launcher's short names and hotkeys;
+   *  macOS only. */
+  launcherKeys?: import('../shared/launcher/keysPage').KeysApi;
   /** Settings › Launcher's choice of launcher, Classic or Native; macOS
    *  only. */
   launcherKind?: import('../shared/launcherKind').LauncherKindApi;

@@ -22,6 +22,7 @@ import {
   type PageOrigins,
 } from '../../../main/ipc/pages';
 import {
+  LAUNCHER_KEYS_METHODS,
   LAUNCHER_PAGE_METHODS,
   LAUNCHER_PAGE_SCREEN,
   LAUNCHER_SETTINGS_METHODS,
@@ -47,6 +48,7 @@ import { ACCOUNT_IPC } from '../../../shared/account';
 import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
+import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
@@ -78,6 +80,7 @@ const TABLES: Record<string, Record<string, string>> = {
   ACCOUNT_IPC,
   WALKTHROUGH_IPC,
   PANEL_IPC,
+  KEYS_IPC,
 };
 
 /** Every channel any table or constant names. */
@@ -198,6 +201,9 @@ describe('the table of channels', () => {
     )) {
       assert.deepEqual(channelOf(channel), { page: 'launcher', method });
     }
+    for (const [channel, method] of Object.entries(LAUNCHER_KEYS_METHODS)) {
+      assert.deepEqual(channelOf(channel), { page: 'main', method });
+    }
     // The panel's own height is the screen's alone, and only its page's.
     assert.deepEqual(channelOf(PANEL_IPC.slim), {
       page: 'launcher',
@@ -228,8 +234,12 @@ describe('the table of channels', () => {
     }
   });
 
-  test('the main window reaches no launcher method but Settings › Launcher’s', () => {
-    const settings = new Set<string>(Object.values(LAUNCHER_SETTINGS_IPC));
+  test('the main window reaches no launcher method but its Settings pages’', () => {
+    // Settings › Launcher's, and Settings › Keys and Names'.
+    const settings = new Set<string>([
+      ...Object.values(LAUNCHER_SETTINGS_IPC),
+      ...Object.values(KEYS_IPC),
+    ]);
     for (const [channel, { page, method }] of Object.entries(PAGE_CHANNELS)) {
       if (page === 'main' && method?.startsWith('launcher.')) {
         assert.ok(settings.has(channel), channel);

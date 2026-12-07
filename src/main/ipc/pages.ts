@@ -26,6 +26,7 @@ import { ACCOUNT_IPC } from '../../shared/account';
 import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
+import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
@@ -281,6 +282,10 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_SETTINGS_IPC.startRecording]: main(null),
     [LAUNCHER_SETTINGS_IPC.stopRecording]: main(null),
     [LAUNCHER_SETTINGS_IPC.openLoginItems]: main(null),
+    // Settings › Keys and Names: every short name and hotkey, and a change
+    // to one.
+    [KEYS_IPC.get]: main('launcher.keys.get'),
+    [KEYS_IPC.set]: main('launcher.keys.set'),
     // Which launcher draws the launcher: the app's own or the native one.
     // The app's to decide; no method is reached.
     [LAUNCHER_KIND_IPC.get]: main(null),
