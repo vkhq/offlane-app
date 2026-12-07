@@ -13,7 +13,6 @@ import {
   secondaryOf,
 } from 'offlane-core/shared/launcher/commands';
 import { firstSelected } from 'offlane-core/shared/launcher/finished';
-import { UNDO_KEY_MS } from 'offlane-core/shared/launcher/undo';
 import {
   confirmTime,
   setConfirmTime,
@@ -90,6 +89,7 @@ import {
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
+import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import {
   firstChoice,
   fitsTool,
@@ -252,6 +252,9 @@ export function LauncherApp() {
   /** When what is typed was last changed by typing: ⌘Z just after that,
    *  in an empty field, is the field's own (to bring the text back). */
   const lastEdit = useRef(0);
+  /** When a row was last hidden or disabled from the ⌘K menu this show:
+   *  ⌘Z just after brings it back, whatever is typed. */
+  const lastHide = useRef<number | null>(null);
   /** A key was pressed this show: a run's row that comes after that
    *  doesn't take the selection from under it. */
   const pressed = useRef(false);
@@ -797,6 +800,11 @@ export function LauncherApp() {
           setQuery('');
           setSelectedId(null);
         }
+        // Done, with a note that ⌘Z undoes it: so it does, for a while,
+        // though what found the row is still typed.
+        if (chosen === 'hide-item' && result.kind === 'done' && result.toast) {
+          lastHide.current = Date.now();
+        }
         if (result.kind === 'done' && result.confirm) {
           setConfirming(chosen);
           // From its row: said in the footer.
@@ -830,15 +838,22 @@ export function LauncherApp() {
         setToast(error instanceof Error ? error.message : String(error));
       });
 
-  /** ⌘Z: the run that just ended is undone, and what was done is said. */
-  const undoLatest = () =>
+  /** ⌘Z: what was just hidden or disabled is brought back, or else the run
+   *  that just ended is undone, and what was done is said. */
+  const undoLatest = () => {
+    lastHide.current = null;
     void window.launcher
       .undo()
-      .then(setToast)
+      .then((said) => {
+        setToast(said);
+        // What came back is listed again.
+        void refreshState();
+      })
       .catch((error) => {
         console.error('[launcher] undo failed:', error);
         setToast(error instanceof Error ? error.message : String(error));
       });
+  };
 
   /** ⌘.: cancels the run whose card has the keys, or else the newest under
    *  way; one that has ended is left as it is. */
@@ -1320,6 +1335,7 @@ export function LauncherApp() {
           setChoosing(null);
           pressed.current = false;
           lastEdit.current = 0;
+          lastHide.current = null;
           setTypedAnswer(null);
           waitingEnter.current = null;
           setToast(null);
@@ -1645,11 +1661,18 @@ export function LauncherApp() {
                   commandOnly &&
                   !event.shiftKey &&
                   event.key === 'z' &&
-                  !query &&
-                  Date.now() - lastEdit.current > UNDO_KEY_MS
+                  undoKeyIsLaunchers({
+                    typed: query !== '',
+                    sinceEditMs: Date.now() - lastEdit.current,
+                    sinceHideMs:
+                      lastHide.current === null
+                        ? null
+                        : Date.now() - lastHide.current,
+                  })
                 ) {
-                  // ⌘Z with nothing typed: undoes the run that just ended.
-                  // With text, it is the field's own.
+                  // ⌘Z with nothing typed: undoes the run that just ended;
+                  // and just after hiding or disabling a row, brings it
+                  // back. With text otherwise, it is the field's own.
                   event.preventDefault();
                   if (!event.repeat) undoLatest();
                 } else if (
