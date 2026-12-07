@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Results of ci/ branches, as plain files. When the checks of a ci/ branch
+# finish, this writes how they went to the branch `ci-status`:
+#
+# - `<id>.json`: the commit, each workflow's result and the time;
+# - `<id>.log`: only on a failure, the failing steps' log.
+#
+# `<id>` is the branch's name after `ci/`. The files say nothing the runs'
+# own pages don't, and can be read like any other file of this repository,
+# without GitHub's API.
+#
+# It runs from main, never from the ci/ branch, and uses only its own
+# token. scripts/ci/ci-status.mjs does the work and says more.
+name: CI status
+
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: ['ci/**']
+
+permissions: {}
+
+# One at a time, so two workflows finishing together don't race to replace
+# the branch; the script still tries again if something else got there
+# first. None is cancelled: the last to finish is the one that writes.
+concurrency:
+  group: ci-status
+  cancel-in-progress: false
+
+jobs:
+  write:
+    # A pull request from a fork whose branch happens to be named ci/… is
+    # not one of this repository's ci/ branches.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # to push the ci-status branch
+      actions: read # to read the runs and their logs
+    steps:
+      # The default branch's copy of the script: code from a ci/ branch is
+      # never run with a token that can write.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/ci/ci-status.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Write the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: node scripts/ci/ci-status.mjs "$BRANCH" "$COMMIT"
