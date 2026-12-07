@@ -39,6 +39,10 @@
   /* A hint's {placeholder}, which puts it in the field when pressed. */
   --color-launcher-insert: var(--color-purple-400);
   --color-launcher-insert-hover: var(--color-purple-300);
+  /* A calculation's units and operators. Its numbers keep their line's own
+     colour: the answer's ink, and the soft white of what was worked out. */
+  --color-launcher-calc-unit: var(--color-sky-300);
+  --color-launcher-calc-operator: var(--color-amber-300);
   /* The tile behind a quicklink's chosen icon. */
   --color-launcher-icon-tile: var(--color-indigo-500);
 

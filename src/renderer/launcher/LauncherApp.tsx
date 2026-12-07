@@ -7,6 +7,8 @@ import {
   SEARCH_FILES_ID,
 } from 'offlane-core/shared/launcher/fallbacks';
 import { settingItems } from 'offlane-core/shared/launcher/settingsPanes';
+import { separatorsOf } from 'offlane-core/shared/launcher/calc/nl';
+import type { NumberStyle } from 'offlane-core/shared/launcher/calc/numbers';
 import { CALC_ANSWER_ID } from 'offlane-core/shared/launcher/calc/types';
 import {
   orderActions,
@@ -189,8 +191,11 @@ export function LauncherApp() {
   });
   /** The links the person saved. */
   const [quicklinks, setQuicklinks] = useState<QuicklinkSummary[]>([]);
-  /** How macOS is set to write numbers. */
+  /** How macOS is set to write dates and times. */
   const [locale, setLocale] = useState<string>();
+  /** How the calculator reads and writes numbers: the Region's way, or with
+   *  the decimal sign chosen in Settings. */
+  const [numberStyle, setNumberStyle] = useState<NumberStyle>();
   /** Whether clipboard history is on: its command and `c ` are there. */
   const [clipboardOn, setClipboardOn] = useState(false);
   /** What is pinned to the top of the empty launcher, and what is hidden. */
@@ -372,6 +377,7 @@ export function LauncherApp() {
   const calc = useCalculator(
     scope || attached || alias || toolFirst || tagged ? null : query,
     locale,
+    numberStyle,
   );
   // "timer 25m": the row that starts it, first.
   const timer = useMemo(
@@ -531,7 +537,9 @@ export function LauncherApp() {
           { heading: 'Timer', items: timer ? [newTimerItem(timer)] : [] },
           {
             heading: 'Calculator',
-            items: calc ? [answerItem(calc, locale)] : [],
+            items: calc
+              ? [answerItem(calc, numberStyle ?? separatorsOf(locale))]
+              : [],
           },
           { heading: 'Results', items: hits },
           // The first few: Search Files lists them all.
@@ -568,6 +576,7 @@ export function LauncherApp() {
     timer,
     calc,
     locale,
+    numberStyle,
     tagged,
     alias,
     refused,
@@ -1176,6 +1185,12 @@ export function LauncherApp() {
             : state.cantRun,
         );
         setLocale(state.locale);
+        // The same each time: kept as it is, so nothing is worked out again.
+        setNumberStyle((known) =>
+          JSON.stringify(known) === JSON.stringify(state.numbers)
+            ? known
+            : state.numbers,
+        );
         setClipboardOn(state.clipboardHistory);
         setQuicklinks(state.quicklinks);
         setPinState(state.pins);
