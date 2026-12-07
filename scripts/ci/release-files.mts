@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Adds the files a release needs beside the versioned zips, so the latest
+// Adds the files a release needs beside the versioned zip, so the latest
 // release can be fetched by a name that never changes:
 //
-// - Offlane-mac-<arch>.zip and its .sha256, copies of the versioned zips
+// - Offlane-mac-arm64.zip and its .sha256, a copy of the versioned zip
 //   (GitHub's releases/latest/download/<name> only works with such a name);
-// - latest.json, which says the version and, for each architecture, the
-//   versioned zip's name, its download URL and its SHA-256. The install
-//   script reads it.
+// - latest.json, which says the version and, under `arm64`, the versioned
+//   zip's name, its download URL and its SHA-256. The install script reads
+//   it.
 //
-// Each versioned zip is hashed again here and must match its .sha256, so a
-// copy can't carry a checksum the zip doesn't have.
+// Offlane is built for Apple silicon (arm64) only, so that is the one
+// architecture here. The versioned zip is hashed again here and must match
+// its .sha256, so the copy can't carry a checksum the zip doesn't have.
 //
 //   node scripts/ci/release-files.mts <tag> <folder> <repository URL>
 //
-// The folder holds Offlane-<version>-mac-<arch>.zip and .zip.sha256 for
-// both architectures. Runs with Node alone: it imports nothing outside Node.
+// The folder holds Offlane-<version>-mac-arm64.zip and its .zip.sha256.
+// Runs with Node alone: it imports nothing outside Node.
 import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const ARCHES = ['arm64', 'x64'] as const;
+export const ARCHES = ['arm64'] as const;
 export type Arch = (typeof ARCHES)[number];
 
 export type LatestEntry = { file: string; url: string; sha256: string };
@@ -55,7 +56,7 @@ export const shaOfFile = (text: string): string => {
   return sha;
 };
 
-/** latest.json for a release, from each architecture's SHA-256. */
+/** latest.json for a release, from its zip's SHA-256. */
 export const latestJson = (
   version: string,
   repositoryUrl: string,
@@ -70,12 +71,12 @@ export const latestJson = (
     const file = versionedName(version, arch);
     return { file, url: `${base}/${file}`, sha256: sha256[arch] };
   };
-  return { version, arm64: entry('arm64'), x64: entry('x64') };
+  return { version, arm64: entry('arm64') };
 };
 
-/** Checks each versioned zip against its .sha256, then writes the
- *  version-less copies, their .sha256 files and latest.json. Returns what
- *  it wrote. */
+/** Checks the versioned zip against its .sha256, then writes the
+ *  version-less copy, its .sha256 file and latest.json. Returns what it
+ *  wrote. */
 export const writeReleaseFiles = (
   tag: string,
   folder: string,
@@ -83,8 +84,8 @@ export const writeReleaseFiles = (
 ): string[] => {
   const version = versionOfTag(tag);
   const zipOf = (arch: Arch) => path.join(folder, versionedName(version, arch));
-  // Both zips are checked before anything is written, so a bad one leaves
-  // the folder as it was.
+  // The zip is checked before anything is written, so a bad one leaves the
+  // folder as it was.
   const sha = {} as Record<Arch, string>;
   for (const arch of ARCHES) {
     const zip = zipOf(arch);
