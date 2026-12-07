@@ -77,10 +77,12 @@ const launcher = {
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },
-  /** Every action for an item, for the ⌘K panel. */
+  /** Every action for an item, for the ⌘K panel, which draws sub-menus:
+   *  some come folded into one row. */
   actions: async (itemId: string): Promise<ActionDescriptor[]> => {
     const answer = (await ipcRenderer.invoke(LAUNCHER_IPC.actions, {
       itemId,
+      submenus: true,
     })) as IpcResult<ActionDescriptor[]>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
