@@ -16,8 +16,13 @@ import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import type { WindowActions } from 'offlane-core/shared/launcher/window';
 
-/** What the screen needs to know of the launcher's settings to draw it. */
-export type ScreenLook = Pick<LauncherSettings, 'showInMenuBar' | 'showOn'>;
+/** What the screen needs to know of the launcher's settings to draw it:
+ *  its menu bar icon, and the panel's display, size and height, and
+ *  whether a hidden panel keeps its place. */
+export type ScreenLook = Pick<
+  LauncherSettings,
+  'showInMenuBar' | 'showOn' | 'returnAfter' | 'interfaceSize' | 'slimStart'
+>;
 
 /** The link that runs Stop Staying Awake, which the menu bar's menu
  *  offers while the Mac is kept awake: run as any link to an item is. */
@@ -40,8 +45,11 @@ export interface LauncherLink {
   rejoin(): Promise<void>;
   /** The settings the screen draws itself by, as they are now. */
   look(): ScreenLook;
-  /** The panel is about to show. */
-  shown(): void;
+  /** The panel is about to show. Whether it shows what it had as it hid
+   *  (what was typed, and the view it was in), which the service decides
+   *  by how long a hidden panel keeps its place; false where it can't be
+   *  asked. Never rejects. */
+  shown(): boolean | Promise<boolean>;
   /** The panel has hidden and its page cleared itself. */
   hidden(): void;
   /** Copies are left alone while `on`: Offlane itself is writing them. */

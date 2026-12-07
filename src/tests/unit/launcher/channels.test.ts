@@ -22,6 +22,7 @@ import {
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
 } from 'offlane-core/shared/launcher/types';
+import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
@@ -175,6 +176,7 @@ function wired() {
     showMenu: () => void screen.push('showMenu'),
     ready: () => void screen.push('ready'),
     painted: () => void screen.push('painted'),
+    slim: (on: unknown) => void screen.push(`slim:${String(on)}`),
   } as unknown as PanelHandle;
   registerLauncherIpc({
     ipcMain: ipc.ipcMain as never,
@@ -269,6 +271,8 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_IPC).filter((channel) => !toPage.has(channel)),
       ...Object.values(LAUNCHER_SETTINGS_IPC),
       ...Object.values(WALKTHROUGH_IPC),
+      // Its other message is main's to send.
+      PANEL_IPC.slim,
     ].sort();
     assert.deepEqual(registered, expected);
   });
@@ -395,6 +399,16 @@ describe('the launcher’s channels', () => {
       'record:true',
       'ready',
     ]);
+    assert.deepEqual(w.calls, []);
+  });
+
+  test('the page says when only its search field shows, and no other page may', () => {
+    const before = w.screen.length;
+    w.send(PANEL_IPC.slim, launcherOrigin, true);
+    w.send(PANEL_IPC.slim, launcherOrigin, false);
+    // The main window's page is not the panel's: it is ignored.
+    w.send(PANEL_IPC.slim, appOrigin, true);
+    assert.deepEqual(w.screen.slice(before), ['slim:true', 'slim:false']);
     assert.deepEqual(w.calls, []);
   });
 

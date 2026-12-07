@@ -47,6 +47,16 @@ const settle = async (times = 3) => {
   }
 };
 
+/** The look until the core says otherwise, and from a core that says
+ *  nothing of how the panel is drawn. */
+const PLAIN_LOOK = {
+  showInMenuBar: false,
+  showOn: 'cursor',
+  returnAfter: 0,
+  interfaceSize: 'default',
+  slimStart: false,
+};
+
 type Listener = (...args: never[]) => void;
 
 /** The app's connection to the core, answering from `answers`, keeping
@@ -226,7 +236,7 @@ describe('what the core tells the screen', () => {
 
   test('settings: the screen draws by them, and says whether the icon shows', async () => {
     const { client, link, did } = await joined();
-    assert.deepEqual(link.look(), { showInMenuBar: false, showOn: 'cursor' });
+    assert.deepEqual(link.look(), PLAIN_LOOK);
     client.event(SCREEN_TOPICS.settings, {
       showInMenuBar: true,
       showOn: 'key-window',
@@ -234,6 +244,7 @@ describe('what the core tells the screen', () => {
     });
     await settle();
     assert.deepEqual(link.look(), {
+      ...PLAIN_LOOK,
       showInMenuBar: true,
       showOn: 'key-window',
     });
@@ -247,6 +258,22 @@ describe('what the core tells the screen', () => {
     });
     await settle();
     assert.equal(client.of('launcher.context').length, told);
+    // How the panel is drawn and kept, as a core that has them says.
+    client.event(SCREEN_TOPICS.settings, {
+      showInMenuBar: true,
+      showOn: 'key-window',
+      returnAfter: 90,
+      interfaceSize: 'large',
+      slimStart: true,
+    });
+    await settle();
+    assert.deepEqual(link.look(), {
+      showInMenuBar: true,
+      showOn: 'key-window',
+      returnAfter: 90,
+      interfaceSize: 'large',
+      slimStart: true,
+    });
   });
 
   test('settings or a menu that aren’t whole are left alone', async () => {
@@ -260,7 +287,7 @@ describe('what the core tells the screen', () => {
       client.event(SCREEN_TOPICS.settings, bad);
     }
     client.event(SCREEN_TOPICS.menu, { ...menu(), timers: 1 });
-    assert.deepEqual(link.look(), { showInMenuBar: false, showOn: 'cursor' });
+    assert.deepEqual(link.look(), PLAIN_LOOK);
     assert.equal(link.nextTimer(), null);
     assert.equal(did('syncMenuBar').length, 0);
   });
@@ -473,6 +500,31 @@ describe('what the core asks of the screen', () => {
   });
 });
 
+describe('whether the panel shows what it had', () => {
+  test('is the core’s answer', async () => {
+    let kept = true;
+    const { link } = await joined({ 'launcher.shown': () => ({ kept }) });
+    assert.equal(await link.shown(), true);
+    kept = false;
+    assert.equal(await link.shown(), false);
+  });
+
+  test('is no where the core doesn’t say, fails or is away', async () => {
+    const quiet = await joined();
+    assert.equal(await quiet.link.shown(), false);
+    const odd = await joined({ 'launcher.shown': () => ({ kept: 'yes' }) });
+    assert.equal(await odd.link.shown(), false);
+    const failing = await joined({
+      'launcher.shown': () => {
+        throw new Error('no');
+      },
+    });
+    assert.equal(await failing.link.shown(), false);
+    failing.client.state = 'reconnecting';
+    assert.equal(failing.link.shown(), false);
+  });
+});
+
 describe('the screen’s own calls', () => {
   test('shown: how pasting stands, then that it shows', async () => {
     let ready = false;
@@ -678,7 +730,7 @@ describe('the service in this process', () => {
       };
     const service = {
       settings: { get: () => ({ showInMenuBar: true, showOn: 'cursor' }) },
-      shown: kept('shown'),
+      shown: kept('shown', true),
       hidden: kept('hidden'),
       holdHistory: kept('holdHistory'),
       pillOf: kept('pillOf', null),
@@ -702,7 +754,8 @@ describe('the service in this process', () => {
     assert.equal(link.pillOf('r'), null);
     assert.equal(link.nextTimer(), 9);
     assert.deepEqual(link.menu('Alt+Space'), menu());
-    link.shown();
+    // Whether the panel's place was kept is the service's own answer.
+    assert.equal(link.shown(), true);
     link.hidden();
     link.holdHistory(true);
     await link.holdFiles(['/Users/a/x.mov'], 'app');
@@ -720,10 +773,38 @@ describe('the service in this process', () => {
 
 describe('what the screen takes from the core', () => {
   test('settings', () => {
-    assert.deepEqual(lookOf({ showInMenuBar: false, showOn: 'cursor' }), {
-      showInMenuBar: false,
-      showOn: 'cursor',
-    });
+    // A core from before the panel's own settings: drawn as it always was.
+    assert.deepEqual(
+      lookOf({ showInMenuBar: false, showOn: 'cursor' }),
+      PLAIN_LOOK,
+    );
+    assert.deepEqual(
+      lookOf({
+        showInMenuBar: false,
+        showOn: 'cursor',
+        returnAfter: 'never',
+        interfaceSize: 'small',
+        slimStart: true,
+      }),
+      {
+        showInMenuBar: false,
+        showOn: 'cursor',
+        returnAfter: 'never',
+        interfaceSize: 'small',
+        slimStart: true,
+      },
+    );
+    // One of them that isn't a choice there is: that one alone is plain.
+    assert.deepEqual(
+      lookOf({
+        showInMenuBar: false,
+        showOn: 'cursor',
+        returnAfter: 45,
+        interfaceSize: 'huge',
+        slimStart: 'yes',
+      }),
+      PLAIN_LOOK,
+    );
     // The main display, which a newer core may name.
     assert.equal(
       lookOf({ showInMenuBar: true, showOn: 'main' })?.showOn,

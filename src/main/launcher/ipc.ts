@@ -14,6 +14,7 @@ import {
   type LauncherSettingsState,
   type RunResult,
 } from 'offlane-core/shared/launcher/types';
+import { PANEL_IPC } from '../../shared/launcher/size';
 import {
   hotkeyAnswer,
   hotkeyPatch,
@@ -321,6 +322,9 @@ export function registerLauncherIpc({
     call(page, methods[LAUNCHER_IPC.searched], { text }),
   );
   on(LAUNCHER_IPC.painted, () => panel.painted());
+  // Only the search field shows, or no longer: the panel checks what it is
+  // told, and whether Slim Start is on.
+  on(PANEL_IPC.slim, (slim) => panel.slim(slim));
 
   // The first-run walkthrough: its buttons, which the service keeps count
   // of, and the two things its steps change.

@@ -210,6 +210,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     sizeMenu: (height) => panel?.sizeMenu(height),
     preview: (file) => panel?.preview(file),
     painted: () => panel?.painted(),
+    slim: (on) => panel?.slim(on),
   };
   const publish = (channel: string, data: unknown) => {
     if (!panel || panel.window.isDestroyed()) return;
@@ -410,6 +411,10 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         () => link.shown(),
         showAt,
         () => launcherNative()?.dragState() ?? null,
+        () => {
+          const { interfaceSize, slimStart, returnAfter } = link.look();
+          return { interfaceSize, slimStart, returnAfter };
+        },
       );
     },
     turnOff: () => {

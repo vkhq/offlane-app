@@ -47,6 +47,7 @@ import { ACCOUNT_IPC } from '../../../shared/account';
 import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
+import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { USAGE_IPC } from '../../../shared/usage';
@@ -76,6 +77,7 @@ const TABLES: Record<string, Record<string, string>> = {
   USAGE_IPC,
   ACCOUNT_IPC,
   WALKTHROUGH_IPC,
+  PANEL_IPC,
 };
 
 /** Every channel any table or constant names. */
@@ -196,6 +198,11 @@ describe('the table of channels', () => {
     )) {
       assert.deepEqual(channelOf(channel), { page: 'launcher', method });
     }
+    // The panel's own height is the screen's alone, and only its page's.
+    assert.deepEqual(channelOf(PANEL_IPC.slim), {
+      page: 'launcher',
+      method: null,
+    });
   });
 
   test('the launcher’s page reaches the settings only to set its hotkey', () => {
@@ -273,6 +280,8 @@ describe('the table of channels', () => {
         WINDOW_IPC.handBack,
         WINDOW_IPC.openLauncher,
         ...LAUNCHER_PAGE_SCREEN,
+        // The panel's own height, while only its search field shows.
+        PANEL_IPC.slim,
       ].sort(),
     );
   });
