@@ -27,12 +27,9 @@
 # A connection alone proves too little: a hello the core turns away has a
 # socket for a moment too. So the core's log is read as well, from where
 # it ended before Offlane was opened: any line it gains saying a hello
-# "was refused" fails the check, and is printed. One refusal is expected
-# and let through, and printed too: on a Mac where the core has not yet
-# made the app's secret (no core/app-secret in the data folder), the app's
-# first hello can't carry a proof, the core makes the secret as it turns
-# that hello away, and the app's next one is let in. That is one line,
-# from the app's own process, for want of a proof, and nothing more.
+# "was refused" fails the check, and is printed. That holds on a first
+# start too: the core makes the app's secret before it opens its socket,
+# so even the app's first hello carries a proof.
 #
 # Offlane's core is a process of the app's own program, so while it runs
 # macOS takes Offlane as open already, and a plain "open" of the app starts
@@ -63,7 +60,6 @@ data="$HOME/Library/Application Support/Offlane"
 sock="$data/run/core.sock"
 kind_file="$data/launcher-kind"
 core_log="$HOME/Library/Logs/Offlane/core.log"
-app_secret="$data/core/app-secret"
 # What the app writes as it runs, which it keeps nowhere itself: kept here
 # when this check is what starts it.
 app_log="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/offlane-check-launcher-app.log"
@@ -141,15 +137,13 @@ log_size() {
   say "${size:-0}"
 }
 
-# Where the core's log ended before Offlane was opened, whether the app's
-# secret was there then, and the app's own processes seen since.
+# Where the core's log ended before Offlane was opened, and the app's own
+# processes seen since.
 log_mark=0
-secret_before=no
 app_seen=
 
 mark_log() {
   log_mark=$(log_size)
-  if [ -e "$app_secret" ]; then secret_before=yes; else secret_before=no; fi
   app_seen=
 }
 
@@ -181,29 +175,6 @@ refusals() {
   new_log | grep 'was refused' || true
 }
 
-# The one refusal a first start is allowed, if it is among them: the first
-# for want of a proof, from the app's own process, and only when the app's
-# secret wasn't there before Offlane was opened.
-expected_refusal() {
-  [ "$secret_before" = no ] || return 0
-  refusals | awk -v pids=" $app_seen " '
-    /A hello from pid [0-9]+ was refused: proof\.$/ {
-      pid = $0
-      sub(/^.*A hello from pid /, "", pid)
-      sub(/ was refused: proof\.$/, "", pid)
-      if (index(pids, " " pid " ") > 0) { print; exit }
-    }'
-}
-
-# The refusals that fail the check: all of them but the expected one.
-bad_refusals() {
-  local expected
-  expected=$(expected_refusal)
-  refusals | awk -v expected="$expected" '
-    expected != "" && $0 == expected && !skipped { skipped = 1; next }
-    { print }'
-}
-
 # What helps to see why it failed: the processes, their sockets, the
 # core's launchd job, the refusals, and the ends of the core's log and
 # the app's.
@@ -221,7 +192,6 @@ show_state() {
   launchctl print "gui/$uid/app.offlane.desktop.core" 2>&1 | head -20
   say "--- The choice of launcher: $(cat "$kind_file" 2>/dev/null || say '(no file: the default)')"
   say "--- Quarantine on the app: $(xattr -p com.apple.quarantine "$app" 2>/dev/null || say none)"
-  say "--- The app's secret before Offlane was opened: $secret_before ($app_secret)"
   say "--- Hellos the core refused since Offlane was opened"
   refusals | grep . || say "(none)"
   say "--- The end of $core_log"
@@ -258,11 +228,11 @@ holders() {
   if [ "$1" = native ]; then launcher_pids; else app_pids; fi
 }
 
-# Fails if the core's log has gained a refusal that isn't the expected one.
+# Fails if the core's log has gained a refusal.
 check_refusals() {
   local bad
   note_app
-  bad=$(bad_refusals)
+  bad=$(refusals)
   [ -n "$bad" ] || return 0
   say "The core refused a hello after Offlane was opened:"
   say "$bad"
@@ -289,53 +259,40 @@ LINES
 # Waits for the launcher's connection, then watches that it stays, and
 # that the core refuses no hello meanwhile.
 check_connected() {
-  local kind=$1 what links held start again expected
+  local kind=$1 what links held start
   if [ "$kind" = native ]; then
     what="The native launcher"
   else
     what="The app, which draws its own launcher,"
   fi
 
-  # The connection of a first start's refused hello may be the one seen
-  # first: when it goes, the next is waited for, once.
-  again=yes
   start=$SECONDS
   while :; do
-    while :; do
-      check_refusals
-      # shellcheck disable=SC2046 # One argument for each process.
-      links=$(links_of $(holders "$kind"))
-      [ -n "$links" ] && break
-      if [ $((SECONDS - start)) -ge "$CONNECT_WAIT" ]; then
-        if [ -z "$(holders "$kind")" ]; then
-          fail "$what isn't running $CONNECT_WAIT s after Offlane was opened."
-        fi
-        fail "$what runs, but has no connection to the core's socket ($sock) after $CONNECT_WAIT s."
+    check_refusals
+    # shellcheck disable=SC2046 # One argument for each process.
+    links=$(links_of $(holders "$kind"))
+    [ -n "$links" ] && break
+    if [ $((SECONDS - start)) -ge "$CONNECT_WAIT" ]; then
+      if [ -z "$(holders "$kind")" ]; then
+        fail "$what isn't running $CONNECT_WAIT s after Offlane was opened."
       fi
-      sleep 1
-    done
-    say "$what is connected to the core after $((SECONDS - start)) s:"
-    say "$links"
-
-    # At least one of the connections seen first has to be there at every
-    # look: one that is closed and made again is a launcher being refused.
-    held=$links
-    start=$SECONDS
-    while [ $((SECONDS - start)) -lt "$HOLD" ]; do
-      sleep 1
-      check_refusals
-      # shellcheck disable=SC2046
-      held=$(still_there "$held" "$(links_of $(holders "$kind"))")
-      [ -n "$held" ] || break
-    done
-    [ -n "$held" ] && break
-    if [ "$again" = yes ] && [ -n "$(expected_refusal)" ]; then
-      again=no
-      say "That was the connection of the first start's refused hello; waiting for the next."
-      start=$SECONDS
-      continue
+      fail "$what runs, but has no connection to the core's socket ($sock) after $CONNECT_WAIT s."
     fi
-    fail "$what connected to the core, but the connection was closed within $HOLD s."
+    sleep 1
+  done
+  say "$what is connected to the core after $((SECONDS - start)) s:"
+  say "$links"
+
+  # At least one of the connections seen first has to be there at every
+  # look: one that is closed and made again is a launcher being refused.
+  held=$links
+  start=$SECONDS
+  while [ $((SECONDS - start)) -lt "$HOLD" ]; do
+    sleep 1
+    check_refusals
+    # shellcheck disable=SC2046
+    held=$(still_there "$held" "$(links_of $(holders "$kind"))")
+    [ -n "$held" ] || fail "$what connected to the core, but the connection was closed within $HOLD s."
   done
   say "Still connected after $HOLD s:"
   say "$held"
@@ -343,13 +300,7 @@ check_connected() {
   # The log is read once more, in case the core wrote a refusal down late.
   sleep 1
   check_refusals
-  expected=$(expected_refusal)
-  if [ -n "$expected" ]; then
-    say "One hello was refused, as on any first start: the core had no secret for the app yet ($app_secret), made it, and let the app's next hello in:"
-    say "$expected"
-  else
-    say "The core refused no hello."
-  fi
+  say "The core refused no hello."
 }
 
 # Opens Offlane, noting first where the core's log ends, and waits for the
