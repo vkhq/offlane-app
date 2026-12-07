@@ -9,6 +9,11 @@ import {
   type MenuStep,
   menuKey as menuStep,
 } from 'offlane-core/shared/launcher/actionMenu';
+import {
+  DEFAULT_MOVE_KEYS,
+  type MoveKeys,
+  moveOf,
+} from 'offlane-core/shared/launcher/moveKeys';
 import { normalize } from 'offlane-core/shared/launcher/normalize';
 import type { ActionDescriptor } from 'offlane-core/shared/launcher/types';
 
@@ -46,15 +51,24 @@ const MENU_KEYS: readonly string[] = [
  * sub-menu, or else the menu. ⌘K, which opened the menu, closes all of it.
  * ⇥ stays: the keys don't leave an open menu for what lies under it. An
  * arrow held with ⌘, ⌥, ⌃ or ⇧ is the field's, to move in or select what is
- * typed, and so is everything else.
+ * typed, and so is everything else. The sets of ⌃ keys that are on (`sets`)
+ * move as ↓ and ↑ do; one that is off leaves its keys to the field.
  */
 export function menuKey(
-  press: MenuKeyPress,
+  given: MenuKeyPress,
   state: MenuState,
   actions: readonly ActionDescriptor[],
+  sets: MoveKeys = DEFAULT_MOVE_KEYS,
 ): MenuKeyEffect {
-  if (press.key === 'k' && press.metaKey) return { kind: 'close' };
-  if (press.key === 'Tab') return { kind: 'stay' };
+  if (given.key === 'k' && given.metaKey) return { kind: 'close' };
+  if (given.key === 'Tab') return { kind: 'stay' };
+  // ⌃N and ⌃P, or ⌃J and ⌃K: the arrow each stands for. The page keys
+  // aren't the menu's.
+  const move = given.ctrlKey ? moveOf(given, sets) : null;
+  const press: MenuKeyPress =
+    move === 'down' || move === 'up'
+      ? { key: move === 'down' ? 'ArrowDown' : 'ArrowUp', metaKey: false }
+      : given;
   if (!MENU_KEYS.includes(press.key)) return null;
   const sideways = press.key === 'ArrowRight' || press.key === 'ArrowLeft';
   if (

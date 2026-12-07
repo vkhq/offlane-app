@@ -9,6 +9,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { menuKey, typeSelect } from '../../../shared/launcher/menuKeys';
+import { DEFAULT_MOVE_KEYS } from 'offlane-core/shared/launcher/moveKeys';
 import type { ActionDescriptor } from 'offlane-core/shared/launcher/types';
 
 const require = createRequire(import.meta.filename);
@@ -63,6 +64,7 @@ describe('the ⌘K menu', () => {
     renderToStaticMarkup(
       createElement(ActionPanel, {
         title: 'Report.pdf',
+        moveKeys: DEFAULT_MOVE_KEYS,
         actions: actions as never,
         confirming: null,
         onRun: () => {},
@@ -110,6 +112,7 @@ describe('the ⌘K menu', () => {
       renderToStaticMarkup(
         createElement(ActionPanel, {
           title: 'Report.pdf',
+          moveKeys: DEFAULT_MOVE_KEYS,
           actions: [
             actions[0],
             {

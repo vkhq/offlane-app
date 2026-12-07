@@ -28,6 +28,7 @@ import {
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
 import { LauncherPanel } from './LauncherPanel';
+import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherPins } from './LauncherPins';
 import { Row, Section, softButton, Switch } from './settingsParts';
 
@@ -302,6 +303,7 @@ export function LauncherSettings() {
       />
       <LauncherPanel state={state} save={(patch) => void save(patch)} />
       <LauncherChoices state={state} save={(patch) => void save(patch)} />
+      <LauncherMoveKeys state={state} save={(patch) => void save(patch)} />
       <Section title="Finder">
         <Row
           label="Use Finder Selection"

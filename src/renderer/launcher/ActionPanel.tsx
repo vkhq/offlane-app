@@ -6,18 +6,22 @@ import {
 } from 'offlane-core/shared/launcher/actionMenu';
 import { GROUP_HEADINGS, panelList } from '../../shared/launcher/actionPanel';
 import { menuKey, typeSelect } from '../../shared/launcher/menuKeys';
+import type { MoveKeys } from 'offlane-core/shared/launcher/moveKeys';
 import type {
   ActionDescriptor,
   ActionId,
   SubAction,
 } from 'offlane-core/shared/launcher/types';
 import { ActionGlyph } from './ActionGlyph';
+import { isKey } from './keys';
 import { toolEntries } from './providers/tools';
 import { toolIcon } from './ResultList';
 
 type ActionPanelProps = {
   /** The selected item's name, as the panel's heading. */
   title: string;
+  /** The sets of ⌃ keys that move the selection. */
+  moveKeys: MoveKeys;
   /** As the core lists them for a launcher that draws sub-menus. */
   actions: ActionDescriptor[];
   /** The destructive action awaiting its second ↵. */
@@ -104,6 +108,7 @@ function SubmenuMark() {
  */
 export function ActionPanel({
   title,
+  moveKeys,
   actions,
   confirming,
   onRun,
@@ -342,13 +347,18 @@ export function ActionPanel({
           }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
-            if (event.key === 'y' && event.metaKey) {
+            if (isKey(event, 'quick-look')) {
               event.preventDefault();
               const action = actions.find(({ id }) => id === 'quick-look');
               if (action) onRun(action);
               return;
             }
-            const effect = menuKey(event, { selected, open, sub }, shown);
+            const effect = menuKey(
+              event,
+              { selected, open, sub },
+              shown,
+              moveKeys,
+            );
             if (!effect) return;
             event.preventDefault();
             if (effect.kind === 'stay') return;
