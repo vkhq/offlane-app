@@ -24,7 +24,7 @@ Offlane brings nearly fifty small tools together in one window: compress a video
 
 ## Install
 
-Offlane needs macOS 13 or newer.
+Offlane needs a Mac with Apple silicon and macOS 13 or later.
 
 **Homebrew:**
 
@@ -48,7 +48,7 @@ Before it installs anything, it checks the download's SHA-256 checksum, its sign
 curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh -s -- --version 1.0.1
 ```
 
-**Download:** get the zip for your Mac from [Releases](https://github.com/vkhq/offlane-app/releases) and move Offlane to Applications.
+**Download:** get the zip from [Releases](https://github.com/vkhq/offlane-app/releases) and move Offlane to Applications.
 
 **Uninstall:** `brew uninstall --cask offlane` (add `--zap` to delete its data and settings too), or with the script:
 
