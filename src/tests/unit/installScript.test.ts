@@ -68,7 +68,14 @@ done < "$FAKE_STATE/running"
 const FAKES: Record<string, string> = {
   uname: `case "$1" in -s) echo "\${FAKE_OS:-Darwin}" ;; -m) echo "\${FAKE_MACHINE:-arm64}" ;; *) echo Darwin ;; esac`,
   sw_vers: `echo "\${FAKE_MACOS:-14.5}"`,
-  sysctl: `[ -n "\${FAKE_TRANSLATED:-}" ] || exit 1; echo "$FAKE_TRANSLATED"`,
+  // Whether the hardware is Apple silicon: 1 unless FAKE_ARM64 says 0, as
+  // a newer Intel Mac answers, or is empty, as on one with no such value.
+  sysctl: `[ "$*" = "-n hw.optional.arm64" ] || exit 1
+if [ -z "\${FAKE_ARM64-1}" ]; then
+  echo "sysctl: unknown oid 'hw.optional.arm64'" >&2
+  exit 1
+fi
+echo "\${FAKE_ARM64-1}"`,
   id: `echo "\${FAKE_UID:-501}"`,
   // Like the real curl, it refuses a scheme --proto doesn't allow (exit 1)
   // and a file larger than --max-filesize (exit 63), writing nothing.
@@ -212,16 +219,19 @@ type Publish = {
   corrupt?: string;
   /** A file beside Offlane.app in the zip. */
   stray?: boolean;
+  /** Also an Intel build, which releases had before they were for Apple
+   *  silicon only. */
+  x64?: boolean;
 };
 
-/** Publishes a release on the fake server: both zips, their .sha256 files
- *  and latest.json, under download/v<version>/ and, for the newest,
+/** Publishes a release on the fake server: the zip, its .sha256 file and
+ *  latest.json, under download/v<version>/ and, for the newest,
  *  latest/download/. */
 const publish = (s: Setup, version: string, options: Publish = {}) => {
   const dir = path.join(s.server, 'download', `v${version}`);
   mkdirSync(dir, { recursive: true });
   const latest: Record<string, unknown> = { version };
-  for (const arch of ['arm64', 'x64']) {
+  for (const arch of options.x64 ? ['arm64', 'x64'] : ['arm64']) {
     const build = path.join(s.root, `build-${version}-${arch}`);
     rmSync(build, { recursive: true, force: true });
     makeApp(
@@ -334,8 +344,8 @@ const LAUNCHER =
 const touched = (r: Run) =>
   r.calls.filter((c) => /^(osascript|launchctl|pkill|open|sudo)\b/.test(c));
 
-describe('which build it picks', () => {
-  test('Apple silicon gets arm64', () => {
+describe('which Macs it installs on', () => {
+  test('Apple silicon gets the arm64 build', () => {
     const s = setup();
     publish(s, '1.2.0');
     ok(run(s, ['--no-open']));
@@ -345,33 +355,41 @@ describe('which build it picks', () => {
     );
   });
 
-  test('Intel gets x64', () => {
-    const s = setup();
-    publish(s, '1.2.0');
-    ok(run(s, ['--no-open'], { FAKE_MACHINE: 'x86_64' }));
-    assert.equal(
-      buildAt(path.join(s.apps, 'Offlane.app')),
-      'Offlane 1.2.0 x64',
-    );
+  test('an Intel Mac is refused before anything is downloaded', () => {
+    // A newer Intel Mac answers 0; an older one has no such value.
+    for (const arm64 of ['0', '']) {
+      const s = setup();
+      // Even a release that has an Intel build isn't installed.
+      publish(s, '1.2.0', { x64: true });
+      const r = run(s, ['--no-open'], {
+        FAKE_MACHINE: 'x86_64',
+        FAKE_ARM64: arm64,
+      });
+      refused(r, /Offlane needs a Mac with Apple silicon/);
+      assert.ok(!r.calls.some((c) => c.startsWith('curl')), r.calls.join('\n'));
+      assert.deepEqual(touched(r), []);
+      assert.deepEqual(listing(s.apps), []);
+      assert.deepEqual(listing(s.tmp), []);
+    }
   });
 
-  test('a Rosetta shell on Apple silicon still gets arm64', () => {
+  test('a Rosetta shell on Apple silicon is accepted', () => {
     const s = setup();
     publish(s, '1.2.0');
-    ok(run(s, ['--no-open'], { FAKE_MACHINE: 'x86_64', FAKE_TRANSLATED: '1' }));
+    // The shell says x86_64 there; the hardware is still Apple silicon.
+    const r = run(s, ['--no-open'], { FAKE_MACHINE: 'x86_64' });
+    ok(r);
     assert.equal(
       buildAt(path.join(s.apps, 'Offlane.app')),
       'Offlane 1.2.0 arm64',
     );
+    assert.ok(r.calls.includes('sysctl [-n] [hw.optional.arm64]'));
+    assert.ok(!r.calls.includes('uname [-m]'), r.calls.join('\n'));
   });
 
-  test('another processor, another system or an old macOS is refused', () => {
+  test('another system or an old macOS is refused', () => {
     const s = setup();
     publish(s, '1.2.0');
-    refused(
-      run(s, [], { FAKE_MACHINE: 'ppc' }),
-      /isn't one Offlane is built for/,
-    );
     refused(run(s, [], { FAKE_OS: 'Linux' }), /for macOS only/);
     refused(run(s, [], { FAKE_MACOS: '12.7.4' }), /needs macOS 13/);
     assert.deepEqual(listing(s.apps), []);
@@ -603,6 +621,40 @@ describe('nothing is touched when a check fails', () => {
 });
 
 describe('latest.json', () => {
+  test('an older one that also lists x64 still works, read for arm64 only', () => {
+    const s = setup();
+    publish(s, '1.0.1', { x64: true });
+    const r = run(s, ['--no-open']);
+    ok(r);
+    assert.equal(
+      buildAt(path.join(s.apps, 'Offlane.app')),
+      'Offlane 1.0.1 arm64',
+    );
+    assert.ok(!r.calls.some((c) => c.includes('x64')), r.calls.join('\n'));
+  });
+
+  test('whatever its x64 entry says is ignored', () => {
+    const s = setup();
+    publish(s, '1.2.0', {
+      json: (l) => ({ ...l, x64: { file: '../../evil.zip', url: 'x' } }),
+    });
+    ok(run(s, ['--no-open']));
+    assert.equal(
+      buildAt(path.join(s.apps, 'Offlane.app')),
+      'Offlane 1.2.0 arm64',
+    );
+  });
+
+  test('one with no arm64 entry is refused', () => {
+    const s = setup();
+    publish(s, '1.2.0', {
+      x64: true,
+      json: ({ arm64: _arm64, ...rest }) => rest,
+    });
+    refused(run(s, ['--no-open']), /unexpected file for arm64/);
+    assert.deepEqual(listing(s.apps), []);
+  });
+
   test('a version other than the one asked for is refused', () => {
     const s = setup();
     publish(s, '1.2.0', { json: (l) => ({ ...l, version: '1.3.0' }) });
@@ -739,6 +791,20 @@ describe('removing it', () => {
     assert.deepEqual(listing(s.apps), []);
     assert.deepEqual(listing(s.userApps), []);
     for (const p of ZAP) assert.ok(!existsSync(path.join(s.home, p)), p);
+  });
+
+  test('--uninstall and --zap work on an Intel Mac too', () => {
+    for (const arm64 of ['0', '']) {
+      const s = setup();
+      withData(s);
+      const intel = { FAKE_MACHINE: 'x86_64', FAKE_ARM64: arm64 };
+      ok(run(s, ['--uninstall'], intel));
+      assert.deepEqual(listing(s.apps), []);
+      assert.deepEqual(listing(s.userApps), []);
+      for (const p of ZAP) assert.ok(existsSync(path.join(s.home, p)), p);
+      ok(run(s, ['--uninstall', '--zap', '--yes'], intel));
+      for (const p of ZAP) assert.ok(!existsSync(path.join(s.home, p)), p);
+    }
   });
 
   test('--zap without --yes, with no one to ask, deletes nothing', () => {

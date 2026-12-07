@@ -15,10 +15,13 @@
 # that was tested with a release. Each release carries the script as it
 # was at its tag; a change here reaches people with the next release.
 #
-# It downloads the release for this Mac's processor, checks its SHA-256,
-# its signature and Apple's notarization, and only then quits a running
-# Offlane and puts the new copy in place. The old copy is renamed aside
-# first and put back if anything goes wrong, so there is always one.
+# Offlane needs a Mac with Apple silicon; on any other Mac the script stops
+# before it downloads anything. Removing Offlane works on every Mac.
+#
+# It downloads the release, checks its SHA-256, its signature and Apple's
+# notarization, and only then quits a running Offlane and puts the new copy
+# in place. The old copy is renamed aside first and put back if anything
+# goes wrong, so there is always one.
 #
 # Where it goes: an Offlane already in /Applications or ~/Applications is
 # replaced where it is; otherwise /Applications when this account can write
@@ -36,10 +39,13 @@ LAUNCHER_PROCESS='Offlane Launcher'
 TEAM_ID=JXN3BBVV75
 RELEASES=https://github.com/vkhq/offlane-app/releases
 MIN_MACOS=13
+# The one build there is, for Apple silicon, as releases name it.
+ARCH=arm64
 
 usage() {
   cat <<'EOF'
-Installs Offlane, or upgrades the copy already installed.
+Installs Offlane, or upgrades the copy already installed. Offlane needs a
+Mac with Apple silicon and macOS 13 or newer.
 
 Usage: sh install.sh [options]
 
@@ -191,6 +197,11 @@ json_value() {
 
 check_mac() {
   [ "$(uname -s)" = Darwin ] || die "this script is for macOS only."
+  # The hardware is asked, not the shell: in a shell that runs under
+  # Rosetta uname says x86_64, on a Mac that is Apple silicon all the same.
+  # An Intel Mac answers 0, or has no such value.
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] ||
+    die "Offlane needs a Mac with Apple silicon; this Mac has an Intel processor."
   macos=$(sw_vers -productVersion 2>/dev/null) || die "couldn't read the macOS version."
   major=${macos%%.*}
   case $major in
@@ -198,22 +209,6 @@ check_mac() {
   esac
   [ "$major" -ge "$MIN_MACOS" ] ||
     die "Offlane needs macOS $MIN_MACOS (Ventura) or newer; this Mac has macOS $macos."
-}
-
-# arm64 on Apple silicon, even in a shell that runs under Rosetta, where
-# uname says x86_64; x64 on Intel.
-detect_arch() {
-  case $(uname -m) in
-    arm64) arch=arm64 ;;
-    x86_64)
-      if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ]; then
-        arch=arm64
-      else
-        arch=x64
-      fi
-      ;;
-    *) die "this Mac's processor ($(uname -m)) isn't one Offlane is built for." ;;
-  esac
 }
 
 # Quits Offlane: its window, the native launcher, and its core, which runs
@@ -315,21 +310,23 @@ download_release() {
   if [ -n "$want_version" ] && [ "$version" != "$want_version" ]; then
     die "asked for $want_version, but the release says it is $version."
   fi
-  file=$(json_value "$work/latest.json" "$arch.file") || file=
-  sha=$(json_value "$work/latest.json" "$arch.sha256") || sha=
-  url=$(json_value "$work/latest.json" "$arch.url") || url=
+  # Only the Apple silicon build is read: whatever else a latest.json
+  # lists, as older releases' do, is ignored.
+  file=$(json_value "$work/latest.json" "$ARCH.file") || file=
+  sha=$(json_value "$work/latest.json" "$ARCH.sha256") || sha=
+  url=$(json_value "$work/latest.json" "$ARCH.url") || url=
   # Only the name and URL the release must have are accepted, so a
   # latest.json can't point anywhere else or name a path.
-  expected_file=Offlane-$version-mac-$arch.zip
+  expected_file=Offlane-$version-mac-$ARCH.zip
   expected_url=$releases/download/v$version/$expected_file
   [ "$file" = "$expected_file" ] ||
-    die "the release's latest.json names an unexpected file for $arch."
+    die "the release's latest.json names an unexpected file for $ARCH."
   [ "$url" = "$expected_url" ] ||
-    die "the release's latest.json points at an unexpected address for $arch."
-  is_sha256 "$sha" || die "the release's latest.json has no SHA-256 for $arch."
+    die "the release's latest.json points at an unexpected address for $ARCH."
+  is_sha256 "$sha" || die "the release's latest.json has no SHA-256 for $ARCH."
 
   zip=$work/$expected_file
-  note "Downloading Offlane $version for $arch: $url"
+  note "Downloading Offlane $version: $url"
   fetch_big "$url" "$zip" || die "couldn't download $url."
   fetch "$url.sha256" "$zip.sha256" || die "couldn't download $url.sha256."
   listed=$(sed -n '1s/[[:space:]].*//p' "$zip.sha256" | tr 'A-F' 'a-f')
@@ -442,7 +439,6 @@ swap_in() {
 
 install_offlane() {
   check_mac
-  detect_arch
   choose_folder
   work=$(mktemp -d "${TMPDIR:-/tmp}/offlane-install.XXXXXX") ||
     die "couldn't make a temporary folder."
