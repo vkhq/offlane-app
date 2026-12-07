@@ -1353,7 +1353,9 @@ const signedIn = async (
  * the files or link it names added, as the launcher opens one. Files are
  * added as the main window's, as if dropped there, so its page never
  * learns their paths; one that isn't there, or isn't a file, is left out.
- * Nothing is started. A link that isn't one of ours opens nothing.
+ * No tool is started. A link that names one of the launcher's items goes
+ * to the core, which runs it if a link may. A link that isn't one of ours
+ * opens nothing.
  */
 const openDeepLink = async (raw: string): Promise<void> => {
   if (hidden || quitting) return;
@@ -1364,6 +1366,12 @@ const openDeepLink = async (raw: string): Promise<void> => {
     return;
   }
   if (link.kind === 'sign-in') return signedIn(link);
+  // One of the launcher's items, run as its hotkey would run it: the core
+  // checks the link itself, and refuses one that may not run anything.
+  if (link.kind === 'run') {
+    await work.asApp('launcher.deepLink', { url: link.url });
+    return;
+  }
   // Said once for each link, whichever of the steps below brings the
   // window: only that a link did, never the link.
   let said = false;

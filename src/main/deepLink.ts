@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Links into the app: `offlane://…`, opened from a web page, a script, a
 // Shortcut or another app. Each names a page to open, and what to open it
-// with, or brings back a sign-in done in the browser. Anything could have
-// made one, so each part is checked here and nothing in a link is run,
-// started or sent anywhere: a tool only opens with its files or link added,
-// for the person to start. No Electron import, so unit tests can load it.
+// with, brings back a sign-in done in the browser, or runs one of the
+// launcher's items. Anything could have made one, so each part is checked
+// here and nothing in a link is started or sent anywhere: a tool only opens
+// with its files or link added, for the person to start. A link that runs
+// an item names it by its id alone, and is handed to the core as it came:
+// the core decides whether there is such an item and whether a link may
+// run it. No Electron import, so unit tests can load it.
 //
 //   offlane://                              Home
 //   offlane://history                       History
@@ -13,6 +16,8 @@
 //   offlane://<tool-id>?file=<path>[&file=…]  …with these files added
 //   offlane://<tool-id>?link=<https link>   …with this link pasted in
 //   offlane://auth?code=<code>&state=<state>  a sign-in, handed back
+//   offlane://run/<item-id>                 an item of the launcher's, run
+import { parseDeepLink as runLinkItem } from 'offlane-core/shared/launcher/deepLink';
 
 /** The scheme the app is registered for. Forks: change it with the brand. */
 export const URL_SCHEME = 'offlane';
@@ -48,7 +53,10 @@ export type DeepLink =
       /** A web link to paste in, for a tool that takes one. */
       link?: string;
     }
-  | { kind: 'sign-in'; code: string; state: string };
+  | { kind: 'sign-in'; code: string; state: string }
+  /** One of the launcher's items to run: the link as it came, for the
+   *  core to read again and check. */
+  | { kind: 'run'; url: string };
 
 /** What the app knows of its tools, to check a link against. */
 export interface KnownTools {
@@ -66,6 +74,9 @@ export interface KnownTools {
  */
 export function parseDeepLink(raw: string, tools: KnownTools): DeepLink | null {
   if (typeof raw !== 'string' || raw.length > MAX_LENGTH) return null;
+  // Read as the core reads it, and before anything else: an item's id is
+  // no page's route.
+  if (runLinkItem(raw) !== null) return { kind: 'run', url: raw };
   let url: URL;
   try {
     url = new URL(raw);

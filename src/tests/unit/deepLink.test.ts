@@ -125,6 +125,26 @@ test('a sign-in comes back with a code and its state, as made', () => {
   assert.equal(parse(`offlane://auth/x?code=${code}&state=${state}`), null);
 });
 
+test('a link that runs one of the launcher’s items is kept as it came', () => {
+  for (const raw of [
+    'offlane://run/command:system-sleep',
+    'offlane://run/tool:compress-video',
+    'OFFLANE://RUN/quicklink:a%20b',
+  ]) {
+    assert.deepEqual(parse(raw), { kind: 'run', url: raw }, raw);
+  }
+  // Not one the core reads: more parts, a question, nothing named.
+  for (const raw of [
+    'offlane://run',
+    'offlane://run/',
+    'offlane://run/command:system-sleep/x',
+    'offlane://run/command:system-sleep?x=1',
+    'offlane://run/a%2Fb',
+  ]) {
+    assert.equal(parse(raw), null, raw);
+  }
+});
+
 test('anything else is no link of ours', () => {
   for (const raw of [
     'https://offlane.app/history',
