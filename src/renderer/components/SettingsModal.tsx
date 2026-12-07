@@ -32,6 +32,7 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  User,
   X,
 } from './icons';
 import { goButton } from '../toolkit/styles';
@@ -39,6 +40,9 @@ import { Row, Section, softButton, Switch } from './settingsParts';
 import { isMac } from './keys';
 import { LauncherSettings } from './LauncherSettings';
 import { EnginesSettings } from '../engines/EnginesSettings';
+import { Account } from '../settings/account/Account';
+import { useAccount } from '../settings/account/useAccount';
+import { ACCOUNT_GROUP, hasAccountEntry } from '../settings/account/view';
 import { Background } from '../settings/background/Background';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
 import { Privacy } from '../settings/privacy/Privacy';
@@ -85,6 +89,15 @@ const navSections: { title: string; groups: Group[] }[] = [
         keywords:
           'downloads folder simultaneous compatible formats metadata proxy speed limit network sign in cookies browser instagram login',
         content: () => <Preferences />,
+      },
+      // Listed only where this build has sign-in: see `matches` below.
+      {
+        id: ACCOUNT_GROUP,
+        name: 'Account',
+        icon: User,
+        keywords:
+          'account offlane sign in sign up sign out log in create profile name email delete manage',
+        content: () => <Account />,
       },
       {
         id: 'toolkits',
@@ -190,6 +203,10 @@ const groups = navSections.flatMap((section) => section.groups);
 /** App settings in a popup, shown while the settings store says so. */
 export function SettingsModal() {
   const { open, group: current } = useSettingsModal();
+  // Account is a group only where this build has sign-in. Elsewhere it is
+  // not listed, not found by a search, and a link to it lands on the first
+  // group, as a link to any group that doesn't exist does.
+  const hasAccount = hasAccountEntry(useAccount().state);
   const [query, setQuery] = useState('');
 
   // Esc closes it, as it does Quick Search.
@@ -211,6 +228,7 @@ export function SettingsModal() {
 
   const needle = query.trim().toLowerCase();
   const matches = (group: Group) =>
+    (group.id !== ACCOUNT_GROUP || hasAccount) &&
     `${group.name} ${group.keywords}`.toLowerCase().includes(needle);
   const shown = groups.filter(matches);
   // While searching, show the chosen group if it matches, else the first
