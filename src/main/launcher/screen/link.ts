@@ -11,12 +11,17 @@ import type {
 } from 'offlane-core/dist/core.js';
 import type { TrayState } from './trayMenu';
 import type { Acted } from 'offlane-core/shared/launcher/effects';
+import { deepLinkFor } from 'offlane-core/shared/launcher/deepLink';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import type { WindowActions } from 'offlane-core/shared/launcher/window';
 
 /** What the screen needs to know of the launcher's settings to draw it. */
 export type ScreenLook = Pick<LauncherSettings, 'showInMenuBar' | 'showOn'>;
+
+/** The link that runs Stop Staying Awake, which the menu bar's menu
+ *  offers while the Mac is kept awake: run as any link to an item is. */
+export const STOP_AWAKE_LINK = deepLinkFor('command:system-stay-awake-stop');
 
 /** The screen's way to the launcher's service. */
 export interface LauncherLink {
@@ -50,6 +55,8 @@ export interface LauncherLink {
   cancelTimer(id: string): void;
   pauseClipboard(): void;
   resumeClipboard(): void;
+  /** Lets the Mac sleep again, from the menu bar. */
+  stopAwake(): void;
   /** Opens a route of the main window's page, from the menu bar. */
   openPage(route: string): Promise<Acted<void>>;
   /** The rows offered for files given to the main window; untrusted. */
@@ -90,6 +97,13 @@ export function localLink(core: CoreLauncher): LauncherLink {
     cancelTimer: (id) => service.cancelTimer(id),
     pauseClipboard: () => service.pauseClipboard(),
     resumeClipboard: () => service.resumeClipboard(),
+    stopAwake: () => {
+      service
+        .deepLink(STOP_AWAKE_LINK)
+        .catch((error: unknown) =>
+          console.error('[launcher] Staying awake couldn’t be stopped:', error),
+        );
+    },
     openPage: (route) => service.openPage(route),
     windowActions: (given) => service.windowActions(given),
     launcherPaths: (request) => service.launcherPaths(request),

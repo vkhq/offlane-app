@@ -503,6 +503,7 @@ describe('the screen’s own calls', () => {
     link.cancelTimer('t1');
     link.pauseClipboard();
     link.resumeClipboard();
+    link.stopAwake();
     link.say('Done');
     assert.deepEqual(await link.pillOf('run-1'), { title: 'Compress' });
     assert.deepEqual(await link.launcherPaths({ jobs: ['j'] }), [
@@ -519,6 +520,10 @@ describe('the screen’s own calls', () => {
       { method: 'launcher.cancelTimer', params: { id: 't1' } },
       { method: 'launcher.pauseClipboard', params: undefined },
       { method: 'launcher.resumeClipboard', params: undefined },
+      {
+        method: 'launcher.deepLink',
+        params: { url: 'offlane://run/command:system-stay-awake-stop' },
+      },
       { method: 'launcher.say', params: { note: 'Done' } },
       { method: 'launcher.pillOf', params: { runId: 'run-1' } },
       { method: 'launcher.launcherPaths', params: { jobs: ['j'] } },
@@ -680,6 +685,7 @@ describe('the service in this process', () => {
       nextTimer: kept('nextTimer', 9),
       menu: kept('menu', menu()),
       holdFiles: kept('holdFiles', Promise.resolve(null)),
+      deepLink: kept('deepLink', Promise.resolve()),
     };
     const attached: unknown[] = [];
     const link = localLink({
@@ -718,6 +724,12 @@ describe('what the screen takes from the core', () => {
       showInMenuBar: false,
       showOn: 'cursor',
     });
+    // The main display, which a newer core may name.
+    assert.equal(
+      lookOf({ showInMenuBar: true, showOn: 'main' })?.showOn,
+      'main',
+    );
+    assert.equal(lookOf({ showInMenuBar: true, showOn: 'elsewhere' }), null);
     assert.equal(lookOf([]), null);
     assert.equal(lookOf({ showOn: 'cursor' }), null);
   });
@@ -728,6 +740,17 @@ describe('what the screen takes from the core', () => {
     assert.equal(menuOf({ ...menu(), downloads: [null] }), null);
     assert.equal(menuOf({ ...menu(), clipboard: 'maybe' }), null);
     assert.equal(menuOf({ ...menu(), runs: 'x' }), null);
+    // How the Mac is kept awake: a line, cut as the others are, or none.
+    assert.equal(
+      menuOf({ ...menu(), awake: 'Staying Awake' })?.awake,
+      'Staying Awake',
+    );
+    assert.equal(
+      menuOf({ ...menu(), awake: 'x'.repeat(500) })?.awake?.length,
+      200,
+    );
+    assert.equal('awake' in (menuOf(menu()) ?? {}), false);
+    assert.equal(menuOf({ ...menu(), awake: 4 }), null);
     assert.equal(menuOf(null), null);
   });
 

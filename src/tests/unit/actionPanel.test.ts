@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import { PANEL_TOOLS, panelList } from '../../shared/launcher/actionPanel';
 import {
   type CheckedItem,
+  COLOUR_ACTIONS,
   describeActions,
   ITEM_ACTIONS,
   SECONDARY_ACTION,
@@ -48,16 +49,18 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
           ? [{ toolId: 'mute-video', title: 'Mute Video' }]
           : [],
       );
-      // The same ids as before, each once (a hotkey isn't for what is
-      // asked twice).
+      // The same ids as before, each once. A hotkey and a link aren't for
+      // what is asked twice, and a colour's formats are only for an answer
+      // that is a colour.
       const own = actions.filter(({ group }) => group !== 'tools');
       assert.deepEqual(
         new Set(own.map(({ id }) => id)),
         new Set(
           ITEM_ACTIONS[item.kind].filter(
             (id) =>
-              id !== 'set-hotkey' ||
-              item.itemId !== 'command:system-empty-trash',
+              !Object.hasOwn(COLOUR_ACTIONS, id) &&
+              ((id !== 'set-hotkey' && id !== 'copy-deep-link') ||
+                item.itemId !== 'command:system-empty-trash'),
           ),
         ),
       );
@@ -84,6 +87,45 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
       }
     });
   }
+
+  test('a command can be disabled, and linked to unless it is asked twice', () => {
+    const titles = (item: CheckedItem) =>
+      describeActions(item).map(({ title }) => title);
+    assert.deepEqual(titles(ITEMS[4]), [
+      'Run Command',
+      'Set Alias…',
+      'Set Hotkey…',
+      'Copy Deep Link',
+      'Pin',
+      'Unpin',
+      'Disable Command',
+      'Reset Ranking',
+    ]);
+    assert.deepEqual(titles(ITEMS[5]), [
+      'Run Command',
+      'Set Alias…',
+      'Pin',
+      'Unpin',
+      'Disable Command',
+      'Reset Ranking',
+    ]);
+  });
+
+  test('an answer that is a colour can be copied in every format', () => {
+    const calc = ITEMS.find(({ kind }) => kind === 'calc')!;
+    const ids = (copy: string) =>
+      describeActions(calc, [], [], { copy }).map(({ id }) => id);
+    assert.deepEqual(ids('42'), ['copy-result', 'copy-expression']);
+    assert.deepEqual(ids('#ff8800'), [
+      'copy-result',
+      'copy-expression',
+      'copy-hex',
+      'copy-rgb',
+      'copy-hsl',
+      'copy-oklch',
+      'copy-swiftui',
+    ]);
+  });
 
   test('Quick Look keeps ⌘Y, a quicklink’s Fill In ⇥, a copy’s Pin ⌘⇧P', () => {
     const shortcut = (item: CheckedItem, id: string) =>

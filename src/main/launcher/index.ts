@@ -10,6 +10,7 @@ import {
   clipboard,
   dialog,
   type OpenDialogOptions,
+  screen,
   shell,
   systemPreferences,
   type Tray,
@@ -131,6 +132,14 @@ const DIALOGS: Record<
     options: { properties: ['openFile', 'openDirectory'] },
   },
   'snippets-file': {
+    over: 'panel',
+    options: {
+      buttonLabel: 'Import',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    },
+  },
+  'quicklinks-file': {
     over: 'panel',
     options: {
       buttonLabel: 'Import',
@@ -332,6 +341,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       cancelTimer: (id: string) => link.cancelTimer(id),
       pauseClipboard: () => link.pauseClipboard(),
       resumeClipboard: () => link.resumeClipboard(),
+      stopAwake: () => link.stopAwake(),
     };
     tray ??= createTray(() => {
       const menu = link.menu(held?.ok ? held.accelerator : null);
@@ -342,9 +352,19 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     trayClock.update();
   };
 
-  /** The middle of the window in front, if the panel is to show by it. */
-  const frontWindow = () => {
-    if (link.look().showOn !== 'key-window') return null;
+  /** Where the display the panel is to show on is, unless that is the
+   *  pointer's: the middle of the main display, or of the window in
+   *  front. */
+  const showAt = () => {
+    const { showOn } = link.look();
+    if (showOn === 'main') {
+      const { bounds } = screen.getPrimaryDisplay();
+      return {
+        x: Math.round(bounds.x + bounds.width / 2),
+        y: Math.round(bounds.y + bounds.height / 2),
+      };
+    }
+    if (showOn !== 'key-window') return null;
     const native = launcherNative();
     const front = native?.frontmostApp();
     const bounds = front ? native?.windowBounds(front.pid) : null;
@@ -388,7 +408,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       panel = createPanel(
         deps.isQuitting,
         () => link.shown(),
-        frontWindow,
+        showAt,
         () => launcherNative()?.dragState() ?? null,
       );
     },

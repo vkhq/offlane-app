@@ -122,6 +122,7 @@ test('the menu bar lists the runs under way under Downloads', () => {
       cancelTimer: () => {},
       pauseClipboard: () => {},
       resumeClipboard: () => {},
+      stopAwake: () => {},
     },
   );
   const at = menu.findIndex(({ label }) => label?.startsWith('Downloads'));

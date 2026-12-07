@@ -19,10 +19,11 @@ import type {
 } from 'offlane-core/shared/core/launcherApi';
 import type { Topic } from 'offlane-core/shared/core/topics';
 import type { Effect } from 'offlane-core/shared/launcher/effects';
+import { isShowOn } from 'offlane-core/shared/launcher/panel';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
 import type { TrayState } from './trayMenu';
-import type { LauncherLink, ScreenLook } from './link';
+import { type LauncherLink, type ScreenLook, STOP_AWAKE_LINK } from './link';
 
 /** The connection the screen talks on: the app's own to the core. */
 export type ScreenClient = Pick<
@@ -55,6 +56,7 @@ const CHOICES: Readonly<Record<LauncherChoice, true>> = {
   files: true,
   'file-or-folder': true,
   'snippets-file': true,
+  'quicklinks-file': true,
   'scripts-folder': true,
   app: true,
 };
@@ -86,7 +88,7 @@ export function lookOf(data: unknown): ScreenLook | null {
   if (!isRecord(data)) return null;
   const { showInMenuBar, showOn } = data;
   if (typeof showInMenuBar !== 'boolean') return null;
-  if (showOn !== 'cursor' && showOn !== 'key-window') return null;
+  if (!isShowOn(showOn)) return null;
   return { showInMenuBar, showOn };
 }
 
@@ -100,15 +102,23 @@ export function menuOf(data: unknown): LauncherMenuState | null {
   if (clipboard !== 'off' && clipboard !== 'on' && clipboard !== 'paused')
     return null;
   if (data.runs !== undefined && !Array.isArray(data.runs)) return null;
+  if (data.awake !== undefined && typeof data.awake !== 'string') return null;
   const next =
     typeof nextTimer === 'number' && Number.isFinite(nextTimer)
       ? nextTimer
       : null;
   // An older core still says its outputs: the menu no longer lists them.
-  const { background: _given, outputs: _outputs, ...rest } = data;
+  const {
+    background: _given,
+    outputs: _outputs,
+    awake: _awake,
+    ...rest
+  } = data;
   const background = menuBackgroundOf(data.background);
   return {
     ...(rest as unknown as LauncherMenuState),
+    // How the Mac is kept awake, cut as every line the core says is.
+    ...(data.awake && { awake: data.awake.slice(0, MAX_LINE) }),
     ...(background && { background }),
     nextTimer: next,
   };
@@ -485,6 +495,7 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     cancelTimer: (id) => send('launcher.cancelTimer', { id }),
     pauseClipboard: () => send('launcher.pauseClipboard'),
     resumeClipboard: () => send('launcher.resumeClipboard'),
+    stopAwake: () => send('launcher.deepLink', { url: STOP_AWAKE_LINK }),
     openPage: (route) => client.call('launcher.openPage', { route }),
     windowActions: (given) => client.call('launcher.windowActions', { given }),
     launcherPaths: (request) => client.call('launcher.launcherPaths', request),

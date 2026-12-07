@@ -25,6 +25,8 @@ export interface TrayActions {
   cancelTimer(id: string): void;
   pauseClipboard(): void;
   resumeClipboard(): void;
+  /** Lets the Mac sleep again. */
+  stopAwake(): void;
 }
 
 /** A long name loses its middle, so its ending still tells what it is; and
@@ -40,7 +42,15 @@ export function menuName(name: string): string {
 }
 
 export function trayMenu(
-  { hotkey, downloads, runs = [], timers, clipboard, background }: TrayState,
+  {
+    hotkey,
+    downloads,
+    runs = [],
+    timers,
+    clipboard,
+    awake,
+    background,
+  }: TrayState,
   actions: TrayActions,
 ): MenuItemConstructorOptions[] {
   const running = downloads.filter(({ status }) =>
@@ -66,6 +76,22 @@ export function trayMenu(
           })),
           { type: 'separator' as const },
         ]),
+    // While the Mac is kept awake, how, as the core says it ("Staying
+    // Awake Until 15:42"), with a way to stop, as a timer has.
+    ...(awake
+      ? [
+          {
+            label: menuName(awake),
+            submenu: [
+              {
+                label: 'Stop Staying Awake',
+                click: () => actions.stopAwake(),
+              },
+            ],
+          },
+          { type: 'separator' as const },
+        ]
+      : []),
     {
       label: `Downloads: ${running || 'None'} Running`,
       click: () => actions.openDownloads(),

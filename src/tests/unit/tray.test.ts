@@ -16,6 +16,7 @@ const actions = {
   cancelTimer: (id: string) => void calls.push(`cancel ${id}`),
   pauseClipboard: () => void calls.push('pause clipboard'),
   resumeClipboard: () => void calls.push('resume clipboard'),
+  stopAwake: () => void calls.push('stop awake'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
   trayMenu(
@@ -107,6 +108,30 @@ test('running timers, each with a way to cancel it', () => {
   cancel.click();
   assert.deepEqual(calls, ['cancel a']);
   assert.ok(!labels().includes('Timers'));
+});
+
+test('says how the Mac is kept awake, with a way to stop', () => {
+  calls.length = 0;
+  const all = menu({ awake: 'Staying Awake Until 15:42' });
+  const at = all.findIndex(
+    ({ label }) => label === 'Staying Awake Until 15:42',
+  );
+  // Above Downloads, in a part of its own, as the timers are.
+  assert.ok(at > 0);
+  assert.equal(all[at - 1].type, 'separator');
+  assert.equal(all[at + 1].type, 'separator');
+  assert.equal(all[at + 2].label, 'Downloads: None Running');
+  const [stop] = all[at].submenu as { label: string; click: () => void }[];
+  assert.equal(stop.label, 'Stop Staying Awake');
+  stop.click();
+  assert.deepEqual(calls, ['stop awake']);
+  // An app's name is the person's to choose: shown as any name is.
+  assert.ok(
+    labels({ awake: 'Staying Awake While A & B Runs' }).includes(
+      'Staying Awake While A && B Runs',
+    ),
+  );
+  assert.ok(!labels().some((label) => label?.includes('Awake')));
 });
 
 test('pauses clipboard history while it records, and resumes it', () => {
