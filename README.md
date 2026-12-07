@@ -67,6 +67,23 @@ Add `--zap --yes` to that to delete its data and settings too.
 - **Toolkits on demand.** Heavier programs such as FFmpeg are downloaded only when a tool needs them, from builds published with their full source in [offlane-toolkits](https://github.com/vkhq/offlane-toolkits).
 - **Free software.** Licensed under the GPL-3.0-or-later.
 
+## Privacy
+
+Offlane sends nothing about how you use it unless you say yes. The first time you open it, Home asks whether you'd like to share anonymous usage data; until you choose **Share Usage Data**, nothing is sent.
+
+If you do, Offlane counts what you do in it and sends that to Google Analytics:
+
+- **What you use:** which tool you opened or ran, whether it finished, failed or was cancelled, and roughly how long it took (in ranges such as "under 1 second").
+- **The launcher:** that it opened, which of its views or action lists you opened, and which of Offlane's own commands or tools you ran from it. For your apps, files, quicklinks and snippets only the kind is sent, never which one.
+- **Settings and toolkits:** which setting changed (for some, the choice you made) and which toolkit was installed, updated or removed.
+- **About the install:** Offlane's version, the macOS version, the chip type, and the language and region set on your Mac, which is also where the country comes from. A random id is made for the install and is not tied to you. As with any request on the web, Google sees your connection's IP address; Google Analytics says it doesn't store it.
+
+It never sends your files or their names, paths, links, anything you type or search for, what you copy, or error messages. Every event and every value it can carry is listed in [catalogue.ts](https://github.com/vkhq/offlane-core/blob/main/shared/usage/catalogue.ts) in `offlane-core`; anything not on that list is dropped before sending. Google's advertising features are turned off for these events.
+
+**To turn it off:** Settings › Privacy › Share Anonymous Usage Data. Offlane then deletes the random id and anything not yet sent, and keeps only your answer. Turning it on again makes a new id. The same pane shows the most recent events sent.
+
+Builds you make yourself never send anything.
+
 ## Tools
 
 | Group  | Tools                                                                                                                                                                                                                               |
