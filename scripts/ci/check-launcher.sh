@@ -34,6 +34,15 @@
 # that hello away, and the app's next one is let in. That is one line,
 # from the app's own process, for want of a proof, and nothing more.
 #
+# Offlane's core is a process of the app's own program, so while it runs
+# macOS takes Offlane as open already, and a plain "open" of the app starts
+# nothing: it only brings the "running" one forward, and that is the core.
+# The core is left running here, as it is when a person quits the app, so
+# the app is opened as a new process (open -n) whenever no process of its
+# own runs, as the core itself does when it opens the app at login. The
+# app's process is then waited for, so that "nothing started" is told
+# apart from "started, and the launcher didn't connect".
+#
 # What this can't see: that the panel opens on its hotkey, which needs a
 # person. And nothing here answers a dialog, so an install whose first
 # open asks a question (a download macOS still holds in quarantine does)
@@ -42,6 +51,7 @@
 set -u
 
 CONNECT_WAIT=60
+START_WAIT=30
 HOLD=10
 LAUNCHER_NAME='Offlane Launcher'
 
@@ -124,8 +134,10 @@ links_of() {
 
 # The size of the core's log in bytes; 0 while there is none.
 log_size() {
-  local size
-  size=$(wc -c <"$core_log" 2>/dev/null | tr -d '[:space:]')
+  local size=
+  if [ -f "$core_log" ]; then
+    size=$(wc -c <"$core_log" | tr -d '[:space:]')
+  fi
   say "${size:-0}"
 }
 
@@ -340,13 +352,31 @@ check_connected() {
   fi
 }
 
-# Opens Offlane, noting first where the core's log ends. What the app
-# writes is kept in a file, where this macOS's open can do that.
+# Opens Offlane, noting first where the core's log ends, and waits for the
+# app's own process. With none running it is opened as a new process: the
+# core alone makes macOS take Offlane as open, and open would start nothing.
+# With one running, open is left to bring that one forward, as for a person.
+# What the app writes is kept in a file, where this macOS's open can do that.
 open_app() {
+  local start
   mark_log
   : >"$app_log" 2>/dev/null || true
-  open -g --stdout "$app_log" --stderr "$app_log" "$app" 2>/dev/null ||
+  if [ -n "$(app_pids)" ]; then
+    say "Offlane's own process runs already: $(app_pids | tr '\n' ' ')"
     open -g "$app" || fail "Offlane couldn't be opened."
+  else
+    open -n -g --stdout "$app_log" --stderr "$app_log" "$app" 2>/dev/null ||
+      open -n -g "$app" || fail "Offlane couldn't be opened."
+  fi
+  start=$SECONDS
+  while [ -z "$(app_pids)" ]; do
+    if [ $((SECONDS - start)) -ge "$START_WAIT" ]; then
+      fail "Offlane was opened, but no process of the app's own started within $START_WAIT s."
+    fi
+    sleep 1
+  done
+  note_app
+  say "Offlane's own process: $(app_pids | tr '\n' ' ')"
 }
 
 # Ends the app's own process, so the next start reads the choice again.

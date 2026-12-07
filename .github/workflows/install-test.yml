@@ -127,10 +127,12 @@ jobs:
           [ "$copies" = "$APP;" ]
 
       # Offlane keeps the secrets its app and launcher prove themselves
-      # to the core with in this account's default keychain: how that is
-      # before Offlane is opened, for reading beside a failure below.
+      # to the core with in this account's default keychain. This prints
+      # how that is before Offlane is opened, for reading beside a failure
+      # below, and makes one only if this Mac has none unlocked: a default
+      # keychain that works is left as it is.
       - name: The Keychain before Offlane is opened
-        run: bash scripts/ci/prepare-keychain.sh state
+        run: bash scripts/ci/prepare-keychain.sh prepare
 
       # Opens Offlane and leaves it running, with the native launcher
       # chosen, for the steps after.
