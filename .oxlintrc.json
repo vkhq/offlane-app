@@ -3,6 +3,7 @@
   "categories": {
     "correctness": "warn"
   },
+  "ignorePatterns": [".claude/**"],
   "overrides": [
     {
       "files": ["src/tools/*/*/**"],
