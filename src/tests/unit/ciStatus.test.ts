@@ -3,7 +3,8 @@
 // each mix of finished, failed and still-running workflows, and how they
 // reach the status branch. GitHub's answers here are saved ones, cut down
 // to the fields that are read; the remote is a throwaway repository in a
-// temporary folder. Nothing here talks to GitHub.
+// temporary folder; the secret scanner is a small stand-in program.
+// Nothing here talks to GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -26,6 +27,7 @@ import {
   logOf,
   report,
   runsOf,
+  scannerOf,
   statusOf,
 } from '../../../scripts/ci/ci-status.mjs';
 
@@ -133,6 +135,36 @@ const ghWith = (runs: unknown[], logs: Record<number, string> = {}) => {
   };
   return { gh, asked };
 };
+
+/** What the stand-in scanner takes for a secret. */
+const FLAGGED = 'FLAGGED-BY-THE-STAND-IN';
+
+/** A stand-in for gitleaks: a program that reads its standard input as
+ *  gitleaks is asked to, and exits with the asked-for code when the text
+ *  holds `flags`, with `otherwise` when it doesn't. Returns its folder,
+ *  which can go on the PATH. */
+const fakeGitleaks = (flags = FLAGGED, otherwise = 0) => {
+  const bin = path.join(folder(), 'bin');
+  mkdirSync(bin);
+  writeFileSync(
+    path.join(bin, 'gitleaks'),
+    [
+      '#!/bin/sh',
+      '[ "$1" = stdin ] || exit 1',
+      'found=1',
+      'while [ $# -gt 0 ]; do',
+      '  [ "$1" = --exit-code ] && found="$2"',
+      '  shift',
+      'done',
+      `if grep -q -e '${flags}'; then exit "$found"; fi`,
+      `exit ${otherwise}`,
+      '',
+    ].join('\n'),
+  );
+  chmodSync(path.join(bin, 'gitleaks'), 0o755);
+  return bin;
+};
+const scanWith = (bin: string) => scannerOf(path.join(bin, 'gitleaks'));
 
 /** A job's failing log as `gh run view --log-failed` prints it. */
 const logLines = (job: string, count: number) =>
@@ -266,11 +298,16 @@ describe('what the log holds', () => {
 });
 
 describe('what reaches the status branch', () => {
+  const clean = scanWith(fakeGitleaks());
   const told = (
     at: ReturnType<typeof remoteWith>,
     runs: unknown[],
     logs: Record<number, string> = {},
-    more: { commit?: string; beforePush?: () => void } = {},
+    more: {
+      commit?: string;
+      beforePush?: () => void;
+      scan?: (text: string) => boolean;
+    } = {},
   ) => {
     const { gh, asked } = ghWith(runs, logs);
     const said = report({
@@ -279,6 +316,7 @@ describe('what reaches the status branch', () => {
       commit: more.commit ?? at.tips[BRANCH],
       cwd: at.checkout,
       gh,
+      scan: more.scan ?? clean,
       beforePush: more.beforePush,
     });
     return { said, asked };
@@ -293,6 +331,7 @@ describe('what reaches the status branch', () => {
     const status = JSON.parse(fileOf(at.origin, `${ID}.json`));
     assert.equal(status.commit, commit);
     assert.equal(status.result, 'success');
+    assert.equal(status.log, 'none');
     assert.deepEqual(asked, [
       [
         'api',
@@ -318,6 +357,7 @@ describe('what reaches the status branch', () => {
     assert.deepEqual(published(at.origin), [`${ID}.json`, `${ID}.log`]);
     const status = JSON.parse(fileOf(at.origin, `${ID}.json`));
     assert.equal(status.result, 'failure');
+    assert.equal(status.log, 'written');
     assert.deepEqual(
       status.workflows.map((w: { name: string; result: string }) => [
         w.name,
@@ -405,6 +445,7 @@ describe('what reaches the status branch', () => {
       commit: old,
       cwd: at.checkout,
       gh,
+      scan: clean,
     });
     assert.match(said, /isn't a ci\/ branch/);
     assert.deepEqual(asked, []);
@@ -484,10 +525,122 @@ describe('what reaches the status branch', () => {
   });
 });
 
-describe('run as the workflow runs it', () => {
-  test('asks gh on the PATH and writes the files', () => {
+describe('the secret scan before the commit', () => {
+  const failing = (at: ReturnType<typeof remoteWith>, log: string) => {
+    const runs = [run(at.tips[BRANCH], 'Checks', 1, 'failure')];
+    return ghWith(runs, { 1: log }).gh;
+  };
+  const reported = (
+    at: ReturnType<typeof remoteWith>,
+    log: string,
+    scan: (text: string) => boolean,
+  ) =>
+    report({
+      repository: REPOSITORY,
+      branch: BRANCH,
+      commit: at.tips[BRANCH],
+      cwd: at.checkout,
+      gh: failing(at, log),
+      scan,
+    });
+
+  test('the stand-in is asked as gitleaks is, and tells clean from flagged', () => {
+    const scan = scanWith(fakeGitleaks());
+    assert.equal(scan('nothing to see\n'), false);
+    assert.equal(scan(`a line\n${FLAGGED}\n`), true);
+  });
+
+  test('a flagged log is left out, and the json says it was withheld', () => {
     const at = remoteWith(BRANCH);
-    const commit = at.tips[BRANCH];
+    const said = reported(
+      at,
+      `checks\tUnit tests\t${FLAGGED}`,
+      scanWith(fakeGitleaks()),
+    );
+    assert.equal(
+      said,
+      `${ID}.json written: failure. ${ID}.log was withheld: the secret scan flagged it.`,
+    );
+    assert.deepEqual(published(at.origin), [`${ID}.json`]);
+    const status = JSON.parse(fileOf(at.origin, `${ID}.json`));
+    assert.equal(status.result, 'failure');
+    assert.equal(status.log, 'withheld');
+    assert.doesNotMatch(fileOf(at.origin, `${ID}.json`), new RegExp(FLAGGED));
+  });
+
+  test('a withheld log takes the log of an earlier failure away', () => {
+    const at = remoteWith(BRANCH);
+    const scan = scanWith(fakeGitleaks());
+    reported(at, 'checks\tUnit tests\tboom', scan);
+    assert.deepEqual(published(at.origin), [`${ID}.json`, `${ID}.log`]);
+    reported(at, `checks\tUnit tests\t${FLAGGED}`, scan);
+    assert.deepEqual(published(at.origin), [`${ID}.json`]);
+    assert.equal(commitsOn(at.origin), 1);
+  });
+
+  test('a flagged json: nothing is written, and it fails', () => {
+    const at = remoteWith(BRANCH);
+    // This stand-in flags a word every json holds, and no log does.
+    const scan = scanWith(fakeGitleaks('"workflows"'));
+    assert.throws(
+      () => reported(at, 'checks\tUnit tests\tboom', scan),
+      /flagged .*\.json itself: nothing written/,
+    );
+    assert.equal(published(at.origin), null);
+  });
+
+  test('gitleaks missing: nothing is written, and it fails', () => {
+    const at = remoteWith(BRANCH);
+    const scan = scannerOf(path.join(folder(), 'gitleaks'));
+    assert.throws(
+      () => reported(at, 'checks\tUnit tests\tboom', scan),
+      /gitleaks isn't installed.*nothing written/,
+    );
+    assert.equal(published(at.origin), null);
+
+    // A green result has no log, and is still not written unscanned.
+    const { gh } = ghWith([run(at.tips[BRANCH], 'Checks', 1, 'success')]);
+    assert.throws(
+      () =>
+        report({
+          repository: REPOSITORY,
+          branch: BRANCH,
+          commit: at.tips[BRANCH],
+          cwd: at.checkout,
+          gh,
+          scan,
+        }),
+      /gitleaks isn't installed/,
+    );
+    assert.equal(published(at.origin), null);
+  });
+
+  test('gitleaks stopping for another reason is neither clean nor flagged', () => {
+    const at = remoteWith(BRANCH);
+    const scan = scanWith(fakeGitleaks(FLAGGED, 1));
+    assert.throws(
+      () => reported(at, 'checks\tUnit tests\tboom', scan),
+      /could not scan.*nothing written/,
+    );
+    assert.equal(published(at.origin), null);
+  });
+});
+
+describe('run as the workflow runs it', () => {
+  /** Runs the script with the given folders in front of the PATH. */
+  const ran = (cwd: string, commit: string, ...bins: string[]) =>
+    spawnSync(process.execPath, [script, BRANCH, commit], {
+      cwd,
+      env: {
+        ...process.env,
+        PATH: [...bins, process.env.PATH ?? ''].join(path.delimiter),
+        GITHUB_REPOSITORY: REPOSITORY,
+      },
+      encoding: 'utf8',
+    });
+  /** A gh that knows two questions: the runs of a commit (one failed
+   *  run), and a run's log (the given line). */
+  const fakeGh = (commit: string, line: string) => {
     const bin = path.join(folder(), 'bin');
     mkdirSync(bin);
     const answer = path.join(bin, 'runs.json');
@@ -495,27 +648,59 @@ describe('run as the workflow runs it', () => {
       answer,
       JSON.stringify({ workflow_runs: [run(commit, 'Checks', 1, 'failure')] }),
     );
-    // A gh that knows two questions: the runs of a commit, and a run's log.
     writeFileSync(
       path.join(bin, 'gh'),
-      `#!/bin/sh\nif [ "$1" = api ]; then cat "${answer}"; else printf 'checks\\tUnit tests\\tboom\\n'; fi\n`,
+      `#!/bin/sh\nif [ "$1" = api ]; then cat "${answer}"; else printf 'checks\\tUnit tests\\t${line}\\n'; fi\n`,
     );
     chmodSync(path.join(bin, 'gh'), 0o755);
-    const done = spawnSync(process.execPath, [script, BRANCH, commit], {
-      cwd: at.checkout,
-      env: {
-        ...process.env,
-        PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
-        GITHUB_REPOSITORY: REPOSITORY,
-      },
-      encoding: 'utf8',
-    });
+    return bin;
+  };
+
+  test('asks gh and gitleaks on the PATH and writes the files', () => {
+    const at = remoteWith(BRANCH);
+    const commit = at.tips[BRANCH];
+    const done = ran(
+      at.checkout,
+      commit,
+      fakeGh(commit, 'boom'),
+      fakeGitleaks(),
+    );
     assert.equal(done.status, 0, done.stderr);
     assert.equal(
       done.stdout.trim(),
       `${ID}.json and ${ID}.log written: failure.`,
     );
     assert.match(fileOf(at.origin, `${ID}.log`), /\nchecks\tUnit tests\tboom$/);
+  });
+
+  test('a log gitleaks flags is withheld, and the run still succeeds', () => {
+    const at = remoteWith(BRANCH);
+    const commit = at.tips[BRANCH];
+    const done = ran(
+      at.checkout,
+      commit,
+      fakeGh(commit, FLAGGED),
+      fakeGitleaks(),
+    );
+    assert.equal(done.status, 0, done.stderr);
+    assert.match(done.stdout, /\.log was withheld/);
+    assert.doesNotMatch(done.stdout + done.stderr, new RegExp(FLAGGED));
+    assert.deepEqual(published(at.origin), [`${ID}.json`]);
+    assert.equal(JSON.parse(fileOf(at.origin, `${ID}.json`)).log, 'withheld');
+  });
+
+  test('a json gitleaks flags fails the run and writes nothing', () => {
+    const at = remoteWith(BRANCH);
+    const commit = at.tips[BRANCH];
+    const done = ran(
+      at.checkout,
+      commit,
+      fakeGh(commit, 'boom'),
+      fakeGitleaks('"workflows"'),
+    );
+    assert.equal(done.status, 1);
+    assert.match(done.stderr, /json itself: nothing written/);
+    assert.equal(published(at.origin), null);
   });
 
   test('without a branch, a commit or a repository it stops', () => {

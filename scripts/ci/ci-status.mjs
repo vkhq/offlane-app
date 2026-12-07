@@ -4,12 +4,18 @@
 // file of a public repository can learn how a ci/ branch did without
 // calling GitHub's API:
 //
-// - `<id>.json`: the commit, each workflow's result, the overall result
-//   and the time. `<id>` is the branch's name after `ci/`.
+// - `<id>.json`: the commit, each workflow's result, the overall result,
+//   the time, and whether there is a log to read. `<id>` is the branch's
+//   name after `ci/`.
 // - `<id>.log`: only when something failed, the failing steps' log, the
 //   last 200 lines of each job.
 //
-// Everything in them is already public in the runs' own pages.
+// Everything in them is already public in the runs' own pages. Even so,
+// like every commit made on a runner, this one is scanned for secrets
+// before it is made: gitleaks reads each file's text. A log it flags is
+// left out, and the json says so, so a reader doesn't wait for a log that
+// will never come. When the json itself is flagged, or gitleaks is missing
+// or can't run, nothing is written and the script fails.
 //
 //   node scripts/ci/ci-status.mjs <branch> <commit>
 //
@@ -20,8 +26,8 @@
 // older push's late result never replaces a newer one's.
 //
 // It reads GITHUB_REPOSITORY (owner/name), asks GitHub through `gh` (which
-// needs GH_TOKEN), and uses the checkout it runs in, and its `origin`, to
-// push. The `ci-status` branch always holds one commit: each update
+// needs GH_TOKEN), scans with `gitleaks` (which must be on the PATH), and
+// uses the checkout it runs in, and its `origin`, to push. The `ci-status` branch always holds one commit: each update
 // replaces it, and tries again when another run got there first. Files of
 // ci/ branches that no longer exist are dropped on the way, so the branch
 // stays small. Runs with Node alone: it imports nothing outside Node.
@@ -36,6 +42,11 @@ export const STATUS_BRANCH = 'ci-status';
 
 /** How many lines of each failed job's log are kept. */
 export const LOG_LINES = 200;
+
+/** What gitleaks exits with when it found something. It is asked for a
+ *  code of its own, because its usual one is also what a plain error
+ *  gives, and an error must never be read as "found" or as "clean". */
+const FOUND = 3;
 
 /** A ci/ branch's name: the prefix and ten hex digits, nothing else. The id
  *  becomes a file name, so no other shape is ever accepted. */
@@ -150,6 +161,44 @@ export const logOf = (runs, failedLog) =>
     .join('\n');
 
 /**
+ * A scanner: given a text, says whether gitleaks finds a secret in it. The
+ * text goes in on standard input, so it is never a file anywhere; what
+ * gitleaks prints is dropped, so a finding is not repeated in this run's
+ * own log. It throws when gitleaks is missing or stops for any other
+ * reason: a text that could not be scanned is not a clean one.
+ *
+ * @param {string} [program] For tests: a stand-in for gitleaks.
+ * @returns {(text: string) => boolean}
+ */
+export const scannerOf =
+  (program = 'gitleaks') =>
+  (text) => {
+    try {
+      execFileSync(
+        program,
+        [
+          'stdin',
+          '--redact',
+          '--no-banner',
+          '--log-level',
+          'error',
+          '--exit-code',
+          String(FOUND),
+        ],
+        { input: text, stdio: ['pipe', 'ignore', 'ignore'] },
+      );
+      return false;
+    } catch (error) {
+      if (error.status === FOUND) return true;
+      throw new Error(
+        error.code === 'ENOENT'
+          ? "gitleaks isn't installed, so the files can't be scanned for secrets: nothing written."
+          : 'gitleaks could not scan the files for secrets: nothing written.',
+      );
+    }
+  };
+
+/**
  * Puts the files on the status branch of `origin`, as one commit that
  * replaces the branch's previous one. The work is done in an index of its
  * own, so the checkout's files and index are never touched. When the
@@ -159,6 +208,9 @@ export const logOf = (runs, failedLog) =>
  * `live` is the ids whose ci/ branch still exists: other ids' files are
  * dropped. A null `log` removes the id's old log, so a branch that turned
  * green doesn't keep saying why it was red.
+ *
+ * It scans nothing itself: `report`, its only caller, hands it texts that
+ * were scanned.
  *
  * @param {{
  *   cwd: string,
@@ -170,15 +222,7 @@ export const logOf = (runs, failedLog) =>
  *   beforePush?: () => void,
  * }} what `beforePush` is for tests: it stands in for the other run.
  */
-export const publish = ({
-  cwd,
-  id,
-  json,
-  log,
-  live,
-  tries = 5,
-  beforePush,
-}) => {
+const publish = ({ cwd, id, json, log, live, tries = 5, beforePush }) => {
   const scratch = mkdtempSync(path.join(tmpdir(), 'ci-status-'));
   const env = { ...process.env, GIT_INDEX_FILE: path.join(scratch, 'index') };
   /** @param {string[]} args @param {string} [input] */
@@ -245,11 +289,21 @@ export const publish = ({
  *   commit: string,
  *   cwd: string,
  *   gh: (args: string[]) => string,
+ *   scan: (text: string) => boolean,
  *   beforePush?: () => void,
- * }} what `gh` runs GitHub's CLI and gives back what it printed.
+ * }} what `gh` runs GitHub's CLI and gives back what it printed; `scan`
+ *   says whether a text holds a secret, and throws when it can't tell.
  * @returns {string}
  */
-export const report = ({ repository, branch, commit, cwd, gh, beforePush }) => {
+export const report = ({
+  repository,
+  branch,
+  commit,
+  cwd,
+  gh,
+  scan,
+  beforePush,
+}) => {
   const id = idOf(branch);
   if (!id) return `${branch} isn't a ci/ branch: nothing written.`;
   if (!COMMIT.test(commit))
@@ -287,7 +341,7 @@ export const report = ({ repository, branch, commit, cwd, gh, beforePush }) => {
       ? `No run for ${commit.slice(0, 10)}: nothing written.`
       : 'A run for this commit is still going: nothing written.';
   }
-  const log =
+  const failedLog =
     status.result === 'success'
       ? null
       : logOf(runs, (run) =>
@@ -300,15 +354,38 @@ export const report = ({ repository, branch, commit, cwd, gh, beforePush }) => {
             '--log-failed',
           ]),
         );
+  // Both files are scanned before anything is committed. A flagged log is
+  // left out rather than failing the whole thing: the result still gets
+  // out, and the json says why no log comes with it.
+  const withheld = failedLog !== null && scan(failedLog);
+  const log = withheld ? null : failedLog;
+  const json = `${JSON.stringify(
+    {
+      ...status,
+      log: withheld ? 'withheld' : log === null ? 'none' : 'written',
+    },
+    null,
+    2,
+  )}\n`;
+  if (scan(json)) {
+    throw new Error(
+      `The secret scan flagged ${id}.json itself: nothing written.`,
+    );
+  }
   publish({
     cwd,
     id,
-    json: `${JSON.stringify(status, null, 2)}\n`,
+    json,
     log,
     live: new Set(tips.keys()),
     beforePush,
   });
-  return `${id}.json${log === null ? '' : ` and ${id}.log`} written: ${status.result}.`;
+  const wrote =
+    log === null ? `${id}.json written` : `${id}.json and ${id}.log written`;
+  const kept = withheld
+    ? ` ${id}.log was withheld: the secret scan flagged it.`
+    : '';
+  return `${wrote}: ${status.result}.${kept}`;
 };
 
 if (
@@ -328,5 +405,19 @@ if (
       encoding: 'utf8',
       maxBuffer: 256 * 1024 * 1024,
     });
-  console.log(report({ repository, branch, commit, cwd: process.cwd(), gh }));
+  try {
+    console.log(
+      report({
+        repository,
+        branch,
+        commit,
+        cwd: process.cwd(),
+        gh,
+        scan: scannerOf(),
+      }),
+    );
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 }
