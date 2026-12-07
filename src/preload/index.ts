@@ -32,6 +32,7 @@ import { connectedApps } from './connectedApps';
 import { background } from './background';
 import type { PageRequest } from '../shared/usage';
 import { usage } from './usage';
+import { account } from './account';
 import { toolSettings } from './toolSettings';
 import { mac } from './mac';
 import { engineDownloads, engines } from './engines';
@@ -353,6 +354,8 @@ contextBridge.exposeInMainWorld('connectedApps', connectedApps);
 contextBridge.exposeInMainWorld('background', background);
 // Sharing anonymous usage data: the person's answer, and what is sent.
 contextBridge.exposeInMainWorld('usage', usage);
+// The person's Offlane account: how it stands, signing in and out.
+contextBridge.exposeInMainWorld('account', account);
 // What tools' pages are told of this Mac.
 contextBridge.exposeInMainWorld('mac', mac);
 // The engines each tool offers, for its Engine option.

@@ -44,6 +44,7 @@ import { historyList } from '../../../main/ipc/historyList';
 import { PAGE_CHANNELS, PAGE_EVENTS } from '../../../main/ipc/pages';
 import { inPieces, RECORDING_PIECE_BYTES } from '../../../main/ipc/pieces';
 import { ServedMedia } from '../../../main/media/served';
+import { ACCOUNT_IPC } from '../../../shared/account';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
 
@@ -110,12 +111,16 @@ describe('what the core’s description offers', () => {
       (topic) => PAGE_EVENTS[topic] === 'main',
     );
     // Opening a file is the launcher telling the window, never the core,
-    // and whether the core is away is the app's own to say.
+    // and whether the core is away, or a sign-in link wasn't taken, is the
+    // app's own to say.
+    const appsOwn: string[] = [
+      APP_OPEN,
+      CORE_STATE_IPC.main,
+      ACCOUNT_IPC.linkExpired,
+    ];
     assert.deepEqual(
       [...topics].sort(),
-      mainEvents
-        .filter((topic) => topic !== APP_OPEN && topic !== CORE_STATE_IPC.main)
-        .sort(),
+      mainEvents.filter((topic) => !appsOwn.includes(topic)).sort(),
     );
     assert.ok(!topics.includes(LAUNCHER_IPC.results as Topic));
   });

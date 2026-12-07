@@ -73,6 +73,8 @@ interface Window {
   /** Sharing anonymous usage data: the person's answer, what was sent, and
    *  reporting what the window saw. */
   usage: import('../shared/usage').UsageApi;
+  /** The person's Offlane account: how it stands, signing in and out. */
+  account: import('../shared/account').AccountApi;
   /** What tools' pages are told of this Mac: languages and reasons. */
   mac: import('offlane-core/shared/helper/reasons').MacApi;
   /** The engines each tool offers, for its Engine option. */

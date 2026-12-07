@@ -99,6 +99,8 @@ import { inPieces } from './ipc/pieces';
 import { menuLines } from './ipc/contextMenu';
 import { APP_IPC, PAGE_EVENTS, pageAt } from './ipc/pages';
 import { registerUsageIpc, startOf, usageTeller } from './ipc/usage';
+import { finishLink, hostingBaseOf, registerAccountIpc } from './account';
+import { ACCOUNT_IPC } from '../shared/account';
 import { type PdfIpcDeps, registerPdfIpc } from './pdf/ipc';
 import { socketPdfPictures } from './pdf/protocol';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
@@ -378,9 +380,9 @@ type AppCore = {
   /** Told when the core asks for a job to be shown (its notification was
    *  clicked); what it says is checked by whoever listens. */
   onShowJob(listener: (data: unknown) => void): void;
-  /** Calls one of the core's usage methods for the app itself, and not for
-   *  a page: on the app's own connection, where there is one. */
-  usage(method: string, params?: unknown): Promise<unknown>;
+  /** Calls one of the core's methods for the app itself, and not for a
+   *  page: on the app's own connection, where there is one. */
+  asApp(method: string, params?: unknown): Promise<unknown>;
   /** Told each time the app's own connection to the core is made again,
    *  when the core has forgotten what that connection told it. */
   onBack(listener: () => void): void;
@@ -445,7 +447,7 @@ function inThisProcess(core: Core): AppCore {
     // asks the app to show a job.
     onShowJob: () => {},
     // As the app, for no page of its own: no window has the number 0.
-    usage: (method, params) =>
+    asApp: (method, params) =>
       callForPage(core.registry, { id: 0 }, method, params),
     // There is no connection to lose.
     onBack: () => {},
@@ -691,7 +693,7 @@ function overSocket(): AppCore {
       };
     },
     onShowJob: (listener) => showListeners.push(listener),
-    usage: (method, params) => {
+    asApp: (method, params) => {
       // The app is going: its connection closes, and the core forgets
       // what it was told on it, so there is nothing left to say.
       if (left) return Promise.resolve(null);
@@ -711,7 +713,7 @@ const work: AppCore = core ? inThisProcess(core) : overSocket();
 // core keeps only if the person turned sharing on: that the app started,
 // that its window came forward, and whether the window is focused.
 const usage = usageTeller({
-  call: (method, params) => work.usage(method, params),
+  call: (method, params) => work.asApp(method, params),
   log: (line) => console.error(`[usage] ${line}`),
 });
 work.onBack(() => usage.connected());
@@ -1193,6 +1195,17 @@ registerBackgroundIpc({
 // before they go on.
 registerUsageIpc({ ipcMain: pageIpc, appOrigin: pageOrigin, registry });
 
+// The person's Offlane account: how it stands, from the core, and its
+// sign-in and account pages, opened in the browser only where they are
+// Offlane's own.
+registerAccountIpc({
+  ipcMain: pageIpc,
+  appOrigin: pageOrigin,
+  registry,
+  hostingBase: hostingBaseOf(app.isPackaged, process.env),
+  openExternal: (address) => shell.openExternal(address),
+});
+
 /**
  * Shows the job the core was asked to show (its notification was
  * clicked): on its tool's page, or History for a download, in the main
@@ -1299,15 +1312,40 @@ const toolsForLinks = (): KnownTools => {
 };
 
 /**
- * A sign-in done in the browser, handed back. The accounts work takes
- * these; until it is built, one is only noted (never its code or state),
- * and the window comes forward so the person isn't left in the browser.
+ * A sign-in done in the browser, handed back. The window comes forward, so
+ * the person isn't left in the browser, and the core is given the link's
+ * code and state, which it takes only for the sign-in it is waiting for.
+ * One it doesn't take is said in Settings › Account. While sign-in is
+ * turned off, the window coming forward is all a link does. Only that a
+ * link came is noted, never its code or state.
  */
 const signedIn = async (
-  _handBack: Extract<DeepLink, { kind: 'sign-in' }>,
+  handBack: Extract<DeepLink, { kind: 'sign-in' }>,
 ): Promise<void> => {
-  console.log('[link] a sign-in came back, but this build has no accounts');
   await showMainWindow('link');
+  const outcome = await finishLink(
+    (method, params) => work.asApp(method, params),
+    handBack,
+  );
+  if (outcome !== 'expired' || quitting) return;
+  console.warn('[link] a sign-in came back, but it wasn’t taken');
+  await openPage(
+    { path: '/settings/account' },
+    {
+      hidePanel: async () => {
+        launcher?.dismiss();
+      },
+      getMainWindow: () => mainWindow,
+      createMainWindow: createWindow,
+    },
+  );
+  const contents = mainWindow?.webContents;
+  if (!contents) return;
+  const say = () => contents.send(ACCOUNT_IPC.linkExpired);
+  // A window just made can't be told until it has loaded; its preload
+  // then keeps it until the page is listening.
+  if (contents.isLoading()) contents.once('did-finish-load', say);
+  else say();
 };
 
 /**

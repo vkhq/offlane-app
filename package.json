@@ -89,7 +89,7 @@
     "fuzzysort": "4.0.2",
     "mathjs": "15.3.0",
     "mupdf": "1.28.6",
-    "offlane-core": "https://github.com/vkhq/offlane-core/releases/download/v1.8.0/offlane-core-1.8.0.tgz",
+    "offlane-core": "https://github.com/vkhq/offlane-core/releases/download/v1.9.0/offlane-core-1.9.0.tgz",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-markdown": "10.1.0",

@@ -227,6 +227,16 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [USAGE_IPC.track]: main('usage.track'),
     [USAGE_IPC.recent]: main('usage.recent'),
 
+    // The person's Offlane account. Finishing a sign-in is not here: only
+    // a link into the app does that, never a page.
+    [ACCOUNT_IPC.get]: main('account.get'),
+    [ACCOUNT_IPC.signIn]: main('account.signIn'),
+    [ACCOUNT_IPC.cancelSignIn]: main('account.cancelSignIn'),
+    [ACCOUNT_IPC.signOut]: main('account.signOut'),
+    [ACCOUNT_IPC.delete]: main('account.delete'),
+    [ACCOUNT_IPC.refresh]: main('account.refresh'),
+    [ACCOUNT_IPC.manage]: main('account.manageUrl'),
+
     // Engines and this Mac.
     [ENGINE_IPC.view]: main('engines.view'),
     [ENGINE_DOWNLOADS_IPC.view]: main('engines.downloads'),
@@ -330,8 +340,10 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [MAC_IPC.changed]: 'main',
   // How sharing anonymous usage data stands, whenever it changes.
   [USAGE_IPC.changed]: 'main',
-  // How the person's Offlane account stands, whenever it changes.
+  // How the person's account stands, whenever it changes, and that a
+  // sign-in link wasn't taken.
   [ACCOUNT_IPC.changed]: 'main',
+  [ACCOUNT_IPC.linkExpired]: 'main',
   [APP_OPEN]: 'main',
   [LAUNCHER_IPC.results]: 'launcher',
   [LAUNCHER_IPC.viewPatch]: 'launcher',

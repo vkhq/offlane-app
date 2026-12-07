@@ -261,6 +261,13 @@ export const commandArt: Record<CommandId, RowArt> = {
   },
   'command:history': { tile: 'system', marks: clockMarks },
   'command:settings': { tile: 'system', marks: gear },
+  'command:account': {
+    tile: 'system',
+    marks: [
+      ['white', circle(11, 7.25, 3.5)],
+      ['white', 'M4.25 18a6.75 5.25 0 0 1 13.5 0Z'],
+    ],
+  },
   'command:show-save-folder': {
     tile: 'folder',
     marks: [...folderMarks, ['cut', 'M11 10.25v4.5M9 13l2 2 2-2', 1.5]],
