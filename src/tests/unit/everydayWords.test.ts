@@ -1,6 +1,6 @@
 // How the tools that read, hear, cut out, rename and record are found by
 // the words people use, how they read on Home and in what changed, how the
-// README lists every tool, and when a list of tools marks one this Mac
+// README lists every tool but one, and when a list of tools marks one this Mac
 // can't run.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -154,12 +154,28 @@ describe('the README', () => {
     files: 'Files',
   };
 
-  test('lists every tool by its name, in its group’s row', () => {
-    for (const { id, group, name } of tools) {
+  // Download Video is left out of the README on purpose, so it is the one
+  // tool that the rows must not list.
+  const unlisted = tools.filter(({ id }) => id === 'download-video');
+  const listed = tools.filter((tool) => !unlisted.includes(tool));
+
+  test('lists every tool but Download Video by its name, in its group’s row', () => {
+    assert.equal(unlisted.length, 1);
+    for (const { id, group, name } of listed) {
       const row = new RegExp(`^\\| ${groupNames[group]} +\\|(.*)\\|$`, 'm');
       const cells = row.exec(readme)?.[1] ?? '';
       const names = cells.split(',').map((cell) => cell.trim());
       assert.ok(names.includes(name), `${id} in ${group}: ${cells}`);
+    }
+  });
+
+  test('says nothing of Download Video', () => {
+    for (const { id, name } of unlisted) {
+      // Its name in any case and with any spacing, and its id, which a
+      // link to its page would carry.
+      const words = name.split(' ').join('[\\s-]*');
+      assert.doesNotMatch(readme, new RegExp(words, 'i'));
+      assert.ok(!readme.includes(id), id);
     }
   });
 
