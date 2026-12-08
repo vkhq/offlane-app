@@ -75,6 +75,8 @@ interface Window {
   connectedApps: import('../shared/connectedApps').ConnectedAppsApi;
   /** Settings › Background: Offlane's background part. */
   background: import('../shared/background').BackgroundApi;
+  /** Settings › Support: Send Diagnostics and Send Feedback. */
+  support: import('../shared/support').SupportApi;
   /** Sharing anonymous usage data: the person's answer, what was sent, and
    *  reporting what the window saw. */
   usage: import('../shared/usage').UsageApi;
