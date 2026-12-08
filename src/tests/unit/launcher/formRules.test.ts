@@ -1,10 +1,11 @@
-// What a form keeps while another screen is over it, and where a menu of
-// choices is ruled.
+// What a form keeps while another screen is over it, whether it is drawn as
+// a list of ticks, and where a menu of choices is ruled.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import type { FormField } from 'offlane-core/shared/launcher/views';
 import {
+  isTickList,
   ruleCount,
   ruledAfter,
   valuesToKeep,
@@ -68,6 +69,41 @@ describe('what a form keeps', () => {
 
   test('adds nothing for a password not filled in yet', () => {
     assert.deepEqual(valuesToKeep([text('password', true)], {}), {});
+  });
+});
+
+describe('a list of ticks', () => {
+  test('is a form of checkboxes alone, as an app being removed has', () => {
+    const removal: FormField[] = [
+      { ...checkbox('app'), label: 'Notes Maker', hint: 'The app, 84 MB' },
+      {
+        ...checkbox('left-0'),
+        label: '~/Library/Application Support/com.maker.notes',
+      },
+      { ...checkbox('left-1'), label: '~/Library/Caches/com.maker.notes' },
+    ];
+    assert.equal(isTickList(removal), true);
+    assert.equal(isTickList([checkbox('one')]), true);
+  });
+
+  test('isn’t a form with any other field among its checkboxes', () => {
+    const choice: FormField = {
+      id: 'clash',
+      kind: 'dropdown',
+      label: 'If One Is Already Here',
+      value: 'keep',
+      options: [{ value: 'keep', label: 'Keep What Is Here' }],
+    };
+    assert.equal(
+      isTickList([checkbox('quicklinks'), checkbox('snippets'), choice]),
+      false,
+    );
+    assert.equal(isTickList([text('name'), checkbox('clips')]), false);
+    assert.equal(isTickList([text('name')]), false);
+  });
+
+  test('isn’t a form with no fields', () => {
+    assert.equal(isTickList([]), false);
   });
 });
 
