@@ -18,6 +18,7 @@ import {
   Search,
 } from './icons';
 import { OutOfReachDot } from './OutOfReach';
+import { SidebarFoot } from './SidebarFoot';
 import { ToolkitBadge } from './Toolkits';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
 import { useReadyIds } from '../toolkit/ready';
@@ -86,23 +87,6 @@ function NavItem({ icon: Icon, label }: { icon: AppIcon; label: string }) {
       <span className="truncate">{label}</span>
     </>
   );
-}
-
-/** The signed-in person's name, once the desktop app has told us it. */
-function useUserName() {
-  const [name, setName] = useState('');
-  useEffect(() => {
-    let current = true;
-    // An app started before this existed has no such bridge call yet.
-    window.app
-      ?.userName?.()
-      .then((value) => current && setName(value))
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, []);
-  return name;
 }
 
 /** A small heading that folds away the list under it, as Finder's do. */
@@ -180,7 +164,6 @@ export function Sidebar({
 }: SidebarProps) {
   const { pathname } = useLocation();
   const activities = useActivities();
-  const name = useUserName();
   // Each tool once, most recently used first. Pinned tools are already listed
   // above, so they are left out.
   // A tool waiting to be turned on in Settings isn't listed anywhere.
@@ -484,16 +467,9 @@ export function Sidebar({
           </Section>
         </nav>
 
-        {/* Who is using the app: their initial in a grey circle, then their
-            name. A plain browser has no way to know, so it shows nothing. */}
-        {name && (
-          <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink/10 text-[13px] font-medium text-ink/75">
-              {name[0].toUpperCase()}
-            </span>
-            <span className="truncate text-[14px]">{name}</span>
-          </div>
-        )}
+        {/* Who is using the app: their Offlane account, or the Mac user's
+            name where there is none to show (see `SidebarFoot`). */}
+        <SidebarFoot />
       </div>
 
       {/* Floats over the page just past the rail, as tall as its list and

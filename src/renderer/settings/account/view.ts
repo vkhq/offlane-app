@@ -135,3 +135,57 @@ export function accountView(
     notice: said,
   };
 }
+
+/** The sidebar's foot when signed out: one way to sign in, or make an
+ *  account by signing in for the first time. */
+export const SIDEBAR_SIGN_IN = 'Login / Signup';
+
+/** The sidebar's foot while the sign-in page is open in the browser. */
+export const SIDEBAR_WAITING = 'Finish in your browser';
+
+/** Under the name in the sidebar's foot when the session is over. */
+export const SIDEBAR_SIGN_IN_AGAIN = 'Sign In Again';
+
+/** What the sidebar's foot shows. */
+export type SidebarAccount =
+  /** Sign-in is turned off or not known yet: the Mac user's name. */
+  | { kind: 'mac'; name: string }
+  /** As above, but with no Mac user's name to show either. */
+  | { kind: 'none' }
+  | { kind: 'signedOut'; label: string }
+  | { kind: 'signingIn'; label: string }
+  | {
+      kind: 'signedIn';
+      /** The same title as Settings › Account's. */
+      title: string;
+      /** The title's first letter, for the round badge. */
+      initial: string;
+      /** Whether the session is over, so a second line says to sign in. */
+      signInAgain: boolean;
+    };
+
+/** The sidebar's foot for how the account stands, given the Mac user's name
+ *  for when there is no account to show. */
+export function sidebarAccount(
+  state: AccountState | null,
+  macName: string,
+): SidebarAccount {
+  if (state === null || state.kind === 'unavailable') {
+    const name = macName.trim();
+    return name ? { kind: 'mac', name } : { kind: 'none' };
+  }
+  if (state.kind === 'signedOut')
+    return { kind: 'signedOut', label: SIDEBAR_SIGN_IN };
+  if (state.kind === 'signingIn')
+    return { kind: 'signingIn', label: SIDEBAR_WAITING };
+  // The title is worked out once, in the pane's view, so the two never
+  // disagree.
+  const view = accountView(state);
+  const title = view.kind === 'signedIn' ? view.title : '';
+  return {
+    kind: 'signedIn',
+    title,
+    initial: [...title][0]?.toUpperCase() ?? '',
+    signInAgain: state.problem === 'signInAgain',
+  };
+}
