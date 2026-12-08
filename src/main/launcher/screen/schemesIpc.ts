@@ -1,7 +1,8 @@
 // Colour schemes, for the app's two pages. Settings, in the main window,
 // lists them, changes them, and takes them out to a file or a link and in
-// from a file; the launcher's page only asks what it is drawn by. No core
-// method is reached yet: the schemes are kept by the app (see ../schemes.ts).
+// from a file; the launcher's page only asks what it is drawn by. The core
+// keeps the schemes and makes each change; main passes them on (see
+// ../schemes.ts).
 //
 // A page names a scheme by its id and never a file: main shows the dialogs
 // and reads and writes what they name. Electron values are passed in, so
@@ -12,10 +13,9 @@ import {
   MAX_SCHEME_TEXT,
   schemeFileName,
   schemeFileText,
-  schemeFromFileText,
   schemeFromLink,
   schemeLink,
-} from '../../../shared/launcher/scheme';
+} from 'offlane-core/shared/launcher/scheme';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { screenHandlers } from '../../ipc/adapter';
 import type { Schemes } from '../schemes';
@@ -53,7 +53,9 @@ export function registerSchemesIpc(deps: SchemesIpcDeps): () => void {
     appOrigin: deps.launcherOrigin,
   });
 
-  settings.handle(SCHEMES_IPC.view, () => schemes.view());
+  // Asked afresh each time Settings shows it: the native launcher reaches
+  // the same schemes.
+  settings.handle(SCHEMES_IPC.view, () => schemes.list());
   settings.handle(SCHEMES_IPC.choose, (id: unknown) => schemes.choose(id));
   settings.handle(SCHEMES_IPC.appearance, (appearance: unknown) =>
     schemes.setAppearance(appearance),
@@ -80,7 +82,7 @@ export function registerSchemesIpc(deps: SchemesIpcDeps): () => void {
       // Not the reason, which would name where the file is.
       throw new Error('This file couldn’t be read as a colour scheme.');
     }
-    return schemes.add(schemeFromFileText(text));
+    return schemes.importText(text);
   });
   settings.handle(SCHEMES_IPC.copyLink, (id: unknown) => {
     deps.copy(schemeLink(schemes.scheme(id)));
@@ -97,13 +99,15 @@ export function registerSchemesIpc(deps: SchemesIpcDeps): () => void {
 /**
  * Adds the scheme a link holds, once the person has said so: anything can
  * make a link, so nothing is kept on its word alone, and the scheme is not
- * put in use. Answers the new scheme's id; null for a link that holds no
- * readable scheme, or one the person turned down.
+ * put in use. The link is read here only to name the scheme in the
+ * question; the core reads it again as it adds it. Answers the new
+ * scheme's id; null for a link that holds no readable scheme, or one the
+ * person turned down.
  */
 export async function addSchemeFromLink(
   raw: string,
   deps: {
-    schemes: Pick<Schemes, 'add'>;
+    schemes: Pick<Schemes, 'importLink'>;
     /** Asks whether to add a scheme of this name. */
     confirm: (name: string) => Promise<boolean>;
     /** Says why a link's scheme wasn't added. */
@@ -119,7 +123,7 @@ export async function addSchemeFromLink(
   }
   if (!(await deps.confirm(body.name))) return null;
   try {
-    return (await deps.schemes.add(body)).id;
+    return (await deps.schemes.importLink(raw)).id;
   } catch (error) {
     await deps.say(error instanceof Error ? error.message : String(error));
     return null;

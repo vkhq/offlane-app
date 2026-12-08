@@ -9,8 +9,8 @@ import {
   MAX_FILES,
   parseDeepLink,
 } from '../../main/deepLink';
-import { schemeLink } from '../../shared/launcher/scheme';
-import { BUILT_IN_SCHEMES } from '../../shared/launcher/schemeBuiltIns';
+import { schemeLink } from 'offlane-core/shared/launcher/scheme';
+import { BUILT_IN_SCHEMES } from 'offlane-core/shared/launcher/schemeBuiltIns';
 
 const tools: KnownTools = {
   ids: new Set(['compress-video', 'download-video', 'record-audio']),

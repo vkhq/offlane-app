@@ -113,7 +113,8 @@ describe('what the core’s description offers', () => {
     );
     // Opening a file is the launcher telling the window, never the core,
     // and whether the core is away, or a sign-in link wasn't taken, is the
-    // app's own to say; so are the colour schemes, which the app keeps.
+    // app's own to say; so is a change to the colour schemes, which main
+    // hears from the core and tells the window itself.
     const appsOwn: string[] = [
       APP_OPEN,
       CORE_STATE_IPC.main,

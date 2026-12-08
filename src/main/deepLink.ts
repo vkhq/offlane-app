@@ -19,8 +19,7 @@
 //   offlane://run/<item-id>                 an item of the launcher's, run
 //   offlane://scheme/<packed scheme>        a colour scheme, offered
 import { parseDeepLink as runLinkItem } from 'offlane-core/shared/launcher/deepLink';
-
-import { schemeLinkPayload } from '../shared/launcher/scheme';
+import { schemeLinkPayload } from 'offlane-core/shared/launcher/scheme';
 
 /** The scheme the app is registered for. Forks: change it with the brand. */
 export const URL_SCHEME = 'offlane';

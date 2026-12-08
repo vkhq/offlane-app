@@ -1,91 +1,82 @@
-// The person's colour schemes, in main: the one owner of what is kept, so
-// Settings, a link and the launcher's page all see the same list. Where it
-// is kept is behind `SchemeStore`, a file of the app's own for now, so that
-// can change without anything here or in the pages changing.
+// The person's colour schemes, in main. The core keeps them and makes every
+// change; this is main's one way to them, so Settings, a link and the
+// launcher's page all see the same list: each change is passed to the core,
+// and what the core then says is held here, to draw the launcher by.
+// Schemes the app kept in a file of its own, before the core kept them, are
+// moved into the core once, and the file goes.
 //
-// No Electron values: what needs Electron (whether macOS is dark) is passed
-// in, so unit tests load this as it is.
-import { randomUUID } from 'node:crypto';
+// No Electron values: the core's methods and whether macOS is dark are
+// passed in, so unit tests load this as it is.
 import {
   closeSync,
   constants,
   fstatSync,
   openSync,
   readSync,
-  renameSync,
-  writeFileSync,
+  rmSync,
 } from 'node:fs';
 
-import type { Scheme, SchemeMode } from '../../shared/launcher/scheme';
 import {
-  DEFAULT_SCHEME_STATE,
+  isAppearance,
+  isSchemeId,
+  type Scheme,
+  type SchemeMode,
+  schemeBodyOf,
+} from 'offlane-core/shared/launcher/scheme';
+import {
   modeOf,
   type SchemeInUse,
   schemeInUse,
-  type SchemeState,
   schemeStateOf,
-  schemesView,
-  type SchemesView,
   schemeWithId,
-  withAdded,
-  withAppearance,
-  withChanged,
-  withChosen,
-  withRemoved,
+  type SchemesView,
+} from 'offlane-core/shared/launcher/schemeList';
+import {
+  FIRST_VIEW,
+  schemeSavedOf,
+  schemesToMove,
+  schemesViewOf,
+  stateOfView,
+  switchAfterMove,
 } from '../../shared/launcher/schemeList';
 
-/**
- * Where the schemes are kept. `load` gives whatever was kept, unread (null
- * for nothing yet); `save` keeps a state whole, and rejects when it can't.
- */
-export interface SchemeStore {
-  load(): Promise<unknown>;
-  save(state: SchemeState): Promise<void>;
-}
-
-/** The file, in the app's own folder, the schemes are kept in. */
+/** The file, in the app's own folder, the app kept the schemes in before
+ *  the core kept them. */
 export const SCHEMES_FILE = 'launcher-schemes.json';
 
-/** The longest the file is read: every scheme that is kept, several times
- *  over. */
+/** The longest the old file is read: every scheme that was kept, several
+ *  times over. */
 const MAX_FILE_BYTES = 512 * 1024;
 
 /**
- * A store that is one JSON file, readable by the person alone. A file that
- * is a link, too long or not JSON reads as nothing kept. It is written
- * beside itself and moved into place, so a write cut short leaves the one
- * before it.
+ * What the app's old file holds, unread; null when there is none, or it is
+ * a link, too long or not JSON.
  */
-export function fileSchemeStore(file: string): SchemeStore {
-  return {
-    load: async () => {
-      let fd: number;
-      try {
-        fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
-      } catch {
-        return null;
-      }
-      try {
-        const { size } = fstatSync(fd);
-        if (size > MAX_FILE_BYTES) return null;
-        const buffer = Buffer.alloc(size);
-        const read = readSync(fd, buffer, 0, size, 0);
-        return JSON.parse(buffer.subarray(0, read).toString('utf8')) as unknown;
-      } catch {
-        return null;
-      } finally {
-        closeSync(fd);
-      }
-    },
-    save: async (state) => {
-      const beside = `${file}.new`;
-      writeFileSync(beside, `${JSON.stringify(state, null, 2)}\n`, {
-        mode: 0o600,
-        flag: 'w',
-      });
-      renameSync(beside, file);
-    },
-  };
+export function readOldSchemes(file: string): unknown {
+  let fd: number;
+  try {
+    fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+  } catch {
+    return null;
+  }
+  try {
+    const { size } = fstatSync(fd);
+    if (size > MAX_FILE_BYTES) return null;
+    const buffer = Buffer.alloc(size);
+    const read = readSync(fd, buffer, 0, size, 0);
+    return JSON.parse(buffer.subarray(0, read).toString('utf8')) as unknown;
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Removes the app's old file, and the copy a write cut short may have
+ *  left beside it. */
+export function forgetOldSchemes(file: string): void {
+  rmSync(file, { force: true });
+  rmSync(`${file}.new`, { force: true });
 }
 
 /**
@@ -108,55 +99,76 @@ export function readTextUpTo(file: string, most: number): string {
   }
 }
 
+/** Said when the core answers something that isn't what was asked for. */
+const NOT_UNDERSTOOD = 'The colour schemes couldn’t be changed. Try again.';
+
 export interface SchemesDeps {
-  store: SchemeStore;
+  /** Calls one of the core's methods, as the app. */
+  call: (method: string, params?: unknown) => Promise<unknown>;
   /** Whether macOS is in its dark appearance now. */
   systemDark: () => boolean;
   /** The appearance the launcher's windows were made in, once they have
    *  been: their glass keeps it until they are next made. */
   material?: () => SchemeMode | undefined;
-  /** An id for a new scheme; one of its own making by default. */
-  newId?: () => string;
+  /** The schemes the app kept itself, before the core kept them: read
+   *  (null for none), and forgotten once they are in the core. */
+  old?: { read: () => unknown; forget: () => void };
+  log?: (line: string) => void;
 }
 
 /**
- * The schemes, held in memory and kept through the store. A change is kept
- * before it is seen: if it can't be kept, it fails, and nothing changed.
- * Changes run one after another, each from where the last one left things.
+ * The schemes as the core last said them, and main's way to change them.
+ * A change is the core's to make: if it refuses, or can't be reached, the
+ * change fails and nothing here changed. Changes run one after another.
  */
 export class Schemes {
-  private state: SchemeState = DEFAULT_SCHEME_STATE;
+  private current: SchemesView = FIRST_VIEW;
   private last: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
-  private readonly newId: () => string;
+  private readonly log: (line: string) => void;
 
   constructor(private readonly deps: SchemesDeps) {
-    this.newId =
-      deps.newId ?? (() => `custom-${randomUUID().replaceAll('-', '')}`);
+    this.log = deps.log ?? ((line) => console.error(`[schemes] ${line}`));
   }
 
-  /** Reads what was kept. Until then, and if that fails, it is as a new
-   *  install has it. Never rejects. */
-  start(): Promise<void> {
+  /** Moves the app's old schemes into the core, if there are any, and
+   *  asks the core for the list. Until then, and if that fails, it is as a
+   *  new install has it. Called as the app starts and each time the core
+   *  is reached again. Never rejects. */
+  refresh(): Promise<void> {
     return this.queued(async () => {
       try {
-        this.state = schemeStateOf(await this.deps.store.load());
+        await this.moveOld();
       } catch (error) {
-        console.error('[schemes] couldn’t be read:', error);
+        this.log(
+          `The app’s own schemes couldn’t be moved yet: ${messageOf(error)}`,
+        );
       }
-      this.tell();
+      try {
+        this.take(await this.deps.call('launcher.schemes.list'));
+      } catch (error) {
+        this.log(`The schemes couldn’t be asked for: ${messageOf(error)}`);
+      }
     }).catch(() => undefined);
   }
 
-  /** The list, as Settings shows it. */
+  /** The list as the core last said it. */
   view(): SchemesView {
-    return schemesView(this.state);
+    return this.current;
+  }
+
+  /** The list, asked of the core afresh: something other than this app
+   *  (the native launcher) may have changed it. */
+  list(): Promise<SchemesView> {
+    return this.queued(async () =>
+      this.take(await this.deps.call('launcher.schemes.list')),
+    );
   }
 
   /** What the launcher is drawn by now. */
   inUse(): SchemeInUse {
     return schemeInUse(
-      this.state,
+      stateOfView(this.current),
       this.deps.systemDark(),
       this.deps.material?.(),
     );
@@ -164,47 +176,75 @@ export class Schemes {
 
   /** Which set is in use now, whatever the windows' glass is. */
   mode(): SchemeMode {
-    return modeOf(this.state.appearance, this.deps.systemDark());
+    return modeOf(this.current.appearance, this.deps.systemDark());
   }
 
   /** The scheme with this id. Throws for one there isn't. */
   scheme(id: unknown): Scheme {
     const found =
-      typeof id === 'string' ? schemeWithId(this.state, id) : undefined;
+      typeof id === 'string'
+        ? schemeWithId(stateOfView(this.current), id)
+        : undefined;
     if (!found) throw new Error('There is no such colour scheme.');
     return found;
   }
 
-  choose(id: unknown): Promise<SchemesView> {
-    return this.change((state) => withChosen(state, id));
+  async choose(id: unknown): Promise<SchemesView> {
+    return this.change('launcher.schemes.switch', { id: idOf(id) });
   }
 
-  setAppearance(appearance: unknown): Promise<SchemesView> {
-    return this.change((state) => withAppearance(state, appearance));
+  async setAppearance(appearance: unknown): Promise<SchemesView> {
+    if (!isAppearance(appearance)) throw new Error('Invalid appearance.');
+    return this.change('launcher.schemes.switch', { appearance });
   }
 
-  /** Adds a scheme, from a page, a file or a link: untrusted, and checked
-   *  whole. Answers the list and the id the scheme was given. */
+  /** Adds a scheme a page gave: untrusted, so refused here when it isn't
+   *  a scheme at all, and only what a scheme holds is passed on; whether
+   *  its text can be read is the core's to say. Answers the list and the id
+   *  the core gave it. */
   async add(raw: unknown): Promise<{ view: SchemesView; id: string }> {
-    const id = this.newId();
-    return {
-      view: await this.change((state) => withAdded(state, raw, id)),
-      id,
-    };
+    return this.saved('launcher.schemes.save', { scheme: schemeBodyOf(raw) });
   }
 
-  changeScheme(id: unknown, raw: unknown): Promise<SchemesView> {
-    return this.change((state) => withChanged(state, id, raw));
+  async changeScheme(id: unknown, raw: unknown): Promise<SchemesView> {
+    const { view } = await this.saved('launcher.schemes.save', {
+      id: idOf(id),
+      scheme: schemeBodyOf(raw),
+    });
+    return view;
   }
 
-  remove(id: unknown): Promise<SchemesView> {
-    return this.change((state) => withRemoved(state, id));
+  async remove(id: unknown): Promise<SchemesView> {
+    return this.change('launcher.schemes.delete', { id: idOf(id) });
+  }
+
+  /** Adds the scheme a file's text holds, read by the core. */
+  importText(text: string): Promise<{ view: SchemesView; id: string }> {
+    return this.saved('launcher.schemes.import', { text });
+  }
+
+  /** Adds the scheme an "offlane://scheme/…" link packs, read by the
+   *  core. Never put in use. */
+  importLink(link: string): Promise<{ view: SchemesView; id: string }> {
+    return this.saved('launcher.schemes.import', { link });
+  }
+
+  /** The core told of a change, made here or elsewhere. Anything that
+   *  isn't a list is left unheard. */
+  heard(data: unknown): void {
+    const view = schemesViewOf(data);
+    if (!view) {
+      this.log('The core told of schemes that couldn’t be read.');
+      return;
+    }
+    this.current = view;
+    this.tell();
   }
 
   /** macOS went dark or light: what the launcher is drawn by may have
    *  changed with it. */
   systemChanged(): void {
-    if (this.state.appearance === 'system') this.tell();
+    if (this.current.appearance === 'system') this.tell();
   }
 
   /** Calls `listener` after every change. Returns an unsubscribe. */
@@ -213,16 +253,79 @@ export class Schemes {
     return () => this.listeners.delete(listener);
   }
 
-  private change(
-    next: (state: SchemeState) => SchemeState,
-  ): Promise<SchemesView> {
+  /**
+   * Gives the core the schemes the app kept itself, puts in use the one
+   * that was, and then forgets the file. One the core refuses (while it
+   * can still be reached) can never be moved, and is left out; if the core
+   * can't be reached, the file stays to be moved next time.
+   */
+  private async moveOld(): Promise<void> {
+    const { old } = this.deps;
+    if (!old) return;
+    const raw = old.read();
+    // No file, or one that can't be read (damaged, a link): there is
+    // nothing to move, and nothing of it is left behind.
+    if (raw === null) {
+      old.forget();
+      return;
+    }
+    const kept = schemeStateOf(raw);
+    const before = this.viewFrom(await this.deps.call('launcher.schemes.list'));
+    const moving = schemesToMove(kept, before);
+    for (const scheme of moving) {
+      try {
+        await this.deps.call('launcher.schemes.save', { scheme });
+      } catch (error) {
+        // Whether the core refused it, or went: asked again, a core that
+        // went fails this too, and the file is kept.
+        this.viewFrom(await this.deps.call('launcher.schemes.list'));
+        this.log(`A scheme was left out: ${messageOf(error)}`);
+      }
+    }
+    const after = this.viewFrom(await this.deps.call('launcher.schemes.list'));
+    const to = switchAfterMove(kept, before, after);
+    if (to) await this.deps.call('launcher.schemes.switch', to);
+    const left = kept.custom.length - moving.length;
+    this.log(
+      `The app’s own schemes are in the core now: ${moving.length} moved${
+        left > 0 ? `, ${left} it had already or had no room for` : ''
+      }.`,
+    );
+    old.forget();
+  }
+
+  /** A change the core answers with the list. */
+  private change(method: string, params: unknown): Promise<SchemesView> {
+    return this.queued(async () =>
+      this.take(await this.deps.call(method, params)),
+    );
+  }
+
+  /** A change the core answers with the list and a scheme's id. */
+  private saved(
+    method: string,
+    params: unknown,
+  ): Promise<{ view: SchemesView; id: string }> {
     return this.queued(async () => {
-      const state = next(this.state);
-      await this.deps.store.save(state);
-      this.state = state;
+      const saved = schemeSavedOf(await this.deps.call(method, params));
+      if (!saved) throw new Error(NOT_UNDERSTOOD);
+      this.current = saved.view;
       this.tell();
-      return schemesView(state);
+      return saved;
     });
+  }
+
+  /** Holds the list the core answered, and tells of it. */
+  private take(answer: unknown): SchemesView {
+    this.current = this.viewFrom(answer);
+    this.tell();
+    return this.current;
+  }
+
+  private viewFrom(answer: unknown): SchemesView {
+    const view = schemesViewOf(answer);
+    if (!view) throw new Error(NOT_UNDERSTOOD);
+    return view;
   }
 
   /** Runs `work` after whatever was asked before it, failed or not. */
@@ -243,3 +346,13 @@ export class Schemes {
     }
   }
 }
+
+/** A scheme's id from a page, refused before the core is asked when it
+ *  can't be one. */
+function idOf(raw: unknown): string {
+  if (!isSchemeId(raw)) throw new Error('There is no such colour scheme.');
+  return raw;
+}
+
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);

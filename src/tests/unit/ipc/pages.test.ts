@@ -293,9 +293,9 @@ describe('the table of channels', () => {
         // Which launcher draws the launcher: the app's own or the native one.
         LAUNCHER_KIND_IPC.get,
         LAUNCHER_KIND_IPC.set,
-        // Colour schemes, which the app keeps: Settings' list and its
-        // changes, files and the clipboard; and what the launcher's page
-        // is drawn by.
+        // Colour schemes, which main passes to the core: Settings' list and
+        // its changes, files and the clipboard; and what the launcher's
+        // page is drawn by.
         SCHEMES_IPC.view,
         SCHEMES_IPC.choose,
         SCHEMES_IPC.appearance,
