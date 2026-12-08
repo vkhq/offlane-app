@@ -13,8 +13,14 @@ import type { TrayState } from './trayMenu';
 import type { Acted } from 'offlane-core/shared/launcher/effects';
 import { deepLinkFor } from 'offlane-core/shared/launcher/deepLink';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
+import type {
+  GaugeId,
+  GaugeLine,
+  GaugeMenu,
+} from 'offlane-core/shared/system/gauges';
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import type { WindowActions } from 'offlane-core/shared/launcher/window';
+import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
 import type { OverlayView } from '../../../shared/launcher/overlay';
 
 /** What the screen needs to know of the launcher's settings to draw it:
@@ -28,6 +34,9 @@ export type ScreenLook = Pick<
 /** The link that runs Stop Staying Awake, which the menu bar's menu
  *  offers while the Mac is kept awake: run as any link to an item is. */
 export const STOP_AWAKE_LINK = deepLinkFor('command:system-stay-awake-stop');
+
+/** What the core tells its screen each time the menu bar's gauges change. */
+export const GAUGES_TOPIC = 'launcher:gauges';
 
 /** The screen's overlays, as the service's requests reach them. */
 export interface OverlayScreen {
@@ -74,6 +83,16 @@ export interface LauncherLink {
   resumeClipboard(): void;
   /** Lets the Mac sleep again, from the menu bar. */
   stopAwake(): void;
+  /** The menu bar's gauges to draw now, in order; none while the launcher
+   *  is off or stood down. */
+  gauges(): GaugeLine[];
+  /** Calls `listener` each time the gauges may have changed. Once. */
+  followGauges(listener: () => void): void;
+  /** A gauge's menu, as it is clicked; null where it couldn't be asked.
+   *  Never rejects. */
+  gaugeMenu(id: GaugeId): Promise<GaugeMenu | null>;
+  /** Test Connection, from the network gauge's menu. */
+  testConnection(): void;
   /** Opens a route of the main window's page, from the menu bar. */
   openPage(route: string): Promise<Acted<void>>;
   /** The rows offered for files given to the main window; untrusted. */
@@ -104,19 +123,24 @@ export function localLink(
   overhear?: (topic: string, data: unknown) => void,
 ): LauncherLink {
   const { service } = core;
+  let gaugesChanged = () => {};
   return {
-    // Joined at once: the service has had its say when this returns.
+    // Joined at once: the service has had its say when this returns. The
+    // gauges are drawn by main, beside the menu bar icon, not by the
+    // panel's page, so their changes are heard here.
     join: (face, carryOut) => {
       core.attach(
-        overhear
-          ? {
-              ...face,
-              publish: (topic, data) => {
-                face.publish(topic, data);
-                overhear(topic, data);
-              },
+        {
+          ...face,
+          publish: (topic, data) => {
+            if (topic === GAUGES_TOPIC) {
+              gaugesChanged();
+              return;
             }
-          : face,
+            face.publish(topic, data);
+            overhear?.(topic, data);
+          },
+        },
         carryOut,
       );
       return Promise.resolve();
@@ -144,6 +168,19 @@ export function localLink(
           console.error('[launcher] Staying awake couldn’t be stopped:', error),
         );
     },
+    gauges: () => gaugeLinesOf(service.gauges()) ?? [],
+    followGauges: (listener) => {
+      gaugesChanged = listener;
+    },
+    gaugeMenu: async (id) => {
+      try {
+        return gaugeMenuOf(await service.gaugeMenu(id), id);
+      } catch (error) {
+        console.error('[launcher] The gauge’s menu couldn’t be read:', error);
+        return null;
+      }
+    },
+    testConnection: () => service.testConnection(),
     openPage: (route) => service.openPage(route),
     windowActions: (given) => service.windowActions(given),
     launcherPaths: (request) => service.launcherPaths(request),

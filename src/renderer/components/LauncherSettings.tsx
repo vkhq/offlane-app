@@ -30,6 +30,7 @@ import { ColourSchemes } from '../settings/schemes/ColourSchemes';
 import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
+import { LauncherGauges } from './LauncherGauges';
 import { LauncherPanel } from './LauncherPanel';
 import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherPins } from './LauncherPins';
@@ -277,6 +278,7 @@ export function LauncherSettings() {
       <LauncherPanel state={state} save={(patch) => void save(patch)} />
       <LauncherChoices state={state} save={(patch) => void save(patch)} />
       <LauncherMoveKeys state={state} save={(patch) => void save(patch)} />
+      <LauncherGauges state={state} save={(patch) => void save(patch)} />
       <Section title="Finder">
         <Row
           label="Use Finder Selection"

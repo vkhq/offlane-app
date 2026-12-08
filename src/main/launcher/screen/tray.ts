@@ -1,9 +1,16 @@
 import path from 'node:path';
 
-import { app, Menu, type MenuItemConstructorOptions, Tray } from 'electron';
+import {
+  app,
+  Menu,
+  type MenuItemConstructorOptions,
+  nativeImage,
+  Tray,
+} from 'electron';
 
 import { brand } from 'offlane-core/shared/brand';
 import { SECOND, writeLeft } from 'offlane-core/shared/launcher/timers';
+import type { GaugeItem } from './gauges';
 
 /** Black on transparent, and named …Template, so macOS draws it to suit the
  *  menu bar; the @2x beside it is found by name. */
@@ -41,6 +48,43 @@ export function createTray(
   tray.on('click', open);
   tray.on('right-click', open);
   return tray;
+}
+
+/**
+ * A gauge's item in the menu bar: words alone, no picture, in digits of
+ * one width so it doesn't change size as they change. Its menu is asked for
+ * each time it is clicked, as the gauge's details are read only then.
+ */
+export function createGaugeItem(
+  menu: () => Promise<MenuItemConstructorOptions[]>,
+): GaugeItem {
+  const tray = new Tray(nativeImage.createEmpty());
+  const open = () => {
+    menu().then(
+      (items) => {
+        if (!tray.isDestroyed()) {
+          tray.popUpContextMenu(Menu.buildFromTemplate(items));
+        }
+      },
+      (error: unknown) =>
+        console.error('[launcher] The gauge’s menu couldn’t be made:', error),
+    );
+  };
+  tray.on('click', open);
+  tray.on('right-click', open);
+  return {
+    setTitle: (title) => {
+      if (!tray.isDestroyed()) {
+        tray.setTitle(title, { fontType: 'monospacedDigit' });
+      }
+    },
+    setLabel: (label) => {
+      if (!tray.isDestroyed()) tray.setToolTip(label);
+    },
+    destroy: () => {
+      if (!tray.isDestroyed()) tray.destroy();
+    },
+  };
 }
 
 /** How long what couldn't be notified stays beside the icon. */
