@@ -30,6 +30,7 @@ import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import { signatures } from './signatures';
 import { connectedApps } from './connectedApps';
 import { background } from './background';
+import { support } from './support';
 import type { PageRequest } from '../shared/usage';
 import { usage } from './usage';
 import { account } from './account';
@@ -352,6 +353,8 @@ contextBridge.exposeInMainWorld('signatures', signatures);
 contextBridge.exposeInMainWorld('connectedApps', connectedApps);
 // Settings › Background: Offlane's background part, Stop and Restart.
 contextBridge.exposeInMainWorld('background', background);
+// Settings › Support: Send Diagnostics and Send Feedback.
+contextBridge.exposeInMainWorld('support', support);
 // Sharing anonymous usage data: the person's answer, and what is sent.
 contextBridge.exposeInMainWorld('usage', usage);
 // The person's Offlane account: how it stands, signing in and out.

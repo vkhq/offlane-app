@@ -28,6 +28,7 @@ import {
   LayoutGrid,
   Link2,
   Lock,
+  MessageSquareText,
   Power,
   RefreshCw,
   Search,
@@ -46,6 +47,7 @@ import { ACCOUNT_GROUP, hasAccountEntry } from '../settings/account/view';
 import { Background } from '../settings/background/Background';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
 import { Privacy } from '../settings/privacy/Privacy';
+import { Support } from '../settings/support/Support';
 import { ToolkitCard, installedLine, toolkitIntro } from './Toolkits';
 import { externalIntro, programLine, ytdlpStale } from './ExternalTools';
 import {
@@ -179,6 +181,14 @@ const navSections: { title: string; groups: Group[] }[] = [
         keywords:
           'version website support email contact licence license gpl trademark source code',
         content: () => <AboutOfflane />,
+      },
+      {
+        id: 'support',
+        name: 'Support',
+        icon: MessageSquareText,
+        keywords:
+          'support help feedback send diagnostics logs report problem bug contact email zip',
+        content: () => <Support />,
       },
       {
         id: 'updates',
