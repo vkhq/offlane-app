@@ -136,9 +136,9 @@ export function accountView(
   };
 }
 
-/** The sidebar's foot when signed out: one way to sign in, or make an
- *  account by signing in for the first time. */
-export const SIDEBAR_SIGN_IN = 'Login / Signup';
+/** The sidebar's foot when signed out: the same words as Settings › Account,
+ *  and signing in for the first time is also how an account is made. */
+export const SIDEBAR_SIGN_IN = SIGN_IN;
 
 /** The sidebar's foot while the sign-in page is open in the browser. */
 export const SIDEBAR_WAITING = 'Finish in your browser';

@@ -46,7 +46,7 @@ describe('sidebarAccount', () => {
   test('signed out, it offers to sign in, whatever the Mac user is called', () => {
     assert.deepEqual(sidebarAccount({ kind: 'signedOut' }, 'Robin'), {
       kind: 'signedOut',
-      label: 'Login / Signup',
+      label: 'Sign In',
     });
   });
 
@@ -127,16 +127,16 @@ before(async () => {
 });
 
 describe('the sidebar’s foot, as it renders', () => {
-  test('signed out, it is a Login / Signup button with its icon first', () => {
+  test('signed out, it is a Sign In button with its icon first', () => {
     tell({ kind: 'signedOut' });
     const html = render();
     const button = html.match(/^<button type="button"[^>]*>(.*)<\/button>$/s);
     assert.ok(button, html);
-    assert.match(button[1], /^<svg[\s\S]*<\/svg>.*Login \/ Signup/);
+    assert.match(button[1], /^<svg[\s\S]*<\/svg>.*Sign In/);
     // Its name, as a screen reader says it, is its text.
     assert.equal(
       button[1].replace(/<svg[\s\S]*<\/svg>/, '').replace(/<[^>]+>/g, ''),
-      'Login / Signup',
+      'Sign In',
     );
   });
 
