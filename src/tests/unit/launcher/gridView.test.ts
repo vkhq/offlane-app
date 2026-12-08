@@ -9,7 +9,11 @@ import { describe, test } from 'node:test';
 import { characterKeys } from 'offlane-core/shared/launcher/characters/view';
 import { gridMoveOf, moveInGrid } from 'offlane-core/shared/launcher/grid';
 import type { KeyPress } from 'offlane-core/shared/launcher/moveKeys';
-import { CAPTURE_KEYS } from 'offlane-core/shared/launcher/screenshotFinder';
+import {
+  CAPTURE_KEYS,
+  captureItemId,
+  MORE_CAPTURES_ID,
+} from 'offlane-core/shared/launcher/screenshotFinder';
 import {
   type GridKey,
   type GridSection,
@@ -18,6 +22,7 @@ import {
   stackReducer,
 } from 'offlane-core/shared/launcher/views';
 import {
+  cellDragsOut,
   cellItem,
   gridColumns,
   gridKeyAction,
@@ -347,6 +352,35 @@ describe('Window List’s grid of thumbnails', () => {
       found.map(({ id }) => id),
       [windowItemId(7), windowItemId(12)],
     );
+  });
+});
+
+describe('dragging a cell out', () => {
+  test('a screenshot’s or a recording’s cell drags out as its file', () => {
+    assert.equal(cellDragsOut({ id: captureItemId(12) }), true);
+    assert.equal(cellDragsOut({ id: captureItemId(1) }), true);
+  });
+
+  test('the cell that shows more has no file, and doesn’t drag', () => {
+    assert.equal(cellDragsOut({ id: MORE_CAPTURES_ID }), false);
+  });
+
+  test('a character or a window doesn’t drag', () => {
+    assert.equal(cellDragsOut(cell('a')), false);
+    assert.equal(cellDragsOut({ id: 'character-lately:a' }), false);
+    assert.equal(cellDragsOut({ id: windowItemId(7) }), false);
+  });
+
+  test('an id that only looks like a capture’s doesn’t drag', () => {
+    for (const id of [
+      'capture:',
+      'capture:0',
+      'capture:1x',
+      'capture:-1',
+      'capture: 1',
+    ]) {
+      assert.equal(cellDragsOut({ id }), false, id);
+    }
   });
 });
 

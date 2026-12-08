@@ -12,6 +12,7 @@ import type {
   GridView as Grid,
 } from 'offlane-core/shared/launcher/views';
 import {
+  cellDragsOut,
   cellItem,
   gridColumns,
   gridKeyAction,
@@ -302,6 +303,7 @@ function Cells({
                   const active = cell.id === selectedId;
                   const picture =
                     cell.image ?? (cell.icon && icons.get(cell.icon.key));
+                  const drags = cellDragsOut(cell);
                   return (
                     <div
                       key={cell.id}
@@ -317,6 +319,14 @@ function Cells({
                               element?.scrollIntoView({ block: 'nearest' })
                           : undefined
                       }
+                      draggable={drags || undefined}
+                      onDragStart={(event) => {
+                        if (!drags) return;
+                        // A drag of the file itself, which main begins, as
+                        // a found file's row is dragged out.
+                        event.preventDefault();
+                        window.launcher.dragOut(cell.id);
+                      }}
                       onMouseMove={(event) => {
                         const { clientX: x, clientY: y } = event;
                         const last = pointer.current;
