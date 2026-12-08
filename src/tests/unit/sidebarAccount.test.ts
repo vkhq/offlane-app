@@ -25,6 +25,14 @@ const signedIn = (
 
 const sam = { name: 'Sam Example', email: 'sam@example.com' };
 
+/** A sign-in the browser has handed back, being finished. The core this
+ *  app pins doesn't have the field in its type yet, so it is cast. */
+const finishing = {
+  kind: 'signingIn',
+  since: 1,
+  finishing: true,
+} as unknown as AccountState;
+
 describe('sidebarAccount', () => {
   test('before the account is known, it is nothing', () => {
     assert.deepEqual(sidebarAccount(null), { kind: 'none' });
@@ -40,6 +48,7 @@ describe('sidebarAccount', () => {
     assert.deepEqual(sidebarAccount({ kind: 'signedOut' }), {
       kind: 'signedOut',
       label: 'Sign In',
+      busy: false,
     });
   });
 
@@ -47,7 +56,28 @@ describe('sidebarAccount', () => {
     assert.deepEqual(sidebarAccount({ kind: 'signingIn', since: 1 }), {
       kind: 'signedOut',
       label: 'Sign In',
+      busy: false,
     });
+  });
+
+  test('once the browser hands the sign-in back, it is busy', () => {
+    assert.deepEqual(sidebarAccount(finishing), {
+      kind: 'signedOut',
+      label: 'Sign In',
+      busy: true,
+    });
+  });
+
+  test('only a finishing that is true makes it busy', () => {
+    for (const value of [false, 'true', 1, null, undefined]) {
+      const state = {
+        kind: 'signingIn',
+        since: 1,
+        finishing: value,
+      } as unknown as AccountState;
+      const shown = sidebarAccount(state);
+      assert.equal(shown.kind === 'signedOut' && shown.busy, false);
+    }
   });
 
   test('signed in with a name, it is the name', () => {
@@ -146,10 +176,12 @@ describe('the sidebar’s foot, as it renders', () => {
 
   test('signed out, it is a Sign In row like the tool groups, icon first', () => {
     tell({ kind: 'signedOut' });
-    const { tag, classes, inner } = row(render());
+    const { tag, attributes, classes, inner } = row(render());
     assert.equal(tag, 'button');
     assert.deepEqual(classSet(classes), classSet(navRow(false)));
     assert.match(inner, /^<svg[\s\S]*<\/svg>.*Sign In/);
+    assert.doesNotMatch(attributes, /aria-busy|disabled/);
+    assert.doesNotMatch(inner, /data-busy|animate-spin|Signing in/);
     // Its name, as a screen reader says it, is its text.
     assert.equal(
       inner.replace(/<svg[\s\S]*<\/svg>/, '').replace(/<[^>]+>/g, ''),
@@ -159,11 +191,39 @@ describe('the sidebar’s foot, as it renders', () => {
 
   test('while a sign-in is under way, it is still Sign In', () => {
     tell({ kind: 'signingIn', since: 1 });
-    const { tag, inner } = row(render());
+    const { tag, attributes, inner } = row(render());
     assert.equal(tag, 'button');
     assert.doesNotMatch(inner, /browser/);
+    assert.doesNotMatch(attributes, /aria-busy|disabled/);
+    assert.doesNotMatch(inner, /data-busy|animate-spin|Signing in/);
     assert.equal(
       inner.replace(/<svg[\s\S]*<\/svg>/, '').replace(/<[^>]+>/g, ''),
+      'Sign In',
+    );
+  });
+
+  test('while the sign-in is finished, a ring runs in place of the icon', () => {
+    tell(finishing);
+    const { tag, attributes, classes, inner } = row(render());
+    assert.equal(tag, 'button');
+    // The same row, not dimmed, but pressing it does nothing.
+    assert.deepEqual(classSet(classes), classSet(navRow(false)));
+    assert.match(attributes, /aria-busy="true"/);
+    assert.match(attributes, /disabled=""/);
+    // The ring comes first, where the icon was, and is the only picture.
+    assert.match(inner, /^<svg[^>]*data-busy=""[^>]*>/);
+    assert.match(inner, /^<svg[^>]*width="19"[^>]*height="19"/);
+    assert.match(inner, /^<svg[^>]*class="[^"]*animate-spin/);
+    assert.match(inner, /motion-reduce:animate-none/);
+    assert.equal(inner.match(/<svg/g)?.length, 1);
+    assert.doesNotMatch(inner, /<path/);
+    assert.match(inner, /<span class="sr-only">Signing in<\/span>/);
+    // What shows is still Sign In.
+    assert.equal(
+      inner
+        .replace(/<svg[\s\S]*<\/svg>/, '')
+        .replace(/<span class="sr-only">[^<]*<\/span>/, '')
+        .replace(/<[^>]+>/g, ''),
       'Sign In',
     );
   });
