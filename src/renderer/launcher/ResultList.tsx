@@ -103,6 +103,10 @@ function lookOf(item: LauncherItem): Look {
       return clipArt[item.clip ?? 'text'];
     case 'snippet':
       return otherArt.snippet;
+    // A translation, and two languages saved as a command: Translate's.
+    case 'translation':
+    case 'translate-pair':
+      return otherArt.translation;
     case 'setting':
       return otherArt.setting;
     case 'fallback':
@@ -170,6 +174,8 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   held: 'Tool',
   run: 'Result',
   hint: 'Tip',
+  translation: 'Translation',
+  'translate-pair': 'Command',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */

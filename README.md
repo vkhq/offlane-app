@@ -93,7 +93,7 @@ Builds you make yourself never send anything.
 | Images | Compress Images, Convert Images, Resize Images, Rotate Images, Remove Metadata, Remove Background                                                                                                                                   |
 | PDF    | Organize PDF, Merge PDFs, Split PDF, Compress PDF, Delete Pages, Extract Pages, PDF to Images, Images to PDF, Add Password, Remove Password, Sign PDF, Add Page Numbers, Add Watermark, Crop Pages, Redact PDF, Remove PDF Metadata |
 | Text   | Transcribe, Extract Text, Translate, Summarize                                                                                                                                                                                      |
-| Files  | Batch Rename                                                                                                                                                                                                                        |
+| Files  | Batch Rename, Create Archive, Extract Archive                                                                                                                                                                                       |
 
 Remove Background, Extract Text, Transcribe, Translate and Summarize run on macOS's own engines, on your Mac. Remove Background needs macOS 14, Transcribe and Summarize macOS 26, and Translate macOS 26.4; Summarize also needs Apple Intelligence turned on. On a Mac that can't run one, the tool says why and what to do.
 

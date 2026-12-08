@@ -61,6 +61,7 @@ const CHOICES: Readonly<Record<LauncherChoice, true>> = {
   'file-or-folder': true,
   'snippets-file': true,
   'quicklinks-file': true,
+  'backup-file': true,
   'scripts-folder': true,
   app: true,
 };

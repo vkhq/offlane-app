@@ -78,6 +78,8 @@ export function TextField({
         <input
           id={id}
           data-field={field.id}
+          // A password shows as dots.
+          type={field.secret ? 'password' : 'text'}
           value={value}
           placeholder={field.placeholder}
           spellCheck={false}
@@ -85,6 +87,7 @@ export function TextField({
           aria-invalid={invalid}
           aria-required={field.required || undefined}
           aria-describedby={described}
+          maxLength={field.maxLength}
           onChange={(event) => onChange(event.target.value)}
           className={`${inputClass} size-full px-3 select-text`}
         />
