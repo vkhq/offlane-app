@@ -247,10 +247,12 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   const pill = new Pill((runId) => link.pillOf(runId), deps.dark !== false);
   // What the service shows away from the panel: notes, outlines, lists.
   const overlays = new Overlays({
-    make: (material) => makeOverlayWindow(material, deps.dark !== false),
+    make: (kind, lostKeys) =>
+      makeOverlayWindow(kind, deps.dark !== false, lostKeys),
     pointer: () => screen.getCursorScreenPoint(),
     workArea: (point) => screen.getDisplayNearestPoint(point).workArea,
     pressed: (id, itemId) => link.overlayPressed(id, itemId),
+    input: (id, input) => link.overlayInput(id, input),
   });
   link.overlays(overlays);
   // The time left, beside the menu bar icon.
@@ -495,6 +497,9 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       recording ? startRecording() : stopRecording(),
     overlayPressed: (page, itemId) => {
       overlays.pressedFrom(page.id, itemId);
+    },
+    overlayInput: (page, input) => {
+      overlays.inputFrom(page.id, input);
     },
   });
 

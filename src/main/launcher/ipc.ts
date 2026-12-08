@@ -230,6 +230,9 @@ export interface LauncherIpcDeps {
   /** An overlay's page says it was pressed, on a row (by its id) or not:
    *  untrusted, and checked by the overlays themselves. */
   overlayPressed: (page: Page, itemId: unknown) => void;
+  /** A grid overlay's page says a key or a drag was done on it: untrusted,
+   *  and checked by the overlays themselves. */
+  overlayInput: (page: Page, input: unknown) => void;
 }
 
 /** The launcher page's messages to main; only the launcher page may send
@@ -244,6 +247,7 @@ export function registerLauncherIpc({
   launcherOrigin,
   recordHotkey,
   overlayPressed,
+  overlayInput,
 }: LauncherIpcDeps): void {
   const ipcHandle = ipcAdapter({
     ipcMain,
@@ -358,6 +362,7 @@ export function registerLauncherIpc({
   // told, and whether Slim Start is on.
   on(PANEL_IPC.slim, (slim) => panel.slim(slim));
   onFrom(OVERLAY_IPC.press, (page, itemId) => overlayPressed(page, itemId));
+  onFrom(OVERLAY_IPC.input, (page, input) => overlayInput(page, input));
 
   // The first-run walkthrough: its buttons, which the service keeps count
   // of, and the two things its steps change.

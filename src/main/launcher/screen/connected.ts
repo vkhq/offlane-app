@@ -568,6 +568,7 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     },
     overlayPressed: (id, itemId) =>
       send(OVERLAY_REQUESTS.pressed, { id, itemId }),
+    overlayInput: (id, input) => send(OVERLAY_REQUESTS.input, { id, input }),
     refresh() {
       if (face && !detached && !left) report(ownContext(face));
     },
