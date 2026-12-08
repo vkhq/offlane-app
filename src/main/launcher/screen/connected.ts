@@ -26,8 +26,18 @@ import {
 } from 'offlane-core/shared/launcher/panel';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
+import {
+  OVERLAY_REQUESTS,
+  overlayIdOf,
+  overlayOf,
+} from '../../../shared/launcher/overlay';
 import type { TrayState } from './trayMenu';
-import { type LauncherLink, type ScreenLook, STOP_AWAKE_LINK } from './link';
+import {
+  type LauncherLink,
+  type OverlayScreen,
+  type ScreenLook,
+  STOP_AWAKE_LINK,
+} from './link';
 
 /** The connection the screen talks on: the app's own to the core. */
 export type ScreenClient = Pick<
@@ -208,6 +218,8 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
   let left = false;
   /** Each joining, so what an older one started is left alone. */
   let joining = 0;
+  /** Where the overlays the core asks for show, once the screen has them. */
+  let overlays: OverlayScreen | null = null;
 
   const failed = (what: string) => (error: unknown) =>
     log(
@@ -245,10 +257,12 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
   });
 
   /** Lets go of the item hotkeys held for the core, which has forgotten
-   *  them (its screen's connection went) or no longer wants them. */
+   *  them (its screen's connection went) or no longer wants them. Its
+   *  overlays go with them: it can no longer tell any of them to. */
   const releaseItems = () => {
     for (const accelerator of items) face?.unregisterHotkey(accelerator);
     items.clear();
+    overlays?.hideAll();
   };
 
   /** Redraws the menu bar icon as the core now wants it, and tells the
@@ -363,6 +377,19 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
       case 'runsChanged':
         now.runsChanged();
         return;
+      case OVERLAY_REQUESTS.show: {
+        // One that isn't an overlay the screen can draw isn't shown at all.
+        const view = overlayOf(asked.view);
+        if (!view) break;
+        overlays?.show(view);
+        return;
+      }
+      case OVERLAY_REQUESTS.hide: {
+        const id = overlayIdOf(asked.id);
+        if (id === null) break;
+        overlays?.hide(id);
+        return;
+      }
       case 'effects': {
         const { id, effects } = asked;
         if (!isId(id) || !Array.isArray(effects)) break;
@@ -535,6 +562,12 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     holdFiles: (paths, via) =>
       client.call('launcher.holdFiles', { paths, add: false, via }),
     say: (note) => send('launcher.say', { note }),
+    overlays(screen) {
+      if (overlays) throw new Error('The overlays have a screen already.');
+      overlays = screen;
+    },
+    overlayPressed: (id, itemId) =>
+      send(OVERLAY_REQUESTS.pressed, { id, itemId }),
     refresh() {
       if (face && !detached && !left) report(ownContext(face));
     },

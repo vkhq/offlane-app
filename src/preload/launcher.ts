@@ -41,6 +41,7 @@ import type {
   Walkthrough,
 } from 'offlane-core/shared/launcher/walkthrough';
 import { SCHEMES_IPC, type SchemeInUse } from '../shared/launcher/schemeList';
+import { OVERLAY_IPC, type OverlayView } from '../shared/launcher/overlay';
 import { PANEL_IPC, type PanelShown } from '../shared/launcher/size';
 import {
   type HotkeyAnswer,
@@ -396,6 +397,16 @@ const launcher = {
     ipcRenderer.on(LAUNCHER_IPC.pill, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.pill, listener);
   },
+  /** For an overlay's own window: what it shows, or null for nothing. */
+  onOverlay: (cb: (view: OverlayView | null) => void): (() => void) => {
+    const listener = (_event: unknown, view: OverlayView | null) => cb(view);
+    ipcRenderer.on(OVERLAY_IPC.view, listener);
+    return () => ipcRenderer.removeListener(OVERLAY_IPC.view, listener);
+  },
+  /** The overlay was pressed: on a row of its list, by the row's id, or
+   *  anywhere else (null). */
+  overlayPress: (itemId: string | null): void =>
+    ipcRenderer.send(OVERLAY_IPC.press, itemId),
   /** The words to show while Offlane's core is away, or null: now, and on
    *  every change. Returns a function that stops listening. */
   onCoreAway: (cb: (away: CoreAway) => void): (() => void) => {

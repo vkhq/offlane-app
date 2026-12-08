@@ -43,6 +43,8 @@ import {
   setHotkeysSuspended,
   unregisterHotkey,
 } from './screen/hotkey';
+import { Overlays } from './screen/overlay';
+import { makeOverlayWindow } from './screen/overlayWindow';
 import { Pill } from './screen/pill';
 import { Selection } from './screen/selection';
 import { createTray, TrayClock } from './screen/tray';
@@ -243,6 +245,14 @@ export function startLauncher(deps: LauncherDeps): Launcher {
 
   // A hotkey's run, shown near the pointer while there is no panel.
   const pill = new Pill((runId) => link.pillOf(runId), deps.dark !== false);
+  // What the service shows away from the panel: notes, outlines, lists.
+  const overlays = new Overlays({
+    make: (material) => makeOverlayWindow(material, deps.dark !== false),
+    pointer: () => screen.getCursorScreenPoint(),
+    workArea: (point) => screen.getDisplayNearestPoint(point).workArea,
+    pressed: (id, itemId) => link.overlayPressed(id, itemId),
+  });
+  link.overlays(overlays);
   // The time left, beside the menu bar icon.
   const trayClock = new TrayClock(
     () => tray,
@@ -436,6 +446,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       held = null;
       // Gone for good (not just hidden): its page and memory are freed.
       pill.destroy();
+      overlays.destroy();
       panel?.window.destroy();
       panel = null;
     },
@@ -482,6 +493,9 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     launcherOrigin: launcherOrigin(),
     recordHotkey: (recording) =>
       recording ? startRecording() : stopRecording(),
+    overlayPressed: (page, itemId) => {
+      overlays.pressedFrom(page.id, itemId);
+    },
   });
 
   registerWindowIpc({

@@ -28,6 +28,7 @@ import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
+import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
@@ -364,6 +365,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_IPC.painted]: launcher(null),
     // The panel's own height, while only its search field shows.
     [PANEL_IPC.slim]: launcher(null),
+    // A press on an overlay, which the screen passes on by its own way to
+    // the service once it has checked it.
+    [OVERLAY_IPC.press]: launcher(null),
     // The colours it is drawn by.
     [SCHEMES_IPC.inUse]: launcher(null),
     // Its first-run walkthrough: the buttons, a new hotkey (the one setting
@@ -381,6 +385,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
 export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   // The launcher's hidden panel is to forget what it kept of its place.
   [PANEL_IPC.forget]: 'launcher',
+  // What an overlay shows, to its own window's page.
+  [OVERLAY_IPC.view]: 'launcher',
   // The colour schemes changed, and so may what the launcher is drawn by.
   [SCHEMES_IPC.changed]: 'main',
   [SCHEMES_IPC.inUseChanged]: 'launcher',
