@@ -108,7 +108,7 @@ const isPage = (entry: string) => {
 };
 
 /** Pages that are only ever open in one tab; going there again selects it. */
-export const singlePages = ['/history'];
+export const singlePages = ['/history', '/recordings'];
 
 /** The tab already showing `path`, if it is a single-tab page. */
 const singleTab = (tabs: Tab[], path: string) =>

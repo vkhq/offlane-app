@@ -14,6 +14,7 @@ import {
   type AppIcon,
   Clock,
   House,
+  Mic,
   Search,
 } from './icons';
 import { OutOfReachDot } from './OutOfReach';
@@ -37,6 +38,7 @@ function Soon() {
 export const pages: { to: string; name: string; icon: AppIcon }[] = [
   { to: '/', name: 'Home', icon: House },
   { to: '/history', name: 'History', icon: Clock },
+  { to: '/recordings', name: 'Recordings', icon: Mic },
   { to: '/settings', name: 'Settings', icon: SlidersHorizontal },
 ];
 

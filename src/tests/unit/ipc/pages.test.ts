@@ -53,6 +53,7 @@ import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
+import { RECORDINGS_IPC } from '../../../shared/recordings';
 import { SUPPORT_IPC } from '../../../shared/support';
 import { USAGE_IPC } from '../../../shared/usage';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
@@ -77,6 +78,7 @@ const TABLES: Record<string, Record<string, string>> = {
   LAUNCHER_KIND_IPC,
   BACKGROUND_IPC,
   SUPPORT_IPC,
+  RECORDINGS_IPC,
   APP_IPC,
   CORE_STATE_IPC,
   USAGE_IPC,

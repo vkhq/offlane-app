@@ -74,6 +74,7 @@ import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
+import { registerRecordingsIpc } from './recordings';
 import {
   appOpenedAtLogin,
   LOGIN_ITEMS_SETTINGS,
@@ -1279,6 +1280,29 @@ registerSupportIpc({
   ipcMain: pageIpc,
   appOrigin: pageOrigin,
   call: (method, params) => work.asApp(method, params),
+});
+
+// The Recordings Library: the core's, asked as the page. The folder dialog
+// is shown here, so a page never names a folder.
+registerRecordingsIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  registry,
+  appOrigin: pageOrigin,
+  home: app.getPath('home'),
+  chooseFolder: async (page, from) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose a Folder for Recordings',
+      buttonLabel: 'Choose',
+      ...(from !== null && { defaultPath: from }),
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
 });
 
 // Sharing anonymous usage data: the person's answer and what was sent, from
