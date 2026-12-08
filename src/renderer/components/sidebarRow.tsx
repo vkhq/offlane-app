@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { AppIcon } from './icons';
 
-/**
- * A sidebar row's band, with no shading: a row that only shows something and
- * can't be pressed looks like the others but doesn't answer the pointer.
- */
-export const plainRow =
+/** A sidebar row's band, before any shading. */
+const plainRow =
   'app-no-drag flex h-8.5 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/50';
 
 /**

@@ -59,7 +59,6 @@ export const APP_IPC = {
   quit: 'quit',
   /** page → main, one way: whether a tool's canvas is on screen. */
   canvasShown: 'canvas-shown',
-  userName: 'user-name',
   version: 'app-version',
   contextMenu: 'context-menu',
 } as const;
@@ -79,7 +78,6 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // The window itself.
     [APP_IPC.quit]: main(null),
     [APP_IPC.canvasShown]: main(null),
-    [APP_IPC.userName]: main(null),
     [APP_IPC.version]: main(null),
     [APP_IPC.contextMenu]: main(null),
 
