@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   NO_SYSTEM_AUDIO,
@@ -41,6 +47,11 @@ function micError(error: unknown) {
       : 'Offlane isn’t allowed to use the microphone.';
   }
   if (name === 'NotFoundError') return 'No microphone was found.';
+  // The microphone asked for by name went between being listed and used;
+  // Chromium says so with an error that isn't a DOMException.
+  if ((error as { name?: unknown } | null)?.name === 'OverconstrainedError') {
+    return 'That microphone isn’t connected. Choose another, then try again.';
+  }
   if (name === 'NotReadableError') {
     return 'The microphone is in use by another app.';
   }
@@ -98,8 +109,18 @@ async function systemSound(): Promise<MediaStream> {
  * `leftover` is a recording the app didn't finish when it last ran, offered
  * once (see `Recorder`): `keepLeftover` makes it this page's file,
  * `deleteLeftover` throws it away.
+ *
+ * With `save`, a finished take (or one left from before) is handed to it
+ * in place of being made this page's file: the Recordings Library keeps
+ * its takes itself, and answers null, as there is then no file to run on.
  */
-export function useRecording() {
+export function useRecording(
+  save: (id: string) => Promise<SavedFile | null> = (id) =>
+    window.tools.recording.finish(id),
+) {
+  /** The latest, as a take outlasts the render it was started in. */
+  const saving = useRef(save);
+  saving.current = save;
   const [state, setState] = useState<RecordState>('idle');
   const [file, setFile] = useState<SavedFile | null>(null);
   const [error, setError] = useState('');
@@ -185,8 +206,9 @@ export function useRecording() {
     [],
   );
 
-  /** Starts a take from `choice`, the Input chosen ('Microphone' if none). */
-  const start = async (choice?: string) => {
+  /** Starts a take from `choice`, the Input chosen ('Microphone' if none),
+   *  on the microphone `microphone` names, or the Mac's own choice. */
+  const start = async (choice?: string, microphone?: string) => {
     if (live.current || busy.current) return;
     if (state === 'starting' || state === 'recording' || state === 'paused') {
       return;
@@ -204,7 +226,7 @@ export function useRecording() {
     setTake((count) => count + 1);
     setState('starting');
     try {
-      await begin(started, sources);
+      await begin(started, sources, microphone);
     } finally {
       busy.current = false;
     }
@@ -213,6 +235,7 @@ export function useRecording() {
   const begin = async (
     started: number,
     sources: ReturnType<typeof recordSources>,
+    microphone?: string,
   ) => {
     /** What has been taken so far, and the graph that reads it, let go
      *  of if starting fails. */
@@ -238,6 +261,7 @@ export function useRecording() {
               echoCancellation: false,
               noiseSuppression: false,
               autoGainControl: false,
+              ...(microphone && { deviceId: { exact: microphone } }),
             },
           }),
         );
@@ -288,7 +312,7 @@ export function useRecording() {
         // Every piece written that could be; one that failed has said so.
         await current.writes.catch(() => {});
         try {
-          const saved = await window.tools.recording.finish(id);
+          const saved = await saving.current(id);
           if (epoch.current !== started) return;
           setFile(saved);
           setState('done');
@@ -402,7 +426,7 @@ export function useRecording() {
     setError('');
     setState('saving');
     try {
-      const saved = await window.tools.recording.finish(leftover.id);
+      const saved = await saving.current(leftover.id);
       if (epoch.current !== started) return;
       setFile(saved);
       setState('done');
@@ -473,6 +497,8 @@ export function Recorder({
   recording,
   choice,
   locked = false,
+  picker,
+  onRecord,
 }: {
   input: RecordInput;
   recording: Recording;
@@ -485,6 +511,12 @@ export function Recorder({
   };
   /** Once its recording has been run: no recording again. */
   locked?: boolean;
+  /** A control of the page's own, shown before a take with the Input
+   *  menu: the Recordings Library's microphone. */
+  picker?: ReactNode;
+  /** Starts a take, where the page has more to say than the Input: which
+   *  microphone. `recording.start` with the Input chosen, without it. */
+  onRecord?: () => void;
 }) {
   const { state, seconds, meter, leftover, systemReason } = recording;
   const recordingNow = state === 'recording';
@@ -551,6 +583,7 @@ export function Recorder({
           <ChevronDown size={12} strokeWidth={2.25} />
         </SelectMenu>
       )}
+      {state === 'idle' && !locked && picker}
       {!locked && (
         <div className="mt-2 flex gap-1">
           {taking && (
@@ -571,6 +604,7 @@ export function Recorder({
             onClick={() => {
               if (busy) return;
               if (taking) recording.stop();
+              else if (onRecord) onRecord();
               else void recording.start(choice?.value);
             }}
             className={`${smallButton} aria-disabled:cursor-default aria-disabled:opacity-40`}

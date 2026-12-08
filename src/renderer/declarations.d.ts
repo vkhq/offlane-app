@@ -77,6 +77,8 @@ interface Window {
   background: import('../shared/background').BackgroundApi;
   /** Settings › Support: Send Diagnostics and Send Feedback. */
   support: import('../shared/support').SupportApi;
+  /** The Recordings Library: its list, a take kept, and the edits. */
+  recordings: import('../shared/recordings').RecordingsApi;
   /** Sharing anonymous usage data: the person's answer, what was sent, and
    *  reporting what the window saw. */
   usage: import('../shared/usage').UsageApi;

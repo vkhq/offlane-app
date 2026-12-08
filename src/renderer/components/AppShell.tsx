@@ -11,6 +11,7 @@ import {
 import { OpenSeededContext, TabProvider } from '../tabState';
 import { pageOf, preloadPages, tools } from '../tools';
 import { HistoryPage } from './HistoryPage';
+import { RecordingsPage } from '../recordings/RecordingsPage';
 import { HomePage } from './HomePage';
 import {
   openSettings,
@@ -525,6 +526,7 @@ export function AppShell() {
                   <Routes location={pathOf(active)}>
                     <Route path="/" element={<HomePage />} />
                     <Route path="/history" element={<HistoryPage />} />
+                    <Route path="/recordings" element={<RecordingsPage />} />
                     <Route path="/:toolId" element={<ToolRoute />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>

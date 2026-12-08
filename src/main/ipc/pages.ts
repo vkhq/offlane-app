@@ -31,6 +31,7 @@ import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
+import { RECORDINGS_IPC } from '../../shared/recordings';
 import { SUPPORT_IPC } from '../../shared/support';
 import { USAGE_IPC } from '../../shared/usage';
 
@@ -228,6 +229,22 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // both made by the core, asked on the app's own connection.
     [SUPPORT_IPC.diagnostics]: main('diagnostics.send'),
     [SUPPORT_IPC.feedback]: main('feedback.send'),
+
+    // The Recordings Library: the core's list of the chosen folder, a take
+    // kept, and the edits. The folder dialog is the app's own, and what it
+    // gives reaches the core only through Choose Folder.
+    [RECORDINGS_IPC.state]: main('recordingsLibrary.state'),
+    [RECORDINGS_IPC.chooseFolder]: main('recordingsLibrary.setFolder'),
+    [RECORDINGS_IPC.setMicrophone]: main('recordingsLibrary.setMicrophone'),
+    [RECORDINGS_IPC.list]: main('recordingsLibrary.list'),
+    [RECORDINGS_IPC.rename]: main('recordingsLibrary.rename'),
+    [RECORDINGS_IPC.trim]: main('recordingsLibrary.trim'),
+    [RECORDINGS_IPC.cutOut]: main('recordingsLibrary.cutOut'),
+    [RECORDINGS_IPC.split]: main('recordingsLibrary.split'),
+    [RECORDINGS_IPC.keep]: main('recordingsLibrary.keep'),
+    [RECORDINGS_IPC.waveform]: main('recordingsLibrary.waveform'),
+    [RECORDINGS_IPC.file]: main('recordingsLibrary.file'),
+    [RECORDINGS_IPC.transcribe]: main('recordingsLibrary.transcribe'),
 
     // Sharing anonymous usage data: the person's answer, what was sent,
     // and what the window reports of itself, checked before it goes on.
