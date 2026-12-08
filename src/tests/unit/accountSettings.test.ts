@@ -5,16 +5,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import type {
-  AccountDeleted,
-  AccountState,
-} from 'offlane-core/shared/account/api';
+import type { AccountState } from 'offlane-core/shared/account/api';
 import { createAccount } from '../../renderer/settings/account/store';
 import {
   accountView,
   checkedWords,
-  DELETE_NEEDS_SIGN_IN,
-  DELETED,
   hasAccountEntry,
   type Notice,
   noticeFor,
@@ -74,7 +69,7 @@ describe('what Settings › Account shows', () => {
     assert.deepEqual(accountView(null), { kind: 'none' });
     // Whatever was to be said, none of it shows either.
     assert.deepEqual(accountView(OFF, 'linkExpired'), { kind: 'none' });
-    assert.deepEqual(accountView(null, 'deleted'), { kind: 'none' });
+    assert.deepEqual(accountView(null, 'linkExpired'), { kind: 'none' });
   });
 
   test('signed out, and signing in', () => {
@@ -87,12 +82,7 @@ describe('what Settings › Account shows', () => {
   });
 
   test('signed out there is one way in, whatever was just said', () => {
-    const notices: Notice[] = [
-      'none',
-      'linkExpired',
-      'deleteNeedsSignIn',
-      'deleted',
-    ];
+    const notices: Notice[] = ['none', 'linkExpired'];
     for (const notice of notices) {
       const view = accountView(OUT, notice);
       assert.equal(view.kind, 'signedOut');
@@ -229,31 +219,6 @@ describe('the line about what just happened', () => {
     const good = accountView(signedIn(), 'linkExpired');
     assert.equal(good.kind === 'signedIn' && good.notice, '');
   });
-
-  test('"sign in again to delete" lasts while signing or signed in', () => {
-    assert.deepEqual(kept('deleteNeedsSignIn'), [
-      'not known',
-      'signing in',
-      'signed in',
-      'offline',
-      'session over',
-    ]);
-    assert.deepEqual(accountView(WAITING, 'deleteNeedsSignIn'), {
-      kind: 'signingIn',
-      notice: DELETE_NEEDS_SIGN_IN,
-    });
-  });
-
-  test('"your account was deleted" only while nobody is signed in', () => {
-    assert.deepEqual(kept('deleted'), ['not known', 'signed out']);
-    assert.deepEqual(accountView(OUT, 'deleted'), {
-      kind: 'signedOut',
-      action: SIGN_IN,
-      notice: DELETED,
-    });
-    const someone = accountView(signedIn(), 'deleted');
-    assert.equal(someone.kind === 'signedIn' && someone.notice, '');
-  });
 });
 
 /** Main and the core, as the page meets them. */
@@ -262,7 +227,6 @@ function fakeApi(start: AccountState) {
   const calls: string[] = [];
   const stateListeners = new Set<(state: AccountState) => void>();
   const linkListeners = new Set<() => void>();
-  let deleting: AccountDeleted = { done: true };
   let failing = false;
   /** An answer to `get` held back until the test lets it go. */
   let heldGet: (() => void) | null = null;
@@ -302,12 +266,6 @@ function fakeApi(start: AccountState) {
       refuseIfOff();
       tell(OUT);
     },
-    delete: async () => {
-      calls.push('delete');
-      refuseIfOff();
-      if ('done' in deleting) tell(OUT);
-      return deleting;
-    },
     refresh: async () => {
       calls.push('refresh');
       refuseIfOff();
@@ -332,9 +290,6 @@ function fakeApi(start: AccountState) {
     calls,
     tell,
     linkExpired: () => linkListeners.forEach((listener) => listener()),
-    deleteAnswers: (answer: AccountDeleted) => {
-      deleting = answer;
-    },
     fail: (on: boolean) => {
       failing = on;
     },
@@ -381,7 +336,6 @@ describe('the page’s copy of the account', () => {
     const { store, fail } = await opened(signedIn());
     fail(true);
     await assert.rejects(store.signOut(), /away/);
-    await assert.rejects(store.delete(), /away/);
     await assert.rejects(store.signIn(), /away/);
     await settle();
     assert.deepEqual(store.get(), { state: signedIn(), notice: 'none' });
@@ -455,28 +409,17 @@ describe('the page’s copy of the account', () => {
     assert.equal(store.get().notice, 'none');
   });
 
-  test('deleting: done says so, with nobody left signed in', async () => {
-    const { store, calls } = await opened(signedIn());
-    await store.delete();
-    await settle();
-    assert.deepEqual(store.get(), { state: OUT, notice: 'deleted' });
-    assert.ok(!calls.includes('signIn'));
-  });
-
-  test('deleting: where a fresh sign-in is needed, one starts and the pane says why; nothing is deleted by itself', async () => {
-    const { store, calls, deleteAnswers, tell } = await opened(signedIn());
-    deleteAnswers({ signInAgain: true });
-    await store.delete();
-    await settle();
-    assert.deepEqual(calls, ['get', 'delete', 'signIn', 'get']);
-    assert.equal(store.get().state?.kind, 'signingIn');
-    assert.equal(store.get().notice, 'deleteNeedsSignIn');
-    // Signed in again: the line stays, and the deletion is theirs to ask.
-    tell(signedIn());
-    assert.equal(store.get().notice, 'deleteNeedsSignIn');
-    assert.equal(calls.filter((call) => call === 'delete').length, 1);
-    // Signed out instead: it is dropped.
-    tell(OUT);
-    assert.equal(store.get().notice, 'none');
+  test('the page’s copy has no way to delete the account', () => {
+    const store = createAccount(fakeApi(OUT).api);
+    assert.equal('delete' in store, false);
+    assert.deepEqual(Object.keys(store).sort(), [
+      'cancelSignIn',
+      'get',
+      'manage',
+      'opened',
+      'signIn',
+      'signOut',
+      'subscribe',
+    ]);
   });
 });

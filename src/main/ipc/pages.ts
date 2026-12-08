@@ -257,12 +257,12 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [USAGE_IPC.recent]: main('usage.recent'),
 
     // The person's Offlane account. Finishing a sign-in is not here: only
-    // a link into the app does that, never a page.
+    // a link into the app does that, never a page. Nor is deleting the
+    // account, which is done only on its page on the website.
     [ACCOUNT_IPC.get]: main('account.get'),
     [ACCOUNT_IPC.signIn]: main('account.signIn'),
     [ACCOUNT_IPC.cancelSignIn]: main('account.cancelSignIn'),
     [ACCOUNT_IPC.signOut]: main('account.signOut'),
-    [ACCOUNT_IPC.delete]: main('account.delete'),
     [ACCOUNT_IPC.refresh]: main('account.refresh'),
     [ACCOUNT_IPC.manage]: main('account.manageUrl'),
 

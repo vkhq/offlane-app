@@ -8,7 +8,6 @@
 // No Electron, Node or React here: the preload and the pages load it.
 import {
   ACCOUNT_TOPIC,
-  type AccountDeleted,
   type AccountState,
 } from 'offlane-core/shared/account/api';
 
@@ -17,7 +16,6 @@ export const ACCOUNT_IPC = {
   signIn: 'account:sign-in',
   cancelSignIn: 'account:cancel-sign-in',
   signOut: 'account:sign-out',
-  delete: 'account:delete',
   refresh: 'account:refresh',
   manage: 'account:manage',
   /** main → page: how the account stands, whenever it changes. */
@@ -41,11 +39,10 @@ export interface AccountApi {
   cancelSignIn(): Promise<void>;
   /** Forgets the session and what was kept of the account on this Mac. */
   signOut(): Promise<void>;
-  /** Deletes the account: done, or the person must sign in again first. */
-  delete(): Promise<AccountDeleted>;
   /** Asks the sign-in service again now. */
   refresh(): Promise<AccountState>;
-  /** Opens the page where the person manages their account. */
+  /** Opens the page where the person manages their account. It is deleted
+   *  there, on the website, and never from the app. */
   manage(): Promise<void>;
   /** Told how the account stands whenever it changes. Returns an
    *  unsubscribe. */
