@@ -2,7 +2,7 @@
 // The person's Offlane account, between the main window's page and the
 // core, which keeps the session and talks to the sign-in service. The page
 // asks how the account stands and asks for a sign-in, a sign-out or the
-// account's deletion; main opens the sign-in and account pages in the
+// account's own page; main opens the sign-in and account pages in the
 // person's browser, and hands the core the sign-in a link brings back.
 //
 // The page is never given what it could act with: not the address main
@@ -14,10 +14,7 @@
 // to the browser are passed in, so tests drive this with fakes.
 import type { IpcMain } from 'electron';
 
-import type {
-  AccountDeleted,
-  AccountState,
-} from 'offlane-core/shared/account/api';
+import type { AccountState } from 'offlane-core/shared/account/api';
 import { ACCOUNT_IPC, accountStateOf } from '../shared/account';
 import {
   callForPage,
@@ -98,14 +95,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const addressIn = (answer: unknown): unknown =>
   isRecord(answer) ? answer.url : undefined;
 
-/** How deleting the account ended, as the page reads it. An answer that
- *  says neither is a failure, never a deletion. */
-export function deletedOf(raw: unknown): AccountDeleted {
-  if (isRecord(raw) && raw.done === true) return { done: true };
-  if (isRecord(raw) && raw.signInAgain === true) return { signInAgain: true };
-  throw new Error('Your account couldn’t be deleted. Try again.');
-}
-
 export type AccountIpcDeps = {
   ipcMain: Pick<IpcMain, 'handle'>;
   /** What every URL of the main window's page starts with. */
@@ -119,7 +108,8 @@ export type AccountIpcDeps = {
   openExternal: (address: string) => Promise<void>;
 };
 
-/** Answers `window.account`, for the main window's page only. */
+/** Answers `window.account`, for the main window's page only. No channel
+ *  deletes the account: that is done only on its page on the website. */
 export function registerAccountIpc(deps: AccountIpcDeps): void {
   const { registry, hostingBase, openExternal } = deps;
   const { handleFrom } = screenHandlers(deps);
@@ -151,9 +141,6 @@ export function registerAccountIpc(deps: AccountIpcDeps): void {
   handleFrom(ACCOUNT_IPC.signOut, async (page) => {
     await callForPage(registry, page, 'account.signOut');
   });
-  handleFrom(ACCOUNT_IPC.delete, async (page) =>
-    deletedOf(await callForPage(registry, page, 'account.delete')),
-  );
   handleFrom(ACCOUNT_IPC.manage, async (page) => {
     const address = browserAddress(
       addressIn(await callForPage(registry, page, 'account.manageUrl')),

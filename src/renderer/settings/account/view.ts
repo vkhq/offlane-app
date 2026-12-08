@@ -30,17 +30,6 @@ export const OFFLINE_NOTE =
 export const SIGN_IN_AGAIN_NOTE =
   'Your sign-in has ended. Sign in again to carry on.';
 
-/** Why a sign-in started when the person asked to delete their account. */
-export const DELETE_NEEDS_SIGN_IN =
-  'To delete your account, sign in again first, so Offlane knows it is you. Then choose Delete Account once more.';
-
-/** Once the account is gone. */
-export const DELETED = 'Your account was deleted.';
-
-/** The question the sheet asks before the account is deleted. */
-export const DELETE_QUESTION =
-  'This deletes your Offlane account, and what Offlane keeps with it, for good. Your files and everything else on this Mac stay as they are.';
-
 /**
  * Whether Settings lists Account. Not while sign-in is turned off in this
  * build, and not before it is known: an entry that then vanished would be
@@ -49,19 +38,14 @@ export const DELETE_QUESTION =
 export const hasAccountEntry = (state: AccountState | null): boolean =>
   state !== null && state.kind !== 'unavailable';
 
-/**
- * Something the pane says once, about what just happened: a sign-in link
- * that wasn't taken, a deletion that needs a new sign-in first, or a
- * deletion that is done.
- */
-export type Notice = 'none' | 'linkExpired' | 'deleteNeedsSignIn' | 'deleted';
+/** Something the pane says once, about what just happened: a sign-in link
+ *  that wasn't taken. */
+export type Notice = 'none' | 'linkExpired';
 
 /**
- * The notice that still holds once the account stands as `state`. Each is
- * dropped where it would no longer be true: "sign in again" under someone
- * whose sign-in is good, "sign in to delete" once nobody is signed in or
- * signing in, "your account was deleted" once a new sign-in begins. None
- * holds while sign-in is turned off.
+ * The notice that still holds once the account stands as `state`. The
+ * expired link's line is dropped under someone whose sign-in is good, and
+ * while sign-in is turned off.
  */
 export function noticeFor(notice: Notice, state: AccountState | null): Notice {
   // Not known yet: it is kept, and looked at again when the state comes.
@@ -73,12 +57,6 @@ export function noticeFor(notice: Notice, state: AccountState | null): Notice {
         (state.kind === 'signedIn' && state.problem === 'signInAgain')
         ? notice
         : 'none';
-    case 'deleteNeedsSignIn':
-      return state.kind === 'signingIn' || state.kind === 'signedIn'
-        ? notice
-        : 'none';
-    case 'deleted':
-      return state.kind === 'signedOut' ? notice : 'none';
     default:
       return 'none';
   }
@@ -87,8 +65,6 @@ export function noticeFor(notice: Notice, state: AccountState | null): Notice {
 const NOTICE_TEXT: Readonly<Record<Notice, string>> = {
   none: '',
   linkExpired: LINK_EXPIRED_TEXT,
-  deleteNeedsSignIn: DELETE_NEEDS_SIGN_IN,
-  deleted: DELETED,
 };
 
 /** "Last checked 10:42", "Last checked yesterday, 18:05". */

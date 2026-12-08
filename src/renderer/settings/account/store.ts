@@ -69,13 +69,6 @@ export function createAccount(api: AccountApi) {
     read();
   };
 
-  /** Starts a sign-in, saying `notice` while it waits. */
-  const start = async (notice: Notice) => {
-    put({ ...held, notice: noticeFor(notice, held.state) });
-    await api.signIn();
-    read();
-  };
-
   return {
     get: (): Account => held,
     subscribe(listener: () => void) {
@@ -99,9 +92,14 @@ export function createAccount(api: AccountApi) {
         });
     },
 
-    /** Sign In, Create Account and Open Browser Again: each opens the
-     *  sign-in page afresh. What was said about an earlier try is dropped. */
-    signIn: () => start('none'),
+    /** Sign In, Sign In Again, Create Account and Open Browser Again: each
+     *  opens the sign-in page afresh. What was said about an earlier try is
+     *  dropped. */
+    async signIn(): Promise<void> {
+      put({ ...held, notice: 'none' });
+      await api.signIn();
+      read();
+    },
 
     async cancelSignIn(): Promise<void> {
       await api.cancelSignIn();
@@ -113,24 +111,8 @@ export function createAccount(api: AccountApi) {
       read();
     },
 
-    /** Opens the page where the person manages their account. */
+    /** Opens the page where the person manages their account, which is
+     *  also where it is deleted. */
     manage: () => api.manage(),
-
-    /**
-     * Deletes the account, once the person has said so. Where only a fresh
-     * sign-in may, one is started and the pane says why; the deletion is
-     * then theirs to ask for again, never done by itself.
-     */
-    async delete(): Promise<void> {
-      const answer = await api.delete();
-      if ('done' in answer) {
-        // Shown once main says nobody is signed in; until then it is held
-        // back, as it would not be true of a state that is still signed in.
-        put({ ...held, notice: 'deleted' });
-        read();
-        return;
-      }
-      await start('deleteNeedsSignIn');
-    },
   };
 }

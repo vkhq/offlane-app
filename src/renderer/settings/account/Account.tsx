@@ -2,24 +2,18 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { Row, Section, softButton } from '../../components/settingsParts';
-import { cancelButton, Sheet } from '../../engines/Sheet';
 import { goButton } from '../../toolkit/styles';
 import { account, useAccount } from './useAccount';
-import {
-  accountView,
-  DELETE_QUESTION,
-  WAITING,
-  WAITING_NOTE,
-  WHAT_FOR,
-} from './view';
+import { accountView, WAITING, WAITING_NOTE, WHAT_FOR } from './view';
 
 // Settings › Account: the person's Offlane account. Signing in happens in
 // their browser, on Offlane's own page, so nothing is typed here: this pane
-// starts it, says it is waiting, and shows who is signed in, with the ways
-// out (Sign Out, Delete Account). The core keeps the session; the page is
-// only told who is signed in.
+// starts it, says it is waiting, and shows who is signed in, with Sign Out
+// and Manage Account. An account is deleted only on its page on the website,
+// which Manage Account opens, so nothing here can delete one. The core keeps
+// the session; the page is only told who is signed in.
 
-/** The one button that moves on, and a destructive action's final one. */
+/** The one button that moves on. */
 const brandButton = goButton.replace('bg-ink', 'bg-brand');
 
 const errorText = (error: unknown) =>
@@ -55,16 +49,6 @@ export function Account() {
   const { state, notice } = useAccount();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Whose account the sheet is asking to delete. It shows, and deletes, only
-  // while that same person is signed in: a question left open is never an
-  // answer about whoever signs in next.
-  const [asking, setAsking] = useState<string | null>(null);
-  const uid = state?.kind === 'signedIn' ? state.user.uid : null;
-
-  // Once they are no longer signed in, the open question goes with them.
-  useEffect(() => {
-    if (uid === null) setAsking(null);
-  }, [uid]);
 
   // Whoever is signed in is looked up again as the pane shows.
   useEffect(() => account.opened(), []);
@@ -133,98 +117,56 @@ export function Account() {
     );
   }
 
-  const remove = () => {
-    setAsking(null);
-    run(account.delete);
-  };
-
   return (
-    <>
-      <Section
-        title="Offlane Account"
-        footer={
-          <Footer notice={view.notice} error={error}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setAsking(uid)}
-              className={softButton}
-            >
-              Delete Account…
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run(account.signOut)}
-              className={softButton}
-            >
-              Sign Out
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run(account.manage)}
-              className={softButton}
-            >
-              Manage Account
-            </button>
-          </Footer>
+    <Section
+      title="Offlane Account"
+      footer={
+        <Footer notice={view.notice} error={error}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(account.signOut)}
+            className={softButton}
+          >
+            Sign Out
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(account.manage)}
+            className={softButton}
+          >
+            Manage Account
+          </button>
+        </Footer>
+      }
+    >
+      <Row
+        label={<span className="select-text">{view.title}</span>}
+        note={view.email && <span className="select-text">{view.email}</span>}
+      />
+      <Row
+        label="Signed In"
+        note={
+          <>
+            {view.checked}
+            {view.problem && (
+              <span className="block text-brand">{view.problem}</span>
+            )}
+          </>
         }
       >
-        <Row
-          label={<span className="select-text">{view.title}</span>}
-          note={view.email && <span className="select-text">{view.email}</span>}
-        />
-        <Row
-          label="Signed In"
-          note={
-            <>
-              {view.checked}
-              {view.problem && (
-                <span className="block text-brand">{view.problem}</span>
-              )}
-            </>
-          }
-        >
-          {view.signInAgain && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run(account.signIn)}
-              className={brandButton}
-            >
-              Sign In Again
-            </button>
-          )}
-        </Row>
-      </Section>
-
-      {asking !== null && asking === uid && (
-        <Sheet
-          titleId="delete-account"
-          title="Delete Your Account?"
-          onClose={() => setAsking(null)}
-          footer={
-            <>
-              <span className="flex-1" />
-              <button
-                type="button"
-                onClick={() => setAsking(null)}
-                className={cancelButton}
-                // Cancel is the default: ↵ doesn't delete anything.
-                autoFocus
-              >
-                Cancel
-              </button>
-              <button type="button" onClick={remove} className={brandButton}>
-                Delete Account
-              </button>
-            </>
-          }
-        >
-          <p className="text-[13px] text-ink-soft">{DELETE_QUESTION}</p>
-        </Sheet>
-      )}
-    </>
+        {view.signInAgain && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(account.signIn)}
+            className={brandButton}
+          >
+            Sign In Again
+          </button>
+        )}
+      </Row>
+    </Section>
   );
 }

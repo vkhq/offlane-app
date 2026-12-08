@@ -18,7 +18,6 @@ import { ACCOUNT_TOPIC } from 'offlane-core/shared/account/api';
 import type { CallOutcome } from 'offlane-core/shared/core/errors';
 import {
   browserAddress,
-  deletedOf,
   finishLink,
   HOSTING_BASES,
   hostingBaseOf,
@@ -63,7 +62,6 @@ const SENT = [
   ACCOUNT_IPC.signIn,
   ACCOUNT_IPC.cancelSignIn,
   ACCOUNT_IPC.signOut,
-  ACCOUNT_IPC.delete,
   ACCOUNT_IPC.refresh,
   ACCOUNT_IPC.manage,
 ];
@@ -133,7 +131,6 @@ describe('who may ask about the account', () => {
       [ACCOUNT_IPC.signIn]: 'account.signIn',
       [ACCOUNT_IPC.cancelSignIn]: 'account.cancelSignIn',
       [ACCOUNT_IPC.signOut]: 'account.signOut',
-      [ACCOUNT_IPC.delete]: 'account.delete',
       [ACCOUNT_IPC.refresh]: 'account.refresh',
       [ACCOUNT_IPC.manage]: 'account.manageUrl',
     };
@@ -166,7 +163,6 @@ describe('who may ask about the account', () => {
       'account.signIn': { url: signInPage },
       'account.cancelSignIn': {},
       'account.signOut': {},
-      'account.delete': { done: true },
       'account.manageUrl': { url: accountPage },
     });
     const strangers = [
@@ -206,7 +202,6 @@ describe('who may ask about the account', () => {
       'account.signIn': { url: signInPage },
       'account.cancelSignIn': {},
       'account.signOut': {},
-      'account.delete': { done: true },
       'account.manageUrl': { url: accountPage },
       'account.finishSignIn': {},
     });
@@ -502,11 +497,10 @@ describe('what the page asks for', () => {
     });
   });
 
-  test('signing out, cancelling and deleting ask the core and answer little', async () => {
+  test('signing out and cancelling ask the core and answer little', async () => {
     const { invoke, asked } = setup({
       'account.cancelSignIn': { anything: 'else' },
       'account.signOut': { anything: 'else' },
-      'account.delete': { signInAgain: true, idToken: 'secret' },
     });
     assert.deepEqual(await invoke(ACCOUNT_IPC.cancelSignIn), {
       ok: true,
@@ -516,14 +510,9 @@ describe('what the page asks for', () => {
       ok: true,
       value: undefined,
     });
-    assert.deepEqual(await invoke(ACCOUNT_IPC.delete), {
-      ok: true,
-      value: { signInAgain: true },
-    });
     assert.deepEqual(methods(asked), [
       'account.cancelSignIn',
       'account.signOut',
-      'account.delete',
     ]);
   });
 
@@ -543,12 +532,40 @@ describe('what the page asks for', () => {
     assert.deepEqual(opened, []);
   });
 
-  test('a deletion is only one the core said was done', () => {
-    assert.deepEqual(deletedOf({ done: true }), { done: true });
-    assert.deepEqual(deletedOf({ signInAgain: true }), { signInAgain: true });
-    for (const raw of [{}, null, { done: 'yes' }, { done: false }, 'done']) {
-      assert.throws(() => deletedOf(raw), /couldn’t be deleted/);
+  test('the account is never deleted from the app', async () => {
+    // The account is deleted only on its page on the website. No channel
+    // a page can send names the core's deletion, whatever its name.
+    assert.equal(Object.hasOwn(ACCOUNT_IPC, 'delete'), false);
+    for (const channel of Object.values(ACCOUNT_IPC)) {
+      assert.doesNotMatch(channel, /delete/i, channel);
     }
+    for (const [channel, { method }] of Object.entries(PAGE_CHANNELS)) {
+      assert.notEqual(method, 'account.delete', channel);
+    }
+    // Main registers no handler for one, and none of those it does register
+    // asks the core to delete, even when the core would.
+    const { handlers, invoke, asked } = setup({
+      'account.get': signedIn,
+      'account.refresh': signedIn,
+      'account.signIn': { url: signInPage },
+      'account.cancelSignIn': {},
+      'account.signOut': {},
+      'account.manageUrl': { url: accountPage },
+      'account.delete': { done: true },
+    });
+    assert.equal(handlers.has('account:delete'), false);
+    for (const channel of handlers.keys()) {
+      assert.doesNotMatch(channel, /delete/i, channel);
+      await invoke(channel, ['account.delete']);
+    }
+    assert.equal(methods(asked).includes('account.delete'), false);
+    // The main window's preload hands its page no way to one.
+    const text = readFileSync(
+      path.resolve(__dirname, '../../preload/account.ts'),
+      'utf8',
+    );
+    assert.doesNotMatch(text, /delete\s*:/);
+    assert.doesNotMatch(text, /account:delete|account\.delete/);
   });
 });
 

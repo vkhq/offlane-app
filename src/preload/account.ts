@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The person's Offlane account, exposed to the main window's page as
 // `window.account`: how it stands, and asking for a sign-in, a sign-out or
-// the account's deletion. The page is told who is signed in and nothing it
+// the account's own page. The page is told who is signed in and nothing it
 // could sign in with: main opens the browser itself, and only a link into
 // the app finishes a sign-in.
 import { ipcRenderer, type IpcRendererEvent } from 'electron';
@@ -41,7 +41,6 @@ export const account: AccountApi = {
     linkExpired = false;
     return call(ACCOUNT_IPC.signOut);
   },
-  delete: () => call(ACCOUNT_IPC.delete),
   refresh: () => call(ACCOUNT_IPC.refresh),
   manage: () => call(ACCOUNT_IPC.manage),
   onState: (listener) => {
