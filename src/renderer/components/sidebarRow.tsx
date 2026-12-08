@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import type { ReactNode } from 'react';
 import type { AppIcon } from './icons';
 
 /** A sidebar row's band, before any shading. */
@@ -14,17 +15,58 @@ const plainRow =
 export const navRow = (selected: boolean) =>
   `${plainRow} ${selected ? 'bg-ink/10' : 'hover:bg-ink/5'}`;
 
-/** A sidebar row: its icon, then its name. */
+/** How far round the busy ring's arc reaches, as a share of the circle:
+ *  the same as the tab bar's ring for work of unknown length. */
+const BUSY_ARC = 0.27;
+/** The busy ring's radius on the icons' 24-unit grid, inside their line. */
+const BUSY_RADIUS = 9;
+const busyRing = 2 * Math.PI * BUSY_RADIUS;
+
+/**
+ * A row's icon while it waits on something: a faint ring with a short arc
+ * running round it, drawn like the tab bar's ring for work of unknown length
+ * but at a row icon's size and weight, in the row's own text colour. It
+ * holds still for those who ask for less motion.
+ */
+export function BusyRing() {
+  return (
+    <svg
+      aria-hidden
+      data-busy=""
+      width={19}
+      height={19}
+      viewBox="0 0 24 24"
+      fill="none"
+      strokeWidth={1.75}
+      className="shrink-0 -rotate-90 animate-spin [animation-duration:1.1s] motion-reduce:animate-none"
+    >
+      <circle cx="12" cy="12" r={BUSY_RADIUS} className="stroke-current/20" />
+      <circle
+        cx="12"
+        cy="12"
+        r={BUSY_RADIUS}
+        strokeLinecap="round"
+        strokeDasharray={`${BUSY_ARC * busyRing} ${busyRing}`}
+        className="stroke-current"
+      />
+    </svg>
+  );
+}
+
+/** A sidebar row: its icon, then its name. `lead` takes the icon's place,
+ *  for a row that shows something else there for a while. */
 export function NavItem({
   icon: Icon,
   label,
+  lead,
 }: {
   icon: AppIcon;
   label: string;
+  lead?: ReactNode;
 }) {
   return (
     <>
-      <Icon size={19} strokeWidth={1.75} className="shrink-0" />
+      {lead ?? <Icon size={19} strokeWidth={1.75} className="shrink-0" />}
       <span className="truncate">{label}</span>
     </>
   );

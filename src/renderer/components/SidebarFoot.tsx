@@ -3,7 +3,7 @@ import { openSettings, useSettingsModal } from '../settingsModal';
 import { account, useAccount } from '../settings/account/useAccount';
 import { ACCOUNT_GROUP, sidebarAccount } from '../settings/account/view';
 import { User } from './icons';
-import { NavItem, navRow } from './sidebarRow';
+import { BusyRing, NavItem, navRow } from './sidebarRow';
 
 /** Opens Settings › Account, where the account is looked after. */
 const openAccount = () => openSettings(ACCOUNT_GROUP);
@@ -38,7 +38,9 @@ const signIn = () => {
  * rows above it. Without accounts in this build, or before how the account
  * stands is known, it is nothing at all. Signed out, and while a
  * sign-in is under way, it is Sign In, which starts a sign-in in the browser
- * and opens Settings › Account only if that page couldn't be opened. Signed
+ * and opens Settings › Account only if that page couldn't be opened. Once
+ * the browser has handed the sign-in back, a ring runs in place of its icon
+ * until it is finished, and pressing it does nothing. Signed
  * in, it is the person's name, which opens Settings › Account, with a dot
  * when they need to sign in again. It is shaded while Settings shows Account.
  */
@@ -52,8 +54,22 @@ export function SidebarFoot() {
   return (
     <div className="shrink-0 px-2.5 py-2">
       {shown.kind === 'signedOut' ? (
-        <button type="button" onClick={signIn} className={navRow(selected)}>
-          <NavItem icon={User} label={shown.label} />
+        // While the browser's sign-in is being finished, the ring takes the
+        // icon's place and pressing does nothing. The button is disabled
+        // without dimming, so the row keeps its look.
+        <button
+          type="button"
+          onClick={shown.busy ? undefined : signIn}
+          disabled={shown.busy}
+          aria-busy={shown.busy ? true : undefined}
+          className={navRow(selected)}
+        >
+          <NavItem
+            icon={User}
+            label={shown.label}
+            lead={shown.busy ? <BusyRing /> : undefined}
+          />
+          {shown.busy && <span className="sr-only">Signing in</span>}
         </button>
       ) : (
         <button

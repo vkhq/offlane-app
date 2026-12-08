@@ -146,8 +146,10 @@ export type SidebarAccount =
    *  known yet: nothing at all. */
   | { kind: 'none' }
   /** Signed out, or a sign-in is under way in the browser: Sign In either
-   *  way, as pressing it again only starts a fresh sign-in. */
-  | { kind: 'signedOut'; label: string }
+   *  way, as pressing it again only starts a fresh sign-in. `busy` once the
+   *  browser has handed the sign-in back and it is being finished, when
+   *  pressing it would only get in the way. */
+  | { kind: 'signedOut'; label: string; busy: boolean }
   | {
       kind: 'signedIn';
       /** The same title as Settings › Account's, on one line. */
@@ -156,11 +158,25 @@ export type SidebarAccount =
       signInAgain: boolean;
     };
 
+/**
+ * Whether the browser has handed a sign-in back and it is being finished.
+ * The field is read without leaning on the account's type, which gains it
+ * only in a later core; an older core never sends it, so this is false there.
+ */
+export const isFinishingSignIn = (state: AccountState): boolean =>
+  state.kind === 'signingIn' &&
+  'finishing' in state &&
+  state.finishing === true;
+
 /** The sidebar's foot for how the account stands. */
 export function sidebarAccount(state: AccountState | null): SidebarAccount {
   if (state === null || state.kind === 'unavailable') return { kind: 'none' };
   if (state.kind === 'signedOut' || state.kind === 'signingIn')
-    return { kind: 'signedOut', label: SIDEBAR_SIGN_IN };
+    return {
+      kind: 'signedOut',
+      label: SIDEBAR_SIGN_IN,
+      busy: isFinishingSignIn(state),
+    };
   // The title is worked out once, in the pane's view, so the two never
   // disagree.
   const view = accountView(state);
