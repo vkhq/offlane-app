@@ -19,6 +19,7 @@ import {
 } from './icons';
 import { OutOfReachDot } from './OutOfReach';
 import { SidebarFoot } from './SidebarFoot';
+import { NavItem, navRow } from './sidebarRow';
 import { ToolkitBadge } from './Toolkits';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
 import { useReadyIds } from '../toolkit/ready';
@@ -68,26 +69,6 @@ const link = ({ isActive }: { isActive: boolean }) =>
 
 /** Icons take the row's colour: dark like its name, brand on the selected one. */
 const icon = 'shrink-0';
-
-/**
- * A sidebar row's look: a rounded band inset from the sidebar's edges. The
- * selected one, or the group whose panel is open, is shaded grey; others shade
- * lighter on hover.
- */
-const navRow = (selected: boolean) =>
-  `app-no-drag flex h-8.5 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
-    selected ? 'bg-ink/10' : 'hover:bg-ink/5'
-  }`;
-
-/** A sidebar row: its icon, then its name. */
-function NavItem({ icon: Icon, label }: { icon: AppIcon; label: string }) {
-  return (
-    <>
-      <Icon size={19} strokeWidth={1.75} className="shrink-0" />
-      <span className="truncate">{label}</span>
-    </>
-  );
-}
 
 /** A small heading that folds away the list under it, as Finder's do. */
 function Section({
