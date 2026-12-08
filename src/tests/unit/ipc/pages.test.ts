@@ -50,6 +50,7 @@ import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
+import { GRID_IPC } from '../../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
@@ -87,6 +88,7 @@ const TABLES: Record<string, Record<string, string>> = {
   WALKTHROUGH_IPC,
   PANEL_IPC,
   OVERLAY_IPC,
+  GRID_IPC,
   KEYS_IPC,
   SCHEMES_IPC,
 };

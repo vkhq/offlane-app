@@ -6,6 +6,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 
 import type { Core } from 'offlane-core/dist/core.js';
 import {
+  LAUNCHER_GRID_METHODS,
   LAUNCHER_KEYS_METHODS,
   LAUNCHER_PAGE_METHODS,
   LAUNCHER_PAGE_SCREEN,
@@ -23,6 +24,7 @@ import {
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
 } from 'offlane-core/shared/launcher/types';
+import { GRID_IPC } from '../../../shared/launcher/gridView';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
@@ -102,6 +104,9 @@ function standIn(service: object, calls: Calls): void {
     cancelSearch: answer('cancelSearch'),
     searched: answer('searched'),
     viewSearch: answer('viewSearch', async () => []),
+    gridSearch: answer('gridSearch', async () => [
+      { cells: [{ id: 'character:👍', title: 'thumbs up', glyph: '👍' }] },
+    ]),
     holdFiles: answer('holdFiles', async () => null),
     run: answer('run', async () => acted({ kind: 'done', hide: true })),
     dragOut: answer('dragOut', () => ({
@@ -293,6 +298,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_SETTINGS_IPC),
       ...Object.values(WALKTHROUGH_IPC),
       ...Object.values(KEYS_IPC),
+      ...Object.values(GRID_IPC),
       // Its other message is main's to send.
       PANEL_IPC.slim,
       // As is what an overlay shows; its press is the page's.
@@ -307,6 +313,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_SETTINGS_METHODS),
       ...Object.values(LAUNCHER_WALKTHROUGH_METHODS),
       ...Object.values(LAUNCHER_KEYS_METHODS),
+      ...Object.values(LAUNCHER_GRID_METHODS),
     ]) {
       assert.ok(w.registry.has(method), method);
     }
@@ -382,6 +389,33 @@ describe('the launcher’s channels', () => {
       { name: 'viewSearch', args: ['v1', 'abc', undefined] },
       { name: 'viewSearch', args: ['v1', 'abc', 'f'] },
     ]);
+  });
+
+  test('a grid is searched with what the page sent, and its cells answered', async () => {
+    const answer = await w.invoke(GRID_IPC.search, launcherOrigin, 'g1', 'thu');
+    await w.invoke(GRID_IPC.search, launcherOrigin, 'g1', 'thu', '3');
+    assert.deepEqual(answer, {
+      ok: true,
+      value: [
+        { cells: [{ id: 'character:👍', title: 'thumbs up', glyph: '👍' }] },
+      ],
+    });
+    assert.deepEqual(w.calls, [
+      { name: 'gridSearch', args: ['g1', 'thu', undefined] },
+      { name: 'gridSearch', args: ['g1', 'thu', '3'] },
+    ]);
+  });
+
+  test('a cell runs by its id, as the page sent it', async () => {
+    // A character made of several, joined, reaches main whole.
+    const request = {
+      itemId: 'character:👩🏽‍💻',
+      action: 'paste-character',
+      query: 'tech',
+    };
+    const answer = await w.invoke(LAUNCHER_IPC.run, launcherOrigin, request);
+    assert.deepEqual(answer, { ok: true, value: { kind: 'done', hide: true } });
+    assert.deepEqual(w.calls[0], { name: 'run', args: [request] });
   });
 
   test('one-way messages reach the service, and a drag is carried out', async () => {
@@ -710,7 +744,10 @@ describe('the launcher’s channels', () => {
     const forbidden = { ok: false, error: { message: 'Forbidden' } };
 
     test('the main window can’t reach the launcher page’s', async () => {
-      for (const channel of Object.keys(LAUNCHER_PAGE_METHODS)) {
+      for (const channel of [
+        ...Object.keys(LAUNCHER_PAGE_METHODS),
+        ...Object.keys(LAUNCHER_GRID_METHODS),
+      ]) {
         if (w.handlers.has(channel)) {
           assert.deepEqual(
             await w.invoke(channel, appOrigin, {}),

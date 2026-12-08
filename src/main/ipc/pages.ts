@@ -28,6 +28,7 @@ import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
+import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
@@ -345,6 +346,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_IPC.undo]: launcher('launcher.undo'),
     [LAUNCHER_IPC.icons]: launcher('launcher.icons'),
     [LAUNCHER_IPC.viewSearch]: launcher('launcher.viewSearch'),
+    [GRID_IPC.search]: launcher('launcher.gridSearch'),
     [LAUNCHER_IPC.formResolve]: launcher('launcher.resolveForm'),
     [LAUNCHER_IPC.formSubmit]: launcher('launcher.submitForm'),
     [LAUNCHER_IPC.formTool]: launcher('launcher.formTool'),
