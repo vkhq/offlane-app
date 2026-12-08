@@ -1,5 +1,8 @@
 // A colour scheme: what it holds, whether it is well formed, whether its
 // text can be read, and how it goes out to a file or a link and comes back.
+// The core decides each of these; they are held here as the core the app
+// is built with has them, since the launcher's CSS and Settings' editor
+// rely on them: Offlane's own dark set is the CSS, token for token.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -28,12 +31,12 @@ import {
   schemeProblems,
   TEXT_CONTRAST,
   withAlpha,
-} from '../../../shared/launcher/scheme';
+} from 'offlane-core/shared/launcher/scheme';
 import {
   BUILT_IN_SCHEMES,
   DEFAULT_SCHEME_ID,
   isBuiltInScheme,
-} from '../../../shared/launcher/schemeBuiltIns';
+} from 'offlane-core/shared/launcher/schemeBuiltIns';
 
 const css = readFileSync(
   path.resolve(__dirname, '../../../renderer/launcher/launcher.css'),

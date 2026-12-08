@@ -40,7 +40,8 @@ import type {
   WalkStep,
   Walkthrough,
 } from 'offlane-core/shared/launcher/walkthrough';
-import { SCHEMES_IPC, type SchemeInUse } from '../shared/launcher/schemeList';
+import type { SchemeInUse } from 'offlane-core/shared/launcher/schemeList';
+import { SCHEMES_IPC } from '../shared/launcher/schemeList';
 import { OVERLAY_IPC, type OverlayView } from '../shared/launcher/overlay';
 import { PANEL_IPC, type PanelShown } from '../shared/launcher/size';
 import {

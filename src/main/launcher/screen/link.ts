@@ -93,13 +93,32 @@ export interface LauncherLink {
   refresh(): void;
 }
 
-/** The service in this process, called directly, as it always was. */
-export function localLink(core: CoreLauncher): LauncherLink {
+/**
+ * The service in this process, called directly, as it always was. What it
+ * tells the screen goes to the screen's face; `overhear`, if given, hears
+ * each of those as well, for what main keeps of its own (the colour
+ * schemes, which the core tells only its screen).
+ */
+export function localLink(
+  core: CoreLauncher,
+  overhear?: (topic: string, data: unknown) => void,
+): LauncherLink {
   const { service } = core;
   return {
     // Joined at once: the service has had its say when this returns.
     join: (face, carryOut) => {
-      core.attach(face, carryOut);
+      core.attach(
+        overhear
+          ? {
+              ...face,
+              publish: (topic, data) => {
+                face.publish(topic, data);
+                overhear(topic, data);
+              },
+            }
+          : face,
+        carryOut,
+      );
       return Promise.resolve();
     },
     // Another launcher can only reach a core in its own process, so this

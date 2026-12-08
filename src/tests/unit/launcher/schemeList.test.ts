@@ -1,206 +1,234 @@
-// The person's colour schemes as kept state: each change to it, what is
-// read back of it, and what the launcher is drawn by.
+// The colour schemes as main has them from the core: what it takes of the
+// core's answers, what the launcher is drawn by, and how the schemes the
+// app kept itself are moved into the core.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { rgbaOf, type SchemeBody } from '../../../shared/launcher/scheme';
+import { rgbaOf, type SchemeBody } from 'offlane-core/shared/launcher/scheme';
 import {
   BUILT_IN_SCHEMES,
   DEFAULT_SCHEME_ID,
-} from '../../../shared/launcher/schemeBuiltIns';
+} from 'offlane-core/shared/launcher/schemeBuiltIns';
 import {
-  copyName,
   DEFAULT_SCHEME_STATE,
   MAX_CUSTOM_SCHEMES,
   modeOf,
   schemeInUse,
   type SchemeState,
-  schemeStateOf,
-  schemesOf,
   schemesView,
+  type SchemesView,
   withAdded,
   withAppearance,
-  withChanged,
   withChosen,
-  withRemoved,
+} from 'offlane-core/shared/launcher/schemeList';
+import {
+  FIRST_VIEW,
+  sameScheme,
+  schemeSavedOf,
+  schemesToMove,
+  schemesViewOf,
+  stateOfView,
+  switchAfterMove,
 } from '../../../shared/launcher/schemeList';
 
-const [own, midnight] = BUILT_IN_SCHEMES;
+const [own, midnight, forest] = BUILT_IN_SCHEMES;
 const mine = (name = 'Mine'): SchemeBody => ({
   name,
   light: midnight.light,
   dark: midnight.dark,
 });
-const dim = (): SchemeBody => ({
-  ...mine(),
-  dark: { ...midnight.dark, soft: '#ffffff30' },
-});
 const withMine = () => withAdded(DEFAULT_SCHEME_STATE, mine(), 'custom-1');
 
-describe('the schemes that are kept', () => {
-  test('a new install has Offlane’s own, dark, and none of its own', () => {
-    assert.deepEqual(DEFAULT_SCHEME_STATE, {
-      chosen: DEFAULT_SCHEME_ID,
-      appearance: 'dark',
-      custom: [],
-    });
-    assert.deepEqual(schemesOf(DEFAULT_SCHEME_STATE), [...BUILT_IN_SCHEMES]);
-    assert.deepEqual(schemeInUse(DEFAULT_SCHEME_STATE, false), {
-      mode: 'dark',
-      colours: null,
-    });
+/** A state of the app's old file, with these schemes of the person's. */
+const kept = (
+  names: string[],
+  chosen = DEFAULT_SCHEME_ID,
+  appearance: SchemeState['appearance'] = 'dark',
+): SchemeState => ({
+  chosen,
+  appearance,
+  custom: names.map((name, at) => ({ id: `custom-old${at}`, ...mine(name) })),
+});
+
+/** The core's list with these schemes of the person's. */
+const core = (
+  names: string[],
+  chosen = DEFAULT_SCHEME_ID,
+  appearance: SchemeState['appearance'] = 'dark',
+): SchemesView =>
+  schemesView({
+    chosen,
+    appearance,
+    custom: names.map((name, at) => ({ id: `custom-new${at}`, ...mine(name) })),
   });
 
-  test('adding keeps the scheme under its new id, after Offlane’s own', () => {
-    const state = withMine();
-    assert.deepEqual(state.custom, [{ id: 'custom-1', ...mine() }]);
-    assert.equal(state.chosen, DEFAULT_SCHEME_ID);
-    assert.deepEqual(DEFAULT_SCHEME_STATE.custom, []);
-    const view = schemesView(state);
+describe('what main takes of the core’s answers', () => {
+  test('a list is taken as it is, and only what a list holds', () => {
+    const view = schemesView(withChosen(withMine(), 'custom-1'));
+    assert.deepEqual(schemesViewOf(view), view);
+    const extra = {
+      ...view,
+      more: 1,
+      schemes: view.schemes.map((one) => ({ ...one, more: 1 })),
+    };
+    assert.deepEqual(schemesViewOf(extra), view);
     assert.deepEqual(
-      view.schemes.map(({ id, builtIn }) => [id, builtIn]),
-      [...BUILT_IN_SCHEMES.map(({ id }) => [id, true]), ['custom-1', false]],
+      schemesViewOf(FIRST_VIEW),
+      schemesView(DEFAULT_SCHEME_STATE),
     );
   });
 
-  test('adding is refused for what is badly formed or can’t be read', () => {
-    assert.throws(
-      () => withAdded(DEFAULT_SCHEME_STATE, { name: 'x' }, 'custom-1'),
-      /no light colours/,
-    );
-    assert.throws(
-      () => withAdded(DEFAULT_SCHEME_STATE, dim(), 'custom-1'),
-      /Dark: Subtitles .* need at least 4\.5:1/,
-    );
+  test('anything else is taken as nothing', () => {
+    const view = schemesView(withMine());
+    const [first, ...rest] = view.schemes;
+    const spoilt: unknown[] = [
+      null,
+      'x',
+      [],
+      { ...view, schemes: 'x' },
+      { ...view, appearance: 'sepia' },
+      { ...view, chosen: 'custom-9' },
+      { ...view, chosen: 7 },
+      // A scheme twice, one called Offlane's own that isn't, or the other
+      // way round, or one whose colours aren't colours.
+      { ...view, schemes: [first, first, ...rest] },
+      { ...view, schemes: [{ ...first, builtIn: false }, ...rest] },
+      {
+        ...view,
+        schemes: [
+          ...view.schemes.slice(0, -1),
+          { ...view.schemes.at(-1), builtIn: true },
+        ],
+      },
+      {
+        ...view,
+        schemes: [{ ...first, dark: { ...first.dark, ink: 'red' } }, ...rest],
+      },
+      { ...view, schemes: [{ ...first, id: '../x' }, ...rest] },
+    ];
+    for (const raw of spoilt) assert.equal(schemesViewOf(raw), null);
+    const many = schemesView({
+      ...DEFAULT_SCHEME_STATE,
+      custom: Array.from({ length: MAX_CUSTOM_SCHEMES }, (_, at) => ({
+        id: `custom-${at}`,
+        ...mine(),
+      })),
+    });
+    assert.ok(schemesViewOf(many));
+    const tooMany = {
+      ...many,
+      schemes: [...many.schemes, { ...many.schemes.at(-1), id: 'custom-x' }],
+    };
+    assert.equal(schemesViewOf(tooMany), null);
   });
 
-  test('adding is refused under an id that is taken, or isn’t one', () => {
-    for (const id of ['custom-1', DEFAULT_SCHEME_ID, 'Not An Id', '']) {
-      assert.throws(
-        () => withAdded(withMine(), mine(), id),
-        /couldn’t be added/,
-      );
-    }
+  test('a scheme saved is the list and an id in it', () => {
+    const view = schemesView(withMine());
+    assert.deepEqual(schemeSavedOf({ view, id: 'custom-1' }), {
+      view,
+      id: 'custom-1',
+    });
+    assert.equal(schemeSavedOf({ view, id: 'custom-2' }), null);
+    assert.equal(schemeSavedOf({ view }), null);
+    assert.equal(schemeSavedOf({ view: {}, id: 'custom-1' }), null);
+    assert.equal(schemeSavedOf(view), null);
   });
 
-  test('no more are kept than the most there may be', () => {
-    let state = DEFAULT_SCHEME_STATE;
-    for (let count = 0; count < MAX_CUSTOM_SCHEMES; count += 1) {
-      state = withAdded(state, mine(`Mine ${count}`), `custom-${count}`);
-    }
-    assert.throws(
-      () => withAdded(state, mine(), 'custom-x'),
-      /Remove one first/,
-    );
-  });
-
-  test('changing replaces one of the person’s own, and only that', () => {
-    const state = withChanged(withMine(), 'custom-1', mine('Renamed'));
-    assert.equal(state.custom[0].name, 'Renamed');
-    assert.equal(state.custom[0].id, 'custom-1');
-    assert.throws(
-      () => withChanged(withMine(), DEFAULT_SCHEME_ID, mine()),
-      /can’t be changed/,
-    );
-    for (const id of ['custom-2', 7, null, undefined]) {
-      assert.throws(() => withChanged(withMine(), id, mine()), /no such/);
-    }
-    assert.throws(
-      () => withChanged(withMine(), 'custom-1', dim()),
-      /need at least 4\.5:1/,
-    );
-  });
-
-  test('choosing takes any scheme there is, and no other', () => {
-    assert.equal(withChosen(withMine(), 'custom-1').chosen, 'custom-1');
-    assert.equal(withChosen(withMine(), 'midnight').chosen, 'midnight');
-    for (const id of ['custom-2', '', 7, null, { id: 'midnight' }]) {
-      assert.throws(() => withChosen(withMine(), id), /no such/);
-    }
-  });
-
-  test('removing one in use leaves Offlane’s own in use, and nothing of it', () => {
-    const using = withChosen(withMine(), 'custom-1');
-    assert.deepEqual(withRemoved(using, 'custom-1'), DEFAULT_SCHEME_STATE);
-    const other = withChosen(withMine(), 'midnight');
-    assert.equal(withRemoved(other, 'custom-1').chosen, 'midnight');
-    assert.throws(() => withRemoved(using, 'midnight'), /can’t be removed/);
-    assert.throws(() => withRemoved(using, 'custom-2'), /no such/);
-  });
-
-  test('the appearance is one of the three', () => {
-    for (const appearance of ['dark', 'light', 'system'] as const) {
-      assert.equal(
-        withAppearance(DEFAULT_SCHEME_STATE, appearance).appearance,
-        appearance,
-      );
-    }
-    for (const raw of ['auto', '', 1, null]) {
-      assert.throws(() => withAppearance(DEFAULT_SCHEME_STATE, raw), /Invalid/);
-    }
-  });
-
-  test('a copy’s name is one no scheme has, cut to fit', () => {
-    assert.equal(copyName(['Sand'], 'Sand'), 'Sand Copy');
-    assert.equal(copyName(['Sand', 'Sand Copy'], 'Sand'), 'Sand Copy 2');
-    const long = 'x'.repeat(40);
-    assert.equal(copyName([long], long), `${'x'.repeat(35)} Copy`);
+  test('a list stands for the state it was made from', () => {
+    const state = withAppearance(withChosen(withMine(), 'custom-1'), 'system');
+    assert.deepEqual(stateOfView(schemesView(state)), state);
   });
 });
 
-describe('what was kept, read back', () => {
-  test('a state that was kept is read as it was', () => {
-    const state: SchemeState = {
-      ...withChosen(withMine(), 'custom-1'),
+describe('moving the app’s own schemes into the core', () => {
+  test('a scheme is the same by its name and every colour', () => {
+    assert.ok(sameScheme(mine(), mine()));
+    assert.ok(
+      sameScheme(mine(), {
+        ...mine(),
+        dark: { ...midnight.dark, ink: midnight.dark.ink.toUpperCase() },
+      }),
+    );
+    assert.ok(!sameScheme(mine(), mine('Other')));
+    assert.ok(
+      !sameScheme(mine(), {
+        ...mine(),
+        light: { ...midnight.light, ink: '#000001' },
+      }),
+    );
+  });
+
+  test('each is given to the core, in the order it was kept', () => {
+    assert.deepEqual(schemesToMove(kept(['One', 'Two']), core([])), [
+      mine('One'),
+      mine('Two'),
+    ]);
+    assert.deepEqual(schemesToMove(kept([]), core(['One'])), []);
+  });
+
+  test('one the core has already isn’t given again, nor one twice', () => {
+    // As after a move cut short and tried again.
+    assert.deepEqual(
+      schemesToMove(kept(['One', 'Two', 'One']), core(['One'])),
+      [mine('Two')],
+    );
+  });
+
+  test('no more are given than the core has room for', () => {
+    const full = core(
+      Array.from({ length: MAX_CUSTOM_SCHEMES - 1 }, (_, at) => `Had ${at}`),
+    );
+    assert.deepEqual(schemesToMove(kept(['One', 'Two']), full), [mine('One')]);
+    const fuller = core(
+      Array.from({ length: MAX_CUSTOM_SCHEMES }, (_, at) => `Had ${at}`),
+    );
+    assert.deepEqual(schemesToMove(kept(['One']), fuller), []);
+  });
+
+  test('the scheme that was in use is put in use under its new id', () => {
+    const old = kept(['One', 'Two'], 'custom-old1', 'system');
+    const after = core(['One', 'Two']);
+    assert.deepEqual(switchAfterMove(old, core([]), after), {
+      id: 'custom-new1',
       appearance: 'system',
-    };
-    assert.deepEqual(schemeStateOf(JSON.parse(JSON.stringify(state))), state);
-  });
-
-  test('nothing readable gives a new install’s', () => {
-    for (const raw of [null, undefined, 'x', 7, [], {}]) {
-      assert.deepEqual(schemeStateOf(raw), DEFAULT_SCHEME_STATE);
-    }
-  });
-
-  test('a scheme that is badly formed is left out, the rest kept', () => {
-    const state = schemeStateOf({
-      chosen: 'custom-2',
-      appearance: 'light',
-      custom: [
-        { id: 'custom-1', name: 'Bad', light: {}, dark: {} },
-        { id: 'custom-2', ...mine() },
-        // Taken already, Offlane's own, or no id at all.
-        { id: 'custom-2', ...mine('Twice') },
-        { id: 'midnight', ...mine('Not Midnight') },
-        { id: '../x', ...mine() },
-        null,
-        'x',
-      ],
-    });
-    assert.deepEqual(state, {
-      chosen: 'custom-2',
-      appearance: 'light',
-      custom: [{ id: 'custom-2', ...mine() }],
     });
   });
 
-  test('a choice that names no scheme falls back to Offlane’s own', () => {
-    for (const chosen of ['custom-9', 7, null]) {
-      assert.equal(
-        schemeStateOf({ chosen, appearance: 'nope', custom: 'x' }).chosen,
-        DEFAULT_SCHEME_ID,
-      );
-    }
-    assert.equal(schemeStateOf({ appearance: 'nope' }).appearance, 'dark');
+  test('one of Offlane’s own that was in use is put in use as it is', () => {
+    assert.deepEqual(switchAfterMove(kept([], forest.id), core([]), core([])), {
+      id: forest.id,
+    });
+    assert.deepEqual(
+      switchAfterMove(kept([], DEFAULT_SCHEME_ID, 'light'), core([]), core([])),
+      { appearance: 'light' },
+    );
+    assert.equal(switchAfterMove(kept(['One']), core([]), core(['One'])), null);
   });
 
-  test('no more are read than are kept', () => {
-    const custom = Array.from({ length: MAX_CUSTOM_SCHEMES + 5 }, (_, at) => ({
-      id: `custom-${at}`,
-      ...mine(),
-    }));
-    assert.equal(schemeStateOf({ custom }).custom.length, MAX_CUSTOM_SCHEMES);
+  test('a choice the person made in the core since is left as it is', () => {
+    const old = kept(['One'], 'custom-old0', 'light');
+    assert.equal(
+      switchAfterMove(old, core([], midnight.id), core(['One'], midnight.id)),
+      null,
+    );
+    assert.equal(
+      switchAfterMove(
+        old,
+        core([], DEFAULT_SCHEME_ID, 'system'),
+        core(['One']),
+      ),
+      null,
+    );
+  });
+
+  test('a scheme in use the core didn’t take leaves what is in use', () => {
+    const old = kept(['One'], 'custom-old0');
+    assert.equal(switchAfterMove(old, core([]), core([])), null);
+    // One the old file named but didn't hold.
+    assert.equal(
+      switchAfterMove(kept([], 'custom-gone'), core([]), core([])),
+      null,
+    );
   });
 });
 

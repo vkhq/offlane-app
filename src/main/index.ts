@@ -121,7 +121,8 @@ import {
   registerSchemesIpc,
 } from './launcher/screen/schemesIpc';
 import {
-  fileSchemeStore,
+  forgetOldSchemes,
+  readOldSchemes,
   readTextUpTo,
   Schemes,
   SCHEMES_FILE,
@@ -138,7 +139,8 @@ import {
   writeLauncherKind,
 } from './launcher/screen/nativeLauncher';
 import type { LauncherKind } from '../shared/launcherKind';
-import type { SchemeMode } from '../shared/launcher/scheme';
+import { SCHEMES_TOPIC } from '../shared/launcher/schemeList';
+import type { SchemeMode } from 'offlane-core/shared/launcher/scheme';
 import { openPage } from './launcher/screen/electron';
 import { launcherOrigin } from './launcher/screen/window';
 import { checkPrepared, ServedMedia } from './media/served';
@@ -338,11 +340,18 @@ let launcherInUse: LauncherKind = 'classic';
 /** The appearance the launcher's windows are made in: the one its colour
  *  scheme is in as the app starts. Their glass keeps it for this run. */
 let launcherMaterial: SchemeMode | undefined;
-// The launcher's colour schemes, kept in a file of the app's own. The app
-// itself is always light, so whether macOS is dark is read from the
+// The launcher's colour schemes, which the core keeps; those the app kept
+// in a file of its own, before the core did, are moved into it once. The
+// app itself is always light, so whether macOS is dark is read from the
 // person's own setting, which macOS keeps up as it changes by the hour.
+const oldSchemesFile = path.join(userData, SCHEMES_FILE);
 const schemes = new Schemes({
-  store: fileSchemeStore(path.join(userData, SCHEMES_FILE)),
+  // Only called once the core has been started or reached.
+  call: (method, params) => work.asApp(method, params),
+  old: {
+    read: () => readOldSchemes(oldSchemesFile),
+    forget: () => forgetOldSchemes(oldSchemesFile),
+  },
   systemDark: () =>
     process.platform === 'darwin' &&
     systemPreferences.getUserDefault('AppleInterfaceStyle', 'string') ===
@@ -415,6 +424,9 @@ type AppCore = {
   /** Told each time the app's own connection to the core is made again,
    *  when the core has forgotten what that connection told it. */
   onBack(listener: () => void): void;
+  /** Told what the core says of the colour schemes after each change, as
+   *  far as it says it to the app: it tells only the launcher's screen. */
+  onSchemes(listener: (data: unknown) => void): void;
 };
 
 /** The tool jobs' and downloads' topics, which move the Dock's bar. */
@@ -428,6 +440,7 @@ const jobTopics: readonly string[] = [
 /** The core in this process: its own objects, called directly. */
 function inThisProcess(core: Core): AppCore {
   const { local } = core;
+  const schemesListeners: ((data: unknown) => void)[] = [];
   // Only what the main window's page follows reaches it (see ipc/pages.ts).
   core.hub.on(({ topic, data }) => {
     if (Object.hasOwn(PAGE_EVENTS, topic) && PAGE_EVENTS[topic] === 'main') {
@@ -443,7 +456,13 @@ function inThisProcess(core: Core): AppCore {
         if (jobTopics.includes(topic)) listener();
       }),
     outputsOf: (jobId) => local.tools.outputsOf(jobId),
-    launcherLink: () => (core.launcher ? localLink(core.launcher) : null),
+    launcherLink: () =>
+      core.launcher
+        ? localLink(core.launcher, (topic, data) => {
+            if (topic !== SCHEMES_TOPIC) return;
+            for (const listener of schemesListeners) listener(data);
+          })
+        : null,
     // The core's player serves what it made playable, under the URL it
     // gave; the page is never given the file's path.
     played: (_page, answer) => checkPrepared(answer).source,
@@ -480,6 +499,7 @@ function inThisProcess(core: Core): AppCore {
       callForPage(core.registry, { id: 0 }, method, params),
     // There is no connection to lose.
     onBack: () => {},
+    onSchemes: (listener) => schemesListeners.push(listener),
   };
 }
 
@@ -570,6 +590,7 @@ function overSocket(): AppCore {
   const jobListeners: (() => void)[] = [];
   const showListeners: ((data: unknown) => void)[] = [];
   const backListeners: (() => void)[] = [];
+  const schemesListeners: ((data: unknown) => void)[] = [];
 
   return {
     registry: pageMethods,
@@ -672,6 +693,15 @@ function overSocket(): AppCore {
           );
         });
       }
+      // The colour schemes, after each change: the core tells them to the
+      // launcher's screen, which is this connection while it is the app's.
+      if (api.topics.has(SCHEMES_TOPIC)) {
+        forwardEvents(lasting, [SCHEMES_TOPIC as Topic], (_topic, data) => {
+          for (const listener of schemesListeners) listener(data);
+        }).catch((error: unknown) => {
+          log(`The colour schemes couldn't be followed: ${String(error)}`);
+        });
+      }
       // The launcher's screen is the core's launcher's, on the app's own
       // connection: what the core tells it and asks of it comes there.
       if (process.platform === 'darwin') {
@@ -733,6 +763,7 @@ function overSocket(): AppCore {
       return lasting.call(method, params);
     },
     onBack: (listener) => backListeners.push(listener),
+    onSchemes: (listener) => schemesListeners.push(listener),
   };
 }
 
@@ -746,6 +777,11 @@ const usage = usageTeller({
   log: (line) => console.error(`[usage] ${line}`),
 });
 work.onBack(() => usage.connected());
+// What the core says of the colour schemes is what the launcher is drawn
+// by; and a core reached again is asked afresh, in case they changed while
+// it was away, and given any schemes of the app's that are still to move.
+work.onSchemes((data) => schemes.heard(data));
+work.onBack(() => void schemes.refresh());
 
 // A packaged build has no server, and a page loaded from file:// cannot put its
 // routes in the URL (they would be other files) or come back to one on reload.
@@ -1740,9 +1776,9 @@ const appReady = app.whenReady().then(async () => {
   // the ⌥Space hotkey that shows it, joined to the core's launcher in this
   // process or over its socket.
   const link = work.launcherLink();
-  // The colour schemes are read before the panel is made, so its glass is
-  // made in the appearance it will be drawn in.
-  await schemes.start();
+  // The colour schemes are asked for before the panel is made, so its glass
+  // is made in the appearance it will be drawn in.
+  await schemes.refresh();
   if (quitting) return;
   launcherMaterial = schemes.mode();
   // macOS going dark or light, for a launcher that follows it.

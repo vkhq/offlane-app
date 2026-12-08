@@ -315,9 +315,10 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // The app's to decide; no method is reached.
     [LAUNCHER_KIND_IPC.get]: main(null),
     [LAUNCHER_KIND_IPC.set]: main(null),
-    // Settings › Launcher's colour schemes, which the app keeps: the list,
-    // each change to it, and a scheme out to a file or a link or in from a
-    // file, through dialogs main shows.
+    // Settings › Launcher's colour schemes: the list, each change to it,
+    // and a scheme out to a file or a link or in from a file, through
+    // dialogs main shows. Main passes each to the core's schemes methods
+    // and keeps what the core says, to draw the launcher by.
     [SCHEMES_IPC.view]: main(null),
     [SCHEMES_IPC.choose]: main(null),
     [SCHEMES_IPC.appearance]: main(null),
