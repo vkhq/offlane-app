@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The overlays on screen: which show, where each is, and when each goes.
-// One window an overlay, never the key window, each put where the service
-// asked and gone when it says, when its time is up, or when the launcher
-// is turned off. A window whose overlay has gone is kept, hidden and told
+// One window an overlay, never the key window but for a grid's, each put
+// where the service asked and gone when it says, when its time is up, or
+// when the launcher is turned off. A window whose overlay has gone is kept, hidden and told
 // to show nothing, for the next of its kind, so a note shows at once.
 // No Electron import: the windows and the displays are passed in, so unit
 // tests drive this with fakes (see overlayWindow.ts for the real ones).
+import type { GridInput } from 'offlane-core/shared/windows/grid';
+
 import {
   MAX_OVERLAYS,
+  type OverlayKind,
   type OverlayRect,
   type OverlayView,
   overlayAnchor,
   overlayBounds,
-  overlayHasMaterial,
+  overlayInput,
+  overlayKind,
   overlayPress,
 } from '../../../shared/launcher/overlay';
 
@@ -25,21 +29,25 @@ export interface OverlayWindow {
   setClickThrough(on: boolean): void;
   /** Tells its page what to show; null for nothing. */
   send(view: OverlayView | null): void;
-  /** Shows it, once its page has what to draw, without taking the keys. */
+  /** Shows it, once its page has what to draw: without taking the keys,
+   *  but for a grid's, which takes them. */
   show(): void;
   hide(): void;
   destroy(): void;
 }
 
 export interface OverlaysDeps {
-  /** Makes a window, hidden: on the screen's material, or clear. */
-  make(material: boolean): OverlayWindow;
+  /** Makes a window of a kind, hidden. A grid's calls `lostKeys` when
+   *  another window takes the keys from it while it shows. */
+  make(kind: OverlayKind, lostKeys: () => void): OverlayWindow;
   /** Where the pointer is. */
   pointer(): { x: number; y: number };
   /** The work area of the display a point is on. */
   workArea(point: { x: number; y: number }): OverlayRect;
   /** An overlay was pressed: on a row of its list, or anywhere else. */
   pressed(id: string, itemId: string | null): void;
+  /** A key or a drag on a grid, the drag's point on the screen. */
+  input(id: string, input: GridInput): void;
   /** Calls back after a time; what it answers stops it. The clock's own
    *  timer unless a test gives another. */
   later?: (fn: () => void, ms: number) => () => void;
@@ -48,7 +56,7 @@ export interface OverlaysDeps {
 interface Shown {
   view: OverlayView;
   window: OverlayWindow;
-  material: boolean;
+  kind: OverlayKind;
   /** Stops the timer it goes by, if it goes by itself. */
   cancel: (() => void) | null;
 }
@@ -62,7 +70,7 @@ export class Overlays {
   /** Those on screen, by id, the oldest first. */
   private readonly shown = new Map<string, Shown>();
   /** A hidden window kept for the next overlay, of each kind. */
-  private readonly spare = new Map<boolean, OverlayWindow>();
+  private readonly spare = new Map<OverlayKind, OverlayWindow>();
   private readonly later: NonNullable<OverlaysDeps['later']>;
 
   constructor(private readonly deps: OverlaysDeps) {
@@ -72,17 +80,17 @@ export class Overlays {
   /** Shows an overlay, in place of any with its id. One more than there
    *  may be at once takes the place of the oldest. */
   show(view: OverlayView): void {
-    const material = overlayHasMaterial(view);
+    const kind = overlayKind(view);
     const before = this.shown.get(view.id);
     // One of another kind needs another window: the old one goes first.
-    if (before && before.material !== material) this.hide(view.id);
+    if (before && before.kind !== kind) this.hide(view.id);
     const kept = this.shown.get(view.id);
     kept?.cancel?.();
     if (!kept && this.shown.size >= MAX_OVERLAYS) {
       const [oldest] = this.shown.keys();
       this.hide(oldest);
     }
-    const window = kept?.window ?? this.take(material);
+    const window = kept?.window ?? this.take(kind);
     const pointer = this.deps.pointer();
     const area = this.deps.workArea(overlayAnchor(view.place, pointer));
     window.setBounds(overlayBounds(view, pointer, area));
@@ -92,7 +100,7 @@ export class Overlays {
     this.shown.set(view.id, {
       view,
       window,
-      material,
+      kind,
       cancel:
         view.ms === undefined
           ? null
@@ -112,8 +120,8 @@ export class Overlays {
     gone.window.hide();
     // Its page keeps nothing of what it showed.
     gone.window.send(null);
-    if (this.spare.has(gone.material)) gone.window.destroy();
-    else this.spare.set(gone.material, gone.window);
+    if (this.spare.has(gone.kind)) gone.window.destroy();
+    else this.spare.set(gone.kind, gone.window);
   }
 
   /** Every overlay goes: the launcher's screen has stood down, or lost the
@@ -141,20 +149,51 @@ export class Overlays {
    * if it lists it. Whether it was taken.
    */
   pressedFrom(pageId: number, itemId: unknown): boolean {
-    for (const { view, window } of this.shown.values()) {
-      if (window.pageId !== pageId) continue;
-      const pressed = overlayPress(view, itemId);
-      if (pressed === undefined) return false;
-      this.deps.pressed(view.id, pressed);
-      return true;
-    }
-    return false;
+    const shown = this.byPage(pageId);
+    if (!shown) return false;
+    const pressed = overlayPress(shown.view, itemId);
+    if (pressed === undefined) return false;
+    this.deps.pressed(shown.view.id, pressed);
+    return true;
   }
 
-  private take(material: boolean): OverlayWindow {
-    const spare = this.spare.get(material);
-    if (!spare) return this.deps.make(material);
-    this.spare.delete(material);
-    return spare;
+  /**
+   * A key or a drag, from a grid's page, which is untrusted: taken only
+   * from the page of a grid that shows, and only as input a grid takes,
+   * its point put on the screen by where the grid is. Whether it was taken.
+   */
+  inputFrom(pageId: number, value: unknown): boolean {
+    const shown = this.byPage(pageId);
+    if (!shown) return false;
+    const input = overlayInput(shown.view, value);
+    if (!input) return false;
+    this.deps.input(shown.view.id, input);
+    return true;
+  }
+
+  /** The overlay a page shows, if it shows one. */
+  private byPage(pageId: number): Shown | undefined {
+    for (const shown of this.shown.values()) {
+      if (shown.window.pageId === pageId) return shown;
+    }
+    return undefined;
+  }
+
+  /** A grid's window lost the keys to another, which leaves the grid as
+   *  Esc would; nothing if it shows no grid now, as when it was hidden. */
+  private lostKeys(window: OverlayWindow): void {
+    const shown = this.byPage(window.pageId);
+    if (shown?.window !== window || shown.kind !== 'grid') return;
+    this.deps.input(shown.view.id, { key: 'escape' });
+  }
+
+  private take(kind: OverlayKind): OverlayWindow {
+    const spare = this.spare.get(kind);
+    if (spare) {
+      this.spare.delete(kind);
+      return spare;
+    }
+    const made: OverlayWindow = this.deps.make(kind, () => this.lostKeys(made));
+    return made;
   }
 }

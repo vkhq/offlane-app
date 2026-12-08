@@ -268,6 +268,36 @@ describe('the overlays the core asks its screen for', () => {
     ]);
   });
 
+  test('a key or a drag on a grid is told to the core, with the grid', async () => {
+    const { client, link } = await withOverlays();
+    link.overlayInput('window-grid', { key: 'left', shift: true });
+    link.overlayInput('window-grid', { drag: 'end', x: 1500, y: 300 });
+    await settle();
+    assert.deepEqual(client.of(OVERLAY_REQUESTS.input), [
+      { id: 'window-grid', input: { key: 'left', shift: true } },
+      { id: 'window-grid', input: { drag: 'end', x: 1500, y: 300 } },
+    ]);
+  });
+
+  test('a grid the core asks for reaches the screen', async () => {
+    const { ask, drawn } = await withOverlays();
+    const view = {
+      type: 'overlay',
+      id: 'window-grid',
+      place: { frame: { x: 0, y: 25, width: 1440, height: 875 } },
+      content: {
+        kind: 'grid',
+        columns: 6,
+        rows: 4,
+        selected: { column: 0, row: 0, columns: 3, rows: 4 },
+        title: 'Drag across the cells.',
+      },
+      clickThrough: false,
+    };
+    await ask({ request: OVERLAY_REQUESTS.show, view });
+    assert.deepEqual(drawn, [['show', view]]);
+  });
+
   test('a press while the core is away is told to nobody', async () => {
     const { client, link } = await withOverlays();
     client.become('reconnecting');
@@ -339,6 +369,7 @@ describe('the overlays the core asks its screen for', () => {
     const link = localLink({ service: {} } as never);
     link.overlays(fakeOverlayScreen().screen);
     link.overlayPressed('sound', null);
+    link.overlayInput('window-grid', { key: 'escape' });
   });
 });
 

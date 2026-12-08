@@ -15,6 +15,8 @@ import { deepLinkFor } from 'offlane-core/shared/launcher/deepLink';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import type { WindowActions } from 'offlane-core/shared/launcher/window';
+import type { GridInput } from 'offlane-core/shared/windows/grid';
+
 import type { OverlayView } from '../../../shared/launcher/overlay';
 
 /** What the screen needs to know of the launcher's settings to draw it:
@@ -88,6 +90,8 @@ export interface LauncherLink {
   overlays(screen: OverlayScreen): void;
   /** An overlay was pressed: on a row of its list, or anywhere else. */
   overlayPressed(id: string, itemId: string | null): void;
+  /** A key or a drag on a grid overlay, the drag's point on the screen. */
+  overlayInput(id: string, input: GridInput): void;
   /** Offlane has come to the front: what only the screen knows (whether
    *  it may paste, whether it opens at login) may have changed meanwhile. */
   refresh(): void;
@@ -153,6 +157,7 @@ export function localLink(
     // over the core's connection alone.
     overlays: () => {},
     overlayPressed: () => {},
+    overlayInput: () => {},
     // The service asks the screen itself whenever it needs to know.
     refresh: () => {},
   };

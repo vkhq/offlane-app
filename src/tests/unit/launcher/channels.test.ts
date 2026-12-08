@@ -211,6 +211,8 @@ function wired() {
     recordHotkey: (on) => void screen.push(`record:${on}`),
     overlayPressed: (page, itemId) =>
       void screen.push(`overlay:${page.id}:${String(itemId)}`),
+    overlayInput: (page, input) =>
+      void screen.push(`overlayInput:${page.id}:${JSON.stringify(input)}`),
   });
   registerLauncherSettingsIpc({
     ipcMain: ipc.ipcMain as never,
@@ -301,8 +303,10 @@ describe('the launcher’s channels', () => {
       ...Object.values(GRID_IPC),
       // Its other message is main's to send.
       PANEL_IPC.slim,
-      // As is what an overlay shows; its press is the page's.
+      // As is what an overlay shows; its press and a grid's input are the
+      // page's.
       OVERLAY_IPC.press,
+      OVERLAY_IPC.input,
     ].sort();
     assert.deepEqual(registered, expected);
   });
@@ -480,6 +484,19 @@ describe('the launcher’s channels', () => {
     assert.deepEqual(w.screen.slice(before), [
       'overlay:7:w2',
       'overlay:7:null',
+    ]);
+    assert.deepEqual(w.calls, []);
+  });
+
+  test('a grid’s page says what was done on it, and no other page may', () => {
+    const before = w.screen.length;
+    w.send(OVERLAY_IPC.input, launcherOrigin, { key: 'enter' });
+    // Passed on as it came: the overlays check it, as the page is untrusted.
+    w.send(OVERLAY_IPC.input, launcherOrigin, 'anything');
+    w.send(OVERLAY_IPC.input, appOrigin, { key: 'enter' });
+    assert.deepEqual(w.screen.slice(before), [
+      'overlayInput:7:{"key":"enter"}',
+      'overlayInput:7:"anything"',
     ]);
     assert.deepEqual(w.calls, []);
   });

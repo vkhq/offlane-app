@@ -371,6 +371,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // A press on an overlay, which the screen passes on by its own way to
     // the service once it has checked it.
     [OVERLAY_IPC.press]: launcher(null),
+    // A key or a drag on a grid overlay, passed on the same way.
+    [OVERLAY_IPC.input]: launcher(null),
     // The colours it is drawn by.
     [SCHEMES_IPC.inUse]: launcher(null),
     // Its first-run walkthrough: the buttons, a new hotkey (the one setting

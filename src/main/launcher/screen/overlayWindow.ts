@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // An overlay's window: a small borderless one that never takes the keys,
-// above everything, on every Space. Its page is the launcher's, drawn as
+// above everything, on every Space; a grid's alone takes them, as the
+// person covers its cells with the arrow keys. Its page is the launcher's, drawn as
 // only the overlay (see renderer/launcher/views/OverlayView.tsx). Which
 // overlays show and where is decided in overlay.ts; this only makes the
 // window.
@@ -8,6 +9,7 @@ import { BrowserWindow } from 'electron';
 
 import {
   OVERLAY_IPC,
+  type OverlayKind,
   type OverlayView,
 } from '../../../shared/launcher/overlay';
 import { setDarkAppearance } from './appearance';
@@ -17,20 +19,26 @@ import { pageUrl } from './window';
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 
 /**
- * Makes an overlay's window, hidden. With `material` it is drawn on macOS's
- * HUD material, as the pill is; without, it is clear, for an outline. It
- * shows only once its page has loaded and been told what to draw: never an
- * empty window.
+ * Makes an overlay's window of a kind, hidden. A note's or a list's is
+ * drawn on macOS's HUD material, as the pill is; an outline's and a grid's
+ * are clear. It shows only once its page has loaded and been told what to
+ * draw: never an empty window. A grid's takes the keys as it shows, and
+ * calls `lostKeys` if another window takes them while it shows.
  */
 export function makeOverlayWindow(
-  material: boolean,
+  kind: OverlayKind,
   dark: boolean,
+  lostKeys: () => void,
 ): OverlayWindow {
+  const material = kind === 'material';
+  const keys = kind === 'grid';
   const window = new BrowserWindow({
+    // A panel takes the keys over another app without bringing Offlane to
+    // the front, as the launcher's own does.
     type: 'panel',
     show: false,
-    // Never the key window: the app in front keeps the keys.
-    focusable: false,
+    // Never the key window but for a grid: the app in front keeps the keys.
+    focusable: keys,
     frame: false,
     resizable: false,
     movable: false,
@@ -73,13 +81,26 @@ export function makeOverlayWindow(
   /** Asked to show, and not since to hide. */
   let wanted = false;
   const alive = () => !window.isDestroyed();
+  /** Shows it: a grid's with the keys, any other without. */
+  const reveal = () => {
+    if (!keys) return window.showInactive();
+    window.show();
+    window.focus();
+  };
   webContents.once('did-finish-load', () => {
     loaded = true;
     if (!alive()) return;
     webContents.send(OVERLAY_IPC.view, last);
     // What it was to show may have gone while it loaded.
-    if (wanted) window.showInactive();
+    if (wanted) reveal();
   });
+  // Clicking another window, or another app coming forward, takes the keys
+  // from a grid while it is still wanted; hiding it doesn't count.
+  if (keys) {
+    window.on('blur', () => {
+      if (wanted) lostKeys();
+    });
+  }
   void window
     .loadURL(`${pageUrl()}#${material ? 'overlay' : 'overlay-clear'}`)
     .catch((error: unknown) => {
@@ -100,7 +121,7 @@ export function makeOverlayWindow(
     },
     show: () => {
       wanted = true;
-      if (loaded && alive()) window.showInactive();
+      if (loaded && alive()) reveal();
     },
     hide: () => {
       wanted = false;

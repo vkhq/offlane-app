@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The overlay: what one may hold, where it goes, and which windows show
-// while the service asks for them, with fake windows and a fake clock.
+// while the service asks for them, with fake windows and a fake clock; and
+// the grid, which takes the keys and drags and passes them on.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+
+import { type GridInput, cellAt } from 'offlane-core/shared/windows/grid';
 
 import {
   Overlays,
@@ -17,12 +20,16 @@ import {
   LIST_WIDTH,
   MAX_ITEMS,
   MAX_OVERLAYS,
+  type OverlayKind,
   type OverlayRect,
   type OverlayView,
   overlayAnchor,
+  gridCoverLabel,
+  gridKeyOf,
   overlayBounds,
-  overlayHasMaterial,
   overlayIdOf,
+  overlayInput,
+  overlayKind,
   overlayOf,
   overlayPress,
   overlaySize,
@@ -59,6 +66,22 @@ const outline = (frame: OverlayRect): OverlayView => ({
   place: { frame },
   content: { kind: 'frame' },
   clickThrough: true,
+});
+
+/** A grid over a display beside the main one, two cells covered. */
+const grid = (given: Partial<OverlayView> = {}): OverlayView => ({
+  type: 'overlay',
+  id: 'window-grid',
+  place: { frame: { x: 1440, y: 25, width: 1200, height: 800 } },
+  content: {
+    kind: 'grid',
+    columns: 6,
+    rows: 4,
+    selected: { column: 1, row: 2, columns: 2, rows: 1 },
+    title: 'Drag across the cells.',
+  },
+  clickThrough: false,
+  ...given,
 });
 
 /** A display's work area: below the menu bar, above the Dock. */
@@ -320,12 +343,22 @@ describe('where an overlay goes', () => {
     );
   });
 
-  test('only an outline is drawn without the material', () => {
-    assert.equal(overlayHasMaterial(hud()), true);
-    assert.equal(overlayHasMaterial(list()), true);
+  test('only a note and a list are drawn on the material', () => {
+    assert.equal(overlayKind(hud()), 'material');
+    assert.equal(overlayKind(list()), 'material');
     assert.equal(
-      overlayHasMaterial(outline({ x: 0, y: 0, width: 9, height: 9 })),
-      false,
+      overlayKind(outline({ x: 0, y: 0, width: 9, height: 9 })),
+      'clear',
+    );
+    assert.equal(overlayKind(grid()), 'grid');
+  });
+
+  test('a grid covers its frame, even over the menu bar', () => {
+    const frame = { x: 0, y: 0, width: 1440, height: 900 };
+    assert.equal(overlaySize(grid().content), null);
+    assert.deepEqual(
+      overlayBounds(grid({ place: { frame } }), pointer, area),
+      frame,
     );
   });
 });
@@ -351,12 +384,214 @@ describe('a press on an overlay', () => {
   });
 });
 
+describe('a grid the service asks for', () => {
+  test('is taken as it is when every part is right', () => {
+    assert.deepEqual(overlayOf(grid()), grid());
+    // Every cell covered is still a grid.
+    const whole = grid({
+      content: {
+        kind: 'grid',
+        columns: 12,
+        rows: 2,
+        selected: { column: 0, row: 0, columns: 12, rows: 2 },
+        title: 'All of It',
+      },
+    });
+    assert.deepEqual(overlayOf(whole), whole);
+  });
+
+  test('keeps nothing that isn’t a grid’s', () => {
+    const view = grid();
+    const extra = {
+      ...view,
+      content: {
+        ...view.content,
+        path: '/Users/a',
+        selected: { column: 1, row: 2, columns: 2, rows: 1, app: 'x' },
+      },
+    };
+    assert.deepEqual(overlayOf(extra), view);
+  });
+
+  test('is refused anywhere but over a frame, that takes the pointer and stays', () => {
+    assert.equal(overlayOf(grid({ place: { at: 'centre' } })), null);
+    assert.equal(overlayOf(grid({ clickThrough: true })), null);
+    assert.equal(overlayOf(grid({ ms: 2000 })), null);
+  });
+
+  test('is refused with too few or too many columns or rows', () => {
+    const sized = (columns: unknown, rows: unknown) =>
+      overlayOf({
+        ...grid(),
+        content: {
+          kind: 'grid',
+          columns,
+          rows,
+          selected: { column: 0, row: 0, columns: 1, rows: 1 },
+          title: 'Grid',
+        },
+      });
+    assert.notEqual(sized(2, 12), null);
+    assert.equal(sized(1, 4), null);
+    assert.equal(sized(6, 13), null);
+    assert.equal(sized(6.5, 4), null);
+    assert.equal(sized('6', 4), null);
+  });
+
+  test('is refused when what it covers isn’t all on it, or is nothing', () => {
+    const covering = (selected: unknown) =>
+      overlayOf({ ...grid(), content: { ...grid().content, selected } });
+    assert.equal(
+      covering({ column: 5, row: 3, columns: 1, rows: 1 }) !== null,
+      true,
+    );
+    assert.equal(covering({ column: 6, row: 0, columns: 1, rows: 1 }), null);
+    assert.equal(covering({ column: 5, row: 0, columns: 2, rows: 1 }), null);
+    assert.equal(covering({ column: 0, row: 3, columns: 1, rows: 2 }), null);
+    assert.equal(covering({ column: 0, row: 0, columns: 0, rows: 1 }), null);
+    assert.equal(covering({ column: -1, row: 0, columns: 1, rows: 1 }), null);
+    assert.equal(covering({ column: 0.5, row: 0, columns: 1, rows: 1 }), null);
+    assert.equal(covering(null), null);
+  });
+
+  test('is refused without a line to show', () => {
+    const titled = (title: unknown) =>
+      overlayOf({ ...grid(), content: { ...grid().content, title } });
+    assert.equal(titled(''), null);
+    assert.equal(titled('x'.repeat(201)), null);
+    assert.equal(titled(undefined), null);
+  });
+
+  test('is never pressed: what is done on it is input', () => {
+    assert.equal(overlayPress(grid(), null), undefined);
+    assert.equal(overlayPress(grid(), 'w1'), undefined);
+  });
+});
+
+describe('what is done on a grid', () => {
+  test('an arrow, ↵ and Esc are the keys it takes', () => {
+    assert.deepEqual(gridKeyOf('ArrowLeft', false), {
+      key: 'left',
+      shift: false,
+    });
+    assert.deepEqual(gridKeyOf('ArrowRight', true), {
+      key: 'right',
+      shift: true,
+    });
+    assert.deepEqual(gridKeyOf('ArrowUp', false), { key: 'up', shift: false });
+    assert.deepEqual(gridKeyOf('ArrowDown', true), {
+      key: 'down',
+      shift: true,
+    });
+    assert.deepEqual(gridKeyOf('Enter', false), { key: 'enter' });
+    // ⇧ is no part of ↵ or Esc.
+    assert.deepEqual(gridKeyOf('Escape', true), { key: 'escape' });
+  });
+
+  test('any other key is left be', () => {
+    for (const key of ['a', 'Tab', ' ', 'Shift', 'toString', 'constructor']) {
+      assert.equal(gridKeyOf(key, false), null);
+    }
+  });
+
+  test('a key is passed on as it is', () => {
+    assert.deepEqual(overlayInput(grid(), { key: 'left', shift: true }), {
+      key: 'left',
+      shift: true,
+    });
+    assert.deepEqual(overlayInput(grid(), { key: 'enter' }), { key: 'enter' });
+    assert.deepEqual(overlayInput(grid(), { key: 'escape' }), {
+      key: 'escape',
+    });
+  });
+
+  test('a drag’s point is put on the screen by where the grid is', () => {
+    assert.deepEqual(overlayInput(grid(), { drag: 'start', x: 10, y: 20.4 }), {
+      drag: 'start',
+      x: 1450,
+      y: 45,
+    });
+    // Past the grid's edge, as a captured drag may go, it is still taken.
+    assert.deepEqual(overlayInput(grid(), { drag: 'move', x: -30, y: 900 }), {
+      drag: 'move',
+      x: 1410,
+      y: 925,
+    });
+  });
+
+  test('the cell the page reaches is the one the service finds', () => {
+    // The page works out cells on its own grid, from its top left, to
+    // tell only a drag that reaches another; the service, on the screen.
+    const view = grid();
+    const frame = { x: 1440, y: 25, width: 1200, height: 800 };
+    const size = { columns: 6, rows: 4 };
+    for (const [x, y] of [
+      [0, 0],
+      [199, 199],
+      [200, 200],
+      [1199, 799],
+      [650, 410],
+    ]) {
+      const onScreen = overlayInput(view, { drag: 'move', x, y });
+      assert.ok(onScreen && 'drag' in onScreen);
+      assert.deepEqual(
+        cellAt({ ...frame, x: 0, y: 0 }, size, { x, y }),
+        cellAt(frame, size, onScreen),
+      );
+    }
+  });
+
+  test('what isn’t input, or is on what isn’t a grid, is refused', () => {
+    assert.equal(overlayInput(grid(), null), null);
+    assert.equal(overlayInput(grid(), { key: 'space' }), null);
+    assert.equal(overlayInput(grid(), { key: 'left' }), null);
+    assert.equal(overlayInput(grid(), { key: 'enter', shift: true }), null);
+    assert.equal(overlayInput(grid(), { drag: 'hold', x: 1, y: 1 }), null);
+    assert.equal(
+      overlayInput(grid(), { drag: 'end', x: Infinity, y: 1 }),
+      null,
+    );
+    assert.equal(overlayInput(grid(), { drag: 'end', x: 1e9, y: 1 }), null);
+    assert.equal(
+      overlayInput(grid(), { drag: 'end', x: 1, y: 1, path: '/' }),
+      null,
+    );
+    assert.equal(overlayInput(list(), { key: 'enter' }), null);
+    assert.equal(overlayInput(hud(), { key: 'escape' }), null);
+  });
+
+  test('what it covers is said in words', () => {
+    assert.equal(
+      gridCoverLabel({
+        kind: 'grid',
+        columns: 6,
+        rows: 4,
+        selected: { column: 1, row: 2, columns: 3, rows: 1 },
+        title: 'Grid',
+      }),
+      'Columns 2 to 4 of 6, Row 3 of 4',
+    );
+    assert.equal(
+      gridCoverLabel({
+        kind: 'grid',
+        columns: 2,
+        rows: 12,
+        selected: { column: 0, row: 0, columns: 1, rows: 12 },
+        title: 'Grid',
+      }),
+      'Column 1 of 2, Rows 1 to 12 of 12',
+    );
+  });
+});
+
 /** A window that keeps what it is asked to do. */
-function fakeWindow(pageId: number, material: boolean) {
+function fakeWindow(pageId: number, kind: OverlayKind, lostKeys: () => void) {
   const did: string[] = [];
   const state = {
     pageId,
-    material,
+    kind,
+    /** Another window takes the keys from it. */
+    lostKeys,
     did,
     bounds: null as OverlayRect | null,
     clickThrough: null as boolean | null,
@@ -396,11 +631,12 @@ function fakeWindow(pageId: number, material: boolean) {
 function fakeOverlays() {
   const made: ReturnType<typeof fakeWindow>['state'][] = [];
   const pressed: [string, string | null][] = [];
+  const inputs: [string, GridInput][] = [];
   const timers: { fn: () => void; ms: number; live: boolean }[] = [];
   const asked: { x: number; y: number }[] = [];
   const overlays = new Overlays({
-    make: (material) => {
-      const { window, state } = fakeWindow(made.length + 1, material);
+    make: (kind, lostKeys) => {
+      const { window, state } = fakeWindow(made.length + 1, kind, lostKeys);
       made.push(state);
       return window;
     },
@@ -410,6 +646,7 @@ function fakeOverlays() {
       return area;
     },
     pressed: (id, itemId) => void pressed.push([id, itemId]),
+    input: (id, input) => void inputs.push([id, input]),
     later: (fn, ms) => {
       const timer = { fn, ms, live: true };
       timers.push(timer);
@@ -422,7 +659,7 @@ function fakeOverlays() {
   const elapse = () => {
     for (const timer of timers.splice(0)) if (timer.live) timer.fn();
   };
-  return { overlays, made, pressed, timers, asked, elapse };
+  return { overlays, made, pressed, inputs, timers, asked, elapse };
 }
 
 describe('the overlays on screen', () => {
@@ -431,7 +668,7 @@ describe('the overlays on screen', () => {
     overlays.show(hud());
     assert.equal(made.length, 1);
     const [window] = made;
-    assert.equal(window.material, true);
+    assert.equal(window.kind, 'material');
     assert.deepEqual(window.bounds, overlayBounds(hud(), pointer, area));
     assert.equal(window.clickThrough, true);
     assert.deepEqual(window.did, ['send:sound', 'show']);
@@ -442,7 +679,7 @@ describe('the overlays on screen', () => {
     const { overlays, made, asked } = fakeOverlays();
     const frame = { x: 2000, y: 100, width: 400, height: 200 };
     overlays.show(outline(frame));
-    assert.equal(made[0].material, false);
+    assert.equal(made[0].kind, 'clear');
     assert.deepEqual(made[0].bounds, frame);
     assert.deepEqual(asked, [{ x: 2200, y: 200 }]);
   });
@@ -610,5 +847,97 @@ describe('the overlays on screen', () => {
     overlays.hide('windows');
     assert.equal(overlays.pressedFrom(made[1].pageId, 'w1'), false);
     assert.deepEqual(pressed, []);
+  });
+
+  test('a grid has a window of its own kind, over its frame, that takes clicks', () => {
+    const { overlays, made } = fakeOverlays();
+    overlays.show(outline({ x: 0, y: 0, width: 10, height: 10 }));
+    overlays.hide('snap');
+    overlays.show(grid());
+    // The clear window kept for an outline isn't the grid's.
+    assert.equal(made.length, 2);
+    assert.equal(made[1].kind, 'grid');
+    assert.deepEqual(made[1].bounds, {
+      x: 1440,
+      y: 25,
+      width: 1200,
+      height: 800,
+    });
+    assert.equal(made[1].clickThrough, false);
+    assert.deepEqual(made[1].did, ['send:window-grid', 'show']);
+  });
+
+  test('drawn again, a grid stays in its window', () => {
+    const { overlays, made } = fakeOverlays();
+    overlays.show(grid());
+    const moved = grid({
+      content: {
+        ...(grid().content as Extract<
+          OverlayView['content'],
+          { kind: 'grid' }
+        >),
+        selected: { column: 2, row: 2, columns: 2, rows: 1 },
+      },
+    });
+    overlays.show(moved);
+    assert.equal(made.length, 1);
+    assert.deepEqual(made[0].told, moved);
+  });
+
+  test('a key or a drag on a grid is told, its point on the screen', () => {
+    const { overlays, made, inputs } = fakeOverlays();
+    overlays.show(hud());
+    overlays.show(grid());
+    const page = made[1].pageId;
+    assert.equal(overlays.inputFrom(page, { key: 'down', shift: true }), true);
+    assert.equal(overlays.inputFrom(page, { drag: 'start', x: 5, y: 5 }), true);
+    assert.equal(overlays.inputFrom(page, { key: 'enter' }), true);
+    assert.deepEqual(inputs, [
+      ['window-grid', { key: 'down', shift: true }],
+      ['window-grid', { drag: 'start', x: 1445, y: 30 }],
+      ['window-grid', { key: 'enter' }],
+    ]);
+  });
+
+  test('input is refused from a page that shows no grid, or isn’t input', () => {
+    const { overlays, made, inputs } = fakeOverlays();
+    overlays.show(list());
+    overlays.show(grid());
+    // A list's page, a page that is no overlay's, and what isn't input.
+    assert.equal(overlays.inputFrom(made[0].pageId, { key: 'enter' }), false);
+    assert.equal(overlays.inputFrom(99, { key: 'enter' }), false);
+    assert.equal(overlays.inputFrom(made[1].pageId, 'enter'), false);
+    // A grid that has gone: its window is kept, but shows nothing.
+    overlays.hide('window-grid');
+    assert.equal(overlays.inputFrom(made[1].pageId, { key: 'enter' }), false);
+    assert.deepEqual(inputs, []);
+  });
+
+  test('a grid that loses the keys to another window is left, as with Esc', () => {
+    const { overlays, made, inputs } = fakeOverlays();
+    overlays.show(grid());
+    made[0].lostKeys();
+    assert.deepEqual(inputs, [['window-grid', { key: 'escape' }]]);
+  });
+
+  test('losing the keys once it has gone tells nothing', () => {
+    const { overlays, made, inputs } = fakeOverlays();
+    overlays.show(grid());
+    overlays.hide('window-grid');
+    made[0].lostKeys();
+    // Kept for the next grid, and shown again, it is that one's again.
+    overlays.show(grid({ id: 'other-grid' }));
+    assert.equal(made.length, 1);
+    made[0].lostKeys();
+    assert.deepEqual(inputs, [['other-grid', { key: 'escape' }]]);
+  });
+
+  test('a grid goes with the rest when all go', () => {
+    const { overlays, made, inputs } = fakeOverlays();
+    overlays.show(grid());
+    overlays.hideAll();
+    assert.equal(made[0].visible, false);
+    assert.equal(made[0].told, null);
+    assert.deepEqual(inputs, []);
   });
 });

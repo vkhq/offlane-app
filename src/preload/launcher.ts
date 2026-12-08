@@ -37,6 +37,7 @@ import {
   type SearchResponse,
 } from 'offlane-core/shared/launcher/types';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
+import type { GridInput } from 'offlane-core/shared/windows/grid';
 import type {
   WalkStep,
   Walkthrough,
@@ -426,6 +427,10 @@ const launcher = {
    *  anywhere else (null). */
   overlayPress: (itemId: string | null): void =>
     ipcRenderer.send(OVERLAY_IPC.press, itemId),
+  /** A key or a drag on a grid overlay, the drag's point from the grid's
+   *  own top left. */
+  overlayInput: (input: GridInput): void =>
+    ipcRenderer.send(OVERLAY_IPC.input, input),
   /** The words to show while Offlane's core is away, or null: now, and on
    *  every change. Returns a function that stops listening. */
   onCoreAway: (cb: (away: CoreAway) => void): (() => void) => {

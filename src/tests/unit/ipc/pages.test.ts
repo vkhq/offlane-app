@@ -315,8 +315,10 @@ describe('the table of channels', () => {
         ...LAUNCHER_PAGE_SCREEN,
         // The panel's own height, while only its search field shows.
         PANEL_IPC.slim,
-        // A press on an overlay, checked by the screen that shows it.
+        // A press on an overlay, checked by the screen that shows it, and
+        // a key or a drag on a grid.
         OVERLAY_IPC.press,
+        OVERLAY_IPC.input,
       ].sort(),
     );
   });
