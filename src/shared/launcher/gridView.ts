@@ -15,7 +15,10 @@ import type {
   GridKey,
   GridSection,
 } from 'offlane-core/shared/launcher/views';
-import { captureOf } from 'offlane-core/shared/launcher/screenshotFinder';
+import {
+  captureOf,
+  MORE_CAPTURES_ID,
+} from 'offlane-core/shared/launcher/screenshotFinder';
 import { windowIdOf } from 'offlane-core/shared/windows/windowList';
 
 export const GRID_IPC = {
@@ -106,7 +109,11 @@ export function cellItem(
   const enter = keys.filter(
     (one) => one.keys.length === 1 && one.keys[0] === '↵',
   );
-  const actions = [...new Set([...enter, ...keys].map(({ action }) => action))];
+  const all = [...new Set([...enter, ...keys].map(({ action }) => action))];
+  // The cell that shows more is no screenshot: ↵ and a click show more, and
+  // no other key does anything to it, so ⌘Y or ⌘C on it loads nothing by
+  // mistake.
+  const actions = cell.id === MORE_CAPTURES_ID ? all.slice(0, 1) : all;
   return {
     id: cell.id,
     source: sourceOf(cell.id),
