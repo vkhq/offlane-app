@@ -8,6 +8,7 @@ import type {
   FormValues,
   FormView as Form,
 } from 'offlane-core/shared/launcher/views';
+import { valuesToKeep } from '../../../shared/launcher/formRules';
 import { Kbd } from '../Footer';
 import { Dropdown } from './form/Dropdown';
 import { HotkeyField } from './form/HotkeyField';
@@ -74,8 +75,11 @@ export function FormView({
     setErrors(({ [id]: _fixed, ...rest }) => rest);
   };
 
-  // Kept for when a screen opened over it is closed.
-  useEffect(() => onKeep(values), [onKeep, values]);
+  // Kept for when a screen opened over it is closed; a password isn't.
+  useEffect(
+    () => onKeep(valuesToKeep(view.fields, values)),
+    [onKeep, view.fields, values],
+  );
 
   // What follows from a field, such as the app its link opens in.
   const from = view.resolvesFrom && String(values[view.resolvesFrom]);
