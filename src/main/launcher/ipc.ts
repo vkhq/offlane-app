@@ -14,6 +14,8 @@ import {
   type LauncherSettingsState,
   type RunResult,
 } from 'offlane-core/shared/launcher/types';
+import type { KeysChanged } from 'offlane-core/shared/launcher/keysPage';
+import { KEYS_IPC, keysRequest } from '../../shared/launcher/keysPage';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import {
   hotkeyAnswer,
@@ -184,6 +186,15 @@ export const LAUNCHER_SETTINGS_METHODS = {
   [LAUNCHER_SETTINGS_IPC.chooseScriptsFolder]: 'launcher.scripts.chooseFolder',
   [LAUNCHER_SETTINGS_IPC.turnOffScripts]: 'launcher.scripts.turnOff',
 } as const satisfies Partial<Record<SettingsChannel, LauncherMethodName>>;
+
+/** Settings › Keys and Names' messages, each by the one method it calls. */
+export const LAUNCHER_KEYS_METHODS = {
+  [KEYS_IPC.get]: 'launcher.keys.get',
+  [KEYS_IPC.set]: 'launcher.keys.set',
+} as const satisfies Record<
+  (typeof KEYS_IPC)[keyof typeof KEYS_IPC],
+  LauncherMethodName
+>;
 
 /** Settings › Launcher's messages only the app answers: hotkeys held off
  *  while one is pressed, and System Settings. */
@@ -447,5 +458,19 @@ export function registerLauncherSettingsIpc({
   ipcHandle(
     LAUNCHER_SETTINGS_IPC.turnOffScripts,
     methods[LAUNCHER_SETTINGS_IPC.turnOffScripts],
+  );
+
+  // Settings › Keys and Names: every short name and hotkey, in parts, and
+  // a change to one row. The page names a row by its item id and the parts
+  // to change; the service checks each, and says what it couldn't do.
+  const keys = LAUNCHER_KEYS_METHODS;
+  ipcHandle(KEYS_IPC.get, keys[KEYS_IPC.get], (from) => ({ from }));
+  handleFrom(KEYS_IPC.set, (page, itemId: unknown, change: unknown) =>
+    callForPage<KeysChanged>(
+      registry,
+      page,
+      keys[KEYS_IPC.set],
+      keysRequest(itemId, change),
+    ),
   );
 }

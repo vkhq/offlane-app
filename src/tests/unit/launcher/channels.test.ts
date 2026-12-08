@@ -6,6 +6,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 
 import type { Core } from 'offlane-core/dist/core.js';
 import {
+  LAUNCHER_KEYS_METHODS,
   LAUNCHER_PAGE_METHODS,
   LAUNCHER_PAGE_SCREEN,
   LAUNCHER_SETTINGS_METHODS,
@@ -22,6 +23,7 @@ import {
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
 } from 'offlane-core/shared/launcher/types';
+import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
@@ -123,8 +125,24 @@ function standIn(service: object, calls: Calls): void {
     requestPermission: answer('settings.requestPermission', async () =>
       acted(undefined),
     ),
+    keys: answer('settings.keys', async (from: number) => keysPage(from)),
+    // ⌘Space stands for a hotkey that couldn't be had: said, beside the
+    // page as it is.
+    setKeys: answer('settings.setKeys', async (change: { hotkey?: string }) =>
+      change.hotkey === 'Command+Space'
+        ? { page: keysPage(0), errors: { hotkey: 'Every app uses that one' } }
+        : { page: keysPage(0) },
+    ),
   });
 }
+
+/** A part of Settings › Keys and Names, as the service answers one. */
+const keysPage = (from: number) => ({
+  rows: [],
+  total: 0,
+  systemKnown: true,
+  ...(from === 0 && { suggestions: [] }),
+});
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'offlane-')));
 const calls: Calls = [];
@@ -271,6 +289,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_IPC).filter((channel) => !toPage.has(channel)),
       ...Object.values(LAUNCHER_SETTINGS_IPC),
       ...Object.values(WALKTHROUGH_IPC),
+      ...Object.values(KEYS_IPC),
       // Its other message is main's to send.
       PANEL_IPC.slim,
     ].sort();
@@ -282,6 +301,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_PAGE_METHODS),
       ...Object.values(LAUNCHER_SETTINGS_METHODS),
       ...Object.values(LAUNCHER_WALKTHROUGH_METHODS),
+      ...Object.values(LAUNCHER_KEYS_METHODS),
     ]) {
       assert.ok(w.registry.has(method), method);
     }
@@ -549,6 +569,116 @@ describe('the launcher’s channels', () => {
         for (const url of [appOrigin, 'https://example.com/']) {
           assert.deepEqual(
             await w.invoke(channel, url, 'Control+Alt+L'),
+            forbidden,
+            channel,
+          );
+        }
+      }
+      assert.deepEqual(w.calls, []);
+    });
+  });
+
+  describe('Settings › Keys and Names', () => {
+    test('a part of the page is asked for, from its start or further on', async () => {
+      const first = await w.invoke(KEYS_IPC.get, appOrigin);
+      assert.deepEqual(first, { ok: true, value: keysPage(0) });
+      const later = await w.invoke(KEYS_IPC.get, appOrigin, 200);
+      assert.deepEqual(later, { ok: true, value: keysPage(200) });
+      assert.deepEqual(w.calls, [
+        { name: 'settings.keys', args: [0] },
+        { name: 'settings.keys', args: [200] },
+      ]);
+    });
+
+    test('a start that isn’t a row’s number is refused', async () => {
+      for (const from of [-1, 1.5, '3', {}, Number.NaN]) {
+        const answer = await w.invoke(KEYS_IPC.get, appOrigin, from);
+        assert.equal((answer as { ok: boolean }).ok, false, String(from));
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('a change reaches the service with only the parts named', async () => {
+      await w.invoke(KEYS_IPC.set, appOrigin, 'tool:compress-video', {
+        hotkey: 'Control+Alt+C',
+      });
+      await w.invoke(KEYS_IPC.set, appOrigin, 'app:/Applications/Notes.app', {
+        alias: 'nt',
+        hotkey: null,
+        enabled: false,
+      });
+      // The service is then asked how the settings stand, to tell its other
+      // screens: only what it was asked to change is looked at here.
+      const asked = w.calls.filter(({ name }) => name === 'settings.setKeys');
+      assert.deepEqual(asked, [
+        {
+          name: 'settings.setKeys',
+          args: [
+            {
+              itemId: 'tool:compress-video',
+              alias: undefined,
+              hotkey: 'Control+Alt+C',
+            },
+          ],
+        },
+        {
+          name: 'settings.setKeys',
+          args: [
+            {
+              itemId: 'app:/Applications/Notes.app',
+              alias: 'nt',
+              hotkey: null,
+            },
+          ],
+        },
+      ]);
+    });
+
+    test('what couldn’t be had is answered beside the page', async () => {
+      const answer = await w.invoke(KEYS_IPC.set, appOrigin, 'tool:x', {
+        hotkey: 'Command+Space',
+      });
+      assert.deepEqual(answer, {
+        ok: true,
+        value: {
+          page: keysPage(0),
+          errors: { hotkey: 'Every app uses that one' },
+        },
+      });
+    });
+
+    test('a change that names nothing, or isn’t one, is refused', async () => {
+      const bad: [unknown, unknown][] = [
+        ['tool:x', {}],
+        ['tool:x', { enabled: false }],
+        ['tool:x', null],
+        ['tool:x', undefined],
+        ['tool:x', 'Control+Alt+C'],
+        ['tool:x', ['Control+Alt+C']],
+        ['tool:x', { alias: 7 }],
+        ['tool:x', { hotkey: { key: 'C' } }],
+        ['tool:x', { alias: 'a'.repeat(101) }],
+        [7, { alias: 'x' }],
+        [undefined, { alias: 'x' }],
+        ['x'.repeat(5000), { alias: 'x' }],
+      ];
+      for (const [itemId, change] of bad) {
+        const answer = await w.invoke(KEYS_IPC.set, appOrigin, itemId, change);
+        assert.equal(
+          (answer as { ok: boolean }).ok,
+          false,
+          JSON.stringify([itemId, change]),
+        );
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('the launcher page, or a page gone elsewhere, reaches none of it', async () => {
+      const forbidden = { ok: false, error: { message: 'Forbidden' } };
+      for (const channel of Object.values(KEYS_IPC)) {
+        for (const url of [launcherOrigin, 'https://example.com/']) {
+          assert.deepEqual(
+            await w.invoke(channel, url, 'tool:x', { alias: 'x' }),
             forbidden,
             channel,
           );
