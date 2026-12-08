@@ -27,6 +27,7 @@ import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
+import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
@@ -290,6 +291,18 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // The app's to decide; no method is reached.
     [LAUNCHER_KIND_IPC.get]: main(null),
     [LAUNCHER_KIND_IPC.set]: main(null),
+    // Settings › Launcher's colour schemes, which the app keeps: the list,
+    // each change to it, and a scheme out to a file or a link or in from a
+    // file, through dialogs main shows.
+    [SCHEMES_IPC.view]: main(null),
+    [SCHEMES_IPC.choose]: main(null),
+    [SCHEMES_IPC.appearance]: main(null),
+    [SCHEMES_IPC.add]: main(null),
+    [SCHEMES_IPC.change]: main(null),
+    [SCHEMES_IPC.remove]: main(null),
+    [SCHEMES_IPC.exportFile]: main(null),
+    [SCHEMES_IPC.importFile]: main(null),
+    [SCHEMES_IPC.copyLink]: main(null),
 
     // The main window's way into the launcher: rows for its files, back to
     // the app it was opened from, and ⌘⇧K.
@@ -328,6 +341,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_IPC.painted]: launcher(null),
     // The panel's own height, while only its search field shows.
     [PANEL_IPC.slim]: launcher(null),
+    // The colours it is drawn by.
+    [SCHEMES_IPC.inUse]: launcher(null),
     // Its first-run walkthrough: the buttons, a new hotkey (the one setting
     // the panel's page may change) and asking for Accessibility.
     [WALKTHROUGH_IPC.next]: launcher('launcher.walkthrough.next'),
@@ -343,6 +358,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
 export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   // The launcher's hidden panel is to forget what it kept of its place.
   [PANEL_IPC.forget]: 'launcher',
+  // The colour schemes changed, and so may what the launcher is drawn by.
+  [SCHEMES_IPC.changed]: 'main',
+  [SCHEMES_IPC.inUseChanged]: 'launcher',
   [IPC.jobUpdated]: 'main',
   [IPC.jobRemoved]: 'main',
   [IPC.playbackProgress]: 'main',

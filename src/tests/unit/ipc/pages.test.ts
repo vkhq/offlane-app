@@ -49,6 +49,7 @@ import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
+import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
@@ -81,6 +82,7 @@ const TABLES: Record<string, Record<string, string>> = {
   WALKTHROUGH_IPC,
   PANEL_IPC,
   KEYS_IPC,
+  SCHEMES_IPC,
 };
 
 /** Every channel any table or constant names. */
@@ -285,6 +287,19 @@ describe('the table of channels', () => {
         // Which launcher draws the launcher: the app's own or the native one.
         LAUNCHER_KIND_IPC.get,
         LAUNCHER_KIND_IPC.set,
+        // Colour schemes, which the app keeps: Settings' list and its
+        // changes, files and the clipboard; and what the launcher's page
+        // is drawn by.
+        SCHEMES_IPC.view,
+        SCHEMES_IPC.choose,
+        SCHEMES_IPC.appearance,
+        SCHEMES_IPC.add,
+        SCHEMES_IPC.change,
+        SCHEMES_IPC.remove,
+        SCHEMES_IPC.exportFile,
+        SCHEMES_IPC.importFile,
+        SCHEMES_IPC.copyLink,
+        SCHEMES_IPC.inUse,
         // The main window's way into the launcher's screen.
         WINDOW_IPC.actionsFor,
         WINDOW_IPC.handBack,

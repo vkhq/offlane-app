@@ -9,6 +9,8 @@ import {
   MAX_FILES,
   parseDeepLink,
 } from '../../main/deepLink';
+import { schemeLink } from '../../shared/launcher/scheme';
+import { BUILT_IN_SCHEMES } from '../../shared/launcher/schemeBuiltIns';
 
 const tools: KnownTools = {
   ids: new Set(['compress-video', 'download-video', 'record-audio']),
@@ -175,4 +177,23 @@ test('links that came early wait until the app is ready, a few at most', () => {
   assert.equal(given[0], 'offlane://0');
   links.add('offlane://later');
   assert.equal(given.at(-1), 'offlane://later');
+});
+
+test('a link that offers a colour scheme is kept as it came', () => {
+  const raw = schemeLink(BUILT_IN_SCHEMES[1]);
+  assert.deepEqual(parse(raw), { kind: 'scheme', url: raw });
+  // What it packs keeps its capitals, which a page's route would lose.
+  assert.notEqual(raw, raw.toLowerCase());
+  // Not one: nothing packed, more parts, a question, or another word.
+  for (const other of [
+    'offlane://scheme',
+    'offlane://scheme/',
+    'offlane://scheme/abc/def',
+    'offlane://scheme/abc?file=/x',
+    'offlane://schemes/abc',
+  ]) {
+    assert.equal(parse(other), null, other);
+  }
+  // Too long to be a link of ours at all.
+  assert.equal(parse(`offlane://scheme/${'a'.repeat(17 * 1024)}`), null);
 });

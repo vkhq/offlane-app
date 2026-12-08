@@ -88,6 +88,10 @@ export interface LauncherDeps {
    *  panel, menu bar icon or hotkey, and doesn't join the core until it
    *  steps in. */
   standingDown?: boolean;
+  /** Whether the launcher's windows are made in macOS's dark appearance,
+   *  as its colours have always been, or in the light one, for a light set
+   *  of a colour scheme. Dark unless said. */
+  dark?: boolean;
 }
 
 /** The launcher's screen, running. */
@@ -229,7 +233,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   });
 
   // A hotkey's run, shown near the pointer while there is no panel.
-  const pill = new Pill((runId) => link.pillOf(runId));
+  const pill = new Pill((runId) => link.pillOf(runId), deps.dark !== false);
   // The time left, beside the menu bar icon.
   const trayClock = new TrayClock(
     () => tray,
@@ -415,6 +419,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
           const { interfaceSize, slimStart, returnAfter } = link.look();
           return { interfaceSize, slimStart, returnAfter };
         },
+        deps.dark !== false,
       );
     },
     turnOff: () => {

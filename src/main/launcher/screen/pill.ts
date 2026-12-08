@@ -35,6 +35,8 @@ export class Pill {
     private readonly viewOf: (
       runId: string,
     ) => PillView | null | Promise<PillView | null>,
+    /** Whether its glass is macOS's dark one, as the panel's is. */
+    private readonly dark = true,
   ) {}
 
   /** Follows a run from now on, near the pointer, in place of any before;
@@ -132,7 +134,7 @@ export class Pill {
         spellcheck: false,
       },
     });
-    setDarkAppearance(window);
+    if (this.dark) setDarkAppearance(window);
     // Clicks and the pointer go through it, to what is under it.
     window.setIgnoreMouseEvents(true);
     window.setAlwaysOnTop(true, 'pop-up-menu');

@@ -65,6 +65,8 @@ interface Window {
   /** Settings › Launcher's choice of launcher, Classic or Native; macOS
    *  only. */
   launcherKind?: import('../shared/launcherKind').LauncherKindApi;
+  /** Settings › Launcher's colour schemes; macOS only. */
+  launcherSchemes?: import('../shared/launcher/schemeList').SchemesApi;
   /** What each tool was last run with, to start a new page from. */
   toolSettings: import('offlane-core/shared/toolSettings').ToolSettingsApi;
   /** Saved signatures, to sign PDFs with. */
