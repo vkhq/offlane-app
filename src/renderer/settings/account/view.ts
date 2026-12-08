@@ -140,27 +140,20 @@ export function accountView(
  *  and signing in for the first time is also how an account is made. */
 export const SIDEBAR_SIGN_IN = SIGN_IN;
 
-/** The sidebar's foot while the sign-in page is open in the browser. */
-export const SIDEBAR_WAITING = 'Finish in your browser';
-
-/** Under the name in the sidebar's foot when the session is over. */
-export const SIDEBAR_SIGN_IN_AGAIN = 'Sign In Again';
-
 /** What the sidebar's foot shows. */
 export type SidebarAccount =
   /** Sign-in is turned off or not known yet: the Mac user's name. */
   | { kind: 'mac'; name: string }
   /** As above, but with no Mac user's name to show either. */
   | { kind: 'none' }
+  /** Signed out, or a sign-in is under way in the browser: Sign In either
+   *  way, as pressing it again only starts a fresh sign-in. */
   | { kind: 'signedOut'; label: string }
-  | { kind: 'signingIn'; label: string }
   | {
       kind: 'signedIn';
-      /** The same title as Settings › Account's. */
+      /** The same title as Settings › Account's, on one line. */
       title: string;
-      /** The title's first letter, for the round badge. */
-      initial: string;
-      /** Whether the session is over, so a second line says to sign in. */
+      /** Whether the session is over, so a dot asks to sign in again. */
       signInAgain: boolean;
     };
 
@@ -174,18 +167,14 @@ export function sidebarAccount(
     const name = macName.trim();
     return name ? { kind: 'mac', name } : { kind: 'none' };
   }
-  if (state.kind === 'signedOut')
+  if (state.kind === 'signedOut' || state.kind === 'signingIn')
     return { kind: 'signedOut', label: SIDEBAR_SIGN_IN };
-  if (state.kind === 'signingIn')
-    return { kind: 'signingIn', label: SIDEBAR_WAITING };
   // The title is worked out once, in the pane's view, so the two never
   // disagree.
   const view = accountView(state);
-  const title = view.kind === 'signedIn' ? view.title : '';
   return {
     kind: 'signedIn',
-    title,
-    initial: [...title][0]?.toUpperCase() ?? '',
+    title: view.kind === 'signedIn' ? view.title : '',
     signInAgain: state.problem === 'signInAgain',
   };
 }

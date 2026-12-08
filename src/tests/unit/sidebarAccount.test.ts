@@ -9,6 +9,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AccountApi } from '../../shared/account';
 import { sidebarAccount } from '../../renderer/settings/account/view';
+import { navRow } from '../../renderer/components/sidebarRow';
 
 const signedIn = (
   user: { name?: string; email?: string },
@@ -50,10 +51,10 @@ describe('sidebarAccount', () => {
     });
   });
 
-  test('signing in, it says to finish in the browser', () => {
+  test('while a sign-in is under way, it still offers to sign in', () => {
     assert.deepEqual(sidebarAccount({ kind: 'signingIn', since: 1 }, ''), {
-      kind: 'signingIn',
-      label: 'Finish in your browser',
+      kind: 'signedOut',
+      label: 'Sign In',
     });
   });
 
@@ -61,7 +62,6 @@ describe('sidebarAccount', () => {
     assert.deepEqual(sidebarAccount(signedIn(sam), 'Robin'), {
       kind: 'signedIn',
       title: 'Sam Example',
-      initial: 'S',
       signInAgain: false,
     });
   });
@@ -72,7 +72,6 @@ describe('sidebarAccount', () => {
       {
         kind: 'signedIn',
         title: 'jo@example.com',
-        initial: 'J',
         signInAgain: false,
       },
     );
@@ -82,7 +81,6 @@ describe('sidebarAccount', () => {
     assert.deepEqual(sidebarAccount(signedIn({}), 'Robin'), {
       kind: 'signedIn',
       title: 'Signed In',
-      initial: 'S',
       signInAgain: false,
     });
   });
@@ -130,27 +128,70 @@ before(async () => {
 });
 
 describe('the sidebar’s foot, as it renders', () => {
-  test('signed out, it is a Sign In button with its icon first', () => {
+  /** The foot's one row: its tag, its classes and what is inside it. */
+  const row = (html: string) => {
+    const found = html.match(
+      /^<div class="[^"]*"><(button|div)([^>]*)>(.*)<\/\1><\/div>$/s,
+    );
+    assert.ok(found, html);
+    const classes = found[2].match(/class="([^"]*)"/)?.[1] ?? '';
+    return { tag: found[1], attributes: found[2], classes, inner: found[3] };
+  };
+  const classSet = (classes: string) =>
+    new Set(classes.split(/\s+/).filter(Boolean));
+
+  test('signed out, it is a Sign In row like the tool groups, icon first', () => {
     tell({ kind: 'signedOut' });
-    const html = render();
-    const button = html.match(/^<button type="button"[^>]*>(.*)<\/button>$/s);
-    assert.ok(button, html);
-    assert.match(button[1], /^<svg[\s\S]*<\/svg>.*Sign In/);
+    const { tag, classes, inner } = row(render());
+    assert.equal(tag, 'button');
+    assert.deepEqual(classSet(classes), classSet(navRow(false)));
+    assert.match(inner, /^<svg[\s\S]*<\/svg>.*Sign In/);
     // Its name, as a screen reader says it, is its text.
     assert.equal(
-      button[1].replace(/<svg[\s\S]*<\/svg>/, '').replace(/<[^>]+>/g, ''),
+      inner.replace(/<svg[\s\S]*<\/svg>/, '').replace(/<[^>]+>/g, ''),
       'Sign In',
     );
   });
 
-  test('signed in, it shows the person’s name', () => {
+  test('while a sign-in is under way, it is still Sign In', () => {
+    tell({ kind: 'signingIn', since: 1 });
+    const { tag, inner } = row(render());
+    assert.equal(tag, 'button');
+    assert.doesNotMatch(inner, /browser/);
+    assert.equal(
+      inner.replace(/<svg[\s\S]*<\/svg>/, '').replace(/<[^>]+>/g, ''),
+      'Sign In',
+    );
+  });
+
+  test('signed in, it is the person’s name in a row like the tool groups', () => {
     tell(signedIn(sam));
-    const html = render();
-    assert.match(html, /^<button type="button"/);
-    assert.match(html, />Sam Example</);
-    assert.doesNotMatch(html, /Sign In Again/);
+    const { tag, attributes, classes, inner } = row(render());
+    assert.equal(tag, 'button');
+    assert.deepEqual(classSet(classes), classSet(navRow(false)));
+    assert.match(
+      inner,
+      /^<svg[\s\S]*<\/svg><span class="truncate">Sam Example<\/span>$/,
+    );
+    assert.doesNotMatch(attributes, /title=/);
+    assert.doesNotMatch(inner, /sign in again/i);
+  });
+
+  test('when the session is over, a dot asks to sign in again, with no second line', () => {
     tell(signedIn(sam, 'signInAgain'));
-    assert.match(render(), />Sign In Again</);
+    const { attributes, inner } = row(render());
+    assert.match(attributes, /title="Sign in again"/);
+    assert.match(
+      inner,
+      /<span class="ml-auto size-1\.5 shrink-0 rounded-full bg-brand"><span class="sr-only">\(sign in again\)<\/span><\/span>$/,
+    );
+    // The name and the dot are all there is: nothing under the name.
+    const text = inner
+      .replace(/<svg[\s\S]*<\/svg>/, '')
+      .replace(/<span class="sr-only">[^<]*<\/span>/, '')
+      .replace(/<[^>]+>/g, '');
+    assert.equal(text, 'Sam Example');
+    assert.doesNotMatch(inner, /Sign In Again/);
   });
 });
 
