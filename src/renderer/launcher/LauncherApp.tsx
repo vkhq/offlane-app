@@ -79,6 +79,7 @@ import {
 } from 'offlane-core/shared/launcher/quickJobs';
 import { CommandHold, rowOfKey } from '../../shared/launcher/commandHold';
 import { hideDelay, LaterHide } from '../../shared/launcher/laterHide';
+import type { FormAnswer } from '../../shared/launcher/formRules';
 import {
   extendTicks,
   NO_TICKS,
@@ -805,17 +806,25 @@ export function LauncherApp() {
     else run(item);
   };
 
-  /** Sends a form; answers with what is wrong with it, by field. */
-  const submitForm = async (viewId: string, values: FormValues) => {
+  /** Sends a form; answers with what is wrong with it, by field, and
+   *  whether main asks for it again before it does it. */
+  const submitForm = async (
+    viewId: string,
+    values: FormValues,
+  ): Promise<FormAnswer> => {
     try {
       const result = await window.launcher.submitForm(viewId, values);
-      if (result.kind === 'errors') return result.errors;
+      if (result.kind === 'errors') return { errors: result.errors };
       settle(result);
+      return {
+        errors: {},
+        again: result.kind === 'done' && result.confirm === true,
+      };
     } catch (error) {
       console.error('[launcher] form failed:', error);
       setToast(error instanceof Error ? error.message : String(error));
     }
-    return {};
+    return { errors: {} };
   };
 
   /** Asks main to do `action` (by default what ↵ does) to an item. Most

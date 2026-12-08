@@ -265,7 +265,7 @@ describe('a form', () => {
       kept: undefined,
       toast: null,
       onKeep: () => {},
-      onSubmit: async () => ({}),
+      onSubmit: async () => ({ errors: {} }),
       onTool: async () => null,
       onBack: () => {},
     }),

@@ -1,13 +1,17 @@
 // What a form keeps while another screen is over it, whether it is drawn as
-// a list of ticks, and where a menu of choices is ruled.
+// a list of ticks, where a menu of choices is ruled, and the ↵ that sends it
+// again when main asks for that.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import type { KeyPress } from 'offlane-core/shared/launcher/moveKeys';
+import { clearOutQuestion } from 'offlane-core/shared/launcher/screenshotFinder';
 import type { FormField } from 'offlane-core/shared/launcher/views';
 import {
   isTickList,
   ruleCount,
   ruledAfter,
+  sendsAgain,
   valuesToKeep,
 } from '../../../shared/launcher/formRules';
 
@@ -146,5 +150,40 @@ describe('a menu’s rules', () => {
   test('take an empty note for none', () => {
     assert.equal(ruledAfter([{ note: '' }, plain], 0), false);
     assert.equal(ruledAfter([noted, { note: '' }], 0), true);
+  });
+});
+
+describe('sending a form again, when main asks', () => {
+  const press = (key: string, held: Partial<KeyPress> = {}): KeyPress => ({
+    key,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...held,
+  });
+
+  test('is what the question to clear out screenshots says to press', () => {
+    const question = clearOutQuestion([{ kind: 'picture' }]);
+    assert.match(question, /↵ again$/);
+    assert.equal(sendsAgain(press('Enter'), true), true);
+  });
+
+  test('is never a plain ↵ while nothing is asked: a field has it', () => {
+    assert.equal(sendsAgain(press('Enter'), false), false);
+  });
+
+  test('is only a plain ↵', () => {
+    for (const held of [
+      { metaKey: true },
+      { ctrlKey: true },
+      { altKey: true },
+      { shiftKey: true },
+    ]) {
+      assert.equal(sendsAgain(press('Enter', held), true), false);
+    }
+    for (const key of [' ', 'Tab', 'Escape', 'ArrowDown', 'y']) {
+      assert.equal(sendsAgain(press(key), true), false, key);
+    }
   });
 });
