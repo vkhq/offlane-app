@@ -33,6 +33,7 @@ import { LauncherChoices } from './LauncherChoices';
 import { LauncherPanel } from './LauncherPanel';
 import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherPins } from './LauncherPins';
+import { LauncherWindows } from './LauncherWindows';
 import { Row, Section, softButton, Switch } from './settingsParts';
 
 const errorText = (error: unknown) =>
@@ -277,6 +278,7 @@ export function LauncherSettings() {
       <LauncherPanel state={state} save={(patch) => void save(patch)} />
       <LauncherChoices state={state} save={(patch) => void save(patch)} />
       <LauncherMoveKeys state={state} save={(patch) => void save(patch)} />
+      <LauncherWindows state={state} save={(patch) => void save(patch)} />
       <Section title="Finder">
         <Row
           label="Use Finder Selection"
