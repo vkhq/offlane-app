@@ -19,8 +19,6 @@ interface Window {
     /** Whether macOS's translucent sidebar material is behind the window. */
     vibrancy: boolean;
     quit: () => void;
-    /** The full name of the person signed in to this computer. */
-    userName: () => Promise<string>;
     /** This app's version, from package.json. */
     version: () => Promise<string>;
     /** Says whether a tool's canvas is on screen: while one is, Cmd +, −

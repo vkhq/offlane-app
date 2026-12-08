@@ -142,9 +142,8 @@ export const SIDEBAR_SIGN_IN = SIGN_IN;
 
 /** What the sidebar's foot shows. */
 export type SidebarAccount =
-  /** Sign-in is turned off or not known yet: the Mac user's name. */
-  | { kind: 'mac'; name: string }
-  /** As above, but with no Mac user's name to show either. */
+  /** Sign-in is turned off in this build, or how the account stands isn't
+   *  known yet: nothing at all. */
   | { kind: 'none' }
   /** Signed out, or a sign-in is under way in the browser: Sign In either
    *  way, as pressing it again only starts a fresh sign-in. */
@@ -157,16 +156,9 @@ export type SidebarAccount =
       signInAgain: boolean;
     };
 
-/** The sidebar's foot for how the account stands, given the Mac user's name
- *  for when there is no account to show. */
-export function sidebarAccount(
-  state: AccountState | null,
-  macName: string,
-): SidebarAccount {
-  if (state === null || state.kind === 'unavailable') {
-    const name = macName.trim();
-    return name ? { kind: 'mac', name } : { kind: 'none' };
-  }
+/** The sidebar's foot for how the account stands. */
+export function sidebarAccount(state: AccountState | null): SidebarAccount {
+  if (state === null || state.kind === 'unavailable') return { kind: 'none' };
   if (state.kind === 'signedOut' || state.kind === 'signingIn')
     return { kind: 'signedOut', label: SIDEBAR_SIGN_IN };
   // The title is worked out once, in the pane's view, so the two never

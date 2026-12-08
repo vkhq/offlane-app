@@ -167,7 +167,6 @@ import {
   type QuitWords,
 } from './quitting';
 import { jobRoute, showJobArg, showJobEvent } from './showJob';
-import { userName } from './userName';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -1939,11 +1938,6 @@ app.on('will-quit', (event) => {
 // Cmd+W with only the pinned Home tab left.
 pageIpc.on(APP_IPC.quit, closeToLauncher);
 
-// The person's name for the sidebar, looked up once without holding up the
-// app's start (see userName.ts).
-const sidebarName = userName();
-
-pageIpc.handle(APP_IPC.userName, () => sidebarName);
 pageIpc.handle(APP_IPC.version, () => app.getVersion());
 
 // Shows a native context menu at the pointer and answers with the id of the

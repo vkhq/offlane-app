@@ -1,28 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState } from 'react';
-
 import { openSettings, useSettingsModal } from '../settingsModal';
 import { account, useAccount } from '../settings/account/useAccount';
 import { ACCOUNT_GROUP, sidebarAccount } from '../settings/account/view';
 import { User } from './icons';
-import { NavItem, navRow, plainRow } from './sidebarRow';
-
-/** The Mac user's name, once the desktop app has told us it. */
-function useUserName() {
-  const [name, setName] = useState('');
-  useEffect(() => {
-    let current = true;
-    // An app started before this existed has no such bridge call yet.
-    window.app
-      ?.userName?.()
-      .then((value) => current && setName(value))
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, []);
-  return name;
-}
+import { NavItem, navRow } from './sidebarRow';
 
 /** Opens Settings › Account, where the account is looked after. */
 const openAccount = () => openSettings(ACCOUNT_GROUP);
@@ -55,8 +36,7 @@ const signIn = () => {
 /**
  * The sidebar's foot: who is using the app, as one row that looks like the
  * rows above it. Without accounts in this build, or before how the account
- * stands is known, it is the Mac user's name, which can't be pressed, or
- * nothing when there is none, as in a plain browser. Signed out, and while a
+ * stands is known, it is nothing at all. Signed out, and while a
  * sign-in is under way, it is Sign In, which starts a sign-in in the browser
  * and opens Settings › Account only if that page couldn't be opened. Signed
  * in, it is the person's name, which opens Settings › Account, with a dot
@@ -65,17 +45,13 @@ const signIn = () => {
 export function SidebarFoot() {
   const { state } = useAccount();
   const settings = useSettingsModal();
-  const shown = sidebarAccount(state, useUserName());
+  const shown = sidebarAccount(state);
   if (shown.kind === 'none') return null;
   const selected = settings.open && settings.group === ACCOUNT_GROUP;
   // Inset like the list above it, so its row lines up with theirs.
   return (
     <div className="shrink-0 px-2.5 py-2">
-      {shown.kind === 'mac' ? (
-        <div className={plainRow}>
-          <NavItem icon={User} label={shown.name} />
-        </div>
-      ) : shown.kind === 'signedOut' ? (
+      {shown.kind === 'signedOut' ? (
         <button type="button" onClick={signIn} className={navRow(selected)}>
           <NavItem icon={User} label={shown.label} />
         </button>

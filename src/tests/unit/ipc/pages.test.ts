@@ -278,7 +278,6 @@ describe('the table of channels', () => {
         // The window, its menu and its player.
         APP_IPC.quit,
         APP_IPC.canvasShown,
-        APP_IPC.userName,
         APP_IPC.version,
         APP_IPC.contextMenu,
         IPC.cancelPlayback,
@@ -376,6 +375,18 @@ describe('each page keeps what its preload gives it', () => {
     for (const [channel, { page }] of Object.entries(PAGE_CHANNELS)) {
       assert.ok(byPage[page].has(channel), `${page}: ${channel}`);
     }
+  });
+
+  test('no page is told the name of the person using the Mac', () => {
+    // Main has no channel for it, so the guard turns away any page asking.
+    assert.equal(channelOf('user-name'), undefined);
+    assert.equal(Object.hasOwn(APP_IPC, 'userName'), false);
+    for (const page of ['main', 'launcher'] as const) {
+      assert.equal(byPage[page].has('user-name'), false, page);
+    }
+    // And the main window's preload offers no way to ask.
+    const preload = readFileSync(path.join(preloads, 'index.ts'), 'utf8');
+    assert.doesNotMatch(preload, /\buserName\b/);
   });
 });
 

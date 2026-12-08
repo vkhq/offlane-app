@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The sidebar's foot: the Mac user's name without accounts, and the Offlane
-// account once sign-in is on, worked out purely and then as it renders.
+// The sidebar's foot: nothing without accounts, and the Offlane account once
+// sign-in is on, worked out purely and then as it renders.
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 
@@ -26,40 +26,32 @@ const signedIn = (
 const sam = { name: 'Sam Example', email: 'sam@example.com' };
 
 describe('sidebarAccount', () => {
-  test('before the account is known, it is the Mac user', () => {
-    assert.deepEqual(sidebarAccount(null, 'Robin'), {
-      kind: 'mac',
-      name: 'Robin',
-    });
-    assert.deepEqual(sidebarAccount(null, ''), { kind: 'none' });
+  test('before the account is known, it is nothing', () => {
+    assert.deepEqual(sidebarAccount(null), { kind: 'none' });
   });
 
-  test('with sign-in turned off, it is the Mac user, or nothing', () => {
-    const off: AccountState = { kind: 'unavailable' };
-    assert.deepEqual(sidebarAccount(off, 'Robin'), {
-      kind: 'mac',
-      name: 'Robin',
+  test('with sign-in turned off, it is nothing', () => {
+    assert.deepEqual(sidebarAccount({ kind: 'unavailable' }), {
+      kind: 'none',
     });
-    assert.deepEqual(sidebarAccount(off, ''), { kind: 'none' });
-    assert.deepEqual(sidebarAccount(off, '   '), { kind: 'none' });
   });
 
-  test('signed out, it offers to sign in, whatever the Mac user is called', () => {
-    assert.deepEqual(sidebarAccount({ kind: 'signedOut' }, 'Robin'), {
+  test('signed out, it offers to sign in', () => {
+    assert.deepEqual(sidebarAccount({ kind: 'signedOut' }), {
       kind: 'signedOut',
       label: 'Sign In',
     });
   });
 
   test('while a sign-in is under way, it still offers to sign in', () => {
-    assert.deepEqual(sidebarAccount({ kind: 'signingIn', since: 1 }, ''), {
+    assert.deepEqual(sidebarAccount({ kind: 'signingIn', since: 1 }), {
       kind: 'signedOut',
       label: 'Sign In',
     });
   });
 
   test('signed in with a name, it is the name', () => {
-    assert.deepEqual(sidebarAccount(signedIn(sam), 'Robin'), {
+    assert.deepEqual(sidebarAccount(signedIn(sam)), {
       kind: 'signedIn',
       title: 'Sam Example',
       signInAgain: false,
@@ -67,18 +59,15 @@ describe('sidebarAccount', () => {
   });
 
   test('signed in with only an email address, it is the address', () => {
-    assert.deepEqual(
-      sidebarAccount(signedIn({ email: 'jo@example.com' }), ''),
-      {
-        kind: 'signedIn',
-        title: 'jo@example.com',
-        signInAgain: false,
-      },
-    );
+    assert.deepEqual(sidebarAccount(signedIn({ email: 'jo@example.com' })), {
+      kind: 'signedIn',
+      title: 'jo@example.com',
+      signInAgain: false,
+    });
   });
 
   test('signed in with neither, it says so', () => {
-    assert.deepEqual(sidebarAccount(signedIn({}), 'Robin'), {
+    assert.deepEqual(sidebarAccount(signedIn({})), {
       kind: 'signedIn',
       title: 'Signed In',
       signInAgain: false,
@@ -86,12 +75,12 @@ describe('sidebarAccount', () => {
   });
 
   test('when the session is over, it asks to sign in again', () => {
-    const shown = sidebarAccount(signedIn(sam, 'signInAgain'), '');
+    const shown = sidebarAccount(signedIn(sam, 'signInAgain'));
     assert.equal(shown.kind === 'signedIn' && shown.signInAgain, true);
   });
 
   test('offline is no reason for a second line', () => {
-    const shown = sidebarAccount(signedIn(sam, 'offline'), '');
+    const shown = sidebarAccount(signedIn(sam, 'offline'));
     assert.equal(shown.kind === 'signedIn' && shown.signInAgain, false);
   });
 });
@@ -99,6 +88,9 @@ describe('sidebarAccount', () => {
 /** Tells the page's one copy how the account stands. */
 let tell: (state: AccountState) => void = () => {};
 let render: () => string = () => '';
+/** The foot as it first renders, before main has said how the account
+ *  stands. */
+let beforeKnown = '';
 let startSignIn: typeof import('../../renderer/components/SidebarFoot').startSignIn;
 
 before(async () => {
@@ -125,6 +117,9 @@ before(async () => {
     await import('../../renderer/settings/account/useAccount');
   account.subscribe(() => {});
   render = () => renderToStaticMarkup(createElement(SidebarFoot));
+  // The fake's answer comes back on a later turn, so the account is still
+  // unknown here.
+  beforeKnown = render();
 });
 
 describe('the sidebar’s foot, as it renders', () => {
@@ -139,6 +134,15 @@ describe('the sidebar’s foot, as it renders', () => {
   };
   const classSet = (classes: string) =>
     new Set(classes.split(/\s+/).filter(Boolean));
+
+  test('before the account is known, it renders nothing', () => {
+    assert.equal(beforeKnown, '');
+  });
+
+  test('with sign-in turned off, it renders nothing', () => {
+    tell({ kind: 'unavailable' });
+    assert.equal(render(), '');
+  });
 
   test('signed out, it is a Sign In row like the tool groups, icon first', () => {
     tell({ kind: 'signedOut' });
