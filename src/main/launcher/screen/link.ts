@@ -31,6 +31,10 @@ export type ScreenLook = Pick<
  *  offers while the Mac is kept awake: run as any link to an item is. */
 export const STOP_AWAKE_LINK = deepLinkFor('command:system-stay-awake-stop');
 
+/** The link that runs Unmute All Microphones, which the menu bar's menu
+ *  offers while they are muted. */
+export const UNMUTE_MICS_LINK = deepLinkFor('command:unmute-microphones');
+
 /** The screen's overlays, as the service's requests reach them. */
 export interface OverlayScreen {
   show(view: OverlayView): void;
@@ -76,6 +80,11 @@ export interface LauncherLink {
   resumeClipboard(): void;
   /** Lets the Mac sleep again, from the menu bar. */
   stopAwake(): void;
+  /** Whether every microphone is muted, as the core last said: the menu
+   *  bar shows a sign meanwhile. */
+  micsMuted(): boolean;
+  /** Puts the microphones back as they were, from the menu bar. */
+  unmuteMics(): void;
   /** Opens a route of the main window's page, from the menu bar. */
   openPage(route: string): Promise<Acted<void>>;
   /** The rows offered for files given to the main window; untrusted. */
@@ -146,6 +155,17 @@ export function localLink(
         .deepLink(STOP_AWAKE_LINK)
         .catch((error: unknown) =>
           console.error('[launcher] Staying awake couldn’t be stopped:', error),
+        );
+    },
+    micsMuted: () => service.menu(null).micsMuted === true,
+    unmuteMics: () => {
+      service
+        .deepLink(UNMUTE_MICS_LINK)
+        .catch((error: unknown) =>
+          console.error(
+            '[launcher] The microphones couldn’t be unmuted:',
+            error,
+          ),
         );
     },
     openPage: (route) => service.openPage(route),

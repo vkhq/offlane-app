@@ -255,10 +255,15 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     input: (id, input) => link.overlayInput(id, input),
   });
   link.overlays(overlays);
-  // The time left, beside the menu bar icon.
+  /** Whether every microphone is muted, as the core last said; asked
+   *  again each time the core says the menu changed. */
+  let micsMuted = false;
+  // The time left, and the sign while the microphones are muted, beside
+  // the menu bar icon.
   const trayClock = new TrayClock(
     () => tray,
     () => link.nextTimer(),
+    () => micsMuted,
   );
 
   /** Where a page of the main window is being opened from: a row, unless
@@ -352,7 +357,10 @@ export function startLauncher(deps: LauncherDeps): Launcher {
 
   /** Puts the icon in the menu bar, or takes it out, as it should be now. */
   const syncTray = () => {
-    const wanted = panel !== null && link.look().showInMenuBar;
+    micsMuted = panel !== null && link.micsMuted();
+    // The icon shows while the microphones are muted even where it is
+    // turned off, as its sign is the only thing that says they are.
+    const wanted = panel !== null && (link.look().showInMenuBar || micsMuted);
     if (!wanted) {
       tray?.destroy();
       tray = null;
@@ -368,6 +376,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       pauseClipboard: () => link.pauseClipboard(),
       resumeClipboard: () => link.resumeClipboard(),
       stopAwake: () => link.stopAwake(),
+      unmuteMics: () => link.unmuteMics(),
     };
     tray ??= createTray(() => {
       const menu = link.menu(held?.ok ? held.accelerator : null);

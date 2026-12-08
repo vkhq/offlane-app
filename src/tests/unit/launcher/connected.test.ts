@@ -506,6 +506,21 @@ describe('what the core tells the screen', () => {
     client.become('reconnecting');
     assert.deepEqual((await link.menu(null)).timers, asked.timers);
   });
+
+  test('the microphones muted, as each menu the core tells says', async () => {
+    const { client, link, did } = await joined();
+    assert.equal(link.micsMuted(), false);
+    client.event(SCREEN_TOPICS.menu, { ...menu(), micsMuted: true });
+    assert.equal(link.micsMuted(), true);
+    // The icon is redrawn, for its sign.
+    assert.equal(did('syncMenuBar').length, 1);
+    client.event(SCREEN_TOPICS.menu, menu());
+    assert.equal(link.micsMuted(), false);
+    // Anything but true isn't a menu, and changes nothing.
+    client.event(SCREEN_TOPICS.menu, { ...menu(), micsMuted: 'yes' });
+    assert.equal(link.micsMuted(), false);
+    assert.equal(did('syncMenuBar').length, 2);
+  });
 });
 
 describe('what the core asks of the screen', () => {
@@ -753,6 +768,7 @@ describe('the screen’s own calls', () => {
     link.pauseClipboard();
     link.resumeClipboard();
     link.stopAwake();
+    link.unmuteMics();
     link.say('Done');
     assert.deepEqual(await link.pillOf('run-1'), { title: 'Compress' });
     assert.deepEqual(await link.launcherPaths({ jobs: ['j'] }), [
@@ -772,6 +788,10 @@ describe('the screen’s own calls', () => {
       {
         method: 'launcher.deepLink',
         params: { url: 'offlane://run/command:system-stay-awake-stop' },
+      },
+      {
+        method: 'launcher.deepLink',
+        params: { url: 'offlane://run/command:unmute-microphones' },
       },
       { method: 'launcher.say', params: { note: 'Done' } },
       { method: 'launcher.pillOf', params: { runId: 'run-1' } },
@@ -1029,6 +1049,11 @@ describe('what the screen takes from the core', () => {
     );
     assert.equal('awake' in (menuOf(menu()) ?? {}), false);
     assert.equal(menuOf({ ...menu(), awake: 4 }), null);
+    // The microphones muted: only ever true, or not said.
+    assert.equal(menuOf({ ...menu(), micsMuted: true })?.micsMuted, true);
+    assert.equal('micsMuted' in (menuOf(menu()) ?? {}), false);
+    assert.equal(menuOf({ ...menu(), micsMuted: false }), null);
+    assert.equal(menuOf({ ...menu(), micsMuted: 'yes' }), null);
     assert.equal(menuOf(null), null);
   });
 
