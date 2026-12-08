@@ -9,6 +9,7 @@ import type {
   FormResult,
   FormToolResult,
   FormValues,
+  GridSection,
   LauncherView,
   ViewPatch,
   ViewSection,
@@ -42,6 +43,7 @@ import type {
 } from 'offlane-core/shared/launcher/walkthrough';
 import type { SchemeInUse } from 'offlane-core/shared/launcher/schemeList';
 import { SCHEMES_IPC } from '../shared/launcher/schemeList';
+import { GRID_IPC } from '../shared/launcher/gridView';
 import { OVERLAY_IPC, type OverlayView } from '../shared/launcher/overlay';
 import { PANEL_IPC, type PanelShown } from '../shared/launcher/size';
 import {
@@ -192,6 +194,22 @@ const launcher = {
       query,
       filter,
     )) as IpcResult<ViewSection[]>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Cells for a grid that main searches, by what is typed and its
+   *  filter. */
+  gridSearch: async (
+    viewId: string,
+    query: string,
+    filter?: string,
+  ): Promise<GridSection[]> => {
+    const answer = (await ipcRenderer.invoke(
+      GRID_IPC.search,
+      viewId,
+      query,
+      filter,
+    )) as IpcResult<GridSection[]>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },

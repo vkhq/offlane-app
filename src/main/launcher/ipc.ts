@@ -15,6 +15,7 @@ import {
   type RunResult,
 } from 'offlane-core/shared/launcher/types';
 import type { KeysChanged } from 'offlane-core/shared/launcher/keysPage';
+import { GRID_IPC } from '../../shared/launcher/gridView';
 import { KEYS_IPC, keysRequest } from '../../shared/launcher/keysPage';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
@@ -146,6 +147,15 @@ export const LAUNCHER_PAGE_METHODS = {
   [LAUNCHER_IPC.typed]: 'launcher.typed',
   [LAUNCHER_IPC.jobAction]: 'launcher.jobAction',
 } as const satisfies Partial<Record<LauncherChannel, LauncherMethodName>>;
+
+/** The launcher page's messages for a grid view, each by the one method it
+ *  calls. */
+export const LAUNCHER_GRID_METHODS = {
+  [GRID_IPC.search]: 'launcher.gridSearch',
+} as const satisfies Record<
+  (typeof GRID_IPC)[keyof typeof GRID_IPC],
+  LauncherMethodName
+>;
 
 /** The launcher page's messages only its screen answers: the panel's own
  *  work, which no other face would ask for. */
@@ -289,6 +299,12 @@ export function registerLauncherIpc({
   ipcHandle(
     LAUNCHER_IPC.viewSearch,
     methods[LAUNCHER_IPC.viewSearch],
+    (viewId, query, filter) => ({ viewId, query, filter }),
+  );
+  // Cells for a grid the service searches; only one opened this show.
+  ipcHandle(
+    GRID_IPC.search,
+    LAUNCHER_GRID_METHODS[GRID_IPC.search],
     (viewId, query, filter) => ({ viewId, query, filter }),
   );
   // A form filled in; only one opened this show.
