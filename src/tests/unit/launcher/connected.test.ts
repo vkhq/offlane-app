@@ -1312,10 +1312,12 @@ describe('the released core, over its socket', () => {
     const drawn = await link.menu(null);
     assert.ok(Array.isArray(drawn.timers));
     assert.equal(await link.pillOf('no-such-run'), null);
-    // None is turned on as it starts; one this machine can't show is
-    // refused by the core, and its menu is none, not a rejection.
+    // None is turned on as it starts. A gauge's menu is the core's: none
+    // where this machine can't read it, not a rejection, and where it can,
+    // the menu of that gauge.
     assert.deepEqual(link.gauges(), []);
-    assert.equal(await link.gaugeMenu('memory'), null);
+    const memory = await link.gaugeMenu('memory');
+    assert.ok(memory === null || memory.id === 'memory', 'memory menu');
     link.shown();
     link.hidden();
     // A second screen takes it: this one is told, and lets go.
