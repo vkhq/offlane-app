@@ -24,6 +24,7 @@ import {
   LAUNCHER_SETTINGS_IPC,
 } from 'offlane-core/shared/launcher/types';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
+import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
@@ -203,6 +204,8 @@ function wired() {
     carryOut,
     launcherOrigin,
     recordHotkey: (on) => void screen.push(`record:${on}`),
+    overlayPressed: (page, itemId) =>
+      void screen.push(`overlay:${page.id}:${String(itemId)}`),
   });
   registerLauncherSettingsIpc({
     ipcMain: ipc.ipcMain as never,
@@ -292,6 +295,8 @@ describe('the launcher’s channels', () => {
       ...Object.values(KEYS_IPC),
       // Its other message is main's to send.
       PANEL_IPC.slim,
+      // As is what an overlay shows; its press is the page's.
+      OVERLAY_IPC.press,
     ].sort();
     assert.deepEqual(registered, expected);
   });
@@ -429,6 +434,19 @@ describe('the launcher’s channels', () => {
     // The main window's page is not the panel's: it is ignored.
     w.send(PANEL_IPC.slim, appOrigin, true);
     assert.deepEqual(w.screen.slice(before), ['slim:true', 'slim:false']);
+    assert.deepEqual(w.calls, []);
+  });
+
+  test('an overlay’s page says it was pressed, and no other page may', () => {
+    const before = w.screen.length;
+    w.send(OVERLAY_IPC.press, launcherOrigin, 'w2');
+    w.send(OVERLAY_IPC.press, launcherOrigin, null);
+    // The main window's page shows no overlay: it is ignored.
+    w.send(OVERLAY_IPC.press, appOrigin, 'w2');
+    assert.deepEqual(w.screen.slice(before), [
+      'overlay:7:w2',
+      'overlay:7:null',
+    ]);
     assert.deepEqual(w.calls, []);
   });
 

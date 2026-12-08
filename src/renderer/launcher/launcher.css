@@ -242,6 +242,12 @@ html {
   background-color: var(--color-launcher-tint);
 }
 
+/* An overlay that is only an outline is a clear window: what it outlines
+   shows through it, untinted. */
+:root[data-launcher-clear] {
+  background-color: transparent;
+}
+
 body,
 #root {
   height: 100%;

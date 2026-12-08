@@ -19,7 +19,10 @@ import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import type { CoreMain } from '../../../main/core';
 import { coreSocketPath, reachCore } from '../../../main/core/connect';
 import { apiOf, CORE_API_FILE, pageTopics } from '../../../main/ipc/adapter';
-import { localLink } from '../../../main/launcher/screen/link';
+import {
+  localLink,
+  type OverlayScreen,
+} from '../../../main/launcher/screen/link';
 import {
   connectedScreen,
   lookOf,
@@ -29,6 +32,7 @@ import {
   SCREEN_TOPICS,
   type ScreenClient,
 } from '../../../main/launcher/screen/connected';
+import { OVERLAY_REQUESTS } from '../../../shared/launcher/overlay';
 import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
 
 /** The description of the API of the core the app ships. */
@@ -175,6 +179,168 @@ async function joined(
   await settle();
   return { client, link, ...face, ...carry };
 }
+
+/** Overlays that keep what they are asked to show and hide. */
+function fakeOverlayScreen() {
+  const drawn: unknown[][] = [];
+  const screen: OverlayScreen = {
+    show: (view) => void drawn.push(['show', view]),
+    hide: (id) => void drawn.push(['hide', id]),
+    hideAll: () => void drawn.push(['hideAll']),
+  };
+  return { screen, drawn };
+}
+
+const NOTE = {
+  type: 'overlay',
+  id: 'sound',
+  place: { at: 'bottom' },
+  content: { kind: 'hud', title: 'Microphones Muted' },
+  clickThrough: true,
+  ms: 1500,
+};
+
+describe('the overlays the core asks its screen for', () => {
+  const withOverlays = async () => {
+    const lines: string[] = [];
+    const client = new FakeClient();
+    const link = connectedScreen({
+      client,
+      topics,
+      pageTopics: panelTopics,
+      log: (line) => void lines.push(line),
+    });
+    const overlays = fakeOverlayScreen();
+    link.overlays(overlays.screen);
+    const face = fakeFace();
+    link.join(face.face, fakeCarryOut().carryOut);
+    await settle();
+    const ask = async (asked: unknown) => {
+      client.event(SCREEN_TOPICS.screen, asked);
+      await settle();
+    };
+    return { client, link, lines, ask, ...overlays, ...face };
+  };
+
+  test('one asked for is shown, and told to go by its id', async () => {
+    const { ask, drawn, lines } = await withOverlays();
+    await ask({ request: OVERLAY_REQUESTS.show, view: NOTE });
+    await ask({ request: OVERLAY_REQUESTS.hide, id: 'sound' });
+    assert.deepEqual(drawn, [
+      ['show', NOTE],
+      ['hide', 'sound'],
+    ]);
+    assert.deepEqual(lines, []);
+  });
+
+  test('only what an overlay holds reaches the screen', async () => {
+    const { ask, drawn } = await withOverlays();
+    await ask({
+      request: OVERLAY_REQUESTS.show,
+      view: { ...NOTE, path: '/Users/a/notes.txt', ms: 1e12 },
+    });
+    assert.deepEqual(drawn, [['show', { ...NOTE, ms: 60_000 }]]);
+  });
+
+  test('what isn’t an overlay is refused, and said', async () => {
+    const { ask, drawn, lines } = await withOverlays();
+    await ask({ request: OVERLAY_REQUESTS.show, view: { ...NOTE, id: '' } });
+    await ask({ request: OVERLAY_REQUESTS.show });
+    await ask({
+      request: OVERLAY_REQUESTS.show,
+      view: { ...NOTE, content: { kind: 'web', url: 'https://example.com' } },
+    });
+    await ask({ request: OVERLAY_REQUESTS.hide, id: 7 });
+    await ask({ request: OVERLAY_REQUESTS.hide });
+    assert.deepEqual(drawn, []);
+    assert.equal(lines.length, 5);
+    for (const line of lines) assert.match(line, /not understood/);
+  });
+
+  test('a press is told to the core, with the overlay and the row', async () => {
+    const { client, link } = await withOverlays();
+    link.overlayPressed('windows', 'w2');
+    link.overlayPressed('sound', null);
+    await settle();
+    assert.deepEqual(client.of(OVERLAY_REQUESTS.pressed), [
+      { id: 'windows', itemId: 'w2' },
+      { id: 'sound', itemId: null },
+    ]);
+  });
+
+  test('a press while the core is away is told to nobody', async () => {
+    const { client, link } = await withOverlays();
+    client.become('reconnecting');
+    link.overlayPressed('windows', 'w2');
+    await settle();
+    assert.deepEqual(client.of(OVERLAY_REQUESTS.pressed), []);
+  });
+
+  test('all go when the core’s connection does', async () => {
+    const { client, ask, drawn } = await withOverlays();
+    await ask({ request: OVERLAY_REQUESTS.show, view: NOTE });
+    client.become('reconnecting');
+    assert.deepEqual(drawn.at(-1), ['hideAll']);
+  });
+
+  test('all go when the launcher is turned off', async () => {
+    const { ask, drawn } = await withOverlays();
+    await ask({ request: 'turnOff' });
+    assert.deepEqual(drawn, [['hideAll']]);
+  });
+
+  test('all go when another screen takes the launcher, and no more show', async () => {
+    const { client, ask, drawn } = await withOverlays();
+    client.event(SCREEN_TOPICS.detached, {});
+    assert.deepEqual(drawn, [['hideAll']]);
+    await ask({ request: OVERLAY_REQUESTS.show, view: NOTE });
+    assert.deepEqual(drawn, [['hideAll']]);
+  });
+
+  test('all go when the screen stands down, and none show until it is back', async () => {
+    const { link, ask, drawn } = await withOverlays();
+    link.leave();
+    assert.deepEqual(drawn, [['hideAll']]);
+    await ask({ request: OVERLAY_REQUESTS.show, view: NOTE });
+    assert.deepEqual(drawn, [['hideAll']]);
+    await link.rejoin();
+    await ask({ request: OVERLAY_REQUESTS.show, view: NOTE });
+    assert.deepEqual(drawn.at(-1), ['show', NOTE]);
+  });
+
+  test('asked for before the screen has anywhere to show one, it is let go', async () => {
+    const { client, lines } = await (async () => {
+      const kept: string[] = [];
+      const fake = new FakeClient();
+      const link = connectedScreen({
+        client: fake,
+        topics,
+        pageTopics: panelTopics,
+        log: (line) => void kept.push(line),
+      });
+      link.join(fakeFace().face, fakeCarryOut().carryOut);
+      await settle();
+      return { client: fake, lines: kept };
+    })();
+    client.event(SCREEN_TOPICS.screen, {
+      request: OVERLAY_REQUESTS.show,
+      view: NOTE,
+    });
+    await settle();
+    assert.deepEqual(lines, []);
+  });
+
+  test('the overlays are given a screen only once', async () => {
+    const { link } = await withOverlays();
+    assert.throws(() => link.overlays(fakeOverlayScreen().screen));
+  });
+
+  test('the service in the app’s own process asks for none', () => {
+    const link = localLink({ service: {} } as never);
+    link.overlays(fakeOverlayScreen().screen);
+    link.overlayPressed('sound', null);
+  });
+});
 
 describe('the launcher’s screen joins the core', () => {
   test('it follows the launcher’s topics, then says it is the screen', async () => {

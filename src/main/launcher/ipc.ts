@@ -16,6 +16,7 @@ import {
 } from 'offlane-core/shared/launcher/types';
 import type { KeysChanged } from 'offlane-core/shared/launcher/keysPage';
 import { KEYS_IPC, keysRequest } from '../../shared/launcher/keysPage';
+import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import {
   hotkeyAnswer,
@@ -216,6 +217,9 @@ export interface LauncherIpcDeps {
   launcherOrigin: string;
   /** Stops every hotkey while a new one is pressed, or starts them again. */
   recordHotkey: (recording: boolean) => void;
+  /** An overlay's page says it was pressed, on a row (by its id) or not:
+   *  untrusted, and checked by the overlays themselves. */
+  overlayPressed: (page: Page, itemId: unknown) => void;
 }
 
 /** The launcher page's messages to main; only the launcher page may send
@@ -229,6 +233,7 @@ export function registerLauncherIpc({
   carryOut,
   launcherOrigin,
   recordHotkey,
+  overlayPressed,
 }: LauncherIpcDeps): void {
   const ipcHandle = ipcAdapter({
     ipcMain,
@@ -336,6 +341,7 @@ export function registerLauncherIpc({
   // Only the search field shows, or no longer: the panel checks what it is
   // told, and whether Slim Start is on.
   on(PANEL_IPC.slim, (slim) => panel.slim(slim));
+  onFrom(OVERLAY_IPC.press, (page, itemId) => overlayPressed(page, itemId));
 
   // The first-run walkthrough: its buttons, which the service keeps count
   // of, and the two things its steps change.

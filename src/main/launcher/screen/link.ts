@@ -15,6 +15,7 @@ import { deepLinkFor } from 'offlane-core/shared/launcher/deepLink';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import type { WindowActions } from 'offlane-core/shared/launcher/window';
+import type { OverlayView } from '../../../shared/launcher/overlay';
 
 /** What the screen needs to know of the launcher's settings to draw it:
  *  its menu bar icon, and the panel's display, size and height, and
@@ -27,6 +28,14 @@ export type ScreenLook = Pick<
 /** The link that runs Stop Staying Awake, which the menu bar's menu
  *  offers while the Mac is kept awake: run as any link to an item is. */
 export const STOP_AWAKE_LINK = deepLinkFor('command:system-stay-awake-stop');
+
+/** The screen's overlays, as the service's requests reach them. */
+export interface OverlayScreen {
+  show(view: OverlayView): void;
+  hide(id: string): void;
+  /** Every one goes: the service that would tell each to go can't. */
+  hideAll(): void;
+}
 
 /** The screen's way to the launcher's service. */
 export interface LauncherLink {
@@ -75,6 +84,10 @@ export interface LauncherLink {
   holdFiles(paths: string[], via: 'dock' | 'app'): Promise<unknown>;
   /** A note for the panel, now or when it next shows. */
   say(note: string): void;
+  /** Gives the overlays the service asks for somewhere to show. Once. */
+  overlays(screen: OverlayScreen): void;
+  /** An overlay was pressed: on a row of its list, or anywhere else. */
+  overlayPressed(id: string, itemId: string | null): void;
   /** Offlane has come to the front: what only the screen knows (whether
    *  it may paste, whether it opens at login) may have changed meanwhile. */
   refresh(): void;
@@ -117,6 +130,10 @@ export function localLink(core: CoreLauncher): LauncherLink {
     launcherPaths: (request) => service.launcherPaths(request),
     holdFiles: (paths, via) => service.holdFiles(paths, false, via),
     say: (note) => service.say(note),
+    // The service in this process asks for no overlays: they are asked for
+    // over the core's connection alone.
+    overlays: () => {},
+    overlayPressed: () => {},
     // The service asks the screen itself whenever it needs to know.
     refresh: () => {},
   };
