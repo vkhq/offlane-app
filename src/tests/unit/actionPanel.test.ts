@@ -32,6 +32,13 @@ const ITEMS: CheckedItem[] = [
   { kind: 'timer', itemId: 'timer:a' },
   { kind: 'calc', itemId: 'calc:answer' },
   { kind: 'held', itemId: 'held:h1:mute-video' },
+  {
+    kind: 'character',
+    itemId: 'character:😀',
+    character: '😀',
+    row: 'cell',
+  },
+  { kind: 'capture', itemId: 'capture:1', id: 1 },
 ];
 
 const tools = [
@@ -125,6 +132,37 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
       'copy-oklch',
       'copy-swiftui',
     ]);
+  });
+
+  test('a character is pasted, copied, given a skin tone or words', () => {
+    const character = ITEMS.find(({ kind }) => kind === 'character')!;
+    assert.deepEqual(
+      describeActions(character).map(({ title, shortcut }) => [
+        title,
+        shortcut,
+      ]),
+      [
+        ['Paste', '↵'],
+        ['Copy to Clipboard', '⌘C'],
+        ['Choose Skin Tone…', undefined],
+        ['Use This Skin Tone', undefined],
+        ['Set Search Words…', undefined],
+        ['Clear Used Lately', undefined],
+      ],
+    );
+  });
+
+  test('a screenshot is opened, shown in Finder, looked at or copied', () => {
+    const capture = ITEMS.find(({ kind }) => kind === 'capture')!;
+    assert.deepEqual(
+      describeActions(capture).map(({ title, shortcut }) => [title, shortcut]),
+      [
+        ['Open', '↵'],
+        ['Show in Finder', '⌘↵'],
+        ['Quick Look', '⌘Y'],
+        ['Copy File', '⌘C'],
+      ],
+    );
   });
 
   test('Quick Look keeps ⌘Y, a quicklink’s Fill In ⇥, a copy’s Pin ⌘⇧P', () => {

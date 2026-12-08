@@ -54,6 +54,16 @@ const swap = 'M2.5 5.25h11M10.5 2.25l3 3-3 3M13.5 10.75h-11M5.5 7.75l-3 3 3 3';
 
 const tick = 'M2.75 8.5 6.25 12l7-8';
 
+/** A tag: a name or words given to something. */
+const tag =
+  'M8.1 1.75H3.25a1.5 1.5 0 0 0-1.5 1.5V8.1a1.5 1.5 0 0 0 .44 1.06l4.65 4.65a1.5 1.5 0 0 0 2.12 0l4.85-4.85a1.5 1.5 0 0 0 0-2.12L9.16 2.19A1.5 1.5 0 0 0 8.1 1.75ZM5.25 5.25h.01';
+
+/** A disc with one half lined, for a skin tone chosen. */
+const tone = `${circle(8, 8, 6.25)}M8 1.75v12.5M8 4.5h3.75M8 8h6M8 11.5h3.75`;
+
+/** A clock turned back: what was used lately. */
+const lately = 'M2.75 2.5v3.25H6M3 5.5A5.75 5.75 0 1 1 2.4 9.5M8 5.25V8l2 1.25';
+
 const bookmark =
   'M4.25 2.75h7.5a1 1 0 0 1 1 1v9.5L8 10.25l-4.75 3v-9.5a1 1 0 0 1 1-1Z';
 
@@ -84,8 +94,7 @@ const glyphs: Record<ActionId, string> = {
   add: 'M8 2.75v10.5M2.75 8h10.5',
   'start-timer': `${circle(8, 8, 6.25)}M8 4.75V8l2.25 1.5`,
   'cancel-timer': `${circle(8, 8, 6.25)}M6 6l4 4m0-4-4 4`,
-  'set-alias':
-    'M8.1 1.75H3.25a1.5 1.5 0 0 0-1.5 1.5V8.1a1.5 1.5 0 0 0 .44 1.06l4.65 4.65a1.5 1.5 0 0 0 2.12 0l4.85-4.85a1.5 1.5 0 0 0 0-2.12L9.16 2.19A1.5 1.5 0 0 0 8.1 1.75ZM5.25 5.25h.01',
+  'set-alias': tag,
   'set-hotkey':
     'M6 4v8a2 2 0 1 1-2-2h8a2 2 0 1 1-2 2V4a2 2 0 1 1 2 2H4a2 2 0 1 1 2-2Z',
   'copy-deep-link': link,
@@ -125,6 +134,14 @@ const glyphs: Record<ActionId, string> = {
   'use-language': tick,
   'save-pair': bookmark,
   'delete-pair': trash,
+  // A character of Character Finder's: pasted, copied, given a skin tone or
+  // words of the person's own to be found by.
+  'paste-character': paste,
+  'copy-character': copy,
+  'set-skin-tone': tone,
+  'use-skin-tone': tick,
+  'set-character-words': tag,
+  'clear-recent-characters': lately,
 };
 
 export function ActionGlyph({ id }: { id: ActionId }) {

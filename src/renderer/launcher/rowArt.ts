@@ -294,6 +294,23 @@ const box = (cut: string): readonly Mark[] => [
 /** A box kept as a backup: a handle on its front. */
 const backupBox = box('M9 12.5h4');
 
+/** A smiling face, for the characters there are to paste. */
+const smiley: readonly Mark[] = [
+  ['white', circle(11, 11, 7.25)],
+  ['cut', 'M8.6 9.25h.01M13.4 9.25h.01', 2.1],
+  ['cut', 'M8 12.75a3.6 3.6 0 0 0 6 0', 1.6],
+];
+
+/** A picture inside the corners of what was taken of the screen. */
+const captureMarks: readonly Mark[] = [
+  [
+    'white',
+    'M3.5 7V5A1.5 1.5 0 0 1 5 3.5h2M15 3.5h2A1.5 1.5 0 0 1 18.5 5v2M18.5 15v2a1.5 1.5 0 0 1-1.5 1.5h-2M7 18.5H5A1.5 1.5 0 0 1 3.5 17v-2',
+    1.8,
+  ],
+  ...picture(6.25, 6.75, 9.5, 8.5),
+];
+
 /** Each command's. */
 export const commandArt: Record<CommandId, RowArt> = {
   'command:open-offlane': {
@@ -400,6 +417,17 @@ export const commandArt: Record<CommandId, RowArt> = {
     badge: 'clock',
   },
   'command:new-script': { tile: 'ink', marks: terminal, badge: 'plus' },
+  'command:character-finder': { tile: 'text', marks: smiley },
+  'command:screenshot-finder': {
+    tile: 'images',
+    marks: captureMarks,
+    badge: 'search',
+  },
+  'command:clear-out-screenshots': {
+    tile: 'images',
+    marks: captureMarks,
+    badge: 'cross',
+  },
   'command:search-file-contents': {
     tile: 'files',
     marks: wordsMarks,
@@ -1010,6 +1038,8 @@ export const otherArt = {
   snippet: { tile: 'text', marks: sheet },
   script: { tile: 'ink', marks: terminal },
   translation: { tile: 'text', marks: translateMarks },
+  character: { tile: 'text', marks: smiley },
+  capture: { tile: 'images', marks: captureMarks },
   text: {
     tile: 'clipboard',
     marks: [['white', 'M5.5 8V5.25h11V8M11 5.25v12M8.75 17.25h4.5', 2.2]],
