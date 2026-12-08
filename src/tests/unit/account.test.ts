@@ -36,13 +36,13 @@ import {
   accountStateOf,
   LINK_EXPIRED_TEXT,
 } from '../../shared/account';
-import { builtCore, fakeElectron, oneTool } from './builtCore';
+import { builtCore, builtCoreDir, fakeElectron, oneTool } from './builtCore';
 
 const origin = 'app://bundle/main_window';
 const launcherOrigin = 'app://bundle/launcher_window';
 const base = HOSTING_BASES.staging;
-const signInPage = `${base}/desktop/sign-in?state=s&challenge=c&v=2`;
-const accountPage = `${base}/desktop/account`;
+const signInPage = `${base}/sign-in?state=s&challenge=c&v=2`;
+const accountPage = `${base}/account`;
 
 const signedIn = {
   kind: 'signedIn',
@@ -226,32 +226,74 @@ describe('the pages opened in the browser', () => {
     assert.equal(browserAddress(accountPage, base, 'account'), accountPage);
   });
 
+  test('they are on the website, by project', () => {
+    assert.equal(HOSTING_BASES.prod, 'https://www.offlane.app');
+    assert.equal(HOSTING_BASES.staging, 'https://staging.offlane.app');
+    const prodPage = 'https://www.offlane.app/sign-in?state=s&challenge=c&v=2';
+    const prod = HOSTING_BASES.prod;
+    assert.equal(browserAddress(prodPage, prod, 'sign-in'), prodPage);
+    assert.equal(
+      browserAddress('https://www.offlane.app/account', prod, 'account'),
+      'https://www.offlane.app/account',
+    );
+  });
+
+  test('no address of the old pages is left in the app’s code', () => {
+    // An old address left anywhere would be one the app could still be
+    // told to trust, or send someone to.
+    const src = path.resolve(__dirname, '../..');
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' });
+    const here = path.relative(src, __filename);
+    let read = 0;
+    for (const file of files) {
+      if (!/\.(ts|tsx|js|mjs|cjs|json|html|css)$/.test(file)) continue;
+      if (file === here) continue;
+      const text = readFileSync(path.join(src, file), 'utf8');
+      assert.doesNotMatch(text, /\.web\.app\b/, file);
+      read += 1;
+    }
+    assert.ok(read > 0);
+  });
+
   test('anything else is not', () => {
     const others: unknown[] = [
       // Another site, however much it looks like ours.
-      'https://example.com/desktop/sign-in?state=s',
-      `${base}.example.com/desktop/sign-in?state=s`,
-      `${base}@example.com/desktop/sign-in?state=s`,
-      'https://someone:secret@offlane-staging.web.app/desktop/sign-in',
-      'https://offlane-staging.web.app:8443/desktop/sign-in',
-      'https://sub.offlane-staging.web.app/desktop/sign-in',
+      'https://example.com/sign-in?state=s',
+      `${base}.example.com/sign-in?state=s`,
+      `${base}@example.com/sign-in?state=s`,
+      'https://someone:secret@staging.offlane.app/sign-in',
+      'https://staging.offlane.app:8443/sign-in',
+      'https://sub.staging.offlane.app/sign-in',
+      'https://offlane.app/sign-in?state=s',
       // The other project's pages, which this run isn't built for.
-      `${HOSTING_BASES.prod}/desktop/sign-in?state=s`,
+      `${HOSTING_BASES.prod}/sign-in?state=s`,
+      // The pages where they were before, on the old host and on this one.
+      // An older core's address is not opened, however it is written.
+      'https://offlane-staging.web.app/desktop/sign-in?state=s',
+      'https://offlane-staging.web.app/sign-in?state=s',
+      `${base}/desktop/sign-in?state=s&challenge=c&v=2`,
+      `${base}/desktop/sign-in`,
+      `${base}/desktop/account`,
       // Not https, or not an address of the web at all.
-      'http://offlane-staging.web.app/desktop/sign-in?state=s',
-      'file:///desktop/sign-in',
+      'http://staging.offlane.app/sign-in?state=s',
+      'file:///sign-in',
       'offlane://auth?code=x&state=y',
       'javascript:alert(1)',
-      '/desktop/sign-in',
+      '/sign-in',
       '',
       // Ours, but another page.
       base,
       `${base}/`,
-      `${base}/desktop/sign-in/more`,
-      `${base}/desktop/sign-in/../../elsewhere`,
-      `${base}/desktop/sign-in#fragment`,
-      `${base}/desktop/sign-out`,
-      `${base}//example.com/desktop/sign-in`,
+      `${base}/sign-in/`,
+      `${base}/sign-in/more`,
+      `${base}/sign-in/x`,
+      `${base}/sign-in/x?state=s&challenge=c&v=2`,
+      `${base}/sign-in/../../elsewhere`,
+      `${base}/sign-in#fragment`,
+      `${base}/Sign-In`,
+      `${base}/sign-out`,
+      `${base}//example.com/sign-in`,
+      `${base}/account`,
       // Not text, or far too long.
       null,
       undefined,
@@ -263,9 +305,20 @@ describe('the pages opened in the browser', () => {
     for (const raw of others) {
       assert.equal(browserAddress(raw, base, 'sign-in'), null, String(raw));
     }
-    // Each page only where it was asked for.
+    // Each page only where it was asked for, and only at its own path.
     assert.equal(browserAddress(accountPage, base, 'sign-in'), null);
     assert.equal(browserAddress(signInPage, base, 'account'), null);
+    for (const raw of [
+      `${base}/account/`,
+      `${base}/account/more`,
+      `${base}/account#fragment`,
+      `${base}/desktop/account`,
+      `${base}/sign-in/x`,
+      `${HOSTING_BASES.prod}/account`,
+      'https://offlane-staging.web.app/account',
+    ]) {
+      assert.equal(browserAddress(raw, base, 'account'), null, raw);
+    }
     // A base that is no address opens nothing.
     assert.equal(browserAddress(signInPage, '', 'sign-in'), null);
   });
@@ -296,7 +349,15 @@ describe('the pages opened in the browser', () => {
 
   test('the pages the shipped core gives are ones the app opens', async () => {
     // The core chooses its project by the same names; were its addresses
-    // to change, the app would open neither page, and this says so.
+    // to change, the app would open neither page, and this says so. Cores
+    // before 1.13.0 give the old addresses, which the app no longer opens:
+    // until the app pins one that gives the website's, this checks that the
+    // old ones are refused, and from then on that the new ones are opened.
+    const { version } = JSON.parse(
+      readFileSync(path.join(builtCoreDir, '../package.json'), 'utf8'),
+    ) as { version: string };
+    const [major, minor] = version.split('.').map(Number);
+    const onWebsite = major > 1 || (major === 1 && minor >= 13);
     for (const cloud of ['staging', 'prod'] as const) {
       const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'offlane-')));
       const env = { OFFLANE_CLOUD: cloud, OFFLANE_ACCOUNTS: '1' };
@@ -323,15 +384,24 @@ describe('the pages opened in the browser', () => {
       };
       try {
         const ours = hostingBaseOf(false, env);
-        assert.notEqual(
-          browserAddress(await ask('account.signIn'), ours, 'sign-in'),
-          null,
+        const signIn = browserAddress(
+          await ask('account.signIn'),
+          ours,
+          'sign-in',
         );
         await ask('account.cancelSignIn');
-        assert.notEqual(
-          browserAddress(await ask('account.manageUrl'), ours, 'account'),
-          null,
+        const manage = browserAddress(
+          await ask('account.manageUrl'),
+          ours,
+          'account',
         );
+        if (onWebsite) {
+          assert.notEqual(signIn, null, version);
+          assert.notEqual(manage, null, version);
+        } else {
+          assert.equal(signIn, null, version);
+          assert.equal(manage, null, version);
+        }
       } finally {
         await core.shutdown();
         rmSync(root, { recursive: true, force: true });
@@ -355,8 +425,9 @@ describe('what the page asks for', () => {
 
   test('an address outside Offlane’s pages is not opened, and no sign-in is left waiting', async () => {
     for (const url of [
-      'https://example.com/desktop/sign-in?state=s&challenge=c&v=2',
-      `${base}.example.com/desktop/sign-in`,
+      'https://example.com/sign-in?state=s&challenge=c&v=2',
+      `${base}.example.com/sign-in`,
+      `${base}/desktop/sign-in?state=s&challenge=c&v=2`,
       accountPage,
       undefined,
     ]) {
@@ -400,7 +471,11 @@ describe('what the page asks for', () => {
     assert.equal((await good.invoke(ACCOUNT_IPC.manage)).ok, true);
     assert.deepEqual(good.opened, [accountPage]);
 
-    for (const url of ['https://example.com/desktop/account', signInPage]) {
+    for (const url of [
+      'https://example.com/account',
+      `${base}/desktop/account`,
+      signInPage,
+    ]) {
       const bad = setup({ 'account.manageUrl': { url } });
       const answer = await bad.invoke(ACCOUNT_IPC.manage);
       assert.equal(answer.ok, false);
