@@ -108,13 +108,15 @@ describe('the launcher’s contract', () => {
     // These are for the launcher's screen in the app's main process (what
     // the core asks of it, Settings › Launcher, the menu bar's menu), or for
     // a launcher of its own that draws the search in the core's order, not
-    // for the page.
+    // for the page. The core's colour schemes are for a Settings screen,
+    // not the panel: the panel hears which scheme is in use from the app.
     const forMain = new Set([
       'launcher:settings',
       'launcher:menu',
       'launcher:screen',
       'launcher:detached',
       'launcher:native-results',
+      'launcher:schemes',
     ]);
     for (const topic of launcherTopicNames) {
       if (forMain.has(topic)) continue;

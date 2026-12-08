@@ -107,6 +107,12 @@ function lookOf(item: LauncherItem): Look {
     case 'translation':
     case 'translate-pair':
       return otherArt.translation;
+    // A cell of Character Finder's grid, or of Screenshot Finder's, should
+    // one be drawn as a row: its finder's picture.
+    case 'character':
+      return otherArt.character;
+    case 'capture':
+      return otherArt.capture;
     case 'setting':
       return otherArt.setting;
     case 'fallback':
@@ -176,6 +182,8 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   hint: 'Tip',
   translation: 'Translation',
   'translate-pair': 'Command',
+  character: 'Character',
+  capture: 'Screenshot',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */
