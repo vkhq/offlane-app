@@ -120,9 +120,9 @@ const config: ForgeConfig = {
     // logo by `npm run icons`.
     icon: 'assets/brand/icon',
     // macOS asks the person before Record Audio can use the microphone, and
-    // before the launcher can ask Finder what is selected or have System
-    // Events restart the Mac, say, showing these
-    // reasons; without one the app can't ask at all.
+    // before the launcher can ask Finder what is selected, ask a browser
+    // which page it shows or have System Events restart the Mac, say,
+    // showing these reasons; without one the app can't ask at all.
     extendInfo: {
       NSMicrophoneUsageDescription:
         'Offlane records from your microphone when you use Record Audio.',
@@ -131,7 +131,7 @@ const config: ForgeConfig = {
       NSAudioCaptureUsageDescription:
         'Offlane records the sound your Mac plays when you choose System Audio in Record Audio.',
       NSAppleEventsUsageDescription:
-        'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
+        'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, asks your browser which page it shows, for quicklinks and snippets that use it, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
       // What can be dropped on the Dock icon, or opened with Offlane from
       // Finder. Alternate, so it never becomes what opens them by default.
       CFBundleDocumentTypes: [
