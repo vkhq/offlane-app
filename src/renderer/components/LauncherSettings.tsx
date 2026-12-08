@@ -288,6 +288,18 @@ export function LauncherSettings() {
             onChange={(useFinderSelection) => save({ useFinderSelection })}
           />
         </Row>
+        <Row
+          label="Install Apps from Disk Images"
+          note="When a disk image you open holds one app, a notification offers to copy it to Applications, then eject the image and move it to the Trash. Offlane asks before replacing an older copy. Images with a licence agreement, and installer packages, are left to macOS."
+        >
+          <Switch
+            label="Install apps from disk images"
+            checked={state.installFromDiskImages}
+            onChange={(installFromDiskImages) =>
+              save({ installFromDiskImages })
+            }
+          />
+        </Row>
       </Section>
       <Section title="Clipboard History">
         <Row
