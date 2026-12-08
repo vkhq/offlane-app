@@ -101,6 +101,7 @@ describe('sidebarAccount', () => {
 /** Tells the page's one copy how the account stands. */
 let tell: (state: AccountState) => void = () => {};
 let render: () => string = () => '';
+let startSignIn: typeof import('../../renderer/components/SidebarFoot').startSignIn;
 
 before(async () => {
   // The page's copy is made from `window.account` as its module loads, so the
@@ -119,7 +120,9 @@ before(async () => {
     onLinkExpired: () => () => {},
   };
   Object.assign(globalThis, { window: { account: api } });
-  const { SidebarFoot } = await import('../../renderer/components/SidebarFoot');
+  const foot = await import('../../renderer/components/SidebarFoot');
+  const { SidebarFoot } = foot;
+  startSignIn = foot.startSignIn;
   const { account } =
     await import('../../renderer/settings/account/useAccount');
   account.subscribe(() => {});
@@ -148,5 +151,45 @@ describe('the sidebar’s foot, as it renders', () => {
     assert.doesNotMatch(html, /Sign In Again/);
     tell(signedIn(sam, 'signInAgain'));
     assert.match(render(), />Sign In Again</);
+  });
+});
+
+describe('pressing the signed-out Sign In', () => {
+  test('starts the sign-in in the browser and leaves Settings closed', async () => {
+    let signIns = 0;
+    let opened = 0;
+    await startSignIn(
+      async () => {
+        signIns += 1;
+      },
+      () => {
+        opened += 1;
+      },
+    );
+    assert.equal(signIns, 1);
+    assert.equal(opened, 0);
+  });
+
+  test('opens Settings › Account when the browser’s page couldn’t be opened', async () => {
+    const warn = console.warn;
+    const warned: unknown[][] = [];
+    console.warn = (...args: unknown[]) => {
+      warned.push(args);
+    };
+    let opened = 0;
+    try {
+      await startSignIn(
+        async () => {
+          throw new Error('no browser');
+        },
+        () => {
+          opened += 1;
+        },
+      );
+    } finally {
+      console.warn = warn;
+    }
+    assert.equal(opened, 1);
+    assert.equal(warned.length, 1);
   });
 });

@@ -46,23 +46,39 @@ function Initial({ letter }: { letter: string }) {
 /** Opens Settings › Account, where the account is looked after. */
 const openAccount = () => openSettings(ACCOUNT_GROUP);
 
-/** Opens Settings › Account and starts a sign-in in the browser, as Home's
- *  Create Account does. If the browser's page couldn't be opened, the pane's
- *  own Sign In is there to try again. */
+/**
+ * What the signed-out foot's Sign In does: it only starts a sign-in in the
+ * browser, so the person isn't taken away from what they were doing. If the
+ * browser's page couldn't be opened, Settings › Account is opened instead,
+ * where its own Sign In can try again. The two are passed in so this is
+ * tested without a page; the promise it gives never rejects.
+ */
+export function startSignIn(
+  signIn: () => Promise<unknown>,
+  openAccount: () => void,
+): Promise<void> {
+  return signIn().then(
+    () => {},
+    (error: unknown) => {
+      console.warn('The sign-in page was not opened:', error);
+      openAccount();
+    },
+  );
+}
+
+/** Starts a sign-in in the browser, falling back to Settings › Account. */
 const signIn = () => {
-  openAccount();
-  account.signIn().catch((error: unknown) => {
-    console.warn('The sign-in page was not opened:', error);
-  });
+  void startSignIn(() => account.signIn(), openAccount);
 };
 
 /**
  * The sidebar's foot: who is using the app. Without accounts in this build,
  * or before how the account stands is known, it is the Mac user's initial
  * and name, or nothing when there is none, as in a plain browser. Signed
- * out, it is a button to sign in; while that is under way, a button back to
- * Settings › Account; signed in, the person's initial and name, which also
- * opens it.
+ * out, it is a button that starts a sign-in in the browser, and opens
+ * Settings › Account only if that page couldn't be opened; while the sign-in
+ * is under way, a button to Settings › Account; signed in, the person's
+ * initial and name, which also opens it.
  */
 export function SidebarFoot() {
   const { state } = useAccount();
