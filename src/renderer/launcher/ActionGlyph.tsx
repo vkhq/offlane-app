@@ -48,6 +48,15 @@ const sliders = `M1.75 5h5.5M11.25 5h3M1.75 11h3M8.75 11h5.5${circle(9.25, 5, 2)
 
 const cross = 'm3.75 3.75 8.5 8.5m0-8.5-8.5 8.5';
 
+const globe = `${circle(8, 8, 6.25)}M1.75 8h12.5M8 1.75c-3.4 3.6-3.4 8.9 0 12.5M8 1.75c3.4 3.6 3.4 8.9 0 12.5`;
+
+const swap = 'M2.5 5.25h11M10.5 2.25l3 3-3 3M13.5 10.75h-11M5.5 7.75l-3 3 3 3';
+
+const tick = 'M2.75 8.5 6.25 12l7-8';
+
+const bookmark =
+  'M4.25 2.75h7.5a1 1 0 0 1 1 1v9.5L8 10.25l-4.75 3v-9.5a1 1 0 0 1 1-1Z';
+
 /** Each action's lines. */
 const glyphs: Record<ActionId, string> = {
   open,
@@ -83,7 +92,7 @@ const glyphs: Record<ActionId, string> = {
   'reset-ranking': 'M2.75 2.5v3.25H6M3 5.5A5.75 5.75 0 1 1 2.4 9.5',
   'paste-clip': paste,
   'copy-clip': copy,
-  'open-link': `${circle(8, 8, 6.25)}M1.75 8h12.5M8 1.75c-3.4 3.6-3.4 8.9 0 12.5M8 1.75c3.4 3.6 3.4 8.9 0 12.5`,
+  'open-link': globe,
   'download-video':
     'M8 2v8.25M4.75 7 8 10.25 11.25 7M2.25 11v.75a2 2 0 0 0 2 2h7.5a2 2 0 0 0 2-2V11',
   pin: 'M5.25 1.75h5.5M6 1.75v4.4L3.75 9v1h8.5V9L10 6.15v-4.4M8 10v4.25',
@@ -107,6 +116,15 @@ const glyphs: Record<ActionId, string> = {
   'change-settings': sliders,
   undo: 'M5.25 2.5 2 5.75 5.25 9M2.25 5.75h7.5a4 4 0 0 1 0 8H6',
   repeat: again,
+  // A translation: put where the text came from, pasted or copied.
+  'replace-selection': `M1.75 4V2.75h2.5M11.75 2.75h2.5V4M14.25 12v1.25h-2.5M4.25 13.25h-2.5V12M5 8h6M8.5 5.5 11 8l-2.5 2.5`,
+  'paste-translation': paste,
+  'copy-translation': copy,
+  'swap-languages': swap,
+  'choose-source': globe,
+  'use-language': tick,
+  'save-pair': bookmark,
+  'delete-pair': trash,
 };
 
 export function ActionGlyph({ id }: { id: ActionId }) {

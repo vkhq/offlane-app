@@ -272,6 +272,28 @@ const terminal: readonly Mark[] = [
   ['cut', 'M6.5 8.25 9 10.75l-2.5 2.5M11 13.75h4', 1.6],
 ];
 
+/** One page of words over another in another language. */
+const translateMarks: readonly Mark[] = [
+  ['white', rect(3, 3, 11, 11, 2.5)],
+  ['cut', 'M6 11l2.5-6L11 11M6.8 9.2h3.4', 1.4],
+  ['dark', rect(9.5, 9.5, 9.5, 9.5, 2.5)],
+  [
+    'white',
+    'M11.75 12.4h5M14.25 11.2v1.2M16 12.4c-.5 2-1.9 3.4-4 4.3M12.6 13.9c.8 1.4 2 2.3 3.9 2.9',
+    1.1,
+  ],
+];
+
+/** A box with its lid on: what is packed away, with `cut` on its front. */
+const box = (cut: string): readonly Mark[] => [
+  ['white', rect(3, 4, 16, 4.25, 1.5)],
+  ['white', 'M4.5 9.5h13v6.75a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2Z'],
+  ['cut', cut, 1.5],
+];
+
+/** A box kept as a backup: a handle on its front. */
+const backupBox = box('M9 12.5h4');
+
 /** Each command's. */
 export const commandArt: Record<CommandId, RowArt> = {
   'command:open-offlane': {
@@ -359,6 +381,24 @@ export const commandArt: Record<CommandId, RowArt> = {
   'command:search-snippets': { tile: 'text', marks: sheet, badge: 'search' },
   'command:create-snippet': { tile: 'text', marks: sheet, badge: 'plus' },
   'command:import-snippets': { tile: 'text', marks: sheet, badge: 'down' },
+  'command:export-snippets': { tile: 'text', marks: sheet, badge: 'out' },
+  'command:translate': { tile: 'text', marks: translateMarks },
+  'command:export-everything': {
+    tile: 'system',
+    marks: backupBox,
+    badge: 'out',
+  },
+  'command:import-backup': { tile: 'system', marks: backupBox, badge: 'down' },
+  'command:restore-backup': {
+    tile: 'system',
+    marks: backupBox,
+    badge: 'cycle',
+  },
+  'command:automatic-backups': {
+    tile: 'system',
+    marks: backupBox,
+    badge: 'clock',
+  },
   'command:new-script': { tile: 'ink', marks: terminal, badge: 'plus' },
   'command:search-file-contents': {
     tile: 'files',
@@ -821,19 +861,7 @@ export const toolArt: Record<string, RowArt> = {
     ],
   },
   // Text
-  translate: {
-    tile: 'text',
-    marks: [
-      ['white', rect(3, 3, 11, 11, 2.5)],
-      ['cut', 'M6 11l2.5-6L11 11M6.8 9.2h3.4', 1.4],
-      ['dark', rect(9.5, 9.5, 9.5, 9.5, 2.5)],
-      [
-        'white',
-        'M11.75 12.4h5M14.25 11.2v1.2M16 12.4c-.5 2-1.9 3.4-4 4.3M12.6 13.9c.8 1.4 2 2.3 3.9 2.9',
-        1.1,
-      ],
-    ],
-  },
+  translate: { tile: 'text', marks: translateMarks },
   summarize: {
     tile: 'text',
     marks: [
@@ -872,6 +900,12 @@ export const toolArt: Record<string, RowArt> = {
       ['cut', 'M13.75 7v8', 1.4],
     ],
   },
+  // A box zipped shut, and one whose files come out of it.
+  'create-archive': {
+    tile: 'files',
+    marks: box('M11 11v.01M11 13.25v.01M11 15.5v.01'),
+  },
+  'extract-archive': { tile: 'files', marks: backupBox, badge: 'out' },
 };
 
 /** A file's own picture, with no tile: a page, marked with its kind. */
@@ -975,6 +1009,7 @@ export const otherArt = {
   library: { tile: 'link', marks: linkMarks, badge: 'plus' },
   snippet: { tile: 'text', marks: sheet },
   script: { tile: 'ink', marks: terminal },
+  translation: { tile: 'text', marks: translateMarks },
   text: {
     tile: 'clipboard',
     marks: [['white', 'M5.5 8V5.25h11V8M11 5.25v12M8.75 17.25h4.5', 2.2]],

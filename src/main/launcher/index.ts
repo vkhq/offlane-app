@@ -18,6 +18,7 @@ import {
 
 import { copyFiles } from '../clipboardFiles';
 import type { Choice, LauncherFace } from 'offlane-core/dist/core.js';
+import { BACKUP_EXTENSION } from 'offlane-core/shared/launcher/backup';
 import { electronFiles } from '../electronClipboard';
 import type { MethodTable } from '../ipc/adapter';
 import { reveal } from '../finder';
@@ -148,6 +149,14 @@ const DIALOGS: Record<
     options: {
       buttonLabel: 'Import',
       filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    },
+  },
+  'backup-file': {
+    over: 'panel',
+    options: {
+      buttonLabel: 'Import',
+      filters: [{ name: 'Offlane Backup', extensions: [BACKUP_EXTENSION] }],
       properties: ['openFile'],
     },
   },
