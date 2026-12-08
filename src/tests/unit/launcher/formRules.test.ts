@@ -1,0 +1,114 @@
+// What a form keeps while another screen is over it, and where a menu of
+// choices is ruled.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import type { FormField } from 'offlane-core/shared/launcher/views';
+import {
+  ruleCount,
+  ruledAfter,
+  valuesToKeep,
+} from '../../../shared/launcher/formRules';
+
+const text = (id: string, secret?: boolean): FormField => ({
+  id,
+  kind: 'text',
+  label: id,
+  value: '',
+  ...(secret && { secret }),
+});
+
+const checkbox = (id: string): FormField => ({
+  id,
+  kind: 'checkbox',
+  label: id,
+  value: true,
+});
+
+describe('what a form keeps', () => {
+  test('is all of it where nothing is a password', () => {
+    const values = { name: 'Notes', clips: true };
+    assert.equal(
+      valuesToKeep([text('name'), checkbox('clips')], values),
+      values,
+    );
+  });
+
+  test('leaves each password empty, and keeps the rest', () => {
+    const values = {
+      password: 'correct horse',
+      again: 'correct horse',
+      clips: false,
+    };
+    assert.deepEqual(
+      valuesToKeep(
+        [text('password', true), text('again', true), checkbox('clips')],
+        values,
+      ),
+      { password: '', again: '', clips: false },
+    );
+    // What is typed is the form's own, and stays as it was.
+    assert.equal(values.password, 'correct horse');
+  });
+
+  test('never has a password in it, however it is written', () => {
+    const kept = valuesToKeep([text('every'), text('password', true)], {
+      every: 'daily',
+      password: ' päss wörd ',
+    });
+    assert.equal(JSON.stringify(kept).includes('ss w'), false);
+    assert.deepEqual(kept, { every: 'daily', password: '' });
+  });
+
+  test('keeps a field that only has a password’s name', () => {
+    assert.deepEqual(valuesToKeep([text('password')], { password: 'x' }), {
+      password: 'x',
+    });
+  });
+
+  test('adds nothing for a password not filled in yet', () => {
+    assert.deepEqual(valuesToKeep([text('password', true)], {}), {});
+  });
+});
+
+describe('a menu’s rules', () => {
+  type Choice = { label: string; note?: string };
+  const plain: Choice = { label: 'Safari' };
+  const noted: Choice = { label: 'Finder', note: 'Default' };
+
+  test('follow a choice set apart by its note', () => {
+    const options = [noted, plain, plain];
+    assert.equal(ruledAfter(options, 0), true);
+    assert.equal(ruledAfter(options, 1), false);
+    assert.equal(ruledAfter(options, 2), false);
+    assert.equal(ruleCount(options), 1);
+  });
+
+  test('follow only the last of several set apart', () => {
+    const options = [noted, noted, plain];
+    assert.equal(ruledAfter(options, 0), false);
+    assert.equal(ruledAfter(options, 1), true);
+    assert.equal(ruleCount(options), 1);
+  });
+
+  test('are none where every choice has a note, as each backup has', () => {
+    const backups = [{ note: '12 KB' }, { note: '11 KB' }, { note: '9 KB' }];
+    assert.deepEqual(
+      backups.map((_backup, index) => ruledAfter(backups, index)),
+      [false, false, false],
+    );
+    assert.equal(ruleCount(backups), 0);
+  });
+
+  test('are none under the last choice, or past the end', () => {
+    assert.equal(ruledAfter([plain, noted], 1), false);
+    assert.equal(ruledAfter([noted], 0), false);
+    assert.equal(ruledAfter([noted, plain], 5), false);
+    assert.equal(ruleCount([]), 0);
+  });
+
+  test('take an empty note for none', () => {
+    assert.equal(ruledAfter([{ note: '' }, plain], 0), false);
+    assert.equal(ruledAfter([noted, { note: '' }], 0), true);
+  });
+});
