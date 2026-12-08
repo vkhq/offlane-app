@@ -442,6 +442,44 @@ const tabMarks: readonly Mark[] = [
   ['cut', 'M6.5 11h9M6.5 14h6', 1.4],
 ];
 
+/** A target, for what a work session is aimed at. */
+const targetMarks: readonly Mark[] = [
+  ['white', circle(11, 11, 7.5)],
+  ['cut', circle(11, 11, 4.25), 1.6],
+  ['cut', circle(11, 11, 1.5)],
+];
+
+/** A display with the sun on it, for how bright it is. */
+const brightnessMarks: readonly Mark[] = (() => {
+  let rays = '';
+  for (let step = 0; step < 8; step += 1) {
+    const angle = (step * Math.PI) / 4;
+    const at = (r: number) =>
+      `${(11 + r * Math.cos(angle)).toFixed(2)} ${(11 + r * Math.sin(angle)).toFixed(2)}`;
+    rays += `M${at(3.4)}L${at(4.4)}`;
+  }
+  return [
+    ['white', screen],
+    ['cut', circle(11, 11, 2)],
+    ['cut', rays, 1.3],
+  ] as const satisfies Mark[];
+})();
+
+/** A list with a dot before each line, for the apps and sites a work
+ *  session keeps away. */
+const listMarks: readonly Mark[] = [
+  ['white', rect(4.25, 4.25, 13.5, 13.5, 2.5)],
+  ['cut', 'M7.5 8h.01M7.5 11h.01M7.5 14h.01', 1.9],
+  ['cut', 'M10 8h4.75M10 11h4.75M10 14h3', 1.4],
+];
+
+/** A writing pad: its sheet, the binding across its top and lines of text. */
+const padMarks: readonly Mark[] = [
+  ['white', rect(5, 3.5, 12, 15, 2.25)],
+  ['cut', 'M5 7h12', 1.3],
+  ['cut', 'M8 10.25h6M8 13h6M8 15.75h3.5', 1.4],
+];
+
 /** Each command's. */
 export const commandArt: Record<CommandId, RowArt> = {
   'command:open-offlane': {
@@ -812,6 +850,46 @@ export const commandArt: Record<CommandId, RowArt> = {
     tile: 'system',
     marks: notesMarks,
     badge: 'cross',
+  },
+  // Work Sessions: started, looked at, paused for a break and back, ended,
+  // a list of what is kept away made, and the sessions kept forgotten.
+  'command:start-work-session': {
+    tile: 'timer',
+    marks: targetMarks,
+    badge: 'play',
+  },
+  'command:work-session': { tile: 'timer', marks: targetMarks },
+  'command:work-session-break': {
+    tile: 'timer',
+    marks: targetMarks,
+    badge: 'pause',
+  },
+  'command:work-session-resume': {
+    tile: 'timer',
+    marks: targetMarks,
+    badge: 'play',
+  },
+  'command:end-work-session': {
+    tile: 'timer',
+    marks: targetMarks,
+    badge: 'cross',
+  },
+  'command:new-work-list': { tile: 'timer', marks: listMarks, badge: 'plus' },
+  'command:clear-work-history': {
+    tile: 'timer',
+    marks: clockMarks,
+    badge: 'cross',
+  },
+  // An external display made brighter or dimmer.
+  'command:brighter-display': {
+    tile: 'system',
+    marks: brightnessMarks,
+    badge: 'plus',
+  },
+  'command:dimmer-display': {
+    tile: 'system',
+    marks: brightnessMarks,
+    badge: 'minus',
   },
   ...windowCommandArt,
   'command:window-restore': {
@@ -1275,6 +1353,7 @@ export const otherArt = {
   menu: { tile: 'system', marks: menuMarks },
   window: { tile: 'system', marks: windowsMarks },
   windowLayout: { tile: 'system', marks: middleWindow },
+  pad: { tile: 'text', marks: padMarks },
   travel: {
     tile: 'images',
     marks: [

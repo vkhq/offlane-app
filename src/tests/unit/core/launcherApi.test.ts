@@ -111,7 +111,8 @@ describe('the launcher’s contract', () => {
     // for the page. The core's colour schemes are for a Settings screen,
     // not the panel: the panel hears which scheme is in use from the app.
     // The menu bar's gauges are drawn beside the menu bar's icon, which
-    // main draws, not the panel.
+    // main draws, not the panel. The Activity Board's readings are for its
+    // own window, which asks for them, not the panel.
     const forMain = new Set([
       'launcher:settings',
       'launcher:menu',
@@ -120,6 +121,7 @@ describe('the launcher’s contract', () => {
       'launcher:native-results',
       'launcher:schemes',
       'launcher:gauges',
+      'launcher:activity',
     ]);
     for (const topic of launcherTopicNames) {
       if (forMain.has(topic)) continue;
