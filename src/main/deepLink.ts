@@ -17,7 +17,10 @@
 //   offlane://<tool-id>?link=<https link>   …with this link pasted in
 //   offlane://auth?code=<code>&state=<state>  a sign-in, handed back
 //   offlane://run/<item-id>                 an item of the launcher's, run
+//   offlane://scheme/<packed scheme>        a colour scheme, offered
 import { parseDeepLink as runLinkItem } from 'offlane-core/shared/launcher/deepLink';
+
+import { schemeLinkPayload } from '../shared/launcher/scheme';
 
 /** The scheme the app is registered for. Forks: change it with the brand. */
 export const URL_SCHEME = 'offlane';
@@ -56,7 +59,11 @@ export type DeepLink =
   | { kind: 'sign-in'; code: string; state: string }
   /** One of the launcher's items to run: the link as it came, for the
    *  core to read again and check. */
-  | { kind: 'run'; url: string };
+  | { kind: 'run'; url: string }
+  /** A colour scheme to offer the person: the link as it came, whose
+   *  packed part has only been looked at for what it is made of. What it
+   *  holds is read, and checked whole, by what adds it. */
+  | { kind: 'scheme'; url: string };
 
 /** What the app knows of its tools, to check a link against. */
 export interface KnownTools {
@@ -77,6 +84,9 @@ export function parseDeepLink(raw: string, tools: KnownTools): DeepLink | null {
   // Read as the core reads it, and before anything else: an item's id is
   // no page's route.
   if (runLinkItem(raw) !== null) return { kind: 'run', url: raw };
+  // Before its parts are put in lower case, which would spoil what it
+  // packs.
+  if (schemeLinkPayload(raw) !== null) return { kind: 'scheme', url: raw };
   let url: URL;
   try {
     url = new URL(raw);

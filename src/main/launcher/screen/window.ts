@@ -156,6 +156,9 @@ export function createPanel(
   dragState: () => DragLook | null = () => null,
   /** How it is drawn and kept, as it is set now. */
   look: () => PanelLook = () => PLAIN_LOOK,
+  /** Whether its glass is macOS's dark one, as the launcher's own colours
+   *  are drawn on, or the light one, for a colour scheme's light set. */
+  dark = true,
 ): PanelControl {
   // Its own continuous corner, set below, where the native part can; the
   // system's rounded one otherwise.
@@ -193,8 +196,9 @@ export function createPanel(
       spellcheck: false,
     },
   });
-  // Dark even while the rest of the app is light.
-  setDarkAppearance(window);
+  // Dark even while the rest of the app is light; left light, as the app
+  // is, only for a light set of colours.
+  if (dark) setDarkAppearance(window);
   // The panel's corner, as the native launcher's: its material and the page
   // are clipped to it, and its shadow follows.
   if (continuous) setContinuousCorners(window, PANEL_RADIUS);
@@ -253,7 +257,7 @@ export function createPanel(
     const before = menu;
     menu = child;
     before?.destroy();
-    setDarkAppearance(child);
+    if (dark) setDarkAppearance(child);
     child.setAlwaysOnTop(true, 'pop-up-menu');
     child.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,

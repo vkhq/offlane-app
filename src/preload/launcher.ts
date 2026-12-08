@@ -40,6 +40,7 @@ import type {
   WalkStep,
   Walkthrough,
 } from 'offlane-core/shared/launcher/walkthrough';
+import { SCHEMES_IPC, type SchemeInUse } from '../shared/launcher/schemeList';
 import { PANEL_IPC, type PanelShown } from '../shared/launcher/size';
 import {
   type HotkeyAnswer,
@@ -401,6 +402,21 @@ const launcher = {
     coreAwayListeners.add(cb);
     cb(coreAway);
     return () => coreAwayListeners.delete(cb);
+  },
+  /** The colours the page is drawn by, as they stand now. */
+  scheme: async (): Promise<SchemeInUse> => {
+    const answer = (await ipcRenderer.invoke(
+      SCHEMES_IPC.inUse,
+    )) as IpcResult<SchemeInUse>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Those colours, whenever they change; returns a function that stops
+   *  listening. */
+  onScheme: (cb: (scheme: SchemeInUse) => void): (() => void) => {
+    const listener = (_event: unknown, scheme: SchemeInUse) => cb(scheme);
+    ipcRenderer.on(SCHEMES_IPC.inUseChanged, listener);
+    return () => ipcRenderer.removeListener(SCHEMES_IPC.inUseChanged, listener);
   },
 };
 

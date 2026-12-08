@@ -26,6 +26,7 @@ import {
   settingsChanged,
 } from '../usage/track';
 import { KEYS_GROUP } from '../settings/keys/group';
+import { ColourSchemes } from '../settings/schemes/ColourSchemes';
 import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
@@ -252,6 +253,7 @@ export function LauncherSettings() {
           )}
         </Row>
       </Section>
+      <ColourSchemes />
       <Section title="Aliases and Hotkeys">
         <Row
           label="Keys and Names"

@@ -36,6 +36,7 @@ import { account } from './account';
 import { toolSettings } from './toolSettings';
 import { mac } from './mac';
 import { engineDownloads, engines } from './engines';
+import { launcherSchemes } from './schemes';
 import { windowActions } from './windowActions';
 import type {
   PreviewProgress,
@@ -401,5 +402,7 @@ if (process.platform === 'darwin') {
     set: (kind) => call(LAUNCHER_KIND_IPC.set, kind),
   };
   contextBridge.exposeInMainWorld('launcherKind', launcherKind);
+  // Settings › Launcher's colour schemes.
+  contextBridge.exposeInMainWorld('launcherSchemes', launcherSchemes);
   contextBridge.exposeInMainWorld('windowActions', windowActions);
 }

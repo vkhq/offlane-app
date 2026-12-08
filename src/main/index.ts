@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -97,7 +98,7 @@ import {
 } from './ipc/adapter';
 import { inPieces } from './ipc/pieces';
 import { menuLines } from './ipc/contextMenu';
-import { APP_IPC, PAGE_EVENTS, pageAt } from './ipc/pages';
+import { APP_IPC, isUnder, PAGE_EVENTS, pageAt } from './ipc/pages';
 import { registerUsageIpc, startOf, usageTeller } from './ipc/usage';
 import { finishLink, hostingBaseOf, registerAccountIpc } from './account';
 import { ACCOUNT_IPC } from '../shared/account';
@@ -114,6 +115,16 @@ import { type LauncherLink, localLink } from './launcher/screen/link';
 import { unregisterHotkeys } from './launcher/screen/hotkey';
 import { registerLauncherKindIpc } from './launcher/screen/kindIpc';
 import {
+  addSchemeFromLink,
+  registerSchemesIpc,
+} from './launcher/screen/schemesIpc';
+import {
+  fileSchemeStore,
+  readTextUpTo,
+  Schemes,
+  SCHEMES_FILE,
+} from './launcher/schemes';
+import {
   kindViewOf,
   LAUNCHER_KIND_FILE,
   NativeLauncher,
@@ -125,6 +136,7 @@ import {
   writeLauncherKind,
 } from './launcher/screen/nativeLauncher';
 import type { LauncherKind } from '../shared/launcherKind';
+import type { SchemeMode } from '../shared/launcher/scheme';
 import { openPage } from './launcher/screen/electron';
 import { launcherOrigin } from './launcher/screen/window';
 import { checkPrepared, ServedMedia } from './media/served';
@@ -320,6 +332,21 @@ const nativeLauncher = nativeBundle
 const launcherKindFile = path.join(userData, LAUNCHER_KIND_FILE);
 /** The launcher in use in this run, set as the app starts. */
 let launcherInUse: LauncherKind = 'classic';
+
+/** The appearance the launcher's windows are made in: the one its colour
+ *  scheme is in as the app starts. Their glass keeps it for this run. */
+let launcherMaterial: SchemeMode | undefined;
+// The launcher's colour schemes, kept in a file of the app's own. The app
+// itself is always light, so whether macOS is dark is read from the
+// person's own setting, which macOS keeps up as it changes by the hour.
+const schemes = new Schemes({
+  store: fileSchemeStore(path.join(userData, SCHEMES_FILE)),
+  systemDark: () =>
+    process.platform === 'darwin' &&
+    systemPreferences.getUserDefault('AppleInterfaceStyle', 'string') ===
+      'Dark',
+  material: () => launcherMaterial,
+});
 
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
 // History, settings, PDFs and the launcher's service, every tool's handler
@@ -906,6 +933,15 @@ const readQuitNotice = (): string | null => {
   }
 };
 
+/** A dialog of the app's over the main window if there is one, else on
+ *  its own. */
+const showAppDialog = (options: Electron.MessageBoxOptions) => {
+  const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  return window
+    ? dialog.showMessageBox(window, options)
+    : dialog.showMessageBox(options);
+};
+
 /** A dialog over the main window if there is one, else on its own. */
 const showQuitDialog = (words: QuitWords, type: 'warning' | 'info') => {
   const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
@@ -1125,6 +1161,52 @@ registerMacIpc({
 registerEngineIpc({ ipcHandle: mainIpc.ipcHandle });
 // Saved signatures, for signing PDFs.
 registerSignaturesIpc({ ipcHandle: mainIpc.ipcHandle });
+
+// Settings › Launcher's colour schemes, and what the launcher's page is
+// drawn by. The dialogs are shown here, and the files they name are read
+// and written here: a page only ever names a scheme.
+registerSchemesIpc({
+  ipcMain: pageIpc,
+  appOrigin: pageOrigin,
+  launcherOrigin: launcherOrigin(),
+  schemes,
+  chooseSave: async (name) => {
+    const options: Electron.SaveDialogOptions = {
+      title: 'Export Colour Scheme',
+      buttonLabel: 'Export',
+      defaultPath: path.join(app.getPath('documents'), name),
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const picked = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, options)
+      : await dialog.showSaveDialog(options);
+    return picked.canceled || !picked.filePath ? null : picked.filePath;
+  },
+  chooseOpen: async () => {
+    const options: Electron.OpenDialogOptions = {
+      title: 'Import Colour Scheme',
+      buttonLabel: 'Import',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    };
+    const picked = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+  readText: readTextUpTo,
+  writeText: (file, text) => writeFileSync(file, text, { mode: 0o644 }),
+  copy: (text) => clipboard.writeText(text),
+  tell: (page, channel, data) => {
+    const origin = page === 'main' ? pageOrigin : launcherOrigin();
+    for (const contents of webContents.getAllWebContents()) {
+      if (contents.isDestroyed() || !isUnder(contents.getURL(), origin)) {
+        continue;
+      }
+      contents.send(channel, data);
+    }
+  },
+});
 
 // Settings › Connected Apps: the AI apps the person lets use Offlane. The
 // folder dialog is shown here; what a page picked is let go of as it goes.
@@ -1348,13 +1430,17 @@ const signedIn = async (
   else say();
 };
 
+/** Whether a link's colour scheme is being asked about just now. */
+let offeringScheme = false;
+
 /**
  * Opens what a link into the app names: a page in the main window, with
  * the files or link it names added, as the launcher opens one. Files are
  * added as the main window's, as if dropped there, so its page never
  * learns their paths; one that isn't there, or isn't a file, is left out.
  * No tool is started. A link that names one of the launcher's items goes
- * to the core, which runs it if a link may. A link that isn't one of ours
+ * to the core, which runs it if a link may. A link that holds a colour
+ * scheme adds it only if the person says so. A link that isn't one of ours
  * opens nothing.
  */
 const openDeepLink = async (raw: string): Promise<void> => {
@@ -1370,6 +1456,52 @@ const openDeepLink = async (raw: string): Promise<void> => {
   // checks the link itself, and refuses one that may not run anything.
   if (link.kind === 'run') {
     await work.asApp('launcher.deepLink', { url: link.url });
+    return;
+  }
+  // A colour scheme: asked about first, then added, and shown where it can
+  // be chosen. It is never put in use by the link itself. One is asked
+  // about at a time: links that come while the question is up are dropped,
+  // so a page can't pile dialogs on the person.
+  if (link.kind === 'scheme') {
+    if (offeringScheme) return;
+    offeringScheme = true;
+    const added = await addSchemeFromLink(link.url, {
+      schemes,
+      confirm: async (name) => {
+        const { response } = await showAppDialog({
+          type: 'question',
+          message: `Add the Colour Scheme “${name}”?`,
+          detail:
+            'A link asked Offlane to add it. It is added to Settings › Launcher, and isn’t used until you choose it.',
+          buttons: ['Add', 'Cancel'],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        return response === 0;
+      },
+      say: async (message) => {
+        await showAppDialog({
+          type: 'warning',
+          message: 'The Colour Scheme Wasn’t Added',
+          detail: message,
+          buttons: ['OK'],
+        });
+      },
+    }).finally(() => {
+      offeringScheme = false;
+    });
+    if (added === null || quitting) return;
+    await openPage(
+      { path: '/settings/launcher', via: 'link' },
+      {
+        hidePanel: async () => {
+          launcher?.dismiss();
+        },
+        getMainWindow: () => mainWindow,
+        createMainWindow: createWindow,
+        shown: () => windowShown('link'),
+      },
+    );
     return;
   }
   // Said once for each link, whichever of the steps below brings the
@@ -1575,6 +1707,18 @@ const appReady = app.whenReady().then(async () => {
   // the ⌥Space hotkey that shows it, joined to the core's launcher in this
   // process or over its socket.
   const link = work.launcherLink();
+  // The colour schemes are read before the panel is made, so its glass is
+  // made in the appearance it will be drawn in.
+  await schemes.start();
+  if (quitting) return;
+  launcherMaterial = schemes.mode();
+  // macOS going dark or light, for a launcher that follows it.
+  if (process.platform === 'darwin') {
+    systemPreferences.subscribeNotification(
+      'AppleInterfaceThemeChangedNotification',
+      () => schemes.systemChanged(),
+    );
+  }
   launcher = link
     ? startLauncher({
         link,
@@ -1588,6 +1732,7 @@ const appReady = app.whenReady().then(async () => {
         loginKind,
         windowShown,
         standingDown: launcherInUse === 'native',
+        dark: launcherMaterial !== 'light',
       })
     : null;
   if (process.platform === 'darwin') {
