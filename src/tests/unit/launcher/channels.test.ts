@@ -8,6 +8,7 @@ import type { Core } from 'offlane-core/dist/core.js';
 import {
   LAUNCHER_GRID_METHODS,
   LAUNCHER_KEYS_METHODS,
+  LAUNCHER_LAST_WINDOW_METHODS,
   LAUNCHER_PAGE_METHODS,
   LAUNCHER_PAGE_SCREEN,
   LAUNCHER_SETTINGS_METHODS,
@@ -26,6 +27,7 @@ import {
 } from 'offlane-core/shared/launcher/types';
 import { GRID_IPC } from '../../../shared/launcher/gridView';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
+import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
@@ -122,6 +124,8 @@ function standIn(service: object, calls: Calls): void {
   Object.assign(settings, {
     state: answer('settings.state', state),
     removePin: answer('settings.removePin', state),
+    addLastWindowApp: answer('settings.addLastWindowApp', async () => state),
+    removeLastWindowApp: answer('settings.removeLastWindowApp', state),
     // ⌘Space stands for a hotkey another app holds: the one before stays.
     set: answer('settings.set', async (patch: { hotkey?: string }) =>
       patch.hotkey === 'Command+Space'
@@ -300,6 +304,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_SETTINGS_IPC),
       ...Object.values(WALKTHROUGH_IPC),
       ...Object.values(KEYS_IPC),
+      ...Object.values(LAST_WINDOW_IPC),
       ...Object.values(GRID_IPC),
       // Its other message is main's to send.
       PANEL_IPC.slim,
@@ -317,6 +322,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_SETTINGS_METHODS),
       ...Object.values(LAUNCHER_WALKTHROUGH_METHODS),
       ...Object.values(LAUNCHER_KEYS_METHODS),
+      ...Object.values(LAUNCHER_LAST_WINDOW_METHODS),
       ...Object.values(LAUNCHER_GRID_METHODS),
     ]) {
       assert.ok(w.registry.has(method), method);
@@ -748,6 +754,58 @@ describe('the launcher’s channels', () => {
         for (const url of [launcherOrigin, 'https://example.com/']) {
           assert.deepEqual(
             await w.invoke(channel, url, 'tool:x', { alias: 'x' }),
+            forbidden,
+            channel,
+          );
+        }
+      }
+      assert.deepEqual(w.calls, []);
+    });
+  });
+
+  describe('Settings › Launcher’s apps that stay open', () => {
+    test('one is added through the service’s own picker', async () => {
+      const answer = await w.invoke(LAST_WINDOW_IPC.add, appOrigin);
+      assert.deepEqual(answer, { ok: true, value: { enabled: true } });
+      assert.deepEqual(w.calls, [
+        { name: 'settings.addLastWindowApp', args: [] },
+      ]);
+    });
+
+    test('one is taken off by its bundle id', async () => {
+      const answer = await w.invoke(
+        LAST_WINDOW_IPC.remove,
+        appOrigin,
+        'com.apple.TextEdit',
+      );
+      assert.deepEqual(answer, { ok: true, value: { enabled: true } });
+      assert.deepEqual(w.calls, [
+        { name: 'settings.removeLastWindowApp', args: ['com.apple.TextEdit'] },
+      ]);
+    });
+
+    test('a bundle id that isn’t text, or is too long, is refused', async () => {
+      for (const bundleId of [undefined, 7, {}, ['a'], 'x'.repeat(256)]) {
+        const answer = await w.invoke(
+          LAST_WINDOW_IPC.remove,
+          appOrigin,
+          bundleId,
+        );
+        assert.equal(
+          (answer as { ok: boolean }).ok,
+          false,
+          JSON.stringify(bundleId),
+        );
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('the launcher page, or a page gone elsewhere, reaches none of it', async () => {
+      const forbidden = { ok: false, error: { message: 'Forbidden' } };
+      for (const channel of Object.values(LAST_WINDOW_IPC)) {
+        for (const url of [launcherOrigin, 'https://example.com/']) {
+          assert.deepEqual(
+            await w.invoke(channel, url, 'com.apple.TextEdit'),
             forbidden,
             channel,
           );

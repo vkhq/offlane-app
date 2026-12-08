@@ -59,6 +59,10 @@ import { RESULTS_IPC, type ResultsApi } from 'offlane-core/shared/results';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { KEYS_IPC, type KeysApi } from '../shared/launcher/keysPage';
 import {
+  LAST_WINDOW_IPC,
+  type LastWindowAppsApi,
+} from '../shared/launcher/macSwitches';
+import {
   LAUNCHER_KIND_IPC,
   type LauncherKindApi,
 } from '../shared/launcherKind';
@@ -395,6 +399,12 @@ if (process.platform === 'darwin') {
       call(LAUNCHER_SETTINGS_IPC.requestPermission, name),
   };
   contextBridge.exposeInMainWorld('launcherSettings', launcherSettings);
+  // Settings › Launcher's apps that stay open as their last window closes.
+  const lastWindowApps: LastWindowAppsApi = {
+    add: () => call(LAST_WINDOW_IPC.add),
+    remove: (bundleId) => call(LAST_WINDOW_IPC.remove, bundleId),
+  };
+  contextBridge.exposeInMainWorld('lastWindowApps', lastWindowApps);
   // Settings › Keys and Names: every short name and hotkey in the launcher.
   const launcherKeys: KeysApi = {
     get: (from) => call(KEYS_IPC.get, from),

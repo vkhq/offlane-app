@@ -59,6 +59,9 @@ interface Window {
   launcher: import('../preload/launcher').LauncherApi;
   /** Settings › Launcher, in the main window; macOS only. */
   launcherSettings?: import('offlane-core/shared/launcher/types').LauncherSettingsApi;
+  /** Settings › Launcher's apps that stay open as their last window
+   *  closes; macOS only. */
+  lastWindowApps?: import('../shared/launcher/macSwitches').LastWindowAppsApi;
   /** Settings › Keys and Names: the launcher's short names and hotkeys;
    *  macOS only. */
   launcherKeys?: import('../shared/launcher/keysPage').KeysApi;
