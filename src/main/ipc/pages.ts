@@ -31,6 +31,7 @@ import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
+import { SUPPORT_IPC } from '../../shared/support';
 import { USAGE_IPC } from '../../shared/usage';
 
 /** The app's pages: the main window's, and the launcher's panel (and the
@@ -222,6 +223,11 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [BACKGROUND_IPC.startAtLogin]: main(null),
     [BACKGROUND_IPC.setStartAtLogin]: main(null),
     [BACKGROUND_IPC.openLoginItems]: main(null),
+
+    // Settings › Support: the diagnostics file and the feedback email,
+    // both made by the core, asked on the app's own connection.
+    [SUPPORT_IPC.diagnostics]: main('diagnostics.send'),
+    [SUPPORT_IPC.feedback]: main('feedback.send'),
 
     // Sharing anonymous usage data: the person's answer, what was sent,
     // and what the window reports of itself, checked before it goes on.

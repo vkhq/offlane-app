@@ -73,6 +73,7 @@ import {
 import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { type BackgroundCore, registerBackgroundIpc } from './background';
+import { registerSupportIpc } from './support';
 import {
   appOpenedAtLogin,
   LOGIN_ITEMS_SETTINGS,
@@ -1270,6 +1271,14 @@ registerBackgroundIpc({
     },
     openSettings: () => shell.openExternal(LOGIN_ITEMS_SETTINGS),
   },
+});
+
+// Settings › Support: the diagnostics file and the feedback email, both
+// the core's to make, asked as the app.
+registerSupportIpc({
+  ipcMain: pageIpc,
+  appOrigin: pageOrigin,
+  call: (method, params) => work.asApp(method, params),
 });
 
 // Sharing anonymous usage data: the person's answer and what was sent, from
