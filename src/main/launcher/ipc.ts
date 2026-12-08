@@ -17,6 +17,7 @@ import {
 import type { KeysChanged } from 'offlane-core/shared/launcher/keysPage';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { KEYS_IPC, keysRequest } from '../../shared/launcher/keysPage';
+import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import {
@@ -204,6 +205,16 @@ export const LAUNCHER_KEYS_METHODS = {
   [KEYS_IPC.set]: 'launcher.keys.set',
 } as const satisfies Record<
   (typeof KEYS_IPC)[keyof typeof KEYS_IPC],
+  LauncherMethodName
+>;
+
+/** Settings › Launcher's messages for the apps that stay open as their last
+ *  window closes, each by the one method it calls. */
+export const LAUNCHER_LAST_WINDOW_METHODS = {
+  [LAST_WINDOW_IPC.add]: 'launcher.lastWindowApps.add',
+  [LAST_WINDOW_IPC.remove]: 'launcher.lastWindowApps.remove',
+} as const satisfies Record<
+  (typeof LAST_WINDOW_IPC)[keyof typeof LAST_WINDOW_IPC],
   LauncherMethodName
 >;
 
@@ -487,6 +498,16 @@ export function registerLauncherSettingsIpc({
     methods[LAUNCHER_SETTINGS_IPC.turnOffScripts],
   );
 
+  // The apps that stay open as their last window closes: one chosen in the
+  // core's own app picker, or one taken off by its bundle id, which the
+  // service checks.
+  const lastWindow = LAUNCHER_LAST_WINDOW_METHODS;
+  ipcHandle(LAST_WINDOW_IPC.add, lastWindow[LAST_WINDOW_IPC.add]);
+  ipcHandle(
+    LAST_WINDOW_IPC.remove,
+    lastWindow[LAST_WINDOW_IPC.remove],
+    (bundleId) => ({ bundleId }),
+  );
   // Settings › Keys and Names: every short name and hotkey, in parts, and
   // a change to one row. The page names a row by its item id and the parts
   // to change; the service checks each, and says what it couldn't do.
