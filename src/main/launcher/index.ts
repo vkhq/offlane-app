@@ -47,7 +47,8 @@ import { Overlays } from './screen/overlay';
 import { makeOverlayWindow } from './screen/overlayWindow';
 import { Pill } from './screen/pill';
 import { Selection } from './screen/selection';
-import { createTray, TrayClock } from './screen/tray';
+import { GaugeItems, gaugeMenuItems } from './screen/gauges';
+import { createGaugeItem, createTray, TrayClock } from './screen/tray';
 import { trayMenu } from './screen/trayMenu';
 import {
   createPanel,
@@ -355,7 +356,24 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         console.error(`[launcher] Couldn’t open ${route}:`, error),
       );
 
-  /** Puts the icon in the menu bar, or takes it out, as it should be now. */
+  // The gauges the person turned on, each an item of its own in the menu
+  // bar, beside the icon. They show while the launcher is on, with the icon
+  // or without it: they were asked for on their own.
+  const gaugeActions = {
+    testConnection: () => link.testConnection(),
+    openSettings: () => openRoute('/settings/launcher'),
+  };
+  const gaugeItems = new GaugeItems((id) =>
+    createGaugeItem(async () =>
+      gaugeMenuItems(id, await link.gaugeMenu(id), gaugeActions),
+    ),
+  );
+  const syncGauges = (afresh = false) =>
+    gaugeItems.sync(panel === null ? [] : link.gauges(), afresh);
+  link.followGauges(() => syncGauges());
+
+  /** Puts the icon in the menu bar, or takes it out, as it should be now,
+   *  and the gauges beside it. */
   const syncTray = () => {
     micsMuted = panel !== null && link.micsMuted();
     // The icon shows while the microphones are muted even where it is
@@ -364,6 +382,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     if (!wanted) {
       tray?.destroy();
       tray = null;
+      syncGauges();
       return;
     }
     const actions = {
@@ -378,6 +397,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       stopAwake: () => link.stopAwake(),
       unmuteMics: () => link.unmuteMics(),
     };
+    const made = tray === null;
     tray ??= createTray(() => {
       const menu = link.menu(held?.ok ? held.accelerator : null);
       return menu instanceof Promise
@@ -385,6 +405,9 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         : trayMenu(menu, actions);
     });
     trayClock.update();
+    // A new icon goes to the left of the gauges; they are made again, to
+    // stay on its left as they were.
+    syncGauges(made);
   };
 
   /** Where the display the panel is to show on is, unless that is the
@@ -451,6 +474,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         },
         deps.dark !== false,
       );
+      syncGauges();
     },
     turnOff: () => {
       if (held?.ok) unregisterHotkey(held.accelerator);
@@ -460,6 +484,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       overlays.destroy();
       panel?.window.destroy();
       panel = null;
+      syncGauges();
     },
     holdHotkey,
     hotkey: () => held,

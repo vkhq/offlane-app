@@ -25,7 +25,9 @@ import {
   isShowOn,
 } from 'offlane-core/shared/launcher/panel';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
+import type { GaugeLine } from 'offlane-core/shared/system/gauges';
 import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
+import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
 import {
   OVERLAY_REQUESTS,
   overlayIdOf,
@@ -33,6 +35,7 @@ import {
 } from '../../../shared/launcher/overlay';
 import type { TrayState } from './trayMenu';
 import {
+  GAUGES_TOPIC,
   type LauncherLink,
   type OverlayScreen,
   type ScreenLook,
@@ -53,6 +56,7 @@ export const SCREEN_TOPICS = {
   menu: 'launcher:menu',
   screen: 'launcher:screen',
   detached: 'launcher:detached',
+  gauges: GAUGES_TOPIC,
 } as const;
 
 /** The most of a selection the core takes; more is cut, not refused. */
@@ -223,6 +227,13 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
   let joining = 0;
   /** Where the overlays the core asks for show, once the screen has them. */
   let overlays: OverlayScreen | null = null;
+  /** The menu bar's gauges as the core last said them, and who draws them. */
+  let gauges: GaugeLine[] = [];
+  let gaugesChanged = () => {};
+  const setGauges = (lines: GaugeLine[]) => {
+    gauges = lines;
+    gaugesChanged();
+  };
 
   const failed = (what: string) => (error: unknown) =>
     log(
@@ -266,6 +277,8 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     for (const accelerator of items) face?.unregisterHotkey(accelerator);
     items.clear();
     overlays?.hideAll();
+    // Its gauges go too: nothing would keep them up to date.
+    if (gauges.length > 0) setGauges([]);
   };
 
   /** Redraws the menu bar icon as the core now wants it, and tells the
@@ -432,6 +445,11 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         syncMenuBar(now);
         return;
       }
+      case SCREEN_TOPICS.gauges: {
+        const given = gaugeLinesOf(data);
+        if (given) setGauges(given);
+        return;
+      }
       case SCREEN_TOPICS.screen:
         if (isRecord(data)) {
           carry(now, act, data).catch(failed('A request of the core’s failed'));
@@ -465,6 +483,17 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     now.afterFirstPaint(() => {
       if (mine === joining) report({ firstPaint: true });
     });
+    // The gauges as they are now; each change after comes on their topic.
+    // A core from before them has none to draw.
+    if (deps.topics.includes(SCREEN_TOPICS.gauges)) {
+      const lines = await client
+        .call('launcher.gauges')
+        .then(gaugeLinesOf, (error: unknown) => {
+          failed('The gauges couldn’t be asked for')(error);
+          return null;
+        });
+      if (lines && mine === joining && !detached && !left) setGauges(lines);
+    }
   };
 
   return {
@@ -561,6 +590,20 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     stopAwake: () => send('launcher.deepLink', { url: STOP_AWAKE_LINK }),
     micsMuted: () => menu?.micsMuted === true,
     unmuteMics: () => send('launcher.deepLink', { url: UNMUTE_MICS_LINK }),
+    gauges: () => gauges,
+    followGauges: (listener) => {
+      gaugesChanged = listener;
+    },
+    gaugeMenu: async (id) => {
+      if (client.state !== 'connected' || detached || left) return null;
+      try {
+        return gaugeMenuOf(await client.call('launcher.gaugeMenu', { id }), id);
+      } catch (error) {
+        failed('The gauge’s menu couldn’t be asked for')(error);
+        return null;
+      }
+    },
+    testConnection: () => send('launcher.testConnection'),
     openPage: (route) => client.call('launcher.openPage', { route }),
     windowActions: (given) => client.call('launcher.windowActions', { given }),
     launcherPaths: (request) => client.call('launcher.launcherPaths', request),

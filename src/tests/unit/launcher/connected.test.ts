@@ -777,8 +777,12 @@ describe('the screen’s own calls', () => {
     await link.holdFiles(['/Users/a/x.mov'], 'dock');
     await link.windowActions([{ token: 't' }]);
     await link.openPage('/history');
+    // What joining asked (the gauges as they are) is left out.
     const made = client.calls
-      .filter(({ method }) => method !== 'launcher.context')
+      .filter(
+        ({ method }) =>
+          method !== 'launcher.context' && method !== 'launcher.gauges',
+      )
       .slice(1);
     assert.deepEqual(made, [
       { method: 'launcher.holdHistory', params: { on: true } },
@@ -965,7 +969,12 @@ describe('the service in this process', () => {
     const { face } = fakeFace();
     const { carryOut } = fakeCarryOut();
     link.join(face, carryOut);
-    assert.deepEqual(attached, [face, carryOut]);
+    // The face given is the screen's, but for what it publishes, which
+    // goes through the link so main hears the gauges.
+    assert.deepEqual(attached, [
+      { ...face, publish: (attached[0] as typeof face).publish },
+      carryOut,
+    ]);
     assert.equal(link.look().showInMenuBar, true);
     // Answered at once, as before: no waiting in this process.
     assert.equal(link.pillOf('r'), null);
@@ -1101,6 +1110,107 @@ function menu() {
   };
 }
 
+describe('the menu bar’s gauges', () => {
+  const CPU = { id: 'cpu', title: '12%', level: 0.12, label: 'CPU 12%' };
+  const MENU = { id: 'cpu', title: 'CPU', lines: ['Idle: 88%'], apps: [] };
+
+  /** A screen joined with gauges to draw, and how often main was told. */
+  const withGauges = async (
+    answers: Record<string, (params: unknown) => unknown> = {},
+  ) => {
+    const screen = await joined({
+      'launcher.gauges': () => [CPU],
+      'launcher.gaugeMenu': () => MENU,
+      ...answers,
+    });
+    let told = 0;
+    screen.link.followGauges(() => {
+      told += 1;
+    });
+    return { ...screen, told: () => told };
+  };
+
+  test('they are asked for as the screen joins', async () => {
+    const { client, link } = await withGauges();
+    assert.equal(client.of('launcher.gauges').length, 1);
+    assert.deepEqual(link.gauges(), [CPU]);
+  });
+
+  test('each change is drawn by main, and not sent to the panel', async () => {
+    const { client, link, did, told } = await withGauges();
+    const next = { ...CPU, title: '40%', label: 'CPU 40%' };
+    client.event(SCREEN_TOPICS.gauges, [next]);
+    assert.deepEqual(link.gauges(), [next]);
+    assert.equal(told(), 1);
+    assert.deepEqual(did('publish'), []);
+  });
+
+  test('what isn’t a list of gauges changes nothing', async () => {
+    const { client, link, told } = await withGauges();
+    client.event(SCREEN_TOPICS.gauges, { cpu: '99%' });
+    client.event(SCREEN_TOPICS.gauges, null);
+    assert.deepEqual(link.gauges(), [CPU]);
+    assert.equal(told(), 0);
+  });
+
+  test('a gauge’s menu is the core’s, checked for the gauge clicked', async () => {
+    const { client, link } = await withGauges();
+    assert.deepEqual(await link.gaugeMenu('cpu'), MENU);
+    assert.deepEqual(client.of('launcher.gaugeMenu'), [{ id: 'cpu' }]);
+    assert.equal(await link.gaugeMenu('memory'), null);
+  });
+
+  test('a menu the core can’t answer is none, not a rejection', async () => {
+    const { link } = await withGauges({
+      'launcher.gaugeMenu': () => {
+        throw new Error('nettop went');
+      },
+    });
+    assert.equal(await link.gaugeMenu('network'), null);
+  });
+
+  test('Test Connection is told to the core', async () => {
+    const { client, link } = await withGauges();
+    link.testConnection();
+    assert.equal(client.of('launcher.testConnection').length, 1);
+  });
+
+  test('losing the core takes them away, and joining again brings them back', async () => {
+    const { client, link, told } = await withGauges();
+    client.become('reconnecting');
+    assert.deepEqual(link.gauges(), []);
+    assert.equal(told(), 1);
+    // Not connected: the menu isn't asked for.
+    assert.equal(await link.gaugeMenu('cpu'), null);
+    assert.equal(client.of('launcher.gaugeMenu').length, 0);
+    client.become('connected');
+    await settle();
+    assert.deepEqual(link.gauges(), [CPU]);
+  });
+
+  test('standing down for the native launcher takes them away', async () => {
+    const { client, link } = await withGauges();
+    link.leave();
+    assert.deepEqual(link.gauges(), []);
+    client.event(SCREEN_TOPICS.gauges, [CPU]);
+    assert.deepEqual(link.gauges(), []);
+    assert.equal(await link.gaugeMenu('cpu'), null);
+  });
+
+  test('a core from before the gauges isn’t asked for them', async () => {
+    const client = new FakeClient({ 'launcher.gauges': () => [CPU] });
+    const link = connectedScreen({
+      client,
+      topics: topics.filter((topic) => topic !== SCREEN_TOPICS.gauges),
+      pageTopics: panelTopics,
+    });
+    link.join(fakeFace().face, fakeCarryOut().carryOut);
+    await settle();
+    assert.equal(client.of('launcher.gauges').length, 0);
+    assert.deepEqual(link.gauges(), []);
+  });
+});
+
 describe('the released core, over its socket', () => {
   let root: string;
   let data: string;
@@ -1202,6 +1312,10 @@ describe('the released core, over its socket', () => {
     const drawn = await link.menu(null);
     assert.ok(Array.isArray(drawn.timers));
     assert.equal(await link.pillOf('no-such-run'), null);
+    // None is turned on as it starts; one this machine can't show is
+    // refused by the core, and its menu is none, not a rejection.
+    assert.deepEqual(link.gauges(), []);
+    assert.equal(await link.gaugeMenu('memory'), null);
     link.shown();
     link.hidden();
     // A second screen takes it: this one is told, and lets go.
