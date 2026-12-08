@@ -15,6 +15,7 @@ import type {
   GridKey,
   GridSection,
 } from 'offlane-core/shared/launcher/views';
+import { captureOf } from 'offlane-core/shared/launcher/screenshotFinder';
 import { windowIdOf } from 'offlane-core/shared/windows/windowList';
 
 export const GRID_IPC = {
@@ -113,6 +114,13 @@ export function cellItem(
     actions,
   };
 }
+
+/** Whether a cell can be dragged out as its file: a screenshot's or a
+ *  recording's can, but not the cell that shows more, nor a character or
+ *  a window. Main still finds the file by the id, and only for a cell it
+ *  handed out. */
+export const cellDragsOut = (cell: Pick<GridCell, 'id'>) =>
+  typeof captureOf(cell.id) === 'number';
 
 /** The cell selected: the one by that id, or else the first, as the first
  *  is what is shown selected until another is chosen. */
