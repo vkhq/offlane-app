@@ -5,6 +5,8 @@ import { app, Menu, type MenuItemConstructorOptions, Tray } from 'electron';
 import { brand } from 'offlane-core/shared/brand';
 import { SECOND, writeLeft } from 'offlane-core/shared/launcher/timers';
 
+import { trayTitle, trayToolTip } from './trayMenu';
+
 /** Black on transparent, and named …Template, so macOS draws it to suit the
  *  menu bar; the @2x beside it is found by name. */
 const iconFile = () =>
@@ -46,7 +48,8 @@ export function createTray(
 /** How long what couldn't be notified stays beside the icon. */
 const SAY_MS = 60_000;
 
-/** The time left of the timer that ends next, beside the menu bar icon. */
+/** The time left of the timer that ends next, beside the menu bar icon, and
+ *  the red sign while every microphone is muted. */
 export class TrayClock {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private said: { text: string; until: number } | null = null;
@@ -55,6 +58,8 @@ export class TrayClock {
     private readonly tray: () => Tray | null,
     /** When it ends; null for none. */
     private readonly ends: () => number | null,
+    /** Whether every microphone is muted. */
+    private readonly micsMuted: () => boolean,
   ) {}
 
   /** Says something there for a while instead. */
@@ -74,8 +79,9 @@ export class TrayClock {
     const ends = this.ends();
     const left = ends === null ? null : ends - now;
     const text = this.said?.text ?? (left === null ? '' : writeLeft(left));
-    // Clear of the icon.
-    tray.setTitle(text && ` ${text}`, { fontType: 'monospacedDigit' });
+    const muted = this.micsMuted();
+    tray.setTitle(trayTitle(text, muted), { fontType: 'monospacedDigit' });
+    tray.setToolTip(trayToolTip(brand.productName, muted));
     if (this.said) {
       this.timer = setTimeout(() => this.update(), this.said.until - now);
     } else if (left !== null) {

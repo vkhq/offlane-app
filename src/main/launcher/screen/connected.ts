@@ -37,6 +37,7 @@ import {
   type OverlayScreen,
   type ScreenLook,
   STOP_AWAKE_LINK,
+  UNMUTE_MICS_LINK,
 } from './link';
 
 /** The connection the screen talks on: the app's own to the core. */
@@ -137,6 +138,8 @@ export function menuOf(data: unknown): LauncherMenuState | null {
     return null;
   if (data.runs !== undefined && !Array.isArray(data.runs)) return null;
   if (data.awake !== undefined && typeof data.awake !== 'string') return null;
+  // Only ever said as true, while the microphones are muted.
+  if (data.micsMuted !== undefined && data.micsMuted !== true) return null;
   const next =
     typeof nextTimer === 'number' && Number.isFinite(nextTimer)
       ? nextTimer
@@ -556,6 +559,8 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     pauseClipboard: () => send('launcher.pauseClipboard'),
     resumeClipboard: () => send('launcher.resumeClipboard'),
     stopAwake: () => send('launcher.deepLink', { url: STOP_AWAKE_LINK }),
+    micsMuted: () => menu?.micsMuted === true,
+    unmuteMics: () => send('launcher.deepLink', { url: UNMUTE_MICS_LINK }),
     openPage: (route) => client.call('launcher.openPage', { route }),
     windowActions: (given) => client.call('launcher.windowActions', { given }),
     launcherPaths: (request) => client.call('launcher.launcherPaths', request),

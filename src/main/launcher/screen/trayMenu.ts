@@ -27,6 +27,35 @@ export interface TrayActions {
   resumeClipboard(): void;
   /** Lets the Mac sleep again. */
   stopAwake(): void;
+  /** Puts every microphone back as it was before they were muted. */
+  unmuteMics(): void;
+}
+
+/** Red, then back to the menu bar's own colour: the menu bar's title takes
+ *  these colour codes and draws nothing of them. */
+const RED = '\u001b[31m';
+const PLAIN = '\u001b[0m';
+
+/** Beside the icon while every microphone is muted: red, so it is seen at a
+ *  glance, and words, so VoiceOver says what it means. */
+export const MICS_MUTED_SIGN = 'Mic Off';
+
+/**
+ * What is beside the menu bar icon: the red sign while the microphones are
+ * muted, then the time left of the next timer or a note (`text`), each
+ * clear of what is before it. Empty for nothing.
+ */
+export function trayTitle(text: string, micsMuted: boolean): string {
+  const sign = micsMuted ? `${RED}${MICS_MUTED_SIGN}${PLAIN}` : '';
+  return [sign, text]
+    .filter(Boolean)
+    .map((part) => ` ${part}`)
+    .join('');
+}
+
+/** What the icon says when the pointer rests on it, and to VoiceOver. */
+export function trayToolTip(productName: string, micsMuted: boolean): string {
+  return micsMuted ? `${productName}: Microphones Muted` : productName;
 }
 
 /** A long name loses its middle, so its ending still tells what it is; and
@@ -49,6 +78,7 @@ export function trayMenu(
     timers,
     clipboard,
     awake,
+    micsMuted,
     background,
   }: TrayState,
   actions: TrayActions,
@@ -88,6 +118,18 @@ export function trayMenu(
                 click: () => actions.stopAwake(),
               },
             ],
+          },
+          { type: 'separator' as const },
+        ]
+      : []),
+    // While every microphone is muted, which the red sign beside the icon
+    // says too, with the way to put them back.
+    ...(micsMuted
+      ? [
+          { type: 'header' as const, label: 'Microphones Muted' },
+          {
+            label: 'Unmute All Microphones',
+            click: () => actions.unmuteMics(),
           },
           { type: 'separator' as const },
         ]

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  MICS_MUTED_SIGN,
   menuName,
   trayMenu,
   type TrayState,
+  trayTitle,
+  trayToolTip,
 } from '../../main/launcher/screen/trayMenu';
 
 const calls: string[] = [];
@@ -17,6 +20,7 @@ const actions = {
   pauseClipboard: () => void calls.push('pause clipboard'),
   resumeClipboard: () => void calls.push('resume clipboard'),
   stopAwake: () => void calls.push('stop awake'),
+  unmuteMics: () => void calls.push('unmute mics'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
   trayMenu(
@@ -132,6 +136,46 @@ test('says how the Mac is kept awake, with a way to stop', () => {
     ),
   );
   assert.ok(!labels().some((label) => label?.includes('Awake')));
+});
+
+test('says the microphones are muted, with a way to unmute them', () => {
+  calls.length = 0;
+  const all = menu({ micsMuted: true });
+  const at = all.findIndex(({ label }) => label === 'Microphones Muted');
+  // Above Downloads, in a part of its own, said first and then offered.
+  assert.ok(at > 0);
+  assert.equal(all[at].type, 'header');
+  assert.equal(all[at - 1].type, 'separator');
+  const unmute = all[at + 1] as { label: string; click: () => void };
+  assert.equal(unmute.label, 'Unmute All Microphones');
+  assert.equal(all[at + 2].type, 'separator');
+  assert.equal(all[at + 3].label, 'Downloads: None Running');
+  unmute.click();
+  assert.deepEqual(calls, ['unmute mics']);
+  assert.ok(!labels().some((label) => label?.includes('Microphones')));
+});
+
+describe('trayTitle', () => {
+  const RED = '\u001b[31m';
+  const PLAIN = '\u001b[0m';
+
+  test('nothing, or what is said, clear of the icon', () => {
+    assert.equal(trayTitle('', false), '');
+    assert.equal(trayTitle('4:59', false), ' 4:59');
+  });
+
+  test('the red sign while the microphones are muted, before the time left', () => {
+    const sign = `${RED}${MICS_MUTED_SIGN}${PLAIN}`;
+    assert.equal(trayTitle('', true), ` ${sign}`);
+    assert.equal(trayTitle('4:59', true), ` ${sign} 4:59`);
+    // The colour ends with the sign: the time left is drawn as ever.
+    assert.ok(trayTitle('4:59', true).endsWith(`${PLAIN} 4:59`));
+  });
+
+  test('what the pointer and VoiceOver are told', () => {
+    assert.equal(trayToolTip('Offlane', false), 'Offlane');
+    assert.equal(trayToolTip('Offlane', true), 'Offlane: Microphones Muted');
+  });
 });
 
 test('pauses clipboard history while it records, and resumes it', () => {
