@@ -27,6 +27,7 @@ import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
+import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
@@ -298,6 +299,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_SETTINGS_IPC.requestPermission]: main(
       'launcher.permissions.request',
     ),
+    // The apps that stay open as their last window closes.
+    [LAST_WINDOW_IPC.add]: main('launcher.lastWindowApps.add'),
+    [LAST_WINDOW_IPC.remove]: main('launcher.lastWindowApps.remove'),
     [LAUNCHER_SETTINGS_IPC.openScriptsFolder]: main(
       'launcher.scripts.openFolder',
     ),

@@ -30,6 +30,7 @@ import { ColourSchemes } from '../settings/schemes/ColourSchemes';
 import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
+import { LauncherMacSwitches } from './LauncherMacSwitches';
 import { LauncherPanel } from './LauncherPanel';
 import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherPins } from './LauncherPins';
@@ -289,6 +290,13 @@ export function LauncherSettings() {
           />
         </Row>
       </Section>
+      <LauncherMacSwitches
+        api={api}
+        state={state}
+        save={(patch) => void save(patch)}
+        onState={setState}
+        onError={(failure) => setError(errorText(failure))}
+      />
       <Section title="Clipboard History">
         <Row
           label="Keep Clipboard History"
