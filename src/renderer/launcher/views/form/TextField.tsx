@@ -10,6 +10,7 @@ const PLACEHOLDERS = [
   { value: '{query}', label: 'Query', note: undefined },
   { value: '{argument name=""}', label: 'Argument' },
   { value: '{clipboard}', label: 'Copied Text' },
+  { value: '{browser-tab}', label: 'Browser Tab' },
   { value: '{date}', label: 'Date' },
   { value: '{time}', label: 'Time' },
   { value: '{datetime}', label: 'Date and Time' },
@@ -20,6 +21,7 @@ const PLACEHOLDERS = [
 const TEXT_PLACEHOLDERS = [
   { value: '{clipboard}', label: 'Copied Text' },
   { value: '{selection}', label: 'Selected Text' },
+  { value: '{browser-tab}', label: 'Browser Tab' },
   { value: '{cursor}', label: 'Cursor Position' },
   { value: '{argument name=""}', label: 'Argument' },
   { value: '{date}', label: 'Date' },

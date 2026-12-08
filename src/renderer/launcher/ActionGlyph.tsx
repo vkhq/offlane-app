@@ -67,6 +67,24 @@ const lately = 'M2.75 2.5v3.25H6M3 5.5A5.75 5.75 0 1 1 2.4 9.5M8 5.25V8l2 1.25';
 const bookmark =
   'M4.25 2.75h7.5a1 1 0 0 1 1 1v9.5L8 10.25l-4.75 3v-9.5a1 1 0 0 1 1-1Z';
 
+/** An eye shut: what is hidden. */
+const hidden =
+  'M2.25 2.25l11.5 11.5M6.2 3.55A6 6 0 0 1 8 3.25c4.25 0 6.5 4.75 6.5 4.75a11 11 0 0 1-1.6 2.3M4.2 4.7A10.5 10.5 0 0 0 1.5 8S3.75 12.75 8 12.75c1.3 0 2.4-.4 3.35-1M6.6 6.6a2 2 0 0 0 2.8 2.8';
+
+/** A window: its frame and the bar along its top. */
+const windowFrame = `${frame}M1.75 6h12.5`;
+
+/** A display on its stand. */
+const display = `${rect(1.75, 2.25, 12.5, 9, 2)}M5.5 14h5M8 11.25V14`;
+
+const info = `${circle(8, 8, 6.25)}M8 7.25v4M8 4.9h.01`;
+
+/** The sign for turning something off: what quits an app. */
+const power = 'M8 1.75v5.5M4.4 3.9a5.75 5.75 0 1 0 7.2 0';
+
+/** A place on a map. */
+const place = `M8 14.25S3.25 10.25 3.25 6.75a4.75 4.75 0 0 1 9.5 0c0 3.5-4.75 7.5-4.75 7.5Z${circle(8, 6.75, 1.75)}`;
+
 /** Each action's lines. */
 const glyphs: Record<ActionId, string> = {
   open,
@@ -107,8 +125,7 @@ const glyphs: Record<ActionId, string> = {
   pin: 'M5.25 1.75h5.5M6 1.75v4.4L3.75 9v1h8.5V9L10 6.15v-4.4M8 10v4.25',
   unpin:
     'M6.25 1.75h4.5M10 1.75v4.4L12.25 9M5.75 6.5 3.75 9v1H9.75M8 10v4.25M2 2l12 12',
-  'hide-item':
-    'M2.25 2.25l11.5 11.5M6.2 3.55A6 6 0 0 1 8 3.25c4.25 0 6.5 4.75 6.5 4.75a11 11 0 0 1-1.6 2.3M4.2 4.7A10.5 10.5 0 0 0 1.5 8S3.75 12.75 8 12.75c1.3 0 2.4-.4 3.35-1M6.6 6.6a2 2 0 0 0 2.8 2.8',
+  'hide-item': hidden,
   'save-elsewhere': `${folder}M8 7v3.75M6.25 9.25 8 11l1.75-1.75`,
   'delete-clip': trash,
   'delete-all-clips': trash,
@@ -142,6 +159,32 @@ const glyphs: Record<ActionId, string> = {
   'use-skin-tone': tick,
   'set-character-words': tag,
   'clear-recent-characters': lately,
+  // An app: said what it is, hidden, quit (by force where it is stuck),
+  // quit and opened again, or removed with what it left.
+  'show-info': info,
+  'hide-app': hidden,
+  'quit-app': power,
+  'restart-app': again,
+  'force-quit-app': `${circle(8, 8, 6.25)}M8 4.75v3.75M8 11.1h.01`,
+  'remove-app': trash,
+  'delete-window-set': trash,
+  // A menu item of the app in front, used; the menus read again.
+  'press-menu-item': 'M1.75 2.75h12.5M4.25 6.5h7.5M4.25 9.75h7.5M4.25 13h4.5',
+  'allow-accessibility': `${circle(8, 8, 6.25)}${circle(8, 5.1, 0.85)}M5 7.25h6M8 7.25v2.5l-1.75 2.75M8 9.75l1.75 2.75`,
+  'read-menus-again': again,
+  // A window: switched to, closed, minimised, moved or laid out.
+  'switch-to-window': `${windowFrame}M5.75 9.5h4.5M8.75 8l1.5 1.5-1.5 1.5`,
+  'close-window': `${windowFrame}M6.25 8.25l3.5 3.5m0-3.5-3.5 3.5`,
+  'minimise-window': `${windowFrame}M5.5 10h5`,
+  'move-window-to-display': display,
+  'lay-out-window': `${frame}M8 2.75v10.5`,
+  'allow-screen-recording': `${circle(8, 8, 6.25)}${circle(8, 8, 2.5)}`,
+  'move-window-here': `${display}M5.5 6.75l1.75 1.75 3.25-3.25`,
+  'use-window-layout': tick,
+  // A journey: how long it takes, copied, or opened in Maps.
+  'show-travel-time': `${circle(8, 8, 6.25)}M8 4.75V8l2.25 1.5`,
+  'copy-travel-time': copy,
+  'open-in-maps': place,
 };
 
 export function ActionGlyph({ id }: { id: ActionId }) {

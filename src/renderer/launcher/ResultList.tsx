@@ -113,6 +113,17 @@ function lookOf(item: LauncherItem): Look {
       return otherArt.character;
     case 'capture':
       return otherArt.capture;
+    // A menu item of the app in front, a window that is open (whose app's
+    // icon shows where the launcher knows it), a layout or window command
+    // of the person's own, and a journey's travel time.
+    case 'menu':
+      return otherArt.menu;
+    case 'window':
+      return otherArt.window;
+    case 'window-layout':
+      return otherArt.windowLayout;
+    case 'travel':
+      return otherArt.travel;
     case 'setting':
       return otherArt.setting;
     case 'fallback':
@@ -184,6 +195,11 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   'translate-pair': 'Command',
   character: 'Character',
   capture: 'Screenshot',
+  menu: 'Menu Item',
+  window: 'Window',
+  // A layout saved, or a window command of the person's own: each is run.
+  'window-layout': 'Command',
+  travel: 'Travel Time',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */
