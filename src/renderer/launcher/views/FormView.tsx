@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
+import { confirmTime } from 'offlane-core/shared/launcher/confirm';
 import { automaticIcon } from 'offlane-core/shared/launcher/quicklinks';
 import type {
   FormField,
@@ -8,7 +9,12 @@ import type {
   FormValues,
   FormView as Form,
 } from 'offlane-core/shared/launcher/views';
-import { isTickList, valuesToKeep } from '../../../shared/launcher/formRules';
+import {
+  type FormAnswer,
+  isTickList,
+  sendsAgain,
+  valuesToKeep,
+} from '../../../shared/launcher/formRules';
 import { Kbd } from '../Footer';
 import { Dropdown } from './form/Dropdown';
 import { HotkeyField } from './form/HotkeyField';
@@ -26,8 +32,9 @@ type FormViewProps = {
   /** A note of what went wrong. */
   toast: string | null;
   onKeep: (values: FormValues) => void;
-  /** Sends what is filled in; answers with what is wrong, by field. */
-  onSubmit: (values: FormValues) => Promise<Record<string, string>>;
+  /** Sends what is filled in; answers with what is wrong, by field, and
+   *  whether main asks for it again first. */
+  onSubmit: (values: FormValues) => Promise<FormAnswer>;
   /** One of its buttons: the link at its top, or a file to choose. */
   onTool: (tool: string) => Promise<FormToolResult>;
   onBack: () => void;
@@ -57,6 +64,8 @@ export function FormView({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  /** Main has asked for it to be sent again, as said in the footer. */
+  const [asked, setAsked] = useState(false);
   /** Choices main has put in place of those it gave, by field. */
   const [resolved, setResolved] = useState<Record<string, FormOption>>({});
   const formRef = useRef<HTMLFormElement>(null);
@@ -73,7 +82,16 @@ export function FormView({
   const change = (id: string, value: string | boolean) => {
     setValues((current) => ({ ...current, [id]: value }));
     setErrors(({ [id]: _fixed, ...rest }) => rest);
+    // What was asked about isn't what is filled in now.
+    setAsked(false);
   };
+
+  // The question stands only as long as main waits for the answer.
+  useEffect(() => {
+    if (!asked) return;
+    const timer = setTimeout(() => setAsked(false), confirmTime());
+    return () => clearTimeout(timer);
+  }, [asked]);
 
   // Kept for when a screen opened over it is closed; a password isn't.
   useEffect(
@@ -114,8 +132,9 @@ export function FormView({
       return;
     }
     setBusy(true);
-    const wrong = await onSubmit(values);
+    const { errors: wrong, again } = await onSubmit(values);
     setBusy(false);
+    setAsked(again === true);
     setErrors(wrong);
     const first = view.fields.find(({ id }) => Object.hasOwn(wrong, id));
     if (first) focusField(first.id);
@@ -145,6 +164,15 @@ export function FormView({
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
+        }}
+        onKeyDownCapture={(event) => {
+          if (event.nativeEvent.isComposing || !sendsAgain(event, asked)) {
+            return;
+          }
+          // ↵ again, as the question says, before a field takes it.
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) void submit();
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
