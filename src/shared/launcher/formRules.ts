@@ -28,6 +28,17 @@ export function valuesToKeep(
 }
 
 /**
+ * Whether a form is a list of ticks: it has fields, and every one is a
+ * checkbox. Such a form is drawn as rows across the whole panel, each with
+ * its tick first and its name beside it, and not with each name in the
+ * labels' column. What is ticked there is often named by a path ("~/Library/
+ * Caches/…" of an app being removed) or an app's long name, which that
+ * narrow column can't hold.
+ */
+export const isTickList = (fields: readonly FormField[]): boolean =>
+  fields.length > 0 && fields.every(({ kind }) => kind === 'checkbox');
+
+/**
  * Whether a rule is drawn under the choice at `index`. A note sets a choice
  * apart ("Default"), and the rule ends those set apart: so it follows the
  * last of them, where one without a note comes next. Where every choice has
