@@ -26,11 +26,20 @@ import {
   screenHandlers,
 } from './ipc/adapter';
 
-/** Where Offlane's sign-in and account pages are, by project. Public
- *  addresses, the same ones the core is built with. */
+/** Where Offlane's sign-in and account pages are, by project: the website,
+ *  and its staging copy. Public addresses, the same ones the core is built
+ *  with. */
 export const HOSTING_BASES = {
-  prod: 'https://offlane-73431.web.app',
-  staging: 'https://offlane-staging.web.app',
+  prod: 'https://www.offlane.app',
+  staging: 'https://staging.offlane.app',
+} as const;
+
+/** The path of each page main opens, on that base. Only these exact paths
+ *  are opened: an older core's addresses under `/desktop/` are not, as the
+ *  app ships with the core it pins and never meets one. */
+const PAGE_PATHS = {
+  'sign-in': '/sign-in',
+  account: '/account',
 } as const;
 
 /**
@@ -49,7 +58,7 @@ export function hostingBaseOf(
 }
 
 /** The pages main opens in the browser, by what they are for. */
-export type BrowserPage = 'sign-in' | 'account';
+export type BrowserPage = keyof typeof PAGE_PATHS;
 
 /** The longest address opened: a sign-in's is a few hundred characters. */
 const MAX_ADDRESS = 2048;
@@ -78,7 +87,7 @@ export function browserAddress(
   }
   if (url.protocol !== 'https:' || url.origin !== home.origin) return null;
   if (url.username !== '' || url.password !== '') return null;
-  if (url.pathname !== `/desktop/${page}` || url.hash !== '') return null;
+  if (url.pathname !== PAGE_PATHS[page] || url.hash !== '') return null;
   return url.href;
 }
 
