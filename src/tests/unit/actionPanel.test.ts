@@ -54,6 +54,11 @@ const ITEMS: CheckedItem[] = [
   },
   { kind: 'window', itemId: 'window:1' },
   { kind: 'travel', itemId: 'travel:typed' },
+  {
+    kind: 'pad',
+    itemId: 'pad:0123456789abcdef0123456789abcdef',
+    id: '0123456789abcdef0123456789abcdef',
+  },
 ];
 
 /** The first item of a kind. */
@@ -276,6 +281,22 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
         ['Show Travel Time', '↵'],
         ['Copy Travel Time', undefined],
         ['Open in Maps', '⌘↵'],
+      ],
+    );
+  });
+
+  test('a Pad page is opened, its text copied, or it put in the bin', () => {
+    assert.deepEqual(
+      describeActions(first('pad')).map(({ title, shortcut, group }) => [
+        title,
+        shortcut,
+        group,
+      ]),
+      [
+        ['Open in Pad', '↵', 'main'],
+        ['Copy Text', '⌘↵', 'main'],
+        ['Reset Ranking', undefined, 'main'],
+        ['Move to Bin', undefined, 'danger'],
       ],
     );
   });
