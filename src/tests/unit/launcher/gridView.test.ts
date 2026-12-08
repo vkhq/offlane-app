@@ -283,6 +283,32 @@ describe('a cell, run as an item', () => {
     );
   });
 
+  test('that shows more screenshots does only what ↵ does', () => {
+    const more = cellItem(
+      { id: MORE_CAPTURES_ID, title: 'Show More' },
+      CAPTURE_KEYS,
+    );
+    assert.deepEqual(more.actions, ['open']);
+    // So ⌘Y and ⌘C, which the grid's keys name, find no action of it.
+    for (const held of ['y', 'c']) {
+      const keyed = gridKeyAction(press(held, { metaKey: true }), CAPTURE_KEYS);
+      assert.ok(keyed);
+      assert.equal(more.actions.includes(keyed), false, held);
+    }
+  });
+
+  test('of a screenshot has every action its keys name', () => {
+    const shot = cellItem({ id: captureItemId(3), title: 'Shot' }, [
+      ...CAPTURE_KEYS,
+    ]);
+    assert.deepEqual(shot.actions, [
+      'open',
+      'reveal',
+      'copy-file',
+      'quick-look',
+    ]);
+  });
+
   test('with no keys, has nothing to do', () => {
     assert.deepEqual(cellItem(cell('a'), []).actions, []);
   });
