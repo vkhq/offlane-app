@@ -39,7 +39,26 @@ const ITEMS: CheckedItem[] = [
     row: 'cell',
   },
   { kind: 'capture', itemId: 'capture:1', id: 1 },
+  { kind: 'menu', itemId: 'menu:1' },
+  {
+    kind: 'window-layout',
+    itemId: 'window-layout:abcd1234',
+    set: 'layout',
+    id: 'abcd1234',
+  },
+  {
+    kind: 'window-layout',
+    itemId: 'window-command:abcd1234',
+    set: 'command',
+    id: 'abcd1234',
+  },
+  { kind: 'window', itemId: 'window:1' },
+  { kind: 'travel', itemId: 'travel:typed' },
 ];
+
+/** The first item of a kind. */
+const first = (kind: CheckedItem['kind']) =>
+  ITEMS.find((item) => item.kind === kind)!;
 
 const tools = [
   { id: 'trim-video', name: 'Trim Video' },
@@ -71,13 +90,16 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
           ),
         ),
       );
-      // ↵ first, ⌘↵ second where there is one.
+      // ↵ first, ⌘↵ second where there is one. A journey's lists all it
+      // may have; each of its rows has only some, and Open in Maps, ⌘↵,
+      // is second of those its rows have.
       assert.equal(actions[0].shortcut, '↵');
       assert.equal(actions[0].id, ITEM_ACTIONS[item.kind][0]);
       const secondary = SECONDARY_ACTION[item.kind];
       if (secondary) {
+        const at = item.kind === 'travel' ? actions.length - 1 : 1;
         assert.deepEqual(
-          [actions[1].id, actions[1].shortcut],
+          [actions[at].id, actions[at].shortcut],
           [secondary, '⌘↵'],
         );
       }
@@ -161,6 +183,99 @@ describe('every kind of item keeps its actions in the ⌘K panel', () => {
         ['Show in Finder', '⌘↵'],
         ['Quick Look', '⌘Y'],
         ['Copy File', '⌘C'],
+      ],
+    );
+  });
+
+  test('an app is said what it is, hidden, quit, opened again or removed', () => {
+    assert.deepEqual(
+      describeActions(first('app')).map(({ title, group }) => [title, group]),
+      [
+        ['Open Application', 'main'],
+        ['Reveal in Finder', 'main'],
+        ['Show Info', 'main'],
+        ['Hide Application', 'main'],
+        ['Quit Application', 'main'],
+        ['Restart Application', 'main'],
+        ['Remove App…', 'main'],
+        ['Set Alias…', 'main'],
+        ['Set Hotkey…', 'main'],
+        ['Copy Deep Link', 'main'],
+        ['Pin', 'main'],
+        ['Unpin', 'main'],
+        ['Hide from Launcher', 'main'],
+        ['Reset Ranking', 'main'],
+        ['Copy Path', 'file'],
+        ['Force Quit Application', 'danger'],
+      ],
+    );
+  });
+
+  test('a menu item is used; its other rows ask for Accessibility or read again', () => {
+    assert.deepEqual(
+      describeActions(first('menu')).map(({ title, shortcut }) => [
+        title,
+        shortcut,
+      ]),
+      [
+        ['Use Menu Item', '↵'],
+        ['Allow Accessibility', undefined],
+        ['Read the Menus Again', undefined],
+      ],
+    );
+  });
+
+  test('a saved layout is applied, a window command run, and either deleted', () => {
+    const titles = (item: CheckedItem) =>
+      describeActions(item).map(({ title }) => title);
+    const [layout, command] = ITEMS.filter(
+      ({ kind }) => kind === 'window-layout',
+    );
+    assert.deepEqual(titles(layout), [
+      'Apply Layout',
+      'Set Alias…',
+      'Set Hotkey…',
+      'Copy Deep Link',
+      'Reset Ranking',
+      'Delete Layout',
+    ]);
+    assert.deepEqual(titles(command), [
+      'Run Command',
+      'Set Alias…',
+      'Set Hotkey…',
+      'Copy Deep Link',
+      'Reset Ranking',
+      'Delete Command',
+    ]);
+  });
+
+  test('a window is switched to, closed, minimised, moved or laid out', () => {
+    assert.deepEqual(
+      describeActions(first('window')).map(({ title }) => title),
+      [
+        'Switch to Window',
+        'Close Window',
+        'Minimise Window',
+        'Move to Display…',
+        'Lay Out Window…',
+        'Allow Accessibility',
+        'Allow Screen Recording',
+        'Move Window Here',
+        'Use This Layout',
+      ],
+    );
+  });
+
+  test('a journey’s travel time is shown, copied or opened in Maps', () => {
+    assert.deepEqual(
+      describeActions(first('travel')).map(({ title, shortcut }) => [
+        title,
+        shortcut,
+      ]),
+      [
+        ['Show Travel Time', '↵'],
+        ['Copy Travel Time', undefined],
+        ['Open in Maps', '⌘↵'],
       ],
     );
   });

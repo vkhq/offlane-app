@@ -110,6 +110,8 @@ describe('the launcher’s contract', () => {
     // a launcher of its own that draws the search in the core's order, not
     // for the page. The core's colour schemes are for a Settings screen,
     // not the panel: the panel hears which scheme is in use from the app.
+    // The menu bar's gauges are drawn beside the menu bar's icon, which
+    // main draws, not the panel.
     const forMain = new Set([
       'launcher:settings',
       'launcher:menu',
@@ -117,6 +119,7 @@ describe('the launcher’s contract', () => {
       'launcher:detached',
       'launcher:native-results',
       'launcher:schemes',
+      'launcher:gauges',
     ]);
     for (const topic of launcherTopicNames) {
       if (forMain.has(topic)) continue;
