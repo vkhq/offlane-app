@@ -15,6 +15,7 @@ import type {
   GridKey,
   GridSection,
 } from 'offlane-core/shared/launcher/views';
+import { windowIdOf } from 'offlane-core/shared/windows/windowList';
 
 export const GRID_IPC = {
   /** page → main: the cells of an open grid for what is typed in it and
@@ -85,6 +86,9 @@ export function gridKeyAction(
 function sourceOf(id: string): Source {
   if (id.startsWith('character')) return 'character';
   if (id.startsWith('capture:')) return 'capture';
+  // A window's thumbnail, in Window List's grid: a window's row, as in its
+  // list.
+  if (windowIdOf(id) !== null) return 'window';
   return 'command';
 }
 

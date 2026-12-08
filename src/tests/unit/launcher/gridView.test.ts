@@ -25,6 +25,13 @@ import {
   selectedCell,
 } from '../../../shared/launcher/gridView';
 import { asksMain } from '../../../shared/launcher/listField';
+import {
+  type ListedWindow,
+  WINDOW_GRID_KEYS,
+  windowCells,
+  windowItemId,
+  windowShotKey,
+} from 'offlane-core/shared/windows/windowList';
 
 const press = (key: string, held: Partial<KeyPress> = {}): KeyPress => ({
   key,
@@ -273,6 +280,73 @@ describe('a cell, run as an item', () => {
 
   test('with no keys, has nothing to do', () => {
     assert.deepEqual(cellItem(cell('a'), []).actions, []);
+  });
+});
+
+describe('Window List’s grid of thumbnails', () => {
+  const window = (id: number, app: string, title: string): ListedWindow => ({
+    id,
+    pid: 100 + id,
+    app,
+    bundleId: `com.example.${app.toLowerCase()}`,
+    title,
+    frame: { x: 0, y: 0, width: 800, height: 600 },
+    onScreen: true,
+    minimised: false,
+    hidden: false,
+    resizable: true,
+    fullScreen: false,
+  });
+  const windows = [
+    window(7, 'Notes', 'Shopping'),
+    window(9, 'Mail', 'Inbox'),
+    window(12, 'Notes', 'Ideas'),
+  ];
+  const sections = windowCells(
+    windows,
+    '',
+    (one) => windowItemId(one.id),
+    (one) => windowShotKey(one.id),
+  );
+  const cells = sections.flatMap(({ cells: its }) => its);
+
+  test('has a cell for each window, its picture asked for by key', () => {
+    assert.equal(cells.length, 3);
+    for (const one of cells) {
+      assert.equal(one.icon?.type, 'cached');
+      assert.match(one.icon?.key ?? '', /^window-shot:[0-9]+$/);
+    }
+  });
+
+  test('switches to the window with ↵, and nothing else by key', () => {
+    assert.equal(
+      gridKeyAction(press('Enter'), WINDOW_GRID_KEYS),
+      'switch-to-window',
+    );
+    assert.equal(
+      gridKeyAction(press('c', { metaKey: true }), WINDOW_GRID_KEYS),
+      null,
+    );
+  });
+
+  test('runs a cell as a window’s row, so ⌘K offers a window’s actions', () => {
+    const item = cellItem(cells[0], WINDOW_GRID_KEYS);
+    assert.equal(item.source, 'window');
+    assert.deepEqual(item.actions, ['switch-to-window']);
+    assert.equal(item.id, cells[0].id);
+  });
+
+  test('finds windows by their titles and their apps', () => {
+    const found = windowCells(
+      windows,
+      'notes',
+      (one) => windowItemId(one.id),
+      (one) => windowShotKey(one.id),
+    ).flatMap(({ cells: its }) => its);
+    assert.deepEqual(
+      found.map(({ id }) => id),
+      [windowItemId(7), windowItemId(12)],
+    );
   });
 });
 
