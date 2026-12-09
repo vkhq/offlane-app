@@ -44,7 +44,12 @@ import type { Core } from 'offlane-core/dist/core.js';
 import { IPC } from 'offlane-core/shared/ipc';
 import { appLookBase } from 'offlane-core/shared/pdf/looks';
 import type { StorageItemId } from 'offlane-core/shared/storage';
-import { APP_SHOW_TOPIC, type Topic } from 'offlane-core/shared/core/topics';
+import {
+  APP_OPEN_TOPIC,
+  APP_SHOW_TOPIC,
+  CORE_QUITTING_TOPIC,
+  type Topic,
+} from 'offlane-core/shared/core/topics';
 import type { ToolJob } from 'offlane-core/shared/tools';
 import type { Job, SavedFile } from 'offlane-core/shared/types';
 import { coreDir, launcherNativeFile, loadCore, toolkitTarget } from './core';
@@ -182,13 +187,13 @@ import {
 import { DockProgress, underWay } from './dockProgress';
 import {
   commandQ,
-  NOTICE_SEEN_TEXT,
-  noticeSeen,
   QUIT_NOTICE_FILE,
+  quitAnswerHere,
   quitChosen,
-  quitPlan,
+  QuitFlow,
   type QuitWords,
 } from './quitting';
+import { followAppOpen } from './appOpen';
 import { jobRoute, showJobArg, showJobEvent } from './showJob';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
@@ -247,8 +252,8 @@ useLauncherNative(launcherNativeFile(builtCore));
 const target = toolkitTarget();
 const userData = app.getPath('userData');
 
-/** Says the quit notice was seen, so the app doesn't show it again. The
- *  app's own, cleared with the page's data (Settings › Storage). */
+/** Once said a notice about quitting had been seen. Quitting no longer
+ *  shows one, so the file is removed as the app starts. */
 const quitNoticeFile = path.join(userData, QUIT_NOTICE_FILE);
 
 /**
@@ -299,9 +304,6 @@ const appStorage = {
     await session.defaultSession.clearStorageData({
       storages: ['localstorage', 'indexdb'],
     });
-    // The app's own memory of what it was told: the quit notice shows
-    // again.
-    rmSync(quitNoticeFile, { force: true });
     // The page still holds what was cleared; it starts afresh.
     mainWindow?.webContents.reload();
   },
@@ -429,8 +431,10 @@ type AppCore = {
   /** The main window gained focus: what this Mac can do is looked at
    *  again, if it hasn't been for a while. */
   windowFocused(): void;
-  /** Whether quitting the app stops tool jobs, so is asked about first. */
-  quitStopsJobs: boolean;
+  /** Asks the core to quit for good (`core.quit`), refused while work is
+   *  under way unless `force`; with the core in this process, decided
+   *  here, and the app's quit then stops it. */
+  quit(force: boolean): Promise<unknown>;
   /** What quitting the app does to the core. */
   leave(): Promise<void>;
   /** Settings › Background's way to the core in its own process; null
@@ -454,6 +458,11 @@ type AppCore = {
   /** Told of each meeting topic's events: how a meeting stands, and each
    *  line of its transcript. */
   onMeeting(listener: (topic: string, data: unknown) => void): void;
+  /** Told what the core asks the app to open (`app:open`): what macOS
+   *  handed the core, rather than the app. */
+  onAppOpen(listener: (data: unknown) => void): void;
+  /** Told when the core says it is quitting for good (`core:quitting`). */
+  onQuitting(listener: () => void): void;
 };
 
 /** The topics Record Meeting's window follows. */
@@ -518,8 +527,10 @@ function inThisProcess(core: Core): AppCore {
       return true;
     },
     windowFocused: () => local.macCapabilities.refreshIfStale(),
-    // Quitting stops the core's work, so it asks first.
-    quitStopsJobs: true,
+    // Quitting the app stops the core's work, so the app decides as the
+    // core would, from the jobs it has.
+    quit: async (force) =>
+      quitAnswerHere(local.tools.list(), local.manager.list(), force),
     leave: () => core.shutdown(),
     background: () => null,
     jobsNow: async () => ({
@@ -536,6 +547,10 @@ function inThisProcess(core: Core): AppCore {
     onBack: () => {},
     onSchemes: (listener) => schemesListeners.push(listener),
     onMeeting: (listener) => meetingListeners.push(listener),
+    // macOS asks this process itself to open things, and it is the only
+    // one: there is no core of its own to quit.
+    onAppOpen: () => {},
+    onQuitting: () => {},
   };
 }
 
@@ -628,6 +643,8 @@ function overSocket(): AppCore {
   const backListeners: (() => void)[] = [];
   const schemesListeners: ((data: unknown) => void)[] = [];
   const meetingListeners: ((topic: string, data: unknown) => void)[] = [];
+  const openListeners: ((data: unknown) => void)[] = [];
+  const quittingListeners: (() => void)[] = [];
 
   return {
     registry: pageMethods,
@@ -730,6 +747,25 @@ function overSocket(): AppCore {
           );
         });
       }
+      // What macOS handed the core rather than the app: Offlane opened
+      // again, a link or files. The core holds them until the app follows.
+      if (api.topics.has(APP_OPEN_TOPIC)) {
+        forwardEvents(lasting, [APP_OPEN_TOPIC as Topic], (_topic, data) => {
+          for (const listener of openListeners) listener(data);
+        }).catch((error: unknown) => {
+          log(
+            `What the core passes on to open couldn't be followed: ${String(error)}`,
+          );
+        });
+      }
+      // The core quitting for good, whoever asked: the app goes too.
+      if (api.topics.has(CORE_QUITTING_TOPIC)) {
+        forwardEvents(lasting, [CORE_QUITTING_TOPIC as Topic], () => {
+          for (const listener of quittingListeners) listener();
+        }).catch((error: unknown) => {
+          log(`The core's quitting couldn't be followed: ${String(error)}`);
+        });
+      }
       // The colour schemes, after each change: the core tells them to the
       // launcher's screen, which is this connection while it is the app's.
       if (api.topics.has(SCHEMES_TOPIC)) {
@@ -768,8 +804,13 @@ function overSocket(): AppCore {
       return true;
     },
     windowFocused: () => mirror?.windowFocused(),
-    // The core carries on when the app goes, its jobs with it.
-    quitStopsJobs: false,
+    quit: (force) => {
+      const lasting = client;
+      if (!lasting || left) {
+        return Promise.reject(new Error('The core isn’t reached.'));
+      }
+      return lasting.call('core.quit', { force });
+    },
     // Only the app's connections close: the core and its work carry on.
     // Never the core's stop: quitting the app is one client going.
     leave: async () => {
@@ -816,6 +857,8 @@ function overSocket(): AppCore {
     onBack: (listener) => backListeners.push(listener),
     onSchemes: (listener) => schemesListeners.push(listener),
     onMeeting: (listener) => meetingListeners.push(listener),
+    onAppOpen: (listener) => openListeners.push(listener),
+    onQuitting: (listener) => quittingListeners.push(listener),
   };
 }
 
@@ -995,14 +1038,20 @@ pageIpc.on(APP_IPC.canvasShown, (_event, shown: unknown) => {
   canvasShown = shown === true;
 });
 
+/** Whether ⌘Q put the app's windows away, and with them the Dock icon,
+ *  until a window opens again. */
+let windowsPutAway = false;
+
 /**
  * The Dock icon is the window's: without one the app has none, and only the
- * launcher runs. It stays when the launcher couldn't be opened (turned off,
- * or its hotkey taken), as there would be no way back to the app.
+ * launcher and the menu bar icon run. A window closed some other way keeps
+ * it when the launcher couldn't be opened (turned off, or its hotkey
+ * taken); ⌘Q takes it away always, as Offlane can be opened again from the
+ * Finder, Spotlight or the menu bar icon.
  */
 const updateDock = (): void => {
   if (process.platform !== 'darwin' || hidden || quitting) return;
-  if (!mainWindow && launcher?.reachable()) {
+  if (!mainWindow && (windowsPutAway || launcher?.reachable())) {
     app.dock?.hide();
   } else if (!app.dock?.isVisible()) {
     void app.dock?.show().then(() => {
@@ -1019,17 +1068,6 @@ const LAUNCHER_JOIN_MS = 2000;
 const later = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Asking or telling before quitting by choice: one dialog at a time. */
-let askingToQuit = false;
-
-const readQuitNotice = (): string | null => {
-  try {
-    return readFileSync(quitNoticeFile, 'utf8');
-  } catch {
-    return null;
-  }
-};
-
 /** A dialog of the app's over the main window if there is one, else on
  *  its own. */
 const showAppDialog = (options: Electron.MessageBoxOptions) => {
@@ -1039,86 +1077,93 @@ const showAppDialog = (options: Electron.MessageBoxOptions) => {
     : dialog.showMessageBox(options);
 };
 
-/** A dialog over the main window if there is one, else on its own. */
-const showQuitDialog = (words: QuitWords, type: 'warning' | 'info') => {
-  const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
-  const options = { type, ...words };
-  return window
-    ? dialog.showMessageBox(window, options)
-    : dialog.showMessageBox(options);
-};
+/** Asks before Quit Offlane stops work under way; true to quit. */
+const confirmQuit = async (words: QuitWords): Promise<boolean> =>
+  quitChosen((await showAppDialog({ type: 'warning', ...words })).response);
 
 /**
- * Quitting the app's process by choice: Cmd+Option+Q, or Cmd+Q with the
- * launcher off. Over the core's socket the core carries on, its jobs with
- * it: nothing is asked, and the first time work is under way the app says
- * so before it goes. With the core in this process (the way back), tool
- * jobs under way are asked about first, Cancel chosen by default, as
- * quitting cancels them. Not for a restart of the app in development
- * (SIGTERM), shutting down or logging out, which quit as they always have.
+ * Quit Offlane: from the app menu, the menu bar icon's menu and Settings ›
+ * Background's Stop. It ends the core, the native launcher if it is the one
+ * in use, and the app; while jobs or downloads are under way, it asks
+ * first. Not for a restart of the app in development (SIGTERM), shutting
+ * down or logging out, which quit only the app, as they always have.
  */
-const quitByChoice = async (ask = true): Promise<void> => {
-  if (askingToQuit) return;
-  askingToQuit = true;
-  try {
-    const plan = quitPlan({
-      coreInApp: work.quitStopsJobs,
-      ask,
-      toolJobs: work.toolJobs(),
-      downloads: work.downloadJobs(),
-      noticeSeen: noticeSeen(readQuitNotice()),
-    });
-    if (plan.question) {
-      const { response } = await showQuitDialog(plan.question, 'warning');
-      if (!quitChosen(response)) return;
+const quitFlow = new QuitFlow({
+  ask: (force) => work.quit(force),
+  confirm: confirmQuit,
+  // With the core in this process, the app's quit stops it (see
+  // will-quit); over the socket, the app lets go of it at once.
+  leave: () => (core ? Promise.resolve() : work.leave()),
+  quitLauncher: async () => {
+    if (launcherInUse === 'native' && nativeLauncher) {
+      await nativeLauncher.quit();
     }
-    if (plan.notice) {
-      const { checkboxChecked } = await showQuitDialog(plan.notice, 'info');
-      if (checkboxChecked) {
-        try {
-          writeFileSync(quitNoticeFile, NOTICE_SEEN_TEXT, { mode: 0o600 });
-        } catch (error) {
-          console.error('[quit] the notice couldn’t be marked seen:', error);
-        }
-      }
-    }
-    // Cmd+Option+Q quits the launcher too, as it does the app's own: the
-    // native one, if it is the one in use. Cmd+Q leaves it running.
-    if (ask && launcherInUse === 'native' && nativeLauncher) {
-      await nativeLauncher.quit().catch((error: unknown) => {
-        console.error('[quit] the native launcher couldn’t be quit:', error);
-      });
-    }
+  },
+  quitApp: () => app.quit(),
+  log: (line) => console.error(`[quit] ${line}`),
+});
+
+/** Quit Offlane, chosen in a menu. If the core can't be asked, the app
+ *  quits all the same, as there is then nothing of the core's to stop. */
+const quitOfflane = (): void =>
+  void quitFlow.quit().catch((error: unknown) => {
+    console.error('[quit] the core couldn’t be asked:', error);
     app.quit();
-  } finally {
-    askingToQuit = false;
-  }
+  });
+
+// The core quitting for good, as the native launcher's Quit Offlane asks,
+// say: the app goes too, without asking.
+work.onQuitting(() => quitFlow.coreQuitting());
+
+/** Whether the app has started far enough to show its window when Offlane
+ *  is opened again; until then, that it was is kept. */
+let openReady = false;
+let reopenWaiting = false;
+
+/** Offlane was opened again, from the Finder, Spotlight or the Dock: the
+ *  main window and the Dock icon show. */
+const reopenWindow = (): void => {
+  reopenWaiting = false;
+  void showMainWindow('start').catch((error: unknown) => {
+    console.error('[open] the window couldn’t be shown:', error);
+  });
 };
 
-/** Cmd+Q, and Cmd+W with nothing left to close: the window goes, and the
- *  launcher and any work under way carry on. Without the launcher, quits
- *  the app's process (and only the app's: the core carries on). */
-const closeToLauncher = (): void => {
-  const what = commandQ({
-    // Pressed in the launcher, it only puts that away.
-    dismissed: launcher?.dismiss() ?? false,
-    reachable: launcher?.reachable() ?? false,
+// What macOS handed the core rather than the app, passed on: each goes
+// where it would have, had macOS handed it to the app. Followed from the
+// start, as the core passes on what it held as soon as the app follows;
+// links and files wait for the app to be ready, as they would anyway.
+work.onAppOpen((data) => {
+  if (hidden || quitting) return;
+  const taken = followAppOpen(data, {
+    reopen: () => {
+      if (openReady) reopenWindow();
+      else reopenWaiting = true;
+    },
+    link: (url) => deepLinks.add(url),
+    files: (files) => {
+      for (const file of files) openedFiles.add(file);
+    },
   });
-  if (what === 'close-window') {
-    mainWindow?.close();
-    pad.hide();
-    // The Activity Board, Disk Tidy and Record Meeting are the app's windows
-    // too, and go with it; a meeting is ended and kept as its window closes.
-    activityBoard.close();
-    diskTidy.close();
-    meetingWindow.close();
+  if (!taken) console.warn('[open] the core asked for something unknown');
+});
+
+/** ⌘Q, and ⌘W with nothing left to close: the app's windows close and its
+ *  Dock icon goes. The app, the launcher, the core and any work under way
+ *  carry on. Pressed in the launcher's panel, nothing happens. */
+const closeWindows = (): void => {
+  if (commandQ({ inLauncher: launcher?.focused() ?? false }) === 'nothing') {
+    return;
   }
-  if (what === 'quit') {
-    void quitByChoice(false).catch((error: unknown) => {
-      console.error('[quit] telling failed:', error);
-      app.quit();
-    });
-  }
+  windowsPutAway = true;
+  mainWindow?.close();
+  pad.hide();
+  // The Activity Board, Disk Tidy and Record Meeting are the app's windows
+  // too, and go with it; a meeting is ended and kept as its window closes.
+  activityBoard.close();
+  diskTidy.close();
+  meetingWindow.close();
+  updateDock();
 };
 
 const createWindow = (): void => {
@@ -1166,15 +1211,15 @@ const createWindow = (): void => {
     ...(hidden && { show: false, paintWhenInitiallyHidden: true }),
   });
   const window = mainWindow;
+  windowsPutAway = false;
   updateDock();
   if (fill) window.maximize();
 
   // Cmd+W (Ctrl+W elsewhere) belongs to the page, which closes a tab or, with
   // only the pinned Home tab left, the app; so do Cmd+H, which shows Home,
   // and Cmd+, which shows Settings.
-  // Without this the menu's Close Window and Hide shortcuts would take the
-  // keys first. Hide stays in the app menu, and Cmd+Option+H still hides the
-  // other apps.
+  // Without this the menu's Close Window shortcut would take the key first.
+  // The app menu has no Hide items: ⌘Tab covers them.
   const pageKeys = ['KeyW', 'KeyH', 'Comma'];
   // Cmd +, − and 0 are the page's too while a tool's canvas is on screen,
   // which zooms with them; on any other page the View menu zooms the app.
@@ -1362,21 +1407,13 @@ app.on('web-contents-created', (_event, contents) => {
 });
 
 // Settings › Background: the core in its own process, what it is doing,
-// Stop and Restart. Once it has said it is stopping, the app goes too: it
-// can do nothing without it. Its connection is let go of at once, as the
-// core answers and before it has gone, so nothing reaches for it again and
-// starts another; then the app quits, without asking, as nothing is left
-// running.
+// Stop and Restart. Stop is Quit Offlane: asked first while work is under
+// way, then the core, the launcher and the app all go.
 registerBackgroundIpc({
   ipcMain: pageIpc,
   appOrigin: pageOrigin,
   core: () => work.background(),
-  stopped: () => {
-    work.leave().catch((error: unknown) => {
-      console.error('[quit] the core couldn’t be let go of:', error);
-    });
-    setTimeout(() => app.quit(), 0);
-  },
+  quit: () => quitFlow.quit(),
   // The same setting as the launcher's Open at Login, whose screen tells
   // the core's launcher how it now stands.
   login: {
@@ -1844,6 +1881,11 @@ const appReady = app.whenReady().then(async () => {
     return;
   }
   if (quitting) return;
+  try {
+    rmSync(quitNoticeFile, { force: true });
+  } catch (error) {
+    console.error('[quit] the old notice’s file couldn’t be removed:', error);
+  }
   app.on('browser-window-focus', () => {
     work.windowFocused();
     launcher?.refresh();
@@ -1992,6 +2034,7 @@ const appReady = app.whenReady().then(async () => {
         standingDown: launcherInUse === 'native',
         dark: launcherMaterial !== 'light',
         openPad: (id) => pad.open(id),
+        quitOfflane,
       })
     : null;
   // Pad's own hotkey, held whichever launcher is in use. Let go of with
@@ -2002,14 +2045,7 @@ const appReady = app.whenReady().then(async () => {
     );
   }
   if (process.platform === 'darwin') {
-    setAppMenu(displayName, {
-      close: closeToLauncher,
-      quit: () =>
-        void quitByChoice().catch((error) => {
-          console.error('[quit] asking failed:', error);
-          app.quit();
-        }),
-    });
+    setAppMenu(Menu, displayName, { closeWindows, quit: quitOfflane });
   }
   // Over the core's socket the panel is made once the core has said so:
   // waited for, a little, before deciding whether it can be reached.
@@ -2044,6 +2080,10 @@ const appReady = app.whenReady().then(async () => {
   const startLink = deepLinkArg(process.argv);
   if (startLink) deepLinks.add(startLink);
   deepLinks.ready(openDeepLinkOrSay);
+
+  // Offlane opened again while the app was starting: the window shows now.
+  openReady = true;
+  if (reopenWaiting) reopenWindow();
 
   // On macOS, clicking the Dock icon with the main window closed opens it
   // again. Not by counting windows: the launcher's hidden panel is always
@@ -2104,8 +2144,8 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   if (quitting) return;
   quitting = true;
-  // However the steps go, the app is gone soon after Cmd+Q: never a
-  // closed window with the app still in the Dock.
+  // However the steps go, the app is gone soon after it is asked to quit:
+  // never a closed window with the app still in the Dock.
   setTimeout(() => {
     console.error('[quit] still running after 8s; exiting');
     app.exit(0);
@@ -2134,7 +2174,7 @@ app.on('will-quit', (event) => {
 });
 
 // Cmd+W with only the pinned Home tab left.
-pageIpc.on(APP_IPC.quit, closeToLauncher);
+pageIpc.on(APP_IPC.quit, closeWindows);
 
 pageIpc.handle(APP_IPC.version, () => app.getVersion());
 

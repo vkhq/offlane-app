@@ -37,6 +37,7 @@ const actions = {
   workSession: (command: string) => void calls.push(`session ${command}`),
   endWorkSession: (early: boolean) =>
     void calls.push(early ? 'end session early' : 'end session'),
+  quit: () => void calls.push('quit'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
   trayMenu(
@@ -83,7 +84,28 @@ describe('trayMenu', () => {
       'Downloads: None Running',
       'separator',
       'Launcher Settings…',
+      'separator',
+      'Quit Offlane',
     ]);
+  });
+
+  test('Quit Offlane is the last item, after a separator, whatever else is listed', () => {
+    for (const state of [
+      {},
+      { timers: [{ id: 'a', name: 'Tea', ends: '15:42' }] },
+      { clipboard: 'on' as const, awake: 'Staying Awake' },
+      { micsMuted: true as const, workSession: session() },
+    ]) {
+      const items = menu(state);
+      const last = items[items.length - 1];
+      assert.equal(last.label, 'Quit Offlane');
+      // No shortcut: it ends all of Offlane.
+      assert.equal(last.accelerator, undefined);
+      assert.equal(items[items.length - 2].type, 'separator');
+      calls.length = 0;
+      last.click?.({} as never, undefined, {} as never);
+      assert.deepEqual(calls, ['quit']);
+    }
   });
 
   test('shows the hotkey only if it was given', () => {
@@ -113,7 +135,7 @@ describe('trayMenu', () => {
     for (const { click } of menu()) {
       (click as (() => void) | undefined)?.();
     }
-    assert.deepEqual(calls, ['launcher', 'downloads', 'settings']);
+    assert.deepEqual(calls, ['launcher', 'downloads', 'settings', 'quit']);
   });
 });
 

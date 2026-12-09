@@ -1,9 +1,9 @@
 // Settings › Background: Offlane's background part, the core, as the main
 // window's page and the app's main speak of it. The core says what it is
-// doing (`core.status`) and stops or restarts when asked (`core.stop`,
-// `core.restart`); main asks it on the app's own connection and hands the
-// page only what Settings shows: words and numbers, never a path, a process
-// id or a key.
+// doing (`core.status`) and restarts when asked (`core.restart`); main asks
+// it on the app's own connection and hands the page only what Settings
+// shows: words and numbers, never a path, a process id or a key. Stop is
+// Quit Offlane, which main asks and carries out.
 //
 // No Electron, Node or React here: both sides load it.
 import type { EngineDownload } from 'offlane-core/shared/engineDownloads';
@@ -56,8 +56,8 @@ export type BackgroundView =
 /** A running job a Stop or Restart would stop. */
 export type StoppedJob = { tool: string; input: string; by: string };
 
-/** What Stop or Restart did: done, or refused until asked again with
- *  force, saying what would be stopped. */
+/** What Restart did: done, or refused until asked again with force,
+ *  saying what would be stopped. */
 export type BackgroundAnswer =
   | { done: true }
   | { done: false; message: string; jobs: StoppedJob[] };
@@ -65,9 +65,10 @@ export type BackgroundAnswer =
 /** `window.background`: Settings › Background. */
 export interface BackgroundApi {
   status(): Promise<BackgroundView>;
-  /** Stops the core, and with it the app. Without `force`, refused while
-   *  jobs run, saying which. */
-  stop(force: boolean): Promise<BackgroundAnswer>;
+  /** Quit Offlane: the core, the launcher and the app, asked first in a
+   *  dialog while work is under way. True once they are going; false when
+   *  the person chose Cancel. */
+  stop(): Promise<boolean>;
   /** Restarts the core. Without `force`, refused while jobs run. */
   restart(force: boolean): Promise<BackgroundAnswer>;
   /** Whether Offlane starts at login; null in development, where it
@@ -152,7 +153,7 @@ export function backgroundViewOf(
   };
 }
 
-/** The core's answer to `core.stop` or `core.restart`, as Settings reads it.
+/** The core's answer to `core.restart`, as Settings reads it.
  *  Anything but a refusal it can read counts as done. */
 export function backgroundAnswerOf(raw: unknown): BackgroundAnswer {
   if (!isRecord(raw) || raw.stopping !== false) return { done: true };

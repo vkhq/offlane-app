@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings › Background: what the core says, as the page is told it, and
-// the page's Stop and Restart, refused where they can't be done.
+// the page's Stop (Quit Offlane) and Restart, refused where they can't be
+// done.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -233,9 +234,6 @@ describe('what Settings › Background shows', () => {
 describe('Settings › Background’s requests', () => {
   test('with the core in this process there is nothing to stop', async () => {
     assert.deepEqual(await backgroundStatus(null), { where: 'in-app' });
-    await assert.rejects(askCore(null, 'core.stop', false), {
-      message: NO_BACKGROUND,
-    });
     await assert.rejects(askCore(null, 'core.restart', true), {
       message: NO_BACKGROUND,
     });
@@ -246,10 +244,9 @@ describe('Settings › Background’s requests', () => {
     assert.deepEqual(await backgroundStatus(core), { where: 'away' });
   });
 
-  test('Stop and Restart ask the core, forcing only when told exactly so', async () => {
+  test('Restart asks the core, forcing only when told exactly so', async () => {
     const { core, asked } = fakeCore({
       'core.status': status,
-      'core.stop': { stopping: true },
       'core.restart': {
         stopping: false,
         message: '1 job will be stopped.',
@@ -257,10 +254,8 @@ describe('Settings › Background’s requests', () => {
       },
     });
     assert.equal((await backgroundStatus(core)).where, 'own');
-    assert.deepEqual(await askCore(core, 'core.stop', false), { done: true });
     assert.equal((await askCore(core, 'core.restart', false)).done, false);
     assert.deepEqual(asked.slice(1), [
-      { method: 'core.stop', params: { force: false } },
       { method: 'core.restart', params: { force: false } },
     ]);
     assert.equal(flagOf(true), true);
@@ -270,17 +265,18 @@ describe('Settings › Background’s requests', () => {
     }
   });
 
-  test('only the main window’s page is answered, and the app goes once the core stops', async () => {
+  test('only the main window’s page is answered, and Stop is Quit Offlane', async () => {
     const handlers = new Map<
       string,
       (event: unknown, ...args: unknown[]) => unknown
     >();
     const { core, asked } = fakeCore({
       'core.status': status,
-      'core.stop': { stopping: true },
       'core.restart': { stopping: true },
     });
-    let stopped = 0;
+    let quits = 0;
+    // The person's answer to the quit question: Cancel, then Quit.
+    const answers = [false, true];
     registerBackgroundIpc({
       ipcMain: {
         handle: (
@@ -290,33 +286,71 @@ describe('Settings › Background’s requests', () => {
       } as never,
       appOrigin: 'app://bundle/main_window',
       core: () => core,
-      stopped: () => void (stopped += 1),
+      quit: async () => {
+        quits += 1;
+        return answers.shift() ?? true;
+      },
       login: fakeLogin().login,
     });
     const from = (url: string) => ({ senderFrame: { url }, sender: { id: 1 } });
     const main = from('app://bundle/main_window/');
     const elsewhere = from('https://example.com/');
     const stop = handlers.get(BACKGROUND_IPC.stop)!;
-    assert.deepEqual(await stop(elsewhere, true), {
+    assert.deepEqual(await stop(elsewhere), {
       ok: false,
       error: { message: 'Forbidden' },
     });
-    assert.equal(stopped, 0);
+    assert.equal(quits, 0);
+    // Stop runs Quit Offlane, which asks and acts itself: the page is told
+    // only whether Offlane is going.
+    assert.deepEqual(await stop(main), { ok: true, value: false });
+    assert.deepEqual(await stop(main), { ok: true, value: true });
+    assert.equal(quits, 2);
+    assert.equal(asked.length, 0);
+    const restart = handlers.get(BACKGROUND_IPC.restart)!;
     // A force that isn't a boolean is refused before the core is asked.
-    const bad = (await stop(main, 'yes')) as { ok: boolean };
+    const bad = (await restart(main, 'yes')) as { ok: boolean };
     assert.equal(bad.ok, false);
     assert.equal(asked.length, 0);
-    assert.deepEqual(await stop(main, false), {
-      ok: true,
-      value: { done: true },
-    });
-    assert.equal(stopped, 1);
-    const restart = handlers.get(BACKGROUND_IPC.restart)!;
     assert.deepEqual(await restart(main, true), {
       ok: true,
       value: { done: true },
     });
-    assert.equal(stopped, 1);
+    assert.equal(quits, 2);
+  });
+
+  test('with the core in this process, Stop is refused and nothing quits', async () => {
+    const handlers = new Map<
+      string,
+      (event: unknown, ...args: unknown[]) => unknown
+    >();
+    let quits = 0;
+    registerBackgroundIpc({
+      ipcMain: {
+        handle: (
+          channel: string,
+          fn: (event: unknown, ...args: unknown[]) => unknown,
+        ) => void handlers.set(channel, fn),
+      } as never,
+      appOrigin: 'app://bundle/main_window',
+      core: () => null,
+      quit: async () => {
+        quits += 1;
+        return true;
+      },
+      login: fakeLogin().login,
+    });
+    const main = {
+      senderFrame: { url: 'app://bundle/main_window/' },
+      sender: { id: 1 },
+    };
+    const answer = (await handlers.get(BACKGROUND_IPC.stop)!(main)) as {
+      ok: boolean;
+      error?: { message: string };
+    };
+    assert.equal(answer.ok, false);
+    assert.equal(answer.error?.message, NO_BACKGROUND);
+    assert.equal(quits, 0);
   });
 });
 
@@ -337,7 +371,7 @@ describe('Start at Login in Settings › Background', () => {
       appOrigin: 'app://bundle/main_window',
       // Shown whichever way the core runs: here, in the app's process.
       core: () => null,
-      stopped: () => {},
+      quit: async () => false,
       login,
     });
     const from = (url: string) => ({ senderFrame: { url }, sender: { id: 1 } });
