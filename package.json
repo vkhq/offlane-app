@@ -28,7 +28,7 @@
     "build:ffmpeg-mac": "scripts/build-ffmpeg-lgpl-mac.sh",
     "build:window-appearance": "scripts/build-window-appearance.sh",
     "build:quick-look": "scripts/build-quick-look.sh",
-    "test:unit": "tsx --test \"src/tests/unit/**/*.test.ts\"",
+    "test:unit": "tsx --test --test-timeout=300000 \"src/tests/unit/**/*.test.ts\"",
     "test:e2e": "node src/tests/e2e/tabs.mjs",
     "test:download": "node src/tests/e2e/download.mjs",
     "test:download:online": "node src/tests/e2e/download.mjs --online",
