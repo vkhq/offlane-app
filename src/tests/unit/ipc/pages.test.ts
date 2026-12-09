@@ -54,6 +54,8 @@ import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
 import { ACTIVITY_IPC } from '../../../shared/launcher/activityBoard';
 import { ACTIVITY_METHODS } from '../../../main/launcher/activityIpc';
+import { TIDY_IPC } from '../../../shared/launcher/diskTidy';
+import { TIDY_METHODS } from '../../../main/launcher/tidyIpc';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { GRID_IPC } from '../../../shared/launcher/gridView';
 import { EDGE_TRAY_IPC } from '../../../shared/launcher/edgeTray';
@@ -104,6 +106,7 @@ const TABLES: Record<string, Record<string, string>> = {
   KEYS_IPC,
   LAST_WINDOW_IPC,
   ACTIVITY_IPC,
+  TIDY_IPC,
   WORK_SESSIONS_IPC,
   SCHEMES_IPC,
   PAD_IPC,
@@ -249,6 +252,10 @@ describe('the table of channels', () => {
       page: 'main',
       method: null,
     });
+    for (const [channel, method] of Object.entries(TIDY_METHODS)) {
+      assert.deepEqual(channelOf(channel), { page: 'main', method });
+    }
+    assert.deepEqual(channelOf(TIDY_IPC.open), { page: 'main', method: null });
     for (const [channel, method] of Object.entries(
       LAUNCHER_WORK_SESSIONS_METHODS,
     )) {
@@ -360,8 +367,10 @@ describe('the table of channels', () => {
         SCHEMES_IPC.importFile,
         SCHEMES_IPC.copyLink,
         SCHEMES_IPC.inUse,
-        // Opening the Activity Board's window, from Settings.
+        // Opening the Activity Board's window and Disk Tidy's, from
+        // Settings.
         ACTIVITY_IPC.open,
+        TIDY_IPC.open,
         // The main window's way into the launcher's screen.
         WINDOW_IPC.actionsFor,
         WINDOW_IPC.handBack,

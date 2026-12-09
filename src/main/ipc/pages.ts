@@ -27,6 +27,7 @@ import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
 import { ACTIVITY_IPC } from '../../shared/launcher/activityBoard';
+import { TIDY_IPC } from '../../shared/launcher/diskTidy';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
 import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
@@ -319,6 +320,21 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [ACTIVITY_IPC.stop]: main('launcher.activity.watch'),
     [ACTIVITY_IPC.history]: main('launcher.activity.history'),
     [ACTIVITY_IPC.open]: main(null),
+    // Disk Tidy, a window of the main window's page: each part's scan, its
+    // rows a page at a time and what is ticked moved to the Trash; the
+    // Trash emptied; and opening it from Settings.
+    [TIDY_IPC.reports]: main('tidy.reports'),
+    [TIDY_IPC.scan]: main('tidy.scan'),
+    [TIDY_IPC.items]: main('tidy.items'),
+    [TIDY_IPC.trash]: main('tidy.trash'),
+    [TIDY_IPC.emptyTrash]: main('tidy.emptyTrash'),
+    [TIDY_IPC.duplicatesScan]: main('tidy.duplicates.scan'),
+    [TIDY_IPC.duplicatesGroups]: main('tidy.duplicates.groups'),
+    [TIDY_IPC.duplicatesTrash]: main('tidy.duplicates.trash'),
+    [TIDY_IPC.appsScan]: main('tidy.apps.scan'),
+    [TIDY_IPC.appsItems]: main('tidy.apps.items'),
+    [TIDY_IPC.appsTrash]: main('tidy.apps.trash'),
+    [TIDY_IPC.open]: main(null),
     [LAUNCHER_SETTINGS_IPC.openScriptsFolder]: main(
       'launcher.scripts.openFolder',
     ),

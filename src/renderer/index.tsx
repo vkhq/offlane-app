@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 
 import { ActivityBoard } from './activity/ActivityBoard';
+import { DiskTidy } from './tidy/DiskTidy';
 import { App } from './app/App';
 import { basename } from './app/basename';
 // Noto Sans, bundled with the app (Fontsource, SIL Open Font License).
@@ -9,12 +10,15 @@ import '@fontsource-variable/noto-sans';
 import './index.css';
 import { loadRememberedSettings } from './rememberedSettings';
 import { ACTIVITY_ROUTE } from '../shared/launcher/activityBoard';
+import { TIDY_ROUTE } from '../shared/launcher/diskTidy';
 
 const root = createRoot(document.getElementById('root')!);
-// The Activity Board's window is this page on a route of its own, and draws
-// the board alone: no tabs, no sidebar and no tools.
+// The Activity Board's window and Disk Tidy's are this page on routes of
+// their own, and each draws itself alone: no tabs, no sidebar and no tools.
 if (location.pathname === `${basename}${ACTIVITY_ROUTE}`) {
   root.render(<ActivityBoard />);
+} else if (location.pathname === `${basename}${TIDY_ROUTE}`) {
+  root.render(<DiskTidy />);
 } else {
   // With the window's own translucent material behind it, the page leaves
   // the sidebar's background clear so the material shows (see index.css).
