@@ -94,6 +94,18 @@ import { ACTIVITY_ROUTE } from '../shared/launcher/activityBoard';
 import { registerTidyIpc } from './launcher/tidyIpc';
 import { pageWindow } from './launcher/screen/pageWindow';
 import { TIDY_ROUTE } from '../shared/launcher/diskTidy';
+import { registerMeetingsIpc } from './meetings';
+import { routeWindow } from './routeWindow';
+import {
+  MEETING_IPC,
+  MEETING_ROUTE,
+  meetingLineOf,
+  meetingStateOf,
+} from '../shared/meetings';
+import {
+  MEETING_LINE_TOPIC,
+  MEETING_TOPIC,
+} from 'offlane-core/shared/meetings/api';
 import {
   apiOf,
   callForPage,
@@ -438,7 +450,13 @@ type AppCore = {
   /** Told what the core says of the colour schemes after each change, as
    *  far as it says it to the app: it tells only the launcher's screen. */
   onSchemes(listener: (data: unknown) => void): void;
+  /** Told of each meeting topic's events: how a meeting stands, and each
+   *  line of its transcript. */
+  onMeeting(listener: (topic: string, data: unknown) => void): void;
 };
+
+/** The topics Record Meeting's window follows. */
+const meetingTopics: readonly string[] = [MEETING_TOPIC, MEETING_LINE_TOPIC];
 
 /** The tool jobs' and downloads' topics, which move the Dock's bar. */
 const jobTopics: readonly string[] = [
@@ -452,6 +470,11 @@ const jobTopics: readonly string[] = [
 function inThisProcess(core: Core): AppCore {
   const { local } = core;
   const schemesListeners: ((data: unknown) => void)[] = [];
+  const meetingListeners: ((topic: string, data: unknown) => void)[] = [];
+  core.hub.on(({ topic, data }) => {
+    if (!meetingTopics.includes(topic)) return;
+    for (const listener of meetingListeners) listener(topic, data);
+  });
   // Only what the main window's page follows reaches it (see ipc/pages.ts).
   core.hub.on(({ topic, data }) => {
     if (Object.hasOwn(PAGE_EVENTS, topic) && PAGE_EVENTS[topic] === 'main') {
@@ -511,6 +534,7 @@ function inThisProcess(core: Core): AppCore {
     // There is no connection to lose.
     onBack: () => {},
     onSchemes: (listener) => schemesListeners.push(listener),
+    onMeeting: (listener) => meetingListeners.push(listener),
   };
 }
 
@@ -602,6 +626,7 @@ function overSocket(): AppCore {
   const showListeners: ((data: unknown) => void)[] = [];
   const backListeners: (() => void)[] = [];
   const schemesListeners: ((data: unknown) => void)[] = [];
+  const meetingListeners: ((topic: string, data: unknown) => void)[] = [];
 
   return {
     registry: pageMethods,
@@ -713,6 +738,18 @@ function overSocket(): AppCore {
           log(`The colour schemes couldn't be followed: ${String(error)}`);
         });
       }
+      // How a meeting stands, and its transcript's lines, for Record
+      // Meeting's window: the core tells them on the app's own connection.
+      const meetingHeard = meetingTopics.filter((topic) =>
+        api.topics.has(topic),
+      ) as Topic[];
+      if (meetingHeard.length > 0) {
+        forwardEvents(lasting, meetingHeard, (topic, data) => {
+          for (const listener of meetingListeners) listener(topic, data);
+        }).catch((error: unknown) => {
+          log(`The meeting couldn't be followed: ${String(error)}`);
+        });
+      }
       // The launcher's screen is the core's launcher's, on the app's own
       // connection: what the core tells it and asks of it comes there.
       if (process.platform === 'darwin') {
@@ -777,6 +814,7 @@ function overSocket(): AppCore {
     },
     onBack: (listener) => backListeners.push(listener),
     onSchemes: (listener) => schemesListeners.push(listener),
+    onMeeting: (listener) => meetingListeners.push(listener),
   };
 }
 
@@ -927,15 +965,19 @@ function allowMicrophoneOnly() {
 }
 
 /**
- * Record Audio's System Audio and Both: the Mac's own sound, given only to
- * the main window's page, asking at a click (see media/systemAudio.ts).
+ * Record Audio's System Audio and Both, and Record Meeting: the Mac's own
+ * sound, given only to the main window's page or Record Meeting's window,
+ * asking at a click (see media/systemAudio.ts).
  * Anything else that asks for the screen is refused.
  */
 function allowSystemAudioOnly() {
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
     const answer = systemAudioAnswer(request, {
       origin: pageOrigin,
-      mainFrame: mainWindow?.webContents.mainFrame ?? null,
+      frames: [
+        mainWindow?.webContents.mainFrame ?? null,
+        meetingWindow.frame(),
+      ],
       macos: process.getSystemVersion(),
     });
     try {
@@ -1064,10 +1106,11 @@ const closeToLauncher = (): void => {
   if (what === 'close-window') {
     mainWindow?.close();
     pad.hide();
-    // The Activity Board and Disk Tidy are the app's windows too, and go
-    // with it.
+    // The Activity Board, Disk Tidy and Record Meeting are the app's windows
+    // too, and go with it; a meeting is ended and kept as its window closes.
     activityBoard.close();
     diskTidy.close();
+    meetingWindow.close();
   }
   if (what === 'quit') {
     void quitByChoice(false).catch((error: unknown) => {
@@ -1429,6 +1472,45 @@ registerTidyIpc({
   registry,
   appOrigin: pageOrigin,
   open: () => diskTidy.open(),
+// Record Meeting: a window of the main window's page, on a route that draws
+// only the meeting. It takes the microphone and the Mac's sound, and the
+// core records them, writes the transcript and keeps both in the
+// Recordings Library. What the core tells of the meeting is checked here
+// before the window is told it.
+const meetingWindow = routeWindow({
+  url: `${pageOrigin}${MEETING_ROUTE}`,
+  origin: pageOrigin,
+  preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
+  title: 'Record Meeting',
+  width: 560,
+  height: 680,
+  minWidth: 420,
+  minHeight: 420,
+  label: 'meeting',
+});
+work.onMeeting((topic, data) => {
+  if (topic === MEETING_TOPIC) {
+    meetingWindow.send(MEETING_IPC.changed, meetingStateOf(data));
+    return;
+  }
+  const line = meetingLineOf(data);
+  if (line) meetingWindow.send(MEETING_IPC.line, line);
+});
+registerMeetingsIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  registry,
+  appOrigin: pageOrigin,
+  open: () => meetingWindow.open(),
+  show: (request) =>
+    openPage(request, {
+      hidePanel: async () => {
+        launcher?.dismiss();
+      },
+      getMainWindow: () => mainWindow,
+      createMainWindow: createWindow,
+    }),
+  letGo: (page) => work.pdfMethods.dropOwner(localOwner(page)),
 });
 
 // The person's Offlane account: how it stands, from the core, and its

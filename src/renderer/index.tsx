@@ -11,6 +11,8 @@ import './index.css';
 import { loadRememberedSettings } from './rememberedSettings';
 import { ACTIVITY_ROUTE } from '../shared/launcher/activityBoard';
 import { TIDY_ROUTE } from '../shared/launcher/diskTidy';
+import { MEETING_ROUTE } from '../shared/meetings';
+import { MeetingWindow } from './meetings/MeetingWindow';
 
 const root = createRoot(document.getElementById('root')!);
 // The Activity Board's window and Disk Tidy's are this page on routes of
@@ -19,6 +21,9 @@ if (location.pathname === `${basename}${ACTIVITY_ROUTE}`) {
   root.render(<ActivityBoard />);
 } else if (location.pathname === `${basename}${TIDY_ROUTE}`) {
   root.render(<DiskTidy />);
+} else if (location.pathname === `${basename}${MEETING_ROUTE}`) {
+  // Record Meeting's window, likewise: the meeting and its transcript.
+  root.render(<MeetingWindow />);
 } else {
   // With the window's own translucent material behind it, the page leaves
   // the sidebar's background clear so the material shows (see index.css).

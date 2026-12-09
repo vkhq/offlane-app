@@ -182,13 +182,28 @@ export function RecordingsPage() {
               </p>
             </div>
             {view?.folder && (
-              <button
-                type="button"
-                onClick={() => void chooseFolder()}
-                className={pageButton}
-              >
-                Change Folder…
-              </button>
+              <div className="flex shrink-0 gap-2">
+                {/* Its own window, which keeps the meeting here as it
+                    ends, with its transcript beside it. */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void window.meetings
+                      .open()
+                      .catch((error: unknown) => setFailure(wordsOf(error)))
+                  }
+                  className={pageButton}
+                >
+                  Record Meeting
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void chooseFolder()}
+                  className={pageButton}
+                >
+                  Change Folder…
+                </button>
+              </div>
             )}
           </div>
 

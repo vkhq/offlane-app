@@ -33,6 +33,7 @@ import { background } from './background';
 import { support } from './support';
 import { recordings } from './recordings';
 import { TWEAKS_IPC, type TweaksApi } from '../shared/tweaks';
+import { meetings } from './meetings';
 import type { PageRequest } from '../shared/usage';
 import { usage } from './usage';
 import { account } from './account';
@@ -385,6 +386,8 @@ const tweaks: TweaksApi = {
 contextBridge.exposeInMainWorld('tweaks', tweaks);
 // The Recordings Library: its list, a take kept, and the edits.
 contextBridge.exposeInMainWorld('recordings', recordings);
+// Record Meeting: its window, the meeting and its transcript.
+contextBridge.exposeInMainWorld('meetings', meetings);
 // Sharing anonymous usage data: the person's answer, and what is sent.
 contextBridge.exposeInMainWorld('usage', usage);
 // The person's Offlane account: how it stands, signing in and out.

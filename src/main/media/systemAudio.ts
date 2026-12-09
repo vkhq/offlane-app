@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Record Audio's System Audio and Both: the page asks for the Mac's own
-// sound with getDisplayMedia, and this answers. Only Offlane's own tool
-// page, in the main window, asking at a click, is given it; and only the
+// Record Audio's System Audio and Both, and Record Meeting: the page asks
+// for the Mac's own sound with getDisplayMedia, and this answers. Only
+// Offlane's own page, in the main window or Record Meeting's window, asking
+// at a click, is given it; and only the
 // sound: the picture Chromium insists on is of that page itself (nothing
 // else on the screen is captured, and nothing is picked), which the page
 // stops at once without keeping a frame.
 //
 // No Electron import, so tests load it under plain Node: index.ts passes
-// in the main window's frame and this Mac's version.
+// in those windows' frames and this Mac's version.
 
 import { systemAudioReason } from 'offlane-core/shared/media/recordInputs';
 
@@ -32,18 +33,19 @@ export function underOrigin(url: string, origin: string) {
 /**
  * What to answer a request for the screen and its sound with: the Mac's
  * sound, with the page's own frame as the picture, or null to refuse.
- * Refused unless it comes from `mainFrame` (the main window's page, not
+ * Refused unless it comes from one of `frames` (the main frames of the
+ * windows that record: the main window's page and Record Meeting's, never
  * an embedded frame or another window), at an address under `origin`, at
  * a click, asking for sound, on a Mac whose sound can be recorded.
  */
 export function systemAudioAnswer<F extends { url: string }>(
   request: DisplayRequest<F>,
-  context: { origin: string; mainFrame: F | null; macos: string },
+  context: { origin: string; frames: readonly (F | null)[]; macos: string },
 ): SystemAudioStreams<F> | null {
   const { frame } = request;
   if (
     !frame ||
-    frame !== context.mainFrame ||
+    !context.frames.includes(frame) ||
     !underOrigin(frame.url, context.origin) ||
     !request.audioRequested ||
     !request.userGesture ||

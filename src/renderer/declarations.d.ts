@@ -93,6 +93,8 @@ interface Window {
   support: import('../shared/support').SupportApi;
   /** The Recordings Library: its list, a take kept, and the edits. */
   recordings: import('../shared/recordings').RecordingsApi;
+  /** Record Meeting: its window, the meeting and its transcript. */
+  meetings: import('../shared/meetings').MeetingsApi;
   /** Sharing anonymous usage data: the person's answer, what was sent, and
    *  reporting what the window saw. */
   usage: import('../shared/usage').UsageApi;

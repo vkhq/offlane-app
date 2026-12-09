@@ -47,6 +47,11 @@ import { ServedMedia } from '../../../main/media/served';
 import { ACCOUNT_IPC } from '../../../shared/account';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
+import { MEETING_IPC } from '../../../shared/meetings';
+import {
+  MEETING_LINE_TOPIC,
+  MEETING_TOPIC,
+} from 'offlane-core/shared/meetings/api';
 import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
 
 /** The description of the API of the core the app ships. */
@@ -85,6 +90,9 @@ describe('what the core’s description offers', () => {
     assert.ok(shipped.binary.has('jobs.gifBytes'));
     assert.equal(shipped.binary.has('dl.list'), false);
     assert.ok(shipped.topics.has(IPC.toolJobUpdated));
+    // What Record Meeting's window is told comes from these.
+    assert.ok(shipped.topics.has(MEETING_TOPIC));
+    assert.ok(shipped.topics.has(MEETING_LINE_TOPIC));
   });
 
   test('a damaged description gives fewer, never more', () => {
@@ -114,12 +122,16 @@ describe('what the core’s description offers', () => {
     // Opening a file is the launcher telling the window, never the core,
     // and whether the core is away, or a sign-in link wasn't taken, is the
     // app's own to say; so is a change to the colour schemes, which main
-    // hears from the core and tells the window itself.
+    // hears from the core and tells the window itself; and so is how a
+    // meeting stands and its lines, which main hears and tells Record
+    // Meeting's window alone.
     const appsOwn: string[] = [
       APP_OPEN,
       CORE_STATE_IPC.main,
       ACCOUNT_IPC.linkExpired,
       SCHEMES_IPC.changed,
+      MEETING_IPC.changed,
+      MEETING_IPC.line,
     ];
     assert.deepEqual(
       [...topics].sort(),

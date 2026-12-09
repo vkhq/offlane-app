@@ -14,7 +14,8 @@ import {
 import type { CallContext } from 'offlane-core/dist/core.js';
 import type { MethodTable } from './adapter';
 
-/** The most bytes of a recording the core takes in one call. */
+/** The most bytes of a recording the core takes in one call: an even
+ *  number, so a meeting's piece is never cut mid-sample. */
 export const RECORDING_PIECE_BYTES = 512 * 1024;
 
 /** The largest GIF the app plays, as the core says too. */
@@ -143,7 +144,8 @@ async function wholeGif(
  * to the most the core takes in one call, each written before the next is
  * sent, so the pieces stay in order; the first that fails ends it, as one
  * failed write would. A GIF asked for whole comes back in pieces and is
- * handed on whole. Everything else is called as it is.
+ * handed on whole. A meeting's piece is cut as a recording's is, each part
+ * placed where the last ended. Everything else is called as it is.
  */
 export function inPieces(table: MethodTable): MethodTable {
   return {
@@ -156,6 +158,29 @@ export function inPieces(table: MethodTable): MethodTable {
         for (const data of base64Pieces(bytes)) {
           outcome = await table.call(name, ctx, { id: params.id, data });
           if ('error' in outcome) return outcome;
+        }
+        return outcome;
+      }
+      // A meeting's piece is cut the same way, each part starting where the
+      // one before it ended, in samples: two bytes each, and a part is
+      // always a whole number of them.
+      if (name === 'meetings.append' && isRecord(params)) {
+        const bytes = bytesOf(params.data);
+        const { at } = params;
+        if (!bytes || typeof at !== 'number') {
+          return table.call(name, ctx, params);
+        }
+        let outcome: CallOutcome = { result: null };
+        let start = at;
+        for (const data of base64Pieces(bytes)) {
+          outcome = await table.call(name, ctx, {
+            id: params.id,
+            source: params.source,
+            at: start,
+            data,
+          });
+          if ('error' in outcome) return outcome;
+          start += RECORDING_PIECE_BYTES / 2;
         }
         return outcome;
       }

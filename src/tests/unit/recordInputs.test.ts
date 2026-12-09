@@ -91,7 +91,7 @@ describe('Record Audio: the Mac’s sound, as main gives it', () => {
     userGesture: true,
     ...change,
   });
-  const context = { origin, mainFrame: page, macos: '15.5' };
+  const context = { origin, frames: [page], macos: '15.5' };
 
   test('the main window’s page, at a click, gets the sound and itself', () => {
     const answer = systemAudioAnswer(asked(), context);
@@ -105,7 +105,26 @@ describe('Record Audio: the Mac’s sound, as main gives it', () => {
     assert.equal(systemAudioAnswer(asked({ frame: embedded }), context), null);
     assert.equal(systemAudioAnswer(asked({ frame: null }), context), null);
     assert.equal(
-      systemAudioAnswer(asked(), { ...context, mainFrame: null }),
+      systemAudioAnswer(asked(), { ...context, frames: [null] }),
+      null,
+    );
+  });
+
+  test('Record Meeting’s window, at a click, gets the sound too', () => {
+    const meeting = { url: `${origin}/meeting` };
+    assert.deepEqual(
+      systemAudioAnswer(asked({ frame: meeting }), {
+        ...context,
+        frames: [page, meeting],
+      }),
+      { video: meeting, audio: 'loopback' },
+    );
+    // Closed, its frame is no longer one that may ask.
+    assert.equal(
+      systemAudioAnswer(asked({ frame: meeting }), {
+        ...context,
+        frames: [page, null],
+      }),
       null,
     );
   });
@@ -119,7 +138,7 @@ describe('Record Audio: the Mac’s sound, as main gives it', () => {
     ]) {
       const frame = { url };
       assert.equal(
-        systemAudioAnswer(asked({ frame }), { ...context, mainFrame: frame }),
+        systemAudioAnswer(asked({ frame }), { ...context, frames: [frame] }),
         null,
         url,
       );
