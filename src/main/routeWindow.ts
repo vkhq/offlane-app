@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A window of the main window's page on a route of its own, which draws one
-// thing alone (see renderer/index.tsx): the Activity Board, Record Meeting.
-// One at a time; opening it again brings the one there is forward. It never
-// goes anywhere but the app's page, and opens no windows of its own.
+// thing alone (see renderer/index.tsx): the Activity Board, Disk Tidy,
+// Record Meeting. One at a time; opening it again brings the one there is
+// forward. It never goes anywhere but the app's page, and opens no windows
+// of its own.
 import { app, BrowserWindow, shell } from 'electron';
 
 export interface RouteWindowDeps {
@@ -20,6 +21,9 @@ export interface RouteWindowDeps {
   minHeight: number;
   /** What its messages in the log start with. */
   label: string;
+  /** Told the page's number as the window closes, so whatever it held of
+   *  the core's is let go of. */
+  gone?: (page: number) => void;
 }
 
 /** The window, made when first opened. */
@@ -55,6 +59,8 @@ export function routeWindow(deps: RouteWindowDeps) {
       },
     });
     window = made;
+    // Kept now: the page's number can't be read once the window is gone.
+    const page = made.webContents.id;
     // The page never navigates away from the app, and opens no windows.
     made.webContents.on('will-navigate', (event, url) => {
       if (!url.startsWith(deps.origin)) event.preventDefault();
@@ -69,6 +75,7 @@ export function routeWindow(deps: RouteWindowDeps) {
     });
     made.on('closed', () => {
       if (window === made) window = null;
+      deps.gone?.(page);
     });
     made.loadURL(deps.url).catch((error: unknown) => {
       console.error(`[${deps.label}] The window couldn’t be loaded:`, error);
