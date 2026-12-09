@@ -123,7 +123,10 @@ const config: ForgeConfig = {
     // before the launcher can ask Finder what is selected, ask a browser
     // which page it shows, read and reopen a browser's tabs as a session is
     // shelved and restored, or have System Events restart the Mac, say,
-    // showing these reasons; without one the app can't ask at all.
+    // showing these reasons; without one the app can't ask at all. The same
+    // goes for the camera, calendars, contacts, location and speech
+    // recognition, which the launcher's features ask for the first time
+    // they need them.
     extendInfo: {
       NSMicrophoneUsageDescription:
         'Offlane records from your microphone when you use Record Audio.',
@@ -133,6 +136,22 @@ const config: ForgeConfig = {
         'Offlane records the sound your Mac plays when you choose System Audio in Record Audio.',
       NSAppleEventsUsageDescription:
         'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, asks your browser which page it shows, for quicklinks and snippets that use it, reads your browser’s open tabs when you shelve your session and opens them again when you restore it, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
+      NSCameraUsageDescription:
+        'Offlane shows a preview from your camera when you use Camera Check.',
+      // Full access, as macOS 14 asks for it: reading events needs it, and
+      // so does adding one.
+      NSCalendarsFullAccessUsageDescription:
+        'Offlane shows your upcoming events in the launcher and the menu bar, and adds the events you create from the launcher to your calendar.',
+      NSContactsUsageDescription:
+        'Offlane finds people in your contacts when you search for them in the launcher, so you can copy their details, email, call or message them, and adds the contacts you create.',
+      // The older key is still read by some macOS versions, so both say the
+      // same thing.
+      NSLocationUsageDescription:
+        'Offlane uses your location as the starting point when you ask the calculator for a travel time from where you are.',
+      NSLocationWhenInUseUsageDescription:
+        'Offlane uses your location as the starting point when you ask the calculator for a travel time from where you are.',
+      NSSpeechRecognitionUsageDescription:
+        'Offlane turns what you say into text when you use Speak to Type.',
       // What can be dropped on the Dock icon, or opened with Offlane from
       // Finder. Alternate, so it never becomes what opens them by default.
       CFBundleDocumentTypes: [
