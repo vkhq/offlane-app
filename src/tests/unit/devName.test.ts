@@ -4,12 +4,19 @@
 // localized name and each language folder gets the strings file, that it
 // the bundle's icon becomes the grey dev icon, that it signs once and only
 // after the writes, that it registers the bundle again last, and that a
-// failure is one line and never stops the run. Nothing here touches a real
-// bundle: plutil, codesign, lsregister and the files are fakes.
+// failure is one line and never stops the run. Before naming, the electron
+// package is required so that it unpacks the app, and a failed download is
+// one line too. Nothing here touches a real bundle or downloads Electron:
+// plutil, codesign, lsregister, the files and the require are fakes.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { DEV_NAME, STRINGS, nameDevApp } from '../../../scripts/dev-name.mjs';
+import {
+  DEV_NAME,
+  STRINGS,
+  nameDevApp,
+  prepareDevApp,
+} from '../../../scripts/dev-name.mjs';
 
 const BUNDLE = '/dev/app/node_modules/electron/dist/Electron.app';
 const PLIST = `${BUNDLE}/Contents/Info.plist`;
@@ -326,5 +333,49 @@ describe('naming the dev app', () => {
     assert.equal(result, 'skipped');
     assert.deepEqual(fake.calls, []);
     assert.deepEqual(fake.lines, []);
+  });
+});
+
+describe('installing the dev app before naming it', () => {
+  const options = { bundle: BUNDLE, icon: ICON };
+
+  test('the electron package is required before the app is named', () => {
+    const calls: string[] = [];
+    const lines: string[] = [];
+    const result = prepareDevApp({
+      ...options,
+      load: () => calls.push('load'),
+      name: (given) => {
+        calls.push('name');
+        assert.equal(given.bundle, BUNDLE);
+        assert.equal(given.icon, ICON);
+        assert.equal(typeof given.say, 'function');
+        return 'named';
+      },
+      say: (line) => lines.push(line),
+    });
+    assert.equal(result, 'named');
+    assert.deepEqual(calls, ['load', 'name']);
+    assert.deepEqual(lines, []);
+  });
+
+  test('a failed install is one line, and the app is still named', () => {
+    const calls: string[] = [];
+    const lines: string[] = [];
+    const result = prepareDevApp({
+      ...options,
+      load: () => {
+        throw new Error('Electron failed to install correctly.');
+      },
+      name: () => {
+        calls.push('name');
+        return 'failed';
+      },
+      say: (line) => lines.push(line),
+    });
+    assert.equal(result, 'failed');
+    assert.deepEqual(calls, ['name']);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /Electron Forge will try again/);
   });
 });

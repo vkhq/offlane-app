@@ -34,6 +34,7 @@ import {
   readdirSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 export const DEV_NAME = 'Offlane Dev';
@@ -58,6 +59,38 @@ const writeText = (file, text) => writeFileSync(file, text, 'utf8');
 const listDir = (dir) => readdirSync(dir);
 const readFileBytes = (file) => readFileSync(file);
 const copyFile = (from, to) => copyFileSync(from, to);
+// The electron package's value is its executable's path. Requiring it
+// downloads and unpacks Electron.app first when the app isn't there yet.
+const loadElectron = () => createRequire(import.meta.url)('electron');
+
+/**
+ * Makes sure Electron's app is unpacked, then names it as nameDevApp does.
+ *
+ * The electron package no longer unpacks Electron.app when it is installed:
+ * it does so the first time something requires it and the app is missing.
+ * Electron Forge requires it only after the dev app has been named, so on a
+ * fresh install the bundle wouldn't be there to name yet. A failed download
+ * is one line and the run goes on, as Electron Forge tries again.
+ *
+ * @param {object} options What nameDevApp takes, and also:
+ * @param {() => unknown} [options.load] Requires the electron package.
+ * @param {typeof nameDevApp} [options.name] Names the bundle.
+ * @param {(line: string) => void} options.say Prints one `[dev]` line.
+ * @returns {ReturnType<typeof nameDevApp>}
+ */
+export function prepareDevApp({
+  load = loadElectron,
+  name = nameDevApp,
+  say,
+  ...options
+}) {
+  try {
+    load();
+  } catch {
+    say('Couldn’t install Electron’s app yet: Electron Forge will try again.');
+  }
+  return name({ ...options, say });
+}
 
 /**
  * Gives the dev bundle the localized name "Offlane Dev" and the grey icon,
