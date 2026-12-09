@@ -4,7 +4,7 @@
 // Opened from a gauge's menu or from Settings; opening it again brings the
 // one there is forward. It stops the core reading the Mac for it as it
 // closes (see ../activityIpc.ts).
-import { app, BrowserWindow, shell } from 'electron';
+import { pageWindow } from './pageWindow';
 
 export interface ActivityWindowDeps {
   /** The board's address: the main window's page, on the board's route. */
@@ -17,62 +17,5 @@ export interface ActivityWindowDeps {
 }
 
 /** The board's window, made when first opened. */
-export function activityWindow(deps: ActivityWindowDeps) {
-  let window: BrowserWindow | null = null;
-
-  const open = () => {
-    if (window && !window.isDestroyed()) {
-      if (window.isMinimized()) window.restore();
-      window.show();
-      window.focus();
-      // Opened from the menu bar, Offlane isn't the app in front.
-      app.focus({ steal: true });
-      return;
-    }
-    const made = new BrowserWindow({
-      width: 880,
-      height: 720,
-      minWidth: 640,
-      minHeight: 480,
-      title: 'Activity Board',
-      titleBarStyle: 'hiddenInset',
-      trafficLightPosition: { x: 16, y: 16 },
-      show: false,
-      webPreferences: {
-        preload: deps.preload,
-        contextIsolation: true,
-        sandbox: true,
-        nodeIntegration: false,
-      },
-    });
-    window = made;
-    // The page never navigates away from the app, and opens no windows.
-    made.webContents.on('will-navigate', (event, url) => {
-      if (!url.startsWith(deps.origin)) event.preventDefault();
-    });
-    made.webContents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:\/\//.test(url)) void shell.openExternal(url);
-      return { action: 'deny' };
-    });
-    made.once('ready-to-show', () => {
-      made.show();
-      app.focus({ steal: true });
-    });
-    made.on('closed', () => {
-      if (window === made) window = null;
-    });
-    made.loadURL(deps.url).catch((error: unknown) => {
-      console.error('[activity] The board couldn’t be loaded:', error);
-    });
-  };
-
-  return {
-    open,
-    /** Closes the board's window, if it is open. */
-    close: () => {
-      if (window && !window.isDestroyed()) window.close();
-    },
-    /** Whether the board's window is open. */
-    isOpen: () => window !== null && !window.isDestroyed(),
-  };
-}
+export const activityWindow = (deps: ActivityWindowDeps) =>
+  pageWindow({ ...deps, title: 'Activity Board', width: 880, height: 720 });

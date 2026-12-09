@@ -91,6 +91,9 @@ import { fromOrigin } from './launcher/ipc';
 import { registerActivityIpc } from './launcher/activityIpc';
 import { activityWindow } from './launcher/screen/activityWindow';
 import { ACTIVITY_ROUTE } from '../shared/launcher/activityBoard';
+import { registerTidyIpc } from './launcher/tidyIpc';
+import { pageWindow } from './launcher/screen/pageWindow';
+import { TIDY_ROUTE } from '../shared/launcher/diskTidy';
 import {
   apiOf,
   callForPage,
@@ -1061,8 +1064,10 @@ const closeToLauncher = (): void => {
   if (what === 'close-window') {
     mainWindow?.close();
     pad.hide();
-    // The Activity Board is one of the app's windows too, and goes with it.
+    // The Activity Board and Disk Tidy are the app's windows too, and go
+    // with it.
     activityBoard.close();
+    diskTidy.close();
   }
   if (what === 'quit') {
     void quitByChoice(false).catch((error: unknown) => {
@@ -1404,6 +1409,26 @@ registerActivityIpc({
   appOrigin: pageOrigin,
   open: () => activityBoard.open(),
   letGo: (page) => work.pdfMethods.dropOwner(localOwner(page)),
+});
+
+// Disk Tidy: a window of the main window's page, on a route that draws only
+// Disk Tidy. Its scans and moves to the Trash are the core's methods, which
+// main reaches for it after checking what the page sent; whatever its page
+// held of the core's is let go of as it closes.
+const diskTidy = pageWindow({
+  url: `${pageOrigin}${TIDY_ROUTE}`,
+  origin: pageOrigin,
+  preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
+  title: 'Disk Tidy',
+  width: 820,
+  height: 720,
+  gone: (page) => work.pdfMethods.dropOwner(localOwner(page)),
+});
+registerTidyIpc({
+  ipcMain: pageIpc,
+  registry,
+  appOrigin: pageOrigin,
+  open: () => diskTidy.open(),
 });
 
 // The person's Offlane account: how it stands, from the core, and its

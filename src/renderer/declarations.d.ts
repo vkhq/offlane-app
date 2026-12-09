@@ -62,6 +62,9 @@ interface Window {
   lastWindowApps?: import('../shared/launcher/macSwitches').LastWindowAppsApi;
   /** The Activity Board's readings, and opening its window; macOS only. */
   activityBoard?: import('../shared/launcher/activityBoard').ActivityBoardApi;
+  /** Disk Tidy's scans and moves to the Trash, and opening its window;
+   *  macOS only. */
+  diskTidy?: import('../shared/launcher/diskTidy').DiskTidyApi;
   /** Settings › Launcher › Work Sessions: the lists saved and the time
    *  kept; macOS only. */
   workSessions?: import('../shared/launcher/workSessions').WorkSessionsApi;

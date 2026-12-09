@@ -63,6 +63,7 @@ import {
   ACTIVITY_IPC,
   type ActivityBoardApi,
 } from '../shared/launcher/activityBoard';
+import { TIDY_IPC, type DiskTidyApi } from '../shared/launcher/diskTidy';
 import {
   LAST_WINDOW_IPC,
   type LastWindowAppsApi,
@@ -429,6 +430,24 @@ if (process.platform === 'darwin') {
     open: () => call(ACTIVITY_IPC.open),
   };
   contextBridge.exposeInMainWorld('activityBoard', activityBoard);
+  // Disk Tidy: each part's scan, its rows a page at a time, and what is
+  // ticked moved to the Trash, named by the ids a scan gave.
+  const diskTidy: DiskTidyApi = {
+    reports: () => call(TIDY_IPC.reports),
+    scan: (downloadAge) => call(TIDY_IPC.scan, downloadAge),
+    items: (rule, offset) => call(TIDY_IPC.items, rule, offset),
+    trash: (ids) => call(TIDY_IPC.trash, ids),
+    emptyTrash: () => call(TIDY_IPC.emptyTrash),
+    duplicatesScan: (choice) => call(TIDY_IPC.duplicatesScan, choice),
+    duplicatesGroups: (kind, offset) =>
+      call(TIDY_IPC.duplicatesGroups, kind, offset),
+    duplicatesTrash: (ids) => call(TIDY_IPC.duplicatesTrash, ids),
+    appsScan: (months) => call(TIDY_IPC.appsScan, months),
+    appsItems: (section, offset) => call(TIDY_IPC.appsItems, section, offset),
+    appsTrash: (ids) => call(TIDY_IPC.appsTrash, ids),
+    open: () => call(TIDY_IPC.open),
+  };
+  contextBridge.exposeInMainWorld('diskTidy', diskTidy);
   // Settings › Launcher › Work Sessions: the lists saved and the time kept.
   const workSessions: WorkSessionsApi = {
     state: () => call(WORK_SESSIONS_IPC.state),

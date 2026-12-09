@@ -315,6 +315,25 @@ export function LauncherSettings() {
         onError={(failure) => setError(errorText(failure))}
       />
       <LauncherWorkSessions />
+      {window.diskTidy && (
+        <Section
+          title="Disk Tidy"
+          detail="Space you can win back, in a window of its own."
+        >
+          <Row
+            label="Open Disk Tidy"
+            note="Caches, old downloads, copies, unused apps, what removed apps left behind and what starts at login. Nothing goes until you tick it, and everything goes to the Trash."
+          >
+            <button
+              type="button"
+              onClick={() => void window.diskTidy?.open().catch(() => {})}
+              className={softButton}
+            >
+              Open
+            </button>
+          </Row>
+        </Section>
+      )}
       <Section title="Clipboard History">
         <Row
           label="Keep Clipboard History"
