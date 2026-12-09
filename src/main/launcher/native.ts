@@ -32,8 +32,11 @@ export interface LauncherNative {
   dragState(): { buttons: number; dragCount: number };
   /** What is selected in an app's focused field; null if it doesn't say. */
   selectedText(pid: number): string | null;
-  /** Presses keys in the app in front. */
-  postKeys(keys: 'cmd+v' | 'cmd+c' | 'left'): boolean;
+  /** Presses keys in the app in front. The last four are for a typed
+   *  expansion: a native part built before there were any answers false. */
+  postKeys(
+    keys: 'cmd+v' | 'cmd+c' | 'left' | 'delete' | 'space' | 'tab' | 'return',
+  ): boolean;
   /** Whether a password field, say, has the keyboard to itself. */
   secureInput(): boolean;
   /** Whether macOS lets Offlane control an app; it isn't asked. */

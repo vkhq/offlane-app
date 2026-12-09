@@ -32,6 +32,8 @@ function make() {
     tooBig: false,
     /** How many times ← was pressed. */
     lefts: 0,
+    /** Every key pressed, in order. */
+    keys: [] as string[],
     onPaste: () => {},
     onHide: () => {},
     onWait: () => {},
@@ -57,6 +59,7 @@ function make() {
     },
     selectedText: () => state.selected,
     postKeys: (keys) => {
+      state.keys.push(keys);
       if (keys === 'cmd+v') {
         state.pasted.push(text());
         state.onPaste();
@@ -212,6 +215,62 @@ describe('pasting', () => {
     ]);
     assert.deepEqual([first, second], [true, false]);
     assert.deepEqual(state.pasted, ['a']);
+  });
+});
+
+describe('a typed expansion', () => {
+  const expansion = {
+    kind: 'expand' as const,
+    erase: 3,
+    content: { text: 'Kind regards', html: '<b>Kind</b> regards' },
+    retype: 'space' as const,
+    cursorBack: 2,
+  };
+
+  test('takes back what was typed, pastes, puts the clipboard back, then types the delimiter', async () => {
+    const { state, selection } = make();
+    const before = state.board;
+    let types: string[] = [];
+    state.onPaste = () => {
+      types = state.board[0].map(([type]) => type);
+    };
+    assert.equal(await selection.expand(expansion), true);
+    assert.deepEqual(state.keys, [
+      'delete',
+      'delete',
+      'delete',
+      'cmd+v',
+      'space',
+      'left',
+      'left',
+    ]);
+    assert.deepEqual(state.pasted, ['Kind regards']);
+    // Formatted for apps that take it, and marked as only passing through.
+    assert.ok(types.includes('public.html'));
+    assert.ok(types.includes('org.nspasteboard.TransientType'));
+    assert.equal(state.board, before);
+    // The panel has no part in it.
+    assert.equal(state.hidden, 0);
+  });
+
+  test('something copied meanwhile isn’t undone', async () => {
+    const { state, selection, put, text } = make();
+    state.onPaste = () => void put([[[TEXT, Buffer.from('theirs')]]]);
+    await selection.expand(expansion);
+    assert.equal(text(), 'theirs');
+  });
+
+  test('presses nothing without Accessibility, in a password field, or with too much to put back', async () => {
+    for (const change of [
+      (state: ReturnType<typeof make>['state']) => (state.trusted = false),
+      (state: ReturnType<typeof make>['state']) => (state.secure = true),
+      (state: ReturnType<typeof make>['state']) => (state.tooBig = true),
+    ]) {
+      const { state, selection } = make();
+      change(state);
+      assert.equal(await selection.expand(expansion), false);
+      assert.deepEqual(state.keys, []);
+    }
   });
 });
 

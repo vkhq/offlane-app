@@ -35,7 +35,13 @@ import {
   registerLauncherSettingsIpc,
 } from './ipc';
 import { launcherNative } from './native';
-import { openInApp, openPage, writeClipboardImage } from './screen/electron';
+import {
+  offerAirDrop,
+  openInApp,
+  openPage,
+  playSound,
+  writeClipboardImage,
+} from './screen/electron';
 import { padIdFromRoute } from '../../shared/pad/window';
 import { createExecutor } from './screen/executor';
 import { handBack } from './screen/handBack';
@@ -181,6 +187,13 @@ const DIALOGS: Record<
     options: {
       buttonLabel: 'Use Folder',
       properties: ['openDirectory', 'createDirectory'],
+    },
+  },
+  'index-folder': {
+    over: 'window',
+    options: {
+      buttonLabel: 'Add Folder',
+      properties: ['openDirectory'],
     },
   },
   app: {
@@ -353,6 +366,14 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         'text' in content ? content : { png: Buffer.from(content.png) },
         { cursorBack },
       ),
+    expand: (effect) => selection.expand(effect),
+    airDrop: (files) =>
+      offerAirDrop(
+        files,
+        panel && !panel.window.isDestroyed() && panel.window.isVisible()
+          ? panel.window
+          : null,
+      ),
     openPage: async (request) => {
       // A Pad page opens in Pad's own window, with the panel gone first.
       const padId = padIdFromRoute(request.path);
@@ -373,6 +394,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       });
     },
     beep: () => shell.beep(),
+    sound: playSound,
     menuBarNote: (text) => trayClock.say(text),
   });
 

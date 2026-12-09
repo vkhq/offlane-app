@@ -480,6 +480,29 @@ const padMarks: readonly Mark[] = [
   ['cut', 'M8 10.25h6M8 13h6M8 15.75h3.5', 1.4],
 ];
 
+/** Two windows put away on a shelf, for the session shelved. */
+const shelfMarks: readonly Mark[] = [
+  ['white', rect(4, 4.5, 6.5, 9, 1.6) + rect(12, 7, 6, 6.5, 1.6)],
+  ['white', 'M3 16.25h16', 2],
+  ['soft', 'M5.5 16.25v2.25M16.5 16.25v2.25', 1.6],
+];
+
+/** A display with its notch, and the tray that opens under it. */
+const edgeTrayMarks: readonly Mark[] = [
+  ['soft', screen],
+  ['white', 'M9 6.25h4', 1.5],
+  ['white', rect(6, 8.5, 10, 6.5, 1.8)],
+  ['cut', 'M8.5 11.75h5', 1.4],
+];
+
+/** A keyboard with a sparkle over it: wiped clean while it is locked. */
+const wipeMarks: readonly Mark[] = [
+  ['white', rect(2.5, 8, 17, 10, 2.2)],
+  ['cut', 'M5.5 11h.01M8.25 11h.01M11 11h.01M13.75 11h.01M16.5 11h.01', 1.7],
+  ['cut', 'M7 14.75h8', 1.6],
+  ['white', spark(16.75, 4.25, 2.6)],
+];
+
 /** Each command's. */
 export const commandArt: Record<CommandId, RowArt> = {
   'command:open-offlane': {
@@ -880,6 +903,31 @@ export const commandArt: Record<CommandId, RowArt> = {
     marks: clockMarks,
     badge: 'cross',
   },
+  // Everything open shelved, looked at, brought back and forgotten.
+  'command:shelve-everything': {
+    tile: 'system',
+    marks: shelfMarks,
+    badge: 'down',
+  },
+  'command:shelf': { tile: 'system', marks: shelfMarks },
+  'command:restore-shelf': {
+    tile: 'system',
+    marks: shelfMarks,
+    badge: 'cycle',
+  },
+  'command:forget-shelf': {
+    tile: 'system',
+    marks: shelfMarks,
+    badge: 'cross',
+  },
+  // The Top-Edge Tray, and emptied.
+  'command:edge-tray': { tile: 'files', marks: edgeTrayMarks },
+  'command:clear-edge-tray': {
+    tile: 'files',
+    marks: edgeTrayMarks,
+    badge: 'cross',
+  },
+  'command:wipe-down-lock': { tile: 'system', marks: wipeMarks },
   // An external display made brighter or dimmer.
   'command:brighter-display': {
     tile: 'system',

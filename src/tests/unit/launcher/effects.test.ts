@@ -46,8 +46,14 @@ function screen(
       done.push(`paste ${JSON.stringify(content)} ${back}`);
       return true;
     },
+    expand: async (effect) => {
+      done.push(`expand ${effect.erase} ${effect.content.text}`);
+      return true;
+    },
+    airDrop: async (files) => void done.push(`airDrop ${files.join(',')}`),
     openPage: async (request) => void done.push(`openPage ${request.path}`),
     beep: () => done.push('beep'),
+    sound: (sound) => done.push(`sound ${sound}`),
     menuBarNote: (text) => done.push(`note ${text}`),
     ...overrides,
   };
@@ -82,6 +88,21 @@ describe('the screen carrying effects out', () => {
       'openPage /history',
       'beep',
       'note Time’s up: Tea',
+    ]);
+  });
+
+  test('a typed expansion, files offered to AirDrop and a sound', async () => {
+    const { done, carryOut } = screen();
+    const pasted = await carryOut([
+      { kind: 'sound', sound: 'listen-stop' },
+      { kind: 'airDrop', files: ['/a', '/b'] },
+      { kind: 'expand', erase: 4, content: { text: 'Hello' } },
+    ]);
+    assert.equal(pasted, true);
+    assert.deepEqual(done, [
+      'sound listen-stop',
+      'airDrop /a,/b',
+      'expand 4 Hello',
     ]);
   });
 
