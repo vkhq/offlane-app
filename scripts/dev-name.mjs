@@ -3,17 +3,22 @@
 // shows that name in the menu bar, the Dock, ⌘Tab and Activity Monitor
 // instead of "Electron". macOS takes the name from the bundle's Info.plist,
 // so both name keys are changed there and the bundle is signed again ad hoc,
-// as changing Info.plist breaks its signature. The bundle keeps its path,
-// and the helper apps inside it keep their names.
+// as changing Info.plist breaks its signature. macOS's app registry keeps
+// the bundle's old name cached, so the bundle is then registered again for
+// the Dock to show the new name. The bundle keeps its path, and the helper
+// apps inside it keep their names.
 //
 // It never stops a dev run: when plutil or codesign is missing or fails,
-// it says the app keeps the name Electron and returns.
+// it says the app keeps the name Electron and returns. When only the
+// registry fails, the rename stands and it says the Dock may lag behind.
 // Runs with Node alone: it imports nothing outside Node.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 export const DEV_NAME = 'Offlane Dev';
 const KEYS = ['CFBundleName', 'CFBundleDisplayName'];
+const LSREGISTER =
+  '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
 /** Runs a program with its arguments, never through a shell, and gives
  *  back what it printed. */
@@ -58,6 +63,16 @@ export function nameDevApp({
   } catch {
     say('Couldn’t rename the dev app: it keeps the name Electron.');
     return 'failed';
+  }
+  // The new name is already in the bundle, so a registry that can't be
+  // updated only delays the Dock until the next start.
+  try {
+    run(LSREGISTER, ['-f', bundle]);
+  } catch {
+    say(
+      `Named the dev app “${DEV_NAME}”, but the Dock may show the old name until the next start.`,
+    );
+    return 'named';
   }
   say(`Named the dev app “${DEV_NAME}”.`);
   return 'named';
