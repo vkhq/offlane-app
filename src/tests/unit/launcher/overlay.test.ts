@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The overlay: what one may hold, where it goes, and which windows show
 // while the service asks for them, with fake windows and a fake clock; and
-// the grid, which takes the keys and drags and passes them on; and the
-// lock, over every display, pressed only on its Unlock button.
+// the grid, which takes the keys and drags and passes them on; the lock,
+// over every display, pressed only on its Unlock button; and the snap
+// preview, as the core asks for it at each edge and corner.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -13,6 +14,12 @@ import {
   cyclerView,
 } from 'offlane-core/shared/tweaks/windowCycler';
 import { cyclerShotKey } from 'offlane-core/shared/windows/windowList';
+import {
+  SNAP_OVERLAY_ID,
+  snapFrame,
+  snapZoneAt,
+} from 'offlane-core/shared/tweaks/edgeSnap';
+import type { Display } from 'offlane-core/shared/windows/layout';
 import {
   WIPE_LOCK_MS,
   wipeLockOverlay,
@@ -1306,5 +1313,136 @@ describe('a lock on screen', () => {
     assert.equal(made.length, 1);
     assert.deepEqual(made[0].bounds, area);
     assert.equal(made[0].visible, true);
+  });
+});
+
+/** Two displays: the main one, and one to its left, whose points are below
+ *  nothing, as macOS numbers them. */
+const snapDisplays: Display[] = [
+  {
+    id: 1,
+    frame: { x: 0, y: 0, width: 1440, height: 900 },
+    visible: { x: 0, y: 25, width: 1440, height: 800 },
+  },
+  {
+    id: 2,
+    frame: { x: -1280, y: 0, width: 1280, height: 800 },
+    visible: { x: -1280, y: 24, width: 1280, height: 776 },
+  },
+];
+
+/** A window being dragged by its title bar. */
+const dragged = {
+  pid: 300,
+  frame: { x: 200, y: 100, width: 800, height: 600 },
+  resizable: true,
+};
+
+/** The snap preview with the pointer at a point, made as the core's tweak
+ *  makes it; null where the point snaps nowhere. */
+function preview(point: { x: number; y: number }): OverlayView | null {
+  const target = snapZoneAt(point, snapDisplays);
+  if (!target) return null;
+  return {
+    type: 'overlay',
+    id: SNAP_OVERLAY_ID,
+    place: { frame: snapFrame(target, dragged) },
+    content: { kind: 'frame' },
+    clickThrough: true,
+  };
+}
+
+describe('the snap preview', () => {
+  const zones: [string, { x: number; y: number }, OverlayRect][] = [
+    ['top', { x: 720, y: 0 }, { x: 0, y: 25, width: 1440, height: 800 }],
+    ['right', { x: 1439, y: 400 }, { x: 720, y: 25, width: 720, height: 800 }],
+    [
+      'bottom right',
+      { x: 1439, y: 899 },
+      { x: 720, y: 425, width: 720, height: 400 },
+    ],
+    [
+      'left',
+      { x: -1280, y: 400 },
+      { x: -1280, y: 24, width: 640, height: 776 },
+    ],
+    [
+      'top left',
+      { x: -1280, y: 10 },
+      { x: -1280, y: 24, width: 640, height: 388 },
+    ],
+  ];
+
+  for (const [name, point, frame] of zones) {
+    test(`at the ${name} is taken as the core asks, over where the window goes`, () => {
+      const asked = preview(point);
+      assert.ok(asked);
+      assert.deepEqual(overlayOf(asked), asked);
+      assert.equal(overlayKind(asked), 'clear');
+      assert.deepEqual(overlayBounds(asked, pointer, area), frame);
+    });
+  }
+
+  test('is shown nowhere the pointer can go on, between the displays', () => {
+    assert.equal(preview({ x: 0, y: 400 }), null);
+    assert.equal(preview({ x: -1, y: 400 }), null);
+  });
+
+  test('lets every click through, and none is taken as a press', () => {
+    const asked = preview({ x: 720, y: 0 });
+    assert.ok(asked);
+    assert.equal(asked.clickThrough, true);
+    assert.equal(overlayPress(asked, null), undefined);
+    assert.equal(overlayPress(asked, 'top'), undefined);
+  });
+
+  test('follows the pointer in one window, and is gone once let go of', () => {
+    const { overlays, made } = fakeOverlays();
+    for (const point of [
+      { x: 720, y: 0 },
+      { x: 1439, y: 400 },
+      { x: 1439, y: 899 },
+      { x: -1280, y: 400 },
+    ]) {
+      const asked = preview(point);
+      assert.ok(asked);
+      overlays.show(asked);
+      assert.equal(made.length, 1);
+      assert.deepEqual(made[0].bounds, overlayBounds(asked, pointer, area));
+      assert.equal(made[0].visible, true);
+      assert.equal(made[0].clickThrough, true);
+    }
+    // Never hidden on the way, so it never blinks.
+    assert.ok(!made[0].did.includes('hide'));
+    overlays.hide(SNAP_OVERLAY_ID);
+    assert.equal(made[0].visible, false);
+    assert.equal(made[0].told, null);
+    assert.deepEqual(overlays.ids(), []);
+    // The next drag has the same window, kept for it.
+    const again = preview({ x: 720, y: 0 });
+    assert.ok(again);
+    overlays.show(again);
+    assert.equal(made.length, 1);
+    assert.equal(made[0].visible, true);
+  });
+
+  test('its look is the launcher’s own tokens, with no colour of its own', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const css = readFileSync(
+      path.join(import.meta.dirname, '../../../renderer/launcher/launcher.css'),
+      'utf8',
+    );
+    const start = css.indexOf('@utility snap-preview {');
+    assert.ok(start >= 0);
+    const look = css.slice(start, css.indexOf('\n}', start));
+    // Every value is a token: a Colour Scheme's colour, or one of its own.
+    assert.doesNotMatch(look, /#|rgb\(|\d+px/);
+    assert.match(look, /var\(--color-launcher-focus-strong\)/);
+    assert.match(look, /var\(--color-launcher-tint\)/);
+    assert.match(css, /--launcher-snap-veil: \d+%;/);
+    assert.match(css, /--radius-launcher-snap: \d+(\.\d+)?px;/);
+    assert.match(css, /--spacing-launcher-snap-edge: \d+(\.\d+)?px;/);
+    assert.equal(css.match(/--shadow-launcher-snap:/g)?.length, 2);
   });
 });
