@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { acceleratorFromKey } from 'offlane-core/shared/launcher/hotkey';
 import type {
   TweakChange,
   TweakNeed,
   TweakRow,
 } from 'offlane-core/shared/tweaks/types';
 import {
-  appListNote,
+  hotkeyWords,
   isAppList,
   listItems,
   macosWords,
   needsWords,
   optionChange,
+  optionNote,
   optionProblem,
   optionValue,
   PRIVATE_API_NOTE,
@@ -42,7 +44,8 @@ import {
 // core says the list changed or the window comes back to the front (a
 // permission may have been allowed in System Settings meanwhile). A setting
 // that lists apps, such as where Typed Expansions is off, takes apps chosen
-// with Add App… rather than typed bundle ids.
+// with Add App… rather than typed bundle ids, and a shortcut, such as the
+// one a Button Mapper button presses, is recorded as it is pressed.
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -227,7 +230,7 @@ function OptionView({
     if (!why) onChange(optionChange(row, field.id, next));
   };
   const appList = isAppList(row, field);
-  const note = appList ? appListNote(String(value)) : field.hint;
+  const note = optionNote(row, field);
   return (
     <div className="flex flex-col gap-1">
       <Row label={field.label} note={note}>
@@ -243,6 +246,12 @@ function OptionView({
             value={String(value)}
             options={field.options}
             onChange={save}
+          />
+        ) : field.kind === 'hotkey' ? (
+          <HotkeyOption
+            label={field.label}
+            value={String(value)}
+            onSave={save}
           />
         ) : appList ? (
           <AppListOption
@@ -306,6 +315,85 @@ function AppListOption({
         Add App…
       </button>
     </>
+  );
+}
+
+/**
+ * A shortcut setting: a click starts recording, and the next shortcut
+ * pressed is saved. Esc stops without a change, and ⌫ clears it. While it
+ * records, the app's own hotkeys and the launcher's are held, as they are
+ * when the launcher's hotkey is changed, so the shortcut reaches here
+ * rather than doing what it does.
+ */
+function HotkeyOption({
+  label,
+  value,
+  onSave,
+}: {
+  label: string;
+  value: string;
+  onSave: (value: string) => void;
+}) {
+  const [recording, setRecording] = useState(false);
+  // Holding the hotkeys must end even if the pane closes mid-recording.
+  const recordingRef = useRef(false);
+  const start = () => {
+    recordingRef.current = true;
+    setRecording(true);
+    window.launcherSettings?.startRecording().catch(() => undefined);
+  };
+  const stop = () => {
+    if (!recordingRef.current) return;
+    recordingRef.current = false;
+    setRecording(false);
+    window.launcherSettings?.stopRecording().catch(() => undefined);
+  };
+  useEffect(
+    () => () => {
+      if (recordingRef.current) {
+        window.launcherSettings?.stopRecording().catch(() => undefined);
+      }
+    },
+    [],
+  );
+  const shown = hotkeyWords(value);
+  return (
+    <button
+      type="button"
+      aria-label={`${label}: ${
+        recording ? 'press the shortcut' : (shown ?? 'none')
+      }`}
+      aria-pressed={recording}
+      onClick={() => (recording ? stop() : start())}
+      onBlur={stop}
+      onKeyDown={(event) => {
+        if (!recording) return;
+        const { metaKey, ctrlKey, altKey, shiftKey } = event;
+        const plain = !metaKey && !ctrlKey && !altKey && !shiftKey;
+        if (plain && event.key === 'Tab') {
+          stop();
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        if (plain && event.key === 'Escape') return stop();
+        if (plain && (event.key === 'Backspace' || event.key === 'Delete')) {
+          stop();
+          return onSave('');
+        }
+        const accelerator = acceleratorFromKey(event);
+        if (!accelerator) return; // still holding modifiers
+        stop();
+        onSave(accelerator);
+      }}
+      className={`min-w-28 rounded-lg px-3 py-1 text-center font-sans text-[13px] font-medium ${
+        recording
+          ? 'bg-canvas text-ink-soft ring-2 ring-accent'
+          : 'bg-group text-ink'
+      }`}
+    >
+      {recording ? 'Press Keys…' : (shown ?? 'Record Shortcut')}
+    </button>
   );
 }
 

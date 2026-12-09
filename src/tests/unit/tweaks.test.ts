@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  BUTTON_MAPPER,
   CLIPBOARD_EXPIRY,
   COMBO_KEY,
   DISK_IMAGE_INSTALLER,
@@ -36,12 +37,16 @@ import {
 import { channelOf, PAGE_EVENTS } from '../../main/ipc/pages';
 import {
   appListNote,
+  BAD_COMMAND,
+  BAD_SHORTCUT,
+  hotkeyWords,
   isAppList,
   joinWords,
   listItems,
   macosWords,
   needsWords,
   optionChange,
+  optionNote,
   optionProblem,
   optionValue,
   settingsNeed,
@@ -211,7 +216,7 @@ describe('a tweak’s settings in the pane', () => {
     });
     assert.deepEqual(
       shownOptions(row).map((field) => field.id),
-      ['a', 'b', 'c', 'd'],
+      ['a', 'b', 'c', 'd', 'f'],
     );
     assert.deepEqual(shownOptions(rowOf(TIDY_LINKS)), []);
   });
@@ -324,6 +329,125 @@ describe('Typed Expansions’ settings in the pane', () => {
     assert.notEqual(optionProblem(kept, 'when', 'now'), null);
     // Another tweak's settings are left to the core.
     assert.equal(optionProblem(rowOf(COMBO_KEY), 'alone', 'x y'), null);
+  });
+});
+
+describe('Button Mapper’s settings in the pane', () => {
+  const ids = (row: TweakRow) => shownOptions(row).map((one) => one.id);
+  const field = (row: TweakRow, id: string) =>
+    shownOptions(row).find((one) => one.id === id)!;
+
+  test('each button’s choice is shown, and nothing more while it does a fixed task', () => {
+    assert.deepEqual(ids(rowOf(BUTTON_MAPPER)), [
+      'middle',
+      'back',
+      'forward',
+      'button6',
+      'button7',
+    ]);
+    const fresh = rowOf(BUTTON_MAPPER);
+    assert.equal(optionValue(fresh, field(fresh, 'middle')), 'none');
+    assert.equal(optionValue(fresh, field(fresh, 'back')), 'back');
+    assert.equal(optionValue(fresh, field(fresh, 'forward')), 'forward');
+  });
+
+  test('a button’s shortcut shows only while it presses one, and its command only while it runs one', () => {
+    const row = rowOf(BUTTON_MAPPER, {
+      values: {
+        middle: 'shortcut',
+        middleCommand: 'kept',
+        back: 'command',
+        button6: 'mission-control',
+      },
+    });
+    assert.deepEqual(ids(row), [
+      'middle',
+      'middleShortcut',
+      'back',
+      'backCommand',
+      'forward',
+      'button6',
+      'button7',
+    ]);
+    assert.equal(field(row, 'middleShortcut').kind, 'hotkey');
+    assert.equal(field(row, 'backCommand').kind, 'text');
+    // Another tweak's setting of the same name is shown as it is.
+    const other = rowOf({
+      ...TIDY_LINKS,
+      options: [
+        { id: 'middleShortcut', label: 'S', kind: 'hotkey', value: '' },
+      ],
+    });
+    assert.deepEqual(ids(other), ['middleShortcut']);
+  });
+
+  test('a shortcut the core couldn’t press is refused before it is asked', () => {
+    const row = rowOf(BUTTON_MAPPER, { values: { middle: 'shortcut' } });
+    assert.equal(optionProblem(row, 'middleShortcut', 'Command+Shift+K'), null);
+    assert.equal(optionProblem(row, 'middleShortcut', ''), null);
+    assert.equal(optionProblem(row, 'middleShortcut', 'K'), BAD_SHORTCUT);
+    assert.equal(optionProblem(row, 'middleShortcut', 'Hyper+K'), BAD_SHORTCUT);
+    assert.equal(optionProblem(row, 'middleShortcut', true), BAD_SHORTCUT);
+    // Choosing what a button does is left to the core's own check.
+    assert.equal(optionProblem(row, 'middle', 'mission-control'), null);
+  });
+
+  test('a command is a deep link or an item’s id, and nothing else', () => {
+    const row = rowOf(BUTTON_MAPPER, { values: { back: 'command' } });
+    assert.equal(optionProblem(row, 'backCommand', 'clipboard-history'), null);
+    assert.equal(optionProblem(row, 'backCommand', ''), null);
+    assert.equal(optionProblem(row, 'backCommand', '/bin/rm -rf'), BAD_COMMAND);
+    assert.equal(optionProblem(row, 'backCommand', 'two words'), BAD_COMMAND);
+    assert.equal(
+      optionProblem(row, 'backCommand', 'x'.repeat(2000)),
+      BAD_COMMAND,
+    );
+  });
+
+  test('a button waiting for its shortcut or command says it is left to the app', () => {
+    const waiting = rowOf(BUTTON_MAPPER, {
+      values: { middle: 'shortcut', back: 'command' },
+    });
+    assert.match(
+      optionNote(waiting, field(waiting, 'middleShortcut'))!,
+      /Until then, the Middle Button is left to the app/,
+    );
+    assert.match(
+      optionNote(waiting, field(waiting, 'backCommand'))!,
+      /Until then, the Back Button is left to the app/,
+    );
+    const set = rowOf(BUTTON_MAPPER, {
+      values: {
+        middle: 'shortcut',
+        middleShortcut: 'Control+Up',
+        back: 'command',
+        backCommand: 'clipboard-history',
+      },
+    });
+    assert.doesNotMatch(
+      optionNote(set, field(set, 'middleShortcut'))!,
+      /Until then/,
+    );
+    assert.doesNotMatch(
+      optionNote(set, field(set, 'backCommand'))!,
+      /Until then/,
+    );
+    // A choice of what a button does says only what the core says of it.
+    assert.equal(optionNote(set, field(set, 'middle')), undefined);
+  });
+
+  test('a shortcut is written as macOS writes it, or not at all', () => {
+    assert.equal(hotkeyWords('Control+Up'), '⌃↑');
+    assert.equal(hotkeyWords('Command+Shift+K'), '⇧⌘K');
+    assert.equal(hotkeyWords(''), null);
+  });
+
+  test('a list of apps still says which are in it', () => {
+    const row = rowOf(TYPED_EXPANSIONS, {
+      values: { offIn: 'com.apple.Notes' },
+    });
+    const offIn = shownOptions(row).find((one) => one.id === 'offIn')!;
+    assert.equal(optionNote(row, offIn), appListNote('com.apple.Notes'));
   });
 });
 
