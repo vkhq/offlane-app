@@ -60,6 +60,8 @@ import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
 import { SUPPORT_IPC } from '../../../shared/support';
 import { USAGE_IPC } from '../../../shared/usage';
+import { PAD_IPC } from '../../../shared/pad/window';
+import { PAD_METHODS, PAD_SCREEN } from '../../../main/pad/ipc';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const src = path.resolve(__dirname, '../../..');
@@ -94,6 +96,7 @@ const TABLES: Record<string, Record<string, string>> = {
   KEYS_IPC,
   LAST_WINDOW_IPC,
   SCHEMES_IPC,
+  PAD_IPC,
 };
 
 /** Every channel any table or constant names. */
@@ -112,15 +115,16 @@ const files = (dir: string): string[] =>
 const origins: PageOrigins = {
   main: 'app://bundle/main_window',
   launcher: 'app://bundle/launcher_window',
+  pad: 'app://bundle/pad_window',
 };
 const urlOf: Record<PageName, string> = {
   main: `${origins.main}/tools/compress-video`,
   launcher: `${origins.launcher}/index.html#pill`,
+  pad: `${origins.pad}/index.html`,
 };
-const other: Record<PageName, PageName> = {
-  main: 'launcher',
-  launcher: 'main',
-};
+const PAGES = Object.keys(origins) as PageName[];
+/** Every page but `page`. */
+const others = (page: PageName) => PAGES.filter((one) => one !== page);
 
 describe('the table of channels', () => {
   test('lists every table of channels there is', () => {
@@ -222,6 +226,12 @@ describe('the table of channels', () => {
     )) {
       assert.deepEqual(channelOf(channel), { page: 'main', method });
     }
+    for (const [channel, method] of Object.entries(PAD_METHODS)) {
+      assert.deepEqual(channelOf(channel), { page: 'pad', method });
+    }
+    for (const channel of PAD_SCREEN) {
+      assert.deepEqual(channelOf(channel), { page: 'pad', method: null });
+    }
     // The panel's own height is the screen's alone, and only its page's.
     assert.deepEqual(channelOf(PANEL_IPC.slim), {
       page: 'launcher',
@@ -249,6 +259,13 @@ describe('the table of channels', () => {
       if (page === 'launcher' && method !== null) {
         assert.match(method, /^launcher\./);
       }
+    }
+  });
+
+  test('Pad’s page reaches only the core’s pages, and no other page does', () => {
+    for (const { page, method } of Object.values(PAGE_CHANNELS)) {
+      if (page === 'pad' && method !== null) assert.match(method, /^pad\./);
+      if (page !== 'pad') assert.doesNotMatch(method ?? '', /^pad\./);
     }
   });
 
@@ -328,6 +345,9 @@ describe('the table of channels', () => {
         // a key or a drag on a grid.
         OVERLAY_IPC.press,
         OVERLAY_IPC.input,
+        // Pad's window: put away, and a page's link opened in the browser.
+        PAD_IPC.hide,
+        PAD_IPC.openLink,
       ].sort(),
     );
   });
@@ -352,17 +372,18 @@ describe('each page keeps what its preload gives it', () => {
     return [...byTable, ...literal, ...opened];
   };
   const pageOfPreload = (file: string): PageName =>
-    file === 'launcher.ts' ? 'launcher' : 'main';
+    file === 'launcher.ts' ? 'launcher' : file === 'pad.ts' ? 'pad' : 'main';
   const byPage: Record<PageName, Set<string>> = {
     main: new Set(),
     launcher: new Set(),
+    pad: new Set(),
   };
   for (const file of readdirSync(preloads)) {
     for (const channel of named(file)) byPage[pageOfPreload(file)].add(channel);
   }
 
   test('every channel a preload names is its page’s', () => {
-    for (const page of ['main', 'launcher'] as const) {
+    for (const page of PAGES) {
       for (const channel of byPage[page]) {
         const entry = channelOf(channel);
         const toldTo = PAGE_EVENTS[channel];
@@ -442,12 +463,13 @@ describe('the guard', () => {
     assert.equal(g.reached.length, 2 * Object.keys(PAGE_CHANNELS).length);
   });
 
-  test('a channel called from the other page is refused unseen', async () => {
+  test('a channel called from another page is refused unseen', async () => {
     const g = guarded();
     for (const [channel, { page }] of Object.entries(PAGE_CHANNELS)) {
-      const from = urlOf[other[page]];
-      assert.deepEqual(await g.invoke(channel, from), forbidden, channel);
-      g.send(channel, from);
+      for (const from of others(page).map((one) => urlOf[one])) {
+        assert.deepEqual(await g.invoke(channel, from), forbidden, channel);
+        g.send(channel, from);
+      }
     }
     assert.deepEqual(g.reached, []);
   });
@@ -460,6 +482,7 @@ describe('the guard', () => {
       'https://example.com/',
       `${origins.main}2/`,
       `${origins.launcher}-evil/index.html`,
+      `${origins.pad}2/index.html`,
       'app://bundle/',
       `file://${origins.main}`,
     ];
@@ -472,15 +495,11 @@ describe('the guard', () => {
     assert.deepEqual(g.reached, []);
   });
 
-  test('no channel answers both pages', async () => {
+  test('no channel answers two pages', async () => {
     const g = guarded();
     for (const channel of Object.keys(PAGE_CHANNELS)) {
       const answered = (
-        await Promise.all(
-          (['main', 'launcher'] as const).map((page) =>
-            g.invoke(channel, urlOf[page]),
-          ),
-        )
+        await Promise.all(PAGES.map((page) => g.invoke(channel, urlOf[page])))
       ).filter((answer) => (answer as { ok: boolean }).ok);
       assert.equal(answered.length, 1, channel);
     }
@@ -512,6 +531,7 @@ describe('which page a URL is', () => {
     assert.equal(pageAt(`${origins.main}#x`, origins), 'main');
     assert.equal(pageAt(`${origins.main}?x`, origins), 'main');
     assert.equal(pageAt(urlOf.launcher, origins), 'launcher');
+    assert.equal(pageAt(urlOf.pad, origins), 'pad');
     assert.equal(pageAt(`${origins.main}_x`, origins), null);
     assert.equal(pageAt(undefined, origins), null);
   });
@@ -523,7 +543,11 @@ describe('which page a URL is', () => {
   });
 
   test('origins that nest make a page neither', () => {
-    const nested = { main: 'app://x/a', launcher: 'app://x/a/b' };
+    const nested = {
+      main: 'app://x/a',
+      launcher: 'app://x/a/b',
+      pad: 'app://x/p',
+    };
     assert.equal(pageAt('app://x/a/b/index.html', nested), null);
     assert.equal(pageAt('app://x/a/c', nested), 'main');
   });

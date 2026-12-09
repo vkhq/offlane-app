@@ -104,7 +104,11 @@ function setup(
           void handlers.set(channel, handler),
         on: () => undefined as never,
       } as never,
-      { main: origin, launcher: launcherOrigin },
+      {
+        main: origin,
+        launcher: launcherOrigin,
+        pad: 'app://bundle/pad_window',
+      },
     ),
     appOrigin: origin,
     registry: core.registry,

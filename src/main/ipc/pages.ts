@@ -37,10 +37,11 @@ import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
 import { SUPPORT_IPC } from '../../shared/support';
 import { USAGE_IPC } from '../../shared/usage';
+import { PAD_IPC } from '../../shared/pad/window';
 
-/** The app's pages: the main window's, and the launcher's panel (and the
- *  pill it shows, which is the same page). */
-export type PageName = 'main' | 'launcher';
+/** The app's pages: the main window's, the launcher's panel (and the pill
+ *  it shows, which is the same page), and Pad's window. */
+export type PageName = 'main' | 'launcher' | 'pad';
 
 /** What every URL of each page starts with. */
 export type PageOrigins = Readonly<Record<PageName, string>>;
@@ -71,6 +72,7 @@ const launcher = (method: string | null): PageChannel => ({
   page: 'launcher',
   method,
 });
+const pad = (method: string | null): PageChannel => ({ page: 'pad', method });
 
 /** Every message a page may send, by channel. */
 export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
@@ -383,6 +385,24 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [WALKTHROUGH_IPC.skip]: launcher('launcher.walkthrough.skip'),
     [WALKTHROUGH_IPC.hotkey]: launcher('launcher.settings.set'),
     [WALKTHROUGH_IPC.allow]: launcher('launcher.permissions.request'),
+
+    // Pad's window: the core's pages, and a picture of one sent in parts.
+    // Putting the window away and opening a link are the app's own.
+    [PAD_IPC.list]: pad('pad.list'),
+    [PAD_IPC.search]: pad('pad.search'),
+    [PAD_IPC.get]: pad('pad.get'),
+    [PAD_IPC.create]: pad('pad.create'),
+    [PAD_IPC.update]: pad('pad.update'),
+    [PAD_IPC.pin]: pad('pad.pin'),
+    [PAD_IPC.remove]: pad('pad.remove'),
+    [PAD_IPC.restore]: pad('pad.restore'),
+    [PAD_IPC.pictureStart]: pad('pad.pictureStart'),
+    [PAD_IPC.picturePart]: pad('pad.picturePart'),
+    [PAD_IPC.pictureFinish]: pad('pad.pictureFinish'),
+    [PAD_IPC.pictureCancel]: pad('pad.pictureCancel'),
+    [PAD_IPC.picture]: pad('pad.picture'),
+    [PAD_IPC.hide]: pad(null),
+    [PAD_IPC.openLink]: pad(null),
   });
 
 /**
@@ -430,6 +450,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   // Whether the core is away (see core/lifecycle.ts).
   [CORE_STATE_IPC.main]: 'main',
   [CORE_STATE_IPC.launcher]: 'launcher',
+  // Which page Pad's window is to show.
+  [PAD_IPC.open]: 'pad',
 });
 
 /** The page and method of `channel`, or undefined for one no page sends. */

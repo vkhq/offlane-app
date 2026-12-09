@@ -1,0 +1,135 @@
+@import 'tailwindcss';
+@import '../theme.css';
+
+/* Pad's window: the app's own tokens (theme.css), and how a page's text is
+   drawn. The editor makes its own elements, so they are styled here by
+   what they are, with the same tokens, rather than by classes on each. */
+
+@utility app-drag {
+  -webkit-app-region: drag;
+}
+
+@utility app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+}
+
+@layer components {
+  .pad-editor {
+    @apply min-h-full px-6 py-4 text-[15px] leading-relaxed outline-none;
+    /* ProseMirror needs spaces kept as typed, and long words broken. */
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  .pad-editor > * + * {
+    @apply mt-2;
+  }
+
+  .pad-editor h1 {
+    @apply mt-4 text-2xl font-semibold;
+  }
+  .pad-editor h2 {
+    @apply mt-4 text-xl font-semibold;
+  }
+  .pad-editor h3 {
+    @apply mt-3 text-lg font-semibold;
+  }
+  .pad-editor h4,
+  .pad-editor h5,
+  .pad-editor h6 {
+    @apply mt-3 text-[15px] font-semibold;
+  }
+  .pad-editor > :first-child {
+    @apply mt-0;
+  }
+
+  /* A heading's fold arrow, in the margin to its left: shown when the
+     pointer is over the heading, or always while its section is folded. */
+  .pad-heading {
+    @apply relative;
+  }
+  .pad-fold {
+    @apply absolute top-1/2 -left-5 grid size-4 -translate-y-1/2 place-items-center rounded-sm text-ink-faint opacity-0 hover:text-ink;
+  }
+  .pad-fold::before {
+    @apply size-0 border-x-4 border-t-5 border-x-transparent border-t-current transition-transform content-[''];
+  }
+  .pad-heading:hover .pad-fold,
+  .pad-fold:focus-visible,
+  .pad-folded .pad-fold {
+    @apply opacity-100;
+  }
+  .pad-folded .pad-fold::before {
+    @apply -rotate-90;
+  }
+  .pad-folded::after {
+    @apply ml-2 rounded-md bg-field px-1.5 text-[13px] font-normal text-ink-soft content-['…'];
+  }
+
+  .pad-editor ul {
+    @apply list-disc pl-6;
+  }
+  .pad-editor ol {
+    @apply list-decimal pl-6;
+  }
+  .pad-editor li > * + * {
+    @apply mt-1;
+  }
+  .pad-editor li + li {
+    @apply mt-0.5;
+  }
+
+  /* A task: its box where the bullet was. */
+  .pad-editor li.pad-task {
+    @apply -ml-6 flex list-none items-start gap-2;
+  }
+  .pad-task-box {
+    @apply mt-1.5 size-3.5 shrink-0 accent-brand;
+  }
+  .pad-task-text {
+    @apply min-w-0 flex-1;
+  }
+  .pad-task[data-checked='true'] > .pad-task-text > p {
+    @apply text-ink-soft line-through;
+  }
+
+  .pad-editor blockquote {
+    @apply border-l-3 border-line pl-3 text-ink-soft;
+  }
+
+  .pad-editor pre {
+    @apply rounded-xl bg-well px-3 py-2 font-mono text-[13px] leading-normal whitespace-pre-wrap;
+  }
+  .pad-editor code {
+    @apply rounded-md bg-well px-1 font-mono text-[0.9em];
+  }
+  .pad-editor pre code {
+    @apply bg-transparent p-0;
+  }
+
+  .pad-editor a {
+    @apply text-accent underline decoration-accent/40 underline-offset-2;
+  }
+
+  .pad-editor hr {
+    @apply my-4 border-hairline;
+  }
+
+  .pad-picture img {
+    @apply inline-block max-h-96 max-w-full rounded-xl;
+  }
+  .pad-picture-missing {
+    @apply rounded-md bg-field px-1 text-ink-soft;
+  }
+  .pad-editor .ProseMirror-selectednode .pad-picture img,
+  .pad-editor img.ProseMirror-selectednode,
+  .pad-picture.ProseMirror-selectednode img {
+    @apply outline-2 outline-accent;
+  }
+}
