@@ -5,20 +5,17 @@ import { CANT_WATCH_WINDOWS } from 'offlane-core/shared/launcher/lastWindow';
 import {
   DISMISS_NOTE,
   keepNote,
-  LAST_WINDOW_NOTE,
   NEEDS_ACCESSIBILITY,
   switchNote,
 } from '../../../shared/launcher/macSwitches';
 
 describe('what a Mac-wide switch’s row says', () => {
   test('off, or on and working: what it does, and nothing to allow', () => {
-    for (const plain of [LAST_WINDOW_NOTE, DISMISS_NOTE]) {
-      assert.deepEqual(switchNote({ missing: [] }, plain), {
-        text: plain,
-        wrong: false,
-        allow: false,
-      });
-    }
+    assert.deepEqual(switchNote({ missing: [] }, DISMISS_NOTE), {
+      text: DISMISS_NOTE,
+      wrong: false,
+      allow: false,
+    });
   });
 
   test('waiting for Accessibility: says so, and offers System Settings', () => {
@@ -31,10 +28,7 @@ describe('what a Mac-wide switch’s row says', () => {
 
   test('unable to work on this Mac: why, with nothing to allow', () => {
     assert.deepEqual(
-      switchNote(
-        { missing: [], problem: CANT_WATCH_WINDOWS },
-        LAST_WINDOW_NOTE,
-      ),
+      switchNote({ missing: [], problem: CANT_WATCH_WINDOWS }, DISMISS_NOTE),
       { text: CANT_WATCH_WINDOWS, wrong: true, allow: false },
     );
   });
