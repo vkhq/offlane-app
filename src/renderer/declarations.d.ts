@@ -81,6 +81,8 @@ interface Window {
   connectedApps: import('../shared/connectedApps').ConnectedAppsApi;
   /** Settings › Background: Offlane's background part. */
   background: import('../shared/background').BackgroundApi;
+  /** Settings › Tweaks: the switches that change how the Mac behaves. */
+  tweaks: import('../shared/tweaks').TweaksApi;
   /** Settings › Support: Send Diagnostics and Send Feedback. */
   support: import('../shared/support').SupportApi;
   /** The Recordings Library: its list, a take kept, and the edits. */

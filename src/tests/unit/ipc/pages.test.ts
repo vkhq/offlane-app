@@ -64,6 +64,7 @@ import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
 import { SUPPORT_IPC } from '../../../shared/support';
+import { TWEAKS_IPC } from '../../../shared/tweaks';
 import { USAGE_IPC } from '../../../shared/usage';
 import { PAD_IPC } from '../../../shared/pad/window';
 import { PAD_METHODS, PAD_SCREEN } from '../../../main/pad/ipc';
@@ -89,6 +90,7 @@ const TABLES: Record<string, Record<string, string>> = {
   LAUNCHER_KIND_IPC,
   BACKGROUND_IPC,
   SUPPORT_IPC,
+  TWEAKS_IPC,
   RECORDINGS_IPC,
   APP_IPC,
   CORE_STATE_IPC,
@@ -335,6 +337,7 @@ describe('the table of channels', () => {
         MAC_IPC.openSettings,
         LAUNCHER_SETTINGS_IPC.openLoginItems,
         BACKGROUND_IPC.openLoginItems,
+        TWEAKS_IPC.openSettings,
         // Start at Login, which macOS keeps.
         BACKGROUND_IPC.startAtLogin,
         BACKGROUND_IPC.setStartAtLogin,

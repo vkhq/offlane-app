@@ -32,6 +32,7 @@ import { connectedApps } from './connectedApps';
 import { background } from './background';
 import { support } from './support';
 import { recordings } from './recordings';
+import { TWEAKS_IPC, type TweaksApi } from '../shared/tweaks';
 import type { PageRequest } from '../shared/usage';
 import { usage } from './usage';
 import { account } from './account';
@@ -369,6 +370,14 @@ contextBridge.exposeInMainWorld('connectedApps', connectedApps);
 contextBridge.exposeInMainWorld('background', background);
 // Settings › Support: Send Diagnostics and Send Feedback.
 contextBridge.exposeInMainWorld('support', support);
+// Settings › Tweaks: the switches that change how the Mac behaves.
+const tweaks: TweaksApi = {
+  list: () => call(TWEAKS_IPC.list),
+  set: (change) => call(TWEAKS_IPC.set, change),
+  openSettings: (need) => call(TWEAKS_IPC.openSettings, need),
+  onChanged: (cb) => on(TWEAKS_IPC.changed, () => cb()),
+};
+contextBridge.exposeInMainWorld('tweaks', tweaks);
 // The Recordings Library: its list, a take kept, and the edits.
 contextBridge.exposeInMainWorld('recordings', recordings);
 // Sharing anonymous usage data: the person's answer, and what is sent.

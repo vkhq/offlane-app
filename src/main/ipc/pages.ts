@@ -39,6 +39,7 @@ import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
 import { SUPPORT_IPC } from '../../shared/support';
+import { TWEAKS_IPC } from '../../shared/tweaks';
 import { USAGE_IPC } from '../../shared/usage';
 import { PAD_IPC } from '../../shared/pad/window';
 
@@ -235,6 +236,13 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // both made by the core, asked on the app's own connection.
     [SUPPORT_IPC.diagnostics]: main('diagnostics.send'),
     [SUPPORT_IPC.feedback]: main('feedback.send'),
+
+    // Settings › Tweaks: the core's list of tweaks and a change to one,
+    // asked on the app's own connection. Opening System Settings where a
+    // permission is allowed is the app's own.
+    [TWEAKS_IPC.list]: main('tweaks.list'),
+    [TWEAKS_IPC.set]: main('tweaks.set'),
+    [TWEAKS_IPC.openSettings]: main(null),
 
     // The Recordings Library: the core's list of the chosen folder, a take
     // kept, and the edits. The folder dialog is the app's own, and what it
@@ -452,6 +460,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [ENGINE_IPC.changed]: 'main',
   [ENGINE_DOWNLOADS_IPC.changed]: 'main',
   [MAC_IPC.changed]: 'main',
+  // The tweaks changed, so Settings › Tweaks asks for them again.
+  [TWEAKS_IPC.changed]: 'main',
   // How sharing anonymous usage data stands, whenever it changes.
   [USAGE_IPC.changed]: 'main',
   // How the person's account stands, whenever it changes, and that a
