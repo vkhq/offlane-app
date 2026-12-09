@@ -26,15 +26,17 @@ const busyRing = 2 * Math.PI * BUSY_RADIUS;
  * A row's icon while it waits on something: a faint ring with a short arc
  * running round it, drawn like the tab bar's ring for work of unknown length
  * but at a row icon's size and weight, in the row's own text colour. It
- * holds still for those who ask for less motion.
+ * holds still for those who ask for less motion. `size` is in points, for a
+ * place whose text is smaller than a sidebar row's; it is a row icon's size
+ * when not given.
  */
-export function BusyRing() {
+export function BusyRing({ size = 19 }: { size?: number }) {
   return (
     <svg
       aria-hidden
       data-busy=""
-      width={19}
-      height={19}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       strokeWidth={1.75}

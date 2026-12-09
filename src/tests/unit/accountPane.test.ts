@@ -95,6 +95,31 @@ describe('Settings › Account, as it renders', () => {
     assert.deepEqual(buttons(render()), ['Cancel', 'Open Browser Again']);
   });
 
+  test('while the sign-in is finished, it says so with a ring and Cancel', () => {
+    tell({
+      kind: 'signingIn',
+      since: 1,
+      finishing: true,
+    } as unknown as AccountState);
+    const html = render();
+    assert.match(html, /Signing In/);
+    assert.match(html, /Getting your account details\./);
+    assert.match(html, /aria-busy="true"/);
+    assert.match(html, /<svg aria-hidden="true" data-busy=""/);
+    assert.doesNotMatch(html, /Finish signing in in your browser/);
+    assert.deepEqual(buttons(html), ['Cancel']);
+  });
+
+  test('while still in the browser, it waits with both buttons', () => {
+    tell({ kind: 'signingIn', since: 1 });
+    const html = render();
+    assert.match(html, /Finish signing in in your browser/);
+    assert.doesNotMatch(html, /data-busy/);
+    assert.doesNotMatch(html, /aria-busy/);
+    assert.doesNotMatch(html, /Signing In/);
+    assert.deepEqual(buttons(html), ['Cancel', 'Open Browser Again']);
+  });
+
   test('with sign-in turned off it shows nothing', () => {
     tell({ kind: 'unavailable' });
     assert.equal(render(), '');

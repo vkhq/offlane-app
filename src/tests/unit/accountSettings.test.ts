@@ -22,6 +22,13 @@ import { type AccountApi, LINK_EXPIRED_TEXT } from '../../shared/account';
 const OFF: AccountState = { kind: 'unavailable' };
 const OUT: AccountState = { kind: 'signedOut' };
 const WAITING: AccountState = { kind: 'signingIn', since: 1_700_000_000_000 };
+/** A sign-in the browser has handed back, being finished. The core this app
+ *  pins doesn't have the field in its type yet, so it is cast. */
+const FINISHING_STATE = {
+  kind: 'signingIn',
+  since: 1_700_000_000_000,
+  finishing: true,
+} as unknown as AccountState;
 
 // 3 December 2026, 10:42, local time.
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
@@ -78,7 +85,29 @@ describe('what Settings › Account shows', () => {
       action: 'Sign In',
       notice: '',
     });
-    assert.deepEqual(accountView(WAITING), { kind: 'signingIn', notice: '' });
+    assert.deepEqual(accountView(WAITING), {
+      kind: 'signingIn',
+      notice: '',
+      finishing: false,
+    });
+  });
+
+  test('signing in says whether the browser has handed it back', () => {
+    assert.deepEqual(accountView(FINISHING_STATE), {
+      kind: 'signingIn',
+      notice: '',
+      finishing: true,
+    });
+    // Only a finishing that is true counts; an older core never sends it.
+    for (const value of [false, undefined, 'yes', 1]) {
+      const state = {
+        kind: 'signingIn',
+        since: 1,
+        finishing: value,
+      } as unknown as AccountState;
+      const view = accountView(state);
+      assert.equal(view.kind === 'signingIn' && view.finishing, false);
+    }
   });
 
   test('signed out there is one way in, whatever was just said', () => {

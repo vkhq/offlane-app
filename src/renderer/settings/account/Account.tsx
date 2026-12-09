@@ -2,9 +2,17 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { Row, Section, softButton } from '../../components/settingsParts';
+import { BusyRing } from '../../components/sidebarRow';
 import { goButton } from '../../toolkit/styles';
 import { account, useAccount } from './useAccount';
-import { accountView, WAITING, WAITING_NOTE, WHAT_FOR } from './view';
+import {
+  accountView,
+  FINISHING,
+  FINISHING_NOTE,
+  WAITING,
+  WAITING_NOTE,
+  WHAT_FOR,
+} from './view';
 
 // Settings › Account: the person's Offlane account. Signing in happens in
 // their browser, on Offlane's own page, so nothing is typed here: this pane
@@ -101,18 +109,39 @@ export function Account() {
             >
               Cancel
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run(account.signIn)}
-              className={softButton}
-            >
-              Open Browser Again
-            </button>
+            {/* Once the browser has handed the sign-in back, its part is
+                over, so it isn't offered again. */}
+            {!view.finishing && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(account.signIn)}
+                className={softButton}
+              >
+                Open Browser Again
+              </button>
+            )}
           </Footer>
         }
       >
-        <Row label={WAITING} note={WAITING_NOTE} />
+        {view.finishing ? (
+          // The same ring as the sidebar's foot shows meanwhile, at the size
+          // of this row's text. The ring is hidden from assistive technology;
+          // the row says it is busy, and its words are read as they are.
+          <div aria-busy="true">
+            <Row
+              label={
+                <span className="flex items-center gap-2.5">
+                  <BusyRing size={15} />
+                  {FINISHING}
+                </span>
+              }
+              note={FINISHING_NOTE}
+            />
+          </div>
+        ) : (
+          <Row label={WAITING} note={WAITING_NOTE} />
+        )}
       </Section>
     );
   }
