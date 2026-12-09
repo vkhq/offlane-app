@@ -9,6 +9,7 @@ import type {
   FormValues,
   FormView as Form,
 } from 'offlane-core/shared/launcher/views';
+import type { ComboShown } from 'offlane-core/shared/tweaks/comboKey';
 import {
   type FormAnswer,
   isTickList,
@@ -29,6 +30,9 @@ type FormViewProps = {
   view: Form;
   /** What was filled in before another screen was opened over it. */
   kept: FormValues | undefined;
+  /** Whether Combo Key runs, and with ⇧, so hotkeys are written with ✦;
+   *  null while it doesn't. */
+  combo: ComboShown | null;
   /** A note of what went wrong. */
   toast: string | null;
   onKeep: (values: FormValues) => void;
@@ -51,6 +55,7 @@ export function FormView({
   viewId,
   view,
   kept,
+  combo,
   toast,
   onKeep,
   onSubmit,
@@ -209,6 +214,7 @@ export function FormView({
                 }
                 value={values[field.id]}
                 error={Object.hasOwn(errors, field.id) ? errors[field.id] : ''}
+                combo={combo}
                 trailing={iconAfter(view.fields[index + 1], values, change)}
                 onChooseFile={async () => {
                   const result = await onTool('file');
@@ -278,6 +284,8 @@ type FieldProps = {
   field: Exclude<FormField, { kind: 'icon' }>;
   value: string | boolean;
   error: string;
+  /** Whether hotkeys are written with ✦, as in FormViewProps. */
+  combo: ComboShown | null;
   /** Drawn at the end of its box. */
   trailing: ReactNode;
   onChooseFile: () => Promise<string | null>;
@@ -289,6 +297,7 @@ function Field({
   field,
   value,
   error,
+  combo,
   trailing,
   onChooseFile,
   onChange,
@@ -353,6 +362,7 @@ function Field({
             value={String(value)}
             described={described}
             invalid={invalid}
+            combo={combo}
             onChange={onChange}
           />
         ) : field.kind === 'checkbox' ? (
