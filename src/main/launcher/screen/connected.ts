@@ -33,6 +33,10 @@ import {
   overlayIdOf,
   overlayOf,
 } from '../../../shared/launcher/overlay';
+import {
+  WORK_SESSION_LINKS,
+  workSessionLineOf,
+} from '../../../shared/launcher/workSessions';
 import type { TrayState } from './trayMenu';
 import {
   GAUGES_TOPIC,
@@ -153,13 +157,17 @@ export function menuOf(data: unknown): LauncherMenuState | null {
     background: _given,
     outputs: _outputs,
     awake: _awake,
+    workSession: _workSession,
     ...rest
   } = data;
   const background = menuBackgroundOf(data.background);
+  // A work session the menu bar can't draw is left out, not the menu.
+  const workSession = workSessionLineOf(data.workSession);
   return {
     ...(rest as unknown as LauncherMenuState),
     // How the Mac is kept awake, cut as every line the core says is.
     ...(data.awake && { awake: data.awake.slice(0, MAX_LINE) }),
+    ...(workSession && { workSession }),
     ...(background && { background }),
     nextTimer: next,
   };
@@ -590,6 +598,28 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     stopAwake: () => send('launcher.deepLink', { url: STOP_AWAKE_LINK }),
     micsMuted: () => menu?.micsMuted === true,
     unmuteMics: () => send('launcher.deepLink', { url: UNMUTE_MICS_LINK }),
+    workSession: () => menu?.workSession ?? null,
+    runWorkSession: (command) =>
+      send('launcher.deepLink', { url: WORK_SESSION_LINKS[command] }),
+    endWorkSession: async (sure) => {
+      if (client.state !== 'connected') return;
+      const end = () =>
+        client.call('launcher.deepLink', { url: WORK_SESSION_LINKS.end });
+      try {
+        await end();
+        if (!sure) return;
+        // Asked afresh rather than from the menu last told, which may not
+        // have arrived yet: a session that ended meanwhile isn't ended
+        // twice.
+        const now = await client.call<Record<string, unknown>>(
+          'launcher.menu',
+          { hotkey: null },
+        );
+        if (workSessionLineOf(now?.workSession)) await end();
+      } catch (error) {
+        failed('The work session couldn’t be ended')(error);
+      }
+    },
     gauges: () => gauges,
     followGauges: (listener) => {
       gaugesChanged = listener;

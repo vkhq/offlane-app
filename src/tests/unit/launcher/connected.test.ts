@@ -521,6 +521,96 @@ describe('what the core tells the screen', () => {
     assert.equal(link.micsMuted(), false);
     assert.equal(did('syncMenuBar').length, 2);
   });
+
+  const SESSION = {
+    goal: 'Write the report',
+    list: '',
+    onBreak: false,
+    until: 3_000_000,
+    endsAt: 3_000_000,
+    left: 1_500_000,
+  };
+
+  test('the work session under way, as each menu the core tells says', async () => {
+    const { client, link, did } = await joined();
+    assert.equal(link.workSession(), null);
+    client.event(SCREEN_TOPICS.menu, { ...menu(), workSession: SESSION });
+    assert.deepEqual(link.workSession(), SESSION);
+    // The icon is redrawn, for its countdown.
+    assert.equal(did('syncMenuBar').length, 1);
+    client.event(SCREEN_TOPICS.menu, menu());
+    assert.equal(link.workSession(), null);
+    // One that can't be drawn is left out; the rest of the menu isn't.
+    client.event(SCREEN_TOPICS.menu, {
+      ...menu(),
+      timers: [{ id: 't', name: 'Tea', ends: '15:42' }],
+      workSession: { ...SESSION, until: 'soon' },
+    });
+    assert.equal(link.workSession(), null);
+    assert.equal((await link.menu(null)).timers.length, 1);
+  });
+
+  test('the session’s commands, from the menu bar, run by their links', async () => {
+    const { client, link } = await joined();
+    link.runWorkSession('view');
+    link.runWorkSession('break');
+    link.runWorkSession('resume');
+    await settle();
+    assert.deepEqual(client.of('launcher.deepLink'), [
+      { url: 'offlane://run/command:work-session' },
+      { url: 'offlane://run/command:work-session-break' },
+      { url: 'offlane://run/command:work-session-resume' },
+    ]);
+  });
+
+  test('ending a session with work left, once the person is sure', async () => {
+    let running = true;
+    const { client, link } = await joined({
+      'launcher.deepLink': () => {
+        // The core asks again the first time; the second ends it.
+        if (client.of('launcher.deepLink').length > 1) running = false;
+      },
+      'launcher.menu': () => ({
+        ...menu(),
+        ...(running && { workSession: SESSION }),
+      }),
+    });
+    const END = { url: 'offlane://run/command:end-work-session' };
+    await link.endWorkSession(true);
+    assert.deepEqual(client.of('launcher.deepLink'), [END, END]);
+    assert.equal(running, false);
+  });
+
+  test('a session that ended meanwhile isn’t ended twice', async () => {
+    const { client, link } = await joined({
+      'launcher.menu': () => menu(),
+    });
+    await link.endWorkSession(true);
+    assert.equal(client.of('launcher.deepLink').length, 1);
+  });
+
+  test('without the person being sure, the core is asked once', async () => {
+    const { client, link } = await joined({
+      'launcher.menu': () => ({ ...menu(), workSession: SESSION }),
+    });
+    await link.endWorkSession(false);
+    assert.equal(client.of('launcher.deepLink').length, 1);
+    assert.equal(client.of('launcher.menu').length, 0);
+  });
+
+  test('ending a session never rejects, and asks nothing of a core away', async () => {
+    const { client, link } = await joined({
+      'launcher.deepLink': () => {
+        throw new Error('That link doesn’t run anything');
+      },
+    });
+    await link.endWorkSession(true);
+    assert.equal(client.of('launcher.menu').length, 0);
+    client.become('reconnecting');
+    const before = client.calls.length;
+    await link.endWorkSession(true);
+    assert.equal(client.calls.length, before);
+  });
 });
 
 describe('what the core asks of the screen', () => {
@@ -1063,6 +1153,25 @@ describe('what the screen takes from the core', () => {
     assert.equal('micsMuted' in (menuOf(menu()) ?? {}), false);
     assert.equal(menuOf({ ...menu(), micsMuted: false }), null);
     assert.equal(menuOf({ ...menu(), micsMuted: 'yes' }), null);
+    // A work session: kept when it can be drawn, else left out alone.
+    const session = {
+      goal: 'Write the report',
+      list: 'Distractions',
+      onBreak: true,
+      until: 1,
+      endsAt: 2,
+      left: 3,
+    };
+    assert.deepEqual(
+      menuOf({ ...menu(), workSession: session })?.workSession,
+      session,
+    );
+    assert.equal('workSession' in (menuOf(menu()) ?? {}), false);
+    assert.equal(
+      'workSession' in
+        (menuOf({ ...menu(), workSession: { ...session, goal: 7 } }) ?? {}),
+      false,
+    );
     assert.equal(menuOf(null), null);
   });
 

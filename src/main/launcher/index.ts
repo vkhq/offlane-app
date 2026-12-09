@@ -19,6 +19,7 @@ import {
 import { copyFiles } from '../clipboardFiles';
 import type { Choice, LauncherFace } from 'offlane-core/dist/core.js';
 import { BACKUP_EXTENSION } from 'offlane-core/shared/launcher/backup';
+import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
 import { electronFiles } from '../electronClipboard';
 import type { MethodTable } from '../ipc/adapter';
 import { reveal } from '../finder';
@@ -57,6 +58,10 @@ import {
   type PanelControl,
 } from './screen/window';
 import { registerWindowIpc } from './screen/windowIpc';
+import {
+  endEarlyQuestion,
+  type WorkSessionCommand,
+} from '../../shared/launcher/workSessions';
 
 export type { LauncherMac } from 'offlane-core/dist/types/src/launcher/index.js';
 
@@ -265,13 +270,34 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   /** Whether every microphone is muted, as the core last said; asked
    *  again each time the core says the menu changed. */
   let micsMuted = false;
-  // The time left, and the sign while the microphones are muted, beside
-  // the menu bar icon.
+  /** The work session under way, as the core last said; asked again, as
+   *  the microphones are, each time the core says the menu changed. */
+  let workSession: WorkSessionLine | null = null;
+  // The time left, of a timer and of a work session, and the sign while
+  // the microphones are muted, beside the menu bar icon.
   const trayClock = new TrayClock(
     () => tray,
     () => link.nextTimer(),
     () => micsMuted,
+    () => workSession,
   );
+
+  /** Ends the work session from the menu bar: with work left, once the
+   *  person has said so, as ↵ pressed twice says so in the launcher. */
+  const endWorkSession = async (early: boolean) => {
+    if (early) {
+      // Ended meanwhile: there is nothing left to ask about.
+      if (!workSession) return;
+      const { response } = await dialog.showMessageBox({
+        type: 'question',
+        ...endEarlyQuestion(workSession),
+        defaultId: 1,
+        cancelId: 1,
+      });
+      if (response !== 0) return;
+    }
+    await link.endWorkSession(early);
+  };
 
   /** Where a page of the main window is being opened from: a row, unless
    *  the menu bar's menu is opening one just now. */
@@ -390,9 +416,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
    *  and the gauges beside it. */
   const syncTray = () => {
     micsMuted = panel !== null && link.micsMuted();
+    workSession = panel === null ? null : link.workSession();
     // The icon shows while the microphones are muted even where it is
-    // turned off, as its sign is the only thing that says they are.
-    const wanted = panel !== null && (link.look().showInMenuBar || micsMuted);
+    // turned off, as its sign is the only thing that says they are; and
+    // while a work session runs, as its countdown is the only one there.
+    const wanted =
+      panel !== null &&
+      (link.look().showInMenuBar || micsMuted || workSession !== null);
     if (!wanted) {
       tray?.destroy();
       tray = null;
@@ -410,6 +440,16 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       resumeClipboard: () => link.resumeClipboard(),
       stopAwake: () => link.stopAwake(),
       unmuteMics: () => link.unmuteMics(),
+      workSession: (command: WorkSessionCommand) =>
+        link.runWorkSession(command),
+      endWorkSession: (early: boolean) => {
+        endWorkSession(early).catch((error: unknown) =>
+          console.error(
+            '[launcher] The work session couldn’t be ended:',
+            error,
+          ),
+        );
+      },
     };
     const made = tray === null;
     tray ??= createTray(() => {

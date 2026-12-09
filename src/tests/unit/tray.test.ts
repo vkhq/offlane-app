@@ -6,9 +6,22 @@ import {
   menuName,
   trayMenu,
   type TrayState,
+  trayText,
   trayTitle,
   trayToolTip,
 } from '../../main/launcher/screen/trayMenu';
+
+const MINUTE = 60_000;
+/** A session with 25 minutes of work left, ending at `until`. */
+const session = (over: Record<string, unknown> = {}) => ({
+  goal: 'Write the report',
+  list: 'Distractions',
+  onBreak: false,
+  until: 10 * MINUTE,
+  endsAt: 10 * MINUTE,
+  left: 25 * MINUTE,
+  ...over,
+});
 
 const calls: string[] = [];
 const actions = {
@@ -21,6 +34,9 @@ const actions = {
   resumeClipboard: () => void calls.push('resume clipboard'),
   stopAwake: () => void calls.push('stop awake'),
   unmuteMics: () => void calls.push('unmute mics'),
+  workSession: (command: string) => void calls.push(`session ${command}`),
+  endWorkSession: (early: boolean) =>
+    void calls.push(early ? 'end session early' : 'end session'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
   trayMenu(
@@ -155,6 +171,105 @@ test('says the microphones are muted, with a way to unmute them', () => {
   assert.ok(!labels().some((label) => label?.includes('Microphones')));
 });
 
+describe('a work session in the menu', () => {
+  test('its goal, what is left, a break and the end, above the rest', () => {
+    calls.length = 0;
+    const all = menu({ workSession: session() });
+    const at = all.findIndex(({ label }) => label === 'Work Session');
+    assert.ok(at > 0);
+    assert.equal(all[at].type, 'header');
+    assert.equal(all[at - 1].type, 'separator');
+    assert.equal(all[at + 1].label, 'Write the report');
+    assert.equal(
+      all[at + 1].sublabel,
+      '25 min left, keeping away Distractions',
+    );
+    assert.equal(all[at + 2].label, 'Take a Break');
+    // Work is left, so ending it asks first, which the dots say.
+    assert.equal(all[at + 3].label, 'End Work Session…');
+    assert.equal(all[at + 4].type, 'separator');
+    assert.equal(all[at + 5].label, 'Downloads: None Running');
+    for (const item of all.slice(at + 1, at + 4)) {
+      (item.click as () => void)();
+    }
+    assert.deepEqual(calls, [
+      'session view',
+      'session break',
+      'end session early',
+    ]);
+  });
+
+  test('on a break, the way back to work', () => {
+    calls.length = 0;
+    const all = menu({ workSession: session({ onBreak: true }) });
+    const at = all.findIndex(({ label }) => label === 'Write the report');
+    assert.equal(all[at].sublabel, 'On a break');
+    assert.equal(all[at + 1].label, 'End Break');
+    (all[at + 1].click as () => void)();
+    assert.deepEqual(calls, ['session resume']);
+  });
+
+  test('with no work left, it ends without asking', () => {
+    calls.length = 0;
+    const all = menu({ workSession: session({ left: 0, list: '' }) });
+    const end = all.find(({ label }) => label === 'End Work Session');
+    assert.ok(end);
+    (end.click as () => void)();
+    assert.deepEqual(calls, ['end session']);
+  });
+
+  test('a goal is the person’s own words, shown as any name is', () => {
+    const goal = `Tea & ${'x'.repeat(80)}`;
+    const shown = labels({ workSession: session({ goal }) });
+    assert.ok(shown.includes(menuName(goal)));
+    assert.ok(menuName(goal).startsWith('Tea && '));
+  });
+
+  test('nothing while none runs', () => {
+    assert.ok(!labels().includes('Work Session'));
+    assert.ok(!labels().some((label) => label?.includes('Break')));
+  });
+});
+
+describe('trayText', () => {
+  const now = 0;
+  test('the session’s countdown, then the next timer’s', () => {
+    const none = { said: null, session: null, timerEnds: null };
+    assert.equal(trayText(none, now), '');
+    assert.equal(trayText({ ...none, timerEnds: 5 * MINUTE }, now), '5:00');
+    assert.equal(trayText({ ...none, session: session() }, now), '10:00');
+    assert.equal(
+      trayText({ ...none, session: session(), timerEnds: 5 * MINUTE }, now),
+      '10:00  5:00',
+    );
+  });
+
+  test('a break says so, and counts down to its end', () => {
+    const onBreak = session({ onBreak: true, until: 4 * MINUTE + 1000 });
+    assert.equal(
+      trayText({ said: null, session: onBreak, timerEnds: null }, now),
+      'Break 4:01',
+    );
+  });
+
+  test('a note said there for a while comes first, alone', () => {
+    assert.equal(
+      trayText({ said: 'Copied', session: session(), timerEnds: MINUTE }, now),
+      'Copied',
+    );
+  });
+
+  test('a session past its end shows nought until the core ends it', () => {
+    assert.equal(
+      trayText(
+        { said: null, session: session(), timerEnds: null },
+        11 * MINUTE,
+      ),
+      '0:00',
+    );
+  });
+});
+
 describe('trayTitle', () => {
   const RED = '\u001b[31m';
   const PLAIN = '\u001b[0m';
@@ -175,6 +290,15 @@ describe('trayTitle', () => {
   test('what the pointer and VoiceOver are told', () => {
     assert.equal(trayToolTip('Offlane', false), 'Offlane');
     assert.equal(trayToolTip('Offlane', true), 'Offlane: Microphones Muted');
+    // The countdown is a session's, which VoiceOver can't see.
+    assert.equal(
+      trayToolTip('Offlane', false, session(), 0),
+      'Offlane: Work Session, 10 min left',
+    );
+    assert.equal(
+      trayToolTip('Offlane', true, session({ onBreak: true }), 0),
+      'Offlane: Microphones Muted, On a Break, 10 min left',
+    );
   });
 });
 

@@ -14,6 +14,7 @@ import {
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
   LAUNCHER_WALKTHROUGH_METHODS,
+  LAUNCHER_WORK_SESSIONS_METHODS,
   acting,
   registerLauncherIpc,
   registerLauncherSettingsIpc,
@@ -31,6 +32,7 @@ import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
+import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const launcherOrigin = 'app://launcher/';
@@ -305,6 +307,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(WALKTHROUGH_IPC),
       ...Object.values(KEYS_IPC),
       ...Object.values(LAST_WINDOW_IPC),
+      ...Object.values(WORK_SESSIONS_IPC),
       ...Object.values(GRID_IPC),
       // Its other message is main's to send.
       PANEL_IPC.slim,
@@ -323,6 +326,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_WALKTHROUGH_METHODS),
       ...Object.values(LAUNCHER_KEYS_METHODS),
       ...Object.values(LAUNCHER_LAST_WINDOW_METHODS),
+      ...Object.values(LAUNCHER_WORK_SESSIONS_METHODS),
       ...Object.values(LAUNCHER_GRID_METHODS),
     ]) {
       assert.ok(w.registry.has(method), method);

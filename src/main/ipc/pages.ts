@@ -29,6 +29,7 @@ import { CORE_STATE_IPC } from '../../shared/coreState';
 import { ACTIVITY_IPC } from '../../shared/launcher/activityBoard';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
+import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
@@ -319,6 +320,14 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_SETTINGS_IPC.startRecording]: main(null),
     [LAUNCHER_SETTINGS_IPC.stopRecording]: main(null),
     [LAUNCHER_SETTINGS_IPC.openLoginItems]: main(null),
+    // Settings › Launcher › Work Sessions: the lists and the time kept,
+    // the history page by page, a list deleted and the history forgotten.
+    [WORK_SESSIONS_IPC.state]: main('launcher.workSessions.state'),
+    [WORK_SESSIONS_IPC.history]: main('launcher.workSessions.history'),
+    [WORK_SESSIONS_IPC.deleteList]: main('launcher.workSessions.deleteList'),
+    [WORK_SESSIONS_IPC.clearHistory]: main(
+      'launcher.workSessions.clearHistory',
+    ),
     // Settings › Keys and Names: every short name and hotkey, and a change
     // to one.
     [KEYS_IPC.get]: main('launcher.keys.get'),

@@ -29,6 +29,7 @@ import {
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
   LAUNCHER_WALKTHROUGH_METHODS,
+  LAUNCHER_WORK_SESSIONS_METHODS,
 } from '../../../main/launcher/ipc';
 import { ENGINE_DOWNLOADS_IPC } from 'offlane-core/shared/engineDownloads';
 import { ENGINE_IPC } from 'offlane-core/shared/engines';
@@ -59,6 +60,7 @@ import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
+import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
 import { SUPPORT_IPC } from '../../../shared/support';
 import { USAGE_IPC } from '../../../shared/usage';
@@ -98,6 +100,7 @@ const TABLES: Record<string, Record<string, string>> = {
   KEYS_IPC,
   LAST_WINDOW_IPC,
   ACTIVITY_IPC,
+  WORK_SESSIONS_IPC,
   SCHEMES_IPC,
   PAD_IPC,
 };
@@ -242,6 +245,11 @@ describe('the table of channels', () => {
       page: 'main',
       method: null,
     });
+    for (const [channel, method] of Object.entries(
+      LAUNCHER_WORK_SESSIONS_METHODS,
+    )) {
+      assert.deepEqual(channelOf(channel), { page: 'main', method });
+    }
     // The panel's own height is the screen's alone, and only its page's.
     assert.deepEqual(channelOf(PANEL_IPC.slim), {
       page: 'launcher',
@@ -287,6 +295,7 @@ describe('the table of channels', () => {
       ...Object.values(LAUNCHER_SETTINGS_IPC),
       ...Object.values(LAST_WINDOW_IPC),
       ...Object.values(ACTIVITY_IPC),
+      ...Object.values(WORK_SESSIONS_IPC),
       ...Object.values(KEYS_IPC),
     ]);
     for (const [channel, { page, method }] of Object.entries(PAGE_CHANNELS)) {

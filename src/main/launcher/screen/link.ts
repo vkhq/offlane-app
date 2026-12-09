@@ -20,10 +20,15 @@ import type {
 } from 'offlane-core/shared/system/gauges';
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import type { WindowActions } from 'offlane-core/shared/launcher/window';
+import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
 import type { OverlayView } from '../../../shared/launcher/overlay';
+import {
+  WORK_SESSION_LINKS,
+  type WorkSessionCommand,
+} from '../../../shared/launcher/workSessions';
 
 /** What the screen needs to know of the launcher's settings to draw it:
  *  its menu bar icon, and the panel's display, size and height, and
@@ -93,6 +98,15 @@ export interface LauncherLink {
   micsMuted(): boolean;
   /** Puts the microphones back as they were, from the menu bar. */
   unmuteMics(): void;
+  /** The work session under way, as the core last said: the menu bar
+   *  counts it down meanwhile. Null for none. */
+  workSession(): WorkSessionLine | null;
+  /** Runs one of the session's commands, from the menu bar. */
+  runWorkSession(command: WorkSessionCommand): void;
+  /** Ends the session, from the menu bar. With work left, the core asks
+   *  to be asked again: `sure` once the person has said so here, and it
+   *  is asked again while the session still runs. Never rejects. */
+  endWorkSession(sure: boolean): Promise<void>;
   /** The menu bar's gauges to draw now, in order; none while the launcher
    *  is off or stood down. */
   gauges(): GaugeLine[];
@@ -190,6 +204,27 @@ export function localLink(
             error,
           ),
         );
+    },
+    workSession: () => service.menu(null).workSession ?? null,
+    runWorkSession: (command) => {
+      service
+        .deepLink(WORK_SESSION_LINKS[command])
+        .catch((error: unknown) =>
+          console.error(
+            '[launcher] The work session couldn’t be changed:',
+            error,
+          ),
+        );
+    },
+    endWorkSession: async (sure) => {
+      try {
+        await service.deepLink(WORK_SESSION_LINKS.end);
+        if (sure && service.menu(null).workSession) {
+          await service.deepLink(WORK_SESSION_LINKS.end);
+        }
+      } catch (error) {
+        console.error('[launcher] The work session couldn’t be ended:', error);
+      }
     },
     gauges: () => gaugeLinesOf(service.gauges()) ?? [],
     followGauges: (listener) => {

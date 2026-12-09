@@ -36,6 +36,7 @@ import { LauncherPanel } from './LauncherPanel';
 import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherPins } from './LauncherPins';
 import { LauncherWindows } from './LauncherWindows';
+import { LauncherWorkSessions } from './LauncherWorkSessions';
 import { Row, Section, softButton, Switch } from './settingsParts';
 
 const errorText = (error: unknown) =>
@@ -313,6 +314,7 @@ export function LauncherSettings() {
         onState={setState}
         onError={(failure) => setError(errorText(failure))}
       />
+      <LauncherWorkSessions />
       <Section title="Clipboard History">
         <Row
           label="Keep Clipboard History"

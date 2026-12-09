@@ -67,6 +67,10 @@ import {
   type LastWindowAppsApi,
 } from '../shared/launcher/macSwitches';
 import {
+  WORK_SESSIONS_IPC,
+  type WorkSessionsApi,
+} from '../shared/launcher/workSessions';
+import {
   LAUNCHER_KIND_IPC,
   type LauncherKindApi,
 } from '../shared/launcherKind';
@@ -416,6 +420,14 @@ if (process.platform === 'darwin') {
     open: () => call(ACTIVITY_IPC.open),
   };
   contextBridge.exposeInMainWorld('activityBoard', activityBoard);
+  // Settings › Launcher › Work Sessions: the lists saved and the time kept.
+  const workSessions: WorkSessionsApi = {
+    state: () => call(WORK_SESSIONS_IPC.state),
+    history: (before) => call(WORK_SESSIONS_IPC.history, before),
+    deleteList: (name) => call(WORK_SESSIONS_IPC.deleteList, name),
+    clearHistory: () => call(WORK_SESSIONS_IPC.clearHistory),
+  };
+  contextBridge.exposeInMainWorld('workSessions', workSessions);
   // Settings › Keys and Names: every short name and hotkey in the launcher.
   const launcherKeys: KeysApi = {
     get: (from) => call(KEYS_IPC.get, from),
