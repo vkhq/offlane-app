@@ -29,6 +29,7 @@ import {
 import { GRID_IPC } from '../../../shared/launcher/gridView';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
+import { EDGE_TRAY_IPC } from '../../../shared/launcher/edgeTray';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
@@ -219,6 +220,10 @@ function wired() {
       void screen.push(`overlay:${page.id}:${String(itemId)}`),
     overlayInput: (page, input) =>
       void screen.push(`overlayInput:${page.id}:${JSON.stringify(input)}`),
+    edgeTrayDropped: (page, paths) =>
+      void screen.push(`trayDrop:${page.id}:${JSON.stringify(paths)}`),
+    edgeTrayAct: (page, act) =>
+      void screen.push(`trayAct:${page.id}:${JSON.stringify(act)}`),
   });
   registerLauncherSettingsIpc({
     ipcMain: ipc.ipcMain as never,
@@ -315,6 +320,10 @@ describe('the launcher’s channels', () => {
       // page's.
       OVERLAY_IPC.press,
       OVERLAY_IPC.input,
+      // As is what the tray shows; what is dropped on it and done to its
+      // rows are the page's.
+      EDGE_TRAY_IPC.drop,
+      EDGE_TRAY_IPC.act,
     ].sort();
     assert.deepEqual(registered, expected);
   });
@@ -507,6 +516,20 @@ describe('the launcher’s channels', () => {
     assert.deepEqual(w.screen.slice(before), [
       'overlayInput:7:{"key":"enter"}',
       'overlayInput:7:"anything"',
+    ]);
+    assert.deepEqual(w.calls, []);
+  });
+
+  test('the tray’s page says what was dropped and done, and no other page may', () => {
+    const before = w.screen.length;
+    w.send(EDGE_TRAY_IPC.drop, launcherOrigin, ['/Users/a/one.pdf']);
+    // Passed on as it came: the tray checks it, as the page is untrusted.
+    w.send(EDGE_TRAY_IPC.act, launcherOrigin, { do: 'clear' });
+    w.send(EDGE_TRAY_IPC.drop, appOrigin, ['/Users/a/one.pdf']);
+    w.send(EDGE_TRAY_IPC.act, appOrigin, { do: 'clear' });
+    assert.deepEqual(w.screen.slice(before), [
+      'trayDrop:7:["/Users/a/one.pdf"]',
+      'trayAct:7:{"do":"clear"}',
     ]);
     assert.deepEqual(w.calls, []);
   });

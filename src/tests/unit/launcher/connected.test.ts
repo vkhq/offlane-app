@@ -20,6 +20,7 @@ import type { CoreMain } from '../../../main/core';
 import { coreSocketPath, reachCore } from '../../../main/core/connect';
 import { apiOf, CORE_API_FILE, pageTopics } from '../../../main/ipc/adapter';
 import {
+  type EdgeTrayScreen,
   localLink,
   type OverlayScreen,
 } from '../../../main/launcher/screen/link';
@@ -32,6 +33,11 @@ import {
   SCREEN_TOPICS,
   type ScreenClient,
 } from '../../../main/launcher/screen/connected';
+import {
+  EDGE_TRAY_REQUESTS,
+  EDGE_TRAY_TOPIC,
+  type EdgeTrayState,
+} from '../../../shared/launcher/edgeTray';
 import { OVERLAY_REQUESTS } from '../../../shared/launcher/overlay';
 import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
 
@@ -1317,6 +1323,145 @@ describe('the menu bar’s gauges', () => {
     await settle();
     assert.equal(client.of('launcher.gauges').length, 0);
     assert.deepEqual(link.gauges(), []);
+  });
+});
+
+describe('the Top-Edge Tray the core speaks of', () => {
+  const HELD: EdgeTrayState = {
+    on: true,
+    items: [{ id: 'a', name: 'Report.pdf', path: '/Users/a/Report.pdf' }],
+  };
+
+  /** A screen joined to a core that has the tray, and what its tray was
+   *  told. */
+  const withTray = async (
+    answers: Record<string, (params: unknown) => unknown> = {},
+    given: readonly Topic[] = [...topics, EDGE_TRAY_TOPIC as Topic],
+  ) => {
+    const told: unknown[][] = [];
+    const tray: EdgeTrayScreen = {
+      setState: (state) => void told.push(['state', state]),
+      show: () => void told.push(['show']),
+      hide: () => void told.push(['hide']),
+      off: () => void told.push(['off']),
+    };
+    const client = new FakeClient({
+      [EDGE_TRAY_REQUESTS.state]: () => HELD,
+      ...answers,
+    });
+    const link = connectedScreen({
+      client,
+      topics: given,
+      pageTopics: panelTopics,
+    });
+    link.edgeTray(tray);
+    const face = fakeFace();
+    const carry = fakeCarryOut();
+    link.join(face.face, carry.carryOut);
+    await settle();
+    const ask = async (asked: unknown) => {
+      client.event(SCREEN_TOPICS.screen, asked);
+      await settle();
+    };
+    return { client, link, told, ask, ...face, ...carry };
+  };
+
+  test('it is asked for as the screen joins, and each change is drawn', async () => {
+    const { client, told } = await withTray();
+    assert.equal(client.of(EDGE_TRAY_REQUESTS.state).length, 1);
+    const next = { on: true, items: [] };
+    client.event(EDGE_TRAY_TOPIC, next);
+    assert.deepEqual(told, [
+      ['state', HELD],
+      ['state', next],
+    ]);
+  });
+
+  test('what isn’t a tray changes nothing, and nothing goes to the panel', async () => {
+    const { client, told, did } = await withTray();
+    client.event(EDGE_TRAY_TOPIC, { on: true, items: [{ id: 'a' }] });
+    client.event(EDGE_TRAY_TOPIC, null);
+    assert.deepEqual(told, [['state', HELD]]);
+    assert.deepEqual(did('publish'), []);
+  });
+
+  test('the core opens and closes it', async () => {
+    const { ask, told } = await withTray();
+    await ask({ request: EDGE_TRAY_REQUESTS.show });
+    await ask({ request: EDGE_TRAY_REQUESTS.hide });
+    assert.deepEqual(told.slice(1), [['show'], ['hide']]);
+  });
+
+  test('what is dropped and done is told to the core', async () => {
+    const { client, link } = await withTray();
+    link.edgeTrayDropped(['/Users/a/one.pdf']);
+    link.edgeTrayRemove(['a']);
+    link.edgeTrayClear();
+    assert.deepEqual(client.of(EDGE_TRAY_REQUESTS.dropped), [
+      { paths: ['/Users/a/one.pdf'] },
+    ]);
+    assert.deepEqual(client.of(EDGE_TRAY_REQUESTS.remove), [{ ids: ['a'] }]);
+    assert.equal(client.of(EDGE_TRAY_REQUESTS.clear).length, 1);
+  });
+
+  test('sending to a tool carries out what the core decided', async () => {
+    const OPEN: Effect = { kind: 'hide' };
+    const { client, link, carried } = await withTray({
+      [EDGE_TRAY_REQUESTS.send]: () => ({ value: null, effects: [OPEN] }),
+    });
+    link.edgeTraySend(['a'], 'compress-pdf');
+    await settle();
+    assert.deepEqual(client.of(EDGE_TRAY_REQUESTS.send), [
+      { ids: ['a'], toolId: 'compress-pdf' },
+    ]);
+    assert.deepEqual(carried, [[OPEN]]);
+  });
+
+  test('an answer that isn’t one carries out nothing', async () => {
+    const { link, carried } = await withTray({
+      [EDGE_TRAY_REQUESTS.send]: () => 'opened',
+    });
+    link.edgeTraySend(['a'], 'compress-pdf');
+    await settle();
+    assert.deepEqual(carried, []);
+  });
+
+  test('losing the core, or standing down, turns it off', async () => {
+    const { client, link, told } = await withTray();
+    client.become('reconnecting');
+    assert.deepEqual(told.at(-1), ['off']);
+    client.become('connected');
+    await settle();
+    assert.deepEqual(told.at(-1), ['state', HELD]);
+    link.leave();
+    assert.deepEqual(told.at(-1), ['off']);
+    // Stood down, what the core says of it is left alone.
+    client.event(EDGE_TRAY_TOPIC, HELD);
+    assert.deepEqual(told.at(-1), ['off']);
+    link.edgeTraySend(['a'], 'compress-pdf');
+    assert.equal(client.of(EDGE_TRAY_REQUESTS.send).length, 0);
+  });
+
+  test('a core from before the tray isn’t asked for it', async () => {
+    const { client, told } = await withTray({}, topics);
+    assert.equal(client.of(EDGE_TRAY_REQUESTS.state).length, 0);
+    assert.deepEqual(told, []);
+  });
+
+  test('the tray is given one screen', () => {
+    const link = connectedScreen({
+      client: new FakeClient(),
+      topics,
+      pageTopics: panelTopics,
+    });
+    const tray: EdgeTrayScreen = {
+      setState: () => {},
+      show: () => {},
+      hide: () => {},
+      off: () => {},
+    };
+    link.edgeTray(tray);
+    assert.throws(() => link.edgeTray(tray), /already/);
   });
 });
 

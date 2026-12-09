@@ -31,6 +31,7 @@ import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
 import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
+import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
@@ -393,6 +394,10 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [OVERLAY_IPC.press]: launcher(null),
     // A key or a drag on a grid overlay, passed on the same way.
     [OVERLAY_IPC.input]: launcher(null),
+    // Files let go of on the Top-Edge Tray, and what is done to its rows,
+    // checked by the tray that shows them.
+    [EDGE_TRAY_IPC.drop]: launcher(null),
+    [EDGE_TRAY_IPC.act]: launcher(null),
     // The colours it is drawn by.
     [SCHEMES_IPC.inUse]: launcher(null),
     // Its first-run walkthrough: the buttons, a new hotkey (the one setting
@@ -430,6 +435,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [PANEL_IPC.forget]: 'launcher',
   // What an overlay shows, to its own window's page.
   [OVERLAY_IPC.view]: 'launcher',
+  // What the Top-Edge Tray shows, to its own window's page.
+  [EDGE_TRAY_IPC.view]: 'launcher',
   // The colour schemes changed, and so may what the launcher is drawn by.
   [SCHEMES_IPC.changed]: 'main',
   [SCHEMES_IPC.inUseChanged]: 'launcher',

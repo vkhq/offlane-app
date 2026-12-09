@@ -45,6 +45,8 @@ import {
   setHotkeysSuspended,
   unregisterHotkey,
 } from './screen/hotkey';
+import { EdgeTray } from './screen/edgeTray';
+import { makeEdgeTrayWindow } from './screen/edgeTrayWindow';
 import { Overlays } from './screen/overlay';
 import { makeOverlayWindow } from './screen/overlayWindow';
 import { Pill } from './screen/pill';
@@ -267,6 +269,40 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     input: (id, input) => link.overlayInput(id, input),
   });
   link.overlays(overlays);
+  // The Top-Edge Tray: files dragged to the top centre of a display are let
+  // go of in it, and held there by the core.
+  const edgeTray = new EdgeTray({
+    make: (lostKeys) => makeEdgeTrayWindow(deps.dark !== false, lostKeys),
+    pointer: () => screen.getCursorScreenPoint(),
+    display: (point) => {
+      const { bounds, workArea } = screen.getDisplayNearestPoint(point);
+      return { bounds, workArea };
+    },
+    dragState: () => launcherNative()?.dragState() ?? null,
+    icon: async (file) =>
+      (await app.getFileIcon(file, { size: 'normal' })).toDataURL(),
+    open: (file) => {
+      shell
+        .openPath(file)
+        .then((problem) => {
+          if (problem)
+            console.warn('[launcher] A held file didn’t open:', problem);
+        })
+        .catch((error: unknown) => {
+          console.warn('[launcher] A held file didn’t open:', error);
+        });
+    },
+    reveal: (file) => {
+      reveal(file).catch((error: unknown) => {
+        console.warn('[launcher] A held file couldn’t be shown:', error);
+      });
+    },
+    dropped: (paths) => link.edgeTrayDropped(paths),
+    remove: (ids) => link.edgeTrayRemove(ids),
+    clear: () => link.edgeTrayClear(),
+    send: (ids, toolId) => link.edgeTraySend(ids, toolId),
+  });
+  link.edgeTray(edgeTray);
   /** Whether every microphone is muted, as the core last said; asked
    *  again each time the core says the menu changed. */
   let micsMuted = false;
@@ -536,6 +572,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       // Gone for good (not just hidden): its page and memory are freed.
       pill.destroy();
       overlays.destroy();
+      edgeTray.destroy();
       panel?.window.destroy();
       panel = null;
       syncGauges();
@@ -588,6 +625,12 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     },
     overlayInput: (page, input) => {
       overlays.inputFrom(page.id, input);
+    },
+    edgeTrayDropped: (page, paths) => {
+      edgeTray.droppedFrom(page.id, paths);
+    },
+    edgeTrayAct: (page, act) => {
+      edgeTray.actFrom(page.id, act);
     },
   });
 

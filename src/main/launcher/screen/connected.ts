@@ -27,6 +27,11 @@ import {
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { GaugeLine } from 'offlane-core/shared/system/gauges';
 import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
+import {
+  EDGE_TRAY_REQUESTS,
+  EDGE_TRAY_TOPIC,
+  edgeTrayStateOf,
+} from '../../../shared/launcher/edgeTray';
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
 import {
   OVERLAY_REQUESTS,
@@ -39,6 +44,7 @@ import {
 } from '../../../shared/launcher/workSessions';
 import type { TrayState } from './trayMenu';
 import {
+  type EdgeTrayScreen,
   GAUGES_TOPIC,
   type LauncherLink,
   type OverlayScreen,
@@ -61,6 +67,7 @@ export const SCREEN_TOPICS = {
   screen: 'launcher:screen',
   detached: 'launcher:detached',
   gauges: GAUGES_TOPIC,
+  edgeTray: EDGE_TRAY_TOPIC,
 } as const;
 
 /** The most of a selection the core takes; more is cut, not refused. */
@@ -235,6 +242,8 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
   let joining = 0;
   /** Where the overlays the core asks for show, once the screen has them. */
   let overlays: OverlayScreen | null = null;
+  /** Where the Top-Edge Tray shows, once the screen has it. */
+  let edgeTray: EdgeTrayScreen | null = null;
   /** The menu bar's gauges as the core last said them, and who draws them. */
   let gauges: GaugeLine[] = [];
   let gaugesChanged = () => {};
@@ -285,6 +294,8 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     for (const accelerator of items) face?.unregisterHotkey(accelerator);
     items.clear();
     overlays?.hideAll();
+    // The tray closes and stops watching: nothing would say what it holds.
+    edgeTray?.off();
     // Its gauges go too: nothing would keep them up to date.
     if (gauges.length > 0) setGauges([]);
   };
@@ -414,6 +425,12 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         overlays?.hide(id);
         return;
       }
+      case EDGE_TRAY_REQUESTS.show:
+        edgeTray?.show();
+        return;
+      case EDGE_TRAY_REQUESTS.hide:
+        edgeTray?.hide();
+        return;
       case 'effects': {
         const { id, effects } = asked;
         if (!isId(id) || !Array.isArray(effects)) break;
@@ -456,6 +473,11 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
       case SCREEN_TOPICS.gauges: {
         const given = gaugeLinesOf(data);
         if (given) setGauges(given);
+        return;
+      }
+      case SCREEN_TOPICS.edgeTray: {
+        const given = edgeTrayStateOf(data);
+        if (given) edgeTray?.setState(given);
         return;
       }
       case SCREEN_TOPICS.screen:
@@ -501,6 +523,18 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
           return null;
         });
       if (lines && mine === joining && !detached && !left) setGauges(lines);
+    }
+    // The tray as it is now, the same way; a core from before it has none.
+    if ((deps.topics as readonly string[]).includes(SCREEN_TOPICS.edgeTray)) {
+      const tray = await client
+        .call(EDGE_TRAY_REQUESTS.state)
+        .then(edgeTrayStateOf, (error: unknown) => {
+          failed('The tray couldn’t be asked for')(error);
+          return null;
+        });
+      if (tray && mine === joining && !detached && !left) {
+        edgeTray?.setState(tray);
+      }
     }
   };
 
@@ -647,6 +681,26 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     overlayPressed: (id, itemId) =>
       send(OVERLAY_REQUESTS.pressed, { id, itemId }),
     overlayInput: (id, input) => send(OVERLAY_REQUESTS.input, { id, input }),
+    edgeTray(screen) {
+      if (edgeTray) throw new Error('The tray has a screen already.');
+      edgeTray = screen;
+    },
+    edgeTrayDropped: (paths) => send(EDGE_TRAY_REQUESTS.dropped, { paths }),
+    edgeTrayRemove: (ids) => send(EDGE_TRAY_REQUESTS.remove, { ids }),
+    edgeTrayClear: () => send(EDGE_TRAY_REQUESTS.clear),
+    edgeTraySend(ids, toolId) {
+      const act = carryOut;
+      if (client.state !== 'connected' || !act || detached || left) return;
+      // Answered as a run is: what the screen is to do then (open the
+      // tool with the files, say).
+      client
+        .call<unknown>(EDGE_TRAY_REQUESTS.send, { ids, toolId })
+        .then(async (answer) => {
+          if (!isRecord(answer) || !Array.isArray(answer.effects)) return;
+          await act(answer.effects as Effect[]);
+        })
+        .catch(failed('The files couldn’t be sent to the tool'));
+    },
     refresh() {
       if (face && !detached && !left) report(ownContext(face));
     },

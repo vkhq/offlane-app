@@ -24,6 +24,7 @@ import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions'
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
+import type { EdgeTrayState } from '../../../shared/launcher/edgeTray';
 import type { OverlayView } from '../../../shared/launcher/overlay';
 import {
   WORK_SESSION_LINKS,
@@ -54,6 +55,17 @@ export interface OverlayScreen {
   hide(id: string): void;
   /** Every one goes: the service that would tell each to go can't. */
   hideAll(): void;
+}
+
+/** The screen's Top-Edge Tray, as the service's word reaches it. */
+export interface EdgeTrayScreen {
+  /** What the tray is now: whether it is on, and what it holds. */
+  setState(state: EdgeTrayState): void;
+  /** Opens it with the keys, as a command does. */
+  show(): void;
+  hide(): void;
+  /** Off and closed: the service that says what it holds can't. */
+  off(): void;
 }
 
 /** The screen's way to the launcher's service. */
@@ -133,6 +145,17 @@ export interface LauncherLink {
   overlayPressed(id: string, itemId: string | null): void;
   /** A key or a drag on a grid overlay, the drag's point on the screen. */
   overlayInput(id: string, input: GridInput): void;
+  /** Gives the Top-Edge Tray the service speaks of somewhere to show.
+   *  Once. */
+  edgeTray(screen: EdgeTrayScreen): void;
+  /** Files let go of on the tray, by their paths. */
+  edgeTrayDropped(paths: string[]): void;
+  /** Rows taken out of the tray. */
+  edgeTrayRemove(ids: string[]): void;
+  /** Everything taken out of it. */
+  edgeTrayClear(): void;
+  /** Rows sent to a tool, and what the service decided then carried out. */
+  edgeTraySend(ids: string[], toolId: string): void;
   /** Offlane has come to the front: what only the screen knows (whether
    *  it may paste, whether it opens at login) may have changed meanwhile. */
   refresh(): void;
@@ -249,6 +272,12 @@ export function localLink(
     overlays: () => {},
     overlayPressed: () => {},
     overlayInput: () => {},
+    // Nor the tray, whose files only the core's own process keeps.
+    edgeTray: () => {},
+    edgeTrayDropped: () => {},
+    edgeTrayRemove: () => {},
+    edgeTrayClear: () => {},
+    edgeTraySend: () => {},
     // The service asks the screen itself whenever it needs to know.
     refresh: () => {},
   };
