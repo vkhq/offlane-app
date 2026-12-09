@@ -33,8 +33,14 @@ function page(text: string, before: string): EditorState {
   });
 }
 
-/** Keys pressed in an editor with Pad's keys. Outside macOS, ProseMirror's
- *  Mod is Ctrl, so the tests press Ctrl for ⌘. */
+/** Whether ProseMirror takes Mod as ⌘ here, as it does on macOS; elsewhere
+ *  it is Ctrl. The same test it makes. */
+const MAC =
+  typeof navigator !== 'undefined' &&
+  /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+
+/** Keys pressed in an editor with Pad's keys: ⌘ is pressed as the Mod key
+ *  ProseMirror takes on this machine. */
 function editor(state: EditorState) {
   const view = {
     state,
@@ -51,8 +57,8 @@ function editor(state: EditorState) {
       const event = {
         key,
         keyCode: 0,
-        ctrlKey: !!mods.mod,
-        metaKey: false,
+        ctrlKey: !!mods.mod && !MAC,
+        metaKey: !!mods.mod && MAC,
         altKey: !!mods.alt,
         shiftKey: !!mods.shift,
       } as KeyboardEvent;
