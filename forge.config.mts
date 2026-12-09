@@ -194,13 +194,16 @@ const config: ForgeConfig = {
           identity,
           // The native launcher, and its program, are signed as itself
           // (before the app, as everything inside it is). The app gets its
-          // own entitlements; every other binary gets the inherited set.
+          // own entitlements, the Mac helper its own, and every other binary
+          // the inherited set.
           optionsForFile: (filePath) =>
             (team && nativeLauncherSigning(filePath, team)) || {
               hardenedRuntime: true,
               entitlements: filePath.endsWith('.app')
                 ? 'build/entitlements.mac.plist'
-                : 'build/entitlements.mac.inherit.plist',
+                : path.basename(filePath) === 'offlane-helper'
+                  ? 'build/entitlements.mac.helper.plist'
+                  : 'build/entitlements.mac.inherit.plist',
             },
         }
       : undefined,
