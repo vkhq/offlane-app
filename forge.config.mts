@@ -152,6 +152,22 @@ const config: ForgeConfig = {
         'Offlane uses your location as the starting point when you ask the calculator for a travel time from where you are.',
       NSSpeechRecognitionUsageDescription:
         'Offlane turns what you say into text when you use Speak to Type.',
+      // Bluetooth Asleep turns Bluetooth off while the Mac sleeps: macOS lets
+      // an app use Bluetooth only once it has asked, with this reason.
+      NSBluetoothAlwaysUsageDescription:
+        'Offlane turns Bluetooth off while your Mac sleeps and back on when it wakes, when you turn on Bluetooth Asleep.',
+      // The file index, Disk Tidy and Screenshot Finder look in these
+      // folders and drives; macOS asks before letting an app in, showing why.
+      NSDesktopFolderUsageDescription:
+        'Offlane looks in your Desktop to find files and screenshots when you search for them, and to show what Disk Tidy could clear.',
+      NSDocumentsFolderUsageDescription:
+        'Offlane looks in your Documents folder to find files when you search for them, and to show what Disk Tidy could clear.',
+      NSDownloadsFolderUsageDescription:
+        'Offlane looks in your Downloads folder to find files when you search for them, and to show what Disk Tidy could clear.',
+      NSRemovableVolumesUsageDescription:
+        'Offlane looks on drives you connect only when you add them to the folders it searches.',
+      NSNetworkVolumesUsageDescription:
+        'Offlane looks on network drives only when you add them to the folders it searches.',
       // What can be dropped on the Dock icon, or opened with Offlane from
       // Finder. Alternate, so it never becomes what opens them by default.
       CFBundleDocumentTypes: [
