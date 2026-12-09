@@ -38,7 +38,7 @@ import {
   pageOf,
 } from 'offlane-core/shared/core/owner';
 import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
-import type { Topic } from 'offlane-core/shared/core/topics';
+import { APP_OPEN_TOPIC, type Topic } from 'offlane-core/shared/core/topics';
 import type { IpcResult } from 'offlane-core/shared/ipc';
 import type { CallContext } from 'offlane-core/dist/core.js';
 import { failed } from './errors';
@@ -380,6 +380,14 @@ export function apiOf(schema: unknown): CoreApi {
 }
 
 /**
+ * Topics of the core's that main follows itself, and never hands a page,
+ * though a page's channel has the same name: the core's `app:open` asks the
+ * app to show its window or open a link or files, while the main window's
+ * `app:open` is main asking it to open a page.
+ */
+const MAINS_OWN: ReadonlySet<string> = new Set([APP_OPEN_TOPIC]);
+
+/**
  * The topics one page follows that the core tells of, under the channel
  * names the page already listens on. Others the page follows (the launcher
  * telling the main window to open a file, say) are the app's own.
@@ -390,7 +398,8 @@ export const pageTopics = (
   events: Readonly<Record<string, PageName>> = PAGE_EVENTS,
 ): Topic[] =>
   Object.keys(events).filter(
-    (topic) => events[topic] === page && api.topics.has(topic),
+    (topic) =>
+      events[topic] === page && api.topics.has(topic) && !MAINS_OWN.has(topic),
   ) as Topic[];
 
 /**

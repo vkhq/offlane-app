@@ -875,6 +875,9 @@ describe('joining the released core, run as a development core', () => {
         getPath: (name) => path.join(root, name === 'logs' ? 'logs' : 'data'),
         moveProfile: () => {},
         stayOutOfDock: () => {},
+        // macOS never asks these to open anything.
+        onOpen: () => {},
+        onActive: () => {},
         whenReady: async () => {},
         onWillQuit: (listener) => {
           willQuit = listener;

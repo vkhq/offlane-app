@@ -205,6 +205,7 @@ describe('the table of channels', () => {
           throw new Error('Not asked here');
         },
         stop: () => ({ stopping: true }),
+        quit: () => ({ stopped: true }),
       },
       restartWhenIdle: () => ({ stopping: true }),
     });
