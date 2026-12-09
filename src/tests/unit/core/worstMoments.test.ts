@@ -28,10 +28,8 @@ import { after, describe, test } from 'node:test';
 import type { CoreClient } from 'offlane-core/client';
 import type { ToolJob } from 'offlane-core/shared/tools';
 import { registerBackgroundIpc } from '../../../main/background';
-import {
-  BACKGROUND_IPC,
-  type BackgroundAnswer,
-} from '../../../shared/background';
+import { QuitFlow } from '../../../main/quitting';
+import { BACKGROUND_IPC } from '../../../shared/background';
 import {
   coreSocketPath,
   reachCore,
@@ -391,13 +389,28 @@ describe('Stop pressed as a job finishes', () => {
             show: () => {},
           });
           life.start();
-          // Settings › Background as the app registers it, Stop's answer
-          // closing the app's connection as the app does when it goes.
+          // Settings › Background as the app registers it: Stop is Quit
+          // Offlane, which asks the core, asks the person (who chooses Quit)
+          // when the core names work under way, and closes the app's
+          // connection as the app does when it goes.
           const handlers = new Map<
             string,
             (event: unknown, ...args: unknown[]) => Promise<unknown>
           >();
           let left = 0;
+          let quitApp = 0;
+          const flow = new QuitFlow({
+            ask: (force) => lasting.call('core.quit', { force }),
+            confirm: async () => true,
+            leave: async () => {
+              left += 1;
+              life.stop();
+              lasting.close();
+            },
+            quitLauncher: async () => {},
+            quitApp: () => void (quitApp += 1),
+            log: () => {},
+          });
           registerBackgroundIpc({
             ipcMain: {
               handle: (
@@ -410,11 +423,7 @@ describe('Stop pressed as a job finishes', () => {
               call: (method, params) => lasting.call(method, params),
               installs: () => [],
             }),
-            stopped: () => {
-              left += 1;
-              life.stop();
-              lasting.close();
-            },
+            quit: () => flow.quit(),
             login: {
               now: () => null,
               set: () => {},
@@ -425,10 +434,10 @@ describe('Stop pressed as a job finishes', () => {
             senderFrame: { url: 'app://bundle/main_window/' },
             sender: { id: 1 },
           };
-          const stop = (force: boolean) =>
-            handlers.get(BACKGROUND_IPC.stop)!(page, force) as Promise<{
+          const stop = () =>
+            handlers.get(BACKGROUND_IPC.stop)!(page) as Promise<{
               ok: boolean;
-              value?: BackgroundAnswer;
+              value?: boolean;
             }>;
 
           const token = await place.addInput(app);
@@ -444,23 +453,23 @@ describe('Stop pressed as a job finishes', () => {
           );
           const [core] = place.live();
 
-          // Stop, as the page asks it: first without force; if the core
-          // names a job, the person confirms.
+          // Stop, as the page asks it: the core is asked without force; if
+          // it names work under way, the person confirms and it is asked
+          // with force.
           if (lead < 0) {
             place.finish();
             await pause(-lead);
           }
-          const asked = stop(false);
+          const asked = stop();
           if (lead >= 0) {
             await pause(lead);
             place.finish();
           }
-          let answer = await asked;
-          if (answer.ok && !answer.value?.done) answer = await stop(true);
-          assert.deepEqual(answer, { ok: true, value: { done: true } });
-          // The app goes once the core says it stops: its connection
+          assert.deepEqual(await asked, { ok: true, value: true });
+          // The app goes once the core says it quits: its connection
           // closes, and it starts no core of its own.
           assert.equal(left, 1);
+          assert.equal(quitApp, 1);
           assert.equal(lasting.state, 'gone');
           await ended(core);
           await pause(300);

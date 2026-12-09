@@ -1,170 +1,260 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 
 import {
   commandQ,
-  NOTICE_SEEN_TEXT,
-  noticeSeen,
+  downloadsRunning,
+  quitAnswerHere,
+  quitAnswerOf,
   quitChosen,
-  quitPlan,
+  QuitFlow,
   quitQuestion,
+  type QuitWords,
   tasksRunning,
-  workUnderWay,
+  willStopWords,
 } from '../../main/quitting';
 
-test('quitting asks only with tool jobs under way, Cancel first', () => {
-  assert.equal(quitQuestion(tasksRunning([])), null);
-  assert.equal(
-    quitQuestion(
-      tasksRunning([
-        { status: 'done' },
-        { status: 'failed' },
-        { status: 'cancelled' },
-      ]),
-    ),
-    null,
-  );
-  const two = quitQuestion(
-    tasksRunning([
+describe('what Quit Offlane asks', () => {
+  test('“Quit Offlane?”, saying what will stop, with Cancel first and the default', () => {
+    const words = quitQuestion(2, 1);
+    assert.equal(words.message, 'Quit Offlane?');
+    assert.equal(words.detail, '2 jobs and 1 download will stop.');
+    assert.deepEqual(words.buttons, ['Cancel', 'Quit']);
+    assert.equal(words.defaultId, 0);
+    assert.equal(words.cancelId, 0);
+    // Only Quit quits: Cancel, Esc and closing the dialog don't.
+    assert.equal(quitChosen(1), true);
+    assert.equal(quitChosen(0), false);
+  });
+
+  test('names only what there is', () => {
+    assert.equal(willStopWords(1, 0), '1 job will stop.');
+    assert.equal(willStopWords(0, 3), '3 downloads will stop.');
+    assert.equal(willStopWords(1, 2), '1 job and 2 downloads will stop.');
+    assert.equal(willStopWords(0, 0), 'Work under way will stop.');
+  });
+
+  test('the core’s answer is read safely, refusals only when they can be read', () => {
+    assert.deepEqual(quitAnswerOf({ stopped: true }), { stopped: true });
+    assert.deepEqual(quitAnswerOf({ stopped: false, jobs: 2, downloads: 1 }), {
+      stopped: false,
+      jobs: 2,
+      downloads: 1,
+    });
+    assert.deepEqual(
+      quitAnswerOf({ stopped: false, jobs: -1, downloads: 'two' }),
+      { stopped: false, jobs: 0, downloads: 0 },
+    );
+    for (const odd of [null, undefined, 'no', [false], {}]) {
+      assert.deepEqual(quitAnswerOf(odd), { stopped: true });
+    }
+  });
+
+  test('with the core in this process, the app answers as the core would', () => {
+    const toolJobs = [
       { status: 'running' },
       { status: 'queued' },
       { status: 'done' },
-    ]),
-  );
-  assert.equal(two?.message, 'Quit and stop 2 tasks?');
-  assert.deepEqual(two?.buttons, ['Cancel', 'Quit']);
-  assert.equal(two?.defaultId, 0);
-  assert.equal(two?.cancelId, 0);
-  assert.equal(quitQuestion(1)?.message, 'Quit and stop 1 task?');
-  // Only Quit quits: Cancel, Esc and closing the dialog don't.
-  assert.equal(quitChosen(1), true);
-  assert.equal(quitChosen(0), false);
+    ];
+    const downloads = [
+      { status: 'downloading' },
+      { status: 'paused' },
+      { status: 'completed' },
+    ];
+    assert.equal(tasksRunning(toolJobs), 2);
+    assert.equal(downloadsRunning(downloads), 1);
+    assert.deepEqual(quitAnswerHere(toolJobs, downloads, false), {
+      stopped: false,
+      jobs: 2,
+      downloads: 1,
+    });
+    assert.deepEqual(quitAnswerHere(toolJobs, downloads, true), {
+      stopped: true,
+    });
+    assert.deepEqual(
+      quitAnswerHere([{ status: 'failed' }], [{ status: 'error' }], false),
+      { stopped: true },
+    );
+  });
 });
 
-const running = [{ status: 'running' }, { status: 'queued' }];
-const downloading = [{ status: 'downloading' }];
+/** A quit flow over a fake core: what it asked, and what it did, in order. */
+function setUp(answers: unknown[], choose: boolean | (() => Promise<boolean>)) {
+  const steps: string[] = [];
+  const asked: QuitWords[] = [];
+  const flow = new QuitFlow({
+    ask: async (force) => {
+      steps.push(force ? 'ask with force' : 'ask');
+      return answers.shift();
+    },
+    confirm: async (words) => {
+      steps.push('confirm');
+      asked.push(words);
+      return typeof choose === 'function' ? choose() : choose;
+    },
+    leave: async () => void steps.push('leave'),
+    quitLauncher: async () => void steps.push('quit launcher'),
+    quitApp: () => void steps.push('quit app'),
+    log: (line) => void steps.push(`log ${line}`),
+  });
+  return { flow, steps, asked };
+}
 
-test('with the core in its own process, quitting never asks and never stops it', () => {
-  for (const noticeSeen of [false, true]) {
-    for (const ask of [false, true]) {
-      const plan = quitPlan({
-        coreInApp: false,
-        ask,
-        toolJobs: running,
-        downloads: downloading,
-        noticeSeen,
-      });
-      assert.equal(plan.question, null);
-      assert.equal(plan.stopsCore, false);
-    }
+describe('Quit Offlane', () => {
+  test('with nothing under way, quits at once, without asking', async () => {
+    const { flow, steps } = setUp([{ stopped: true }], true);
+    assert.equal(await flow.quit(), true);
+    assert.deepEqual(steps, ['ask', 'leave', 'quit launcher', 'quit app']);
+    assert.equal(flow.leaving, true);
+  });
+
+  test('with work under way, asks; Quit quits with force', async () => {
+    const { flow, steps, asked } = setUp(
+      [{ stopped: false, jobs: 2, downloads: 1 }, { stopped: true }],
+      true,
+    );
+    assert.equal(await flow.quit(), true);
+    assert.deepEqual(steps, [
+      'ask',
+      'confirm',
+      'ask with force',
+      'leave',
+      'quit launcher',
+      'quit app',
+    ]);
+    assert.equal(asked[0].detail, '2 jobs and 1 download will stop.');
+  });
+
+  test('with work under way, Cancel leaves everything running', async () => {
+    const { flow, steps } = setUp(
+      [{ stopped: false, jobs: 1, downloads: 0 }],
+      false,
+    );
+    assert.equal(await flow.quit(), false);
+    assert.deepEqual(steps, ['ask', 'confirm']);
+    assert.equal(flow.leaving, false);
+  });
+
+  test('one question at a time, however often it is chosen', async () => {
+    let answer: (quit: boolean) => void = () => {};
+    const { flow, steps } = setUp(
+      [{ stopped: false, jobs: 1, downloads: 0 }, { stopped: true }],
+      () => new Promise<boolean>((resolve) => (answer = resolve)),
+    );
+    const first = flow.quit();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(await flow.quit(), false);
+    answer(true);
+    assert.equal(await first, true);
+    assert.deepEqual(
+      steps.filter((step) => step === 'confirm'),
+      ['confirm'],
+    );
+    assert.deepEqual(
+      steps.filter((step) => step === 'quit app'),
+      ['quit app'],
+    );
+  });
+
+  test('a native launcher that won’t quit doesn’t keep the app', async () => {
+    const steps: string[] = [];
+    const flow = new QuitFlow({
+      ask: async () => ({ stopped: true }),
+      confirm: async () => true,
+      leave: async () => {
+        throw new Error('gone');
+      },
+      quitLauncher: async () => {
+        throw new Error('stuck');
+      },
+      quitApp: () => void steps.push('quit app'),
+      log: (line) => void steps.push(line),
+    });
+    assert.equal(await flow.quit(), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(steps.includes('quit app'));
+    assert.ok(steps.some((line) => line.includes('stuck')));
+  });
+
+  test('a core that can’t be asked rejects, and nothing is quit by the flow', async () => {
+    const steps: string[] = [];
+    const flow = new QuitFlow({
+      ask: async () => {
+        throw new Error('away');
+      },
+      confirm: async () => true,
+      leave: async () => void steps.push('leave'),
+      quitLauncher: async () => void steps.push('quit launcher'),
+      quitApp: () => void steps.push('quit app'),
+      log: () => {},
+    });
+    await assert.rejects(flow.quit(), /away/);
+    assert.deepEqual(steps, []);
+    // It can be chosen again.
+    await assert.rejects(flow.quit(), /away/);
+  });
+});
+
+describe('the core quitting (core:quitting)', () => {
+  test('the app goes without asking, and the native launcher with it', async () => {
+    const { flow, steps } = setUp([], true);
+    flow.coreQuitting();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(steps, ['leave', 'quit launcher', 'quit app']);
+    // Told again, or quit from a menu after, nothing happens twice.
+    flow.coreQuitting();
+    assert.equal(await flow.quit(), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(steps, ['leave', 'quit launcher', 'quit app']);
+  });
+
+  test('while the question is up, the app goes, and the answer changes nothing', async () => {
+    let answer: (quit: boolean) => void = () => {};
+    const { flow, steps } = setUp(
+      [{ stopped: false, jobs: 1, downloads: 0 }],
+      () => new Promise<boolean>((resolve) => (answer = resolve)),
+    );
+    const asking = flow.quit();
+    await new Promise((resolve) => setImmediate(resolve));
+    flow.coreQuitting();
+    await new Promise((resolve) => setImmediate(resolve));
+    answer(false);
+    assert.equal(await asking, true);
+    assert.deepEqual(steps, [
+      'ask',
+      'confirm',
+      'leave',
+      'quit launcher',
+      'quit app',
+    ]);
+  });
+
+  test('told as the core answers the app’s own Quit, the app goes once', async () => {
+    const steps: string[] = [];
+    let flow: QuitFlow;
+    flow = new QuitFlow({
+      // The topic comes before the answer is taken in.
+      ask: async () => {
+        flow.coreQuitting();
+        return { stopped: true };
+      },
+      confirm: async () => true,
+      leave: async () => void steps.push('leave'),
+      quitLauncher: async () => void steps.push('quit launcher'),
+      quitApp: () => void steps.push('quit app'),
+      log: () => {},
+    });
+    assert.equal(await flow.quit(), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(steps, ['leave', 'quit launcher', 'quit app']);
+  });
+});
+
+test('⌘Q closes the windows, never quits, and does nothing in the launcher', () => {
+  assert.equal(commandQ({ inLauncher: false }), 'close-windows');
+  assert.equal(commandQ({ inLauncher: true }), 'nothing');
+  for (const inLauncher of [false, true]) {
+    assert.notEqual(commandQ({ inLauncher }) as string, 'quit');
   }
-});
-
-test('the notice shows once, and only with work under way', () => {
-  const first = quitPlan({
-    coreInApp: false,
-    ask: true,
-    toolJobs: running,
-    downloads: [],
-    noticeSeen: false,
-  });
-  assert.equal(
-    first.notice?.message,
-    'Offlane keeps working in the background.',
-  );
-  assert.equal(
-    first.notice?.detail,
-    'You can stop it in Settings › Background.',
-  );
-  assert.equal(first.notice?.checkboxLabel, 'Don’t Show Again');
-  assert.equal(first.notice?.checkboxChecked, true);
-  // A download alone is work under way too.
-  assert.ok(
-    quitPlan({
-      coreInApp: false,
-      ask: true,
-      toolJobs: [],
-      downloads: downloading,
-      noticeSeen: false,
-    }).notice,
-  );
-  // Seen, it isn't shown again; with nothing under way, it isn't shown.
-  assert.equal(
-    quitPlan({
-      coreInApp: false,
-      ask: true,
-      toolJobs: running,
-      downloads: downloading,
-      noticeSeen: true,
-    }).notice,
-    null,
-  );
-  assert.equal(
-    quitPlan({
-      coreInApp: false,
-      ask: true,
-      toolJobs: [{ status: 'done' }],
-      downloads: [{ status: 'completed' }, { status: 'paused' }],
-      noticeSeen: false,
-    }).notice,
-    null,
-  );
-});
-
-test('with the core in this process, quitting stops it and asks as before', () => {
-  const plan = quitPlan({
-    coreInApp: true,
-    ask: true,
-    toolJobs: running,
-    downloads: downloading,
-    noticeSeen: false,
-  });
-  assert.equal(plan.stopsCore, true);
-  assert.equal(plan.notice, null);
-  assert.equal(plan.question?.message, 'Quit and stop 2 tasks?');
-  assert.equal(
-    quitPlan({
-      coreInApp: true,
-      ask: false,
-      toolJobs: running,
-      downloads: [],
-      noticeSeen: false,
-    }).question,
-    null,
-  );
-});
-
-test('whether the notice was seen is read from its file, safely', () => {
-  assert.equal(noticeSeen(null), false);
-  assert.equal(noticeSeen(''), false);
-  assert.equal(noticeSeen('{'), false);
-  assert.equal(noticeSeen('{"seen":"yes"}'), false);
-  assert.equal(noticeSeen('[true]'), false);
-  assert.equal(noticeSeen('null'), false);
-  assert.equal(noticeSeen(NOTICE_SEEN_TEXT), true);
-});
-
-test('⌘Q puts the launcher away, else closes the window, else quits', () => {
-  assert.equal(commandQ({ dismissed: true, reachable: true }), 'launcher-away');
-  // The window closes and the app stays, so the launcher's hotkey stays
-  // registered.
-  assert.equal(commandQ({ dismissed: false, reachable: true }), 'close-window');
-  assert.equal(commandQ({ dismissed: false, reachable: false }), 'quit');
-});
-
-test('work under way counts tool jobs and downloads going or waiting', () => {
-  assert.equal(
-    workUnderWay(
-      [{ status: 'running' }, { status: 'failed' }],
-      [
-        { status: 'queued' },
-        { status: 'probing' },
-        { status: 'processing' },
-        { status: 'paused' },
-        { status: 'error' },
-      ],
-    ),
-    4,
-  );
 });

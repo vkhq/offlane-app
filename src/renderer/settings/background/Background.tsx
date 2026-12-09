@@ -23,9 +23,10 @@ import {
 } from './words';
 
 // Settings › Background: Offlane's background part, which runs the jobs,
-// downloads and the launcher, and carries on after the app quits. What it
-// is doing, and Stop and Restart, each asked first when jobs would stop;
-// and whether it starts when the person logs in.
+// downloads and the launcher, and carries on after the app's windows close.
+// What it is doing; Stop, which is Quit Offlane and asks in a dialog of its
+// own when work would stop; Restart, asked here when jobs would stop; and
+// whether Offlane starts when the person logs in.
 
 const toolNames = new Map(
   catalog.map((entry) => [entry.manifest.id, entry.manifest.name]),
@@ -74,17 +75,12 @@ function Confirm({
   );
 }
 
-/** What is being asked: Stop (first, or with jobs to stop), or Restart
- *  with jobs to stop. */
-type Asking =
-  | { what: 'stop'; refused: null }
-  | {
-      what: 'stop' | 'restart';
-      refused: Extract<BackgroundAnswer, { done: false }>;
-    };
+/** A Restart refused while jobs run, with the jobs it would stop. */
+type Asking = Extract<BackgroundAnswer, { done: false }>;
 
 /**
- * Start at Login: the same setting as the launcher's Open at Login. Shown
+ * Start at Login: the same setting as the launcher's Open at Login. On from
+ * the first run unless the person turned it off, which is kept. Shown
  * whichever way the background part runs, as either way something starts
  * at login; in development, turned off, as it can't be had there.
  */
@@ -139,7 +135,7 @@ function StartAtLogin() {
               General › Login Items.
             </span>
           ) : (
-            'Starts Offlane’s background part when you log in, with the launcher ready and no window.'
+            'Offlane starts when you log in, with its menu bar icon and launcher ready and no window. It stays on unless you turn it off.'
           )
         }
       >
@@ -200,16 +196,29 @@ function BackgroundPart() {
     return () => clearInterval(timer);
   }, [load]);
 
-  const act = async (what: 'stop' | 'restart', force: boolean) => {
+  const restart = async (force: boolean) => {
     setAsking(null);
     setError('');
     setBusy(true);
     try {
-      const answer =
-        what === 'stop'
-          ? await window.background.stop(force)
-          : await window.background.restart(force);
-      if (!answer.done) setAsking({ what, refused: answer });
+      const answer = await window.background.restart(force);
+      if (!answer.done) setAsking(answer);
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(false);
+      load();
+    }
+  };
+
+  // Quit Offlane: main asks, in a dialog, while work is under way. Chosen,
+  // the app goes; cancelled, nothing changes.
+  const stop = async () => {
+    setAsking(null);
+    setError('');
+    setBusy(true);
+    try {
+      await window.background.stop();
     } catch (failure) {
       setError(errorText(failure));
     } finally {
@@ -259,43 +268,25 @@ function BackgroundPart() {
     );
   }
 
-  const refused = asking?.refused ?? null;
   return (
     <Section
       title="Background"
       detail="What Offlane does while its window is closed"
-      intro="Offlane’s background part runs your jobs, downloads and the launcher, and keeps going after you quit Offlane."
+      intro="Offlane’s background part runs your jobs, downloads and the launcher, and keeps going after you close Offlane’s windows. Stop quits all of Offlane, until you open it again."
       footer={
         <div className="flex flex-col gap-2">
           {asking && (
             <Confirm
-              action={
-                refused
-                  ? asking.what === 'stop'
-                    ? 'Stop Jobs and Quit'
-                    : 'Stop Jobs and Restart'
-                  : 'Stop and Quit'
-              }
-              onConfirm={() =>
-                void act(asking.what, refused !== null).catch(() => {})
-              }
+              action="Stop Jobs and Restart"
+              onConfirm={() => void restart(true).catch(() => {})}
               onCancel={() => setAsking(null)}
             >
-              {refused ? (
-                <>
-                  <p>{refused.message}</p>
-                  <ul className="list-disc pt-1 pl-4">
-                    {refused.jobs.map((job, index) => (
-                      <li key={index}>{stoppedJobWords(job, toolName)}</li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p>
-                  Offlane and its launcher quit too. They start again when you
-                  open Offlane.
-                </p>
-              )}
+              <p>{asking.message}</p>
+              <ul className="list-disc pt-1 pl-4">
+                {asking.jobs.map((job, index) => (
+                  <li key={index}>{stoppedJobWords(job, toolName)}</li>
+                ))}
+              </ul>
             </Confirm>
           )}
           <div className="flex items-center gap-2">
@@ -305,7 +296,7 @@ function BackgroundPart() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void act('restart', false).catch(() => {})}
+              onClick={() => void restart(false).catch(() => {})}
               className={softButton}
             >
               Restart
@@ -313,10 +304,10 @@ function BackgroundPart() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => setAsking({ what: 'stop', refused: null })}
+              onClick={() => void stop().catch(() => {})}
               className={softButton}
             >
-              Stop…
+              Stop
             </button>
           </div>
         </div>

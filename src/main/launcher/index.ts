@@ -115,6 +115,8 @@ export interface LauncherDeps {
   /** Shows a Pad page in Pad's window, rather than the main window: a
    *  page's row was opened. */
   openPad?: (id: string) => void;
+  /** Quit Offlane, from the menu bar icon's menu. */
+  quitOfflane: () => void;
 }
 
 /** The launcher's screen, running. */
@@ -124,6 +126,9 @@ export interface Launcher {
   reachable: () => boolean;
   /** Hides its panel; whether it was showing. */
   dismiss: () => boolean;
+  /** Whether its panel shows and has the keyboard, so a key pressed now
+   *  was pressed in it. */
+  focused: () => boolean;
   /** Shows its panel holding these files; whether it is on to. */
   take: (files: string[]) => boolean;
   /** Offlane has come to the front: what only the screen knows may have
@@ -518,6 +523,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
           ),
         );
       },
+      quit: () => deps.quitOfflane(),
     };
     const made = tray === null;
     tray ??= createTray(() => {
@@ -713,6 +719,11 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       if (showing) void current.hide();
       return showing;
     },
+    focused: () =>
+      panel !== null &&
+      !panel.window.isDestroyed() &&
+      panel.window.isVisible() &&
+      panel.window.isFocused(),
     take: (files) => {
       if (!panel) return false;
       if (!current.isVisible()) current.show();
