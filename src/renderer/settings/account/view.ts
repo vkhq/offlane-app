@@ -18,6 +18,10 @@ export const WAITING = 'Finish signing in in your browser';
 export const WAITING_NOTE =
   'Offlane is waiting for you to sign in there. Its page opened in your browser.';
 
+/** Once the browser has handed the sign-in back, while it is being finished. */
+export const FINISHING = 'Signing In';
+export const FINISHING_NOTE = 'Getting your account details.';
+
 /** The one way in. An account is made the first time its owner signs in,
  *  so there is no second button for making one. */
 export const SIGN_IN = 'Sign In';
@@ -88,7 +92,13 @@ export type AccountView =
       action: string;
       notice: string;
     }
-  | { kind: 'signingIn'; notice: string }
+  | {
+      kind: 'signingIn';
+      notice: string;
+      /** Whether the browser has handed the sign-in back and it is being
+       *  finished, so the browser has nothing more to do. */
+      finishing: boolean;
+    }
   | {
       kind: 'signedIn';
       /** The person's name; with none, their email address; with neither,
@@ -117,7 +127,12 @@ export function accountView(
   const said = NOTICE_TEXT[noticeFor(notice, state)];
   if (state.kind === 'signedOut')
     return { kind: 'signedOut', action: SIGN_IN, notice: said };
-  if (state.kind === 'signingIn') return { kind: 'signingIn', notice: said };
+  if (state.kind === 'signingIn')
+    return {
+      kind: 'signingIn',
+      notice: said,
+      finishing: isFinishingSignIn(state),
+    };
   const name = state.user.name?.trim() ?? '';
   const email = state.user.email?.trim() ?? '';
   return {
