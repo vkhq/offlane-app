@@ -18,6 +18,11 @@ import type { KeysChanged } from 'offlane-core/shared/launcher/keysPage';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { KEYS_IPC, keysRequest } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
+import {
+  deleteListRequest,
+  historyRequest,
+  WORK_SESSIONS_IPC,
+} from '../../shared/launcher/workSessions';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import {
@@ -215,6 +220,18 @@ export const LAUNCHER_LAST_WINDOW_METHODS = {
   [LAST_WINDOW_IPC.remove]: 'launcher.lastWindowApps.remove',
 } as const satisfies Record<
   (typeof LAST_WINDOW_IPC)[keyof typeof LAST_WINDOW_IPC],
+  LauncherMethodName
+>;
+
+/** Settings › Launcher's messages for Work Sessions, each by the one
+ *  method it calls. */
+export const LAUNCHER_WORK_SESSIONS_METHODS = {
+  [WORK_SESSIONS_IPC.state]: 'launcher.workSessions.state',
+  [WORK_SESSIONS_IPC.history]: 'launcher.workSessions.history',
+  [WORK_SESSIONS_IPC.deleteList]: 'launcher.workSessions.deleteList',
+  [WORK_SESSIONS_IPC.clearHistory]: 'launcher.workSessions.clearHistory',
+} as const satisfies Record<
+  (typeof WORK_SESSIONS_IPC)[keyof typeof WORK_SESSIONS_IPC],
   LauncherMethodName
 >;
 
@@ -507,6 +524,26 @@ export function registerLauncherSettingsIpc({
     LAST_WINDOW_IPC.remove,
     lastWindow[LAST_WINDOW_IPC.remove],
     (bundleId) => ({ bundleId }),
+  );
+  // Work Sessions: the one under way, the lists and the time kept; a page
+  // of the history; a list deleted by its name; and the history forgotten,
+  // which the page asks the person about first. What the page sends is
+  // checked here and again by the service.
+  const work = LAUNCHER_WORK_SESSIONS_METHODS;
+  ipcHandle(WORK_SESSIONS_IPC.state, work[WORK_SESSIONS_IPC.state]);
+  ipcHandle(
+    WORK_SESSIONS_IPC.history,
+    work[WORK_SESSIONS_IPC.history],
+    historyRequest,
+  );
+  ipcHandle(
+    WORK_SESSIONS_IPC.deleteList,
+    work[WORK_SESSIONS_IPC.deleteList],
+    deleteListRequest,
+  );
+  ipcHandle(
+    WORK_SESSIONS_IPC.clearHistory,
+    work[WORK_SESSIONS_IPC.clearHistory],
   );
   // Settings › Keys and Names: every short name and hotkey, in parts, and
   // a change to one row. The page names a row by its item id and the parts

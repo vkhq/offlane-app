@@ -62,6 +62,9 @@ interface Window {
   lastWindowApps?: import('../shared/launcher/macSwitches').LastWindowAppsApi;
   /** The Activity Board's readings, and opening its window; macOS only. */
   activityBoard?: import('../shared/launcher/activityBoard').ActivityBoardApi;
+  /** Settings › Launcher › Work Sessions: the lists saved and the time
+   *  kept; macOS only. */
+  workSessions?: import('../shared/launcher/workSessions').WorkSessionsApi;
   /** Settings › Keys and Names: the launcher's short names and hotkeys;
    *  macOS only. */
   launcherKeys?: import('../shared/launcher/keysPage').KeysApi;
