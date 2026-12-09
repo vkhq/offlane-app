@@ -5,10 +5,13 @@
 //              Apple's icon template, so it matches other apps in the Dock.
 //   icon.ico   Windows, 16 to 256px, full size.
 //   icon.png   Linux, 512px, full size.
-//   icon-macos.png  the padded macOS icon as a PNG, for the Dock in
-//              development (`npm start`), where there is no .icns.
+//   icon-macos.png  the padded macOS icon as a PNG, from which the grey
+//              icons of the app run from source are made.
 //   trayTemplate.png, trayTemplate@2x.png  the logo's white mark in black on
 //              transparent, 16pt, for the macOS menu bar.
+//   icon-macos-dev.png, icon-dev.icns  icon-macos.png in grey, for the app
+//              run from source, so it stands apart from an installed one.
+//              Made last, by make-dev-icons.mjs, so they follow the new icon.
 //
 //   npm run icons
 //
@@ -23,6 +26,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 
 const brand = path.resolve('assets/brand');
@@ -195,4 +199,17 @@ writeFileSync(path.join(brand, 'trayTemplate@2x.png'), trayIcon(32));
 rmSync(work, { recursive: true, force: true });
 console.log(
   'Wrote assets/brand/icon.icns, icon.ico, icon.png, icon-macos.png and trayTemplate.png.',
+);
+
+// The grey icons of the app run from source, from the icon-macos.png just
+// written.
+execFileSync(
+  process.execPath,
+  [
+    path.join(
+      path.dirname(fileURLToPath(import.meta.url)),
+      'make-dev-icons.mjs',
+    ),
+  ],
+  { stdio: 'inherit' },
 );

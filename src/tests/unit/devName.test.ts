@@ -2,10 +2,10 @@
 // How `npm run dev` names its Electron app "Offlane Dev": that the plain
 // names in Info.plist stay the folder's name, that the bundle says it has a
 // localized name and each language folder gets the strings file, that it
-// signs once and only after the writes, that it registers the bundle again
-// last, and that a failure is one line and never stops the run. Nothing here
-// touches a real bundle: plutil, codesign, lsregister and the files are
-// fakes.
+// the bundle's icon becomes the grey dev icon, that it signs once and only
+// after the writes, that it registers the bundle again last, and that a
+// failure is one line and never stops the run. Nothing here touches a real
+// bundle: plutil, codesign, lsregister and the files are fakes.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -19,19 +19,31 @@ const LSREGISTER =
 const LPROJ = ['en.lproj', 'de.lproj', 'en_GB.lproj'];
 const stringsPath = (folder: string) =>
   `${RESOURCES}/${folder}/InfoPlist.strings`;
+const ICON = '/dev/app/assets/brand/icon-dev.icns';
+const BUNDLE_ICON = `${RESOURCES}/electron.icns`;
+const GREY = Buffer.from('icns grey');
+const ELECTRON = Buffer.from('icns electron');
 
-const STOCK = { CFBundleName: 'Electron', CFBundleDisplayName: 'Electron' };
+const STOCK = {
+  CFBundleName: 'Electron',
+  CFBundleDisplayName: 'Electron',
+  CFBundleIconFile: 'electron.icns',
+};
 
 /** A fake plutil, codesign, lsregister and file system over a plist and
  *  files held in memory, recording each call in order, and failing what is
- *  named in `broken` (a program, or 'read', 'write' or 'list'). */
+ *  named in `broken` (a program, or 'read', 'write', 'list', 'readBytes' or
+ *  'copy'). The grey icon is there, and the bundle's is Electron's, unless
+ *  `icons` says otherwise. */
 function fakeBundle(
   keys: Record<string, string>,
   files: Record<string, string> = {},
   broken: string[] = [],
+  icons: Record<string, Buffer> = { [ICON]: GREY, [BUNDLE_ICON]: ELECTRON },
 ) {
   const plist = { ...keys };
   const disk = { ...files };
+  const bytes = { ...icons };
   const calls: string[][] = [];
   const lines: string[] = [];
   const run = (command: string, args: string[]) => {
@@ -64,19 +76,47 @@ function fakeBundle(
     if (broken.includes('write')) throw new Error('write failed');
     disk[file] = text;
   };
+  const readBytes = (file: string) => {
+    if (broken.includes('readBytes')) throw new Error('read failed');
+    if (!(file in bytes)) throw new Error('ENOENT');
+    return bytes[file];
+  };
+  const copy = (from: string, to: string) => {
+    calls.push(['copy', to]);
+    if (broken.includes('copy')) throw new Error('copy failed');
+    if (!(from in bytes)) throw new Error('ENOENT');
+    bytes[to] = bytes[from];
+  };
   const list = (dir: string) => {
     if (broken.includes('list')) throw new Error('list failed');
     assert.equal(dir, RESOURCES);
     return [...LPROJ, 'default_app.asar', 'electron.icns'];
   };
   const say = (line: string) => lines.push(line);
-  return { plist, disk, calls, lines, run, read, write, list, say };
+  return {
+    plist,
+    disk,
+    bytes,
+    calls,
+    lines,
+    run,
+    read,
+    write,
+    list,
+    readBytes,
+    copy,
+    say,
+    icon: ICON,
+  };
 }
 
-const named = () =>
+/** Everything named, with the bundle's icon as `icon`. */
+const named = (icon = GREY) =>
   fakeBundle(
     { ...STOCK, LSHasLocalizedDisplayName: 'true' },
     Object.fromEntries(LPROJ.map((folder) => [stringsPath(folder), STRINGS])),
+    [],
+    { [ICON]: GREY, [BUNDLE_ICON]: icon },
   );
 
 /** Every call but the plist reads, as program or 'write' and its target. */
@@ -119,6 +159,7 @@ describe('naming the dev app', () => {
     assert.deepEqual(actions(fake.calls), [
       `plutil LSHasLocalizedDisplayName`,
       ...LPROJ.map((folder) => `write ${stringsPath(folder)}`),
+      `copy ${BUNDLE_ICON}`,
       `codesign ${BUNDLE}`,
       `${LSREGISTER} ${BUNDLE}`,
     ]);
@@ -132,6 +173,7 @@ describe('naming the dev app', () => {
 
   test('an app renamed by the earlier version gets its plain names back', () => {
     const fake = fakeBundle({
+      ...STOCK,
       CFBundleName: DEV_NAME,
       CFBundleDisplayName: DEV_NAME,
     });
@@ -187,7 +229,63 @@ describe('naming the dev app', () => {
     );
   });
 
-  for (const broken of ['plutil', 'codesign', 'write', 'list']) {
+  test('an Electron icon is replaced by the grey one before signing', () => {
+    const fake = named(ELECTRON);
+    const result = nameDevApp({ bundle: BUNDLE, platform: 'darwin', ...fake });
+    assert.equal(result, 'named');
+    assert.deepEqual(fake.bytes[BUNDLE_ICON], GREY);
+    assert.deepEqual(actions(fake.calls), [
+      `copy ${BUNDLE_ICON}`,
+      `codesign ${BUNDLE}`,
+      `${LSREGISTER} ${BUNDLE}`,
+    ]);
+  });
+
+  test('a missing bundle icon gets the grey one', () => {
+    const fake = named();
+    delete fake.bytes[BUNDLE_ICON];
+    const result = nameDevApp({ bundle: BUNDLE, platform: 'darwin', ...fake });
+    assert.equal(result, 'named');
+    assert.deepEqual(fake.bytes[BUNDLE_ICON], GREY);
+  });
+
+  test('an icon named without its extension is found with .icns', () => {
+    const fake = named(ELECTRON);
+    fake.plist.CFBundleIconFile = 'electron';
+    const result = nameDevApp({ bundle: BUNDLE, platform: 'darwin', ...fake });
+    assert.equal(result, 'named');
+    assert.deepEqual(actions(fake.calls)[0], `copy ${BUNDLE_ICON}`);
+    assert.deepEqual(fake.bytes[BUNDLE_ICON], GREY);
+  });
+
+  test('a missing grey icon is one line, and nothing is changed', () => {
+    const fake = named(ELECTRON);
+    delete fake.bytes[ICON];
+    const result = nameDevApp({ bundle: BUNDLE, platform: 'darwin', ...fake });
+    assert.equal(result, 'failed');
+    assert.deepEqual(actions(fake.calls), []);
+    assert.deepEqual(fake.bytes[BUNDLE_ICON], ELECTRON);
+    assert.equal(fake.lines.length, 1);
+    assert.match(fake.lines[0], /keeps the name Electron/);
+  });
+
+  test('a bundle that names no icon file is one line, and nothing is changed', () => {
+    const fake = named(ELECTRON);
+    delete fake.plist.CFBundleIconFile;
+    const result = nameDevApp({ bundle: BUNDLE, platform: 'darwin', ...fake });
+    assert.equal(result, 'failed');
+    assert.deepEqual(actions(fake.calls), []);
+    assert.equal(fake.lines.length, 1);
+  });
+
+  for (const broken of [
+    'plutil',
+    'codesign',
+    'write',
+    'list',
+    'readBytes',
+    'copy',
+  ]) {
     test(`a failing ${broken} is one line and does not throw`, () => {
       const fake = fakeBundle(STOCK, {}, [broken]);
       const result = nameDevApp({

@@ -252,8 +252,10 @@ const userData = app.getPath('userData');
 const quitNoticeFile = path.join(userData, QUIT_NOTICE_FILE);
 
 /**
- * The app icon in development, where Electron would show its own. Packaged
- * builds carry the icon from assets/brand (see forge.config.mts).
+ * The app icon in development, where Electron would show its own. On macOS
+ * it is the grey icon, so the app run from source stands apart from an
+ * installed Offlane in the Dock. Packaged builds carry the icon from
+ * assets/brand (see forge.config.mts).
  */
 const devIcon = app.isPackaged
   ? undefined
@@ -262,7 +264,7 @@ const devIcon = app.isPackaged
       'assets',
       'brand',
       process.platform === 'darwin'
-        ? 'icon-macos.png'
+        ? 'icon-macos-dev.png'
         : process.platform === 'win32'
           ? 'icon.ico'
           : 'icon.png',

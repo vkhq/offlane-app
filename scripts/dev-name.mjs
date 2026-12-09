@@ -13,22 +13,33 @@
 // has a localized name, and each language folder in Contents/Resources gets
 // an InfoPlist.strings naming the app "Offlane Dev".
 //
-// Changing Info.plist breaks the bundle's signature, so the bundle is signed
-// again ad hoc. macOS's app registry keeps the bundle's old name cached, so
-// the bundle is then registered again for the Dock to show the new name. The
-// bundle keeps its path, and the helper apps inside it keep their names.
+// The bundle's icon file, which Finder and the Dock show before the app sets
+// its own, is made a copy of the grey dev icon, so the app run from source
+// is easy to tell apart from an installed Offlane.
 //
-// It never stops a dev run: when plutil, codesign or a file write fails, it
-// says the app keeps the name Electron and returns. When only the registry
-// fails, the rename stands and it says the Dock may lag behind.
+// Changing Info.plist or the icon breaks the bundle's signature, so the
+// bundle is signed again ad hoc. macOS's app registry keeps the bundle's old
+// name cached, so the bundle is then registered again for the Dock to show
+// the new name. The bundle keeps its path, and the helper apps inside it
+// keep their names.
+//
+// It never stops a dev run: when plutil, codesign, a file write or the grey
+// icon fails, it says the app keeps the name Electron and returns. When only
+// the registry fails, the rename stands and it says the Dock may lag behind.
 // Runs with Node alone: it imports nothing outside Node.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 export const DEV_NAME = 'Offlane Dev';
 const KEYS = ['CFBundleName', 'CFBundleDisplayName'];
 const LOCALIZED_KEY = 'LSHasLocalizedDisplayName';
+const ICON_KEY = 'CFBundleIconFile';
 const STRINGS_FILE = 'InfoPlist.strings';
 export const STRINGS = `"CFBundleDisplayName" = "${DEV_NAME}";\n"CFBundleName" = "${DEV_NAME}";\n`;
 const LSREGISTER =
@@ -45,13 +56,16 @@ const runProgram = (command, args) =>
 const readText = (file) => readFileSync(file, 'utf8');
 const writeText = (file, text) => writeFileSync(file, text, 'utf8');
 const listDir = (dir) => readdirSync(dir);
+const readFileBytes = (file) => readFileSync(file);
+const copyFile = (from, to) => copyFileSync(from, to);
 
 /**
- * Gives the dev bundle the localized name "Offlane Dev", unless it already
- * has it.
+ * Gives the dev bundle the localized name "Offlane Dev" and the grey icon,
+ * unless it already has both.
  *
  * @param {object} options
  * @param {string} options.bundle The Electron.app to name.
+ * @param {string} options.icon The grey .icns to put in the bundle.
  * @param {string} [options.platform] process.platform, or another to test.
  * @param {(command: string, args: string[]) => string} [options.run]
  * @param {(file: string) => string} [options.read] Reads a file as UTF-8;
@@ -59,16 +73,23 @@ const listDir = (dir) => readdirSync(dir);
  * @param {(file: string, text: string) => void} [options.write] Writes a
  *   file as UTF-8, replacing what was there.
  * @param {(dir: string) => string[]} [options.list] Names a folder's entries.
+ * @param {(file: string) => Uint8Array} [options.readBytes] Reads a file's
+ *   bytes; throws when it is missing.
+ * @param {(from: string, to: string) => void} [options.copy] Copies a file,
+ *   replacing what was there.
  * @param {(line: string) => void} options.say Prints one `[dev]` line.
  * @returns {'named' | 'already' | 'failed' | 'skipped'}
  */
 export function nameDevApp({
   bundle,
+  icon,
   platform = process.platform,
   run = runProgram,
   read = readText,
   write = writeText,
   list = listDir,
+  readBytes = readFileBytes,
+  copy = copyFile,
   say,
 }) {
   if (platform !== 'darwin') return 'skipped';
@@ -91,14 +112,37 @@ export function nameDevApp({
       return false;
     }
   };
+  // A bundle icon that is missing or can't be read counts as not copied.
+  const hasIcon = (file, grey) => {
+    try {
+      return Buffer.from(readBytes(file)).equals(grey);
+    } catch {
+      return false;
+    }
+  };
   try {
+    // The grey icon must be there: a missing one fails like a failed write.
+    const grey = Buffer.from(readBytes(icon));
+    // Info.plist names the icon file, with or without its extension.
+    const iconName = readKey(ICON_KEY);
+    if (!iconName) throw new Error(`Info.plist has no ${ICON_KEY}.`);
+    const iconFile = path.join(
+      resources,
+      path.extname(iconName) ? iconName : `${iconName}.icns`,
+    );
+    const iconCopied = hasIcon(iconFile, grey);
     const plainNames = KEYS.filter((key) => readKey(key) !== folderName);
     const localized = readKey(LOCALIZED_KEY) === 'true';
     const stringsFiles = list(resources)
       .filter((name) => name.endsWith('.lproj'))
       .map((name) => path.join(resources, name, STRINGS_FILE))
       .filter((file) => !hasStrings(file));
-    if (plainNames.length === 0 && localized && stringsFiles.length === 0) {
+    if (
+      plainNames.length === 0 &&
+      localized &&
+      stringsFiles.length === 0 &&
+      iconCopied
+    ) {
       return 'already';
     }
     for (const key of plainNames) {
@@ -110,6 +154,7 @@ export function nameDevApp({
     // Electron ships no InfoPlist.strings, so one found with other content
     // is a stale copy and is replaced whole.
     for (const file of stringsFiles) write(file, STRINGS);
+    if (!iconCopied) copy(icon, iconFile);
     run('codesign', ['--force', '--deep', '--sign', '-', bundle]);
   } catch {
     say('Couldn’t rename the dev app: it keeps the name Electron.');
