@@ -56,6 +56,7 @@ import { ACTIVITY_IPC } from '../../../shared/launcher/activityBoard';
 import { ACTIVITY_METHODS } from '../../../main/launcher/activityIpc';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { GRID_IPC } from '../../../shared/launcher/gridView';
+import { EDGE_TRAY_IPC } from '../../../shared/launcher/edgeTray';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
@@ -96,6 +97,7 @@ const TABLES: Record<string, Record<string, string>> = {
   WALKTHROUGH_IPC,
   PANEL_IPC,
   OVERLAY_IPC,
+  EDGE_TRAY_IPC,
   GRID_IPC,
   KEYS_IPC,
   LAST_WINDOW_IPC,
@@ -371,6 +373,10 @@ describe('the table of channels', () => {
         // Pad's window: put away, and a page's link opened in the browser.
         PAD_IPC.hide,
         PAD_IPC.openLink,
+        // Files let go of on the Top-Edge Tray, and what is done to its
+        // rows, checked by the tray that shows them.
+        EDGE_TRAY_IPC.drop,
+        EDGE_TRAY_IPC.act,
       ].sort(),
     );
   });

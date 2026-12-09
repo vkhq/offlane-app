@@ -23,6 +23,7 @@ import {
   historyRequest,
   WORK_SESSIONS_IPC,
 } from '../../shared/launcher/workSessions';
+import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import {
@@ -261,6 +262,12 @@ export interface LauncherIpcDeps {
   /** A grid overlay's page says a key or a drag was done on it: untrusted,
    *  and checked by the overlays themselves. */
   overlayInput: (page: Page, input: unknown) => void;
+  /** The tray's page says files were let go of on it, by the paths its
+   *  preload found: untrusted, and checked by the tray itself. */
+  edgeTrayDropped: (page: Page, paths: unknown) => void;
+  /** The tray's page asks something of its rows: untrusted, and checked
+   *  by the tray itself. */
+  edgeTrayAct: (page: Page, act: unknown) => void;
 }
 
 /** The launcher page's messages to main; only the launcher page may send
@@ -276,6 +283,8 @@ export function registerLauncherIpc({
   recordHotkey,
   overlayPressed,
   overlayInput,
+  edgeTrayDropped,
+  edgeTrayAct,
 }: LauncherIpcDeps): void {
   const ipcHandle = ipcAdapter({
     ipcMain,
@@ -391,6 +400,8 @@ export function registerLauncherIpc({
   on(PANEL_IPC.slim, (slim) => panel.slim(slim));
   onFrom(OVERLAY_IPC.press, (page, itemId) => overlayPressed(page, itemId));
   onFrom(OVERLAY_IPC.input, (page, input) => overlayInput(page, input));
+  onFrom(EDGE_TRAY_IPC.drop, (page, paths) => edgeTrayDropped(page, paths));
+  onFrom(EDGE_TRAY_IPC.act, (page, act) => edgeTrayAct(page, act));
 
   // The first-run walkthrough: its buttons, which the service keeps count
   // of, and the two things its steps change.
