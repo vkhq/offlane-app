@@ -38,7 +38,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { nameDevApp } from './dev-name.mjs';
+import { prepareDevApp } from './dev-name.mjs';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE = path.resolve(
@@ -229,7 +229,11 @@ await waitForStamp();
 execFileSync(path.join(APP, 'scripts', 'stop-dev.sh'), { stdio: 'inherit' });
 await stopCore();
 
-nameDevApp({
+// The electron package unpacks Electron.app only when it is first required,
+// and Electron Forge requires it only after this, so the app is installed
+// here first: on a fresh install there would otherwise be no bundle to name,
+// and the dev app would start as Electron with Electron's icon.
+prepareDevApp({
   bundle: path.join(APP, 'node_modules', 'electron', 'dist', 'Electron.app'),
   icon: path.join(APP, 'assets', 'brand', 'icon-dev.icns'),
   say,
