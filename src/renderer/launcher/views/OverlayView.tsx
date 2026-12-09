@@ -507,10 +507,13 @@ export function OverlayView() {
       ) : content.kind === 'lock' ? (
         <LockScreen {...content} />
       ) : (
-        // Only an outline, of what is under it: nothing to read.
+        // Only an outline, of where a window dragged to a screen's edge
+        // will go: nothing to read, as the window itself says what it is.
+        // It fades in as it first shows, and moves at once from one place
+        // to the next, keeping up with the pointer.
         <div
           aria-hidden
-          className="h-full rounded-launcher-row-css squircle border-2 border-launcher-focus bg-launcher-active"
+          className="h-full rounded-launcher-snap-css squircle snap-preview motion-safe:animate-fade-in"
         />
       )}
     </div>

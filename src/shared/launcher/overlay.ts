@@ -87,7 +87,8 @@ export type OverlayContent =
       tone?: 'plain' | 'done' | 'warning';
       progress?: number;
     }
-  /** The outline of its frame: a selection, or where a window will go. */
+  /** The outline of its frame: where a window dragged to a screen's edge
+   *  will go, drawn as the snap preview. */
   | { kind: 'frame' }
   /** Rows to pick from, one of them selected. */
   | { kind: 'list'; items: OverlayItem[]; selectedId?: string }
