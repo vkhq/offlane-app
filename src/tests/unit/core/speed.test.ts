@@ -97,6 +97,9 @@ describe('a page’s call to the core in its own process, timed', () => {
         getPath: (name) => path.join(root, name === 'logs' ? 'logs' : 'data'),
         moveProfile: () => {},
         stayOutOfDock: () => {},
+        // macOS never asks these to open anything.
+        onOpen: () => {},
+        onActive: () => {},
         whenReady: async () => {},
         onWillQuit: (listener) => {
           willQuit = listener;

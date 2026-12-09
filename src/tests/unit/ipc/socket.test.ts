@@ -452,6 +452,9 @@ describe('the released core, over its socket', () => {
         getPath: (name) => path.join(root, name === 'logs' ? 'logs' : 'data'),
         moveProfile: () => {},
         stayOutOfDock: () => {},
+        // macOS never asks these to open anything.
+        onOpen: () => {},
+        onActive: () => {},
         whenReady: async () => {},
         onWillQuit: (listener) => {
           willQuit = listener;
