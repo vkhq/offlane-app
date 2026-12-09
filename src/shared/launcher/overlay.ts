@@ -7,6 +7,9 @@
 // cover, whose keys and drags are told to the service, which draws it again.
 // A lock covers every display while the keyboard is locked, with one button
 // that ends it, for the mouse, since the keys can't.
+// A list put in a frame of its own is the characters a typed name finds,
+// just under the caret: it is drawn as that frame, in shorter rows, as the
+// service tells a click on it from one away from it by the frame.
 // A strip of windows is Window Cycler's: each open window, with a picture of
 // it or its app's icon, one of them selected. The keys that move the
 // selection are the core's, never the overlay's; a click on one picks it.
@@ -157,6 +160,13 @@ export const LIST_WIDTH = 320;
 export const LIST_ROW = 38;
 export const LIST_PAD = 8;
 export const LIST_ROWS = 8;
+/** A list in a frame of its own: each row (--spacing-launcher-pick-row)
+ *  and the space above and below its rows (--spacing-launcher-pick-pad),
+ *  as the service sizes the frame by. It is no wider than a list, and
+ *  scrolls past as many rows. */
+export const PICK_ROW = 28;
+export const PICK_PAD = 6;
+const PICK_HEIGHT = 2 * PICK_PAD + LIST_ROWS * PICK_ROW;
 /** A strip of windows: each window's cell, across and down
  *  (--spacing-launcher-window and --spacing-launcher-window-tall in the
  *  launcher's CSS), the space round the cells, and the most cells in a row
@@ -429,6 +439,18 @@ export function overlayKind(view: OverlayView): OverlayKind {
   }
 }
 
+/** Whether an overlay is a list in a frame of its own, drawn as the frame
+ *  in shorter rows: the characters a typed name finds, under the caret. */
+export function isPickList(view: OverlayView): boolean {
+  return view.content.kind === 'list' && 'frame' in view.place;
+}
+
+/** A list's row, said in words for VoiceOver: its title, then what is
+ *  said beside it, as "😀, grinning face". */
+export function listRowLabel({ title, detail }: OverlayItem): string {
+  return detail === undefined || detail === '' ? title : `${title}, ${detail}`;
+}
+
 /** How large an overlay's content is drawn, apart from an outline or a
  *  grid, which is as large as its frame, and a lock, as large as each
  *  display. */
@@ -475,17 +497,25 @@ export function overlayAnchor(
  * Where an overlay's window goes, given the pointer and the work area of
  * the display it is on. An outline or a grid is its frame, as it was
  * asked for. A lock is placed by the displays, one window on each, and
- * never here: given one, the work area is all this has. A note, a list or
- * a strip of windows is in the middle of its frame, or at its named place,
- * and always whole inside the work area.
+ * never here: given one, the work area is all this has. A list in a frame
+ * is that frame, no larger than a list, moved only as far as keeps it
+ * whole inside the work area. A note or a strip of windows is in the
+ * middle of its frame; one of those or a list at a named place is there;
+ * and each is always whole inside the work area.
  */
 export function overlayBounds(
   view: OverlayView,
   pointer: { x: number; y: number },
   area: OverlayRect,
 ): OverlayRect {
-  const size = overlaySize(view.content);
   const { place } = view;
+  const pick = 'frame' in place && isPickList(view);
+  const size = pick
+    ? {
+        width: Math.min(place.frame.width, LIST_WIDTH),
+        height: Math.min(place.frame.height, PICK_HEIGHT),
+      }
+    : overlaySize(view.content);
   if (!size) {
     // Checked as it was taken: an outline or a grid always has a frame.
     return 'frame' in place ? place.frame : area;
@@ -499,6 +529,8 @@ export function overlayBounds(
   });
   if ('frame' in place) {
     const { frame } = place;
+    // Where it was put, so a click on a row is on the frame as well.
+    if (pick) return inside(frame.x, frame.y);
     return inside(
       frame.x + (frame.width - size.width) / 2,
       frame.y + (frame.height - size.height) / 2,

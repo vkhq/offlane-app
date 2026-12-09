@@ -13,6 +13,8 @@ import {
   type OverlayView as Overlay,
   gridCoverLabel,
   gridKeyOf,
+  isPickList,
+  listRowLabel,
   lockLeft,
   lockLeftLabel,
 } from '../../../shared/launcher/overlay';
@@ -78,55 +80,101 @@ function HudContent({ title, detail, tone, progress }: Hud) {
   );
 }
 
-/** Rows to pick from, the selected one kept in sight. Where it takes
- *  clicks, one on a row says which. */
+/**
+ * Rows to pick from, the selected one kept in sight. Where it takes clicks,
+ * one on a row says which. A list in a frame of its own is the characters
+ * a typed name finds, under the caret: shorter rows, each its character
+ * and then its name. The list never has the keys, as the app being typed
+ * in keeps them, so the row selected is also said, for VoiceOver, as the
+ * selection moves.
+ */
 function ListContent({
   content: { items, selectedId },
+  pick,
   press,
 }: {
   content: List;
+  pick: boolean;
   press: ((itemId: string) => void) | null;
 }) {
   const selected = useRef<HTMLDivElement>(null);
   useEffect(() => {
     selected.current?.scrollIntoView({ block: 'nearest' });
   }, [selectedId]);
+  const chosen = items.find(({ id }) => id === selectedId);
   return (
-    <div
-      role="listbox"
-      aria-activedescendant={
-        selectedId === undefined ? undefined : `overlay-${selectedId}`
-      }
-      className="h-full overflow-y-auto p-2 motion-safe:animate-fade-in"
-    >
-      {items.map(({ id, title, detail }) => (
-        <div
-          key={id}
-          id={`overlay-${id}`}
-          ref={id === selectedId ? selected : undefined}
-          role="option"
-          aria-selected={id === selectedId}
-          onClick={
-            press
-              ? (event) => {
-                  event.stopPropagation();
-                  press(id);
-                }
-              : undefined
-          }
-          className={`flex h-launcher-row items-center gap-3 rounded-launcher-row-css squircle px-3 ${id === selectedId ? 'bg-launcher-active' : ''}`}
-        >
-          <p className="min-w-0 flex-1 truncate text-launcher-body text-launcher-ink">
-            {title}
-          </p>
-          {detail !== undefined && (
-            <p className="shrink-0 truncate text-launcher-small text-launcher-soft">
-              {detail}
-            </p>
-          )}
-        </div>
-      ))}
-    </div>
+    <>
+      <div
+        role="listbox"
+        aria-activedescendant={
+          selectedId === undefined ? undefined : `overlay-${selectedId}`
+        }
+        className={`h-full overflow-y-auto motion-safe:animate-fade-in ${pick ? 'p-launcher-pick-pad' : 'p-2'}`}
+      >
+        {items.map(({ id, title, detail }) => (
+          <div
+            key={id}
+            id={`overlay-${id}`}
+            ref={id === selectedId ? selected : undefined}
+            role="option"
+            aria-selected={id === selectedId}
+            aria-label={listRowLabel({ id, title, detail })}
+            onClick={
+              press
+                ? (event) => {
+                    event.stopPropagation();
+                    press(id);
+                  }
+                : undefined
+            }
+            className={
+              pick
+                ? `flex h-launcher-pick-row items-center gap-2 rounded-launcher-pick-row-css squircle px-2 ${id === selectedId ? 'bg-launcher-active' : ''}`
+                : `flex h-launcher-row items-center gap-3 rounded-launcher-row-css squircle px-3 ${id === selectedId ? 'bg-launcher-active' : ''}`
+            }
+          >
+            {pick ? (
+              <>
+                <p
+                  aria-hidden
+                  className="w-launcher-pick-glyph shrink-0 text-center text-launcher-large text-launcher-ink"
+                >
+                  {title}
+                </p>
+                {detail !== undefined && (
+                  <p
+                    aria-hidden
+                    className="min-w-0 flex-1 truncate text-launcher-body text-launcher-ink"
+                  >
+                    {detail}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p
+                  aria-hidden
+                  className="min-w-0 flex-1 truncate text-launcher-body text-launcher-ink"
+                >
+                  {title}
+                </p>
+                {detail !== undefined && (
+                  <p
+                    aria-hidden
+                    className="shrink-0 truncate text-launcher-small text-launcher-soft"
+                  >
+                    {detail}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+      <p role="status" aria-live="polite" className="sr-only">
+        {chosen === undefined ? '' : listRowLabel(chosen)}
+      </p>
+    </>
   );
 }
 
@@ -499,7 +547,7 @@ export function OverlayView() {
       {content.kind === 'hud' ? (
         <HudContent {...content} />
       ) : content.kind === 'list' ? (
-        <ListContent content={content} press={press} />
+        <ListContent content={content} pick={isPickList(view)} press={press} />
       ) : content.kind === 'windows' ? (
         <WindowsContent content={content} press={press} />
       ) : content.kind === 'grid' ? (
