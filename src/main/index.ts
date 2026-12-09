@@ -75,6 +75,7 @@ import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
+import { registerTweaksIpc } from './tweaks';
 import { registerRecordingsIpc } from './recordings';
 import {
   appOpenedAtLogin,
@@ -1348,6 +1349,16 @@ registerSupportIpc({
   ipcMain: pageIpc,
   appOrigin: pageOrigin,
   call: (method, params) => work.asApp(method, params),
+});
+
+// Settings › Tweaks: the core's switches that change how the Mac behaves,
+// asked as the app, and System Settings opened where one's permission is
+// allowed.
+registerTweaksIpc({
+  ipcMain: pageIpc,
+  appOrigin: pageOrigin,
+  call: (method, params) => work.asApp(method, params),
+  openExternal: (url) => shell.openExternal(url),
 });
 
 // The Recordings Library: the core's, asked as the page. The folder dialog

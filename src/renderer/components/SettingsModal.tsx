@@ -35,6 +35,7 @@ import {
   SlidersHorizontal,
   Tag,
   User,
+  WandSparkles,
   X,
 } from './icons';
 import { goButton } from '../toolkit/styles';
@@ -51,6 +52,7 @@ import { KeysAndNames } from '../settings/keys/KeysAndNames';
 import { KEYS_GROUP } from '../settings/keys/group';
 import { Privacy } from '../settings/privacy/Privacy';
 import { Support } from '../settings/support/Support';
+import { Tweaks } from '../settings/tweaks/Tweaks';
 import { ToolkitCard, installedLine, toolkitIntro } from './Toolkits';
 import { externalIntro, programLine, ytdlpStale } from './ExternalTools';
 import {
@@ -172,6 +174,14 @@ const navSections: { title: string; groups: Group[] }[] = [
             },
           ]
         : []),
+      {
+        id: 'tweaks',
+        name: 'Tweaks',
+        icon: WandSparkles,
+        keywords:
+          'tweaks switches mac behaviour permissions accessibility input monitoring screen recording bluetooth camera full disk access system settings clipboard keyboard mouse windows displays sound finder quit scroll keys links sleep',
+        content: () => <Tweaks />,
+      },
       // The launcher's short names and hotkeys, where there is a launcher.
       ...(window.launcherKeys
         ? [
