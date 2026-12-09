@@ -139,6 +139,54 @@ describe('a recording’s pieces', () => {
   });
 });
 
+describe('a meeting’s pieces', () => {
+  test('cut as a recording’s, each part placed where the last ended', async () => {
+    const { calls, table } = recording();
+    const id = '0b5c4ad3-8a59-4d84-9e5c-0f1d2b6a7c11';
+    const bytes = bytesOfLength(RECORDING_PIECE_BYTES * 2 + 6);
+    const outcome = await inPieces(table).call(
+      'meetings.append',
+      appContext({ id: 4 }),
+      { id, source: 'system', at: 48_000, data: bytes },
+    );
+    assert.deepEqual(outcome, { result: null });
+    type Sent = { id: string; source: string; at: number; data: string };
+    const sent = calls.map((call) => call.params as Sent);
+    assert.deepEqual(
+      sent.map(({ at }) => at),
+      [
+        48_000,
+        48_000 + RECORDING_PIECE_BYTES / 2,
+        48_000 + RECORDING_PIECE_BYTES,
+      ],
+    );
+    for (const each of sent) {
+      assert.equal(each.id, id);
+      assert.equal(each.source, 'system');
+    }
+    assert.deepEqual(
+      Buffer.concat(sent.map(({ data }) => Buffer.from(data, 'base64'))),
+      Buffer.from(bytes),
+    );
+  });
+
+  test('without bytes or a place, it goes as it was sent, for the core to refuse', async () => {
+    const { calls, table } = recording();
+    const params = {
+      id: 'x',
+      source: 'system',
+      at: '0',
+      data: new Uint8Array(2),
+    };
+    await inPieces(table).call(
+      'meetings.append',
+      appContext({ id: 4 }),
+      params,
+    );
+    assert.deepEqual(calls, [{ name: 'meetings.append', params }]);
+  });
+});
+
 describe('a GIF’s pieces', () => {
   /** A core that sends `file` in pieces of `most` bytes, as it does. */
   const gifCore = (

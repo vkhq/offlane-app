@@ -40,6 +40,7 @@ import { PANEL_IPC } from '../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
+import { MEETING_IPC } from '../../shared/meetings';
 import { SUPPORT_IPC } from '../../shared/support';
 import { TWEAKS_IPC } from '../../shared/tweaks';
 import { USAGE_IPC } from '../../shared/usage';
@@ -160,6 +161,17 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [IPC.toolsRecordingDiscard]: main('recordings.discard'),
     [IPC.toolsRecordingLeftover]: main('recordings.leftover'),
     [IPC.toolsRecordingSystemAudio]: main('recordings.systemAudio'),
+    // Record Meeting, a window of the main window's page: the meeting the
+    // core records, each stream's pieces, and its transcript; opening the
+    // window, and showing what a meeting became in the main window.
+    [MEETING_IPC.state]: main('meetings.state'),
+    [MEETING_IPC.lines]: main('meetings.lines'),
+    [MEETING_IPC.begin]: main('meetings.begin'),
+    [MEETING_IPC.append]: main('meetings.append'),
+    [MEETING_IPC.finish]: main('meetings.finish'),
+    [MEETING_IPC.discard]: main('meetings.discard'),
+    [MEETING_IPC.open]: main(null),
+    [MEETING_IPC.show]: main(null),
 
     // History, and the files a page was given.
     [IPC.sessionsSave]: main('sessions.save'),
@@ -512,6 +524,10 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [CORE_STATE_IPC.launcher]: 'launcher',
   // Which page Pad's window is to show.
   [PAD_IPC.open]: 'pad',
+  // How a meeting stands, and each line of its transcript, to Record
+  // Meeting's window, a window of the main window's page.
+  [MEETING_IPC.changed]: 'main',
+  [MEETING_IPC.line]: 'main',
 });
 
 /** The page and method of `channel`, or undefined for one no page sends. */

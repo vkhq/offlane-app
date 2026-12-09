@@ -67,6 +67,7 @@ import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
+import { MEETING_IPC } from '../../../shared/meetings';
 import { SUPPORT_IPC } from '../../../shared/support';
 import { TWEAKS_IPC } from '../../../shared/tweaks';
 import { USAGE_IPC } from '../../../shared/usage';
@@ -96,6 +97,7 @@ const TABLES: Record<string, Record<string, string>> = {
   SUPPORT_IPC,
   TWEAKS_IPC,
   RECORDINGS_IPC,
+  MEETING_IPC,
   APP_IPC,
   CORE_STATE_IPC,
   USAGE_IPC,
@@ -376,6 +378,10 @@ describe('the table of channels', () => {
         // Settings.
         ACTIVITY_IPC.open,
         TIDY_IPC.open,
+        // Opening Record Meeting's window, and showing what a meeting
+        // became in the main window.
+        MEETING_IPC.open,
+        MEETING_IPC.show,
         // The main window's way into the launcher's screen.
         WINDOW_IPC.actionsFor,
         WINDOW_IPC.handBack,

@@ -39,7 +39,7 @@ type LeftoverRecording = { id: string; when: number };
 export type Recording = ReturnType<typeof useRecording>;
 
 /** Why the microphone couldn't be used, in words a person can act on. */
-function micError(error: unknown) {
+export function micError(error: unknown) {
   const name = error instanceof DOMException ? error.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return navigator.userAgent.includes('Mac')
@@ -60,18 +60,18 @@ function micError(error: unknown) {
 
 /** Stops every track of `streams`: the microphone and the Mac's sound are
  *  let go. */
-const stopTracks = (streams: readonly MediaStream[]) => {
+export const stopTracks = (streams: readonly MediaStream[]) => {
   for (const stream of streams) {
     for (const track of stream.getTracks()) track.stop();
   }
 };
 
 /**
- * The Mac's own sound, as main gives it to Record Audio (see
- * main/media/systemAudio.ts): getDisplayMedia must ask for a picture too,
- * which is of this page only and is stopped at once, unkept.
+ * The Mac's own sound, as main gives it to Record Audio and Record Meeting
+ * (see main/media/systemAudio.ts): getDisplayMedia must ask for a picture
+ * too, which is of this page only and is stopped at once, unkept.
  */
-async function systemSound(): Promise<MediaStream> {
+export async function systemSound(): Promise<MediaStream> {
   let display: MediaStream;
   try {
     display = await navigator.mediaDevices.getDisplayMedia({
