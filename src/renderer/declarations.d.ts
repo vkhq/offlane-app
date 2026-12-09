@@ -68,6 +68,9 @@ interface Window {
   /** Settings › Launcher › Work Sessions: the lists saved and the time
    *  kept; macOS only. */
   workSessions?: import('../shared/launcher/workSessions').WorkSessionsApi;
+  /** Settings › Launcher › Speak to Type: what was said, and how much;
+   *  macOS only. */
+  speakHistory?: import('../shared/launcher/speakHistory').SpeakHistoryApi;
   /** Settings › Keys and Names: the launcher's short names and hotkeys;
    *  macOS only. */
   launcherKeys?: import('../shared/launcher/keysPage').KeysApi;

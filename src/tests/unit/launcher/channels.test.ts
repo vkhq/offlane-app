@@ -14,6 +14,7 @@ import {
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
   LAUNCHER_WALKTHROUGH_METHODS,
+  LAUNCHER_SPEAK_HISTORY_METHODS,
   LAUNCHER_WORK_SESSIONS_METHODS,
   acting,
   registerLauncherIpc,
@@ -33,6 +34,7 @@ import { EDGE_TRAY_IPC } from '../../../shared/launcher/edgeTray';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
+import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
@@ -123,7 +125,21 @@ function standIn(service: object, calls: Calls): void {
     ),
     walkthroughSkip: answer('walkthroughSkip'),
   });
-  const { settings } = service as { settings: object };
+  const { settings, speakHistory } = service as {
+    settings: object;
+    speakHistory: object;
+  };
+  const stats = { today: {}, week: {}, all: {}, days: [], perMinute: null };
+  Object.assign(speakHistory, {
+    page: answer('speakHistory.page', async () => ({
+      entries: [],
+      more: false,
+    })),
+    remove: answer('speakHistory.remove', async (id: number) => id === 3),
+    clear: answer('speakHistory.clear', async () => undefined),
+    stats: answer('speakHistory.stats', async () => stats),
+    clearStats: answer('speakHistory.clearStats', async () => stats),
+  });
   Object.assign(settings, {
     state: answer('settings.state', state),
     removePin: answer('settings.removePin', state),
@@ -313,6 +329,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(KEYS_IPC),
       ...Object.values(LAST_WINDOW_IPC),
       ...Object.values(WORK_SESSIONS_IPC),
+      ...Object.values(SPEAK_HISTORY_IPC),
       ...Object.values(GRID_IPC),
       // Its other message is main's to send.
       PANEL_IPC.slim,
@@ -336,6 +353,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_KEYS_METHODS),
       ...Object.values(LAUNCHER_LAST_WINDOW_METHODS),
       ...Object.values(LAUNCHER_WORK_SESSIONS_METHODS),
+      ...Object.values(LAUNCHER_SPEAK_HISTORY_METHODS),
       ...Object.values(LAUNCHER_GRID_METHODS),
     ]) {
       assert.ok(w.registry.has(method), method);
@@ -836,6 +854,100 @@ describe('the launcher’s channels', () => {
             forbidden,
             channel,
           );
+        }
+      }
+      assert.deepEqual(w.calls, []);
+    });
+  });
+
+  describe('Settings › Launcher › Speak to Type', () => {
+    test('a page of what was said is asked for, from the start or further on, searched', async () => {
+      const empty = { ok: true, value: { entries: [], more: false } };
+      assert.deepEqual(
+        await w.invoke(SPEAK_HISTORY_IPC.history, appOrigin),
+        empty,
+      );
+      assert.deepEqual(
+        await w.invoke(SPEAK_HISTORY_IPC.history, appOrigin, 40, '  invoice '),
+        empty,
+      );
+      // A search of only spaces searches for nothing.
+      assert.deepEqual(
+        await w.invoke(SPEAK_HISTORY_IPC.history, appOrigin, null, '   '),
+        empty,
+      );
+      assert.deepEqual(w.calls, [
+        { name: 'speakHistory.page', args: [{}] },
+        { name: 'speakHistory.page', args: [{ before: 40, query: 'invoice' }] },
+        { name: 'speakHistory.page', args: [{}] },
+      ]);
+    });
+
+    test('a start that isn’t an entry’s id, or a search that isn’t one, is refused', async () => {
+      for (const [before, query] of [
+        [0, undefined],
+        [-4, undefined],
+        [1.5, undefined],
+        ['12', undefined],
+        [{}, undefined],
+        [Number.MAX_SAFE_INTEGER + 2, undefined],
+        [undefined, 7],
+        [undefined, ['a']],
+        [undefined, 'x'.repeat(201)],
+      ]) {
+        const answer = await w.invoke(
+          SPEAK_HISTORY_IPC.history,
+          appOrigin,
+          before,
+          query,
+        );
+        assert.equal(
+          (answer as { ok: boolean }).ok,
+          false,
+          JSON.stringify([before, query]),
+        );
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('one thing said is deleted by its id, and the page told whether it was there', async () => {
+      assert.deepEqual(await w.invoke(SPEAK_HISTORY_IPC.remove, appOrigin, 3), {
+        ok: true,
+        value: { removed: true },
+      });
+      assert.deepEqual(await w.invoke(SPEAK_HISTORY_IPC.remove, appOrigin, 9), {
+        ok: true,
+        value: { removed: false },
+      });
+      assert.deepEqual(w.calls, [
+        { name: 'speakHistory.remove', args: [3] },
+        { name: 'speakHistory.remove', args: [9] },
+      ]);
+    });
+
+    test('anything but an id is refused, and nothing is deleted', async () => {
+      for (const id of [undefined, null, 0, -1, 2.5, '3', { id: 3 }, [3]]) {
+        const answer = await w.invoke(SPEAK_HISTORY_IPC.remove, appOrigin, id);
+        assert.equal((answer as { ok: boolean }).ok, false, JSON.stringify(id));
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('the history and how much was spoken are each cleared on their own', async () => {
+      await w.invoke(SPEAK_HISTORY_IPC.clearHistory, appOrigin);
+      await w.invoke(SPEAK_HISTORY_IPC.stats, appOrigin);
+      await w.invoke(SPEAK_HISTORY_IPC.clearStats, appOrigin);
+      assert.deepEqual(
+        w.calls.map(({ name }) => name),
+        ['speakHistory.clear', 'speakHistory.stats', 'speakHistory.clearStats'],
+      );
+    });
+
+    test('the launcher page, or a page gone elsewhere, reaches none of it', async () => {
+      const forbidden = { ok: false, error: { message: 'Forbidden' } };
+      for (const channel of Object.values(SPEAK_HISTORY_IPC)) {
+        for (const url of [launcherOrigin, 'https://example.com/']) {
+          assert.deepEqual(await w.invoke(channel, url, 3), forbidden, channel);
         }
       }
       assert.deepEqual(w.calls, []);

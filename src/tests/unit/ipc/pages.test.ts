@@ -29,6 +29,7 @@ import {
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
   LAUNCHER_WALKTHROUGH_METHODS,
+  LAUNCHER_SPEAK_HISTORY_METHODS,
   LAUNCHER_WORK_SESSIONS_METHODS,
 } from '../../../main/launcher/ipc';
 import { ENGINE_DOWNLOADS_IPC } from 'offlane-core/shared/engineDownloads';
@@ -63,6 +64,7 @@ import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
+import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
 import { SUPPORT_IPC } from '../../../shared/support';
@@ -108,6 +110,7 @@ const TABLES: Record<string, Record<string, string>> = {
   ACTIVITY_IPC,
   TIDY_IPC,
   WORK_SESSIONS_IPC,
+  SPEAK_HISTORY_IPC,
   SCHEMES_IPC,
   PAD_IPC,
 };
@@ -256,9 +259,10 @@ describe('the table of channels', () => {
       assert.deepEqual(channelOf(channel), { page: 'main', method });
     }
     assert.deepEqual(channelOf(TIDY_IPC.open), { page: 'main', method: null });
-    for (const [channel, method] of Object.entries(
-      LAUNCHER_WORK_SESSIONS_METHODS,
-    )) {
+    for (const [channel, method] of Object.entries({
+      ...LAUNCHER_WORK_SESSIONS_METHODS,
+      ...LAUNCHER_SPEAK_HISTORY_METHODS,
+    })) {
       assert.deepEqual(channelOf(channel), { page: 'main', method });
     }
     // The panel's own height is the screen's alone, and only its page's.
@@ -307,6 +311,7 @@ describe('the table of channels', () => {
       ...Object.values(LAST_WINDOW_IPC),
       ...Object.values(ACTIVITY_IPC),
       ...Object.values(WORK_SESSIONS_IPC),
+      ...Object.values(SPEAK_HISTORY_IPC),
       ...Object.values(KEYS_IPC),
     ]);
     for (const [channel, { page, method }] of Object.entries(PAGE_CHANNELS)) {

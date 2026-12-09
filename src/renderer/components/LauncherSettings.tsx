@@ -35,6 +35,7 @@ import { LauncherGauges } from './LauncherGauges';
 import { LauncherPanel } from './LauncherPanel';
 import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherPins } from './LauncherPins';
+import { LauncherSpeakHistory } from './LauncherSpeakHistory';
 import { LauncherWindows } from './LauncherWindows';
 import { LauncherWorkSessions } from './LauncherWorkSessions';
 import { Row, Section, softButton, Switch } from './settingsParts';
@@ -334,6 +335,7 @@ export function LauncherSettings() {
           </Row>
         </Section>
       )}
+      <LauncherSpeakHistory state={state} save={(patch) => void save(patch)} />
       <Section title="Clipboard History">
         <Row
           label="Keep Clipboard History"
