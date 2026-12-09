@@ -92,7 +92,6 @@ import { registerActivityIpc } from './launcher/activityIpc';
 import { activityWindow } from './launcher/screen/activityWindow';
 import { ACTIVITY_ROUTE } from '../shared/launcher/activityBoard';
 import { registerTidyIpc } from './launcher/tidyIpc';
-import { pageWindow } from './launcher/screen/pageWindow';
 import { TIDY_ROUTE } from '../shared/launcher/diskTidy';
 import { registerMeetingsIpc } from './meetings';
 import { routeWindow } from './routeWindow';
@@ -1458,13 +1457,16 @@ registerActivityIpc({
 // Disk Tidy. Its scans and moves to the Trash are the core's methods, which
 // main reaches for it after checking what the page sent; whatever its page
 // held of the core's is let go of as it closes.
-const diskTidy = pageWindow({
+const diskTidy = routeWindow({
   url: `${pageOrigin}${TIDY_ROUTE}`,
   origin: pageOrigin,
   preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
   title: 'Disk Tidy',
   width: 820,
   height: 720,
+  minWidth: 640,
+  minHeight: 480,
+  label: 'tidy',
   gone: (page) => work.pdfMethods.dropOwner(localOwner(page)),
 });
 registerTidyIpc({
