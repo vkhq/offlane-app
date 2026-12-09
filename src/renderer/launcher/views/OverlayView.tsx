@@ -2,6 +2,7 @@ import { type GridCell, cellAt } from 'offlane-core/shared/windows/grid';
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -16,9 +17,13 @@ import {
   lockLeftLabel,
 } from '../../../shared/launcher/overlay';
 import { Check, CircleAlert, Lock } from '../../components/icons';
+import { RowIcon } from '../RowIcon';
+import { otherArt } from '../rowArt';
+import { forgetShowPictures, useIconKeys } from '../useIcons';
 
 type Hud = Extract<OverlayContent, { kind: 'hud' }>;
 type List = Extract<OverlayContent, { kind: 'list' }>;
+type Windows = Extract<OverlayContent, { kind: 'windows' }>;
 type Grid = Extract<OverlayContent, { kind: 'grid' }>;
 type LockContent = Extract<OverlayContent, { kind: 'lock' }>;
 
@@ -121,6 +126,90 @@ function ListContent({
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Windows side by side, in rows, the selected one kept in sight: each with
+ * a picture of it, or its app's icon, and its name and what is said under
+ * it. Until a picture comes, or where there is none, Window List's row
+ * picture stands in its place. A click on one says which.
+ */
+function WindowsContent({
+  content: { items, selectedId, pictures },
+  press,
+}: {
+  content: Windows;
+  press: ((itemId: string) => void) | null;
+}) {
+  const selected = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    selected.current?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId]);
+  const keys = useMemo(
+    () => items.flatMap(({ image }) => (image ? [image] : [])),
+    [items],
+  );
+  const icons = useIconKeys(keys);
+  return (
+    <div
+      role="listbox"
+      aria-label="Windows"
+      aria-orientation="horizontal"
+      aria-activedescendant={`overlay-${selectedId}`}
+      className="flex h-full flex-wrap content-start overflow-y-auto p-2 motion-safe:animate-fade-in"
+    >
+      {items.map(({ id, title, detail, image }) => {
+        const url = image === undefined ? undefined : icons.get(image);
+        return (
+          <div
+            key={id}
+            id={`overlay-${id}`}
+            ref={id === selectedId ? selected : undefined}
+            role="option"
+            aria-selected={id === selectedId}
+            aria-label={detail === undefined ? title : `${title}, ${detail}`}
+            onClick={
+              press
+                ? (event) => {
+                    event.stopPropagation();
+                    press(id);
+                  }
+                : undefined
+            }
+            className={`flex h-launcher-window-tall w-launcher-window shrink-0 flex-col items-center gap-1 rounded-launcher-cell-css squircle p-2 ${id === selectedId ? 'bg-launcher-active' : ''}`}
+          >
+            <div
+              aria-hidden
+              className="flex h-launcher-window-picture w-full shrink-0 items-center justify-center"
+            >
+              {url !== undefined ? (
+                <img
+                  src={url}
+                  alt=""
+                  draggable={false}
+                  className={
+                    pictures
+                      ? 'max-h-full max-w-full rounded-launcher-cell-image-css squircle object-contain'
+                      : 'size-launcher-window-icon object-contain'
+                  }
+                />
+              ) : (
+                <RowIcon art={otherArt.window} />
+              )}
+            </div>
+            <p className="w-full truncate text-center text-launcher-small font-medium text-launcher-ink">
+              {title}
+            </p>
+            {detail !== undefined && (
+              <p className="w-full truncate text-center text-launcher-caption text-launcher-soft">
+                {detail}
+              </p>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -384,13 +473,19 @@ function LockScreen({ title, detail, until }: LockContent) {
 
 /**
  * An overlay, in a window of its own away from the panel: a note, the
- * outline of its frame, a short list, a grid over a display, or a lock
- * over every display. Only a grid has the keys; where another takes clicks,
- * a press is told to main, which decides what it means.
+ * outline of its frame, a short list, a strip of windows, a grid over a
+ * display, or a lock over every display. Only a grid has the keys; where
+ * another takes clicks, a press is told to main, which decides what it
+ * means.
  */
 export function OverlayView() {
   const [view, setView] = useState<Overlay | null>(null);
   useEffect(() => window.launcher.onOverlay(setView), []);
+  // The pictures of windows are what they showed as the strip opened: let
+  // go of once it has gone, so none is kept, or shown the next time.
+  useEffect(() => {
+    if (!view) forgetShowPictures();
+  }, [view]);
   if (!view) return null;
   const { content, clickThrough } = view;
   // A grid says what was done on it as input, never as a press, and a lock
@@ -405,6 +500,8 @@ export function OverlayView() {
         <HudContent {...content} />
       ) : content.kind === 'list' ? (
         <ListContent content={content} press={press} />
+      ) : content.kind === 'windows' ? (
+        <WindowsContent content={content} press={press} />
       ) : content.kind === 'grid' ? (
         <GridContent content={content} />
       ) : content.kind === 'lock' ? (
