@@ -1472,6 +1472,8 @@ registerTidyIpc({
   registry,
   appOrigin: pageOrigin,
   open: () => diskTidy.open(),
+});
+
 // Record Meeting: a window of the main window's page, on a route that draws
 // only the meeting. It takes the microphone and the Mac's sound, and the
 // core records them, writes the transcript and keeps both in the
