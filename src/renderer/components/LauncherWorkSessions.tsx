@@ -202,8 +202,9 @@ export function LauncherWorkSessions() {
   );
 }
 
-/** What is asked before something is lost: do it, or keep it. */
-function SureButtons({
+/** What is asked before something is lost: do it, or keep it. Speak to
+ *  Type's part asks the same way. */
+export function SureButtons({
   action,
   what,
   onYes,

@@ -73,6 +73,10 @@ import {
   type WorkSessionsApi,
 } from '../shared/launcher/workSessions';
 import {
+  SPEAK_HISTORY_IPC,
+  type SpeakHistoryApi,
+} from '../shared/launcher/speakHistory';
+import {
   LAUNCHER_KIND_IPC,
   type LauncherKindApi,
 } from '../shared/launcherKind';
@@ -456,6 +460,15 @@ if (process.platform === 'darwin') {
     clearHistory: () => call(WORK_SESSIONS_IPC.clearHistory),
   };
   contextBridge.exposeInMainWorld('workSessions', workSessions);
+  // Settings › Launcher › Speak to Type: what was said, and how much.
+  const speakHistory: SpeakHistoryApi = {
+    history: (before, query) => call(SPEAK_HISTORY_IPC.history, before, query),
+    remove: (id) => call(SPEAK_HISTORY_IPC.remove, id),
+    clearHistory: () => call(SPEAK_HISTORY_IPC.clearHistory),
+    stats: () => call(SPEAK_HISTORY_IPC.stats),
+    clearStats: () => call(SPEAK_HISTORY_IPC.clearStats),
+  };
+  contextBridge.exposeInMainWorld('speakHistory', speakHistory);
   // Settings › Keys and Names: every short name and hotkey in the launcher.
   const launcherKeys: KeysApi = {
     get: (from) => call(KEYS_IPC.get, from),

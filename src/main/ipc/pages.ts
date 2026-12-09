@@ -31,6 +31,7 @@ import { TIDY_IPC } from '../../shared/launcher/diskTidy';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
 import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
+import { SPEAK_HISTORY_IPC } from '../../shared/launcher/speakHistory';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
 import { GRID_IPC } from '../../shared/launcher/gridView';
@@ -353,6 +354,13 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [WORK_SESSIONS_IPC.clearHistory]: main(
       'launcher.workSessions.clearHistory',
     ),
+    // Settings › Launcher › Speak to Type: what was said, page by page and
+    // searched, one deleted or all of it, and how much was spoken.
+    [SPEAK_HISTORY_IPC.history]: main('launcher.speakToType.history'),
+    [SPEAK_HISTORY_IPC.remove]: main('launcher.speakToType.remove'),
+    [SPEAK_HISTORY_IPC.clearHistory]: main('launcher.speakToType.clearHistory'),
+    [SPEAK_HISTORY_IPC.stats]: main('launcher.speakToType.stats'),
+    [SPEAK_HISTORY_IPC.clearStats]: main('launcher.speakToType.clearStats'),
     // Settings › Keys and Names: every short name and hotkey, and a change
     // to one.
     [KEYS_IPC.get]: main('launcher.keys.get'),

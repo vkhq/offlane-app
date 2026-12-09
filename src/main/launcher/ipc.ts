@@ -24,6 +24,11 @@ import {
   WORK_SESSIONS_IPC,
 } from '../../shared/launcher/workSessions';
 import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
+import {
+  historyRequest as speakHistoryRequest,
+  removeRequest as speakRemoveRequest,
+  SPEAK_HISTORY_IPC,
+} from '../../shared/launcher/speakHistory';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import {
@@ -233,6 +238,19 @@ export const LAUNCHER_WORK_SESSIONS_METHODS = {
   [WORK_SESSIONS_IPC.clearHistory]: 'launcher.workSessions.clearHistory',
 } as const satisfies Record<
   (typeof WORK_SESSIONS_IPC)[keyof typeof WORK_SESSIONS_IPC],
+  LauncherMethodName
+>;
+
+/** Settings › Launcher's messages for Speak to Type's history and
+ *  statistics, each by the one method it calls. */
+export const LAUNCHER_SPEAK_HISTORY_METHODS = {
+  [SPEAK_HISTORY_IPC.history]: 'launcher.speakToType.history',
+  [SPEAK_HISTORY_IPC.remove]: 'launcher.speakToType.remove',
+  [SPEAK_HISTORY_IPC.clearHistory]: 'launcher.speakToType.clearHistory',
+  [SPEAK_HISTORY_IPC.stats]: 'launcher.speakToType.stats',
+  [SPEAK_HISTORY_IPC.clearStats]: 'launcher.speakToType.clearStats',
+} as const satisfies Record<
+  (typeof SPEAK_HISTORY_IPC)[keyof typeof SPEAK_HISTORY_IPC],
   LauncherMethodName
 >;
 
@@ -556,6 +574,27 @@ export function registerLauncherSettingsIpc({
     WORK_SESSIONS_IPC.clearHistory,
     work[WORK_SESSIONS_IPC.clearHistory],
   );
+  // Speak to Type: a page of what was said, searched; one thing said
+  // deleted by its id; all of it deleted, and how much was spoken
+  // forgotten, each of which the page asks the person about first. What
+  // the page sends is checked here and again by the service.
+  const speak = LAUNCHER_SPEAK_HISTORY_METHODS;
+  ipcHandle(
+    SPEAK_HISTORY_IPC.history,
+    speak[SPEAK_HISTORY_IPC.history],
+    speakHistoryRequest,
+  );
+  ipcHandle(
+    SPEAK_HISTORY_IPC.remove,
+    speak[SPEAK_HISTORY_IPC.remove],
+    speakRemoveRequest,
+  );
+  ipcHandle(
+    SPEAK_HISTORY_IPC.clearHistory,
+    speak[SPEAK_HISTORY_IPC.clearHistory],
+  );
+  ipcHandle(SPEAK_HISTORY_IPC.stats, speak[SPEAK_HISTORY_IPC.stats]);
+  ipcHandle(SPEAK_HISTORY_IPC.clearStats, speak[SPEAK_HISTORY_IPC.clearStats]);
   // Settings › Keys and Names: every short name and hotkey, in parts, and
   // a change to one row. The page names a row by its item id and the parts
   // to change; the service checks each, and says what it couldn't do.
