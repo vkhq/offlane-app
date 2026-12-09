@@ -4,7 +4,7 @@
 // Opened from a gauge's menu or from Settings; opening it again brings the
 // one there is forward. It stops the core reading the Mac for it as it
 // closes (see ../activityIpc.ts).
-import { pageWindow } from './pageWindow';
+import { routeWindow } from '../../routeWindow';
 
 export interface ActivityWindowDeps {
   /** The board's address: the main window's page, on the board's route. */
@@ -18,4 +18,12 @@ export interface ActivityWindowDeps {
 
 /** The board's window, made when first opened. */
 export const activityWindow = (deps: ActivityWindowDeps) =>
-  pageWindow({ ...deps, title: 'Activity Board', width: 880, height: 720 });
+  routeWindow({
+    ...deps,
+    title: 'Activity Board',
+    width: 880,
+    height: 720,
+    minWidth: 640,
+    minHeight: 480,
+    label: 'activity',
+  });
