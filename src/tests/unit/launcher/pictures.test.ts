@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { windowShotKey } from 'offlane-core/shared/windows/windowList';
+import {
+  cyclerShotKey,
+  windowShotKey,
+} from 'offlane-core/shared/windows/windowList';
 import { forThisShow, sortAnswer } from '../../../shared/launcher/pictures';
 
 const shot = (n: number) => windowShotKey(n);
@@ -15,6 +18,10 @@ describe('a picture good only for this show', () => {
     assert.equal(forThisShow(shot(41)), true);
   });
 
+  test('is a window’s picture in Window Cycler’s strip', () => {
+    assert.equal(forThisShow(cyclerShotKey(41)), true);
+  });
+
   test('isn’t an app’s icon, a site’s or anything else', () => {
     for (const key of [
       'app:com.example.notes',
@@ -22,6 +29,8 @@ describe('a picture good only for this show', () => {
       'window-shot:',
       'window-shot:x',
       'window:3',
+      'window-cycler:',
+      'window-cycler:x',
       '',
     ]) {
       assert.equal(forThisShow(key), false, key);

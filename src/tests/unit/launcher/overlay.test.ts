@@ -9,6 +9,11 @@ import { describe, test } from 'node:test';
 import { type GridInput, cellAt } from 'offlane-core/shared/windows/grid';
 import { LOCK_UNLOCK_ID as CORE_UNLOCK_ID } from 'offlane-core/shared/launcher/overlay';
 import {
+  MAX_CYCLER_WINDOWS,
+  cyclerView,
+} from 'offlane-core/shared/tweaks/windowCycler';
+import { cyclerShotKey } from 'offlane-core/shared/windows/windowList';
+import {
   WIPE_LOCK_MS,
   wipeLockOverlay,
 } from 'offlane-core/shared/launcher/wipeLock';
@@ -27,6 +32,11 @@ import {
   LOCK_UNLOCK_ID,
   MAX_ITEMS,
   MAX_OVERLAYS,
+  STRIP_ACROSS,
+  STRIP_CELL_HEIGHT,
+  STRIP_CELL_WIDTH,
+  STRIP_PAD,
+  STRIP_ROWS,
   type OverlayKind,
   type OverlayRect,
   type OverlayView,
@@ -1042,6 +1052,135 @@ describe('a lock the service asks for', () => {
 
   test('takes no input, as it never has the keys', () => {
     assert.equal(overlayInput(lock(), { key: 'escape' }), null);
+  });
+});
+
+/** Window Cycler's strip, as the core asks for it: `count` windows, the
+ *  second selected, with pictures of them. */
+const strip = (count = 3): OverlayView =>
+  cyclerView(
+    Array.from({ length: count }, (_, i) => ({
+      id: i + 1,
+      pid: 100,
+      title: `Window ${i + 1}`,
+      detail: 'Notes',
+      image: cyclerShotKey(i + 1),
+    })),
+    Math.min(1, count - 1),
+    true,
+  );
+
+describe('a strip of windows the service asks for', () => {
+  const content = (given: Record<string, unknown>) =>
+    overlayOf({ ...strip(), content: { ...strip().content, ...given } });
+
+  test('is taken as the core asks for it', () => {
+    const asked = strip();
+    assert.deepEqual(overlayOf(asked), asked);
+    // As many as the core ever shows, and its app icons in place of
+    // pictures.
+    const most = strip(MAX_CYCLER_WINDOWS);
+    assert.deepEqual(overlayOf(most), most);
+    assert.ok(content({ pictures: false }));
+  });
+
+  test('keeps only what a window is known by', () => {
+    const taken = content({
+      items: [{ id: 'window-1', title: 'A', extra: 'x' }],
+      selectedId: 'window-1',
+    });
+    assert.deepEqual(taken?.content.kind === 'windows' && taken.content.items, [
+      { id: 'window-1', title: 'A' },
+    ]);
+  });
+
+  test('always has one of its windows selected', () => {
+    assert.equal(content({ selectedId: undefined }), null);
+    assert.equal(content({ selectedId: 'window-9' }), null);
+    assert.equal(content({ selectedId: 7 }), null);
+  });
+
+  test('refuses what isn’t a strip', () => {
+    const one = { id: 'window-1', title: 'A' };
+    for (const given of [
+      { pictures: undefined },
+      { pictures: 'yes' },
+      { items: [] },
+      { items: 'window-1' },
+      { items: [one, one], selectedId: 'window-1' },
+      { items: [{ ...one, title: '' }], selectedId: 'window-1' },
+      { items: [{ ...one, title: 'x'.repeat(201) }], selectedId: 'window-1' },
+      { items: [{ ...one, detail: 3 }], selectedId: 'window-1' },
+      { items: [{ ...one, image: '' }], selectedId: 'window-1' },
+      { items: [{ ...one, image: 'a\nb' }], selectedId: 'window-1' },
+      { items: [{ ...one, image: 'k'.repeat(301) }], selectedId: 'window-1' },
+      { items: [{ ...one, image: { url: 'data:' } }], selectedId: 'window-1' },
+      {
+        items: Array.from({ length: MAX_ITEMS + 1 }, (_, i) => ({
+          id: `w${i}`,
+          title: 'A',
+        })),
+        selectedId: 'w0',
+      },
+    ]) {
+      assert.equal(content(given), null, JSON.stringify(given));
+    }
+  });
+
+  test('is drawn on the material, its cells in rows, scrolling past three', () => {
+    assert.equal(overlayKind(strip()), 'material');
+    assert.deepEqual(overlaySize(strip(3).content), {
+      width: 2 * STRIP_PAD + 3 * STRIP_CELL_WIDTH,
+      height: 2 * STRIP_PAD + STRIP_CELL_HEIGHT,
+    });
+    assert.deepEqual(overlaySize(strip(STRIP_ACROSS + 1).content), {
+      width: 2 * STRIP_PAD + STRIP_ACROSS * STRIP_CELL_WIDTH,
+      height: 2 * STRIP_PAD + 2 * STRIP_CELL_HEIGHT,
+    });
+    assert.deepEqual(overlaySize(strip(MAX_CYCLER_WINDOWS).content), {
+      width: 2 * STRIP_PAD + STRIP_ACROSS * STRIP_CELL_WIDTH,
+      height: 2 * STRIP_PAD + STRIP_ROWS * STRIP_CELL_HEIGHT,
+    });
+  });
+
+  test('is whole inside the work area, in its middle', () => {
+    const bounds = overlayBounds(strip(MAX_CYCLER_WINDOWS), pointer, area);
+    assert.ok(bounds.x >= area.x && bounds.y >= area.y);
+    assert.ok(bounds.x + bounds.width <= area.x + area.width);
+    assert.ok(bounds.y + bounds.height <= area.y + area.height);
+    assert.equal(
+      Math.abs(bounds.x + bounds.width / 2 - (area.x + area.width / 2)) <= 1,
+      true,
+    );
+  });
+
+  test('its cell is the launcher’s window cell', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const css = readFileSync(
+      path.join(import.meta.dirname, '../../../renderer/launcher/launcher.css'),
+      'utf8',
+    );
+    assert.match(
+      css,
+      new RegExp(`--spacing-launcher-window: ${STRIP_CELL_WIDTH}px;`),
+    );
+    assert.match(
+      css,
+      new RegExp(`--spacing-launcher-window-tall: ${STRIP_CELL_HEIGHT}px;`),
+    );
+  });
+
+  test('is pressed on a window it shows, or anywhere else', () => {
+    assert.equal(overlayPress(strip(), 'window-2'), 'window-2');
+    assert.equal(overlayPress(strip(), null), null);
+    assert.equal(overlayPress(strip(), 'window-9'), undefined);
+    assert.equal(overlayPress(strip(), { id: 'window-2' }), undefined);
+    assert.equal(overlayPress(strip(), undefined), undefined);
+  });
+
+  test('takes no input, as the core watches its keys', () => {
+    assert.equal(overlayInput(strip(), { key: 'escape' }), null);
   });
 });
 

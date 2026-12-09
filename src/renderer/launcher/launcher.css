@@ -94,6 +94,14 @@
   /* A grid's cell: how tall it is. Its width is the panel's, shared among
      the cells across, which main says. */
   --spacing-launcher-cell: 56px;
+  /* A window in Window Cycler's strip: its cell, across and down, the
+     picture of it in the cell, and its app's icon in the picture's place
+     where there is none. The same as the overlay's STRIP_CELL_WIDTH and
+     STRIP_CELL_HEIGHT, which size its window. */
+  --spacing-launcher-window: 136px;
+  --spacing-launcher-window-tall: 124px;
+  --spacing-launcher-window-picture: 72px;
+  --spacing-launcher-window-icon: 48px;
   /* The ⌘K panel: how wide, how far above the panel's foot, each row, the
      most its list shows before it scrolls, and its filter field. */
   --spacing-launcher-menu: 320px;
