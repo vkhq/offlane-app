@@ -253,10 +253,12 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
 
     // Settings › Tweaks: the core's list of tweaks and a change to one,
     // asked on the app's own connection. Opening System Settings where a
-    // permission is allowed is the app's own.
+    // permission is allowed, and the dialog an app is chosen in, are the
+    // app's own.
     [TWEAKS_IPC.list]: main('tweaks.list'),
     [TWEAKS_IPC.set]: main('tweaks.set'),
     [TWEAKS_IPC.openSettings]: main(null),
+    [TWEAKS_IPC.chooseApp]: main(null),
 
     // The Recordings Library: the core's list of the chosen folder, a take
     // kept, and the edits. The folder dialog is the app's own, and what it

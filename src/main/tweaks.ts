@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings › Tweaks, for the main window's page: the list of tweaks, one
 // turned on or off or its settings changed, and System Settings opened
-// where a permission is allowed. The tweaks are the core's to keep, start
+// where a permission is allowed, and an app chosen for a setting that lists
+// apps. The tweaks are the core's to keep, start
 // and stop (`tweaks.list`, `tweaks.set`); main asks it as the app, on the
 // app's own connection. macOS is asked for a permission only by the core,
 // as the person turns a tweak on.
 //
 // What the page sends is checked here, before the core is asked, which
 // checks it again. The page names a permission, never a link: the link is
-// made here from the core's own table.
+// made here from the core's own table. An app is chosen in a dialog shown
+// here, and only its bundle id and name reach the page, never its path.
 //
 // Electron values are passed in, so tests load this without it.
-import type { IpcMain } from 'electron';
+import type { IpcMain, WebContents } from 'electron';
+import { basename } from 'node:path';
 
 import { readTweakChange } from 'offlane-core/shared/tweaks/decide';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
@@ -21,7 +24,7 @@ import {
   type TweakRow,
 } from 'offlane-core/shared/tweaks/types';
 
-import { TWEAKS_IPC } from '../shared/tweaks';
+import { type ChosenApp, isAppId, TWEAKS_IPC } from '../shared/tweaks';
 import { screenHandlers } from './ipc/adapter';
 
 export type TweaksIpcDeps = {
@@ -31,7 +34,23 @@ export type TweaksIpcDeps = {
   call: (method: string, params?: unknown) => Promise<unknown>;
   /** Opens a link in the app macOS gives it to: System Settings. */
   openExternal: (url: string) => Promise<void>;
+  /** Asks the person for an app, over the page that asked; its path, or
+   *  null if none was chosen. */
+  chooseApp: (page: WebContents) => Promise<string | null>;
+  /** Runs a program, never through a shell: its exit code and what it
+   *  wrote. */
+  run: (file: string, args: string[]) => Promise<AppRun>;
 };
+
+/** What running a program gave; no code if it was stopped. */
+export type AppRun = { code: number | null; stdout: string };
+
+/** macOS's own tool for reading a property list, binary or text. */
+export const PLUTIL = '/usr/bin/plutil';
+
+/** Words for an app whose bundle id couldn't be read. */
+export const NO_BUNDLE_ID =
+  'That app’s bundle id couldn’t be read. Choose an app from Applications.';
 
 /** Words for a list the core didn't give. */
 export const NO_TWEAKS = 'The tweaks couldn’t be read. Try again in a moment.';
@@ -100,8 +119,34 @@ export async function openNeedSettings(
   await openExternal(needSettingsUrl(raw));
 }
 
+/**
+ * Asks the person for an app and answers its bundle id and name, read from
+ * the app's own Info.plist; null if none was chosen. Anything that isn't an
+ * app, or has no bundle id as macOS names apps, is refused.
+ */
+export async function chooseApp(
+  deps: Pick<TweaksIpcDeps, 'chooseApp' | 'run'>,
+  page: WebContents,
+): Promise<ChosenApp | null> {
+  const path = await deps.chooseApp(page);
+  if (path === null) return null;
+  const app = path.replace(/\/+$/, '');
+  if (!app.endsWith('.app')) throw new Error(NO_BUNDLE_ID);
+  const read = await deps.run(PLUTIL, [
+    '-extract',
+    'CFBundleIdentifier',
+    'raw',
+    '-o',
+    '-',
+    `${app}/Contents/Info.plist`,
+  ]);
+  const bundleId = read.stdout.trim();
+  if (read.code !== 0 || !isAppId(bundleId)) throw new Error(NO_BUNDLE_ID);
+  return { bundleId, name: basename(app, '.app') };
+}
+
 export function registerTweaksIpc(deps: TweaksIpcDeps): void {
-  const { handle } = screenHandlers({
+  const { handle, handleFrom } = screenHandlers({
     ipcMain: deps.ipcMain,
     appOrigin: deps.appOrigin,
   });
@@ -110,4 +155,5 @@ export function registerTweaksIpc(deps: TweaksIpcDeps): void {
   handle(TWEAKS_IPC.openSettings, (need: unknown) =>
     openNeedSettings(deps.openExternal, need),
   );
+  handleFrom(TWEAKS_IPC.chooseApp, (page) => chooseApp(deps, page));
 }

@@ -381,6 +381,7 @@ const tweaks: TweaksApi = {
   list: () => call(TWEAKS_IPC.list),
   set: (change) => call(TWEAKS_IPC.set, change),
   openSettings: (need) => call(TWEAKS_IPC.openSettings, need),
+  chooseApp: () => call(TWEAKS_IPC.chooseApp),
   onChanged: (cb) => on(TWEAKS_IPC.changed, () => cb()),
 };
 contextBridge.exposeInMainWorld('tweaks', tweaks);

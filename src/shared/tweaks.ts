@@ -8,7 +8,13 @@
 // row is decided here.
 //
 // No Electron, Node or React here: both sides load it.
+import {
+  expansionSettingsProblem,
+  isBundleId,
+  MAX_OFF_IN,
+} from 'offlane-core/shared/launcher/expansions';
 import type { FormField, FormValues } from 'offlane-core/shared/launcher/views';
+import { TYPED_EXPANSIONS } from 'offlane-core/shared/tweaks/catalog';
 import { NEED_LABELS } from 'offlane-core/shared/tweaks/permissions';
 import {
   TWEAK_GROUPS,
@@ -23,6 +29,8 @@ export const TWEAKS_IPC = {
   list: 'tweaks:list',
   set: 'tweaks:set',
   openSettings: 'tweaks:open-settings',
+  /** An app chosen in a dialog, for a setting that lists apps. */
+  chooseApp: 'tweaks:choose-app',
   /** main → page: the list changed, so the pane asks again. The core's own
    *  topic, passed on under its name. */
   changed: TWEAKS_TOPIC,
@@ -37,6 +45,8 @@ export interface TweaksApi {
   set(change: TweakChange): Promise<TweakRow>;
   /** Opens System Settings where `need` is allowed. */
   openSettings(need: TweakNeed): Promise<void>;
+  /** Asks the person to choose an app; null if they didn't. */
+  chooseApp(): Promise<ChosenApp | null>;
   /** Calls `cb` whenever the list changes; returns a way to stop. */
   onChanged(cb: () => void): () => void;
 }
@@ -193,3 +203,70 @@ export const switchChange = (row: TweakRow, on: boolean): TweakChange => ({
   id: row.id,
   on,
 });
+
+/** An app chosen for a setting that lists apps: its bundle id, which the
+ *  setting keeps, and its name, to say which was added. Never its path. */
+export type ChosenApp = { bundleId: string; name: string };
+
+/** The settings that are lists of apps by bundle id, by tweak: drawn as
+ *  apps added with Add App… and taken off with Remove, not typed. */
+const APP_LISTS: Readonly<Record<string, readonly string[]>> = {
+  [TYPED_EXPANSIONS.id]: ['offIn'],
+};
+
+/** Whether a setting is a list of apps by bundle id. */
+export const isAppList = (row: TweakRow, field: ShownOption): boolean =>
+  field.kind === 'tags' &&
+  Object.hasOwn(APP_LISTS, row.id) &&
+  APP_LISTS[row.id].includes(field.id);
+
+/** A list setting's items, in order, each once and trimmed. */
+export function listItems(value: string): string[] {
+  const items: string[] = [];
+  for (const part of value.split(',')) {
+    const item = part.trim();
+    if (item && !items.includes(item)) items.push(item);
+  }
+  return items;
+}
+
+/** A list setting with `item` added at its end, if it isn't there. */
+export const withItem = (value: string, item: string): string =>
+  listItems([...listItems(value), item].join(',')).join(',');
+
+/** A list setting with `item` taken off. */
+export const withoutItem = (value: string, item: string): string =>
+  listItems(value)
+    .filter((one) => one !== item)
+    .join(',');
+
+/**
+ * What a list of apps says under its name: that a keyword is expanded in
+ * every app but those, and which they are. The terminals have a switch of
+ * their own, so are left out here.
+ */
+export function appListNote(value: string): string {
+  const apps = listItems(value);
+  if (apps.length === 0) {
+    return 'Keywords are expanded in every app. Add an app to keep them as typed there.';
+  }
+  return `Keywords are kept as typed in ${joinWords(apps)}. Up to ${MAX_OFF_IN} apps.`;
+}
+
+/**
+ * Why a tweak's settings, with one changed, can't be kept, in the core's
+ * own words; null if they can. The pane checks as the person changes one,
+ * before the core is asked, which checks again.
+ */
+export function optionProblem(
+  row: TweakRow,
+  field: string,
+  value: string | boolean,
+): string | null {
+  if (row.id !== TYPED_EXPANSIONS.id) return null;
+  return expansionSettingsProblem({ ...row.values, [field]: value });
+}
+
+/** Whether `value` names an app as macOS does, by bundle id. */
+export const isAppId = (value: unknown): value is string =>
+  typeof value === 'string' && isBundleId(value);
