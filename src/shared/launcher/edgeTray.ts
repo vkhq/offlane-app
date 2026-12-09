@@ -12,8 +12,9 @@
 import type { DragLook } from './dragPhase';
 
 export const EDGE_TRAY_IPC = {
-  /** main → page: what the tray shows, or null once it has closed. */
-  view: 'launcher:edge-tray',
+  /** main → page: what the tray shows, or null once it has closed. Not the
+   *  core's own `launcher:edge-tray`, which says what the tray holds. */
+  view: 'launcher:edge-tray-view',
   /** page → main, one way: files let go of on the tray, by the paths its
    *  preload found for them. */
   drop: 'launcher:edge-tray-drop',

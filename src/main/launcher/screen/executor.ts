@@ -5,6 +5,7 @@
 // what it needs of Electron is passed in, so unit tests can load it.
 import type {
   Effect,
+  LauncherSound,
   PasteContent,
 } from 'offlane-core/shared/launcher/effects';
 import {
@@ -40,9 +41,16 @@ export interface ExecutorDeps {
   writeImage(png: Uint8Array): Promise<void>;
   /** Pastes into the app in front; whether it was pasted. */
   paste(content: PasteContent, cursorBack: number): Promise<boolean>;
+  /** Replaces a keyword typed in the app in front with its snippet;
+   *  whether it was pasted. */
+  expand(effect: Extract<Effect, { kind: 'expand' }>): Promise<boolean>;
+  /** Offers these files to be sent by AirDrop. */
+  airDrop(files: string[]): Promise<void>;
   /** Opens a route of the main window's page, the panel gone first. */
   openPage(request: OpenRequest): Promise<void>;
   beep(): void;
+  /** Plays one of the screen's short sounds. */
+  sound(sound: LauncherSound): void;
   menuBarNote(text: string): void;
 }
 
@@ -94,6 +102,8 @@ async function carryOutOne(
       return true;
     case 'paste':
       return deps.paste(effect.content, effect.cursorBack ?? 0);
+    case 'expand':
+      return deps.expand(effect);
     case 'quickLook':
       deps.panel.preview(effect.path);
       return true;
@@ -103,8 +113,14 @@ async function carryOutOne(
     case 'dragOut':
       await deps.panel.dragOut(effect.files);
       return true;
+    case 'airDrop':
+      await deps.airDrop(effect.files);
+      return true;
     case 'beep':
       deps.beep();
+      return true;
+    case 'sound':
+      deps.sound(effect.sound);
       return true;
     case 'menuBarNote':
       deps.menuBarNote(effect.text);

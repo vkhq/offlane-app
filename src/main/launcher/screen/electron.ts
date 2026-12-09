@@ -6,8 +6,15 @@
 // own electronForCore.
 import { execFile } from 'node:child_process';
 
-import { app, type BrowserWindow, clipboard, ClipboardItem } from 'electron';
+import {
+  app,
+  type BrowserWindow,
+  clipboard,
+  ClipboardItem,
+  ShareMenu,
+} from 'electron';
 
+import type { LauncherSound } from 'offlane-core/shared/launcher/effects';
 import { APP_OPEN } from 'offlane-core/shared/launcher/types';
 import type { PageRequest } from '../../../shared/usage';
 
@@ -20,6 +27,38 @@ export function openInApp(appPath: string, target: string): Promise<void> {
       { timeout: 10_000 },
       (error) => (error ? reject(error) : resolve()),
     ),
+  );
+}
+
+/** The system's own sound for each of the screen's: soft, short, and the
+ *  same on every Mac. */
+const SOUNDS: Readonly<Record<LauncherSound, string>> = {
+  'listen-start': '/System/Library/Sounds/Tink.aiff',
+  'listen-stop': '/System/Library/Sounds/Pop.aiff',
+};
+
+/** Plays one of the screen's sounds, without waiting for it to end; one
+ *  that can't be played is left unheard, as a sound is never needed. */
+export function playSound(sound: LauncherSound): void {
+  execFile('/usr/bin/afplay', [SOUNDS[sound]], { timeout: 5_000 }, (error) => {
+    if (error) console.warn('[launcher] A sound couldn’t be played:', error);
+  });
+}
+
+/**
+ * Offers files to be sent by AirDrop, in the system's share menu at the
+ * pointer, AirDrop among it, over `window` if there is one. It settles once
+ * the menu has closed, whatever was picked.
+ */
+export function offerAirDrop(
+  files: string[],
+  window: BrowserWindow | null,
+): Promise<void> {
+  return new Promise((resolve) =>
+    new ShareMenu({ filePaths: files }).popup({
+      ...(window && { window }),
+      callback: () => resolve(),
+    }),
   );
 }
 
