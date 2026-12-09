@@ -346,6 +346,8 @@ describe('the table of channels', () => {
         // so clipboard histories don't keep it.
         CONNECTED_APPS_IPC.chooseFolder,
         CONNECTED_APPS_IPC.copy,
+        // Settings › Tweaks: the dialog an app is chosen in.
+        TWEAKS_IPC.chooseApp,
         // System Settings.
         IPC.openPrivacySettings,
         MAC_IPC.openSettings,

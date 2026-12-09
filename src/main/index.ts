@@ -1399,13 +1399,28 @@ registerSupportIpc({
 });
 
 // Settings › Tweaks: the core's switches that change how the Mac behaves,
-// asked as the app, and System Settings opened where one's permission is
-// allowed.
+// asked as the app, System Settings opened where one's permission is
+// allowed, and an app chosen for a setting that lists apps.
 registerTweaksIpc({
   ipcMain: pageIpc,
   appOrigin: pageOrigin,
   call: (method, params) => work.asApp(method, params),
   openExternal: (url) => shell.openExternal(url),
+  chooseApp: async (page) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose an App',
+      buttonLabel: 'Choose',
+      defaultPath: '/Applications',
+      filters: [{ name: 'Apps', extensions: ['app'] }],
+      properties: ['openFile'],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+  run: runProgram,
 });
 
 // The Recordings Library: the core's, asked as the page. The folder dialog

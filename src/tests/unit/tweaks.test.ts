@@ -11,7 +11,9 @@ import {
   HOLD_TO_QUIT,
   TIDY_LINKS,
   TWEAK_SPECS,
+  TYPED_EXPANSIONS,
 } from 'offlane-core/shared/tweaks/catalog';
+import { MAX_OFF_IN } from 'offlane-core/shared/launcher/expansions';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
 import type {
   TweakGroup,
@@ -20,19 +22,27 @@ import type {
 } from 'offlane-core/shared/tweaks/types';
 
 import {
+  type AppRun,
+  chooseApp,
   listTweaks,
+  NO_BUNDLE_ID,
   NO_CHANGE,
   NO_TWEAKS,
   openNeedSettings,
+  PLUTIL,
   registerTweaksIpc,
   setTweak,
 } from '../../main/tweaks';
 import { channelOf, PAGE_EVENTS } from '../../main/ipc/pages';
 import {
+  appListNote,
+  isAppList,
   joinWords,
+  listItems,
   macosWords,
   needsWords,
   optionChange,
+  optionProblem,
   optionValue,
   settingsNeed,
   shownOptions,
@@ -40,6 +50,8 @@ import {
   tweakSections,
   tweakStatus,
   TWEAKS_IPC,
+  withItem,
+  withoutItem,
 } from '../../shared/tweaks';
 
 /** A tweak as the core lists it: off, with all it needs, by default. */
@@ -241,6 +253,80 @@ describe('a tweak’s settings in the pane', () => {
   });
 });
 
+describe('Typed Expansions’ settings in the pane', () => {
+  const row = rowOf(TYPED_EXPANSIONS, { on: true });
+  const field = (id: string) => shownOptions(row).find((one) => one.id === id)!;
+
+  test('all its settings are shown, and Off In is a list of apps', () => {
+    assert.deepEqual(
+      shownOptions(row).map((one) => one.id),
+      ['when', 'letters', 'offIn', 'inTerminals'],
+    );
+    assert.equal(isAppList(row, field('offIn')), true);
+    assert.equal(isAppList(row, field('when')), false);
+    // A list of another tweak's, even of the same name, is typed as text.
+    const other = rowOf({
+      ...TIDY_LINKS,
+      options: [{ id: 'offIn', label: 'Off In', kind: 'tags', value: '' }],
+    });
+    assert.equal(isAppList(other, shownOptions(other)[0]), false);
+  });
+
+  test('it starts expanding after a delimiter, following capitals, nowhere off', () => {
+    assert.equal(optionValue(row, field('when')), 'delimiter');
+    assert.equal(optionValue(row, field('letters')), 'adapt');
+    assert.equal(optionValue(row, field('offIn')), '');
+    assert.equal(optionValue(row, field('inTerminals')), false);
+  });
+
+  test('apps are added once, at the end, and taken off by bundle id', () => {
+    assert.deepEqual(listItems(' a.b , c.d,,a.b '), ['a.b', 'c.d']);
+    assert.deepEqual(listItems(''), []);
+    assert.equal(withItem('', 'com.apple.Notes'), 'com.apple.Notes');
+    assert.equal(
+      withItem('com.apple.Notes', 'com.apple.mail'),
+      'com.apple.Notes,com.apple.mail',
+    );
+    assert.equal(
+      withItem('com.apple.Notes', 'com.apple.Notes'),
+      'com.apple.Notes',
+    );
+    assert.equal(
+      withoutItem('com.apple.Notes,com.apple.mail', 'com.apple.Notes'),
+      'com.apple.mail',
+    );
+    assert.equal(
+      withoutItem('com.apple.Notes', 'com.apple.Safari'),
+      'com.apple.Notes',
+    );
+  });
+
+  test('the list says where keywords are kept as typed', () => {
+    assert.match(appListNote(''), /expanded in every app/);
+    assert.equal(
+      appListNote('com.apple.Notes,com.apple.mail'),
+      `Keywords are kept as typed in com.apple.Notes and com.apple.mail. Up to ${MAX_OFF_IN} apps.`,
+    );
+  });
+
+  test('settings the core would refuse are said so before it is asked', () => {
+    assert.equal(optionProblem(row, 'offIn', 'com.apple.Notes'), null);
+    assert.equal(optionProblem(row, 'when', 'now'), null);
+    assert.match(
+      optionProblem(row, 'offIn', 'com.apple.Notes,not an app')!,
+      /bundle id/,
+    );
+    const many = Array.from({ length: MAX_OFF_IN + 1 }, (_, i) => `a.b${i}`);
+    assert.match(optionProblem(row, 'offIn', many.join(','))!, /at most/);
+    assert.equal(optionProblem(row, 'offIn', many.slice(1).join(',')), null);
+    // The settings kept already are checked with the one changed.
+    const kept = rowOf(TYPED_EXPANSIONS, { values: { offIn: 'bad id' } });
+    assert.notEqual(optionProblem(kept, 'when', 'now'), null);
+    // Another tweak's settings are left to the core.
+    assert.equal(optionProblem(rowOf(COMBO_KEY), 'alone', 'x y'), null);
+  });
+});
+
 describe('Settings › Tweaks’ requests', () => {
   test('the list is the core’s, without rows the pane can’t draw', async () => {
     const good = rowOf(DISK_IMAGE_INSTALLER);
@@ -345,6 +431,78 @@ describe('Settings › Tweaks’ requests', () => {
     assert.equal(opened.length, 1);
   });
 
+  /** A dialog that gives `path`, and a plutil that answers `read`. */
+  function appDeps(path: string | null, read: AppRun | Error) {
+    const ran: { file: string; args: string[] }[] = [];
+    return {
+      ran,
+      chooseApp: async () => path,
+      run: async (file: string, args: string[]) => {
+        ran.push({ file, args });
+        if (read instanceof Error) throw read;
+        return read;
+      },
+    };
+  }
+  const page = {} as never;
+
+  test('a chosen app gives its bundle id and name, never its path', async () => {
+    const deps = appDeps('/Applications/Notes.app', {
+      code: 0,
+      stdout: 'com.apple.Notes\n',
+    });
+    assert.deepEqual(await chooseApp(deps, page), {
+      bundleId: 'com.apple.Notes',
+      name: 'Notes',
+    });
+    assert.deepEqual(deps.ran, [
+      {
+        file: PLUTIL,
+        args: [
+          '-extract',
+          'CFBundleIdentifier',
+          'raw',
+          '-o',
+          '-',
+          '/Applications/Notes.app/Contents/Info.plist',
+        ],
+      },
+    ]);
+    // A bundle chosen with a slash at its end is the same app.
+    const slash = appDeps('/Applications/Mail.app/', {
+      code: 0,
+      stdout: 'com.apple.mail',
+    });
+    assert.deepEqual(await chooseApp(slash, page), {
+      bundleId: 'com.apple.mail',
+      name: 'Mail',
+    });
+  });
+
+  test('no app chosen is nothing, and nothing is read', async () => {
+    const deps = appDeps(null, { code: 0, stdout: 'com.apple.Notes' });
+    assert.equal(await chooseApp(deps, page), null);
+    assert.deepEqual(deps.ran, []);
+  });
+
+  test('anything but an app with a bundle id is refused', async () => {
+    const notApp = appDeps('/Users/me/notes.txt', { code: 0, stdout: 'a.b' });
+    await assert.rejects(chooseApp(notApp, page), { message: NO_BUNDLE_ID });
+    assert.deepEqual(notApp.ran, []);
+    for (const read of [
+      { code: 1, stdout: '' },
+      { code: null, stdout: 'com.apple.Notes' },
+      { code: 0, stdout: '' },
+      { code: 0, stdout: 'not a bundle id' },
+      { code: 0, stdout: '-starts.wrong' },
+    ]) {
+      const deps = appDeps('/Applications/Odd.app', read);
+      await assert.rejects(chooseApp(deps, page), { message: NO_BUNDLE_ID });
+    }
+    const broken = appDeps('/Applications/Odd.app', new Error('spawn'));
+    await assert.rejects(chooseApp(broken, page), { message: 'spawn' });
+  });
+
   /** The handlers as registered, with pages to ask from. */
   function setUp(call: (method: string, params?: unknown) => Promise<unknown>) {
     const handlers = new Map<
@@ -362,6 +520,8 @@ describe('Settings › Tweaks’ requests', () => {
       appOrigin: 'app://bundle/main_window',
       call,
       openExternal: async (url) => void opened.push(url),
+      chooseApp: async () => '/Applications/Notes.app',
+      run: async () => ({ code: 0, stdout: 'com.apple.Notes' }),
     });
     const from = (url: string) => ({ senderFrame: { url }, sender: { id: 1 } });
     return {
@@ -371,6 +531,7 @@ describe('Settings › Tweaks’ requests', () => {
       list: handlers.get(TWEAKS_IPC.list)!,
       set: handlers.get(TWEAKS_IPC.set)!,
       openSettings: handlers.get(TWEAKS_IPC.openSettings)!,
+      chooseAppFor: handlers.get(TWEAKS_IPC.chooseApp)!,
     };
   }
 
@@ -380,7 +541,8 @@ describe('Settings › Tweaks’ requests', () => {
       'tweaks.list': { tweaks: [row] },
       'tweaks.set': { ...row, on: true },
     });
-    const { opened, main, elsewhere, list, set, openSettings } = setUp(call);
+    const { opened, main, elsewhere, list, set, openSettings, chooseAppFor } =
+      setUp(call);
     const forbidden = { ok: false, error: { message: 'Forbidden' } };
     assert.deepEqual(await list(elsewhere), forbidden);
     assert.deepEqual(
@@ -388,6 +550,7 @@ describe('Settings › Tweaks’ requests', () => {
       forbidden,
     );
     assert.deepEqual(await openSettings(elsewhere, 'camera'), forbidden);
+    assert.deepEqual(await chooseAppFor(elsewhere), forbidden);
     assert.deepEqual(asked, []);
     assert.deepEqual(opened, []);
 
@@ -401,6 +564,10 @@ describe('Settings › Tweaks’ requests', () => {
       value: undefined,
     });
     assert.deepEqual(opened, [needSettingsUrl('camera')]);
+    assert.deepEqual(await chooseAppFor(main), {
+      ok: true,
+      value: { bundleId: 'com.apple.Notes', name: 'Notes' },
+    });
     const refused = (await set(main, { id: 'tidy-links' })) as {
       ok: boolean;
     };
@@ -418,6 +585,10 @@ describe('Settings › Tweaks’ requests', () => {
       method: 'tweaks.set',
     });
     assert.deepEqual(channelOf(TWEAKS_IPC.openSettings), {
+      page: 'main',
+      method: null,
+    });
+    assert.deepEqual(channelOf(TWEAKS_IPC.chooseApp), {
       page: 'main',
       method: null,
     });

@@ -6,9 +6,13 @@ import type {
   TweakRow,
 } from 'offlane-core/shared/tweaks/types';
 import {
+  appListNote,
+  isAppList,
+  listItems,
   macosWords,
   needsWords,
   optionChange,
+  optionProblem,
   optionValue,
   PRIVATE_API_NOTE,
   settingsNeed,
@@ -17,6 +21,8 @@ import {
   switchChange,
   tweakSections,
   tweakStatus,
+  withItem,
+  withoutItem,
 } from '../../../shared/tweaks';
 import { Select } from '../../components/LauncherSettings';
 import {
@@ -34,7 +40,9 @@ import {
 // Settings. The core keeps them and asks macOS for a permission as one is
 // turned on; the pane only draws what it says, and asks again whenever the
 // core says the list changed or the window comes back to the front (a
-// permission may have been allowed in System Settings meanwhile).
+// permission may have been allowed in System Settings meanwhile). A setting
+// that lists apps, such as where Typed Expansions is off, takes apps chosen
+// with Add App… rather than typed bundle ids.
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -199,7 +207,8 @@ function TweakRowView({
 }
 
 /** One of a tweak's settings, saved as it is changed: a choice or a switch
- *  at once, typed text as the field is left or ↵ is pressed. */
+ *  at once, typed text as the field is left or ↵ is pressed. Settings the
+ *  core would refuse are said so here and not sent. */
 function OptionView({
   row,
   field,
@@ -210,29 +219,93 @@ function OptionView({
   onChange: (change: TweakChange) => void;
 }) {
   const value = optionValue(row, field);
+  const [problem, setProblem] = useState<string | null>(null);
   const save = (next: string | boolean) => {
-    if (next !== value) onChange(optionChange(row, field.id, next));
+    if (next === value) return setProblem(null);
+    const why = optionProblem(row, field.id, next);
+    setProblem(why);
+    if (!why) onChange(optionChange(row, field.id, next));
+  };
+  const appList = isAppList(row, field);
+  const note = appList ? appListNote(String(value)) : field.hint;
+  return (
+    <div className="flex flex-col gap-1">
+      <Row label={field.label} note={note}>
+        {field.kind === 'checkbox' ? (
+          <Switch
+            label={field.label}
+            checked={value === true}
+            onChange={save}
+          />
+        ) : field.kind === 'dropdown' ? (
+          <Select
+            label={field.label}
+            value={String(value)}
+            options={field.options}
+            onChange={save}
+          />
+        ) : appList ? (
+          <AppListOption
+            label={field.label}
+            value={String(value)}
+            onSave={save}
+            onProblem={setProblem}
+          />
+        ) : (
+          <TextOption
+            label={field.label}
+            value={String(value)}
+            placeholder={field.placeholder}
+            onSave={save}
+          />
+        )}
+      </Row>
+      {problem && (
+        <p role="alert" className="text-xs text-red-600">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A setting that lists apps by bundle id: Add App… asks for one in a
+ *  dialog, and Remove takes one off. */
+function AppListOption({
+  label,
+  value,
+  onSave,
+  onProblem,
+}: {
+  label: string;
+  value: string;
+  onSave: (value: string) => void;
+  onProblem: (problem: string | null) => void;
+}) {
+  const apps = listItems(value);
+  const add = () => {
+    window.tweaks
+      .chooseApp()
+      .then((app) => {
+        if (app) onSave(withItem(value, app.bundleId));
+      })
+      .catch((failure: unknown) => onProblem(errorText(failure)));
   };
   return (
-    <Row label={field.label} note={field.hint}>
-      {field.kind === 'checkbox' ? (
-        <Switch label={field.label} checked={value === true} onChange={save} />
-      ) : field.kind === 'dropdown' ? (
+    <>
+      {apps.length > 0 && (
         <Select
-          label={field.label}
-          value={String(value)}
-          options={field.options}
-          onChange={save}
-        />
-      ) : (
-        <TextOption
-          label={field.label}
-          value={String(value)}
-          placeholder={field.placeholder}
-          onSave={save}
+          label={`Remove an app from ${label}`}
+          value=""
+          placeholder="Remove"
+          options={apps.map((app) => ({ value: app, label: app }))}
+          onChange={(app) => onSave(withoutItem(value, app))}
         />
       )}
-    </Row>
+      <button type="button" onClick={add} className={softButton}>
+        Add App…
+      </button>
+    </>
   );
 }
 
