@@ -16,8 +16,9 @@
 // - The app and its core keep their data in "Offlane Dev", apart from the
 //   installed app's, so the installed app's core can never be the one this
 //   app talks to. --shared-data uses the installed app's folder instead.
-// - The Electron app it starts is named "Offlane Dev" (dev-name.mjs), so
-//   macOS shows that name rather than "Electron".
+// - The Electron app it starts is named "Offlane Dev" and given the grey
+//   icon (dev-name.mjs), so macOS shows that name and icon rather than
+//   Electron's.
 //
 // Type `rs` and Enter to restart the app by hand, as with `npm start`.
 import { execFileSync, spawn } from 'node:child_process';
@@ -230,6 +231,7 @@ await stopCore();
 
 nameDevApp({
   bundle: path.join(APP, 'node_modules', 'electron', 'dist', 'Electron.app'),
+  icon: path.join(APP, 'assets', 'brand', 'icon-dev.icns'),
   say,
 });
 

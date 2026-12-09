@@ -37,6 +37,7 @@
     "start-time": "tsx scripts/start-time/run.ts",
     "banners": "node scripts/bake-banners.mjs",
     "icons": "node scripts/make-icons.mjs",
+    "icons:dev": "node scripts/make-dev-icons.mjs",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "nativeLauncher": {
