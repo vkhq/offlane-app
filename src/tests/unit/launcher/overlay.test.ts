@@ -2,8 +2,9 @@
 // The overlay: what one may hold, where it goes, and which windows show
 // while the service asks for them, with fake windows and a fake clock; and
 // the grid, which takes the keys and drags and passes them on; the lock,
-// over every display, pressed only on its Unlock button; and the snap
-// preview, as the core asks for it at each edge and corner.
+// over every display, pressed only on its Unlock button; the snap
+// preview, as the core asks for it at each edge and corner; and the
+// characters a typed name finds, in a list under the caret.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -24,6 +25,15 @@ import {
   WIPE_LOCK_MS,
   wipeLockOverlay,
 } from 'offlane-core/shared/launcher/wipeLock';
+import {
+  NAMES_LIST,
+  NAMES_OVERLAY_ID,
+  type NamesOpen,
+  inFrame,
+  namesOverlay,
+  namesPlace,
+  namesRowOf,
+} from 'offlane-core/shared/launcher/characters/typing';
 
 import {
   Overlays,
@@ -37,6 +47,8 @@ import {
   LIST_ROWS,
   LIST_WIDTH,
   LOCK_UNLOCK_ID,
+  PICK_PAD,
+  PICK_ROW,
   MAX_ITEMS,
   MAX_OVERLAYS,
   STRIP_ACROSS,
@@ -50,6 +62,8 @@ import {
   overlayAnchor,
   gridCoverLabel,
   gridKeyOf,
+  isPickList,
+  listRowLabel,
   lockLeft,
   lockLeftLabel,
   overlayBounds,
@@ -1444,5 +1458,148 @@ describe('the snap preview', () => {
     assert.match(css, /--radius-launcher-snap: \d+(\.\d+)?px;/);
     assert.match(css, /--spacing-launcher-snap-edge: \d+(\.\d+)?px;/);
     assert.equal(css.match(/--shadow-launcher-snap:/g)?.length, 2);
+  });
+});
+
+/** The characters a name finds, as the core asks for them: `count` of
+ *  them, the first selected, under a caret or by the pointer. */
+const names = (
+  count = 3,
+  caret: OverlayRect | null = { x: 400, y: 300, width: 1, height: 18 },
+  at: { x: number; y: number } | null = null,
+): OverlayView => {
+  const open: NamesOpen = {
+    app: 'com.apple.Notes',
+    word: { text: 'sm', before: 'Hello ' },
+    found: Array.from({ length: count }, (_, i) => ({
+      character: ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂'][i % 8],
+      plain: '😀',
+      name: `smile ${i + 1}`,
+      toned: false,
+    })),
+    selected: 0,
+  };
+  return namesOverlay(open, namesPlace(count, caret, at));
+};
+
+/** Where on screen the middle of a row of a list in a frame is drawn. */
+const rowMiddle = (bounds: OverlayRect, row: number) => ({
+  x: bounds.x + bounds.width / 2,
+  y: bounds.y + PICK_PAD + row * PICK_ROW + PICK_ROW / 2,
+});
+
+describe('the characters a typed name finds', () => {
+  test('are taken as the core asks for them, as a list in a frame', () => {
+    const asked = names(8);
+    assert.deepEqual(overlayOf(asked), asked);
+    assert.equal(asked.id, NAMES_OVERLAY_ID);
+    assert.equal(isPickList(asked), true);
+    assert.equal(overlayKind(asked), 'material');
+    // A list at a named place is not one: by the pointer, with no caret
+    // and no pointer known, the core asks for one so.
+    assert.equal(isPickList(names(3, null)), false);
+    assert.equal(isPickList(list()), false);
+  });
+
+  test('its rows are as the core sizes its frame, in the launcher’s CSS', async () => {
+    assert.equal(PICK_ROW, NAMES_LIST.row);
+    assert.equal(PICK_PAD, NAMES_LIST.margin);
+    assert.ok(NAMES_LIST.width <= LIST_WIDTH);
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const css = readFileSync(
+      path.join(import.meta.dirname, '../../../renderer/launcher/launcher.css'),
+      'utf8',
+    );
+    assert.match(
+      css,
+      new RegExp(`--spacing-launcher-pick-row: ${PICK_ROW}px;`),
+    );
+    assert.match(
+      css,
+      new RegExp(`--spacing-launcher-pick-pad: ${PICK_PAD}px;`),
+    );
+  });
+
+  test('its window is its frame, just under the caret', () => {
+    for (const count of [1, 3, 8]) {
+      const view = names(count);
+      assert.ok('frame' in view.place);
+      const bounds = overlayBounds(view, pointer, area);
+      assert.deepEqual(bounds, view.place.frame);
+      // Under the caret, never over the line being typed.
+      assert.ok(bounds.y >= 300 + 18);
+      assert.equal(bounds.height, 2 * PICK_PAD + count * PICK_ROW);
+    }
+    // With no caret, by the pointer, the same way.
+    const byPointer = names(2, null, { x: 900, y: 500 });
+    assert.ok('frame' in byPointer.place);
+    assert.deepEqual(
+      overlayBounds(byPointer, pointer, area),
+      byPointer.place.frame,
+    );
+  });
+
+  test('a click on any row is on the frame the core tells clicks by', () => {
+    const view = names(8);
+    const bounds = overlayBounds(view, pointer, area);
+    for (let row = 0; row < 8; row += 1) {
+      const point = rowMiddle(bounds, row);
+      assert.ok(inFrame(view.place, point), `row ${row}`);
+    }
+    // And the row's id is the one the core reads back.
+    const { content } = view;
+    assert.ok(content.kind === 'list');
+    assert.deepEqual(
+      content.items.map(({ id }) => namesRowOf(overlayPress(view, id) ?? null)),
+      [0, 1, 2, 3, 4, 5, 6, 7],
+    );
+  });
+
+  test('is moved only as far as keeps it whole on the display', () => {
+    const low = names(8, { x: 1400, y: 800, width: 1, height: 18 });
+    const bounds = overlayBounds(low, pointer, area);
+    assert.equal(bounds.x + bounds.width, area.x + area.width);
+    assert.equal(bounds.y + bounds.height, area.y + area.height);
+    assert.equal(bounds.height, 2 * PICK_PAD + 8 * PICK_ROW);
+  });
+
+  test('a frame larger than a list is drawn no larger', () => {
+    const huge: OverlayView = {
+      ...list(30),
+      place: { frame: { x: 10, y: 40, width: 2000, height: 4000 } },
+    };
+    assert.deepEqual(overlayBounds(huge, pointer, area), {
+      x: 10,
+      y: 40,
+      width: LIST_WIDTH,
+      height: 2 * PICK_PAD + LIST_ROWS * PICK_ROW,
+    });
+  });
+
+  test('on screen, a press on a row is told with the list’s id', () => {
+    const { overlays, made, pressed } = fakeOverlays();
+    const view = names(3);
+    overlays.show(view);
+    assert.equal(made[0].kind, 'material');
+    assert.ok('frame' in view.place);
+    assert.deepEqual(made[0].bounds, view.place.frame);
+    assert.equal(made[0].clickThrough, false);
+    assert.equal(overlays.pressedFrom(made[0].pageId, 'row-2'), true);
+    // A row it doesn't show, as when the list has narrowed.
+    assert.equal(overlays.pressedFrom(made[0].pageId, 'row-5'), false);
+    assert.deepEqual(pressed, [[NAMES_OVERLAY_ID, 'row-2']]);
+  });
+
+  test('each row is said as its character, then its name', () => {
+    assert.equal(
+      listRowLabel({ id: 'row-0', title: '😀', detail: 'grinning face' }),
+      '😀, grinning face',
+    );
+    assert.equal(listRowLabel({ id: 'a', title: 'Safari' }), 'Safari');
+    assert.equal(
+      listRowLabel({ id: 'a', title: 'Safari', detail: '' }),
+      'Safari',
+    );
   });
 });

@@ -109,6 +109,13 @@
   --spacing-launcher-window-tall: 124px;
   --spacing-launcher-window-picture: 72px;
   --spacing-launcher-window-icon: 48px;
+  /* The list of characters a typed name finds, just under the caret: each
+     row, the space round the rows, and the column each character is in.
+     The same as the overlay's PICK_ROW and PICK_PAD, and the core's own,
+     which size the frame it is put in. */
+  --spacing-launcher-pick-row: 28px;
+  --spacing-launcher-pick-pad: 6px;
+  --spacing-launcher-pick-glyph: 22px;
   /* The ⌘K panel: how wide, how far above the panel's foot, each row, the
      most its list shows before it scrolls, and its filter field. */
   --spacing-launcher-menu: 320px;
@@ -156,6 +163,9 @@
   /* The ⌘K panel and its rows. */
   --radius-launcher-menu: 12px;
   --radius-launcher-menu-row: 8px;
+  /* The selected row of the list under the caret, shorter than a result
+     row and so less round. */
+  --radius-launcher-pick-row: 8px;
   /* A key, and an alias beside a row's name. */
   --radius-launcher-keycap: 5px;
   /* A form field's box, a button inside one, and a checkbox. */
@@ -196,6 +206,7 @@
   );
   --radius-launcher-menu-css: calc(var(--radius-launcher-menu) * 1.4);
   --radius-launcher-menu-row-css: calc(var(--radius-launcher-menu-row) * 1.4);
+  --radius-launcher-pick-row-css: calc(var(--radius-launcher-pick-row) * 1.4);
   --radius-launcher-keycap-css: calc(var(--radius-launcher-keycap) * 1.4);
   --radius-launcher-field-css: calc(var(--radius-launcher-field) * 1.4);
   --radius-launcher-button-css: calc(var(--radius-launcher-button) * 1.4);
