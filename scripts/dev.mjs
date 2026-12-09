@@ -16,6 +16,8 @@
 // - The app and its core keep their data in "Offlane Dev", apart from the
 //   installed app's, so the installed app's core can never be the one this
 //   app talks to. --shared-data uses the installed app's folder instead.
+// - The Electron app it starts is named "Offlane Dev" (dev-name.mjs), so
+//   macOS shows that name rather than "Electron".
 //
 // Type `rs` and Enter to restart the app by hand, as with `npm start`.
 import { execFileSync, spawn } from 'node:child_process';
@@ -34,6 +36,8 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { nameDevApp } from './dev-name.mjs';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE = path.resolve(
@@ -223,6 +227,11 @@ await waitForStamp();
 
 execFileSync(path.join(APP, 'scripts', 'stop-dev.sh'), { stdio: 'inherit' });
 await stopCore();
+
+nameDevApp({
+  bundle: path.join(APP, 'node_modules', 'electron', 'dist', 'Electron.app'),
+  say,
+});
 
 const env = { ...process.env, OFFLANE_CORE_DIR: CORE };
 if (!sharedData) env.OFFLANE_DEV_DATA = '1';
