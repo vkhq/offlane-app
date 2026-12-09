@@ -59,6 +59,10 @@ import { RESULTS_IPC, type ResultsApi } from 'offlane-core/shared/results';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { KEYS_IPC, type KeysApi } from '../shared/launcher/keysPage';
 import {
+  ACTIVITY_IPC,
+  type ActivityBoardApi,
+} from '../shared/launcher/activityBoard';
+import {
   LAST_WINDOW_IPC,
   type LastWindowAppsApi,
 } from '../shared/launcher/macSwitches';
@@ -404,6 +408,14 @@ if (process.platform === 'darwin') {
     remove: (bundleId) => call(LAST_WINDOW_IPC.remove, bundleId),
   };
   contextBridge.exposeInMainWorld('lastWindowApps', lastWindowApps);
+  // The Activity Board: its readings and history, and opening its window.
+  const activityBoard: ActivityBoardApi = {
+    live: () => call(ACTIVITY_IPC.live),
+    stop: () => call(ACTIVITY_IPC.stop),
+    history: (after) => call(ACTIVITY_IPC.history, after),
+    open: () => call(ACTIVITY_IPC.open),
+  };
+  contextBridge.exposeInMainWorld('activityBoard', activityBoard);
   // Settings › Keys and Names: every short name and hotkey in the launcher.
   const launcherKeys: KeysApi = {
     get: (from) => call(KEYS_IPC.get, from),
