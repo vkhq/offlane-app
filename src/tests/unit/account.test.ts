@@ -30,6 +30,7 @@ import {
 } from '../../main/ipc/adapter';
 import { parseDeepLink } from '../../main/deepLink';
 import { channelOf, PAGE_CHANNELS, PAGE_EVENTS } from '../../main/ipc/pages';
+import { sidebarAccount } from '../../renderer/settings/account/view';
 import {
   ACCOUNT_IPC,
   accountStateOf,
@@ -627,6 +628,41 @@ describe('the account’s state, as the page is told it', () => {
         false,
       );
     }
+  });
+
+  test('a sign-in being finished is said to be', () => {
+    const since = 1_700_000_000_000;
+    assert.deepEqual(
+      accountStateOf({ kind: 'signingIn', since, finishing: true }),
+      { kind: 'signingIn', since, finishing: true },
+    );
+  });
+
+  test('only a finishing of exactly true is passed on', () => {
+    const since = 1_700_000_000_000;
+    for (const raw of [
+      { kind: 'signingIn', since },
+      { kind: 'signingIn', since, finishing: false },
+      { kind: 'signingIn', since, finishing: 'yes' },
+    ]) {
+      const state = accountStateOf(raw);
+      assert.deepEqual(
+        state,
+        { kind: 'signingIn', since },
+        JSON.stringify(raw),
+      );
+      assert.equal(Object.hasOwn(state, 'finishing'), false);
+    }
+  });
+
+  test('the sidebar is busy while a sign-in it was told of is finished', () => {
+    const state = accountStateOf({
+      kind: 'signingIn',
+      since: 1_700_000_000_000,
+      finishing: true,
+    });
+    const foot = sidebarAccount(state);
+    assert.equal(foot.kind === 'signedOut' && foot.busy, true);
   });
 });
 

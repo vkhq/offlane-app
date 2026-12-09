@@ -86,7 +86,17 @@ export function accountStateOf(raw: unknown): AccountState {
   if (raw.kind === 'signedOut') return { kind: 'signedOut' };
   if (raw.kind === 'signingIn') {
     const since = time(raw.since);
-    return since === null ? UNAVAILABLE : { kind: 'signingIn', since };
+    if (since === null) return UNAVAILABLE;
+    if (raw.finishing !== true) return { kind: 'signingIn', since };
+    // The browser has handed the sign-in back and the core is finishing it,
+    // so the page can show it is busy. It is built apart from the return so
+    // that it typechecks whether or not the core's type has the field yet.
+    const finishing = {
+      kind: 'signingIn' as const,
+      since,
+      finishing: true as const,
+    };
+    return finishing;
   }
   if (raw.kind !== 'signedIn' || !isRecord(raw.user)) return UNAVAILABLE;
   const { uid } = raw.user;
