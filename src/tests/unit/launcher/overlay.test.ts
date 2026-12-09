@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The overlay: what one may hold, where it goes, and which windows show
 // while the service asks for them, with fake windows and a fake clock; and
-// the grid, which takes the keys and drags and passes them on.
+// the grid, which takes the keys and drags and passes them on; and the
+// lock, over every display, pressed only on its Unlock button.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { type GridInput, cellAt } from 'offlane-core/shared/windows/grid';
+import { LOCK_UNLOCK_ID as CORE_UNLOCK_ID } from 'offlane-core/shared/launcher/overlay';
+import {
+  WIPE_LOCK_MS,
+  wipeLockOverlay,
+} from 'offlane-core/shared/launcher/wipeLock';
 
 import {
   Overlays,
@@ -18,6 +24,7 @@ import {
   LIST_ROW,
   LIST_ROWS,
   LIST_WIDTH,
+  LOCK_UNLOCK_ID,
   MAX_ITEMS,
   MAX_OVERLAYS,
   type OverlayKind,
@@ -26,6 +33,8 @@ import {
   overlayAnchor,
   gridCoverLabel,
   gridKeyOf,
+  lockLeft,
+  lockLeftLabel,
   overlayBounds,
   overlayIdOf,
   overlayInput,
@@ -83,6 +92,28 @@ const grid = (given: Partial<OverlayView> = {}): OverlayView => ({
   clickThrough: false,
   ...given,
 });
+
+/** The keyboard locked until a time, as the core asks for it. */
+const lock = (given: Partial<OverlayView> = {}): OverlayView => ({
+  type: 'overlay',
+  id: 'wipe-down-lock',
+  place: { at: 'centre' },
+  content: {
+    kind: 'lock',
+    title: 'Keyboard Locked',
+    detail:
+      'Wipe it clean. It unlocks by itself in 2 minutes, or click Unlock.',
+    until: 1_800_000_120_000,
+  },
+  clickThrough: false,
+  ...given,
+});
+
+/** Two displays, whole: the one with the pointer, and one beside it. */
+const displays: OverlayRect[] = [
+  { x: 0, y: 0, width: 1440, height: 900 },
+  { x: 1440, y: 0, width: 1920, height: 1080 },
+];
 
 /** A display's work area: below the menu bar, above the Dock. */
 const area: OverlayRect = { x: 0, y: 25, width: 1440, height: 800 };
@@ -628,7 +659,7 @@ function fakeWindow(pageId: number, kind: OverlayKind, lostKeys: () => void) {
 }
 
 /** The overlays, with fake windows, one display and a clock by hand. */
-function fakeOverlays() {
+function fakeOverlays(screens: OverlayRect[] = displays) {
   const made: ReturnType<typeof fakeWindow>['state'][] = [];
   const pressed: [string, string | null][] = [];
   const inputs: [string, GridInput][] = [];
@@ -645,6 +676,7 @@ function fakeOverlays() {
       asked.push(point);
       return area;
     },
+    displays: () => screens,
     pressed: (id, itemId) => void pressed.push([id, itemId]),
     input: (id, input) => void inputs.push([id, input]),
     later: (fn, ms) => {
@@ -939,5 +971,201 @@ describe('the overlays on screen', () => {
     assert.equal(made[0].visible, false);
     assert.equal(made[0].told, null);
     assert.deepEqual(inputs, []);
+  });
+});
+
+describe('a lock the service asks for', () => {
+  test('is taken as it is when every part is right', () => {
+    assert.deepEqual(overlayOf(lock()), lock());
+    const plain = lock({
+      content: { kind: 'lock', title: 'Keyboard Locked', until: 5.4 },
+    });
+    assert.deepEqual(overlayOf(plain), {
+      ...plain,
+      content: { kind: 'lock', title: 'Keyboard Locked', until: 5 },
+    });
+  });
+
+  test('keeps nothing that isn’t a lock’s', () => {
+    const taken = overlayOf({
+      ...lock(),
+      content: { ...lock().content, items: [], tone: 'done', extra: 1 },
+    });
+    assert.deepEqual(taken, lock());
+  });
+
+  test('is refused unless it is in the middle, takes the pointer and stays', () => {
+    assert.equal(overlayOf(lock({ place: { at: 'top' } })), null);
+    assert.equal(
+      overlayOf(
+        lock({ place: { frame: { x: 0, y: 0, width: 100, height: 100 } } }),
+      ),
+      null,
+    );
+    assert.equal(overlayOf(lock({ clickThrough: true })), null);
+    assert.equal(overlayOf(lock({ ms: 5000 })), null);
+  });
+
+  test('is refused without a title, or a time it ends', () => {
+    const content = (value: Record<string, unknown>) =>
+      overlayOf({ ...lock(), content: { kind: 'lock', ...value } });
+    assert.equal(content({ title: '', until: 1 }), null);
+    assert.equal(content({ until: 1 }), null);
+    assert.equal(content({ title: 'x'.repeat(201), until: 1 }), null);
+    assert.equal(content({ title: 'Locked', detail: 4, until: 1 }), null);
+    assert.equal(content({ title: 'Locked' }), null);
+    assert.equal(content({ title: 'Locked', until: '1' }), null);
+    assert.equal(content({ title: 'Locked', until: -1 }), null);
+    assert.equal(content({ title: 'Locked', until: Number.NaN }), null);
+    assert.equal(content({ title: 'Locked', until: Infinity }), null);
+  });
+
+  test('has a window of its own kind, as large as a display', () => {
+    assert.equal(overlayKind(lock()), 'lock');
+    assert.equal(overlaySize(lock().content), null);
+  });
+
+  test('is pressed only on its Unlock button', () => {
+    assert.equal(overlayPress(lock(), LOCK_UNLOCK_ID), LOCK_UNLOCK_ID);
+    assert.equal(overlayPress(lock(), null), undefined);
+    assert.equal(overlayPress(lock(), 'w1'), undefined);
+    assert.equal(overlayPress(lock(), { id: LOCK_UNLOCK_ID }), undefined);
+    assert.equal(overlayPress(lock(), undefined), undefined);
+  });
+
+  test('is the one the core asks for, with the button it listens for', () => {
+    const asked = wipeLockOverlay(1_800_000_000_000, WIPE_LOCK_MS);
+    assert.deepEqual(overlayOf(asked), asked);
+    assert.equal(LOCK_UNLOCK_ID, CORE_UNLOCK_ID);
+    assert.equal(overlayPress(asked, CORE_UNLOCK_ID), CORE_UNLOCK_ID);
+  });
+
+  test('takes no input, as it never has the keys', () => {
+    assert.equal(overlayInput(lock(), { key: 'escape' }), null);
+  });
+});
+
+describe('what is left of a lock', () => {
+  const now = 1_000_000;
+  test('is counted in minutes and seconds, rounded up', () => {
+    assert.equal(lockLeft(now + 120_000, now), '2:00');
+    assert.equal(lockLeft(now + 119_001, now), '2:00');
+    assert.equal(lockLeft(now + 119_000, now), '1:59');
+    assert.equal(lockLeft(now + 65_000, now), '1:05');
+    assert.equal(lockLeft(now + 1, now), '0:01');
+  });
+
+  test('is never less than nothing', () => {
+    assert.equal(lockLeft(now, now), '0:00');
+    assert.equal(lockLeft(now - 5000, now), '0:00');
+  });
+
+  test('is said in words', () => {
+    assert.equal(lockLeftLabel(now + 120_000, now), '2 minutes left');
+    assert.equal(lockLeftLabel(now + 61_000, now), '1 minute 1 second left');
+    assert.equal(lockLeftLabel(now + 125_000, now), '2 minutes 5 seconds left');
+    assert.equal(lockLeftLabel(now + 45_000, now), '45 seconds left');
+    assert.equal(lockLeftLabel(now - 1, now), '0 seconds left');
+  });
+});
+
+describe('a lock on screen', () => {
+  test('covers every display, the pointer’s in the window kept for it', () => {
+    const { overlays, made, asked } = fakeOverlays();
+    overlays.show(lock());
+    assert.equal(made.length, 2);
+    assert.deepEqual(
+      made.map(({ kind, bounds, clickThrough, did }) => ({
+        kind,
+        bounds,
+        clickThrough,
+        did,
+      })),
+      displays.map((bounds) => ({
+        kind: 'lock',
+        bounds,
+        clickThrough: false,
+        did: ['send:wipe-down-lock', 'show'],
+      })),
+    );
+    // It is placed by the displays, not by a work area.
+    assert.deepEqual(asked, []);
+  });
+
+  test('with one display, has one window', () => {
+    const { overlays, made } = fakeOverlays(displays.slice(0, 1));
+    overlays.show(lock());
+    assert.equal(made.length, 1);
+    assert.deepEqual(made[0].bounds, displays[0]);
+  });
+
+  test('its Unlock button is taken from any display', () => {
+    const { overlays, made, pressed } = fakeOverlays();
+    overlays.show(lock());
+    assert.equal(overlays.pressedFrom(made[1].pageId, LOCK_UNLOCK_ID), true);
+    assert.equal(overlays.pressedFrom(made[0].pageId, LOCK_UNLOCK_ID), true);
+    assert.deepEqual(pressed, [
+      ['wipe-down-lock', LOCK_UNLOCK_ID],
+      ['wipe-down-lock', LOCK_UNLOCK_ID],
+    ]);
+  });
+
+  test('a press anywhere but its button is refused', () => {
+    const { overlays, made, pressed } = fakeOverlays();
+    overlays.show(lock());
+    assert.equal(overlays.pressedFrom(made[0].pageId, null), false);
+    assert.equal(overlays.pressedFrom(made[1].pageId, 'w1'), false);
+    assert.deepEqual(pressed, []);
+  });
+
+  test('told to go, leaves no window on any display, keeping one hidden', () => {
+    const { overlays, made, pressed } = fakeOverlays();
+    overlays.show(lock());
+    overlays.hide('wipe-down-lock');
+    assert.deepEqual(overlays.ids(), []);
+    assert.equal(made[0].visible, false);
+    assert.equal(made[0].told, null);
+    assert.equal(made[0].destroyed, false);
+    assert.equal(made[1].destroyed, true);
+    // Neither page can unlock what is no longer locked.
+    assert.equal(overlays.pressedFrom(made[0].pageId, LOCK_UNLOCK_ID), false);
+    assert.equal(overlays.pressedFrom(made[1].pageId, LOCK_UNLOCK_ID), false);
+    assert.deepEqual(pressed, []);
+  });
+
+  test('shown again, is drawn on the displays there are now', () => {
+    const screens = [...displays];
+    const { overlays, made } = fakeOverlays(screens);
+    overlays.show(lock());
+    screens.push({ x: -1280, y: 0, width: 1280, height: 800 });
+    overlays.show(lock());
+    // The pointer's window stays; the others are made afresh.
+    assert.equal(made.length, 4);
+    assert.equal(made[1].destroyed, true);
+    assert.equal(made[0].destroyed, false);
+    assert.deepEqual(made[3].bounds, screens[2]);
+    assert.equal(
+      made.filter((window) => window.visible && !window.destroyed).length,
+      3,
+    );
+  });
+
+  test('goes from every display with the rest when all go', () => {
+    const { overlays, made } = fakeOverlays();
+    overlays.show(hud());
+    overlays.show(lock());
+    overlays.hideAll();
+    assert.deepEqual(overlays.ids(), []);
+    assert.ok(made.every((window) => !window.visible || window.destroyed));
+    overlays.destroy();
+    assert.ok(made.every((window) => window.destroyed));
+  });
+
+  test('where no display is known, it is still shown, on the work area', () => {
+    const { overlays, made } = fakeOverlays([]);
+    overlays.show(lock());
+    assert.equal(made.length, 1);
+    assert.deepEqual(made[0].bounds, area);
+    assert.equal(made[0].visible, true);
   });
 });

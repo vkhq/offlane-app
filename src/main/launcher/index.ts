@@ -272,12 +272,22 @@ export function startLauncher(deps: LauncherDeps): Launcher {
 
   // A hotkey's run, shown near the pointer while there is no panel.
   const pill = new Pill((runId) => link.pillOf(runId), deps.dark !== false);
-  // What the service shows away from the panel: notes, outlines, lists.
+  // What the service shows away from the panel: notes, outlines, lists,
+  // grids, and the lock over every display while the keyboard is locked.
   const overlays = new Overlays({
     make: (kind, lostKeys) =>
       makeOverlayWindow(kind, deps.dark !== false, lostKeys),
     pointer: () => screen.getCursorScreenPoint(),
     workArea: (point) => screen.getDisplayNearestPoint(point).workArea,
+    displays: () => {
+      const first = screen.getDisplayNearestPoint(
+        screen.getCursorScreenPoint(),
+      ).id;
+      return screen
+        .getAllDisplays()
+        .sort((a, b) => Number(b.id === first) - Number(a.id === first))
+        .map(({ bounds }) => bounds);
+    },
     pressed: (id, itemId) => link.overlayPressed(id, itemId),
     input: (id, input) => link.overlayInput(id, input),
   });

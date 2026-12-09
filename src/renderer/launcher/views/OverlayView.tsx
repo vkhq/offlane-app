@@ -7,16 +7,20 @@ import {
 } from 'react';
 
 import {
+  LOCK_UNLOCK_ID,
   type OverlayContent,
   type OverlayView as Overlay,
   gridCoverLabel,
   gridKeyOf,
+  lockLeft,
+  lockLeftLabel,
 } from '../../../shared/launcher/overlay';
-import { Check, CircleAlert } from '../../components/icons';
+import { Check, CircleAlert, Lock } from '../../components/icons';
 
 type Hud = Extract<OverlayContent, { kind: 'hud' }>;
 type List = Extract<OverlayContent, { kind: 'list' }>;
 type Grid = Extract<OverlayContent, { kind: 'grid' }>;
+type LockContent = Extract<OverlayContent, { kind: 'lock' }>;
 
 /** A note: what happened, with how far along it is under it. Said once,
  *  as it shows, for VoiceOver. */
@@ -323,19 +327,76 @@ function GridContent({ content }: { content: Grid }) {
 }
 
 /**
+ * A display covered while the keyboard is locked: what is going on, what is
+ * left of the lock, counted down each second, and an Unlock button, which
+ * is all that can end it early, as the keys are kept from everything. A
+ * press on it is told to main; anywhere else, nothing.
+ */
+function LockScreen({ title, detail, until }: LockContent) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [until]);
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="overlay-lock-title"
+      aria-describedby={
+        detail === undefined ? undefined : 'overlay-lock-detail'
+      }
+      className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center motion-safe:animate-fade-in"
+    >
+      <Lock size={28} aria-hidden className="text-launcher-ink" />
+      <h1
+        id="overlay-lock-title"
+        className="text-launcher-large font-semibold text-launcher-ink"
+      >
+        {title}
+      </h1>
+      {detail !== undefined && (
+        <p
+          id="overlay-lock-detail"
+          className="max-w-launcher-walk-text text-launcher-body text-launcher-soft"
+        >
+          {detail}
+        </p>
+      )}
+      <p
+        role="timer"
+        aria-label={lockLeftLabel(until, now)}
+        className="text-launcher-answer font-medium text-launcher-ink tabular-nums"
+      >
+        {lockLeft(until, now)}
+      </p>
+      <button
+        type="button"
+        onClick={() => window.launcher.overlayPress(LOCK_UNLOCK_ID)}
+        className="h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line bg-launcher-bar px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-line focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-line"
+      >
+        Unlock
+      </button>
+    </div>
+  );
+}
+
+/**
  * An overlay, in a window of its own away from the panel: a note, the
- * outline of its frame, a short list, or a grid over a display. Only a grid
- * has the keys; where another takes clicks, a press is told to main, which
- * decides what it means.
+ * outline of its frame, a short list, a grid over a display, or a lock
+ * over every display. Only a grid has the keys; where another takes clicks,
+ * a press is told to main, which decides what it means.
  */
 export function OverlayView() {
   const [view, setView] = useState<Overlay | null>(null);
   useEffect(() => window.launcher.onOverlay(setView), []);
   if (!view) return null;
   const { content, clickThrough } = view;
-  // A grid says what was done on it as input, never as a press.
+  // A grid says what was done on it as input, never as a press, and a lock
+  // is pressed only on its button.
   const press =
-    clickThrough || content.kind === 'grid'
+    clickThrough || content.kind === 'grid' || content.kind === 'lock'
       ? null
       : window.launcher.overlayPress;
   return (
@@ -346,6 +407,8 @@ export function OverlayView() {
         <ListContent content={content} press={press} />
       ) : content.kind === 'grid' ? (
         <GridContent content={content} />
+      ) : content.kind === 'lock' ? (
+        <LockScreen {...content} />
       ) : (
         // Only an outline, of what is under it: nothing to read.
         <div
