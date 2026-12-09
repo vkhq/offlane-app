@@ -26,6 +26,7 @@ import { ACCOUNT_IPC } from '../../shared/account';
 import { BACKGROUND_IPC } from '../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../shared/coreState';
+import { ACTIVITY_IPC } from '../../shared/launcher/activityBoard';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
@@ -302,6 +303,12 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // The apps that stay open as their last window closes.
     [LAST_WINDOW_IPC.add]: main('launcher.lastWindowApps.add'),
     [LAST_WINDOW_IPC.remove]: main('launcher.lastWindowApps.remove'),
+    // The Activity Board, a window of the main window's page: its readings
+    // and history, and opening it from Settings.
+    [ACTIVITY_IPC.live]: main('launcher.activity.watch'),
+    [ACTIVITY_IPC.stop]: main('launcher.activity.watch'),
+    [ACTIVITY_IPC.history]: main('launcher.activity.history'),
+    [ACTIVITY_IPC.open]: main(null),
     [LAUNCHER_SETTINGS_IPC.openScriptsFolder]: main(
       'launcher.scripts.openFolder',
     ),

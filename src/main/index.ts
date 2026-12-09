@@ -86,6 +86,9 @@ import {
 } from './loginItem';
 import { type IpcDeps, registerIpc } from './ipc';
 import { fromOrigin } from './launcher/ipc';
+import { registerActivityIpc } from './launcher/activityIpc';
+import { activityWindow } from './launcher/screen/activityWindow';
+import { ACTIVITY_ROUTE } from '../shared/launcher/activityBoard';
 import {
   apiOf,
   callForPage,
@@ -1054,6 +1057,8 @@ const closeToLauncher = (): void => {
   if (what === 'close-window') {
     mainWindow?.close();
     pad.hide();
+    // The Activity Board is one of the app's windows too, and goes with it.
+    activityBoard.close();
   }
   if (what === 'quit') {
     void quitByChoice(false).catch((error: unknown) => {
@@ -1369,6 +1374,23 @@ registerRecordingsIpc({
 // the core, and the page's reports of what the window saw, checked here
 // before they go on.
 registerUsageIpc({ ipcMain: pageIpc, appOrigin: pageOrigin, registry });
+
+// The Activity Board: a window of the main window's page, on a route that
+// draws only the board. It reads the Mac through the core's launcher
+// methods while it shows, and stops it as it closes; whatever its page held
+// of the core's is let go of then.
+const activityBoard = activityWindow({
+  url: `${pageOrigin}${ACTIVITY_ROUTE}`,
+  origin: pageOrigin,
+  preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
+});
+registerActivityIpc({
+  ipcMain: pageIpc,
+  registry,
+  appOrigin: pageOrigin,
+  open: () => activityBoard.open(),
+  letGo: (page) => work.pdfMethods.dropOwner(localOwner(page)),
+});
 
 // The person's Offlane account: how it stands, from the core, and its
 // sign-in and account pages, opened in the browser only where they are
@@ -1821,6 +1843,7 @@ const appReady = app.whenReady().then(async () => {
         getMainWindow: () => mainWindow,
         createMainWindow: createWindow,
         outputsOf: (jobId) => work.outputsOf(jobId),
+        openActivityBoard: () => activityBoard.open(),
         appOrigin: pageOrigin,
         loginKind,
         windowShown,

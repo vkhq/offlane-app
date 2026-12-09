@@ -76,6 +76,8 @@ export interface LauncherDeps {
   windowShown?: (via: 'launcher' | 'menu_bar') => void;
   /** A tool run's outputs, for handing a hotkey's result back. */
   outputsOf: (jobId: string) => string[];
+  /** Opens the Activity Board's window, from a gauge's menu. */
+  openActivityBoard: () => void;
   /** What every URL of the main window's page starts with: only it may
    *  change the launcher's settings. */
   appOrigin: string;
@@ -373,6 +375,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   const gaugeActions = {
     testConnection: () => link.testConnection(),
     openSettings: () => openRoute('/settings/launcher'),
+    openBoard: () => deps.openActivityBoard(),
   };
   const gaugeItems = new GaugeItems((id) =>
     createGaugeItem(async () =>

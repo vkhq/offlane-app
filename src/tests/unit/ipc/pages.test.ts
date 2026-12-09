@@ -51,6 +51,8 @@ import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
+import { ACTIVITY_IPC } from '../../../shared/launcher/activityBoard';
+import { ACTIVITY_METHODS } from '../../../main/launcher/activityIpc';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { GRID_IPC } from '../../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
@@ -95,6 +97,7 @@ const TABLES: Record<string, Record<string, string>> = {
   GRID_IPC,
   KEYS_IPC,
   LAST_WINDOW_IPC,
+  ACTIVITY_IPC,
   SCHEMES_IPC,
   PAD_IPC,
 };
@@ -232,6 +235,13 @@ describe('the table of channels', () => {
     for (const channel of PAD_SCREEN) {
       assert.deepEqual(channelOf(channel), { page: 'pad', method: null });
     }
+    for (const [channel, method] of Object.entries(ACTIVITY_METHODS)) {
+      assert.deepEqual(channelOf(channel), { page: 'main', method });
+    }
+    assert.deepEqual(channelOf(ACTIVITY_IPC.open), {
+      page: 'main',
+      method: null,
+    });
     // The panel's own height is the screen's alone, and only its page's.
     assert.deepEqual(channelOf(PANEL_IPC.slim), {
       page: 'launcher',
@@ -271,10 +281,12 @@ describe('the table of channels', () => {
 
   test('the main window reaches no launcher method but its Settings pages’', () => {
     // Settings › Launcher's, its apps that stay open as their last window
-    // closes, and Settings › Keys and Names'.
+    // closes, Settings › Keys and Names', and the Activity Board's, a
+    // window of the same page.
     const settings = new Set<string>([
       ...Object.values(LAUNCHER_SETTINGS_IPC),
       ...Object.values(LAST_WINDOW_IPC),
+      ...Object.values(ACTIVITY_IPC),
       ...Object.values(KEYS_IPC),
     ]);
     for (const [channel, { page, method }] of Object.entries(PAGE_CHANNELS)) {
@@ -334,6 +346,8 @@ describe('the table of channels', () => {
         SCHEMES_IPC.importFile,
         SCHEMES_IPC.copyLink,
         SCHEMES_IPC.inUse,
+        // Opening the Activity Board's window, from Settings.
+        ACTIVITY_IPC.open,
         // The main window's way into the launcher's screen.
         WINDOW_IPC.actionsFor,
         WINDOW_IPC.handBack,

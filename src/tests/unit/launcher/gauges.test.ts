@@ -190,6 +190,7 @@ describe('the menu a gauge opens', () => {
       actions: {
         testConnection: () => void done.push('test'),
         openSettings: () => void done.push('settings'),
+        openBoard: () => void done.push('board'),
       },
     };
   };
@@ -220,11 +221,13 @@ describe('the menu a gauge opens', () => {
       'Using the Most',
       'Tom && Jerry: 1.2 GB',
       'separator',
+      'Open Activity Board',
       'Launcher Settings…',
     ]);
-    for (const item of items.slice(1, -1)) assert.ok(!item.click);
+    for (const item of items.slice(1, -2)) assert.ok(!item.click);
     click(items, 'Launcher Settings…');
-    assert.deepEqual(done, ['settings']);
+    click(items, 'Open Activity Board');
+    assert.deepEqual(done, ['settings', 'board']);
   });
 
   test('with no apps measured, none are listed', () => {
@@ -278,6 +281,7 @@ describe('the menu a gauge opens', () => {
       'Battery',
       'It couldn’t be read just now.',
       'separator',
+      'Open Activity Board',
       'Launcher Settings…',
     ]);
   });
