@@ -330,6 +330,18 @@ const config: ForgeConfig = {
               config: preloadConfig,
             },
           },
+          // Pad's window (src/main/pad), with its own small preload. Main
+          // gets PAD_WINDOW_WEBPACK_ENTRY and PAD_WINDOW_PRELOAD_WEBPACK_ENTRY
+          // for it.
+          {
+            html: './src/renderer/pad/index.html',
+            js: './src/renderer/pad/index.tsx',
+            name: 'pad_window',
+            preload: {
+              js: './src/preload/pad.ts',
+              config: preloadConfig,
+            },
+          },
         ],
       },
     }),

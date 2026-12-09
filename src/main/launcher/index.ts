@@ -35,6 +35,7 @@ import {
 } from './ipc';
 import { launcherNative } from './native';
 import { openInApp, openPage, writeClipboardImage } from './screen/electron';
+import { padIdFromRoute } from '../../shared/pad/window';
 import { createExecutor } from './screen/executor';
 import { handBack } from './screen/handBack';
 import type { LauncherLink } from './screen/link';
@@ -96,6 +97,9 @@ export interface LauncherDeps {
    *  as its colours have always been, or in the light one, for a light set
    *  of a colour scheme. Dark unless said. */
   dark?: boolean;
+  /** Shows a Pad page in Pad's window, rather than the main window: a
+   *  page's row was opened. */
+  openPad?: (id: string) => void;
 }
 
 /** The launcher's screen, running. */
@@ -285,7 +289,14 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         'text' in content ? content : { png: Buffer.from(content.png) },
         { cursorBack },
       ),
-    openPage: (request) => {
+    openPage: async (request) => {
+      // A Pad page opens in Pad's own window, with the panel gone first.
+      const padId = padIdFromRoute(request.path);
+      if (padId !== null && deps.openPad) {
+        await current.hide();
+        deps.openPad(padId);
+        return;
+      }
       const via = openingFrom;
       // A page picked in the panel says so, for the window to count a tool
       // opened from the launcher; one from the menu bar's menu doesn't.

@@ -114,7 +114,11 @@ import { launcherNative, useLauncherNative } from './launcher/native';
 import { type Launcher, startLauncher } from './launcher';
 import { connectedScreen } from './launcher/screen/connected';
 import { type LauncherLink, localLink } from './launcher/screen/link';
-import { unregisterHotkeys } from './launcher/screen/hotkey';
+import { registerHotkey, unregisterHotkeys } from './launcher/screen/hotkey';
+import { registerPadIpc } from './pad/ipc';
+import { PAD_PLACE_FILE } from './pad/placeFile';
+import { createPadWindow, padOrigin } from './pad/window';
+import { PAD_HOTKEY } from '../shared/pad/window';
 import { registerLauncherKindIpc } from './launcher/screen/kindIpc';
 import {
   addSchemeFromLink,
@@ -835,6 +839,7 @@ const pageOrigin = pageUrl.replace(/\/$/, '');
 const pageIpc = pageGuard(ipcMain, {
   main: pageOrigin,
   launcher: launcherOrigin(),
+  pad: padOrigin(),
 });
 
 // While the core is away, each page is told so on its own channel: the
@@ -846,8 +851,10 @@ function tellCoreAway(contents: Electron.WebContents): void {
   const page = pageAt(contents.getURL(), {
     main: pageOrigin,
     launcher: launcherOrigin(),
+    pad: padOrigin(),
   });
-  if (page) contents.send(CORE_STATE_IPC[page], coreAway);
+  // Pad's page says what failed as it fails, so isn't told.
+  if (page && page !== 'pad') contents.send(CORE_STATE_IPC[page], coreAway);
 }
 function showCoreAway(away: CoreAway): void {
   coreAway = away;
@@ -1044,7 +1051,10 @@ const closeToLauncher = (): void => {
     dismissed: launcher?.dismiss() ?? false,
     reachable: launcher?.reachable() ?? false,
   });
-  if (what === 'close-window') mainWindow?.close();
+  if (what === 'close-window') {
+    mainWindow?.close();
+    pad.hide();
+  }
   if (what === 'quit') {
     void quitByChoice(false).catch((error: unknown) => {
       console.error('[quit] telling failed:', error);
@@ -1198,6 +1208,21 @@ registerMacIpc({
 registerEngineIpc({ ipcHandle: mainIpc.ipcHandle });
 // Saved signatures, for signing PDFs.
 registerSignaturesIpc({ ipcHandle: mainIpc.ipcHandle });
+
+// Pad: a small window of pages, kept above other windows while it shows.
+// Its pages are the core's; the window, and where it was, are the app's.
+const pad = createPadWindow({
+  placeFile: path.join(userData, PAD_PLACE_FILE),
+  isQuitting: () => quitting,
+  otherWindowShown: () => !!mainWindow?.isVisible(),
+});
+registerPadIpc({
+  ipcMain: pageIpc,
+  registry,
+  padOrigin: padOrigin(),
+  hide: () => pad.hide(),
+  openExternal: (url) => shell.openExternal(url),
+});
 
 // Settings › Launcher's colour schemes, and what the launcher's page is
 // drawn by. The dialogs are shown here, and the files they name are read
@@ -1801,8 +1826,16 @@ const appReady = app.whenReady().then(async () => {
         windowShown,
         standingDown: launcherInUse === 'native',
         dark: launcherMaterial !== 'light',
+        openPad: (id) => pad.open(id),
       })
     : null;
+  // Pad's own hotkey, held whichever launcher is in use. Let go of with
+  // every other hotkey as the app quits.
+  if (!hidden && !registerHotkey(PAD_HOTKEY, () => pad.toggle()).ok) {
+    console.warn(
+      `[pad] Couldn't register ${PAD_HOTKEY}: another app holds it, or macOS refused it.`,
+    );
+  }
   if (process.platform === 'darwin') {
     setAppMenu(displayName, {
       close: closeToLauncher,

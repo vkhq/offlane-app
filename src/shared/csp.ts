@@ -9,8 +9,9 @@ export const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  // Pictures of PDF pages, drawn by main (see main/pdf/pictures.ts).
-  "img-src 'self' data: pdf:",
+  // Pictures of PDF pages, drawn by main (see main/pdf/pictures.ts), and a
+  // Pad page's pictures, handed over as bytes and shown from blob: URLs.
+  "img-src 'self' data: pdf: blob:",
   // Finished downloads, for the in-app player (see main/player.ts), and
   // their subtitles, handed over as text and played from a blob: URL.
   "media-src 'self' media: blob:",
