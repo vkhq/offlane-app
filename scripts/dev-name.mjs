@@ -1,22 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Names the Electron app that `npm run dev` starts "Offlane Dev", so macOS
-// shows that name in the menu bar, the Dock, ⌘Tab and Activity Monitor
-// instead of "Electron". macOS takes the name from the bundle's Info.plist,
-// so both name keys are changed there and the bundle is signed again ad hoc,
-// as changing Info.plist breaks its signature. macOS's app registry keeps
-// the bundle's old name cached, so the bundle is then registered again for
-// the Dock to show the new name. The bundle keeps its path, and the helper
-// apps inside it keep their names.
+// shows that name in the menu bar, the Dock, ⌘Tab, Finder and Activity
+// Monitor instead of "Electron".
 //
-// It never stops a dev run: when plutil or codesign is missing or fails,
-// it says the app keeps the name Electron and returns. When only the
-// registry fails, the rename stands and it says the Dock may lag behind.
+// The Dock and Finder show a bundle's display name, which macOS takes from
+// the folder's name (Electron.app) unless the bundle has a localized name.
+// macOS uses the localized name only while the plain CFBundleName and
+// CFBundleDisplayName in Info.plist still match the folder's name: when they
+// differ, it takes the app for one renamed by hand and shows the folder's
+// name. So the plain names stay "Electron" (and are set back to it where an
+// earlier version of this script changed them), Info.plist says the bundle
+// has a localized name, and each language folder in Contents/Resources gets
+// an InfoPlist.strings naming the app "Offlane Dev".
+//
+// Changing Info.plist breaks the bundle's signature, so the bundle is signed
+// again ad hoc. macOS's app registry keeps the bundle's old name cached, so
+// the bundle is then registered again for the Dock to show the new name. The
+// bundle keeps its path, and the helper apps inside it keep their names.
+//
+// It never stops a dev run: when plutil, codesign or a file write fails, it
+// says the app keeps the name Electron and returns. When only the registry
+// fails, the rename stands and it says the Dock may lag behind.
 // Runs with Node alone: it imports nothing outside Node.
 import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const DEV_NAME = 'Offlane Dev';
 const KEYS = ['CFBundleName', 'CFBundleDisplayName'];
+const LOCALIZED_KEY = 'LSHasLocalizedDisplayName';
+const STRINGS_FILE = 'InfoPlist.strings';
+export const STRINGS = `"CFBundleDisplayName" = "${DEV_NAME}";\n"CFBundleName" = "${DEV_NAME}";\n`;
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
@@ -28,13 +42,23 @@ const runProgram = (command, args) =>
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
+const readText = (file) => readFileSync(file, 'utf8');
+const writeText = (file, text) => writeFileSync(file, text, 'utf8');
+const listDir = (dir) => readdirSync(dir);
+
 /**
- * Gives the dev bundle the name "Offlane Dev", unless it already has it.
+ * Gives the dev bundle the localized name "Offlane Dev", unless it already
+ * has it.
  *
  * @param {object} options
  * @param {string} options.bundle The Electron.app to name.
  * @param {string} [options.platform] process.platform, or another to test.
  * @param {(command: string, args: string[]) => string} [options.run]
+ * @param {(file: string) => string} [options.read] Reads a file as UTF-8;
+ *   throws when it is missing.
+ * @param {(file: string, text: string) => void} [options.write] Writes a
+ *   file as UTF-8, replacing what was there.
+ * @param {(dir: string) => string[]} [options.list] Names a folder's entries.
  * @param {(line: string) => void} options.say Prints one `[dev]` line.
  * @returns {'named' | 'already' | 'failed' | 'skipped'}
  */
@@ -42,23 +66,50 @@ export function nameDevApp({
   bundle,
   platform = process.platform,
   run = runProgram,
+  read = readText,
+  write = writeText,
+  list = listDir,
   say,
 }) {
   if (platform !== 'darwin') return 'skipped';
   const plist = path.join(bundle, 'Contents', 'Info.plist');
-  // A key the bundle lacks reads as no name; -replace adds it below.
-  const read = (key) => {
+  const resources = path.join(bundle, 'Contents', 'Resources');
+  const folderName = path.basename(bundle, '.app');
+  // A key the bundle lacks reads as empty; -replace adds it below.
+  const readKey = (key) => {
     try {
       return run('plutil', ['-extract', key, 'raw', '-o', '-', plist]).trim();
     } catch {
       return '';
     }
   };
-  try {
-    if (KEYS.every((key) => read(key) === DEV_NAME)) return 'already';
-    for (const key of KEYS) {
-      run('plutil', ['-replace', key, '-string', DEV_NAME, plist]);
+  // A strings file that is missing or can't be read counts as not written.
+  const hasStrings = (file) => {
+    try {
+      return read(file) === STRINGS;
+    } catch {
+      return false;
     }
+  };
+  try {
+    const plainNames = KEYS.filter((key) => readKey(key) !== folderName);
+    const localized = readKey(LOCALIZED_KEY) === 'true';
+    const stringsFiles = list(resources)
+      .filter((name) => name.endsWith('.lproj'))
+      .map((name) => path.join(resources, name, STRINGS_FILE))
+      .filter((file) => !hasStrings(file));
+    if (plainNames.length === 0 && localized && stringsFiles.length === 0) {
+      return 'already';
+    }
+    for (const key of plainNames) {
+      run('plutil', ['-replace', key, '-string', folderName, plist]);
+    }
+    if (!localized) {
+      run('plutil', ['-replace', LOCALIZED_KEY, '-bool', 'YES', plist]);
+    }
+    // Electron ships no InfoPlist.strings, so one found with other content
+    // is a stale copy and is replaced whole.
+    for (const file of stringsFiles) write(file, STRINGS);
     run('codesign', ['--force', '--deep', '--sign', '-', bundle]);
   } catch {
     say('Couldn’t rename the dev app: it keeps the name Electron.');
