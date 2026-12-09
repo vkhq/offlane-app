@@ -5,6 +5,8 @@
 // service decides what one shows and where; the screen only puts it there.
 // Only a grid takes the keys: cells drawn over a display for the person to
 // cover, whose keys and drags are told to the service, which draws it again.
+// A lock covers every display while the keyboard is locked, with one button
+// that ends it, for the mouse, since the keys can't.
 // What one may hold, where it goes and how large it is are worked out here;
 // no Electron, Node or React imports, so main, the launcher page and the
 // unit tests load it.
@@ -86,7 +88,14 @@ export type OverlayContent =
       rows: number;
       selected: GridSpan;
       title: string;
-    };
+    }
+  /** Every display covered while the keyboard is locked: a title, a line
+   *  saying what to do, when it ends by itself (ms since 1970, for a count
+   *  down) and an Unlock button, which presses `LOCK_UNLOCK_ID`. */
+  | { kind: 'lock'; title: string; detail?: string; until: number };
+
+/** The id a lock's Unlock button presses with, as the service takes it. */
+export const LOCK_UNLOCK_ID = 'unlock';
 
 /** An overlay, as the service asks for it. */
 export interface OverlayView {
@@ -262,6 +271,20 @@ function contentOf(value: unknown): OverlayContent | null {
         title,
       };
     }
+    case 'lock': {
+      const { title, detail, until } = value;
+      if (!isLine(title) || title.length === 0) return null;
+      if (detail !== undefined && !isLine(detail)) return null;
+      if (typeof until !== 'number' || !Number.isFinite(until) || until < 0) {
+        return null;
+      }
+      return {
+        kind: 'lock',
+        title,
+        ...(detail !== undefined && { detail }),
+        until: Math.round(until),
+      };
+    }
     default:
       return null;
   }
@@ -289,6 +312,17 @@ export function overlayOf(data: unknown): OverlayView | null {
   ) {
     return null;
   }
+  // A lock covers every display, so it is placed nowhere in particular; it
+  // takes the pointer for its button, and stays until the lock ends.
+  if (
+    content.kind === 'lock' &&
+    (!('at' in place) ||
+      place.at !== 'centre' ||
+      clickThrough ||
+      ms !== undefined)
+  ) {
+    return null;
+  }
   if (ms !== undefined && (typeof ms !== 'number' || !Number.isFinite(ms)))
     return null;
   return {
@@ -306,10 +340,12 @@ export function overlayOf(data: unknown): OverlayView | null {
 /**
  * Which window an overlay needs: one on the screen's material, as the pill
  * is, for a note or a list; a clear one for an outline, so what it outlines
- * shows through it; or a clear one that takes the keys, for a grid. Only
- * one of the same kind is ever shown in another's window.
+ * shows through it; a clear one that takes the keys, for a grid; or, for a
+ * lock, one on the material over the whole of each display, above even the
+ * menu bar, square and without a shadow. Only one of the same kind is ever
+ * shown in another's window.
  */
-export type OverlayKind = 'material' | 'clear' | 'grid';
+export type OverlayKind = 'material' | 'clear' | 'grid' | 'lock';
 
 export function overlayKind(view: OverlayView): OverlayKind {
   switch (view.content.kind) {
@@ -317,13 +353,16 @@ export function overlayKind(view: OverlayView): OverlayKind {
       return 'clear';
     case 'grid':
       return 'grid';
+    case 'lock':
+      return 'lock';
     default:
       return 'material';
   }
 }
 
 /** How large an overlay's content is drawn, apart from an outline or a
- *  grid, which is as large as its frame. */
+ *  grid, which is as large as its frame, and a lock, as large as each
+ *  display. */
 export function overlaySize(content: OverlayContent): {
   width: number;
   height: number;
@@ -331,6 +370,7 @@ export function overlaySize(content: OverlayContent): {
   switch (content.kind) {
     case 'frame':
     case 'grid':
+    case 'lock':
       return null;
     case 'hud':
       return { width: HUD_WIDTH, height: HUD_HEIGHT };
@@ -357,8 +397,8 @@ export function overlayAnchor(
 /**
  * Where an overlay's window goes, given the pointer and the work area of
  * the display it is on. An outline or a grid is its frame, as it was
- * asked for. A
- * note or a list is in the middle of its frame, or at its named place, and
+ * asked for. A lock is placed by the displays, one window on each, and
+ * never here: given one, the work area is all this has. A note or a list is in the middle of its frame, or at its named place, and
  * always whole inside the work area.
  */
 export function overlayBounds(
@@ -403,14 +443,18 @@ export function overlayBounds(
 /**
  * What a press on an overlay means, from its page, which is untrusted: the
  * id of a row it lists, or null for a press anywhere else. Undefined for a
- * press that isn't taken: on one clicks go through, of a row not shown, or
- * on a grid, which says what was done on it as input instead.
+ * press that isn't taken: on one clicks go through, of a row not shown, on
+ * a grid, which says what was done on it as input instead, or on a lock
+ * anywhere but its Unlock button.
  */
 export function overlayPress(
   view: OverlayView,
   itemId: unknown,
 ): string | null | undefined {
   if (view.clickThrough || view.content.kind === 'grid') return undefined;
+  if (view.content.kind === 'lock') {
+    return itemId === LOCK_UNLOCK_ID ? LOCK_UNLOCK_ID : undefined;
+  }
   if (itemId === null) return null;
   if (!isId(itemId) || view.content.kind !== 'list') return undefined;
   return view.content.items.some((item) => item.id === itemId)
@@ -476,4 +520,25 @@ export function gridCoverLabel(
     selected.rows,
     rows,
   )}`;
+}
+
+/** What is left of a lock, as its count down shows it: minutes and
+ *  seconds, rounded up, so it reads 0:00 only once the time is up, and
+ *  never less. */
+export function lockLeft(until: number, now: number): string {
+  const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** The same, in words, for VoiceOver: "1 minute 5 seconds left". */
+export function lockLeftLabel(until: number, now: number): string {
+  const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  const part = (count: number, name: string) =>
+    `${count} ${name}${count === 1 ? '' : 's'}`;
+  if (minutes === 0) return `${part(rest, 'second')} left`;
+  if (rest === 0) return `${part(minutes, 'minute')} left`;
+  return `${part(minutes, 'minute')} ${part(rest, 'second')} left`;
 }
