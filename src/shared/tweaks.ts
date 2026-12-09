@@ -13,8 +13,18 @@ import {
   isBundleId,
   MAX_OFF_IN,
 } from 'offlane-core/shared/launcher/expansions';
+import { formatAccelerator } from 'offlane-core/shared/launcher/hotkey';
 import type { FormField, FormValues } from 'offlane-core/shared/launcher/views';
-import { TYPED_EXPANSIONS } from 'offlane-core/shared/tweaks/catalog';
+import {
+  commandOf,
+  MAPPED_BUTTONS,
+  readButtonMap,
+  shortcutOf,
+} from 'offlane-core/shared/tweaks/buttonMapper';
+import {
+  BUTTON_MAPPER,
+  TYPED_EXPANSIONS,
+} from 'offlane-core/shared/tweaks/catalog';
 import { NEED_LABELS } from 'offlane-core/shared/tweaks/permissions';
 import {
   TWEAK_GROUPS,
@@ -161,16 +171,24 @@ export function settingsNeed(row: TweakRow): TweakNeed | null {
  *  Others are kept by the core as they are. */
 export type ShownOption = Extract<
   FormField,
-  { kind: 'dropdown' | 'checkbox' | 'tags' | 'text' }
+  { kind: 'dropdown' | 'checkbox' | 'tags' | 'text' | 'hotkey' }
 >;
 
+/**
+ * The settings the pane shows now: those it has a control for, less those
+ * that mean nothing as the others stand (Button Mapper's shortcut for a
+ * button that doesn't press one, say). A hidden setting is kept by the core
+ * as it is, so choosing again brings it back.
+ */
 export function shownOptions(row: TweakRow): ShownOption[] {
   return (row.options ?? []).filter(
     (field): field is ShownOption =>
-      field.kind === 'dropdown' ||
-      field.kind === 'checkbox' ||
-      field.kind === 'tags' ||
-      (field.kind === 'text' && !field.secret),
+      (field.kind === 'dropdown' ||
+        field.kind === 'checkbox' ||
+        field.kind === 'tags' ||
+        field.kind === 'hotkey' ||
+        (field.kind === 'text' && !field.secret)) &&
+      !buttonPartHidden(row, field.id),
   );
 }
 
@@ -263,6 +281,7 @@ export function optionProblem(
   field: string,
   value: string | boolean,
 ): string | null {
+  if (row.id === BUTTON_MAPPER.id) return buttonPartProblem(field, value);
   if (row.id !== TYPED_EXPANSIONS.id) return null;
   return expansionSettingsProblem({ ...row.values, [field]: value });
 }
@@ -270,3 +289,90 @@ export function optionProblem(
 /** Whether `value` names an app as macOS does, by bundle id. */
 export const isAppId = (value: unknown): value is string =>
   typeof value === 'string' && isBundleId(value);
+
+/** A hotkey setting as drawn: "⌃⌥L", or null for none chosen. */
+export const hotkeyWords = (value: string): string | null =>
+  value ? formatAccelerator(value) : null;
+
+// ---- Button Mapper
+
+/** A button's shortcut or command setting: which button, and which part.
+ *  Null for any other setting. */
+function buttonPartOf(field: string): {
+  button: (typeof MAPPED_BUTTONS)[number];
+  part: 'Shortcut' | 'Command';
+} | null {
+  for (const button of MAPPED_BUTTONS) {
+    if (field === `${button.name}Shortcut`) return { button, part: 'Shortcut' };
+    if (field === `${button.name}Command`) return { button, part: 'Command' };
+  }
+  return null;
+}
+
+/** What a button is set to do, as kept, or what it starts as. */
+function buttonTaskOf(
+  row: TweakRow,
+  button: (typeof MAPPED_BUTTONS)[number],
+): string {
+  const value = Object.hasOwn(row.values, button.name)
+    ? row.values[button.name]
+    : undefined;
+  return typeof value === 'string' ? value : button.task;
+}
+
+/** Whether a setting is a button's shortcut or command that its button
+ *  isn't set to use. */
+function buttonPartHidden(row: TweakRow, field: string): boolean {
+  if (row.id !== BUTTON_MAPPER.id) return false;
+  const of = buttonPartOf(field);
+  if (!of) return false;
+  const wanted = of.part === 'Shortcut' ? 'shortcut' : 'command';
+  return buttonTaskOf(row, of.button) !== wanted;
+}
+
+/** Words for a shortcut Offlane can't press. */
+export const BAD_SHORTCUT =
+  'Offlane can’t press that shortcut. Choose one with ⌘, ⌃ or ⌥ and a letter, digit or named key.';
+
+/** Words for text that isn't a command's link. */
+export const BAD_COMMAND =
+  'That isn’t a command’s link. In the launcher, select the command and choose ⌘K › Copy Deep Link.';
+
+/** Why a button's shortcut or command can't be used, as the core would read
+ *  it; null if it can, or if it is cleared. */
+function buttonPartProblem(
+  field: string,
+  value: string | boolean,
+): string | null {
+  const of = buttonPartOf(field);
+  if (!of || value === '') return null;
+  if (of.part === 'Shortcut') return shortcutOf(value) ? null : BAD_SHORTCUT;
+  return commandOf(value) ? null : BAD_COMMAND;
+}
+
+/**
+ * What a setting says under its name, where the pane has more to say than
+ * the core's hint: a list of apps says which are in it, and a button set to
+ * press a shortcut or run a command says what to give it, and that until
+ * then the button is left to the app.
+ */
+export function optionNote(
+  row: TweakRow,
+  field: ShownOption,
+): string | undefined {
+  if (isAppList(row, field))
+    return appListNote(String(optionValue(row, field)));
+  if (row.id !== BUTTON_MAPPER.id) return field.hint;
+  const of = buttonPartOf(field.id);
+  if (!of) return field.hint;
+  const label = of.button.label;
+  const unread = readButtonMap(row.values).unread.includes(field.id);
+  if (of.part === 'Shortcut') {
+    return unread
+      ? `Click and press the shortcut. Until then, the ${label} is left to the app.`
+      : `The shortcut the ${label} presses. Click to change it.`;
+  }
+  return unread
+    ? `Paste a command’s link, from ⌘K › Copy Deep Link in the launcher. Until then, the ${label} is left to the app.`
+    : `The command the ${label} runs, by its link from ⌘K › Copy Deep Link.`;
+}
