@@ -67,6 +67,7 @@ import {
   readAppSecret,
   startCore,
 } from './core/connect';
+import { Admission } from './core/admission';
 import { CoreMirror } from './core/mirror';
 import {
   carriedVersion,
@@ -83,10 +84,12 @@ import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
 import { registerRecordingsIpc } from './recordings';
 import {
+  agentLoaded,
   appOpenedAtLogin,
   LOGIN_ITEMS_SETTINGS,
   loginKindOf,
   openAtLogin,
+  reloadCoreAgent,
   setOpenAtLogin,
   settleLoginItem,
   startsInBackground,
@@ -191,7 +194,9 @@ import {
   quitAnswerHere,
   quitChosen,
   QuitFlow,
+  quitWithinMs,
   type QuitWords,
+  waitAtMost,
 } from './quitting';
 import { followAppOpen } from './appOpen';
 import { jobRoute, showJobArg, showJobEvent } from './showJob';
@@ -601,7 +606,16 @@ function overSocket(): AppCore {
       : Promise.resolve(developmentServerCheck);
     return (await serverCheck)(socket);
   };
-  const reach = (): Promise<CoreClient> =>
+  // The app's own connection is let in, or it isn't: a core that keeps
+  // turning it away (one left running from a copy of Offlane since
+  // replaced) would leave the app waiting for ever, so it quits instead.
+  const admission = new Admission({
+    gaveUp: (line) => {
+      log(line);
+      app.quit();
+    },
+  });
+  const reach = (own?: Admission): Promise<CoreClient> =>
     file
       ? reachCore({
           file,
@@ -624,9 +638,11 @@ function overSocket(): AppCore {
               (why) => log(`The app's secret couldn't be had (${why}).`),
             ),
           log,
+          admission: own,
         })
       : Promise.reject(new CoreUnreachable('folder'));
-  const pages = socketMethods({ api, open: reach, log });
+  const reachOwn = () => reach(admission);
+  const pages = socketMethods({ api, open: () => reach(), log });
   // A recording's pieces and a GIF's bytes go in pieces the socket takes.
   const pageMethods = inPieces(pages);
   // The files the core made playable, each served to the page it was
@@ -698,6 +714,7 @@ function overSocket(): AppCore {
           return response === words.defaultId ? 'retry' : 'quit';
         },
         path.join(app.getPath('logs'), CORE_LOG_FILE),
+        admission,
       );
       if (!reached) return false;
       if (left) {
@@ -707,7 +724,7 @@ function overSocket(): AppCore {
       // The app's own connection, made anew whenever the core's client
       // gives up, so what follows it never has to; and, while the core is
       // away, the pages told so and a core started if it stays away.
-      const lasting = new LastingClient(reached, { reach, log });
+      const lasting = new LastingClient(reached, { reach: reachOwn, log });
       client = lasting;
       lasting.on('state', (state) => {
         if (state !== 'connected') return;
@@ -1924,6 +1941,30 @@ const appReady = app.whenReady().then(async () => {
     } catch (error) {
       console.error('[login] what starts at login couldn’t be moved:', error);
     }
+    // Replacing the bundle can leave the core's agent unloaded while macOS
+    // still says it is on, so nothing would start at the next login:
+    // registered again if so. Not waited for.
+    if (loginKind === 'core') {
+      const uid = process.getuid?.() ?? -1;
+      reloadCoreAgent(app, () => agentLoaded(uid, runProgram))
+        .then((found) => {
+          if (found === 'registered') {
+            console.log(
+              '[login] the core’s agent wasn’t loaded; registered again',
+            );
+          } else if (found === 'still-missing') {
+            console.error(
+              '[login] the core’s agent wasn’t loaded, and still isn’t after registering it again',
+            );
+          }
+        })
+        .catch((error: unknown) => {
+          console.error(
+            '[login] the core’s agent couldn’t be looked at:',
+            error,
+          );
+        });
+    }
   }
   // The native launcher, if it is chosen and here: opened (it may be
   // running already), and the app's own panel stands down. If it won't
@@ -2103,6 +2144,11 @@ appReady.catch((error: unknown) => {
 /** The launcher, once started (null off macOS and in hidden test runs). */
 let launcher: Launcher | null = null;
 
+/** The longest a quit may take, a SIGTERM's included: over the socket the
+ *  app only lets go of the core, whatever the core does; in this process
+ *  the core's shutdown is given the time it asks for. */
+const QUIT_WITHIN = quitWithinMs(coreMode === 'socket', SHUTDOWN_MS);
+
 /** Quitting: once before-quit has come, and once the core's shutdown is
  *  done (see will-quit below). */
 let quitting = false;
@@ -2111,15 +2157,18 @@ let coreStopped = false;
 /** Stops the core's work (in this process), or lets go of the core (over
  *  its socket), then quits for good: once, however asked. */
 const stopCoreThenQuit = (quit: () => void) =>
-  void work
-    .leave()
-    .catch((error: unknown) => {
+  void waitAtMost(
+    work.leave().catch((error: unknown) => {
       console.error('[quit] the core couldn’t be let go of:', error);
-    })
-    .finally(() => {
-      coreStopped = true;
-      quit();
-    });
+    }),
+    QUIT_WITHIN,
+  ).then((settled) => {
+    if (settled === 'late') {
+      console.error(`[quit] the core wasn’t let go of in ${QUIT_WITHIN} ms`);
+    }
+    coreStopped = true;
+    quit();
+  });
 
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
@@ -2147,9 +2196,9 @@ app.on('before-quit', () => {
   // However the steps go, the app is gone soon after it is asked to quit:
   // never a closed window with the app still in the Dock.
   setTimeout(() => {
-    console.error('[quit] still running after 8s; exiting');
+    console.error(`[quit] still running after ${QUIT_WITHIN} ms; exiting`);
     app.exit(0);
-  }, SHUTDOWN_MS);
+  }, QUIT_WITHIN);
   try {
     unregisterHotkeys();
   } catch (error) {
@@ -2164,7 +2213,7 @@ app.on('before-quit', () => {
 // it keeps is written; then the app ends. Over the socket, the app's
 // connections close and the core carries on.
 // It ends with exit rather than quit: a quit asked for while this one is
-// held is ignored, and the app would wait for the 8-second stop. Hung off
+// held is ignored, and the app would wait for the stop above. Hung off
 // this event, which a SIGTERM also brings, rather than a signal handler of
 // its own, which Electron never runs.
 app.on('will-quit', (event) => {

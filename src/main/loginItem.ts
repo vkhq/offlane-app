@@ -148,3 +148,69 @@ export function settleLoginItem(
   turn(app, move.from, false);
   return move;
 }
+
+/** The core's agent's label, as launchd knows it: its plist's name without
+ *  `.plist`. */
+export const CORE_AGENT_LABEL = CORE_AGENT_PLIST.replace(/\.plist$/, '');
+
+/** The agent, as `launchctl` names it in the person's own session. */
+export const agentTarget = (uid: number): string =>
+  `gui/${uid}/${CORE_AGENT_LABEL}`;
+
+/** Where `launchctl` is on every Mac. */
+export const LAUNCHCTL = '/bin/launchctl';
+
+/** Runs a program, never through a shell: its exit code, or null when it
+ *  was stopped. Rejects only when it couldn't be run at all. */
+export type RunExit = (
+  file: string,
+  args: string[],
+) => Promise<{ code: number | null }>;
+
+/**
+ * Whether launchd has the core's agent loaded in the person's session:
+ * `launchctl print` finds it. Null when that can't be told (launchctl
+ * couldn't be run, or was stopped), so nothing is done on a guess.
+ */
+export async function agentLoaded(
+  uid: number,
+  run: RunExit,
+): Promise<boolean | null> {
+  try {
+    const { code } = await run(LAUNCHCTL, ['print', agentTarget(uid)]);
+    return code === null ? null : code === 0;
+  } catch {
+    return null;
+  }
+}
+
+/** What looking at the core's agent as the app starts came to. */
+export type AgentCheck =
+  /** Start at Login is off (or waits for approval), or this is no
+   *  installed app: nothing to look at. */
+  | 'off'
+  /** Loaded, or whether it is couldn't be told: nothing done. */
+  | 'loaded'
+  | 'unknown'
+  /** Missing, and registered again: loaded now, or still not. */
+  | 'registered'
+  | 'still-missing';
+
+/**
+ * Registers the core's agent again when Start at Login is on, as macOS says,
+ * but launchd hasn't the agent loaded. Replacing Offlane's bundle (an update)
+ * can leave the agent unloaded until the next login, or for good, while
+ * macOS still counts it as on; registering it again loads it, and does no
+ * harm when it was loaded. Looked at on each start of an installed app.
+ */
+export async function reloadCoreAgent(
+  app: LoginApp,
+  loaded: () => Promise<boolean | null>,
+): Promise<AgentCheck> {
+  if (!app.isPackaged || standing(app, 'core') !== 'on') return 'off';
+  const before = await loaded();
+  if (before === null) return 'unknown';
+  if (before) return 'loaded';
+  app.setLoginItemSettings({ openAtLogin: true, ...serviceOf('core') });
+  return (await loaded()) ? 'registered' : 'still-missing';
+}
