@@ -174,6 +174,7 @@ import type { LauncherKind } from '../shared/launcherKind';
 import { SCHEMES_TOPIC } from '../shared/launcher/schemeList';
 import type { SchemeMode } from 'offlane-core/shared/launcher/scheme';
 import { openPage } from './launcher/screen/electron';
+import type { OpenRequest } from 'offlane-core/shared/launcher/types';
 import { launcherOrigin } from './launcher/screen/window';
 import { checkPrepared, ServedMedia } from './media/served';
 import { systemAudioAnswer } from './media/systemAudio';
@@ -1147,10 +1148,34 @@ const reopenWindow = (): void => {
   });
 };
 
+/** Pages the core passed on before the app could open them, kept until it
+ *  can; a few at most, as the core keeps. */
+const pagesWaiting: OpenRequest[] = [];
+const PAGES_WAITING_MAX = 32;
+
+/** A page of the main window the native launcher opened, passed on by the
+ *  core: opened as a page picked in the app's own launcher is. */
+const openLauncherPage = (request: OpenRequest): void => {
+  const opening = launcher
+    ? launcher.openPage(request)
+    : openPage(
+        { ...request, via: 'launcher' },
+        {
+          hidePanel: async () => {},
+          getMainWindow: () => mainWindow,
+          createMainWindow: createWindow,
+          shown: () => windowShown('launcher'),
+        },
+      );
+  opening.catch((error: unknown) => {
+    console.error('[open] the page couldn’t be opened:', error);
+  });
+};
+
 // What macOS handed the core rather than the app, passed on: each goes
 // where it would have, had macOS handed it to the app. Followed from the
 // start, as the core passes on what it held as soon as the app follows;
-// links and files wait for the app to be ready, as they would anyway.
+// links, files and pages wait for the app to be ready, as they would anyway.
 work.onAppOpen((data) => {
   if (hidden || quitting) return;
   const taken = followAppOpen(data, {
@@ -1161,6 +1186,12 @@ work.onAppOpen((data) => {
     link: (url) => deepLinks.add(url),
     files: (files) => {
       for (const file of files) openedFiles.add(file);
+    },
+    page: (request) => {
+      if (openReady) openLauncherPage(request);
+      else if (pagesWaiting.length < PAGES_WAITING_MAX) {
+        pagesWaiting.push(request);
+      }
     },
   });
   if (!taken) console.warn('[open] the core asked for something unknown');
@@ -2051,6 +2082,7 @@ const appReady = app.whenReady().then(async () => {
         deepLinkArg(process.argv) !== null ||
         deepLinks.pending(),
       reopen: reopenWaiting,
+      page: pagesWaiting.length > 0,
     })
   ) {
     createWindow();
@@ -2157,6 +2189,7 @@ const appReady = app.whenReady().then(async () => {
   // Offlane opened again while the app was starting: the window shows now.
   openReady = true;
   if (reopenWaiting) reopenWindow();
+  for (const request of pagesWaiting.splice(0)) openLauncherPage(request);
 
   // On macOS, clicking the Dock icon with the main window closed opens it
   // again. Not by counting windows: the launcher's hidden panel is always

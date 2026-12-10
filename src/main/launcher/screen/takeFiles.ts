@@ -49,17 +49,19 @@ export interface StartWaiting {
   link: boolean;
   /** Offlane opened again, from the Finder, Spotlight or the Dock. */
   reopen: boolean;
+  /** A page of the main window a launcher opened, passed on by the core. */
+  page: boolean;
 }
 
 /**
  * Whether the main window opens as the app starts. A start only because
  * files were opened with Offlane leaves it to `handOpenedFiles`, so files a
  * launcher took don't also bring up the window; anything else that would
- * show it (a link, Offlane opened again) still does.
+ * show it (a link, Offlane opened again, a page to open) still does.
  */
 export function windowAtStart(waiting: StartWaiting): boolean {
   if (waiting.background) return false;
-  return !waiting.files || waiting.link || waiting.reopen;
+  return !waiting.files || waiting.link || waiting.reopen || waiting.page;
 }
 
 /**
