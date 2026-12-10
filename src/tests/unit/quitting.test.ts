@@ -10,8 +10,11 @@ import {
   quitChosen,
   QuitFlow,
   quitQuestion,
+  QUIT_WITHIN_MS,
+  quitWithinMs,
   type QuitWords,
   tasksRunning,
+  waitAtMost,
   willStopWords,
 } from '../../main/quitting';
 
@@ -257,4 +260,24 @@ test('⌘Q closes the windows, never quits, and does nothing in the launcher', (
   for (const inLauncher of [false, true]) {
     assert.notEqual(commandQ({ inLauncher }) as string, 'quit');
   }
+});
+
+describe('how long a quit may take', () => {
+  test('five seconds over the socket, whatever the core does', () => {
+    assert.equal(QUIT_WITHIN_MS, 5000);
+    assert.equal(quitWithinMs(true, 8000), 5000);
+    // In this process, the core's shutdown has the time it asks for.
+    assert.equal(quitWithinMs(false, 8000), 8000);
+  });
+
+  test('a wait on the core gives up when it is late', async () => {
+    const never = new Promise<void>(() => {});
+    assert.equal(await waitAtMost(never, 20), 'late');
+    assert.equal(await waitAtMost(Promise.resolve(), 1000), 'done');
+    // A failure is the wait over too, not a quit held up.
+    assert.equal(
+      await waitAtMost(Promise.reject(new Error('gone')), 1000),
+      'done',
+    );
+  });
 });

@@ -25,6 +25,12 @@ import {
   type CoreClient,
 } from 'offlane-core/client';
 import { CORE_ARG } from '../core';
+import {
+  type AdmissionWatch,
+  TURNED_AWAY_FAULTS,
+  TURNED_AWAY_WAIT_MS,
+  watchAdmission,
+} from './admission';
 
 /** How long the app waits for a core it started, or found starting. */
 export const START_WITHIN_MS = 5000;
@@ -357,6 +363,9 @@ export type ReachDeps = {
   /** Reads the development secret beside the socket. */
   devSecret?: () => Promise<string | null>;
   log?: (line: string) => void;
+  /** Told of each connection the core turns away, and of each let in: for
+   *  the app's own connection only (see admission.ts). */
+  admission?: AdmissionWatch;
   /** For tests. */
   connectTo?: typeof connect;
   now?: () => number;
@@ -400,8 +409,11 @@ export async function reachCore(deps: ReachDeps): Promise<CoreClient> {
     } else if (folder === 'missing') {
       fault = 'unreachable';
     } else {
+      const watched = deps.admission
+        ? watchAdmission(deps.verifyServer, deps.admission)
+        : null;
       try {
-        return await connectTo(
+        const client = await connectTo(
           file,
           appHello({
             packaged: deps.packaged,
@@ -412,8 +424,10 @@ export async function reachCore(deps: ReachDeps): Promise<CoreClient> {
               lacked = true;
             },
           }),
-          { verifyServer: deps.verifyServer, log },
+          { verifyServer: watched?.verifyServer ?? deps.verifyServer, log },
         );
+        watched?.follow(client);
+        return client;
       } catch (error) {
         fault = error instanceof CoreConnectError ? error.fault : 'broken';
       }
@@ -565,11 +579,18 @@ export function startFailure(logFile: string, home: string = os.homedir()) {
 /**
  * Reaches the core, asking the person what to do each time it can't be
  * reached: Try Again, or Quit (null). Nothing is shown while it goes well.
+ *
+ * With `admission`, a core that turns the app away is tried again after a
+ * wait, without asking, until the app gives up on being let in (see
+ * admission.ts): then null, as for Quit. Asking would leave a dialog up that
+ * nobody may be there to answer, as when the core opened the app itself.
  */
 export async function reachCoreOrAsk(
   reach: () => Promise<CoreClient>,
   ask: (words: ReturnType<typeof startFailure>) => Promise<'retry' | 'quit'>,
   logFile: string,
+  admission?: { readonly gaveUp: boolean },
+  sleep: (ms: number) => Promise<void> = pause,
 ): Promise<CoreClient | null> {
   // A core that went away while it was being reached for the first time
   // (it stopped or crashed as it started) is started once more before the
@@ -582,6 +603,12 @@ export async function reachCoreOrAsk(
       if (!(error instanceof CoreUnreachable)) throw error;
       if (error.fault === 'unreachable' && !triedAgain) {
         triedAgain = true;
+        continue;
+      }
+      if (admission && TURNED_AWAY_FAULTS.has(error.fault)) {
+        if (admission.gaveUp) return null;
+        await sleep(TURNED_AWAY_WAIT_MS);
+        if (admission.gaveUp) return null;
         continue;
       }
       if ((await ask(startFailure(logFile))) === 'quit') return null;

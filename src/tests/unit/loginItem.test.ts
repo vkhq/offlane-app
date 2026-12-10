@@ -5,11 +5,16 @@ import { test } from 'node:test';
 
 import { brand } from 'offlane-core/shared/brand';
 import {
+  agentLoaded,
+  agentTarget,
   appOpenedAtLogin,
+  CORE_AGENT_LABEL,
   CORE_AGENT_PLIST,
+  LAUNCHCTL,
   loginKindOf,
   loginMoveOf,
   openAtLogin,
+  reloadCoreAgent,
   setOpenAtLogin,
   settleLoginItem,
   startsInBackground,
@@ -283,4 +288,68 @@ test('--background makes no window, nor does the app’s own login item', () => 
   assert.equal(startsInBackground(['Offlane'], false), false);
   // Only the argument itself, not one that begins like it.
   assert.equal(startsInBackground(['Offlane', '--backgrounds'], false), false);
+});
+
+test('launchd knows the agent by its plist’s name, in the person’s session', () => {
+  assert.equal(CORE_AGENT_LABEL, 'app.offlane.desktop.core');
+  assert.equal(agentTarget(501), 'gui/501/app.offlane.desktop.core');
+});
+
+test('whether the agent is loaded is what launchctl print says', async () => {
+  const ran: [string, string[]][] = [];
+  const exits =
+    (code: number | null) => async (file: string, args: string[]) => {
+      ran.push([file, args]);
+      return { code };
+    };
+  assert.equal(await agentLoaded(501, exits(0)), true);
+  assert.equal(await agentLoaded(501, exits(113)), false);
+  // Stopped, or not run at all: not known, so nothing is done on a guess.
+  assert.equal(await agentLoaded(501, exits(null)), null);
+  assert.equal(
+    await agentLoaded(501, async () => {
+      throw new Error('no launchctl');
+    }),
+    null,
+  );
+  assert.deepEqual(ran[0], [
+    LAUNCHCTL,
+    ['print', 'gui/501/app.offlane.desktop.core'],
+  ]);
+});
+
+test('an agent on but not loaded is registered again', async () => {
+  const app = fake({ agentService: 'enabled' });
+  const answers = [false, true];
+  assert.equal(
+    await reloadCoreAgent(app, async () => answers.shift() ?? null),
+    'registered',
+  );
+  assert.deepEqual(app.state.asked, [{ openAtLogin: true, ...AGENT }]);
+  // Said when registering it again didn't load it either.
+  const stuck = fake({ agentService: 'enabled' });
+  assert.equal(
+    await reloadCoreAgent(stuck, async () => false),
+    'still-missing',
+  );
+});
+
+test('an agent loaded, off, waiting for approval or not known is left alone', async () => {
+  const loaded = fake({ agentService: 'enabled' });
+  assert.equal(await reloadCoreAgent(loaded, async () => true), 'loaded');
+  const unknown = fake({ agentService: 'enabled' });
+  assert.equal(await reloadCoreAgent(unknown, async () => null), 'unknown');
+  for (const status of ['not-registered', 'requires-approval'] as const) {
+    const app = fake({ agentService: status });
+    assert.equal(
+      await reloadCoreAgent(app, async () => assert.fail('looked')),
+      'off',
+    );
+    assert.deepEqual(app.state.asked, []);
+  }
+  const dev = fake({ agentService: 'enabled' }, { isPackaged: false });
+  assert.equal(await reloadCoreAgent(dev, async () => false), 'off');
+  for (const app of [loaded, unknown, dev]) {
+    assert.deepEqual(app.state.asked, []);
+  }
 });
