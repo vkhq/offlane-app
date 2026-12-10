@@ -22,6 +22,11 @@ export class OpenedFiles {
     this.wait();
   }
 
+  /** Whether any have come that weren't handed over yet. */
+  pending(): boolean {
+    return this.files.length > 0;
+  }
+
   /** The app is ready: what came is handed over, and what comes from now. */
   ready(give: (files: string[]) => void): void {
     this.give = give;

@@ -76,9 +76,9 @@ export interface LauncherLink {
    *  to; never rejects. */
   join(face: LauncherFace, carryOut: CarryOut): Promise<void>;
   /** Stops being the launcher's screen, while another launcher (the native
-   *  one) is in use: the item hotkeys held for the core are let go of, and
-   *  nothing the core asks is done until `rejoin`. The face's own panel and
-   *  hotkey are the caller's to let go of. */
+   *  one) is in use: the core is told so, the item hotkeys held for it are
+   *  let go of, and nothing it asks is done until `rejoin`. The face's own
+   *  panel and hotkey are the caller's to let go of. */
   leave(): void;
   /** Becomes the launcher's screen again after `leave`, taking it from any
    *  other. Settles as `join` does; never rejects. */

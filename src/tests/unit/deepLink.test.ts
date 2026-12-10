@@ -170,9 +170,12 @@ test('the link is found among the arguments the app was started with', () => {
 
 test('links that came early wait until the app is ready, a few at most', () => {
   const links = new DeepLinks();
+  assert.equal(links.pending(), false);
   for (let i = 0; i < 12; i++) links.add(`offlane://${i}`);
+  assert.equal(links.pending(), true);
   const given: string[] = [];
   links.ready((raw) => given.push(raw));
+  assert.equal(links.pending(), false);
   assert.equal(given.length, 8);
   assert.equal(given[0], 'offlane://0');
   links.add('offlane://later');

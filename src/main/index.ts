@@ -147,7 +147,7 @@ import { PAD_PLACE_FILE } from './pad/placeFile';
 import { createPadWindow, padOrigin } from './pad/window';
 import { PAD_HOTKEY } from '../shared/pad/window';
 import { registerLauncherKindIpc } from './launcher/screen/kindIpc';
-import { handOpenedFiles } from './launcher/screen/takeFiles';
+import { handOpenedFiles, windowAtStart } from './launcher/screen/takeFiles';
 import {
   addSchemeFromLink,
   registerSchemesIpc,
@@ -2038,9 +2038,25 @@ const appReady = app.whenReady().then(async () => {
     }),
     launcher_kind: launcherInUse,
   });
-  if (!background) {
+  // A start only because files were opened leaves the window to whichever
+  // launcher takes them: it opens below, once they are handed over, only if
+  // none did.
+  let startWindowHeld = false;
+  if (
+    windowAtStart({
+      background,
+      files: !hidden && openedFiles.pending(),
+      link:
+        openedWith.link ||
+        deepLinkArg(process.argv) !== null ||
+        deepLinks.pending(),
+      reopen: reopenWaiting,
+    })
+  ) {
     createWindow();
     windowShown('start');
+  } else if (!background) {
+    startWindowHeld = true;
   }
   await strayQuit;
   if (quitting) return;
@@ -2105,11 +2121,16 @@ const appReady = app.whenReady().then(async () => {
   openedFiles.ready((files) => {
     if (hidden || quitting) return;
     const taker = launcher;
+    // The window held back as the app started is counted as shown then, if
+    // it opens now.
+    const fromStart = startWindowHeld;
+    startWindowHeld = false;
     void handOpenedFiles(
       files,
       taker ? (given) => taker.take(given) : null,
       () => {
         if (quitting) return;
+        if (fromStart) windowShown('start');
         if (!mainWindow) createWindow();
         mainWindow?.show();
         app.focus({ steal: true });

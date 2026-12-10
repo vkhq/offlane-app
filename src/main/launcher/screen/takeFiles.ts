@@ -3,7 +3,8 @@
 // go to the launcher in use: the app's own panel, or, while the app has
 // stood down for the native launcher, the panel the core shows on the
 // screen of the moment. Where neither takes them, the main window opens, so
-// they are never dropped without a word.
+// they are never dropped without a word. That is also why a start of the
+// app because files were opened doesn't open the window by itself.
 // No Electron import: the panel and the link are passed in, so unit tests
 // drive this with fakes.
 import type { LauncherLink } from './link';
@@ -35,6 +36,30 @@ export function takeFiles(files: string[], deps: TakeDeps): Promise<boolean> {
   }
   if (!deps.standing) return Promise.resolve(false);
   return link.showHolding(files);
+}
+
+/** What was waiting as the app started, for deciding whether its main window
+ *  opens then. */
+export interface StartWaiting {
+  /** Started in the background, at login: only the launcher. */
+  background: boolean;
+  /** Files opened with Offlane. */
+  files: boolean;
+  /** A link into the app. */
+  link: boolean;
+  /** Offlane opened again, from the Finder, Spotlight or the Dock. */
+  reopen: boolean;
+}
+
+/**
+ * Whether the main window opens as the app starts. A start only because
+ * files were opened with Offlane leaves it to `handOpenedFiles`, so files a
+ * launcher took don't also bring up the window; anything else that would
+ * show it (a link, Offlane opened again) still does.
+ */
+export function windowAtStart(waiting: StartWaiting): boolean {
+  if (waiting.background) return false;
+  return !waiting.files || waiting.link || waiting.reopen;
 }
 
 /**

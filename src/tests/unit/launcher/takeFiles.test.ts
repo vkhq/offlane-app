@@ -2,14 +2,17 @@
 // Files opened with Offlane: held in the app's own panel as before; while
 // the app has stood down for the native launcher, handed to the core to
 // show there; and the main window opened whenever no launcher took them,
-// the core said none showed, or it couldn't be asked.
+// the core said none showed, or it couldn't be asked. A start of the app
+// because files were opened opens the window only that way.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
   handOpenedFiles,
   type TakeDeps,
+  type StartWaiting,
   takeFiles,
+  windowAtStart,
 } from '../../../main/launcher/screen/takeFiles';
 
 const FILES = ['/Users/someone/a.pdf', '/Users/someone/b.mov'];
@@ -150,5 +153,79 @@ describe('files opened with the app’s own launcher, or none', () => {
       windows += 1;
     });
     assert.equal(windows, 1);
+  });
+});
+
+/** What a start of the app was for: none of it unless said. */
+const START: StartWaiting = {
+  background: false,
+  files: false,
+  link: false,
+  reopen: false,
+};
+
+/** Starts the app as main does: the window opens at once if it is to, and
+ *  the files waiting are then handed over; how many windows opened. */
+async function started(
+  waiting: Partial<StartWaiting>,
+  take: ((files: string[]) => Promise<boolean>) | null,
+) {
+  const start = { ...START, ...waiting };
+  let windows = windowAtStart(start) ? 1 : 0;
+  if (start.files) {
+    await handOpenedFiles(FILES, take, () => {
+      windows += 1;
+    });
+  }
+  return windows;
+}
+
+describe('a start of the app because files were opened', () => {
+  const nativeTakes = (shown: boolean) => {
+    const { link } = fakeLink(async () => shown);
+    return (files: string[]) =>
+      takeFiles(files, { panel: null, standing: true, link });
+  };
+
+  test('files the native launcher took: no window', async () => {
+    assert.equal(await started({ files: true }, nativeTakes(true)), 0);
+  });
+
+  test('files the app’s own panel took: no window', async () => {
+    const { link } = fakeLink(async () => true);
+    const take = (files: string[]) =>
+      takeFiles(files, { panel: fakePanel(), standing: false, link });
+    assert.equal(await started({ files: true }, take), 0);
+  });
+
+  test('files no launcher took: the window opens', async () => {
+    assert.equal(await started({ files: true }, nativeTakes(false)), 1);
+    assert.equal(await started({ files: true }, null), 1);
+  });
+
+  test('the core couldn’t be asked: the window opens', async () => {
+    const { link } = fakeLink(async () => {
+      throw new Error('Not connected');
+    });
+    const take = (files: string[]) =>
+      takeFiles(files, { panel: null, standing: true, link });
+    assert.equal(await started({ files: true }, take), 1);
+  });
+
+  test('no files: the window opens, as it always did', async () => {
+    assert.equal(await started({}, nativeTakes(true)), 1);
+  });
+
+  test('files and a link, or Offlane opened again: the window opens', () => {
+    assert.equal(windowAtStart({ ...START, files: true, link: true }), true);
+    assert.equal(windowAtStart({ ...START, files: true, reopen: true }), true);
+  });
+
+  test('in the background: not at once, files or not', () => {
+    assert.equal(windowAtStart({ ...START, background: true }), false);
+    assert.equal(
+      windowAtStart({ ...START, background: true, files: true }),
+      false,
+    );
   });
 });

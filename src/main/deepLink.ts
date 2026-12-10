@@ -189,6 +189,11 @@ export class DeepLinks {
     else if (this.waiting.length < 8) this.waiting.push(raw);
   }
 
+  /** Whether any are kept, not yet handed over. */
+  pending(): boolean {
+    return this.waiting.length > 0;
+  }
+
   ready(give: (raw: string) => void): void {
     this.give = give;
     const waiting = this.waiting;
