@@ -103,8 +103,27 @@ jobs:
           fi
           url="$GITHUB_SERVER_URL/$TAP/actions/runs/$run_id"
           echo "The tap's update: $url"
+          # A run that was only just started can answer 404 for a moment, so
+          # wait until it can be read, for up to two minutes, before watching.
+          seen=false
+          for _ in $(seq 1 24); do
+            if gh run view "$run_id" -R "$TAP" > /dev/null 2>&1; then
+              seen=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$seen" != true ]; then
+            echo "::warning::The tap's run couldn't be read for two minutes; watching it all the same."
+          fi
           result=success
-          gh run watch "$run_id" -R "$TAP" --exit-status --interval 10 || result=failure
+          if ! gh run watch "$run_id" -R "$TAP" --exit-status --interval 10; then
+            # Watching can fail for reasons of its own, such as a brief error
+            # from GitHub, so the run's own conclusion decides.
+            conclusion="$(gh run view "$run_id" -R "$TAP" --json conclusion --jq .conclusion 2>/dev/null || true)"
+            echo "The tap's run concluded: ${conclusion:-unknown}"
+            [ "$conclusion" = success ] || result=failure
+          fi
           echo "Tap update to $VERSION: $result ($url)" >> "$GITHUB_STEP_SUMMARY"
           if [ "$result" != success ]; then
             echo "::error::The tap's update to $VERSION failed: $url"
