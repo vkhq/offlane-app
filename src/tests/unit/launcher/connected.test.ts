@@ -1050,6 +1050,56 @@ describe('standing down for the native launcher', () => {
     assert.equal(client.calls.length, before);
   });
 
+  test('the core is told, once, that this is no longer a screen', async () => {
+    const { client, link } = await joined();
+    link.leave();
+    link.leave();
+    await settle();
+    assert.deepEqual(client.of('launcher.detach'), [undefined]);
+    // Stepping in and standing down again tells it again.
+    await link.rejoin();
+    link.leave();
+    await settle();
+    assert.equal(client.of('launcher.detach').length, 2);
+  });
+
+  test('a core that couldn’t be told is logged, and standing down goes on', async () => {
+    const lines: string[] = [];
+    const client = new FakeClient({
+      'launcher.detach': () => {
+        throw new Error('No such method');
+      },
+    });
+    const link = connectedScreen({
+      client,
+      topics,
+      pageTopics: panelTopics,
+      log: (line) => void lines.push(line),
+    });
+    const { face, did } = fakeFace();
+    link.join(face, fakeCarryOut().carryOut);
+    await settle();
+    client.event(SCREEN_TOPICS.screen, {
+      request: 'registerHotkey',
+      id: 'r1',
+      accelerator: 'Cmd+1',
+    });
+    await settle();
+    assert.doesNotThrow(() => link.leave());
+    await settle();
+    assert.deepEqual(did('unregisterHotkey'), [['Cmd+1']]);
+    assert.equal(client.of('launcher.detach').length, 1);
+    assert.ok(lines.some((line) => /launcher\.detach failed/.test(line)));
+  });
+
+  test('without the core, nothing is sent to it', async () => {
+    const { client, link } = await joined();
+    client.become('reconnecting');
+    link.leave();
+    await settle();
+    assert.equal(client.of('launcher.detach').length, 0);
+  });
+
   test('the core found again meanwhile: it doesn’t join', async () => {
     const { client, link } = await joined();
     link.leave();

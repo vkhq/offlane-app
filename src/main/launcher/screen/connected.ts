@@ -7,8 +7,9 @@
 // messages. What only the screen knows (whether it may paste, whether
 // Offlane opens at login, whether the menu bar icon shows) it tells the
 // core as it changes, since the core can't ask it and wait. While the
-// native launcher is in use, the screen stands down: it lets go of what it
-// held and does nothing the core asks until it steps back in.
+// native launcher is in use, the screen stands down: it tells the core it is
+// no longer a screen, lets go of what it held and does nothing the core asks
+// until it steps back in.
 // No Electron import: the client and the face are passed in, so unit tests
 // drive this with fakes, and with the released core on a real socket.
 import type { CoreClient, CoreEvent } from 'offlane-core/client';
@@ -564,10 +565,16 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         .catch(failed('The launcher couldn’t join the core'));
     },
     leave() {
+      const already = left;
       left = true;
       // An attach under way finds it has been overtaken, and says nothing.
       joining += 1;
       releaseItems();
+      // The core is told this connection is no longer a screen, so its calls
+      // go to the screen of the moment (the native launcher) and nothing
+      // waits on this one. Best effort: a failure is logged, and the core
+      // forgets the screen with its connection anyway.
+      if (!already) send('launcher.detach');
     },
     rejoin() {
       const now = face;
