@@ -915,6 +915,53 @@ describe('the screen’s own calls', () => {
   });
 });
 
+describe('files shown on the screen of the moment', () => {
+  const PATHS = ['/Users/a/x.pdf'];
+
+  test('asked while stood down, never joined: shown when the core says so', async () => {
+    const client = new FakeClient({
+      'launcher.holdFiles': () => ({ shown: true, files: [] }),
+    });
+    const link = connectedScreen({ client, topics, pageTopics: panelTopics });
+    assert.equal(await link.showHolding(PATHS), true);
+    assert.deepEqual(client.calls, [
+      {
+        method: 'launcher.holdFiles',
+        params: { paths: PATHS, add: false, via: 'dock', show: true },
+      },
+    ]);
+  });
+
+  test('asked after standing down: the core is still asked', async () => {
+    const { client, link } = await joined({
+      'launcher.holdFiles': () => ({ shown: true }),
+    });
+    link.leave();
+    assert.equal(await link.showHolding(PATHS), true);
+    assert.equal(client.of('launcher.holdFiles').length, 1);
+  });
+
+  test('not shown, or an answer that doesn’t say: not taken', async () => {
+    for (const answer of [{ shown: false }, null, { files: [] }, 'yes']) {
+      const client = new FakeClient({ 'launcher.holdFiles': () => answer });
+      const link = connectedScreen({ client, topics, pageTopics: panelTopics });
+      assert.equal(await link.showHolding(PATHS), false);
+    }
+  });
+
+  test('without the core, it rejects', async () => {
+    const client = new FakeClient();
+    client.state = 'reconnecting';
+    const link = connectedScreen({ client, topics, pageTopics: panelTopics });
+    await assert.rejects(link.showHolding(PATHS), /Not connected/);
+  });
+
+  test('with the core in the app’s process, no other screen shows it', async () => {
+    const link = localLink({ service: {} } as never);
+    assert.equal(await link.showHolding(PATHS), false);
+  });
+});
+
 describe('losing the core and finding it again', () => {
   test('item hotkeys are let go of; joined again, it says it all again', async () => {
     const { client, did } = await joined();

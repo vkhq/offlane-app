@@ -674,6 +674,23 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     launcherPaths: (request) => client.call('launcher.launcherPaths', request),
     holdFiles: (paths, via) =>
       client.call('launcher.holdFiles', { paths, add: false, via }),
+    // Asked even while stood down: the core sends the show to the screen of
+    // the moment, which is then the native launcher, not this one. Only an
+    // answer that says so counts as shown.
+    showHolding: async (paths) => {
+      const answer = await client.call('launcher.holdFiles', {
+        paths,
+        add: false,
+        via: 'dock',
+        show: true,
+      });
+      return (
+        typeof answer === 'object' &&
+        answer !== null &&
+        'shown' in answer &&
+        answer.shown === true
+      );
+    },
     say: (note) => send('launcher.say', { note }),
     overlays(screen) {
       if (overlays) throw new Error('The overlays have a screen already.');
