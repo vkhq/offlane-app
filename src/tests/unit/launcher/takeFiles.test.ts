@@ -162,6 +162,7 @@ const START: StartWaiting = {
   files: false,
   link: false,
   reopen: false,
+  page: false,
 };
 
 /** Starts the app as main does: the window opens at once if it is to, and
@@ -216,9 +217,10 @@ describe('a start of the app because files were opened', () => {
     assert.equal(await started({}, nativeTakes(true)), 1);
   });
 
-  test('files and a link, or Offlane opened again: the window opens', () => {
+  test('files and a link, Offlane opened again or a page: the window opens', () => {
     assert.equal(windowAtStart({ ...START, files: true, link: true }), true);
     assert.equal(windowAtStart({ ...START, files: true, reopen: true }), true);
+    assert.equal(windowAtStart({ ...START, files: true, page: true }), true);
   });
 
   test('in the background: not at once, files or not', () => {

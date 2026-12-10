@@ -19,6 +19,7 @@ import {
 import { copyFiles } from '../clipboardFiles';
 import type { Choice, LauncherFace } from 'offlane-core/dist/core.js';
 import { BACKUP_EXTENSION } from 'offlane-core/shared/launcher/backup';
+import type { OpenRequest } from 'offlane-core/shared/launcher/types';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
 import { electronFiles } from '../electronClipboard';
 import type { MethodTable } from '../ipc/adapter';
@@ -137,6 +138,11 @@ export interface Launcher {
   /** Offlane has come to the front: what only the screen knows may have
    *  changed meanwhile (Accessibility given in System Settings, say). */
   refresh: () => void;
+  /** Opens a page of the main window a launcher asked for, as a page picked
+   *  in the panel opens: counted as opened from the launcher, a Pad page in
+   *  Pad's window, and Offlane brought to the front unless it is for a tab
+   *  behind. Used for the native launcher's, which the core passes on. */
+  openPage: (request: OpenRequest) => Promise<void>;
   /** Settles once the service has had its first say: until then, over the
    *  core's socket, the panel may not have been made yet. */
   joined: Promise<void>;
@@ -369,6 +375,29 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   /** Where a page of the main window is being opened from: a row, unless
    *  the menu bar's menu is opening one just now. */
   let openingFrom: 'launcher' | 'menu_bar' = 'launcher';
+  /** Opens a page of the main window, as the launcher (its panel, or the
+   *  native one through the core) or the menu bar's menu asked. */
+  const openPageFrom = async (
+    request: OpenRequest,
+    via: 'launcher' | 'menu_bar',
+  ): Promise<void> => {
+    // A Pad page opens in Pad's own window, with the panel gone first.
+    const padId = padIdFromRoute(request.path);
+    if (padId !== null && deps.openPad) {
+      await current.hide();
+      deps.openPad(padId);
+      return;
+    }
+    // A page picked in a launcher says so, for the window to count a tool
+    // opened from the launcher; one from the menu bar's menu doesn't.
+    const asked = via === 'launcher' ? { ...request, via } : request;
+    return openPage(asked, {
+      hidePanel: () => current.hide(),
+      getMainWindow: deps.getMainWindow,
+      createMainWindow: deps.createMainWindow,
+      shown: () => deps.windowShown?.(via),
+    });
+  };
   const carryOut = createExecutor({
     panel: current,
     publish,
@@ -392,25 +421,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
           ? panel.window
           : null,
       ),
-    openPage: async (request) => {
-      // A Pad page opens in Pad's own window, with the panel gone first.
-      const padId = padIdFromRoute(request.path);
-      if (padId !== null && deps.openPad) {
-        await current.hide();
-        deps.openPad(padId);
-        return;
-      }
-      const via = openingFrom;
-      // A page picked in the panel says so, for the window to count a tool
-      // opened from the launcher; one from the menu bar's menu doesn't.
-      const asked = via === 'launcher' ? { ...request, via } : request;
-      return openPage(asked, {
-        hidePanel: () => current.hide(),
-        getMainWindow: deps.getMainWindow,
-        createMainWindow: deps.createMainWindow,
-        shown: () => deps.windowShown?.(via),
-      });
-    },
+    openPage: (request) => openPageFrom(request, openingFrom),
     beep: () => shell.beep(),
     sound: playSound,
     menuBarNote: (text) => trayClock.say(text),
@@ -734,6 +745,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         link,
       }),
     refresh: () => link.refresh(),
+    openPage: (request) => openPageFrom(request, 'launcher'),
     joined,
     standDown: () => {
       if (standing) return;
