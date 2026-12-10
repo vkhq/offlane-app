@@ -137,6 +137,11 @@ export interface LauncherLink {
   launcherPaths(request: unknown): Promise<string[]>;
   /** Holds files given from the Dock or the main window. */
   holdFiles(paths: string[], via: 'dock' | 'app'): Promise<unknown>;
+  /** Asks the core to show the launcher's panel on whichever screen is the
+   *  launcher's now, and to hold files given from the Dock in it; whether a
+   *  screen showed it. Not shown, nothing is held. Used while the app has
+   *  stood down for the native launcher, which the app doesn't talk to. */
+  showHolding(paths: string[]): Promise<boolean>;
   /** A note for the panel, now or when it next shows. */
   say(note: string): void;
   /** Gives the overlays the service asks for somewhere to show. Once. */
@@ -266,6 +271,9 @@ export function localLink(
     windowActions: (given) => service.windowActions(given),
     launcherPaths: (request) => service.launcherPaths(request),
     holdFiles: (paths, via) => service.holdFiles(paths, false, via),
+    // With the service in this process there is no other screen to show the
+    // panel: the native launcher is reached only through the core's own.
+    showHolding: () => Promise.resolve(false),
     say: (note) => service.say(note),
     // The service in this process asks for no overlays: they are asked for
     // over the core's connection alone.

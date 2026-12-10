@@ -57,6 +57,7 @@ import { Overlays } from './screen/overlay';
 import { makeOverlayWindow } from './screen/overlayWindow';
 import { Pill } from './screen/pill';
 import { Selection } from './screen/selection';
+import { takeFiles } from './screen/takeFiles';
 import { GaugeItems, gaugeMenuItems } from './screen/gauges';
 import { createGaugeItem, createTray, TrayClock } from './screen/tray';
 import { trayMenu } from './screen/trayMenu';
@@ -129,8 +130,10 @@ export interface Launcher {
   /** Whether its panel shows and has the keyboard, so a key pressed now
    *  was pressed in it. */
   focused: () => boolean;
-  /** Shows its panel holding these files; whether it is on to. */
-  take: (files: string[]) => boolean;
+  /** Shows its panel holding these files, or, stood down, asks the core to
+   *  show the native launcher's; whether one took them. Rejects when the
+   *  core couldn't be asked. */
+  take: (files: string[]) => Promise<boolean>;
   /** Offlane has come to the front: what only the screen knows may have
    *  changed meanwhile (Accessibility given in System Settings, say). */
   refresh: () => void;
@@ -724,16 +727,12 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       !panel.window.isDestroyed() &&
       panel.window.isVisible() &&
       panel.window.isFocused(),
-    take: (files) => {
-      if (!panel) return false;
-      if (!current.isVisible()) current.show();
-      link
-        .holdFiles(files, 'dock')
-        .catch((error) =>
-          link.say(error instanceof Error ? error.message : String(error)),
-        );
-      return true;
-    },
+    take: (files) =>
+      takeFiles(files, {
+        panel: panel ? current : null,
+        standing,
+        link,
+      }),
     refresh: () => link.refresh(),
     joined,
     standDown: () => {

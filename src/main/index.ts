@@ -147,6 +147,7 @@ import { PAD_PLACE_FILE } from './pad/placeFile';
 import { createPadWindow, padOrigin } from './pad/window';
 import { PAD_HOTKEY } from '../shared/pad/window';
 import { registerLauncherKindIpc } from './launcher/screen/kindIpc';
+import { handOpenedFiles } from './launcher/screen/takeFiles';
 import {
   addSchemeFromLink,
   registerSchemesIpc,
@@ -2098,12 +2099,22 @@ const appReady = app.whenReady().then(async () => {
     createWindow();
     windowShown('start');
   }
-  // Held in the launcher; with it off, the window is brought forward.
+  // Held in the launcher in use; with neither on, or the native one not
+  // running, the window is brought forward. Asking the core takes a moment,
+  // so quitting may have begun by the time it answers.
   openedFiles.ready((files) => {
-    if (hidden || quitting || launcher?.take(files)) return;
-    if (!mainWindow) createWindow();
-    mainWindow?.show();
-    app.focus({ steal: true });
+    if (hidden || quitting) return;
+    const taker = launcher;
+    void handOpenedFiles(
+      files,
+      taker ? (given) => taker.take(given) : null,
+      () => {
+        if (quitting) return;
+        if (!mainWindow) createWindow();
+        mainWindow?.show();
+        app.focus({ steal: true });
+      },
+    );
   });
   updateDock();
 
