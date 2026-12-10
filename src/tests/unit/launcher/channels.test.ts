@@ -403,9 +403,13 @@ describe('the launcher’s channels', () => {
       true,
     );
     assert.deepEqual(answer, { ok: true, value: null });
+    // The panel shows already: a drop never asks for it to be shown.
     assert.deepEqual(w.calls, [
       { name: 'droppedOn', args: [] },
-      { name: 'holdFiles', args: [['/Users/someone/a.mp4'], true, 'drop'] },
+      {
+        name: 'holdFiles',
+        args: [['/Users/someone/a.mp4'], true, 'drop', false],
+      },
     ]);
   });
 
