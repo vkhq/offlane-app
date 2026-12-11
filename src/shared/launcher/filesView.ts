@@ -14,6 +14,7 @@ import type {
 import { checkFileAccessChoice } from 'offlane-core/shared/launcher/fileAccess';
 import { parseFileFilters } from 'offlane-core/shared/launcher/fileFilters';
 import { parseScope } from 'offlane-core/shared/launcher/query';
+import { settleSettingRows } from 'offlane-core/shared/launcher/settingsSearch';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import type { LauncherTopic } from 'offlane-core/shared/core/launcherApi';
 
@@ -52,7 +53,11 @@ export interface Section {
  * then a few of System Settings' options not already listed, then the rows
  * that use what was typed some other way (Search in Files first). Files are
  * never among them, and the last rows never wait for anything: they come
- * with the first answer, whatever else matched.
+ * with the first answer, whatever else matched. As in the core, a pane
+ * listed by hand that is found only by its words ("night shift" finds
+ * Displays) leaves the results for the System Settings section, after the
+ * options whose title holds what is typed, so both launchers order these
+ * rows the same; nothing moves where no option's title holds it.
  */
 export function searchSections({
   allow,
@@ -62,6 +67,7 @@ export function searchSections({
   settings,
   fallbacks,
   text,
+  keep,
 }: {
   allow: LauncherItem[];
   timer: LauncherItem | null;
@@ -72,19 +78,23 @@ export function searchSections({
   fallbacks: LauncherItem[];
   /** What was typed, without a scope. */
   text: string;
+  /** The row whose alias was typed whole, which stays first among the
+   *  results whatever it is. */
+  keep?: string;
 }): Section[] {
   const listed = new Set(hits.map(({ id }) => id));
+  const { results, options } = settleSettingRows(
+    text,
+    hits,
+    settings.filter(({ id }) => !listed.has(id)).slice(0, SETTING_ROWS),
+    keep,
+  );
   return [
     { heading: 'Permission Needed', items: allow },
     { heading: 'Timer', items: timer ? [timer] : [] },
     { heading: 'Calculator', items: calc ? [calc] : [] },
-    { heading: 'Results', items: hits },
-    {
-      heading: 'System Settings',
-      items: settings
-        .filter(({ id }) => !listed.has(id))
-        .slice(0, SETTING_ROWS),
-    },
+    { heading: 'Results', items: results },
+    { heading: 'System Settings', items: options },
     { heading: `Use “${text.trim()}” with…`, items: fallbacks },
   ];
 }
