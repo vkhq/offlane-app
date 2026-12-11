@@ -100,6 +100,28 @@ const NATIVE_LAUNCHER_CACHE = path.join(
   'offlane-launcher',
 );
 
+/**
+ * Why Offlane looks in the folders and drives macOS guards, shown when it
+ * asks the person the first time. The file index reads them only once the
+ * person has chosen Search in Files and allowed it (and never with Full
+ * Disk Access given, which needs no asking); Disk Tidy and Screenshot
+ * Finder only when they are used. The index walks from a process of its
+ * own, an Electron helper, so the helpers carry the same reasons: macOS
+ * then names Offlane, with these words, whichever of them asks.
+ */
+const FOLDER_REASONS = {
+  NSDesktopFolderUsageDescription:
+    'Offlane lists the files on your Desktop once you choose Search in Files, so you can find them by name, and looks there for screenshots and for what Disk Tidy could clear.',
+  NSDocumentsFolderUsageDescription:
+    'Offlane lists the files in your Documents folder once you choose Search in Files, so you can find them by name, and looks there for what Disk Tidy could clear.',
+  NSDownloadsFolderUsageDescription:
+    'Offlane lists the files in your Downloads folder once you choose Search in Files, so you can find them by name, and looks there for what Disk Tidy could clear.',
+  NSRemovableVolumesUsageDescription:
+    'Offlane looks on drives you connect only when you add them to the folders File Search lists.',
+  NSNetworkVolumesUsageDescription:
+    'Offlane looks on network drives only when you add them to the folders File Search lists.',
+};
+
 const config: ForgeConfig = {
   packagerConfig: {
     // sharp and its libvips stay outside the archive, where the core and
@@ -156,18 +178,7 @@ const config: ForgeConfig = {
       // an app use Bluetooth only once it has asked, with this reason.
       NSBluetoothAlwaysUsageDescription:
         'Offlane turns Bluetooth off while your Mac sleeps and back on when it wakes, when you turn on Bluetooth Asleep.',
-      // The file index, Disk Tidy and Screenshot Finder look in these
-      // folders and drives; macOS asks before letting an app in, showing why.
-      NSDesktopFolderUsageDescription:
-        'Offlane looks in your Desktop to find files and screenshots when you search for them, and to show what Disk Tidy could clear.',
-      NSDocumentsFolderUsageDescription:
-        'Offlane looks in your Documents folder to find files when you search for them, and to show what Disk Tidy could clear.',
-      NSDownloadsFolderUsageDescription:
-        'Offlane looks in your Downloads folder to find files when you search for them, and to show what Disk Tidy could clear.',
-      NSRemovableVolumesUsageDescription:
-        'Offlane looks on drives you connect only when you add them to the folders it searches.',
-      NSNetworkVolumesUsageDescription:
-        'Offlane looks on network drives only when you add them to the folders it searches.',
+      ...FOLDER_REASONS,
       // What can be dropped on the Dock icon, or opened with Offlane from
       // Finder. Alternate, so it never becomes what opens them by default.
       CFBundleDocumentTypes: [
@@ -183,6 +194,9 @@ const config: ForgeConfig = {
         LSItemContentTypes: [type],
       })),
     },
+    // The helpers that run the app's other processes, the file index's
+    // among them: the folder reasons above, for when macOS asks for one.
+    extendHelperInfo: FOLDER_REASONS,
     // The GPL text travels with every build, at Resources/LICENSE (macOS)
     // or resources/LICENSE (Windows, Linux), and beside it the licences of
     // what the app is built with.

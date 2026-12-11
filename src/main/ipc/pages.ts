@@ -34,6 +34,7 @@ import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
 import { SPEAK_HISTORY_IPC } from '../../shared/launcher/speakHistory';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
+import { FILE_ACCESS_IPC } from '../../shared/launcher/filesView';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
@@ -434,6 +435,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_IPC.menuReady]: launcher(null),
     [LAUNCHER_IPC.ready]: launcher(null),
     [LAUNCHER_IPC.painted]: launcher(null),
+    // A button of the view that asks for access to files.
+    [FILE_ACCESS_IPC.choose]: launcher('launcher.fileAccess'),
     // The panel's own height, while only its search field shows.
     [PANEL_IPC.slim]: launcher(null),
     // A query's times, when the trace is on, for main to write.
@@ -524,6 +527,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [LAUNCHER_IPC.willHide]: 'launcher',
   [LAUNCHER_IPC.keptOpen]: 'launcher',
   [LAUNCHER_IPC.pill]: 'launcher',
+  // The wait for Full Disk Access ended by itself.
+  [FILE_ACCESS_IPC.answer]: 'launcher',
   // Whether the core is away (see core/lifecycle.ts).
   [CORE_STATE_IPC.main]: 'main',
   [CORE_STATE_IPC.launcher]: 'launcher',

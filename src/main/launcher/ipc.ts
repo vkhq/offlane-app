@@ -15,6 +15,11 @@ import {
   type RunResult,
 } from 'offlane-core/shared/launcher/types';
 import type { KeysChanged } from 'offlane-core/shared/launcher/keysPage';
+import type { FileAccessAnswer } from 'offlane-core/shared/launcher/fileAccess';
+import {
+  FILE_ACCESS_IPC,
+  fileAccessRequest,
+} from '../../shared/launcher/filesView';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { KEYS_IPC, keysRequest } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
@@ -167,6 +172,15 @@ export const LAUNCHER_GRID_METHODS = {
   [GRID_IPC.search]: 'launcher.gridSearch',
 } as const satisfies Record<
   (typeof GRID_IPC)[keyof typeof GRID_IPC],
+  LauncherMethodName
+>;
+
+/** The launcher page's message for the view that asks for access to
+ *  files, by the one method it calls. */
+export const LAUNCHER_FILE_ACCESS_METHODS = {
+  [FILE_ACCESS_IPC.choose]: 'launcher.fileAccess',
+} as const satisfies Record<
+  (typeof FILE_ACCESS_IPC)['choose'],
   LauncherMethodName
 >;
 
@@ -420,6 +434,20 @@ export function registerLauncherIpc({
   ipcHandle(LAUNCHER_IPC.icons, methods[LAUNCHER_IPC.icons], (keys) => ({
     keys,
   }));
+  // A button of the view that asks for access to files, named only by which
+  // of the three it is: what it needs done (System Settings opened, the
+  // panel kept) is carried out before the page is told what to show.
+  handleFrom(FILE_ACCESS_IPC.choose, (page, choice: unknown) => {
+    const request = fileAccessRequest(choice);
+    if (!request) throw new Error('Not one of its buttons');
+    return act(
+      call<Acted<FileAccessAnswer>>(
+        page,
+        LAUNCHER_FILE_ACCESS_METHODS[FILE_ACCESS_IPC.choose],
+        request,
+      ),
+    );
+  });
   // Asked on every show.
   ipcHandle(LAUNCHER_IPC.state, methods[LAUNCHER_IPC.state]);
   on(LAUNCHER_IPC.recordHotkey, (recording) =>
