@@ -188,7 +188,6 @@ test('what isn’t a calculation has no answer', () => {
     '=',
     '42',
     '-5',
-    '5 km',
     '60 km/h',
     '5 m^2',
     '7zip',
@@ -205,7 +204,6 @@ test('what isn’t a calculation has no answer', () => {
     '2 +',
     '+',
     '2024-',
-    '5 km +',
     '2 x',
     '45 mb to',
     '2)+',
@@ -221,6 +219,22 @@ test('what isn’t a calculation has no answer', () => {
   ]) {
     assert.equal(result(input), null, input);
   }
+});
+
+test('an amount alone is given in the other system’s unit', () => {
+  for (const [input, expected] of [
+    ['5 km', '3.106855961 mi'],
+    ['6ft', '1.8288 m'],
+    ['6 feet', '1.8288 m'],
+    ['5 kg', '11.02311311 lb'],
+    // An operator at the end is left out as a sum is typed.
+    ['5 km +', '3.106855961 mi'],
+  ]) {
+    assert.equal(result(input), expected, input);
+    // The same in every Region.
+    assert.equal(result(input, 'en-GB'), expected, input);
+  }
+  assert.equal(calculate('6ft', 'en-US')?.expression, '6 ft to meter');
 });
 
 test('nothing but sums is run', () => {
