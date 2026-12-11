@@ -4,9 +4,13 @@
 // profile folder and keeps out of the Dock before Electron is ready, so
 // none of the app's windows, menus, hotkeys or single-instance lock is
 // ever made in it. Otherwise this is the app, whose code is index.ts.
-import { app } from 'electron';
+import { app, systemPreferences } from 'electron';
+import { existsSync, rmSync } from 'node:fs';
+
+import { brand } from 'offlane-core/shared/brand';
 
 import { coreDir, devUserData, loadCoreMain, wantsCore } from './core';
+import { turnOffWindowRestore } from './windowRestore';
 
 // `npm run dev` keeps the app and its core apart from the installed app's,
 // set before anything reads the data folder; the core it starts inherits
@@ -41,6 +45,23 @@ if (wantsCore(process.argv)) {
     app.exit(1);
   }
 } else {
+  // Before anything else of the app: macOS's alert about reopening windows
+  // after the app was ended while starting comes before Electron is ready.
+  // The core shares the app's user defaults, so this covers it too.
+  turnOffWindowRestore({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    home: app.getPath('home'),
+    bundleId: brand.appBundleId,
+    defaults: {
+      read: (key) => systemPreferences.getUserDefault(key, 'string'),
+      write: (key, value) =>
+        systemPreferences.setUserDefault(key, 'boolean', value),
+    },
+    exists: existsSync,
+    remove: (folder) => rmSync(folder, { recursive: true, force: true }),
+    log: (line) => console.error(line),
+  });
   // Required here, not imported, so that none of the app's modules loads
   // in the core.
   require('./index');
