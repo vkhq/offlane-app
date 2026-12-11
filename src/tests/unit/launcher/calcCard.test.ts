@@ -263,11 +263,25 @@ describe('the card in the list', () => {
     assert.doesNotMatch(row.props.class, /\bbg-launcher-active\b/);
   });
 
-  test('draws both halves, the joining word dimmed and units coloured', () => {
+  test('draws both halves in the ink colour, only the joining word dimmed', () => {
     const { html } = drawn(rowOf('6ft'));
     assert.match(html, /<span class="text-launcher-soft">to<\/span>/);
-    assert.match(html, /<span class="text-launcher-calc-unit">ft<\/span>/);
-    assert.match(html, /<span class="text-launcher-calc-unit">m<\/span>/);
+    // Units are no colour of their own in a card: the line's ink.
+    assert.doesNotMatch(html, /text-launcher-calc-unit/);
+    const halves = [
+      ...html.matchAll(
+        /<span title="([^"]*)" class="[^"]*\btext-launcher-ink\b[^"]*">((?:[^<]|<span class="[^"]*">[^<]*<\/span>)*)<\/span>/g,
+      ),
+    ];
+    assert.deepEqual(
+      halves.map(([, title]) => title),
+      ['6 ft to meter', '1.8288 m'],
+    );
+    assert.match(
+      halves[0][2],
+      /^6 ft <span class="text-launcher-soft">to<\/span> meter$/,
+    );
+    assert.equal(halves[1][2], '1.8288 m');
     assert.match(html, /title="6 ft to meter"/);
     assert.match(html, /title="1.8288 m"/);
     assert.match(html, />→<\/span>/);
@@ -290,7 +304,18 @@ describe('the card in the list', () => {
     const { html, row } = drawn(rowOf('2+2'));
     assert.equal(row.props['aria-label'], '2 + 2 equals 4');
     assert.doesNotMatch(html, /h-launcher-calc-name/);
+    // Operators keep their colour in a card.
     assert.match(html, /<span class="text-launcher-calc-operator">\+<\/span>/);
+  });
+
+  test('leaves a row’s units coloured', () => {
+    const item = rowOf('6ft');
+    assert.ok(item.calc?.card);
+    const { calc } = item;
+    const { html } = drawn({ ...item, calc: { ...calc, card: undefined } });
+    assert.doesNotMatch(html, /h-launcher-calc-card/);
+    assert.match(html, /<span class="text-launcher-calc-unit">ft<\/span>/);
+    assert.match(html, /<span class="text-launcher-calc-unit">m<\/span>/);
   });
 
   test('keeps money’s rates’ day out of the card', () => {

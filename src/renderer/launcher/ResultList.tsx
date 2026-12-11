@@ -284,12 +284,24 @@ const SPAN_COLOURS: Record<CalcSpanKind, string> = {
   connector: 'text-launcher-soft',
 };
 
+/** The colour of each kind of part in a card. Its line is read as one,
+ *  amounts and units in the ink colour, and only the word that joins them
+ *  is dimmed; operators keep theirs, so that a sum still reads at a
+ *  glance. */
+const CARD_SPAN_COLOURS: Record<CalcSpanKind, string> = {
+  ...SPAN_COLOURS,
+  unit: '',
+};
+
 /** Parts drawn in their colours, in the order they come. */
-const coloured = (spans: readonly CalcSpan[]) =>
+const coloured = (
+  spans: readonly CalcSpan[],
+  colours: Record<CalcSpanKind, string> = SPAN_COLOURS,
+) =>
   // A line's parts never change places: where each is names it.
   spans.map(({ text, kind }, index) =>
-    SPAN_COLOURS[kind] ? (
-      <span key={index} className={SPAN_COLOURS[kind]}>
+    colours[kind] ? (
+      <span key={index} className={colours[kind]}>
         {text}
       </span>
     ) : (
@@ -315,9 +327,10 @@ const CARD_TEXT: Record<CardTextSize, string> = {
 };
 
 /**
- * A half of a calculation's card: what was worked out, or the answer, and
- * under it a pill that names its unit in full. Long text is drawn smaller,
- * then ends with "…", the whole of it in its tooltip. Where the other half
+ * A half of a calculation's card: what was worked out, or the answer, in
+ * the ink colour, and under it a pill that names its unit in full. Long
+ * text is drawn smaller, then ends with "…", the whole of it in its
+ * tooltip. Where the other half
  * has a pill and this one hasn't, the room is kept, so that both lines of
  * text stay level.
  */
@@ -337,7 +350,7 @@ function CardHalf({
         title={text}
         className={`max-w-full truncate font-semibold text-launcher-ink ${CARD_TEXT[cardTextSize(spans)]}`}
       >
-        {coloured(spans)}
+        {coloured(spans, CARD_SPAN_COLOURS)}
       </span>
       {pills && (
         <span
