@@ -621,6 +621,7 @@ export function LauncherApp() {
             noMatchRows,
           ),
           text,
+          keep: named[0]?.id,
         })
       : [
           // What was just made, first: the newest is selected, until seen.

@@ -12,6 +12,8 @@ import {
   SEARCH_FILES_ID,
 } from 'offlane-core/shared/launcher/fallbacks';
 import { fileAccessView } from 'offlane-core/shared/launcher/fileAccess';
+import { optionItem } from 'offlane-core/shared/launcher/settingsOptions';
+import { settingItems } from 'offlane-core/shared/launcher/settingsPanes';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   accessKeyChoice,
@@ -28,6 +30,31 @@ const row = (id: string, source: LauncherItem['source'] = 'app') =>
 
 const option = (n: number) =>
   row(`setting:com.apple.Displays?o${n}`, 'setting');
+
+/** A pane listed by hand, as the core lists it. */
+const pane = (title: string) => {
+  const found = settingItems.find((item) => item.title === title);
+  assert.ok(found, title);
+  return found;
+};
+
+/** One of System Settings' options, as the core makes its row. */
+const settingOption = (title: string, pane: string, keywords?: string[]) =>
+  optionItem({
+    id: `setting:com.apple.${pane}?${title}`,
+    paneId: `com.apple.${pane}`,
+    pane,
+    title,
+    keywords,
+    strong: true,
+  });
+
+const items = (list: { heading: string; items: LauncherItem[] }[]) =>
+  Object.fromEntries(
+    list
+      .filter(({ items }) => items.length > 0)
+      .map(({ heading, items }) => [heading, items.map(({ title }) => title)]),
+  );
 
 const fallbacks = arrangeFallbacks([...fallbackItems], DEFAULT_NO_MATCH);
 
@@ -118,6 +145,115 @@ describe('the main results', () => {
       'Timer',
       'Calculator',
       'Results',
+    ]);
+  });
+});
+
+describe('System Settings’ rows, ordered as the core orders them', () => {
+  const nightShift = [
+    settingOption('Night Shift options', 'Displays'),
+    settingOption('Night Shift', 'Displays'),
+    settingOption('Enable Night Shift', 'Displays'),
+  ];
+
+  test('a pane found only by its words leaves the results, after the options titled with what is typed', () => {
+    const list = sections({
+      text: 'night shift',
+      hits: [pane('Displays')],
+      settings: nightShift,
+    });
+    assert.deepEqual(headings(list), [
+      'System Settings',
+      'Use “night shift” with…',
+    ]);
+    assert.deepEqual(items(list)['System Settings'], [
+      'Night Shift options',
+      'Night Shift',
+      'Enable Night Shift',
+      'Displays',
+    ]);
+  });
+
+  test('a pane whose alias was typed whole stays in the results', () => {
+    const displays = pane('Displays');
+    const list = sections({
+      text: 'night shift',
+      hits: [displays],
+      settings: nightShift,
+      keep: displays.id,
+    });
+    assert.deepEqual(items(list).Results, ['Displays']);
+    assert.deepEqual(items(list)['System Settings'], [
+      'Night Shift options',
+      'Night Shift',
+      'Enable Night Shift',
+    ]);
+  });
+
+  test('with no option titled with what is typed, the pane stays in the results', () => {
+    const list = sections({
+      text: 'firewall',
+      hits: [pane('Network')],
+      settings: [
+        settingOption('Stealth Mode', 'Network', ['firewall']),
+        settingOption('Block All Incoming Connections', 'Network', [
+          'firewall',
+        ]),
+      ],
+    });
+    assert.deepEqual(items(list).Results, ['Network']);
+    assert.deepEqual(items(list)['System Settings'], [
+      'Stealth Mode',
+      'Block All Incoming Connections',
+    ]);
+  });
+
+  test('with an option titled with what is typed, the pane follows it', () => {
+    const list = sections({
+      text: 'firewall',
+      hits: [pane('Network')],
+      settings: [
+        settingOption('Stealth Mode', 'Network', ['firewall']),
+        settingOption('Firewall', 'Network'),
+      ],
+    });
+    assert.equal(items(list).Results, undefined);
+    assert.deepEqual(items(list)['System Settings'], [
+      'Firewall',
+      'Network',
+      'Stealth Mode',
+    ]);
+  });
+
+  test('a pane, app or option titled with what is typed moves nowhere', () => {
+    const list = sections({
+      text: 'displays',
+      hits: [row('app:displays'), pane('Displays')],
+      settings: [
+        settingOption('Displays options', 'Displays'),
+        settingOption('Resolution', 'Displays', ['displays']),
+      ],
+    });
+    assert.deepEqual(items(list).Results, ['app:displays', 'Displays']);
+    assert.deepEqual(items(list)['System Settings'], [
+      'Displays options',
+      'Resolution',
+    ]);
+  });
+
+  test('only rows not already listed are settled, a few at most', () => {
+    const many = Array.from({ length: 9 }, (_, n) =>
+      settingOption(`Night Shift ${n}`, 'Displays'),
+    );
+    const list = sections({
+      text: 'night shift',
+      hits: [pane('Displays'), many[0]],
+      settings: many,
+    });
+    assert.deepEqual(items(list).Results, ['Night Shift 0']);
+    assert.deepEqual(items(list)['System Settings'], [
+      ...many.slice(1, 1 + SETTING_ROWS).map(({ title }) => title),
+      'Displays',
     ]);
   });
 });
