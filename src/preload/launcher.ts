@@ -38,6 +38,7 @@ import {
 } from 'offlane-core/shared/launcher/types';
 import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
+import { type PageReport, TRACE_IPC, traceOn } from '../shared/launcher/trace';
 import type {
   WalkStep,
   Walkthrough,
@@ -80,6 +81,11 @@ const launcher = {
   ready: (): void => ipcRenderer.send(LAUNCHER_IPC.ready),
   /** After shown: the page's first fresh frame is drawn. */
   painted: (): void => ipcRenderer.send(LAUNCHER_IPC.painted),
+  /** Whether each query's times are traced, as the app was started. */
+  traceOn: traceOn(process.env),
+  /** A query's times, for main to write with its own. */
+  trace: (report: PageReport): void =>
+    ipcRenderer.send(TRACE_IPC.report, report),
   /** Does something to an item (opens a tool, runs a command), named by
    *  its id; main checks it and does the rest. */
   run: async (request: RunRequest): Promise<RunResult> => {

@@ -44,6 +44,7 @@ import {
   writeClipboardImage,
 } from './screen/electron';
 import { padIdFromRoute } from '../../shared/pad/window';
+import { mainTrace, traceOn } from '../../shared/launcher/trace';
 import { createExecutor } from './screen/executor';
 import { handBack } from './screen/handBack';
 import type { LauncherLink } from './screen/link';
@@ -684,6 +685,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     edgeTrayAct: (page, act) => {
       edgeTray.actFrom(page.id, act);
     },
+    // Each query's times, written to the app's log only when the app was
+    // started with OFFLANE_TRACE=launcher.
+    trace: mainTrace({
+      on: traceOn(process.env),
+      now: () => performance.timeOrigin + performance.now(),
+      log: (line) => console.log(line),
+    }),
   });
 
   registerWindowIpc({

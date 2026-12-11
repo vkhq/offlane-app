@@ -33,6 +33,7 @@ import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
 import { EDGE_TRAY_IPC } from '../../../shared/launcher/edgeTray';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
+import { mainTrace, TRACE_IPC } from '../../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
@@ -212,6 +213,14 @@ function wired() {
     calls.push({ name: 'carryOut', args: [effects] });
     return true;
   };
+  // The trace, on, with a clock that moves a millisecond a reading.
+  const lines: string[] = [];
+  let clock = 1000;
+  const trace = mainTrace({
+    on: true,
+    now: () => clock++,
+    log: (line) => void lines.push(line),
+  });
   const panel = {
     hide: async () => void screen.push('hide'),
     droppedOn: () => {
@@ -240,6 +249,7 @@ function wired() {
       void screen.push(`trayDrop:${page.id}:${JSON.stringify(paths)}`),
     edgeTrayAct: (page, act) =>
       void screen.push(`trayAct:${page.id}:${JSON.stringify(act)}`),
+    trace,
   });
   registerLauncherSettingsIpc({
     ipcMain: ipc.ipcMain as never,
@@ -250,7 +260,7 @@ function wired() {
     stopRecording: () => void screen.push('stopRecording'),
     openLoginItems: async () => void screen.push('openLoginItems'),
   });
-  return { ...ipc, calls, registry, screen, carried };
+  return { ...ipc, calls, registry, screen, carried, lines };
 }
 
 /** What main sends the launcher page, rather than hears from it: the
@@ -341,6 +351,8 @@ describe('the launcher’s channels', () => {
       // rows are the page's.
       EDGE_TRAY_IPC.drop,
       EDGE_TRAY_IPC.act,
+      // A query's times, which the page reports when the trace is on.
+      TRACE_IPC.report,
     ].sort();
     assert.deepEqual(registered, expected);
   });
@@ -366,6 +378,54 @@ describe('the launcher’s channels', () => {
       query: 'comp',
     });
     assert.deepEqual(answer, { ok: true, value: { requestId: 3, items: [] } });
+  });
+
+  test('a traced search is answered as before, and its line written once the page reports', async () => {
+    const answer = await w.invoke(LAUNCHER_IPC.search, launcherOrigin, {
+      requestId: 4,
+      query: 'comp',
+      traceId: '0a1b2c3d',
+    });
+    assert.deepEqual(answer, { ok: true, value: { requestId: 4, items: [] } });
+    assert.equal(w.lines.length, 0);
+    const report = {
+      id: '0a1b2c3d',
+      q: 'comp',
+      at: 990,
+      ms: { toMain: 2, inPage: 15, paint: 20 },
+    };
+    // Only the launcher's page may report.
+    w.send(TRACE_IPC.report, appOrigin, report);
+    assert.equal(w.lines.length, 0);
+    w.send(TRACE_IPC.report, launcherOrigin, report);
+    assert.equal(w.lines.length, 1);
+    const line = JSON.parse(w.lines[0].slice('launcher-trace '.length));
+    assert.equal(line.side, 'classic');
+    assert.equal(line.id, '0a1b2c3d');
+    assert.deepEqual(Object.keys(line.ms), [
+      'toMain',
+      'toCore',
+      'fromCore',
+      'inPage',
+      'paint',
+    ]);
+    assert.ok(line.ms.toCore < line.ms.fromCore);
+    // Reported again, it writes nothing more.
+    w.send(TRACE_IPC.report, launcherOrigin, report);
+    assert.equal(w.lines.length, 1);
+  });
+
+  test('a report for a query main never sent, or that isn’t one, writes nothing', () => {
+    w.send(TRACE_IPC.report, launcherOrigin, {
+      id: 'ffffffff',
+      q: 'made up',
+      at: 990,
+      ms: {},
+    });
+    w.send(TRACE_IPC.report, launcherOrigin, 'launcher-trace {}');
+    w.send(TRACE_IPC.report, launcherOrigin);
+    assert.deepEqual(w.lines, []);
+    assert.deepEqual(w.calls, []);
   });
 
   test('a run’s effects are carried out before the page has its answer', async () => {
