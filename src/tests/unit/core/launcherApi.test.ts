@@ -16,6 +16,7 @@ import {
 } from 'offlane-core/shared/core/scopes';
 import { isTopic, mayHear, topicScopes } from '../../../shared/core/topics';
 import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
+import { FILE_ACCESS_IPC } from '../../../shared/launcher/filesView';
 
 const shared = path.resolve(__dirname, '../../../shared');
 /** The core's shared code, which most of the app's imports reach. */
@@ -104,7 +105,12 @@ describe('the launcher’s contract', () => {
   });
 
   test('its topics are the channels the page already listens on', () => {
-    const channels: readonly string[] = Object.values(LAUNCHER_IPC);
+    // The end of the wait for Full Disk Access is heard on the app's own
+    // channel of that name, which the core has no table for.
+    const channels: readonly string[] = [
+      ...Object.values(LAUNCHER_IPC),
+      FILE_ACCESS_IPC.answer,
+    ];
     // These are for the launcher's screen in the app's main process (what
     // the core asks of it, Settings › Launcher, the menu bar's menu), or for
     // a launcher of its own that draws the search in the core's order, not

@@ -6,6 +6,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 
 import type { Core } from 'offlane-core/dist/core.js';
 import {
+  LAUNCHER_FILE_ACCESS_METHODS,
   LAUNCHER_GRID_METHODS,
   LAUNCHER_KEYS_METHODS,
   LAUNCHER_LAST_WINDOW_METHODS,
@@ -37,6 +38,7 @@ import { mainTrace, TRACE_IPC } from '../../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
+import { FILE_ACCESS_IPC } from '../../../shared/launcher/filesView';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const launcherOrigin = 'app://launcher/';
@@ -353,6 +355,9 @@ describe('the launcher’s channels', () => {
       EDGE_TRAY_IPC.act,
       // A query's times, which the page reports when the trace is on.
       TRACE_IPC.report,
+      // A button of the view that asks for access to files; the end of the
+      // wait for access is main's to send.
+      FILE_ACCESS_IPC.choose,
     ].sort();
     assert.deepEqual(registered, expected);
   });
@@ -367,9 +372,50 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_WORK_SESSIONS_METHODS),
       ...Object.values(LAUNCHER_SPEAK_HISTORY_METHODS),
       ...Object.values(LAUNCHER_GRID_METHODS),
+      ...Object.values(LAUNCHER_FILE_ACCESS_METHODS),
     ]) {
       assert.ok(w.registry.has(method), method);
     }
+  });
+
+  test('Not Now in the view that asks for access goes back, asking nothing of the screen', async () => {
+    const answer = await w.invoke(
+      FILE_ACCESS_IPC.choose,
+      launcherOrigin,
+      'notNow',
+    );
+    assert.deepEqual(answer, { ok: true, value: { next: 'back' } });
+    // Carried out (nothing to do) before the page was answered.
+    assert.deepEqual(w.carried, [[]]);
+  });
+
+  test('anything but one of the access view’s buttons is refused, and reaches nothing', async () => {
+    for (const bad of [
+      '',
+      'all',
+      'FULLDISK',
+      1,
+      null,
+      { choice: 'homeOnly' },
+    ]) {
+      const answer = (await w.invoke(
+        FILE_ACCESS_IPC.choose,
+        launcherOrigin,
+        bad,
+      )) as { ok: boolean };
+      assert.equal(answer.ok, false, String(bad));
+    }
+    assert.deepEqual(w.carried, []);
+  });
+
+  test('only the launcher’s page may answer the access view', async () => {
+    const answer = await w.invoke(
+      FILE_ACCESS_IPC.choose,
+      appOrigin,
+      'homeOnly',
+    );
+    assert.deepEqual(answer, { ok: false, error: { message: 'Forbidden' } });
+    assert.deepEqual(w.carried, []);
   });
 
   test('a search is answered as before', async () => {

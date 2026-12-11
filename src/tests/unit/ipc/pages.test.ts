@@ -56,6 +56,7 @@ import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
 import { ACTIVITY_IPC } from '../../../shared/launcher/activityBoard';
 import { ACTIVITY_METHODS } from '../../../main/launcher/activityIpc';
 import { TIDY_IPC } from '../../../shared/launcher/diskTidy';
+import { FILE_ACCESS_IPC } from '../../../shared/launcher/filesView';
 import { TIDY_METHODS } from '../../../main/launcher/tidyIpc';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { GRID_IPC } from '../../../shared/launcher/gridView';
@@ -117,6 +118,7 @@ const TABLES: Record<string, Record<string, string>> = {
   SPEAK_HISTORY_IPC,
   SCHEMES_IPC,
   PAD_IPC,
+  FILE_ACCESS_IPC,
 };
 
 /** Every channel any table or constant names. */
