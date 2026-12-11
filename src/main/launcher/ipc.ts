@@ -31,6 +31,7 @@ import {
 } from '../../shared/launcher/speakHistory';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
+import { type MainTrace, TRACE_IPC } from '../../shared/launcher/trace';
 import {
   hotkeyAnswer,
   hotkeyPatch,
@@ -286,6 +287,8 @@ export interface LauncherIpcDeps {
   /** The tray's page asks something of its rows: untrusted, and checked
    *  by the tray itself. */
   edgeTrayAct: (page: Page, act: unknown) => void;
+  /** Main's half of each query's timing trace; does nothing when off. */
+  trace: MainTrace;
 }
 
 /** The launcher page's messages to main; only the launcher page may send
@@ -303,6 +306,7 @@ export function registerLauncherIpc({
   overlayInput,
   edgeTrayDropped,
   edgeTrayAct,
+  trace,
 }: LauncherIpcDeps): void {
   const ipcHandle = ipcAdapter({
     ipcMain,
@@ -327,7 +331,22 @@ export function registerLauncherIpc({
   );
   // Every action for the selected item, for the ⌘K panel; checked the same.
   ipcHandle(LAUNCHER_IPC.actions, methods[LAUNCHER_IPC.actions], given);
-  ipcHandle(LAUNCHER_IPC.search, methods[LAUNCHER_IPC.search], given);
+  // A search, timed on its way to the core and back when the trace is on.
+  // The page's trace id goes to the core with the request, which repeats
+  // it in its own line.
+  ipcHandle(
+    LAUNCHER_IPC.search,
+    methods[LAUNCHER_IPC.search],
+    (request) => {
+      trace.toCore(request);
+      return request;
+    },
+    (answer) => {
+      trace.fromCore(answer);
+      return answer;
+    },
+  );
+  onFrom(TRACE_IPC.report, (_page, report) => trace.report(report));
   onFrom(LAUNCHER_IPC.cancel, (page) =>
     call(page, methods[LAUNCHER_IPC.cancel]),
   );

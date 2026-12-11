@@ -165,6 +165,7 @@ import {
   useSearch,
   useSuggestions,
 } from './useSearch';
+import { eventAt, launcherTrace } from './trace';
 
 import { DetailView } from './views/DetailView';
 import { FormView } from './views/FormView';
@@ -1714,6 +1715,8 @@ export function LauncherApp() {
               }
               value={query}
               onChange={(event) => {
+                // The start of the query's trace, when it is on.
+                launcherTrace().keyIn(eventAt(event.timeStamp));
                 waitingEnter.current = null;
                 setChoosing(null);
                 lastEdit.current = Date.now();

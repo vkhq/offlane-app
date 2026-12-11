@@ -37,6 +37,7 @@ import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
+import { TRACE_IPC } from '../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
@@ -435,6 +436,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_IPC.painted]: launcher(null),
     // The panel's own height, while only its search field shows.
     [PANEL_IPC.slim]: launcher(null),
+    // A query's times, when the trace is on, for main to write.
+    [TRACE_IPC.report]: launcher(null),
     // A press on an overlay, which the screen passes on by its own way to
     // the service once it has checked it.
     [OVERLAY_IPC.press]: launcher(null),

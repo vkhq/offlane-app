@@ -12,6 +12,7 @@ import {
   suggestScored,
 } from 'offlane-core/shared/launcher/rank';
 import { mixSuggestions, SUGGESTIONS } from '../../shared/launcher/suggestions';
+import { launcherTrace, type TraceRun } from './trace';
 import type {
   LauncherItem,
   ScoredItem,
@@ -74,6 +75,9 @@ export function useMainResults(
     ...noFiles,
     query: '',
   });
+  // The traced query whose answer was last shown, for the frame that draws
+  // it; null with the trace off.
+  const [shown, setShown] = useState<TraceRun | null>(null);
   const latest = useRef(0);
   const typed = query.trim() !== '';
 
@@ -99,23 +103,45 @@ export function useMainResults(
   useEffect(() => {
     const requestId = ++latest.current;
     asked.current = `${only}|${query}`;
+    const run = launcherTrace().begin(query);
     window.launcher
       .search({
         requestId,
         query,
         ...(only && { kinds: only.split(',') as FileKind[] }),
+        // The core repeats it in its own line, and ignores it if it can't.
+        ...(run && { traceId: run.id }),
       })
       .then((response) => {
-        if (response.requestId !== latest.current) return;
+        run?.answered();
+        if (response.requestId !== latest.current) {
+          run?.dropped();
+          return;
+        }
         (typed ? setFound : setSuggested)(response.items);
         setOutputs(response.outputs ?? []);
         setClips(response.clips ?? []);
         setFallbacks(response.fallbacks ?? []);
         // A new search starts with none: not the last one's.
         if (!typed) setFound([]);
+        if (run) setShown(run);
       })
-      .catch((error) => console.error('[launcher] search failed:', error));
+      .catch((error) => {
+        run?.failed();
+        console.error('[launcher] search failed:', error);
+      });
   }, [query, typed, learnt, clipboard, only]);
+
+  // The rows of a traced answer are drawn in the frame after the render
+  // that shows them. A newer answer shown first ends this one as dropped.
+  useEffect(() => {
+    if (!shown) return;
+    const frame = requestAnimationFrame(() => shown.painted());
+    return () => {
+      cancelAnimationFrame(frame);
+      shown.dropped();
+    };
+  }, [shown]);
 
   const shownFiles = useMemo((): FileResults => {
     const { scope, text } = only

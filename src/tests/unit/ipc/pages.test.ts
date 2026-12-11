@@ -62,6 +62,7 @@ import { GRID_IPC } from '../../../shared/launcher/gridView';
 import { EDGE_TRAY_IPC } from '../../../shared/launcher/edgeTray';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
+import { TRACE_IPC } from '../../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
@@ -104,6 +105,7 @@ const TABLES: Record<string, Record<string, string>> = {
   ACCOUNT_IPC,
   WALKTHROUGH_IPC,
   PANEL_IPC,
+  TRACE_IPC,
   OVERLAY_IPC,
   EDGE_TRAY_IPC,
   GRID_IPC,
@@ -392,6 +394,9 @@ describe('the table of channels', () => {
         ...LAUNCHER_PAGE_SCREEN,
         // The panel's own height, while only its search field shows.
         PANEL_IPC.slim,
+        // A query's times, which main writes with its own when the trace
+        // is on.
+        TRACE_IPC.report,
         // A press on an overlay, checked by the screen that shows it, and
         // a key or a drag on a grid.
         OVERLAY_IPC.press,
