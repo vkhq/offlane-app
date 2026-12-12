@@ -345,7 +345,7 @@ function NoteButton({
     <button
       type="button"
       onClick={onClick}
-      className="shrink-0 rounded-lg px-2 py-1 font-medium text-ink hover:bg-field"
+      className="shrink-0 rounded-lg px-2 py-1 font-medium text-ink"
     >
       {children}
     </button>

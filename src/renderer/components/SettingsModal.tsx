@@ -1045,7 +1045,7 @@ const ExternalLink = ({
     href={href}
     target="_blank"
     rel="noreferrer"
-    className="truncate text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+    className="truncate text-xs text-ink-soft underline-offset-2 hover:underline"
   >
     {children}
   </a>
@@ -1066,7 +1066,7 @@ function AboutOfflane() {
             href={brand.trademarkPolicy}
             target="_blank"
             rel="noreferrer"
-            className="underline underline-offset-2 hover:text-ink"
+            className="underline underline-offset-2"
           >
             TRADEMARKS.md
           </a>

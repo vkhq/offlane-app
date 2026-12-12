@@ -44,7 +44,7 @@ function Answers({ notNowFirst = false }: { notNowFirst?: boolean }) {
         // In the step, ↵ answers Not Now: sharing is never agreed to by
         // a key pressed in passing.
         autoFocus={notNowFirst}
-        className="h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium hover:bg-field"
+        className="h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium"
       >
         Not Now
       </button>

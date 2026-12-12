@@ -40,7 +40,7 @@ const RESCUE_TOOL = 'convert-audio';
 
 /** A plain button on the page: Choose Folder, Show More. */
 const pageButton =
-  'h-7.5 shrink-0 rounded-lg bg-group px-3 text-[13px] font-medium hover:bg-field';
+  'h-7.5 shrink-0 rounded-lg bg-group px-3 text-[13px] font-medium';
 
 /** What the recorder says before a take. */
 const recordInput = {

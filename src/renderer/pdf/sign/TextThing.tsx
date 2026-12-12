@@ -368,7 +368,7 @@ export function TextSettings({
           value={String(shown)}
           choices={sizes.map((one) => [String(one), sizeWords(one)])}
           onChange={(chosen) => setSize(Number(chosen))}
-          className="h-6.5 w-18 shrink-0 rounded-md px-2 text-left text-[12px] font-medium text-ink tabular-nums ring-1 ring-ink/10 hover:bg-ink/5"
+          className="h-6.5 w-18 shrink-0 rounded-md px-2 text-left text-[12px] font-medium text-ink tabular-nums ring-1 ring-ink/10"
         >
           {sizeWords(shown)}
         </SelectMenu>

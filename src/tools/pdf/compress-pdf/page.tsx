@@ -336,9 +336,7 @@ function Presets({
             <label
               key={choice.name}
               className={`flex gap-2.5 rounded-lg px-2.5 py-2 ${
-                on && !aiming
-                  ? 'bg-brand-soft ring-2 ring-brand'
-                  : 'hover:bg-ink/5'
+                on && !aiming ? 'bg-brand-soft ring-2 ring-brand' : ''
               } ${aiming ? 'opacity-50' : ''}`}
             >
               <input

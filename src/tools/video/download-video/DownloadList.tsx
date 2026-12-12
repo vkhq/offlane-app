@@ -48,7 +48,7 @@ export function FfmpegRow() {
           <Link
             to="/settings/toolkits"
             draggable={false}
-            className="text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+            className="text-ink-soft underline-offset-2 hover:underline"
           >
             {media.installed ? 'Get all codecs' : 'Install'}
           </Link>
@@ -191,7 +191,7 @@ function PlaylistControls({ jobs }: { jobs: Job[] }) {
             onClick={async () => {
               for (const job of waitingFirst(active)) await api.pause(job.id);
             }}
-            className={`${pill} bg-well text-ink hover:bg-field`}
+            className={`${pill} bg-well text-ink`}
           >
             Pause All
           </button>
@@ -201,7 +201,7 @@ function PlaylistControls({ jobs }: { jobs: Job[] }) {
             onClick={async () => {
               for (const job of paused) await api.resume(job.id);
             }}
-            className={`${pill} bg-well text-ink hover:bg-field`}
+            className={`${pill} bg-well text-ink`}
           >
             Resume All
           </button>
@@ -213,7 +213,7 @@ function PlaylistControls({ jobs }: { jobs: Job[] }) {
               await api.cancel(job.id);
             }
           }}
-          className={`${pill} text-brand hover:bg-brand/10`}
+          className={`${pill} text-brand`}
         >
           Cancel All
         </button>

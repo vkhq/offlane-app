@@ -316,7 +316,7 @@ export function AddWatermark({
                         className={`h-6 flex-1 rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
                           on
                             ? 'bg-canvas text-ink shadow-float'
-                            : 'text-ink-soft hover:text-ink'
+                            : 'text-ink-soft'
                         }`}
                       >
                         {mode === 'text' ? 'Text' : 'Picture'}
@@ -377,7 +377,7 @@ export function AddWatermark({
                     value={choice.size}
                     choices={SIZE_CHOICES}
                     onChange={(size) => choose({ size: size as WatermarkSize })}
-                    className="h-6.5 min-w-0 flex-1 truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10 hover:bg-ink/5"
+                    className="h-6.5 min-w-0 flex-1 truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10"
                   >
                     {SIZE_CHOICES.find(([size]) => size === choice.size)?.[1]}
                   </SelectMenu>

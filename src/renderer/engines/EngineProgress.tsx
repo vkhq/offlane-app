@@ -66,7 +66,7 @@ export function EngineProgress({
             <button
               type="button"
               onClick={onDismiss}
-              className={`${button} bg-canvas text-ink hover:bg-field`}
+              className={`${button} bg-canvas text-ink`}
             >
               Not Now
             </button>
@@ -97,7 +97,7 @@ export function EngineProgress({
             onClick={() => {
               if (download?.state !== 'checking') cancel();
             }}
-            className={`${button} bg-canvas text-ink hover:bg-field`}
+            className={`${button} bg-canvas text-ink`}
           >
             Cancel
           </button>

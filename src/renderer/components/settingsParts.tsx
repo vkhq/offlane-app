@@ -8,7 +8,7 @@ import { smallButton } from '../toolkit/styles';
 // SettingsModal, which imports it.
 
 // The tool pages' quiet text button.
-export const softButton = `${smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`;
+export const softButton = `${smallButton} disabled:text-ink-faint`;
 
 /**
  * A group of settings, drawn as a tool page draws a step that needs a

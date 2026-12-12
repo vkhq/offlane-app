@@ -237,7 +237,7 @@ export function AddPageNumbers({
 }
 
 const menuClass =
-  'h-6.5 min-w-0 shrink-0 truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10 hover:bg-ink/5';
+  'h-6.5 min-w-0 shrink-0 truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10';
 
 /** The nine places, as a small page with a spot in each, the chosen one
  *  filled. The arrow keys move between them. */
@@ -290,7 +290,7 @@ function SpotGrid({
             title={SPOT_NAMES[one]}
             tabIndex={on ? 0 : -1}
             onClick={() => onChoose(one)}
-            className="grid h-8 place-items-center rounded outline-none hover:bg-ink/5 focus-visible:ring-3 focus-visible:ring-accent"
+            className="grid h-8 place-items-center rounded outline-none focus-visible:ring-3 focus-visible:ring-accent"
           >
             <span
               className={`block h-1.5 w-4 rounded-full ${

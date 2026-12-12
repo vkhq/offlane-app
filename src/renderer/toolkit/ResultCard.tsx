@@ -144,9 +144,7 @@ export function ResultCard({
               data-result-action
               onClick={action.run}
               className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold ${
-                action.danger
-                  ? 'text-brand hover:bg-brand/10'
-                  : 'bg-well text-ink hover:bg-field'
+                action.danger ? 'text-brand' : 'bg-well text-ink'
               }`}
             >
               {action.label}

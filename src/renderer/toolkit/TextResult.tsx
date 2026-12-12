@@ -208,7 +208,7 @@ function SoftButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-8 items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink hover:bg-field"
+      className="inline-flex h-8 items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink"
     >
       {children}
     </button>
@@ -351,7 +351,7 @@ function TextBox({
                         setStop(index);
                         onSeek(cue.start);
                       }}
-                      className={`-mx-1.5 h-fit min-w-12 shrink-0 rounded-md px-1.5 text-left text-[12px] leading-[1.625rem] font-semibold tabular-nums hover:bg-well hover:text-ink focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-solid ${
+                      className={`-mx-1.5 h-fit min-w-12 shrink-0 rounded-md px-1.5 text-left text-[12px] leading-[1.625rem] font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-solid ${
                         index === playing ? 'text-ink' : 'text-ink-soft'
                       }`}
                     >

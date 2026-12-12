@@ -35,7 +35,7 @@ const wordsOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** A quiet button that can be said to be off and say why. */
-const offButton = `${smallButton} aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-soft`;
+const offButton = `${smallButton} aria-disabled:opacity-40`;
 
 /**
  * One recording, opened in the list: its waveform with the playhead, Play,

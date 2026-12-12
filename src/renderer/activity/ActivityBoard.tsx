@@ -202,7 +202,7 @@ export function ActivityBoard() {
               className={`h-6 rounded-md px-2.5 text-[12px] font-medium ${
                 span === one
                   ? 'bg-canvas text-ink shadow-float'
-                  : 'text-ink-soft hover:text-ink'
+                  : 'text-ink-soft'
               }`}
             >
               {SPANS[one].title}

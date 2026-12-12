@@ -191,7 +191,7 @@ function Thumb({
             aria-label={`Remove ${item.name}`}
             title="Remove"
             onClick={onRemove}
-            className="absolute top-1 right-1 grid size-4.5 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm hover:bg-black/75"
+            className="absolute top-1 right-1 grid size-4.5 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm"
           >
             <X size={10} strokeWidth={3} />
           </button>

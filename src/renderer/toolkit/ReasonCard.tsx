@@ -76,7 +76,7 @@ export function ReasonCard({
               type="button"
               aria-label={second.spoken}
               onClick={second.onPress}
-              className={`flex h-8 shrink-0 items-center rounded-full px-4 text-[13px] font-semibold ${shown ? 'bg-canvas text-ink hover:bg-field' : 'bg-ink text-canvas hover:opacity-90'}`}
+              className={`flex h-8 shrink-0 items-center rounded-full px-4 text-[13px] font-semibold ${shown ? 'bg-canvas text-ink' : 'bg-ink text-canvas hover:opacity-90'}`}
             >
               {second.shown}
             </button>

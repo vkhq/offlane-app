@@ -428,7 +428,7 @@ export function GifPlayerModal({
             aria-label="Close player"
             title="Close (Esc)"
             onClick={onClose}
-            className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/40 backdrop-blur-xl hover:bg-black/60"
+            className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/40 backdrop-blur-xl"
           >
             <X size={16} />
           </button>

@@ -319,7 +319,7 @@ export function LinkBack({
         <button
           type="button"
           onClick={links.goBack}
-          className="absolute bottom-4 left-4 z-20 flex h-7 items-center gap-1 rounded-full border border-line bg-canvas pr-3 pl-2 text-[12px] font-medium text-ink shadow-float hover:bg-card"
+          className="absolute bottom-4 left-4 z-20 flex h-7 items-center gap-1 rounded-full border border-line bg-canvas pr-3 pl-2 text-[12px] font-medium text-ink shadow-float"
         >
           <ChevronLeft size={14} />
           Back to Page {labels(Math.min(last.page, viewer.count - 1))}
@@ -405,7 +405,7 @@ export function LinkAsk({ links }: { links: Links }) {
           <button
             type="button"
             onClick={() => answer(false)}
-            className="h-7 rounded-md px-3 text-[12px] font-medium text-ink hover:bg-ink/5"
+            className="h-7 rounded-md px-3 text-[12px] font-medium text-ink"
           >
             Cancel
           </button>
