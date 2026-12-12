@@ -37,6 +37,7 @@ import {
   tickable,
   type Ticks,
 } from '../../shared/launcher/multiSelect';
+import { keepsKeysOnPress, rowPress } from '../../shared/launcher/rowPress';
 import { type Swatch, swatchOf } from '../../shared/launcher/swatch';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { COPIED_LINK_ID } from 'offlane-core/shared/launcher/urls';
@@ -62,6 +63,7 @@ import {
   toolArt,
 } from './rowArt';
 import { LineIcon, RowIcon } from './RowIcon';
+import { focusedElement, giveKeysBack } from './rowKeys';
 import { useIcons } from './useIcons';
 import { quicklinkIcons } from './views/form/parts';
 
@@ -427,7 +429,7 @@ type ResultListProps = {
   onSelect: (index: number) => void;
   /** The short names the person gave items, by id. */
   aliases?: Readonly<Record<string, string>>;
-  /** Runs a row's item: clicking it, as ↵ does. */
+  /** Runs a row's item: a double click on it, as ↵ does. */
   onRun: (item: LauncherItem) => void;
   /** ⌘1…⌘9 run the first nine rows here. */
   numbered?: boolean;
@@ -457,10 +459,9 @@ export function ResultList({
   ticks,
   onToggle,
 }: ResultListProps) {
-  // Where the pointer last was. A row moving under a still pointer (as the
-  // list changes while typing) must not take the selection: only a pointer
-  // that really moves does.
-  const pointer = useRef<{ x: number; y: number } | null>(null);
+  // What had the keys when a row that drags out was pressed: such a press
+  // can't be cancelled, so the keys are given back after the click.
+  const hadKeys = useRef<HTMLElement | null>(null);
   const all = useMemo(
     () => sections.flatMap((section) => section.items),
     [sections],
@@ -528,22 +529,25 @@ export function ResultList({
                     event.preventDefault();
                     window.launcher.dragOut(item.id);
                   }}
-                  onMouseMove={(event) => {
-                    const { clientX: x, clientY: y } = event;
-                    const last = pointer.current;
-                    pointer.current = { x, y };
-                    if (last && last.x === x && last.y === y) return;
-                    if (!active) onSelect(index);
+                  onMouseDown={(event) => {
+                    // Typing goes on in the search field after a click.
+                    if (keepsKeysOnPress(dragsOut(item))) {
+                      event.preventDefault();
+                    } else {
+                      hadKeys.current = focusedElement();
+                    }
                   }}
                   onClick={(event) => {
-                    // ⌘-click chooses a file, to hold several together.
-                    if (event.metaKey && onToggle && tickable(item)) {
-                      return onToggle(item);
-                    }
-                    // A double click isn't a second, deliberate one: not
-                    // for what asks twice, nor a second run.
-                    const once = item.confirm || item.does === 'run';
-                    if (!(once && event.detail > 1)) onRun(item);
+                    giveKeysBack(hadKeys);
+                    // ⌘-click chooses a file, to hold several together; a
+                    // click selects, and a double click runs, once.
+                    const press = rowPress(
+                      { count: event.detail, command: event.metaKey },
+                      Boolean(onToggle) && tickable(item),
+                    );
+                    if (press === 'tick') onToggle?.(item);
+                    else if (press === 'select') onSelect(index);
+                    else if (press === 'run') onRun(item);
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
                   // A card is read as one: what was worked out, its answer,

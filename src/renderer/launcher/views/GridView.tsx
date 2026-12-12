@@ -19,9 +19,11 @@ import {
   selectedCell,
 } from '../../../shared/launcher/gridView';
 import { asksMain } from '../../../shared/launcher/listField';
+import { keepsKeysOnPress, rowPress } from '../../../shared/launcher/rowPress';
 import { ChevronDown } from '../../components/icons';
 import { GridFooter } from '../Footer';
 import { isKey } from '../keys';
+import { focusedElement, giveKeysBack } from '../rowKeys';
 import { useIconKeys } from '../useIcons';
 import { Menu } from './form/Menu';
 import { ViewHeader } from './ViewHeader';
@@ -240,7 +242,7 @@ function indexOf(sections: readonly GridSection[], id: string): number {
  * next section starts on a row of its own, as the core moves through them.
  * A cell is read out by its name.
  */
-function Cells({
+export function Cells({
   title,
   sections,
   columns,
@@ -255,9 +257,9 @@ function Cells({
   onSelect: (id: string) => void;
   onRun: (cell: GridCell) => void;
 }) {
-  // Where the pointer last was: cells moving under a still pointer, as
-  // they change while typing, must not take the selection.
-  const pointer = useRef<{ x: number; y: number } | null>(null);
+  // What had the keys when a cell that drags out was pressed: such a press
+  // can't be cancelled, so the keys are given back after the click.
+  const hadKeys = useRef<HTMLElement | null>(null);
   // Pictures main keeps are asked for once their cells are here; a grid of
   // them is given a page at a time.
   const keys = useMemo(
@@ -330,16 +332,21 @@ function Cells({
                         event.preventDefault();
                         window.launcher.dragOut(cell.id);
                       }}
-                      onMouseMove={(event) => {
-                        const { clientX: x, clientY: y } = event;
-                        const last = pointer.current;
-                        pointer.current = { x, y };
-                        if (last && last.x === x && last.y === y) return;
-                        if (!active) onSelect(cell.id);
+                      onMouseDown={(event) => {
+                        // Typing goes on in the search field after a click.
+                        if (keepsKeysOnPress(drags)) event.preventDefault();
+                        else hadKeys.current = focusedElement();
                       }}
                       onClick={(event) => {
-                        // A double click doesn't paste a second time.
-                        if (event.detail === 1) onRun(cell);
+                        giveKeysBack(hadKeys);
+                        // A click selects, and a double click runs, once:
+                        // it doesn't paste a second time.
+                        const press = rowPress(
+                          { count: event.detail, command: event.metaKey },
+                          false,
+                        );
+                        if (press === 'select') onSelect(cell.id);
+                        else if (press === 'run') onRun(cell);
                       }}
                       className={`flex h-launcher-cell min-w-0 items-center justify-center overflow-hidden rounded-launcher-cell-css squircle p-1 ${active ? 'bg-launcher-active' : ''}`}
                     >
