@@ -775,7 +775,7 @@ const Page = memo(function Page({
           type="button"
           title={selected ? 'Deselect' : 'Select'}
           {...quiet(() => handlers.onToggle(key))}
-          className={`grid cursor-pointer place-items-center rounded-full ${
+          className={`grid place-items-center rounded-full ${
             numbered
               ? 'h-5 min-w-5 bg-brand px-1 text-[11px] font-semibold text-white tabular-nums shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
               : selected
@@ -841,11 +841,11 @@ const PARTED: Record<-1 | 0 | 1, string> = {
 };
 
 const hoverButton =
-  'grid size-4.5 cursor-pointer place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/70';
+  'grid size-4.5 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/70';
 
 /** The scissors on a page a part starts at. */
 const cutOnButton =
-  'grid size-4.5 cursor-pointer place-items-center rounded-full bg-brand text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)] hover:bg-brand/85';
+  'grid size-4.5 place-items-center rounded-full bg-brand text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)] hover:bg-brand/85';
 
 /** Where the size pages are drawn at is kept on this Mac, for every PDF
  *  tool. */
@@ -882,7 +882,7 @@ export function SizeSlider({
 }) {
   const at = thumbHeights.indexOf(height);
   const button =
-    'grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent';
+    'grid size-6.5 shrink-0 place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:text-ink-faint disabled:hover:bg-transparent';
   return (
     <div className="flex items-center gap-1">
       <button
@@ -907,7 +907,7 @@ export function SizeSlider({
           const next = thumbHeights[Number(event.target.value)];
           if (next !== undefined) onHeight(next);
         }}
-        className="w-20 cursor-pointer accent-brand"
+        className="w-20 accent-brand"
       />
       <button
         type="button"

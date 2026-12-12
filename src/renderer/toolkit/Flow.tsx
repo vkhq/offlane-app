@@ -230,7 +230,7 @@ export function ChangeIt({
           : 'Change the settings or files and run it again'
       }
       onClick={onClick}
-      className={`${smallButton} disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft`}
+      className={`${smallButton} disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft`}
     >
       <SlidersHorizontal size={12} />
       Change It
@@ -246,7 +246,7 @@ export function ClearButton({ onClick }: { onClick: () => void }) {
       aria-label="Clear"
       title="Clear"
       onClick={onClick}
-      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-ink/5 hover:text-ink"
+      className="grid size-9 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-ink/5 hover:text-ink"
     >
       <X size={16} />
     </button>
@@ -275,7 +275,7 @@ export function GoButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-canvas hover:opacity-90 disabled:cursor-default disabled:bg-ink/10 disabled:text-ink-faint disabled:hover:opacity-100"
+      className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-canvas hover:opacity-90 disabled:bg-ink/10 disabled:text-ink-faint disabled:hover:opacity-100"
     >
       <Icon size={18} />
     </button>

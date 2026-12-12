@@ -426,7 +426,7 @@ function Choices<T extends string>({
           aria-checked={index === at}
           tabIndex={index === at ? 0 : -1}
           onClick={() => onChoose(option.id)}
-          className={`h-6.5 flex-1 cursor-pointer rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
+          className={`h-6.5 flex-1 rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
             index === at
               ? 'bg-white text-ink shadow-float'
               : 'text-ink-soft hover:text-ink'

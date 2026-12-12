@@ -284,7 +284,7 @@ export function AspectEditor({
               src={source.url}
               preload="auto"
               playsInline
-              className={`absolute cursor-pointer object-fill ${fill ? '' : radius} ${motion}`}
+              className={`absolute object-fill ${fill ? '' : radius} ${motion}`}
               style={videoBox}
             />
             {plan && fill && part && (

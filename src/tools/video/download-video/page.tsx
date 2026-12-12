@@ -318,7 +318,7 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
                   <button
                     type="button"
                     onClick={() => void paste()}
-                    className="h-8 shrink-0 cursor-pointer rounded-full bg-well px-3 text-[13px] font-medium text-ink-soft hover:bg-field hover:text-ink"
+                    className="h-8 shrink-0 rounded-full bg-well px-3 text-[13px] font-medium text-ink-soft hover:bg-field hover:text-ink"
                   >
                     Paste
                   </button>

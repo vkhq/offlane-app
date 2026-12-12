@@ -313,7 +313,7 @@ export function AddWatermark({
                         role="radio"
                         aria-checked={on}
                         onClick={() => choose({ mode })}
-                        className={`h-6 flex-1 cursor-pointer rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
+                        className={`h-6 flex-1 rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
                           on
                             ? 'bg-canvas text-ink shadow-float'
                             : 'text-ink-soft hover:text-ink'
@@ -377,7 +377,7 @@ export function AddWatermark({
                     value={choice.size}
                     choices={SIZE_CHOICES}
                     onChange={(size) => choose({ size: size as WatermarkSize })}
-                    className="h-6.5 min-w-0 flex-1 cursor-pointer truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10 hover:bg-ink/5"
+                    className="h-6.5 min-w-0 flex-1 truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10 hover:bg-ink/5"
                   >
                     {SIZE_CHOICES.find(([size]) => size === choice.size)?.[1]}
                   </SelectMenu>
@@ -406,7 +406,7 @@ export function AddWatermark({
                   {(['all', 'chosen'] as const).map((which) => (
                     <label
                       key={which}
-                      className="flex cursor-pointer items-center gap-2 text-[13px]"
+                      className="flex items-center gap-2 text-[13px]"
                     >
                       <input
                         type="radio"

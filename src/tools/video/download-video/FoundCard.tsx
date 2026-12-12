@@ -421,7 +421,7 @@ function Thumb({
         aria-selected={chosen}
         title={`${index + 1}. ${title}`}
         onClick={onSelect}
-        className={`relative block aspect-video w-[88px] cursor-pointer overflow-hidden rounded-[10px] bg-group transition-[opacity,box-shadow] ${
+        className={`relative block aspect-video w-[88px] overflow-hidden rounded-[10px] bg-group transition-[opacity,box-shadow] ${
           chosen
             ? 'ring-2 ring-flow ring-offset-2 ring-offset-canvas'
             : 'opacity-80 hover:opacity-100'

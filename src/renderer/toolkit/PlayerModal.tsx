@@ -600,7 +600,7 @@ export function PlayerModal({
           aria-label="Close player"
           title="Close (Esc)"
           onClick={onClose}
-          className={`absolute top-5 right-5 grid size-9 cursor-pointer place-items-center rounded-full bg-black/30 backdrop-blur-xl hover:bg-black/50 ${fade}`}
+          className={`absolute top-5 right-5 grid size-9 place-items-center rounded-full bg-black/30 backdrop-blur-xl hover:bg-black/50 ${fade}`}
         >
           <X size={17} />
         </button>
@@ -746,9 +746,7 @@ function Control({
       aria-disabled={disabled}
       onClick={disabled ? undefined : onClick}
       className={`grid size-11 shrink-0 place-items-center rounded-full ${
-        disabled
-          ? 'cursor-default text-white/35'
-          : 'cursor-pointer text-white hover:bg-white/15'
+        disabled ? 'text-white/35' : 'text-white hover:bg-white/15'
       }`}
     >
       {children}
@@ -829,7 +827,7 @@ function Scrubber({
         }
       }}
       onPointerLeave={() => setHover(null)}
-      className="group/bar relative mt-3 mb-2 h-4 cursor-pointer outline-none"
+      className="group/bar relative mt-3 mb-2 h-4 outline-none"
     >
       {preview && (
         <div
@@ -889,7 +887,7 @@ function VolumeControl({
         value={silent ? 0 : volume}
         aria-label="Volume"
         onChange={(event) => onVolume(Number(event.target.value))}
-        className="h-1 w-0 cursor-pointer accent-white opacity-0 transition-all duration-200 group-focus-within/volume:mr-1 group-focus-within/volume:w-20 group-focus-within/volume:opacity-100 group-hover/volume:mr-1 group-hover/volume:w-20 group-hover/volume:opacity-100"
+        className="h-1 w-0 accent-white opacity-0 transition-all duration-200 group-focus-within/volume:mr-1 group-focus-within/volume:w-20 group-focus-within/volume:opacity-100 group-hover/volume:mr-1 group-hover/volume:w-20 group-hover/volume:opacity-100"
       />
       <Control label={silent ? 'Unmute' : 'Mute'} onClick={onMute}>
         {silent ? <VolumeX size={20} filled /> : <Volume2 size={20} filled />}
@@ -946,14 +944,14 @@ function Failed({
         <button
           type="button"
           onClick={onOpen}
-          className="inline-flex h-8 cursor-pointer items-center rounded-full bg-white px-3.5 text-[13px] font-semibold text-ink hover:opacity-90"
+          className="inline-flex h-8 items-center rounded-full bg-white px-3.5 text-[13px] font-semibold text-ink hover:opacity-90"
         >
           Open in Default App
         </button>
         <button
           type="button"
           onClick={onReveal}
-          className={`${glass} inline-flex h-8 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-semibold hover:bg-black/40`}
+          className={`${glass} inline-flex h-8 items-center rounded-full px-3.5 text-[13px] font-semibold hover:bg-black/40`}
         >
           {revealLabel}
         </button>

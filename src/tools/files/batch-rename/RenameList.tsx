@@ -85,7 +85,7 @@ const choicesOf = (key: 'mode' | 'order' | 'case' | 'format' | 'where') => {
 const field =
   'h-7 min-w-0 rounded-md bg-field/70 px-2 text-[13px] text-ink outline-none select-text placeholder:text-ink-faint focus:ring-2 focus:ring-accent disabled:bg-transparent';
 const menuButton =
-  'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:hover:bg-transparent';
+  'inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink disabled:hover:bg-transparent';
 const fieldLabel = 'flex items-center gap-1.5 text-[12px] text-ink-soft';
 
 /** What main has said of the files so far, asked again whenever the files
@@ -317,13 +317,13 @@ function Controls({
     </label>
   );
   const tick = (key: 'matchCase' | 'includeExtension', label: string) => (
-    <label className={`${fieldLabel} cursor-pointer select-none`}>
+    <label className={`${fieldLabel} select-none`}>
       <input
         type="checkbox"
         disabled={locked}
         checked={values[key]}
         onChange={(event) => set(key, event.target.checked)}
-        className="size-3.5 cursor-pointer accent-ink"
+        className="size-3.5 accent-ink"
       />
       {label}
     </label>
@@ -438,7 +438,7 @@ function Segmented({
           tabIndex={index === at ? 0 : -1}
           disabled={disabled && index !== at}
           onClick={() => onChange(choice)}
-          className={`h-6 cursor-pointer rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default ${
+          className={`h-6 rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             index === at
               ? 'bg-canvas text-ink shadow-float'
               : 'text-ink-soft hover:text-ink disabled:hover:text-ink-soft'
@@ -690,7 +690,7 @@ function Rows({
             aria-label={`Remove ${row.file.name}`}
             title="Remove from the list"
             onClick={() => onRemove(id)}
-            className="grid size-6 cursor-pointer place-items-center rounded-md text-ink-soft opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-ink/5 hover:text-ink"
+            className="grid size-6 place-items-center rounded-md text-ink-soft opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-ink/5 hover:text-ink"
           >
             <X size={13} />
           </button>
@@ -842,7 +842,7 @@ function Foot({
               if (canRun) onRun();
             }}
             aria-keyshortcuts="Meta+Enter"
-            className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:opacity-40"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 aria-disabled:opacity-40 aria-disabled:hover:opacity-40"
           >
             {action}
             <kbd aria-hidden className="font-sans font-medium opacity-50">

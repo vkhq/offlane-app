@@ -318,7 +318,7 @@ export function ResizeEditor({
               src={source.url}
               preload="auto"
               playsInline
-              className="size-full cursor-pointer rounded-[10px] object-fill"
+              className="size-full rounded-[10px] object-fill"
             />
             {box && output && (
               <>

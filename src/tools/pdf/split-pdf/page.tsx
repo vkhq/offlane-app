@@ -382,7 +382,7 @@ export default function SplitPdfPage({ tool }: ToolPageProps) {
                   // The question is answered by pressing the main button
                   // again, which says what it will do.
                   onClick={() => void save()}
-                  className="h-6.5 cursor-pointer rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+                  className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
                 >
                   {`Make ${parts.toLocaleString('en-GB')} PDFs`}
                 </button>
@@ -544,7 +544,7 @@ function SplitBy({
               role="radio"
               aria-checked={on}
               onClick={() => onChoose({ by: id as SplitBy })}
-              className={`flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left text-[13px] hover:bg-ink/5 ${
+              className={`flex h-7 items-center gap-2 rounded-md px-1.5 text-left text-[13px] hover:bg-ink/5 ${
                 on ? 'font-medium text-ink' : 'text-ink-soft'
               }`}
             >
@@ -591,7 +591,7 @@ function SplitBy({
               aria-checked={choice.level === level}
               title={label}
               onClick={() => onChoose({ level })}
-              className={`h-6.5 flex-1 cursor-pointer rounded-md text-[12px] font-medium ${
+              className={`h-6.5 flex-1 rounded-md text-[12px] font-medium ${
                 choice.level === level
                   ? 'bg-white text-ink shadow-float'
                   : 'text-ink-soft hover:text-ink'

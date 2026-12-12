@@ -424,7 +424,7 @@ export function Closer({
                 each === 'fit' ? 'Fit the Page' : `${zoomWords[each]} Size`
               }
               onClick={() => zoomTo(each)}
-              className={`h-6 cursor-pointer rounded-[5px] px-2 text-[12px] font-medium tabular-nums ${
+              className={`h-6 rounded-[5px] px-2 text-[12px] font-medium tabular-nums ${
                 zoom === each
                   ? 'bg-canvas text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]'
                   : 'text-ink-soft hover:text-ink'
@@ -472,7 +472,7 @@ export function Closer({
           aria-pressed={selected}
           title={selected ? 'Deselect (Space)' : 'Select (Space)'}
           onClick={() => act({ do: 'board', board: toggle(board, key) })}
-          className={`inline-flex h-6.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[12px] font-medium ${
+          className={`inline-flex h-6.5 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium ${
             selected
               ? 'bg-brand-soft text-ink'
               : 'text-ink-soft hover:bg-ink/5 hover:text-ink'
@@ -567,7 +567,7 @@ function pageNumbered(
 }
 
 const barButton =
-  'grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:text-ink-faint/60 disabled:hover:bg-transparent';
+  'grid size-6.5 shrink-0 place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:text-ink-faint/60 disabled:hover:bg-transparent';
 
 /** The page, big: its smaller picture scaled up until the sharp one
  *  comes, turned as the Board has turned it. */

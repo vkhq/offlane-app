@@ -458,7 +458,7 @@ function Redacting({
                   setKind(chosen);
                   setSaid('');
                 }}
-                className="h-6.5 w-full cursor-pointer truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10 hover:bg-ink/5"
+                className="h-6.5 w-full truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10 hover:bg-ink/5"
               >
                 {FIND_KINDS.find(([id]) => id === kind)?.[1]}
               </SelectMenu>
@@ -536,7 +536,7 @@ function Redacting({
               onRemove={(ids) => placing.run({ do: 'remove', ids })}
             />
             <PanelSection title="Preview">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+              <label className="flex items-center gap-2 text-[13px]">
                 <input
                   type="checkbox"
                   className="accent-brand"
@@ -632,7 +632,7 @@ function MarkList({
                         <button
                           type="button"
                           onClick={() => onGo(thing)}
-                          className="min-w-0 flex-1 cursor-pointer truncate px-1.5 py-0.5 text-left text-[12px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                          className="min-w-0 flex-1 truncate px-1.5 py-0.5 text-left text-[12px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           {said}
                         </button>
@@ -641,7 +641,7 @@ function MarkList({
                           aria-label={`Remove ${said} on Page ${labels[page] ?? page + 1}`}
                           title="Remove"
                           onClick={() => onRemove([thing.id])}
-                          className="grid size-5 shrink-0 cursor-pointer place-items-center rounded text-ink-soft outline-none hover:text-red-600 focus-visible:ring-2 focus-visible:ring-accent"
+                          className="grid size-5 shrink-0 place-items-center rounded text-ink-soft outline-none hover:text-red-600 focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           <Trash size={12} />
                         </button>

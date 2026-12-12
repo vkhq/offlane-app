@@ -556,7 +556,7 @@ export function PagesOutLine({
           key={note.serial}
           type="button"
           onClick={onClear}
-          className="pointer-events-auto max-w-md cursor-pointer rounded-lg bg-ink px-3 py-2 text-left text-[12px] leading-snug text-canvas shadow-float"
+          className="pointer-events-auto max-w-md rounded-lg bg-ink px-3 py-2 text-left text-[12px] leading-snug text-canvas shadow-float"
         >
           {note.words}
         </button>

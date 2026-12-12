@@ -39,7 +39,7 @@ function OutputChoice({
   onChoose: (value: GrantOutputs) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5">
+    <label className="flex items-start gap-2.5">
       <input
         type="radio"
         name="connected-app-outputs"

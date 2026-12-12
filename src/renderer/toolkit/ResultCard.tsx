@@ -85,7 +85,7 @@ export function ResultCard({
         disabled={!play && !result}
         onClick={play && start}
         {...dragProps(result)}
-        className={`group relative grid aspect-video w-40 shrink-0 place-items-center self-stretch overflow-hidden bg-group text-ink-faint ${play ? 'cursor-pointer' : ''}`}
+        className={`group relative grid aspect-video w-40 shrink-0 place-items-center self-stretch overflow-hidden bg-group text-ink-faint`}
       >
         {thumbnail ? (
           <img
@@ -133,7 +133,7 @@ export function ResultCard({
             aria-label="Play"
             title="Play"
             onClick={start}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-canvas hover:opacity-90"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas hover:opacity-90"
           >
             <Play size={14} filled className="translate-x-px" />
           </button>
@@ -143,7 +143,7 @@ export function ResultCard({
               type="button"
               data-result-action
               onClick={action.run}
-              className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-semibold ${
+              className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold ${
                 action.danger
                   ? 'text-brand hover:bg-brand/10'
                   : 'bg-well text-ink hover:bg-field'
@@ -157,7 +157,7 @@ export function ResultCard({
           type="button"
           aria-label="More actions"
           onClick={() => onMenu(start)}
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
         >
           <Ellipsis size={16} />
         </button>

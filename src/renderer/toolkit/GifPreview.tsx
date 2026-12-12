@@ -41,7 +41,7 @@ export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
           onClick={toggle}
           aria-label="GIF preview"
           style={info ? { width: info.width, height: info.height } : undefined}
-          className={`max-h-full max-w-full cursor-pointer object-contain transition-opacity duration-200 ${
+          className={`max-h-full max-w-full object-contain transition-opacity duration-200 ${
             info ? '' : 'invisible absolute'
           } ${busy && info ? 'opacity-50' : ''}`}
         />
@@ -75,7 +75,7 @@ export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
             aria-label="Open larger"
             title="Open larger"
             onClick={() => setLarge(true)}
-            className="absolute top-3 right-3 grid size-8 cursor-pointer place-items-center rounded-full bg-black/40 text-white backdrop-blur-xl hover:bg-black/60"
+            className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/40 text-white backdrop-blur-xl hover:bg-black/60"
           >
             <Maximize2 size={15} />
           </button>

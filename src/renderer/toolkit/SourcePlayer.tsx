@@ -120,7 +120,7 @@ export function SourcePlayer({
           aria-label={playing ? 'Pause' : 'Play'}
           title={playing ? 'Pause' : 'Play'}
           onClick={toggle}
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-canvas transition-[opacity,scale] hover:opacity-90 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-[opacity,scale] hover:opacity-90 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {playing ? (
             <Pause size={14} />
@@ -138,7 +138,7 @@ export function SourcePlayer({
           aria-label="Position"
           aria-valuetext={`${cueClock(time)} of ${cueClock(duration)}`}
           onChange={(event) => seek(Number(event.target.value))}
-          className="h-1 min-w-0 flex-1 cursor-pointer accent-brand disabled:cursor-default disabled:opacity-40"
+          className="h-1 min-w-0 flex-1 accent-brand disabled:opacity-40"
         />
         <span className="min-w-[4.5rem] shrink-0 text-right text-[11px] font-medium text-ink-soft tabular-nums">
           {cueClock(time)} / {duration ? cueClock(duration) : '–:––'}

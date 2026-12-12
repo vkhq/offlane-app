@@ -190,7 +190,7 @@ export function PlayButton({
       onMouseDown={(event) => event.preventDefault()}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-9 cursor-pointer place-items-center text-ink hover:opacity-70 disabled:cursor-default disabled:text-ink-faint disabled:hover:opacity-100"
+      className="grid size-9 place-items-center text-ink hover:opacity-70 disabled:text-ink-faint disabled:hover:opacity-100"
     >
       {playing ? (
         <Pause size={22} />

@@ -85,7 +85,7 @@ export function SideColumn({
               role="tab"
               aria-selected={showing === value}
               onClick={() => setShows(value)}
-              className={`h-5.5 min-w-0 flex-1 cursor-pointer truncate rounded-[5px] px-1 text-[11.5px] font-medium ${
+              className={`h-5.5 min-w-0 flex-1 truncate rounded-[5px] px-1 text-[11.5px] font-medium ${
                 showing === value
                   ? 'bg-canvas text-ink shadow-sm'
                   : 'text-ink-soft hover:text-ink'
@@ -295,8 +295,6 @@ const Row = memo(function Row({
       title={away ? `${row.title} (not shown here)` : row.title}
       onClick={onPick}
       className={`flex h-6.5 items-center gap-0.5 rounded-md pr-2 text-[12px] ${
-        away ? 'cursor-default' : 'cursor-pointer'
-      } ${
         current
           ? 'bg-brand-soft font-medium text-ink'
           : away
@@ -314,7 +312,7 @@ const Row = memo(function Row({
             event.stopPropagation();
             onToggle();
           }}
-          className="grid size-5 shrink-0 cursor-pointer place-items-center rounded text-ink-soft hover:text-ink"
+          className="grid size-5 shrink-0 place-items-center rounded text-ink-soft hover:text-ink"
         >
           <ChevronRight
             size={12}

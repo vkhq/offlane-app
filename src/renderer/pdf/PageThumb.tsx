@@ -269,7 +269,7 @@ function Failed({ narrow, retry }: { narrow: boolean; retry: () => void }) {
           aria-label={`${words}. Try Again`}
           title={`${words} · Try Again`}
           onClick={retry}
-          className="grid size-7 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-ink/5 hover:text-ink"
+          className="grid size-7 place-items-center rounded-full text-ink-soft hover:bg-ink/5 hover:text-ink"
         >
           <RefreshCw size={14} />
         </button>

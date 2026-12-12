@@ -229,12 +229,12 @@ export function ImagesToPdf({
               />
             </PanelSection>
             <PanelSection title="Make">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <label className="flex items-center gap-2 text-[13px] text-ink">
                 <input
                   type="checkbox"
                   checked={each}
                   onChange={(event) => setEach(event.target.checked)}
-                  className="size-3.5 cursor-pointer accent-brand"
+                  className="size-3.5 accent-brand"
                 />
                 One PDF per Picture
               </label>

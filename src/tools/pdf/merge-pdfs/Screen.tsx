@@ -283,7 +283,7 @@ export function MergePdfs({
           type="button"
           disabled={!several}
           onClick={() => sort('name')}
-          className={`${styles.smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+          className={`${styles.smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
         >
           Sort by Name
         </button>
@@ -296,7 +296,7 @@ export function MergePdfs({
               : undefined
           }
           onClick={() => sort('date')}
-          className={`${styles.smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+          className={`${styles.smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
         >
           Sort by Date
         </button>
@@ -361,7 +361,7 @@ export function MergePdfs({
                     ref={backButton}
                     type="button"
                     onClick={() => showFiles(true)}
-                    className="h-6.5 cursor-pointer rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+                    className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
                   >
                     Back to Files
                   </button>
@@ -370,22 +370,22 @@ export function MergePdfs({
             )}
             {onPages ? pagesView.panel : filesPanel}
             <PanelSection title="More">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <label className="flex items-center gap-2 text-[13px] text-ink">
                 <input
                   type="checkbox"
                   checked={perFile !== false}
                   onChange={(event) => setPerFile(event.target.checked)}
-                  className="size-3.5 cursor-pointer accent-brand"
+                  className="size-3.5 accent-brand"
                 />
                 Bookmark for Each File
               </label>
               {!onPages && (
-                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                <label className="flex items-center gap-2 text-[13px] text-ink">
                   <input
                     type="checkbox"
                     checked={oddStart}
                     onChange={(event) => setOddStart(event.target.checked)}
-                    className="size-3.5 cursor-pointer accent-brand"
+                    className="size-3.5 accent-brand"
                   />
                   Start Each File on an Odd Page
                 </label>
@@ -458,7 +458,7 @@ function ShownChoice({
               if (onPages) onFiles();
               else onPagesChosen();
             }}
-            className={`h-6.5 flex-1 cursor-pointer rounded-md text-[12px] font-medium disabled:cursor-default disabled:text-ink-faint ${
+            className={`h-6.5 flex-1 rounded-md text-[12px] font-medium disabled:text-ink-faint ${
               on
                 ? 'bg-canvas text-ink shadow-sm'
                 : 'text-ink-soft hover:text-ink'

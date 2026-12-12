@@ -241,13 +241,13 @@ export default function ExtractPagesPage({ tool }: ToolPageProps) {
               </PanelSection>
             )}
             <PanelSection title="More">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink has-disabled:cursor-default has-disabled:text-ink-faint">
+              <label className="flex items-center gap-2 text-[13px] text-ink has-disabled:text-ink-faint">
                 <input
                   type="checkbox"
                   checked={choice.rest}
                   disabled={marked.length > 0 && left === 0}
                   onChange={(event) => choose({ rest: event.target.checked })}
-                  className="size-3.5 cursor-pointer accent-brand disabled:cursor-default"
+                  className="size-3.5 accent-brand"
                 />
                 Also Save a Copy Without Them
               </label>
@@ -314,7 +314,7 @@ function Choices<T extends string>({
           role="radio"
           aria-checked={value === option.id}
           onClick={() => onChoose(option.id)}
-          className={`h-6.5 flex-1 cursor-pointer rounded-md text-[12px] font-medium ${
+          className={`h-6.5 flex-1 rounded-md text-[12px] font-medium ${
             value === option.id
               ? 'bg-white text-ink shadow-float'
               : 'text-ink-soft hover:text-ink'

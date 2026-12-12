@@ -50,7 +50,7 @@ export function EngineProgress({
     );
   };
   const button =
-    'flex h-8 shrink-0 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold aria-disabled:cursor-default aria-disabled:opacity-40';
+    'flex h-8 shrink-0 items-center rounded-full px-4 text-[13px] font-semibold aria-disabled:opacity-40';
   return (
     <div
       role="status"

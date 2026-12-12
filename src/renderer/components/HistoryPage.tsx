@@ -281,7 +281,7 @@ function SessionRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full cursor-pointer items-center gap-4 rounded-[22px] p-2 pr-12 text-left outline-none transition-colors duration-150 group-hover:bg-ink/[0.035] focus-visible:bg-ink/[0.035]"
+        className="flex w-full items-center gap-4 rounded-[22px] p-2 pr-12 text-left outline-none transition-colors duration-150 group-hover:bg-ink/[0.035] focus-visible:bg-ink/[0.035]"
       >
         <time
           dateTime={new Date(session.updatedAt).toISOString()}
@@ -350,7 +350,7 @@ function SessionRow({
         aria-label={`Remove ${session.title} from History`}
         title="Remove from History"
         onClick={() => void window.sessions.remove(session.id)}
-        className="invisible absolute top-1/2 right-3 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-feed-meta group-hover:visible hover:bg-ink/5 hover:text-feed-ink focus-visible:visible"
+        className="invisible absolute top-1/2 right-3 grid size-7 -translate-y-1/2 place-items-center rounded-full text-feed-meta group-hover:visible hover:bg-ink/5 hover:text-feed-ink focus-visible:visible"
       >
         <X size={13} />
       </button>

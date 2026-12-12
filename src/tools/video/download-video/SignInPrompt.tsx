@@ -151,7 +151,7 @@ export function SignInPrompt({
                 role="radio"
                 aria-checked={chosen === browser.id}
                 onClick={() => setChosen(browser.id)}
-                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ${
                   chosen === browser.id
                     ? 'bg-ink text-canvas'
                     : 'bg-well text-ink hover:bg-field'
@@ -175,7 +175,7 @@ export function SignInPrompt({
               <button
                 type="button"
                 onClick={() => void window.downloader.openPrivacySettings()}
-                className="inline-flex h-8 cursor-pointer items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink hover:bg-field"
+                className="inline-flex h-8 items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink hover:bg-field"
               >
                 Open Privacy Settings
               </button>
@@ -184,7 +184,7 @@ export function SignInPrompt({
               type="button"
               disabled={!chosen || busy}
               onClick={() => void allow()}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:opacity-50"
             >
               {busy && <LoaderCircle size={13} className="animate-spin" />}
               {blocked && chosen === current ? 'Retry' : 'Allow & Retry'}

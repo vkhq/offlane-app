@@ -35,7 +35,7 @@ const wordsOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** A quiet button that can be said to be off and say why. */
-const offButton = `${smallButton} aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-soft`;
+const offButton = `${smallButton} aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-soft`;
 
 /**
  * One recording, opened in the list: its waveform with the playhead, Play,
@@ -246,7 +246,7 @@ export function Editor({
           title={playing ? 'Pause (Space)' : 'Play (Space)'}
           aria-disabled={!ready}
           onClick={toggle}
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-canvas hover:opacity-90 aria-disabled:cursor-default aria-disabled:opacity-40"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas hover:opacity-90 aria-disabled:opacity-40"
         >
           {playing ? (
             <Pause size={16} />
@@ -273,7 +273,7 @@ export function Editor({
               seek(at(event));
             }
           }}
-          className="h-16 min-w-0 flex-1 cursor-pointer rounded-lg bg-group outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="h-16 min-w-0 flex-1 rounded-lg bg-group outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           <Wave
             peaks={peaks}

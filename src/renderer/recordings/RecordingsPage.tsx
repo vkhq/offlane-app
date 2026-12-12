@@ -40,7 +40,7 @@ const RESCUE_TOOL = 'convert-audio';
 
 /** A plain button on the page: Choose Folder, Show More. */
 const pageButton =
-  'h-7.5 shrink-0 cursor-pointer rounded-lg bg-group px-3 text-[13px] font-medium hover:bg-field';
+  'h-7.5 shrink-0 rounded-lg bg-group px-3 text-[13px] font-medium hover:bg-field';
 
 /** What the recorder says before a take. */
 const recordInput = {
@@ -338,7 +338,7 @@ export function RecordingsPage() {
                     onClick={() => {
                       if (!loading) void read(next);
                     }}
-                    className={`${pageButton} aria-disabled:cursor-default aria-disabled:opacity-40`}
+                    className={`${pageButton} aria-disabled:opacity-40`}
                   >
                     {loading ? 'Loading…' : 'Show More'}
                   </button>
@@ -383,7 +383,7 @@ function Row({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full cursor-pointer items-center gap-4 rounded-3xl px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="flex w-full items-center gap-4 rounded-3xl px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span title={title} className="truncate text-[14px] font-semibold">

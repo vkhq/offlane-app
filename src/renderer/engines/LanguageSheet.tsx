@@ -197,7 +197,7 @@ export function LanguageSheet({
                 onClick={() => {
                   if (!row.downloaded) choose(row.code);
                 }}
-                className="flex h-8 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left text-[13px] hover:bg-ink/5 focus-visible:bg-ink/5 aria-disabled:cursor-default aria-disabled:hover:bg-transparent"
+                className="flex h-8 w-full items-center gap-3 rounded-md px-2 text-left text-[13px] hover:bg-ink/5 focus-visible:bg-ink/5 aria-disabled:hover:bg-transparent"
               >
                 <span className="min-w-0 flex-1 truncate text-ink">
                   {row.name}

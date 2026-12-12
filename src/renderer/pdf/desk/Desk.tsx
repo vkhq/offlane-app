@@ -673,7 +673,7 @@ function Bar({
         onClick={onFileMenu}
         title={title}
         aria-label={`${title}: File Menu`}
-        className="flex h-7 min-w-0 shrink cursor-pointer items-center gap-1.5 rounded-md px-1.5 hover:bg-ink/5"
+        className="flex h-7 min-w-0 shrink items-center gap-1.5 rounded-md px-1.5 hover:bg-ink/5"
       >
         <FileIcon size={15} className="shrink-0 text-ink-soft" />
         <span className="truncate text-[13px] font-semibold">{title}</span>
@@ -744,7 +744,7 @@ function Bar({
 }
 
 const barButton =
-  'grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:text-ink-faint/60 disabled:hover:bg-transparent';
+  'grid size-6.5 shrink-0 place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:text-ink-faint/60 disabled:hover:bg-transparent';
 
 /** The panel's settings under the tool's name, scrolling if they must. */
 function PanelBody({
@@ -809,7 +809,7 @@ function NoticeRow({
         <button
           type="button"
           onClick={action.run}
-          className="h-6.5 shrink-0 cursor-pointer rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+          className="h-6.5 shrink-0 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
         >
           {action.title}
         </button>
@@ -875,7 +875,7 @@ function FailedCard({
           <button
             type="button"
             onClick={onChoose}
-            className="h-6.5 cursor-pointer rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+            className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
           >
             Choose Another
           </button>

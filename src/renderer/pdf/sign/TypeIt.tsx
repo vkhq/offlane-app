@@ -186,7 +186,7 @@ export function TypeIt({
                 )
                   element.focus();
               }}
-              className={`flex h-12 min-w-0 cursor-pointer items-center rounded-lg bg-white px-3 leading-none outline-none ${
+              className={`flex h-12 min-w-0 items-center rounded-lg bg-white px-3 leading-none outline-none ${
                 chosen
                   ? 'ring-2 ring-brand'
                   : 'ring-1 ring-line hover:ring-field-strong'

@@ -107,7 +107,7 @@ export function UnlockCard({
       )}
       {view.asksMine && (
         <div className="flex flex-col gap-1">
-          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+          <label className="flex items-center gap-2 text-[13px] text-ink">
             <input
               type="checkbox"
               className="accent-brand"

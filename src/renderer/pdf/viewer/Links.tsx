@@ -287,7 +287,12 @@ const PageLinks = memo(function PageLinks({
               if (event.detail > 1) return;
               follow(place, link, index);
             }}
-            className="absolute cursor-pointer rounded-[2px] outline-none hover:bg-accent/10 hover:ring-1 hover:ring-accent/40 focus-visible:ring-2 focus-visible:ring-accent"
+            className={`absolute rounded-[2px] outline-none hover:bg-accent/10 hover:ring-1 hover:ring-accent/40 focus-visible:ring-2 focus-visible:ring-accent ${
+              // Only a link that opens a web page (or the mail app) shows
+              // the pointing hand, as links do on the Mac; one that goes to
+              // a page of the PDF keeps the arrow.
+              link.kind === 'web' ? 'cursor-pointer' : ''
+            }`}
             style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
           />
         );
@@ -314,7 +319,7 @@ export function LinkBack({
         <button
           type="button"
           onClick={links.goBack}
-          className="absolute bottom-4 left-4 z-20 flex h-7 cursor-pointer items-center gap-1 rounded-full border border-line bg-canvas pr-3 pl-2 text-[12px] font-medium text-ink shadow-float hover:bg-card"
+          className="absolute bottom-4 left-4 z-20 flex h-7 items-center gap-1 rounded-full border border-line bg-canvas pr-3 pl-2 text-[12px] font-medium text-ink shadow-float hover:bg-card"
         >
           <ChevronLeft size={14} />
           Back to Page {labels(Math.min(last.page, viewer.count - 1))}
@@ -400,7 +405,7 @@ export function LinkAsk({ links }: { links: Links }) {
           <button
             type="button"
             onClick={() => answer(false)}
-            className="h-7 cursor-pointer rounded-md px-3 text-[12px] font-medium text-ink hover:bg-ink/5"
+            className="h-7 rounded-md px-3 text-[12px] font-medium text-ink hover:bg-ink/5"
           >
             Cancel
           </button>
@@ -408,7 +413,7 @@ export function LinkAsk({ links }: { links: Links }) {
             ref={openButton}
             type="button"
             onClick={() => answer(true)}
-            className="h-7 cursor-pointer rounded-md bg-brand px-3 text-[12px] font-medium text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="h-7 rounded-md bg-brand px-3 text-[12px] font-medium text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {mail ? 'Write Email' : 'Open Link'}
           </button>

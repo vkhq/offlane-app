@@ -607,7 +607,7 @@ export function Recorder({
               else if (onRecord) onRecord();
               else void recording.start(choice?.value);
             }}
-            className={`${smallButton} aria-disabled:cursor-default aria-disabled:opacity-40`}
+            className={`${smallButton} aria-disabled:opacity-40`}
           >
             {taking ? 'Stop' : state === 'done' ? 'Record Again' : 'Record'}
             {taking ? <Square size={13} /> : <Mic size={15} />}

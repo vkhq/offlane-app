@@ -101,7 +101,7 @@ export function LockedCard({
       <button
         type="submit"
         disabled={doc.trying || password === ''}
-        className="h-7 cursor-pointer rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:bg-field disabled:text-ink-faint disabled:hover:opacity-100"
+        className="h-7 rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas hover:opacity-90 disabled:bg-field disabled:text-ink-faint disabled:hover:opacity-100"
       >
         {doc.trying ? 'Unlocking…' : 'Unlock'}
       </button>

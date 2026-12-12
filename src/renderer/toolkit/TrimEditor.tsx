@@ -907,7 +907,7 @@ export function TrimEditor({
               {...playerProps}
               playsInline
               onClick={toggle}
-              className="size-full cursor-pointer object-contain"
+              className="size-full object-contain"
             />
           )}
           {!source && (
@@ -955,7 +955,7 @@ export function TrimEditor({
             ref={lane}
             // Dragging anywhere but a handle moves the playhead.
             onPointerDown={(event) => follow(event, seek)}
-            className="relative flex cursor-pointer touch-none flex-col gap-1.5 select-none"
+            className="relative flex touch-none flex-col gap-1.5 select-none"
             style={{ width: width || '100%' }}
           >
             {/* The ruler. */}
@@ -1157,7 +1157,7 @@ export function TrimEditor({
               title="Zoom out (or pinch)"
               disabled={zoom <= 1}
               onClick={() => zoomTo(zoom / 2)}
-              className={`${iconButton} disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent`}
+              className={`${iconButton} disabled:opacity-40 disabled:hover:bg-transparent`}
             >
               <Minus size={14} />
             </button>
@@ -1174,7 +1174,7 @@ export function TrimEditor({
               title="Zoom in (or pinch)"
               disabled={zoom >= maxZoom}
               onClick={() => zoomTo(zoom * 2)}
-              className={`${iconButton} disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent`}
+              className={`${iconButton} disabled:opacity-40 disabled:hover:bg-transparent`}
             >
               <Plus size={14} />
             </button>

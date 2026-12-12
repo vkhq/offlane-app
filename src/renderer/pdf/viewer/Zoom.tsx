@@ -28,7 +28,7 @@ export function ViewerBar({
 }
 
 const barButton =
-  'grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:text-ink-faint/60 disabled:hover:bg-transparent';
+  'grid size-6.5 shrink-0 place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:text-ink-faint/60 disabled:hover:bg-transparent';
 
 /** Shows or hides the column of thumbnails. */
 export function StripSwitch({ viewer }: { viewer: Viewer }) {
@@ -139,7 +139,7 @@ export function Zoom({ viewer }: { viewer: Viewer }) {
             chosen === 'width' || chosen === 'page' ? chosen : Number(chosen),
           )
         }
-        className="h-6.5 w-13 shrink-0 cursor-pointer rounded-md text-center text-[12px] font-medium text-ink tabular-nums hover:bg-ink/5"
+        className="h-6.5 w-13 shrink-0 rounded-md text-center text-[12px] font-medium text-ink tabular-nums hover:bg-ink/5"
       >
         {percent(scale)}
       </SelectMenu>
