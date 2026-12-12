@@ -451,6 +451,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [PANEL_IPC.slim]: launcher(null),
     // A query's times, when the trace is on, for main to write.
     [TRACE_IPC.report]: launcher(null),
+    // A show's times, likewise.
+    [TRACE_IPC.show]: launcher(null),
     // A press on an overlay, which the screen passes on by its own way to
     // the service once it has checked it.
     [OVERLAY_IPC.press]: launcher(null),

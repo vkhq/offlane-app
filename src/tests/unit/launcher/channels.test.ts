@@ -36,6 +36,7 @@ import { EDGE_TRAY_IPC } from '../../../shared/launcher/edgeTray';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { mainTrace, TRACE_IPC } from '../../../shared/launcher/trace';
+import { showTrace } from '../../../main/launcher/showTrace';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
@@ -229,6 +230,12 @@ function wired() {
     now: () => clock++,
     log: (line) => void lines.push(line),
   });
+  const shows = showTrace({
+    on: true,
+    now: () => clock++,
+    log: (line) => void lines.push(line),
+    newId: () => 'e1e2e3e4',
+  });
   const panel = {
     hide: async () => void screen.push('hide'),
     droppedOn: () => {
@@ -258,6 +265,7 @@ function wired() {
     edgeTrayAct: (page, act) =>
       void screen.push(`trayAct:${page.id}:${JSON.stringify(act)}`),
     trace,
+    showTrace: shows,
   });
   registerLauncherSettingsIpc({
     ipcMain: ipc.ipcMain as never,
@@ -269,7 +277,7 @@ function wired() {
     openLoginItems: async () => void screen.push('openLoginItems'),
     openFullDisk: async () => void screen.push('openFullDisk'),
   });
-  return { ...ipc, calls, registry, screen, carried, lines };
+  return { ...ipc, calls, registry, screen, carried, lines, shows };
 }
 
 /** What main sends the launcher page, rather than hears from it: the
@@ -366,6 +374,8 @@ describe('the launcher’s channels', () => {
       EDGE_TRAY_IPC.act,
       // A query's times, which the page reports when the trace is on.
       TRACE_IPC.report,
+      // And a show's.
+      TRACE_IPC.show,
       // A button of the view that asks for access to files; the end of the
       // wait for access is main's to send.
       FILE_ACCESS_IPC.choose,
@@ -484,6 +494,34 @@ describe('the launcher’s channels', () => {
     w.send(TRACE_IPC.report, launcherOrigin);
     assert.deepEqual(w.lines, []);
     assert.deepEqual(w.calls, []);
+  });
+
+  test('a show’s line is written once the launcher’s page reports, with the search main asked for it', async () => {
+    w.shows.shown();
+    await w.invoke(LAUNCHER_IPC.search, launcherOrigin, {
+      requestId: 5,
+      query: '',
+    });
+    const report = { answer: 1100, paint: 1110 };
+    // Only the launcher's page may report.
+    w.send(TRACE_IPC.show, appOrigin, report);
+    w.send(TRACE_IPC.show, launcherOrigin, 'launcher-trace {}');
+    assert.equal(w.lines.length, 0);
+    w.send(TRACE_IPC.show, launcherOrigin, report);
+    assert.equal(w.lines.length, 1);
+    const line = JSON.parse(w.lines[0].slice('launcher-trace '.length));
+    assert.equal(line.id, 'e1e2e3e4');
+    assert.equal(line.show, 'other');
+    assert.deepEqual(Object.keys(line.ms), [
+      'asked',
+      'shown',
+      'answer',
+      'paint',
+    ]);
+    assert.ok(line.ms.asked > line.ms.shown);
+    // Reported again, it writes nothing more.
+    w.send(TRACE_IPC.show, launcherOrigin, report);
+    assert.equal(w.lines.length, 1);
   });
 
   test('a run’s effects are carried out before the page has its answer', async () => {

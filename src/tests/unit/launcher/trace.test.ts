@@ -162,6 +162,7 @@ describe('the page’s trace', () => {
       on,
       now: clock.now,
       send: (report) => void sent.push(report),
+      sendShow: () => {},
       newId: () => `0000000${++ids}`,
     });
     return { clock, sent, trace };

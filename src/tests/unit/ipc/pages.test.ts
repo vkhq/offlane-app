@@ -405,6 +405,7 @@ describe('the table of channels', () => {
         // A query's times, which main writes with its own when the trace
         // is on.
         TRACE_IPC.report,
+        TRACE_IPC.show,
         // A press on an overlay, checked by the screen that shows it, and
         // a key or a drag on a grid.
         OVERLAY_IPC.press,
