@@ -1,0 +1,202 @@
+ac1900049418d753c31481ea7b8ad7f61e476ddd
+== Checks: failure (https://github.com/vkhq/offlane-app/actions/runs/48054986746)
+checks	Unit tests	2026-12-08T12:01:52.9244990Z   ✔ no values, no file (0.084792ms)
+checks	Unit tests	2026-12-08T12:01:52.9246260Z   ✔ a signed build never takes the development property (0.058167ms)
+checks	Unit tests	2026-12-08T12:01:52.9247440Z   ✔ an unsigned build never takes the real property (0.054ms)
+checks	Unit tests	2026-12-08T12:01:52.9248130Z   ✔ a pasted value’s spaces and line end are dropped (0.04675ms)
+checks	Unit tests	2026-12-08T12:01:52.9325140Z ✔ what the file holds (2.593708ms)
+checks	Unit tests	2026-12-08T12:01:52.9326260Z ▶ what is refused
+checks	Unit tests	2026-12-08T12:01:52.9395690Z   ✔ a measurement id not shaped G-…, without repeating it (0.514834ms)
+checks	Unit tests	2026-12-08T12:01:52.9399840Z   ✔ an API secret that couldn’t be one, without repeating it (0.183583ms)
+checks	Unit tests	2026-12-08T12:01:52.9400350Z   ✔ half a pair, naming the variable that is missing (0.110417ms)
+checks	Unit tests	2026-12-08T12:01:52.9400770Z ✔ what is refused (0.9585ms)
+checks	Unit tests	2026-12-08T12:01:52.9401000Z ▶ writing the file
+checks	Unit tests	2026-12-08T12:01:52.9401380Z   ✔ with values: valid JSON of the agreed shape, at build/usage.json (1.075125ms)
+checks	Unit tests	2026-12-08T12:01:52.9401840Z   ✔ with none: nothing is written, not even the folder (0.492042ms)
+checks	Unit tests	2026-12-08T12:01:52.9402310Z   ✔ a file left by an earlier build goes when this one has none (0.660375ms)
+checks	Unit tests	2026-12-08T12:01:52.9402760Z   ✔ a refused value leaves no file, new or old (0.480792ms)
+checks	Unit tests	2026-12-08T12:01:52.9403100Z ✔ writing the file (2.829416ms)
+checks	Unit tests	2026-12-08T12:01:52.9403390Z ▶ the script, run as the workflow runs it
+checks	Unit tests	2026-12-08T12:01:52.9403740Z   ✔ writes the file and prints neither value (58.866583ms)
+checks	Unit tests	2026-12-08T12:01:52.9405790Z   ✔ with no values it writes nothing and still succeeds (65.519542ms)
+checks	Unit tests	2026-12-08T12:01:52.9408040Z   ✔ a bad measurement id stops the build, unprinted, with no file (49.14075ms)
+checks	Unit tests	2026-12-08T12:01:52.9409390Z ✔ the script, run as the workflow runs it (173.757583ms)
+checks	Unit tests	2026-12-08T12:01:52.9410100Z ▶ packaging
+checks	Unit tests	2026-12-08T12:01:52.9410790Z   ✔ the entry is there only when the file is (0.177583ms)
+checks	Unit tests	2026-12-08T12:01:52.9411950Z   ✔ Forge looks where the script writes, and packages what it finds (0.381083ms)
+checks	Unit tests	2026-12-08T12:01:52.9413350Z   ✔ the file never reaches the repository (27.336292ms)
+checks	Unit tests	2026-12-08T12:01:52.9414660Z   ✔ the workflow hands the values over in the environment only (1.236208ms)
+checks	Unit tests	2026-12-08T12:01:52.9415630Z ✔ packaging (29.374542ms)
+checks	Unit tests	2026-12-08T12:01:52.9416490Z ▶ whether the question is put
+checks	Unit tests	2026-12-08T12:01:52.9433240Z   ✔ to someone who has not answered, in a build that can share (0.797792ms)
+checks	Unit tests	2026-12-08T12:01:52.9434340Z   ✔ never before main has said how sharing stands (0.087959ms)
+checks	Unit tests	2026-12-08T12:01:52.9435430Z   ✔ never again once answered, either way (0.08075ms)
+checks	Unit tests	2026-12-08T12:01:52.9436000Z   ✔ never in a build with nowhere to send to, such as a test run (0.103792ms)
+checks	Unit tests	2026-12-08T12:01:52.9437370Z ✔ whether the question is put (1.923458ms)
+checks	Unit tests	2026-12-08T12:01:52.9437830Z ▶ where the question is put
+checks	Unit tests	2026-12-08T12:01:52.9438190Z   ✔ unknown: none (0.113041ms)
+checks	Unit tests	2026-12-08T12:01:52.9438550Z   ✔ toolkits: none (0.032042ms)
+checks	Unit tests	2026-12-08T12:01:52.9438880Z   ✔ step: step (0.040666ms)
+checks	Unit tests	2026-12-08T12:01:52.9439220Z   ✔ home: home (0.03175ms)
+checks	Unit tests	2026-12-08T12:01:52.9439680Z   ✔ a new install is asked after its toolkits, not on Home (0.38125ms)
+checks	Unit tests	2026-12-08T12:01:52.9440270Z   ✔ an install set up before is asked on Home (0.096875ms)
+checks	Unit tests	2026-12-08T12:01:52.9440820Z ✔ where the question is put (0.979167ms)
+checks	Unit tests	2026-12-08T12:01:52.9441200Z ▶ answering the question
+checks	Unit tests	2026-12-08T12:01:52.9441650Z   ✔ Not Now marks it answered and leaves sharing off (0.695209ms)
+checks	Unit tests	2026-12-08T12:01:52.9442240Z   ✔ Share Usage Data turns sharing on and marks it answered (0.120833ms)
+checks	Unit tests	2026-12-08T12:01:52.9442890Z   ✔ Share Usage Data marks it answered even if turning on alone does not (0.064125ms)
+checks	Unit tests	2026-12-08T12:01:52.9443520Z   ✔ it is shown once: a later launch does not ask again (0.088125ms)
+checks	Unit tests	2026-12-08T12:01:52.9444140Z   ✔ an answer that could not be kept changes nothing and is asked again (0.179375ms)
+checks	Unit tests	2026-12-08T12:01:52.9444690Z   ✔ the question itself reports nothing (0.075875ms)
+checks	Unit tests	2026-12-08T12:01:52.9445160Z ✔ answering the question (1.36175ms)
+checks	Unit tests	2026-12-08T12:01:52.9445490Z ▶ Recent Events
+checks	Unit tests	2026-12-08T12:01:52.9445960Z   ✔ are fetched only while the pane shows and sharing is on (0.266583ms)
+checks	Unit tests	2026-12-08T12:01:52.9446810Z   ✔ follow each sending while the pane shows (0.087125ms)
+checks	Unit tests	2026-12-08T12:01:52.9447290Z   ✔ switching off empties them at once (0.116916ms)
+checks	Unit tests	2026-12-08T12:01:52.9448270Z   ✔ a fetch answered after switching off is dropped (0.0815ms)
+checks	Unit tests	2026-12-08T12:01:52.9448850Z   ✔ switched off from elsewhere, they go too (0.876584ms)
+checks	Unit tests	2026-12-08T12:01:52.9449310Z   ✔ are forgotten when the pane closes (0.135ms)
+checks	Unit tests	2026-12-08T12:01:52.9449870Z   ✔ a switching off that failed leaves them out until fetched again (0.1215ms)
+checks	Unit tests	2026-12-08T12:01:52.9450500Z   ✔ none are shown while sharing is off, whatever was fetched (0.043583ms)
+checks	Unit tests	2026-12-08T12:01:52.9454280Z ✔ Recent Events (1.893166ms)
+checks	Unit tests	2026-12-08T12:01:52.9454840Z ▶ the words
+checks	Unit tests	2026-12-08T12:01:52.9455790Z   ✔ the question and the note say what is and is not sent (0.171167ms)
+checks	Unit tests	2026-12-08T12:01:52.9456510Z   ✔ an event is shown as it was sent (0.107625ms)
+checks	Unit tests	2026-12-08T12:01:52.9457030Z   ✔ when it was sent (21.481292ms)
+checks	Unit tests	2026-12-08T12:01:52.9457470Z   ✔ how many wait, and the empty list (0.1255ms)
+checks	Unit tests	2026-12-08T12:01:52.9457880Z ✔ the words (22.013625ms)
+checks	Unit tests	2026-12-08T12:01:53.4306430Z ▶ the screen a route is counted as
+checks	Unit tests	2026-12-08T12:01:53.4321830Z   ✔ Home, History and each tool have their own (1.339375ms)
+checks	Unit tests	2026-12-08T12:01:53.4323010Z   ✔ a tool’s page showing a session is counted as the tool alone (0.160125ms)
+checks	Unit tests	2026-12-08T12:01:53.4345920Z   ✔ Settings’ groups are the listed ones, or Settings itself (0.132916ms)
+checks	Unit tests	2026-12-08T12:01:53.4347650Z   ✔ an address is always one from the list, whatever the route (0.366166ms)
+checks	Unit tests	2026-12-08T12:01:53.4349080Z ✔ the screen a route is counted as (2.694417ms)
+checks	Unit tests	2026-12-08T12:01:53.4349840Z ▶ page views
+checks	Unit tests	2026-12-08T12:01:53.4350980Z   ✔ a screen is reported once when it shows, not again while it stays (0.417625ms)
+checks	Unit tests	2026-12-08T12:01:53.4352340Z   ✔ nothing is reported while the window is hidden (0.0905ms)
+checks	Unit tests	2026-12-08T12:01:53.4353430Z   ✔ a route that is no screen reports nothing (0.0515ms)
+checks	Unit tests	2026-12-08T12:01:53.4354310Z ✔ page views (0.674708ms)
+checks	Unit tests	2026-12-08T12:01:53.4355060Z ▶ a tool opened
+checks	Unit tests	2026-12-08T12:01:53.4355930Z   ✔ is reported with its id and where from (0.171583ms)
+checks	Unit tests	2026-12-08T12:01:53.4357120Z   ✔ Home, History, Settings and unknown routes are not tools (0.514291ms)
+checks	Unit tests	2026-12-08T12:01:53.4358460Z   ✔ only Home and the sidebar mark their links (0.327541ms)
+checks	Unit tests	2026-12-08T12:01:53.4359790Z   ✔ main’s word for how a page was asked for is one of two (0.191125ms)
+checks	Unit tests	2026-12-08T12:01:53.4360890Z ✔ a tool opened (1.483875ms)
+checks	Unit tests	2026-12-08T12:01:53.4362750Z ▶ a setting changed
+checks	Unit tests	2026-12-08T12:01:53.4363700Z   ✔ a listed setting is reported with its listed value (0.871375ms)
+checks	Unit tests	2026-12-08T12:01:53.4364900Z   ✔ a setting off the list sends nothing (0.768458ms)
+checks	Unit tests	2026-12-08T12:01:53.4366770Z   ✔ a value that isn’t a listed choice is only “changed” (1.052083ms)
+checks	Unit tests	2026-12-08T12:01:53.4367620Z   ✔ every value reported is one the catalogue lists for it (0.338833ms)
+checks	Unit tests	2026-12-08T12:01:53.4368450Z ✔ a setting changed (3.476833ms)
+checks	Unit tests	2026-12-08T12:01:53.4368860Z ▶ reporting
+checks	Unit tests	2026-12-08T12:01:53.4369380Z   ✔ does nothing, and fails nothing, where there is no bridge (0.224333ms)
+checks	Unit tests	2026-12-08T12:01:53.4369970Z   ✔ a name or a value outside the catalogue doesn’t compile (0.080959ms)
+checks	Unit tests	2026-12-08T12:01:53.4370380Z ✔ reporting (0.406084ms)
+checks	Unit tests	2026-12-08T12:01:53.4477950Z ▶ the person’s name for the sidebar
+checks	Unit tests	2026-12-08T12:01:53.4478550Z   ✔ their full name, when macOS gives one (0.510375ms)
+checks	Unit tests	2026-12-08T12:01:53.4481710Z   ✔ their account name when the lookup fails or gives nothing (0.522917ms)
+checks	Unit tests	2026-12-08T12:01:53.4483030Z   ✔ a lookup that stalls doesn’t hold anything up (51.88225ms)
+checks	Unit tests	2026-12-08T12:01:53.4484180Z   ✔ elsewhere, the account name without a lookup (0.706333ms)
+checks	Unit tests	2026-12-08T12:01:53.4485280Z ✔ the person’s name for the sidebar (54.627791ms)
+checks	Unit tests	2026-12-08T12:01:53.4486200Z ▶ the walkthrough the page is given
+checks	Unit tests	2026-12-08T12:01:53.4487180Z   ✔ is shown once: after its last button, never again (1.097875ms)
+checks	Unit tests	2026-12-08T12:01:53.4488980Z   ✔ skipping marks it done, at whichever step (0.083666ms)
+checks	Unit tests	2026-12-08T12:01:53.4489980Z   ✔ is never shown in the tests’ hidden mode (0.053125ms)
+checks	Unit tests	2026-12-08T12:01:53.4492360Z   ✔ is not shown to someone who used the launcher before it existed (0.064375ms)
+checks	Unit tests	2026-12-08T12:01:53.4493750Z   ✔ each step carries what the page draws, and nothing of another’s (0.122042ms)
+checks	Unit tests	2026-12-08T12:01:53.4494970Z ✔ the walkthrough the page is given (2.063792ms)
+checks	Unit tests	2026-12-08T12:01:53.4495690Z ▶ where a step is drawn
+checks	Unit tests	2026-12-08T12:01:53.4496330Z   ✔ nowhere once it is done (0.097792ms)
+checks	Unit tests	2026-12-08T12:01:53.4497470Z   ✔ the hotkey and Accessibility take the panel; trying is a card (0.049291ms)
+checks	Unit tests	2026-12-08T12:01:53.4498680Z   ✔ a view over the search hides it (0.062542ms)
+checks	Unit tests	2026-12-08T12:01:53.4499810Z   ✔ something held is seen instead of a step that has the panel (0.056667ms)
+checks	Unit tests	2026-12-08T12:01:53.4501510Z ✔ where a step is drawn (0.432625ms)
+checks	Unit tests	2026-12-08T12:01:53.4502330Z ▶ a hotkey pressed in the walkthrough
+checks	Unit tests	2026-12-08T12:01:53.4503160Z   ✔ is the only setting it changes (0.772292ms)
+checks	Unit tests	2026-12-08T12:01:53.4504080Z   ✔ anything that isn’t a hotkey is refused (1.060458ms)
+checks	Unit tests	2026-12-08T12:01:53.4505250Z   ✔ the page is told it was set, and nothing more of the settings (0.389917ms)
+checks	Unit tests	2026-12-08T12:01:53.4506530Z   ✔ one that couldn’t be had is named, with the one that still works (0.23525ms)
+checks	Unit tests	2026-12-08T12:01:53.4507860Z ✔ a hotkey pressed in the walkthrough (2.879334ms)
+checks	Unit tests	2026-12-08T12:01:53.4508790Z ▶ keys while a step has the panel
+checks	Unit tests	2026-12-08T12:01:53.4509960Z   ✔ ↵ moves on, and Esc hides the launcher (0.212042ms)
+checks	Unit tests	2026-12-08T12:01:53.4510910Z   ✔ ↵ on a button is that button’s (0.070958ms)
+checks	Unit tests	2026-12-08T12:01:53.4511940Z   ✔ while a hotkey is waited for, Esc only stops the wait (0.070917ms)
+checks	Unit tests	2026-12-08T12:01:53.4513960Z   ✔ held down, or with a modifier, a key does nothing (0.0905ms)
+checks	Unit tests	2026-12-08T12:01:53.4514460Z ✔ keys while a step has the panel (0.607791ms)
+checks	Unit tests	2026-12-08T12:01:53.4514900Z ▶ keys on the card’s buttons
+checks	Unit tests	2026-12-08T12:01:53.4515310Z   ✔ arrows go between the buttons, up, and back to the field (0.186541ms)
+checks	Unit tests	2026-12-08T12:01:53.4515780Z   ✔ typing lands in the search field (0.0615ms)
+checks	Unit tests	2026-12-08T12:01:53.4516330Z   ✔ ↵ and Space press the button, and Tab is left alone (0.071667ms)
+checks	Unit tests	2026-12-08T12:01:53.4516720Z   ✔ a shortcut is not typing (0.076709ms)
+checks	Unit tests	2026-12-08T12:01:53.4517070Z ✔ keys on the card’s buttons (0.63675ms)
+checks	Unit tests	2026-12-08T12:01:53.5811890Z ▶ the dialog of what can be done
+checks	Unit tests	2026-12-08T12:01:53.5913910Z   ✔ a row opens with its files, joined ones by name (11.597708ms)
+checks	Unit tests	2026-12-08T12:01:53.5936170Z   ✔ a toolkit missing still opens its tool, where it is installed (0.402ms)
+checks	Unit tests	2026-12-08T12:01:53.5937770Z   ✔ a drop on a tool’s card or link is for that tool (0.509458ms)
+checks	Unit tests	2026-12-08T12:01:53.5938880Z   ✔ Esc and ⌘W close it alone; arrows and ↵ choose (0.493834ms)
+checks	Unit tests	2026-12-08T12:01:53.5939970Z ✔ the dialog of what can be done (14.668958ms)
+checks	Unit tests	2026-12-08T12:01:53.6052000Z ℹ tests 2437
+checks	Unit tests	2026-12-08T12:01:53.6073110Z ℹ suites 431
+checks	Unit tests	2026-12-08T12:01:53.6086940Z ℹ pass 2435
+checks	Unit tests	2026-12-08T12:01:53.6087530Z ℹ fail 1
+checks	Unit tests	2026-12-08T12:01:53.6088360Z ℹ cancelled 0
+checks	Unit tests	2026-12-08T12:01:53.6088790Z ℹ skipped 0
+checks	Unit tests	2026-12-08T12:01:53.6089070Z ℹ todo 1
+checks	Unit tests	2026-12-08T12:01:53.6089420Z ℹ duration_ms 103226.415375
+checks	Unit tests	2026-12-08T12:01:53.6089730Z 
+checks	Unit tests	2026-12-08T12:01:53.6089900Z ✖ failing tests:
+checks	Unit tests	2026-12-08T12:01:53.6090060Z 
+checks	Unit tests	2026-12-08T12:01:53.6090340Z test at src/tests/unit/launcher/connected.test.ts:1240:3
+checks	Unit tests	2026-12-08T12:01:53.6091050Z ✖ the core turns its screen on, gives it its hotkey and settings (384.154208ms)
+checks	Unit tests	2026-12-08T12:01:53.6091730Z   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+checks	Unit tests	2026-12-08T12:01:53.6092210Z   + actual - expected
+checks	Unit tests	2026-12-08T12:01:53.6092510Z   
+checks	Unit tests	2026-12-08T12:01:53.6092770Z   + {
+checks	Unit tests	2026-12-08T12:01:53.6093110Z   +   apps: [
+checks	Unit tests	2026-12-08T12:01:53.6093540Z   +     {
+checks	Unit tests	2026-12-08T12:01:53.6093940Z   +       name: 'node',
+checks	Unit tests	2026-12-08T12:01:53.6094290Z   +       value: '295 MB'
+checks	Unit tests	2026-12-08T12:01:53.6094680Z   +     },
+checks	Unit tests	2026-12-08T12:01:53.6095020Z   +     {
+checks	Unit tests	2026-12-08T12:01:53.6095360Z   +       name: 'Runner.Worker',
+checks	Unit tests	2026-12-08T12:01:53.6095820Z   +       value: '102 MB'
+checks	Unit tests	2026-12-08T12:01:53.6096890Z   +     },
+checks	Unit tests	2026-12-08T12:01:53.6097180Z   +     {
+checks	Unit tests	2026-12-08T12:01:53.6097590Z   +       name: 'Runner.Listener',
+checks	Unit tests	2026-12-08T12:01:53.6098050Z   +       value: '79 MB'
+checks	Unit tests	2026-12-08T12:01:53.6098430Z   +     },
+checks	Unit tests	2026-12-08T12:01:53.6098720Z   +     {
+checks	Unit tests	2026-12-08T12:01:53.6099020Z   +       name: 'Spotlight',
+checks	Unit tests	2026-12-08T12:01:53.6099340Z   +       value: '79 MB'
+checks	Unit tests	2026-12-08T12:01:53.6099660Z   +     },
+checks	Unit tests	2026-12-08T12:01:53.6099960Z   +     {
+checks	Unit tests	2026-12-08T12:01:53.6100290Z   +       name: 'mdworker_shared',
+checks	Unit tests	2026-12-08T12:01:53.6100770Z   +       value: '45 MB'
+checks	Unit tests	2026-12-08T12:01:53.6101110Z   +     }
+checks	Unit tests	2026-12-08T12:01:53.6101380Z   +   ],
+checks	Unit tests	2026-12-08T12:01:53.6101710Z   +   id: 'memory',
+checks	Unit tests	2026-12-08T12:01:53.6102000Z   +   lines: [
+checks	Unit tests	2026-12-08T12:01:53.6102270Z   +     'Used: 3.9 GB of 7.5 GB',
+checks	Unit tests	2026-12-08T12:01:53.6102630Z   +     'App memory: 2.6 GB',
+checks	Unit tests	2026-12-08T12:01:53.6102970Z   +     'Wired: 968 MB',
+checks	Unit tests	2026-12-08T12:01:53.6103360Z   +     'Compressed: 302 MB',
+checks	Unit tests	2026-12-08T12:01:53.6103710Z   +     'Cached files: 3.5 GB'
+checks	Unit tests	2026-12-08T12:01:53.6104030Z   +   ],
+checks	Unit tests	2026-12-08T12:01:53.6104280Z   +   title: 'Memory'
+checks	Unit tests	2026-12-08T12:01:53.6104570Z   + }
+checks	Unit tests	2026-12-08T12:01:53.6104840Z   - null
+checks	Unit tests	2026-12-08T12:01:53.6105170Z   
+checks	Unit tests	2026-12-08T12:01:53.6105880Z       at TestContext.<anonymous> (/Users/runner/work/offlane-app/offlane-app/src/tests/unit/launcher/connected.test.ts:1262:12)
+checks	Unit tests	2026-12-08T12:01:53.6106750Z       at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+checks	Unit tests	2026-12-08T12:01:53.6107400Z       at async Test.run (node:internal/test_runner/test:1454:7)
+checks	Unit tests	2026-12-08T12:01:53.6107880Z       at async Promise.all (index 0)
+checks	Unit tests	2026-12-08T12:01:53.6126200Z       at async Suite.run (node:internal/test_runner/test:1950:7)
+checks	Unit tests	2026-12-08T12:01:53.6126890Z       at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+checks	Unit tests	2026-12-08T12:01:53.6127390Z     generatedMessage: true,
+checks	Unit tests	2026-12-08T12:01:53.6127840Z     code: 'ERR_ASSERTION',
+checks	Unit tests	2026-12-08T12:01:53.6128810Z     actual: { id: 'memory', title: 'Memory', lines: [ 'Used: 3.9 GB of 7.5 GB', 'App memory: 2.6 GB', 'Wired: 968 MB', 'Compressed: 302 MB', 'Cached files: 3.5 GB' ], apps: [ [Object], [Object], [Object], [Object], [Object] ] },
+checks	Unit tests	2026-12-08T12:01:53.6130340Z     expected: null,
+checks	Unit tests	2026-12-08T12:01:53.6130660Z     operator: 'strictEqual',
+checks	Unit tests	2026-12-08T12:01:53.6131020Z     diff: 'simple'
+checks	Unit tests	2026-12-08T12:01:53.6131330Z   }
+checks	Unit tests	2026-12-08T12:01:53.6615150Z ##[error]Process completed with exit code 1.
