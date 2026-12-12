@@ -267,7 +267,13 @@ function KeysRowLine({
         </button>
       ) : (
         hotkey && (
-          <span className="rounded-md bg-group px-2 py-0.5 text-xs text-ink">
+          // A setting macOS no longer has keeps its hotkey, which can't work,
+          // so it is drawn in the soft colour with its note.
+          <span
+            className={`rounded-md bg-group px-2 py-0.5 text-xs ${
+              row.missing ? 'text-ink-soft' : 'text-ink'
+            }`}
+          >
             {hotkey}
           </span>
         )
