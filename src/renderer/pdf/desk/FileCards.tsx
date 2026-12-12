@@ -411,7 +411,7 @@ function Card({
             <button
               type="button"
               onClick={onChoose}
-              className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+              className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas"
             >
               Choose Another
             </button>
@@ -529,7 +529,7 @@ function LockedFile({
         <button
           type="submit"
           disabled={doc.trying || password === ''}
-          className="h-7 shrink-0 rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas hover:opacity-90 disabled:bg-field disabled:text-ink-faint disabled:hover:opacity-100"
+          className="h-7 shrink-0 rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas disabled:bg-field disabled:text-ink-faint"
         >
           {doc.trying ? 'Unlocking…' : 'Unlock'}
         </button>

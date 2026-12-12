@@ -14,6 +14,6 @@ export const smallButton =
 export const softButton = smallButton;
 /** The one button that moves the workflow on: Go, Download, Compress. */
 export const goButton =
-  'inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90 disabled:bg-transparent disabled:text-ink-faint disabled:hover:opacity-100';
+  'inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 text-[12px] font-semibold text-canvas disabled:bg-transparent disabled:text-ink-faint';
 export const iconButton =
   'grid size-6.5 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-ink/5 hover:text-ink';

@@ -399,7 +399,7 @@ export function MakeSignature({
           <button
             type="submit"
             disabled={!ready || saving}
-            className="h-8 shrink-0 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-accent disabled:opacity-40 disabled:hover:opacity-40"
+            className="h-8 shrink-0 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-accent disabled:opacity-40"
           >
             {saving ? 'Adding…' : `Add ${Title}`}
           </button>

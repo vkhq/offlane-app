@@ -382,7 +382,7 @@ export default function SplitPdfPage({ tool }: ToolPageProps) {
                   // The question is answered by pressing the main button
                   // again, which says what it will do.
                   onClick={() => void save()}
-                  className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+                  className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas"
                 >
                   {`Make ${parts.toLocaleString('en-GB')} PDFs`}
                 </button>

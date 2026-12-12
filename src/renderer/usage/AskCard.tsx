@@ -52,7 +52,7 @@ function Answers({ notNowFirst = false }: { notNowFirst?: boolean }) {
         type="button"
         disabled={busy}
         onClick={() => void answer(true)}
-        className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas hover:opacity-90"
+        className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas"
       >
         Share Usage Data
       </button>

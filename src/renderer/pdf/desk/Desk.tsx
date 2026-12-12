@@ -815,7 +815,7 @@ function NoticeRow({
         <button
           type="button"
           onClick={action.run}
-          className="h-6.5 shrink-0 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+          className="h-6.5 shrink-0 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas"
         >
           {action.title}
         </button>
@@ -881,7 +881,7 @@ function FailedCard({
           <button
             type="button"
             onClick={onChoose}
-            className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+            className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas"
           >
             Choose Another
           </button>

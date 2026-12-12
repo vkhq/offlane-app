@@ -59,7 +59,7 @@ export function AccountCard() {
         <button
           type="button"
           onClick={create}
-          className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas hover:opacity-90"
+          className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas"
         >
           Create Account
         </button>

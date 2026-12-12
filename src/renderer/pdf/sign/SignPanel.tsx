@@ -245,7 +245,7 @@ export function SignPanel({
                         // eslint-disable-next-line jsx-a11y/no-autofocus
                         autoFocus
                         onClick={() => void confirmDelete(info.id)}
-                        className="inline-flex h-6.5 items-center rounded-md bg-red-600 px-1.5 text-[12px] font-semibold text-white hover:opacity-90"
+                        className="inline-flex h-6.5 items-center rounded-md bg-red-600 px-1.5 text-[12px] font-semibold text-white"
                       >
                         Delete
                       </button>

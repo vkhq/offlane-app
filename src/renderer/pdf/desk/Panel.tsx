@@ -169,7 +169,7 @@ export function MainButton({
       aria-disabled={Boolean(off) || pressing}
       aria-describedby={off ? whyId : undefined}
       onClick={() => void press()}
-      className={`h-9 shrink-0 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white hover:opacity-90 aria-disabled:bg-field aria-disabled:text-ink-soft aria-disabled:hover:opacity-100 ${
+      className={`h-9 shrink-0 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white aria-disabled:bg-field aria-disabled:text-ink-soft ${
         drawer ? 'min-w-40' : 'w-full'
       }`}
     >
@@ -229,7 +229,7 @@ export function MainButton({
               ref={confirm}
               type="button"
               onClick={() => void saveAnyway()}
-              className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+              className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas"
             >
               Save Anyway
             </button>

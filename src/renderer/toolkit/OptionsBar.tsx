@@ -174,7 +174,7 @@ export function OptionsBar<O extends Options>({
             if (!held) onRun();
           }}
           aria-keyshortcuts={shortcut ? 'Meta+Enter' : undefined}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 aria-disabled:opacity-40 aria-disabled:hover:opacity-40"
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas aria-disabled:opacity-40"
         >
           {action}
           {shortcut && (

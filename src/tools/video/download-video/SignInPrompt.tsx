@@ -184,7 +184,7 @@ export function SignInPrompt({
               type="button"
               disabled={!chosen || busy}
               onClick={() => void allow()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas disabled:opacity-50"
             >
               {busy && <LoaderCircle size={13} className="animate-spin" />}
               {blocked && chosen === current ? 'Retry' : 'Allow & Retry'}
