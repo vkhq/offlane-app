@@ -8,6 +8,7 @@
 // so the arrow keys, ↵ and ⌘K never reach it. Pure: no Electron, Node or
 // React imports.
 import {
+  listingNote,
   PREPARING_TITLE,
   type PreparingItem,
   preparingLine,
@@ -81,13 +82,42 @@ export function preparingRow(
   return { title: PREPARING_TITLE, line: preparingLine(preparing.files) };
 }
 
+// The files view's line while the first look runs, as the core words it,
+// around its count: "Listing your files… 48,210 so far".
+const [LISTING_BEFORE, LISTING_AFTER] = listingNote(0).split('0');
+
 /**
- * Whether the page asks again when the core says the settings changed: only
+ * Whether a line the core put above the files view says how far the first
+ * look is. Its count goes up as the look goes on, and the line goes when
+ * it ends, so the files under it are asked for again as the core says so.
+ */
+export function isListingNote(note: string | undefined): boolean {
+  if (!note) return false;
+  const count = note.slice(
+    LISTING_BEFORE.length,
+    note.length - LISTING_AFTER.length,
+  );
+  return (
+    note.startsWith(LISTING_BEFORE) &&
+    note.endsWith(LISTING_AFTER) &&
+    /^\d[\d,]*$/.test(count)
+  );
+}
+
+/**
+ * Whether the page asks again when the core says the settings changed:
  * while the panel shows the main results, where the line may come, change
- * or go. A hidden panel searches afresh as it shows; the files view and
- * the rest never show the line, so they aren't searched again for it.
+ * or go; and while the files view says how far the first look is, so its
+ * count and its files move with the look, and the line goes when it ends.
+ * A hidden panel searches afresh as it shows; nothing else the list shows
+ * changes with the look, so it isn't searched again for it.
  */
 export const searchesOnChange = (
   shown: boolean,
   showing: ListShowing,
-): boolean => shown && mainResults(showing);
+  /** The line drawn above the files view, if there is one. */
+  filesNote?: string,
+): boolean =>
+  shown &&
+  (mainResults(showing) ||
+    (isListingNote(filesNote) && !showing.view && !showing.dropping));

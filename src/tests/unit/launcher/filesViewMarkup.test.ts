@@ -1,9 +1,12 @@
 // The view that asks for access to files, the rows of the files view and
-// of System Settings' options, and "Preparing Offlane…" above the main
-// results, drawn to markup as the page draws them before any effect runs:
-// what each says, and what VoiceOver is told.
+// of System Settings' options, the lines above the files view, and
+// "Preparing Offlane…" above the main results, drawn to markup as the page
+// draws them before any effect runs: what each says, where, and what
+// VoiceOver is told.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { createElement } from 'react';
@@ -16,6 +19,11 @@ import {
   FILE_ACCESS_WAITING,
   fileAccessView,
 } from 'offlane-core/shared/launcher/fileAccess';
+import {
+  ACCESS_LOST_NOTE,
+  CAPPED_NOTE,
+  listingNote,
+} from 'offlane-core/shared/launcher/fileIndex';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { preparingRow } from '../../../shared/launcher/preparing';
 
@@ -36,6 +44,8 @@ const { ResultList, resultId } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 const { PreparingRow } =
   require('../../../renderer/launcher/PreparingRow') as typeof import('../../../renderer/launcher/PreparingRow');
+const { ListNotes } =
+  require('../../../renderer/launcher/ListNotes') as typeof import('../../../renderer/launcher/ListNotes');
 
 /** The text of some markup, its tags taken out. */
 const textOf = (html: string) =>
@@ -199,5 +209,88 @@ describe('“Preparing Offlane…” above the main results', () => {
       html,
       /data-item="app:com\.apple\.Safari" role="option" aria-selected="true"/,
     );
+  });
+});
+
+describe('the lines above the files view', () => {
+  const file = {
+    id: 'file:/Users/someone/Documents/report.pdf',
+    source: 'file',
+    title: 'report.pdf',
+    subtitle: '~/Documents',
+    kind: 'pdf',
+    actions: ['open'],
+  } satisfies LauncherItem;
+  /** The lines, then a full list, as the page draws them. */
+  const drawn = (notes: string[]) =>
+    renderToStaticMarkup(
+      createElement(
+        'div',
+        null,
+        createElement(ListNotes, { notes }),
+        createElement(ResultList, {
+          sections: [
+            {
+              heading: 'Files',
+              items: Array.from({ length: 60 }, (_, at) => ({
+                ...file,
+                id: `${file.id}.${at}`,
+              })),
+            },
+          ],
+          selected: 0,
+          onSelect: () => {},
+          onRun: () => {},
+        }),
+      ),
+    );
+
+  test('come before what was found, however long the list', () => {
+    for (const note of [listingNote(48210), ACCESS_LOST_NOTE, CAPPED_NOTE]) {
+      const html = drawn([note]);
+      const at = html.indexOf(note);
+      assert.ok(at >= 0, note);
+      assert.ok(at < html.indexOf('role="listbox"'), `${note} above the list`);
+    }
+  });
+
+  test('each in small soft text, in the order given', () => {
+    const html = renderToStaticMarkup(
+      createElement(ListNotes, { notes: [ACCESS_LOST_NOTE, CAPPED_NOTE] }),
+    );
+    const lines = [...html.matchAll(/<p class="([^"]*)">([^<]*)<\/p>/g)];
+    assert.deepEqual(
+      lines.map(([, , text]) => textOf(text)),
+      [ACCESS_LOST_NOTE, CAPPED_NOTE].map(textOf),
+    );
+    for (const [, classes] of lines) {
+      assert.match(classes, /\btext-launcher-small\b/);
+      assert.match(classes, /\btext-launcher-soft\b/);
+    }
+  });
+
+  test('nothing is drawn with no line to say', () => {
+    assert.equal(
+      renderToStaticMarkup(createElement(ListNotes, { notes: [] })),
+      '',
+    );
+  });
+
+  test('the page draws them between the search field and the list', () => {
+    const page = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    const field = page.indexOf('ref={inputRef}');
+    const notes = page.indexOf('<ListNotes');
+    const list = page.indexOf('ref={listRef}');
+    assert.ok(field >= 0 && notes >= 0 && list >= 0);
+    assert.ok(field < notes && notes < list);
+    // Drawn once, and no longer after the list.
+    assert.equal(page.indexOf('<ListNotes', notes + 1), -1);
+    assert.ok(!/\{files\.note && /.test(page));
   });
 });

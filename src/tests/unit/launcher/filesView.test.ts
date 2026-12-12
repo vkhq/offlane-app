@@ -1,6 +1,7 @@
 // The Classic launcher's main results now that they never list files, the
 // files view's heading and empty line, and the view that asks for access to
-// files: what each choice leads to, and which keys press its buttons.
+// files: what each choice leads to, which keys press its buttons, where the
+// keys go after it, and when Kept Open goes with the wait.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -19,10 +20,13 @@ import {
   accessKeyChoice,
   afterFileAccess,
   emptyLine,
+  fieldTakesKeys,
   fileAccessRequest,
   filesHeading,
+  type KeptOpenEvent,
   searchSections,
   SETTING_ROWS,
+  waitKeptOpen,
 } from '../../../shared/launcher/filesView';
 
 const row = (id: string, source: LauncherItem['source'] = 'app') =>
@@ -337,5 +341,156 @@ describe('the view that asks for access to files', () => {
     ]) {
       assert.equal(fileAccessRequest(bad), null, String(bad));
     }
+  });
+});
+
+describe('the search field after the access view', () => {
+  test('takes the keys after any answer, whichever button or none', () => {
+    for (const before of [false, true]) {
+      for (const now of [false, true]) {
+        assert.equal(fieldTakesKeys({ before, now }, true), true);
+      }
+    }
+  });
+
+  test('takes them when the view closes by itself', () => {
+    assert.equal(fieldTakesKeys({ before: true, now: false }, false), true);
+  });
+
+  test('leaves them alone while the view stays, so ⇥ reaches its buttons', () => {
+    assert.equal(fieldTakesKeys({ before: true, now: true }, false), false);
+    assert.equal(fieldTakesKeys({ before: false, now: true }, false), false);
+    assert.equal(fieldTakesKeys({ before: false, now: false }, false), false);
+  });
+});
+
+describe('Kept Open while access is waited for', () => {
+  const waiting = { next: 'view', view: fileAccessView(true) } as const;
+  const allow = (keptBefore: boolean): KeptOpenEvent => ({
+    kind: 'answer',
+    choice: 'fullDisk',
+    keptBefore,
+    answer: waiting,
+  });
+  /** Each event in turn, from not kept by the wait; what turned it off. */
+  const run = (events: KeptOpenEvent[]) => {
+    let byWait = false;
+    const offs: number[] = [];
+    events.forEach((event, at) => {
+      const next = waitKeptOpen(byWait, event);
+      byWait = next.byWait;
+      if (next.turnOff) offs.push(at);
+    });
+    return { byWait, offs };
+  };
+
+  test('Allow turns it on for the wait', () => {
+    assert.deepEqual(run([allow(false), { kind: 'keptOpen', on: true }]), {
+      byWait: true,
+      offs: [],
+    });
+  });
+
+  test('goes once access is given', () => {
+    assert.deepEqual(
+      run([
+        allow(false),
+        { kind: 'keptOpen', on: true },
+        {
+          kind: 'answer',
+          choice: null,
+          keptBefore: true,
+          answer: { next: 'files' },
+        },
+      ]).offs,
+      [2],
+    );
+  });
+
+  test('goes with another choice: Home Folder Only, or Not Now', () => {
+    for (const [choice, answer] of [
+      ['homeOnly', { next: 'files' }],
+      ['notNow', { next: 'back' }],
+    ] as const) {
+      assert.deepEqual(
+        run([
+          allow(false),
+          { kind: 'answer', choice, keptBefore: true, answer },
+        ]).offs,
+        [1],
+      );
+    }
+  });
+
+  test('goes when the wait ends without access', () => {
+    assert.deepEqual(
+      run([
+        allow(false),
+        {
+          kind: 'answer',
+          choice: null,
+          keptBefore: true,
+          answer: { next: 'view', view: fileAccessView(false) },
+        },
+      ]).offs,
+      [1],
+    );
+  });
+
+  test('goes when the launcher closes the view', () => {
+    assert.deepEqual(run([allow(false), { kind: 'closed' }]).offs, [1]);
+  });
+
+  test('Allow pressed again keeps it the wait’s, and goes once', () => {
+    assert.deepEqual(
+      run([allow(false), allow(true), { kind: 'closed' }, { kind: 'closed' }])
+        .offs,
+      [2],
+    );
+  });
+
+  test('left alone if the person had it on before', () => {
+    assert.deepEqual(
+      run([
+        allow(true),
+        {
+          kind: 'answer',
+          choice: 'homeOnly',
+          keptBefore: true,
+          answer: { next: 'files' },
+        },
+        { kind: 'closed' },
+      ]),
+      { byWait: false, offs: [] },
+    );
+  });
+
+  test('left alone once the person turns it off, or it goes as the panel hides', () => {
+    assert.deepEqual(
+      run([
+        allow(false),
+        { kind: 'keptOpen', on: false },
+        // Turned on again by the person: theirs now.
+        { kind: 'keptOpen', on: true },
+        { kind: 'closed' },
+      ]),
+      { byWait: false, offs: [] },
+    );
+  });
+
+  test('nothing else turns it off', () => {
+    assert.deepEqual(
+      run([
+        { kind: 'closed' },
+        {
+          kind: 'answer',
+          choice: 'homeOnly',
+          keptBefore: false,
+          answer: { next: 'files' },
+        },
+        { kind: 'keptOpen', on: true },
+      ]).offs,
+      [],
+    );
   });
 });
