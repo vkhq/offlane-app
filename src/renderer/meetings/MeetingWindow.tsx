@@ -232,7 +232,7 @@ export function MeetingWindow() {
                 setDiscarding(false);
                 void capture.start(choice, systemReason, microphone?.id);
               }}
-              className={`${goButton} ml-auto aria-disabled:cursor-default aria-disabled:opacity-40`}
+              className={`${goButton} ml-auto aria-disabled:opacity-40`}
             >
               <Mic size={14} />
               Record

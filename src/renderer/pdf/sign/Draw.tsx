@@ -325,7 +325,7 @@ export function Draw({
       <div className="flex items-center gap-1">
         <button
           type="button"
-          className={`${smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+          className={`${smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
           disabled={ink.past.length === 0}
           onClick={() => onInk(undoInk(ink))}
           title="Undo (⌘Z)"
@@ -334,13 +334,13 @@ export function Draw({
         </button>
         <button
           type="button"
-          className={`${smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+          className={`${smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
           disabled={!hasInk(ink)}
           onClick={() => onInk(clearInk(ink))}
         >
           Clear
         </button>
-        <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-soft">
+        <label className="ml-auto flex items-center gap-1.5 text-[12px] text-ink-soft">
           <input
             type="checkbox"
             className="accent-brand"

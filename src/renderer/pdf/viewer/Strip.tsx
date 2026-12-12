@@ -184,7 +184,7 @@ const Thumb = memo(function Thumb({
       role="option"
       aria-selected={current}
       aria-label={marked ? `${heard}, has finds` : heard}
-      className="absolute inset-x-0 flex cursor-pointer justify-center"
+      className="absolute inset-x-0 flex justify-center"
       style={{ top: cell.y }}
       onClick={() => onGo(place)}
     >

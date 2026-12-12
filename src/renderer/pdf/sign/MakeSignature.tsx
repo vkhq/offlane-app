@@ -278,7 +278,7 @@ export function MakeSignature({
                   aria-controls="make-signature-way"
                   tabIndex={chosen ? 0 : -1}
                   onClick={() => setWay(one.id)}
-                  className={`h-6.5 cursor-pointer rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
+                  className={`h-6.5 rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
                     chosen
                       ? 'bg-canvas text-ink shadow-float'
                       : 'text-ink-soft hover:text-ink'
@@ -306,7 +306,7 @@ export function MakeSignature({
                   aria-label={swatch[one].name}
                   title={swatch[one].name}
                   onClick={() => setColour(one)}
-                  className={`size-5 cursor-pointer rounded-full outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-3 focus-visible:ring-accent ${swatch[one].className} ${
+                  className={`size-5 rounded-full outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-3 focus-visible:ring-accent ${swatch[one].className} ${
                     chosen ? 'ring-2 ring-ink-soft' : ''
                   }`}
                 />
@@ -363,7 +363,7 @@ export function MakeSignature({
 
         <div className="flex flex-col gap-0.5">
           <label
-            className={`flex items-center gap-2 text-[13px] ${keeps ? 'cursor-pointer' : 'text-ink-faint'}`}
+            className={`flex items-center gap-2 text-[13px] ${keeps ? '' : 'text-ink-faint'}`}
           >
             <input
               type="checkbox"
@@ -394,14 +394,14 @@ export function MakeSignature({
             type="button"
             disabled={saving}
             onClick={onCancel}
-            className="h-8 shrink-0 cursor-pointer rounded-lg bg-group px-3.5 text-[13px] font-medium hover:bg-field disabled:cursor-default"
+            className="h-8 shrink-0 rounded-lg bg-group px-3.5 text-[13px] font-medium hover:bg-field"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!ready || saving}
-            className="h-8 shrink-0 cursor-pointer rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-accent disabled:cursor-default disabled:opacity-40 disabled:hover:opacity-40"
+            className="h-8 shrink-0 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-accent disabled:opacity-40 disabled:hover:opacity-40"
           >
             {saving ? 'Adding…' : `Add ${Title}`}
           </button>

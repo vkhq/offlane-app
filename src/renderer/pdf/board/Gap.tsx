@@ -71,7 +71,7 @@ export function Gaps({
               else if (before !== null) onCut(before, !cut);
             }}
             onDoubleClick={(event) => event.stopPropagation()}
-            className="group/gap absolute flex -translate-x-1/2 cursor-pointer justify-center"
+            className="group/gap absolute flex -translate-x-1/2 justify-center"
             // Where gaps go is measured from the pages' shapes.
             style={{
               left: target.x,

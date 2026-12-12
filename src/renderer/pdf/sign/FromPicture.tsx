@@ -233,7 +233,7 @@ export function FromPicture({
             type="button"
             disabled={reading}
             onClick={() => chooser.current?.click()}
-            className="mt-1 h-7 cursor-pointer rounded-lg bg-group px-3 text-[12px] font-medium hover:bg-field disabled:cursor-default disabled:text-ink-faint"
+            className="mt-1 h-7 rounded-lg bg-group px-3 text-[12px] font-medium hover:bg-field disabled:text-ink-faint"
           >
             {reading ? 'Opening…' : 'Choose Picture…'}
           </button>

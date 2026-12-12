@@ -341,7 +341,7 @@ function DownloadCard({
 
 /** A card's labelled buttons; each adds its own fill. */
 const pill =
-  'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold';
+  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold';
 
 /** The saved file's name, without its folder. */
 function fileNameOf(job: Job) {

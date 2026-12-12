@@ -51,7 +51,7 @@ export function WhatsThere({
               <li key={row.kind}>
                 <label
                   className={`flex gap-2.5 rounded-lg px-2.5 py-2 ${
-                    row.fixed ? '' : 'cursor-pointer hover:bg-ink/5'
+                    row.fixed ? '' : 'hover:bg-ink/5'
                   }`}
                 >
                   <input

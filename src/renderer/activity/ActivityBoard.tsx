@@ -199,7 +199,7 @@ export function ActivityBoard() {
               role="radio"
               aria-checked={span === one}
               onClick={() => setSpan(one)}
-              className={`h-6 cursor-pointer rounded-md px-2.5 text-[12px] font-medium ${
+              className={`h-6 rounded-md px-2.5 text-[12px] font-medium ${
                 span === one
                   ? 'bg-canvas text-ink shadow-float'
                   : 'text-ink-soft hover:text-ink'

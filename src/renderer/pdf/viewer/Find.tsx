@@ -265,7 +265,7 @@ export function useFind({
 }
 
 const barButton =
-  'grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:text-ink-faint/60 disabled:hover:bg-transparent';
+  'grid size-6.5 shrink-0 place-items-center rounded-md text-ink-soft hover:bg-ink/5 hover:text-ink disabled:text-ink-faint/60 disabled:hover:bg-transparent';
 
 /** The field, the count and the buttons, over the top right of the pages. */
 export function FindBar({ finder }: { finder: Finder }) {
@@ -334,7 +334,7 @@ export function FindBar({ finder }: { finder: Finder }) {
         type="button"
         title="Done (Esc)"
         onClick={finder.close}
-        className="h-6.5 shrink-0 cursor-pointer rounded-md px-2 text-[12px] font-medium text-ink hover:bg-ink/5"
+        className="h-6.5 shrink-0 rounded-md px-2 text-[12px] font-medium text-ink hover:bg-ink/5"
       >
         Done
       </button>

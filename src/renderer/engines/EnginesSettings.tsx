@@ -200,7 +200,7 @@ function FamilyRow({
           aria-label={`${family.name}, its files`}
           disabled={!installed && !action}
           onClick={() => setOpen(!open)}
-          className="grid size-6 shrink-0 cursor-pointer place-items-center self-start rounded-md text-ink-faint hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-0"
+          className="grid size-6 shrink-0 place-items-center self-start rounded-md text-ink-faint hover:bg-ink/5 hover:text-ink disabled:opacity-0"
         >
           <ChevronRight
             size={14}

@@ -365,7 +365,7 @@ function Control({
           role="checkbox"
           aria-checked={on}
           onClick={() => onChange(!on)}
-          className={`${base(missing)} grid cursor-pointer place-items-center`}
+          className={`${base(missing)} grid place-items-center`}
         >
           {on && <Check size={Math.max(8, Math.min(height, 40) * 0.8)} />}
         </button>
@@ -387,7 +387,7 @@ function Control({
           onClick={() => {
             if (option !== '' && !on) onChange(option);
           }}
-          className={`${base(missing)} grid cursor-pointer place-items-center rounded-full`}
+          className={`${base(missing)} grid place-items-center rounded-full`}
         >
           {on && <span className="size-1/2 rounded-full bg-ink" />}
         </button>
@@ -426,7 +426,7 @@ function Control({
           ref={refer}
           value={text}
           onChange={(event) => onChange(event.target.value)}
-          className={`${base(missing)} cursor-pointer`}
+          className={`${base(missing)}`}
           style={{ fontSize }}
         >
           <option value="" aria-label="No Choice" />
@@ -452,7 +452,7 @@ function Control({
               Array.from(event.target.selectedOptions, (one) => one.value),
             )
           }
-          className={`${base(missing)} cursor-pointer`}
+          className={`${base(missing)}`}
           style={{ fontSize }}
         >
           {offered.map((choice) => (
@@ -470,7 +470,7 @@ function Control({
           onChange={(event) =>
             onChange(event.target.value === '' ? [] : [event.target.value])
           }
-          className={`${base(missing)} cursor-pointer`}
+          className={`${base(missing)}`}
           style={{ fontSize }}
         >
           {offered.map((choice) => (

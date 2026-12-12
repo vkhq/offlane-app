@@ -204,7 +204,7 @@ function Comparison({ doc, preset }: { doc: ReadyDoc; preset: PresetName }) {
             aria-label="Previous Page"
             disabled={page === 0}
             onClick={() => go(page - 1)}
-            className={`${styles.iconButton} disabled:cursor-default disabled:opacity-40`}
+            className={`${styles.iconButton} disabled:opacity-40`}
           >
             <ChevronLeft size={15} />
           </button>
@@ -234,7 +234,7 @@ function Comparison({ doc, preset }: { doc: ReadyDoc; preset: PresetName }) {
             aria-label="Next Page"
             disabled={page >= pages.length - 1}
             onClick={() => go(page + 1)}
-            className={`${styles.iconButton} disabled:cursor-default disabled:opacity-40`}
+            className={`${styles.iconButton} disabled:opacity-40`}
           >
             <ChevronRight size={15} />
           </button>
@@ -335,7 +335,7 @@ function Presets({
           return (
             <label
               key={choice.name}
-              className={`flex cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 ${
+              className={`flex gap-2.5 rounded-lg px-2.5 py-2 ${
                 on && !aiming
                   ? 'bg-brand-soft ring-2 ring-brand'
                   : 'hover:bg-ink/5'

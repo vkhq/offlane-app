@@ -245,7 +245,7 @@ export function SignPanel({
                         // eslint-disable-next-line jsx-a11y/no-autofocus
                         autoFocus
                         onClick={() => void confirmDelete(info.id)}
-                        className="inline-flex h-6.5 cursor-pointer items-center rounded-md bg-red-600 px-1.5 text-[12px] font-semibold text-white hover:opacity-90"
+                        className="inline-flex h-6.5 items-center rounded-md bg-red-600 px-1.5 text-[12px] font-semibold text-white hover:opacity-90"
                       >
                         Delete
                       </button>
@@ -259,7 +259,7 @@ export function SignPanel({
                       aria-describedby={hintId}
                       title={`Place ${info.label}`}
                       onClick={() => pick(info)}
-                      className={`flex w-full cursor-pointer flex-col items-stretch gap-1 rounded-lg p-1.5 text-left outline-none hover:bg-ink/5 focus-visible:ring-3 focus-visible:ring-accent ${
+                      className={`flex w-full flex-col items-stretch gap-1 rounded-lg p-1.5 text-left outline-none hover:bg-ink/5 focus-visible:ring-3 focus-visible:ring-accent ${
                         carryingId === info.id
                           ? 'bg-brand-soft ring-2 ring-brand'
                           : 'ring-1 ring-ink/10'
@@ -284,7 +284,7 @@ export function SignPanel({
                       title={`Delete ${info.label}`}
                       aria-label={`Delete ${info.label}`}
                       onClick={() => setDeleting(info.id)}
-                      className="absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded-full bg-canvas text-ink-soft opacity-0 shadow-float group-focus-within:opacity-100 group-hover:opacity-100 hover:text-red-600 focus-visible:opacity-100"
+                      className="absolute top-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-canvas text-ink-soft opacity-0 shadow-float group-focus-within:opacity-100 group-hover:opacity-100 hover:text-red-600 focus-visible:opacity-100"
                     >
                       <X size={11} />
                     </button>
@@ -305,7 +305,7 @@ export function SignPanel({
             type="button"
             disabled={full}
             onClick={() => setMaking('signature')}
-            className={`${smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+            className={`${smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
           >
             <Plus size={13} />
             New Signature
@@ -314,7 +314,7 @@ export function SignPanel({
             type="button"
             disabled={full}
             onClick={() => setMaking('initials')}
-            className={`${smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+            className={`${smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
           >
             <Plus size={13} />
             New Initials
@@ -364,7 +364,7 @@ export function SignPanel({
             type="button"
             disabled={!carrying}
             onClick={() => placing.placeOnPage(page)}
-            className={`${smallButton} disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent`}
+            className={`${smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
           >
             Place on Page
           </button>

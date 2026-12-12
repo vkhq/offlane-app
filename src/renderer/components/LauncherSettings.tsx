@@ -658,7 +658,7 @@ export function Select({
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="absolute inset-0 cursor-pointer opacity-0"
+        className="absolute inset-0 opacity-0"
       >
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((option) => (

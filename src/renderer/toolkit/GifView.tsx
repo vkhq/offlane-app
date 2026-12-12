@@ -291,7 +291,7 @@ export function GifScrubber({
       aria-valuenow={index + 1}
       aria-valuetext={`Frame ${index + 1} of ${info.frames}, ${clock(at)} of ${clock(total)}`}
       onPointerDown={onPointerDown}
-      className="group relative flex h-4 min-w-0 flex-1 cursor-pointer touch-none items-center"
+      className="group relative flex h-4 min-w-0 flex-1 touch-none items-center"
     >
       <span
         className={`h-1 w-full overflow-hidden rounded-full ${tone === 'dark' ? 'bg-white/25' : 'bg-line'}`}
@@ -416,7 +416,7 @@ export function GifPlayerModal({
           <canvas
             ref={canvas}
             onClick={toggle}
-            className="absolute inset-0 size-full cursor-pointer object-contain [image-rendering:auto]"
+            className="absolute inset-0 size-full object-contain [image-rendering:auto]"
           />
           {failed && (
             <p className="absolute inset-0 grid place-items-center px-8 text-center text-[14px] text-white/80">
@@ -428,7 +428,7 @@ export function GifPlayerModal({
             aria-label="Close player"
             title="Close (Esc)"
             onClick={onClose}
-            className="absolute top-3 right-3 grid size-8 cursor-pointer place-items-center rounded-full bg-black/40 backdrop-blur-xl hover:bg-black/60"
+            className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/40 backdrop-blur-xl hover:bg-black/60"
           >
             <X size={16} />
           </button>
@@ -440,7 +440,7 @@ export function GifPlayerModal({
               aria-label={playing ? 'Pause' : 'Play'}
               title={playing ? 'Pause (Space)' : 'Play (Space)'}
               onClick={toggle}
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-white/15"
+              className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-white/15"
             >
               {playing ? (
                 <Pause size={20} />

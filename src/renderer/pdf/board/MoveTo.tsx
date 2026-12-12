@@ -113,7 +113,7 @@ export function MoveTo({
           {CHOICES.map((choice) => (
             <label
               key={choice.where}
-              className="flex h-7 cursor-pointer items-center gap-2 text-[13px]"
+              className="flex h-7 items-center gap-2 text-[13px]"
             >
               <input
                 type="radio"
@@ -162,7 +162,7 @@ export function MoveTo({
           <button
             type="submit"
             aria-describedby={problemId}
-            className="inline-flex h-7 cursor-pointer items-center rounded-lg bg-brand px-3 text-[12px] font-semibold text-white hover:opacity-90"
+            className="inline-flex h-7 items-center rounded-lg bg-brand px-3 text-[12px] font-semibold text-white hover:opacity-90"
           >
             {title}
           </button>

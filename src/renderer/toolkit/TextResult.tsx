@@ -140,7 +140,7 @@ export function TextResult({
             type="button"
             aria-label="More actions"
             onClick={onMenu}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
+            className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >
             <Ellipsis size={16} />
           </button>
@@ -180,7 +180,7 @@ export function TextResult({
           type="button"
           onClick={copy}
           disabled={!text}
-          className="inline-flex h-8 cursor-pointer items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:opacity-40"
+          className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:opacity-40"
         >
           Copy
         </button>
@@ -208,7 +208,7 @@ function SoftButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-8 cursor-pointer items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink hover:bg-field"
+      className="inline-flex h-8 items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink hover:bg-field"
     >
       {children}
     </button>
@@ -351,7 +351,7 @@ function TextBox({
                         setStop(index);
                         onSeek(cue.start);
                       }}
-                      className={`-mx-1.5 h-fit min-w-12 shrink-0 cursor-pointer rounded-md px-1.5 text-left text-[12px] leading-[1.625rem] font-semibold tabular-nums hover:bg-well hover:text-ink focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-solid ${
+                      className={`-mx-1.5 h-fit min-w-12 shrink-0 rounded-md px-1.5 text-left text-[12px] leading-[1.625rem] font-semibold tabular-nums hover:bg-well hover:text-ink focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-solid ${
                         index === playing ? 'text-ink' : 'text-ink-soft'
                       }`}
                     >
@@ -387,7 +387,7 @@ function TextBox({
             // it showed rather than falling out of the page.
             box.current?.focus({ preventScroll: true });
           }}
-          className="cursor-pointer self-start rounded-md text-[13px] font-semibold text-ink underline-offset-2 hover:underline"
+          className="self-start rounded-md text-[13px] font-semibold text-ink underline-offset-2 hover:underline"
         >
           Show All
         </button>

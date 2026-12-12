@@ -313,7 +313,7 @@ export function FileCards({ label, onMove, onNudge, extra }: FileCardsProps) {
           <button
             type="button"
             onClick={() => choose(null)}
-            className="flex min-h-32 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink"
+            className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink"
           >
             <Plus size={18} />
             Add PDFs
@@ -411,7 +411,7 @@ function Card({
             <button
               type="button"
               onClick={onChoose}
-              className="h-6.5 cursor-pointer rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
+              className="h-6.5 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas hover:opacity-90"
             >
               Choose Another
             </button>
@@ -529,7 +529,7 @@ function LockedFile({
         <button
           type="submit"
           disabled={doc.trying || password === ''}
-          className="h-7 shrink-0 cursor-pointer rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas hover:opacity-90 disabled:cursor-default disabled:bg-field disabled:text-ink-faint disabled:hover:opacity-100"
+          className="h-7 shrink-0 rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas hover:opacity-90 disabled:bg-field disabled:text-ink-faint disabled:hover:opacity-100"
         >
           {doc.trying ? 'Unlocking…' : 'Unlock'}
         </button>

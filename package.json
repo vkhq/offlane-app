@@ -19,7 +19,7 @@
     "package": "electron-forge package",
     "make": "electron-forge make",
     "release": "electron-forge release",
-    "lint": "oxlint && oxfmt --check",
+    "lint": "oxlint && oxfmt --check && node scripts/ci/no-pointer-cursor.mjs",
     "lint:fix": "oxlint --fix && oxfmt --write",
     "typecheck": "tsc --noEmit",
     "secrets": "gitleaks dir . --redact --no-banner --verbose",

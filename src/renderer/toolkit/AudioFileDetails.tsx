@@ -170,7 +170,7 @@ export function AddedSound({
             type="button"
             aria-label={`Remove ${item.name}`}
             onClick={onRemove}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
+            className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >
             <X size={14} />
           </button>

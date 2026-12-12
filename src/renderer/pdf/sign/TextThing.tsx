@@ -368,7 +368,7 @@ export function TextSettings({
           value={String(shown)}
           choices={sizes.map((one) => [String(one), sizeWords(one)])}
           onChange={(chosen) => setSize(Number(chosen))}
-          className="h-6.5 w-18 shrink-0 cursor-pointer rounded-md px-2 text-left text-[12px] font-medium text-ink tabular-nums ring-1 ring-ink/10 hover:bg-ink/5"
+          className="h-6.5 w-18 shrink-0 rounded-md px-2 text-left text-[12px] font-medium text-ink tabular-nums ring-1 ring-ink/10 hover:bg-ink/5"
         >
           {sizeWords(shown)}
         </SelectMenu>
@@ -388,7 +388,7 @@ export function TextSettings({
                 aria-label={TEXT_COLOURS[one].name}
                 title={TEXT_COLOURS[one].name}
                 onClick={() => setColour(one)}
-                className={`size-5 cursor-pointer rounded-full ring-offset-2 ring-offset-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent ${TEXT_COLOURS[one].swatch} ${
+                className={`size-5 rounded-full ring-offset-2 ring-offset-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent ${TEXT_COLOURS[one].swatch} ${
                   on ? 'ring-2 ring-ink-soft' : ''
                 }`}
               />

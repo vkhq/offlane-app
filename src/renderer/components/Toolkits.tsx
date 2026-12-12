@@ -404,7 +404,7 @@ export function ToolkitSplash({ onDone }: { onDone: () => void }) {
               return (
                 <li key={toolkit.id}>
                   <label
-                    className={`flex items-start gap-3 py-3 ${unavailable ? 'opacity-50' : done ? '' : 'cursor-pointer'}`}
+                    className={`flex items-start gap-3 py-3 ${unavailable ? 'opacity-50' : ''}`}
                   >
                     <input
                       type="checkbox"

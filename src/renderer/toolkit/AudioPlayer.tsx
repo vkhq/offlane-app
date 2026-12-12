@@ -204,7 +204,7 @@ export function AudioPlayer({
             type="button"
             aria-label="More actions"
             onClick={onMenu}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
+            className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >
             <Ellipsis size={16} />
           </button>
@@ -238,7 +238,7 @@ export function AudioPlayer({
           aria-label={playing ? 'Pause' : 'Play'}
           title={playing ? 'Pause (Space)' : 'Play (Space)'}
           onClick={toggle}
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-canvas transition-[opacity,scale] hover:opacity-90 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-[opacity,scale] hover:opacity-90 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {playing ? (
             <Pause size={16} />
@@ -305,7 +305,7 @@ function Loader({
           <button
             type="button"
             onClick={file.open}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90"
+            className="inline-flex h-8 shrink-0 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90"
           >
             Open in Default App
           </button>
@@ -409,7 +409,7 @@ function Waveform({
         }
       }}
       onPointerLeave={() => setHover(null)}
-      className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-px ${
+      className={`flex h-8 min-w-0 flex-1 items-center justify-between gap-px ${
         peaks === undefined ? 'motion-safe:animate-pulse' : ''
       }`}
     >
@@ -456,7 +456,7 @@ function Control({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className={`grid size-7 shrink-0 cursor-pointer place-items-center rounded-full disabled:cursor-default disabled:opacity-40 ${
+      className={`grid size-7 shrink-0 place-items-center rounded-full disabled:opacity-40 ${
         pressed
           ? 'bg-brand/10 text-brand'
           : 'text-ink-soft enabled:hover:bg-well enabled:hover:text-ink'

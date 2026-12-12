@@ -199,7 +199,7 @@ export function DiskTidy() {
               role="radio"
               aria-checked={part === one}
               onClick={() => setPart(one)}
-              className={`h-6 cursor-pointer rounded-md px-2.5 text-[12px] font-medium ${
+              className={`h-6 rounded-md px-2.5 text-[12px] font-medium ${
                 part === one
                   ? 'bg-canvas text-ink shadow-float'
                   : 'text-ink-soft hover:text-ink'
@@ -513,7 +513,7 @@ function DuplicatesPart({ api, shown }: { api: Api; shown: boolean }) {
             {DUPLICATE_PLACES.map((one) => (
               <label
                 key={one}
-                className="flex cursor-pointer items-center gap-1.5 text-[12px]"
+                className="flex items-center gap-1.5 text-[12px]"
               >
                 <input
                   type="checkbox"
@@ -532,7 +532,7 @@ function DuplicatesPart({ api, shown }: { api: Api; shown: boolean }) {
             text={smallestText}
             onChange={(smallest) => setChoice((now) => ({ ...now, smallest }))}
           />
-          <label className="flex cursor-pointer items-center gap-1.5 text-[12px]">
+          <label className="flex items-center gap-1.5 text-[12px]">
             <input
               type="checkbox"
               checked={choice.pictures}
@@ -1029,7 +1029,7 @@ function Choice<T extends number>({
       <select
         value={value}
         onChange={(event) => onChange(Number(event.target.value) as T)}
-        className="h-6.5 cursor-pointer rounded-md bg-field px-1.5 text-[12px] text-ink"
+        className="h-6.5 rounded-md bg-field px-1.5 text-[12px] text-ink"
       >
         {offered.map((one) => (
           <option key={one} value={one}>

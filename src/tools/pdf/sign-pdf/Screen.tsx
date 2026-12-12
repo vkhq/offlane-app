@@ -398,7 +398,7 @@ function Signing({
                 placeholder={nameFor(doc?.name)}
               />
               <PanelSection title="Save">
-                <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+                <label className="flex items-center gap-2 text-[13px]">
                   <input
                     type="checkbox"
                     className="accent-brand"

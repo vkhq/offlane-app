@@ -73,7 +73,7 @@ function EditButton({
       onMouseDown={(event) => event.preventDefault()}
       disabled={disabled}
       onClick={onClick}
-      className={`grid size-10 cursor-pointer place-items-center rounded-full transition-colors disabled:cursor-default disabled:text-ink-faint ${pressed ? 'bg-canvas text-brand shadow-sm' : 'text-ink hover:bg-canvas/60 disabled:hover:bg-transparent'}`}
+      className={`grid size-10 place-items-center rounded-full transition-colors disabled:text-ink-faint ${pressed ? 'bg-canvas text-brand shadow-sm' : 'text-ink hover:bg-canvas/60 disabled:hover:bg-transparent'}`}
     >
       {children}
     </button>
@@ -198,7 +198,7 @@ export function RotateEditor({
               src={source.url}
               preload="auto"
               playsInline
-              className="size-full cursor-pointer rounded-[10px] object-fill"
+              className="size-full rounded-[10px] object-fill"
             />
           </div>
         )}

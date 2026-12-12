@@ -65,7 +65,7 @@ function VideoPreview({ media }: { media: MediaRef }) {
             src={source.url}
             preload="auto"
             playsInline
-            className="size-full cursor-pointer object-contain"
+            className="size-full object-contain"
           />
         ) : (
           <div className="absolute inset-0 bg-canvas">

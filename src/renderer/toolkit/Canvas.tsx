@@ -555,7 +555,7 @@ export function Canvas({ children }: { children: ReactNode }) {
 }
 
 const zoomButton =
-  'grid size-7 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent';
+  'grid size-7 place-items-center rounded-full text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent';
 
 /** In the canvas's corner: zoom out, the zoom (press for 100%), zoom in,
  *  and fit everything in view. For the pointer only: they never take
@@ -597,7 +597,7 @@ function ZoomControls({
         tabIndex={-1}
         title="Actual Size"
         onClick={onReset}
-        className="h-7 w-12 cursor-pointer rounded-full text-[12px] font-medium text-ink-soft tabular-nums hover:bg-ink/5 hover:text-ink"
+        className="h-7 w-12 rounded-full text-[12px] font-medium text-ink-soft tabular-nums hover:bg-ink/5 hover:text-ink"
       >
         {Math.round(zoom * 100)}%
       </button>

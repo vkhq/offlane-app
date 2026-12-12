@@ -105,4 +105,4 @@ export function Sheet({
 
 /** A sheet's Cancel. */
 export const cancelButton =
-  'h-7.5 shrink-0 cursor-pointer rounded-lg bg-group px-3.5 text-[13px] font-medium hover:bg-field';
+  'h-7.5 shrink-0 rounded-lg bg-group px-3.5 text-[13px] font-medium hover:bg-field';

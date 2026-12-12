@@ -304,7 +304,7 @@ function Selected({
             aria-label={title}
             disabled={none || off}
             onClick={() => onCommand(command)}
-            className={`${styles.iconButton} disabled:cursor-default disabled:text-ink-faint/60 disabled:hover:bg-transparent`}
+            className={`${styles.iconButton} disabled:text-ink-faint/60 disabled:hover:bg-transparent`}
           >
             <Icon size={15} />
           </button>
@@ -315,7 +315,7 @@ function Selected({
           type="button"
           disabled={none}
           onClick={() => onMoveTo(keys)}
-          className={`${styles.smallButton} disabled:cursor-default disabled:text-ink-faint`}
+          className={`${styles.smallButton} disabled:text-ink-faint`}
         >
           Move To…
         </button>

@@ -38,7 +38,7 @@ function StepButton({
       onMouseDown={(event) => event.preventDefault()}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-canvas text-ink shadow-sm transition-colors hover:bg-canvas/70 disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-canvas"
+      className="grid size-11 shrink-0 place-items-center rounded-full bg-canvas text-ink shadow-sm transition-colors hover:bg-canvas/70 disabled:text-ink-faint disabled:hover:bg-canvas"
     >
       {children}
     </button>
@@ -137,7 +137,7 @@ export function SpeedEditor({
               src={source.url}
               preload="auto"
               playsInline
-              className="size-full cursor-pointer rounded-[10px] object-fill"
+              className="size-full rounded-[10px] object-fill"
             />
           </div>
         )}
@@ -180,7 +180,7 @@ export function SpeedEditor({
               onChange={(event) =>
                 onChange({ speed: choices[Number(event.target.value)] })
               }
-              className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
+              className="absolute inset-0 size-full opacity-0"
             />
           </div>
           <StepButton

@@ -25,7 +25,7 @@ export function PickBox({
       aria-label={label}
       disabled={disabled}
       onClick={onToggle}
-      className={`grid size-5 shrink-0 place-items-center rounded-md transition-colors enabled:cursor-pointer disabled:cursor-default ${
+      className={`grid size-5 shrink-0 place-items-center rounded-md transition-colors ${
         on ? 'bg-flow text-white' : 'ring-[1.5px] ring-ink/25 ring-inset'
       } ${disabled && !on ? 'opacity-40' : ''}`}
     >
