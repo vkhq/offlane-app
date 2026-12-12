@@ -1,0 +1,302 @@
+// Clicking the launcher's rows and cells: resting the pointer on one does
+// nothing, a click selects it as the arrow keys would, and a double click
+// does what ↵ does, once. ⌘-click still ticks a file. The rows are drawn
+// as the page draws them, and their own handlers are called with the
+// events a browser would send.
+import assert from 'node:assert/strict';
+import Module, { createRequire } from 'node:module';
+import { after, before, describe, test } from 'node:test';
+
+import { createElement, isValidElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
+import type { GridCell } from 'offlane-core/shared/launcher/views';
+import { keepsKeysOnPress, rowPress } from '../../../shared/launcher/rowPress';
+
+const require = createRequire(import.meta.filename);
+
+// The tools' list is gathered by the page's bundler, which isn't here, and
+// the list is drawn with none.
+const toolsPath = require.resolve('../../../renderer/launcher/providers/tools');
+const noTools = new Module(toolsPath);
+noTools.filename = toolsPath;
+noTools.loaded = true;
+noTools.exports = { toolEntries: new Map(), toolLaunches: new Map() };
+require.cache[toolsPath] = noTools;
+
+const { ResultList } =
+  require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
+const { Cells } =
+  require('../../../renderer/launcher/views/GridView') as typeof import('../../../renderer/launcher/views/GridView');
+
+describe('what a click does', () => {
+  const click = (count: number, command = false) => ({ count, command });
+
+  test('a click selects, a double click runs, and more clicks do nothing', () => {
+    assert.equal(rowPress(click(1), false), 'select');
+    assert.equal(rowPress(click(2), false), 'run');
+    assert.equal(rowPress(click(3), false), 'none');
+    assert.equal(rowPress(click(4), false), 'none');
+  });
+
+  test('a press the browser counts as none does nothing', () => {
+    assert.equal(rowPress(click(0), false), 'none');
+    assert.equal(rowPress(click(0, true), true), 'none');
+  });
+
+  test('⌘-click ticks a file, and ⌘ with a double click adds nothing', () => {
+    assert.equal(rowPress(click(1, true), true), 'tick');
+    assert.equal(rowPress(click(2, true), true), 'none');
+    assert.equal(rowPress(click(3, true), true), 'none');
+  });
+
+  test('⌘-click on a row that is no file selects it, and never runs it', () => {
+    assert.equal(rowPress(click(1, true), false), 'select');
+    assert.equal(rowPress(click(2, true), false), 'none');
+  });
+
+  test('a press keeps the keys in the field unless the row drags out', () => {
+    assert.equal(keepsKeysOnPress(false), true);
+    assert.equal(keepsKeysOnPress(true), false);
+  });
+});
+
+/** The handlers a row was drawn with. */
+type Handlers = Record<string, ((event: object) => void) | undefined>;
+
+/** Every element in a tree with the given role, by its props. */
+function withRole(node: ReactNode, role: string, found: Handlers[] = []) {
+  if (Array.isArray(node)) {
+    for (const one of node) withRole(one, role, found);
+  } else if (isValidElement<Record<string, unknown>>(node)) {
+    if (node.props.role === role) found.push(node.props as Handlers);
+    withRole(node.props.children as ReactNode, role, found);
+  }
+  return found;
+}
+
+/** Draws a component as the page would, and gives what it drew: its own
+ *  elements, before any child component is drawn. */
+function drawnBy<P extends object>(draw: (props: P) => ReactNode, props: P) {
+  let tree: ReactNode = null;
+  const Probe = () => {
+    tree = draw(props);
+    return tree;
+  };
+  renderToStaticMarkup(createElement(Probe));
+  return tree as ReactNode;
+}
+
+/** A click as the browser sends it: the count of clicks in a run, ⌘, and
+ *  whether the press was cancelled. */
+function mouse(detail: number, metaKey = false) {
+  const event = {
+    detail,
+    metaKey,
+    cancelled: false,
+    preventDefault() {
+      event.cancelled = true;
+    },
+  };
+  return event;
+}
+
+const row = (id: string, more: Partial<LauncherItem> = {}): LauncherItem => ({
+  id,
+  title: id,
+  source: 'snippet',
+  actions: ['open'],
+  ...more,
+});
+
+/** A file found, which can be ticked and dragged out. */
+const fileRow = (id: string) =>
+  row(id, { source: 'file', kind: 'file', subtitle: '~/Desktop' });
+
+/** What the list was asked to do, in order. */
+function list(items: LauncherItem[], selected = 0) {
+  const done: string[] = [];
+  const props = {
+    sections: [{ heading: 'Results', items }],
+    selected,
+    onSelect: (index: number) => done.push(`select ${index}`),
+    onRun: (item: LauncherItem) => done.push(`run ${item.id}`),
+    onToggle: (item: LauncherItem) => done.push(`tick ${item.id}`),
+  };
+  const rows = withRole(drawnBy(ResultList, props), 'option');
+  return { rows, done };
+}
+
+/** The clicks of a double click, as the browser sends them: a press and a
+ *  click for each. Gives whether each press was cancelled. */
+function doubleClick(handlers: Handlers, metaKey = false) {
+  const cancelled: boolean[] = [];
+  for (const detail of [1, 2]) {
+    const press = mouse(detail, metaKey);
+    handlers.onMouseDown?.(press);
+    cancelled.push(press.cancelled);
+    handlers.onClick?.(mouse(detail, metaKey));
+  }
+  return cancelled;
+}
+
+/** The page's search field, and which element has the keys: a file row
+ *  that drags out asks, and gives them back to the field. */
+class FakeElement {
+  given = 0;
+  isConnected = true;
+  focus() {
+    this.given++;
+    page.focused = this;
+  }
+}
+const page = { field: new FakeElement(), focused: null as FakeElement | null };
+
+describe('the result list', () => {
+  const globals = globalThis as Record<string, unknown>;
+  before(() => {
+    page.focused = page.field;
+    globals.HTMLElement = FakeElement;
+    globals.document = {
+      get activeElement() {
+        return page.focused;
+      },
+    };
+  });
+  after(() => {
+    delete globals.HTMLElement;
+    delete globals.document;
+  });
+
+  test('the pointer resting on or moving over a row does nothing', () => {
+    const { rows } = list([row('a'), row('b')]);
+    assert.equal(rows.length, 2);
+    for (const handlers of rows) {
+      assert.equal(handlers.onMouseMove, undefined);
+      assert.equal(handlers.onMouseEnter, undefined);
+      assert.equal(handlers.onMouseOver, undefined);
+      assert.equal(handlers.onPointerMove, undefined);
+      assert.equal(handlers.onPointerEnter, undefined);
+    }
+  });
+
+  test('a click selects the row without running it', () => {
+    const { rows, done } = list([row('a'), row('b')]);
+    rows[1].onClick?.(mouse(1));
+    assert.deepEqual(done, ['select 1']);
+  });
+
+  test('a double click selects, then runs once', () => {
+    const { rows, done } = list([row('a'), row('b')]);
+    doubleClick(rows[1]);
+    assert.deepEqual(done, ['select 1', 'run b']);
+  });
+
+  test('a row that asks before running asks once on a double click', () => {
+    const { rows, done } = list([row('a', { confirm: true })]);
+    doubleClick(rows[0]);
+    rows[0].onClick?.(mouse(3));
+    assert.deepEqual(done, ['select 0', 'run a']);
+  });
+
+  test('a row that runs a tool runs once on a double click', () => {
+    const { rows, done } = list([row('a', { source: 'held', does: 'run' })]);
+    doubleClick(rows[0]);
+    rows[0].onClick?.(mouse(3));
+    assert.deepEqual(done, ['select 0', 'run a']);
+  });
+
+  test('the calculator answer is clicked like any row', () => {
+    const { rows, done } = list([row('a'), row('calc:answer')]);
+    doubleClick(rows[1]);
+    assert.deepEqual(done, ['select 1', 'run calc:answer']);
+  });
+
+  test('⌘-click ticks a file, and ⌘-double-click does no more', () => {
+    const { rows, done } = list([fileRow('one'), fileRow('two')]);
+    rows[1].onMouseDown?.(mouse(1, true));
+    rows[1].onClick?.(mouse(1, true));
+    assert.deepEqual(done, ['tick two']);
+    rows[0].onMouseDown?.(mouse(1, true));
+    rows[0].onClick?.(mouse(1, true));
+    rows[0].onMouseDown?.(mouse(2, true));
+    rows[0].onClick?.(mouse(2, true));
+    assert.deepEqual(done, ['tick two', 'tick one']);
+  });
+
+  test('a press keeps the keys in the search field', () => {
+    const { rows } = list([row('a')]);
+    assert.deepEqual(doubleClick(rows[0]), [true, true]);
+  });
+
+  test('a press on a file that drags out is left alone, so the drag starts', () => {
+    const { rows } = list([fileRow('one')]);
+    assert.equal(rows[0].draggable, true);
+    const press = mouse(1);
+    rows[0].onMouseDown?.(press);
+    assert.equal(press.cancelled, false);
+    // The press took the keys from the field; the click gives them back.
+    page.focused = null;
+    rows[0].onClick?.(mouse(1));
+    assert.equal(page.field.given, 1);
+    assert.equal(page.focused, page.field);
+  });
+
+  test('a click on a row that kept the keys gives nothing back', () => {
+    const { rows } = list([row('a')]);
+    page.field.given = 0;
+    rows[0].onMouseDown?.(mouse(1));
+    rows[0].onClick?.(mouse(1));
+    assert.equal(page.field.given, 0);
+  });
+});
+
+describe('the grid', () => {
+  const cell = (id: string, more: Partial<GridCell> = {}): GridCell => ({
+    id,
+    title: id,
+    glyph: id,
+    ...more,
+  });
+
+  function grid(cells: GridCell[]) {
+    const done: string[] = [];
+    const props = {
+      title: 'Characters',
+      sections: [{ title: 'All', cells }],
+      columns: 4,
+      selectedId: cells[0].id,
+      onSelect: (id: string) => done.push(`select ${id}`),
+      onRun: (pressed: GridCell) => done.push(`run ${pressed.id}`),
+    };
+    const drawn = withRole(drawnBy(Cells, props), 'gridcell');
+    return { cells: drawn, done };
+  }
+
+  test('the pointer moving over a cell does nothing', () => {
+    const { cells } = grid([cell('a'), cell('b')]);
+    assert.equal(cells.length, 2);
+    for (const handlers of cells) {
+      assert.equal(handlers.onMouseMove, undefined);
+      assert.equal(handlers.onMouseEnter, undefined);
+      assert.equal(handlers.onPointerMove, undefined);
+    }
+  });
+
+  test('a click selects; a double click runs once and pastes once', () => {
+    const { cells, done } = grid([cell('a'), cell('b')]);
+    cells[1].onClick?.(mouse(1));
+    assert.deepEqual(done, ['select b']);
+    const cancelled = doubleClick(cells[1]);
+    cells[1].onClick?.(mouse(3));
+    assert.deepEqual(done, ['select b', 'select b', 'run b']);
+    assert.deepEqual(cancelled, [true, true]);
+  });
+
+  test('⌘ with a click selects a cell and never runs it', () => {
+    const { cells, done } = grid([cell('a'), cell('b')]);
+    doubleClick(cells[1], true);
+    assert.deepEqual(done, ['select b']);
+  });
+});
