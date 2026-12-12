@@ -22,6 +22,7 @@ import {
 import type { BoardPage } from 'offlane-core/shared/pdf/board';
 import { readyDocs } from 'offlane-core/shared/pdf/desk';
 import { numberUnder } from '../../../shared/pdf/grid';
+import { IMAGE_ACCEPT, isPictureFile } from '../../../shared/pictureFiles';
 import { toPixels } from 'offlane-core/shared/pdf/place';
 import {
   MAX_WATERMARK_TEXT,
@@ -262,7 +263,8 @@ export function AddWatermark({
   const picker = useRef<HTMLInputElement>(null);
   const chosen = (files: FileList | null) => {
     const file = files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
+    // A camera RAW file is a picture too, though its type is often empty.
+    if (!file || !isPictureFile(file)) return;
     setStored(file);
     choose({ mode: 'picture' });
   };
@@ -358,7 +360,7 @@ export function AddWatermark({
                     <input
                       ref={picker}
                       type="file"
-                      accept="image/*"
+                      accept={IMAGE_ACCEPT}
                       hidden
                       onChange={(event) => {
                         chosen(event.target.files);

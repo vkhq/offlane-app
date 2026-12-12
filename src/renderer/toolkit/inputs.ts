@@ -3,6 +3,8 @@
 
 import type { FileKind } from 'offlane-core/shared/fileKinds';
 
+import { IMAGE_ACCEPT } from '../../shared/pictureFiles';
+
 export type { FileKind } from 'offlane-core/shared/fileKinds';
 
 export type DropInput = {
@@ -55,7 +57,7 @@ export const dropVideos = () =>
 export const dropAudio = () =>
   drop('audio', 'audio/*', 'MP3, M4A, WAV, FLAC and OGG');
 export const dropImages = () =>
-  drop('image', 'image/*', 'JPEG, PNG, WebP, HEIC and TIFF');
+  drop('image', IMAGE_ACCEPT, 'JPEG, PNG, WebP, HEIC, TIFF and camera RAW');
 export const dropPdfs = () => drop('pdf', 'application/pdf', 'PDF');
 export const dropFiles = () => drop('file', '*/*', 'any file type');
 

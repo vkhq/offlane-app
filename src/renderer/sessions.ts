@@ -26,6 +26,7 @@ import {
   useTabState,
   writeTabValue,
 } from './tabState';
+import { NO_PICTURE, showsPicture } from '../shared/pictureFiles';
 
 /**
  * Tool sessions: what a tool page held, saved to the app's database (see
@@ -177,7 +178,7 @@ async function serialize(value: unknown): Promise<unknown> {
  * for a session, so the page never learns its path.
  */
 export async function itemPreview(item: File | SavedFile) {
-  return previewOf((await savedFileOf(item)).token);
+  return previewOfSaved(await savedFileOf(item));
 }
 
 /** A dropped or picked file as the main process knows it: noted once, by
@@ -195,6 +196,13 @@ export function savedFileOf(item: File | SavedFile): Promise<SavedFile> {
 
 /** Files' previews by token, asked of the main process once each. */
 const previews = new Map<string, Promise<FilePreview>>();
+
+/** A saved file's preview, or none for a file whose picture isn't shown
+ *  (see showsPicture), without asking the main process. */
+const previewOfSaved = (saved: SavedFile): Promise<FilePreview> =>
+  showsPicture(saved.name)
+    ? previewOf(saved.token)
+    : Promise.resolve(NO_PICTURE);
 
 function previewOf(token: string) {
   let preview = previews.get(token);
@@ -263,7 +271,7 @@ async function metaOf(label: NonNullable<SessionLabel>): Promise<SessionMeta> {
       const saved = (
         file instanceof File ? await serialize(file) : file
       ) as SavedFile;
-      const preview = await previewOf(saved.token);
+      const preview = await previewOfSaved(saved);
       thumbnail = preview.thumbnail ?? undefined;
       duration ??= preview.duration ?? undefined;
     } catch {
