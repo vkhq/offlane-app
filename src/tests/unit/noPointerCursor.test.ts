@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The lint check that keeps the pointing-hand cursor to what opens a web
 // page: the lines it lets through, the lines it stops, and how it fails as
-// a program. Its files are written to a temporary folder. The pointer's
+// a program, and the base rule each window's page stylesheet needs for
+// in-app links. Its files are written to a temporary folder. The pointer's
 // class is put together from parts here, so this file doesn't fail the
 // check it tests.
 import assert from 'node:assert/strict';
@@ -19,6 +20,9 @@ import { after, describe, test } from 'node:test';
 
 import {
   findPointers,
+  hasLinkArrow,
+  missingLinkArrows,
+  PAGES,
   pointerLines,
 } from '../../../scripts/ci/no-pointer-cursor.mjs';
 
@@ -142,6 +146,153 @@ describe('the check as a program', () => {
   test('passes on the app as it is', () => {
     const run = spawnSync(process.execPath, [script], {
       cwd: root,
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 0, run.stderr);
+  });
+});
+
+/** The rule as the formatter lays it out, with what may be around it. */
+const RULE = [
+  "  a:any-link:not([href^='http:']):not([href^='https:']):not([href^='mailto:']) {",
+  '    cursor: default;',
+  '  }',
+].join('\n');
+
+const IN_BASE = `@import 'tailwindcss';\n\n@layer base {\n${RULE}\n}\n`;
+
+describe('hasLinkArrow', () => {
+  test('finds the rule in the base layer, however it is laid out', () => {
+    assert.equal(hasLinkArrow(IN_BASE), true);
+    assert.equal(
+      hasLinkArrow(
+        [
+          '@layer base {',
+          '  body { @apply bg-canvas; }',
+          '  /* In-app links. */',
+          '  a:any-link:not([href^="http:"]):not([href^="https:"]):not(',
+          '      [href^="mailto:"]',
+          '    ) {',
+          '    color: inherit;',
+          '    cursor: default',
+          '  }',
+          '}',
+        ].join('\n'),
+      ),
+      true,
+    );
+  });
+
+  test('stops a stylesheet without the rule', () => {
+    assert.equal(
+      hasLinkArrow("@import 'tailwindcss';\nbody { cursor: default; }\n"),
+      false,
+    );
+  });
+
+  test('stops the rule outside the base layer', () => {
+    assert.equal(hasLinkArrow(RULE), false);
+    assert.equal(hasLinkArrow(`@layer components {\n${RULE}\n}\n`), false);
+    assert.equal(
+      hasLinkArrow(`@layer base {\n@media print {\n${RULE}\n}\n}\n`),
+      false,
+    );
+  });
+
+  test('stops a rule that is commented out', () => {
+    assert.equal(hasLinkArrow(`@layer base {\n/*\n${RULE}\n*/\n}\n`), false);
+  });
+
+  test('stops a rule that leaves out a kind of web link', () => {
+    assert.equal(
+      hasLinkArrow(IN_BASE.replace(":not([href^='mailto:'])", '')),
+      false,
+    );
+  });
+
+  test('stops a rule whose last cursor is something else', () => {
+    assert.equal(
+      hasLinkArrow(
+        IN_BASE.replace(
+          'cursor: default;',
+          'cursor: default;\n    cursor: auto;',
+        ),
+      ),
+      false,
+    );
+  });
+
+  test("doesn't take a declaration before a nested rule as its selector", () => {
+    assert.equal(
+      hasLinkArrow(`@layer base {\n  color: red;\n${RULE}\n}\n`),
+      true,
+    );
+  });
+});
+
+describe('missingLinkArrows', () => {
+  /** An app folder with each listed page and its stylesheet. */
+  function app(name: string, stylesheet = IN_BASE) {
+    const root = path.join(folder, name);
+    for (const each of PAGES) {
+      mkdirSync(path.dirname(path.join(root, each.page)), { recursive: true });
+      writeFileSync(path.join(root, each.page), '<!doctype html>\n');
+      writeFileSync(path.join(root, each.stylesheet), stylesheet);
+    }
+    return root;
+  }
+
+  test('lists every window of the app', () => {
+    assert.deepEqual(
+      PAGES.map(({ page }) => page),
+      [
+        'src/renderer/index.html',
+        'src/renderer/launcher/index.html',
+        'src/renderer/pad/index.html',
+      ],
+    );
+  });
+
+  test('is empty when every stylesheet has the rule', () => {
+    assert.deepEqual(missingLinkArrows(app('links-fine')), []);
+  });
+
+  test('names a stylesheet without the rule, and one that is missing', () => {
+    const root = app('links-missing');
+    writeFileSync(path.join(root, PAGES[1].stylesheet), 'body {}\n');
+    rmSync(path.join(root, PAGES[2].stylesheet));
+    assert.deepEqual(missingLinkArrows(root), [
+      `${PAGES[1].stylesheet}: lacks the rule for in-app links`,
+      `${PAGES[2].stylesheet}: not found`,
+    ]);
+  });
+
+  test("names a window's page the check doesn't list", () => {
+    const root = app('links-unlisted');
+    mkdirSync(path.join(root, 'src', 'renderer', 'notes'));
+    writeFileSync(
+      path.join(root, 'src', 'renderer', 'notes', 'index.html'),
+      '<!doctype html>\n',
+    );
+    assert.deepEqual(missingLinkArrows(root), [
+      `${path.join('src', 'renderer', 'notes', 'index.html')}: not listed in the check`,
+    ]);
+  });
+
+  test('fails the program run from an app whose stylesheet lacks the rule', () => {
+    const root = app('links-program');
+    writeFileSync(path.join(root, PAGES[2].stylesheet), 'body {}\n');
+    const run = spawnSync(process.execPath, [script], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /pad\.css: lacks the rule for in-app links/);
+  });
+
+  test('passes the program run from an app whose stylesheets have the rule', () => {
+    const run = spawnSync(process.execPath, [script], {
+      cwd: app('links-program-fine'),
       encoding: 'utf8',
     });
     assert.equal(run.status, 0, run.stderr);
