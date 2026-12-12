@@ -16,6 +16,15 @@
   --color-launcher-faint: rgb(255 255 255 / 0.4);
   /* The selected row. */
   --color-launcher-active: rgb(255 255 255 / 0.1);
+  /* A row or cell under the pointer: the selected row's fill at half its
+     strength. It is made from that fill, never written out, so a Colour
+     Scheme and Increase Contrast, which set the selected row's fill on the
+     same element, change it too. */
+  --color-launcher-hover: color-mix(
+    in srgb,
+    var(--color-launcher-active) 50%,
+    transparent
+  );
   /* The footer's bar, and the lines round it and its keys. */
   --color-launcher-bar: rgb(255 255 255 / 0.13);
   --color-launcher-line: rgb(255 255 255 / 0.2);

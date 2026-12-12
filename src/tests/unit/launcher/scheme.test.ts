@@ -72,10 +72,22 @@ describe('a scheme’s tokens', () => {
   const theme = css.slice(css.indexOf('@theme {'), css.indexOf('@utility'));
 
   test('are the launcher’s colour tokens, every one and no other', () => {
-    assert.deepEqual(
-      [...colourTokens(theme).keys()].sort(),
-      [...SCHEME_TOKENS].sort(),
+    // A token made from another, as the hover tint is from the selected
+    // row's fill, follows the scheme through that one and isn't a scheme's.
+    const own = [...colourTokens(theme)]
+      .filter(([, value]) => !value.includes('var(--color-launcher-'))
+      .map(([name]) => name);
+    assert.deepEqual(own.sort(), [...SCHEME_TOKENS].sort());
+  });
+
+  test('make the hover tint from the selected row’s fill, at half', () => {
+    const hover = colourTokens(theme).get('hover');
+    assert.equal(
+      hover?.replace(/\s+/g, ' '),
+      'color-mix( in srgb, var(--color-launcher-active) 50%, transparent )',
     );
+    // Not written again anywhere, so nothing freezes it at one scheme.
+    assert.equal(css.match(/--color-launcher-hover:/g)?.length, 1);
   });
 
   test('the launcher’s own dark set is its CSS, colour for colour', () => {

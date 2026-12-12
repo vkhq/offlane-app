@@ -25,6 +25,7 @@ import { GridFooter } from '../Footer';
 import { isKey } from '../keys';
 import { focusedElement, giveKeysBack } from '../rowKeys';
 import { useIconKeys } from '../useIcons';
+import { HOVER_TINT, usePointerTint } from '../usePointerTint';
 import { Menu } from './form/Menu';
 import { ViewHeader } from './ViewHeader';
 
@@ -270,10 +271,18 @@ export function Cells({
     [sections],
   );
   const icons = useIconKeys(keys);
+  const pointer = usePointerTint();
 
   let first = 0;
   return (
-    <div id={GRID_ID} role="grid" aria-label={title} className="px-2 pb-1">
+    <div
+      id={GRID_ID}
+      role="grid"
+      aria-label={title}
+      // Cells show the hover tint only once the pointer has moved over them.
+      {...pointer}
+      className="group/rows px-2 pb-1"
+    >
       {sections.map(({ title: heading, cells }, place) => {
         if (cells.length === 0) return null;
         const start = first;
@@ -348,7 +357,7 @@ export function Cells({
                         if (press === 'select') onSelect(cell.id);
                         else if (press === 'run') onRun(cell);
                       }}
-                      className={`flex h-launcher-cell min-w-0 items-center justify-center overflow-hidden rounded-launcher-cell-css squircle p-1 ${active ? 'bg-launcher-active' : ''}`}
+                      className={`flex h-launcher-cell min-w-0 items-center justify-center overflow-hidden rounded-launcher-cell-css squircle p-1 ${active ? 'bg-launcher-active' : HOVER_TINT}`}
                     >
                       {picture ? (
                         <img
