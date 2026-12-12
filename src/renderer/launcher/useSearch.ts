@@ -7,8 +7,9 @@ import type { PreparingItem } from 'offlane-core/shared/launcher/fileIndex';
 import { normalize } from 'offlane-core/shared/launcher/normalize';
 import { parseScope, type Scope } from 'offlane-core/shared/launcher/query';
 import {
-  appsFirst,
   byScore,
+  leadersFirst,
+  type RankContext,
   rankScored,
   type Strictness,
   suggestScored,
@@ -202,32 +203,50 @@ export function useMainResults(
  *  shared/launcher/rank.ts and src/launcher/ordered.ts): the page's tools
  *  and commands and main's apps, ranked by the same rule and merged by
  *  score, lifted by what was used often and lately, and what this query led
- *  to before; then the apps on top (appsFirst). With a scope, only main's
- *  apps, or none. */
-export function useSearch(
+ *  to before; then those the text names surely on top, whatever their kind,
+ *  and the apps first within each (leadersFirst). So "dl" lists the
+ *  Downloads folder above every app that merely holds the letters. With a
+ *  scope, only main's apps, or none. */
+export function orderResults(
   { scope, text }: { scope: Scope | null; text: string },
+  items: readonly LauncherItem[],
+  learnt: RankContext,
+  fromMain: readonly ScoredItem[],
+): LauncherItem[] {
+  const local = scope ? [] : rankScored(text, items, learnt, MAX_RESULTS);
+  return leadersFirst(
+    text,
+    [...local, ...(scope && scope !== 'apps' ? [] : fromMain)]
+      .sort(byScore)
+      .slice(0, MAX_RESULTS)
+      .map(({ item }) => item),
+  );
+}
+
+/** orderResults for the page, again only when what it is given changes. */
+export function useSearch(
+  search: { scope: Scope | null; text: string },
   items: readonly LauncherItem[],
   learnt: Learnt,
   fromMain: ScoredItem[],
   /** How strictly what is typed is matched (Settings › Launcher). */
   strictness: Strictness = 'default',
 ): LauncherItem[] {
-  return useMemo(() => {
-    const local = scope
-      ? []
-      : rankScored(
-          text,
-          items,
-          { ...learnt, now: Date.now(), strictness },
-          MAX_RESULTS,
-        );
-    return appsFirst(
-      [...local, ...(scope && scope !== 'apps' ? [] : fromMain)]
-        .sort(byScore)
-        .slice(0, MAX_RESULTS)
-        .map(({ item }) => item),
-    );
-  }, [scope, text, items, learnt, fromMain, strictness]);
+  const { scope, text } = search;
+  return useMemo(
+    () =>
+      orderResults(
+        { scope, text },
+        items,
+        {
+          ...learnt,
+          now: Date.now(),
+          strictness,
+        },
+        fromMain,
+      ),
+    [scope, text, items, learnt, fromMain, strictness],
+  );
 }
 
 /**
