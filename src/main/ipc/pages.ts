@@ -31,6 +31,7 @@ import { TIDY_IPC } from '../../shared/launcher/diskTidy';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
 import { FILE_SEARCH_IPC } from '../../shared/launcher/fileSearch';
+import { PREPARING_IPC } from '../../shared/launcher/preparing';
 import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
 import { SPEAK_HISTORY_IPC } from '../../shared/launcher/speakHistory';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
@@ -541,6 +542,9 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [LAUNCHER_IPC.pill]: 'launcher',
   // The wait for Full Disk Access ended by itself.
   [FILE_ACCESS_IPC.answer]: 'launcher',
+  // The launcher's settings changed, the file index's progress among them,
+  // so the main results are searched again for "Preparing Offlane…".
+  [PREPARING_IPC.changed]: 'launcher',
   // Whether the core is away (see core/lifecycle.ts).
   [CORE_STATE_IPC.main]: 'main',
   [CORE_STATE_IPC.launcher]: 'launcher',

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileKind } from 'offlane-core/shared/fileKinds';
 import type { FileAccessView } from 'offlane-core/shared/launcher/fileAccess';
 import type { FrecencyTable } from 'offlane-core/shared/launcher/frecency';
+import type { PreparingItem } from 'offlane-core/shared/launcher/fileIndex';
 import { normalize } from 'offlane-core/shared/launcher/normalize';
 import { parseScope, type Scope } from 'offlane-core/shared/launcher/query';
 import {
@@ -12,6 +13,7 @@ import {
   type Strictness,
   suggestScored,
 } from 'offlane-core/shared/launcher/rank';
+import { preparingOf } from '../../shared/launcher/preparing';
 import { mixSuggestions, SUGGESTIONS } from '../../shared/launcher/suggestions';
 import { launcherTrace, type TraceRun } from './trace';
 import type {
@@ -58,7 +60,8 @@ const noFiles: FileResults = { items: [], done: true };
  * until the new one comes, the last answer for the same mode (typed or not)
  * stands, so app rows don't blink out on each keystroke. Files found for
  * the last query stay while they match the new one by name, for the same
- * reason, and so does the view that asks for access.
+ * reason, and so does the view that asks for access. While the file index
+ * looks, the main results' answer also says how far it has got.
  */
 export function useMainResults(
   query: string,
@@ -78,6 +81,8 @@ export function useMainResults(
   fallbacks: LauncherItem[];
   /** Options in System Settings' panes that match, best first. */
   settings: LauncherItem[];
+  /** While the file index looks: how many files are listed so far. */
+  preparing: PreparingItem | null;
 } {
   const [suggested, setSuggested] = useState<ScoredItem[]>([]);
   const [found, setFound] = useState<ScoredItem[]>([]);
@@ -85,6 +90,7 @@ export function useMainResults(
   const [clips, setClips] = useState<LauncherItem[]>([]);
   const [fallbacks, setFallbacks] = useState<LauncherItem[]>([]);
   const [settings, setSettings] = useState<LauncherItem[]>([]);
+  const [preparing, setPreparing] = useState<PreparingItem | null>(null);
   const [files, setFiles] = useState<FileResults & { query: string }>({
     ...noFiles,
     query: '',
@@ -138,6 +144,8 @@ export function useMainResults(
         setClips(response.clips ?? []);
         setFallbacks(response.fallbacks ?? []);
         setSettings(response.settings ?? []);
+        // Gone as soon as an answer has none.
+        setPreparing(preparingOf(response));
         // A new search starts with none: not the last one's.
         if (!typed) setFound([]);
         if (run) setShown(run);
@@ -186,6 +194,7 @@ export function useMainResults(
     clips,
     fallbacks,
     settings,
+    preparing,
   };
 }
 

@@ -18,7 +18,12 @@ import type { Effect } from 'offlane-core/shared/launcher/effects';
 import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import type { CoreMain } from '../../../main/core';
 import { coreSocketPath, reachCore } from '../../../main/core/connect';
-import { apiOf, CORE_API_FILE, pageTopics } from '../../../main/ipc/adapter';
+import {
+  apiOf,
+  CORE_API_FILE,
+  forwardEvents,
+  pageTopics,
+} from '../../../main/ipc/adapter';
 import {
   type EdgeTrayScreen,
   localLink,
@@ -39,6 +44,8 @@ import {
   type EdgeTrayState,
 } from '../../../shared/launcher/edgeTray';
 import { OVERLAY_REQUESTS } from '../../../shared/launcher/overlay';
+import { FILE_SEARCH_IPC } from '../../../shared/launcher/fileSearch';
+import { PREPARING_IPC } from '../../../shared/launcher/preparing';
 import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
 
 /** The description of the API of the core the app ships. */
@@ -434,7 +441,25 @@ describe('what the core tells the screen', () => {
     client.event(SCREEN_TOPICS.menu, menu());
     client.event('dl:job-updated', { id: 'x' });
     client.event('launcher:made-up', {});
-    assert.deepEqual(did('publish'), []);
+    // Of the settings, the page is told only that they changed.
+    assert.deepEqual(did('publish'), [[PREPARING_IPC.changed, null]]);
+  });
+
+  test('settings changed: the page is told so, and given none of them', async () => {
+    const { client, did } = await joined();
+    const settings = {
+      showInMenuBar: true,
+      showOn: 'cursor',
+      fileIndexFolders: ['/Users/someone/Work'],
+    };
+    client.event(SCREEN_TOPICS.settings, settings);
+    // Even settings it can't draw by: the file index's count may have.
+    client.event(SCREEN_TOPICS.settings, null);
+    assert.deepEqual(did('publish'), [
+      [PREPARING_IPC.changed, null],
+      [PREPARING_IPC.changed, null],
+    ]);
+    assert.ok(!JSON.stringify(did('publish')).includes('/Users/'));
   });
 
   test('settings: the screen draws by them, and says whether the icon shows', async () => {
@@ -1188,6 +1213,25 @@ describe('the service in this process', () => {
       ['holdFiles', ['/Users/a/x.mov'], false, 'app'],
     ]);
   });
+
+  test('settings changed: the page is told so, as over the socket', () => {
+    const attached: { publish: LauncherFace['publish'] }[] = [];
+    const link = localLink({
+      service: {},
+      attach: (given: { publish: LauncherFace['publish'] }) =>
+        attached.push(given),
+    } as never);
+    const { face, did } = fakeFace();
+    link.join(face, fakeCarryOut().carryOut);
+    const settings = { showInMenuBar: false, showOn: 'cursor' };
+    attached[0].publish(SCREEN_TOPICS.settings, settings);
+    attached[0].publish(LAUNCHER_IPC.results, { requestId: 1 });
+    assert.deepEqual(did('publish'), [
+      [SCREEN_TOPICS.settings, settings],
+      [PREPARING_IPC.changed, null],
+      [LAUNCHER_IPC.results, { requestId: 1 }],
+    ]);
+  });
 });
 
 describe('what the screen takes from the core', () => {
@@ -1683,5 +1727,32 @@ describe('the released core, over its socket', () => {
     );
     assert.ok(await until(() => did('turnOff').length > 0), 'let go');
     assert.ok(await until(() => second.did('turnOn').length > 0));
+  });
+
+  test('the file index deleted: Settings › Launcher is told, and the page', async () => {
+    const client = await reach();
+    const link = connectedScreen({ client, topics, pageTopics: panelTopics });
+    const { face, did } = fakeFace();
+    await link.join(face, fakeCarryOut().carryOut);
+    // What the main window follows, on the same connection, as main
+    // follows it.
+    const heard: unknown[] = [];
+    await forwardEvents(client, pageTopics(shipped, 'main'), (topic, data) => {
+      if (topic === FILE_SEARCH_IPC.changed) heard.push(data);
+    });
+    // What joining told is let pass first.
+    await new Promise((wait) => setTimeout(wait, 200));
+    heard.length = 0;
+    const told = () =>
+      did('publish').filter(([channel]) => channel === PREPARING_IPC.changed)
+        .length;
+    const before = told();
+    // There is no index to delete here: the core still says how it stands.
+    await client.call('launcher.fileIndex.delete');
+    assert.ok(await until(() => heard.length > 0), 'Settings told');
+    const state = heard[0];
+    assert.ok(typeof state === 'object' && state !== null);
+    assert.ok('fileIndexStatus' in state, 'with the index’s status');
+    assert.ok(await until(() => told() > before), 'the page told');
   });
 });

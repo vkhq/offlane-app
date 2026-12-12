@@ -42,6 +42,7 @@ import type {
   FileAccessChoice,
 } from 'offlane-core/shared/launcher/fileAccess';
 import { FILE_ACCESS_IPC } from '../shared/launcher/filesView';
+import { PREPARING_IPC } from '../shared/launcher/preparing';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 import { type PageReport, TRACE_IPC, traceOn } from '../shared/launcher/trace';
 import type {
@@ -145,6 +146,15 @@ const launcher = {
     const listener = (_event: unknown, answer: FileAccessAnswer) => cb(answer);
     ipcRenderer.on(FILE_ACCESS_IPC.answer, listener);
     return () => ipcRenderer.removeListener(FILE_ACCESS_IPC.answer, listener);
+  },
+  /** The launcher's settings changed, the file index's progress among
+   *  them: the main results may be searched again, for "Preparing
+   *  Offlane…". Nothing comes with it. Returns a function that stops
+   *  listening. */
+  onPreparingChanged: (cb: () => void): (() => void) => {
+    const listener = () => cb();
+    ipcRenderer.on(PREPARING_IPC.changed, listener);
+    return () => ipcRenderer.removeListener(PREPARING_IPC.changed, listener);
   },
   /** Changes to an open view; returns a function that stops listening. */
   onViewPatch: (cb: (patch: ViewPatch) => void): (() => void) => {

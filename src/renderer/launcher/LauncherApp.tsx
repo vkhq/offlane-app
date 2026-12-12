@@ -139,12 +139,18 @@ import type {
   Walkthrough,
 } from 'offlane-core/shared/launcher/walkthrough';
 import { walkPlace } from '../../shared/launcher/walkthrough';
+import {
+  type ListShowing,
+  preparingRow,
+  searchesOnChange,
+} from '../../shared/launcher/preparing';
 import { MapPin, Search } from '../components/icons';
 import { useLauncherCoreAway } from '../coreState';
 import { ActionPanel } from './ActionPanel';
 import { FileAccess } from './FileAccess';
 import { Footer } from './Footer';
 import { HeldChip } from './HeldChip';
+import { PreparingRow } from './PreparingRow';
 import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
@@ -392,7 +398,8 @@ export function LauncherApp() {
     ],
   );
   /** Rises to search again for the same query: the file index has just
-   *  started, or the view that asks for access to files has changed. */
+   *  started, the view that asks for access to files has changed, or the
+   *  core says the index's count has. */
   const [searchAgain, setSearchAgain] = useState(0);
   // Apps, which only main knows, ranked there and merged in by score, and
   // System Settings' options that match; in the files view, the files,
@@ -404,6 +411,7 @@ export function LauncherApp() {
     clips,
     fallbacks: scriptFallbacks,
     settings: settingOptions,
+    preparing,
     // Nothing is searched for while something is held: only what can be
     // done with it is listed.
   } = useMainResults(
@@ -537,6 +545,40 @@ export function LauncherApp() {
       dragKinds ? toolsForDrag(dragKinds, enabledExternal, readyTools) : [],
     [dragKinds, enabledExternal, readyTools],
   );
+  // While the file index looks, "Preparing Offlane…" first, above the main
+  // results only: outside the rows, so it is never chosen.
+  const showing: ListShowing = {
+    scope,
+    held: attached !== null,
+    toolFirst: toolFirst !== null,
+    view: !!view,
+    dropping: dropItems.length > 0,
+  };
+  const preparingNow = preparingRow(preparing, showing);
+  const showingNow = useRef(showing);
+  showingNow.current = showing;
+  // Whether the panel shows, so that a hidden one isn't searched again.
+  const panelShown = useRef(false);
+  // The core says the settings changed, the index's count among them: the
+  // main results are searched again, for the line's count, or for it to go.
+  useEffect(() => {
+    const stopShown = window.launcher.onShown(() => {
+      panelShown.current = true;
+    });
+    const stopHiding = window.launcher.onWillHide(() => {
+      panelShown.current = false;
+    });
+    const stopChanged = window.launcher.onPreparingChanged(() => {
+      if (searchesOnChange(panelShown.current, showingNow.current)) {
+        setSearchAgain((count) => count + 1);
+      }
+    });
+    return () => {
+      stopShown();
+      stopHiding();
+      stopChanged();
+    };
+  }, []);
   // With files attached, the tools that take them. Otherwise a copied link
   // goes before the suggestions.
   const listed = useMemo(() => {
@@ -2161,6 +2203,7 @@ export function LauncherApp() {
                 }}
               />
             )}
+            {preparingNow && <PreparingRow row={preparingNow} />}
             <ResultList
               sections={
                 dropItems.length > 0
