@@ -202,7 +202,7 @@ export function DiskTidy() {
               className={`h-6 rounded-md px-2.5 text-[12px] font-medium ${
                 part === one
                   ? 'bg-canvas text-ink shadow-float'
-                  : 'text-ink-soft hover:text-ink'
+                  : 'text-ink-soft'
               }`}
             >
               {PART_TITLES[one]}

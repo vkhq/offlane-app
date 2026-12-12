@@ -154,7 +154,7 @@ export function SignInPrompt({
                 className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ${
                   chosen === browser.id
                     ? 'bg-ink text-canvas'
-                    : 'bg-well text-ink hover:bg-field'
+                    : 'bg-well text-ink'
                 }`}
               >
                 {chosen === browser.id && <Check size={13} />}
@@ -175,7 +175,7 @@ export function SignInPrompt({
               <button
                 type="button"
                 onClick={() => void window.downloader.openPrivacySettings()}
-                className="inline-flex h-8 items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink hover:bg-field"
+                className="inline-flex h-8 items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink"
               >
                 Open Privacy Settings
               </button>

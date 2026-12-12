@@ -85,7 +85,7 @@ const choicesOf = (key: 'mode' | 'order' | 'case' | 'format' | 'where') => {
 const field =
   'h-7 min-w-0 rounded-md bg-field/70 px-2 text-[13px] text-ink outline-none select-text placeholder:text-ink-faint focus:ring-2 focus:ring-accent disabled:bg-transparent';
 const menuButton =
-  'inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink disabled:hover:bg-transparent';
+  'inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-soft';
 const fieldLabel = 'flex items-center gap-1.5 text-[12px] text-ink-soft';
 
 /** What main has said of the files so far, asked again whenever the files
@@ -439,9 +439,7 @@ function Segmented({
           disabled={disabled && index !== at}
           onClick={() => onChange(choice)}
           className={`h-6 rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-            index === at
-              ? 'bg-canvas text-ink shadow-float'
-              : 'text-ink-soft hover:text-ink disabled:hover:text-ink-soft'
+            index === at ? 'bg-canvas text-ink shadow-float' : 'text-ink-soft'
           }`}
         >
           {choice}

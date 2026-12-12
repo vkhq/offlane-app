@@ -38,7 +38,7 @@ function StepButton({
       onMouseDown={(event) => event.preventDefault()}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-11 shrink-0 place-items-center rounded-full bg-canvas text-ink shadow-sm transition-colors hover:bg-canvas/70 disabled:text-ink-faint disabled:hover:bg-canvas"
+      className="grid size-11 shrink-0 place-items-center rounded-full bg-canvas text-ink shadow-sm transition-colors disabled:text-ink-faint"
     >
       {children}
     </button>

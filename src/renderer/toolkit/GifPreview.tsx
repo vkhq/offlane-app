@@ -75,7 +75,7 @@ export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
             aria-label="Open larger"
             title="Open larger"
             onClick={() => setLarge(true)}
-            className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/40 text-white backdrop-blur-xl hover:bg-black/60"
+            className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/40 text-white backdrop-blur-xl"
           >
             <Maximize2 size={15} />
           </button>

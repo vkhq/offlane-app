@@ -197,7 +197,7 @@ function DeleteIndexDialog({
             ref={cancel}
             type="button"
             onClick={onCancel}
-            className="h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium outline-none hover:bg-field focus-visible:ring-3 focus-visible:ring-brand/25"
+            className="h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-brand/25"
           >
             Cancel
           </button>

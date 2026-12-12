@@ -88,7 +88,7 @@ export function SideColumn({
               className={`h-5.5 min-w-0 flex-1 truncate rounded-[5px] px-1 text-[11.5px] font-medium ${
                 showing === value
                   ? 'bg-canvas text-ink shadow-sm'
-                  : 'text-ink-soft hover:text-ink'
+                  : 'text-ink-soft'
               }`}
             >
               {words}

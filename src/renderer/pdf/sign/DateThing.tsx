@@ -127,7 +127,7 @@ export function DateSettings({
           type="button"
           disabled={day === today}
           onClick={() => write(today, style)}
-          className={`${smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
+          className={`${smallButton} disabled:text-ink-faint`}
         >
           Today
         </button>
@@ -145,7 +145,7 @@ export function DateSettings({
           const next = DATE_STYLES.find((one) => one === chosen);
           if (next) write(day, next);
         }}
-        className="h-6.5 w-full truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10 hover:bg-ink/5"
+        className="h-6.5 w-full truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10"
       >
         {formatDay(day, style, locale)}
       </SelectMenu>

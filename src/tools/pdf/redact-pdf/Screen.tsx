@@ -458,7 +458,7 @@ function Redacting({
                   setKind(chosen);
                   setSaid('');
                 }}
-                className="h-6.5 w-full truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10 hover:bg-ink/5"
+                className="h-6.5 w-full truncate rounded-md px-2 text-left text-[12px] font-medium text-ink ring-1 ring-ink/10"
               >
                 {FIND_KINDS.find(([id]) => id === kind)?.[1]}
               </SelectMenu>

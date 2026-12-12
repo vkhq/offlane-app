@@ -58,7 +58,7 @@ export function Choice<T extends string>({
             className={`min-w-0 flex-1 truncate rounded-md px-1.5 text-[12px] outline-none focus-visible:ring-3 focus-visible:ring-accent ${
               chosen
                 ? 'bg-canvas font-semibold text-ink shadow-float'
-                : 'text-ink-soft hover:text-ink'
+                : 'text-ink-soft'
             }`}
           >
             {choice}

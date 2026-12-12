@@ -427,7 +427,7 @@ export function Closer({
               className={`h-6 rounded-[5px] px-2 text-[12px] font-medium tabular-nums ${
                 zoom === each
                   ? 'bg-canvas text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]'
-                  : 'text-ink-soft hover:text-ink'
+                  : 'text-ink-soft'
               }`}
             >
               {zoomWords[each]}

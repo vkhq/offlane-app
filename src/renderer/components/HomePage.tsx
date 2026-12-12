@@ -199,7 +199,7 @@ export function HomePage() {
                         className={`grid h-7 w-8 place-items-center rounded-md ${
                           view === option
                             ? 'bg-canvas shadow-float'
-                            : 'text-ink-soft hover:text-ink'
+                            : 'text-ink-soft'
                         }`}
                       >
                         <Icon size={16} />
@@ -223,7 +223,7 @@ export function HomePage() {
 }
 
 const arrow =
-  'grid size-7 place-items-center rounded-full bg-group text-ink-soft hover:bg-field hover:text-ink';
+  'grid size-7 place-items-center rounded-full bg-group text-ink-soft';
 
 function ToolGroupSection({
   group,

@@ -52,7 +52,7 @@ export function AccountCard() {
         <button
           type="button"
           onClick={() => offer.answer()}
-          className="h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium hover:bg-field"
+          className="h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium"
         >
           Not Now
         </button>

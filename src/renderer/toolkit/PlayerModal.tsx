@@ -600,7 +600,7 @@ export function PlayerModal({
           aria-label="Close player"
           title="Close (Esc)"
           onClick={onClose}
-          className={`absolute top-5 right-5 grid size-9 place-items-center rounded-full bg-black/30 backdrop-blur-xl hover:bg-black/50 ${fade}`}
+          className={`absolute top-5 right-5 grid size-9 place-items-center rounded-full bg-black/30 backdrop-blur-xl ${fade}`}
         >
           <X size={17} />
         </button>
@@ -951,7 +951,7 @@ function Failed({
         <button
           type="button"
           onClick={onReveal}
-          className={`${glass} inline-flex h-8 items-center rounded-full px-3.5 text-[13px] font-semibold hover:bg-black/40`}
+          className={`${glass} inline-flex h-8 items-center rounded-full px-3.5 text-[13px] font-semibold`}
         >
           {revealLabel}
         </button>

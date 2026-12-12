@@ -132,7 +132,7 @@ export function ColourSchemes() {
               className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${
                 scheme.id === view.chosen
                   ? 'border-accent bg-canvas shadow-float'
-                  : 'border-line hover:bg-ink/5'
+                  : 'border-line'
               }`}
             >
               <span className="flex gap-1.5">
@@ -298,7 +298,7 @@ function Segments<T extends string>({
           className={`h-7 rounded-md px-2.5 text-[12px] font-medium ${
             value === option.value
               ? 'bg-canvas text-ink shadow-float'
-              : 'text-ink-soft hover:text-ink'
+              : 'text-ink-soft'
           }`}
         >
           {option.label}

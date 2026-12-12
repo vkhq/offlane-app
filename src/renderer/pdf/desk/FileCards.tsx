@@ -313,7 +313,7 @@ export function FileCards({ label, onMove, onNudge, extra }: FileCardsProps) {
           <button
             type="button"
             onClick={() => choose(null)}
-            className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink"
+            className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13px] font-medium text-ink-soft"
           >
             <Plus size={18} />
             Add PDFs

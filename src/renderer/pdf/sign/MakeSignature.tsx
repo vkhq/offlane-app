@@ -279,9 +279,7 @@ export function MakeSignature({
                   tabIndex={chosen ? 0 : -1}
                   onClick={() => setWay(one.id)}
                   className={`h-6.5 rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
-                    chosen
-                      ? 'bg-canvas text-ink shadow-float'
-                      : 'text-ink-soft hover:text-ink'
+                    chosen ? 'bg-canvas text-ink shadow-float' : 'text-ink-soft'
                   }`}
                 >
                   {one.name}
@@ -394,7 +392,7 @@ export function MakeSignature({
             type="button"
             disabled={saving}
             onClick={onCancel}
-            className="h-8 shrink-0 rounded-lg bg-group px-3.5 text-[13px] font-medium hover:bg-field"
+            className="h-8 shrink-0 rounded-lg bg-group px-3.5 text-[13px] font-medium"
           >
             Cancel
           </button>

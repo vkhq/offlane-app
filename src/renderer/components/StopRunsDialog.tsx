@@ -76,7 +76,7 @@ export function StopRunsDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium hover:bg-field"
+            className="h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium"
           >
             Keep Open
           </button>

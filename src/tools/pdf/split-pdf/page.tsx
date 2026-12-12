@@ -544,7 +544,7 @@ function SplitBy({
               role="radio"
               aria-checked={on}
               onClick={() => onChoose({ by: id as SplitBy })}
-              className={`flex h-7 items-center gap-2 rounded-md px-1.5 text-left text-[13px] hover:bg-ink/5 ${
+              className={`flex h-7 items-center gap-2 rounded-md px-1.5 text-left text-[13px] ${
                 on ? 'font-medium text-ink' : 'text-ink-soft'
               }`}
             >
@@ -594,7 +594,7 @@ function SplitBy({
               className={`h-6.5 flex-1 rounded-md text-[12px] font-medium ${
                 choice.level === level
                   ? 'bg-white text-ink shadow-float'
-                  : 'text-ink-soft hover:text-ink'
+                  : 'text-ink-soft'
               }`}
             >
               {level === 1 ? 'Top' : `${level} Levels`}
@@ -754,7 +754,7 @@ function PartRow({
               event.currentTarget.blur();
             }
           }}
-          className="h-6 min-w-0 rounded-md bg-transparent px-1 text-[12px] text-ink outline-none select-text hover:bg-group focus:bg-group focus:ring-2 focus:ring-accent"
+          className="h-6 min-w-0 rounded-md bg-transparent px-1 text-[12px] text-ink outline-none select-text focus:bg-group focus:ring-2 focus:ring-accent"
         />
         <span className="px-1 text-[11px] text-ink-soft tabular-nums">
           {counted(pages, 'page')}

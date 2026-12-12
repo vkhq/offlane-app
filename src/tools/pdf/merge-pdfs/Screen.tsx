@@ -283,7 +283,7 @@ export function MergePdfs({
           type="button"
           disabled={!several}
           onClick={() => sort('name')}
-          className={`${styles.smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
+          className={`${styles.smallButton} disabled:text-ink-faint`}
         >
           Sort by Name
         </button>
@@ -296,7 +296,7 @@ export function MergePdfs({
               : undefined
           }
           onClick={() => sort('date')}
-          className={`${styles.smallButton} disabled:text-ink-faint disabled:hover:bg-transparent`}
+          className={`${styles.smallButton} disabled:text-ink-faint`}
         >
           Sort by Date
         </button>
@@ -459,9 +459,7 @@ function ShownChoice({
               else onPagesChosen();
             }}
             className={`h-6.5 flex-1 rounded-md text-[12px] font-medium disabled:text-ink-faint ${
-              on
-                ? 'bg-canvas text-ink shadow-sm'
-                : 'text-ink-soft hover:text-ink'
+              on ? 'bg-canvas text-ink shadow-sm' : 'text-ink-soft'
             }`}
           >
             {label}

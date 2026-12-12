@@ -10,7 +10,7 @@ export const zone =
   'flex w-full flex-col items-center rounded-xl px-6 py-5 text-center';
 /** A quiet text button: Browse, Clear, Start Over, Show in Finder. */
 export const smallButton =
-  'inline-flex h-6.5 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink';
+  'inline-flex h-6.5 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-soft';
 export const softButton = smallButton;
 /** The one button that moves the workflow on: Go, Download, Compress. */
 export const goButton =

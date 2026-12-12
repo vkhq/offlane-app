@@ -711,7 +711,13 @@ function Bar({
         </div>
       )}
       {onAdd && (
-        <button type="button" onClick={onAdd} className={smallButton}>
+        // It sits in the toolbar, so it keeps the hover a toolbar button has,
+        // which the quiet text button elsewhere doesn't.
+        <button
+          type="button"
+          onClick={onAdd}
+          className={`${smallButton} hover:bg-ink/5 hover:text-ink`}
+        >
           <Plus size={13} />
           Add Files
         </button>

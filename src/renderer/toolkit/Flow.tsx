@@ -230,7 +230,7 @@ export function ChangeIt({
           : 'Change the settings or files and run it again'
       }
       onClick={onClick}
-      className={`${smallButton} disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft`}
+      className={`${smallButton} disabled:opacity-40`}
     >
       <SlidersHorizontal size={12} />
       Change It

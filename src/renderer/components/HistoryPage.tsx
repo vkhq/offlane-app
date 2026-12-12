@@ -54,7 +54,7 @@ export function HistoryPage() {
                   clearActivities();
                   void window.sessions.clear();
                 }}
-                className="h-7.5 shrink-0 rounded-lg bg-group px-3 text-[13px] font-medium hover:bg-field"
+                className="h-7.5 shrink-0 rounded-lg bg-group px-3 text-[13px] font-medium"
               >
                 Clear History
               </button>
