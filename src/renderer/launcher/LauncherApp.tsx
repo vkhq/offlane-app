@@ -86,6 +86,12 @@ import {
 } from 'offlane-core/shared/launcher/quickJobs';
 import { CommandHold, rowOfKey } from '../../shared/launcher/commandHold';
 import { hideDelay, LaterHide } from '../../shared/launcher/laterHide';
+import {
+  type HeldPlace,
+  holdAfterRerank,
+  holdsPlace,
+  keptScroll,
+} from '../../shared/launcher/rerankHold';
 import type { FormAnswer } from '../../shared/launcher/formRules';
 import {
   extendTicks,
@@ -363,6 +369,14 @@ export function LauncherApp() {
   const [toast, setToast] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  /** After Reset Ranking, Pin, Unpin or Hide: the place the selection keeps
+   *  in the re-ranked list, until the next key or click. */
+  const [place, setPlace] = useState<HeldPlace | null>(null);
+  /** The list's scroll while it keeps its place, as the person left it. */
+  const heldTop = useRef(0);
+  /** The selected row's place as last drawn, for an answer that comes
+   *  after the person has moved on. */
+  const selectedPlace = useRef(0);
   /** The buttons of the view that asks for access to files, when shown. */
   const accessButtons = useRef<HTMLDivElement>(null);
   /** Hides the panel once a note has been seen; called off by a key or
@@ -818,8 +832,12 @@ export function LauncherApp() {
   // the selection to another item.
   // With none chosen, the first; but a run that ended a while ago, already
   // seen, doesn't take it.
-  const chosenRow =
-    choosing && selectedId === null
+  // After a re-rank in place, by place instead: the row now where the
+  // selected one was, so nothing the person was looking at moves.
+  const holding = place && !view && place.query === query ? place : null;
+  const chosenRow = holding
+    ? holdAfterRerank(holding.index, rows)
+    : choosing && selectedId === null
       ? firstChoice(rows, choosing)
       : rows.findIndex((item) => item.id === selectedId);
   const selected =
@@ -832,8 +850,38 @@ export function LauncherApp() {
             : rows,
         )
       : chosenRow;
-  const select = (index: number) => setSelectedId(rows[index]?.id ?? null);
+  const select = (index: number) => {
+    setPlace(null);
+    setSelectedId(rows[index]?.id ?? null);
+  };
   selectedItem.current = rows[selected]?.id ?? null;
+  selectedPlace.current = selected;
+  /** Ends the place kept after a re-rank: from here the selection follows
+   *  its item again, starting from the row it is on now. */
+  const keepPlaceNoMore = () => {
+    if (!holding) return;
+    setPlace(null);
+    setSelectedId(selectedItem.current);
+  };
+  /** Keeps the list where it is while the re-ranked answer comes: where
+   *  it is now, not where it was when the action was asked for. A place
+   *  kept for the text then lapses if something else has been typed. */
+  const holdPlace = () => {
+    heldTop.current = listRef.current?.scrollTop ?? 0;
+    setPlace({ index: selectedPlace.current, query });
+  };
+
+  // While the list keeps its place, every new answer leaves the scroll as
+  // the person left it, only shortened to fit, before it is drawn.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!holding || !list) return;
+    list.scrollTop = keptScroll(
+      heldTop.current,
+      list.scrollHeight,
+      list.clientHeight,
+    );
+  }, [holding, rows]);
 
   // ↵ pressed while what was typed was being read: done now, on what is
   // selected, if the text is as it was.
@@ -850,8 +898,11 @@ export function LauncherApp() {
   }, [typedNow]);
 
   // At the first row, the list shows its heading too.
+  // Not while the list keeps its place after a re-rank.
   useEffect(() => {
-    if (selected === 0) listRef.current?.scrollTo({ top: 0 });
+    if (selected === 0 && !holding) listRef.current?.scrollTo({ top: 0 });
+    // Only as the selection or the text changes, as before.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, query]);
 
   /** What comes of something done: a view, or a note of it. */
@@ -991,6 +1042,8 @@ export function LauncherApp() {
         if (chosen === 'hide-item' && result.kind === 'done' && result.toast) {
           lastHide.current = Date.now();
         }
+        // Re-ranked with the panel open: the list stays where it is.
+        if (!view && holdsPlace(chosen, result)) holdPlace();
         if (result.kind === 'done' && result.confirm) {
           setConfirming(chosen);
           // From its row: said in the footer.
@@ -1032,7 +1085,8 @@ export function LauncherApp() {
       .undo()
       .then((said) => {
         setToast(said);
-        // What came back is listed again.
+        // What came back is listed again, with the list where it is.
+        if (!view) holdPlace();
         void refreshState();
       })
       .catch((error) => {
@@ -1509,6 +1563,8 @@ export function LauncherApp() {
       flushSync(() => {
         setInterfaceSize(shown.interfaceSize);
         setSlimStart(shown.slimStart);
+        // A place kept after a re-rank doesn't outlast the panel.
+        setPlace(null);
         if (shown.kept) return;
         setQuery('');
         setSelectedId(null);
@@ -1889,6 +1945,9 @@ export function LauncherApp() {
                 // Keys that build a character in an input method (Japanese,
                 // Chinese) belong to it, not to the list.
                 if (event.nativeEvent.isComposing) return;
+                // Any key ends the place kept after a re-rank: the arrows
+                // move on from the row it is on, as they did before.
+                keepPlaceNoMore();
                 // The view that asks for access to files: ↵ and Esc press
                 // the buttons that say so, and ⇥ goes to the buttons.
                 if (accessView) {
@@ -2263,7 +2322,17 @@ export function LauncherApp() {
           <div
             ref={listRef}
             hidden={slim}
-            className={`min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14 ${dragging && dropItems.length === 0 ? 'opacity-40' : coreAway ? 'opacity-50' : ''}`}
+            // While it keeps its place after a re-rank, where the person
+            // scrolls it to is the place kept; and the browser mustn't
+            // scroll it to follow a row that moved.
+            onScroll={
+              holding
+                ? (event) => {
+                    heldTop.current = event.currentTarget.scrollTop;
+                  }
+                : undefined
+            }
+            className={`min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14 ${holding ? '[overflow-anchor:none]' : ''} ${dragging && dropItems.length === 0 ? 'opacity-40' : coreAway ? 'opacity-50' : ''}`}
           >
             {accessView && dropItems.length === 0 && (
               <FileAccess
@@ -2295,6 +2364,7 @@ export function LauncherApp() {
               onSelect={select}
               onToggle={(item) => setTicks((now) => toggleTick(now, item))}
               onRun={(item) => run(item)}
+              follow={!holding}
             />
             {toolFirst && !attached && !searching && rows.length === 0 && (
               <p className="pt-3 pb-6 text-center text-launcher-body font-medium text-launcher-soft">

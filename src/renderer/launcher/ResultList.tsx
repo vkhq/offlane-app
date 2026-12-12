@@ -439,6 +439,9 @@ type ResultListProps = {
   ticks?: Ticks;
   /** ⌘-click on a row: chooses it, or no longer. */
   onToggle?: (item: LauncherItem) => void;
+  /** Whether the selected row is scrolled into view: not while the list
+   *  keeps its place after a re-rank. */
+  follow?: boolean;
 };
 
 /**
@@ -458,6 +461,7 @@ export function ResultList({
   numbers = false,
   ticks,
   onToggle,
+  follow = true,
 }: ResultListProps) {
   // What had the keys when a row that drags out was pressed: such a press
   // can't be cancelled, so the keys are given back after the click.
@@ -518,7 +522,7 @@ export function ResultList({
                   }
                   // Keeps the arrow-key selection on screen.
                   ref={
-                    active
+                    active && follow
                       ? (row) => row?.scrollIntoView({ block: 'nearest' })
                       : undefined
                   }
