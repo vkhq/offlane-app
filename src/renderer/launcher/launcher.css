@@ -367,3 +367,13 @@ body {
   user-select: none;
   cursor: default;
 }
+
+/* The body's arrow doesn't reach a link: Chromium's own stylesheet gives
+   every link the pointing hand, and a link's insides inherit it. So a link
+   inside the app shows the arrow too, and only a link to a web page keeps
+   the hand. In the base layer, so a class on a link still wins. */
+@layer base {
+  a:any-link:not([href^='http:']):not([href^='https:']):not([href^='mailto:']) {
+    cursor: default;
+  }
+}
