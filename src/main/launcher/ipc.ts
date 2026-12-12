@@ -41,6 +41,7 @@ import {
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { type MainTrace, TRACE_IPC } from '../../shared/launcher/trace';
+import type { ShowTrace } from './showTrace';
 import {
   hotkeyAnswer,
   hotkeyPatch,
@@ -322,6 +323,8 @@ export interface LauncherIpcDeps {
   edgeTrayAct: (page: Page, act: unknown) => void;
   /** Main's half of each query's timing trace; does nothing when off. */
   trace: MainTrace;
+  /** Main's half of each show's timing trace; does nothing when off. */
+  showTrace: Pick<ShowTrace, 'asked' | 'report'>;
 }
 
 /** The launcher page's messages to main; only the launcher page may send
@@ -340,6 +343,7 @@ export function registerLauncherIpc({
   edgeTrayDropped,
   edgeTrayAct,
   trace,
+  showTrace,
 }: LauncherIpcDeps): void {
   const ipcHandle = ipcAdapter({
     ipcMain,
@@ -372,6 +376,7 @@ export function registerLauncherIpc({
     methods[LAUNCHER_IPC.search],
     (request) => {
       trace.toCore(request);
+      showTrace.asked();
       return request;
     },
     (answer) => {
@@ -380,6 +385,7 @@ export function registerLauncherIpc({
     },
   );
   onFrom(TRACE_IPC.report, (_page, report) => trace.report(report));
+  onFrom(TRACE_IPC.show, (_page, report) => showTrace.report(report));
   onFrom(LAUNCHER_IPC.cancel, (page) =>
     call(page, methods[LAUNCHER_IPC.cancel]),
   );

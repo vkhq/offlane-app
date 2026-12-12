@@ -44,7 +44,12 @@ import type {
 import { FILE_ACCESS_IPC } from '../shared/launcher/filesView';
 import { PREPARING_IPC } from '../shared/launcher/preparing';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
-import { type PageReport, TRACE_IPC, traceOn } from '../shared/launcher/trace';
+import {
+  type PageReport,
+  type ShowReport,
+  TRACE_IPC,
+  traceOn,
+} from '../shared/launcher/trace';
 import type {
   WalkStep,
   Walkthrough,
@@ -92,6 +97,9 @@ const launcher = {
   /** A query's times, for main to write with its own. */
   trace: (report: PageReport): void =>
     ipcRenderer.send(TRACE_IPC.report, report),
+  /** A show's times in the page, for main to write with its own. */
+  showTrace: (report: ShowReport): void =>
+    ipcRenderer.send(TRACE_IPC.show, report),
   /** Does something to an item (opens a tool, runs a command), named by
    *  its id; main checks it and does the rest. */
   run: async (request: RunRequest): Promise<RunResult> => {

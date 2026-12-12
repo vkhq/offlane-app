@@ -46,6 +46,7 @@ import {
 } from './screen/electron';
 import { padIdFromRoute } from '../../shared/pad/window';
 import { mainTrace, traceOn } from '../../shared/launcher/trace';
+import { showTrace } from './showTrace';
 import { createExecutor } from './screen/executor';
 import { handBack } from './screen/handBack';
 import type { LauncherLink } from './screen/link';
@@ -240,6 +241,15 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   let standing = deps.standingDown === true;
   /** The service: what the screen shows and asks. */
   const { link } = deps;
+  /** Each query's times and each show's, written to the app's log only
+   *  when the app was started with OFFLANE_TRACE=launcher. */
+  const traceClock = () => performance.timeOrigin + performance.now();
+  const traceLog = (line: string) => console.log(line);
+  const shows = showTrace({
+    on: traceOn(process.env),
+    now: traceClock,
+    log: traceLog,
+  });
 
   // The page's messages are registered once, for the life of the app, so
   // they go through this stand-in, which forwards to the panel there is.
@@ -457,7 +467,9 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   const holdHotkey = (accelerator: string) => {
     // One that wasn't given may be another's.
     if (held?.ok) unregisterHotkey(held.accelerator);
-    const { ok } = registerHotkey(accelerator, () => current.toggle());
+    const { ok } = registerHotkey(accelerator, () =>
+      shows.press('hotkey', () => current.toggle()),
+    );
     held = { accelerator, ok };
     if (!ok) {
       console.warn(
@@ -519,7 +531,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       return;
     }
     const actions = {
-      openLauncher: () => current.show(),
+      openLauncher: () => shows.press('menu', () => current.show()),
       // Those under way are listed there.
       openDownloads: () => openRoute('/history'),
       openSettings: () => openRoute('/settings/launcher'),
@@ -609,7 +621,10 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       if (panel || standing) return;
       panel = createPanel(
         deps.isQuitting,
-        () => link.shown(),
+        () => {
+          shows.shown();
+          return link.shown();
+        },
         showAt,
         () => launcherNative()?.dragState() ?? null,
         () => {
@@ -686,13 +701,12 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     edgeTrayAct: (page, act) => {
       edgeTray.actFrom(page.id, act);
     },
-    // Each query's times, written to the app's log only when the app was
-    // started with OFFLANE_TRACE=launcher.
     trace: mainTrace({
       on: traceOn(process.env),
-      now: () => performance.timeOrigin + performance.now(),
-      log: (line) => console.log(line),
+      now: traceClock,
+      log: traceLog,
     }),
+    showTrace: shows,
   });
 
   registerWindowIpc({

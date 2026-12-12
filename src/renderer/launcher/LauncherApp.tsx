@@ -1557,6 +1557,8 @@ export function LauncherApp() {
     const refresh = refreshState;
     void refresh();
     return window.launcher.onShown((shown) => {
+      // The show's first rows are timed from here, when the trace is on.
+      launcherTrace().shown();
       // Drawn as main has sized the panel, from the first frame. And with
       // what it had as it hid only if the core kept its place: otherwise
       // what was typed and the views go now, before anything is seen.
