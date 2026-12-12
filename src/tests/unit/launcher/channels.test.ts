@@ -9,6 +9,7 @@ import {
   LAUNCHER_FILE_ACCESS_METHODS,
   LAUNCHER_GRID_METHODS,
   LAUNCHER_KEYS_METHODS,
+  LAUNCHER_FILE_SEARCH_METHODS,
   LAUNCHER_LAST_WINDOW_METHODS,
   LAUNCHER_PAGE_METHODS,
   LAUNCHER_PAGE_SCREEN,
@@ -39,6 +40,7 @@ import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { FILE_ACCESS_IPC } from '../../../shared/launcher/filesView';
+import { FILE_SEARCH_IPC } from '../../../shared/launcher/fileSearch';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const launcherOrigin = 'app://launcher/';
@@ -148,6 +150,10 @@ function standIn(service: object, calls: Calls): void {
     removePin: answer('settings.removePin', state),
     addLastWindowApp: answer('settings.addLastWindowApp', async () => state),
     removeLastWindowApp: answer('settings.removeLastWindowApp', state),
+    addIndexFolder: answer('settings.addIndexFolder', async () => state),
+    removeIndexFolder: answer('settings.removeIndexFolder', state),
+    lookAgainForFiles: answer('settings.lookAgainForFiles', async () => state),
+    deleteFileIndex: answer('settings.deleteFileIndex', async () => state),
     // ⌘Space stands for a hotkey another app holds: the one before stays.
     set: answer('settings.set', async (patch: { hotkey?: string }) =>
       patch.hotkey === 'Command+Space'
@@ -261,6 +267,7 @@ function wired() {
     startRecording: () => void screen.push('startRecording'),
     stopRecording: () => void screen.push('stopRecording'),
     openLoginItems: async () => void screen.push('openLoginItems'),
+    openFullDisk: async () => void screen.push('openFullDisk'),
   });
   return { ...ipc, calls, registry, screen, carried, lines };
 }
@@ -340,6 +347,10 @@ describe('the launcher’s channels', () => {
       ...Object.values(WALKTHROUGH_IPC),
       ...Object.values(KEYS_IPC),
       ...Object.values(LAST_WINDOW_IPC),
+      // But for the core's word that the settings changed, main's to send.
+      ...Object.values(FILE_SEARCH_IPC).filter(
+        (channel) => channel !== FILE_SEARCH_IPC.changed,
+      ),
       ...Object.values(WORK_SESSIONS_IPC),
       ...Object.values(SPEAK_HISTORY_IPC),
       ...Object.values(GRID_IPC),
@@ -369,6 +380,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_WALKTHROUGH_METHODS),
       ...Object.values(LAUNCHER_KEYS_METHODS),
       ...Object.values(LAUNCHER_LAST_WINDOW_METHODS),
+      ...Object.values(LAUNCHER_FILE_SEARCH_METHODS),
       ...Object.values(LAUNCHER_WORK_SESSIONS_METHODS),
       ...Object.values(LAUNCHER_SPEAK_HISTORY_METHODS),
       ...Object.values(LAUNCHER_GRID_METHODS),
@@ -967,6 +979,83 @@ describe('the launcher’s channels', () => {
         }
       }
       assert.deepEqual(w.calls, []);
+    });
+  });
+
+  describe('Settings › Launcher › File Search', () => {
+    test('a folder is added through the service’s own dialog', async () => {
+      const answer = await w.invoke(FILE_SEARCH_IPC.addFolder, appOrigin);
+      assert.deepEqual(answer, { ok: true, value: { enabled: true } });
+      assert.deepEqual(w.calls, [
+        { name: 'settings.addIndexFolder', args: [] },
+      ]);
+    });
+
+    test('one is taken off by the folder as the settings list it', async () => {
+      const answer = await w.invoke(
+        FILE_SEARCH_IPC.removeFolder,
+        appOrigin,
+        '/Volumes/Work',
+      );
+      assert.deepEqual(answer, { ok: true, value: { enabled: true } });
+      assert.deepEqual(w.calls, [
+        { name: 'settings.removeIndexFolder', args: ['/Volumes/Work'] },
+      ]);
+    });
+
+    test('a folder that isn’t text, is empty or is too long is refused', async () => {
+      for (const folder of [undefined, 7, {}, ['/a'], '', 'x'.repeat(1025)]) {
+        const answer = await w.invoke(
+          FILE_SEARCH_IPC.removeFolder,
+          appOrigin,
+          folder,
+        );
+        assert.equal(
+          (answer as { ok: boolean }).ok,
+          false,
+          JSON.stringify(folder),
+        );
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('Look Again and Delete Index each call their one method', async () => {
+      assert.deepEqual(await w.invoke(FILE_SEARCH_IPC.lookAgain, appOrigin), {
+        ok: true,
+        value: { enabled: true },
+      });
+      assert.deepEqual(await w.invoke(FILE_SEARCH_IPC.deleteIndex, appOrigin), {
+        ok: true,
+        value: { enabled: true },
+      });
+      assert.deepEqual(w.calls, [
+        { name: 'settings.lookAgainForFiles', args: [] },
+        { name: 'settings.deleteFileIndex', args: [] },
+      ]);
+    });
+
+    test('the Full Disk Access pane is main’s to open, asking the service nothing', async () => {
+      const answer = await w.invoke(FILE_SEARCH_IPC.openFullDisk, appOrigin);
+      assert.equal((answer as { ok: boolean }).ok, true);
+      assert.deepEqual(w.screen, ['openFullDisk']);
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('the launcher page, or a page gone elsewhere, reaches none of it', async () => {
+      const forbidden = { ok: false, error: { message: 'Forbidden' } };
+      for (const channel of Object.values(FILE_SEARCH_IPC).filter(
+        (channel) => channel !== FILE_SEARCH_IPC.changed,
+      )) {
+        for (const url of [launcherOrigin, 'https://example.com/']) {
+          assert.deepEqual(
+            await w.invoke(channel, url, '/Volumes/Work'),
+            forbidden,
+            channel,
+          );
+        }
+      }
+      assert.deepEqual(w.calls, []);
+      assert.deepEqual(w.screen, []);
     });
   });
 

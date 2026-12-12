@@ -70,6 +70,10 @@ import {
   type LastWindowAppsApi,
 } from '../shared/launcher/macSwitches';
 import {
+  FILE_SEARCH_IPC,
+  type FileSearchApi,
+} from '../shared/launcher/fileSearch';
+import {
   WORK_SESSIONS_IPC,
   type WorkSessionsApi,
 } from '../shared/launcher/workSessions';
@@ -430,6 +434,19 @@ if (process.platform === 'darwin') {
     remove: (bundleId) => call(LAST_WINDOW_IPC.remove, bundleId),
   };
   contextBridge.exposeInMainWorld('lastWindowApps', lastWindowApps);
+  // Settings › Launcher › File Search: the folders looked in, Look Again,
+  // Delete Index and the Full Disk Access pane; and word that the
+  // settings changed, which the page answers by asking for them again.
+  // What the core sent with it isn't handed on.
+  const fileSearch: FileSearchApi = {
+    addFolder: () => call(FILE_SEARCH_IPC.addFolder),
+    removeFolder: (folder) => call(FILE_SEARCH_IPC.removeFolder, folder),
+    lookAgain: () => call(FILE_SEARCH_IPC.lookAgain),
+    deleteIndex: () => call(FILE_SEARCH_IPC.deleteIndex),
+    openFullDisk: () => call(FILE_SEARCH_IPC.openFullDisk),
+    onChanged: (listener) => on(FILE_SEARCH_IPC.changed, () => listener()),
+  };
+  contextBridge.exposeInMainWorld('fileSearch', fileSearch);
   // The Activity Board: its readings and history, and opening its window.
   const activityBoard: ActivityBoardApi = {
     live: () => call(ACTIVITY_IPC.live),

@@ -19,6 +19,7 @@ import {
 import { copyFiles } from '../clipboardFiles';
 import type { Choice, LauncherFace } from 'offlane-core/dist/core.js';
 import { BACKUP_EXTENSION } from 'offlane-core/shared/launcher/backup';
+import { FULL_DISK_SETTINGS_URL } from 'offlane-core/shared/launcher/fileAccess';
 import type { OpenRequest } from 'offlane-core/shared/launcher/types';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
 import { electronFiles } from '../electronClipboard';
@@ -732,6 +733,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     startRecording,
     stopRecording,
     openLoginItems: () => shell.openExternal(LOGIN_ITEMS_SETTINGS),
+    // The same pane the launcher's view that asks for access opens.
+    openFullDisk: () => shell.openExternal(FULL_DISK_SETTINGS_URL),
   });
 
   return {

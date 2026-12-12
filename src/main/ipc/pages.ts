@@ -30,6 +30,7 @@ import { ACTIVITY_IPC } from '../../shared/launcher/activityBoard';
 import { TIDY_IPC } from '../../shared/launcher/diskTidy';
 import { KEYS_IPC } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
+import { FILE_SEARCH_IPC } from '../../shared/launcher/fileSearch';
 import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
 import { SPEAK_HISTORY_IPC } from '../../shared/launcher/speakHistory';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
@@ -331,6 +332,14 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // The apps that stay open as their last window closes.
     [LAST_WINDOW_IPC.add]: main('launcher.lastWindowApps.add'),
     [LAST_WINDOW_IPC.remove]: main('launcher.lastWindowApps.remove'),
+    // Settings › Launcher › File Search: a folder added or taken off, every
+    // folder looked through again, the index deleted, and the pane where
+    // Full Disk Access is turned on, which main opens.
+    [FILE_SEARCH_IPC.addFolder]: main('launcher.fileIndex.addFolder'),
+    [FILE_SEARCH_IPC.removeFolder]: main('launcher.fileIndex.removeFolder'),
+    [FILE_SEARCH_IPC.lookAgain]: main('launcher.fileIndex.lookAgain'),
+    [FILE_SEARCH_IPC.deleteIndex]: main('launcher.fileIndex.delete'),
+    [FILE_SEARCH_IPC.openFullDisk]: main(null),
     // The Activity Board, a window of the main window's page: its readings
     // and history, and opening it from Settings.
     [ACTIVITY_IPC.live]: main('launcher.activity.watch'),
@@ -504,6 +513,9 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [ENGINE_IPC.changed]: 'main',
   [ENGINE_DOWNLOADS_IPC.changed]: 'main',
   [MAC_IPC.changed]: 'main',
+  // The launcher's settings changed, the file index's status among them,
+  // so Settings › Launcher asks for them again.
+  [FILE_SEARCH_IPC.changed]: 'main',
   // The tweaks changed, so Settings › Tweaks asks for them again.
   [TWEAKS_IPC.changed]: 'main',
   // How sharing anonymous usage data stands, whenever it changes.

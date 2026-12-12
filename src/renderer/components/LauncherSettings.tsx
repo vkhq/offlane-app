@@ -30,6 +30,7 @@ import { ColourSchemes } from '../settings/schemes/ColourSchemes';
 import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
 import { LauncherChoices } from './LauncherChoices';
+import { LauncherFileSearch } from './LauncherFileSearch';
 import { LauncherMacSwitches } from './LauncherMacSwitches';
 import { LauncherGauges } from './LauncherGauges';
 import { LauncherPanel } from './LauncherPanel';
@@ -65,8 +66,11 @@ export function LauncherSettings() {
     load();
     // Back from System Settings, where Login Items may have changed.
     window.addEventListener('focus', load);
+    // The core changed them, as the file index went on with a look, say.
+    const stopFollowing = window.fileSearch?.onChanged(load);
     return () => {
       window.removeEventListener('focus', load);
+      stopFollowing?.();
       if (recordingRef.current) void api?.stopRecording();
     };
   }, [api]);
@@ -308,6 +312,11 @@ export function LauncherSettings() {
           />
         </Row>
       </Section>
+      <LauncherFileSearch
+        state={state}
+        onState={setState}
+        onError={(failure) => setError(errorText(failure))}
+      />
       <LauncherMacSwitches
         api={api}
         state={state}
