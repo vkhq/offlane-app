@@ -153,3 +153,66 @@ export function accessKeyChoice(
     view.buttons.find(({ keys }) => keys?.includes(symbol))?.choice ?? null
   );
 }
+
+/**
+ * Whether the search field takes the keys back: after any answer about
+ * access (a button pressed, or the core's wait ending by itself), as the
+ * button pressed may be gone, or the person's next keys are for the
+ * files; and when the view closes, whatever closed it. Not while the view
+ * stays with nothing answered, so ⇥ to its buttons is left alone.
+ */
+export const fieldTakesKeys = (
+  /** Whether the view was drawn before, and is now. */
+  shown: { before: boolean; now: boolean },
+  answered: boolean,
+): boolean => answered || (shown.before && !shown.now);
+
+/** Something that bears on whether Kept Open is the access wait's. */
+export type KeptOpenEvent =
+  /** An answer about access: to the person's choice (with whether Kept
+   *  Open was on before it), or the core's wait ending by itself. */
+  | {
+      kind: 'answer';
+      choice: FileAccessChoice | null;
+      keptBefore: boolean;
+      answer: FileAccessAnswer;
+    }
+  /** The view that asks for access is no longer drawn. */
+  | { kind: 'closed' }
+  /** Kept Open was turned on or off: by the person, or as the panel hid. */
+  | { kind: 'keptOpen'; on: boolean };
+
+/**
+ * Whether Kept Open is on only for the wait for Full Disk Access, and
+ * whether to turn it off now. Allow Full Disk Access keeps the panel open
+ * while the person is in System Settings; once access is given, another
+ * choice is made, the wait ends, or the view closes, it is turned off
+ * again. If the person had it on before, or turns it off and on again
+ * meanwhile, it is theirs, and left as it is.
+ */
+export function waitKeptOpen(
+  byWait: boolean,
+  event: KeptOpenEvent,
+): { byWait: boolean; turnOff: boolean } {
+  switch (event.kind) {
+    case 'answer': {
+      const { answer } = event;
+      if (
+        event.choice === 'fullDisk' &&
+        answer.next === 'view' &&
+        answer.view.waiting
+      ) {
+        return { byWait: byWait || !event.keptBefore, turnOff: false };
+      }
+      // Still waiting, though told so again: nothing changes.
+      if (answer.next === 'view' && answer.view.waiting) {
+        return { byWait, turnOff: false };
+      }
+      return { byWait: false, turnOff: byWait };
+    }
+    case 'closed':
+      return { byWait: false, turnOff: byWait };
+    case 'keptOpen':
+      return { byWait: byWait && event.on, turnOff: false };
+  }
+}

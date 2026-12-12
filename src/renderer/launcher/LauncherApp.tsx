@@ -114,8 +114,11 @@ import {
   accessKeyChoice,
   afterFileAccess,
   emptyLine,
+  fieldTakesKeys,
   filesHeading,
+  type KeptOpenEvent,
   searchSections,
+  waitKeptOpen,
 } from '../../shared/launcher/filesView';
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
@@ -150,6 +153,7 @@ import { ActionPanel } from './ActionPanel';
 import { FileAccess } from './FileAccess';
 import { Footer } from './Footer';
 import { HeldChip } from './HeldChip';
+import { ListNotes } from './ListNotes';
 import { PreparingRow } from './PreparingRow';
 import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
@@ -557,10 +561,16 @@ export function LauncherApp() {
   const preparingNow = preparingRow(preparing, showing);
   const showingNow = useRef(showing);
   showingNow.current = showing;
+  // The line above the files view, when it is drawn: while the first look
+  // runs, how far it is, which the files view follows as main results do.
+  const filesNote = files.note && (!attached || adding) ? files.note : null;
+  const filesNoteNow = useRef(filesNote);
+  filesNoteNow.current = filesNote;
   // Whether the panel shows, so that a hidden one isn't searched again.
   const panelShown = useRef(false);
   // The core says the settings changed, the index's count among them: the
-  // main results are searched again, for the line's count, or for it to go.
+  // main results are searched again, for the line's count, or for it to go;
+  // and so is the files view while it says how far the first look is.
   useEffect(() => {
     const stopShown = window.launcher.onShown(() => {
       panelShown.current = true;
@@ -569,7 +579,13 @@ export function LauncherApp() {
       panelShown.current = false;
     });
     const stopChanged = window.launcher.onPreparingChanged(() => {
-      if (searchesOnChange(panelShown.current, showingNow.current)) {
+      if (
+        searchesOnChange(
+          panelShown.current,
+          showingNow.current,
+          filesNoteNow.current ?? undefined,
+        )
+      ) {
         setSearchAgain((count) => count + 1);
       }
     });
@@ -1112,11 +1128,55 @@ export function LauncherApp() {
     }
   };
 
+  /** Whether Kept Open is on only because Allow Full Disk Access turned it
+   *  on for the wait, and so is turned off again as the wait ends. */
+  const keptByWait = useRef(false);
+  const keptForWait = useRef((event: KeptOpenEvent) => {
+    const next = waitKeptOpen(keptByWait.current, event);
+    keptByWait.current = next.byWait;
+    if (next.turnOff) window.launcher.keepOpen(false);
+  }).current;
+  // Turned off by the person, or as the panel hid: no longer the wait's.
+  useEffect(() => {
+    keptForWait({ kind: 'keptOpen', on: keptOpen });
+  }, [keptOpen, keptForWait]);
+  const keptOpenNow = useRef(keptOpen);
+  keptOpenNow.current = keptOpen;
+  // The view that asks for access closed, by an answer or by the person
+  // leaving it: the keys go back to the search field, from a button that
+  // may be gone, and Kept Open goes if the wait turned it on.
+  const accessShown = accessView !== null;
+  const accessShownBefore = useRef(accessShown);
+  useEffect(() => {
+    const before = accessShownBefore.current;
+    accessShownBefore.current = accessShown;
+    if (before && !accessShown) keptForWait({ kind: 'closed' });
+    if (fieldTakesKeys({ before, now: accessShown }, false)) {
+      inputRef.current?.focus();
+    }
+  }, [accessShown, keptForWait]);
+
   /** What a choice in the access view, or the end of the core's wait for
    *  access, leads to: the files view searched again, or back to the main
-   *  results (from adding files to what is held, back to what is held). */
-  const accessAnswered = useRef<(answer: FileAccessAnswer) => void>(() => {});
-  accessAnswered.current = (answer) => {
+   *  results (from adding files to what is held, back to what is held).
+   *  Either way the keys are the search field's again. */
+  const accessAnswered = useRef<
+    (
+      answer: FileAccessAnswer,
+      chose?: { choice: FileAccessChoice; keptBefore: boolean },
+    ) => void
+  >(() => {});
+  accessAnswered.current = (answer, chose) => {
+    keptForWait({
+      kind: 'answer',
+      choice: chose?.choice ?? null,
+      keptBefore: chose?.keptBefore ?? keptOpenNow.current,
+      answer,
+    });
+    // Answered: the keys go back to the search field, whatever comes next.
+    if (fieldTakesKeys({ before: accessShown, now: accessShown }, true)) {
+      inputRef.current?.focus();
+    }
     const next = afterFileAccess(answer, query, clipboardOn);
     if (next.kind === 'search') {
       setSearchAgain((count) => count + 1);
@@ -1125,13 +1185,15 @@ export function LauncherApp() {
     if (attached && adding) toggleAdding();
     else setQuery(next.query);
     setSelectedId(null);
-    inputRef.current?.focus();
   };
-  const chooseAccess = (choice: FileAccessChoice) =>
-    window.launcher
+  const chooseAccess = (choice: FileAccessChoice) => {
+    // Whether the person had Kept Open on before Allow turns it on.
+    const keptBefore = keptOpenNow.current;
+    return window.launcher
       .fileAccess(choice)
-      .then((answer) => accessAnswered.current(answer))
+      .then((answer) => accessAnswered.current(answer, { choice, keptBefore }))
       .catch(failed('answering the access view'));
+  };
   // The core's wait for Full Disk Access ended by itself.
   useEffect(
     () =>
@@ -2185,6 +2247,17 @@ export function LauncherApp() {
               onAbove={() => jobs.length > 0 && focusJobs()}
             />
           )}
+          {/* What the core says of what is listed, above it, so it is seen
+          with a full list. */}
+          {!slim && (
+            <ListNotes
+              notes={[
+                filesNote,
+                typedNow?.note,
+                !adding ? attached?.note : undefined,
+              ].filter((note): note is string => !!note)}
+            />
+          )}
           {/* The list runs on under the bar, fading out; a selected row always
           stops clear of it. Slim, there is neither list nor bar. */}
           <div
@@ -2223,21 +2296,6 @@ export function LauncherApp() {
               onToggle={(item) => setTicks((now) => toggleTick(now, item))}
               onRun={(item) => run(item)}
             />
-            {files.note && (!attached || adding) && (
-              <p className="px-4 pt-1 pb-3 text-launcher-small text-launcher-soft">
-                {files.note}
-              </p>
-            )}
-            {typedNow?.note && (
-              <p className="px-4 pt-1 pb-3 text-launcher-small text-launcher-soft">
-                {typedNow.note}
-              </p>
-            )}
-            {attached?.note && !adding && (
-              <p className="px-4 pt-1 pb-3 text-launcher-small text-launcher-soft">
-                {attached.note}
-              </p>
-            )}
             {toolFirst && !attached && !searching && rows.length === 0 && (
               <p className="pt-3 pb-6 text-center text-launcher-body font-medium text-launcher-soft">
                 Type part of a file’s name
