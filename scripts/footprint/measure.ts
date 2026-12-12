@@ -584,7 +584,9 @@ export function parseKeys(
 }
 
 // The scripts macOS runs for the bench (osascript). Each takes Offlane's
-// pid as its argument, and none takes text from anywhere else.
+// pid as its argument, and none takes text from anywhere else. The menu
+// scripts name the process by its pid each time: kept in a variable, System
+// Events looks it up again by name, and the core is called Offlane too.
 
 /** Lists the on-screen windows of the pid given, as JSON. */
 export const LIST_WINDOWS = `ObjC.import('CoreGraphics');
@@ -632,9 +634,9 @@ function run(argv) {
 
 /** Presses Open Launcher in the app's menu bar icon's menu. */
 export const OPEN_LAUNCHER = `on run argv
+  set offlanePid to (item 1 of argv) as integer
   tell application "System Events"
-    set offlane to first process whose unix id is ((item 1 of argv) as integer)
-    tell menu bar item 1 of menu bar 2 of offlane
+    tell menu bar item 1 of menu bar 2 of (first process whose unix id is offlanePid)
       click
       click menu item "Open Launcher" of menu 1
     end tell
@@ -643,8 +645,8 @@ end run`;
 
 /** Presses Close Windows in the app's menu. */
 export const CLOSE_WINDOWS = `on run argv
+  set offlanePid to (item 1 of argv) as integer
   tell application "System Events"
-    set offlane to first process whose unix id is ((item 1 of argv) as integer)
-    click menu item "Close Windows" of menu 1 of menu bar item 2 of menu bar 1 of offlane
+    click menu item "Close Windows" of menu 1 of menu bar item 2 of menu bar 1 of (first process whose unix id is offlanePid)
   end tell
 end run`;

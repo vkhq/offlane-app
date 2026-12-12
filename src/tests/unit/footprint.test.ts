@@ -9,11 +9,13 @@ import { describe, test } from 'node:test';
 import {
   appPaths,
   appPids,
+  CLOSE_WINDOWS,
   helperName,
   isAppCommand,
   mayPostEsc,
   median,
   nameProcesses,
+  OPEN_LAUNCHER,
   type Options,
   parseArgs,
   parseFootprint,
@@ -606,5 +608,16 @@ describe('Esc', () => {
     });
     assert.equal(parseKeys('execution error'), null);
     assert.equal(parseKeys('null'), null);
+  });
+});
+
+describe('the menu scripts', () => {
+  // Kept in a variable, the process is looked up again by its name, which
+  // the core shares.
+  test('name the process by its pid where they press', () => {
+    for (const script of [OPEN_LAUNCHER, CLOSE_WINDOWS]) {
+      assert.match(script, /of \(first process whose unix id is offlanePid\)/);
+      assert.doesNotMatch(script, /set \w+ to first process/);
+    }
   });
 });
