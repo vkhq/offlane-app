@@ -36,6 +36,7 @@ import {
   setContinuousCorners,
   setDarkAppearance,
 } from './appearance';
+import { logWindowLife } from '../../windowLog';
 import { quickLookState } from './quickLook';
 
 declare const LAUNCHER_WINDOW_WEBPACK_ENTRY: string;
@@ -197,6 +198,7 @@ export function createPanel(
       spellcheck: false,
     },
   });
+  logWindowLife(window, 'launcher');
   // Dark even while the rest of the app is light; left light, as the app
   // is, only for a light set of colours.
   if (dark) setDarkAppearance(window);
