@@ -51,6 +51,7 @@ import {
   Music,
 } from '../components/icons';
 import { toolEntries } from './providers/tools';
+import { HOVER_TINT, usePointerTint } from './usePointerTint';
 import {
   commandArt,
   fallbackArt,
@@ -467,6 +468,7 @@ export function ResultList({
     [sections],
   );
   const icons = useIcons(all);
+  const pointer = usePointerTint();
 
   if (all.length === 0) return null;
   let first = 0;
@@ -476,7 +478,9 @@ export function ResultList({
       role="listbox"
       aria-label="Results"
       aria-multiselectable={(ticks?.ids.length ?? 0) > 0 || undefined}
-      className="px-2 pb-1"
+      // Rows show the hover tint only once the pointer has moved over them.
+      {...pointer}
+      className="group/rows px-2 pb-1"
     >
       {sections.map(({ heading, items }, place) => {
         if (items.length === 0) return null;
@@ -562,10 +566,12 @@ export function ResultList({
                   className={`${
                     card
                       ? `flex h-launcher-calc-card items-stretch rounded-launcher-card-css squircle px-4 ${
-                          active ? 'bg-launcher-active' : 'bg-launcher-field'
+                          active
+                            ? 'bg-launcher-active'
+                            : `bg-launcher-field ${HOVER_TINT}`
                         }`
                       : `flex ${answer ? 'h-launcher-answer' : 'h-launcher-row'} items-center gap-3 rounded-launcher-row-css squircle px-2 text-launcher-body font-medium ${
-                          active ? 'bg-launcher-active' : ''
+                          active ? 'bg-launcher-active' : HOVER_TINT
                         }`
                   } ${item.dimmed ? 'opacity-40' : ''}`}
                 >
