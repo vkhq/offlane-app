@@ -171,7 +171,7 @@ export function DownloadSheet({
             aria-disabled={off}
             aria-label={sheet ? downloadName(sheet.bytes) : 'Download'}
             onClick={() => void download()}
-            className={`${goButton} h-7.5 px-3.5 text-[13px] aria-disabled:opacity-40 aria-disabled:hover:opacity-40`}
+            className={`${goButton} h-7.5 px-3.5 text-[13px] aria-disabled:opacity-40`}
           >
             Download
           </button>

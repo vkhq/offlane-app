@@ -1008,7 +1008,7 @@ export function RepeatOnPages({
           <button
             type="submit"
             aria-describedby={problemId}
-            className="inline-flex h-7 items-center rounded-lg bg-brand px-3 text-[12px] font-semibold text-white hover:opacity-90"
+            className="inline-flex h-7 items-center rounded-lg bg-brand px-3 text-[12px] font-semibold text-white"
           >
             {button}
           </button>

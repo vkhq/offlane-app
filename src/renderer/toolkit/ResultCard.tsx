@@ -133,7 +133,7 @@ export function ResultCard({
             aria-label="Play"
             title="Play"
             onClick={start}
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas hover:opacity-90"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas"
           >
             <Play size={14} filled className="translate-x-px" />
           </button>

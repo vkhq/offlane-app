@@ -180,7 +180,7 @@ export function TextResult({
           type="button"
           onClick={copy}
           disabled={!text}
-          className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:opacity-40"
+          className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas disabled:opacity-40"
         >
           Copy
         </button>

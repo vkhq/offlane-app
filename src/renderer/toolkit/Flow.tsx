@@ -275,7 +275,7 @@ export function GoButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-canvas hover:opacity-90 disabled:bg-ink/10 disabled:text-ink-faint disabled:hover:opacity-100"
+      className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-canvas disabled:bg-ink/10 disabled:text-ink-faint"
     >
       <Icon size={18} />
     </button>

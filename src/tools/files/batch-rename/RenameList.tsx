@@ -840,7 +840,7 @@ function Foot({
               if (canRun) onRun();
             }}
             aria-keyshortcuts="Meta+Enter"
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas hover:opacity-90 aria-disabled:opacity-40 aria-disabled:hover:opacity-40"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas aria-disabled:opacity-40"
           >
             {action}
             <kbd aria-hidden className="font-sans font-medium opacity-50">

@@ -120,7 +120,7 @@ export function SourcePlayer({
           aria-label={playing ? 'Pause' : 'Play'}
           title={playing ? 'Pause' : 'Play'}
           onClick={toggle}
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-[opacity,scale] hover:opacity-90 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-[scale] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {playing ? (
             <Pause size={14} />

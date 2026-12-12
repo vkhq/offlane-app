@@ -33,7 +33,7 @@ import { StageContext, type StepInput, useSteps } from './steps';
 /** The black What's Next? button under a single result: a step of the
  *  flow in its own right. */
 const nextButton =
-  'inline-flex h-9 items-center gap-1.5 rounded-full bg-linear-to-b from-neutral-600 to-neutral-950 px-4 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_6px_16px_rgb(0_0_0/0.22)] ring-4 ring-ink/8 transition-[filter,scale] hover:brightness-125 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100';
+  'inline-flex h-9 items-center gap-1.5 rounded-full bg-linear-to-b from-neutral-600 to-neutral-950 px-4 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_6px_16px_rgb(0_0_0/0.22)] ring-4 ring-ink/8 transition-[scale] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100';
 /** Under each of several results: a plain chip, quiet in its row. */
 const chip =
   'inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-ink-soft ring-1 ring-black/10 ring-inset aria-expanded:bg-ink/5 aria-expanded:text-ink';

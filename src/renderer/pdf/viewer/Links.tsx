@@ -413,7 +413,7 @@ export function LinkAsk({ links }: { links: Links }) {
             ref={openButton}
             type="button"
             onClick={() => answer(true)}
-            className="h-7 rounded-md bg-brand px-3 text-[12px] font-medium text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="h-7 rounded-md bg-brand px-3 text-[12px] font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {mail ? 'Write Email' : 'Open Link'}
           </button>

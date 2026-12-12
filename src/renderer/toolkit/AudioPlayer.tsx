@@ -238,7 +238,7 @@ export function AudioPlayer({
           aria-label={playing ? 'Pause' : 'Play'}
           title={playing ? 'Pause (Space)' : 'Play (Space)'}
           onClick={toggle}
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-[opacity,scale] hover:opacity-90 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-[scale] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {playing ? (
             <Pause size={16} />
@@ -305,7 +305,7 @@ function Loader({
           <button
             type="button"
             onClick={file.open}
-            className="inline-flex h-8 shrink-0 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas hover:opacity-90"
+            className="inline-flex h-8 shrink-0 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas"
           >
             Open in Default App
           </button>

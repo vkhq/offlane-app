@@ -73,7 +73,7 @@ export function EngineProgress({
             <button
               type="button"
               onClick={onTryAgain}
-              className={`${button} bg-ink text-canvas hover:opacity-90`}
+              className={`${button} bg-ink text-canvas`}
             >
               Try Again
             </button>

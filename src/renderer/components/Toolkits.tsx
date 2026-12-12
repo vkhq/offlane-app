@@ -474,7 +474,7 @@ export function ToolkitSplash({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={start}
-            className="h-7.5 shrink-0 rounded-lg bg-ink px-3.5 font-semibold text-canvas hover:opacity-90"
+            className="h-7.5 shrink-0 rounded-lg bg-ink px-3.5 font-semibold text-canvas"
           >
             {total > 0 ? 'Install' : 'Continue'}
           </button>

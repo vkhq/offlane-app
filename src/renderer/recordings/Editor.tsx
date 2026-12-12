@@ -246,7 +246,7 @@ export function Editor({
           title={playing ? 'Pause (Space)' : 'Play (Space)'}
           aria-disabled={!ready}
           onClick={toggle}
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas hover:opacity-90 aria-disabled:opacity-40"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas aria-disabled:opacity-40"
         >
           {playing ? (
             <Pause size={16} />
