@@ -48,7 +48,7 @@ Before it installs anything, it checks the download's SHA-256 checksum, its sign
 curl -fsSL https://github.com/vkhq/offlane-app/releases/latest/download/install.sh | sh -s -- --version 1.0.1
 ```
 
-**Download:** get the zip from [Releases](https://github.com/vkhq/offlane-app/releases) and move Offlane to Applications.
+**Download:** [Download the disk image](https://github.com/vkhq/offlane-app/releases/latest/download/Offlane-mac-arm64.dmg), open it and drag Offlane onto Applications. It is signed and notarized, as the app inside it is. Each release on [Releases](https://github.com/vkhq/offlane-app/releases) also has the zip, and a `.sha256` beside each file.
 
 **Uninstall:** `brew uninstall --cask offlane` (add `--zap` to delete its data and settings too), or with the script:
 
