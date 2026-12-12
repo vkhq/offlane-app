@@ -53,6 +53,7 @@ import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
+import { FILE_SEARCH_IPC } from '../../../shared/launcher/fileSearch';
 import { ACTIVITY_IPC } from '../../../shared/launcher/activityBoard';
 import { ACTIVITY_METHODS } from '../../../main/launcher/activityIpc';
 import { TIDY_IPC } from '../../../shared/launcher/diskTidy';
@@ -112,6 +113,7 @@ const TABLES: Record<string, Record<string, string>> = {
   GRID_IPC,
   KEYS_IPC,
   LAST_WINDOW_IPC,
+  FILE_SEARCH_IPC,
   ACTIVITY_IPC,
   TIDY_IPC,
   WORK_SESSIONS_IPC,
@@ -316,6 +318,7 @@ describe('the table of channels', () => {
     const settings = new Set<string>([
       ...Object.values(LAUNCHER_SETTINGS_IPC),
       ...Object.values(LAST_WINDOW_IPC),
+      ...Object.values(FILE_SEARCH_IPC),
       ...Object.values(ACTIVITY_IPC),
       ...Object.values(WORK_SESSIONS_IPC),
       ...Object.values(SPEAK_HISTORY_IPC),
@@ -357,6 +360,7 @@ describe('the table of channels', () => {
         IPC.openPrivacySettings,
         MAC_IPC.openSettings,
         LAUNCHER_SETTINGS_IPC.openLoginItems,
+        FILE_SEARCH_IPC.openFullDisk,
         BACKGROUND_IPC.openLoginItems,
         TWEAKS_IPC.openSettings,
         // Start at Login, which macOS keeps.

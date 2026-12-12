@@ -20,6 +20,10 @@ import {
   FILE_ACCESS_IPC,
   fileAccessRequest,
 } from '../../shared/launcher/filesView';
+import {
+  FILE_SEARCH_IPC,
+  folderToRemove,
+} from '../../shared/launcher/fileSearch';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { KEYS_IPC, keysRequest } from '../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../shared/launcher/macSwitches';
@@ -224,6 +228,21 @@ export const LAUNCHER_SETTINGS_METHODS = {
   [LAUNCHER_SETTINGS_IPC.chooseScriptsFolder]: 'launcher.scripts.chooseFolder',
   [LAUNCHER_SETTINGS_IPC.turnOffScripts]: 'launcher.scripts.turnOff',
 } as const satisfies Partial<Record<SettingsChannel, LauncherMethodName>>;
+
+/** Settings › Launcher › File Search's messages that the service answers,
+ *  each by the one method it calls. Opening System Settings is main's. */
+export const LAUNCHER_FILE_SEARCH_METHODS = {
+  [FILE_SEARCH_IPC.addFolder]: 'launcher.fileIndex.addFolder',
+  [FILE_SEARCH_IPC.removeFolder]: 'launcher.fileIndex.removeFolder',
+  [FILE_SEARCH_IPC.lookAgain]: 'launcher.fileIndex.lookAgain',
+  [FILE_SEARCH_IPC.deleteIndex]: 'launcher.fileIndex.delete',
+} as const satisfies Record<
+  Exclude<
+    (typeof FILE_SEARCH_IPC)[keyof typeof FILE_SEARCH_IPC],
+    (typeof FILE_SEARCH_IPC)['openFullDisk' | 'changed']
+  >,
+  LauncherMethodName
+>;
 
 /** Settings › Keys and Names' messages, each by the one method it calls. */
 export const LAUNCHER_KEYS_METHODS = {
@@ -508,6 +527,8 @@ export interface LauncherSettingsDeps {
   startRecording: () => void;
   stopRecording: () => void;
   openLoginItems: () => Promise<void>;
+  /** Shows System Settings › Privacy & Security › Full Disk Access. */
+  openFullDisk: () => Promise<void>;
 }
 
 /** Settings › Launcher's messages to main; only the main window's page may
@@ -521,6 +542,7 @@ export function registerLauncherSettingsIpc({
   startRecording,
   stopRecording,
   openLoginItems,
+  openFullDisk,
 }: LauncherSettingsDeps): void {
   const ipcHandle = ipcAdapter({ ipcMain, registry, appOrigin });
   const { handle, handleFrom } = fromOrigin(appOrigin, ipcMain);
@@ -601,6 +623,28 @@ export function registerLauncherSettingsIpc({
     lastWindow[LAST_WINDOW_IPC.remove],
     (bundleId) => ({ bundleId }),
   );
+  // File Search: a folder chosen in the core's own dialog, or one taken off
+  // by the folder as the settings list it, which the service looks for in
+  // its list; every folder looked through again; and the index deleted,
+  // which the page asks the person about first. Full Disk Access is turned
+  // on by the person in System Settings, which main only opens.
+  const fileSearch = LAUNCHER_FILE_SEARCH_METHODS;
+  ipcHandle(FILE_SEARCH_IPC.addFolder, fileSearch[FILE_SEARCH_IPC.addFolder]);
+  ipcHandle(
+    FILE_SEARCH_IPC.removeFolder,
+    fileSearch[FILE_SEARCH_IPC.removeFolder],
+    (folder) => {
+      const checked = folderToRemove(folder);
+      if (checked === null) throw new Error('Invalid request');
+      return { folder: checked };
+    },
+  );
+  ipcHandle(FILE_SEARCH_IPC.lookAgain, fileSearch[FILE_SEARCH_IPC.lookAgain]);
+  ipcHandle(
+    FILE_SEARCH_IPC.deleteIndex,
+    fileSearch[FILE_SEARCH_IPC.deleteIndex],
+  );
+  handle(FILE_SEARCH_IPC.openFullDisk, () => openFullDisk());
   // Work Sessions: the one under way, the lists and the time kept; a page
   // of the history; a list deleted by its name; and the history forgotten,
   // which the page asks the person about first. What the page sends is

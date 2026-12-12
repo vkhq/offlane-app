@@ -60,6 +60,9 @@ interface Window {
   /** Settings › Launcher's apps that stay open as their last window
    *  closes; macOS only. */
   lastWindowApps?: import('../shared/launcher/macSwitches').LastWindowAppsApi;
+  /** Settings › Launcher › File Search: the file index's folders, Look
+   *  Again and Delete Index; macOS only. */
+  fileSearch?: import('../shared/launcher/fileSearch').FileSearchApi;
   /** The Activity Board's readings, and opening its window; macOS only. */
   activityBoard?: import('../shared/launcher/activityBoard').ActivityBoardApi;
   /** Disk Tidy's scans and moves to the Trash, and opening its window;
