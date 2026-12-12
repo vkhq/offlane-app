@@ -1,6 +1,7 @@
-// The view that asks for access to files, and the rows of the files view
-// and of System Settings' options, drawn to markup as the page draws them
-// before any effect runs: what each says, and what VoiceOver is told.
+// The view that asks for access to files, the rows of the files view and
+// of System Settings' options, and "Preparing Offlane…" above the main
+// results, drawn to markup as the page draws them before any effect runs:
+// what each says, and what VoiceOver is told.
 import assert from 'node:assert/strict';
 import Module, { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
@@ -16,6 +17,7 @@ import {
   fileAccessView,
 } from 'offlane-core/shared/launcher/fileAccess';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
+import { preparingRow } from '../../../shared/launcher/preparing';
 
 const require = createRequire(import.meta.filename);
 
@@ -30,8 +32,10 @@ require.cache[toolsPath] = noTools;
 
 const { FileAccess } =
   require('../../../renderer/launcher/FileAccess') as typeof import('../../../renderer/launcher/FileAccess');
-const { ResultList } =
+const { ResultList, resultId } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
+const { PreparingRow } =
+  require('../../../renderer/launcher/PreparingRow') as typeof import('../../../renderer/launcher/PreparingRow');
 
 /** The text of some markup, its tags taken out. */
 const textOf = (html: string) =>
@@ -130,5 +134,70 @@ describe('the files view and System Settings’ options', () => {
     );
     assert.match(text, /System Settings/);
     assert.match(text, /Show menu bar background Menu Bar/);
+  });
+});
+
+describe('“Preparing Offlane…” above the main results', () => {
+  const app = {
+    id: 'app:com.apple.Safari',
+    source: 'app',
+    title: 'Safari',
+    actions: ['open'],
+  } satisfies LauncherItem;
+  const row = preparingRow(
+    { files: 34000 },
+    {
+      scope: null,
+      held: false,
+      toolFirst: false,
+      view: false,
+      dropping: false,
+    },
+  );
+  assert.ok(row);
+  /** The line, then the results, as the page draws them. */
+  const drawn = () =>
+    renderToStaticMarkup(
+      createElement(
+        'div',
+        null,
+        createElement(PreparingRow, { row }),
+        createElement(ResultList, {
+          sections: [{ heading: 'Results', items: [app] }],
+          selected: 0,
+          onSelect: () => {},
+          onRun: () => {},
+        }),
+      ),
+    );
+
+  test('says the core’s title, then how many are listed so far', () => {
+    assert.match(
+      textOf(drawn()),
+      /^Preparing Offlane… Listing your files · 34,000 so far Results Safari/,
+    );
+  });
+
+  test('is a status VoiceOver is told, with no heading of its own', () => {
+    const html = drawn();
+    const status = html.slice(0, html.indexOf('role="listbox"'));
+    assert.match(status, /role="status"/);
+    assert.ok(!status.includes('<h'), 'no heading');
+  });
+
+  test('is no row: the keys and ↵ reach the first result, not it', () => {
+    const html = drawn();
+    const status = html.slice(0, html.indexOf('role="listbox"'));
+    assert.ok(!status.includes('role="option"'));
+    assert.ok(!status.includes('launcher-result-'));
+    // The first row to choose, and the one chosen, is the first result.
+    const options = [
+      ...html.matchAll(/<div id="([^"]+)" data-item="([^"]+)" role="option"/g),
+    ].map(([, id, item]) => ({ id, item }));
+    assert.deepEqual(options, [{ id: resultId(0), item: app.id }]);
+    assert.match(
+      html,
+      /data-item="app:com\.apple\.Safari" role="option" aria-selected="true"/,
+    );
   });
 });

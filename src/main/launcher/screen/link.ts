@@ -26,6 +26,7 @@ import type { GridInput } from 'offlane-core/shared/windows/grid';
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
 import type { EdgeTrayState } from '../../../shared/launcher/edgeTray';
 import type { OverlayView } from '../../../shared/launcher/overlay';
+import { PREPARING_IPC } from '../../../shared/launcher/preparing';
 import {
   WORK_SESSION_LINKS,
   type WorkSessionCommand,
@@ -48,6 +49,9 @@ export const STOP_AWAKE_LINK = deepLinkFor('command:system-stay-awake-stop');
 export const UNMUTE_MICS_LINK = deepLinkFor('command:unmute-microphones');
 /** What the core tells its screen each time the menu bar's gauges change. */
 export const GAUGES_TOPIC = 'launcher:gauges';
+/** What the core tells its screen each time the launcher's settings
+ *  change, the file index's progress among them. */
+export const SETTINGS_TOPIC = 'launcher:settings';
 
 /** The screen's overlays, as the service's requests reach them. */
 export interface OverlayScreen {
@@ -192,6 +196,11 @@ export function localLink(
               return;
             }
             face.publish(topic, data);
+            // The page searches again for "Preparing Offlane…", as it does
+            // with the core in its own process.
+            if (topic === SETTINGS_TOPIC) {
+              face.publish(PREPARING_IPC.changed, null);
+            }
             overhear?.(topic, data);
           },
         },

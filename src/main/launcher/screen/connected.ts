@@ -34,6 +34,7 @@ import {
   edgeTrayStateOf,
 } from '../../../shared/launcher/edgeTray';
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
+import { PREPARING_IPC } from '../../../shared/launcher/preparing';
 import {
   OVERLAY_REQUESTS,
   overlayIdOf,
@@ -50,6 +51,7 @@ import {
   type LauncherLink,
   type OverlayScreen,
   type ScreenLook,
+  SETTINGS_TOPIC,
   STOP_AWAKE_LINK,
   UNMUTE_MICS_LINK,
 } from './link';
@@ -63,7 +65,7 @@ export type ScreenClient = Pick<
 /** The topics the app's main takes for itself; every other launcher topic
  *  is the panel's page's, sent on to it as it is. */
 export const SCREEN_TOPICS = {
-  settings: 'launcher:settings',
+  settings: SETTINGS_TOPIC,
   menu: 'launcher:menu',
   screen: 'launcher:screen',
   detached: 'launcher:detached',
@@ -459,6 +461,9 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     }
     switch (topic) {
       case SCREEN_TOPICS.settings: {
+        // The page searches again for "Preparing Offlane…", told only that
+        // they changed: the settings name the person's folders.
+        now.publish(PREPARING_IPC.changed, null);
         const given = lookOf(data);
         if (!given) return;
         look = given;
