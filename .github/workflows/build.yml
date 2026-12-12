@@ -14,8 +14,9 @@
 #   gh workflow run build.yml -f core_ref=main -f launcher_ref=main),
 # after Update dependencies takes in a new core or launcher, and on a tag
 # v1.2.3, which builds it signed and notarized and publishes it as a GitHub
-# release: the versioned zip, a version-less copy (Offlane-mac-arm64.zip,
-# for releases/latest/download) and latest.json, which the install script
+# release: the versioned zip and disk image, version-less copies of both
+# (Offlane-mac-arm64.zip and Offlane-mac-arm64.dmg, for
+# releases/latest/download) and latest.json, which the install script
 # reads. A tag with a dash in it (v1.0.0-rc.1) makes a pre-release.
 # Offlane is built for Apple silicon (arm64) only.
 # Every release is then installed on a Mac with the install script
@@ -34,8 +35,11 @@
 # only a launcher signed by the same team; a tag fails rather than release
 # an unsigned build.
 #
-# Each build is uploaded as an artifact, offlane-mac-arm64: the zip, its
-# SHA-256 and build-info.json saying what it was built from.
+# Each build is uploaded as an artifact, offlane-mac-arm64: the zip and the
+# disk image, each with its SHA-256, and build-info.json saying what it was
+# built from. The disk image holds the same app as the zip
+# (scripts/release-dmg.sh); on a signed build it is signed, notarized and
+# stapled itself as well.
 # scripts/install-build.sh installs the latest one on this Mac.
 name: Build
 
@@ -428,6 +432,29 @@ jobs:
             require("fs").writeFileSync("upload/build-info.json", JSON.stringify(info, null, 2) + "\n");
             console.log(JSON.stringify(info, null, 2));
           ' "$ARCH" "$SIGN" "$CORE_REF" "$core_built" "$LAUNCHER_REF" "$launcher_built"
+      # The disk image people download and drag Offlane from. It holds the
+      # app checked above, the one the zip holds, never a second build. On a
+      # signed build it is signed, notarized and stapled here, while the
+      # signing keychain and the notary key are still on this runner (they
+      # are removed at the end of this job). Then it is attached read-only
+      # and looked at as a person gets it, so an image that doesn't open or
+      # holds the wrong app stops the build.
+      - name: Disk image
+        run: |
+          # GitHub's Macs don't come with shellcheck. If it can't be
+          # installed the image is still made: the script was checked when
+          # it was written, and a release shouldn't wait on Homebrew.
+          command -v shellcheck >/dev/null || brew install --quiet shellcheck || true
+          if command -v shellcheck >/dev/null; then shellcheck scripts/release-dmg.sh; fi
+          version="$(node -p "require('./package.json').version")"
+          bash scripts/release-dmg.sh make "out/Offlane-darwin-$ARCH/Offlane.app" upload "$version"
+          dmg="upload/Offlane-$version-mac-$ARCH.dmg"
+          if [ "$SIGN" = true ]; then
+            bash scripts/release-dmg.sh check "$dmg" "$version" --signed
+          else
+            bash scripts/release-dmg.sh check "$dmg" "$version"
+          fi
+          ls -l upload/
       - uses: actions/upload-artifact@v7
         with:
           name: offlane-mac-arm64
@@ -467,10 +494,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir files
-          cp release/*.zip release/*.sha256 files/
+          cp release/*.zip release/*.dmg release/*.sha256 files/
           cp release/build-info.json files/build-info-arm64.json
-          # A version-less copy of the zip, with its checksum, and
-          # latest.json, so the newest release can be found by a fixed name.
+          # Version-less copies of the zip and the disk image, with their
+          # checksums, and latest.json, so the newest release can be found
+          # by a fixed name. It stops if either file is missing or doesn't
+          # match its checksum.
           node scripts/ci/release-files.mts "$TAG" files "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           # The install script as it was at this tag, so a pinned version
           # can be installed with its own script.

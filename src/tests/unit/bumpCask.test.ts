@@ -162,6 +162,18 @@ describe('reading latest.json', () => {
     }
   });
 
+  test('its disk image entry is ignored, whatever it holds', () => {
+    for (const dmg of [
+      entry('1.2.0', 'arm64', B),
+      'x',
+      null,
+      { file: '../x' },
+    ]) {
+      const json = JSON.stringify({ ...JSON.parse(latest()), dmg });
+      assert.deepEqual(bumpOfLatest(json), { version: '1.2.0', arm64: A });
+    }
+  });
+
   test('a pre-release, an odd version or a bad checksum in it is refused', () => {
     for (const version of ['1.0.0-rc.1', '1.0', '1.0.0"\nsystem "x']) {
       assert.throws(

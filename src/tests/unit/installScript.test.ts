@@ -645,6 +645,25 @@ describe('latest.json', () => {
     );
   });
 
+  test('its disk image entry is ignored, whatever it says', () => {
+    // Releases list their disk image under `dmg`; the script installs only
+    // from the arm64 zip.
+    const s = setup();
+    publish(s, '1.2.0', {
+      json: (l) => ({
+        ...l,
+        dmg: { file: '../../evil.dmg', url: 'file:///etc/passwd', sha256: 'x' },
+      }),
+    });
+    const r = run(s, ['--no-open']);
+    ok(r);
+    assert.equal(
+      buildAt(path.join(s.apps, 'Offlane.app')),
+      'Offlane 1.2.0 arm64',
+    );
+    assert.ok(!r.calls.some((c) => c.includes('.dmg')), r.calls.join('\n'));
+  });
+
   test('one with no arm64 entry is refused', () => {
     const s = setup();
     publish(s, '1.2.0', {
