@@ -91,7 +91,7 @@
     "markdown-it": "14.3.3",
     "mathjs": "15.3.0",
     "mupdf": "1.28.6",
-    "offlane-core": "https://github.com/vkhq/offlane-core/releases/download/v1.25.0/offlane-core-1.25.0.tgz",
+    "offlane-core": "https://github.com/vkhq/offlane-core/releases/download/v1.26.0/offlane-core-1.26.0.tgz",
     "prosemirror-commands": "1.7.2",
     "prosemirror-history": "1.5.2",
     "prosemirror-inputrules": "1.7.0",
