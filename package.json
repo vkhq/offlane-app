@@ -35,6 +35,7 @@
     "new-tool": "node scripts/new-tool.mjs",
     "pdf-bench": "tsx scripts/pdf-bench/server.ts",
     "start-time": "tsx scripts/start-time/run.ts",
+    "footprint": "tsx scripts/footprint/run.ts",
     "banners": "node scripts/bake-banners.mjs",
     "icons": "node scripts/make-icons.mjs",
     "icons:dev": "node scripts/make-dev-icons.mjs",

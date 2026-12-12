@@ -181,6 +181,7 @@ import { systemAudioAnswer } from './media/systemAudio';
 import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
+import { logWindowLife } from './windowLog';
 import {
   type DeepLink,
   deepLinkArg,
@@ -1260,6 +1261,7 @@ const createWindow = (): void => {
     ...(hidden && { show: false, paintWhenInitiallyHidden: true }),
   });
   const window = mainWindow;
+  logWindowLife(window, 'main');
   windowsPutAway = false;
   updateDock();
   if (fill) window.maximize();

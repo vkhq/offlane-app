@@ -13,6 +13,7 @@ import {
   type PadOpen,
   placePad,
 } from '../../shared/pad/window';
+import { logWindowLife } from '../windowLog';
 import { readPlaceFile, writePlaceFile } from './placeFile';
 
 declare const PAD_WINDOW_WEBPACK_ENTRY: string;
@@ -95,6 +96,7 @@ export function createPadWindow(deps: {
         spellcheck: true,
       },
     });
+    logWindowLife(made, 'pad');
     // Above other apps' windows, as a floating palette is, while it shows.
     made.setAlwaysOnTop(true, 'floating');
     // Closing only puts it away, until the app quits.

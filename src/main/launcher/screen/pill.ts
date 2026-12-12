@@ -15,6 +15,7 @@ import {
   type PillView,
 } from 'offlane-core/shared/launcher/pill';
 import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
+import { logWindowLife } from '../../windowLog';
 import { setDarkAppearance } from './appearance';
 import { pageUrl } from './window';
 
@@ -134,6 +135,7 @@ export class Pill {
         spellcheck: false,
       },
     });
+    logWindowLife(window, 'pill');
     if (this.dark) setDarkAppearance(window);
     // Clicks and the pointer go through it, to what is under it.
     window.setIgnoreMouseEvents(true);
