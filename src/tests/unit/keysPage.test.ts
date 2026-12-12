@@ -311,6 +311,30 @@ describe('a row that is off', () => {
     });
     assert.match(offNote(gone) ?? '', /^No longer on this Mac/);
   });
+
+  test('a setting macOS no longer has says so, and can still be removed', () => {
+    const missing = row(
+      'setting:com.apple.Gone-Settings.extension',
+      'setting',
+      {
+        title: 'Gone',
+        hotkey: 'Control+Alt+G',
+        off: true,
+        missing: true,
+        can: { alias: false, hotkey: false, remove: true },
+      },
+    );
+    assert.equal(offNote(missing), 'Not in System Settings on this Mac.');
+    assert.deepEqual(removal(missing), { hotkey: null });
+  });
+
+  test('one that is only off is not said to be missing', () => {
+    const gone = row('setting:com.apple.Gone-Settings.extension', 'setting', {
+      off: true,
+      can: { alias: false, hotkey: false, remove: true },
+    });
+    assert.match(offNote(gone) ?? '', /^No longer on this Mac/);
+  });
 });
 
 describe('removing and renaming', () => {
