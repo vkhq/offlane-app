@@ -32,7 +32,20 @@ export interface RecoveryOptions {
   log?: (line: string) => void;
 }
 
-/** Loads the window's page again whenever its process ends by itself. */
+/** Once the app is quitting. */
+let quitting = false;
+
+/**
+ * The app is quitting: no page is loaded again from here on. Ending the app
+ * from outside, as its uninstaller does, ends its pages' processes as well;
+ * loading one again would hold its window, and so the app, open.
+ */
+export function endPageRecovery(ended = true): void {
+  quitting = ended;
+}
+
+/** Loads the window's page again whenever its process ends by itself,
+ *  unless the app is quitting. */
 export function recoverPage(
   window: BrowserWindow,
   {
@@ -54,7 +67,8 @@ export function recoverPage(
   };
   const load = () => {
     stop();
-    if (window.isDestroyed() || webContents.isDestroyed()) return;
+    // The app may have begun to quit while this waited.
+    if (quitting || window.isDestroyed() || webContents.isDestroyed()) return;
     loadedAt = clock();
     webContents.reload();
   };
@@ -62,7 +76,7 @@ export function recoverPage(
   webContents.on('render-process-gone', (_event, { reason }) => {
     // A process that ended as it should, with its window or for a page in
     // another, left nothing to mend.
-    if (reason === 'clean-exit' || window.isDestroyed()) return;
+    if (quitting || reason === 'clean-exit' || window.isDestroyed()) return;
     if (clock() - loadedAt >= RECOVERED_AFTER_MS) tries = 0;
     const wait =
       RECOVERY_WAITS_MS[Math.min(tries, RECOVERY_WAITS_MS.length - 1)];

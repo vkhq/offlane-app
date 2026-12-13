@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 
 import {
+  endPageRecovery,
   recoverPage,
   RECOVERED_AFTER_MS,
   RECOVERY_WAITS_MS,
@@ -52,7 +53,10 @@ describe('a page whose process has ended', () => {
     now = 1_000_000;
     mock.timers.enable({ apis: ['setTimeout'] });
   });
-  afterEach(() => mock.timers.reset());
+  afterEach(() => {
+    endPageRecovery(false);
+    mock.timers.reset();
+  });
 
   test('is loaded again soon, its window told first', () => {
     const fake = fakeWindow();
@@ -123,5 +127,19 @@ describe('a page whose process has ended', () => {
     fake.lose();
     assert.equal(fake.loads(), 0);
     assert.equal(told, 1);
+  });
+
+  test('is left alone once the app is quitting, even while it waited', () => {
+    const before = fakeWindow();
+    const after = fakeWindow();
+    recoverPage(before.window, options());
+    const recovery = recoverPage(after.window, options());
+    before.lose('killed');
+    endPageRecovery();
+    after.lose('killed');
+    assert.equal(recovery.now(), false);
+    pass(RECOVERED_AFTER_MS);
+    assert.equal(before.loads(), 0);
+    assert.equal(after.loads(), 0);
   });
 });
