@@ -64,6 +64,13 @@ export const installPercent = (toolkit: ToolkitStatus): number | null =>
 export const offerLine = (offer: ToolkitVariantOffer) =>
   `About ${formatBytes(offer.size)}, from ${offer.host}`;
 
+/** What an update that adds something brings, and its size: "Update adds
+ *  LibRaw · 1 MB". Empty for any other. */
+export function updateLine({ updateAvailable, update }: ToolkitStatus) {
+  if (!updateAvailable || !update?.adds.length) return '';
+  return `Update adds ${update.adds.join(', ')} · ${formatBytes(update.size)}`;
+}
+
 /** "Installed · 2026.10.26 · 120 MB", or where it comes from. */
 export function installedLine(toolkit: ToolkitStatus) {
   const { installed } = toolkit;
@@ -164,6 +171,9 @@ export function ToolkitCard({
           <p className="truncate text-xs text-ink-soft">{line}</p>
           {manage && !busy && (
             <p className="text-xs text-ink-faint">{toolkit.description}</p>
+          )}
+          {manage && !busy && updateLine(toolkit) && (
+            <p className="text-xs text-ink-soft">{updateLine(toolkit)}</p>
           )}
         </div>
         {busy ? (
