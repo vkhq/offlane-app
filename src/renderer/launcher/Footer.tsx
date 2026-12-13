@@ -19,6 +19,8 @@ function footerTitle(action: ActionId, item: LauncherItem): string {
   if (item.source === 'held' && action === 'do' && item.does === 'run') {
     return toolLaunches.get(heldToolOf(item.id) ?? '')?.action ?? 'Run';
   }
+  // A row may say what its Return does: "Restart Finder".
+  if (item.enter && action === item.actions[0]) return item.enter;
   return actionTitle(action, item.source, item.id);
 }
 
