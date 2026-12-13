@@ -18,7 +18,7 @@ import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import { experimentOn } from '../../experiments';
 import { recoverPage } from '../../pageRecovery';
 import { logWindowLife } from '../../windowLog';
-import { setDarkAppearance } from './appearance';
+import { setDarkAppearance, keepInactive } from './appearance';
 import { hiddenSaving, idleRelease, type HiddenSaving } from './hiddenSaving';
 import { pageUrl } from './window';
 
@@ -190,6 +190,7 @@ export class Pill {
       visibleOnFullScreen: true,
       skipTransformProcessType: true,
     });
+    keepInactive(window);
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('did-finish-load', () => {
