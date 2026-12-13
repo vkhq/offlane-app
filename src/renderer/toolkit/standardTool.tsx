@@ -27,6 +27,8 @@ import type {
 } from 'offlane-core/shared/types';
 import { savedFileOf, useSession } from '../sessions';
 import { OpenSeededContext, useTabState, useTabView } from '../tabState';
+import { AskDialog } from '../components/StopRunsDialog';
+import { startOverWords, UNSAVED_KEY } from '../components/tabWork';
 import { handBackShown } from 'offlane-core/shared/launcher/window';
 import { HandBack } from './HandBack';
 import { CloudUpload, Link2, Mic } from '../components/icons';
@@ -191,6 +193,9 @@ export type ToolEditorProps = {
   locked: boolean;
   /** Sets the words shown beside the options' choices (see OptionHints). */
   onHints: (hints: OptionHints) => void;
+  /** Tells the page whether the editor holds changes a run hasn't saved
+   *  yet, so closing the tab or starting over asks first. */
+  onUnsaved?: (held: boolean) => void;
 };
 
 /** What a tool's list (see StandardTool.list) is given. */
@@ -671,7 +676,18 @@ export function standardTool<O extends Options>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [opened, setOpened]);
 
+    // What its editor holds changes to that a run hasn't saved (the file's
+    // name), kept with the tab, so closing it asks first (see busyTabs.ts),
+    // and so does Start Over, which would lose them too.
+    const [unsavedWork, setUnsavedWork] = useTabState<string | null>(
+      UNSAVED_KEY,
+      null,
+    );
+    const [askingStartOver, setAskingStartOver] = useState<(() => void) | null>(
+      null,
+    );
     const startOver = () => {
+      setUnsavedWork(null);
       setRefusal(null);
       setOffer(null);
       session.reset();
@@ -689,6 +705,11 @@ export function standardTool<O extends Options>(
     const count = items.length;
     // A tool with an editor shows it in place of its one file.
     const editing = Editor && typeof items[0] === 'object' ? items[0] : null;
+    const editingName = editing?.name ?? null;
+    const onUnsaved = useCallback(
+      (held: boolean) => setUnsavedWork(held ? editingName : null),
+      [editingName, setUnsavedWork],
+    );
     const media = useMediaRef(editing ?? undefined);
     // A preview without an editor is of every file it will run on.
     const files = useMediaRefs(items, !!config.preview && !Editor);
@@ -783,7 +804,14 @@ export function standardTool<O extends Options>(
                   handBackShown(handBackTo, Object.values(runs)) && (
                     <HandBack name={handBackTo} jobId={lastDone} />
                   )}
-                <StartOver onClick={startOver} />
+                <StartOver
+                  onClick={startOver}
+                  ask={
+                    unsavedWork
+                      ? (go) => setAskingStartOver(() => go)
+                      : undefined
+                  }
+                />
               </>
             )
           }
@@ -823,6 +851,7 @@ export function standardTool<O extends Options>(
               }}
               locked={locked}
               onHints={setHints}
+              onUnsaved={onUnsaved}
             />
           )}
           {List && listing && (
@@ -965,6 +994,16 @@ export function standardTool<O extends Options>(
         )}
         {!ready && (
           <GroupedResults toolId={tool.id} groups={groups} action={action} />
+        )}
+        {askingStartOver && unsavedWork && (
+          <AskDialog
+            {...startOverWords(unsavedWork)}
+            onConfirm={() => {
+              setAskingStartOver(null);
+              askingStartOver();
+            }}
+            onCancel={() => setAskingStartOver(null)}
+          />
         )}
       </ToolLayout>
     );

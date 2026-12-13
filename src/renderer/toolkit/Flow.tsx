@@ -192,15 +192,24 @@ export function FlowNotice({ children }: { children: ReactNode }) {
  * Clears the workflow back to its first step: the page's own state, through
  * `onClick`, and every step chained below it.
  */
-export function StartOver({ onClick }: { onClick: () => void }) {
+export function StartOver({
+  onClick,
+  ask,
+}: {
+  onClick: () => void;
+  /** Where starting over would lose changes: asks first, and calls `go`
+   *  to start over once the person says to. */
+  ask?: (go: () => void) => void;
+}) {
   const steps = useSteps();
+  const go = () => {
+    onClick();
+    steps?.clear();
+  };
   return (
     <button
       type="button"
-      onClick={() => {
-        onClick();
-        steps?.clear();
-      }}
+      onClick={() => (ask ? ask(go) : go())}
       className={smallButton}
     >
       <RotateCw size={12} />

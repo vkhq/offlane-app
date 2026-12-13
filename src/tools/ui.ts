@@ -89,6 +89,12 @@ export {
   VideoWaiting,
 } from '../renderer/toolkit/editorVideo';
 export { BackdropFrame } from '../renderer/toolkit/BackdropView';
+// What Cut by Words shows until its file's words are read.
+export {
+  type Loaded,
+  toolButton,
+  WordsWaiting,
+} from '../renderer/cutWords/Waiting';
 // A tool's own preview step: what it will make, from the handler itself.
 export { useToolPreview } from '../renderer/toolkit/toolPreview';
 export type { Tool, ToolPage, ToolPageProps } from '../renderer/toolkit/types';
