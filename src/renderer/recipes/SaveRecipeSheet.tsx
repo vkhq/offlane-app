@@ -16,7 +16,7 @@ export const fieldClass =
 
 /** A quiet button in a sheet's foot. */
 export const quietButton =
-  'h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent/50';
+  'h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent/50 disabled:opacity-50';
 
 /** A sheet's main button. */
 export const mainButton =

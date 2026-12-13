@@ -410,7 +410,8 @@ export function RecipesPage({
           onClose={() => setDeleting(null)}
         >
           <p className="px-5 pt-1.5 text-[13px] text-ink-soft">
-            It can’t be brought back. Files it made are kept.
+            It can’t be brought back, and any folder rule that runs it turns
+            off. Files it made are kept.
           </p>
           <div className="flex justify-end gap-2 px-5 pt-5 pb-5">
             <button
