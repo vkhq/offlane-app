@@ -85,6 +85,9 @@ import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
 import { registerRecordingsIpc } from './recordings';
 import { registerRecipesIpc } from './recipes';
+import { registerRulesIpc } from './rules';
+import { rulesMenu } from '../shared/rules/sentence';
+import type { RulesList } from 'offlane-core/shared/rules/types';
 import { RECIPES_IPC } from '../shared/recipes/ipc';
 import { RECIPE_EXTENSION } from 'offlane-core/shared/recipes/types';
 import {
@@ -142,7 +145,11 @@ import { ACCOUNT_IPC } from '../shared/account';
 import { type PdfIpcDeps, registerPdfIpc } from './pdf/ipc';
 import { socketPdfPictures } from './pdf/protocol';
 import { registerSignaturesIpc } from './pdf/signaturesIpc';
-import { bridgeProgram, registerConnectedAppsIpc } from './connectedApps';
+import {
+  bridgeProgram,
+  folderLabel,
+  registerConnectedAppsIpc,
+} from './connectedApps';
 import { copyFiles } from './clipboardFiles';
 import { electronFiles } from './electronClipboard';
 import { launcherNative, useLauncherNative } from './launcher/native';
@@ -1607,9 +1614,34 @@ const recipesIpc = registerRecipesIpc({
   send: (run) => mainWindow?.webContents.send(RECIPES_IPC.runChanged, run),
   onRun: (listener) => work.onRecipeRun(listener),
 });
+// Folder rules, on the Recipes page: the core keeps, watches and runs
+// them; their folders reach the page as tokens, chosen in this dialog.
+const rulesIpc = registerRulesIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  registry,
+  appOrigin: pageOrigin,
+  home: app.getPath('home'),
+  token: () => randomUUID(),
+  chooseFolder: async (page) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose a Folder',
+      buttonLabel: 'Choose',
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+});
 app.on('web-contents-created', (_event, contents) => {
   const page = contents.id;
-  contents.once('destroyed', () => recipesIpc.forgetPage(page));
+  contents.once('destroyed', () => {
+    recipesIpc.forgetPage(page);
+    rulesIpc.forgetPage(page);
+  });
 });
 
 // Sharing anonymous usage data: the person's answer and what was sent, from
@@ -2204,6 +2236,24 @@ const appReady = app.whenReady().then(async () => {
         dark: launcherMaterial !== 'light',
         openPad: (id) => pad.open(id),
         quitOfflane,
+        // The folder rules at work, asked for as the menu bar's menu opens.
+        folderRules: {
+          menu: async () => {
+            const home = app.getPath('home');
+            const list = (await work.asApp('rules.list')) as RulesList | null;
+            return list
+              ? rulesMenu(list, (folder) => folderLabel(folder, home))
+              : null;
+          },
+          pause: (paused) => {
+            work.asApp('rules.pause', { paused }).catch((error: unknown) => {
+              console.error(
+                '[rules] The folder rules couldn’t be paused:',
+                error,
+              );
+            });
+          },
+        },
       })
     : null;
   // Pad's own hotkey, held whichever launcher is in use. Let go of with

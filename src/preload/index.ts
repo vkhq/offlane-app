@@ -33,6 +33,7 @@ import { background } from './background';
 import { support } from './support';
 import { recordings } from './recordings';
 import { recipes } from './recipes';
+import { rules } from './rules';
 import { TWEAKS_IPC, type TweaksApi } from '../shared/tweaks';
 import { meetings } from './meetings';
 import type { PageRequest } from '../shared/usage';
@@ -395,6 +396,8 @@ contextBridge.exposeInMainWorld('tweaks', tweaks);
 contextBridge.exposeInMainWorld('recordings', recordings);
 // Recipes: the list, the editor, and Save as Recipe.
 contextBridge.exposeInMainWorld('recipes', recipes);
+// Folder rules, on the Recipes page's Folder Rules tab.
+contextBridge.exposeInMainWorld('rules', rules);
 // Record Meeting: its window, the meeting and its transcript.
 contextBridge.exposeInMainWorld('meetings', meetings);
 // Sharing anonymous usage data: the person's answer, and what is sent.

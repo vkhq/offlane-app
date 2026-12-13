@@ -100,6 +100,8 @@ interface Window {
   recordings: import('../shared/recordings').RecordingsApi;
   /** Recipes: the list, the editor, and Save as Recipe. */
   recipes: import('../shared/recipes/ipc').RecipesApi;
+  /** Folder rules, on the Recipes page's Folder Rules tab. */
+  rules: import('../shared/rules/ipc').RulesApi;
   /** Record Meeting: its window, the meeting and its transcript. */
   meetings: import('../shared/meetings').MeetingsApi;
   /** Sharing anonymous usage data: the person's answer, what was sent, and

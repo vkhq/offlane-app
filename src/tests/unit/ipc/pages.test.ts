@@ -73,6 +73,7 @@ import { READ_ALOUD_IPC } from '../../../shared/launcher/reading';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
 import { RECIPES_IPC } from '../../../shared/recipes/ipc';
+import { RULES_IPC } from '../../../shared/rules/ipc';
 import { MEETING_IPC } from '../../../shared/meetings';
 import { SUPPORT_IPC } from '../../../shared/support';
 import { TWEAKS_IPC } from '../../../shared/tweaks';
@@ -104,6 +105,7 @@ const TABLES: Record<string, Record<string, string>> = {
   TWEAKS_IPC,
   RECORDINGS_IPC,
   RECIPES_IPC,
+  RULES_IPC,
   MEETING_IPC,
   APP_IPC,
   CORE_STATE_IPC,
@@ -364,8 +366,10 @@ describe('the table of channels', () => {
         CONNECTED_APPS_IPC.copy,
         // Settings › Tweaks: the dialog an app is chosen in.
         TWEAKS_IPC.chooseApp,
-        // Recipes: the folder dialog a recipe's results go to.
+        // Recipes: the folder dialog a recipe's results go to, and a folder
+        // rule's folders.
         RECIPES_IPC.chooseFolder,
+        RULES_IPC.chooseFolder,
         // System Settings.
         IPC.openPrivacySettings,
         MAC_IPC.openSettings,

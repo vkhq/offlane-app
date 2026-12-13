@@ -10,6 +10,7 @@ import {
   trayTitle,
   trayToolTip,
 } from '../../main/launcher/screen/trayMenu';
+import type { RulesMenu } from '../../shared/rules/sentence';
 
 const MINUTE = 60_000;
 /** A session with 25 minutes of work left, ending at `until`. */
@@ -38,6 +39,8 @@ const actions = {
   endWorkSession: (early: boolean) =>
     void calls.push(early ? 'end session early' : 'end session'),
   reading: (command: string) => void calls.push(`reading ${command}`),
+  pauseRules: (paused: boolean) =>
+    void calls.push(paused ? 'pause rules' : 'resume rules'),
   quit: () => void calls.push('quit'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
@@ -192,6 +195,48 @@ test('says the microphones are muted, with a way to unmute them', () => {
   unmute.click();
   assert.deepEqual(calls, ['unmute mics']);
   assert.ok(!labels().some((label) => label?.includes('Microphones')));
+});
+
+describe('folder rules in the menu', () => {
+  const withRules = (rules: RulesMenu | null) =>
+    trayMenu(
+      { hotkey: null, downloads: [], timers: [], clipboard: 'off' },
+      actions,
+      rules,
+    );
+
+  test('a rule at work, by its folder, with Pause All Rules', () => {
+    calls.length = 0;
+    const all = withRules({
+      paused: false,
+      lines: ['Downloads: Running on 2 files'],
+    });
+    const at = all.findIndex(({ label }) => label === 'Folder Rules');
+    assert.ok(at > 0);
+    assert.equal(all[at].type, 'header');
+    assert.equal(all[at + 1].label, 'Downloads: Running on 2 files');
+    assert.equal(all[at + 1].enabled, false);
+    const pause = all[at + 2] as { label: string; click: () => void };
+    assert.equal(pause.label, 'Pause All Rules');
+    assert.equal(all[at + 3].type, 'separator');
+    assert.equal(all[at + 4].label, 'Downloads: None Running');
+    pause.click();
+    assert.deepEqual(calls, ['pause rules']);
+  });
+
+  test('paused, the way to carry on', () => {
+    calls.length = 0;
+    const all = withRules({ paused: true, lines: [] });
+    const resume = all.find(({ label }) => label === 'Resume All Rules') as {
+      click: () => void;
+    };
+    resume.click();
+    assert.deepEqual(calls, ['resume rules']);
+  });
+
+  test('nothing while no rule is at work', () => {
+    assert.ok(!withRules(null).some(({ label }) => label?.includes('Rules')));
+  });
 });
 
 describe('a work session in the menu', () => {

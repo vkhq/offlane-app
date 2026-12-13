@@ -57,6 +57,7 @@ import {
   unregisterHotkey,
 } from './screen/hotkey';
 import { trayRecipesFor, trayRecipesOf } from '../../shared/launcher/edgeTray';
+import type { RulesMenu } from '../../shared/rules/sentence';
 import { EdgeTray } from './screen/edgeTray';
 import { makeEdgeTrayWindow } from './screen/edgeTrayWindow';
 import { Overlays } from './screen/overlay';
@@ -126,6 +127,12 @@ export interface LauncherDeps {
   openPad?: (id: string) => void;
   /** Quit Offlane, from the menu bar icon's menu. */
   quitOfflane: () => void;
+  /** The folder rules, for the menu bar icon's menu: those at work, as the
+   *  menu opens, and Pause All Rules. */
+  folderRules?: {
+    menu(): Promise<RulesMenu | null>;
+    pause(paused: boolean): void;
+  };
 }
 
 /** The launcher's screen, running. */
@@ -568,14 +575,23 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         );
       },
       reading: (command: ReadingCommand) => link.runReading(command),
+      pauseRules: (paused: boolean) => deps.folderRules?.pause(paused),
       quit: () => deps.quitOfflane(),
     };
     const made = tray === null;
     tray ??= createTray(() => {
       const menu = link.menu(held?.ok ? held.accelerator : null);
-      return menu instanceof Promise
-        ? menu.then((state) => trayMenu(state, actions))
-        : trayMenu(menu, actions);
+      const rules = deps.folderRules?.menu();
+      if (!(menu instanceof Promise) && !rules) return trayMenu(menu, actions);
+      // The rules are asked for as the menu opens; a core that can't say
+      // leaves them out.
+      return Promise.all([
+        menu,
+        (rules ?? Promise.resolve(null)).catch((error: unknown) => {
+          console.warn('[launcher] The folder rules couldn’t be read:', error);
+          return null;
+        }),
+      ]).then(([state, now]) => trayMenu(state, actions, now));
     });
     trayClock.update();
     // A new icon goes to the left of the gauges; they are made again, to

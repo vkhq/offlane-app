@@ -14,6 +14,7 @@ import {
   canReadSlower,
   type ReadingCommand,
 } from '../../../shared/launcher/reading';
+import type { RulesMenu } from '../../../shared/rules/sentence';
 import {
   endsEarly,
   sessionCountdown,
@@ -54,6 +55,8 @@ export interface TrayActions {
   /** Pauses or resumes, stops, or changes the speed of what is read
    *  aloud. */
   reading(command: ReadingCommand): void;
+  /** Pauses every folder rule, or carries on. */
+  pauseRules(paused: boolean): void;
   /** Quit Offlane: the core, the app and the launcher, asked first while
    *  work is under way. */
   quit(): void;
@@ -150,6 +153,8 @@ export function trayMenu(
     background,
   }: TrayState,
   actions: TrayActions,
+  /** The folder rules at work, or paused; null for none. */
+  rules: RulesMenu | null = null,
 ): MenuItemConstructorOptions[] {
   const running = downloads.filter(({ status }) =>
     RUNNING.includes(status),
@@ -262,6 +267,27 @@ export function trayMenu(
             label: 'Unmute All Microphones',
             click: () => actions.unmuteMics(),
           },
+          { type: 'separator' as const },
+        ]
+      : []),
+    // While a folder rule is at work: its folder and what it is doing,
+    // with Pause All Rules; while they are paused, the way to carry on.
+    ...(rules
+      ? [
+          { type: 'header' as const, label: 'Folder Rules' },
+          ...rules.lines.map((line) => ({
+            label: menuName(line),
+            enabled: false,
+          })),
+          rules.paused
+            ? {
+                label: 'Resume All Rules',
+                click: () => actions.pauseRules(false),
+              }
+            : {
+                label: 'Pause All Rules',
+                click: () => actions.pauseRules(true),
+              },
           { type: 'separator' as const },
         ]
       : []),
