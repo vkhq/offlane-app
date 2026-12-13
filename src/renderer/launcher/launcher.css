@@ -266,6 +266,13 @@
   corner-shape: superellipse(1.585);
 }
 
+/* A picture made of square dots, such as a QR code, drawn larger than it
+   was made: each dot stays a sharp square, so a camera can read it off the
+   screen. */
+@utility crisp-pixels {
+  image-rendering: pixelated;
+}
+
 /* The snap preview, where a window dragged to a screen's edge will go: a
    veil of the panel's tint over what is there, with the strong edge of
    whatever has the keys round it and a dark line just inside that. Both
