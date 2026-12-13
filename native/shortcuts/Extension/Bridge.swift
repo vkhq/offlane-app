@@ -116,6 +116,15 @@ func intentFiles(_ urls: [URL]) -> [IntentFile] {
   }
 }
 
+/** The progress Shortcuts shows for an action. Before macOS 14 an action
+ *  has none to set, so what is set goes nowhere. */
+func shownProgress(of action: some AppIntent) -> Progress {
+  if #available(macOS 14.0, *), let reporting = action as? any ProgressReportingIntent {
+    return reporting.progress
+  }
+  return Progress(totalUnitCount: 100)
+}
+
 /** Runs an action: the files handed over, the run followed, the results
  *  read back. `progress` is the intent's, from 0 to 100. */
 func runAction(_ kind: ActionKind, files: [IntentFile], progress: Progress) async throws

@@ -306,6 +306,7 @@ jobs:
       # lacks it unseen.
       - name: Extension for Shortcuts
         run: |
+          set -o pipefail
           if appex="$(bash scripts/build-shortcuts.sh out/shortcuts | tail -1)"; then
             echo "OFFLANE_SHORTCUTS_APPEX=$appex" >> "$GITHUB_ENV"
           elif [ "$SIGN" = true ]; then

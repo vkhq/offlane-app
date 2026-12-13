@@ -16,8 +16,10 @@ out="$(mkdir -p "${1:-out/shortcuts}" && cd "${1:-out/shortcuts}" && pwd)"
 app_id="$(npx --no-install tsx -e "import { brand } from 'offlane-core/shared/brand'; console.log(brand.appBundleId)")"
 version="$(node -p "require('./package.json').version")"
 
-# Built afresh each time, so nothing of an earlier version is kept.
+# Built afresh each time, so nothing of an earlier version is kept, and
+# nothing half-built is left where packaging looks for it.
 rm -rf "$out/build" "$out/obj"
+trap 'rm -rf "$out/build"' ERR
 xcodebuild \
   -project native/shortcuts/OfflaneShortcuts.xcodeproj \
   -target "Offlane Shortcuts" \
