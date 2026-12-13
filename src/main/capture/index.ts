@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Captures on screen, joined to the core: the cards in a corner after each
-// capture and the pictures pinned over other windows (cards.ts), and the
+// capture and the pictures pinned over other windows (cards.ts), a
+// scrolling capture's preview as it grows (scrollPreview.ts), and the
 // capture choices in Settings › Launcher. What the core tells of captures
 // comes on the app's own connection; what the cards' pages send comes on
 // the launcher page's channels, checked against the windows that sent it.
@@ -17,7 +18,13 @@ import type { ipcAdapter } from '../ipc/adapter';
 import { type ChannelIpc, fromOrigin } from '../launcher/ipc';
 import { launcherOrigin } from '../launcher/screen/window';
 import { CaptureCards } from './cards';
-import { makeCardsWindow, makePinWindow, pictureOf } from './windows';
+import { ScrollPreview } from './scrollPreview';
+import {
+  makeCardsWindow,
+  makePinWindow,
+  makePreviewWindow,
+  pictureOf,
+} from './windows';
 
 export interface CaptureScreenDeps {
   /** The app's guarded ipcMain, whose table names each page's channels. */
@@ -40,13 +47,14 @@ const log = (line: string) => console.warn(`[capture] ${line}`);
 export function startCaptureScreen(deps: CaptureScreenDeps): {
   stop: () => void;
 } {
+  const workArea = () =>
+    screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const cards = new CaptureCards({
     call: deps.call,
     makeCards: (keys) => makeCardsWindow(deps.dark, keys),
     makePin: (capture, bounds, closed) =>
       makePinWindow(deps.dark, capture, bounds, closed),
-    workArea: () =>
-      screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+    workArea,
     picture: (file, width, height) =>
       pictureOf(file, width, height).catch(() => null),
     carryOut: deps.carryOut,
@@ -62,7 +70,16 @@ export function startCaptureScreen(deps: CaptureScreenDeps): {
     },
     log,
   });
-  deps.onCapture((topic, data) => cards.heard(topic, data));
+  const preview = new ScrollPreview({
+    call: deps.call,
+    makeWindow: () => makePreviewWindow(deps.dark),
+    workArea,
+    log,
+  });
+  deps.onCapture((topic, data) => {
+    cards.heard(topic, data);
+    preview.heard(topic, data);
+  });
   deps.onBack(() => void cards.refresh());
   void cards.refresh();
 
@@ -72,8 +89,12 @@ export function startCaptureScreen(deps: CaptureScreenDeps): {
   });
   // Quitting the app leaves the pins to the core, which keeps them for the
   // app's next start: their windows go without unpinning them.
-  app.once('before-quit', () => cards.stop());
-  return { stop: () => cards.stop() };
+  const stop = () => {
+    cards.stop();
+    preview.stop();
+  };
+  app.once('before-quit', stop);
+  return { stop };
 }
 
 /** Settings › Launcher › Captures: the choices, and a change to them,

@@ -233,6 +233,8 @@
   --spacing-launcher-capture-gap: 10px;
   --spacing-launcher-capture-pad: 12px;
   --spacing-launcher-capture-note: 32px;
+  --spacing-launcher-capture-preview: 168px;
+  --spacing-launcher-capture-preview-pad: 8px;
   /* How thick the edge of the snap preview is (see the snap-preview
      utility below). */
   --spacing-launcher-snap-edge: 2px;

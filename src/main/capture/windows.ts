@@ -4,8 +4,9 @@
 // windows and on every Space, over apps in full screen too, that show
 // without bringing Offlane forward or taking the keys from the app in use.
 // Their page is the launcher's, drawn as only the cards or a pinned
-// picture (see renderer/launcher/views/). What they show and where is
-// decided in cards.ts; this only makes them.
+// picture or a scrolling capture's preview (see renderer/launcher/views/).
+// What they show and where is decided in cards.ts and scrollPreview.ts;
+// this only makes them.
 import {
   app,
   BrowserWindow,
@@ -22,10 +23,12 @@ import {
   type CardsView,
   MIN_PIN,
   type PinView,
+  type PreviewView,
 } from '../../shared/capture/cardScreen';
 import { setDarkAppearance } from '../launcher/screen/appearance';
 import { pageUrl } from '../launcher/screen/window';
 import type { CardMenuItem, CardsWindow, PinWindow } from './cards';
+import type { PreviewWindow } from './scrollPreview';
 
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 
@@ -226,6 +229,54 @@ export function makePinWindow(
     destroy: () => {
       destroying = true;
       both.destroy();
+    },
+  };
+}
+
+/**
+ * A scrolling capture's preview, hidden: on the launcher's material, never
+ * taking the keys or a click, and kept out of what the screen's pictures
+ * hold as well as the core's own leaving out of Offlane's windows.
+ */
+export function makePreviewWindow(dark: boolean): PreviewWindow {
+  const window = new BrowserWindow({
+    ...PANEL,
+    focusable: false,
+    resizable: false,
+    movable: false,
+    hasShadow: true,
+    roundedCorners: true,
+    vibrancy: 'hud',
+    visualEffectState: 'active',
+  });
+  if (dark) setDarkAppearance(window);
+  onTop(window, 'pop-up-menu');
+  window.setIgnoreMouseEvents(true);
+  window.setContentProtection(true);
+  let wanted = false;
+  const page = sender<PreviewView>(window, CAPTURE_SCREEN_IPC.preview, () => {
+    if (wanted && !window.isDestroyed()) window.showInactive();
+  });
+  void window
+    .loadURL(`${pageUrl()}#capture-preview`)
+    .catch(loadFailed('The scrolling preview'));
+  const alive = () => !window.isDestroyed();
+  return {
+    setBounds: (bounds) => {
+      if (alive()) window.setBounds(bounds);
+    },
+    send: page.send,
+    show: () => {
+      wanted = true;
+      if (page.ready() && alive()) window.showInactive();
+    },
+    hide: () => {
+      wanted = false;
+      if (alive()) window.hide();
+    },
+    destroy: () => {
+      wanted = false;
+      if (alive()) window.destroy();
     },
   };
 }

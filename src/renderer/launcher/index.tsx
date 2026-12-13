@@ -10,6 +10,7 @@ import { Pill } from './Pill';
 import { followScheme } from './scheme';
 import { CaptureCardsView } from './views/CaptureCardsView';
 import { CapturePinView } from './views/CapturePinView';
+import { ScrollPreviewView } from './views/ScrollPreviewView';
 import { EdgeTrayView } from './views/EdgeTrayView';
 import { OverlayView } from './views/OverlayView';
 
@@ -36,6 +37,8 @@ createRoot(document.getElementById('root')!).render(
     <CaptureCardsView />
   ) : hash === '#capture-pin' ? (
     <CapturePinView />
+  ) : hash === '#capture-preview' ? (
+    <ScrollPreviewView />
   ) : (
     <LauncherApp />
   ),

@@ -125,6 +125,7 @@ import {
   MEETING_TOPIC,
 } from 'offlane-core/shared/meetings/api';
 import { CARDS_TOPIC } from 'offlane-core/shared/capture/card';
+import { SCROLL_TOPIC } from 'offlane-core/shared/capture/scroll';
 import { CAPTURE_TOPIC } from 'offlane-core/shared/capture/types';
 import { registerCaptureOptionsIpc, startCaptureScreen } from './capture';
 import {
@@ -492,13 +493,17 @@ type AppCore = {
   onAppOpen(listener: (data: unknown) => void): void;
   /** Told when the core says it is quitting for good (`core:quitting`). */
   onQuitting(listener: () => void): void;
-  /** Told of each capture topic's events: a capture taken, and the
-   *  capture cards after each change. */
+  /** Told of each capture topic's events: a capture taken, the capture
+   *  cards after each change, and a scrolling capture as it grows. */
   onCapture(listener: (topic: string, data: unknown) => void): void;
 };
 
-/** The topics the capture cards follow. */
-const captureTopics: readonly string[] = [CAPTURE_TOPIC, CARDS_TOPIC];
+/** The topics the capture cards and the scrolling preview follow. */
+const captureTopics: readonly string[] = [
+  CAPTURE_TOPIC,
+  CARDS_TOPIC,
+  SCROLL_TOPIC,
+];
 
 /** The topics Record Meeting's window follows. */
 const meetingTopics: readonly string[] = [MEETING_TOPIC, MEETING_LINE_TOPIC];
@@ -859,8 +864,8 @@ function overSocket(): AppCore {
           log(`Recipe runs couldn't be followed: ${String(error)}`);
         });
       }
-      // Captures taken, and the capture cards, on the app's own connection:
-      // main draws the cards (see capture/cards.ts).
+      // Captures taken, the capture cards and scrolling captures as they
+      // grow, on the app's own connection: main draws them (see capture/).
       const captureHeard = captureTopics.filter((topic) =>
         api.topics.has(topic),
       ) as Topic[];
