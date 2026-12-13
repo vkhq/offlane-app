@@ -31,6 +31,7 @@ import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
 import { LauncherAgenda } from './LauncherAgenda';
 import { LauncherBreaks } from './LauncherBreaks';
+import { LauncherProjects } from './LauncherProjects';
 import { LauncherCaptures } from './LauncherCaptures';
 import { LauncherChoices } from './LauncherChoices';
 import { LauncherFileSearch } from './LauncherFileSearch';
@@ -333,6 +334,7 @@ export function LauncherSettings() {
       <LauncherWorkSessions />
       <LauncherBreaks />
       <LauncherAgenda />
+      <LauncherProjects />
       <LauncherNotesFolder />
       <LauncherRecordingSearch />
       {window.diskTidy && (

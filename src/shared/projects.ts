@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Projects, as the app draws them: the open project in the menu bar, with
-// Close Project. What a project is, how it opens and closes, and what the
-// launcher's rows and forms say are the core's (offlane-core/shared/
-// projects/ and its `projects.*` methods); here is only the check of what
-// the core says of the open project before the menu shows it.
+// Close Project, and the browsers Save as Project may read, in Settings.
+// What a project is, how it opens and closes, which browsers are read and
+// what the launcher's rows and forms say are the core's (offlane-core/
+// shared/projects/ and its `projects.*` methods); here are only the checks
+// of what the core says and what the page sends, and the page's messages.
 //
 // No Electron, Node or React here: main, the preload, the page and the
 // unit tests load it.
+import { browserFor } from 'offlane-core/shared/launcher/browserTab';
 import type { ProjectMenuLine } from 'offlane-core/shared/projects/launcher';
 import {
   isProjectId,
@@ -38,4 +40,47 @@ export function projectMenuLineOf(raw: unknown): ProjectMenuLine | null {
     name: [...clean].slice(0, NAME_MOST).join(''),
     colour: colour as ProjectColour,
   };
+}
+
+// ---- The browsers Save as Project may read
+
+/** The main window's messages for Settings › Launcher › Save as Project. */
+export const PROJECTS_IPC = {
+  /** The browsers whose tabs Save as Project may read, by bundle id. */
+  browsers: 'projects:browsers',
+  /** Stops reading one. Allowing one is done only in Save as Project. */
+  stopReading: 'projects:stop-reading',
+} as const;
+
+/** What the main window's preload exposes as `window.projects`. */
+export interface ProjectsApi {
+  browsers(): Promise<{ browsers: string[] }>;
+  stopReading(bundleId: string): Promise<{ browsers: string[] }>;
+}
+
+/** A browser the page asked to stop reading: one Offlane can read, as the
+ *  core checks again. The page can only turn one off, never on. */
+export function stopReadingParams(raw: unknown): {
+  bundleId: string;
+  allowed: false;
+} {
+  if (typeof raw !== 'string' || browserFor(raw) === null) {
+    throw new Error('Invalid request');
+  }
+  return { bundleId: raw, allowed: false };
+}
+
+/** The browsers allowed, by name, in the order allowed; any the core
+ *  names that Offlane can't read are left out. */
+export function allowedBrowsers(
+  answer: unknown,
+): { bundleId: string; name: string }[] {
+  const listed = (answer as { browsers?: unknown } | null)?.browsers;
+  if (!Array.isArray(listed)) return [];
+  return listed.flatMap((bundleId: unknown) => {
+    const browser = typeof bundleId === 'string' ? browserFor(bundleId) : null;
+    return browser && typeof bundleId === 'string'
+      ? [{ bundleId, name: browser.name }]
+      : [];
+  });
 }

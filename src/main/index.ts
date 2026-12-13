@@ -87,6 +87,7 @@ import { registerNotesFolderIpc } from './notesFolder';
 import { registerBreakNudgesIpc } from './breakNudges';
 import { registerAgendaIpc } from './agenda';
 import { registerTodayIpc } from './today';
+import { registerProjectsIpc } from './projects';
 import { registerRecordingSearchIpc } from './recordingSearch';
 import { registerRecordingsIpc } from './recordings';
 import { registerRecipesIpc } from './recipes';
@@ -1719,6 +1720,9 @@ registerAgendaIpc({
   openExternal: (url) => shell.openExternal(url),
   changed: (answer) => launcher?.agendaChanged(answer),
 });
+// Settings › Launcher › Save as Project: the browsers it may read, which
+// the page can only stop.
+registerProjectsIpc(mainIpc.ipcHandle);
 // Search Recordings' switches and the recordings left out: the core's,
 // asked as the page.
 registerRecordingSearchIpc(mainIpc.ipcHandle);

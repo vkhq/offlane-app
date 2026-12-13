@@ -90,6 +90,9 @@ interface Window {
   /** The Today page: the day's events, reminders and free time; macOS
    *  only. */
   today?: import('../shared/today').TodayApi;
+  /** Settings › Launcher › Save as Project: the browsers whose tabs it may
+   *  read; macOS only. */
+  projects?: import('../shared/projects').ProjectsApi;
   /** Search Recordings: its switches, and recordings left out of it;
    *  macOS only. */
   recordingSearch?: import('../shared/recordingSearch').RecordingSearchApi;
