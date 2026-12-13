@@ -79,8 +79,10 @@ export function OptionsBar<O extends Options>({
   onReset?: () => void;
   /** The file picked for a file option; its name goes to `onChange`. */
   onFile?: (key: keyof O & string, file: File) => void;
-  action: string;
-  onRun: () => void;
+  /** The button's words; without them, the bar is drawn alone, to set
+   *  options that are run elsewhere (a recipe's step). */
+  action?: string;
+  onRun?: () => void;
   /** Holds the action while a run is starting. */
   busy?: boolean;
   disabled?: boolean;
@@ -159,9 +161,11 @@ export function OptionsBar<O extends Options>({
         </div>
       )}
       {beforeAction && <div className="w-full">{beforeAction}</div>}
-      {!disabled && (entries.length > 0 || beforeAction) && <FlowLink />}
-      {!disabled && inPlaceOfAction}
-      {!disabled && !inPlaceOfAction && (
+      {!disabled &&
+        action !== undefined &&
+        (entries.length > 0 || beforeAction) && <FlowLink />}
+      {!disabled && action !== undefined && inPlaceOfAction}
+      {!disabled && action !== undefined && !inPlaceOfAction && (
         // Said to be off while a run starts, never made so: disabling it
         // as it is pressed would throw the focus out of the page.
         <button
@@ -171,7 +175,7 @@ export function OptionsBar<O extends Options>({
           aria-disabled={held}
           title={away ?? undefined}
           onClick={() => {
-            if (!held) onRun();
+            if (!held) onRun?.();
           }}
           aria-keyshortcuts={shortcut ? 'Meta+Enter' : undefined}
           className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas aria-disabled:opacity-40"
