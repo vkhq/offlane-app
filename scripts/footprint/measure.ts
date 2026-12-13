@@ -550,37 +550,14 @@ export function stateShows(
 }
 
 /**
- * Whether Esc may be posted to the app `offlane`: only while its panel
- * shows and Offlane has the keys, as the app in front or the one macOS
- * says is focused (the panel takes the keys without bringing the app
- * forward). Anywhere else, the key could reach what the person is doing.
+ * Whether Esc may be posted to the app `offlane`: only to a real process,
+ * and only while its panel shows. It is posted to that process alone
+ * (POST_ESC), so it never reaches the app the person has in front; the
+ * panel takes keys without coming forward, and macOS won't say reliably
+ * that it has them.
  */
-export function mayPostEsc(at: {
-  offlane: number;
-  front: number | null;
-  focused: number | null;
-  panel: boolean;
-}): boolean {
-  if (!at.panel || at.offlane <= 0) return false;
-  return at.front === at.offlane || at.focused === at.offlane;
-}
-
-/** Who has the keys, as the check for it says, or null if it said
- *  something else. */
-export function parseKeys(
-  text: string,
-): { front: number | null; focused: number | null } | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!value || typeof value !== 'object') return null;
-  const { front, focused } = value as Record<string, unknown>;
-  const pid = (n: unknown) =>
-    typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : null;
-  return { front: pid(front), focused: pid(focused) };
+export function mayPostEsc(at: { offlane: number; panel: boolean }): boolean {
+  return at.panel && Number.isSafeInteger(at.offlane) && at.offlane > 0;
 }
 
 // The scripts macOS runs for the bench (osascript). Each takes Offlane's
@@ -605,22 +582,6 @@ function run(argv) {
         height: w.kCGWindowBounds.Height,
       })),
   );
-}`;
-
-/** Says which app is in front, and which one macOS says is focused. */
-export const WHO_HAS_KEYS = `ObjC.import('AppKit');
-ObjC.import('ApplicationServices');
-function run() {
-  const app = $.NSWorkspace.sharedWorkspace.frontmostApplication;
-  const front = app.isNil() ? null : app.processIdentifier;
-  let focused = null;
-  const element = Ref();
-  const system = $.AXUIElementCreateSystemWide();
-  if ($.AXUIElementCopyAttributeValue(system, $('AXFocusedApplication'), element) === 0) {
-    const pid = Ref();
-    if ($.AXUIElementGetPid(element[0], pid) === 0) focused = pid[0];
-  }
-  return JSON.stringify({ front, focused });
 }`;
 
 /** Posts Esc, down and up, to the pid given and no other process. */

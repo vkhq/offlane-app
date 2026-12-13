@@ -19,9 +19,9 @@ import {
   type Options,
   parseArgs,
   parseFootprint,
-  parseKeys,
   parsePs,
   parseScreenWindows,
+  POST_ESC,
   report,
   resultFile,
   results,
@@ -572,42 +572,24 @@ describe('what shows on screen', () => {
   });
 });
 
-describe('Esc', () => {
-  test('posted only while the panel shows and Offlane has the keys', () => {
-    const at = { offlane: 10, front: 10, focused: 10, panel: true };
-    assert.ok(mayPostEsc(at));
-    // The panel takes the keys without bringing the app forward.
-    assert.ok(mayPostEsc({ ...at, front: 20 }));
-    assert.ok(mayPostEsc({ ...at, focused: null }));
+describe('when Esc may be posted', () => {
+  test('to Offlane, while its panel shows', () => {
+    assert.ok(mayPostEsc({ offlane: 10, panel: true }));
   });
 
-  test('never while another app has the keys', () => {
-    const at = { offlane: 10, front: 20, focused: 20, panel: true };
-    assert.ok(!mayPostEsc(at));
-    assert.ok(!mayPostEsc({ ...at, front: null, focused: null }));
-  });
-
-  test('never while the panel is hidden, even with Offlane in front', () => {
-    assert.ok(
-      !mayPostEsc({ offlane: 10, front: 10, focused: 10, panel: false }),
-    );
+  test('never while the panel is hidden', () => {
+    assert.ok(!mayPostEsc({ offlane: 10, panel: false }));
   });
 
   test('never for no process', () => {
-    assert.ok(!mayPostEsc({ offlane: 0, front: 0, focused: 0, panel: true }));
+    assert.ok(!mayPostEsc({ offlane: 0, panel: true }));
+    assert.ok(!mayPostEsc({ offlane: -1, panel: true }));
+    assert.ok(!mayPostEsc({ offlane: Number.NaN, panel: true }));
   });
 
-  test('who has the keys is read, and anything else isn’t', () => {
-    assert.deepEqual(parseKeys('{"front":10,"focused":null}'), {
-      front: 10,
-      focused: null,
-    });
-    assert.deepEqual(parseKeys('{"front":-1,"focused":"10"}'), {
-      front: null,
-      focused: null,
-    });
-    assert.equal(parseKeys('execution error'), null);
-    assert.equal(parseKeys('null'), null);
+  test('it goes to the process given, never to whatever is in front', () => {
+    assert.match(POST_ESC, /CGEventPostToPid\(pid,/);
+    assert.doesNotMatch(POST_ESC, /CGEventPost\(/);
   });
 });
 

@@ -28,7 +28,6 @@ import {
   type Options,
   parseArgs,
   parseFootprint,
-  parseKeys,
   parsePs,
   parseScreenWindows,
   POST_ESC,
@@ -42,7 +41,6 @@ import {
   stateShows,
   USAGE,
   WAITS,
-  WHO_HAS_KEYS,
   windowsFromLog,
   allWithin,
 } from './measure';
@@ -106,22 +104,11 @@ async function reach(
 }
 
 /** Hides the launcher's panel with Esc, posted to Offlane alone, and only
- *  while it has the keys. */
+ *  while the panel shows. */
 async function pressEsc(pid: number): Promise<void> {
-  const keys = parseKeys(await osascript(WHO_HAS_KEYS, pid, true));
   const { panel } = await shows(pid);
-  if (
-    !keys ||
-    !mayPostEsc({
-      offlane: pid,
-      front: keys.front,
-      focused: keys.focused,
-      panel,
-    })
-  ) {
-    throw new Error(
-      'Offlane didn’t have the keys with its launcher showing, so Esc wasn’t pressed.',
-    );
+  if (!mayPostEsc({ offlane: pid, panel })) {
+    throw new Error('The launcher wasn’t showing, so Esc wasn’t pressed.');
   }
   await osascript(POST_ESC, pid, true);
 }
