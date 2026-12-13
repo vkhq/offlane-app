@@ -376,6 +376,7 @@ export function RuleEditor({
   changed,
   saving,
   problem,
+  done,
   onChange,
   onChooseFolder,
   onChooseMoveTo,
@@ -394,6 +395,8 @@ export function RuleEditor({
   saving: boolean;
   /** Why the core refused it, when it did. */
   problem: string | null;
+  /** What was last done with it, such as a run started by hand. */
+  done: string | null;
   onChange: (draft: PageDraft) => void;
   onChooseFolder: () => void;
   onChooseMoveTo: () => void;
@@ -579,6 +582,11 @@ export function RuleEditor({
       {problem && (
         <p role="alert" className="pt-1 text-[12px] text-brand">
           {problem}
+        </p>
+      )}
+      {done && (
+        <p role="status" className="pt-1 text-[12px] text-ink-soft">
+          {done}
         </p>
       )}
       {recipes.length === 0 && (
@@ -780,6 +788,7 @@ export function FolderRulesTab({
   const [list, setList] = useState<PageRulesList | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dry, setDry] = useState<{ key: string; answer: PageDryRun } | null>(
     null,
@@ -843,6 +852,7 @@ export function FolderRulesTab({
   const open = (draft: PageDraft, kept: PageDraft | null) => {
     setEditing({ draft, kept });
     setProblem(null);
+    setDone(null);
     setDry(null);
     setNote(null);
   };
@@ -862,6 +872,7 @@ export function FolderRulesTab({
     if (!made) return;
     setSaving(true);
     setProblem(null);
+    setDone(null);
     try {
       const answer = await window.rules.save(made);
       if (!answer.ok) {
@@ -901,10 +912,12 @@ export function FolderRulesTab({
           changed={changed}
           saving={saving}
           problem={problem}
+          done={done}
           canTurnOn={shown?.ok === true}
           onChange={(next) => {
             setEditing({ ...editing, draft: next });
             setProblem(null);
+            setDone(null);
           }}
           onChooseFolder={() =>
             chooseFolder((folder) =>
@@ -956,10 +969,12 @@ export function FolderRulesTab({
                           .map(({ name }) => name)
                       : [];
                     if (names.length === 0) return;
+                    setProblem(null);
+                    setDone(null);
                     window.rules
                       .runHere(draft.id, names)
                       .then(({ started }) =>
-                        setProblem(
+                        setDone(
                           started === 1
                             ? 'Started on 1 file.'
                             : `Started on ${started} files.`,

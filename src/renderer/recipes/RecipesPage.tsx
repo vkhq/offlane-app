@@ -318,8 +318,8 @@ export function RecipesPage({
                 .then(({ moved, left }) => {
                   setTryNote(
                     left > 0
-                      ? `${moved} moved to the Bin. ${left} changed since, so left as they are.`
-                      : 'Moved to the Bin.',
+                      ? `${moved} moved to the Trash. ${left} changed since, so left as they are.`
+                      : 'Moved to the Trash.',
                   );
                   setRun(null);
                 })
