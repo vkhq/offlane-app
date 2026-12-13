@@ -25,6 +25,13 @@ import type { NumberStyle } from 'offlane-core/shared/launcher/calc/numbers';
 import type { Rates } from 'offlane-core/shared/launcher/calc/rates';
 import { CALC_ANSWER_ID } from 'offlane-core/shared/launcher/calc/types';
 import {
+  dialFace,
+  dialKey,
+  type DialHold,
+  footerCommand,
+  runStop,
+} from '../../shared/launcher/dialRow';
+import {
   orderActions,
   secondaryOf,
 } from 'offlane-core/shared/launcher/commands';
@@ -369,6 +376,8 @@ export function LauncherApp() {
   const [confirming, setConfirming] = useState<ActionId | null>(null);
   /** A short note of what an action did, shown in the footer for a moment. */
   const [toast, setToast] = useState<string | null>(null);
+  // The stop a row's dial was moved to, kept while the same text is typed.
+  const [dialHold, setDialHold] = useState<DialHold | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   /** After Reset Ranking, Pin, Unpin or Hide: the place the selection keeps
@@ -611,6 +620,8 @@ export function LauncherApp() {
     });
     const stopHiding = window.launcher.onWillHide(() => {
       panelShown.current = false;
+      // A dial's stop was chosen for this show only.
+      setDialHold(null);
     });
     const stopChanged = window.launcher.onPreparingChanged(() => {
       if (
@@ -1046,6 +1057,8 @@ export function LauncherApp() {
         ...(chosen === 'quick-run' && choice && { choice }),
         ...(index !== undefined && { index }),
         ...(item.id === CALC_ANSWER_ID && calc && { calc }),
+        // A dial's row runs at the stop it shows.
+        ...(item.dial && { stop: runStop(item, dialHold, query) }),
       })
       .then((result) => {
         // A run of what was held has let it go: what was typed to find the
@@ -2046,6 +2059,20 @@ export function LauncherApp() {
                     : keyedAction(event, item);
                 const commandOnly =
                   event.metaKey && !event.ctrlKey && !event.altKey;
+                // Where ← or → moves the selected row's dial, if they do.
+                const dialMoved = view
+                  ? null
+                  : dialKey(
+                      event,
+                      {
+                        length: event.currentTarget.value.length,
+                        selectionStart: event.currentTarget.selectionStart ?? 0,
+                        selectionEnd: event.currentTarget.selectionEnd ?? 0,
+                      },
+                      item,
+                      dialHold,
+                      query,
+                    );
                 if (
                   step < 0 &&
                   selected === 0 &&
@@ -2070,6 +2097,11 @@ export function LauncherApp() {
                   event.preventDefault();
                   if (rows.length > 0)
                     select(movedIndex(move, selected, rows.length));
+                } else if (dialMoved) {
+                  // ← and → move the selected row's dial, when nothing
+                  // after the phrase could need the caret.
+                  event.preventDefault();
+                  setDialHold(dialMoved);
                 } else if (
                   (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
                   event.shiftKey &&
@@ -2411,6 +2443,11 @@ export function LauncherApp() {
               onToggle={(item) => setTicks((now) => toggleTick(now, item))}
               onRun={(item) => run(item)}
               follow={!holding}
+              dialOf={(item) => dialFace(item, dialHold, query)}
+              onDial={(item, index, at) => {
+                select(index);
+                setDialHold({ query, itemId: item.id, at });
+              }}
             />
             {toolFirst && !attached && !searching && rows.length === 0 && (
               <p className="pt-3 pb-6 text-center text-launcher-body font-medium text-launcher-soft">
@@ -2436,6 +2473,7 @@ export function LauncherApp() {
           {!dragging && !slim && (
             <Footer
               item={rows[selected]}
+              command={footerCommand(rows[selected], dialHold, query)}
               toast={coreAway ?? toast}
               frontApp={frontApp}
               ticked={tickedInOrder(ticks, rows).length}

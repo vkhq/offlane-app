@@ -76,6 +76,8 @@
   --text-launcher-calc-card: 26px;
   --text-launcher-calc-card-middle: 22px;
   --text-launcher-calc-card-least: 18px;
+  /* A dial's stop chosen, large, as a calculation's card has its answer. */
+  --text-launcher-dial: 26px;
   /* A character in a grid's cell. */
   --text-launcher-glyph: 28px;
   /* The lines of a field's note. */
@@ -108,6 +110,11 @@
   --spacing-launcher-calc-card: 112px;
   --spacing-launcher-calc-arrow: 24px;
   --spacing-launcher-calc-name: 18px;
+  /* A row drawn as a dial, which is its row as a calculation's card is;
+     the line of its scale, and the knob on it at the stop chosen. */
+  --spacing-launcher-dial: 112px;
+  --spacing-launcher-dial-track: 6px;
+  --spacing-launcher-dial-knob: 18px;
   /* A row's picture on its tile, and an app's own icon, which has a margin
      of its own. */
   --spacing-launcher-tile: 22px;

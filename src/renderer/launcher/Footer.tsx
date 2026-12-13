@@ -41,19 +41,40 @@ type FooterProps = {
   /** What ↵ does instead of the row's first action (Settings ›
    *  Launcher's Return on a File). */
   enterTitle?: string;
+  /** The terminal command the selected row stands for: shown at the left
+   *  when there is nothing else to say there. */
+  command?: string;
 };
 
 /** What is said at the left, over the list's end: on the bar's own ground,
- *  so the rows under it don't show through. */
-function Said({ text }: { text: string | undefined }) {
+ *  so the rows under it don't show through. With nothing to say, the
+ *  terminal command the row stands for, as plain text that is never run;
+ *  it is no news, so it isn't announced as the notes are. */
+function Said({
+  text,
+  command,
+}: {
+  text: string | undefined;
+  command?: string;
+}) {
   return (
-    <span
-      role="status"
-      className="min-w-0 text-launcher-small text-launcher-soft"
-    >
-      {text && (
-        <span className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
-          <span className="truncate">{text}</span>
+    <span className="min-w-0 text-launcher-small text-launcher-soft">
+      <span role="status">
+        {text && (
+          <span className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
+            <span className="truncate">{text}</span>
+          </span>
+        )}
+      </span>
+      {!text && command && (
+        <span
+          title={command}
+          className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5"
+        >
+          <span className="sr-only">Terminal command: </span>
+          <code className="truncate font-mono text-launcher-ink">
+            {command}
+          </code>
         </span>
       )}
     </span>
@@ -72,6 +93,7 @@ export function Footer({
   forTool,
   repeat,
   enterTitle,
+  command,
 }: FooterProps) {
   // Said at the left, after what is known of what is held.
   const said =
@@ -81,6 +103,8 @@ export function Footer({
   const action = item?.actions[0];
   // What ⌘↵ does, when the row has it.
   const second = item ? secondaryOf(item) : null;
+  // A dial's row: ← and → move it.
+  const dial = (item?.dial?.stops.length ?? 0) > 0;
   if (!action && !said) return null;
   if (ticked > 1) {
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
@@ -106,7 +130,7 @@ export function Footer({
   }
   return (
     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
-      <Said text={said} />
+      <Said text={said} command={command} />
       {item && action && forTool && holdsFile(item) ? (
         // A file for a tool picked first: ↵ does the tool, ⌘↵ adjusts.
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
@@ -136,6 +160,13 @@ export function Footer({
                 </span>
                 <Kbd>⌘</Kbd>
                 <Kbd>↵</Kbd>
+              </>
+            )}
+            {dial && (
+              <>
+                <span className="mr-1 ml-3 text-launcher-soft">Adjust</span>
+                <Kbd>←</Kbd>
+                <Kbd>→</Kbd>
               </>
             )}
             {holdsFile(item) && !item.folder && (

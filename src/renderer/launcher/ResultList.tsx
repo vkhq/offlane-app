@@ -19,6 +19,11 @@ import {
   type ClipKind,
 } from 'offlane-core/shared/launcher/clipboard';
 import { rowShortcut } from '../../shared/launcher/commandHold';
+import {
+  DIAL_HINT,
+  type DialFace,
+  dialLabel,
+} from '../../shared/launcher/dialRow';
 import type { CommandId } from 'offlane-core/shared/launcher/commands';
 import { SEARCH_FILES_ID } from 'offlane-core/shared/launcher/fallbacks';
 import { dragsOut } from '../../shared/launcher/escape';
@@ -407,6 +412,84 @@ function CalcCardView({ card }: { card: CalcCard }) {
   );
 }
 
+/**
+ * A row drawn as a dial, which is its whole row: the stop chosen large at
+ * the left and its note at the right, and under them the scale, one cell
+ * for each stop, with the line filled in the brand colour up to the knob at
+ * the stop chosen, and the stop's label under it. A label pressed chooses
+ * its stop. The row is read as one, by its label, so nothing in here is
+ * read on its own.
+ */
+function DialCard({
+  face,
+  onStop,
+}: {
+  face: DialFace;
+  onStop: (at: number) => void;
+}) {
+  const last = face.stops.length - 1;
+  return (
+    <>
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="truncate text-launcher-dial font-semibold text-launcher-ink">
+          {face.stop.title}
+        </span>
+        <span className="shrink-0 text-launcher-soft">{face.stop.note}</span>
+      </span>
+      <span aria-hidden className="mt-3 flex">
+        {face.stops.map((stop, at) => (
+          <span
+            key={at}
+            className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
+            onMouseDown={(event) => {
+              // The keys stay in the search field.
+              event.preventDefault();
+            }}
+            onClick={(event) => {
+              // Chooses this stop; it doesn't run the row.
+              event.stopPropagation();
+              onStop(at);
+            }}
+          >
+            <span className="relative flex h-launcher-dial-knob w-full items-center">
+              <span
+                className={`h-launcher-dial-track flex-1 transition-colors ${
+                  at === 0
+                    ? 'invisible'
+                    : at <= face.at
+                      ? 'bg-brand'
+                      : 'bg-launcher-line'
+                }`}
+              />
+              <span
+                className={`h-launcher-dial-track flex-1 transition-colors ${
+                  at === last
+                    ? 'invisible'
+                    : at < face.at
+                      ? 'bg-brand'
+                      : 'bg-launcher-line'
+                }`}
+              />
+              {at === face.at && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <span className="size-launcher-dial-knob rounded-launcher-pill-css squircle bg-launcher-ink" />
+                </span>
+              )}
+            </span>
+            <span
+              className={`max-w-full truncate text-launcher-caption ${
+                at === face.at ? 'text-launcher-ink' : 'text-launcher-soft'
+              }`}
+            >
+              {stop.label}
+            </span>
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
 /** The alias a row goes by: one the person gave it, or its own (a
  *  snippet's keyword). */
 const aliasOf = (
@@ -461,6 +544,10 @@ type ResultListProps = {
   /** Whether the selected row is scrolled into view: not while the list
    *  keeps its place after a re-rank. */
   follow?: boolean;
+  /** How a row with a dial shows it now; null draws it as a plain row. */
+  dialOf?: (item: LauncherItem) => DialFace | null;
+  /** A stop of a row's dial was pressed. */
+  onDial?: (item: LauncherItem, index: number, at: number) => void;
 };
 
 /**
@@ -481,6 +568,8 @@ export function ResultList({
   ticks,
   onToggle,
   follow = true,
+  dialOf,
+  onDial,
 }: ResultListProps) {
   // What had the keys when a row that drags out was pressed: such a press
   // can't be cancelled, so the keys are given back after the click.
@@ -530,6 +619,7 @@ export function ResultList({
               const ticked = ticks?.ids.includes(item.id) ?? false;
               const swatch = swatchOf(item);
               const card = cardOf(item);
+              const dial = card ? null : (dialOf?.(item) ?? null);
               return (
                 <div
                   key={item.id}
@@ -577,28 +667,44 @@ export function ResultList({
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
                   // A card is read as one: what was worked out, its answer,
-                  // and what ↵ does with it.
-                  aria-label={card ? cardLabel(card) : undefined}
+                  // and what ↵ does with it. So is a dial: its stop, and
+                  // how to move it.
+                  aria-label={
+                    card ? cardLabel(card) : dial ? dialLabel(dial) : undefined
+                  }
                   aria-description={
                     item.dimmed ??
                     (card && item.actions.includes('copy-result')
                       ? 'Copy Answer'
-                      : undefined)
+                      : dial
+                        ? DIAL_HINT
+                        : undefined)
                   }
                   className={`${
-                    card
-                      ? `flex h-launcher-calc-card items-stretch rounded-launcher-card-css squircle px-4 ${
+                    dial
+                      ? `flex h-launcher-dial flex-col justify-center rounded-launcher-card-css squircle px-4 ${
                           active
                             ? 'bg-launcher-active'
                             : `bg-launcher-field ${HOVER_TINT}`
                         }`
-                      : `flex ${answer ? 'h-launcher-answer' : 'h-launcher-row'} items-center gap-3 rounded-launcher-row-css squircle px-2 text-launcher-body font-medium ${
-                          active ? 'bg-launcher-active' : HOVER_TINT
-                        }`
+                      : card
+                        ? `flex h-launcher-calc-card items-stretch rounded-launcher-card-css squircle px-4 ${
+                            active
+                              ? 'bg-launcher-active'
+                              : `bg-launcher-field ${HOVER_TINT}`
+                          }`
+                        : `flex ${answer ? 'h-launcher-answer' : 'h-launcher-row'} items-center gap-3 rounded-launcher-row-css squircle px-2 text-launcher-body font-medium ${
+                            active ? 'bg-launcher-active' : HOVER_TINT
+                          }`
                   } ${item.dimmed ? 'opacity-40' : ''}`}
                 >
                   {card ? (
                     <CalcCardView card={card} />
+                  ) : dial ? (
+                    <DialCard
+                      face={dial}
+                      onStop={(at) => onDial?.(item, index, at)}
+                    />
                   ) : (
                     <>
                       {item.icon ? (
