@@ -27,6 +27,7 @@ import {
 import { Play } from '../components/icons';
 import { Pause } from '../toolkit/playerIcons';
 import { goButton, smallButton } from '../toolkit/styles';
+import { takePlayFrom } from './moments';
 import { Wave } from './Wave';
 import { useWave } from './waves';
 
@@ -53,6 +54,7 @@ export function Editor({
   onMade,
   onRenamed,
   onTranscribe,
+  search,
 }: {
   recording: LibraryRecording;
   /** An edit made these, the first of which is shown next. */
@@ -60,6 +62,8 @@ export function Editor({
   onRenamed: (recording: LibraryRecording) => void;
   /** Hands it to the tool that writes it down as text. */
   onTranscribe: () => Promise<void>;
+  /** Its button for Search Recordings, told how to say how it went. */
+  search?: (say: (words: string, bad: boolean) => void) => ReactNode;
 }) {
   const sound = useRef<HTMLAudioElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -80,6 +84,10 @@ export function Editor({
   /** The name being typed, while it is renamed. */
   const [naming, setNaming] = useState<string | null>(null);
   const peaks = useWave(recording, true);
+  /** Where it starts playing once it is readied: a moment Search
+   *  Recordings found what was said at, if it was opened for one. */
+  const startAt = useRef<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
 
   const length = recording.duration ?? (loaded || null);
   const chosen = selectionOf(marks);
@@ -107,6 +115,22 @@ export function Editor({
     };
     // Renamed, it is another file to play.
   }, [recording.id, recording.title, recording.modified]);
+
+  // Opened from Search Recordings: the moment is taken once, and played
+  // from as soon as the sound is readied, or at once if it already is.
+  useEffect(() => {
+    const at = takePlayFrom({ recording: recording.id });
+    if (at === null) return;
+    box.current?.scrollIntoView({ block: 'center' });
+    const s = sound.current;
+    if (s && s.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      s.currentTime = Math.min(at, s.duration || at);
+      setTime(s.currentTime);
+      void s.play().catch(() => {});
+    } else {
+      startAt.current = at;
+    }
+  }, [recording.id]);
 
   const seek = (at: number) => {
     const to = stepped(at, 0, length ?? 0);
@@ -216,6 +240,7 @@ export function Editor({
 
   return (
     <div
+      ref={box}
       role="group"
       aria-label={`${recording.title}, recording`}
       className="flex flex-col gap-3 border-t border-line px-4 pt-3 pb-4"
@@ -228,6 +253,16 @@ export function Editor({
           onLoadedMetadata={(event) => {
             const s = event.currentTarget;
             if (Number.isFinite(s.duration)) setLoaded(s.duration);
+            // Opened at a moment: it plays from there, once.
+            const from = startAt.current;
+            if (from !== null) {
+              startAt.current = null;
+              s.currentTime = Number.isFinite(s.duration)
+                ? Math.min(from, s.duration)
+                : from;
+              setTime(s.currentTime);
+              void s.play().catch(() => {});
+            }
           }}
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
           onPlay={() => setPlaying(true)}
@@ -386,6 +421,7 @@ export function Editor({
         >
           Transcribe
         </button>
+        {search?.((words, bad) => setNote({ words, bad }))}
       </div>
 
       {naming !== null && (

@@ -83,6 +83,7 @@ import { RULES_IPC } from '../../../shared/rules/ipc';
 import { MEETING_IPC } from '../../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../../shared/notesFolder';
 import { BREAKS_IPC } from '../../../shared/breakNudges';
+import { RECORDING_SEARCH_IPC } from '../../../shared/recordingSearch';
 import { SUPPORT_IPC } from '../../../shared/support';
 import { TWEAKS_IPC } from '../../../shared/tweaks';
 import { USAGE_IPC } from '../../../shared/usage';
@@ -143,6 +144,7 @@ const TABLES: Record<string, Record<string, string>> = {
   PREPARING_IPC,
   NOTES_FOLDER_IPC,
   BREAKS_IPC,
+  RECORDING_SEARCH_IPC,
 };
 
 /** Every channel any table or constant names. */

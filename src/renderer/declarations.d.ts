@@ -82,6 +82,9 @@ interface Window {
   /** Settings › Launcher › Break Nudges: whether a nudge comes after a
    *  stretch of work, and when; macOS only. */
   breakNudges?: import('../shared/breakNudges').BreakNudgesApi;
+  /** Search Recordings: its switches, and recordings left out of it;
+   *  macOS only. */
+  recordingSearch?: import('../shared/recordingSearch').RecordingSearchApi;
   /** Settings › Launcher › Speak to Type: what was said, and how much;
    *  macOS only. */
   speakHistory?: import('../shared/launcher/speakHistory').SpeakHistoryApi;

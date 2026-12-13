@@ -12,6 +12,7 @@ import { OpenSeededContext, TabProvider } from '../tabState';
 import { pageOf, preloadPages, tools } from '../tools';
 import { HistoryPage } from './HistoryPage';
 import { RecipesRoute } from '../recipes/route';
+import { playFromSoon } from '../recordings/moments';
 import { RecordingsPage } from '../recordings/RecordingsPage';
 import { HomePage } from './HomePage';
 import {
@@ -364,8 +365,35 @@ export function AppShell() {
   useEffect(
     () =>
       window.app.onOpen(
-        ({ path, background, items, values, link, start, from, via }) => {
+        ({
+          path,
+          background,
+          items,
+          values,
+          link,
+          start,
+          from,
+          via,
+          moment,
+        }) => {
           if (openSettingsPath(path)) return;
+          // A passage found by Search Recordings: its recording opens in
+          // the Recordings Library, or the run that transcribed its file in
+          // the tab History opens it in, and plays from that moment.
+          if (moment) {
+            playFromSoon(moment);
+            if ('recording' in moment) {
+              openSeeded('/recordings', { opened: moment.recording });
+              return;
+            }
+            const session = sessionList.find(
+              ({ meta }) =>
+                meta.jobs !== undefined && Object.hasOwn(meta.jobs, moment.job),
+            );
+            if (session) openSession(session.id);
+            else open('/history');
+            return;
+          }
           // Counted as opened from the launcher or by a link, as main says.
           const asked = askedVia(via);
           if (asked) toolOpened(path, asked);
@@ -390,7 +418,7 @@ export function AppShell() {
           else openTool(path, background === true);
         },
       ),
-    [openTool, openSeeded],
+    [openTool, openSeeded, openSession, sessionList, open],
   );
   // The tab "New tab to the right" was picked on, so the new tab lands there.
   const newTabAfter = useRef<string | undefined>(undefined);
