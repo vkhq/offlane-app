@@ -98,6 +98,19 @@ describe('the PDF screens, for the keyboard and screen readers', () => {
     assert.deepEqual(moving, []);
   });
 
+  test('what a tool draws round its desk takes the window’s whole width', () => {
+    // Without it the desk is as wide as its pages, and the panel with the
+    // main button is pushed out of the window, or stops halfway across it.
+    for (const [name, lines] of screens()) {
+      lines.forEach((line, at) => {
+        if (!/^\s*<Desk(View)?$/.test(line)) return;
+        const round = lines[at - 1];
+        if (!round.includes('<div')) return;
+        assert.match(round, /min-w-0 flex-1/, `${name}:${at}`);
+      });
+    }
+  });
+
   test('the main button is said to be off, never made so', () => {
     // A disabled button can't be reached by Tab, so a screen reader never
     // reads why it can't be pressed; and disabling it as it is pressed

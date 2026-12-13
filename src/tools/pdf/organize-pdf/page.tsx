@@ -157,7 +157,7 @@ export default function OrganizePdfPage({ tool }: ToolPageProps) {
 
   const now = board.history?.now;
   return (
-    <div className="flex h-full">
+    <div className="flex h-full min-w-0 flex-1">
       <Desk
         tool={tool}
         documents={documents}
