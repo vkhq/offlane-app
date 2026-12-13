@@ -74,6 +74,15 @@ export {
   useEditorPicture,
   type EditorPicture,
 } from '../renderer/toolkit/editorPicture';
+// An editor's video, and what is under it: where it has played to and its
+// play button.
+export {
+  PlayButton,
+  PlayClock,
+  useEditorPlayback,
+  useEditorVideo,
+  VideoWaiting,
+} from '../renderer/toolkit/editorVideo';
 export { BackdropFrame } from '../renderer/toolkit/BackdropView';
 // A tool's own preview step: what it will make, from the handler itself.
 export { useToolPreview } from '../renderer/toolkit/toolPreview';

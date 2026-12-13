@@ -20,12 +20,13 @@ async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
 export const recordScreen: RecordScreenApi = {
   state: () => call(RECORD_SCREEN_IPC.state),
   setSound: (change) => call(RECORD_SCREEN_IPC.setOptions, change),
-  // Only the three choices go on, whatever else the page passed.
-  start: (target, { systemAudio, microphone, camera }) =>
+  // Only the choices there are go on, whatever else the page passed.
+  start: (target, { systemAudio, microphone, camera, shortcuts }) =>
     call(RECORD_SCREEN_IPC.start, target, {
       systemAudio,
       microphone,
       camera,
+      shortcuts,
     }),
   cancel: () => call(RECORD_SCREEN_IPC.cancel),
   // A channel for each, so a page never names a method.

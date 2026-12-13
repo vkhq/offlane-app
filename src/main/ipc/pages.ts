@@ -209,6 +209,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
 
     // An editor's file. Playing it is the app's, as its player is.
     [IPC.mediaFrame]: main('media.frame'),
+    [IPC.mediaNoted]: main('media.noted'),
     [IPC.mediaWaveform]: main('media.waveform'),
     [IPC.mediaAudioTracks]: main('media.audioTracks'),
     [IPC.mediaAudioInfo]: main('media.audioInfo'),

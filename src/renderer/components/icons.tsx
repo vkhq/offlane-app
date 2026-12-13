@@ -397,6 +397,13 @@ export const CircleDot = makeIcon('CircleDot', {
   cutSolid: circle(12, 12, 2.5),
 });
 
+/** A pointer, with the marks of a click round its tip. */
+export const MousePointerClick = makeIcon('MousePointerClick', {
+  body: 'M9.2 8.2 20 12.1a.7.7 0 0 1 0 1.3l-4.3 1.8a1 1 0 0 0-.5.5L13.4 20a.7.7 0 0 1-1.3 0L8.2 9.2a.8.8 0 0 1 1-1Z',
+  lines:
+    'M8.5 2.75v2M2.75 8.5h2M4.4 4.4l1.5 1.5M12.6 4.4l-1.5 1.5M4.4 12.6l1.5-1.5',
+});
+
 export const RefreshCw = makeIcon('RefreshCw', {
   lines:
     'M20 11a8 8 0 0 0-14.3-4.6L4 8m0-4v4h4m12 5a8 8 0 0 1-14.3 4.6L4 16m16 4v-4h-4',

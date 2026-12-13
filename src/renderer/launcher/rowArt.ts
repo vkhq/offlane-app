@@ -1228,6 +1228,17 @@ export const toolArt: Record<string, RowArt> = {
       ['white', 'M7 3.5v9.5a2 2 0 0 0 2 2h9.5M3.5 7H13a2 2 0 0 1 2 2v9.5', 2.1],
     ],
   },
+  // A pointer, with a ring where it clicked.
+  'easier-to-follow': {
+    tile: 'video',
+    marks: [
+      ['soft', rect(3.5, 3.5, 9.5, 9.5, 4.75)],
+      [
+        'white',
+        'M8.6 7.6 18 11.1a.6.6 0 0 1 0 1.1l-3.6 1.5a1 1 0 0 0-.6.6L12.3 18a.6.6 0 0 1-1.1 0L7.6 8.6a.8.8 0 0 1 1-1Z',
+      ],
+    ],
+  },
   'change-speed': {
     tile: 'video',
     marks: [
