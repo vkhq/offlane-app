@@ -52,7 +52,7 @@ const clamp = (value: number, low: number, high: number) =>
 /** A medium line's width on a picture `width` by `height`: thicker on a
  *  larger one, so a line reads the same once the picture is shown. */
 export function baseWidth(width: number, height: number): number {
-  return clamp(Math.min(width, height) / 225, 2, 60);
+  return clamp(Math.min(width, height) / 150, 2, 60);
 }
 
 /** The look a picture's marks start with, at a size (see SIZES). */
@@ -66,9 +66,9 @@ export function lookFor(
   return {
     colour,
     width: clamp(line, THINNEST, THICKEST),
-    text: clamp(line * 6, SMALLEST_TEXT, LARGEST_TEXT),
+    text: clamp(line * 8, SMALLEST_TEXT, LARGEST_TEXT),
     step: clamp(
-      baseWidth(width, height) * 7 * Math.sqrt(times),
+      baseWidth(width, height) * 9 * Math.sqrt(times),
       SMALLEST_STEP,
       LARGEST_STEP,
     ),
