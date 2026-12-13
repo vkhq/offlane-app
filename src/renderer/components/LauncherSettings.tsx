@@ -29,6 +29,7 @@ import { KEYS_GROUP } from '../settings/keys/group';
 import { ColourSchemes } from '../settings/schemes/ColourSchemes';
 import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
+import { LauncherBreaks } from './LauncherBreaks';
 import { LauncherCaptures } from './LauncherCaptures';
 import { LauncherChoices } from './LauncherChoices';
 import { LauncherFileSearch } from './LauncherFileSearch';
@@ -328,6 +329,7 @@ export function LauncherSettings() {
         onError={(failure) => setError(errorText(failure))}
       />
       <LauncherWorkSessions />
+      <LauncherBreaks />
       <LauncherNotesFolder />
       {window.diskTidy && (
         <Section

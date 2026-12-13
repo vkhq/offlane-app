@@ -79,6 +79,9 @@ interface Window {
   /** Settings › Launcher › Notes Folder: the folder notes are added to,
    *  and the name of the day's note; macOS only. */
   notesFolder?: import('../shared/notesFolder').NotesFolderApi;
+  /** Settings › Launcher › Break Nudges: whether a nudge comes after a
+   *  stretch of work, and when; macOS only. */
+  breakNudges?: import('../shared/breakNudges').BreakNudgesApi;
   /** Settings › Launcher › Speak to Type: what was said, and how much;
    *  macOS only. */
   speakHistory?: import('../shared/launcher/speakHistory').SpeakHistoryApi;

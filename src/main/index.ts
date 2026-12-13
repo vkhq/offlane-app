@@ -84,6 +84,7 @@ import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
 import { registerNotesFolderIpc } from './notesFolder';
+import { registerBreakNudgesIpc } from './breakNudges';
 import { registerRecordingsIpc } from './recordings';
 import { registerRecipesIpc } from './recipes';
 import { registerRulesIpc } from './rules';
@@ -1702,6 +1703,9 @@ const recipesIpc = registerRecipesIpc({
 });
 // Settings › Launcher › Captures: the core's choices, asked as the page.
 registerCaptureOptionsIpc(mainIpc.ipcHandle);
+// Settings › Launcher › Break Nudges: the core's settings, asked as the
+// page.
+registerBreakNudgesIpc(mainIpc.ipcHandle);
 // Folder rules, on the Recipes page: the core keeps, watches and runs
 // them; their folders reach the page as tokens, chosen in this dialog.
 const rulesIpc = registerRulesIpc({
