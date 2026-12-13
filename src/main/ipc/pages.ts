@@ -54,6 +54,7 @@ import { RECORD_SCREEN_IPC } from '../../shared/recordScreen';
 import { RECIPES_IPC } from '../../shared/recipes/ipc';
 import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
+import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
 import { SUPPORT_IPC } from '../../shared/support';
 import { TWEAKS_IPC } from '../../shared/tweaks';
 import { USAGE_IPC } from '../../shared/usage';
@@ -434,6 +435,12 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // Settings › Launcher › Captures: the choices, and a change to them.
     [CAPTURE_OPTIONS_IPC.get]: main('capture.options'),
     [CAPTURE_OPTIONS_IPC.set]: main('capture.setOptions'),
+    // Settings › Launcher › Notes Folder: the folder, chosen in the dialog
+    // main shows, the pattern of the day's note, and Turn Off.
+    [NOTES_FOLDER_IPC.state]: main('notes.state'),
+    [NOTES_FOLDER_IPC.choose]: main('notes.choose'),
+    [NOTES_FOLDER_IPC.setPattern]: main('notes.choose'),
+    [NOTES_FOLDER_IPC.turnOff]: main('notes.choose'),
     [WORK_SESSIONS_IPC.state]: main('launcher.workSessions.state'),
     [WORK_SESSIONS_IPC.history]: main('launcher.workSessions.history'),
     [WORK_SESSIONS_IPC.deleteList]: main('launcher.workSessions.deleteList'),

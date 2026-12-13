@@ -76,6 +76,9 @@ interface Window {
   /** Settings › Launcher › Captures: the wait before a capture, and a
    *  window's shadow; macOS only. */
   captureOptions?: import('../shared/capture/cardScreen').CaptureOptionsApi;
+  /** Settings › Launcher › Notes Folder: the folder notes are added to,
+   *  and the name of the day's note; macOS only. */
+  notesFolder?: import('../shared/notesFolder').NotesFolderApi;
   /** Settings › Launcher › Speak to Type: what was said, and how much;
    *  macOS only. */
   speakHistory?: import('../shared/launcher/speakHistory').SpeakHistoryApi;

@@ -83,6 +83,7 @@ import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
+import { registerNotesFolderIpc } from './notesFolder';
 import { registerRecordingsIpc } from './recordings';
 import { registerRecipesIpc } from './recipes';
 import { registerRulesIpc } from './rules';
@@ -1622,6 +1623,31 @@ registerRecordingsIpc({
     const window = BrowserWindow.fromWebContents(page);
     const options: Electron.OpenDialogOptions = {
       title: 'Choose a Folder for Recordings',
+      buttonLabel: 'Choose',
+      ...(from !== null && { defaultPath: from }),
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+});
+
+// Settings › Launcher › Notes Folder: the core's, asked as the page. The
+// folder dialog is shown here, so a page never names a folder.
+registerNotesFolderIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  registry,
+  appOrigin: pageOrigin,
+  home: app.getPath('home'),
+  chooseFolder: async (page, from) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose a Notes Folder',
+      message:
+        'Offlane adds notes to the end of the day’s note in this folder.',
       buttonLabel: 'Choose',
       ...(from !== null && { defaultPath: from }),
       properties: ['openDirectory', 'createDirectory'],

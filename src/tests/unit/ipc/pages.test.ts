@@ -81,6 +81,7 @@ import { RECORD_SCREEN_IPC } from '../../../shared/recordScreen';
 import { RECIPES_IPC } from '../../../shared/recipes/ipc';
 import { RULES_IPC } from '../../../shared/rules/ipc';
 import { MEETING_IPC } from '../../../shared/meetings';
+import { NOTES_FOLDER_IPC } from '../../../shared/notesFolder';
 import { SUPPORT_IPC } from '../../../shared/support';
 import { TWEAKS_IPC } from '../../../shared/tweaks';
 import { USAGE_IPC } from '../../../shared/usage';
@@ -139,6 +140,7 @@ const TABLES: Record<string, Record<string, string>> = {
   PAD_IPC,
   FILE_ACCESS_IPC,
   PREPARING_IPC,
+  NOTES_FOLDER_IPC,
 };
 
 /** Every channel any table or constant names. */

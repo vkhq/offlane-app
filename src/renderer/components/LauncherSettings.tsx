@@ -36,6 +36,7 @@ import { LauncherMacSwitches } from './LauncherMacSwitches';
 import { LauncherGauges } from './LauncherGauges';
 import { LauncherPanel } from './LauncherPanel';
 import { LauncherMoveKeys } from './LauncherMoveKeys';
+import { LauncherNotesFolder } from './LauncherNotesFolder';
 import { LauncherPins } from './LauncherPins';
 import { LauncherSpeakHistory } from './LauncherSpeakHistory';
 import { LauncherWindows } from './LauncherWindows';
@@ -327,6 +328,7 @@ export function LauncherSettings() {
         onError={(failure) => setError(errorText(failure))}
       />
       <LauncherWorkSessions />
+      <LauncherNotesFolder />
       {window.diskTidy && (
         <Section
           title="Disk Tidy"

@@ -85,6 +85,7 @@ import {
   CAPTURE_OPTIONS_IPC,
   type CaptureOptionsApi,
 } from '../shared/capture/cardScreen';
+import { NOTES_FOLDER_IPC, type NotesFolderApi } from '../shared/notesFolder';
 import {
   SPEAK_HISTORY_IPC,
   type SpeakHistoryApi,
@@ -507,6 +508,15 @@ if (process.platform === 'darwin') {
     set: (patch) => call(CAPTURE_OPTIONS_IPC.set, patch),
   };
   contextBridge.exposeInMainWorld('captureOptions', captureOptions);
+  // Settings › Launcher › Notes Folder: the folder, chosen in macOS's own
+  // dialog, the pattern of the day's note, and Turn Off.
+  const notesFolder: NotesFolderApi = {
+    state: () => call(NOTES_FOLDER_IPC.state),
+    choose: () => call(NOTES_FOLDER_IPC.choose),
+    setPattern: (pattern) => call(NOTES_FOLDER_IPC.setPattern, pattern),
+    turnOff: () => call(NOTES_FOLDER_IPC.turnOff),
+  };
+  contextBridge.exposeInMainWorld('notesFolder', notesFolder);
   // Settings › Launcher › Speak to Type: what was said, and how much.
   const speakHistory: SpeakHistoryApi = {
     history: (before, query) => call(SPEAK_HISTORY_IPC.history, before, query),
