@@ -36,7 +36,9 @@ import {
   setContinuousCorners,
   setDarkAppearance,
 } from './appearance';
+import { experimentOn } from '../../experiments';
 import { logWindowLife } from '../../windowLog';
+import { hiddenSaving } from './hiddenSaving';
 import { quickLookState } from './quickLook';
 import { keptAtShow, revealGate } from './showGate';
 
@@ -215,6 +217,28 @@ export function createPanel(
     skipTransformProcessType: true,
   });
 
+  /** The size its continuous corner was last cut for; null once its
+   *  material has been made again, which drops the corner (see below). */
+  let cornerFor: InterfaceSize | null = 'default';
+  /**
+   * What the hidden panel gives back, where an experiment asks for it: its
+   * page throttled again after a while, and its material dropped. Both are
+   * taken back at the start of a show, before the page draws; material
+   * made again has lost its corner, which the show then cuts again.
+   */
+  const saving = hiddenSaving({
+    throttle: experimentOn('throttle-hidden', app.isPackaged),
+    bare: experimentOn('bare-hidden', app.isPackaged),
+    setThrottling: (on) => {
+      if (!window.isDestroyed()) window.webContents.setBackgroundThrottling(on);
+    },
+    setMaterial: (on) => {
+      if (window.isDestroyed()) return;
+      window.setVibrancy(on ? 'hud' : null);
+      if (on) cornerFor = null;
+    },
+  });
+
   // The panel's page never navigates, and opens no window but a menu's.
   window.webContents.on('will-navigate', (event) => event.preventDefault());
 
@@ -298,6 +322,7 @@ export function createPanel(
     if (isQuitting()) return;
     event.preventDefault();
     window.hide();
+    saving.hidden();
   });
 
   void window.loadURL(pageUrl());
@@ -394,6 +419,7 @@ export function createPanel(
       window.hide();
       // After the panel: closing it first would hand the panel the keyboard.
       if (previewing) window.closeFilePreview();
+      saving.hidden();
     }
     endPreview();
     endDragWatch();
@@ -409,9 +435,8 @@ export function createPanel(
   /** Which show's frame it waits for. */
   const gate = revealGate();
 
-  /** The size the panel was last shown at, and its corner cut for. */
+  /** The size the panel was last shown at. */
   let size: InterfaceSize = 'default';
-  let cornerFor: InterfaceSize = 'default';
   /** The work area of the display it was last shown on. */
   let shownOn: Bounds | null = null;
   /** Whether the page says only its search field shows. */
@@ -491,6 +516,8 @@ export function createPanel(
     // What is on the page is what it shows: it was never hidden, or was
     // told to keep it as the hide now cancelled began.
     const live = stillShown && (!hiding || toldKeep);
+    // Whatever the hidden panel gave back, taken again before it draws.
+    if (!stillShown) saving.showing();
     if (hiding) {
       clearTimeout(hiding);
       hiding = null;
@@ -672,6 +699,7 @@ export function createPanel(
   screen.on('display-removed', hideOnDisplayChange);
   screen.on('display-metrics-changed', hideOnDisplayChange);
   window.on('closed', () => {
+    saving.end();
     endForgetting();
     endPreview();
     endDragWatch();
