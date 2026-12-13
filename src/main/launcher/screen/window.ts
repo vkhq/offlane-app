@@ -38,6 +38,7 @@ import {
 } from './appearance';
 import { logWindowLife } from '../../windowLog';
 import { quickLookState } from './quickLook';
+import { keptAtShow, revealGate } from './showGate';
 
 declare const LAUNCHER_WINDOW_WEBPACK_ENTRY: string;
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -117,8 +118,9 @@ export interface PanelControl {
   slim(on: unknown): void;
   /** The page has cleared itself after `will-hide`: hide now. */
   ready(): void;
-  /** The page has drawn its first frame since `shown`: reveal it. */
-  painted(): void;
+  /** The page has drawn the show it was last told of, by its number,
+   *  which is from the page and untrusted: reveal it. */
+  painted(seq: unknown): void;
 }
 
 const isBuilt = () => LAUNCHER_WINDOW_WEBPACK_ENTRY.startsWith('file:');
@@ -396,6 +398,7 @@ export function createPanel(
     endPreview();
     endDragWatch();
     endDragOut();
+    gate.end();
     setKeptOpen(false);
     forgetLater();
     settle();
@@ -403,6 +406,8 @@ export function createPanel(
 
   /** A show waiting for the page's fresh frame, or its timeout. */
   let revealing: ReturnType<typeof setTimeout> | null = null;
+  /** Which show's frame it waits for. */
+  const gate = revealGate();
 
   /** The size the panel was last shown at, and its corner cut for. */
   let size: InterfaceSize = 'default';
@@ -454,13 +459,19 @@ export function createPanel(
     // Told: an answer that comes after this one finds its show has passed.
     shows += 1;
     const { slimStart } = look();
-    const told: PanelShown = { kept, interfaceSize: size, slimStart };
+    const told: PanelShown = {
+      kept,
+      interfaceSize: size,
+      slimStart,
+      seq: show,
+    };
     window.webContents.send(LAUNCHER_IPC.shown, told);
   };
 
   const reveal = () => {
     if (revealing) clearTimeout(revealing);
     revealing = null;
+    gate.end();
     if (!window.isDestroyed()) window.setOpacity(1);
   };
 
@@ -469,7 +480,8 @@ export function createPanel(
    * the panel, and after a while drops what it last drew: shown at once,
    * the panel would flash blank or stale before the page caught up. So it
    * is shown fully transparent, taking the keys at once, and made opaque
-   * when the page says its first frame is drawn; or after 150 ms anyway.
+   * when the page says it has drawn this show's own rows, found for it, so
+   * the first frame seen is the one that stays; or after 150 ms anyway.
    */
   const show = () => {
     // A show during a hide (the hotkey pressed again at once) cancels it;
@@ -504,13 +516,20 @@ export function createPanel(
     window.focus();
     // The page is told once it is known whether its place was kept, which
     // the service decides; asked of the core's own process, that takes a
-    // moment, and is not waited for long.
+    // moment, and is not waited for long. Where the page kept nothing as
+    // it hid, it isn't waited for at all (keptAtShow).
     shows += 1;
     const show = shows;
+    // Still transparent from a show a moment ago, it is revealed by this
+    // show's frame now, not that one's.
+    if (!stillShown || revealing) gate.wait(show);
     const kept = onShown();
-    if (live) tellShown(show, true);
-    else if (typeof kept === 'boolean') tellShown(show, kept);
-    else {
+    const told = keptAtShow({ live, toldKeep, kept });
+    if (told !== null) {
+      tellShown(show, told);
+      // Not waited for, but a failure is still caught.
+      if (typeof kept !== 'boolean') void kept.catch(() => false);
+    } else if (typeof kept !== 'boolean') {
       const late = setTimeout(() => tellShown(show, false), KEPT_TIMEOUT_MS);
       void kept
         .catch(() => false)
@@ -700,8 +719,8 @@ export function createPanel(
       menu.show();
       menu.focus();
     },
-    painted: () => {
-      if (revealing) reveal();
+    painted: (seq) => {
+      if (revealing && gate.painted(seq)) reveal();
     },
     slim: (on) => {
       slim = on === true;

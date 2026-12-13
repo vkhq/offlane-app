@@ -90,8 +90,8 @@ const launcher = {
   },
   /** After will-hide: the page has cleared itself, and that is drawn. */
   ready: (): void => ipcRenderer.send(LAUNCHER_IPC.ready),
-  /** After shown: the page's first fresh frame is drawn. */
-  painted: (): void => ipcRenderer.send(LAUNCHER_IPC.painted),
+  /** After shown: the show with this number is drawn, its rows with it. */
+  painted: (seq: number): void => ipcRenderer.send(LAUNCHER_IPC.painted, seq),
   /** Whether each query's times are traced, as the app was started. */
   traceOn: traceOn(process.env),
   /** A query's times, for main to write with its own. */

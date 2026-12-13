@@ -277,7 +277,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     showMenu: () => panel?.showMenu(),
     sizeMenu: (height) => panel?.sizeMenu(height),
     preview: (file) => panel?.preview(file),
-    painted: () => panel?.painted(),
+    painted: (seq) => panel?.painted(seq),
     slim: (on) => panel?.slim(on),
   };
   const publish = (channel: string, data: unknown) => {

@@ -190,6 +190,8 @@ import { ResultList, RESULTS_ID, resultId } from './ResultList';
 import {
   type Learnt,
   MAX_RESULTS,
+  type ShowAnswers,
+  showPaints,
   useMainResults,
   useSearch,
   useSuggestions,
@@ -419,6 +421,21 @@ export function LauncherApp() {
    *  started, the view that asks for access to files has changed, or the
    *  core says the index's count has. */
   const [searchAgain, setSearchAgain] = useState(0);
+  /** The show under way, by main's number for it: each searches afresh. */
+  const [showSeq, setShowSeq] = useState(0);
+  /** What the show waits for before its first frame is reported. */
+  const paints = useRef(showPaints()).current;
+  /** The show whose state and rows are both in, for its frame. */
+  const [drawnShow, setDrawnShow] = useState<number | null>(null);
+  const showAnswers = useMemo<ShowAnswers>(
+    () => ({
+      current: () => paints.current(),
+      answered: (seq) => {
+        if (paints.got(seq, 'answer')) setDrawnShow(seq);
+      },
+    }),
+    [paints],
+  );
   // Apps, which only main knows, ranked there and merged in by score, and
   // System Settings' options that match; in the files view, the files,
   // which the main results never list.
@@ -439,6 +456,8 @@ export function LauncherApp() {
     // For a tool picked first, only the files it takes.
     !attached ? toolFirst?.kinds : undefined,
     searchAgain,
+    showSeq,
+    showAnswers,
   );
   // "o gif" searches only outputs for "gif"; and so on.
   const { scope, text } = parseScope(query, { clipboard: clipboardOn });
@@ -1512,10 +1531,15 @@ export function LauncherApp() {
         setHints(state.hints);
         setWalkthrough(state.walkthrough);
         setConfirmTime(state.confirmMs);
-        setLearnt({
-          frecency: state.frecency,
-          affinity: state.affinity,
-          aliases: state.aliases,
+        // Kept as it is while it says the same: a new one would search
+        // again, after the show's own search.
+        setLearnt((known) => {
+          const next = {
+            frecency: state.frecency,
+            affinity: state.affinity,
+            aliases: state.aliases,
+          };
+          return JSON.stringify(known) === JSON.stringify(next) ? known : next;
         });
       })
       .catch((error) => console.error('[launcher] state failed:', error));
@@ -1559,6 +1583,9 @@ export function LauncherApp() {
     return window.launcher.onShown((shown) => {
       // The show's first rows are timed from here, when the trace is on.
       launcherTrace().shown();
+      // What it is revealed with: what main knows now, and the rows found
+      // for it, asked for side by side from here.
+      paints.shown(shown.seq);
       // Drawn as main has sized the panel, from the first frame. And with
       // what it had as it hid only if the core kept its place: otherwise
       // what was typed and the views go now, before anything is seen.
@@ -1567,20 +1594,32 @@ export function LauncherApp() {
         setSlimStart(shown.slimStart);
         // A place kept after a re-rank doesn't outlast the panel.
         setPlace(null);
+        setShowSeq(shown.seq);
         if (shown.kept) return;
         setQuery('');
         setSelectedId(null);
         clearViews();
       });
       // Showing: the cursor goes to the search box. Main keeps the panel
-      // transparent until a fresh frame is drawn, then reveals it. What
-      // was typed before is selected, so typing starts afresh.
+      // transparent until this show's rows are drawn, then reveals it.
+      // What was typed before is selected, so typing starts afresh.
       inputRef.current?.focus();
       if (shown.kept) inputRef.current?.select();
-      afterPaint(() => window.launcher.painted());
-      void refresh();
+      void refresh()
+        .then(() => {
+          if (paints.got(shown.seq, 'state')) setDrawnShow(shown.seq);
+        })
+        .catch((error) => console.error('[launcher] show failed:', error));
     });
-  }, [clearViews]);
+  }, [clearViews, paints]);
+
+  // The show's state and rows are in and rendered: once they are drawn,
+  // main reveals the panel. A frame for a show that has since passed is
+  // ignored there.
+  useEffect(() => {
+    if (drawnShow === null) return;
+    afterPaint(() => window.launcher.painted(drawnShow));
+  }, [drawnShow]);
 
   // A copied link follows just after showing, usually before it is seen;
   // Finder's selection a moment later.
