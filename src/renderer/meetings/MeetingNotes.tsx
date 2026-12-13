@@ -15,6 +15,7 @@ import {
 } from '../../shared/meetingNotes';
 import { Play } from '../components/icons';
 import { ProgressBar } from '../components/ProgressBar';
+import { onBack } from '../settingsModal';
 import { goButton, smallButton } from '../toolkit/styles';
 
 /** What went wrong, in the words it came with. */
@@ -70,13 +71,9 @@ export function MakeNotes({
     return api.state().then(setState, () => {});
   }, [api]);
 
-  // Asked again as the window comes forward: Make Notes may have been
-  // turned off in Settings, in another window, meanwhile.
-  useEffect(() => {
-    const onFocus = () => void refresh();
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, [refresh]);
+  // Asked again as the person comes back: Make Notes may have been turned
+  // on or off in Settings meanwhile.
+  useEffect(() => onBack(() => void refresh()), [refresh]);
 
   useEffect(() => {
     let live = true;
@@ -100,7 +97,9 @@ export function MakeNotes({
 
   // Turned off, the core forgets every set it made; so does this page.
   const off = state !== null && !state.on;
+  // Turned on, it no longer says it is off.
   useEffect(() => {
+    setProblem('');
     if (!off) return;
     forgetNotes();
     setNotes(null);

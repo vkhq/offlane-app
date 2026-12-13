@@ -27,6 +27,7 @@ import {
   withRenamed,
 } from '../../shared/recordings';
 import { ChevronDown, Mic } from '../components/icons';
+import { MAKE_NOTES_SECTION } from '../components/MeetingNotesSettings';
 import { formatBytes } from '../downloads';
 import { OpenSeededContext, useTabScroll, useTabState } from '../tabState';
 import { Recorder, useRecording } from '../toolkit/Recorder';
@@ -366,7 +367,9 @@ export function RecordingsPage() {
                         <MakeNotes
                           recording={each.id}
                           playFrom={playFrom}
-                          openSettings={() => openSettings('engines')}
+                          openSettings={() =>
+                            openSettings('engines', MAKE_NOTES_SECTION)
+                          }
                         />
                       )}
                     />
