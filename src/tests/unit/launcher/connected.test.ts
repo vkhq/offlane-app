@@ -1614,6 +1614,27 @@ describe('the Top-Edge Tray the core speaks of', () => {
     assert.deepEqual(carried, []);
   });
 
+  test('a recipe on its files carries out what the core decided', async () => {
+    const FORM: Effect = { kind: 'show' };
+    const recipe = 'a'.repeat(32);
+    const { client, link, carried } = await withTray({
+      'launcher.edgeTray.act': () => ({ value: null, effects: [FORM] }),
+      'recipes.list': () => ({ recipes: [{ id: recipe }] }),
+    });
+    assert.deepEqual(await link.edgeTrayRecipes(), [{ id: recipe }]);
+    link.edgeTrayRecipe(['a'], recipe);
+    await settle();
+    assert.deepEqual(client.of('launcher.edgeTray.act'), [
+      { action: 'recipe', ids: ['a'], recipe },
+    ]);
+    assert.deepEqual(carried, [[FORM]]);
+  });
+
+  test('recipes listed in another shape are none', async () => {
+    const { link } = await withTray({ 'recipes.list': () => ['a'] });
+    assert.deepEqual(await link.edgeTrayRecipes(), []);
+  });
+
   test('losing the core, or standing down, turns it off', async () => {
     const { client, link, told } = await withTray();
     client.become('reconnecting');
@@ -1628,6 +1649,9 @@ describe('the Top-Edge Tray the core speaks of', () => {
     assert.deepEqual(told.at(-1), ['off']);
     link.edgeTraySend(['a'], 'compress-pdf');
     assert.equal(client.of(EDGE_TRAY_REQUESTS.send).length, 0);
+    link.edgeTrayRecipe(['a'], 'a'.repeat(32));
+    assert.equal(client.of('launcher.edgeTray.act').length, 0);
+    assert.deepEqual(await link.edgeTrayRecipes(), []);
   });
 
   test('a core from before the tray isn’t asked for it', async () => {

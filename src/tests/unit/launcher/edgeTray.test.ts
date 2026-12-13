@@ -8,6 +8,7 @@ import { beforeEach, describe, test } from 'node:test';
 
 import {
   EdgeTray,
+  RECIPES_WAIT_MS,
   type EdgeTrayDeps,
   type EdgeTrayWindow,
 } from '../../../main/launcher/screen/edgeTray';
@@ -43,10 +44,15 @@ import {
   isTrayIcon,
   isTrayPath,
   menuBarHeight,
+  recipeChoice,
+  recipeOfChoice,
   sendChoice,
+  TRAY_RECIPES,
   toolOfChoice,
   trayBounds,
   trayKeyOf,
+  trayRecipesFor,
+  trayRecipesOf,
   trayZone,
 } from '../../../shared/launcher/edgeTray';
 
@@ -293,6 +299,123 @@ describe('a row’s menu', () => {
       'Send To (off)',
       'Remove from Tray',
     ]);
+  });
+
+  test('the recipes that take a file are offered under Run Recipe', () => {
+    const menu = edgeTrayMenu(PDF, [{ id: SMALL_PDF, name: 'PDF to Send' }]);
+    assert.deepEqual(labels(menu), [
+      'Open',
+      'Show in Finder',
+      'Share…',
+      'Send To',
+      'Run Recipe',
+      'Remove from Tray',
+    ]);
+    assert.deepEqual(menu[4].submenu, [
+      { id: recipeChoice(SMALL_PDF), label: 'PDF to Send', enabled: true },
+    ]);
+    assert.equal(recipeOfChoice(recipeChoice(SMALL_PDF)), SMALL_PDF);
+    // Only a recipe's id is one: nothing else is run.
+    assert.equal(recipeOfChoice('recipe:'), null);
+    assert.equal(recipeOfChoice('recipe:../../x'), null);
+    assert.equal(recipeOfChoice(sendChoice('compress-pdf')), null);
+  });
+
+  test('with no recipe for it, or the file gone, there is no Run Recipe', () => {
+    assert.ok(!labels(edgeTrayMenu(MOVIE, [])).includes('Run Recipe'));
+    assert.ok(
+      !labels(edgeTrayMenu(GONE, [{ id: SMALL_PDF, name: 'Any' }])).includes(
+        'Run Recipe',
+      ),
+    );
+  });
+});
+
+const SMALL_PDF = 'a'.repeat(32);
+const FOR_EMAIL = 'b'.repeat(32);
+const BROKEN = 'c'.repeat(32);
+const ANY_FILE = 'd'.repeat(32);
+
+/** Recipes as the core lists them. */
+const LISTED = [
+  {
+    id: SMALL_PDF,
+    name: 'PDF to Send',
+    accepts: ['pdf'],
+    used: 2,
+    problem: null,
+    tools: ['compress-pdf'],
+  },
+  {
+    id: FOR_EMAIL,
+    name: 'Video for Email',
+    accepts: ['video'],
+    used: 9,
+    problem: null,
+    tools: ['compress-video'],
+  },
+  {
+    id: BROKEN,
+    name: 'Old PDFs',
+    accepts: ['pdf'],
+    used: 50,
+    problem: { step: 1, message: 'That tool isn’t there any more' },
+    tools: ['gone'],
+  },
+  {
+    id: ANY_FILE,
+    name: 'Archive',
+    accepts: ['pdf', 'video', 'image', 'audio', 'file'],
+    used: 5,
+    problem: null,
+    tools: ['create-archive'],
+  },
+];
+
+describe('the recipes a row’s menu offers', () => {
+  test('those that can run and take its kind, the most used first', () => {
+    const listed = trayRecipesOf(LISTED);
+    assert.deepEqual(trayRecipesFor(listed, 'Report.pdf'), [
+      { id: ANY_FILE, name: 'Archive' },
+      { id: SMALL_PDF, name: 'PDF to Send' },
+    ]);
+    assert.deepEqual(trayRecipesFor(listed, 'Clip.MOV'), [
+      { id: FOR_EMAIL, name: 'Video for Email' },
+      { id: ANY_FILE, name: 'Archive' },
+    ]);
+    // A recipe that can't run now is never offered.
+    assert.ok(
+      !trayRecipesFor(listed, 'Report.pdf').some(({ id }) => id === BROKEN),
+    );
+  });
+
+  test('no more than a menu holds', () => {
+    const many = Array.from({ length: 40 }, (_, at) => ({
+      ...LISTED[3],
+      id: at.toString(16).padStart(32, '0'),
+      name: `Recipe ${at}`,
+    }));
+    assert.equal(
+      trayRecipesFor(trayRecipesOf(many), 'a.pdf').length,
+      TRAY_RECIPES,
+    );
+  });
+
+  test('what isn’t a recipe’s shape is left out', () => {
+    const odd = [
+      null,
+      'recipe',
+      { ...LISTED[0], id: '../x' },
+      { ...LISTED[0], name: '' },
+      { ...LISTED[0], accepts: 'pdf' },
+      { ...LISTED[0], used: '2' },
+      { ...LISTED[0], problem: 'broken' },
+      LISTED[1],
+    ];
+    assert.deepEqual(
+      trayRecipesOf(odd).map(({ id }) => id),
+      [FOR_EMAIL],
+    );
   });
 });
 
@@ -773,6 +896,88 @@ describe('the tray on screen', () => {
     menu.picked('open');
     menu.picked('remove');
     assert.deepEqual(t.told, [`reveal:${PDF.path}`, 'send:a:compress-pdf']);
+  });
+
+  test('a row’s menu offers the recipes for its file, and runs one picked', async () => {
+    const asked: string[] = [];
+    const ran: string[] = [];
+    const r = fakeTray({
+      recipesFor: async (name) => {
+        asked.push(name);
+        return trayRecipesFor(trayRecipesOf(LISTED), name);
+      },
+      runRecipe: (ids, recipeId) => void ran.push(`${ids}:${recipeId}`),
+    });
+    r.tray.setState(holding(PDF, GONE));
+    r.tray.show();
+    r.tray.actFrom(9, { do: 'menu', id: 'a' });
+    // Held open while the recipes are asked for.
+    assert.equal(r.window().menus.length, 0);
+    r.lostKeys();
+    assert.equal(r.tray.isShown(), true);
+    await settle();
+    const [menu] = r.window().menus;
+    assert.deepEqual(asked, ['Report.pdf']);
+    assert.deepEqual(
+      menu.choices,
+      edgeTrayMenu(PDF, [
+        { id: ANY_FILE, name: 'Archive' },
+        { id: SMALL_PDF, name: 'PDF to Send' },
+      ]),
+    );
+    menu.picked(recipeChoice(SMALL_PDF));
+    // One it didn't offer, or that isn't a recipe's, is never run.
+    menu.picked(recipeChoice(FOR_EMAIL));
+    menu.picked('recipe:nothing');
+    assert.deepEqual(ran, [`a:${SMALL_PDF}`]);
+    // A file that can't be found isn't asked about, and runs nothing.
+    r.tray.actFrom(9, { do: 'menu', id: 'c' });
+    assert.deepEqual(asked, ['Report.pdf']);
+    assert.deepEqual(r.window().menus[1].choices, edgeTrayMenu(GONE));
+  });
+
+  test('recipes that can’t be read leave the rest of the menu', async () => {
+    const r = fakeTray({
+      recipesFor: () => Promise.reject(new Error('The core went away')),
+      runRecipe: () => assert.fail('nothing is run'),
+    });
+    r.tray.setState(holding(PDF));
+    r.tray.show();
+    r.tray.actFrom(9, { do: 'menu', id: 'a' });
+    await settle();
+    await settle();
+    assert.deepEqual(r.window().menus[0].choices, edgeTrayMenu(PDF));
+  });
+
+  test('a core that doesn’t answer in time leaves the menu without recipes', async () => {
+    const r = fakeTray({ recipesFor: () => new Promise(() => {}) });
+    r.tray.setState(holding(PDF));
+    r.tray.show();
+    r.tray.actFrom(9, { do: 'menu', id: 'a' });
+    r.pass(RECIPES_WAIT_MS);
+    await settle();
+    await settle();
+    assert.deepEqual(r.window().menus[0].choices, edgeTrayMenu(PDF));
+  });
+
+  test('a row taken out while its recipes are asked for shows no menu', async () => {
+    let answer: (recipes: { id: string; name: string }[]) => void = () => {};
+    const r = fakeTray({
+      recipesFor: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    r.tray.setState(holding(PDF));
+    r.tray.show();
+    r.tray.actFrom(9, { do: 'menu', id: 'a' });
+    r.tray.setState(holding());
+    answer([{ id: SMALL_PDF, name: 'PDF to Send' }]);
+    await settle();
+    assert.equal(r.window().menus.length, 0);
+    // Nothing holds it open any more.
+    r.lostKeys();
+    assert.equal(r.tray.isShown(), false);
   });
 
   test('opened by the core, it takes the keys, and goes when they do', () => {

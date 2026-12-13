@@ -56,6 +56,7 @@ import {
   setHotkeysSuspended,
   unregisterHotkey,
 } from './screen/hotkey';
+import { trayRecipesFor, trayRecipesOf } from '../../shared/launcher/edgeTray';
 import { EdgeTray } from './screen/edgeTray';
 import { makeEdgeTrayWindow } from './screen/edgeTrayWindow';
 import { Overlays } from './screen/overlay';
@@ -353,6 +354,9 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     remove: (ids) => link.edgeTrayRemove(ids),
     clear: () => link.edgeTrayClear(),
     send: (ids, toolId) => link.edgeTraySend(ids, toolId),
+    recipesFor: async (name) =>
+      trayRecipesFor(trayRecipesOf(await link.edgeTrayRecipes()), name),
+    runRecipe: (ids, recipeId) => link.edgeTrayRecipe(ids, recipeId),
   });
   link.edgeTray(edgeTray);
   /** Whether every microphone is muted, as the core last said; asked

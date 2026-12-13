@@ -739,6 +739,30 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         })
         .catch(failed('The files couldn’t be sent to the tool'));
     },
+    edgeTrayRecipes: async () => {
+      if (client.state !== 'connected' || detached || left) return [];
+      const answer = await client.call<unknown>('recipes.list');
+      return isRecord(answer) && Array.isArray(answer.recipes)
+        ? answer.recipes
+        : [];
+    },
+    edgeTrayRecipe(ids, recipeId) {
+      const act = carryOut;
+      if (client.state !== 'connected' || !act || detached || left) return;
+      // Answered with what the screen is to do then: the form of what the
+      // recipe asks at each run, or the launcher with its card.
+      client
+        .call<unknown>('launcher.edgeTray.act', {
+          action: 'recipe',
+          ids,
+          recipe: recipeId,
+        })
+        .then(async (answer) => {
+          if (!isRecord(answer) || !Array.isArray(answer.effects)) return;
+          await act(answer.effects as Effect[]);
+        })
+        .catch(failed('The files couldn’t be run through the recipe'));
+    },
     refresh() {
       if (face && !detached && !left) report(ownContext(face));
     },
