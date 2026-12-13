@@ -335,13 +335,23 @@ const smiley: readonly Mark[] = [
 ];
 
 /** A picture inside the corners of what was taken of the screen. */
+/** The corners of what is taken, as a capture's picker draws them. */
+const captureCorners: Mark = [
+  'white',
+  'M3.5 7V5A1.5 1.5 0 0 1 5 3.5h2M15 3.5h2A1.5 1.5 0 0 1 18.5 5v2M18.5 15v2a1.5 1.5 0 0 1-1.5 1.5h-2M7 18.5H5A1.5 1.5 0 0 1 3.5 17v-2',
+  1.8,
+];
+
 const captureMarks: readonly Mark[] = [
-  [
-    'white',
-    'M3.5 7V5A1.5 1.5 0 0 1 5 3.5h2M15 3.5h2A1.5 1.5 0 0 1 18.5 5v2M18.5 15v2a1.5 1.5 0 0 1-1.5 1.5h-2M7 18.5H5A1.5 1.5 0 0 1 3.5 17v-2',
-    1.8,
-  ],
+  captureCorners,
   ...picture(6.25, 6.75, 9.5, 8.5),
+];
+
+/** A window inside the corners of what is taken. */
+const captureWindowMarks: readonly Mark[] = [
+  captureCorners,
+  ['white', rect(6.5, 7, 9, 8, 1.5)],
+  ['cut', 'M6.5 9.25h9', 1.2],
 ];
 
 /** A display, seen faintly, with where a window goes on it in white. */
@@ -723,6 +733,19 @@ export const commandArt: Record<CommandId, RowArt> = {
     tile: 'images',
     marks: captureMarks,
     badge: 'cross',
+  },
+  'command:capture-area': { tile: 'images', marks: captureMarks },
+  'command:capture-window': { tile: 'images', marks: captureWindowMarks },
+  'command:capture-screen': { tile: 'images', marks: [['white', screen]] },
+  'command:capture-last-area': {
+    tile: 'images',
+    marks: captureMarks,
+    badge: 'cycle',
+  },
+  'command:capture-scrolling-area': {
+    tile: 'images',
+    marks: captureMarks,
+    badge: 'down',
   },
   'command:search-file-contents': {
     tile: 'files',
