@@ -16,6 +16,7 @@ import {
 } from 'offlane-core/shared/launcher/pill';
 import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import { experimentOn } from '../../experiments';
+import { recoverPage } from '../../pageRecovery';
 import { logWindowLife } from '../../windowLog';
 import { setDarkAppearance } from './appearance';
 import { hiddenSaving, idleRelease, type HiddenSaving } from './hiddenSaving';
@@ -164,6 +165,15 @@ export class Pill {
       },
     });
     logWindowLife(window, 'pill');
+    // Loaded again, it is told what to draw, and shown if it still should.
+    recoverPage(window, {
+      label: 'pill',
+      gone: () => {
+        if (this.window !== window) return;
+        this.loaded = false;
+        window.hide();
+      },
+    });
     this.saving = hiddenSaving({
       throttle: false,
       bare: experimentOn('bare-hidden', app.isPackaged),
@@ -182,7 +192,7 @@ export class Pill {
     });
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    window.webContents.once('did-finish-load', () => {
+    window.webContents.on('did-finish-load', () => {
       // A window let go of while it loaded is no longer the pill's.
       if (this.window !== window) return;
       this.loaded = true;

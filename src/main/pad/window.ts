@@ -13,6 +13,7 @@ import {
   type PadOpen,
   placePad,
 } from '../../shared/pad/window';
+import { recoverPage } from '../pageRecovery';
 import { logWindowLife } from '../windowLog';
 import { readPlaceFile, writePlaceFile } from './placeFile';
 
@@ -97,6 +98,7 @@ export function createPadWindow(deps: {
       },
     });
     logWindowLife(made, 'pad');
+    recoverPage(made, { label: 'pad' });
     // Above other apps' windows, as a floating palette is, while it shows.
     made.setAlwaysOnTop(true, 'floating');
     // Closing only puts it away, until the app quits.

@@ -201,6 +201,7 @@ import { systemAudioAnswer } from './media/systemAudio';
 import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
+import { recoverPage } from './pageRecovery';
 import { logWindowLife } from './windowLog';
 import {
   type DeepLink,
@@ -1357,6 +1358,7 @@ const createWindow = (): void => {
   });
   const window = mainWindow;
   logWindowLife(window, 'main');
+  recoverPage(window, { label: 'window' });
   windowsPutAway = false;
   updateDock();
   if (fill) window.maximize();

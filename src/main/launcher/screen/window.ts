@@ -37,6 +37,7 @@ import {
   setDarkAppearance,
 } from './appearance';
 import { experimentOn } from '../../experiments';
+import { recoverPage } from '../../pageRecovery';
 import { logWindowLife } from '../../windowLog';
 import { hiddenSaving } from './hiddenSaving';
 import { quickLookState } from './quickLook';
@@ -471,6 +472,27 @@ export function createPanel(
   /** Rises with each show: an answer for an older one is dropped. */
   let shows = 0;
 
+  // Without its page it is blank and takes no keys, so it is put away, with
+  // nothing kept. Shown again before the page is back, it is loaded at once,
+  // and told of that show once it can hear it.
+  let recovering = false;
+  const recovery = recoverPage(window, {
+    label: 'launcher',
+    gone: () => {
+      recovering = true;
+      toldKeep = false;
+      slim = false;
+      if (isVisible() || hiding) finishHide();
+    },
+  });
+  window.webContents.on('did-finish-load', () => {
+    if (!recovering) return;
+    recovering = false;
+    if (!isVisible() || hiding) return;
+    shows += 1;
+    tellShown(shows, false);
+  });
+
   /** Puts the panel where it belongs on the display it shows on, as tall
    *  as what the page shows now. */
   const place = () => {
@@ -512,6 +534,7 @@ export function createPanel(
     // A show during a hide (the hotkey pressed again at once) cancels it;
     // the panel is still on screen, so it needs no reveal.
     const stillShown = isVisible();
+    recovery.now();
     endForgetting();
     // What is on the page is what it shows: it was never hidden, or was
     // told to keep it as the hide now cancelled began.
