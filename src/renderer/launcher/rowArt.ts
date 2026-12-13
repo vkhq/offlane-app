@@ -618,6 +618,12 @@ const readAloudMarks: readonly Mark[] = [
   ['white', 'M14.25 8.5a3.75 3.75 0 0 1 0 5M16.5 6.25a7 7 0 0 1 0 9.5', 1.8],
 ];
 
+/** A ticked line over two more: things to remember. */
+const quickAddMarks: readonly Mark[] = [
+  ['white', 'M3.75 6.25 5.5 8l3-3.75', 2],
+  ['white', 'M11.5 6.25h6.75M4.25 11.5h14M4.25 16h8', 2],
+];
+
 /** Each command's. */
 export const commandArt: Record<CommandId, RowArt> = {
   ...captureArt,
@@ -994,6 +1000,12 @@ export const commandArt: Record<CommandId, RowArt> = {
     ],
     badge: 'list',
   },
+  'command:search-recordings': {
+    tile: 'audio',
+    marks: mic,
+    badge: 'search',
+  },
+  'command:quick-add': { tile: 'timer', marks: quickAddMarks, badge: 'plus' },
   'command:mute-microphones': { tile: 'system', marks: [...mic, slash] },
   'command:unmute-microphones': { tile: 'system', marks: mic },
   'command:search-windows': {

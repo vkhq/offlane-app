@@ -171,6 +171,10 @@ function lookOf(item: LauncherItem): Look {
     // A first-run hint: quiet.
     case 'hint':
       return otherArt.hint;
+    case 'quick-add':
+      return commandArt['command:quick-add'];
+    case 'said':
+      return commandArt['command:search-recordings'];
     // A run that ended lately: how it ended.
     case 'run':
       return item.actions.includes('change-settings') &&
@@ -252,6 +256,10 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   phrase: 'Command',
   process: 'Process',
   recipe: 'Recipe',
+  // A typed line about to become a reminder, an event or a note; and a
+  // moment of a recording something was said at.
+  'quick-add': 'Quick Add',
+  said: 'Recording',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */
