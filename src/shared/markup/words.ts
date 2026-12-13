@@ -29,10 +29,6 @@ export const toolTip = (tool: Tool) =>
 export const BLUR_NOTE =
   'For passwords and numbers, Cover is the safer choice: it leaves nothing of what was under it.';
 
-/** Said when the picture can't be shown on the page. */
-export const NOT_SHOWN =
-  'This picture can’t be shown here. Drop it on this page, or choose it with Browse, to mark it up.';
-
 /** What a tool does, said when it is chosen, for someone using the keys. */
 export function toolHelp(tool: Tool): string {
   switch (tool) {

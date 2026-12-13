@@ -364,6 +364,7 @@ describe('the table of channels', () => {
         IPC.toolsCancelPlayback,
         IPC.toolsCancelSource,
         IPC.mediaPlay,
+        IPC.mediaPicture,
         IPC.mediaCancelPlay,
         IPC.mediaPlayTrack,
         // Settings › Connected Apps: the folder dialog, and copying a key

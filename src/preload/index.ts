@@ -285,6 +285,7 @@ const tools: ToolsApi = {
 const media: MediaApi = {
   play: (ref) => call(IPC.mediaPlay, ref),
   cancelPlay: (ref) => call(IPC.mediaCancelPlay, ref),
+  picture: (ref) => call(IPC.mediaPicture, ref),
   frame: (ref, seconds, height) => call(IPC.mediaFrame, ref, seconds, height),
   waveform: (ref, count, track) =>
     call(IPC.mediaWaveform, ref, count, track ?? 0),

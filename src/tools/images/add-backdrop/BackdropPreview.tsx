@@ -34,12 +34,10 @@ function useWidth() {
  * Add Backdrop's preview step: the first picture on the backdrop chosen,
  * laid out by the core's own rules and drawn as the core draws it (see
  * backdropView), so the preview is what is saved. Drawn in the page, so it
- * changes as soon as an option does. A picture the page doesn't hold
- * whole (one from a step before) is shown by its thumbnail, which has the
- * same shape.
+ * changes as soon as an option does.
  */
 export function BackdropPreview({ media, files, values }: ToolPreviewProps) {
-  const { picture, failed } = useEditorPicture(media, true);
+  const { picture, failed } = useEditorPicture(media);
   const { box, width: room } = useWidth();
   const backdrop = backdropOfValues({
     backdrop: String(values.backdrop ?? ''),
@@ -53,11 +51,7 @@ export function BackdropPreview({ media, files, values }: ToolPreviewProps) {
     ? backdropView(picture.width, picture.height, backdrop, 1)
     : null;
   const scale = whole
-    ? Math.min(
-        room / whole.width,
-        tallest / whole.height,
-        picture?.whole ? 1 : Infinity,
-      )
+    ? Math.min(room / whole.width, tallest / whole.height, 1)
     : 0;
   const view =
     picture && scale > 0

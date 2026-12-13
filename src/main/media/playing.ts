@@ -9,6 +9,8 @@
 //
 // Kept apart from ipc.ts, which needs Electron, so tests can drive it.
 import { existsSync } from 'node:fs';
+import { open } from 'node:fs/promises';
+import path from 'node:path';
 
 import { IPC } from 'offlane-core/shared/ipc';
 import type { PlaybackSource } from 'offlane-core/shared/types';
@@ -84,6 +86,48 @@ const toolOutput = (id: unknown) => ({
 /** The file a run was made from, by the run. */
 const original = (id: unknown) => ({ source: 'original', jobId: assertId(id) });
 
+/** The largest picture handed to a page: far more than any screen or
+ *  camera makes, and little enough to hold. */
+const MOST_PICTURE_BYTES = 256 * 1024 * 1024;
+
+const PICTURE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]);
+
+/**
+ * The bytes of the picture the core answered `media.picture` with, for the
+ * page that asked; its path stays here. Opened once, so what is checked is
+ * what is read. Throws a sentence the page can show.
+ */
+export async function pictureBytes(
+  answer: unknown,
+): Promise<{ bytes: Uint8Array; type: string }> {
+  const { path: file, type } = (answer ?? {}) as Record<string, unknown>;
+  if (
+    typeof file !== 'string' ||
+    !path.isAbsolute(file) ||
+    typeof type !== 'string' ||
+    !PICTURE_TYPES.has(type)
+  ) {
+    throw new Error('This picture couldn’t be opened.');
+  }
+  const handle = await open(file, 'r').catch(() => {
+    throw new Error('That file is no longer available.');
+  });
+  try {
+    const { size } = await handle.stat();
+    if (size > MOST_PICTURE_BYTES) {
+      throw new Error('This picture is too large to show here.');
+    }
+    return { bytes: new Uint8Array(await handle.readFile()), type };
+  } finally {
+    await handle.close();
+  }
+}
+
 export function registerPlaying(deps: PlayingDeps): void {
   const { handleFrom, registry } = deps;
 
@@ -134,6 +178,15 @@ export function registerPlaying(deps: PlayingDeps): void {
   // stops each of its tracks too.
   handleFrom(IPC.mediaPlay, (page, ref: unknown) =>
     play(page, editorFile(ref)),
+  );
+  // A picture whole, for an editor that draws on it: its bytes, as the page
+  // is given no path, and made upright first when the page can't draw it.
+  handleFrom(IPC.mediaPicture, async (page, ref: unknown) =>
+    pictureBytes(
+      await callForPage(registry, page, 'media.picture', {
+        media: editorFile(ref),
+      }),
+    ),
   );
   handleFrom(IPC.mediaCancelPlay, (page, ref: unknown) =>
     stop(page, editorFile(ref)),

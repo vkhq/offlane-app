@@ -189,26 +189,9 @@ export function savedFileOf(item: File | SavedFile): Promise<SavedFile> {
   if (!pending) {
     pending = window.sessions.saveFile(item);
     savedFiles.set(item, pending);
-    pending.then(
-      (saved) => droppedFiles.set(saved.token, new WeakRef(item)),
-      () => savedFiles.delete(item),
-    );
+    pending.catch(() => savedFiles.delete(item));
   }
   return pending;
-}
-
-/** The files dropped or picked on a page, by the token each was noted
- *  under, while the page still holds them: an editor that must show a
- *  picture whole (Mark Up Image) reads it from the file the person gave,
- *  as main hands a page no path and no file's bytes. */
-const droppedFiles = new Map<string, WeakRef<File>>();
-
-/** The file dropped or picked on a page that `token` names, if the page
- *  still holds it. */
-export function droppedFileOf(token: string): File | null {
-  const file = droppedFiles.get(token)?.deref();
-  if (!file) droppedFiles.delete(token);
-  return file ?? null;
 }
 
 /** Files' previews by token, asked of the main process once each. */

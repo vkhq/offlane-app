@@ -203,6 +203,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [IPC.mediaAudioTracks]: main('media.audioTracks'),
     [IPC.mediaAudioInfo]: main('media.audioInfo'),
     [IPC.mediaPlay]: main(null),
+    [IPC.mediaPicture]: main(null),
     [IPC.mediaCancelPlay]: main(null),
     [IPC.mediaPlayTrack]: main(null),
 
