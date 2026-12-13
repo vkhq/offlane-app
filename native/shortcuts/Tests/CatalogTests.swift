@@ -19,7 +19,7 @@ let catalog = try! JSON.decode(
          "raw":{"kind":"text","label":"Raw","value":"","rawOnly":true},
          "caption":{"kind":"text","label":"Caption…","value":""}
        }},
-      {"id":"download-video","name":"Download Video","group":"video","accepts":[],"takes":"links","reason":null,"options":{}},
+      {"id":"from-links","name":"From Links","group":"video","accepts":[],"takes":"links","reason":null,"options":{}},
       {"id":"remove-background","name":"Remove Background","group":"images","accepts":["image"],"takes":"files",
        "reason":"This needs macOS 14.","options":{}},
       {"id":"compress-pdf","name":"Compress PDF","group":"pdf","accepts":["pdf"],"takes":"both","options":{}}
