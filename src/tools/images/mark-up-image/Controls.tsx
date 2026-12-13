@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Cover,
   Crop,
+  Frame,
   Highlighter,
   Minus,
   MousePointer,
@@ -22,6 +23,17 @@ import {
   Undo2,
   type AppIcon,
 } from '../../ui';
+import {
+  type Backdrop,
+  CORNERS,
+  FILLS,
+  SHADOWS,
+  SHADOW_NAMES,
+  SHAPES,
+  SHAPE_NAMES,
+  SPACES,
+  stopsOf,
+} from 'offlane-core/shared/images/backdrop';
 import { TOOLS, type Tool } from '../../../shared/markup/keys';
 import { COLOURS, SIZES } from '../../../shared/markup/look';
 import { TOOL_NAMES, toolTip } from '../../../shared/markup/words';
@@ -81,7 +93,7 @@ function BarButton({
 const capsule =
   'flex items-center gap-0.5 rounded-full bg-linear-to-b from-group to-field p-1 shadow-lift';
 
-/** The tools, then undo, redo, delete and the zoom. */
+/** The tools, then undo, redo, delete, the zoom and the backdrop. */
 export function ToolBar({
   tool,
   onTool,
@@ -94,6 +106,8 @@ export function ToolBar({
   onDelete,
   zoom,
   onZoom,
+  backdropShown,
+  onBackdrop,
 }: {
   tool: Tool;
   onTool: (tool: Tool) => void;
@@ -106,6 +120,8 @@ export function ToolBar({
   onDelete: () => void;
   zoom: number;
   onZoom: (by: 1 | -1 | 0) => void;
+  backdropShown: boolean;
+  onBackdrop: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
@@ -172,6 +188,18 @@ export function ToolBar({
         </button>
         <BarButton label="Zoom In" tip="Zoom In (⌘+)" onClick={() => onZoom(1)}>
           <Plus size={18} />
+        </BarButton>
+      </div>
+      <div className={capsule}>
+        <BarButton
+          label="Backdrop"
+          tip="Backdrop: space, corners and a shadow round the picture"
+          pressed={backdropShown}
+          expanded={backdropShown}
+          disabled={locked}
+          onClick={onBackdrop}
+        >
+          <Frame size={18} />
         </BarButton>
       </div>
     </div>
@@ -337,6 +365,112 @@ export function StyleBar({
             onChange={onSize}
           />
         )}
+      </div>
+      {note && (
+        <p role="note" className="px-2 text-center text-[12px] text-ink-soft">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The CSS for a fill's swatch: its colour, or its gradient. */
+const fillBackground = (fill: string) => {
+  const stops = stopsOf(fill);
+  return stops.length === 1
+    ? stops[0]
+    : `linear-gradient(135deg, ${stops.join(', ')})`;
+};
+
+/** A named choice's name for a number it holds (Space, Corners). */
+const nameOf = (table: Readonly<Record<string, number>>, value: number) =>
+  Object.keys(table).find((name) => table[name] === value) ?? String(value);
+
+/**
+ * The backdrop's choices: a fill of our own or a colour, the shape, room
+ * round the picture, its corners and its shadow, as Add Backdrop offers
+ * them; and Remove, which takes it away.
+ */
+export function BackdropBar({
+  backdrop,
+  disabled,
+  onChange,
+  onRemove,
+  note,
+}: {
+  backdrop: Backdrop;
+  disabled: boolean;
+  onChange: (backdrop: Backdrop) => void;
+  onRemove: () => void;
+  note: string;
+}) {
+  const own = !FILLS.some((one) => one.id === backdrop.fill);
+  const set = (patch: Partial<Backdrop>) => onChange({ ...backdrop, ...patch });
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <div
+          role="radiogroup"
+          aria-label="Backdrop"
+          className="flex items-center gap-2"
+        >
+          {FILLS.map((one) => (
+            <Swatch
+              key={one.id}
+              name={one.name}
+              checked={one.id === backdrop.fill}
+              disabled={disabled}
+              background={fillBackground(one.id)}
+              onPick={() => set({ fill: one.id })}
+            />
+          ))}
+          <OwnColour
+            label="Backdrop Colour…"
+            value={own ? backdrop.fill : '#ffffff'}
+            checked={own}
+            disabled={disabled}
+            onPick={(hex) => set({ fill: hex })}
+          />
+        </div>
+        <div className="flex items-center">
+          <MenuChoice
+            label="Shape"
+            value={backdrop.shape}
+            choices={SHAPES.map((one) => [one, SHAPE_NAMES[one]])}
+            disabled={disabled}
+            onChange={(value) => set({ shape: value as Backdrop['shape'] })}
+          />
+          <MenuChoice
+            label="Space"
+            value={nameOf(SPACES, backdrop.space)}
+            choices={Object.keys(SPACES).map((name) => [name, name])}
+            disabled={disabled}
+            onChange={(name) => set({ space: SPACES[name] })}
+          />
+          <MenuChoice
+            label="Corners"
+            value={nameOf(CORNERS, backdrop.corners)}
+            choices={Object.keys(CORNERS).map((name) => [name, name])}
+            disabled={disabled}
+            onChange={(name) => set({ corners: CORNERS[name] })}
+          />
+          <MenuChoice
+            label="Shadow"
+            value={backdrop.shadow}
+            choices={SHADOWS.map((one) => [one, SHADOW_NAMES[one]])}
+            disabled={disabled}
+            onChange={(value) => set({ shadow: value as Backdrop['shadow'] })}
+          />
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onRemove}
+            className="h-7 rounded-lg px-2.5 text-[12px] font-medium text-ink-soft hover:bg-ink/[0.07] disabled:opacity-50"
+          >
+            Remove Backdrop
+          </button>
+        </div>
       </div>
       {note && (
         <p role="note" className="px-2 text-center text-[12px] text-ink-soft">

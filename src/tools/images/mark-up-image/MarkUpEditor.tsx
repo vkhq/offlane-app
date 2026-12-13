@@ -10,13 +10,18 @@ import {
 } from 'react';
 
 import {
+  BackdropFrame,
   LoaderCircle,
   PICTURE_NOT_HERE,
   type ToolEditorProps,
   useEditorPicture,
   useTabState,
 } from '../../ui';
-import type { Backdrop } from 'offlane-core/shared/images/backdrop';
+import {
+  type Backdrop,
+  DEFAULT_BACKDROP,
+  TOO_LARGE,
+} from 'offlane-core/shared/images/backdrop';
 import {
   type Box,
   DEFAULT_COLOUR,
@@ -45,6 +50,7 @@ import {
   startEditing,
   undo,
 } from 'offlane-core/shared/images/markupEdit';
+import { backdropView } from '../../../shared/markup/backdropView';
 import {
   addPoint,
   boxOfDrag,
@@ -76,7 +82,7 @@ import {
   pictureLabel,
   toolHelp,
 } from '../../../shared/markup/words';
-import { StyleBar, ToolBar } from './Controls';
+import { BackdropBar, StyleBar, ToolBar } from './Controls';
 import { MarkLayers } from './MarkLayers';
 import { useMeasure } from './measure';
 import { CropFrame, Picked } from './Overlays';
@@ -169,6 +175,7 @@ export function MarkUpEditor({
   const [cropDraft, setCropDraft] = useState<Box | null>(null);
   const [typing, setTyping] = useState<Typing | null>(null);
   const [zoomSet, setZoomSet] = useState<number | null>(null);
+  const [backdropOpen, setBackdropOpen] = useState(false);
   const [said, setSaid] = useState('');
   const [room, setRoom] = useState({ width: 0, height: 0 });
   const [image, setImage] = useState<HTMLImageElement | null>(null);
@@ -238,16 +245,24 @@ export function MarkUpEditor({
   const say = (words: string) =>
     setSaid((last) => (last === words ? `${words} ` : words));
 
-  // What is shown: the part kept, or all of it while cropping.
+  // What is shown: the part kept (all of it while cropping), on its
+  // backdrop when there is one.
   const crop = state?.crop ?? null;
   const region: Box = cropping || !crop ? [0, 0, width, height] : crop;
+  const shownBackdrop = backdrop && !cropping ? backdrop : null;
+  const whole = shownBackdrop
+    ? backdropView(region[2], region[3], shownBackdrop, 1)
+    : null;
   const fit = fitZoom(
-    region[2],
-    region[3],
+    whole?.width ?? region[2],
+    whole?.height ?? region[3],
     room.width - PAD * 2,
     room.height - PAD * 2,
   );
   const zoom = zoomSet ?? fit;
+  const sheet = shownBackdrop
+    ? backdropView(region[2], region[3], shownBackdrop, zoom)
+    : null;
 
   // The latest of everything, for drags and the text field, which finish
   // after the render that started them.
@@ -799,6 +814,16 @@ export function MarkUpEditor({
     setPicked(null);
   };
 
+  const toggleBackdrop = () => {
+    if (!state) return;
+    if (!backdrop) {
+      if (commit(state, DEFAULT_BACKDROP, 'Backdrop added'))
+        setBackdropOpen(true);
+      return;
+    }
+    setBackdropOpen((open) => !open);
+  };
+
   // What is shown.
 
   if (!picture) {
@@ -837,6 +862,7 @@ export function MarkUpEditor({
     pickedMark && 'colour' in pickedMark ? pickedMark.colour : styleColour;
   const cropShown = cropDraft ?? crop ?? ([0, 0, width, height] as Box);
   const allMarks = marks.map(({ mark }) => mark);
+  const tooLarge = !!shownBackdrop && !sheet;
 
   const picturePart = (
     <div
@@ -942,6 +968,8 @@ export function MarkUpEditor({
         onDelete={deletePicked}
         zoom={zoom}
         onZoom={(by) => zoomTo(by === 0 ? null : zoomStep(zoom, by))}
+        backdropShown={!!backdrop && backdropOpen}
+        onBackdrop={toggleBackdrop}
       />
       {styled && (
         <StyleBar
@@ -957,6 +985,18 @@ export function MarkUpEditor({
         <p role="note" className="px-2 text-center text-[12px] text-ink-soft">
           {BLUR_NOTE}
         </p>
+      )}
+      {backdrop && backdropOpen && (
+        <BackdropBar
+          backdrop={backdrop}
+          disabled={locked}
+          onChange={(next) => state && commit(state, next)}
+          onRemove={() => {
+            if (state && commit(state, null, 'Backdrop removed'))
+              setBackdropOpen(false);
+          }}
+          note={tooLarge ? TOO_LARGE : ''}
+        />
       )}
 
       {/* The picture: a list of its marks to a screen reader, the one
@@ -974,12 +1014,16 @@ export function MarkUpEditor({
         className="relative h-[min(68vh,680px)] overflow-auto rounded-2xl bg-group outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <div className="flex min-h-full w-max min-w-full items-center justify-center p-6">
-          <div
-            className="relative shrink-0 bg-canvas shadow-card"
-            style={{ width: region[2] * zoom, height: region[3] * zoom }}
-          >
-            {picturePart}
-          </div>
+          {sheet ? (
+            <BackdropFrame view={sheet}>{picturePart}</BackdropFrame>
+          ) : (
+            <div
+              className="relative shrink-0 bg-canvas shadow-card"
+              style={{ width: region[2] * zoom, height: region[3] * zoom }}
+            >
+              {picturePart}
+            </div>
+          )}
         </div>
         <div className="sr-only">
           {marks.map(({ id, mark }, index) => (

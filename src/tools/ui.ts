@@ -68,12 +68,14 @@ export { AudioTrackPicker } from '../renderer/toolkit/AudioTrackPicker';
 export { GifPreview } from '../renderer/toolkit/GifPreview';
 // A picture as it is and as it would be made, with a handle between.
 export { BeforeAfter } from '../renderer/toolkit/BeforeAfter';
-// A picture shown whole from the file given to the page (Mark Up Image).
+// A picture shown whole from the file given to the page, and a picture on
+// a backdrop as the core saves it: Mark Up Image and Add Backdrop.
 export {
   PICTURE_NOT_HERE,
   useEditorPicture,
   type EditorPicture,
 } from '../renderer/toolkit/editorPicture';
+export { BackdropFrame } from '../renderer/toolkit/BackdropView';
 // A tool's own preview step: what it will make, from the handler itself.
 export { useToolPreview } from '../renderer/toolkit/toolPreview';
 export type { Tool, ToolPage, ToolPageProps } from '../renderer/toolkit/types';

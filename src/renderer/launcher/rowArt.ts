@@ -1334,6 +1334,14 @@ export const toolArt: Record<string, RowArt> = {
       ['cut', 'M7.25 14.75 14.25 7.75M10 7.25h4.75V12', 1.8],
     ],
   },
+  // A picture on a wider backdrop round it.
+  'add-backdrop': {
+    tile: 'images',
+    marks: [
+      ['soft', rect(2.5, 2.5, 17, 17, 4)],
+      ['white', rect(6, 6, 10, 10, 2)],
+    ],
+  },
   // PDF
   'split-pdf': {
     tile: 'pdf',
