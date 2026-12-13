@@ -19,7 +19,7 @@ import {
 import { copyFiles } from '../clipboardFiles';
 import type { Choice, LauncherFace } from 'offlane-core/dist/core.js';
 import { BACKUP_EXTENSION } from 'offlane-core/shared/launcher/backup';
-import type { AppWindow } from 'offlane-core/shared/launcher/effects';
+import type { AppWindow, Effect } from 'offlane-core/shared/launcher/effects';
 import { FULL_DISK_SETTINGS_URL } from 'offlane-core/shared/launcher/fileAccess';
 import type { OpenRequest } from 'offlane-core/shared/launcher/types';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
@@ -166,6 +166,9 @@ export interface Launcher {
   /** Becomes the launcher's screen again, the native one having gone.
    *  Never rejects. */
   stepIn: () => Promise<void>;
+  /** Carries out what the core decided, as the panel's own runs are:
+   *  for the capture cards, whose actions open a tool or the panel. */
+  carryOut: (effects: Effect[]) => Promise<boolean>;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -785,6 +788,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   });
 
   return {
+    carryOut,
     reachable: () => panel !== null && held?.ok === true,
     dismiss: () => {
       const showing = current.isVisible();

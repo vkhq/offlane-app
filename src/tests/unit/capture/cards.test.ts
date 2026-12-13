@@ -1,0 +1,570 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The capture cards on screen, with a fake core, fake windows, a fake
+// screen and a fake clock: what is asked of the core and when, where the
+// cards show and when they go, what a page may ask and which window may
+// ask it, what the keyboard reaches, and the pinned pictures' windows.
+import assert from 'node:assert/strict';
+import { beforeEach, describe, test } from 'node:test';
+
+import {
+  CARDS_TOPIC,
+  type CardStack,
+  type CaptureCard,
+} from 'offlane-core/shared/capture/card';
+import { CAPTURE_TOPIC, type Capture } from 'offlane-core/shared/capture/types';
+import type { Effect } from 'offlane-core/shared/launcher/effects';
+
+import {
+  CaptureCards,
+  type CardMenuItem,
+  type CardsWindow,
+  IDLE_MS,
+  type PinWindow,
+} from '../../../main/capture/cards';
+import {
+  type Box,
+  type CardsView,
+  cardsBounds,
+  NOTE_MS,
+  type PinView,
+} from '../../../shared/capture/cardScreen';
+
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
+const C = '33333333-3333-4333-8333-333333333333';
+
+const LEFT: Box = { x: 0, y: 25, width: 1512, height: 957 };
+const RIGHT: Box = { x: 1512, y: 0, width: 1920, height: 1055 };
+
+const capture = (id: string): Capture => ({
+  id,
+  kind: 'picture',
+  width: 1600,
+  height: 1000,
+  scale: 2,
+  app: 'Safari',
+  at: 1_765_000_000_000,
+});
+const card = (id: string, held = false): CaptureCard => ({
+  ...capture(id),
+  held,
+  until: held ? null : 1_765_000_008_000,
+});
+const stackOf = (
+  cards: CaptureCard[],
+  pins: Capture[] = [],
+  keys: string | null = cards[0]?.id ?? null,
+): CardStack => ({ cards, pins, keys, tabbed: null });
+
+/** A promise's callbacks, and those after them, run. */
+const settle = async () => {
+  for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+};
+
+class FakeCards implements CardsWindow {
+  static next = 100;
+  readonly pageId = FakeCards.next++;
+  views: (CardsView | null)[] = [];
+  bounds: Box | null = null;
+  shown = false;
+  clickThrough: boolean | null = null;
+  destroyed = false;
+  dragged: string[] = [];
+  menus: CardMenuItem[][] = [];
+  closeMenu: (() => void) | null = null;
+  constructor(readonly keys: (on: boolean) => void) {}
+  get view() {
+    return this.views.at(-1) ?? null;
+  }
+  setBounds(bounds: Box) {
+    this.bounds = bounds;
+  }
+  send(view: CardsView | null) {
+    this.views.push(view);
+  }
+  show() {
+    this.shown = true;
+  }
+  hide() {
+    this.shown = false;
+  }
+  setClickThrough(on: boolean) {
+    this.clickThrough = on;
+  }
+  dragOut(file: string) {
+    this.dragged.push(file);
+  }
+  menu(items: CardMenuItem[], closed: () => void) {
+    this.menus.push(items);
+    this.closeMenu = closed;
+  }
+  destroy() {
+    this.destroyed = true;
+  }
+}
+
+class FakePin implements PinWindow {
+  static next = 500;
+  readonly pageId = FakePin.next++;
+  views: PinView[] = [];
+  destroyed = false;
+  dragged: string[] = [];
+  constructor(
+    readonly capture: Capture,
+    readonly bounds: Box,
+    readonly closed: () => void,
+  ) {}
+  send(view: PinView) {
+    this.views.push(view);
+  }
+  dragOut(file: string) {
+    this.dragged.push(file);
+  }
+  menu(_items: CardMenuItem[], closed: () => void) {
+    closed();
+  }
+  destroy() {
+    this.destroyed = true;
+  }
+}
+
+/** The core, as far as the cards ask it. */
+class FakeCore {
+  calls: { method: string; params: unknown }[] = [];
+  stack: CardStack = stackOf([]);
+  /** What `capture.card.act` answers, or throws. */
+  acted: unknown = { value: {}, effects: [] };
+  failing = new Set<string>();
+  call = async (method: string, params?: unknown): Promise<unknown> => {
+    this.calls.push({ method, params });
+    if (this.failing.has(method))
+      throw new Error('That capture isn’t there any more');
+    switch (method) {
+      case 'capture.cards':
+        return this.stack;
+      case 'capture.file':
+        return {
+          path: `/Users/a/Library/Offlane/captures/${(params as { id: string }).id}.png`,
+        };
+      case 'capture.card.act':
+        return this.acted;
+      case 'recipes.list':
+        return { recipes: [] };
+      default:
+        return this.stack;
+    }
+  };
+  of(method: string) {
+    return this.calls
+      .filter((one) => one.method === method)
+      .map((one) => one.params);
+  }
+}
+
+let core: FakeCore;
+let windows: FakeCards[];
+let pins: FakePin[];
+let area: Box;
+let timers: { fn: () => void; ms: number; stopped: boolean }[];
+let carried: Effect[][];
+let logged: string[];
+let cards: CaptureCards;
+
+const run = (ms: number) => {
+  for (const timer of timers.filter((one) => one.ms === ms && !one.stopped)) {
+    timer.stopped = true;
+    timer.fn();
+  }
+};
+
+/** The core says the stack is now this. */
+const tell = async (stack: CardStack) => {
+  core.stack = stack;
+  cards.heard(CARDS_TOPIC, stack);
+  await settle();
+};
+
+beforeEach(() => {
+  core = new FakeCore();
+  windows = [];
+  pins = [];
+  area = LEFT;
+  timers = [];
+  carried = [];
+  logged = [];
+  cards = new CaptureCards({
+    call: core.call,
+    makeCards: (keys) => {
+      const made = new FakeCards(keys);
+      windows.push(made);
+      return made;
+    },
+    makePin: (one, bounds, closed) => {
+      const made = new FakePin(one, bounds, closed);
+      pins.push(made);
+      return made;
+    },
+    workArea: () => area,
+    picture: async (file, width, height) =>
+      `data:image/png;base64,${file.length}x${width}x${height}`,
+    carryOut: async (effects) => {
+      carried.push(effects);
+      return true;
+    },
+    recipesFor: async () => [{ id: 'r1', name: 'Shrink' }],
+    log: (line) => logged.push(line),
+    later: (fn, ms) => {
+      const timer = { fn, ms, stopped: false };
+      timers.push(timer);
+      return () => {
+        timer.stopped = true;
+      };
+    },
+  });
+});
+
+describe('the cards', () => {
+  test('are asked for once at start, which tells the core they are drawn', async () => {
+    await cards.refresh();
+    assert.deepEqual(core.of('capture.cards'), [undefined]);
+    // None yet: no window is made.
+    assert.equal(windows.length, 0);
+  });
+
+  test('show in the corner of the screen the capture was taken on', async () => {
+    area = RIGHT;
+    cards.heard(CAPTURE_TOPIC, capture(A));
+    // The pointer has moved on by the time the stack comes.
+    area = LEFT;
+    await tell(stackOf([card(A)]));
+    const [window] = windows;
+    assert.deepEqual(window.bounds, cardsBounds(RIGHT, 1, false));
+    assert.equal(window.shown, true);
+    // Clicks go through but on a card.
+    assert.equal(window.clickThrough, true);
+    assert.equal(window.view?.cards[0].label, 'Capture of Safari, 1600 × 1000');
+    // Its picture is read from where the core keeps it, and only main
+    // knows where that is.
+    assert.match(window.view?.cards[0].picture ?? '', /^data:image\/png/);
+    assert.ok(!JSON.stringify(window.views).includes('/Users/'));
+  });
+
+  test('stack the newest by the corner', async () => {
+    await tell(stackOf([card(B), card(A)]));
+    assert.deepEqual(
+      windows[0].view?.cards.map(({ id }) => id),
+      [A, B],
+    );
+  });
+
+  test('hide with none, and free their window a while later', async () => {
+    await tell(stackOf([card(A)]));
+    await tell(stackOf([]));
+    const [window] = windows;
+    assert.equal(window.shown, false);
+    assert.equal(window.view, null);
+    assert.equal(window.destroyed, false);
+    run(IDLE_MS);
+    assert.equal(window.destroyed, true);
+    // The next capture makes it again.
+    await tell(stackOf([card(B)]));
+    assert.equal(windows.length, 2);
+    assert.equal(windows[1].shown, true);
+  });
+
+  test('keep their window while a capture comes back soon', async () => {
+    await tell(stackOf([card(A)]));
+    await tell(stackOf([]));
+    await tell(stackOf([card(B)]));
+    run(IDLE_MS);
+    assert.equal(windows.length, 1);
+    assert.equal(windows[0].destroyed, false);
+  });
+
+  test('a stack that isn’t one is not drawn', async () => {
+    cards.heard(CARDS_TOPIC, { cards: 'many' });
+    await settle();
+    assert.equal(windows.length, 0);
+  });
+});
+
+describe('what a card’s page may ask', () => {
+  beforeEach(async () => {
+    await tell(stackOf([card(A)]));
+  });
+
+  test('is taken only from the cards’ own window, about a card it shows', async () => {
+    const page = windows[0].pageId;
+    assert.equal(
+      cards.fromPage(page + 1, { do: 'act', id: A, action: 'copy' }),
+      false,
+    );
+    assert.equal(
+      cards.fromPage(page, { do: 'act', id: B, action: 'copy' }),
+      false,
+    );
+    assert.equal(
+      cards.fromPage(page, { do: 'act', id: A, action: 'nope' }),
+      false,
+    );
+    await settle();
+    assert.deepEqual(core.of('capture.card.act'), []);
+    assert.equal(
+      cards.fromPage(page, { do: 'act', id: A, action: 'copy' }),
+      true,
+    );
+    await settle();
+    assert.deepEqual(core.of('capture.card.act'), [{ id: A, action: 'copy' }]);
+  });
+
+  test('is refused while the cards are hidden', async () => {
+    const page = windows[0].pageId;
+    await tell(stackOf([]));
+    assert.equal(cards.fromPage(page, { do: 'tab', back: false }), false);
+    assert.equal(cards.fromPage(page, { do: 'over', on: true }), false);
+  });
+
+  test('a copy is carried out as the launcher carries out its own', async () => {
+    const effects: Effect[] = [{ kind: 'copy', files: ['/x/Capture.png'] }];
+    core.acted = { value: { note: 'Copied' }, effects };
+    cards.fromPage(windows[0].pageId, { do: 'act', id: A, action: 'copy' });
+    await settle();
+    assert.deepEqual(carried, [effects]);
+    assert.deepEqual(windows[0].view?.cards[0].note, {
+      text: 'Copied',
+      tone: 'done',
+    });
+    run(NOTE_MS);
+    assert.equal(windows[0].view?.cards[0].note, null);
+  });
+
+  test('Mark Up opens the tool through the launcher, and its note outlives the card', async () => {
+    const open: Effect = {
+      kind: 'openPage',
+      request: { path: '/mark-up-image', items: [] },
+    } as unknown as Effect;
+    core.acted = { value: {}, effects: [open] };
+    cards.fromPage(windows[0].pageId, { do: 'act', id: A, action: 'markup' });
+    // The core takes the card away as it answers.
+    await tell(stackOf([]));
+    await settle();
+    assert.deepEqual(carried, [[open]]);
+  });
+
+  test('a drag starts at once, from the card’s window, with the file main knows', async () => {
+    await settle();
+    cards.fromPage(windows[0].pageId, { do: 'drag', id: A });
+    assert.deepEqual(windows[0].dragged, [
+      `/Users/a/Library/Offlane/captures/${A}.png`,
+    ]);
+    // Nothing of a drag goes to the launcher's executor, whose drags are
+    // the panel's.
+    core.acted = {
+      value: {},
+      effects: [{ kind: 'dragOut', files: ['/x.png'] }],
+    };
+    cards.fromPage(windows[0].pageId, { do: 'act', id: A, action: 'copy' });
+    await settle();
+    assert.deepEqual(carried, []);
+  });
+
+  test('what failed is said on the card, in the core’s words', async () => {
+    core.failing.add('capture.card.act');
+    cards.fromPage(windows[0].pageId, { do: 'act', id: A, action: 'save' });
+    await settle();
+    assert.deepEqual(windows[0].view?.cards[0].note, {
+      text: 'That capture isn’t there any more',
+      tone: 'error',
+    });
+  });
+
+  test('a note for a card that has gone shows on its own, then goes', async () => {
+    core.acted = { value: { note: 'Saved to Desktop' }, effects: [] };
+    cards.fromPage(windows[0].pageId, { do: 'act', id: A, action: 'save' });
+    core.stack = stackOf([]);
+    cards.heard(CARDS_TOPIC, core.stack);
+    await settle();
+    const [window] = windows;
+    assert.equal(window.shown, true);
+    assert.deepEqual(window.view?.note, {
+      text: 'Saved to Desktop',
+      tone: 'done',
+    });
+    assert.deepEqual(window.bounds, cardsBounds(LEFT, 0, true));
+    run(NOTE_MS);
+    assert.equal(window.shown, false);
+  });
+
+  test('the pointer over a card takes its clicks, and off it lets them through', () => {
+    const page = windows[0].pageId;
+    cards.fromPage(page, { do: 'over', on: true });
+    assert.equal(windows[0].clickThrough, false);
+    cards.fromPage(page, { do: 'over', on: false });
+    assert.equal(windows[0].clickThrough, true);
+  });
+
+  test('a menu offers the rest, and recipes that take a picture', async () => {
+    await settle();
+    cards.fromPage(windows[0].pageId, { do: 'menu', id: A });
+    await settle();
+    const [items] = windows[0].menus;
+    assert.deepEqual(
+      items.map(({ label }) => label),
+      ['Copy Text', 'Send to a Tool', 'Run Recipe', 'Delete'],
+    );
+    items[2].submenu?.[0].pick?.();
+    await settle();
+    assert.deepEqual(core.of('capture.card.act').at(-1), {
+      id: A,
+      action: 'recipe',
+      recipe: 'r1',
+    });
+  });
+
+  test('an open menu keeps the window until it closes', async () => {
+    await settle();
+    cards.fromPage(windows[0].pageId, { do: 'menu', id: A });
+    await settle();
+    await tell(stackOf([]));
+    assert.equal(windows[0].shown, true);
+    windows[0].closeMenu?.();
+    assert.equal(windows[0].shown, false);
+  });
+});
+
+describe('the keyboard', () => {
+  test('reaches only the card the core says, and its keys are the core’s', async () => {
+    await tell(stackOf([card(B), card(A)], [], B));
+    const page = windows[0].pageId;
+    windows[0].keys(true);
+    await settle();
+    cards.fromPage(page, { do: 'key', id: A, key: '⌘C' });
+    cards.fromPage(page, { do: 'key', id: B, key: '⌘Z' });
+    await settle();
+    assert.deepEqual(core.of('capture.card.act'), []);
+    cards.fromPage(page, { do: 'key', id: B, key: '⌘C' });
+    cards.fromPage(page, { do: 'key', id: B, key: 'Esc' });
+    await settle();
+    assert.deepEqual(core.of('capture.card.act'), [
+      { id: B, action: 'copy' },
+      { id: B, action: 'close' },
+    ]);
+  });
+
+  test('holds the card it is on, and Tab is the core’s to move', async () => {
+    await tell(stackOf([card(B), card(A)], [], B));
+    const page = windows[0].pageId;
+    windows[0].keys(true);
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold'), [{ id: B, on: true }]);
+    assert.equal(windows[0].view?.focused, true);
+    assert.equal(windows[0].view?.cards[1].keys, true);
+    cards.fromPage(page, { do: 'tab', back: false });
+    await settle();
+    assert.deepEqual(core.of('capture.card.moveKeys'), [{ back: false }]);
+    await tell(stackOf([card(B, true), card(A)], [], A));
+    assert.deepEqual(core.of('capture.card.hold').slice(1), [
+      { id: B, on: false },
+      { id: A, on: true },
+    ]);
+    windows[0].keys(false);
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold').at(-1), { id: A, on: false });
+  });
+
+  test('a card the pointer is on stays held as the keys leave it', async () => {
+    await tell(stackOf([card(A)]));
+    const page = windows[0].pageId;
+    cards.fromPage(page, { do: 'hold', id: A, on: true });
+    windows[0].keys(true);
+    windows[0].keys(false);
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold'), [{ id: A, on: true }]);
+  });
+});
+
+describe('pinned pictures', () => {
+  test('each has a window of its own, by the screen its card was on', async () => {
+    area = RIGHT;
+    cards.heard(CAPTURE_TOPIC, capture(A));
+    await tell(stackOf([card(A)]));
+    area = LEFT;
+    await tell(stackOf([], [capture(A)]));
+    assert.equal(pins.length, 1);
+    const [pin] = pins;
+    assert.ok(pin.bounds.x >= RIGHT.x);
+    // A larger picture than a card's.
+    await settle();
+    assert.match(pin.views.at(-1)?.picture ?? '', /x2560x2560$/);
+    assert.equal(pin.views.at(-1)?.label, 'Capture of Safari, 1600 × 1000');
+  });
+
+  test('take keys and actions only from their own window', async () => {
+    await tell(stackOf([], [capture(A), capture(B)]));
+    const [first, second] = pins;
+    assert.equal(
+      cards.fromPage(second.pageId, { do: 'key', id: A, key: 'Esc' }),
+      false,
+    );
+    assert.equal(
+      cards.fromPage(first.pageId, { do: 'key', id: A, key: 'Esc' }),
+      true,
+    );
+    await settle();
+    assert.deepEqual(core.of('capture.card.act'), [{ id: A, action: 'unpin' }]);
+    await settle();
+    cards.fromPage(first.pageId, { do: 'drag', id: A });
+    assert.equal(first.dragged.length, 1);
+  });
+
+  test('go as the core unpins them, without unpinning again', async () => {
+    await tell(stackOf([], [capture(A)]));
+    await tell(stackOf([]));
+    assert.equal(pins[0].destroyed, true);
+    pins[0].closed();
+    await settle();
+    assert.deepEqual(core.of('capture.card.act'), []);
+  });
+
+  test('one closed some other way is unpinned', async () => {
+    await tell(stackOf([], [capture(A)]));
+    pins[0].closed();
+    await settle();
+    assert.deepEqual(core.of('capture.card.act'), [{ id: A, action: 'unpin' }]);
+  });
+
+  test('stay pinned in the core as the app quits', async () => {
+    await tell(stackOf([card(C)], [capture(A)]));
+    cards.stop();
+    pins[0].closed();
+    await settle();
+    assert.equal(pins[0].destroyed, true);
+    assert.equal(windows[0].destroyed, true);
+    assert.deepEqual(core.of('capture.card.act'), []);
+    // Nothing more is drawn or taken.
+    cards.heard(CARDS_TOPIC, stackOf([card(B)]));
+    assert.equal(windows.length, 1);
+    assert.equal(
+      cards.fromPage(pins[0].pageId, { do: 'key', id: A, key: 'Esc' }),
+      false,
+    );
+  });
+});
+
+describe('a core that fails', () => {
+  test('says so in the log, and draws what it can', async () => {
+    core.failing.add('capture.cards');
+    await cards.refresh();
+    assert.equal(windows.length, 0);
+    assert.match(logged[0], /couldn’t be asked for/);
+  });
+
+  test('a card whose file can’t be found is drawn without its picture', async () => {
+    core.failing.add('capture.file');
+    await tell(stackOf([card(A)]));
+    assert.equal(windows[0].view?.cards[0].picture, null);
+    // And it can't be dragged, as there is no file to drag.
+    cards.fromPage(windows[0].pageId, { do: 'drag', id: A });
+    assert.deepEqual(windows[0].dragged, []);
+  });
+});

@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Captures on screen, joined to the core: the cards in a corner after each
+// capture and the pictures pinned over other windows (cards.ts), and the
+// capture choices in Settings › Launcher. What the core tells of captures
+// comes on the app's own connection; what the cards' pages send comes on
+// the launcher page's channels, checked against the windows that sent it.
+import { app, screen } from 'electron';
+
+import type { Effect } from 'offlane-core/shared/launcher/effects';
+import {
+  CAPTURE_OPTIONS_IPC,
+  CAPTURE_SCREEN_IPC,
+  captureOptionsPatchOf,
+} from '../../shared/capture/cardScreen';
+import { trayRecipesFor, trayRecipesOf } from '../../shared/launcher/edgeTray';
+import type { ipcAdapter } from '../ipc/adapter';
+import { type ChannelIpc, fromOrigin } from '../launcher/ipc';
+import { launcherOrigin } from '../launcher/screen/window';
+import { CaptureCards } from './cards';
+import { makeCardsWindow, makePinWindow, pictureOf } from './windows';
+
+export interface CaptureScreenDeps {
+  /** The app's guarded ipcMain, whose table names each page's channels. */
+  ipcMain: ChannelIpc;
+  /** Calls one of the core's methods as the app. */
+  call: (method: string, params?: unknown) => Promise<unknown>;
+  /** Follows the core's capture topics, as it tells them. */
+  onCapture: (listener: (topic: string, data: unknown) => void) => void;
+  /** Told each time the core is reached again. */
+  onBack: (listener: () => void) => void;
+  /** Carries out what the core answered, as the launcher does. */
+  carryOut: (effects: Effect[]) => Promise<boolean>;
+  /** Whether the windows are made in macOS's dark appearance. */
+  dark: boolean;
+}
+
+const log = (line: string) => console.warn(`[capture] ${line}`);
+
+/** Starts drawing the capture cards. Answers how to stop. */
+export function startCaptureScreen(deps: CaptureScreenDeps): {
+  stop: () => void;
+} {
+  const cards = new CaptureCards({
+    call: deps.call,
+    makeCards: (keys) => makeCardsWindow(deps.dark, keys),
+    makePin: (capture, bounds, closed) =>
+      makePinWindow(deps.dark, capture, bounds, closed),
+    workArea: () =>
+      screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+    picture: (file, width, height) =>
+      pictureOf(file, width, height).catch(() => null),
+    carryOut: deps.carryOut,
+    recipesFor: async (name) => {
+      const answer = await deps.call('recipes.list');
+      const listed =
+        typeof answer === 'object' &&
+        answer !== null &&
+        Array.isArray((answer as { recipes?: unknown }).recipes)
+          ? (answer as { recipes: unknown[] }).recipes
+          : [];
+      return trayRecipesFor(trayRecipesOf(listed), name);
+    },
+    log,
+  });
+  deps.onCapture((topic, data) => cards.heard(topic, data));
+  deps.onBack(() => void cards.refresh());
+  void cards.refresh();
+
+  const { onFrom } = fromOrigin(launcherOrigin(), deps.ipcMain);
+  onFrom(CAPTURE_SCREEN_IPC.act, (page, act) => {
+    cards.fromPage(page.id, act);
+  });
+  // Quitting the app leaves the pins to the core, which keeps them for the
+  // app's next start: their windows go without unpinning them.
+  app.once('before-quit', () => cards.stop());
+  return { stop: () => cards.stop() };
+}
+
+/** Settings › Launcher › Captures: the choices, and a change to them,
+ *  checked here and again by the core. */
+export function registerCaptureOptionsIpc(
+  ipcHandle: ReturnType<typeof ipcAdapter>,
+): void {
+  ipcHandle(CAPTURE_OPTIONS_IPC.get, 'capture.options');
+  ipcHandle(CAPTURE_OPTIONS_IPC.set, 'capture.setOptions', (patch) => {
+    const checked = captureOptionsPatchOf(patch);
+    if (!checked) throw new Error('Invalid request');
+    return checked;
+  });
+}

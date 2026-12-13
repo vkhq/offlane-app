@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The capture cards as main and their pages speak of them: what a page may
+// send, how a key is named, what is believed of the core's stack, where
+// the windows go, who holds a card, and what Settings may change.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import {
+  CARD_KEYS,
+  MAX_CARDS,
+  MAX_PINS,
+  PIN_KEYS,
+} from 'offlane-core/shared/capture/card';
+import {
+  CARD_GAP,
+  CARD_HEIGHT,
+  CARD_PAD,
+  CARD_WIDTH,
+  CardHolds,
+  CORNER_MARGIN,
+  captureLabel,
+  captureOptionsPatchOf,
+  cardStackOf,
+  cardsBounds,
+  keyNameOf,
+  menuActions,
+  MIN_PIN,
+  NOTE_HEIGHT,
+  pinBounds,
+  screenActOf,
+} from '../../../shared/capture/cardScreen';
+
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
+
+const capture = (id: string, extra: object = {}) => ({
+  id,
+  kind: 'picture',
+  width: 2880,
+  height: 1800,
+  scale: 2,
+  at: 1_765_000_000_000,
+  ...extra,
+});
+
+const press = (key: string, code: string, mods: string[] = []) => ({
+  key,
+  code,
+  metaKey: mods.includes('meta'),
+  shiftKey: mods.includes('shift'),
+  altKey: mods.includes('alt'),
+  ctrlKey: mods.includes('ctrl'),
+});
+
+describe('what a card’s page may send', () => {
+  test('each kind of message, as it is meant', () => {
+    assert.deepEqual(screenActOf({ do: 'act', id: A, action: 'copy' }), {
+      do: 'act',
+      id: A,
+      action: 'copy',
+    });
+    assert.deepEqual(screenActOf({ do: 'drag', id: A }), { do: 'drag', id: A });
+    assert.deepEqual(screenActOf({ do: 'menu', id: A }), { do: 'menu', id: A });
+    assert.deepEqual(screenActOf({ do: 'key', id: A, key: '⌘C' }), {
+      do: 'key',
+      id: A,
+      key: '⌘C',
+    });
+    assert.deepEqual(screenActOf({ do: 'tab', back: true }), {
+      do: 'tab',
+      back: true,
+    });
+    assert.deepEqual(screenActOf({ do: 'hold', id: A, on: false }), {
+      do: 'hold',
+      id: A,
+      on: false,
+    });
+    assert.deepEqual(screenActOf({ do: 'over', on: true }), {
+      do: 'over',
+      on: true,
+    });
+  });
+
+  test('refuses what isn’t one, and keeps nothing extra', () => {
+    for (const raw of [
+      null,
+      'copy',
+      [],
+      { do: 'act', id: A, action: 'format-disk' },
+      // A recipe is picked from main's own menu, and a drag goes by its own
+      // message.
+      { do: 'act', id: A, action: 'recipe' },
+      { do: 'act', id: A, action: 'drag' },
+      { do: 'act', id: '../../etc/passwd', action: 'copy' },
+      { do: 'act', id: 'not-an-id', action: 'copy' },
+      { do: 'drag', id: '/Users/a/Desktop/x.png' },
+      { do: 'key', id: A, key: '' },
+      { do: 'key', id: A, key: 'x'.repeat(100) },
+      { do: 'key', id: A, key: 3 },
+      { do: 'tab', back: 'yes' },
+      { do: 'hold', id: A },
+      { do: 'over' },
+      { do: 'open', id: A },
+    ]) {
+      assert.equal(screenActOf(raw), null, JSON.stringify(raw));
+    }
+    assert.deepEqual(screenActOf({ do: 'drag', id: A, path: '/etc/passwd' }), {
+      do: 'drag',
+      id: A,
+    });
+  });
+});
+
+describe('a key’s name', () => {
+  test('is the one the core lists, for every key it lists', () => {
+    const named = [
+      keyNameOf(press('c', 'KeyC', ['meta'])),
+      keyNameOf(press('s', 'KeyS', ['meta'])),
+      keyNameOf(press('e', 'KeyE', ['meta'])),
+      keyNameOf(press('C', 'KeyC', ['meta', 'shift'])),
+      keyNameOf(press('p', 'KeyP', ['meta'])),
+      keyNameOf(press('k', 'KeyK', ['meta'])),
+      keyNameOf(press('Backspace', 'Backspace', ['meta'])),
+      keyNameOf(press('Escape', 'Escape')),
+    ];
+    for (const { key } of [...CARD_KEYS, ...PIN_KEYS]) {
+      assert.ok(named.includes(key), key);
+    }
+  });
+
+  test('reads a letter by its place, whatever ⌥ or the layout makes it', () => {
+    assert.equal(keyNameOf(press('ç', 'KeyC', ['alt', 'meta'])), '⌥⌘C');
+    assert.equal(keyNameOf(press('ц', 'KeyW', ['meta'])), '⌘W');
+  });
+
+  test('names nothing for Tab, a modifier alone or a key with no name', () => {
+    assert.equal(keyNameOf(press('Tab', 'Tab')), null);
+    assert.equal(keyNameOf(press('Meta', 'MetaLeft', ['meta'])), null);
+    assert.equal(keyNameOf(press('1', 'Digit1', ['meta'])), null);
+  });
+});
+
+describe('the core’s stack, as it is believed', () => {
+  const card = (id: string) => ({ ...capture(id), held: false, until: 5 });
+
+  test('is taken as it is', () => {
+    const stack = {
+      cards: [card(A)],
+      pins: [capture(B, { app: 'Safari' })],
+      keys: A,
+      tabbed: null,
+    };
+    assert.deepEqual(cardStackOf(stack), stack);
+  });
+
+  test('names the keyboard’s card only where there is one', () => {
+    assert.equal(
+      cardStackOf({ cards: [card(A)], pins: [], keys: B, tabbed: B })?.keys,
+      null,
+    );
+  });
+
+  test('isn’t one where any card doesn’t fit, or there are too many', () => {
+    for (const raw of [
+      null,
+      { cards: [], pins: 'none', keys: null, tabbed: null },
+      { cards: [{ ...card(A), id: 'x' }], pins: [], keys: null, tabbed: null },
+      { cards: [{ ...card(A), held: 'yes' }], pins: [], keys: null },
+      { cards: [{ ...card(A), until: 'soon' }], pins: [], keys: null },
+      { cards: [{ ...card(A), scale: 99 }], pins: [], keys: null },
+      { cards: [{ ...card(A), width: 0 }], pins: [], keys: null },
+      {
+        cards: Array.from({ length: MAX_CARDS + 1 }, () => card(A)),
+        pins: [],
+        keys: null,
+      },
+      {
+        cards: [],
+        pins: Array.from({ length: MAX_PINS + 1 }, () => capture(A)),
+        keys: null,
+      },
+    ]) {
+      assert.equal(cardStackOf(raw), null, JSON.stringify(raw)?.slice(0, 80));
+    }
+  });
+});
+
+describe('where the windows go', () => {
+  const area = { x: 0, y: 25, width: 1512, height: 957 };
+  const second = { x: 1512, y: -200, width: 1920, height: 1055 };
+
+  test('the cards, in the bottom right corner, as tall as they are', () => {
+    const one = cardsBounds(area, 1, false)!;
+    assert.equal(one.width, CARD_WIDTH + 2 * CARD_PAD);
+    assert.equal(one.height, CARD_HEIGHT + 2 * CARD_PAD);
+    assert.equal(one.x + one.width, area.width - CORNER_MARGIN);
+    assert.equal(one.y + one.height, area.y + area.height - CORNER_MARGIN);
+    const three = cardsBounds(area, 3, true)!;
+    assert.equal(
+      three.height,
+      3 * CARD_HEIGHT + NOTE_HEIGHT + 3 * CARD_GAP + 2 * CARD_PAD,
+    );
+    assert.equal(three.y + three.height, one.y + one.height);
+  });
+
+  test('on the screen it is given, and nowhere with nothing to show', () => {
+    const there = cardsBounds(second, 2, false)!;
+    assert.equal(
+      there.x + there.width,
+      second.x + second.width - CORNER_MARGIN,
+    );
+    assert.ok(there.y + there.height <= second.y + second.height);
+    assert.equal(cardsBounds(area, 0, false), null);
+    assert.ok(cardsBounds(area, 0, true));
+  });
+
+  test('a pin, at its own size in points, made smaller to fit', () => {
+    const small = pinBounds(area, { width: 800, height: 400, scale: 2 }, 0);
+    assert.equal(small.width, 400);
+    assert.equal(small.height, 200);
+    const large = pinBounds(area, { width: 5120, height: 2880, scale: 2 }, 0);
+    assert.ok(large.width <= area.width * 0.45 + 1);
+    assert.ok(Math.abs(large.width / large.height - 16 / 9) < 0.02);
+    // A long scrolling capture keeps its shape, and a sliver stays usable.
+    const tall = pinBounds(area, { width: 1600, height: 40_000, scale: 2 }, 0);
+    assert.ok(tall.height <= area.height * 0.45 + 1);
+    assert.ok(tall.width >= MIN_PIN);
+  });
+
+  test('further pins step away from the one before, and stay on screen', () => {
+    const size = { width: 800, height: 400, scale: 2 };
+    const first = pinBounds(area, size, 0);
+    const next = pinBounds(area, size, 1);
+    assert.ok(next.x < first.x && next.y < first.y);
+    for (let index = 0; index < 20; index++) {
+      const one = pinBounds(area, size, index);
+      assert.ok(one.x >= area.x && one.y >= area.y);
+    }
+  });
+});
+
+describe('who holds a card', () => {
+  test('the pointer and the keyboard both, let go only once both left', () => {
+    const holds = new CardHolds();
+    assert.deepEqual(holds.pointerOn(A, true), [{ id: A, on: true }]);
+    assert.deepEqual(holds.keysOn(A), []);
+    assert.deepEqual(holds.pointerOn(A, false), []);
+    assert.deepEqual(holds.keysOn(B), [
+      { id: A, on: false },
+      { id: B, on: true },
+    ]);
+    assert.deepEqual(holds.keysOn(null), [{ id: B, on: false }]);
+    assert.deepEqual(holds.pointerOn(B, false), []);
+  });
+
+  test('forgets cards that have gone, telling nothing of them', () => {
+    const holds = new CardHolds();
+    holds.pointerOn(A, true);
+    holds.keysOn(B);
+    holds.keep(new Set());
+    assert.deepEqual(holds.pointerOn(A, false), []);
+    assert.deepEqual(holds.keysOn(null), []);
+  });
+});
+
+describe('words and menus', () => {
+  test('a capture says what it is, of which app and how large', () => {
+    assert.equal(
+      captureLabel({ ...capture(A), kind: 'picture', app: 'Safari' }),
+      'Capture of Safari, 2880 × 1800',
+    );
+    assert.equal(
+      captureLabel({ ...capture(A), kind: 'picture' }),
+      'Capture, 2880 × 1800',
+    );
+  });
+
+  test('a pin’s menu offers nothing only a card can do', () => {
+    assert.deepEqual(menuActions('card'), ['text', 'tool', 'recipe', 'delete']);
+    for (const action of menuActions('pin')) {
+      assert.notEqual(action, 'pin');
+      assert.notEqual(action, 'close');
+    }
+  });
+});
+
+describe('what Settings may change', () => {
+  test('a wait the core offers, and the shadow', () => {
+    assert.deepEqual(captureOptionsPatchOf({ delay: 5 }), { delay: 5 });
+    assert.deepEqual(captureOptionsPatchOf({ shadow: false }), {
+      shadow: false,
+    });
+  });
+
+  test('nothing else', () => {
+    assert.equal(captureOptionsPatchOf({ delay: 7 }), null);
+    assert.equal(captureOptionsPatchOf({ delay: '5' }), null);
+    assert.equal(captureOptionsPatchOf({ shadow: 'no' }), null);
+    assert.equal(captureOptionsPatchOf([]), null);
+    assert.deepEqual(captureOptionsPatchOf({ delay: 3, folder: '/tmp' }), {
+      delay: 3,
+    });
+  });
+});

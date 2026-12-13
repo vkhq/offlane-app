@@ -80,6 +80,10 @@ import {
   type WorkSessionsApi,
 } from '../shared/launcher/workSessions';
 import {
+  CAPTURE_OPTIONS_IPC,
+  type CaptureOptionsApi,
+} from '../shared/capture/cardScreen';
+import {
   SPEAK_HISTORY_IPC,
   type SpeakHistoryApi,
 } from '../shared/launcher/speakHistory';
@@ -488,6 +492,13 @@ if (process.platform === 'darwin') {
     clearHistory: () => call(WORK_SESSIONS_IPC.clearHistory),
   };
   contextBridge.exposeInMainWorld('workSessions', workSessions);
+  // Settings › Launcher › Captures: the wait before a capture, and a
+  // window's shadow.
+  const captureOptions: CaptureOptionsApi = {
+    get: () => call(CAPTURE_OPTIONS_IPC.get),
+    set: (patch) => call(CAPTURE_OPTIONS_IPC.set, patch),
+  };
+  contextBridge.exposeInMainWorld('captureOptions', captureOptions);
   // Settings › Launcher › Speak to Type: what was said, and how much.
   const speakHistory: SpeakHistoryApi = {
     history: (before, query) => call(SPEAK_HISTORY_IPC.history, before, query),

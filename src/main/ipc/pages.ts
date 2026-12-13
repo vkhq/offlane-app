@@ -37,6 +37,10 @@ import { SPEAK_HISTORY_IPC } from '../../shared/launcher/speakHistory';
 import { READ_ALOUD_IPC } from '../../shared/launcher/reading';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
+import {
+  CAPTURE_OPTIONS_IPC,
+  CAPTURE_SCREEN_IPC,
+} from '../../shared/capture/cardScreen';
 import { FILE_ACCESS_IPC } from '../../shared/launcher/filesView';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
@@ -413,6 +417,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_SETTINGS_IPC.openLoginItems]: main(null),
     // Settings › Launcher › Work Sessions: the lists and the time kept,
     // the history page by page, a list deleted and the history forgotten.
+    // Settings › Launcher › Captures: the choices, and a change to them.
+    [CAPTURE_OPTIONS_IPC.get]: main('capture.options'),
+    [CAPTURE_OPTIONS_IPC.set]: main('capture.setOptions'),
     [WORK_SESSIONS_IPC.state]: main('launcher.workSessions.state'),
     [WORK_SESSIONS_IPC.history]: main('launcher.workSessions.history'),
     [WORK_SESSIONS_IPC.deleteList]: main('launcher.workSessions.deleteList'),
@@ -501,6 +508,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // checked by the tray that shows them.
     [EDGE_TRAY_IPC.drop]: launcher(null),
     [EDGE_TRAY_IPC.act]: launcher(null),
+    // What is done to a capture's card or pinned picture, checked by the
+    // screen that shows them.
+    [CAPTURE_SCREEN_IPC.act]: launcher(null),
     // The colours it is drawn by.
     [SCHEMES_IPC.inUse]: launcher(null),
     // Its first-run walkthrough: the buttons, a new hotkey (the one setting
@@ -540,6 +550,10 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [OVERLAY_IPC.view]: 'launcher',
   // What the Top-Edge Tray shows, to its own window's page.
   [EDGE_TRAY_IPC.view]: 'launcher',
+  // What the capture cards and each pinned picture show, to their own
+  // windows' pages.
+  [CAPTURE_SCREEN_IPC.cards]: 'launcher',
+  [CAPTURE_SCREEN_IPC.pin]: 'launcher',
   // The colour schemes changed, and so may what the launcher is drawn by.
   [SCHEMES_IPC.changed]: 'main',
   [SCHEMES_IPC.inUseChanged]: 'launcher',

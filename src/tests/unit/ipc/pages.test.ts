@@ -63,6 +63,10 @@ import { TIDY_METHODS } from '../../../main/launcher/tidyIpc';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { GRID_IPC } from '../../../shared/launcher/gridView';
 import { EDGE_TRAY_IPC } from '../../../shared/launcher/edgeTray';
+import {
+  CAPTURE_OPTIONS_IPC,
+  CAPTURE_SCREEN_IPC,
+} from '../../../shared/capture/cardScreen';
 import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { TRACE_IPC } from '../../../shared/launcher/trace';
@@ -116,6 +120,8 @@ const TABLES: Record<string, Record<string, string>> = {
   TRACE_IPC,
   OVERLAY_IPC,
   EDGE_TRAY_IPC,
+  CAPTURE_SCREEN_IPC,
+  CAPTURE_OPTIONS_IPC,
   GRID_IPC,
   KEYS_IPC,
   LAST_WINDOW_IPC,
@@ -429,6 +435,9 @@ describe('the table of channels', () => {
         // rows, checked by the tray that shows them.
         EDGE_TRAY_IPC.drop,
         EDGE_TRAY_IPC.act,
+        // What is done to a capture's card or pinned picture, checked by
+        // the screen that shows them.
+        CAPTURE_SCREEN_IPC.act,
       ].sort(),
     );
   });

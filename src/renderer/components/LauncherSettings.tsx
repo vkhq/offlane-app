@@ -29,6 +29,7 @@ import { KEYS_GROUP } from '../settings/keys/group';
 import { ColourSchemes } from '../settings/schemes/ColourSchemes';
 import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
+import { LauncherCaptures } from './LauncherCaptures';
 import { LauncherChoices } from './LauncherChoices';
 import { LauncherFileSearch } from './LauncherFileSearch';
 import { LauncherMacSwitches } from './LauncherMacSwitches';
@@ -285,6 +286,7 @@ export function LauncherSettings() {
       />
       <LauncherPanel state={state} save={(patch) => void save(patch)} />
       <LauncherChoices state={state} save={(patch) => void save(patch)} />
+      <LauncherCaptures />
       <LauncherMoveKeys state={state} save={(patch) => void save(patch)} />
       <LauncherGauges state={state} save={(patch) => void save(patch)} />
       <LauncherWindows state={state} save={(patch) => void save(patch)} />
