@@ -71,6 +71,9 @@ interface Window {
   /** Settings › Launcher › Work Sessions: the lists saved and the time
    *  kept; macOS only. */
   workSessions?: import('../shared/launcher/workSessions').WorkSessionsApi;
+  /** Settings › Launcher › Captures: the wait before a capture, and a
+   *  window's shadow; macOS only. */
+  captureOptions?: import('../shared/capture/cardScreen').CaptureOptionsApi;
   /** Settings › Launcher › Speak to Type: what was said, and how much;
    *  macOS only. */
   speakHistory?: import('../shared/launcher/speakHistory').SpeakHistoryApi;

@@ -63,6 +63,12 @@ import {
   type EdgeTrayView,
 } from '../shared/launcher/edgeTray';
 import { OVERLAY_IPC, type OverlayView } from '../shared/launcher/overlay';
+import {
+  CAPTURE_SCREEN_IPC,
+  type CardsView,
+  type PinView,
+  type ScreenAct,
+} from '../shared/capture/cardScreen';
 import { PANEL_IPC, type PanelShown } from '../shared/launcher/size';
 import {
   type HotkeyAnswer,
@@ -498,6 +504,22 @@ const launcher = {
   /** Something done to the tray's rows, by their ids. */
   edgeTrayAct: (act: EdgeTrayAct): void =>
     ipcRenderer.send(EDGE_TRAY_IPC.act, act),
+  /** For the capture cards' own window: what it shows, or null for
+   *  nothing. */
+  onCaptureCards: (cb: (view: CardsView | null) => void): (() => void) => {
+    const listener = (_event: unknown, view: CardsView | null) => cb(view);
+    ipcRenderer.on(CAPTURE_SCREEN_IPC.cards, listener);
+    return () => ipcRenderer.removeListener(CAPTURE_SCREEN_IPC.cards, listener);
+  },
+  /** For a pinned picture's own window: what it shows. */
+  onCapturePin: (cb: (view: PinView | null) => void): (() => void) => {
+    const listener = (_event: unknown, view: PinView | null) => cb(view);
+    ipcRenderer.on(CAPTURE_SCREEN_IPC.pin, listener);
+    return () => ipcRenderer.removeListener(CAPTURE_SCREEN_IPC.pin, listener);
+  },
+  /** Something done to a capture's card or pinned picture, by its id. */
+  captureAct: (act: ScreenAct): void =>
+    ipcRenderer.send(CAPTURE_SCREEN_IPC.act, act),
   /** The words to show while Offlane's core is away, or null: now, and on
    *  every change. Returns a function that stops listening. */
   onCoreAway: (cb: (away: CoreAway) => void): (() => void) => {

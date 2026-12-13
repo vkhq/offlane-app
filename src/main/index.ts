@@ -124,6 +124,9 @@ import {
   MEETING_LINE_TOPIC,
   MEETING_TOPIC,
 } from 'offlane-core/shared/meetings/api';
+import { CARDS_TOPIC } from 'offlane-core/shared/capture/card';
+import { CAPTURE_TOPIC } from 'offlane-core/shared/capture/types';
+import { registerCaptureOptionsIpc, startCaptureScreen } from './capture';
 import {
   apiOf,
   callForPage,
@@ -489,7 +492,13 @@ type AppCore = {
   onAppOpen(listener: (data: unknown) => void): void;
   /** Told when the core says it is quitting for good (`core:quitting`). */
   onQuitting(listener: () => void): void;
+  /** Told of each capture topic's events: a capture taken, and the
+   *  capture cards after each change. */
+  onCapture(listener: (topic: string, data: unknown) => void): void;
 };
+
+/** The topics the capture cards follow. */
+const captureTopics: readonly string[] = [CAPTURE_TOPIC, CARDS_TOPIC];
 
 /** The topics Record Meeting's window follows. */
 const meetingTopics: readonly string[] = [MEETING_TOPIC, MEETING_LINE_TOPIC];
@@ -512,6 +521,11 @@ function inThisProcess(core: Core): AppCore {
     for (const listener of meetingListeners) listener(topic, data);
   });
   const recipeListeners: ((view: RecipeRunView) => void)[] = [];
+  const captureListeners: ((topic: string, data: unknown) => void)[] = [];
+  core.hub.on(({ topic, data }) => {
+    if (!captureTopics.includes(topic)) return;
+    for (const listener of captureListeners) listener(topic, data);
+  });
   core.hub.on(({ topic, data }) => {
     if (topic !== RECIPE_RUN_TOPIC) return;
     for (const listener of recipeListeners) listener(data as RecipeRunView);
@@ -583,6 +597,7 @@ function inThisProcess(core: Core): AppCore {
     // one: there is no core of its own to quit.
     onAppOpen: () => {},
     onQuitting: () => {},
+    onCapture: (listener) => captureListeners.push(listener),
   };
 }
 
@@ -689,6 +704,7 @@ function overSocket(): AppCore {
   const recipeListeners: ((view: RecipeRunView) => void)[] = [];
   const openListeners: ((data: unknown) => void)[] = [];
   const quittingListeners: (() => void)[] = [];
+  const captureListeners: ((topic: string, data: unknown) => void)[] = [];
 
   return {
     registry: pageMethods,
@@ -843,6 +859,18 @@ function overSocket(): AppCore {
           log(`Recipe runs couldn't be followed: ${String(error)}`);
         });
       }
+      // Captures taken, and the capture cards, on the app's own connection:
+      // main draws the cards (see capture/cards.ts).
+      const captureHeard = captureTopics.filter((topic) =>
+        api.topics.has(topic),
+      ) as Topic[];
+      if (captureHeard.length > 0) {
+        forwardEvents(lasting, captureHeard, (topic, data) => {
+          for (const listener of captureListeners) listener(topic, data);
+        }).catch((error: unknown) => {
+          log(`Captures couldn't be followed: ${String(error)}`);
+        });
+      }
       // The launcher's screen is the core's launcher's, on the app's own
       // connection: what the core tells it and asks of it comes there.
       if (process.platform === 'darwin') {
@@ -916,6 +944,7 @@ function overSocket(): AppCore {
     onRecipeRun: (listener) => recipeListeners.push(listener),
     onAppOpen: (listener) => openListeners.push(listener),
     onQuitting: (listener) => quittingListeners.push(listener),
+    onCapture: (listener) => captureListeners.push(listener),
   };
 }
 
@@ -1614,6 +1643,8 @@ const recipesIpc = registerRecipesIpc({
   send: (run) => mainWindow?.webContents.send(RECIPES_IPC.runChanged, run),
   onRun: (listener) => work.onRecipeRun(listener),
 });
+// Settings › Launcher › Captures: the core's choices, asked as the page.
+registerCaptureOptionsIpc(mainIpc.ipcHandle);
 // Folder rules, on the Recipes page: the core keeps, watches and runs
 // them; their folders reach the page as tokens, chosen in this dialog.
 const rulesIpc = registerRulesIpc({
@@ -2256,6 +2287,18 @@ const appReady = app.whenReady().then(async () => {
         },
       })
     : null;
+  // Captures: a card in the corner after each, and pictures pinned over
+  // other windows, drawn by the app whichever launcher is in use.
+  if (launcher && !hidden) {
+    startCaptureScreen({
+      ipcMain: pageIpc,
+      call: (method, params) => work.asApp(method, params),
+      onCapture: (listener) => work.onCapture(listener),
+      onBack: (listener) => work.onBack(listener),
+      carryOut: launcher.carryOut,
+      dark: launcherMaterial !== 'light',
+    });
+  }
   // Pad's own hotkey, held whichever launcher is in use. Let go of with
   // every other hotkey as the app quits.
   if (!hidden && !registerHotkey(PAD_HOTKEY, () => pad.toggle()).ok) {
