@@ -142,17 +142,20 @@ export const coreCodeOf = (error: unknown): number | undefined => {
 /**
  * Calls a method as the app for one of its pages, from the app's own code
  * (a handler that shows a file needs the file first). Gives the result or
- * throws the call's error.
+ * throws the call's error. `signal`, where given, stops the call: the one
+ * way a page's call can be stopped.
  */
 export async function callForPage<T>(
   registry: MethodTable,
   page: Sender,
   method: string,
   params?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const bytes = bytesAfter();
+  const ctx = appContext(page, bytes.take);
   const outcome = bytes.answer(
-    await registry.call(method, appContext(page, bytes.take), params),
+    await registry.call(method, signal ? { ...ctx, signal } : ctx, params),
   );
   if ('error' in outcome) throw outcomeError(outcome.error);
   return outcome.result as T;

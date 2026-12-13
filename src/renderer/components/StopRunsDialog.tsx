@@ -25,6 +25,37 @@ export function StopRunsDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  return (
+    <AskDialog
+      {...closeWords({ runs, tabs, unsaved })}
+      keep="Keep Open"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
+  );
+}
+
+/**
+ * Asks before something that loses work, in the words given: a title, why,
+ * the button that goes ahead (`confirm`) and the one that doesn't (`keep`).
+ * Return or the confirming button goes ahead; Escape, `keep` or a press
+ * outside doesn't.
+ */
+export function AskDialog({
+  title,
+  body,
+  confirm: confirmLabel,
+  keep,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  body: string;
+  confirm: string;
+  keep: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
   const confirm = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     confirm.current?.focus();
@@ -38,16 +69,6 @@ export function StopRunsDialog({
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onCancel]);
-
-  const {
-    title,
-    body,
-    confirm: confirmLabel,
-  } = closeWords({
-    runs,
-    tabs,
-    unsaved,
-  });
 
   return (
     <div
@@ -78,7 +99,7 @@ export function StopRunsDialog({
             onClick={onCancel}
             className="h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium"
           >
-            Keep Open
+            {keep}
           </button>
           <button
             ref={confirm}

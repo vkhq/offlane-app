@@ -40,6 +40,7 @@ import { historyList } from './ipc/historyList';
 import { registerResults } from './results';
 import { registerReadAloud } from './readAloudIpc';
 import { registerPlaying } from './media/playing';
+import { registerCutWords } from './media/cutWords';
 import {
   callForPage,
   coreCodeOf,
@@ -166,6 +167,8 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     played: deps.played,
     mainPage: () => deps.getMainWindow()?.webContents.id ?? null,
   });
+  // Cut by Words' page: the words of its file, and stopping a hearing.
+  registerCutWords({ handleFrom, registry });
 
   handleFrom(IPC.copyDebugInfo, async (page, id: unknown) =>
     clipboard.writeText(

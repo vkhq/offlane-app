@@ -168,7 +168,7 @@ export function closeWords({
   const changes =
     unsaved.length === 1
       ? `Changes to “${unsaved[0]}” haven’t been saved`
-      : `Changes to ${unsaved.length} PDFs haven’t been saved`;
+      : `Changes to ${unsaved.length} files haven’t been saved`;
   if (runs.length === 0) {
     return {
       title,
@@ -191,3 +191,12 @@ export function closeWords({
     confirm: runs.length === 1 ? 'Stop & Close' : 'Stop All & Close',
   };
 }
+
+/** What Start Over asks first on a page holding changes to `work` not yet
+ *  saved, as starting over loses them. */
+export const startOverWords = (work: string) => ({
+  title: 'Start over?',
+  body: `Changes to “${work}” haven’t been saved. Starting over will lose them.`,
+  confirm: 'Start Over',
+  keep: 'Keep Editing',
+});

@@ -1247,6 +1247,15 @@ export const toolArt: Record<string, RowArt> = {
       ['white', 'M8.6 8.9 10.3 11l-1.7 2.1M13.4 8.9 11.7 11l1.7 2.1', 1.6],
     ],
   },
+  // Lines of a transcript, one word in the middle struck out.
+  'cut-by-words': {
+    tile: 'video',
+    marks: [
+      ['white', 'M4 6.5h14M4 15.5h9M4 11h3.5M16.5 11h1.5', 1.9],
+      ['soft', 'M9.5 11h5', 1.9],
+      ['white', 'M9 13.5 15 8.5', 1.4],
+    ],
+  },
   'merge-videos': {
     tile: 'video',
     marks: [

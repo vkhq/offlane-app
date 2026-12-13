@@ -600,7 +600,7 @@ describe('closing a tab', () => {
     );
     assert.equal(
       closeWords({ runs: [], tabs: 2, unsaved: ['A.pdf', 'B.pdf'] }).body,
-      'Changes to 2 PDFs haven’t been saved. Closing these tabs will lose them.',
+      'Changes to 2 files haven’t been saved. Closing these tabs will lose them.',
     );
   });
 

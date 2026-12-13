@@ -77,6 +77,7 @@ import { READ_ALOUD_IPC } from '../../../shared/launcher/reading';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
 import { SILENCES_IPC } from '../../../shared/silences';
+import { CUT_WORDS_IPC } from '../../../shared/cutWords';
 import { RECORD_SCREEN_IPC } from '../../../shared/recordScreen';
 import { RECIPES_IPC } from '../../../shared/recipes/ipc';
 import { RULES_IPC } from '../../../shared/rules/ipc';
@@ -114,6 +115,7 @@ const TABLES: Record<string, Record<string, string>> = {
   TWEAKS_IPC,
   RECORDINGS_IPC,
   SILENCES_IPC,
+  CUT_WORDS_IPC,
   RECORD_SCREEN_IPC,
   RECIPES_IPC,
   RULES_IPC,
@@ -394,6 +396,8 @@ describe('the table of channels', () => {
         IPC.mediaPicture,
         IPC.mediaCancelPlay,
         IPC.mediaPlayTrack,
+        // Stopping Cut by Words' call for words, as the page's Cancel.
+        CUT_WORDS_IPC.stop,
         // Settings › Connected Apps: the folder dialog, and copying a key
         // so clipboard histories don't keep it.
         CONNECTED_APPS_IPC.chooseFolder,
