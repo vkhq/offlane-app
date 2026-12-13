@@ -86,6 +86,7 @@ import {
   type CaptureOptionsApi,
 } from '../shared/capture/cardScreen';
 import { NOTES_FOLDER_IPC, type NotesFolderApi } from '../shared/notesFolder';
+import { BREAKS_IPC, type BreakNudgesApi } from '../shared/breakNudges';
 import {
   SPEAK_HISTORY_IPC,
   type SpeakHistoryApi,
@@ -517,6 +518,12 @@ if (process.platform === 'darwin') {
     turnOff: () => call(NOTES_FOLDER_IPC.turnOff),
   };
   contextBridge.exposeInMainWorld('notesFolder', notesFolder);
+  // Settings › Launcher › Break Nudges: the switch and its two lengths.
+  const breakNudges: BreakNudgesApi = {
+    state: () => call(BREAKS_IPC.state),
+    set: (change) => call(BREAKS_IPC.set, change),
+  };
+  contextBridge.exposeInMainWorld('breakNudges', breakNudges);
   // Settings › Launcher › Speak to Type: what was said, and how much.
   const speakHistory: SpeakHistoryApi = {
     history: (before, query) => call(SPEAK_HISTORY_IPC.history, before, query),

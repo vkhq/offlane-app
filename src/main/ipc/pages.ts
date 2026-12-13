@@ -55,6 +55,7 @@ import { RECIPES_IPC } from '../../shared/recipes/ipc';
 import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
+import { BREAKS_IPC } from '../../shared/breakNudges';
 import { SUPPORT_IPC } from '../../shared/support';
 import { TWEAKS_IPC } from '../../shared/tweaks';
 import { USAGE_IPC } from '../../shared/usage';
@@ -441,6 +442,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [NOTES_FOLDER_IPC.choose]: main('notes.choose'),
     [NOTES_FOLDER_IPC.setPattern]: main('notes.choose'),
     [NOTES_FOLDER_IPC.turnOff]: main('notes.choose'),
+    // Settings › Launcher › Break Nudges: the switch and its two lengths.
+    [BREAKS_IPC.state]: main('breaks.state'),
+    [BREAKS_IPC.set]: main('breaks.set'),
     [WORK_SESSIONS_IPC.state]: main('launcher.workSessions.state'),
     [WORK_SESSIONS_IPC.history]: main('launcher.workSessions.history'),
     [WORK_SESSIONS_IPC.deleteList]: main('launcher.workSessions.deleteList'),
