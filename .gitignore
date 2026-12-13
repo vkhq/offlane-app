@@ -158,3 +158,9 @@ vendor/
 
 # Where usage data goes, written by the build workflow from its secrets
 build/usage.json
+
+# The Swift package of the extension for Shortcuts, as SwiftPM and Xcode
+# leave it.
+native/shortcuts/.build/
+.swiftpm/
+xcuserdata/
