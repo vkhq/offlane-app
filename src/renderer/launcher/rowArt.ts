@@ -10,6 +10,7 @@ import {
   type WindowCommandId,
 } from 'offlane-core/shared/windows/commands';
 import { layoutFrame } from 'offlane-core/shared/windows/layout';
+import { phraseRowOf } from 'offlane-core/shared/launcher/systemPhrases';
 
 /** white (shaded), soft (see-through white), cut (the tile's colour), dark,
  *  and three for what a colour says. */
@@ -183,6 +184,32 @@ const cup: readonly Mark[] = [
   ['white', 'M5 8.5h10v4.5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4Z'],
   ['white', 'M15 9.75h1a2 2 0 0 1 0 4h-1', 1.7],
   ['white', 'M8 3.5V6M12 3.5V6', 1.6],
+];
+
+/** A screen with a line of readings on it: what the Mac is doing. */
+const readings: readonly Mark[] = [
+  ['white', screen],
+  ['cut', 'M6 13.5l2.75-3.25 2.5 2 4.75-5', 1.6],
+];
+
+/** A gauge with its needle: how fast the connection is. */
+const speedGauge: readonly Mark[] = [
+  ['white', 'M4.25 15.5a6.75 6.75 0 1 1 13.5 0', 2.2],
+  ['white', 'M11 15.5l3.5-4.25', 2],
+  ['white', circle(11, 15.5, 1.7)],
+];
+
+/** A disk drive, with its light. */
+const drive: readonly Mark[] = [
+  ['white', rect(3.5, 6.5, 15, 9, 2.5)],
+  ['cut', 'M6.75 11h.01', 2.2],
+  ['cut', 'M10.25 11h5', 1.5],
+];
+
+/** A plug: a server listening on a port. */
+const plug: readonly Mark[] = [
+  ['white', 'M8.25 3.5v4M13.75 3.5v4M11 15.5v3.25', 2],
+  ['white', 'M5.75 7.5h10.5v2.75a5.25 5.25 0 0 1-10.5 0Z'],
 ];
 
 const slash: Mark = ['dark', 'M4.5 4.5l13 13', 2];
@@ -807,6 +834,9 @@ export const commandArt: Record<CommandId, RowArt> = {
     marks: cup,
     badge: 'cross',
   },
+  'command:system-activity-board': { tile: 'system', marks: readings },
+  'command:system-disk-tidy': { tile: 'system', marks: drive, badge: 'minus' },
+  'command:system-speed-test': { tile: 'system', marks: speedGauge },
   'command:system-dnd-on': { tile: 'system', marks: [['white', moon]] },
   'command:system-dnd-off': {
     tile: 'system',
@@ -1418,6 +1448,7 @@ export const otherArt = {
   window: { tile: 'system', marks: windowsMarks },
   windowLayout: { tile: 'system', marks: middleWindow },
   pad: { tile: 'text', marks: padMarks },
+  phrase: { tile: 'system', marks: terminal },
   travel: {
     tile: 'images',
     marks: [
@@ -1454,3 +1485,24 @@ export const otherArt = {
     ],
   },
 } as const satisfies Record<string, RowArt>;
+
+/** The rows offered for a phrase that names one of the Mac's commands, by
+ *  the command's card: Don't Sleep's cup, Top's readings, a port's plug. */
+export const phraseArt: Readonly<Record<string, RowArt>> = {
+  'dont-sleep': { tile: 'system', marks: cup },
+  'awake-why': { tile: 'system', marks: cup, badge: 'search' },
+  top: { tile: 'system', marks: readings },
+  ports: { tile: 'system', marks: plug },
+  port: { tile: 'system', marks: plug },
+  'free-port': { tile: 'system', marks: plug, badge: 'cross' },
+  kill: { tile: 'system', marks: terminal, badge: 'cross' },
+};
+
+/** A phrase row's picture, by its card; a card drawn nowhere yet has the
+ *  terminal's, as it stands for a command typed there. */
+export function phraseArtOf(itemId: string): RowArt {
+  const card = phraseRowOf(itemId)?.card;
+  return card !== undefined && Object.hasOwn(phraseArt, card)
+    ? phraseArt[card]
+    : otherArt.phrase;
+}

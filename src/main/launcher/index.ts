@@ -19,6 +19,7 @@ import {
 import { copyFiles } from '../clipboardFiles';
 import type { Choice, LauncherFace } from 'offlane-core/dist/core.js';
 import { BACKUP_EXTENSION } from 'offlane-core/shared/launcher/backup';
+import type { AppWindow } from 'offlane-core/shared/launcher/effects';
 import { FULL_DISK_SETTINGS_URL } from 'offlane-core/shared/launcher/fileAccess';
 import type { OpenRequest } from 'offlane-core/shared/launcher/types';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
@@ -94,8 +95,9 @@ export interface LauncherDeps {
   windowShown?: (via: 'launcher' | 'menu_bar') => void;
   /** A tool run's outputs, for handing a hotkey's result back. */
   outputsOf: (jobId: string) => string[];
-  /** Opens the Activity Board's window, from a gauge's menu. */
-  openActivityBoard: () => void;
+  /** Opens one of the app's own windows and brings Offlane forward: the
+   *  Activity Board from a gauge's menu, or either from a row. */
+  openWindow: (window: AppWindow) => void;
   /** What every URL of the main window's page starts with: only it may
    *  change the launcher's settings. */
   appOrigin: string;
@@ -437,6 +439,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     beep: () => shell.beep(),
     sound: playSound,
     menuBarNote: (text) => trayClock.say(text),
+    openWindow: (window) => deps.openWindow(window),
   });
 
   /** Has the person choose in a dialog: over the panel, which is held while
@@ -502,7 +505,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   const gaugeActions = {
     testConnection: () => link.testConnection(),
     openSettings: () => openRoute('/settings/launcher'),
-    openBoard: () => deps.openActivityBoard(),
+    openBoard: () => deps.openWindow('activity'),
   };
   const gaugeItems = new GaugeItems((id) =>
     createGaugeItem(async () =>

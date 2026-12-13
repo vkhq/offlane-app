@@ -88,6 +88,13 @@ const place = `M8 14.25S3.25 10.25 3.25 6.75a4.75 4.75 0 0 1 9.5 0c0 3.5-4.75 7.
 /** A page of writing: its sheet and lines of text. */
 const page = `${rect(2.75, 1.75, 10.5, 12.5, 2.25)}M5.5 5.25h5M5.5 8h5M5.5 10.75h3`;
 
+/** A cup of something hot: the Mac kept awake. */
+const cup =
+  'M2.75 6.25h8.5v3.5a3.5 3.5 0 0 1-3.5 3.5h-1.5a3.5 3.5 0 0 1-3.5-3.5ZM11.25 7.25h.75a1.75 1.75 0 0 1 0 3.5h-.75M5.5 2v2M8.5 2v2';
+
+/** A crescent: the Mac let sleep. */
+const crescent = 'M13.5 9.6A5.75 5.75 0 1 1 6.4 2.5a4.6 4.6 0 0 0 7.1 7.1Z';
+
 /** Each action's lines. */
 const glyphs: Record<ActionId, string> = {
   open,
@@ -192,6 +199,11 @@ const glyphs: Record<ActionId, string> = {
   'open-pad-page': page,
   'copy-pad-page': copy,
   'delete-pad-page': trash,
+  // The Mac kept awake, with its screen or letting the screen turn off, or
+  // let sleep again.
+  'stay-awake': cup,
+  'stay-awake-screen-off': `${display}M7.25 5.5a1.9 1.9 0 1 0 2.25 2.25 1.5 1.5 0 0 1-2.25-2.25Z`,
+  'let-sleep': crescent,
 };
 
 export function ActionGlyph({ id }: { id: ActionId }) {

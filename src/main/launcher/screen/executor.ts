@@ -4,6 +4,7 @@
 // path and link in an effect came from the service. No Electron import:
 // what it needs of Electron is passed in, so unit tests can load it.
 import type {
+  AppWindow,
   Effect,
   LauncherSound,
   PasteContent,
@@ -52,6 +53,9 @@ export interface ExecutorDeps {
   /** Plays one of the screen's short sounds. */
   sound(sound: LauncherSound): void;
   menuBarNote(text: string): void;
+  /** Opens one of the app's own windows (the Activity Board, Disk Tidy),
+   *  bringing Offlane forward. */
+  openWindow(window: AppWindow): void;
 }
 
 /** Carries out one effect; what it answers (a paste's success). */
@@ -124,6 +128,9 @@ async function carryOutOne(
       return true;
     case 'menuBarNote':
       deps.menuBarNote(effect.text);
+      return true;
+    case 'openWindow':
+      deps.openWindow(effect.window);
       return true;
     default: {
       // Every effect is carried out above; a new one must be added here.

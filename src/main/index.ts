@@ -2119,7 +2119,8 @@ const appReady = app.whenReady().then(async () => {
         getMainWindow: () => mainWindow,
         createMainWindow: createWindow,
         outputsOf: (jobId) => work.outputsOf(jobId),
-        openActivityBoard: () => activityBoard.open(),
+        openWindow: (window) =>
+          window === 'activity' ? activityBoard.open() : diskTidy.open(),
         appOrigin: pageOrigin,
         loginKind,
         windowShown,
