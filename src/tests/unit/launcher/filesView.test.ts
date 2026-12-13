@@ -123,6 +123,52 @@ describe('the main results', () => {
     );
   });
 
+  test('a phrase’s rows come first, under its title, in the core’s order', () => {
+    const phrase = {
+      title: 'Don’t Sleep',
+      items: [
+        {
+          ...row('phrase:dont-sleep:stop', 'phrase'),
+          title: 'Let the Mac Sleep Again',
+        },
+        { ...row('phrase:dont-sleep:dial', 'phrase'), title: 'For 2 Hours' },
+        {
+          ...row('phrase:dont-sleep:until', 'phrase'),
+          title: 'Until Something Finishes…',
+        },
+      ],
+    };
+    const list = sections({
+      phrase,
+      timer: row('new-timer'),
+      hits: [row('app:safari')],
+      allow: [row('context:allow')],
+    });
+    assert.deepEqual(headings(list), [
+      'Permission Needed',
+      'Don’t Sleep',
+      'Timer',
+      'Results',
+      'Use “zzqx” with…',
+    ]);
+    // Nothing is sorted again: the rows are as the core sent them, and the
+    // section never takes the place of the results.
+    assert.deepEqual(items(list)['Don’t Sleep'], [
+      'Let the Mac Sleep Again',
+      'For 2 Hours',
+      'Until Something Finishes…',
+    ]);
+    assert.deepEqual(items(list).Results, ['app:safari']);
+    // Without one, or with none to show, there is no section.
+    assert.deepEqual(headings(sections({ phrase: null })), [
+      'Use “zzqx” with…',
+    ]);
+    assert.deepEqual(
+      headings(sections({ phrase: { title: 'Top', items: [] } })),
+      ['Use “zzqx” with…'],
+    );
+  });
+
   test('System Settings’ options come after the results, a few, none listed twice', () => {
     const options = Array.from({ length: 9 }, (_, n) => option(n));
     const list = sections({
