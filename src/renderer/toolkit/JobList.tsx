@@ -98,12 +98,15 @@ export function JobResults({
   );
   // Once nothing is under way, what was made, rather than just Done.
   const made = jobs.filter((job) => job.status === 'done');
-  // All done, it counts the files made: one run of Extract Audio can make
-  // several ("2 Audio Files Extracted").
-  const files = made.reduce((sum, job) => sum + job.outputs.length, 0);
   const allDone = made.length === jobs.length;
   // A run can be done with nothing saved: the kind is that of a file made.
   const first = made.find((job) => job.outputs.length > 0)?.outputs[0];
+  // All done, it counts the files made: one run of Extract Audio can make
+  // several ("2 Audio Files Extracted"). Only those of that kind: a video
+  // and its subtitles are one video.
+  const files = made
+    .flatMap((job) => job.outputs)
+    .filter((file) => first && fileKindOf(file) === fileKindOf(first)).length;
   const label =
     status.tone === 'done' && action && first
       ? madeLabel(
