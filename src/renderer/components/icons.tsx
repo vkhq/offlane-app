@@ -695,6 +695,12 @@ export const PenTool = makeIcon('PenTool', {
   lines: 'M8.5 20.25h7',
 });
 
+/** A picture in a wide frame: Add Backdrop. */
+export const Frame = makeIcon('Frame', {
+  body: rect(3, 3, 18, 18, 4.5),
+  cut: rect(7.5, 7.5, 9, 9, 2),
+});
+
 export const MousePointer = makeIcon('MousePointer', {
   body: 'M5.5 4.2 18.1 9.3a.6.6 0 0 1-.05 1.13l-5.3 1.6-1.6 5.3a.6.6 0 0 1-1.13.05Z',
 });
