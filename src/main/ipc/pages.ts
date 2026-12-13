@@ -56,6 +56,7 @@ import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
 import { BREAKS_IPC } from '../../shared/breakNudges';
+import { RECORDING_SEARCH_IPC } from '../../shared/recordingSearch';
 import { SUPPORT_IPC } from '../../shared/support';
 import { TWEAKS_IPC } from '../../shared/tweaks';
 import { USAGE_IPC } from '../../shared/usage';
@@ -445,6 +446,13 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // Settings › Launcher › Break Nudges: the switch and its two lengths.
     [BREAKS_IPC.state]: main('breaks.state'),
     [BREAKS_IPC.set]: main('breaks.set'),
+    // Search Recordings: its switches and those left out, in Settings ›
+    // Launcher, and a recording left out from the Recordings page.
+    [RECORDING_SEARCH_IPC.state]: main('recordingSearch.state'),
+    [RECORDING_SEARCH_IPC.set]: main('recordingSearch.set'),
+    [RECORDING_SEARCH_IPC.leaveOut]: main('recordingSearch.leaveOut'),
+    [RECORDING_SEARCH_IPC.leftOut]: main('recordingSearch.leftOut'),
+    [RECORDING_SEARCH_IPC.putBack]: main('recordingSearch.putBack'),
     [WORK_SESSIONS_IPC.state]: main('launcher.workSessions.state'),
     [WORK_SESSIONS_IPC.history]: main('launcher.workSessions.history'),
     [WORK_SESSIONS_IPC.deleteList]: main('launcher.workSessions.deleteList'),

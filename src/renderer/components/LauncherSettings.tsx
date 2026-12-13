@@ -39,6 +39,7 @@ import { LauncherPanel } from './LauncherPanel';
 import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherNotesFolder } from './LauncherNotesFolder';
 import { LauncherPins } from './LauncherPins';
+import { LauncherRecordingSearch } from './LauncherRecordingSearch';
 import { LauncherSpeakHistory } from './LauncherSpeakHistory';
 import { LauncherWindows } from './LauncherWindows';
 import { LauncherWorkSessions } from './LauncherWorkSessions';
@@ -331,6 +332,7 @@ export function LauncherSettings() {
       <LauncherWorkSessions />
       <LauncherBreaks />
       <LauncherNotesFolder />
+      <LauncherRecordingSearch />
       {window.diskTidy && (
         <Section
           title="Disk Tidy"

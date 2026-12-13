@@ -88,6 +88,10 @@ import {
 import { NOTES_FOLDER_IPC, type NotesFolderApi } from '../shared/notesFolder';
 import { BREAKS_IPC, type BreakNudgesApi } from '../shared/breakNudges';
 import {
+  RECORDING_SEARCH_IPC,
+  type RecordingSearchApi,
+} from '../shared/recordingSearch';
+import {
   SPEAK_HISTORY_IPC,
   type SpeakHistoryApi,
 } from '../shared/launcher/speakHistory';
@@ -524,6 +528,15 @@ if (process.platform === 'darwin') {
     set: (change) => call(BREAKS_IPC.set, change),
   };
   contextBridge.exposeInMainWorld('breakNudges', breakNudges);
+  // Search Recordings: its switches, and recordings left out of it.
+  const recordingSearch: RecordingSearchApi = {
+    state: () => call(RECORDING_SEARCH_IPC.state),
+    set: (change) => call(RECORDING_SEARCH_IPC.set, change),
+    leaveOut: (recording) => call(RECORDING_SEARCH_IPC.leaveOut, recording),
+    leftOut: () => call(RECORDING_SEARCH_IPC.leftOut),
+    putBack: (id) => call(RECORDING_SEARCH_IPC.putBack, id),
+  };
+  contextBridge.exposeInMainWorld('recordingSearch', recordingSearch);
   // Settings › Launcher › Speak to Type: what was said, and how much.
   const speakHistory: SpeakHistoryApi = {
     history: (before, query) => call(SPEAK_HISTORY_IPC.history, before, query),

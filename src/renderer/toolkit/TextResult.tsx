@@ -25,6 +25,7 @@ import {
 import type { ResultRef } from 'offlane-core/shared/results';
 import type { ToolJob } from 'offlane-core/shared/tools';
 import { Ellipsis } from '../components/icons';
+import { takePlayFrom } from '../recordings/moments';
 import { revealLabel } from './ResultCard';
 import { copyKey, dragProps } from './resultOut';
 import { type PlayRequest, SourcePlayer, sourceFile } from './SourcePlayer';
@@ -527,6 +528,13 @@ export function RunTextResult({
   const [heard, setHeard] = useState<number | null>(null);
   // Made once per run, so the player readies its file once.
   const file = useMemo(() => sourceFile(job.id), [job.id]);
+  // Opened from Search Recordings at a moment: it plays from there, once,
+  // as soon as the transcript shows that it plays.
+  useEffect(() => {
+    if (!plays) return;
+    const at = takePlayFrom({ job: job.id });
+    if (at !== null) setRequest((last) => ({ at, id: (last?.id ?? 0) + 1 }));
+  }, [plays, job.id]);
   // Only where the Mac's voices can be reached; main reads the text itself.
   const reader = window.readAloud;
   return (

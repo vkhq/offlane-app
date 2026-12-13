@@ -12,6 +12,7 @@
 import type { SavedFile } from 'offlane-core/shared/types';
 import type { OpenRequest } from 'offlane-core/shared/launcher/types';
 import type { SettingValue } from 'offlane-core/shared/tools';
+import { momentOf } from '../shared/recordingSearch';
 import { URL_SCHEME } from './deepLink';
 
 /** The longest link taken; the core passes on none longer. */
@@ -125,7 +126,7 @@ const valuesOf = (raw: unknown): Record<string, SettingValue> | null => {
 export function pageRequestOf(raw: unknown): OpenRequest | null {
   if (!isRecord(raw) || !isRoute(raw.path)) return null;
   const request: OpenRequest = { path: raw.path };
-  const { items, values, background, start, link, from } = raw;
+  const { items, values, background, start, link, from, moment } = raw;
   if (items !== undefined) {
     if (!Array.isArray(items) || items.length > ITEMS_MAX) return null;
     const saved = items.map(savedFileOf);
@@ -152,6 +153,13 @@ export function pageRequestOf(raw: unknown): OpenRequest | null {
   if (from !== undefined) {
     if (!isText(from, LONGEST_FROM)) return null;
     request.from = from;
+  }
+  // A recording to play from a moment, found by Search Recordings: only
+  // its id and the time are kept, each checked.
+  if (moment !== undefined) {
+    const checked = momentOf(moment);
+    if (!checked) return null;
+    request.moment = checked;
   }
   return request;
 }

@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   chooseMicrophone,
@@ -27,6 +34,8 @@ import { SelectMenu } from '../toolkit/SelectMenu';
 import { smallButton } from '../toolkit/styles';
 import { tools } from '../tools';
 import { Editor } from './Editor';
+import { waitsFor } from './moments';
+import { SearchButton, useRecordingSearch } from './SearchButton';
 import { useMicrophones } from './useMicrophones';
 import { Wave } from './Wave';
 import { useSeen, useWave } from './waves';
@@ -41,6 +50,9 @@ const RESCUE_TOOL = 'convert-audio';
 /** A plain button on the page: Choose Folder, Show More. */
 const pageButton =
   'h-7.5 shrink-0 rounded-lg bg-group px-3 text-[13px] font-medium';
+
+/** How many more pages are read to find a recording opened at a moment. */
+const SEEK_PAGES = 40;
 
 /** What the recorder says before a take. */
 const recordInput = {
@@ -162,6 +174,22 @@ export function RecordingsPage() {
 
   const ready = view !== undefined && view.folder !== null && problem === null;
   const { recordings, total, next } = listed;
+
+  // Opened at a moment found by Search Recordings, the recording may be
+  // further down than the pages read: more are read until it is there, as
+  // far as a few thousand recordings.
+  const sought = useRef(0);
+  useEffect(() => {
+    if (opened === null || loading || next === null) return;
+    if (recordings.some(({ id }) => id === opened)) return;
+    if (!waitsFor({ recording: opened }) || sought.current >= SEEK_PAGES) {
+      return;
+    }
+    sought.current += 1;
+    void read(next);
+  }, [opened, loading, next, recordings, read]);
+
+  const search = useRecordingSearch();
 
   return (
     <main className="relative flex min-w-0 flex-1 flex-col">
@@ -325,6 +353,13 @@ export function RecordingsPage() {
                         setListed((held) => withRenamed(held, renamed))
                       }
                       onTranscribe={() => transcribe(each.id)}
+                      search={(say) => (
+                        <SearchButton
+                          recording={each}
+                          search={search}
+                          say={say}
+                        />
+                      )}
                     />
                   ))}
                 </ul>
@@ -364,6 +399,7 @@ function Row({
   onMade,
   onRenamed,
   onTranscribe,
+  search,
 }: {
   recording: LibraryRecording;
   open: boolean;
@@ -371,6 +407,7 @@ function Row({
   onMade: (made: LibraryRecording[]) => void;
   onRenamed: (recording: LibraryRecording) => void;
   onTranscribe: () => Promise<void>;
+  search: (say: (words: string, bad: boolean) => void) => ReactNode;
 }) {
   const row = useRef<HTMLLIElement>(null);
   const seen = useSeen(row);
@@ -405,6 +442,7 @@ function Row({
           onMade={onMade}
           onRenamed={onRenamed}
           onTranscribe={onTranscribe}
+          search={search}
         />
       )}
     </li>
