@@ -208,7 +208,7 @@ import { systemAudioAnswer } from './media/systemAudio';
 import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
-import { recoverPage } from './pageRecovery';
+import { endPageRecovery, recoverPage } from './pageRecovery';
 import { logWindowLife } from './windowLog';
 import {
   type DeepLink,
@@ -2570,6 +2570,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   if (quitting) return;
   quitting = true;
+  endPageRecovery();
   // However the steps go, the app is gone soon after it is asked to quit:
   // never a closed window with the app still in the Dock.
   setTimeout(() => {
