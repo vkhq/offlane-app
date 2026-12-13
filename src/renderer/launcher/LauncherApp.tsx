@@ -162,6 +162,7 @@ import {
 } from '../../shared/launcher/preparing';
 import { MapPin, Search } from '../components/icons';
 import { useLauncherCoreAway } from '../coreState';
+import { isProcessItemId } from 'offlane-core/shared/launcher/processRows';
 import { ActionPanel } from './ActionPanel';
 import { FileAccess } from './FileAccess';
 import { Footer } from './Footer';
@@ -1038,8 +1039,10 @@ export function LauncherApp() {
     // Filled with what follows its alias; only the alias is learnt from.
     const fromAlias =
       !view && alias && quicklinkIdOf(item.id) === alias.link.id ? alias : null;
-    // Asked for twice: the ⌘K panel stays for the second ↵.
-    if (!ASKS_TWICE.includes(chosen)) setActionPanel(null);
+    // Asked for twice: the ⌘K panel stays for the second ↵. Anything done to
+    // a process may be, so it stays until what came of it is known.
+    const stays = ASKS_TWICE.includes(chosen) || isProcessItemId(item.id);
+    if (!stays) setActionPanel(null);
     // What was typed to find it, for ↑ another time.
     if (!view && !attached && typed.trim() && query.trim()) {
       window.launcher.searched(query);
@@ -1086,7 +1089,10 @@ export function LauncherApp() {
           // From its row: said in the footer.
           if (result.toast) setToast(result.toast);
           // Where the second ↵ goes, with ⌘K closed.
-          if (chosen === 'run' || chosen === 'run-script' || chosen === 'do')
+          if (
+            !(stays && actionPanel) &&
+            (chosen === 'run' || chosen === 'run-script' || chosen === 'do')
+          )
             inputRef.current?.focus();
         } else settle(result);
       })
