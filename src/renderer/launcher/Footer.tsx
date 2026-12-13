@@ -186,25 +186,30 @@ export function Footer({
 }
 
 /**
- * The bar under a grid: a note of what an action did, or else the selected
- * cell's name, at the left; what the grid's keys do to the cell, in the
- * order the view gives them, and the ⌘K panel, at the right.
+ * The bar under a grid: a note of what an action did, or else the terminal
+ * command the selected cell stands for, or its name, at the left; what the
+ * cell's keys do to it, in the order they are given, and the ⌘K panel, at
+ * the right.
  */
 export function GridFooter({
   cell,
   keys,
   toast,
+  command,
 }: {
   /** The selected cell's name, if a cell is selected. */
   cell: string | undefined;
   keys: readonly GridKey[];
   toast: string | null;
+  /** The terminal command the selected cell stands for: said in place of
+   *  its name. */
+  command?: string;
 }) {
-  const said = toast ?? cell;
-  if (!said) return null;
+  const said = toast ?? (command ? undefined : cell);
+  if (!said && !cell) return null;
   return (
     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
-      <Said text={said} />
+      <Said text={said} command={command} />
       {cell && (
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           {keys.map(({ keys: symbols, label }, at) => (

@@ -53,6 +53,49 @@
      colour: the answer's ink, and the soft white of what was worked out. */
   --color-launcher-calc-unit: var(--color-sky-300);
   --color-launcher-calc-operator: var(--color-amber-300);
+  /* A grid's other looks. Each is made from a colour above, so it follows
+     a Colour Scheme and Increase Contrast through that one. A tile's dot:
+     a server only this Mac reaches, one open to the network, and macOS's
+     own. */
+  --color-launcher-state-private: var(--color-launcher-done);
+  --color-launcher-state-network: var(--color-launcher-calc-operator);
+  --color-launcher-state-system: var(--color-launcher-faint);
+  /* A cell or row asked for once already: the second press ends it. */
+  --color-launcher-asks: color-mix(
+    in srgb,
+    var(--color-launcher-danger) 22%,
+    transparent
+  );
+  /* A share drawn behind a row of a list with bars. */
+  --color-launcher-meter: color-mix(
+    in srgb,
+    var(--color-launcher-calc-unit) 16%,
+    transparent
+  );
+  /* A heat map's block, from none of the processor to all of it, in six
+     steps. */
+  --color-launcher-heat-0: var(--color-launcher-bar);
+  --color-launcher-heat-1: color-mix(
+    in srgb,
+    var(--color-launcher-danger) 20%,
+    var(--color-launcher-bar)
+  );
+  --color-launcher-heat-2: color-mix(
+    in srgb,
+    var(--color-launcher-danger) 40%,
+    var(--color-launcher-bar)
+  );
+  --color-launcher-heat-3: color-mix(
+    in srgb,
+    var(--color-launcher-danger) 60%,
+    var(--color-launcher-bar)
+  );
+  --color-launcher-heat-4: color-mix(
+    in srgb,
+    var(--color-launcher-danger) 80%,
+    var(--color-launcher-bar)
+  );
+  --color-launcher-heat-5: var(--color-launcher-danger);
   /* The tile behind a quicklink's chosen icon. */
   --color-launcher-icon-tile: var(--color-indigo-500);
 
@@ -78,6 +121,8 @@
   --text-launcher-calc-card-least: 18px;
   /* A dial's stop chosen, large, as a calculation's card has its answer. */
   --text-launcher-dial: 26px;
+  /* A tile's number, as the switchboard shows a port. */
+  --text-launcher-tile: 20px;
   /* A character in a grid's cell. */
   --text-launcher-glyph: 28px;
   /* The lines of a field's note. */
@@ -129,6 +174,14 @@
   /* A grid's cell: how tall it is. Its width is the panel's, shared among
      the cells across, which main says. */
   --spacing-launcher-cell: 56px;
+  /* A grid's other looks: a tile of the switchboard, how tall a heat map
+     is, a column of figures at a bar's right, the pane at the right with
+     the selected cell's chain, and a tile's dot and a link's in the chain. */
+  --spacing-launcher-tiles: 84px;
+  --spacing-launcher-map: 338px;
+  --spacing-launcher-bar-column: 74px;
+  --spacing-launcher-side: 232px;
+  --spacing-launcher-dot: 8px;
   /* A window in Window Cycler's strip: its cell, across and down, the
      picture of it in the cell, and its app's icon in the picture's place
      where there is none. The same as the overlay's STRIP_CELL_WIDTH and
