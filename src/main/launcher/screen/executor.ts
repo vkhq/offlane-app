@@ -58,6 +58,23 @@ export interface ExecutorDeps {
   openWindow(window: AppWindow): void;
 }
 
+/**
+ * A picture's bytes. An effect that came over the core's connection is
+ * JSON, where a Buffer is `{ type: 'Buffer', data: [...] }`: read as bytes
+ * as it is, that is an empty picture, with no error. One with nothing in it
+ * throws, so it is never said to be copied.
+ */
+export function pictureBytes(png: unknown): Uint8Array {
+  const bytes =
+    png instanceof Uint8Array
+      ? png
+      : Array.isArray((png as { data?: unknown } | null)?.data)
+        ? Uint8Array.from((png as { data: number[] }).data)
+        : null;
+  if (!bytes?.length) throw new Error('That picture couldn’t be read');
+  return bytes;
+}
+
 /** Carries out one effect; what it answers (a paste's success). */
 async function carryOutOne(
   effect: Effect,
@@ -102,7 +119,7 @@ async function carryOutOne(
     case 'copy':
       if ('text' in effect) await deps.writeText(effect.text);
       else if ('files' in effect) await deps.writeFiles(effect.files);
-      else await deps.writeImage(effect.png);
+      else await deps.writeImage(pictureBytes(effect.png));
       return true;
     case 'paste':
       return deps.paste(effect.content, effect.cursorBack ?? 0);

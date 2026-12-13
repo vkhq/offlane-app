@@ -5,6 +5,7 @@ import {
   createExecutor,
   type ExecutorDeps,
 } from '../../../main/launcher/screen/executor';
+import type { Effect } from 'offlane-core/shared/launcher/effects';
 import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 
 /** An executor whose screen writes down what it was asked. */
@@ -90,6 +91,22 @@ describe('the screen carrying effects out', () => {
       'beep',
       'note Time’s up: Tea',
     ]);
+  });
+
+  test('a picture copied over the connection arrives whole', async () => {
+    const copied: number[][] = [];
+    const { carryOut } = screen({
+      writeImage: async (png) => void copied.push([...png]),
+    });
+    const sent = (png: unknown): Effect[] =>
+      JSON.parse(JSON.stringify([{ kind: 'copy', png }]));
+    await carryOut(sent(Buffer.from([137, 80, 78, 71])));
+    assert.deepEqual(copied, [[137, 80, 78, 71]]);
+    // Nothing in it, or not bytes at all: an error, never "Copied".
+    for (const png of [Buffer.alloc(0), {}, null, 'iVBORw0']) {
+      await assert.rejects(carryOut(sent(png)), /couldn’t be read/);
+    }
+    assert.equal(copied.length, 1);
   });
 
   test('a typed expansion, files offered to AirDrop and a sound', async () => {
