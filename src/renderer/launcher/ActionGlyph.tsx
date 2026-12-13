@@ -106,6 +106,16 @@ const cup =
 /** A crescent: the Mac let sleep. */
 const crescent = 'M13.5 9.6A5.75 5.75 0 1 1 6.4 2.5a4.6 4.6 0 0 0 7.1 7.1Z';
 
+/** A video camera: a call joined. */
+const camera = `${rect(1.5, 4, 8.5, 8, 2)}M10 7.25l3.6-2.2a.5.5 0 0 1 .9.4v5.1a.5.5 0 0 1-.9.4L10 8.75`;
+
+/** A ring round a dot: what is recorded, or kept to. */
+const ringed = `${circle(8, 8, 6.25)}${circle(8, 8, 2.5)}`;
+
+/** A shield with a tick: something allowed in macOS. */
+const allow =
+  'M8 1.75 13.25 3.5v4c0 3.2-2.2 5.6-5.25 6.75C4.95 13.1 2.75 10.7 2.75 7.5v-4ZM5.6 7.9l1.75 1.75L10.5 6.3';
+
 /** Each action's lines. */
 const glyphs: Record<ActionId, string> = {
   open,
@@ -208,7 +218,7 @@ const glyphs: Record<ActionId, string> = {
   'minimise-window': `${windowFrame}M5.5 10h5`,
   'move-window-to-display': display,
   'lay-out-window': `${frame}M8 2.75v10.5`,
-  'allow-screen-recording': `${circle(8, 8, 6.25)}${circle(8, 8, 2.5)}`,
+  'allow-screen-recording': ringed,
   'move-window-here': `${display}M5.5 6.75l1.75 1.75 3.25-3.25`,
   'use-window-layout': tick,
   // A journey: how long it takes, copied, or opened in Maps.
@@ -248,6 +258,14 @@ const glyphs: Record<ActionId, string> = {
   // What was said in a recording: played from there, its recording left out
   // of the search, or the next page of what was found.
   'open-moment': play,
+  // An event's call and its recording; and a reminder's own.
+  'join-call': camera,
+  'record-meeting': ringed,
+  'allow-calendar': allow,
+  'allow-reminders': allow,
+  'tick-off': tick,
+  'move-to-tomorrow': go,
+  'focus-on-this': ringed,
   'leave-out': hidden,
   'show-more': 'M3.25 6 8 10.75 12.75 6',
 };
