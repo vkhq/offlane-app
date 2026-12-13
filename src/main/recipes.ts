@@ -149,6 +149,8 @@ export class RunEnds {
   }
 
   #finish(view: RecipeRunView): void {
+    // One stopped on purpose leaves the clipboard and Finder alone.
+    if (view.state === 'cancelled') return;
     if (view.results.length > 0 && view.then.length > 0) this.#act(view);
   }
 }

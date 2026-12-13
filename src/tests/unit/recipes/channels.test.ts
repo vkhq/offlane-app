@@ -378,6 +378,9 @@ describe('what a recipe does with its results', () => {
     ends.started(runId);
     ends.told(view({ state: 'cancelled' }));
     assert.equal(acted.length, 0);
+    ends.started(runId);
+    ends.told(view({ state: 'cancelled', results: ['/out/a.mp4'] }));
+    assert.equal(acted.length, 0);
   });
 });
 

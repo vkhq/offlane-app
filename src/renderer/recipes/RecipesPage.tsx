@@ -254,10 +254,13 @@ export function RecipesPage({
             }
             // Shown before it is kept: nothing is saved until Save.
             open(read.recipe, null);
+            // Said in the editor, which is what shows now.
             if (read.dropped) {
-              setNote(
-                'The folder it saved in was left out; its results go where Settings says.',
-              );
+              setProblem({
+                step: null,
+                message:
+                  'The folder it saved in was left out; its results go where Settings says',
+              });
             }
           })
           .catch((error: unknown) => setNote(wordsOf(error)));
