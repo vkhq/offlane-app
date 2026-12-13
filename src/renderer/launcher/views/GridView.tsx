@@ -93,6 +93,10 @@ const HEAT = [
   'bg-launcher-heat-5',
 ] as const;
 
+/** A heat map's block narrower than this, in pixels, has less room around
+ *  its words, so that a short name still fits. */
+const NARROW_BLOCK = 96;
+
 /** How large a heat map is drawn, in pixels, measured once it is there. */
 interface MapSize {
   width: number;
@@ -646,11 +650,12 @@ function BarRow({
       >
         {cell.asks ?? cell.title}
       </span>
-      {cell.bar?.columns.map((column, at) => (
+      {cell.bar?.columns.map((column, at, columns) => (
         <span
           key={at}
           aria-hidden="true"
-          className="relative w-launcher-bar-column shrink-0 truncate text-right text-launcher-soft tabular-nums"
+          // The last says words ("25 processes"), the others figures.
+          className={`relative ${at === columns.length - 1 ? 'w-launcher-bar-last' : 'w-launcher-bar-column'} shrink-0 truncate text-right text-launcher-soft tabular-nums`}
         >
           {column}
         </span>
@@ -725,7 +730,7 @@ function MapCells({
                   <div className="size-full p-0.5">
                     <div
                       {...cellProps(cell, at)}
-                      className={`flex size-full min-w-0 flex-col overflow-hidden rounded-launcher-cell-css squircle px-2.5 py-2 ${HEAT[heatStep(cell.block?.heat ?? 0)]} ${
+                      className={`flex size-full min-w-0 flex-col overflow-hidden rounded-launcher-cell-css squircle py-2 ${block.width < NARROW_BLOCK ? 'px-1.5' : 'px-2.5'} ${HEAT[heatStep(cell.block?.heat ?? 0)]} ${
                         cell.asks
                           ? 'ring-2 ring-launcher-danger ring-inset'
                           : active

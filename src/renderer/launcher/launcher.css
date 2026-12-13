@@ -180,6 +180,7 @@
   --spacing-launcher-tiles: 84px;
   --spacing-launcher-map: 338px;
   --spacing-launcher-bar-column: 74px;
+  --spacing-launcher-bar-last: 108px;
   --spacing-launcher-side: 232px;
   --spacing-launcher-dot: 8px;
   /* A window in Window Cycler's strip: its cell, across and down, the
