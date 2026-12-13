@@ -484,7 +484,7 @@ export function registerLauncherIpc({
   onFrom(LAUNCHER_IPC.searched, (page, text) =>
     call(page, methods[LAUNCHER_IPC.searched], { text }),
   );
-  on(LAUNCHER_IPC.painted, () => panel.painted());
+  on(LAUNCHER_IPC.painted, (seq) => panel.painted(seq));
   // Only the search field shows, or no longer: the panel checks what it is
   // told, and whether Slim Start is on.
   on(PANEL_IPC.slim, (slim) => panel.slim(slim));

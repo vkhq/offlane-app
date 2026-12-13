@@ -30,6 +30,54 @@ export interface Learnt {
   aliases: Record<string, string>;
 }
 
+/** What a show's first frame waits for in the page: what main knows now
+ *  (`state`), and the rows found for the show (`answer`). */
+export type ShowPart = 'state' | 'answer';
+
+/**
+ * The page's half of revealing the panel on its first frame (main's half is
+ * screen/showGate.ts). The state and the search a show needs are asked for
+ * side by side as main says it shows, and the show is drawn once both are
+ * in; each answer counts for the show that was latest when it was asked, so
+ * one asked for an older show is never taken for the newer one's. A request
+ * that failed counts as in, so the show isn't held up by it: main reveals
+ * what there is.
+ */
+export interface ShowPaints {
+  /** Show `seq` is under way: whatever an older one waited for isn't. */
+  shown(seq: number): void;
+  /** The show a request asked now is for, if one still waits. */
+  current(): number | null;
+  /** Part of show `seq` is in. True once, when this completes the show
+   *  still waiting: its frame is then drawn and reported. */
+  got(seq: number | null, part: ShowPart): boolean;
+}
+
+export function showPaints(): ShowPaints {
+  let waiting: { seq: number; parts: Set<ShowPart> } | null = null;
+  return {
+    shown(seq) {
+      waiting = { seq, parts: new Set() };
+    },
+    current: () => waiting?.seq ?? null,
+    got(seq, part) {
+      if (!waiting || seq !== waiting.seq) return false;
+      waiting.parts.add(part);
+      if (waiting.parts.size < 2) return false;
+      waiting = null;
+      return true;
+    },
+  };
+}
+
+/** What the main results tell the show they are asked for. */
+export interface ShowAnswers {
+  /** The show a request asked now is for, if one still waits. */
+  current(): number | null;
+  /** The answer asked for show `seq` is in, or failed. */
+  answered(seq: number | null): void;
+}
+
 /** The most results listed; the list scrolls. */
 export const MAX_RESULTS = 60;
 
@@ -55,9 +103,10 @@ const noFiles: FileResults = { items: [], done: true };
  * System Settings that match; in the files view (and for a tool picked
  * first), the files that match, which follow as they are found. The main
  * results never have files. Or only one of these, for a query with a scope
- * (parseScope). Asked on every change of query, again whenever `learnt`
- * changes (on each show, and after Reset Ranking), and when `again` does
- * (the index has just started). An answer to an older request is dropped;
+ * (parseScope). Asked on every change of query, again on each show (the
+ * show's own answer, which it is revealed with), whenever `learnt` changes
+ * (after Reset Ranking), and when `again` does (the index has just
+ * started). An answer to an older request is dropped;
  * until the new one comes, the last answer for the same mode (typed or not)
  * stands, so app rows don't blink out on each keystroke. Files found for
  * the last query stay while they match the new one by name, for the same
@@ -73,6 +122,10 @@ export function useMainResults(
   kinds?: readonly FileKind[],
   /** Changed to search again for the same query. */
   again = 0,
+  /** The show under way, by its number: each show searches afresh. */
+  show = 0,
+  /** Told when the answer asked for a show is in. */
+  forShow?: ShowAnswers,
 ): {
   apps: ScoredItem[];
   files: FileResults;
@@ -104,6 +157,8 @@ export function useMainResults(
 
   /** The query the latest request was for, for files that answer it. */
   const asked = useRef('');
+  const showAnswers = useRef(forShow);
+  showAnswers.current = forShow;
 
   useEffect(
     () =>
@@ -126,6 +181,9 @@ export function useMainResults(
     const requestId = ++latest.current;
     asked.current = `${only}|${query}`;
     const run = launcherTrace().begin(query);
+    // The show this request is for: its rows are what the panel is
+    // revealed with.
+    const seq = showAnswers.current?.current() ?? null;
     window.launcher
       .search({
         requestId,
@@ -150,12 +208,15 @@ export function useMainResults(
         // A new search starts with none: not the last one's.
         if (!typed) setFound([]);
         if (run) setShown(run);
+        showAnswers.current?.answered(seq);
       })
       .catch((error) => {
         run?.failed();
         console.error('[launcher] search failed:', error);
+        // A newer request has the show now, if there is one.
+        if (requestId === latest.current) showAnswers.current?.answered(seq);
       });
-  }, [query, typed, learnt, clipboard, only, again]);
+  }, [query, typed, learnt, clipboard, only, again, show]);
 
   // The rows of a traced answer are drawn in the frame after the render
   // that shows them. A newer answer shown first ends this one as dropped.
