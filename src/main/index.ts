@@ -90,6 +90,7 @@ import { rulesMenu } from '../shared/rules/sentence';
 import type { RulesList } from 'offlane-core/shared/rules/types';
 import { RECIPES_IPC } from '../shared/recipes/ipc';
 import { RECIPE_EXTENSION } from 'offlane-core/shared/recipes/types';
+import { RECORDING_TOPIC } from 'offlane-core/shared/capture/recording';
 import {
   RECIPE_RUN_TOPIC,
   type RecipeRunView,
@@ -221,6 +222,7 @@ import {
   waitAtMost,
 } from './quitting';
 import { followAppOpen } from './appOpen';
+import { startRecordScreen } from './recordScreen';
 import { jobRoute, showJobArg, showJobEvent } from './showJob';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
@@ -488,6 +490,9 @@ type AppCore = {
   /** Told each recipe run as it moves on (`recipes:run`), where its
    *  results are among it: never handed to a page as it is. */
   onRecipeRun(listener: (view: RecipeRunView) => void): void;
+  /** Told how a screen recording stands (`capture:recording`), whoever
+   *  started it. */
+  onRecording(listener: (data: unknown) => void): void;
   /** Told what the core asks the app to open (`app:open`): what macOS
    *  handed the core, rather than the app. */
   onAppOpen(listener: (data: unknown) => void): void;
@@ -534,6 +539,11 @@ function inThisProcess(core: Core): AppCore {
   core.hub.on(({ topic, data }) => {
     if (topic !== RECIPE_RUN_TOPIC) return;
     for (const listener of recipeListeners) listener(data as RecipeRunView);
+  });
+  const recordingListeners: ((data: unknown) => void)[] = [];
+  core.hub.on(({ topic, data }) => {
+    if (topic !== RECORDING_TOPIC) return;
+    for (const listener of recordingListeners) listener(data);
   });
   // Only what the main window's page follows reaches it (see ipc/pages.ts).
   core.hub.on(({ topic, data }) => {
@@ -598,6 +608,7 @@ function inThisProcess(core: Core): AppCore {
     onSchemes: (listener) => schemesListeners.push(listener),
     onMeeting: (listener) => meetingListeners.push(listener),
     onRecipeRun: (listener) => recipeListeners.push(listener),
+    onRecording: (listener) => recordingListeners.push(listener),
     // macOS asks this process itself to open things, and it is the only
     // one: there is no core of its own to quit.
     onAppOpen: () => {},
@@ -707,6 +718,7 @@ function overSocket(): AppCore {
   const schemesListeners: ((data: unknown) => void)[] = [];
   const meetingListeners: ((topic: string, data: unknown) => void)[] = [];
   const recipeListeners: ((view: RecipeRunView) => void)[] = [];
+  const recordingListeners: ((data: unknown) => void)[] = [];
   const openListeners: ((data: unknown) => void)[] = [];
   const quittingListeners: (() => void)[] = [];
   const captureListeners: ((topic: string, data: unknown) => void)[] = [];
@@ -876,6 +888,14 @@ function overSocket(): AppCore {
           log(`Captures couldn't be followed: ${String(error)}`);
         });
       }
+      // How a screen recording stands, for its bar and Record Screen.
+      if (api.topics.has(RECORDING_TOPIC)) {
+        forwardEvents(lasting, [RECORDING_TOPIC as Topic], (_topic, data) => {
+          for (const listener of recordingListeners) listener(data);
+        }).catch((error: unknown) => {
+          log(`The screen recording couldn't be followed: ${String(error)}`);
+        });
+      }
       // The launcher's screen is the core's launcher's, on the app's own
       // connection: what the core tells it and asks of it comes there.
       if (process.platform === 'darwin') {
@@ -947,6 +967,7 @@ function overSocket(): AppCore {
     onSchemes: (listener) => schemesListeners.push(listener),
     onMeeting: (listener) => meetingListeners.push(listener),
     onRecipeRun: (listener) => recipeListeners.push(listener),
+    onRecording: (listener) => recordingListeners.push(listener),
     onAppOpen: (listener) => openListeners.push(listener),
     onQuitting: (listener) => quittingListeners.push(listener),
     onCapture: (listener) => captureListeners.push(listener),
@@ -1029,6 +1050,8 @@ const pageIpc = pageGuard(ipcMain, {
 // main window shows it and holds its runs, the launcher dims its rows. A
 // page that loads (or loads afresh) while it is away is told as it does.
 let coreAway: CoreAway = null;
+/** Told each time the core goes away. */
+const awayListeners: (() => void)[] = [];
 function tellCoreAway(contents: Electron.WebContents): void {
   if (contents.isDestroyed()) return;
   const page = pageAt(contents.getURL(), {
@@ -1041,6 +1064,7 @@ function tellCoreAway(contents: Electron.WebContents): void {
 }
 function showCoreAway(away: CoreAway): void {
   coreAway = away;
+  if (away !== null) for (const listener of awayListeners) listener();
   for (const contents of webContents.getAllWebContents()) {
     tellCoreAway(contents);
   }
@@ -1671,6 +1695,26 @@ const rulesIpc = registerRulesIpc({
       : await dialog.showOpenDialog(options);
     return picked.canceled ? null : (picked.filePaths[0] ?? null);
   },
+});
+// Record Screen and the bar a recording shows: the core records; what it
+// hands back as one is kept goes to the launcher in use.
+const recordScreen = startRecordScreen({
+  ipcMain: pageIpc,
+  appOrigin: pageOrigin,
+  launcherOrigin: launcherOrigin(),
+  mainPage: () => mainWindow?.webContents ?? null,
+  asApp: (method, params) => work.asApp(method, params),
+  carryOut: async (effects) => {
+    await launcher?.carryOut(effects).catch((error: unknown) => {
+      console.warn('[launcher] What the core handed back failed:', error);
+    });
+  },
+  dark: () => launcherMaterial !== 'light',
+  onRecording: (listener) => work.onRecording(listener),
+  onBack: (listener) => work.onBack(listener),
+  onAway: (listener) => awayListeners.push(listener),
+  macos: process.getSystemVersion(),
+  hidden,
 });
 app.on('web-contents-created', (_event, contents) => {
   const page = contents.id;
@@ -2304,6 +2348,9 @@ const appReady = app.whenReady().then(async () => {
       dark: launcherMaterial !== 'light',
     });
   }
+  // A recording may be under way already, started before the app was: its
+  // bar is back as the app is.
+  recordScreen.refresh();
   // Pad's own hotkey, held whichever launcher is in use. Let go of with
   // every other hotkey as the app quits.
   if (!hidden && !registerHotkey(PAD_HOTKEY, () => pad.toggle()).ok) {
@@ -2446,6 +2493,8 @@ app.on('before-quit', () => {
   } catch (error) {
     console.error('[quit] hotkeys failed:', error);
   }
+  // A recording goes on in the core, which keeps it; its bar goes.
+  recordScreen.close();
 });
 
 // The windows have closed: the core's shutdown, which for now quitting the

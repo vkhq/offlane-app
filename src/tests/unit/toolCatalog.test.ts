@@ -16,6 +16,7 @@ import {
   groupsWithIcons,
   toolsFromCatalog,
 } from '../../renderer/tools/fromCatalog';
+import { withAppTools } from '../../renderer/tools/appTools';
 import { iconNamed } from '../../renderer/tools/icons';
 
 const toolsDir = path.join(import.meta.dirname, '../../tools');
@@ -32,7 +33,8 @@ const foldersWith = (file: string) =>
     .map((name) => path.dirname(name).split(path.sep).join('/'))
     .sort();
 
-const catalogFolders = catalog
+// The app's own tools, which the catalogue doesn't list, have pages too.
+const catalogFolders = withAppTools(catalog)
   .map(({ group, manifest }) => `${group}/${manifest.id}`)
   .sort();
 
@@ -50,7 +52,7 @@ describe('the tool catalogue and the app’s tool folders', () => {
 
   test('the app has a drawing for every icon the catalogue names', () => {
     const names = [
-      ...catalog.map(({ manifest }) => manifest.icon),
+      ...withAppTools(catalog).map(({ manifest }) => manifest.icon),
       ...groups.map((group) => group.icon),
     ];
     assert.deepEqual(

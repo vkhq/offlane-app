@@ -32,6 +32,7 @@ import { connectedApps } from './connectedApps';
 import { background } from './background';
 import { support } from './support';
 import { recordings } from './recordings';
+import { recordScreen } from './recordScreen';
 import { recipes } from './recipes';
 import { rules } from './rules';
 import { TWEAKS_IPC, type TweaksApi } from '../shared/tweaks';
@@ -399,6 +400,8 @@ const tweaks: TweaksApi = {
 contextBridge.exposeInMainWorld('tweaks', tweaks);
 // The Recordings Library: its list, a take kept, and the edits.
 contextBridge.exposeInMainWorld('recordings', recordings);
+// Record Screen: the sound chosen, a start, and how a recording stands.
+contextBridge.exposeInMainWorld('recordScreen', recordScreen);
 // Recipes: the list, the editor, and Save as Recipe.
 contextBridge.exposeInMainWorld('recipes', recipes);
 // Folder rules, on the Recipes page's Folder Rules tab.

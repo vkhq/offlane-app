@@ -5,9 +5,11 @@ import {
   type Reason,
   toolReason,
 } from 'offlane-core/shared/helper/reasons';
+import { catalog } from 'offlane-core/shared';
 import { readyToolIds } from 'offlane-core/shared/launcher/fileTools';
 import { liveStore } from '../liveStore';
 import { tools } from '../tools';
+import { appToolsMissing } from '../tools/appTools';
 import { useConnectedIds } from './jobs';
 import type { Tool } from './types';
 
@@ -19,7 +21,15 @@ import type { Tool } from './types';
 export function useReadyIds(): ReadonlySet<string> | null {
   const connected = useConnectedIds();
   return useMemo(
-    () => (connected === null ? null : new Set(readyToolIds(tools, connected))),
+    () =>
+      connected === null
+        ? null
+        : new Set([
+            ...readyToolIds(tools, connected),
+            // The app's own tools run through methods of their own, never
+            // as a job: each is as ready as its page says.
+            ...appToolsMissing(catalog).map(({ manifest }) => manifest.id),
+          ]),
     [connected],
   );
 }

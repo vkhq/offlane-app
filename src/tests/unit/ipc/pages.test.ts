@@ -76,6 +76,7 @@ import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { READ_ALOUD_IPC } from '../../../shared/launcher/reading';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
+import { RECORD_SCREEN_IPC } from '../../../shared/recordScreen';
 import { RECIPES_IPC } from '../../../shared/recipes/ipc';
 import { RULES_IPC } from '../../../shared/rules/ipc';
 import { MEETING_IPC } from '../../../shared/meetings';
@@ -108,6 +109,7 @@ const TABLES: Record<string, Record<string, string>> = {
   SUPPORT_IPC,
   TWEAKS_IPC,
   RECORDINGS_IPC,
+  RECORD_SCREEN_IPC,
   RECIPES_IPC,
   RULES_IPC,
   MEETING_IPC,
@@ -414,6 +416,9 @@ describe('the table of channels', () => {
         // became in the main window.
         MEETING_IPC.open,
         MEETING_IPC.show,
+        // A press on a screen recording's bar, which main checks came from
+        // the bar's own window before it asks the core.
+        RECORD_SCREEN_IPC.barAct,
         // The main window's way into the launcher's screen.
         WINDOW_IPC.actionsFor,
         WINDOW_IPC.handBack,

@@ -7,6 +7,7 @@ import './launcher.css';
 
 import { LauncherApp } from './LauncherApp';
 import { Pill } from './Pill';
+import { RecordingBar } from './RecordingBar';
 import { followScheme } from './scheme';
 import { CaptureCardsView } from './views/CaptureCardsView';
 import { CapturePinView } from './views/CapturePinView';
@@ -39,6 +40,8 @@ createRoot(document.getElementById('root')!).render(
     <CapturePinView />
   ) : hash === '#capture-preview' ? (
     <ScrollPreviewView />
+  ) : hash === '#recording-bar' ? (
+    <RecordingBar />
   ) : (
     <LauncherApp />
   ),

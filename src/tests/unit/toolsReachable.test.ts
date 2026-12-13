@@ -18,6 +18,7 @@ const toolFolders = [
   'video/replace-audio',
   'video/burn-in-subtitles',
   'audio/record-audio',
+  'video/record-screen',
   'files/batch-rename',
   'images/remove-background',
   'text/extract-text',

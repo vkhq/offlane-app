@@ -11,6 +11,7 @@ import {
 } from 'offlane-core/shared/windows/commands';
 import { layoutFrame } from 'offlane-core/shared/windows/layout';
 import { phraseRowOf } from 'offlane-core/shared/launcher/systemPhrases';
+import { captureArt } from './captureArt';
 
 /** white (shaded), soft (see-through white), cut (the tile's colour), dark,
  *  and three for what a colour says. */
@@ -619,6 +620,7 @@ const readAloudMarks: readonly Mark[] = [
 
 /** Each command's. */
 export const commandArt: Record<CommandId, RowArt> = {
+  ...captureArt,
   'command:open-offlane': {
     tile: 'brand',
     marks: [

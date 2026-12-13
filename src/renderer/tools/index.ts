@@ -15,6 +15,7 @@ import {
   toolFolder,
   toolsFromCatalog,
 } from './fromCatalog';
+import { withAppTools } from './appTools';
 import { iconNamed } from './icons';
 
 export type { Tool, ToolGroup } from '../toolkit/types';
@@ -59,7 +60,7 @@ const pictures = {
  */
 function discover(): Tool[] {
   const { tools: found, problems } = toolsFromCatalog(
-    catalog,
+    withAppTools(catalog),
     groups,
     pictures,
   );
