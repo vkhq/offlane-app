@@ -94,7 +94,7 @@ const HEAT = [
 ] as const;
 
 /** How large a heat map is drawn, in pixels, measured once it is there. */
-export interface MapSize {
+interface MapSize {
   width: number;
   height: number;
 }
@@ -148,10 +148,10 @@ type GridViewProps = {
  * or rows with bars, and a pane at the right with the selected cell's
  * chain. The arrow keys move between them as the core says, ↵ and the
  * cell's keys (its own, or else the view's) do their actions to the
- * selected cell, and ⌘K lists the rest. A grid main
- * searches has a search field of its own; one that isn't searched shows its
- * title there instead, in a field that can't be typed in, so the keys and
- * the ⌘K panel work the same in both.
+ * selected cell, and ⌘K lists the rest. A grid main searches has a search
+ * field of its own; one that isn't searched shows its title there instead,
+ * in a field that can't be typed in, so the keys and the ⌘K panel work the
+ * same in both.
  */
 export function GridView({
   viewId,
