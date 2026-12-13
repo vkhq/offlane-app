@@ -72,10 +72,16 @@ export function keyboardReady(html: string): void {
     assert.ok(nameOf(tag, inner), `a button with no name: ${tag}`);
     assert.doesNotMatch(tag, /tabindex="-1"/);
   }
-  for (const [tag] of html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)) {
+  for (const found of html.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)) {
+    const [tag] = found;
     if (/type="(?:hidden|file)"/.test(tag)) continue;
     const id = /\bid="([^"]+)"/.exec(tag)?.[1];
+    // A field inside its label is named by the label's words.
+    const before = html.slice(0, found.index);
+    const inLabel =
+      before.lastIndexOf('<label') > before.lastIndexOf('</label>');
     const labelled =
+      inLabel ||
       /aria-label(?:ledby)?="/.test(tag) ||
       (id !== undefined && html.includes(`for="${id}"`));
     assert.ok(labelled, `a field with no label: ${tag}`);

@@ -14,6 +14,7 @@ import {
   type AppIcon,
   Clock,
   House,
+  ListOrdered,
   Mic,
   Search,
 } from './icons';
@@ -41,6 +42,7 @@ export const pages: { to: string; name: string; icon: AppIcon }[] = [
   { to: '/', name: 'Home', icon: House },
   { to: '/history', name: 'History', icon: Clock },
   { to: '/recordings', name: 'Recordings', icon: Mic },
+  { to: '/recipes', name: 'Recipes', icon: ListOrdered },
   { to: '/settings', name: 'Settings', icon: SlidersHorizontal },
 ];
 

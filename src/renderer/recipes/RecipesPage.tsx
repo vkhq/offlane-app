@@ -1,0 +1,333 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import type { RecipeTools } from 'offlane-core/shared/recipes/check';
+import type {
+  RecipeProblem,
+  RecipeSummary,
+  Values,
+} from 'offlane-core/shared/recipes/types';
+import {
+  blankRecipe,
+  type ReadyRecipe,
+  sameRecipe,
+} from '../../shared/recipes/editor';
+import type { PageRecipe, RecipeRunPage } from '../../shared/recipes/ipc';
+import { useTabScroll, useTabState } from '../tabState';
+import { RecipeEditor, type StepBar, type ToolChoice } from './RecipeEditor';
+import { RecipeList } from './RecipeList';
+import { quietButton, Sheet, type ToolLook } from './SaveRecipeSheet';
+import { TryRecipe } from './TryRecipe';
+
+/** A recipe being made: as it is now, and as it was kept (null for one
+ *  not kept yet). */
+type Editing = { recipe: PageRecipe; kept: PageRecipe | null };
+
+/** The button that deletes, in the brand's red, as Close Tabs is. */
+const dangerButton =
+  'h-8 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-canvas outline-none focus-visible:ring-3 focus-visible:ring-brand/25';
+
+/** How many runs' latest word is kept: more than are tried at once. */
+const LATELY = 8;
+
+/** Words for an error, as the page shows them. */
+const wordsOf = (error: unknown) =>
+  error instanceof Error ? error.message : 'That didn’t work. Try again.';
+
+/**
+ * The Recipes page: the recipes kept, and the ready-made ones to start
+ * from; pressing one opens it in the editor, to change, try on a file and
+ * save. What is being made is kept with the tab, so it is still there
+ * after switching tabs. Everything is the core's to keep and run; the page
+ * holds no path, only names and the tokens main gives it.
+ */
+export function RecipesPage({
+  tools,
+  look,
+  choices,
+  Bar,
+}: {
+  tools: RecipeTools;
+  look: ToolLook;
+  choices: readonly ToolChoice[];
+  Bar: StepBar;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  useTabScroll(scroller);
+  const [recipes, setRecipes] = useState<RecipeSummary[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [editing, setEditing] = useTabState<Editing | null>('editing', null);
+  const [problem, setProblem] = useState<RecipeProblem | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(
+    null,
+  );
+  const [run, setRun] = useState<RecipeRunPage | null>(null);
+  const [asked, setAsked] = useState<(Values | null)[]>([]);
+  const [tryNote, setTryNote] = useState<string | null>(null);
+
+  const reload = useCallback(() => {
+    window.recipes
+      .list()
+      .then(({ recipes: kept }) => setRecipes(kept))
+      .catch((error: unknown) => setNote(wordsOf(error)));
+  }, []);
+  useEffect(reload, [reload]);
+  // The latest word of each run lately told, so a run that moves on, or
+  // ends, before its start is answered here is shown as it now stands.
+  const told = useRef(new Map<string, RecipeRunPage>());
+  // The run tried here, as it moves on.
+  useEffect(
+    () =>
+      window.recipes.onRun((now) => {
+        told.current.delete(now.id);
+        told.current.set(now.id, now);
+        for (const id of told.current.keys()) {
+          if (told.current.size <= LATELY) break;
+          told.current.delete(id);
+        }
+        setRun((shown) => (shown?.id === now.id ? now : shown));
+      }),
+    [],
+  );
+
+  const open = (recipe: PageRecipe, kept: PageRecipe | null) => {
+    setEditing({ recipe, kept });
+    setProblem(null);
+    setRun(null);
+    setAsked([]);
+    setTryNote(null);
+    setNote(null);
+  };
+  const close = () => {
+    setEditing(null);
+    setProblem(null);
+    reload();
+  };
+  const changed =
+    !!editing && (!editing.kept || !sameRecipe(editing.recipe, editing.kept));
+
+  /** Keeps the recipe being made; the kept one, or null if refused. */
+  const save = async (): Promise<PageRecipe | null> => {
+    if (!editing) return null;
+    setSaving(true);
+    setProblem(null);
+    try {
+      const answer = await window.recipes.save({
+        ...editing.recipe,
+        name: editing.recipe.name.trim(),
+      });
+      if (!answer.ok) {
+        setProblem(answer.problem);
+        return null;
+      }
+      setEditing({ recipe: answer.recipe, kept: answer.recipe });
+      return answer.recipe;
+    } catch (error) {
+      setProblem({ step: null, message: wordsOf(error) });
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const tryOn = async (files: File[]) => {
+    setTryNote(null);
+    const kept = changed ? await save() : editing?.kept;
+    if (!kept) return;
+    const steps = kept.steps.map((step, at) =>
+      step.ask?.length ? (asked[at] ?? {}) : null,
+    );
+    window.recipes
+      .run(kept.id, files, steps)
+      .then((started) => setRun(told.current.get(started.id) ?? started))
+      .catch((error: unknown) => setTryNote(wordsOf(error)));
+  };
+
+  const view = editing ? (
+    <RecipeEditor
+      recipe={editing.recipe}
+      changed={changed}
+      saving={saving}
+      problem={problem}
+      tools={tools}
+      look={look}
+      choices={choices}
+      Bar={Bar}
+      onChange={(recipe) => {
+        setEditing({ ...editing, recipe });
+        setProblem(null);
+      }}
+      onSave={() => void save()}
+      onBack={close}
+      {...(editing.kept && {
+        onDelete: () => {
+          if (editing.kept) {
+            setDeleting({ id: editing.kept.id, name: editing.kept.name });
+          }
+        },
+      })}
+      onChooseFolder={() => {
+        window.recipes
+          .chooseFolder()
+          .then((folder) => {
+            if (folder) {
+              setEditing((now) =>
+                now
+                  ? {
+                      ...now,
+                      recipe: {
+                        ...now.recipe,
+                        end: { ...now.recipe.end, save: folder },
+                      },
+                    }
+                  : now,
+              );
+            }
+          })
+          .catch((error: unknown) =>
+            setProblem({ step: null, message: wordsOf(error) }),
+          );
+      }}
+      trial={
+        <TryRecipe
+          Bar={Bar}
+          recipe={editing.recipe}
+          changed={changed}
+          tools={tools}
+          look={look}
+          run={run}
+          asked={asked}
+          note={tryNote}
+          onAsk={(at, key, value) =>
+            setAsked((now) => {
+              const next = [...now];
+              next[at] = { ...next[at], [key]: value };
+              return next;
+            })
+          }
+          onFiles={(files) => void tryOn(files)}
+          onCancel={() => {
+            if (run) {
+              window.recipes
+                .cancelRun(run.id)
+                .catch((error: unknown) => setTryNote(wordsOf(error)));
+            }
+          }}
+          onUndo={() => {
+            if (!run) return;
+            window.recipes
+              .undoRun(run.id)
+              .then(({ moved, left }) => {
+                setTryNote(
+                  left > 0
+                    ? `${moved} moved to the Bin. ${left} changed since, so left as they are.`
+                    : 'Moved to the Bin.',
+                );
+                setRun(null);
+              })
+              .catch((error: unknown) => setTryNote(wordsOf(error)));
+          }}
+          onReveal={() => {
+            if (run) {
+              window.recipes
+                .revealRun(run.id)
+                .catch((error: unknown) => setTryNote(wordsOf(error)));
+            }
+          }}
+        />
+      }
+    />
+  ) : (
+    <RecipeList
+      recipes={recipes}
+      look={look}
+      note={note}
+      onNew={() => open(blankRecipe(), null)}
+      onImport={() => {
+        window.recipes
+          .importFile()
+          .then((read) => {
+            if (!read) return;
+            if (!read.ok) {
+              setNote(`That recipe can’t be used. ${read.problem.message}.`);
+              return;
+            }
+            // Shown before it is kept: nothing is saved until Save.
+            open(read.recipe, null);
+            if (read.dropped) {
+              setNote(
+                'The folder it saved in was left out; its results go where Settings says.',
+              );
+            }
+          })
+          .catch((error: unknown) => setNote(wordsOf(error)));
+      }}
+      onEdit={(id) => {
+        window.recipes
+          .get(id)
+          .then(({ recipe, problem: now }) => {
+            open(recipe, recipe);
+            setProblem(now);
+          })
+          .catch((error: unknown) => setNote(wordsOf(error)));
+      }}
+      onExport={(id) => {
+        window.recipes
+          .exportFile(id)
+          .then(({ name }) =>
+            setNote(`Saved as “${name}” in your save folder.`),
+          )
+          .catch((error: unknown) => setNote(wordsOf(error)));
+      }}
+      onDelete={setDeleting}
+      onReady={(ready: ReadyRecipe) => open(ready.recipe, null)}
+    />
+  );
+
+  return (
+    <main className="relative flex min-w-0 flex-1 flex-col">
+      <div
+        ref={scroller}
+        className="relative flex-1 overflow-y-auto mask-[linear-gradient(to_bottom,#000_calc(100%-8rem),transparent)]"
+      >
+        <div className="mx-auto w-full max-w-180 px-10 pt-16 pb-40">{view}</div>
+      </div>
+      {deleting && (
+        <Sheet
+          title={`Delete “${deleting.name}”?`}
+          onClose={() => setDeleting(null)}
+        >
+          <p className="px-5 pt-1.5 text-[13px] text-ink-soft">
+            It can’t be brought back. Files it made are kept.
+          </p>
+          <div className="flex justify-end gap-2 px-5 pt-5 pb-5">
+            <button
+              type="button"
+              onClick={() => setDeleting(null)}
+              className={quietButton}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const { id } = deleting;
+                setDeleting(null);
+                window.recipes
+                  .remove(id)
+                  .then(() => {
+                    if (editing?.kept?.id === id) setEditing(null);
+                    reload();
+                  })
+                  .catch((error: unknown) => setNote(wordsOf(error)));
+              }}
+              className={dangerButton}
+            >
+              Delete
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </main>
+  );
+}
