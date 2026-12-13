@@ -29,10 +29,10 @@ export const FOLDER_REASONS = {
 } as const;
 
 const CALENDARS =
-  'Offlane shows your upcoming events in the launcher and the menu bar, and adds the events you create from the launcher to your calendar.';
+  'Offlane shows your upcoming events in the launcher and the menu bar, tells you before one starts so you can join its call, and adds the events you create from the launcher to your calendar.';
 
 const REMINDERS =
-  'Offlane adds the reminders you type in Quick Add to Reminders, in the list you name, and lists your lists so a reminder can go in one. Undo takes back one it just added.';
+  'Offlane shows the reminders due today, ticks them off or moves them to tomorrow when you ask, and adds the reminders you type in Quick Add to the list you name.';
 
 const LOCATION =
   'Offlane uses your location as the starting point when you ask the calculator for a travel time from where you are.';
@@ -52,7 +52,7 @@ export const PRIVACY_REASONS = {
   // Recording the Mac's own sound (Record Audio's System Audio and Both),
   // where macOS asks for it as audio capture.
   NSAudioCaptureUsageDescription:
-    'Offlane records the sound your Mac plays when you choose System Audio in Record Audio.',
+    'Offlane records the sound your Mac plays when you choose System Audio in Record Audio, or The Mac’s Sound as you record your screen.',
   NSAppleEventsUsageDescription:
     'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, asks your browser which page it shows, for quicklinks and snippets that use it, reads your browser’s open tabs when you shelve your session and opens them again when you restore it, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
   NSCameraUsageDescription:
@@ -62,7 +62,7 @@ export const PRIVACY_REASONS = {
   // same thing.
   NSCalendarsFullAccessUsageDescription: CALENDARS,
   NSCalendarsUsageDescription: CALENDARS,
-  // Quick Add's reminders, likewise: full access from macOS 14, the older
+  // Today's reminders and Quick Add's, likewise: full access from macOS 14, the older
   // key before it.
   NSRemindersFullAccessUsageDescription: REMINDERS,
   NSRemindersUsageDescription: REMINDERS,
