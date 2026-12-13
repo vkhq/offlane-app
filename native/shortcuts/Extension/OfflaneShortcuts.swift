@@ -5,6 +5,7 @@
 // does is hand files to Offlane's core and take the results back; the
 // plain part of that is in Kit/, tested on its own.
 import AppIntents
+import ExtensionFoundation
 
 @main
 struct OfflaneShortcutsExtension: AppIntentsExtension {}

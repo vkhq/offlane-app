@@ -6,7 +6,7 @@
 import AppIntents
 import Foundation
 
-struct RunRecipeAction: AppIntent, ProgressReportingIntent {
+struct RunRecipeAction: AppIntent {
   static var title: LocalizedStringResource = "Run Recipe"
   static var description = IntentDescription(
     "Runs one of your Offlane recipes on files, and gives back the files it made.")
@@ -23,12 +23,12 @@ struct RunRecipeAction: AppIntent, ProgressReportingIntent {
   }
 
   func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
-    let result = try await runAction(.recipe(id: recipe.id), files: files, progress: progress)
+    let result = try await runAction(.recipe(id: recipe.id), files: files, progress: shownProgress(of: self))
     return .result(value: intentFiles(result.files))
   }
 }
 
-struct RunToolAction: AppIntent, ProgressReportingIntent {
+struct RunToolAction: AppIntent {
   static var title: LocalizedStringResource = "Run Tool"
   static var description = IntentDescription(
     "Runs one of Offlane’s tools on files, and gives back the files it made. Set its options one to a line, such as “Quality: High”.")
@@ -61,12 +61,12 @@ struct RunToolAction: AppIntent, ProgressReportingIntent {
       values = try valuesFrom(lines, tool: chosen)
     }
     let result = try await runAction(
-      .tool(id: tool.id, values: values), files: files, progress: progress)
+      .tool(id: tool.id, values: values), files: files, progress: shownProgress(of: self))
     return .result(value: intentFiles(result.files))
   }
 }
 
-struct GetTextFromFileAction: AppIntent, ProgressReportingIntent {
+struct GetTextFromFileAction: AppIntent {
   static var title: LocalizedStringResource = "Get Text from File"
   static var description = IntentDescription(
     "Reads the text in pictures and PDFs, scanned pages too, and gives it back.")
@@ -80,7 +80,15 @@ struct GetTextFromFileAction: AppIntent, ProgressReportingIntent {
   }
 
   func perform() async throws -> some IntentResult & ReturnsValue<String> {
-    let result = try await runAction(.text, files: files, progress: progress)
+    let result = try await runAction(.text, files: files, progress: shownProgress(of: self))
     return .result(value: result.text ?? "")
   }
 }
+
+// How far an action has come is shown from macOS 14 on.
+@available(macOS 14.0, *)
+extension RunRecipeAction: ProgressReportingIntent {}
+@available(macOS 14.0, *)
+extension RunToolAction: ProgressReportingIntent {}
+@available(macOS 14.0, *)
+extension GetTextFromFileAction: ProgressReportingIntent {}
