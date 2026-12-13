@@ -176,6 +176,12 @@ export interface LauncherLink {
   edgeTrayClear(): void;
   /** Rows sent to a tool, and what the service decided then carried out. */
   edgeTraySend(ids: string[], toolId: string): void;
+  /** The person's recipes, as the core lists them, for the tray's menus;
+   *  none where they can't be read. */
+  edgeTrayRecipes(): Promise<unknown[]>;
+  /** Rows run through a kept recipe, by its id, and what the service
+   *  decided then carried out. */
+  edgeTrayRecipe(ids: string[], recipeId: string): void;
   /** Offlane has come to the front: what only the screen knows (whether
    *  it may paste, whether it opens at login) may have changed meanwhile. */
   refresh(): void;
@@ -314,6 +320,8 @@ export function localLink(
     edgeTrayRemove: () => {},
     edgeTrayClear: () => {},
     edgeTraySend: () => {},
+    edgeTrayRecipes: () => Promise.resolve([]),
+    edgeTrayRecipe: () => {},
     // The service asks the screen itself whenever it needs to know.
     refresh: () => {},
   };
