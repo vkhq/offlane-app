@@ -4,7 +4,7 @@
 // mouse passes through it), on the display with the pointer, gone a few
 // seconds after the run ends. Its page is the launcher's, drawn as only
 // the pill.
-import { BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
 
 import {
   PILL_HEIGHT,
@@ -15,8 +15,10 @@ import {
   type PillView,
 } from 'offlane-core/shared/launcher/pill';
 import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
+import { experimentOn } from '../../experiments';
 import { logWindowLife } from '../../windowLog';
 import { setDarkAppearance } from './appearance';
+import { hiddenSaving, idleRelease, type HiddenSaving } from './hiddenSaving';
 import { pageUrl } from './window';
 
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -29,6 +31,18 @@ export class Pill {
   /** The page has loaded, and listens. */
   private loaded = false;
   private last: PillView | null = null;
+  /** What the hidden window gives back, where an experiment asks for it:
+   *  its material. Its page is throttled while hidden as it is. */
+  private saving: HiddenSaving | null = null;
+  /** Where its experiment is on, the window is let go of once no run has
+   *  shown it for a while, and made again for the next. */
+  private readonly unused = idleRelease({
+    on: experimentOn('pill-on-demand', app.isPackaged),
+    release: () => {
+      if (this.following) return;
+      this.letGo();
+    },
+  });
 
   constructor(
     /** How a run goes: at once from the service in this process, or once
@@ -45,7 +59,9 @@ export class Pill {
   follow(runId: string): void {
     this.following = runId;
     this.cancelHide();
+    this.unused.busy();
     const window = this.make();
+    this.saving?.showing();
     const pointer = screen.getCursorScreenPoint();
     const { workArea } = screen.getDisplayNearestPoint(pointer);
     const { x, y } = pillPlace(pointer, workArea);
@@ -84,13 +100,25 @@ export class Pill {
     this.cancelHide();
     this.following = null;
     this.last = null;
-    if (this.window && !this.window.isDestroyed()) this.window.hide();
+    if (!this.window || this.window.isDestroyed()) return;
+    this.window.hide();
+    this.saving?.hidden();
+    this.unused.idle();
   }
 
   /** Gone for good, as the launcher is turned off. */
   destroy(): void {
     this.hide();
-    this.window?.destroy();
+    this.unused.busy();
+    this.letGo();
+  }
+
+  /** Lets go of the window; the next run makes it again. */
+  private letGo(): void {
+    this.saving?.end();
+    this.saving = null;
+    // Already gone where the app quit while it waited.
+    if (this.window && !this.window.isDestroyed()) this.window.destroy();
     this.window = null;
     this.loaded = false;
   }
@@ -136,6 +164,14 @@ export class Pill {
       },
     });
     logWindowLife(window, 'pill');
+    this.saving = hiddenSaving({
+      throttle: false,
+      bare: experimentOn('bare-hidden', app.isPackaged),
+      setThrottling: () => {},
+      setMaterial: (on) => {
+        if (!window.isDestroyed()) window.setVibrancy(on ? 'hud' : null);
+      },
+    });
     if (this.dark) setDarkAppearance(window);
     // Clicks and the pointer go through it, to what is under it.
     window.setIgnoreMouseEvents(true);
@@ -147,6 +183,8 @@ export class Pill {
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.once('did-finish-load', () => {
+      // A window let go of while it loaded is no longer the pill's.
+      if (this.window !== window) return;
       this.loaded = true;
       this.send();
       // Its run may have ended, and been let go of, while it loaded.
