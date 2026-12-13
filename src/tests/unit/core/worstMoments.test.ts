@@ -113,6 +113,9 @@ class Place {
    *  trying to reach a core that was ended. */
   readonly clients: { close(): void }[] = [];
   readonly file: string;
+  /** Once it is closed: a reach still under way then must leave no core or
+   *  connection behind, which would keep this process from ending. */
+  private closed = false;
 
   constructor() {
     mkdirSync(this.saved, { recursive: true });
@@ -130,6 +133,7 @@ class Place {
     child.stderr?.on('data', (chunk: Buffer) => said.push(String(chunk)));
     started.push(child);
     this.cores.push(child);
+    if (this.closed) child.kill('SIGKILL');
     return child;
   };
 
@@ -155,6 +159,7 @@ class Place {
   /** Keeps `client`, to be closed with the place. */
   keep = <T extends { close(): void }>(client: T): T => {
     this.clients.push(client);
+    if (this.closed) client.close();
     return client;
   };
 
@@ -184,6 +189,7 @@ class Place {
 
   /** Stops every core still running and removes the place. */
   async close(): Promise<void> {
+    this.closed = true;
     for (const client of this.clients) client.close();
     for (const child of this.live()) child.kill('SIGKILL');
     await Promise.all(this.cores.map(ended));
