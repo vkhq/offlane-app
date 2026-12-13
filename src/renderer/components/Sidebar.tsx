@@ -12,6 +12,7 @@ import {
   Plus,
   SlidersHorizontal,
   type AppIcon,
+  Calendar,
   Clock,
   House,
   ListOrdered,
@@ -40,6 +41,7 @@ function Soon() {
 
 export const pages: { to: string; name: string; icon: AppIcon }[] = [
   { to: '/', name: 'Home', icon: House },
+  { to: '/today', name: 'Today', icon: Calendar },
   { to: '/history', name: 'History', icon: Clock },
   { to: '/recordings', name: 'Recordings', icon: Mic },
   { to: '/recipes', name: 'Recipes', icon: ListOrdered },

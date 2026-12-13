@@ -89,6 +89,7 @@ import {
 import { NOTES_FOLDER_IPC, type NotesFolderApi } from '../shared/notesFolder';
 import { BREAKS_IPC, type BreakNudgesApi } from '../shared/breakNudges';
 import { AGENDA_IPC, type AgendaApi } from '../shared/agenda';
+import { TODAY_IPC, type TodayApi } from '../shared/today';
 import {
   RECORDING_SEARCH_IPC,
   type RecordingSearchApi,
@@ -547,6 +548,17 @@ if (process.platform === 'darwin') {
     openSettings: (pane) => call(AGENDA_IPC.openSettings, pane),
   };
   contextBridge.exposeInMainWorld('agenda', agenda);
+  // The Today page: the day's events, reminders and free time.
+  const today: TodayApi = {
+    day: () => call(TODAY_IPC.day),
+    tick: (id, done) => call(TODAY_IPC.tick, id, done),
+    move: (id) => call(TODAY_IPC.move, id),
+    focus: (on) => call(TODAY_IPC.focus, on),
+    allowReminders: () => call(TODAY_IPC.allowReminders),
+    join: (id) => call(TODAY_IPC.join, id),
+    record: () => call(TODAY_IPC.record),
+  };
+  contextBridge.exposeInMainWorld('today', today);
   // Search Recordings: its switches, and recordings left out of it.
   const recordingSearch: RecordingSearchApi = {
     state: () => call(RECORDING_SEARCH_IPC.state),
