@@ -15,6 +15,7 @@ import type { PlaybackSource } from 'offlane-core/shared/types';
 import type { MethodTable } from '../../../main/ipc/adapter';
 import {
   editorFile,
+  pictureBytes,
   registerPlaying,
   trackOf,
 } from '../../../main/media/playing';
@@ -105,6 +106,7 @@ describe('the player’s channels', () => {
     const { calls, send } = channels();
     for (const channel of [
       IPC.mediaPlay,
+      IPC.mediaPicture,
       IPC.mediaCancelPlay,
       IPC.mediaPlayTrack,
     ]) {
@@ -115,6 +117,36 @@ describe('the player’s channels', () => {
       await assert.rejects(send(channel, MAIN, 'file', 0));
     }
     assert.deepEqual(calls, []);
+  });
+
+  test('a picture is its bytes and its kind, and never its path', async () => {
+    const file = path.join(root, 'shot.png');
+    writeFileSync(file, 'png bytes');
+    const { calls, send } = channels({
+      'media.picture': { path: file, type: 'image/png' },
+    });
+    const ref = { source: 'file', token: 'tok' };
+    const got = (await send(IPC.mediaPicture, MAIN, {
+      ...ref,
+      path: '/etc/passwd',
+    })) as { bytes: Uint8Array; type: string };
+    assert.deepEqual(Object.keys(got).sort(), ['bytes', 'type']);
+    assert.equal(Buffer.from(got.bytes).toString(), 'png bytes');
+    assert.equal(got.type, 'image/png');
+    assert.deepEqual(calls, [
+      { name: 'media.picture', page: String(MAIN), params: { media: ref } },
+    ]);
+  });
+
+  test('a picture that is gone, or an answer that isn’t one, is refused', async () => {
+    for (const answer of [
+      null,
+      { path: path.join(root, 'gone.png'), type: 'image/png' },
+      { path: 'shot.png', type: 'image/png' },
+      { path: path.join(root, 'shot.png'), type: 'text/html' },
+    ]) {
+      await assert.rejects(pictureBytes(answer), /picture|available/);
+    }
   });
 
   test('one track heard alone, by its number; a wrong number asks nothing', async () => {

@@ -12,7 +12,6 @@ import {
 import {
   BackdropFrame,
   LoaderCircle,
-  PICTURE_NOT_HERE,
   type ToolEditorProps,
   useEditorPicture,
   useTabState,
@@ -78,7 +77,6 @@ import {
   cropWords,
   describeMark,
   done,
-  NOT_SHOWN,
   pictureLabel,
   toolHelp,
 } from '../../../shared/markup/words';
@@ -833,11 +831,7 @@ export function MarkUpEditor({
         className="grid aspect-video place-items-center rounded-2xl bg-group px-6 text-center text-[13px] text-ink-soft"
       >
         {failed ? (
-          failed === PICTURE_NOT_HERE ? (
-            NOT_SHOWN
-          ) : (
-            failed
-          )
+          failed
         ) : (
           <LoaderCircle
             size={20}
