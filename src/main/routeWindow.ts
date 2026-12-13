@@ -6,6 +6,8 @@
 // of its own.
 import { app, BrowserWindow, shell } from 'electron';
 
+import { recoverPage } from './pageRecovery';
+
 export interface RouteWindowDeps {
   /** Its address: the main window's page, on the window's route. */
   url: string;
@@ -21,8 +23,8 @@ export interface RouteWindowDeps {
   minHeight: number;
   /** What its messages in the log start with. */
   label: string;
-  /** Told the page's number as the window closes, so whatever it held of
-   *  the core's is let go of. */
+  /** Told the page's number as the window closes, or its page is lost, so
+   *  whatever it held of the core's is let go of. */
   gone?: (page: number) => void;
 }
 
@@ -61,6 +63,7 @@ export function routeWindow(deps: RouteWindowDeps) {
     window = made;
     // Kept now: the page's number can't be read once the window is gone.
     const page = made.webContents.id;
+    recoverPage(made, { label: deps.label, gone: () => deps.gone?.(page) });
     // The page never navigates away from the app, and opens no windows.
     made.webContents.on('will-navigate', (event, url) => {
       if (!url.startsWith(deps.origin)) event.preventDefault();
