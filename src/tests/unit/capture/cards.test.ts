@@ -19,6 +19,7 @@ import {
   type CardMenuItem,
   type CardsWindow,
   IDLE_MS,
+  pictureSize,
   type PinWindow,
 } from '../../../main/capture/cards';
 import {
@@ -483,6 +484,21 @@ describe('the keyboard', () => {
   });
 });
 
+describe('the size of a picture asked for', () => {
+  const most = { width: 400, height: 300 };
+  test('is in the capture’s own proportions, so it isn’t stretched', () => {
+    const wide = pictureSize({ width: 1600, height: 400 }, most);
+    assert.deepEqual(wide, { width: 400, height: 100 });
+    const tall = pictureSize({ width: 1000, height: 30000 }, most);
+    assert.deepEqual(tall, { width: 10, height: 300 });
+  });
+  test('is never larger than the capture, and is the most for one unknown', () => {
+    const small = { width: 80, height: 62 };
+    assert.deepEqual(pictureSize(small, most), small);
+    assert.deepEqual(pictureSize(undefined, most), most);
+  });
+});
+
 describe('pinned pictures', () => {
   test('each has a window of its own, by the screen its card was on', async () => {
     area = RIGHT;
@@ -495,7 +511,7 @@ describe('pinned pictures', () => {
     assert.ok(pin.bounds.x >= RIGHT.x);
     // A larger picture than a card's.
     await settle();
-    assert.match(pin.views.at(-1)?.picture ?? '', /x2560x2560$/);
+    assert.match(pin.views.at(-1)?.picture ?? '', /x1600x1000$/);
     assert.equal(pin.views.at(-1)?.label, 'Capture of Safari, 1600 × 1000');
   });
 
