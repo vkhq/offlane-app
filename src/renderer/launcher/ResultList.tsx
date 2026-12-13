@@ -59,6 +59,7 @@ import {
   folderArt,
   heldFileArt,
   otherArt,
+  phraseArtOf,
   type RowArt,
   type TileName,
   toolArt,
@@ -112,6 +113,8 @@ function lookOf(item: LauncherItem): Look {
       return otherArt.newTimer;
     case 'calc':
       return otherArt.calc;
+    case 'phrase':
+      return phraseArtOf(item.id);
     case 'clip':
       return clipArt[item.clip ?? 'text'];
     case 'snippet':
@@ -225,12 +228,13 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   'window-layout': 'Command',
   travel: 'Travel Time',
   pad: 'Pad Page',
-  phrase: 'Command',
   // What Copy Text from Screen found, a QR code made, and copied text
   // reshaped.
   'screen-code': 'Found on Screen',
   'qr-code': 'QR Code',
   reshape: 'Reshape',
+  // A row offered for a phrase that names one of the Mac's commands.
+  phrase: 'Command',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */

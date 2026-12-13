@@ -55,6 +55,7 @@ function screen(
     beep: () => done.push('beep'),
     sound: (sound) => done.push(`sound ${sound}`),
     menuBarNote: (text) => done.push(`note ${text}`),
+    openWindow: (window) => done.push(`openWindow ${window}`),
     ...overrides,
   };
   return { done, carryOut: createExecutor(deps) };
@@ -177,6 +178,16 @@ describe('the screen carrying effects out', () => {
       true,
     );
     assert.deepEqual(pasted.done, ['paste {"text":"x"} 2']);
+  });
+
+  test('one of the app’s windows opens once for each effect', async () => {
+    const { done, carryOut } = screen();
+    await carryOut([
+      { kind: 'hide' },
+      { kind: 'openWindow', window: 'activity' },
+    ]);
+    await carryOut([{ kind: 'openWindow', window: 'tidy' }]);
+    assert.deepEqual(done, ['hide', 'openWindow activity', 'openWindow tidy']);
   });
 
   test('nothing to do is done', async () => {
