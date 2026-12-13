@@ -31,6 +31,7 @@ import {
 import { moveItem, orderFiles } from 'offlane-core/shared/rename/order';
 import { shownFiles, waitingReason } from 'offlane-core/shared/rename/run';
 import {
+  noteWords,
   planRenames,
   problemWords,
   type RenameRow,
@@ -761,6 +762,13 @@ function RowLine({ row }: { row: RenameRow }) {
       ) : row.status === 'unchanged' ? (
         <span className="justify-self-end text-[12px] text-ink-soft">
           Unchanged
+        </span>
+      ) : row.note ? (
+        <span
+          className="min-w-0 truncate justify-self-end text-[12px] text-ink-soft"
+          title={noteWords(row.note)}
+        >
+          {noteWords(row.note)}
         </span>
       ) : (
         <Check size={13} className="justify-self-end text-ink-faint" />

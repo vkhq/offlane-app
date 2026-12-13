@@ -136,6 +136,6 @@ Issues and discussion are welcome. Outside pull requests will need a signed Cont
 
 ## Licence
 
-Offlane's code is free software under the [GNU General Public License v3.0 or later](LICENSE). Toolkits carry their own licences, listed in each [offlane-toolkits release](https://github.com/vkhq/offlane-toolkits/releases).
+Offlane's code is free software under the [GNU General Public License v3.0 or later](LICENSE). Toolkits carry their own licences, listed in each [offlane-toolkits release](https://github.com/vkhq/offlane-toolkits/releases). The camera RAW reader that comes with the Media toolkit is made with [LibRaw](https://www.libraw.org) (LGPL 2.1) and built, with its source and licences, in [offlane-core](https://github.com/vkhq/offlane-core).
 
 The Offlane name, logo and app icons in [assets/brand/](assets/brand/) are not covered by the GPL: they are trademarks and all rights reserved. You're welcome to fork the code, but a fork must use its own name and icon. See [TRADEMARKS.md](TRADEMARKS.md) for what's allowed and what a fork must change.

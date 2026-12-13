@@ -16,6 +16,7 @@ import { FlowLink, FlowNode, FlowNotice } from './Flow';
 import { GroupedResults, JobResults } from './JobList';
 import type { ResultGroup } from './rounds';
 import { OptionsBar } from './OptionsBar';
+import { optionsShownFor } from './rawOptions';
 import type { OptionHints, StandardTool } from './standardTool';
 import type { Tool } from './types';
 import { countedAction, progressive } from './verbs';
@@ -104,7 +105,9 @@ export function RunSection<O extends Options>({
   /** The names of what it runs on, which its engines may not all read. */
   engineFiles?: EngineFiles;
 }) {
-  const { options, action, preview } = config;
+  const { action, preview } = config;
+  // Those for camera RAW files alone show only while there is one.
+  const options = optionsShownFor(config.options, engineFiles?.inputs ?? []);
   // Values it can't run with hold the button, saying why.
   const blocked = locked ? null : (held ?? config.blocked?.(values) ?? null);
   // What its Engine option lists, if it has one.
