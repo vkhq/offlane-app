@@ -108,12 +108,18 @@ cat "$file" > "$out"`,
   // Quits every Offlane that is running, unless FAKE_QUIT_IGNORED says the
   // app doesn't answer, so that pkill has to stop it.
   osascript: `[ -n "\${FAKE_QUIT_IGNORED:-}" ] || rm -f "$FAKE_STATE/running"`,
-  launchctl: `:`,
+  // The core's job is loaded until it is booted out. With FAKE_JOB_BACK, the
+  // app puts it back as pkill stops it.
+  launchctl: `case "$1" in
+  print) [ ! -f "$FAKE_STATE/job-gone" ] ;;
+  bootout) : > "$FAKE_STATE/job-gone" ;;
+esac`,
   // The running processes are the lines of $FAKE_STATE/running, each a
   // command line. As with the real tools, -x matches the process's name
   // exactly and -f matches the whole command line as a regular expression;
   // pkill stops only the processes that match.
   pkill: `${MATCH}
+[ -z "\${FAKE_JOB_BACK:-}" ] || rm -f "$FAKE_STATE/job-gone"
 [ -s "$FAKE_STATE/running" ] || exit 1
 grep -v -x -F -f "$FAKE_STATE/matched" "$FAKE_STATE/running" > "$FAKE_STATE/left" || :
 ${REAL_MV} "$FAKE_STATE/left" "$FAKE_STATE/running"`,
@@ -787,6 +793,22 @@ describe('removing it', () => {
     );
     for (const p of ZAP) assert.ok(existsSync(path.join(s.home, p)), p);
     assert.ok(!r.calls.some((c) => c.startsWith('url ')), 'nothing downloaded');
+  });
+
+  test('a core’s job put back while Offlane quits is removed too', () => {
+    const s = setup();
+    withData(s);
+    running(
+      s,
+      path.join(s.apps, 'Offlane.app', 'Contents', 'MacOS', 'Offlane'),
+    );
+    const r = run(s, ['--uninstall'], {
+      FAKE_QUIT_IGNORED: '1',
+      FAKE_JOB_BACK: '1',
+    });
+    ok(r);
+    assert.deepEqual(stillRunning(s), []);
+    assert.ok(existsSync(path.join(s.state, 'job-gone')), r.calls.join('\n'));
   });
 
   test('--uninstall --zap also deletes the data, and nothing else', () => {
