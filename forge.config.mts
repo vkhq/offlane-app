@@ -28,6 +28,7 @@ import {
   placeShortcutsExtension,
   signShortcutsExtension,
 } from './src/build/shortcutsExtension';
+import { FOLDER_REASONS, PRIVACY_REASONS } from './src/build/privacyReasons';
 import { usageConfigResources } from './src/build/usageConfig';
 import { contentSecurityPolicy } from './src/shared/csp';
 import { coreDist, mainConfig } from './webpack.main.config';
@@ -106,28 +107,6 @@ const NATIVE_LAUNCHER_CACHE = path.join(
   'offlane-launcher',
 );
 
-/**
- * Why Offlane looks in the folders and drives macOS guards, shown when it
- * asks the person the first time. The file index reads them only once the
- * person has chosen Search in Files and allowed it (and never with Full
- * Disk Access given, which needs no asking); Disk Tidy and Screenshot
- * Finder only when they are used. The index walks from a process of its
- * own, an Electron helper, so the helpers carry the same reasons: macOS
- * then names Offlane, with these words, whichever of them asks.
- */
-const FOLDER_REASONS = {
-  NSDesktopFolderUsageDescription:
-    'Offlane lists the files on your Desktop once you choose Search in Files, so you can find them by name, and looks there for screenshots and for what Disk Tidy could clear.',
-  NSDocumentsFolderUsageDescription:
-    'Offlane lists the files in your Documents folder once you choose Search in Files, so you can find them by name, and looks there for what Disk Tidy could clear.',
-  NSDownloadsFolderUsageDescription:
-    'Offlane lists the files in your Downloads folder once you choose Search in Files, so you can find them by name, and looks there for what Disk Tidy could clear.',
-  NSRemovableVolumesUsageDescription:
-    'Offlane looks on drives you connect only when you add them to the folders File Search lists.',
-  NSNetworkVolumesUsageDescription:
-    'Offlane looks on network drives only when you add them to the folders File Search lists.',
-};
-
 const config: ForgeConfig = {
   packagerConfig: {
     // sharp and its libvips stay outside the archive, where the core and
@@ -147,44 +126,10 @@ const config: ForgeConfig = {
     // assets/brand/icon.icns on macOS, icon.ico on Windows; made from the
     // logo by `npm run icons`.
     icon: 'assets/brand/icon',
-    // macOS asks the person before Record Audio can use the microphone, and
-    // before the launcher can ask Finder what is selected, ask a browser
-    // which page it shows, read and reopen a browser's tabs as a session is
-    // shelved and restored, or have System Events restart the Mac, say,
-    // showing these reasons; without one the app can't ask at all. The same
-    // goes for the camera, calendars, contacts, location and speech
-    // recognition, which the launcher's features ask for the first time
-    // they need them.
+    // Why Offlane asks for what macOS guards: the microphone, calendars,
+    // reminders and the rest (see src/build/privacyReasons.ts).
     extendInfo: {
-      NSMicrophoneUsageDescription:
-        'Offlane records from your microphone when you use Record Audio, or when you choose Microphone as you record your screen.',
-      // Recording the Mac's own sound (Record Audio's System Audio and
-      // Both), where macOS asks for it as audio capture.
-      NSAudioCaptureUsageDescription:
-        'Offlane records the sound your Mac plays when you choose System Audio in Record Audio.',
-      NSAppleEventsUsageDescription:
-        'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, asks your browser which page it shows, for quicklinks and snippets that use it, reads your browser’s open tabs when you shelve your session and opens them again when you restore it, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
-      NSCameraUsageDescription:
-        'Offlane shows a preview from your camera when you use Camera Check, and puts you in a corner of a screen recording when you choose Camera as you record your screen.',
-      // Full access, as macOS 14 asks for it: reading events needs it, and
-      // so does adding one.
-      NSCalendarsFullAccessUsageDescription:
-        'Offlane shows your upcoming events in the launcher and the menu bar, and adds the events you create from the launcher to your calendar.',
-      NSContactsUsageDescription:
-        'Offlane finds people in your contacts when you search for them in the launcher, so you can copy their details, email, call or message them, and adds the contacts you create.',
-      // The older key is still read by some macOS versions, so both say the
-      // same thing.
-      NSLocationUsageDescription:
-        'Offlane uses your location as the starting point when you ask the calculator for a travel time from where you are.',
-      NSLocationWhenInUseUsageDescription:
-        'Offlane uses your location as the starting point when you ask the calculator for a travel time from where you are.',
-      NSSpeechRecognitionUsageDescription:
-        'Offlane turns what you say into text when you use Speak to Type.',
-      // Bluetooth Asleep turns Bluetooth off while the Mac sleeps: macOS lets
-      // an app use Bluetooth only once it has asked, with this reason.
-      NSBluetoothAlwaysUsageDescription:
-        'Offlane turns Bluetooth off while your Mac sleeps and back on when it wakes, when you turn on Bluetooth Asleep.',
-      ...FOLDER_REASONS,
+      ...PRIVACY_REASONS,
       // What can be dropped on the Dock icon, or opened with Offlane from
       // Finder. Alternate, so it never becomes what opens them by default.
       CFBundleDocumentTypes: [
