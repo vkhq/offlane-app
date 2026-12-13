@@ -22,6 +22,12 @@ import {
   placeNativeLauncher,
   teamOf,
 } from './src/build/nativeLauncher';
+import {
+  builtShortcutsExtension,
+  inShortcutsExtension,
+  placeShortcutsExtension,
+  signShortcutsExtension,
+} from './src/build/shortcutsExtension';
 import { usageConfigResources } from './src/build/usageConfig';
 import { contentSecurityPolicy } from './src/shared/csp';
 import { coreDist, mainConfig } from './webpack.main.config';
@@ -222,6 +228,9 @@ const config: ForgeConfig = {
     osxSign: identity
       ? {
           identity,
+          // The extension for Shortcuts is signed whole as it is packaged
+          // (see hooks below); signing its program again would break it.
+          ignore: inShortcutsExtension,
           // The native launcher, and its program, are signed as itself
           // (before the app, as everything inside it is). The app gets its
           // own entitlements, the Mac helper its own, and every other binary
@@ -309,6 +318,31 @@ const config: ForgeConfig = {
           pin,
           contents: path.resolve(buildPath, '..', '..'),
         });
+        // Offlane's actions in Shortcuts, when the extension was built
+        // (scripts/build-shortcuts.sh, which needs Xcode): put in
+        // Contents/Extensions and, on a signed build, signed there as the
+        // app is. Without it the app is packaged as before.
+        const shortcuts = await builtShortcutsExtension(process.env);
+        if (shortcuts) {
+          const appex = await placeShortcutsExtension({
+            appex: shortcuts,
+            contents: path.resolve(buildPath, '..', '..'),
+            appId: brand.appBundleId,
+            version: JSON.parse(await readFile('package.json', 'utf8')).version,
+          });
+          if (identity && team) {
+            await signShortcutsExtension({
+              appex,
+              identity,
+              team,
+              appId: brand.appBundleId,
+            });
+          }
+        } else {
+          console.warn(
+            'Packaging without the extension for Shortcuts: it isn’t built (scripts/build-shortcuts.sh).',
+          );
+        }
       }
       for (const name of await runtimePackages(platform, arch)) {
         await cp(

@@ -54,3 +54,7 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm run test:unit
+      # The plain Swift part of the extension for Shortcuts: its wire,
+      # handshake, hand-over and options, against fakes and a real socket.
+      - name: Swift tests
+        run: swift test --package-path native/shortcuts

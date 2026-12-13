@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Offlane's extension for Shortcuts, at Contents/Extensions/Offlane
+     Shortcuts.appex, under the hardened runtime. macOS runs an App Intents
+     extension only sandboxed, and the sandbox refuses the core's socket even
+     with a file exception for its folder, so one rule lets it reach that
+     socket, in the person's Application Support, and nothing else. It reads
+     its secret from a login-Keychain item whose access list names it by its
+     signature, so it needs no access group. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <key>com.apple.security.temporary-exception.sbpl</key>
+  <string>(allow network-outbound (remote unix-socket (path-regex #"^/.+/Library/Application Support/Offlane/run/core\.sock$")))</string>
+</dict>
+</plist>

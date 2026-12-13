@@ -299,6 +299,22 @@ jobs:
           echo "OFFLANE_NATIVE_LAUNCHER_ZIP=$zip" >> "$GITHUB_ENV"
           echo "OFFLANE_NATIVE_LAUNCHER_SHA256=$(cut -d' ' -f1 "$zip.sha256")" >> "$GITHUB_ENV"
 
+      # Offlane's actions in Shortcuts: the extension, built with Xcode and
+      # signed ad hoc, so it needs no secret; packaging signs it again with
+      # the app on a signed build. An unsigned build that can't make it goes
+      # on without it, with a warning; a signed one stops, so no release
+      # lacks it unseen.
+      - name: Extension for Shortcuts
+        run: |
+          if appex="$(bash scripts/build-shortcuts.sh out/shortcuts | tail -1)"; then
+            echo "OFFLANE_SHORTCUTS_APPEX=$appex" >> "$GITHUB_ENV"
+          elif [ "$SIGN" = true ]; then
+            echo "::error::The extension for Shortcuts didn't build."
+            exit 1
+          else
+            echo "::warning::The extension for Shortcuts didn't build, so this unsigned build has no actions in Shortcuts."
+          fi
+
       - name: Signing certificate
         if: env.SIGN == 'true'
         env:
@@ -386,6 +402,22 @@ jobs:
           archs="$(lipo -archs "$contents/MacOS/Offlane")"
           echo "Offlane's program: $archs."
           [ "$archs" = arm64 ]
+          # The extension for Shortcuts, when this build made it: the app's
+          # identifier with .shortcuts after it, for Apple silicon,
+          # sandboxed with the one rule for the core's socket, and its
+          # actions described for Shortcuts.
+          if [ -n "${OFFLANE_SHORTCUTS_APPEX:-}" ]; then
+            appex="$contents/Extensions/Offlane Shortcuts.appex"
+            test -x "$appex/Contents/MacOS/Offlane Shortcuts"
+            app_id="$(plutil -extract CFBundleIdentifier raw "$contents/Info.plist")"
+            [ "$(plutil -extract CFBundleIdentifier raw "$appex/Contents/Info.plist")" = "$app_id.shortcuts" ]
+            [ "$(lipo -archs "$appex/Contents/MacOS/Offlane Shortcuts")" = arm64 ]
+            entitlements="$(codesign -d --entitlements :- "$appex" 2>/dev/null)"
+            grep -q 'com.apple.security.app-sandbox' <<<"$entitlements"
+            grep -q 'run/core' <<<"$entitlements"
+            test -d "$appex/Contents/Resources/Metadata.appintents" ||
+              echo "::warning::The extension for Shortcuts has no Metadata.appintents: Shortcuts may not list its actions."
+          fi
           # The usage config is in the app exactly when this build has one,
           # and is the file that was written. Compared, never printed.
           if [ -f build/usage.json ]; then
@@ -396,6 +428,10 @@ jobs:
           if [ "$SIGN" = true ]; then
             codesign --verify --deep --strict --verbose=2 "$app"
             codesign -dv "$contents/Library/LoginItems/Offlane Launcher.app" 2>&1 | grep -E 'Identifier|TeamIdentifier'
+            if [ -n "${OFFLANE_SHORTCUTS_APPEX:-}" ]; then
+              codesign --verify --strict --verbose=2 "$contents/Extensions/Offlane Shortcuts.appex"
+              codesign -dv "$contents/Extensions/Offlane Shortcuts.appex" 2>&1 | grep -E 'Identifier|TeamIdentifier'
+            fi
             spctl --assess --type execute --verbose=4 "$app"
             xcrun stapler validate "$app"
           fi
