@@ -9,6 +9,8 @@ import {
   folderArt,
   heldFileArt,
   otherArt,
+  phraseArt,
+  phraseArtOf,
   type RowArt,
   toolArt,
 } from '../../renderer/launcher/rowArt';
@@ -31,6 +33,22 @@ describe('the pictures of the launcher’s rows', () => {
     for (const { id } of fallbackItems) assert.ok(fallbackArt[id], id);
   });
 
+  test('a phrase’s rows have their card’s, or else the terminal’s', () => {
+    assert.equal(
+      phraseArtOf('phrase:dont-sleep:dial'),
+      phraseArt['dont-sleep'],
+    );
+    assert.equal(
+      phraseArtOf('phrase:free-port:end-3000'),
+      phraseArt['free-port'],
+    );
+    assert.equal(phraseArtOf('phrase:unknown:row'), otherArt.phrase);
+    // Neither an id that isn't a phrase row's nor a card named after what
+    // every object has finds a picture that isn't one.
+    assert.equal(phraseArtOf('command:system-sleep'), otherArt.phrase);
+    assert.equal(phraseArtOf('phrase:constructor:row'), otherArt.phrase);
+  });
+
   test('no two window commands look the same', () => {
     const looks = [...WINDOW_COMMANDS, ...WINDOW_MORE_COMMANDS].map(({ id }) =>
       JSON.stringify(commandArt[id]),
@@ -46,6 +64,7 @@ describe('the pictures of the launcher’s rows', () => {
       ...Object.values(heldFileArt),
       ...Object.values(fallbackArt),
       ...Object.values(otherArt),
+      ...Object.values(phraseArt),
       folderArt,
     ];
     for (const { marks, badge } of all) {

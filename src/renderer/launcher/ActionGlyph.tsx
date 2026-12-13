@@ -99,6 +99,13 @@ const qr = `${rect(2, 2, 4.5, 4.5, 1)}${rect(9.5, 2, 4.5, 4.5, 1)}${rect(2, 9.5,
 const speaker =
   'M2.25 6.5v3a.75.75 0 0 0 .75.75h2l3.1 2.6a.5.5 0 0 0 .85-.4V3.55a.5.5 0 0 0-.85-.4L5 5.75H3a.75.75 0 0 0-.75.75ZM11 6a2.75 2.75 0 0 1 0 4M12.9 4a5.5 5.5 0 0 1 0 8';
 
+/** A cup of something hot: the Mac kept awake. */
+const cup =
+  'M2.75 6.25h8.5v3.5a3.5 3.5 0 0 1-3.5 3.5h-1.5a3.5 3.5 0 0 1-3.5-3.5ZM11.25 7.25h.75a1.75 1.75 0 0 1 0 3.5h-.75M5.5 2v2M8.5 2v2';
+
+/** A crescent: the Mac let sleep. */
+const crescent = 'M13.5 9.6A5.75 5.75 0 1 1 6.4 2.5a4.6 4.6 0 0 0 7.1 7.1Z';
+
 /** Each action's lines. */
 const glyphs: Record<ActionId, string> = {
   open,
@@ -212,11 +219,6 @@ const glyphs: Record<ActionId, string> = {
   'open-pad-page': page,
   'copy-pad-page': copy,
   'delete-pad-page': trash,
-  // Keeping the Mac awake for a while, with its screen or without, or
-  // letting it sleep again.
-  'stay-awake': `${circle(8, 8, 6.25)}M8 4.75V8l2.25 1.5`,
-  'stay-awake-screen-off': display,
-  'let-sleep': power,
   // What Copy Text from Screen found, copied.
   'copy-screen-text': copy,
   // A QR code: shown, its picture copied or saved, or its text copied.
@@ -225,6 +227,11 @@ const glyphs: Record<ActionId, string> = {
   'save-qr-code': download,
   'copy-qr-text': copy,
   'read-aloud': speaker,
+  // The Mac kept awake, with its screen or letting the screen turn off, or
+  // let sleep again.
+  'stay-awake': cup,
+  'stay-awake-screen-off': `${display}M7.25 5.5a1.9 1.9 0 1 0 2.25 2.25 1.5 1.5 0 0 1-2.25-2.25Z`,
+  'let-sleep': crescent,
 };
 
 export function ActionGlyph({ id }: { id: ActionId }) {
