@@ -510,6 +510,8 @@ const aliasOf = (
 ) => aliases?.[item.id] ?? item.alias;
 
 function labelOf(item: LauncherItem): string {
+  // Some say what they are themselves: "Setting".
+  if (item.label) return item.label;
   if (item.source === 'clip') return CLIP_LABELS[item.clip ?? 'text'];
   if (item.folder) return 'Folder';
   if (item.id === COPIED_LINK_ID) return 'Copied Link';
