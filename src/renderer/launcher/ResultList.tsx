@@ -120,6 +120,10 @@ function lookOf(item: LauncherItem): Look {
       return otherArt.calc;
     case 'phrase':
       return phraseArtOf(item.id);
+    // A process in one of those commands' lists: a command in a terminal,
+    // an app, or what keeps the Mac awake.
+    case 'process':
+      return otherArt.phrase;
     case 'clip':
       return clipArt[item.clip ?? 'text'];
     case 'snippet':
@@ -240,6 +244,7 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   reshape: 'Reshape',
   // A row offered for a phrase that names one of the Mac's commands.
   phrase: 'Command',
+  process: 'Process',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */
