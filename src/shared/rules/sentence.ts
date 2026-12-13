@@ -24,16 +24,16 @@ export const RULE_KINDS: readonly FileKind[] = [
 ];
 
 /** A kind of file as the sentence says one: "a video". */
-const KIND_WORDS: Record<FileKind, { one: string; many: string }> = {
-  video: { one: 'a video', many: 'Videos' },
-  audio: { one: 'a sound file', many: 'Sound Files' },
-  image: { one: 'a picture', many: 'Pictures' },
-  pdf: { one: 'a PDF', many: 'PDFs' },
-  file: { one: 'another kind of file', many: 'Other Files' },
+const KIND_WORDS: Record<FileKind, string> = {
+  video: 'a video',
+  audio: 'a sound file',
+  image: 'a picture',
+  pdf: 'a PDF',
+  file: 'another kind of file',
 };
 
-/** A kind's name, as the editor's choice shows it: "Videos". */
-export const kindName = (kind: FileKind): string => KIND_WORDS[kind].many;
+/** A kind as the editor's choice shows it, inside the sentence: "a video". */
+export const kindName = (kind: FileKind): string => KIND_WORDS[kind];
 
 /** The units a size is set in, by how many bytes each is: as Finder
  *  counts them. */
@@ -83,7 +83,7 @@ export function matchWords(match: RuleMatch): string {
   const what =
     kinds.length === 0 || kinds.length === RULE_KINDS.length
       ? 'a file'
-      : either(kinds.map((kind) => KIND_WORDS[kind].one));
+      : either(kinds.map((kind) => KIND_WORDS[kind]));
   const parts = [what];
   const { minBytes, maxBytes } = match;
   if (minBytes !== undefined && maxBytes !== undefined) {
