@@ -382,7 +382,9 @@ export function MarkUpEditor({
 
   const chooseTool = (next: Tool) => {
     setTool(next);
-    if (next === 'crop') setPicked(null);
+    // A new tool is for a new mark: one left picked would catch the press,
+    // and its own colours would be shown in place of the tool's.
+    if (next !== 'select') setPicked(null);
     say(toolHelp(next));
   };
 
@@ -965,21 +967,25 @@ export function MarkUpEditor({
         backdropShown={!!backdrop && backdropOpen}
         onBackdrop={toggleBackdrop}
       />
-      {styled && (
-        <StyleBar
-          colour={shownColour}
-          size={size}
-          showSize={styleKind !== 'cover'}
-          disabled={locked}
-          onColour={pickColour}
-          onSize={pickSize}
-        />
-      )}
-      {blurry && !locked && (
-        <p role="note" className="px-2 text-center text-[12px] text-ink-soft">
-          {BLUR_NOTE}
-        </p>
-      )}
+      {/* As tall with nothing in it, so the picture stays where it is as a
+          tool is chosen or a mark picked. */}
+      <div className="flex min-h-11 items-center justify-center">
+        {styled && (
+          <StyleBar
+            colour={shownColour}
+            size={size}
+            showSize={styleKind !== 'cover'}
+            disabled={locked}
+            onColour={pickColour}
+            onSize={pickSize}
+          />
+        )}
+        {blurry && !locked && (
+          <p role="note" className="px-2 text-center text-[12px] text-ink-soft">
+            {BLUR_NOTE}
+          </p>
+        )}
+      </div>
       {backdrop && backdropOpen && (
         <BackdropBar
           backdrop={backdrop}

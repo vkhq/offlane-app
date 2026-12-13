@@ -182,8 +182,11 @@ describe('what the page says', () => {
   });
 
   test('marks are thicker on larger pictures', () => {
-    assert.equal(baseWidth(900, 1440), 4);
-    assert.equal(baseWidth(2880, 1800), 8);
+    assert.equal(baseWidth(900, 1440), 6);
+    assert.equal(baseWidth(2880, 1800), 12);
+    // Words on a window's capture are no smaller than the window's own.
+    assert.equal(lookFor(1000, 720).text, 40);
+    assert.equal(lookFor(1000, 720).step, 45);
     assert.ok(lookFor(2880, 1800).text > lookFor(900, 1440).text);
   });
 });
