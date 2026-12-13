@@ -57,6 +57,8 @@ export interface TrayActions {
   reading(command: ReadingCommand): void;
   /** Pauses every folder rule, or carries on. */
   pauseRules(paused: boolean): void;
+  /** Close Project: puts away what the open project started. */
+  closeProject(id: string): void;
   /** Quit Offlane: the core, the app and the launcher, asked first while
    *  work is under way. */
   quit(): void;
@@ -156,6 +158,7 @@ export function trayMenu(
     workSession,
     reading,
     background,
+    project,
   }: TrayState,
   actions: TrayActions,
   /** The folder rules at work, or paused; null for none. */
@@ -209,6 +212,19 @@ export function trayMenu(
               ? 'End Work Session…'
               : 'End Work Session',
             click: () => actions.endWorkSession(endsEarly(workSession)),
+          },
+          { type: 'separator' as const },
+        ]
+      : []),
+    // While a project is open: its name, and Close Project, which puts away
+    // what it started.
+    ...(project
+      ? [
+          { type: 'header' as const, label: 'Project' },
+          { label: menuName(project.name), enabled: false },
+          {
+            label: 'Close Project',
+            click: () => actions.closeProject(project.id),
           },
           { type: 'separator' as const },
         ]

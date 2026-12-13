@@ -2399,6 +2399,7 @@ const appReady = app.whenReady().then(async () => {
         openPad: (id) => pad.open(id),
         quitOfflane,
         agendaAlerts: () => work.asApp('agenda.alerts'),
+        closeProject: (id) => work.asApp('projects.close', { id }),
         // The folder rules at work, asked for as the menu bar's menu opens.
         folderRules: {
           menu: async () => {
