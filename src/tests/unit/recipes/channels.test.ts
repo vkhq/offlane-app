@@ -105,6 +105,8 @@ function setup() {
     'recipes.cancelRun': {},
     'recipes.undoRun': { moved: 1, left: 0 },
     'recipes.remove': {},
+    'recipes.finder': { ids: [id] },
+    'recipes.setFinder': {},
   };
   const registry: MethodTable = {
     has: () => true,
@@ -339,6 +341,28 @@ describe('the recipes’ channels', () => {
       '11111111-89ab-cdef-0123-456789abcdef',
     );
     assert.equal(gone.ok, false);
+  });
+
+  test('Finder’s menu is switched for a recipe by its id alone', async () => {
+    const { invoke, asked } = setup();
+    const shown = await invoke(RECIPES_IPC.finder, page);
+    assert.deepEqual(shown.value, { ids: [id] });
+    assert.ok((await invoke(RECIPES_IPC.setFinder, page, id, true)).ok);
+    for (const [one, on] of [
+      ['../Services', true],
+      [id, 'yes'],
+      [id, undefined],
+      [{ id }, false],
+    ]) {
+      assert.equal(
+        (await invoke(RECIPES_IPC.setFinder, page, one, on)).ok,
+        false,
+      );
+    }
+    assert.deepEqual(
+      asked.filter(({ name }) => name === 'recipes.setFinder'),
+      [{ name: 'recipes.setFinder', params: { id, on: true } }],
+    );
   });
 });
 

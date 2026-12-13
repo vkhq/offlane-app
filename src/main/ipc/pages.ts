@@ -300,6 +300,10 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [RECIPES_IPC.cancelRun]: main('recipes.cancelRun'),
     [RECIPES_IPC.undoRun]: main('recipes.undoRun'),
     [RECIPES_IPC.revealRun]: main('recipes.runs'),
+    // Finder's right-click menu: which recipes are in it, and a switch on
+    // each; the core writes and removes its Quick Actions.
+    [RECIPES_IPC.finder]: main('recipes.finder'),
+    [RECIPES_IPC.setFinder]: main('recipes.setFinder'),
 
     // Sharing anonymous usage data: the person's answer, what was sent,
     // and what the window reports of itself, checked before it goes on.
