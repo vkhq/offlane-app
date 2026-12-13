@@ -513,7 +513,7 @@ export function RuleEditor({
         <button type="button" onClick={onChooseFolder} className={inline}>
           {draft.folder ? folderName(draft.folder.label) : 'Choose a Folder…'}
         </button>
-        <span>, run</span>
+        <span className="-ml-1.5">, run</span>
         <select
           aria-label="Recipe"
           value={draft.recipeId}

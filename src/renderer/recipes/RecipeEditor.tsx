@@ -433,7 +433,7 @@ export function RecipeEditor({
         })}
       </select>
 
-      <fieldset className="pt-6">
+      <fieldset className="mt-6">
         <legend className="pb-2 text-[12px] font-semibold text-ink-soft">
           Results
         </legend>
