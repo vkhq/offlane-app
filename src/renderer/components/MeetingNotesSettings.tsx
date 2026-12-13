@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { engineWords, type MeetingNotesState } from '../../shared/meetingNotes';
 import { forgetNotes } from '../meetings/MeetingNotes';
+import { settingsSection } from '../settingsModal';
 import { Row, Section, Switch } from './settingsParts';
+
+/** Names these settings, for what opens Settings on them. */
+export const MAKE_NOTES_SECTION = 'make-notes';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -36,6 +40,17 @@ export function MeetingNotesSettings() {
     };
   }, [api]);
 
+  // Opened for these settings, from a recording: they are far down Engines,
+  // so they are brought into view once they are drawn.
+  const here = useRef<HTMLDivElement>(null);
+  const drawn = state !== null;
+  useEffect(() => {
+    if (drawn && settingsSection(MAKE_NOTES_SECTION)) {
+      here.current?.scrollIntoView({ block: 'center' });
+      here.current?.querySelector('button')?.focus();
+    }
+  }, [drawn]);
+
   if (!api || (!state && !error)) return null;
 
   const save = (on: boolean) => {
@@ -47,24 +62,26 @@ export function MeetingNotesSettings() {
   };
 
   return (
-    <Section title="Make Notes" detail="Notes from a meeting’s recording">
-      {state && (
-        <Row
-          label="Make Notes from Recordings"
-          note={`A summary, what was decided and what is to be done, each with the moment it was said. ${engineWords(state)}`}
-        >
-          <Switch
-            label="Make notes from recordings"
-            checked={state.on}
-            onChange={save}
-          />
-        </Row>
-      )}
-      {error && (
-        <p role="alert" className="text-xs text-red-600">
-          {error}
-        </p>
-      )}
-    </Section>
+    <div ref={here}>
+      <Section title="Make Notes" detail="Notes from a meeting’s recording">
+        {state && (
+          <Row
+            label="Make Notes from Recordings"
+            note={`A summary, what was decided and what is to be done, each with the moment it was said. ${engineWords(state)}`}
+          >
+            <Switch
+              label="Make notes from recordings"
+              checked={state.on}
+              onChange={save}
+            />
+          </Row>
+        )}
+        {error && (
+          <p role="alert" className="text-xs text-red-600">
+            {error}
+          </p>
+        )}
+      </Section>
+    </div>
   );
 }

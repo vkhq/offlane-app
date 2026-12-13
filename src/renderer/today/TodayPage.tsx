@@ -14,6 +14,7 @@ import {
 import { Calendar } from '../components/icons';
 import { rowAction } from '../recipes/RecipeList';
 import { quietButton } from '../recipes/SaveRecipeSheet';
+import { onBack } from '../settingsModal';
 
 /** What went wrong, in the words it came with. */
 const wordsOf = (error: unknown) =>
@@ -71,13 +72,13 @@ export function TodayPage() {
     let gone = false;
     const again = () => void load(() => gone);
     again();
-    // Back from Calendar, Reminders or System Settings, the day may have
+    // Back from Calendar, Reminders or either Settings, the day may have
     // changed.
-    window.addEventListener('focus', again);
+    const stop = onBack(again);
     const timer = setInterval(again, AGAIN_MS);
     return () => {
       gone = true;
-      window.removeEventListener('focus', again);
+      stop();
       clearInterval(timer);
     };
   }, [load]);

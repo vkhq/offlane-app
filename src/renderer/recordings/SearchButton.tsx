@@ -6,6 +6,7 @@ import {
   type LeftOutRecording,
   leftOutIdFor,
 } from '../../shared/recordingSearch';
+import { onBack } from '../settingsModal';
 import { smallButton } from '../toolkit/styles';
 
 /** What went wrong, in the words it came with. */
@@ -41,8 +42,7 @@ export function useRecordingSearch(): RecordingSearchView | null {
     const load = () => void reload().catch(() => setView(undefined));
     load();
     // Back from Settings, where it may have been turned on or off.
-    window.addEventListener('focus', load);
-    return () => window.removeEventListener('focus', load);
+    return onBack(load);
   }, [reload]);
 
   return api && view ? { ...view, reload } : null;

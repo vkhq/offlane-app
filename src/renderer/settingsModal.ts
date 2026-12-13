@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
-/** Whether the Settings modal is showing, and the group it opens on. */
-type State = { open: boolean; group: string | null };
+/** Whether the Settings modal is showing, the group it opens on, and the
+ *  section of it to bring into view, where one was asked for. */
+type State = { open: boolean; group: string | null; section: string | null };
 
-let state: State = { open: false, group: null };
+let state: State = { open: false, group: null, section: null };
 const listeners = new Set<() => void>();
 
 const set = (next: State) => {
@@ -11,11 +12,40 @@ const set = (next: State) => {
   listeners.forEach((listener) => listener());
 };
 
-/** Shows Settings, on `group` if given, else where it was last left. */
-export const openSettings = (group?: string) =>
-  set({ open: true, group: group ?? state.group });
+/** Shows Settings, on `group` if given, else where it was last left, with
+ *  `section` in view (see `settingsSection`). */
+export const openSettings = (group?: string, section?: string) =>
+  set({ open: true, group: group ?? state.group, section: section ?? null });
 
-export const closeSettings = () => set({ ...state, open: false });
+export const closeSettings = () =>
+  set({ ...state, open: false, section: null });
+
+/** The section Settings was opened for, told once: whoever draws it brings
+ *  it into view. */
+export function settingsSection(section: string): boolean {
+  if (!state.open || state.section !== section) return false;
+  state = { ...state, section: null };
+  return true;
+}
+
+/**
+ * Tells a page when the person may have changed something it shows: as the
+ * window comes forward, from another window or app, and as Settings closes
+ * over the page, which gives no focus event. Answers what stops it.
+ */
+export function onBack(listener: () => void): () => void {
+  let open = state.open;
+  const changed = () => {
+    if (open && !state.open) listener();
+    open = state.open;
+  };
+  listeners.add(changed);
+  window.addEventListener('focus', listener);
+  return () => {
+    listeners.delete(changed);
+    window.removeEventListener('focus', listener);
+  };
+}
 
 /** Remembers the group shown, so Settings reopens on it. */
 export const setSettingsGroup = (group: string) => set({ ...state, group });
