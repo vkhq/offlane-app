@@ -137,6 +137,9 @@ export interface LauncherDeps {
   /** The core's `agenda.alerts`: whether the next event shows beside the
    *  menu bar icon, and its line now. */
   agendaAlerts?: () => Promise<unknown>;
+  /** The core's `projects.close`, for Close Project in the menu bar:
+   *  rejects with the core's words. */
+  closeProject?: (id: string) => Promise<unknown>;
 }
 
 /** The launcher's screen, running. */
@@ -557,7 +560,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     // turned off, as its sign is the only thing that says they are; while
     // a work session runs, as its countdown is the only one there; and
     // while something is read aloud, as its menu is the only way to pause
-    // or stop it but the launcher; and while the next event's line is on
+    // or stop it but the launcher; while a project is open, as Close
+    // Project is there; and while the next event's line is on
     // and has something to say, as it was turned on on its own.
     const wanted =
       panel !== null &&
@@ -565,6 +569,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         micsMuted ||
         workSession !== null ||
         reading ||
+        link.project() !== null ||
         agendaLine.now() !== null);
     if (!wanted) {
       tray?.destroy();
@@ -595,6 +600,17 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       },
       reading: (command: ReadingCommand) => link.runReading(command),
       pauseRules: (paused: boolean) => deps.folderRules?.pause(paused),
+      // The core says how it went in a notification of its own; what it
+      // refuses is shown in its words.
+      closeProject: (id: string) => {
+        (deps.closeProject?.(id) ?? Promise.resolve()).catch((error: unknown) =>
+          dialog.showMessageBox({
+            type: 'warning',
+            message: 'The project couldn’t be closed',
+            detail: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      },
       quit: () => deps.quitOfflane(),
     };
     const made = tray === null;

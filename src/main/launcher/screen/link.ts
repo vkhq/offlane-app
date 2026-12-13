@@ -21,6 +21,7 @@ import type {
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import type { WindowActions } from 'offlane-core/shared/launcher/window';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
+import type { ProjectMenuLine } from 'offlane-core/shared/projects/launcher';
 import type { ReadingLine } from 'offlane-core/shared/launcher/readAloud';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 
@@ -122,6 +123,9 @@ export interface LauncherLink {
   /** The work session under way, as the core last said: the menu bar
    *  counts it down meanwhile. Null for none. */
   workSession(): WorkSessionLine | null;
+  /** The open project, as the core last said: the menu bar shows it,
+   *  with Close Project. Null for none. */
+  project(): ProjectMenuLine | null;
   /** Runs one of the session's commands, from the menu bar. */
   runWorkSession(command: WorkSessionCommand): void;
   /** Ends the session, from the menu bar. With work left, the core asks
@@ -260,6 +264,7 @@ export function localLink(
         );
     },
     workSession: () => service.menu(null).workSession ?? null,
+    project: () => service.menu(null).project ?? null,
     runWorkSession: (command) => {
       service
         .deepLink(WORK_SESSION_LINKS[command])

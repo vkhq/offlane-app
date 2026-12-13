@@ -46,6 +46,7 @@ import {
   workSessionLineOf,
 } from '../../../shared/launcher/workSessions';
 import type { TrayState } from './trayMenu';
+import { projectMenuLineOf } from '../../../shared/projects';
 import {
   type EdgeTrayScreen,
   GAUGES_TOPIC,
@@ -171,6 +172,7 @@ export function menuOf(data: unknown): LauncherMenuState | null {
     awake: _awake,
     workSession: _workSession,
     reading: _reading,
+    project: _project,
     ...rest
   } = data;
   const background = menuBackgroundOf(data.background);
@@ -178,12 +180,15 @@ export function menuOf(data: unknown): LauncherMenuState | null {
   const workSession = workSessionLineOf(data.workSession);
   // So is what is read aloud.
   const reading = readingLineOf(data.reading);
+  // And so is an open project.
+  const project = projectMenuLineOf(data.project);
   return {
     ...(rest as unknown as LauncherMenuState),
     // How the Mac is kept awake, cut as every line the core says is.
     ...(data.awake && { awake: data.awake.slice(0, MAX_LINE) }),
     ...(workSession && { workSession }),
     ...(reading && { reading }),
+    ...(project && { project }),
     ...(background && { background }),
     nextTimer: next,
   };
@@ -651,6 +656,7 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     micsMuted: () => menu?.micsMuted === true,
     unmuteMics: () => send('launcher.deepLink', { url: UNMUTE_MICS_LINK }),
     workSession: () => menu?.workSession ?? null,
+    project: () => menu?.project ?? null,
     runWorkSession: (command) =>
       send('launcher.deepLink', { url: WORK_SESSION_LINKS[command] }),
     endWorkSession: async (sure) => {

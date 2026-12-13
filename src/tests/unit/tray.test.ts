@@ -41,6 +41,7 @@ const actions = {
   reading: (command: string) => void calls.push(`reading ${command}`),
   pauseRules: (paused: boolean) =>
     void calls.push(paused ? 'pause rules' : 'resume rules'),
+  closeProject: (id: string) => void calls.push(`close project ${id}`),
   quit: () => void calls.push('quit'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
