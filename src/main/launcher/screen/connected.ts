@@ -35,6 +35,7 @@ import {
 } from '../../../shared/launcher/edgeTray';
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
 import { PREPARING_IPC } from '../../../shared/launcher/preparing';
+import { READING_LINKS, readingLineOf } from '../../../shared/launcher/reading';
 import {
   OVERLAY_REQUESTS,
   overlayIdOf,
@@ -169,16 +170,20 @@ export function menuOf(data: unknown): LauncherMenuState | null {
     outputs: _outputs,
     awake: _awake,
     workSession: _workSession,
+    reading: _reading,
     ...rest
   } = data;
   const background = menuBackgroundOf(data.background);
   // A work session the menu bar can't draw is left out, not the menu.
   const workSession = workSessionLineOf(data.workSession);
+  // So is what is read aloud.
+  const reading = readingLineOf(data.reading);
   return {
     ...(rest as unknown as LauncherMenuState),
     // How the Mac is kept awake, cut as every line the core says is.
     ...(data.awake && { awake: data.awake.slice(0, MAX_LINE) }),
     ...(workSession && { workSession }),
+    ...(reading && { reading }),
     ...(background && { background }),
     nextTimer: next,
   };
@@ -667,6 +672,9 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         failed('The work session couldn’t be ended')(error);
       }
     },
+    reading: () => menu?.reading ?? null,
+    runReading: (command) =>
+      send('launcher.deepLink', { url: READING_LINKS[command] }),
     gauges: () => gauges,
     followGauges: (listener) => {
       gaugesChanged = listener;

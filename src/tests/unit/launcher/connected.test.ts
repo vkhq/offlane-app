@@ -594,6 +594,53 @@ describe('what the core tells the screen', () => {
     ]);
   });
 
+  const READING = {
+    title: 'The quarterly report is in',
+    paused: false,
+    speed: 1.25,
+    speedText: '1.25×',
+  };
+
+  test('what is read aloud, as each menu the core tells says', async () => {
+    const { client, link, did } = await joined();
+    assert.equal(link.reading(), null);
+    client.event(SCREEN_TOPICS.menu, { ...menu(), reading: READING });
+    assert.deepEqual(link.reading(), READING);
+    // The icon is redrawn, as it shows while something is read.
+    assert.equal(did('syncMenuBar').length, 1);
+    client.event(SCREEN_TOPICS.menu, menu());
+    assert.equal(link.reading(), null);
+    // One that can't be drawn is left out; the rest of the menu isn't.
+    client.event(SCREEN_TOPICS.menu, {
+      ...menu(),
+      timers: [{ id: 't', name: 'Tea', ends: '15:42' }],
+      reading: { ...READING, speed: 40 },
+    });
+    assert.equal(link.reading(), null);
+    assert.equal((await link.menu(null)).timers.length, 1);
+    // The speed is written here, whatever the core said of it.
+    client.event(SCREEN_TOPICS.menu, {
+      ...menu(),
+      reading: { ...READING, speedText: 'Fast!' },
+    });
+    assert.equal(link.reading()?.speedText, '1.25×');
+  });
+
+  test('Read Aloud’s commands, from the menu bar, run by their links', async () => {
+    const { client, link } = await joined();
+    link.runReading('pause');
+    link.runReading('faster');
+    link.runReading('slower');
+    link.runReading('stop');
+    await settle();
+    assert.deepEqual(client.of('launcher.deepLink'), [
+      { url: 'offlane://run/command:pause-reading' },
+      { url: 'offlane://run/command:read-faster' },
+      { url: 'offlane://run/command:read-slower' },
+      { url: 'offlane://run/command:stop-reading' },
+    ]);
+  });
+
   test('ending a session with work left, once the person is sure', async () => {
     let running = true;
     const { client, link } = await joined({

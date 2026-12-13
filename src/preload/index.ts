@@ -81,6 +81,7 @@ import {
   SPEAK_HISTORY_IPC,
   type SpeakHistoryApi,
 } from '../shared/launcher/speakHistory';
+import { READ_ALOUD_IPC, type ReadAloudApi } from '../shared/launcher/reading';
 import {
   LAUNCHER_KIND_IPC,
   type LauncherKindApi,
@@ -490,6 +491,11 @@ if (process.platform === 'darwin') {
     clearStats: () => call(SPEAK_HISTORY_IPC.clearStats),
   };
   contextBridge.exposeInMainWorld('speakHistory', speakHistory);
+  // Read Aloud, for a run's text result, by the run's id and its place.
+  const readAloud: ReadAloudApi = {
+    result: (jobId, index = 0) => call(READ_ALOUD_IPC.result, jobId, index),
+  };
+  contextBridge.exposeInMainWorld('readAloud', readAloud);
   // Settings › Keys and Names: every short name and hotkey in the launcher.
   const launcherKeys: KeysApi = {
     get: (from) => call(KEYS_IPC.get, from),

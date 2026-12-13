@@ -69,6 +69,7 @@ import { TRACE_IPC } from '../../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
+import { READ_ALOUD_IPC } from '../../../shared/launcher/reading';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
 import { MEETING_IPC } from '../../../shared/meetings';
@@ -119,6 +120,7 @@ const TABLES: Record<string, Record<string, string>> = {
   TIDY_IPC,
   WORK_SESSIONS_IPC,
   SPEAK_HISTORY_IPC,
+  READ_ALOUD_IPC,
   SCHEMES_IPC,
   PAD_IPC,
   FILE_ACCESS_IPC,
@@ -325,6 +327,8 @@ describe('the table of channels', () => {
       ...Object.values(WORK_SESSIONS_IPC),
       ...Object.values(SPEAK_HISTORY_IPC),
       ...Object.values(KEYS_IPC),
+      // And Read Aloud, for a text result a run made.
+      ...Object.values(READ_ALOUD_IPC),
     ]);
     for (const [channel, { page, method }] of Object.entries(PAGE_CHANNELS)) {
       if (page === 'main' && method?.startsWith('launcher.')) {
