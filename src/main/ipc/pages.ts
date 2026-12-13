@@ -45,6 +45,7 @@ import { TRACE_IPC } from '../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
+import { RECIPES_IPC } from '../../shared/recipes/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
 import { SUPPORT_IPC } from '../../shared/support';
 import { TWEAKS_IPC } from '../../shared/tweaks';
@@ -282,6 +283,23 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [RECORDINGS_IPC.waveform]: main('recordingsLibrary.waveform'),
     [RECORDINGS_IPC.file]: main('recordingsLibrary.file'),
     [RECORDINGS_IPC.transcribe]: main('recordingsLibrary.transcribe'),
+
+    // Recipes: the core's, asked as the page. The file a recipe is read
+    // from and the folder one saves in are chosen in the app's own
+    // dialogs; what was saved is shown in Finder by main.
+    [RECIPES_IPC.list]: main('recipes.list'),
+    [RECIPES_IPC.get]: main('recipes.get'),
+    [RECIPES_IPC.check]: main('recipes.check'),
+    [RECIPES_IPC.save]: main('recipes.save'),
+    [RECIPES_IPC.remove]: main('recipes.remove'),
+    [RECIPES_IPC.importFile]: main('recipes.import'),
+    [RECIPES_IPC.exportFile]: main('recipes.export'),
+    [RECIPES_IPC.chooseFolder]: main(null),
+    [RECIPES_IPC.run]: main('recipes.run'),
+    [RECIPES_IPC.runs]: main('recipes.runs'),
+    [RECIPES_IPC.cancelRun]: main('recipes.cancelRun'),
+    [RECIPES_IPC.undoRun]: main('recipes.undoRun'),
+    [RECIPES_IPC.revealRun]: main('recipes.runs'),
 
     // Sharing anonymous usage data: the person's answer, what was sent,
     // and what the window reports of itself, checked before it goes on.
@@ -550,6 +568,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   // The launcher's settings changed, the file index's progress among them,
   // so the main results are searched again for "Preparing Offlane…".
   [PREPARING_IPC.changed]: 'launcher',
+  // A recipe's run moved on, as main tells it the page, without paths.
+  [RECIPES_IPC.runChanged]: 'main',
   // Whether the core is away (see core/lifecycle.ts).
   [CORE_STATE_IPC.main]: 'main',
   [CORE_STATE_IPC.launcher]: 'launcher',

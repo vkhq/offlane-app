@@ -20,6 +20,7 @@ import {
 } from 'electron';
 import started from 'electron-squirrel-startup';
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Socket } from 'node:net';
@@ -83,6 +84,13 @@ import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
 import { registerRecordingsIpc } from './recordings';
+import { registerRecipesIpc } from './recipes';
+import { RECIPES_IPC } from '../shared/recipes/ipc';
+import { RECIPE_EXTENSION } from 'offlane-core/shared/recipes/types';
+import {
+  RECIPE_RUN_TOPIC,
+  type RecipeRunView,
+} from 'offlane-core/shared/recipes/run';
 import {
   agentLoaded,
   appOpenedAtLogin,
@@ -466,6 +474,9 @@ type AppCore = {
   /** Told of each meeting topic's events: how a meeting stands, and each
    *  line of its transcript. */
   onMeeting(listener: (topic: string, data: unknown) => void): void;
+  /** Told each recipe run as it moves on (`recipes:run`), where its
+   *  results are among it: never handed to a page as it is. */
+  onRecipeRun(listener: (view: RecipeRunView) => void): void;
   /** Told what the core asks the app to open (`app:open`): what macOS
    *  handed the core, rather than the app. */
   onAppOpen(listener: (data: unknown) => void): void;
@@ -492,6 +503,11 @@ function inThisProcess(core: Core): AppCore {
   core.hub.on(({ topic, data }) => {
     if (!meetingTopics.includes(topic)) return;
     for (const listener of meetingListeners) listener(topic, data);
+  });
+  const recipeListeners: ((view: RecipeRunView) => void)[] = [];
+  core.hub.on(({ topic, data }) => {
+    if (topic !== RECIPE_RUN_TOPIC) return;
+    for (const listener of recipeListeners) listener(data as RecipeRunView);
   });
   // Only what the main window's page follows reaches it (see ipc/pages.ts).
   core.hub.on(({ topic, data }) => {
@@ -555,6 +571,7 @@ function inThisProcess(core: Core): AppCore {
     onBack: () => {},
     onSchemes: (listener) => schemesListeners.push(listener),
     onMeeting: (listener) => meetingListeners.push(listener),
+    onRecipeRun: (listener) => recipeListeners.push(listener),
     // macOS asks this process itself to open things, and it is the only
     // one: there is no core of its own to quit.
     onAppOpen: () => {},
@@ -662,6 +679,7 @@ function overSocket(): AppCore {
   const backListeners: (() => void)[] = [];
   const schemesListeners: ((data: unknown) => void)[] = [];
   const meetingListeners: ((topic: string, data: unknown) => void)[] = [];
+  const recipeListeners: ((view: RecipeRunView) => void)[] = [];
   const openListeners: ((data: unknown) => void)[] = [];
   const quittingListeners: (() => void)[] = [];
 
@@ -807,6 +825,17 @@ function overSocket(): AppCore {
           log(`The meeting couldn't be followed: ${String(error)}`);
         });
       }
+      // Each recipe run as it moves on, on the app's own connection: main
+      // hands the page what it may see of it (see recipes.ts).
+      if (api.topics.has(RECIPE_RUN_TOPIC)) {
+        forwardEvents(lasting, [RECIPE_RUN_TOPIC as Topic], (_topic, data) => {
+          for (const listener of recipeListeners) {
+            listener(data as RecipeRunView);
+          }
+        }).catch((error: unknown) => {
+          log(`Recipe runs couldn't be followed: ${String(error)}`);
+        });
+      }
       // The launcher's screen is the core's launcher's, on the app's own
       // connection: what the core tells it and asks of it comes there.
       if (process.platform === 'darwin') {
@@ -877,6 +906,7 @@ function overSocket(): AppCore {
     onBack: (listener) => backListeners.push(listener),
     onSchemes: (listener) => schemesListeners.push(listener),
     onMeeting: (listener) => meetingListeners.push(listener),
+    onRecipeRun: (listener) => recipeListeners.push(listener),
     onAppOpen: (listener) => openListeners.push(listener),
     onQuitting: (listener) => quittingListeners.push(listener),
   };
@@ -1534,6 +1564,52 @@ registerRecordingsIpc({
       : await dialog.showOpenDialog(options);
     return picked.canceled ? null : (picked.filePaths[0] ?? null);
   },
+});
+
+// Recipes: the core's, asked as the page. The dialogs are shown here, and
+// what a recipe does with its results is done here for the runs the main
+// window started; the page is told runs without where their files are.
+const recipesIpc = registerRecipesIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  registry,
+  appOrigin: pageOrigin,
+  home: app.getPath('home'),
+  token: () => randomUUID(),
+  chooseFolder: async (page) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose Where Results Go',
+      buttonLabel: 'Choose',
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+  chooseFile: async (page) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const options: Electron.OpenDialogOptions = {
+      title: 'Import a Recipe',
+      buttonLabel: 'Import',
+      filters: [{ name: 'Recipes', extensions: [RECIPE_EXTENSION] }],
+      properties: ['openFile'],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+  reveal: (file) => shell.showItemInFolder(file),
+  copy: (files) => copyFiles(files, electronFiles),
+  tray: (files) => work.asApp('launcher.edgeTray.add', { paths: [...files] }),
+  send: (run) => mainWindow?.webContents.send(RECIPES_IPC.runChanged, run),
+  onRun: (listener) => work.onRecipeRun(listener),
+});
+app.on('web-contents-created', (_event, contents) => {
+  const page = contents.id;
+  contents.once('destroyed', () => recipesIpc.forgetPage(page));
 });
 
 // Sharing anonymous usage data: the person's answer and what was sent, from

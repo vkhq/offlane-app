@@ -98,6 +98,8 @@ interface Window {
   support: import('../shared/support').SupportApi;
   /** The Recordings Library: its list, a take kept, and the edits. */
   recordings: import('../shared/recordings').RecordingsApi;
+  /** Recipes: the list, the editor, and Save as Recipe. */
+  recipes: import('../shared/recipes/ipc').RecipesApi;
   /** Record Meeting: its window, the meeting and its transcript. */
   meetings: import('../shared/meetings').MeetingsApi;
   /** Sharing anonymous usage data: the person's answer, what was sent, and

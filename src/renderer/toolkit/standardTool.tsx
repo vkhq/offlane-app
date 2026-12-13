@@ -81,6 +81,7 @@ import {
 } from './runKeys';
 import { useCoreAway } from '../coreState';
 import { StartAnew } from './StartAnew';
+import { SaveAsRecipe } from '../recipes/SaveAsRecipe';
 import { ToolLayout } from './ToolLayout';
 import { usePageInput } from './usePageInput';
 import type { ToolPage } from './types';
@@ -773,6 +774,11 @@ export function standardTool<O extends Options>(
                     }}
                   />
                 )}
+                <SaveAsRecipe
+                  toolId={tool.id}
+                  values={values}
+                  ran={Object.values(runs).includes('done')}
+                />
                 {handBackTo !== undefined &&
                   handBackShown(handBackTo, Object.values(runs)) && (
                     <HandBack name={handBackTo} jobId={lastDone} />
