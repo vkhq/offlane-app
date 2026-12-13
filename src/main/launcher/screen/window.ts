@@ -35,6 +35,7 @@ import {
   canRoundCorners,
   setContinuousCorners,
   setDarkAppearance,
+  keepInactive,
 } from './appearance';
 import { experimentOn } from '../../experiments';
 import { recoverPage } from '../../pageRecovery';
@@ -217,6 +218,7 @@ export function createPanel(
     visibleOnFullScreen: true,
     skipTransformProcessType: true,
   });
+  keepInactive(window);
 
   /** The size its continuous corner was last cut for; null once its
    *  material has been made again, which drops the corner (see below). */
@@ -293,6 +295,7 @@ export function createPanel(
       visibleOnFullScreen: true,
       skipTransformProcessType: true,
     });
+    keepInactive(child);
     child.webContents.on('will-navigate', (event) => event.preventDefault());
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     child.on('blur', settleFocus);

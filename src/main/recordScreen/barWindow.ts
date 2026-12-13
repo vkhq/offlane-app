@@ -18,7 +18,7 @@ import {
   type Rect,
   stillOnScreen,
 } from '../../shared/recordScreen';
-import { setDarkAppearance } from '../launcher/screen/appearance';
+import { setDarkAppearance, keepInactive } from '../launcher/screen/appearance';
 import { pageUrl } from '../launcher/screen/window';
 import type { BarWindow } from './follow';
 
@@ -73,6 +73,7 @@ export function makeBarWindow(
     visibleOnFullScreen: true,
     skipTransformProcessType: true,
   });
+  keepInactive(window);
   const { webContents } = window;
   webContents.on('will-navigate', (event) => event.preventDefault());
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

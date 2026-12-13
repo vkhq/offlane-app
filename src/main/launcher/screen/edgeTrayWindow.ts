@@ -20,7 +20,7 @@ import {
   type EdgeTrayView,
 } from '../../../shared/launcher/edgeTray';
 import { recoverPage } from '../../pageRecovery';
-import { setDarkAppearance } from './appearance';
+import { setDarkAppearance, keepInactive } from './appearance';
 import type { EdgeTrayWindow } from './edgeTray';
 import { pageUrl } from './window';
 
@@ -88,6 +88,7 @@ export function makeEdgeTrayWindow(
     visibleOnFullScreen: true,
     skipTransformProcessType: true,
   });
+  keepInactive(window);
   const { webContents } = window;
   webContents.on('will-navigate', (event) => event.preventDefault());
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

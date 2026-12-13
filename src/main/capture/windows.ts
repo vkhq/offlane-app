@@ -25,7 +25,7 @@ import {
   type PinView,
   type PreviewView,
 } from '../../shared/capture/cardScreen';
-import { setDarkAppearance } from '../launcher/screen/appearance';
+import { setDarkAppearance, keepInactive } from '../launcher/screen/appearance';
 import { pageUrl } from '../launcher/screen/window';
 import type { CardMenuItem, CardsWindow, PinWindow } from './cards';
 import type { PreviewWindow } from './scrollPreview';
@@ -66,6 +66,7 @@ export function onTop(
     visibleOnFullScreen: true,
     skipTransformProcessType: true,
   });
+  keepInactive(window);
   const { webContents } = window;
   webContents.on('will-navigate', (event) => event.preventDefault());
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
