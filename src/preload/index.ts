@@ -41,6 +41,7 @@ import type { PageRequest } from '../shared/usage';
 import { usage } from './usage';
 import { account } from './account';
 import { toolSettings } from './toolSettings';
+import { silences } from './silences';
 import { mac } from './mac';
 import { engineDownloads, engines } from './engines';
 import { launcherSchemes } from './schemes';
@@ -383,6 +384,8 @@ const storage: StorageApi = {
 contextBridge.exposeInMainWorld('toolkits', toolkits);
 contextBridge.exposeInMainWorld('storage', storage);
 contextBridge.exposeInMainWorld('toolSettings', toolSettings);
+// Cut Silences: what would be cut of the file its page shows.
+contextBridge.exposeInMainWorld('silences', silences);
 contextBridge.exposeInMainWorld('signatures', signatures);
 // Settings › Connected Apps: the AI apps let use Offlane.
 contextBridge.exposeInMainWorld('connectedApps', connectedApps);

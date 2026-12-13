@@ -82,6 +82,14 @@ export function useAreaEngine(area: EngineArea | null): EngineOffer | null {
   }, [area, view]);
 }
 
+/** Every engine of `area` (Whisper's sizes, say), ready or not, as the
+ *  first tool offering them lists them; null while they aren't known. */
+export function useAreaOffers(area: EngineArea): readonly EngineOffer[] | null {
+  const view = useSyncExternalStore(store.subscribe, store.get);
+  if (!view) return null;
+  return Object.values(view).find((list) => list[0]?.area === area) ?? [];
+}
+
 /**
  * A Language option as it stands with `engine` (the tool's own engine,
  * if it has one): the languages and Automatic of the engine that does its

@@ -47,6 +47,8 @@ interface Window {
   tools: import('offlane-core/shared/tools').ToolsApi;
   sessions: import('offlane-core/shared/types').SessionsApi;
   media: import('offlane-core/shared/types').MediaApi;
+  /** Cut Silences: what would be cut of the file its page shows. */
+  silences: import('../shared/silences').SilencesApi;
   /** Files a tool page is given that main reads for it: a paste's, a
    *  dropped folder's. */
   pageInput: import('offlane-core/shared/pageInput').PageInputApi;

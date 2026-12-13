@@ -76,6 +76,7 @@ import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { READ_ALOUD_IPC } from '../../../shared/launcher/reading';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
+import { SILENCES_IPC } from '../../../shared/silences';
 import { RECORD_SCREEN_IPC } from '../../../shared/recordScreen';
 import { RECIPES_IPC } from '../../../shared/recipes/ipc';
 import { RULES_IPC } from '../../../shared/rules/ipc';
@@ -109,6 +110,7 @@ const TABLES: Record<string, Record<string, string>> = {
   SUPPORT_IPC,
   TWEAKS_IPC,
   RECORDINGS_IPC,
+  SILENCES_IPC,
   RECORD_SCREEN_IPC,
   RECIPES_IPC,
   RULES_IPC,
