@@ -99,6 +99,7 @@ describe('the rows offered', () => {
     // Rename is for any file, so they may be left to typing when the rows
     // are full; so may Cut Silences, which opens to show what it would cut.
     const mayWait = [
+      'cut-by-words',
       'cut-silences',
       'easier-to-follow',
       'merge-videos',

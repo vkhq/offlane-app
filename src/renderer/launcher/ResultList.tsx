@@ -66,6 +66,8 @@ import {
   heldFileArt,
   otherArt,
   phraseArtOf,
+  projectArt,
+  reminderArt,
   type RowArt,
   type TileName,
   toolArt,
@@ -175,6 +177,14 @@ function lookOf(item: LauncherItem): Look {
       return commandArt['command:quick-add'];
     case 'said':
       return commandArt['command:search-recordings'];
+    case 'project':
+      return projectArt;
+    // Today's and the agenda's rows: a reminder, or an event.
+    case 'agenda':
+      return item.actions.includes('tick-off') ||
+        item.actions.includes('allow-reminders')
+        ? reminderArt
+        : commandArt['command:agenda'];
     // A run that ended lately: how it ended.
     case 'run':
       return item.actions.includes('change-settings') &&
@@ -260,6 +270,8 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   // moment of a recording something was said at.
   'quick-add': 'Quick Add',
   said: 'Recording',
+  project: 'Project',
+  agenda: 'Today',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */

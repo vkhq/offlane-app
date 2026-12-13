@@ -624,6 +624,36 @@ const quickAddMarks: readonly Mark[] = [
   ['white', 'M11.5 6.25h6.75M4.25 11.5h14M4.25 16h8', 2],
 ];
 
+/** A month's page with its two rings and a day marked: an event. */
+const calendarMarks: readonly Mark[] = [
+  ['white', rect(4, 5, 14, 13, 2.5)],
+  ['white', 'M7.75 3.25v3M14.25 3.25v3', 2],
+  ['cut', 'M4 9.25h14', 1.5],
+  ['cut', rect(11.75, 11.75, 3.5, 3.5, 0.9)],
+];
+
+/** The sun coming up over a line: the day ahead. */
+const todayMarks: readonly Mark[] = [
+  ['white', 'M6.25 14.25a4.75 4.75 0 0 1 9.5 0Z'],
+  [
+    'white',
+    'M3.25 17.5h15.5M11 4.25v2.5M4.9 7.4l1.5 1.5M17.1 7.4l-1.5 1.5',
+    1.9,
+  ],
+];
+
+/** Sheets one behind another: a piece of work's apps, files and links. */
+const projectMarks: readonly Mark[] = [
+  ['soft', rect(6.5, 3.5, 9, 6, 1.6)],
+  ['soft', rect(5, 5.75, 12, 6, 1.8)],
+  ['white', rect(3.5, 8.25, 15, 10, 2.25)],
+  ['cut', 'M7 12h8M7 14.75h4.5', 1.5],
+];
+
+/** A project's own row, and one for a reminder due today. */
+export const projectArt: RowArt = { tile: 'files', marks: projectMarks };
+export const reminderArt: RowArt = { tile: 'timer', marks: quickAddMarks };
+
 /** Each command's. */
 export const commandArt: Record<CommandId, RowArt> = {
   ...captureArt,
@@ -1006,6 +1036,20 @@ export const commandArt: Record<CommandId, RowArt> = {
     badge: 'search',
   },
   'command:quick-add': { tile: 'timer', marks: quickAddMarks, badge: 'plus' },
+  'command:agenda': { tile: 'web', marks: calendarMarks },
+  'command:today': { tile: 'timer', marks: todayMarks },
+  'command:new-project': { tile: 'files', marks: projectMarks, badge: 'plus' },
+  'command:save-as-project': {
+    tile: 'files',
+    marks: projectMarks,
+    badge: 'down',
+  },
+  'command:close-project': {
+    tile: 'files',
+    marks: projectMarks,
+    badge: 'cross',
+  },
+  'command:projects': { tile: 'files', marks: projectMarks, badge: 'list' },
   'command:mute-microphones': { tile: 'system', marks: [...mic, slash] },
   'command:unmute-microphones': { tile: 'system', marks: mic },
   'command:search-windows': {
