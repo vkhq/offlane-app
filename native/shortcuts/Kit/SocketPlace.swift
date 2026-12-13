@@ -56,9 +56,9 @@ public struct FolderLook: Equatable {
 /**
  * Whether the socket's folder may be trusted, as the app judges it: a
  * folder, not a link, the person's own, open to no one else. A folder the
- * sandbox won't let the extension look at (nil) is let through: the core
- * still checks which program is on the other end, and its challenge
- * proves it is the core.
+ * sandbox won't let the extension look at (nil) is let through: only the
+ * person's own programs can put a socket there, and one that did would
+ * learn an answer to a single challenge, never the secret.
  */
 public func folderMayBeUsed(_ look: FolderLook?, uid: UInt32) -> Bool {
   guard let look else { return true }
