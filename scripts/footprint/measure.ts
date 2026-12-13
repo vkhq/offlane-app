@@ -643,10 +643,11 @@ export const OPEN_LAUNCHER = `on run argv
   end tell
 end run`;
 
-/** Presses Close Windows in the app's menu. */
+/** Presses the main window's red close button. The menu's own Close Windows
+ *  is hidden, so a script can't press it. */
 export const CLOSE_WINDOWS = `on run argv
   set offlanePid to (item 1 of argv) as integer
   tell application "System Events"
-    click menu item "Close Windows" of menu 1 of menu bar item 2 of menu bar 1 of (first process whose unix id is offlanePid)
+    click (first button of window 1 of (first process whose unix id is offlanePid) whose subrole is "AXCloseButton")
   end tell
 end run`;
