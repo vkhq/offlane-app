@@ -15,8 +15,16 @@ import {
   type TrayActions,
   trayMenu,
 } from '../../main/launcher/screen/trayMenu';
+import { ipcAdapter } from '../../main/ipc/adapter';
+import { PAGE_CHANNELS } from '../../main/ipc/pages';
+import { registerProjectsIpc } from '../../main/projects';
 import { listedTicksFrom } from '../../shared/launcher/formRules';
-import { projectMenuLineOf } from '../../shared/projects';
+import {
+  allowedBrowsers,
+  projectMenuLineOf,
+  PROJECTS_IPC,
+  stopReadingParams,
+} from '../../shared/projects';
 
 const ID = '0123456789abcdef0123456789abcdef';
 const line = { id: ID, name: 'Book Launch', colour: 'teal' };
@@ -186,5 +194,93 @@ describe('a project form’s list of ticks', () => {
     ]) {
       assert.equal(listedTicksFrom(fields), -1, JSON.stringify(fields));
     }
+  });
+});
+
+describe('the browsers Save as Project may read', () => {
+  test('listed by name; any Offlane can’t read is left out', () => {
+    assert.deepEqual(
+      allowedBrowsers({
+        browsers: ['com.apple.Safari', 'com.example.unknown', 5],
+      }),
+      [{ bundleId: 'com.apple.Safari', name: 'Safari' }],
+    );
+    assert.deepEqual(allowedBrowsers({ browsers: [] }), []);
+    for (const answer of [null, {}, { browsers: 'com.apple.Safari' }]) {
+      assert.deepEqual(allowedBrowsers(answer), []);
+    }
+  });
+
+  test('a page can only stop one, never allow one', () => {
+    assert.deepEqual(stopReadingParams('com.apple.Safari'), {
+      bundleId: 'com.apple.Safari',
+      allowed: false,
+    });
+    for (const raw of [
+      'com.example.unknown',
+      '',
+      5,
+      null,
+      { bundleId: 'com.apple.Safari', allowed: true },
+    ]) {
+      assert.throws(() => stopReadingParams(raw), /Invalid request/);
+    }
+  });
+
+  test('the page’s messages reach the core checked, from the main window only', async () => {
+    const appOrigin = 'app://bundle/main_window';
+    type Listener = (event: unknown, ...args: unknown[]) => Promise<unknown>;
+    const handlers = new Map<string, Listener>();
+    const asked: { method: string; params: unknown }[] = [];
+    const registry = {
+      has: (name: string) => name.startsWith('projects.'),
+      call: async (method: string, _ctx: unknown, params: unknown) => {
+        asked.push({ method, params });
+        return method === 'projects.allowBrowser'
+          ? { error: { code: -32000, message: 'Not now' } }
+          : { result: { browsers: ['com.apple.Safari'] } };
+      },
+    };
+    const ipcMain = {
+      handle: (channel: string, fn: Listener) => void handlers.set(channel, fn),
+    } as never;
+    registerProjectsIpc(
+      ipcAdapter({ ipcMain, registry: registry as never, appOrigin }),
+    );
+    assert.deepEqual(
+      [...handlers.keys()].sort(),
+      Object.values(PROJECTS_IPC).sort(),
+    );
+    for (const channel of Object.values(PROJECTS_IPC)) {
+      assert.equal(PAGE_CHANNELS[channel].page, 'main', channel);
+    }
+    const invoke = (channel: string, url: string, ...args: unknown[]) =>
+      handlers.get(channel)!(
+        { senderFrame: { url }, sender: { id: 7 } },
+        ...args,
+      );
+    const page = `${appOrigin}/settings`;
+    await invoke(PROJECTS_IPC.browsers, page);
+    const refused = (await invoke(
+      PROJECTS_IPC.stopReading,
+      page,
+      'com.apple.Safari',
+    )) as { ok: boolean; error: { message: string } };
+    // What the core refuses reaches the page in its own words.
+    assert.equal(refused.ok, false);
+    assert.equal(refused.error.message, 'Not now');
+    await invoke(PROJECTS_IPC.stopReading, page, 'com.example.unknown');
+    await invoke(
+      PROJECTS_IPC.stopReading,
+      'https://example.com/',
+      'com.apple.Safari',
+    );
+    assert.deepEqual(asked, [
+      { method: 'projects.browsers', params: undefined },
+      {
+        method: 'projects.allowBrowser',
+        params: { bundleId: 'com.apple.Safari', allowed: false },
+      },
+    ]);
   });
 });

@@ -90,6 +90,7 @@ import { NOTES_FOLDER_IPC, type NotesFolderApi } from '../shared/notesFolder';
 import { BREAKS_IPC, type BreakNudgesApi } from '../shared/breakNudges';
 import { AGENDA_IPC, type AgendaApi } from '../shared/agenda';
 import { TODAY_IPC, type TodayApi } from '../shared/today';
+import { PROJECTS_IPC, type ProjectsApi } from '../shared/projects';
 import {
   RECORDING_SEARCH_IPC,
   type RecordingSearchApi,
@@ -559,6 +560,13 @@ if (process.platform === 'darwin') {
     record: () => call(TODAY_IPC.record),
   };
   contextBridge.exposeInMainWorld('today', today);
+  // Settings › Launcher › Save as Project: the browsers whose tabs it may
+  // read, each of which can be stopped.
+  const projects: ProjectsApi = {
+    browsers: () => call(PROJECTS_IPC.browsers),
+    stopReading: (bundleId) => call(PROJECTS_IPC.stopReading, bundleId),
+  };
+  contextBridge.exposeInMainWorld('projects', projects);
   // Search Recordings: its switches, and recordings left out of it.
   const recordingSearch: RecordingSearchApi = {
     state: () => call(RECORDING_SEARCH_IPC.state),

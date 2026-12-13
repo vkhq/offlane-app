@@ -59,6 +59,7 @@ import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
 import { BREAKS_IPC } from '../../shared/breakNudges';
 import { AGENDA_IPC } from '../../shared/agenda';
 import { TODAY_IPC } from '../../shared/today';
+import { PROJECTS_IPC } from '../../shared/projects';
 import { RECORDING_SEARCH_IPC } from '../../shared/recordingSearch';
 import { MEETING_NOTES_IPC } from '../../shared/meetingNotes';
 import { SUPPORT_IPC } from '../../shared/support';
@@ -469,6 +470,10 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [TODAY_IPC.allowReminders]: main('today.allowReminders'),
     [TODAY_IPC.join]: main('agenda.join'),
     [TODAY_IPC.record]: main('agenda.record'),
+    // Settings › Launcher › Save as Project: the browsers read, each of
+    // which can be stopped; allowing one is done in Save as Project.
+    [PROJECTS_IPC.browsers]: main('projects.browsers'),
+    [PROJECTS_IPC.stopReading]: main('projects.allowBrowser'),
     // Search Recordings: its switches and those left out, in Settings ›
     // Launcher, and a recording left out from the Recordings page.
     [RECORDING_SEARCH_IPC.state]: main('recordingSearch.state'),

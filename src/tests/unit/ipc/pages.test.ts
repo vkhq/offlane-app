@@ -85,6 +85,7 @@ import { MEETING_IPC } from '../../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../../shared/notesFolder';
 import { AGENDA_IPC } from '../../../shared/agenda';
 import { TODAY_IPC } from '../../../shared/today';
+import { PROJECTS_IPC } from '../../../shared/projects';
 import { BREAKS_IPC } from '../../../shared/breakNudges';
 import { RECORDING_SEARCH_IPC } from '../../../shared/recordingSearch';
 import { MEETING_NOTES_IPC } from '../../../shared/meetingNotes';
@@ -151,6 +152,7 @@ const TABLES: Record<string, Record<string, string>> = {
   BREAKS_IPC,
   AGENDA_IPC,
   TODAY_IPC,
+  PROJECTS_IPC,
   RECORDING_SEARCH_IPC,
   MEETING_NOTES_IPC,
 };
