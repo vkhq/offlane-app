@@ -199,6 +199,23 @@ describe('the table of channels', () => {
     );
   });
 
+  test('every channel in the list is one main answers', () => {
+    // By name in main's own files: one listed here and answered nowhere
+    // looks fine to every other test, and fails only once a page asks.
+    const main = path.join(import.meta.dirname, '../../../main');
+    const pages = readFileSync(path.join(main, 'ipc/pages.ts'), 'utf8');
+    const others = readdirSync(main, { recursive: true, encoding: 'utf8' })
+      .filter((one) => one.endsWith('.ts') && one !== 'ipc/pages.ts')
+      .map((one) => readFileSync(path.join(main, one), 'utf8'))
+      .join('\n');
+    const named = [...pages.matchAll(/^ +\[(\w*IPC\.\w+)\]: \w+\(/gm)];
+    assert.ok(named.length > 250, `${named.length} found`);
+    const missing = named
+      .map(([, name]) => name)
+      .filter((name) => !new RegExp(`\\b${name}\\b`).test(others));
+    assert.deepEqual(missing, []);
+  });
+
   test('a channel is only ever named once', () => {
     assert.equal(new Set(allChannels).size, allChannels.length);
   });

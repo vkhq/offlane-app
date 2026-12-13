@@ -278,6 +278,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   // making it playable (above).
   ipcHandle(IPC.mediaAudioTracks, 'media.audioTracks', (media) => ({ media }));
   ipcHandle(IPC.mediaAudioInfo, 'media.audioInfo', (media) => ({ media }));
+  ipcHandle(IPC.mediaNoted, 'media.noted', (media) => ({ media }));
   ipcHandle(IPC.mediaFrame, 'media.frame', (media, seconds, height) => ({
     media,
     seconds,
