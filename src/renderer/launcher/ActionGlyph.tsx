@@ -245,6 +245,11 @@ const glyphs: Record<ActionId, string> = {
   'switch-to-app': open,
   'open-airplay-setting': sliders,
   'open-activity-board': 'M2 8.5h2.75L6.5 3.5l3 9 1.75-4H14',
+  // What was said in a recording: played from there, its recording left out
+  // of the search, or the next page of what was found.
+  'open-moment': play,
+  'leave-out': hidden,
+  'show-more': 'M3.25 6 8 10.75 12.75 6',
 };
 
 export function ActionGlyph({ id }: { id: ActionId }) {
