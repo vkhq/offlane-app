@@ -182,7 +182,7 @@ export function ListView({
           />
           {rows.length === 0 && !pending && (
             <p className="pt-3 pb-6 text-center text-launcher-body font-medium text-launcher-soft">
-              {query.trim() ? 'No results' : 'Nothing here yet'}
+              {query.trim() ? 'No results' : (view.empty ?? 'Nothing here yet')}
             </p>
           )}
         </div>
