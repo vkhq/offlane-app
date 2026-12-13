@@ -211,6 +211,19 @@ check_mac() {
     die "Offlane needs macOS $MIN_MACOS (Ventura) or newer; this Mac has macOS $macos."
 }
 
+# Takes the core's job out of launchd, and waits until it is gone: launchd
+# may answer before the core has ended.
+remove_core_job() {
+  [ "$uid" != 0 ] || return 0
+  tries=0
+  while launchctl print "gui/$uid/$CORE_JOB" >/dev/null 2>&1; do
+    launchctl bootout "gui/$uid/$CORE_JOB" >/dev/null 2>&1 || true
+    tries=$((tries + 1))
+    [ "$tries" -le 50 ] || break
+    sleep 0.2
+  done
+}
+
 # Quits Offlane: its window, the native launcher, and its core, which runs
 # as a launchd job and would otherwise be started again from the old copy.
 # Waits until each has exited, then stops whatever is left.
@@ -218,9 +231,7 @@ quit_offlane() {
   note "Quitting Offlane…"
   osascript -e "if application id \"$BUNDLE_ID\" is running then tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
   pkill -x "$LAUNCHER_PROCESS" >/dev/null 2>&1 || true
-  if [ "$uid" != 0 ]; then
-    launchctl bootout "gui/$uid/$CORE_JOB" >/dev/null 2>&1 || true
-  fi
+  remove_core_job
   for running in "$@"; do
     pattern="^$(as_pattern "$running")/Contents/"
     pkill -TERM -f "$pattern" >/dev/null 2>&1 || true
@@ -235,6 +246,8 @@ quit_offlane() {
     done
   done
   pkill -KILL -x "$LAUNCHER_PROCESS" >/dev/null 2>&1 || true
+  # Offlane may have put the job back while it was quitting.
+  remove_core_job
 }
 
 # Removed by the trap on exit: the temporary folder, a copy left part way
