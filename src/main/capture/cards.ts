@@ -122,6 +122,25 @@ const CARD_PICTURE = { width: CARD_WIDTH * 2, height: CARD_HEIGHT * 2 };
  *  made on most screens, at twice their sharpness. */
 const PIN_PICTURE = { width: 2560, height: 2560 };
 
+/** The size to ask for a capture's picture: as large as fits in `most`, in
+ *  the capture's own proportions and no larger than it is. macOS stretches
+ *  a small copy to the size asked for, whatever the picture's shape. */
+export function pictureSize(
+  capture: { width: number; height: number } | undefined,
+  most: { width: number; height: number },
+): { width: number; height: number } {
+  if (!capture || !(capture.width > 0) || !(capture.height > 0)) return most;
+  const by = Math.min(
+    1,
+    most.width / capture.width,
+    most.height / capture.height,
+  );
+  return {
+    width: Math.max(1, Math.round(capture.width * by)),
+    height: Math.max(1, Math.round(capture.height * by)),
+  };
+}
+
 /** What is known of a capture shown: its file, its pictures and where. */
 interface Known {
   file: string | null;
@@ -280,7 +299,11 @@ export class CaptureCards {
     const read = async () => {
       known.file ??= fileOf(await this.deps.call('capture.file', { id }));
       if (!known.file) return;
-      const size = pinned ? PIN_PICTURE : CARD_PICTURE;
+      const { cards, pins } = this.stack;
+      const size = pictureSize(
+        (pinned ? pins : cards).find((one) => one.id === id),
+        pinned ? PIN_PICTURE : CARD_PICTURE,
+      );
       const picture = await this.deps.picture(
         known.file,
         size.width,
