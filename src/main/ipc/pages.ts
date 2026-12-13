@@ -58,6 +58,7 @@ import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
 import { BREAKS_IPC } from '../../shared/breakNudges';
 import { RECORDING_SEARCH_IPC } from '../../shared/recordingSearch';
+import { MEETING_NOTES_IPC } from '../../shared/meetingNotes';
 import { SUPPORT_IPC } from '../../shared/support';
 import { TWEAKS_IPC } from '../../shared/tweaks';
 import { USAGE_IPC } from '../../shared/usage';
@@ -456,6 +457,19 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [RECORDING_SEARCH_IPC.leaveOut]: main('recordingSearch.leaveOut'),
     [RECORDING_SEARCH_IPC.leftOut]: main('recordingSearch.leftOut'),
     [RECORDING_SEARCH_IPC.putBack]: main('recordingSearch.putBack'),
+    // Make Notes: its switch in Settings › Engines, the reminder before the
+    // first meeting is recorded, and notes made from a recording, in Record
+    // Meeting's window and the Recordings page.
+    [MEETING_NOTES_IPC.state]: main('meetingNotes.state'),
+    [MEETING_NOTES_IPC.set]: main('meetingNotes.set'),
+    [MEETING_NOTES_IPC.make]: main('meetingNotes.make'),
+    [MEETING_NOTES_IPC.cancel]: main(null),
+    [MEETING_NOTES_IPC.remind]: main('meetingNotes.remind'),
+    [MEETING_NOTES_IPC.addToFolder]: main('meetingNotes.addToFolder'),
+    [MEETING_NOTES_IPC.openInPad]: main('meetingNotes.openInPad'),
+    [MEETING_NOTES_IPC.play]: main(null),
+    [MEETING_NOTES_IPC.reminder]: main('meetings.recordingReminder'),
+    [MEETING_NOTES_IPC.reminderSeen]: main('meetings.recordingReminderSeen'),
     [WORK_SESSIONS_IPC.state]: main('launcher.workSessions.state'),
     [WORK_SESSIONS_IPC.history]: main('launcher.workSessions.history'),
     [WORK_SESSIONS_IPC.deleteList]: main('launcher.workSessions.deleteList'),

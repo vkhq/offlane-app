@@ -117,6 +117,7 @@ import { ACTIVITY_ROUTE } from '../shared/launcher/activityBoard';
 import { registerTidyIpc } from './launcher/tidyIpc';
 import { TIDY_ROUTE } from '../shared/launcher/diskTidy';
 import { registerMeetingsIpc } from './meetings';
+import { registerMeetingNotesIpc } from './meetingNotes';
 import { routeWindow } from './routeWindow';
 import {
   MEETING_IPC,
@@ -1844,6 +1845,24 @@ registerMeetingsIpc({
       createMainWindow: createWindow,
     }),
   letGo: (page) => work.pdfMethods.dropOwner(localOwner(page)),
+});
+
+// Make Notes: the core writes them; Pad's window shows them, and the
+// Recordings page plays a point's moment.
+registerMeetingNotesIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  registry,
+  appOrigin: pageOrigin,
+  openPad: (page) => pad.open(page),
+  show: (request) =>
+    openPage(request, {
+      hidePanel: async () => {
+        launcher?.dismiss();
+      },
+      getMainWindow: () => mainWindow,
+      createMainWindow: createWindow,
+    }),
 });
 
 // The person's Offlane account: how it stands, from the core, and its

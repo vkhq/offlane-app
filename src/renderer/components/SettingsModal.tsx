@@ -42,6 +42,7 @@ import { goButton } from '../toolkit/styles';
 import { Row, Section, softButton, Switch } from './settingsParts';
 import { isMac } from './keys';
 import { LauncherSettings } from './LauncherSettings';
+import { MeetingNotesSettings } from './MeetingNotesSettings';
 import { EnginesSettings } from '../engines/EnginesSettings';
 import { Account } from '../settings/account/Account';
 import { useAccount } from '../settings/account/useAccount';
@@ -119,8 +120,13 @@ const navSections: { title: string; groups: Group[] }[] = [
         name: 'Engines',
         icon: Gauge,
         keywords:
-          'engines download models macos apple intelligence whisper transcribe tesseract text recognition birefnet background mozilla translation translate qwen llama summarize languages remove update licences',
-        content: () => <EnginesSettings />,
+          'engines download models macos apple intelligence whisper transcribe tesseract text recognition birefnet background mozilla translation translate qwen llama summarize languages remove update licences make notes meeting notes recordings',
+        content: () => (
+          <>
+            <EnginesSettings />
+            <MeetingNotesSettings />
+          </>
+        ),
       },
       {
         id: 'connected-apps',

@@ -33,6 +33,8 @@ import { Recorder, useRecording } from '../toolkit/Recorder';
 import { SelectMenu } from '../toolkit/SelectMenu';
 import { smallButton } from '../toolkit/styles';
 import { tools } from '../tools';
+import { MakeNotes } from '../meetings/MeetingNotes';
+import { openSettings } from '../settingsModal';
 import { Editor } from './Editor';
 import { waitsFor } from './moments';
 import { SearchButton, useRecordingSearch } from './SearchButton';
@@ -360,6 +362,13 @@ export function RecordingsPage() {
                           say={say}
                         />
                       )}
+                      notes={(playFrom) => (
+                        <MakeNotes
+                          recording={each.id}
+                          playFrom={playFrom}
+                          openSettings={() => openSettings('engines')}
+                        />
+                      )}
                     />
                   ))}
                 </ul>
@@ -400,6 +409,7 @@ function Row({
   onRenamed,
   onTranscribe,
   search,
+  notes,
 }: {
   recording: LibraryRecording;
   open: boolean;
@@ -408,6 +418,7 @@ function Row({
   onRenamed: (recording: LibraryRecording) => void;
   onTranscribe: () => Promise<void>;
   search: (say: (words: string, bad: boolean) => void) => ReactNode;
+  notes: (playFrom: (at: number) => void) => ReactNode;
 }) {
   const row = useRef<HTMLLIElement>(null);
   const seen = useSeen(row);
@@ -443,6 +454,7 @@ function Row({
           onRenamed={onRenamed}
           onTranscribe={onTranscribe}
           search={search}
+          notes={notes}
         />
       )}
     </li>

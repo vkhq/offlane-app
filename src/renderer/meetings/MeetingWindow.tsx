@@ -25,6 +25,11 @@ import { ChevronDown, Mic, Square } from '../components/icons';
 import { useMicrophones } from '../recordings/useMicrophones';
 import { SelectMenu } from '../toolkit/SelectMenu';
 import { goButton, smallButton } from '../toolkit/styles';
+import {
+  MakeNotes,
+  RecordingReminderNote,
+  useRecordingReminder,
+} from './MeetingNotes';
 import { useMeetingCapture } from './useMeetingCapture';
 import { useTranscript } from './useTranscript';
 
@@ -67,6 +72,8 @@ export function MeetingWindow() {
    *  undefined until main has said. */
   const [systemReason, setSystemReason] = useState<string | null>();
   const microphones = useMicrophones(phase);
+  /** The core's reminder to tell the others, before the first meeting. */
+  const { reminder, seen } = useRecordingReminder();
   const microphone = chooseMicrophone(microphones, view?.microphone ?? null);
 
   // Asked once: where meetings are kept, and whether the Mac's own sound
@@ -184,6 +191,10 @@ export function MeetingWindow() {
           </div>
         )}
 
+        {phase === 'idle' && !elsewhere && reminder && (
+          <RecordingReminderNote reminder={reminder} onSeen={seen} />
+        )}
+
         {phase === 'idle' && !elsewhere && (
           <div className="flex flex-wrap items-center gap-1">
             <SelectMenu
@@ -229,6 +240,8 @@ export function MeetingWindow() {
               aria-disabled={!canStart}
               onClick={() => {
                 if (!canStart) return;
+                // Shown before this first meeting, the reminder is seen.
+                if (reminder) seen();
                 setDiscarding(false);
                 void capture.start(choice, systemReason, microphone?.id);
               }}
@@ -316,6 +329,22 @@ export function MeetingWindow() {
                 Open the Take in Convert Audio
               </button>
             )}
+          </div>
+        )}
+
+        {done?.recording && done.transcriptKept && phase === 'idle' && (
+          <div className="max-h-80 overflow-y-auto">
+            <MakeNotes
+              key={done.recording.id}
+              recording={done.recording.id}
+              playFrom={(at) => {
+                const id = done.recording?.id;
+                if (!id) return;
+                window.meetingNotes
+                  ?.play(id, at)
+                  .catch((error: unknown) => setFailure(wordsOf(error)));
+              }}
+            />
           </div>
         )}
       </section>

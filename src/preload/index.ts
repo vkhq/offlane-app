@@ -93,6 +93,10 @@ import {
   type RecordingSearchApi,
 } from '../shared/recordingSearch';
 import {
+  MEETING_NOTES_IPC,
+  type MeetingNotesApi,
+} from '../shared/meetingNotes';
+import {
   SPEAK_HISTORY_IPC,
   type SpeakHistoryApi,
 } from '../shared/launcher/speakHistory';
@@ -540,6 +544,21 @@ if (process.platform === 'darwin') {
     putBack: (id) => call(RECORDING_SEARCH_IPC.putBack, id),
   };
   contextBridge.exposeInMainWorld('recordingSearch', recordingSearch);
+  // Make Notes: notes from a recording, its switch, and the reminder to
+  // tell the others before the first meeting is recorded.
+  const meetingNotes: MeetingNotesApi = {
+    state: () => call(MEETING_NOTES_IPC.state),
+    set: (on) => call(MEETING_NOTES_IPC.set, on),
+    make: (recording) => call(MEETING_NOTES_IPC.make, recording),
+    cancel: () => call(MEETING_NOTES_IPC.cancel),
+    remind: (notes, point) => call(MEETING_NOTES_IPC.remind, notes, point),
+    addToFolder: (notes) => call(MEETING_NOTES_IPC.addToFolder, notes),
+    openInPad: (notes) => call(MEETING_NOTES_IPC.openInPad, notes),
+    play: (recording, at) => call(MEETING_NOTES_IPC.play, recording, at),
+    reminder: () => call(MEETING_NOTES_IPC.reminder),
+    reminderSeen: () => call(MEETING_NOTES_IPC.reminderSeen),
+  };
+  contextBridge.exposeInMainWorld('meetingNotes', meetingNotes);
   // Settings › Launcher › Speak to Type: what was said, and how much.
   const speakHistory: SpeakHistoryApi = {
     history: (before, query) => call(SPEAK_HISTORY_IPC.history, before, query),
