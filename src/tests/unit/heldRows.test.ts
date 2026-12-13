@@ -93,11 +93,13 @@ describe('the rows offered', () => {
     const offered = new Set(
       rows.filter(({ typed }) => !typed).map(({ toolId }) => toolId),
     );
-    // Merge takes several; Replace Audio and Burn In Subtitles need a
+    // Make Easier to Follow is for a recording made in Offlane; Merge takes
+    // several; Replace Audio and Burn In Subtitles need a
     // second file chosen in the tool, Transcribe a language, and Batch
     // Rename is for any file, so they may be left to typing when the rows
     // are full.
     const mayWait = [
+      'easier-to-follow',
       'merge-videos',
       'replace-audio',
       'burn-in-subtitles',

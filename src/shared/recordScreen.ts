@@ -62,6 +62,8 @@ export type RecordingView =
       elapsed: number;
       at: number;
       low: boolean;
+      /** Shortcuts were chosen, and macOS won't let them be noted. */
+      keysRefused?: true;
       /** Said for a moment on the bar: why Pause or Stop didn't work. */
       note?: string;
     };
@@ -114,6 +116,7 @@ export function recordingViewOf(raw: unknown): RecordingView | null {
         elapsed: raw.elapsed,
         at: raw.at,
         low: raw.low === true,
+        ...(raw.keys === 'refused' && { keysRefused: true }),
       };
     default:
       return null;
@@ -128,29 +131,31 @@ export const underWay = (view: RecordingView) =>
   view.state === 'saving';
 
 /** The sound chosen, from what the core answered; null for an answer that
- *  doesn't hold all three choices. */
+ *  doesn't hold every choice. */
 export function soundOf(raw: unknown): RecordOptions | null {
   if (!isObject(raw)) return null;
-  const { systemAudio, microphone, camera } = raw;
+  const { systemAudio, microphone, camera, shortcuts } = raw;
   if (
     typeof systemAudio !== 'boolean' ||
     typeof microphone !== 'boolean' ||
-    typeof camera !== 'boolean'
+    typeof camera !== 'boolean' ||
+    typeof shortcuts !== 'boolean'
   ) {
     return null;
   }
-  return { systemAudio, microphone, camera };
+  return { systemAudio, microphone, camera, shortcuts };
 }
 
 const SOUND_KEYS: readonly (keyof RecordOptions)[] = [
   'systemAudio',
   'microphone',
   'camera',
+  'shortcuts',
 ];
 
 /**
- * A change to the sound chosen, as the page sent it: only the three
- * choices, each true or false, and at least one. Anything else is refused,
+ * A change to the sound chosen, as the page sent it: only the
+ * choices there are, each true or false, and at least one. Anything else is refused,
  * as the page is never trusted.
  */
 export function soundChangeOf(raw: unknown): Partial<RecordOptions> {

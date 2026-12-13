@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type {
-  RecordOptions,
-  RecordTarget,
+import {
+  RECORD_WORDS,
+  type RecordOptions,
+  type RecordTarget,
 } from 'offlane-core/shared/capture/recording';
 import {
   type RecordAct,
@@ -45,6 +46,11 @@ const SOUND: { key: keyof RecordOptions; label: string; note: string }[] = [
     key: 'camera',
     label: 'Camera',
     note: 'You, in a round bubble in a corner',
+  },
+  {
+    key: 'shortcuts',
+    label: 'Note Shortcuts',
+    note: 'To show them on the recording later',
   },
 ];
 
@@ -170,11 +176,13 @@ function RecordScreenPage({ tool }: ToolPageProps) {
                   ? 'Paused'
                   : taking && view.low
                     ? 'The disk is nearly full'
-                    : taking
-                      ? 'The bar at the top of the screen pauses and stops it too.'
-                      : view.state === 'saving'
-                        ? ''
-                        : 'Offlane’s own windows are left out.'}
+                    : taking && view.keysRefused
+                      ? RECORD_WORDS.keys
+                      : taking
+                        ? 'The bar at the top of the screen pauses and stops it too.'
+                        : view.state === 'saving'
+                          ? ''
+                          : 'Offlane’s own windows are left out.'}
             </p>
 
             {idle && state && (

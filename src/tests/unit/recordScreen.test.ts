@@ -44,7 +44,12 @@ import {
 } from '../../shared/recordScreen';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
-const SOUND = { systemAudio: true, microphone: false, camera: false };
+const SOUND = {
+  systemAudio: true,
+  microphone: false,
+  camera: false,
+  shortcuts: false,
+};
 const recordingState = (more: Record<string, unknown> = {}) => ({
   state: 'recording',
   id: ID,
