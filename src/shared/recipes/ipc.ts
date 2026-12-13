@@ -39,6 +39,10 @@ export const RECIPES_IPC = {
   undoRun: 'recipes:undo-run',
   /** Shows what a run saved in Finder. */
   revealRun: 'recipes:reveal-run',
+  /** The recipes shown in Finder's right-click menu, by id. */
+  finder: 'recipes:finder',
+  /** Shows a kept recipe in Finder's right-click menu, or takes it out. */
+  setFinder: 'recipes:set-finder',
   /** main → page: a run moved on, as RecipeRunPage. */
   runChanged: 'recipes:run-changed',
 } as const;
@@ -96,6 +100,10 @@ export interface RecipesApi {
   cancelRun(run: string): Promise<void>;
   undoRun(run: string): Promise<{ moved: number; left: number }>;
   revealRun(run: string): Promise<void>;
+  /** The ids of the recipes in Finder's right-click menu. */
+  finder(): Promise<{ ids: string[] }>;
+  /** Shows a kept recipe in Finder's right-click menu, or takes it out. */
+  setFinder(id: string, on: boolean): Promise<void>;
   onRun(listener: (run: RecipeRunPage) => void): () => void;
 }
 
@@ -106,6 +114,15 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export function idParams(id: unknown): { id: string } {
   if (!isRecipeId(id)) throw new Error('Invalid request');
   return { id };
+}
+
+/** A recipe's id and whether it shows in Finder, from the page. */
+export function finderParams(
+  id: unknown,
+  on: unknown,
+): { id: string; on: boolean } {
+  if (typeof on !== 'boolean') throw new Error('Invalid request');
+  return { ...idParams(id), on };
 }
 
 /** A run's id as the core gives it. */

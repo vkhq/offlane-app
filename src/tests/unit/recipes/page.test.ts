@@ -19,6 +19,7 @@ import type { RecipeRunPage } from '../../../shared/recipes/ipc';
 import { recipeToolsOf } from '../../../shared/recipes/tools';
 import { WandSparkles } from '../../../renderer/components/icons';
 import {
+  type FinderSwitch,
   RecipeEditor,
   type StepBar,
 } from '../../../renderer/recipes/RecipeEditor';
@@ -102,10 +103,11 @@ const gif = setThen(
   true,
 );
 
-const editor = (recipe = pdfs) =>
+const editor = (recipe = pdfs, finder: FinderSwitch | null = null) =>
   renderToStaticMarkup(
     createElement(RecipeEditor, {
       recipe,
+      finder,
       changed: true,
       saving: false,
       problem: null,
@@ -233,8 +235,38 @@ describe('the editor', () => {
     assert.match(editor(wrong), /role="alert"/);
   });
 
+  test('a kept recipe has a switch for Finder’s menu; one not kept, none to use', () => {
+    const kept = editor(pdfs, { on: true, note: null, onChange: nothing });
+    assert.match(
+      kept,
+      /role="switch" aria-checked="true" aria-label="Show in Finder’s Menu"/,
+    );
+    assert.doesNotMatch(kept, /Menu" disabled=""/);
+    const fresh = editor(pdfs);
+    assert.match(fresh, /aria-label="Show in Finder’s Menu" disabled=""/);
+    assert.match(fresh, /Save the recipe first/);
+    // Not known yet, it can't be pressed.
+    assert.match(
+      editor(pdfs, { on: null, note: null, onChange: nothing }),
+      /aria-label="Show in Finder’s Menu" disabled=""/,
+    );
+    // Why it couldn't be changed is said.
+    assert.match(
+      editor(pdfs, {
+        on: false,
+        note: 'Recipes can’t be shown in Finder here',
+        onChange: nothing,
+      }),
+      /role="alert"[^>]*>Recipes can’t be shown in Finder here/,
+    );
+  });
+
   for (const [name, shown] of [
     ['two PDF steps', html],
+    [
+      'a kept recipe, in Finder’s menu',
+      editor(pdfs, { on: true, note: null, onChange: nothing }),
+    ],
     ['a step that asks each time', editor(gif)],
     ['no steps yet', editor(blankRecipe())],
   ] as const) {

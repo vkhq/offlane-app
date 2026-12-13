@@ -20,6 +20,7 @@ import type { Recipe, RecipeProblem } from 'offlane-core/shared/recipes/types';
 import {
   answerForPage,
   askedParams,
+  finderParams,
   idParams,
   MAX_PAGE_FILES,
   nameOfPath,
@@ -313,6 +314,8 @@ export function registerRecipesIpc(deps: RecipesIpcDeps) {
     );
     return { runs: runs.map(runForPage) };
   });
+  ipcHandle(RECIPES_IPC.finder, 'recipes.finder');
+  ipcHandle(RECIPES_IPC.setFinder, 'recipes.setFinder', finderParams);
   ipcHandle(RECIPES_IPC.cancelRun, 'recipes.cancelRun', runParams);
   ipcHandle(RECIPES_IPC.undoRun, 'recipes.undoRun', runParams);
   // Where a run saved is looked up afresh, so only a run the core still

@@ -39,6 +39,8 @@ export const recipes: RecipesApi = {
   cancelRun: (run) => call(RECIPES_IPC.cancelRun, run),
   undoRun: (run) => call(RECIPES_IPC.undoRun, run),
   revealRun: (run) => call(RECIPES_IPC.revealRun, run),
+  finder: () => call(RECIPES_IPC.finder),
+  setFinder: (id, on) => call(RECIPES_IPC.setFinder, id, on),
   onRun: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, run: RecipeRunPage) =>
       listener(run);

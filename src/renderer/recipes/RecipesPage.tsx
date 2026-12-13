@@ -64,13 +64,23 @@ export function RecipesPage({
   const [run, setRun] = useState<RecipeRunPage | null>(null);
   const [asked, setAsked] = useState<(Values | null)[]>([]);
   const [tryNote, setTryNote] = useState<string | null>(null);
+  // The recipes in Finder's right-click menu, by id; null until known.
+  const [inFinder, setInFinder] = useState<ReadonlySet<string> | null>(null);
+  const [finderNote, setFinderNote] = useState<string | null>(null);
 
+  const reloadFinder = useCallback(() => {
+    window.recipes
+      .finder()
+      .then(({ ids }) => setInFinder(new Set(ids)))
+      .catch((error: unknown) => setFinderNote(wordsOf(error)));
+  }, []);
   const reload = useCallback(() => {
     window.recipes
       .list()
       .then(({ recipes: kept }) => setRecipes(kept))
       .catch((error: unknown) => setNote(wordsOf(error)));
-  }, []);
+    reloadFinder();
+  }, [reloadFinder]);
   useEffect(reload, [reload]);
   // The latest word of each run lately told, so a run that moves on, or
   // ends, before its start is answered here is shown as it now stands.
@@ -97,6 +107,7 @@ export function RecipesPage({
     setAsked([]);
     setTryNote(null);
     setNote(null);
+    setFinderNote(null);
   };
   const close = () => {
     setEditing(null);
@@ -166,6 +177,23 @@ export function RecipesPage({
           }
         },
       })}
+      finder={
+        editing.kept
+          ? {
+              on: inFinder?.has(editing.kept.id) ?? null,
+              note: finderNote,
+              onChange: (on) => {
+                const id = editing.kept?.id;
+                if (!id) return;
+                setFinderNote(null);
+                window.recipes
+                  .setFinder(id, on)
+                  .catch((error: unknown) => setFinderNote(wordsOf(error)))
+                  .finally(reloadFinder);
+              },
+            }
+          : null
+      }
       onChooseFolder={() => {
         window.recipes
           .chooseFolder()

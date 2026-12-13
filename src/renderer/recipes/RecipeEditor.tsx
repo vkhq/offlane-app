@@ -30,6 +30,7 @@ import {
 } from '../../shared/recipes/editor';
 import type { PageRecipe } from '../../shared/recipes/ipc';
 import { ChevronDown, ChevronLeft, X } from '../components/icons';
+import { Row, Switch } from '../components/settingsParts';
 import { rowAction } from './RecipeList';
 import {
   fieldClass,
@@ -241,6 +242,49 @@ function StepEditor({
   );
 }
 
+/** A kept recipe in Finder's right-click menu: whether it is, and the
+ *  switch that puts it there or takes it out. */
+export type FinderSwitch = {
+  /** Null while it is asked for. */
+  on: boolean | null;
+  /** Why it couldn't be changed, when it couldn't. */
+  note: string | null;
+  onChange: (on: boolean) => void;
+};
+
+/**
+ * Finder's right-click menu: a switch for a kept recipe, which the core
+ * shows there by its id; one not kept yet has none to show.
+ */
+function FinderMenu({ finder }: { finder: FinderSwitch | null }) {
+  const label = 'Show in Finder’s Menu';
+  return (
+    <section aria-label="Finder" className="pt-6">
+      <h2 className="pb-2 text-[12px] font-semibold text-ink-soft">Finder</h2>
+      <Row
+        label={label}
+        note={
+          finder
+            ? 'Right-click files in Finder, then choose it under Quick Actions.'
+            : 'Save the recipe first.'
+        }
+      >
+        <Switch
+          label={label}
+          checked={finder?.on === true}
+          disabled={finder === null || finder.on === null}
+          onChange={(on) => finder?.onChange(on)}
+        />
+      </Row>
+      {finder?.note && (
+        <p role="alert" className="pt-2 text-[12px] text-brand">
+          {finder.note}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /**
  * The Recipes page's editor: the recipe's name; its steps, each set with
  * its tool's own options bar, moved by dragging or with its buttons, and
@@ -261,6 +305,7 @@ export function RecipeEditor({
   onBack,
   onDelete,
   onChooseFolder,
+  finder = null,
   trial,
   Bar,
 }: {
@@ -280,6 +325,8 @@ export function RecipeEditor({
   onDelete?: () => void;
   /** Asks for a folder for the results; it sets it, if one is chosen. */
   onChooseFolder: () => void;
+  /** For a kept recipe: whether it shows in Finder's menu. */
+  finder?: FinderSwitch | null;
   trial: ReactNode;
   Bar: StepBar;
 }) {
@@ -474,6 +521,8 @@ export function RecipeEditor({
           ))}
         </div>
       </fieldset>
+
+      <FinderMenu finder={finder} />
 
       {trial}
 
