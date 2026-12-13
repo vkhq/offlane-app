@@ -57,6 +57,7 @@ import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
 import { BREAKS_IPC } from '../../shared/breakNudges';
+import { AGENDA_IPC } from '../../shared/agenda';
 import { RECORDING_SEARCH_IPC } from '../../shared/recordingSearch';
 import { MEETING_NOTES_IPC } from '../../shared/meetingNotes';
 import { SUPPORT_IPC } from '../../shared/support';
@@ -450,6 +451,14 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // Settings › Launcher › Break Nudges: the switch and its two lengths.
     [BREAKS_IPC.state]: main('breaks.state'),
     [BREAKS_IPC.set]: main('breaks.set'),
+    // Settings › Launcher › Agenda: the notification, the menu bar line,
+    // the calendars read, and Allow Calendar, which alone asks macOS.
+    [AGENDA_IPC.alerts]: main('agenda.alerts'),
+    [AGENDA_IPC.setAlerts]: main('agenda.setAlerts'),
+    [AGENDA_IPC.calendars]: main('agenda.calendars'),
+    [AGENDA_IPC.choose]: main('agenda.choose'),
+    [AGENDA_IPC.allow]: main('agenda.allow'),
+    [AGENDA_IPC.openSettings]: main(null),
     // Search Recordings: its switches and those left out, in Settings ›
     // Launcher, and a recording left out from the Recordings page.
     [RECORDING_SEARCH_IPC.state]: main('recordingSearch.state'),

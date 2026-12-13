@@ -83,6 +83,7 @@ import { RECIPES_IPC } from '../../../shared/recipes/ipc';
 import { RULES_IPC } from '../../../shared/rules/ipc';
 import { MEETING_IPC } from '../../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../../shared/notesFolder';
+import { AGENDA_IPC } from '../../../shared/agenda';
 import { BREAKS_IPC } from '../../../shared/breakNudges';
 import { RECORDING_SEARCH_IPC } from '../../../shared/recordingSearch';
 import { MEETING_NOTES_IPC } from '../../../shared/meetingNotes';
@@ -147,6 +148,7 @@ const TABLES: Record<string, Record<string, string>> = {
   PREPARING_IPC,
   NOTES_FOLDER_IPC,
   BREAKS_IPC,
+  AGENDA_IPC,
   RECORDING_SEARCH_IPC,
   MEETING_NOTES_IPC,
 };
@@ -417,6 +419,7 @@ describe('the table of channels', () => {
         FILE_SEARCH_IPC.openFullDisk,
         BACKGROUND_IPC.openLoginItems,
         TWEAKS_IPC.openSettings,
+        AGENDA_IPC.openSettings,
         // Start at Login, which macOS keeps.
         BACKGROUND_IPC.startAtLogin,
         BACKGROUND_IPC.setStartAtLogin,

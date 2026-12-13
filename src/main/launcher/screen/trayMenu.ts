@@ -86,18 +86,22 @@ export function trayTitle(text: string, micsMuted: boolean): string {
 
 /**
  * What is said beside the icon, before the sign: a note while there is
- * one, else the countdown of a work session under way and the time left of
- * the next timer (`timerEnds`), in that order. Empty for nothing.
+ * one, else the countdown of a work session under way, the time left of
+ * the next timer (`timerEnds`) and the next event (`agenda`), in that
+ * order. Empty for nothing.
  */
 export function trayText(
   {
     said,
     session,
     timerEnds,
+    agenda = null,
   }: {
     said: string | null;
     session: WorkSessionLine | null;
     timerEnds: number | null;
+    /** The next event and its countdown, as the core words it. */
+    agenda?: string | null;
   },
   now: number,
 ): string {
@@ -105,6 +109,7 @@ export function trayText(
   return [
     session && sessionCountdown(session, now),
     timerEnds !== null && writeLeft(timerEnds - now),
+    agenda,
   ]
     .filter(Boolean)
     .join('  ');

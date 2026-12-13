@@ -88,6 +88,7 @@ import {
 } from '../shared/capture/cardScreen';
 import { NOTES_FOLDER_IPC, type NotesFolderApi } from '../shared/notesFolder';
 import { BREAKS_IPC, type BreakNudgesApi } from '../shared/breakNudges';
+import { AGENDA_IPC, type AgendaApi } from '../shared/agenda';
 import {
   RECORDING_SEARCH_IPC,
   type RecordingSearchApi,
@@ -535,6 +536,17 @@ if (process.platform === 'darwin') {
     set: (change) => call(BREAKS_IPC.set, change),
   };
   contextBridge.exposeInMainWorld('breakNudges', breakNudges);
+  // Settings › Launcher › Agenda: the notification, the menu bar line, the
+  // calendars read, and Calendar's permission.
+  const agenda: AgendaApi = {
+    alerts: () => call(AGENDA_IPC.alerts),
+    setAlerts: (change) => call(AGENDA_IPC.setAlerts, change),
+    calendars: () => call(AGENDA_IPC.calendars),
+    choose: (calendars) => call(AGENDA_IPC.choose, calendars),
+    allow: () => call(AGENDA_IPC.allow),
+    openSettings: (pane) => call(AGENDA_IPC.openSettings, pane),
+  };
+  contextBridge.exposeInMainWorld('agenda', agenda);
   // Search Recordings: its switches, and recordings left out of it.
   const recordingSearch: RecordingSearchApi = {
     state: () => call(RECORDING_SEARCH_IPC.state),
