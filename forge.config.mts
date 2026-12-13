@@ -157,7 +157,7 @@ const config: ForgeConfig = {
     // they need them.
     extendInfo: {
       NSMicrophoneUsageDescription:
-        'Offlane records from your microphone when you use Record Audio.',
+        'Offlane records from your microphone when you use Record Audio, or when you choose Microphone as you record your screen.',
       // Recording the Mac's own sound (Record Audio's System Audio and
       // Both), where macOS asks for it as audio capture.
       NSAudioCaptureUsageDescription:
@@ -165,7 +165,7 @@ const config: ForgeConfig = {
       NSAppleEventsUsageDescription:
         'Offlane asks Finder which files you have selected, so the launcher can open them in a tool, asks your browser which page it shows, for quicklinks and snippets that use it, reads your browser’s open tabs when you shelve your session and opens them again when you restore it, and runs the system commands you pick in the launcher, such as Empty Trash, Toggle Dark Mode and Restart.',
       NSCameraUsageDescription:
-        'Offlane shows a preview from your camera when you use Camera Check.',
+        'Offlane shows a preview from your camera when you use Camera Check, and puts you in a corner of a screen recording when you choose Camera as you record your screen.',
       // Full access, as macOS 14 asks for it: reading events needs it, and
       // so does adding one.
       NSCalendarsFullAccessUsageDescription:

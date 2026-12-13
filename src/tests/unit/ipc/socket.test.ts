@@ -49,6 +49,7 @@ import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { MEETING_IPC } from '../../../shared/meetings';
 import { RECIPES_IPC } from '../../../shared/recipes/ipc';
+import { RECORD_SCREEN_IPC } from '../../../shared/recordScreen';
 import { RECIPE_RUN_TOPIC } from 'offlane-core/shared/recipes/run';
 import {
   MEETING_LINE_TOPIC,
@@ -127,7 +128,9 @@ describe('what the core’s description offers', () => {
     // hears from the core and tells the window itself; and so is how a
     // meeting stands and its lines, which main hears and tells Record
     // Meeting's window alone; and so is a recipe's run, which main hears
-    // and tells the window without where its files are.
+    // and tells the window without where its files are; and so is how a
+    // screen recording stands, which main hears and tells without the
+    // capture's id.
     const appsOwn: string[] = [
       APP_OPEN,
       CORE_STATE_IPC.main,
@@ -136,6 +139,7 @@ describe('what the core’s description offers', () => {
       MEETING_IPC.changed,
       MEETING_IPC.line,
       RECIPES_IPC.runChanged,
+      RECORD_SCREEN_IPC.changed,
     ];
     assert.deepEqual(
       [...topics].sort(),

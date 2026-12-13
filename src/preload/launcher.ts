@@ -62,6 +62,12 @@ import {
   type EdgeTrayAct,
   type EdgeTrayView,
 } from '../shared/launcher/edgeTray';
+import {
+  type BarView,
+  isRecordAct,
+  RECORD_SCREEN_IPC,
+  type RecordAct,
+} from '../shared/recordScreen';
 import { OVERLAY_IPC, type OverlayView } from '../shared/launcher/overlay';
 import {
   CAPTURE_SCREEN_IPC,
@@ -529,6 +535,18 @@ const launcher = {
   /** Something done to a capture's card or pinned picture, by its id. */
   captureAct: (act: ScreenAct): void =>
     ipcRenderer.send(CAPTURE_SCREEN_IPC.act, act),
+  /** For a recording's bar: how the recording stands; returns a function
+   *  that stops listening. */
+  onRecordingBar: (cb: (view: BarView | null) => void): (() => void) => {
+    const listener = (_event: unknown, view: BarView | null) => cb(view);
+    ipcRenderer.on(RECORD_SCREEN_IPC.barView, listener);
+    return () =>
+      ipcRenderer.removeListener(RECORD_SCREEN_IPC.barView, listener);
+  },
+  /** Pause, Resume or Stop pressed on the bar. */
+  recordingBarAct: (act: RecordAct): void => {
+    if (isRecordAct(act)) ipcRenderer.send(RECORD_SCREEN_IPC.barAct, act);
+  },
   /** The words to show while Offlane's core is away, or null: now, and on
    *  every change. Returns a function that stops listening. */
   onCoreAway: (cb: (away: CoreAway) => void): (() => void) => {

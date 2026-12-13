@@ -49,6 +49,7 @@ import { TRACE_IPC } from '../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
+import { RECORD_SCREEN_IPC } from '../../shared/recordScreen';
 import { RECIPES_IPC } from '../../shared/recipes/ipc';
 import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
@@ -185,6 +186,15 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [MEETING_IPC.discard]: main('meetings.discard'),
     [MEETING_IPC.open]: main(null),
     [MEETING_IPC.show]: main(null),
+    // Record Screen: how a recording stands, the sound chosen, and a start,
+    // pause or stop, each the core's to do.
+    [RECORD_SCREEN_IPC.state]: main('capture.record.state'),
+    [RECORD_SCREEN_IPC.setOptions]: main('capture.record.setOptions'),
+    [RECORD_SCREEN_IPC.start]: main('capture.record.start'),
+    [RECORD_SCREEN_IPC.cancel]: main('capture.record.cancel'),
+    [RECORD_SCREEN_IPC.pause]: main('capture.record.pause'),
+    [RECORD_SCREEN_IPC.resume]: main('capture.record.resume'),
+    [RECORD_SCREEN_IPC.stop]: main('capture.record.stop'),
 
     // History, and the files a page was given.
     [IPC.sessionsSave]: main('sessions.save'),
@@ -512,6 +522,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // What is done to a capture's card or pinned picture, checked by the
     // screen that shows them.
     [CAPTURE_SCREEN_IPC.act]: launcher(null),
+    // Pause, Resume or Stop on the recording's bar, taken only from the
+    // bar's own window and checked by main, which asks the core.
+    [RECORD_SCREEN_IPC.barAct]: launcher(null),
     // The colours it is drawn by.
     [SCHEMES_IPC.inUse]: launcher(null),
     // Its first-run walkthrough: the buttons, a new hotkey (the one setting
@@ -597,6 +610,9 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [LAUNCHER_IPC.willHide]: 'launcher',
   [LAUNCHER_IPC.keptOpen]: 'launcher',
   [LAUNCHER_IPC.pill]: 'launcher',
+  // How a recording stands, to its bar and to the Record Screen page.
+  [RECORD_SCREEN_IPC.barView]: 'launcher',
+  [RECORD_SCREEN_IPC.changed]: 'main',
   // The wait for Full Disk Access ended by itself.
   [FILE_ACCESS_IPC.answer]: 'launcher',
   // The launcher's settings changed, the file index's progress among them,

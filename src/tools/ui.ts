@@ -101,6 +101,10 @@ export { AudioPlayer } from '../renderer/toolkit/AudioPlayer';
 
 // A round checkbox for picking among thumbnails.
 export { RoundCheckbox } from '../renderer/toolkit/RoundCheckbox';
+// Why a tool can't run on this Mac, with the one thing to do about it; and
+// the switch Settings uses for a choice that is on or off.
+export { ReasonCard } from '../renderer/toolkit/ReasonCard';
+export { Switch } from '../renderer/components/settingsParts';
 
 // Results: the section every tool's and download's results show in, and
 // their card. Tools using standardTool get these without asking.

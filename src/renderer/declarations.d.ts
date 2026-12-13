@@ -101,6 +101,9 @@ interface Window {
   support: import('../shared/support').SupportApi;
   /** The Recordings Library: its list, a take kept, and the edits. */
   recordings: import('../shared/recordings').RecordingsApi;
+  /** Record Screen: the sound chosen, a start, and how a recording stands;
+   *  only the main window's page has it. */
+  recordScreen: import('../shared/recordScreen').RecordScreenApi;
   /** Recipes: the list, the editor, and Save as Recipe. */
   recipes: import('../shared/recipes/ipc').RecipesApi;
   /** Folder rules, on the Recipes page's Folder Rules tab. */
