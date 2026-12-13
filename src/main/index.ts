@@ -85,6 +85,7 @@ import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
 import { registerNotesFolderIpc } from './notesFolder';
 import { registerBreakNudgesIpc } from './breakNudges';
+import { registerAgendaIpc } from './agenda';
 import { registerRecordingSearchIpc } from './recordingSearch';
 import { registerRecordingsIpc } from './recordings';
 import { registerRecipesIpc } from './recipes';
@@ -1708,6 +1709,15 @@ registerCaptureOptionsIpc(mainIpc.ipcHandle);
 // Settings › Launcher › Break Nudges: the core's settings, asked as the
 // page.
 registerBreakNudgesIpc(mainIpc.ipcHandle);
+// Settings › Launcher › Agenda: the core's settings, asked as the page;
+// only its Allow Calendar button asks macOS.
+registerAgendaIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  appOrigin: pageOrigin,
+  openExternal: (url) => shell.openExternal(url),
+  changed: (answer) => launcher?.agendaChanged(answer),
+});
 // Search Recordings' switches and the recordings left out: the core's,
 // asked as the page.
 registerRecordingSearchIpc(mainIpc.ipcHandle);
@@ -2362,8 +2372,13 @@ const appReady = app.whenReady().then(async () => {
         getMainWindow: () => mainWindow,
         createMainWindow: createWindow,
         outputsOf: (jobId) => work.outputsOf(jobId),
-        openWindow: (window) =>
-          window === 'activity' ? activityBoard.open() : diskTidy.open(),
+        // Record This Meeting opens the recorder, which waits for the
+        // person to start it.
+        openWindow: (window) => {
+          if (window === 'activity') activityBoard.open();
+          else if (window === 'meeting') meetingWindow.open();
+          else diskTidy.open();
+        },
         appOrigin: pageOrigin,
         loginKind,
         windowShown,
@@ -2371,6 +2386,7 @@ const appReady = app.whenReady().then(async () => {
         dark: launcherMaterial !== 'light',
         openPad: (id) => pad.open(id),
         quitOfflane,
+        agendaAlerts: () => work.asApp('agenda.alerts'),
         // The folder rules at work, asked for as the menu bar's menu opens.
         folderRules: {
           menu: async () => {

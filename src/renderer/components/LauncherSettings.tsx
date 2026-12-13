@@ -29,6 +29,7 @@ import { KEYS_GROUP } from '../settings/keys/group';
 import { ColourSchemes } from '../settings/schemes/ColourSchemes';
 import { setSettingsGroup } from '../settingsModal';
 import { ChevronRight } from './icons';
+import { LauncherAgenda } from './LauncherAgenda';
 import { LauncherBreaks } from './LauncherBreaks';
 import { LauncherCaptures } from './LauncherCaptures';
 import { LauncherChoices } from './LauncherChoices';
@@ -331,6 +332,7 @@ export function LauncherSettings() {
       />
       <LauncherWorkSessions />
       <LauncherBreaks />
+      <LauncherAgenda />
       <LauncherNotesFolder />
       <LauncherRecordingSearch />
       {window.diskTidy && (

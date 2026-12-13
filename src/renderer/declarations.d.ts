@@ -84,6 +84,9 @@ interface Window {
   /** Settings › Launcher › Break Nudges: whether a nudge comes after a
    *  stretch of work, and when; macOS only. */
   breakNudges?: import('../shared/breakNudges').BreakNudgesApi;
+  /** Settings › Launcher › Agenda: the notification before an event, the
+   *  menu bar line, the calendars read; macOS only. */
+  agenda?: import('../shared/agenda').AgendaApi;
   /** Search Recordings: its switches, and recordings left out of it;
    *  macOS only. */
   recordingSearch?: import('../shared/recordingSearch').RecordingSearchApi;

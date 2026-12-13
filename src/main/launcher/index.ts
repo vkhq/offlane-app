@@ -67,6 +67,7 @@ import { Selection } from './screen/selection';
 import { takeFiles } from './screen/takeFiles';
 import { GaugeItems, gaugeMenuItems } from './screen/gauges';
 import { createGaugeItem, createTray, TrayClock } from './screen/tray';
+import { AgendaLine } from './screen/agendaLine';
 import { trayMenu } from './screen/trayMenu';
 import {
   createPanel,
@@ -133,6 +134,9 @@ export interface LauncherDeps {
     menu(): Promise<RulesMenu | null>;
     pause(paused: boolean): void;
   };
+  /** The core's `agenda.alerts`: whether the next event shows beside the
+   *  menu bar icon, and its line now. */
+  agendaAlerts?: () => Promise<unknown>;
 }
 
 /** The launcher's screen, running. */
@@ -169,6 +173,8 @@ export interface Launcher {
   /** Carries out what the core decided, as the panel's own runs are:
    *  for the capture cards, whose actions open a tool or the panel. */
   carryOut: (effects: Effect[]) => Promise<boolean>;
+  /** Settings changed the Agenda's menu bar line: the core's answer. */
+  agendaChanged: (answer: unknown) => void;
 }
 
 /** How long recording a new hotkey may keep every hotkey suspended, at
@@ -377,11 +383,19 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   let workSession: WorkSessionLine | null = null;
   // The time left, of a timer and of a work session, and the sign while
   // the microphones are muted, beside the menu bar icon.
+  // The next event beside the menu bar icon, where it was turned on. The
+  // core words it; it is asked for only while it is on.
+  const agendaLine = new AgendaLine({
+    read: () => deps.agendaAlerts?.() ?? Promise.resolve(null),
+    changed: () => syncTray(),
+    log: (message) => console.warn(`[launcher] ${message}`),
+  });
   const trayClock = new TrayClock(
     () => tray,
     () => link.nextTimer(),
     () => micsMuted,
     () => workSession,
+    () => (panel === null ? null : agendaLine.now()),
   );
 
   /** Ends the work session from the menu bar: with work left, once the
@@ -543,13 +557,15 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     // turned off, as its sign is the only thing that says they are; while
     // a work session runs, as its countdown is the only one there; and
     // while something is read aloud, as its menu is the only way to pause
-    // or stop it but the launcher.
+    // or stop it but the launcher; and while the next event's line is on
+    // and has something to say, as it was turned on on its own.
     const wanted =
       panel !== null &&
       (link.look().showInMenuBar ||
         micsMuted ||
         workSession !== null ||
-        reading);
+        reading ||
+        agendaLine.now() !== null);
     if (!wanted) {
       tray?.destroy();
       tray = null;
@@ -787,8 +803,11 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     openFullDisk: () => shell.openExternal(FULL_DISK_SETTINGS_URL),
   });
 
+  if (deps.agendaAlerts) agendaLine.start();
+
   return {
     carryOut,
+    agendaChanged: (answer) => agendaLine.heard(answer),
     reachable: () => panel !== null && held?.ok === true,
     dismiss: () => {
       const showing = current.isVisible();
