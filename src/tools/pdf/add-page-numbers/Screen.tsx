@@ -133,7 +133,7 @@ export function AddPageNumbers({
   };
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full min-w-0 flex-1">
       <DeskView
         tool={tool}
         documents={documents}
