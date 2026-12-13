@@ -46,6 +46,7 @@ import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
 import { RECIPES_IPC } from '../../shared/recipes/ipc';
+import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
 import { SUPPORT_IPC } from '../../shared/support';
 import { TWEAKS_IPC } from '../../shared/tweaks';
@@ -304,6 +305,19 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // each; the core writes and removes its Quick Actions.
     [RECIPES_IPC.finder]: main('recipes.finder'),
     [RECIPES_IPC.setFinder]: main('recipes.setFinder'),
+
+    // Folder rules, on the Recipes page: kept, checked, paused and run by
+    // the core. A rule's folders reach the page as tokens, and what a rule
+    // did by file names; folders are chosen in the app's own dialog.
+    [RULES_IPC.list]: main('rules.list'),
+    [RULES_IPC.save]: main('rules.save'),
+    [RULES_IPC.remove]: main('rules.remove'),
+    [RULES_IPC.pause]: main('rules.pause'),
+    [RULES_IPC.dryRun]: main('rules.dryRun'),
+    [RULES_IPC.runHere]: main('rules.runHere'),
+    [RULES_IPC.log]: main('rules.log'),
+    [RULES_IPC.undo]: main('rules.undo'),
+    [RULES_IPC.chooseFolder]: main(null),
 
     // Sharing anonymous usage data: the person's answer, what was sent,
     // and what the window reports of itself, checked before it goes on.
@@ -574,6 +588,9 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [PREPARING_IPC.changed]: 'launcher',
   // A recipe's run moved on, as main tells it the page, without paths.
   [RECIPES_IPC.runChanged]: 'main',
+  // A rule, its state or the log changed: the core's ping, which holds
+  // nothing but that.
+  [RULES_IPC.changed]: 'main',
   // Whether the core is away (see core/lifecycle.ts).
   [CORE_STATE_IPC.main]: 'main',
   [CORE_STATE_IPC.launcher]: 'launcher',

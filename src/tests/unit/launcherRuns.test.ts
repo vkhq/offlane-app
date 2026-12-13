@@ -127,6 +127,7 @@ test('the menu bar lists the runs under way under Downloads', () => {
       workSession: () => {},
       endWorkSession: () => {},
       reading: () => {},
+      pauseRules: () => {},
       quit: () => {},
     },
   );
