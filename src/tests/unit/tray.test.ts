@@ -37,6 +37,7 @@ const actions = {
   workSession: (command: string) => void calls.push(`session ${command}`),
   endWorkSession: (early: boolean) =>
     void calls.push(early ? 'end session early' : 'end session'),
+  reading: (command: string) => void calls.push(`reading ${command}`),
   quit: () => void calls.push('quit'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
@@ -250,6 +251,78 @@ describe('a work session in the menu', () => {
   test('nothing while none runs', () => {
     assert.ok(!labels().includes('Work Session'));
     assert.ok(!labels().some((label) => label?.includes('Break')));
+  });
+});
+
+/** What is read aloud, as the core says it, at the usual speed. */
+const reading = (over: Record<string, unknown> = {}) => ({
+  title: 'The quarterly report is in',
+  paused: false,
+  speed: 1,
+  speedText: '1×',
+  ...over,
+});
+
+describe('reading aloud in the menu', () => {
+  test('its first words and speed, then Pause, the speeds and Stop', () => {
+    calls.length = 0;
+    const all = menu({ reading: reading() });
+    const at = all.findIndex(({ label }) => label === 'Reading Aloud');
+    assert.ok(at > 0);
+    assert.equal(all[at].type, 'header');
+    assert.equal(all[at - 1].type, 'separator');
+    // What is read is said, not run.
+    assert.equal(all[at + 1].label, 'The quarterly report is in');
+    assert.equal(all[at + 1].sublabel, '1×');
+    assert.equal(all[at + 1].enabled, false);
+    assert.deepEqual(
+      all.slice(at + 2, at + 6).map(({ label }) => label),
+      ['Pause Reading', 'Read Faster', 'Read Slower', 'Stop Reading'],
+    );
+    assert.equal(all[at + 6].type, 'separator');
+    for (const item of all.slice(at + 2, at + 6)) {
+      (item.click as () => void)();
+    }
+    assert.deepEqual(calls, [
+      'reading pause',
+      'reading faster',
+      'reading slower',
+      'reading stop',
+    ]);
+  });
+
+  test('paused, it says so and offers Resume', () => {
+    const all = menu({
+      reading: reading({ paused: true, speed: 1.5, speedText: '1.5×' }),
+    });
+    const at = all.findIndex(({ label }) => label === 'Reading Aloud');
+    assert.equal(all[at + 1].sublabel, 'Paused · 1.5×');
+    assert.equal(all[at + 2].label, 'Resume Reading');
+  });
+
+  test('at the fastest or slowest, that way is greyed', () => {
+    const fastest = menu({ reading: reading({ speed: 2, speedText: '2×' }) });
+    const slowest = menu({
+      reading: reading({ speed: 0.75, speedText: '0.75×' }),
+    });
+    const item = (all: typeof fastest, label: string) =>
+      all.find((one) => one.label === label);
+    assert.equal(item(fastest, 'Read Faster')?.enabled, false);
+    assert.notEqual(item(fastest, 'Read Slower')?.enabled, false);
+    assert.equal(item(slowest, 'Read Slower')?.enabled, false);
+    assert.notEqual(item(slowest, 'Read Faster')?.enabled, false);
+  });
+
+  test('its words are shown as any name is', () => {
+    const title = `Fish & ${'chips '.repeat(20)}`;
+    assert.ok(
+      labels({ reading: reading({ title }) }).includes(menuName(title)),
+    );
+  });
+
+  test('nothing while nothing is read', () => {
+    assert.ok(!labels().includes('Reading Aloud'));
+    assert.ok(!labels().some((label) => label?.includes('Reading')));
   });
 });
 

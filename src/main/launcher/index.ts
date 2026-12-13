@@ -75,6 +75,7 @@ import {
   endEarlyQuestion,
   type WorkSessionCommand,
 } from '../../shared/launcher/workSessions';
+import type { ReadingCommand } from '../../shared/launcher/reading';
 
 export type { LauncherMac } from 'offlane-core/dist/types/src/launcher/index.js';
 
@@ -518,12 +519,20 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   const syncTray = () => {
     micsMuted = panel !== null && link.micsMuted();
     workSession = panel === null ? null : link.workSession();
+    // Whether something is read aloud, or paused, asked again as the
+    // session is.
+    const reading = panel !== null && link.reading() !== null;
     // The icon shows while the microphones are muted even where it is
-    // turned off, as its sign is the only thing that says they are; and
-    // while a work session runs, as its countdown is the only one there.
+    // turned off, as its sign is the only thing that says they are; while
+    // a work session runs, as its countdown is the only one there; and
+    // while something is read aloud, as its menu is the only way to pause
+    // or stop it but the launcher.
     const wanted =
       panel !== null &&
-      (link.look().showInMenuBar || micsMuted || workSession !== null);
+      (link.look().showInMenuBar ||
+        micsMuted ||
+        workSession !== null ||
+        reading);
     if (!wanted) {
       tray?.destroy();
       tray = null;
@@ -551,6 +560,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
           ),
         );
       },
+      reading: (command: ReadingCommand) => link.runReading(command),
       quit: () => deps.quitOfflane(),
     };
     const made = tray === null;

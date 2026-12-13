@@ -10,6 +10,11 @@ import type { TrayState as CoreTrayState } from 'offlane-core/dist/types/src/lau
 
 import { QUIT_OFFLANE } from '../../quitting';
 import {
+  canReadFaster,
+  canReadSlower,
+  type ReadingCommand,
+} from '../../../shared/launcher/reading';
+import {
   endsEarly,
   sessionCountdown,
   sessionMenuDetail,
@@ -46,6 +51,9 @@ export interface TrayActions {
   /** Ends the session; `early` while it has work left, so the person is
    *  asked first. */
   endWorkSession(early: boolean): void;
+  /** Pauses or resumes, stops, or changes the speed of what is read
+   *  aloud. */
+  reading(command: ReadingCommand): void;
   /** Quit Offlane: the core, the app and the launcher, asked first while
    *  work is under way. */
   quit(): void;
@@ -138,6 +146,7 @@ export function trayMenu(
     awake,
     micsMuted,
     workSession,
+    reading,
     background,
   }: TrayState,
   actions: TrayActions,
@@ -190,6 +199,40 @@ export function trayMenu(
               ? 'End Work Session…'
               : 'End Work Session',
             click: () => actions.endWorkSession(endsEarly(workSession)),
+          },
+          { type: 'separator' as const },
+        ]
+      : []),
+    // While something is read aloud, or paused: its first words and its
+    // speed, then Pause or Resume, the speed changed a step either way
+    // (each greyed at its end) and Stop.
+    ...(reading
+      ? [
+          { type: 'header' as const, label: 'Reading Aloud' },
+          {
+            label: menuName(reading.title),
+            sublabel: reading.paused
+              ? `Paused · ${reading.speedText}`
+              : reading.speedText,
+            enabled: false,
+          },
+          {
+            label: reading.paused ? 'Resume Reading' : 'Pause Reading',
+            click: () => actions.reading('pause'),
+          },
+          {
+            label: 'Read Faster',
+            enabled: canReadFaster(reading),
+            click: () => actions.reading('faster'),
+          },
+          {
+            label: 'Read Slower',
+            enabled: canReadSlower(reading),
+            click: () => actions.reading('slower'),
+          },
+          {
+            label: 'Stop Reading',
+            click: () => actions.reading('stop'),
           },
           { type: 'separator' as const },
         ]

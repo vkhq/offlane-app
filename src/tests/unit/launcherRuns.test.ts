@@ -126,6 +126,7 @@ test('the menu bar lists the runs under way under Downloads', () => {
       unmuteMics: () => {},
       workSession: () => {},
       endWorkSession: () => {},
+      reading: () => {},
       quit: () => {},
     },
   );

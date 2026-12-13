@@ -37,6 +37,7 @@ import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads
 import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
 import { historyList } from './ipc/historyList';
 import { registerResults } from './results';
+import { registerReadAloud } from './readAloudIpc';
 import { registerPlaying } from './media/playing';
 import {
   callForPage,
@@ -414,6 +415,12 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   handleFrom(IPC.toolsSubtitledVideo, (page, id: unknown, index: unknown) =>
     forMainPage(page, 'jobs.subtitledVideo', byOutput(id, index)),
   );
+  // A run's text read aloud from its card, by the run's id: main reads the
+  // text, and the core reads it aloud (see readAloudIpc.ts).
+  registerReadAloud(handleFrom, {
+    mainPage: () => deps.getMainWindow()?.webContents.id ?? null,
+    call: (page, method, params) => callForPage(registry, page, method, params),
+  });
   // Copied, dragged out, or moved to the Trash from its card: which files
   // it has, and moving them, are methods; asking first, the clipboard and
   // the drag stay here (see results.ts).

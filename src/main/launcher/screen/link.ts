@@ -21,12 +21,17 @@ import type {
 import type { LauncherSettings } from 'offlane-core/shared/launcher/types';
 import type { WindowActions } from 'offlane-core/shared/launcher/window';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
+import type { ReadingLine } from 'offlane-core/shared/launcher/readAloud';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
 import type { EdgeTrayState } from '../../../shared/launcher/edgeTray';
 import type { OverlayView } from '../../../shared/launcher/overlay';
 import { PREPARING_IPC } from '../../../shared/launcher/preparing';
+import {
+  READING_LINKS,
+  type ReadingCommand,
+} from '../../../shared/launcher/reading';
 import {
   WORK_SESSION_LINKS,
   type WorkSessionCommand,
@@ -123,6 +128,12 @@ export interface LauncherLink {
    *  to be asked again: `sure` once the person has said so here, and it
    *  is asked again while the session still runs. Never rejects. */
   endWorkSession(sure: boolean): Promise<void>;
+  /** What Read Aloud reads, or has paused, as the core last said: the
+   *  menu bar offers its commands meanwhile. Null while nothing is read. */
+  reading(): ReadingLine | null;
+  /** Pauses or resumes, stops, or changes the speed of what is read, from
+   *  the menu bar. */
+  runReading(command: ReadingCommand): void;
   /** The menu bar's gauges to draw now, in order; none while the launcher
    *  is off or stood down. */
   gauges(): GaugeLine[];
@@ -262,6 +273,14 @@ export function localLink(
       } catch (error) {
         console.error('[launcher] The work session couldn’t be ended:', error);
       }
+    },
+    reading: () => service.menu(null).reading ?? null,
+    runReading: (command) => {
+      service
+        .deepLink(READING_LINKS[command])
+        .catch((error: unknown) =>
+          console.error('[launcher] Reading aloud couldn’t be changed:', error),
+        );
     },
     gauges: () => gaugeLinesOf(service.gauges()) ?? [],
     followGauges: (listener) => {

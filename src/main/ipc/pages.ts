@@ -34,6 +34,7 @@ import { FILE_SEARCH_IPC } from '../../shared/launcher/fileSearch';
 import { PREPARING_IPC } from '../../shared/launcher/preparing';
 import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
 import { SPEAK_HISTORY_IPC } from '../../shared/launcher/speakHistory';
+import { READ_ALOUD_IPC } from '../../shared/launcher/reading';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
 import { FILE_ACCESS_IPC } from '../../shared/launcher/filesView';
@@ -154,6 +155,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [IPC.toolsOutputText]: main('jobs.outputText'),
     [IPC.toolsOriginalText]: main('jobs.originalText'),
     [IPC.toolsSubtitledVideo]: main('jobs.subtitledVideo'),
+    // A run's text, read by main and then read aloud by the core.
+    [READ_ALOUD_IPC.result]: main('launcher.readAloud'),
     [IPC.toolsPlaySource]: main('jobs.sourcePath'),
     [IPC.toolsCancelSource]: main(null),
     [IPC.toolsMakePreview]: main('jobs.makePreview'),

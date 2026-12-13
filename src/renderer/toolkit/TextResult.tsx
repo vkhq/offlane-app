@@ -33,8 +33,8 @@ import { type PlayRequest, SourcePlayer, sourceFile } from './SourcePlayer';
  * A text tool's result card, which shows the text itself: its name and
  * details (with What's Next? under them among several results) and its
  * menu; then the text in a box that scrolls, the first few thousand
- * characters with a fade and Show All past them; then Copy, Open and Show
- * in Finder; and under them a line saying where it was made.
+ * characters with a fade and Show All past them; then Copy, Read Aloud,
+ * Open and Show in Finder; and under them a line saying where it was made.
  *
  * A transcript (SRT or VTT) shows each line with its time on the left;
  * given `onSeek`, pressing a time plays the source from there in the
@@ -61,6 +61,7 @@ export function TextResult({
   heard,
   onOpen,
   onReveal,
+  onReadAloud,
   onMenu,
   next,
   result,
@@ -85,6 +86,10 @@ export function TextResult({
   heard?: number | null;
   onOpen?: () => void;
   onReveal?: () => void;
+  /** Has the text read aloud by one of the Mac's voices; what to tell the
+   *  person ("Reading the first part"), or null. Rejects with why it can't
+   *  be read, such as no voice here for its language. */
+  onReadAloud?: () => Promise<string | null>;
   /** Opens its menu; no menu without it. */
   onMenu?: () => void;
   /** What's Next? for it, when it is one of several. */
@@ -92,9 +97,16 @@ export function TextResult({
   /** The result it is: its name drags out, and ⌘C copies the file. */
   result?: ResultRef;
 }) {
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(copiedTimer.current), []);
+  // What was just done, or why it couldn't be: said for a while beside the
+  // buttons, a reason for longer, as it takes longer to read.
+  const [said, setSaid] = useState('');
+  const saidTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(saidTimer.current), []);
+  const say = (words: string, ms = 1500) => {
+    setSaid(words);
+    clearTimeout(saidTimer.current);
+    saidTimer.current = setTimeout(() => setSaid(''), ms);
+  };
 
   // The words a timed text is read for once, not on every render.
   const cues = useMemo(
@@ -106,12 +118,22 @@ export function TextResult({
     const words = cues ? wordsOf(cues) : text.text;
     navigator.clipboard
       .writeText(words)
-      .then(() => {
-        setCopied(true);
-        clearTimeout(copiedTimer.current);
-        copiedTimer.current = setTimeout(() => setCopied(false), 1500);
+      .then(() => say('Copied'))
+      .catch(() => setSaid(''));
+  };
+  const readAloud = () => {
+    onReadAloud?.()
+      .then((note) => {
+        if (note) say(note, 4000);
       })
-      .catch(() => setCopied(false));
+      .catch((error: unknown) =>
+        say(
+          error instanceof Error && error.message
+            ? error.message
+            : 'This text can’t be read aloud.',
+          8000,
+        ),
+      );
   };
 
   return (
@@ -184,11 +206,14 @@ export function TextResult({
         >
           Copy
         </button>
+        {onReadAloud && text && (
+          <SoftButton onClick={readAloud}>Read Aloud</SoftButton>
+        )}
         {onOpen && <SoftButton onClick={onOpen}>Open</SoftButton>}
         {onReveal && <SoftButton onClick={onReveal}>{revealLabel}</SoftButton>}
         {/* Said to a screen reader as well as shown. */}
         <span role="status" className="text-[12px] text-ink-soft">
-          {copied ? 'Copied' : ''}
+          {said}
         </span>
       </div>
 
@@ -502,6 +527,8 @@ export function RunTextResult({
   const [heard, setHeard] = useState<number | null>(null);
   // Made once per run, so the player readies its file once.
   const file = useMemo(() => sourceFile(job.id), [job.id]);
+  // Only where the Mac's voices can be reached; main reads the text itself.
+  const reader = window.readAloud;
   return (
     <TextResult
       title={job.outputs[0]}
@@ -520,6 +547,9 @@ export function RunTextResult({
       })}
       onOpen={() => void api.open(job.id).catch(() => {})}
       onReveal={() => void api.reveal(job.id).catch(() => {})}
+      {...(reader && {
+        onReadAloud: () => reader.result(job.id).then(({ note }) => note),
+      })}
       onMenu={onMenu}
       next={next}
       result={{ source: 'tool', id: job.id }}
