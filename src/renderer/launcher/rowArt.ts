@@ -1194,6 +1194,15 @@ export const toolArt: Record<string, RowArt> = {
     ],
   },
   'convert-video': { tile: 'video', marks: [['white', cycle, 2.1]] },
+  // A waveform whose quiet middle is closed up: the sound either side,
+  // and two marks pushing it together.
+  'cut-silences': {
+    tile: 'video',
+    marks: [
+      ['white', 'M3.75 9.5v3M6.5 6.5v9M15.5 6.5v9M18.25 9.5v3', 1.9],
+      ['white', 'M8.6 8.9 10.3 11l-1.7 2.1M13.4 8.9 11.7 11l1.7 2.1', 1.6],
+    ],
+  },
   'merge-videos': {
     tile: 'video',
     marks: [

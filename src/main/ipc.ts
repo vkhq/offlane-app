@@ -35,6 +35,7 @@ import type {
 } from 'offlane-core/shared/types';
 import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads.js';
 import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
+import { SILENCES_IPC } from '../shared/silences';
 import { historyList } from './ipc/historyList';
 import { registerResults } from './results';
 import { registerReadAloud } from './readAloudIpc';
@@ -288,6 +289,12 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     media,
     count,
     track,
+  }));
+  // Cut Silences' page: what would be cut, as its run would cut it.
+  ipcHandle(SILENCES_IPC.pauses, 'media.pauses', (media, shortest, leave) => ({
+    media,
+    shortest,
+    leave,
   }));
   // A recording is written as it is made, a piece at a time, by the page
   // that started it; only that page can add to it, finish it or throw it

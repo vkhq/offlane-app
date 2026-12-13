@@ -97,8 +97,9 @@ describe('the rows offered', () => {
     // several; Replace Audio and Burn In Subtitles need a
     // second file chosen in the tool, Transcribe a language, and Batch
     // Rename is for any file, so they may be left to typing when the rows
-    // are full.
+    // are full; so may Cut Silences, which opens to show what it would cut.
     const mayWait = [
+      'cut-silences',
       'easier-to-follow',
       'merge-videos',
       'replace-audio',
@@ -127,6 +128,7 @@ describe('the rows offered', () => {
       'now · Transcribe as VTT · run · typed',
       'adjust · Convert Audio… · open',
       'adjust · Trim Audio · open',
+      'adjust · Cut Silences · open',
       'adjust · Transcribe… · open',
       'adjust · Batch Rename · open',
     ]);
@@ -273,6 +275,7 @@ describe('what would change nothing', () => {
         'Transcribe as SRT',
         'Convert Audio…',
         'Trim Audio',
+        'Cut Silences',
         'Transcribe…',
         'Batch Rename',
       ],
@@ -346,7 +349,7 @@ describe('what would change nothing', () => {
     const later = dimRows(rowsFor(['video']), video({ audioTracks: 0 }), (id) =>
       launches.get(id),
     );
-    const sound = ['extract-audio', 'mute-video', 'transcribe'];
+    const sound = ['extract-audio', 'mute-video', 'transcribe', 'cut-silences'];
     const refused = later.filter(({ toolId }) => sound.includes(toolId ?? ''));
     assert.ok(refused.some(({ toolId }) => toolId === 'mute-video'));
     assert.ok(refused.length > 2);

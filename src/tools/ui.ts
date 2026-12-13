@@ -58,7 +58,12 @@ export {
   AudioTrimEditor,
   GifClipEditor,
   TrimEditor,
+  WaveTrack,
 } from '../renderer/toolkit/TrimEditor';
+// Engines a tool uses without an Engine option of its own, and their
+// download.
+export { manageEngines, useAreaOffers } from '../renderer/toolkit/engines';
+export { openEngineSheet } from '../renderer/engines/downloads';
 export { ResizeEditor } from '../renderer/toolkit/ResizeEditor';
 export { RotateEditor } from '../renderer/toolkit/RotateEditor';
 export { AspectEditor } from '../renderer/toolkit/AspectEditor';

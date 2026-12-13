@@ -49,6 +49,7 @@ import { TRACE_IPC } from '../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
+import { SILENCES_IPC } from '../../shared/silences';
 import { RECORD_SCREEN_IPC } from '../../shared/recordScreen';
 import { RECIPES_IPC } from '../../shared/recipes/ipc';
 import { RULES_IPC } from '../../shared/rules/ipc';
@@ -213,6 +214,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [IPC.mediaWaveform]: main('media.waveform'),
     [IPC.mediaAudioTracks]: main('media.audioTracks'),
     [IPC.mediaAudioInfo]: main('media.audioInfo'),
+    [SILENCES_IPC.pauses]: main('media.pauses'),
     [IPC.mediaPlay]: main(null),
     [IPC.mediaPicture]: main(null),
     [IPC.mediaCancelPlay]: main(null),

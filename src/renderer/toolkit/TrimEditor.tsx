@@ -1207,7 +1207,7 @@ export function AudioTrimEditor(props: ToolEditorProps) {
  * show (the whole track, zoomed in, may be far wider than a canvas can be),
  * which moves along with it. Its colour is its `text-` class. Pulses while the sound is read; flat if it can't be.
  */
-function WaveTrack({
+export function WaveTrack({
   peaks,
   duration,
   width,
@@ -1272,7 +1272,9 @@ function WaveTrack({
       ref={canvas}
       aria-hidden
       className={`absolute inset-y-0 h-full text-brand ${
-        peaks === undefined ? 'animate-pulse opacity-40' : ''
+        peaks === undefined
+          ? 'animate-pulse opacity-40 motion-reduce:animate-none'
+          : ''
       }`}
       // It moves along as the track scrolls, to stay on show.
       style={{ left: scrollLeft, width: viewWidth }}
