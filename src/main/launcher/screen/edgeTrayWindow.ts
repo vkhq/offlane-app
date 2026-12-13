@@ -19,6 +19,7 @@ import {
   type EdgeTrayChoice,
   type EdgeTrayView,
 } from '../../../shared/launcher/edgeTray';
+import { recoverPage } from '../../pageRecovery';
 import { setDarkAppearance } from './appearance';
 import type { EdgeTrayWindow } from './edgeTray';
 import { pageUrl } from './window';
@@ -102,7 +103,15 @@ export function makeEdgeTrayWindow(
     window.show();
     window.focus();
   };
-  webContents.once('did-finish-load', () => {
+  // Loaded again, it is told what to draw, and shown if it still should be.
+  recoverPage(window, {
+    label: 'edge tray',
+    gone: () => {
+      loaded = false;
+      window.hide();
+    },
+  });
+  webContents.on('did-finish-load', () => {
     loaded = true;
     if (!alive()) return;
     webContents.send(EDGE_TRAY_IPC.view, last);
