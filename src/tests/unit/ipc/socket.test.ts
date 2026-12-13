@@ -48,6 +48,8 @@ import { ACCOUNT_IPC } from '../../../shared/account';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { MEETING_IPC } from '../../../shared/meetings';
+import { RECIPES_IPC } from '../../../shared/recipes/ipc';
+import { RECIPE_RUN_TOPIC } from 'offlane-core/shared/recipes/run';
 import {
   MEETING_LINE_TOPIC,
   MEETING_TOPIC,
@@ -124,7 +126,8 @@ describe('what the core’s description offers', () => {
     // app's own to say; so is a change to the colour schemes, which main
     // hears from the core and tells the window itself; and so is how a
     // meeting stands and its lines, which main hears and tells Record
-    // Meeting's window alone.
+    // Meeting's window alone; and so is a recipe's run, which main hears
+    // and tells the window without where its files are.
     const appsOwn: string[] = [
       APP_OPEN,
       CORE_STATE_IPC.main,
@@ -132,12 +135,16 @@ describe('what the core’s description offers', () => {
       SCHEMES_IPC.changed,
       MEETING_IPC.changed,
       MEETING_IPC.line,
+      RECIPES_IPC.runChanged,
     ];
     assert.deepEqual(
       [...topics].sort(),
       mainEvents.filter((topic) => !appsOwn.includes(topic)).sort(),
     );
     assert.ok(!topics.includes(LAUNCHER_IPC.results as Topic));
+    // The core's own run topic carries paths, so never reaches a page.
+    assert.ok(!topics.includes(RECIPE_RUN_TOPIC as Topic));
+    assert.ok(!Object.hasOwn(PAGE_EVENTS, RECIPE_RUN_TOPIC));
   });
 
   test('each method a channel names is one the shipped core describes', () => {

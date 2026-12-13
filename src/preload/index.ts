@@ -32,6 +32,7 @@ import { connectedApps } from './connectedApps';
 import { background } from './background';
 import { support } from './support';
 import { recordings } from './recordings';
+import { recipes } from './recipes';
 import { TWEAKS_IPC, type TweaksApi } from '../shared/tweaks';
 import { meetings } from './meetings';
 import type { PageRequest } from '../shared/usage';
@@ -392,6 +393,8 @@ const tweaks: TweaksApi = {
 contextBridge.exposeInMainWorld('tweaks', tweaks);
 // The Recordings Library: its list, a take kept, and the edits.
 contextBridge.exposeInMainWorld('recordings', recordings);
+// Recipes: the list, the editor, and Save as Recipe.
+contextBridge.exposeInMainWorld('recipes', recipes);
 // Record Meeting: its window, the meeting and its transcript.
 contextBridge.exposeInMainWorld('meetings', meetings);
 // Sharing anonymous usage data: the person's answer, and what is sent.

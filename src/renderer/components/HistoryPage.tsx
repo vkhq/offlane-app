@@ -12,8 +12,10 @@ import {
 import { useTabScroll } from '../tabState';
 import { useAllJobs } from '../toolkit/jobs';
 import { tools } from '../tools';
-import { Clock, ListVideo, X } from './icons';
+import { Clock, ListVideo, Save, X } from './icons';
 import { ActionsFor } from './ActionsFor';
+import type { Draft } from '../../shared/recipes/draft';
+import { draftOfSession, SessionRecipeSheet } from '../recipes/SaveAsRecipe';
 
 /**
  * Every tool session as a timeline, grouped by the day it was last worked
@@ -30,6 +32,18 @@ export function HistoryPage() {
   const progress = useProgress();
   const shapes = useShapes();
   const groups = byDay(sessions);
+  // Save as Recipe, for an entry that finished: its sheet, once its
+  // session has been read.
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const saveRecipe = (id: string) => {
+    draftOfSession(id)
+      .then((made) => {
+        if (made) setDraft(made);
+      })
+      .catch((error: unknown) =>
+        console.warn('A recipe couldn’t be made of that session:', error),
+      );
+  };
 
   return (
     <main className="relative flex min-w-0 flex-1 flex-col">
@@ -87,6 +101,7 @@ export function HistoryPage() {
                         shape={shapeFromRuns(session, shapes)}
                         last={at === group.length - 1}
                         onOpen={() => openSession(session.id)}
+                        onSaveRecipe={() => saveRecipe(session.id)}
                       />
                     ))}
                   </ol>
@@ -97,6 +112,9 @@ export function HistoryPage() {
         </div>
       </div>
       <ActionsFor />
+      {draft && (
+        <SessionRecipeSheet draft={draft} onClose={() => setDraft(null)} />
+      )}
     </main>
   );
 }
@@ -240,6 +258,7 @@ function SessionRow({
   shape,
   last,
   onOpen,
+  onSaveRecipe,
 }: {
   session: SessionSummary;
   progress: Map<string, number | null>;
@@ -248,6 +267,8 @@ function SessionRow({
   /** The day's last row: the line stops at its time. */
   last: boolean;
   onOpen: () => void;
+  /** Save as Recipe, offered once it has finished. */
+  onSaveRecipe: () => void;
 }) {
   // An older session has no shape saved; its picture's own is read once
   // it loads.
@@ -281,7 +302,7 @@ function SessionRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-4 rounded-[22px] p-2 pr-12 text-left outline-none transition-colors duration-150 group-hover:bg-ink/[0.035] focus-visible:bg-ink/[0.035]"
+        className="flex w-full items-center gap-4 rounded-[22px] p-2 pr-20 text-left outline-none transition-colors duration-150 group-hover:bg-ink/[0.035] focus-visible:bg-ink/[0.035]"
       >
         <time
           dateTime={new Date(session.updatedAt).toISOString()}
@@ -345,6 +366,17 @@ function SessionRow({
           </span>
         </span>
       </button>
+      {(status === 'done' || status === 'partial') && (
+        <button
+          type="button"
+          aria-label={`Save ${session.title || tool.name} as a Recipe`}
+          title="Save as Recipe"
+          onClick={onSaveRecipe}
+          className="invisible absolute top-1/2 right-11 grid size-7 -translate-y-1/2 place-items-center rounded-full text-feed-meta group-hover:visible group-focus-within:visible hover:bg-ink/5 hover:text-feed-ink focus-visible:visible"
+        >
+          <Save size={13} />
+        </button>
+      )}
       <button
         type="button"
         aria-label={`Remove ${session.title} from History`}
