@@ -232,6 +232,19 @@ const glyphs: Record<ActionId, string> = {
   'stay-awake': cup,
   'stay-awake-screen-off': `${display}M7.25 5.5a1.9 1.9 0 1 0 2.25 2.25 1.5 1.5 0 0 1-2.25-2.25Z`,
   'let-sleep': crescent,
+  // A process, or a server on a port: ended, by force, or what started it;
+  // opened, copied, waited for, or its app brought to the front.
+  'end-process': power,
+  'force-end-process': `${circle(8, 8, 6.25)}M8 4.75v3.75M8 11.1h.01`,
+  'end-parent': `${circle(8, 3.75, 2)}${circle(8, 12.25, 2)}M8 5.75v4.5M11.75 2l3 3m0-3-3 3`,
+  'open-local': globe,
+  'copy-address': link,
+  'copy-free-port': copy,
+  'copy-pid': copy,
+  'stay-awake-until': cup,
+  'switch-to-app': open,
+  'open-airplay-setting': sliders,
+  'open-activity-board': 'M2 8.5h2.75L6.5 3.5l3 9 1.75-4H14',
 };
 
 export function ActionGlyph({ id }: { id: ActionId }) {
