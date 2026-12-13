@@ -507,6 +507,14 @@ const padMarks: readonly Mark[] = [
   ['cut', 'M8 10.25h6M8 13h6M8 15.75h3.5', 1.4],
 ];
 
+/** A card of steps joined in order, for a recipe: its tools, run as one. */
+const recipeMarks: readonly Mark[] = [
+  ['white', rect(4, 3.5, 14, 15, 2.5)],
+  ['cut', 'M8 7.5v7', 1.2],
+  ['cut', circle(8, 7.5, 1.6) + circle(8, 11, 1.6) + circle(8, 14.5, 1.6)],
+  ['cut', 'M11.25 7.5h3.75M11.25 11h3.75M11.25 14.5h2.5', 1.4],
+];
+
 /** Two windows put away on a shelf, for the session shelved. */
 const shelfMarks: readonly Mark[] = [
   ['white', rect(4, 4.5, 6.5, 9, 1.6) + rect(12, 7, 6, 6.5, 1.6)],
@@ -1552,6 +1560,7 @@ export const otherArt = {
   windowLayout: { tile: 'system', marks: middleWindow },
   pad: { tile: 'text', marks: padMarks },
   phrase: { tile: 'system', marks: terminal },
+  recipe: { tile: 'brand', marks: recipeMarks },
   travel: {
     tile: 'images',
     marks: [

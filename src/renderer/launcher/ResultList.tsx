@@ -32,6 +32,7 @@ import {
   heldAgainOf,
   heldFileOf,
   heldInsideOf,
+  heldRecipeOf,
   heldToolOf,
 } from 'offlane-core/shared/launcher/held';
 import { PASTE_COPIED_ID } from 'offlane-core/shared/launcher/pasteRow';
@@ -124,6 +125,9 @@ function lookOf(item: LauncherItem): Look {
     // an app, or what keeps the Mac awake.
     case 'process':
       return otherArt.phrase;
+    // One of the person's recipes: its steps, run as one.
+    case 'recipe':
+      return otherArt.recipe;
     case 'clip':
       return clipArt[item.clip ?? 'text'];
     case 'snippet':
@@ -181,6 +185,8 @@ function lookOf(item: LauncherItem): Look {
       if (file) return heldFileArt[file];
       // Two runs done again, one after the other.
       if (heldAgainOf(item.id)) return otherArt.again;
+      // One of the person's recipes that takes them all.
+      if (heldRecipeOf(item.id) !== null) return otherArt.recipe;
       // What is inside a folder held: as a file of that kind, or a folder.
       const inside = heldInsideOf(item.id);
       if (inside) return inside === 'all' ? folderArt : fileArt[inside];
@@ -245,6 +251,7 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   // A row offered for a phrase that names one of the Mac's commands.
   phrase: 'Command',
   process: 'Process',
+  recipe: 'Recipe',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */
