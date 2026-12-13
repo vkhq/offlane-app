@@ -87,6 +87,9 @@ interface Window {
   /** Settings › Launcher › Agenda: the notification before an event, the
    *  menu bar line, the calendars read; macOS only. */
   agenda?: import('../shared/agenda').AgendaApi;
+  /** The Today page: the day's events, reminders and free time; macOS
+   *  only. */
+  today?: import('../shared/today').TodayApi;
   /** Search Recordings: its switches, and recordings left out of it;
    *  macOS only. */
   recordingSearch?: import('../shared/recordingSearch').RecordingSearchApi;

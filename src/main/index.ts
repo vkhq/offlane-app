@@ -86,6 +86,7 @@ import { registerTweaksIpc } from './tweaks';
 import { registerNotesFolderIpc } from './notesFolder';
 import { registerBreakNudgesIpc } from './breakNudges';
 import { registerAgendaIpc } from './agenda';
+import { registerTodayIpc } from './today';
 import { registerRecordingSearchIpc } from './recordingSearch';
 import { registerRecordingsIpc } from './recordings';
 import { registerRecipesIpc } from './recipes';
@@ -1855,6 +1856,17 @@ registerMeetingsIpc({
       createMainWindow: createWindow,
     }),
   letGo: (page) => work.pdfMethods.dropOwner(localOwner(page)),
+});
+// The Today page: the core's, asked as the page. Join opens only a call
+// link checked again here, and Record This Meeting only opens the
+// recorder, which waits for the person.
+registerTodayIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  registry,
+  appOrigin: pageOrigin,
+  openUrl: (url) => shell.openExternal(url),
+  openRecorder: () => meetingWindow.open(),
 });
 
 // Make Notes: the core writes them; Pad's window shows them, and the

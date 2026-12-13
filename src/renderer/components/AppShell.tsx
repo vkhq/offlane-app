@@ -14,6 +14,7 @@ import { HistoryPage } from './HistoryPage';
 import { RecipesRoute } from '../recipes/route';
 import { playFromSoon } from '../recordings/moments';
 import { RecordingsPage } from '../recordings/RecordingsPage';
+import { TodayPage } from '../today/TodayPage';
 import { HomePage } from './HomePage';
 import {
   openSettings,
@@ -554,6 +555,7 @@ export function AppShell() {
                 <OpenSeededContext value={openSeeded}>
                   <Routes location={pathOf(active)}>
                     <Route path="/" element={<HomePage />} />
+                    <Route path="/today" element={<TodayPage />} />
                     <Route path="/history" element={<HistoryPage />} />
                     <Route path="/recordings" element={<RecordingsPage />} />
                     <Route path="/recipes" element={<RecipesRoute />} />

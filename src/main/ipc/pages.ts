@@ -58,6 +58,7 @@ import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
 import { BREAKS_IPC } from '../../shared/breakNudges';
 import { AGENDA_IPC } from '../../shared/agenda';
+import { TODAY_IPC } from '../../shared/today';
 import { RECORDING_SEARCH_IPC } from '../../shared/recordingSearch';
 import { MEETING_NOTES_IPC } from '../../shared/meetingNotes';
 import { SUPPORT_IPC } from '../../shared/support';
@@ -459,6 +460,15 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [AGENDA_IPC.choose]: main('agenda.choose'),
     [AGENDA_IPC.allow]: main('agenda.allow'),
     [AGENDA_IPC.openSettings]: main(null),
+    // The Today page: the day, and what can be done to each part of it.
+    // Join and Record This Meeting carry out what the core answers.
+    [TODAY_IPC.day]: main('today.day'),
+    [TODAY_IPC.tick]: main('today.tick'),
+    [TODAY_IPC.move]: main('today.moveToTomorrow'),
+    [TODAY_IPC.focus]: main('today.focus'),
+    [TODAY_IPC.allowReminders]: main('today.allowReminders'),
+    [TODAY_IPC.join]: main('agenda.join'),
+    [TODAY_IPC.record]: main('agenda.record'),
     // Search Recordings: its switches and those left out, in Settings ›
     // Launcher, and a recording left out from the Recordings page.
     [RECORDING_SEARCH_IPC.state]: main('recordingSearch.state'),
