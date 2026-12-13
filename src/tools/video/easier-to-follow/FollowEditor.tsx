@@ -77,7 +77,7 @@ export function FollowEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative grid aspect-video place-items-center overflow-hidden rounded-2xl bg-black">
+      <div className="relative aspect-video overflow-hidden rounded-2xl bg-black">
         {source && (
           <video
             {...videoProps}
