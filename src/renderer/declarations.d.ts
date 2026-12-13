@@ -87,6 +87,9 @@ interface Window {
   /** Search Recordings: its switches, and recordings left out of it;
    *  macOS only. */
   recordingSearch?: import('../shared/recordingSearch').RecordingSearchApi;
+  /** Make Notes: notes from a recording, its switch, and the reminder
+   *  before the first meeting is recorded; macOS only. */
+  meetingNotes?: import('../shared/meetingNotes').MeetingNotesApi;
   /** Settings › Launcher › Speak to Type: what was said, and how much;
    *  macOS only. */
   speakHistory?: import('../shared/launcher/speakHistory').SpeakHistoryApi;

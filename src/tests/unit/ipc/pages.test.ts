@@ -85,6 +85,7 @@ import { MEETING_IPC } from '../../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../../shared/notesFolder';
 import { BREAKS_IPC } from '../../../shared/breakNudges';
 import { RECORDING_SEARCH_IPC } from '../../../shared/recordingSearch';
+import { MEETING_NOTES_IPC } from '../../../shared/meetingNotes';
 import { SUPPORT_IPC } from '../../../shared/support';
 import { TWEAKS_IPC } from '../../../shared/tweaks';
 import { USAGE_IPC } from '../../../shared/usage';
@@ -147,6 +148,7 @@ const TABLES: Record<string, Record<string, string>> = {
   NOTES_FOLDER_IPC,
   BREAKS_IPC,
   RECORDING_SEARCH_IPC,
+  MEETING_NOTES_IPC,
 };
 
 /** Every channel any table or constant names. */
@@ -445,6 +447,10 @@ describe('the table of channels', () => {
         // became in the main window.
         MEETING_IPC.open,
         MEETING_IPC.show,
+        // Stopping notes being made, which main holds the call for, and
+        // playing a point's moment in the Recordings page.
+        MEETING_NOTES_IPC.cancel,
+        MEETING_NOTES_IPC.play,
         // A press on a screen recording's bar, which main checks came from
         // the bar's own window before it asks the core.
         RECORD_SCREEN_IPC.barAct,

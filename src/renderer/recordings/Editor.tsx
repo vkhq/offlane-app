@@ -55,6 +55,7 @@ export function Editor({
   onRenamed,
   onTranscribe,
   search,
+  notes,
 }: {
   recording: LibraryRecording;
   /** An edit made these, the first of which is shown next. */
@@ -64,6 +65,8 @@ export function Editor({
   onTranscribe: () => Promise<void>;
   /** Its button for Search Recordings, told how to say how it went. */
   search?: (say: (words: string, bad: boolean) => void) => ReactNode;
+  /** Make Notes and the notes, told how to play from a moment. */
+  notes?: (playFrom: (at: number) => void) => ReactNode;
 }) {
   const sound = useRef<HTMLAudioElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -136,6 +139,12 @@ export function Editor({
     const to = stepped(at, 0, length ?? 0);
     if (sound.current) sound.current.currentTime = to;
     setTime(to);
+  };
+
+  /** Plays from a moment a point of the notes was said at. */
+  const playFrom = (at: number) => {
+    seek(at);
+    void sound.current?.play().catch(() => {});
   };
 
   const toggle = () => {
@@ -474,6 +483,8 @@ export function Editor({
           {source.problem}
         </p>
       ) : null}
+
+      {notes?.(playFrom)}
     </div>
   );
 }
