@@ -15,6 +15,7 @@ import { checkFileAccessChoice } from 'offlane-core/shared/launcher/fileAccess';
 import { parseFileFilters } from 'offlane-core/shared/launcher/fileFilters';
 import { parseScope } from 'offlane-core/shared/launcher/query';
 import { settleSettingRows } from 'offlane-core/shared/launcher/settingsSearch';
+import type { PhraseSection } from 'offlane-core/shared/launcher/systemPhrases';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import type { LauncherTopic } from 'offlane-core/shared/core/launcherApi';
 
@@ -49,7 +50,8 @@ export interface Section {
 
 /**
  * The main results for something typed, in the core's order: anything that
- * asks for permission, the timer, the calculator's answer, what matched,
+ * asks for permission, the rows for a phrase that names one of the Mac's
+ * commands under the phrase's own title and in the core's order, the timer, the calculator's answer, what matched,
  * then a few of System Settings' options not already listed, then the rows
  * that use what was typed some other way (Search in Files first). Files are
  * never among them, and the last rows never wait for anything: they come
@@ -61,6 +63,7 @@ export interface Section {
  */
 export function searchSections({
   allow,
+  phrase,
   timer,
   calc,
   hits,
@@ -70,6 +73,9 @@ export function searchSections({
   keep,
 }: {
   allow: LauncherItem[];
+  /** Left out where a quicklink's alias was typed, as the core leaves it
+   *  out. */
+  phrase?: PhraseSection | null;
   timer: LauncherItem | null;
   calc: LauncherItem | null;
   hits: LauncherItem[];
@@ -91,6 +97,7 @@ export function searchSections({
   );
   return [
     { heading: 'Permission Needed', items: allow },
+    ...(phrase ? [{ heading: phrase.title, items: [...phrase.items] }] : []),
     { heading: 'Timer', items: timer ? [timer] : [] },
     { heading: 'Calculator', items: calc ? [calc] : [] },
     { heading: 'Results', items: results },

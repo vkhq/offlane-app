@@ -446,6 +446,7 @@ export function LauncherApp() {
     clips,
     fallbacks: scriptFallbacks,
     settings: settingOptions,
+    phrase,
     preparing,
     // Nothing is searched for while something is held: only what can be
     // done with it is listed.
@@ -701,6 +702,9 @@ export function LauncherApp() {
     return searching
       ? searchSections({
           allow,
+          // A quicklink's alias typed whole is what was meant, as in the
+          // core: no phrase rows above it.
+          phrase: alias ? null : phrase,
           timer: timer ? newTimerItem(timer) : null,
           calc: calc
             ? answerItem(calc, numberStyle ?? separatorsOf(locale))
@@ -769,6 +773,7 @@ export function LauncherApp() {
     finished,
     scriptFallbacks,
     settingOptions,
+    phrase,
     clipboardOn,
     noMatchRows,
   ]);

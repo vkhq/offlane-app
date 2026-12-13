@@ -6,6 +6,7 @@ import type { FrecencyTable } from 'offlane-core/shared/launcher/frecency';
 import type { PreparingItem } from 'offlane-core/shared/launcher/fileIndex';
 import { normalize } from 'offlane-core/shared/launcher/normalize';
 import { parseScope, type Scope } from 'offlane-core/shared/launcher/query';
+import type { PhraseSection } from 'offlane-core/shared/launcher/systemPhrases';
 import {
   byScore,
   leadersFirst,
@@ -135,6 +136,9 @@ export function useMainResults(
   fallbacks: LauncherItem[];
   /** Options in System Settings' panes that match, best first. */
   settings: LauncherItem[];
+  /** The rows for a phrase that names one of the Mac's commands, under
+   *  its title, as the core ordered them. */
+  phrase: PhraseSection | null;
   /** While the file index looks: how many files are listed so far. */
   preparing: PreparingItem | null;
 } {
@@ -144,6 +148,7 @@ export function useMainResults(
   const [clips, setClips] = useState<LauncherItem[]>([]);
   const [fallbacks, setFallbacks] = useState<LauncherItem[]>([]);
   const [settings, setSettings] = useState<LauncherItem[]>([]);
+  const [phrase, setPhrase] = useState<PhraseSection | null>(null);
   const [preparing, setPreparing] = useState<PreparingItem | null>(null);
   const [files, setFiles] = useState<FileResults & { query: string }>({
     ...noFiles,
@@ -203,6 +208,7 @@ export function useMainResults(
         setClips(response.clips ?? []);
         setFallbacks(response.fallbacks ?? []);
         setSettings(response.settings ?? []);
+        setPhrase(response.phrase ?? null);
         // Gone as soon as an answer has none.
         setPreparing(preparingOf(response));
         // A new search starts with none: not the last one's.
@@ -256,6 +262,7 @@ export function useMainResults(
     clips,
     fallbacks,
     settings,
+    phrase,
     preparing,
   };
 }
