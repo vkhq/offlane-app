@@ -68,6 +68,12 @@ export { AudioTrackPicker } from '../renderer/toolkit/AudioTrackPicker';
 export { GifPreview } from '../renderer/toolkit/GifPreview';
 // A picture as it is and as it would be made, with a handle between.
 export { BeforeAfter } from '../renderer/toolkit/BeforeAfter';
+// A picture shown whole from the file given to the page (Mark Up Image).
+export {
+  PICTURE_NOT_HERE,
+  useEditorPicture,
+  type EditorPicture,
+} from '../renderer/toolkit/editorPicture';
 // A tool's own preview step: what it will make, from the handler itself.
 export { useToolPreview } from '../renderer/toolkit/toolPreview';
 export type { Tool, ToolPage, ToolPageProps } from '../renderer/toolkit/types';

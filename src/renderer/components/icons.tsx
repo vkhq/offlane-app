@@ -684,3 +684,51 @@ export const SquareTerminal = makeIcon('SquareTerminal', {
   body: rect(3, 4, 18, 16, 3.5),
   cut: 'm7.5 9.25 2.75 2.75-2.75 2.75M12.75 14.75h3.75',
 });
+
+// Marking up a picture
+
+/** A pen's nib: Mark Up Image. */
+export const PenTool = makeIcon('PenTool', {
+  body: 'M12 3.5 18 10l-2.5 6.5h-7L6 10Z',
+  cut: 'M12 3.75V10',
+  cutDots: 'M12 12.5h.01',
+  lines: 'M8.5 20.25h7',
+});
+
+export const MousePointer = makeIcon('MousePointer', {
+  body: 'M5.5 4.2 18.1 9.3a.6.6 0 0 1-.05 1.13l-5.3 1.6-1.6 5.3a.6.6 0 0 1-1.13.05Z',
+});
+
+export const ArrowUpRight = makeIcon('ArrowUpRight', {
+  lines: 'M6.5 17.5 17 7M9 7h8v8',
+});
+
+export const Slash = makeIcon('Slash', { lines: 'M5.5 18.5 18.5 5.5' });
+
+export const Oval = makeIcon('Oval', {
+  body: 'M3.5 12a8.5 6.5 0 1 0 17 0a8.5 6.5 0 1 0-17 0Z',
+});
+
+export const Highlighter = makeIcon('Highlighter', {
+  body: 'M15 4.25 19.75 9 11 17.75 6.25 13Z',
+  lines: 'M6.25 13 4.5 17.5l2 2 4.5-1.75M14 20.5h6.5',
+});
+
+/** A square of soft dots: a part made unreadable. */
+export const Blur = makeIcon('Blur', {
+  body: rect(4, 4, 16, 16, 4),
+  cutDots:
+    'M8.5 8.5h.01M12 8.5h.01M15.5 8.5h.01M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01',
+});
+
+/** A solid bar over a line of words: a part covered. */
+export const Cover = makeIcon('Cover', {
+  lines: 'M4 6h16M4 18h16',
+  solid: rect(4, 9, 16, 6, 2),
+});
+
+/** A circle with a 1 in it: a numbered step. */
+export const StepNumber = makeIcon('StepNumber', {
+  body: circle(12, 12, 8.5),
+  cut: 'M10.25 9.75 12.25 8.25v7.5',
+});

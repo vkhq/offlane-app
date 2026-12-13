@@ -1326,6 +1326,14 @@ export const toolArt: Record<string, RowArt> = {
     ],
   },
   'remove-metadata': { tile: 'images', marks: tagMarks, badge: 'cross' },
+  // A picture with an arrow drawn on it.
+  'mark-up-image': {
+    tile: 'images',
+    marks: [
+      ['white', rect(3.25, 3.25, 15.5, 15.5, 3.25)],
+      ['cut', 'M7.25 14.75 14.25 7.75M10 7.25h4.75V12', 1.8],
+    ],
+  },
   // PDF
   'split-pdf': {
     tile: 'pdf',
