@@ -33,6 +33,9 @@ export const CAPTURE_SCREEN_IPC = {
   cards: 'capture:cards-view',
   /** main → a pinned picture's page: what it shows (PinView). */
   pin: 'capture:pin-view',
+  /** main → the scrolling preview's page: what it shows (PreviewView), or
+   *  null for nothing. */
+  preview: 'capture:preview-view',
   /** page → main, one way: something done to a card or a pin (ScreenAct),
    *  checked by main against the windows it made. */
   act: 'capture:screen-act',
@@ -84,6 +87,17 @@ export interface PinView {
   label: string;
   picture: string | null;
   note: ScreenNote | null;
+}
+
+/** A scrolling capture's picture so far, as its preview draws it. */
+export interface PreviewView {
+  picture: string | null;
+  /** The long picture's size so far, in pixels. */
+  width: number;
+  height: number;
+  /** Offlane can't scroll for the person until it is allowed in
+   *  Accessibility. */
+  needsAccess: boolean;
 }
 
 // ---- What the pages send
@@ -373,6 +387,43 @@ export function pinBounds(
     x: Math.round(Math.max(workArea.x, x - step)),
     y: Math.round(Math.max(workArea.y, y - step)),
     width,
+    height,
+  };
+}
+
+/** A scrolling capture's preview: how wide, and the space round its
+ *  picture. The same as --spacing-launcher-capture-preview and
+ *  --spacing-launcher-capture-preview-pad. */
+export const PREVIEW_WIDTH = 168;
+export const PREVIEW_PAD = 8;
+
+/** The share of the screen's height the preview may grow to: it stays in
+ *  the top part of the right edge, away from the helper's bar of Done and
+ *  Cancel, which is drawn by the area and the foot of the screen. */
+const PREVIEW_SHARE = 0.6;
+
+/** How far the preview keeps from the top and right of the screen. */
+const PREVIEW_MARGIN = 16;
+
+/** The preview's window by the top right of `workArea`, as tall as the
+ *  picture so far drawn at its width, and no taller than its share. */
+export function previewBounds(
+  workArea: Box,
+  picture: { width: number; height: number } | null,
+): Box {
+  const inner = PREVIEW_WIDTH - 2 * PREVIEW_PAD;
+  const tall =
+    picture && picture.width > 0
+      ? (picture.height / picture.width) * inner
+      : inner;
+  const most = Math.max(inner, workArea.height * PREVIEW_SHARE);
+  const height = Math.round(
+    Math.min(most, Math.max(inner / 2, tall)) + 2 * PREVIEW_PAD,
+  );
+  return {
+    x: Math.round(workArea.x + workArea.width - PREVIEW_MARGIN - PREVIEW_WIDTH),
+    y: Math.round(workArea.y + PREVIEW_MARGIN),
+    width: PREVIEW_WIDTH,
     height,
   };
 }

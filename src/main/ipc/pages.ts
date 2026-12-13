@@ -550,10 +550,11 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [OVERLAY_IPC.view]: 'launcher',
   // What the Top-Edge Tray shows, to its own window's page.
   [EDGE_TRAY_IPC.view]: 'launcher',
-  // What the capture cards and each pinned picture show, to their own
-  // windows' pages.
+  // What the capture cards, each pinned picture and a scrolling capture's
+  // preview show, to their own windows' pages.
   [CAPTURE_SCREEN_IPC.cards]: 'launcher',
   [CAPTURE_SCREEN_IPC.pin]: 'launcher',
+  [CAPTURE_SCREEN_IPC.preview]: 'launcher',
   // The colour schemes changed, and so may what the launcher is drawn by.
   [SCHEMES_IPC.changed]: 'main',
   [SCHEMES_IPC.inUseChanged]: 'launcher',

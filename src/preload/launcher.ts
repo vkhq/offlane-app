@@ -67,6 +67,7 @@ import {
   CAPTURE_SCREEN_IPC,
   type CardsView,
   type PinView,
+  type PreviewView,
   type ScreenAct,
 } from '../shared/capture/cardScreen';
 import { PANEL_IPC, type PanelShown } from '../shared/launcher/size';
@@ -516,6 +517,14 @@ const launcher = {
     const listener = (_event: unknown, view: PinView | null) => cb(view);
     ipcRenderer.on(CAPTURE_SCREEN_IPC.pin, listener);
     return () => ipcRenderer.removeListener(CAPTURE_SCREEN_IPC.pin, listener);
+  },
+  /** For a scrolling capture's preview: what it shows, or null for
+   *  nothing. */
+  onCapturePreview: (cb: (view: PreviewView | null) => void): (() => void) => {
+    const listener = (_event: unknown, view: PreviewView | null) => cb(view);
+    ipcRenderer.on(CAPTURE_SCREEN_IPC.preview, listener);
+    return () =>
+      ipcRenderer.removeListener(CAPTURE_SCREEN_IPC.preview, listener);
   },
   /** Something done to a capture's card or pinned picture, by its id. */
   captureAct: (act: ScreenAct): void =>
