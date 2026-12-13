@@ -125,6 +125,10 @@ async function carryOutOne(
     case 'menuBarNote':
       deps.menuBarNote(effect.text);
       return true;
+    // The app's own windows aren't opened from the launcher yet, so this is
+    // refused as an effect it doesn't know would be.
+    case 'openWindow':
+      throw new Error('Not an effect: openWindow');
     default: {
       // Every effect is carried out above; a new one must be added here.
       const unknown: never = effect;

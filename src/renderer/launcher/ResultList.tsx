@@ -140,6 +140,14 @@ function lookOf(item: LauncherItem): Look {
     // A page of Pad's.
     case 'pad':
       return otherArt.pad;
+    // What Copy Text from Screen found, a QR code made, and a way to
+    // reshape copied text: each as the command it came from.
+    case 'screen-code':
+      return commandArt['command:copy-screen-text'];
+    case 'qr-code':
+      return commandArt['command:show-qr-code'];
+    case 'reshape':
+      return commandArt['command:reshape-text'];
     case 'setting':
       return otherArt.setting;
     case 'fallback':
@@ -217,6 +225,12 @@ const kindLabel: Record<LauncherItem['source'], string> = {
   'window-layout': 'Command',
   travel: 'Travel Time',
   pad: 'Pad Page',
+  phrase: 'Command',
+  // What Copy Text from Screen found, a QR code made, and copied text
+  // reshaped.
+  'screen-code': 'Found on Screen',
+  'qr-code': 'QR Code',
+  reshape: 'Reshape',
 };
 
 /** A copy's picture, by its kind; a picture and a colour show themselves. */

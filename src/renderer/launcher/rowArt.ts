@@ -512,6 +512,66 @@ const permissionMarks: readonly Mark[] = [
   ['cut', 'M8 11.25l2.1 2.1 4-4.1', 1.8],
 ];
 
+/** A clipboard with numbered lines: copies pasted one after another. */
+const inOrderMarks: readonly Mark[] = [
+  ['white', rect(5, 4.5, 12, 14, 2.25)],
+  ['cut', rect(8, 3, 6, 3.25, 1.2)],
+  ['cut', 'M8 9.5h.01M8 12.25h.01M8 15h.01', 1.7],
+  ['cut', 'M10.25 9.5h4M10.25 12.25h4M10.25 15h2.75', 1.4],
+];
+
+/** An A and an a: text given another shape. */
+const reshapeMarks: readonly Mark[] = [
+  ['white', 'M3.5 16.5 7.75 5.5 12 16.5M5.1 12.75h5.3', 2],
+  ['white', circle(15.6, 13.6, 2.6), 1.9],
+  ['white', 'M18.2 10.5v6', 1.9],
+];
+
+/** The corners of an area of the screen, with a letter in it. */
+const screenTextMarks: readonly Mark[] = [
+  [
+    'white',
+    'M3.5 7V5A1.5 1.5 0 0 1 5 3.5h2M15 3.5h2A1.5 1.5 0 0 1 18.5 5v2M18.5 15v2a1.5 1.5 0 0 1-1.5 1.5h-2M7 18.5H5A1.5 1.5 0 0 1 3.5 17v-2',
+    1.8,
+  ],
+  ['white', 'M7.5 7.75h7M11 7.75v7', 2.2],
+];
+
+/** A square with a smaller one cut in it: a QR code's corner. */
+const qrCorner = (x: number, y: number): Mark[] => [
+  ['white', rect(x, y, 6.5, 6.5, 1.6)],
+  ['cut', rect(x + 2, y + 2, 2.5, 2.5, 0.6)],
+];
+
+/** A QR code: its three corners and a few squares of its pattern. */
+const qrMarks: readonly Mark[] = [
+  ...qrCorner(3.5, 3.5),
+  ...qrCorner(12, 3.5),
+  ...qrCorner(3.5, 12),
+  [
+    'white',
+    rect(12, 12, 2.75, 2.75, 0.6) +
+      rect(15.75, 15.75, 2.75, 2.75, 0.6) +
+      rect(15.75, 12, 2.75, 2.75, 0.6),
+  ],
+];
+
+/** A network's waves, for a code that joins one. */
+const wifiMarks: readonly Mark[] = [
+  [
+    'white',
+    'M3.75 9.25a10.25 10.25 0 0 1 14.5 0M6.6 12.4a6.2 6.2 0 0 1 8.8 0',
+    2,
+  ],
+  ['white', circle(11, 15.75, 1.75)],
+];
+
+/** Lines of text with sound coming from them: text read aloud. */
+const readAloudMarks: readonly Mark[] = [
+  ['white', 'M3.75 6.5h7.5M3.75 10.5h7.5M3.75 14.5h4.5', 2],
+  ['white', 'M14.25 8.5a3.75 3.75 0 0 1 0 5M16.5 6.25a7 7 0 0 1 0 9.5', 1.8],
+];
+
 /** Each command's. */
 export const commandArt: Record<CommandId, RowArt> = {
   'command:open-offlane': {
@@ -993,6 +1053,56 @@ export const commandArt: Record<CommandId, RowArt> = {
     marks: middleWindow,
     badge: 'plus',
   },
+  // Copies pasted one after another: the next, collecting them as they are
+  // copied, and stopping.
+  'command:paste-next-in-order': {
+    tile: 'clipboard',
+    marks: inOrderMarks,
+    badge: 'play',
+  },
+  'command:collect-copies': {
+    tile: 'clipboard',
+    marks: inOrderMarks,
+    badge: 'plus',
+  },
+  'command:stop-paste-in-order': {
+    tile: 'clipboard',
+    marks: inOrderMarks,
+    badge: 'cross',
+  },
+  'command:reshape-text': { tile: 'text', marks: reshapeMarks },
+  'command:copy-screen-text': { tile: 'text', marks: screenTextMarks },
+  'command:show-qr-code': { tile: 'link', marks: qrMarks },
+  'command:wifi-qr-code': { tile: 'link', marks: wifiMarks },
+  // Read Aloud, and what is done while it reads.
+  'command:read-aloud': { tile: 'audio', marks: readAloudMarks },
+  'command:pause-reading': {
+    tile: 'audio',
+    marks: readAloudMarks,
+    badge: 'pause',
+  },
+  'command:stop-reading': {
+    tile: 'audio',
+    marks: readAloudMarks,
+    badge: 'cross',
+  },
+  'command:read-faster': {
+    tile: 'audio',
+    marks: readAloudMarks,
+    badge: 'plus',
+  },
+  'command:read-slower': {
+    tile: 'audio',
+    marks: readAloudMarks,
+    badge: 'minus',
+  },
+  // Offlane's own windows for the Mac, and its connection test.
+  'command:system-activity-board': {
+    tile: 'system',
+    marks: [['white', bars, 2]],
+  },
+  'command:system-disk-tidy': { tile: 'system', marks: bin },
+  'command:system-speed-test': { tile: 'web', marks: globe },
 };
 
 /** Each tool's, by its id. */
