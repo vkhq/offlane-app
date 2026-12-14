@@ -169,7 +169,11 @@ export function relativeFile(uri, root) {
   }
   if (path.isAbsolute(file)) {
     const relative = path.relative(root, file);
-    if (relative.startsWith('..') || path.isAbsolute(relative)) return file;
+    const outside =
+      relative === '..' ||
+      relative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relative);
+    if (outside) return file;
     file = relative;
   }
   return path.posix.normalize(file.split(path.sep).join('/'));
@@ -380,6 +384,11 @@ export function summary({
   } else if (compared) {
     parts.push(
       `Compared with main at \`${compared.against.slice(0, 12)}\` (${compared.how}): ${compared.count} files changed.`,
+      '',
+    );
+  } else {
+    parts.push(
+      'What this branch changed is unknown, so every high finding is held against it.',
       '',
     );
   }

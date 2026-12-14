@@ -338,6 +338,13 @@ describe('relativeFile', () => {
     );
     assert.equal(relativeFile(undefined, '/work/app'), '');
   });
+
+  test('keeps a file whose name starts with two dots in the checkout', () => {
+    assert.equal(
+      relativeFile('/work/app/..hidden.ts', '/work/app'),
+      '..hidden.ts',
+    );
+  });
 });
 
 describe('waiversOf', () => {
@@ -747,7 +754,16 @@ describe('the gate as a program', () => {
     const { checkout, sarif } = setUp(false);
     const run = gate(checkout, sarif, ['--base', 'origin/nothing']);
     assert.equal(run.status, 2);
-    assert.match(run.stdout, /What this branch changed/);
+    assert.match(run.stdout, /What this branch changed: /);
+    assert.match(
+      run.stdout,
+      /What this branch changed is unknown, so every high finding is held against it\./,
+    );
+    // Even the high finding in a file the branch left alone.
+    assert.match(
+      run.stdout,
+      /High, in files this branch changed: 2[\s\S]*old\.ts:1/,
+    );
   });
 
   test('only reports with --report-only: findings and a missing file pass', () => {
