@@ -7,7 +7,8 @@
 #   and our own rules for Electron (.github/semgrep/electron.yml, whose
 #   tests run first);
 # - OSV-Scanner looks up every package in package-lock.json in the OSV
-#   database of advisories.
+#   database of advisories, and on a branch main's lockfile as well, so
+#   that only an advisory the branch brings in is held against it.
 #
 # Then the gate (scripts/ci/security-gate.mjs) reads what they found. A high
 # finding in a file the branch changed against main fails the run;
@@ -162,9 +163,15 @@ jobs:
       OSV_SCANNER_SHA256_AMD64: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
       OSV_SCANNER_SHA256_ARM64: 983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81
     steps:
+      # Main's lockfile is taken from the commit the gate measures "changed"
+      # from, so the whole history is fetched, main's included.
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
       - name: OSV-Scanner, checked against the SHA-256 above
         id: install
         continue-on-error: ${{ env.REPORT_ONLY == 'true' }}
@@ -196,10 +203,32 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/results"
           mv "$partial" "$RUNNER_TEMP/results/osv.sarif"
+      # The same scan of main's lockfile, at the commit the gate compares
+      # with (the merge base), taken from git into a folder of its own. Only
+      # a branch needs it: on main, weekly and by hand nothing is compared.
+      - name: Scan main's package-lock.json
+        if: steps.install.outcome == 'success' && env.REPORT_ONLY != 'true'
+        run: |
+          base="$(node scripts/ci/security-gate.mjs --print-base --base origin/main)"
+          echo "Main's lockfile at $base"
+          mkdir -p "$RUNNER_TEMP/main-lockfile"
+          git show "$base:package-lock.json" > "$RUNNER_TEMP/main-lockfile/package-lock.json"
+          partial="$RUNNER_TEMP/osv-base.partial.sarif"
+          code=0
+          osv-scanner scan source --lockfile "$RUNNER_TEMP/main-lockfile/package-lock.json" \
+            --format sarif --output-file "$partial" || code=$?
+          if [ "$code" -gt 1 ]; then
+            echo "::error title=OSV-Scanner::OSV-Scanner couldn't scan main's package-lock.json (it exited $code)."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/results"
+          mv "$partial" "$RUNNER_TEMP/results/osv-base.sarif"
       - uses: actions/upload-artifact@v7
         with:
           name: security-osv
-          path: ${{ runner.temp }}/results/osv.sarif
+          path: |
+            ${{ runner.temp }}/results/osv.sarif
+            ${{ runner.temp }}/results/osv-base.sarif
           if-no-files-found: ignore
           retention-days: 7
 
@@ -239,6 +268,7 @@ jobs:
             --codeql "${codeql:-$results/security-codeql/missing.sarif}" \
             --semgrep "$results/security-semgrep/semgrep.sarif" \
             --osv "$results/security-osv/osv.sarif" \
+            --osv-base "$results/security-osv/osv-base.sarif" \
             --waivers .github/security-waivers.json \
             --base origin/main \
             --summary "$GITHUB_STEP_SUMMARY" \

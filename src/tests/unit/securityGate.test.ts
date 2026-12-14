@@ -65,7 +65,14 @@ const put = (dir: string, file: string, text: string) => {
   writeFileSync(path.join(dir, file), text);
 };
 
-type Result = { rule: string; file: string; line?: number; text?: string };
+type Result = {
+  rule: string;
+  file: string;
+  line?: number;
+  text?: string;
+  /** Silenced by a comment in the code, as SARIF marks it. */
+  silenced?: boolean;
+};
 
 /** Semgrep's SARIF: rules on the driver, each with its level. */
 const semgrep = (
@@ -88,6 +95,7 @@ const semgrep = (
         results: results.map((each) => ({
           ruleId: each.rule,
           message: { text: each.text ?? 'found' },
+          ...(each.silenced ? { suppressions: [{ kind: 'inSource' }] } : {}),
           locations: [
             {
               physicalLocation: {
@@ -144,27 +152,34 @@ const codeql = (rules: Record<string, string | null>, results: Result[]) => {
   });
 };
 
-/** OSV-Scanner's SARIF: one rule per advisory, and the lockfile named by a
- *  file: URL to the checkout. */
-const osv = (checkout: string, advisories: Record<string, string>) =>
+/** OSV-Scanner's SARIF: one rule per advisory, one result per advisory on
+ *  a package version, and the lockfile named by a file: URL to the
+ *  checkout. An advisory is given its severity, or its severity and the
+ *  package it is on (`example@1.0.0` when none is given). */
+const osv = (
+  checkout: string,
+  advisories: Record<string, string | [string, string]>,
+) =>
   JSON.stringify({
     runs: [
       {
         tool: {
           driver: {
             name: 'osv-scanner',
-            rules: Object.entries(advisories).map(([id, severity]) => ({
+            rules: Object.entries(advisories).map(([id, given]) => ({
               id,
-              properties: { 'security-severity': severity },
+              properties: {
+                'security-severity': Array.isArray(given) ? given[0] : given,
+              },
             })),
           },
         },
-        results: Object.keys(advisories).map((id, index) => ({
+        results: Object.entries(advisories).map(([id, given], index) => ({
           ruleId: id,
           ruleIndex: index,
           level: 'warning',
           message: {
-            text: `Package 'example@1.0.0' is vulnerable to '${id}'.`,
+            text: `Package '${Array.isArray(given) ? given[1] : 'example@1.0.0'}' is vulnerable to '${id}' (also known as 'GHSA-${index}').`,
           },
           locations: [
             {
@@ -394,6 +409,8 @@ const finding = (tool: string, rule: string, file: string, high: boolean) => ({
   level: high ? 'error' : 'warning',
   high,
   message: '',
+  silenced: false,
+  package: null,
 });
 
 describe('judge', () => {
@@ -624,6 +641,9 @@ describe('the gate as a program', () => {
     );
     put(sarif, 'codeql.sarif', codeql({ 'js/xss': '7.8' }, []));
     put(sarif, 'osv.sarif', osv(checkout, { 'GHSA-high': '9.1' }));
+    // Main's lockfile has the same advisory: it stands, and isn't the
+    // branch's doing.
+    put(sarif, 'osv-base.sarif', osv('/tmp/base', { 'GHSA-high': '9.1' }));
     put(checkout, 'waivers.json', JSON.stringify(waivers));
     return { checkout, sarif };
   };
@@ -632,7 +652,9 @@ describe('the gate as a program', () => {
     cwd: string,
     sarif: string,
     more: string[] = [],
-    files: Partial<Record<'codeql' | 'semgrep' | 'osv', string>> = {},
+    files: Partial<
+      Record<'codeql' | 'semgrep' | 'osv' | 'osvBase', string | null>
+    > = {},
   ) =>
     spawnSync(
       process.execPath,
@@ -644,6 +666,12 @@ describe('the gate as a program', () => {
         files.semgrep ?? path.join(sarif, 'semgrep.sarif'),
         '--osv',
         files.osv ?? path.join(sarif, 'osv.sarif'),
+        ...(files.osvBase === null
+          ? []
+          : [
+              '--osv-base',
+              files.osvBase ?? path.join(sarif, 'osv-base.sarif'),
+            ]),
         '--waivers',
         'waivers.json',
         ...more,
@@ -706,17 +734,163 @@ describe('the gate as a program', () => {
     );
   });
 
-  test('fails a branch that changed the lockfile while a high advisory stands', () => {
+  /** Commits a change to the lockfile on the branch, and gives the
+   *  branch's and main's OSV files the advisories given. */
+  const lockfileChange = (
+    branch: Record<string, string | [string, string]>,
+    main: Record<string, string | [string, string]>,
+  ) => {
     const { checkout, sarif } = setUp(false);
     put(checkout, 'package-lock.json', '{}\n');
     git(checkout, 'add', 'package-lock.json');
     git(checkout, 'commit', '--quiet', '-m', 'Lockfile');
+    put(sarif, 'osv.sarif', osv(checkout, branch));
+    put(sarif, 'osv-base.sarif', osv('/tmp/base', main));
+    return gate(checkout, sarif);
+  };
+
+  test('passes an update of one package while older advisories stand', () => {
+    const run = lockfileChange(
+      {
+        'GHSA-old': ['9.1', 'tinypool@2.1.0'],
+        'GHSA-older': ['7.5', '@scope/driver@0.7.5'],
+      },
+      {
+        'GHSA-old': ['9.1', 'tinypool@2.1.0'],
+        'GHSA-older': ['7.5', '@scope/driver@0.7.5'],
+        // The package the branch updated, away from its advisory.
+        'GHSA-gone': ['8.0', 'updated@1.0.0'],
+      },
+    );
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /High, in files this branch changed: 0/);
+    assert.match(
+      run.stdout,
+      /\| osv \| GHSA-old \| package-lock\.json \| 9\.1 \(high\), already on main \|/,
+    );
+    assert.match(
+      run.stdout,
+      /\| osv \| GHSA-older \| package-lock\.json \| 7\.5 \(high\), already on main \|/,
+    );
+  });
+
+  test('fails a package newly added with a high advisory', () => {
+    const run = lockfileChange(
+      {
+        'GHSA-old': ['9.1', 'tinypool@2.1.0'],
+        'GHSA-new': ['8.1', 'added@1.0.0'],
+      },
+      { 'GHSA-old': ['9.1', 'tinypool@2.1.0'] },
+    );
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /High, in files this branch changed: 1/);
+    assert.match(
+      run.stdout,
+      /::error file=package-lock\.json,title=osv%3A GHSA-new::Package 'added@1\.0\.0'/,
+    );
+    assert.doesNotMatch(run.stdout, /title=osv%3A GHSA-old::/);
+  });
+
+  test('fails a version moved to one with a new high advisory', () => {
+    const run = lockfileChange(
+      { 'GHSA-new': ['7.5', 'moved@2.0.0'] },
+      { 'GHSA-low': ['5.3', 'moved@1.0.0'] },
+    );
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /title=osv%3A GHSA-new::Package 'moved@2\.0\.0'/);
+  });
+
+  test("fails an advisory main has, but on another of the package's versions", () => {
+    const run = lockfileChange(
+      { 'GHSA-same': ['7.5', 'moved@2.0.0'] },
+      { 'GHSA-same': ['7.5', 'moved@1.0.0'] },
+    );
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+  });
+
+  test("holds against the branch an advisory whose package can't be read", () => {
+    const { checkout, sarif } = setUp(false);
+    put(checkout, 'package-lock.json', '{}\n');
+    git(checkout, 'add', 'package-lock.json');
+    git(checkout, 'commit', '--quiet', '-m', 'Lockfile');
+    const unreadable = osv(checkout, { 'GHSA-high': '9.1' }).replaceAll(
+      "Package 'example@1.0.0' is vulnerable",
+      'Something is vulnerable',
+    );
+    put(sarif, 'osv.sarif', unreadable);
+    const run = gate(checkout, sarif);
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+  });
+
+  test("fails without main's OSV file, or with one that can't be read", () => {
+    const { checkout, sarif } = setUp(false);
+    const unnamed = gate(checkout, sarif, [], { osvBase: null });
+    assert.equal(unnamed.status, 2, unnamed.stdout + unnamed.stderr);
+    assert.match(unnamed.stdout, /osv on main's lockfile: no file was named/);
+    const missing = gate(checkout, sarif, [], {
+      osvBase: path.join(sarif, 'nothing.sarif'),
+    });
+    assert.equal(missing.status, 2);
+    assert.match(missing.stdout, /osv on main's lockfile: .*can't be read/);
+    const swapped = gate(checkout, sarif, [], {
+      osvBase: path.join(sarif, 'codeql.sarif'),
+    });
+    assert.equal(swapped.status, 2);
+    assert.match(swapped.stdout, /osv on main's lockfile: .* is not osv's/);
+  });
+
+  test("needs no OSV file of main's when it only reports", () => {
+    const { checkout, sarif } = setUp(false);
+    const run = gate(checkout, sarif, ['--report-only'], { osvBase: null });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.doesNotMatch(run.stdout, /main's lockfile/);
+  });
+
+  test('says which findings a comment silenced, and counts them all the same', () => {
+    const { checkout, sarif } = setUp(false);
+    put(
+      sarif,
+      'semgrep.sarif',
+      semgrep({ 'github.semgrep.dynamic-code': 'error' }, [
+        {
+          rule: 'github.semgrep.dynamic-code',
+          file: 'work.ts',
+          line: 2,
+          silenced: true,
+        },
+      ]),
+    );
     const run = gate(checkout, sarif);
     assert.equal(run.status, 1, run.stdout + run.stderr);
     assert.match(
       run.stdout,
-      /::error file=package-lock\.json,title=osv%3A GHSA-high::/,
+      /### Silenced by a comment in the code: 1\n\nThe gate counts these all the same/,
     );
+    assert.match(
+      run.stdout,
+      /\| work\.ts:2 \| error \(high\), silenced by a comment \|/,
+    );
+    assert.match(run.stdout, /High, in files this branch changed: 1/);
+  });
+
+  test('prints the commit it measures from with --print-base', () => {
+    const { checkout } = setUp(false);
+    const run = spawnSync(process.execPath, [script, '--print-base'], {
+      cwd: checkout,
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(
+      run.stdout.trim(),
+      git(checkout, 'merge-base', 'origin/main', 'HEAD'),
+    );
+    const failed = spawnSync(
+      process.execPath,
+      [script, '--print-base', '--base', 'origin/nothing'],
+      { cwd: checkout, encoding: 'utf8' },
+    );
+    assert.equal(failed.status, 2);
+    assert.equal(failed.stdout, '');
   });
 
   test('fails when a scanner left no file, or one that is not its own', () => {
@@ -757,12 +931,12 @@ describe('the gate as a program', () => {
     assert.match(run.stdout, /What this branch changed: /);
     assert.match(
       run.stdout,
-      /What this branch changed is unknown, so every high finding is held against it\./,
+      /What this branch changed is unknown, so every high finding in the code is held against it\./,
     );
     // Even the high finding in a file the branch left alone.
     assert.match(
       run.stdout,
-      /High, in files this branch changed: 2[\s\S]*old\.ts:1/,
+      /High, in files this branch changed: 1[\s\S]*old\.ts:1/,
     );
   });
 

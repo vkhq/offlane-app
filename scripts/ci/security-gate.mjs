@@ -11,7 +11,12 @@
 // - OSV-Scanner gave it a `security-severity` of 7.0 or more. A package's
 //   advisory is "in" the lockfile whatever the branch changed, so an OSV
 //   finding stops a branch only when it changed package.json or
-//   package-lock.json.
+//   package-lock.json, and only when the branch brought it in: main's
+//   lockfile, at the same commit "changed" is measured from, is scanned too
+//   (--osv-base), and an advisory it already has for that same package and
+//   version is listed, not held against the branch. An update of one
+//   package then passes while older advisories stand; a package added, or
+//   a version moved, with a high advisory of its own fails.
 //
 // "Changed" is against the merge base of the branch and main when they
 // share history, which needs that history fetched; with none in common it
@@ -30,11 +35,18 @@
 // nothing, and one that matches nothing in a file that is there is likely
 // stale: both are named in the summary.
 //
-//   node scripts/ci/security-gate.mjs --codeql <sarif> --semgrep <sarif>
-//     --osv <sarif> [--waivers <json>] [--base origin/main] [--report-only]
-//     [--summary <file>]
+// A finding silenced by a comment in the code (`nosemgrep`, or CodeQL's
+// own) is counted all the same, and the summary says which they are.
 //
-// Every scanner's file must be named. The summary, in Markdown, is added to
+//   node scripts/ci/security-gate.mjs --codeql <sarif> --semgrep <sarif>
+//     --osv <sarif> --osv-base <sarif> [--waivers <json>]
+//     [--base origin/main] [--report-only] [--summary <file>]
+//   node scripts/ci/security-gate.mjs --print-base [--base origin/main]
+//
+// Every scanner's file must be named; main's OSV file is needed only when
+// the gate doesn't only report. --print-base prints the commit "changed"
+// is measured from, for the workflow to take main's lockfile from. The
+// summary, in Markdown, is added to
 // --summary (the job's GITHUB_STEP_SUMMARY), or printed when there is none.
 // Exits 0 when the gate passes, 1 when a high finding stops it, 2 when it
 // can't tell (a scanner's file, the waivers or git failed it). Runs with
@@ -75,7 +87,8 @@ const LISTED = 200;
  *
  * @typedef {{ tool: string, rule: string, file: string, line: number | null,
  *   severity: number | null, level: string | null, high: boolean,
- *   message: string }} Finding
+ *   message: string, silenced: boolean, package: string | null,
+ *   onMain?: boolean }} Finding
  */
 export function findingsOf(tool, text, root) {
   let sarif;
@@ -127,6 +140,21 @@ function ruleOf(run, result) {
   return everyRule.find((rule) => rule?.id === id);
 }
 
+/** OSV-Scanner's message for an advisory, which is where it names the
+ *  package and version: `Package 'name@1.2.3' is vulnerable to '…'`. */
+const OSV_MESSAGE = /^Package '(.+@[^@']+)' is vulnerable to '/;
+
+/**
+ * Whether a result was silenced by a comment in the code: SARIF's in-source
+ * suppression, which Semgrep gives a `nosemgrep` finding and CodeQL one
+ * with its own comment. A suppression marked rejected doesn't count.
+ */
+const silencedOf = (result) =>
+  Array.isArray(result.suppressions) &&
+  result.suppressions.some(
+    (each) => each?.kind === 'inSource' && each?.status !== 'rejected',
+  );
+
 /** A finding as the gate reads it. */
 function findingOf(tool, run, result, root) {
   const rule = ruleOf(run, result);
@@ -149,8 +177,21 @@ function findingOf(tool, run, result, root) {
         ? level === 'error'
         : known !== null && known >= HIGH_SEVERITY,
     message: String(result.message?.text ?? ''),
+    silenced: silencedOf(result),
+    package:
+      tool === 'osv'
+        ? (OSV_MESSAGE.exec(String(result.message?.text ?? ''))?.[1] ?? null)
+        : null,
   };
 }
+
+/**
+ * What tells one advisory on one package version from another, or null
+ * when the package can't be read from the finding: such a finding is never
+ * taken to be on main already.
+ */
+export const advisoryKey = (finding) =>
+  finding.package === null ? null : `${finding.package} ${finding.rule}`;
 
 /**
  * A SARIF location's file, relative to `root` and with forward slashes.
@@ -225,24 +266,32 @@ export const waives = (waiver, finding) =>
  * What the gate makes of the findings: which stop the branch, which are
  * waived, which are only listed, and which waivers matched nothing in a
  * file that `exists`. `changed` is null with --report-only: then nothing
- * stops anything.
+ * stops anything. `onMain` holds the advisoryKey of each advisory main's
+ * lockfile already has; null when that is unknown, and then none is.
  *
  * @param {{ findings: Finding[], changed: Set<string> | null,
- *   waivers: Waiver[], exists: (file: string) => boolean }} of
+ *   waivers: Waiver[], exists: (file: string) => boolean,
+ *   onMain?: Set<string> | null }} of
  */
-export function judge({ findings, changed, waivers, exists }) {
+export function judge({ findings, changed, waivers, exists, onMain = null }) {
   const manifestChanged =
     changed !== null && MANIFESTS.some((file) => changed.has(file));
   const blocking = [];
   const waived = [];
   const other = [];
   const used = new Set();
-  for (const finding of findings) {
+  for (const found of findings) {
+    const key = found.tool === 'osv' ? advisoryKey(found) : null;
+    const alreadyOnMain = key !== null && onMain !== null && onMain.has(key);
+    // Marked, so that the summary says why it isn't held against the branch.
+    const finding = alreadyOnMain ? { ...found, onMain: true } : found;
     const waiver = waivers.find((each) => waives(each, finding));
     if (waiver) used.add(waiver);
     const inChange =
       changed !== null &&
-      (finding.tool === 'osv' ? manifestChanged : changed.has(finding.file));
+      (finding.tool === 'osv'
+        ? manifestChanged && !alreadyOnMain
+        : changed.has(finding.file));
     if (finding.high && inChange) {
       (waiver ? waived : blocking).push(finding);
     } else if (waiver) {
@@ -257,7 +306,8 @@ export function judge({ findings, changed, waivers, exists }) {
   const gone = waivers.filter(
     (waiver) => !used.has(waiver) && !exists(waiver.file),
   );
-  return { blocking, waived, other, unused, gone };
+  const silenced = findings.filter((finding) => finding.silenced);
+  return { blocking, waived, other, unused, gone, silenced };
 }
 
 /** The most severe first: high before the rest, then by severity, then by
@@ -333,6 +383,15 @@ export function cell(text) {
   return flat.length > 200 ? `${flat.slice(0, 199)}…` : flat;
 }
 
+/** What the severity column says of a finding. */
+const severityOf = (finding) =>
+  [
+    `${finding.severity ?? finding.level ?? ''}`,
+    finding.high ? ' (high)' : '',
+    finding.onMain ? ', already on main' : '',
+    finding.silenced ? ', silenced by a comment' : '',
+  ].join('');
+
 /** A finding's place, as `file:line`. */
 const where = (finding) =>
   finding.line ? `${finding.file}:${finding.line}` : finding.file || '—';
@@ -347,9 +406,9 @@ function table(findings) {
       .slice(0, LISTED)
       .map(
         (each) =>
-          `| ${each.tool} | ${cell(each.rule)} | ${cell(where(each))} | ${
-            each.severity ?? each.level ?? ''
-          }${each.high ? ' (high)' : ''} | ${cell(each.message)} |`,
+          `| ${each.tool} | ${cell(each.rule)} | ${cell(where(each))} | ${severityOf(
+            each,
+          )} | ${cell(each.message)} |`,
       ),
   ];
   if (rows.length > LISTED) {
@@ -377,7 +436,7 @@ export function summary({
   compared,
   reportOnly,
 }) {
-  const { blocking, waived, other, unused, gone } = verdict;
+  const { blocking, waived, other, unused, gone, silenced } = verdict;
   const parts = ['## Security scan', ''];
   if (reportOnly) {
     parts.push('Report only: nothing here fails the run.', '');
@@ -388,7 +447,7 @@ export function summary({
     );
   } else {
     parts.push(
-      'What this branch changed is unknown, so every high finding is held against it.',
+      'What this branch changed is unknown, so every high finding in the code is held against it.',
       '',
     );
   }
@@ -402,6 +461,16 @@ export function summary({
   }
   if (waiverError) {
     parts.push('### Waivers unreadable', '', `- ${cell(waiverError)}`, '');
+  }
+  if (silenced.length > 0) {
+    parts.push(
+      `### Silenced by a comment in the code: ${silenced.length}`,
+      '',
+      'The gate counts these all the same: a comment in the code takes nothing out of it. A waiver, with its reason, does.',
+      '',
+      table(silenced),
+      '',
+    );
   }
   if (!reportOnly) {
     parts.push(
@@ -451,32 +520,44 @@ const escapeCommand = (text, property = false) => {
  * Runs the gate as the workflow does, and gives back what it would exit
  * with and what it printed.
  *
- * @param {{ sarif: Record<string, string | undefined>, waivers?: string,
- *   base: string, reportOnly: boolean, cwd: string }} options
+ * @param {{ sarif: Record<string, string | undefined>, osvBase?: string,
+ *   waivers?: string, base: string, reportOnly: boolean, cwd: string }}
+ *   options
  * @returns {{ code: number, summary: string, lines: string[] }}
  */
-export function run({ sarif, waivers, base, reportOnly, cwd }) {
+export function run({ sarif, osvBase, waivers, base, reportOnly, cwd }) {
   const lines = [];
   const missing = [];
-  const findings = [];
-  for (const tool of TOOLS) {
-    const file = sarif[tool];
+  /** The findings in one file, or null when it gave none to trust. */
+  const readFindings = (tool, label, file) => {
     if (!file) {
-      missing.push(`${tool}: no file was named`);
-      continue;
+      missing.push(`${label}: no file was named`);
+      return null;
     }
     let text;
     try {
       text = readFileSync(path.resolve(cwd, file), 'utf8');
     } catch (error) {
-      missing.push(`${tool}: ${file} can't be read (${error.code ?? error})`);
-      continue;
+      missing.push(`${label}: ${file} can't be read (${error.code ?? error})`);
+      return null;
     }
     const read = findingsOf(tool, text, cwd);
     if ('error' in read) {
-      missing.push(`${tool}: ${file} ${read.error}`);
-    } else {
-      findings.push(...read.findings);
+      missing.push(`${label}: ${file} ${read.error}`);
+      return null;
+    }
+    return read.findings;
+  };
+  const findings = TOOLS.flatMap(
+    (tool) => readFindings(tool, tool, sarif[tool]) ?? [],
+  );
+  // Main's advisories matter only when something can be held against the
+  // branch.
+  let onMain = null;
+  if (!reportOnly) {
+    const found = readFindings('osv', "osv on main's lockfile", osvBase);
+    if (found) {
+      onMain = new Set(found.map(advisoryKey).filter((key) => key !== null));
     }
   }
 
@@ -514,6 +595,7 @@ export function run({ sarif, waivers, base, reportOnly, cwd }) {
     changed,
     waivers: valid,
     exists: (file) => existsSync(path.resolve(cwd, file)),
+    onMain,
   });
   if (gitError) missing.push(`What this branch changed: ${gitError}`);
   const text = summary({
@@ -563,6 +645,8 @@ if (
         codeql: { type: 'string' },
         semgrep: { type: 'string' },
         osv: { type: 'string' },
+        'osv-base': { type: 'string' },
+        'print-base': { type: 'boolean', default: false },
         waivers: { type: 'string' },
         base: { type: 'string', default: 'origin/main' },
         'report-only': { type: 'boolean', default: false },
@@ -573,8 +657,20 @@ if (
     console.error(error.message);
     process.exit(2);
   }
+  if (values['print-base']) {
+    try {
+      console.log(
+        changedFiles({ base: values.base, cwd: process.cwd() }).against,
+      );
+      process.exit(0);
+    } catch (error) {
+      console.error(error.message);
+      process.exit(2);
+    }
+  }
   const result = run({
     sarif: { codeql: values.codeql, semgrep: values.semgrep, osv: values.osv },
+    osvBase: values['osv-base'],
     waivers: values.waivers,
     base: values.base,
     reportOnly: values['report-only'],
