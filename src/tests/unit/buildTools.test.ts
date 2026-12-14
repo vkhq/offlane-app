@@ -86,7 +86,10 @@ describe('node-gyp under @electron/rebuild', () => {
     writeFileSync(path.join(top, 'include', 'node', 'common.gypi'), '{}\n');
     writeFileSync(path.join(top, 'README.md'), 'not a header\n');
     const file = path.join(temp, 'headers.tar.gz');
-    execFileSync('tar', ['-czf', file, '-C', source, `node-v${version}`]);
+    // macOS's tar would otherwise add a ._ entry for each file's metadata.
+    execFileSync('tar', ['-czf', file, '-C', source, `node-v${version}`], {
+      env: { ...process.env, COPYFILE_DISABLE: '1' },
+    });
     return readFileSync(file);
   };
 
@@ -101,9 +104,12 @@ describe('node-gyp under @electron/rebuild', () => {
       'worker.js',
     );
     assert.ok(existsSync(worker), `no rebuild worker at ${worker}`);
-    // Only the local server is reached, never through a proxy.
+    // Only the local server is reached, never through a proxy, and npm's
+    // settings (a tarball, a headers folder) can't steer node-gyp elsewhere.
     const env = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !/proxy/i.test(key)),
+      Object.entries(process.env).filter(
+        ([key]) => !/proxy/i.test(key) && !/^npm_config_/i.test(key),
+      ),
     );
     const child = fork(worker, { cwd: temp, env, stdio: 'pipe' });
     let output = '';
