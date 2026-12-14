@@ -127,13 +127,18 @@ describe('the nine on Home', () => {
 });
 
 describe('what changed', () => {
-  test('the newest release names each of the nine', () => {
-    const words = changelog[0].changes.join(' ');
+  test('the release they came in names each of the nine', () => {
+    const release = changelog.find(({ version }) => version === '1.1.0');
+    assert.ok(release);
+    const words = release.changes.join(' ');
     for (const { id, name } of nine) assert.ok(words.includes(name), id);
   });
 
+  // Every release but the first, which was written before these rules.
   test('a change is one plain line, with no raw codes', () => {
-    for (const change of changelog[0].changes) {
+    const releases = changelog.filter(({ version }) => version !== '1.0.0');
+    assert.equal(releases.length, changelog.length - 1);
+    for (const change of releases.flatMap(({ changes }) => changes)) {
       assert.match(change, /^[A-Z].*\.$/, change);
       assert.doesNotMatch(change, /\b[a-z]+-[a-z]+-[a-z]+\b/, change);
     }
