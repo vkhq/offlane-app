@@ -91,79 +91,83 @@ rules:
       A shell command made from something that isn't a constant: a quote or
       a semicolon in it runs another command. Use execFile or spawn with the
       arguments in a list, without `shell: true`.
-    patterns:
-      # The function, by its name where it was imported, or as a member of
-      # the module.
-      - pattern-either:
-          - patterns:
-              - pattern-either:
-                  - pattern-inside: |
-                      import { ..., $FN, ... } from '$MOD';
-                      ...
+    # Two kinds of call, each written out whole, as Semgrep checks a name
+    # only within the branch that found it. Each branch finds the function
+    # by its name where it was imported (as itself or under another name)
+    # or as a member of the module, then checks which function it is by
+    # $FN, the module's own name for it. A regular expression's exec() is
+    # never one, as it isn't child_process's.
+    pattern-either:
+      # exec and execSync: the command itself.
+      - patterns:
+          - &child-process-call
+            pattern-either:
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          import { ..., $FN, ... } from '$MOD';
+                          ...
+                      - pattern-inside: |
+                          const { ..., $FN, ... } = require('$MOD');
+                          ...
+                  - pattern: $FN(...)
+              - patterns:
                   - pattern-inside: |
                       import { ..., $FN as $LOCAL, ... } from '$MOD';
                       ...
-                  - pattern-inside: |
-                      const { ..., $FN, ... } = require('$MOD');
-                      ...
-              - pattern: $FN(...)
-          - patterns:
-              - pattern-either:
-                  - pattern-inside: |
-                      import $CP from '$MOD';
-                      ...
-                  - pattern-inside: |
-                      import * as $CP from '$MOD';
-                      ...
-                  - pattern-inside: |
-                      const $CP = require('$MOD');
-                      ...
-              - pattern: $CP.$FN(...)
-      - metavariable-regex:
-          metavariable: $MOD
-          regex: ^(node:)?child_process$
-      # Which function it is, by name: the call above is already known to
-      # be child_process's, so a regular expression's exec() is never one.
-      - pattern-either:
-          # exec and execSync: the command itself.
-          - patterns:
-              - pattern-either:
-                  - pattern: exec($COMMAND, ...)
-                  - pattern: execSync($COMMAND, ...)
-                  - pattern: $CP.exec($COMMAND, ...)
-                  - pattern: $CP.execSync($COMMAND, ...)
-              - metavariable-pattern:
-                  metavariable: $COMMAND
-                  patterns:
-                    - pattern: $VALUE
-                    - pattern-not: '"..."'
-          # spawn and execFile with the shell: the command, the list of
-          # arguments when it isn't written out, or any one argument in it.
-          - patterns:
-              - pattern-either:
-                  - pattern: '$SPAWN($COMMAND, ..., {..., shell: true, ...})'
-                  - pattern: '$CP.$SPAWN($COMMAND, ..., {..., shell: true, ...})'
-              - metavariable-regex:
-                  metavariable: $SPAWN
-                  regex: ^(spawn|spawnSync|execFile|execFileSync)$
-              - pattern-either:
-                  - patterns:
-                      - pattern: $CALL($COMMAND, ...)
-                      - metavariable-pattern:
-                          metavariable: $COMMAND
-                          patterns:
-                            - pattern: $VALUE
-                            - pattern-not: '"..."'
-                  - patterns:
-                      - pattern: $CALL($COMMAND, $ARGS, $OPTIONS)
-                      - pattern-not: $CALL($COMMAND, [...], $OPTIONS)
-                  - patterns:
-                      - pattern: $CALL($COMMAND, [..., $ARG, ...], $OPTIONS)
-                      - metavariable-pattern:
-                          metavariable: $ARG
-                          patterns:
-                            - pattern: $VALUE
-                            - pattern-not: '"..."'
+                  - pattern: $LOCAL(...)
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          import $CP from '$MOD';
+                          ...
+                      - pattern-inside: |
+                          import * as $CP from '$MOD';
+                          ...
+                      - pattern-inside: |
+                          const $CP = require('$MOD');
+                          ...
+                  - pattern: $CP.$FN(...)
+          - &child-process-module
+            metavariable-regex:
+              metavariable: $MOD
+              regex: ^(node:)?child_process$
+          - metavariable-regex:
+              metavariable: $FN
+              regex: ^(exec|execSync)$
+          - pattern: $CALL($COMMAND, ...)
+          - metavariable-pattern:
+              metavariable: $COMMAND
+              patterns:
+                - pattern: $VALUE
+                - pattern-not: '"..."'
+      # spawn and execFile with the shell: the command, the list of
+      # arguments when it isn't written out, or any one argument in it.
+      - patterns:
+          - *child-process-call
+          - *child-process-module
+          - metavariable-regex:
+              metavariable: $FN
+              regex: ^(spawn|spawnSync|execFile|execFileSync)$
+          - pattern: '$CALL($COMMAND, ..., {..., shell: true, ...})'
+          - pattern-either:
+              - patterns:
+                  - pattern: $CALL($COMMAND, ...)
+                  - metavariable-pattern:
+                      metavariable: $COMMAND
+                      patterns:
+                        - pattern: $VALUE
+                        - pattern-not: '"..."'
+              - patterns:
+                  - pattern: $CALL($COMMAND, $ARGS, $OPTIONS)
+                  - pattern-not: $CALL($COMMAND, [...], $OPTIONS)
+              - patterns:
+                  - pattern: $CALL($COMMAND, [..., $ARG, ...], $OPTIONS)
+                  - metavariable-pattern:
+                      metavariable: $ARG
+                      patterns:
+                        - pattern: $VALUE
+                        - pattern-not: '"..."'
 
   # A page asking the Mac to open what it names. Whatever a handler is
   # given came from the page, so it is opened only after a check: an `if`

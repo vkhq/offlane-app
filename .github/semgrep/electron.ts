@@ -8,6 +8,7 @@ import { BrowserWindow, ipcMain, shell } from 'electron';
 import * as electron from 'electron';
 import { exec, execFile, execSync, spawn } from 'node:child_process';
 import * as childProcess from 'child_process';
+import { exec as run, spawn as start } from 'child_process';
 
 declare const folder: string;
 declare const name: string;
@@ -91,6 +92,14 @@ spawn('ls', ['-1', LIST], { shell: true });
 spawn('ls', ['-1', folder]);
 // ok: shell-command-not-constant
 execFile('ls', [folder], { shell: false });
+// ruleid: shell-command-not-constant
+run(`ls ${folder}`);
+// ruleid: shell-command-not-constant
+start('ls', [folder], { shell: true });
+// ok: shell-command-not-constant
+run(LIST);
+// ok: shell-command-not-constant
+start('ls', [folder]);
 
 // A page asking the Mac to open something
 
