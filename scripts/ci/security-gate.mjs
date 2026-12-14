@@ -111,7 +111,14 @@ export function findingsOf(tool, text, root) {
       return { error: 'has results that are not a list' };
     }
     for (const result of run.results ?? []) {
-      findings.push(findingOf(tool, run, result, root));
+      // A result or a list of rules in another shape would otherwise throw,
+      // and the gate would exit as if it had found something, even when it
+      // only reports.
+      try {
+        findings.push(findingOf(tool, run, result, root));
+      } catch {
+        return { error: 'has a result that the gate cannot read' };
+      }
     }
   }
   return { findings };

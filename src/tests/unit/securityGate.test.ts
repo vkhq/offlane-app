@@ -330,6 +330,20 @@ describe('findingsOf', () => {
       { error: 'has results that are not a list' },
     );
   });
+
+  test("won't read a result, or a list of rules, that isn't SARIF's shape", () => {
+    const shapes = [
+      { tool: { driver: { name: 'CodeQL' } }, results: [null] },
+      { tool: { driver: { name: 'CodeQL', rules: {} } }, results: [{}] },
+      { tool: { driver: { name: 'CodeQL' }, extensions: {} }, results: [{}] },
+    ];
+    for (const run of shapes) {
+      assert.deepEqual(
+        findingsOf('codeql', JSON.stringify({ runs: [run] }), '/'),
+        { error: 'has a result that the gate cannot read' },
+      );
+    }
+  });
 });
 
 describe('relativeFile', () => {
@@ -914,6 +928,26 @@ describe('the gate as a program', () => {
     });
     assert.equal(broken.status, 2);
     assert.match(broken.stdout, /semgrep: .* is not JSON/);
+  });
+
+  test('names a file with a result it cannot read, and keeps main green', () => {
+    const { checkout, sarif } = setUp(false);
+    put(
+      sarif,
+      'odd.sarif',
+      JSON.stringify({
+        runs: [{ tool: { driver: { name: 'CodeQL' } }, results: [null] }],
+      }),
+    );
+    const files = { codeql: path.join(sarif, 'odd.sarif') };
+    const branch = gate(checkout, sarif, [], files);
+    assert.equal(branch.status, 2, branch.stdout + branch.stderr);
+    assert.match(
+      branch.stdout,
+      /codeql: .*odd\.sarif has a result that the gate cannot read/,
+    );
+    const main = gate(checkout, sarif, ['--report-only'], files);
+    assert.equal(main.status, 0, main.stdout + main.stderr);
   });
 
   test('fails when the waivers are unreadable', () => {
