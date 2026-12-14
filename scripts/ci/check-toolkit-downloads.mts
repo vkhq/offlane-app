@@ -51,8 +51,12 @@ async function sizeOf(url: string): Promise<number | null> {
       const length = response.headers.get('content-length');
       return length === null ? null : Number(length);
     } catch (error) {
-      if (attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+      // GitHub is sometimes busy for a while: up to a minute in all, as a
+      // release waits on this.
+      if (attempt >= 6) throw error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 2000 * 2 ** (attempt - 1)),
+      );
     }
   }
 }
