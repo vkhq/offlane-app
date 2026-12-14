@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The cases for the rules in electron.yml, for `semgrep --test`: a line under
+// `ruleid:` must be found by that rule, a line under `ok:` must not. This
+// file is never built or run; it only has to parse. Some cases are what the
+// linter warns of too, which is the point of them.
+/* oxlint-disable no-eval */
+import { BrowserWindow, ipcMain, shell } from 'electron';
+import * as electron from 'electron';
+import { exec, execFile, execSync, spawn } from 'node:child_process';
+import * as childProcess from 'child_process';
+
+declare const folder: string;
+declare const name: string;
+declare const names: string[];
+declare const page: Electron.WebContents;
+
+const LIST = 'ls -1';
+const SCRIPT = 'document.title';
+
+// webPreferences
+
+new BrowserWindow({
+  // ruleid: electron-node-integration
+  webPreferences: { nodeIntegration: true, preload: 'preload.js' },
+});
+// ruleid: electron-node-integration
+const inWorker = { nodeIntegrationInWorker: true };
+// ok: electron-node-integration
+const withoutNode = { nodeIntegration: false, sandbox: true };
+
+// ruleid: electron-context-isolation-off
+const shared = { contextIsolation: false };
+// ok: electron-context-isolation-off
+const isolated = { contextIsolation: true };
+
+// ruleid: electron-sandbox-off
+const unboxed = { sandbox: false };
+// ok: electron-sandbox-off
+const boxed = { sandbox: true };
+
+// ruleid: electron-web-security-off
+const open = { webSecurity: false };
+// ok: electron-web-security-off
+const guarded = { webSecurity: true };
+
+// Text run as code
+
+// ruleid: dynamic-code
+eval(name);
+// ruleid: dynamic-code
+const made = new Function('a', name);
+// ok: dynamic-code
+const parsed = JSON.parse(name);
+
+// Code sent into a page
+
+// ruleid: execute-javascript-not-constant
+void page.executeJavaScript(`document.title = ${JSON.stringify(name)}`);
+// ruleid: execute-javascript-not-constant
+void page.executeJavaScript(name);
+// ok: execute-javascript-not-constant
+void page.executeJavaScript('document.title');
+// ok: execute-javascript-not-constant
+void page.executeJavaScript(SCRIPT);
+
+// Commands through the shell
+
+// ruleid: shell-command-not-constant
+exec(`ls ${folder}`);
+// ruleid: shell-command-not-constant
+execSync('ls ' + folder);
+// ruleid: shell-command-not-constant
+childProcess.execSync(name);
+// ok: shell-command-not-constant
+exec('ls -1');
+// ok: shell-command-not-constant
+execSync(LIST);
+// ok: shell-command-not-constant
+const found = /^ls (.*)$/.exec(name);
+// ruleid: shell-command-not-constant
+spawn(name, { shell: true });
+// ruleid: shell-command-not-constant
+spawn('ls', ['-1', folder], { shell: true });
+// ruleid: shell-command-not-constant
+execFile('ls', [`${folder}`], { shell: true });
+// ruleid: shell-command-not-constant
+childProcess.spawnSync('ls', names, { shell: true });
+// ok: shell-command-not-constant
+spawn('ls', ['-1', LIST], { shell: true });
+// ok: shell-command-not-constant
+spawn('ls', ['-1', folder]);
+// ok: shell-command-not-constant
+execFile('ls', [folder], { shell: false });
+
+// A page asking the Mac to open something
+
+ipcMain.handle('open-link', async (_event, url: string) => {
+  // ruleid: open-external-from-ipc
+  await shell.openExternal(url);
+});
+ipcMain.on('open-link', (_event, kind: string, address: string) => {
+  // ruleid: open-external-from-ipc
+  void electron.shell.openExternal(`https://${address}`);
+});
+ipcMain.handle('open-link', (_event, url: string) =>
+  // ruleid: open-external-from-ipc
+  shell.openExternal(url),
+);
+ipcMain.handle('open-link', async (_event, url: string) => {
+  if (!url.startsWith('https://')) return;
+  // ok: open-external-from-ipc
+  await shell.openExternal(url);
+});
+ipcMain.handle('open-link', async (_event, url: string) => {
+  if (url.startsWith('https://')) {
+    // ok: open-external-from-ipc
+    await shell.openExternal(url);
+  }
+});
+ipcMain.on(
+  'open-link',
+  (_event, url: string) =>
+    // ok: open-external-from-ipc
+    url.startsWith('https://') && shell.openExternal(url),
+);
+ipcMain.handle('open-settings', async (_event) => {
+  // ok: open-external-from-ipc
+  await shell.openExternal('x-apple.systempreferences:');
+});
+
+declare function handle(
+  channel: string,
+  fn: (...args: string[]) => unknown,
+): void;
+declare function handleFrom(
+  channel: string,
+  fn: (sender: Electron.WebContents, ...args: string[]) => unknown,
+): void;
+// ruleid: open-external-from-ipc
+handle('open-link', (url) => shell.openExternal(url));
+// ruleid: open-external-from-ipc
+handleFrom('open-link', (_sender, url) => shell.openExternal(url));
+handleFrom('open-link', (_sender, url) => {
+  if (!url.startsWith('https://')) throw new Error('Not a web address');
+  // ok: open-external-from-ipc
+  return shell.openExternal(url);
+});
+
+export {
+  boxed,
+  found,
+  guarded,
+  inWorker,
+  isolated,
+  made,
+  open,
+  parsed,
+  shared,
+  unboxed,
+  withoutNode,
+};

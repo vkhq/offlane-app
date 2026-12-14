@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Our own Semgrep rules: what makes an Electron app unsafe that the
+# registry's rule sets don't look for, or look for too loosely. The Security
+# workflow scans the app with them, and first runs `semgrep --test` on this
+# folder: electron.ts beside this file holds, for every rule, a case it must
+# find and one it must not.
+#
+# Severity ERROR is a high finding: the security gate fails a branch that
+# brings one into a file it changed. Every rule here is ERROR, as each is a
+# way for a page or a file to run code, or a command, of its choosing.
+#
+# "A constant" below is a string literal, a template without `${}`, or a
+# `const` that holds one. Semgrep follows a constant through a `const`, so
+# `exec(LIST_FOLDER)` is let through when LIST_FOLDER is a literal.
+rules:
+  # A page's webPreferences: each of these takes away a wall between the
+  # page and the Mac. They are checked on any object literal, as
+  # webPreferences are often built away from the window they are for.
+  - id: electron-node-integration
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Node in a page: anything that runs in it, an injected script
+      included, gets the whole of Node. Keep nodeIntegration off and give
+      the page what it needs through the preload script.
+    patterns:
+      - pattern: '{..., $KEY: true, ...}'
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: ^nodeIntegration(InWorker|InSubFrames)?$
+
+  - id: electron-context-isolation-off
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Without context isolation the page shares its JavaScript world with
+      the preload script, and can reach whatever the preload holds. Keep
+      contextIsolation on.
+    pattern: '{..., contextIsolation: false, ...}'
+
+  - id: electron-sandbox-off
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      A page without the sandbox runs its renderer with the app's own
+      rights on the Mac. Keep sandbox on.
+    pattern: '{..., sandbox: false, ...}'
+
+  - id: electron-web-security-off
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      webSecurity off lets the page read from any site and load any file.
+      Keep it on.
+    pattern: '{..., webSecurity: false, ...}'
+
+  # Text run as code. There is no safe use of either in the app: what looks
+  # like a fixed string today is one edit away from a page's text.
+  - id: dynamic-code
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      eval and new Function run text as code. Write the code out instead.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: Function(...)
+
+  # Code sent into a page. A constant is what the app wrote; anything else
+  # may carry a page's or a file's text into code that runs in the page.
+  - id: execute-javascript-not-constant
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      executeJavaScript is given code that isn't a constant, so text from
+      outside may run as code in the page. Send the page a message with the
+      values instead, or use a constant.
+    patterns:
+      - pattern: $TARGET.executeJavaScript($CODE, ...)
+      - pattern-not: $TARGET.executeJavaScript("...", ...)
+
+  # A command through the shell. exec and execSync always go through it;
+  # spawn and execFile do with `shell: true`. Anything but a constant in
+  # the command, or in its arguments, may be read by the shell as more
+  # commands. Only child_process's own functions are looked at, so a
+  # regular expression's exec() is never taken for one.
+  - id: shell-command-not-constant
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      A shell command made from something that isn't a constant: a quote or
+      a semicolon in it runs another command. Use execFile or spawn with the
+      arguments in a list, without `shell: true`.
+    patterns:
+      # The function, by its name where it was imported, or as a member of
+      # the module.
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      import { ..., $FN, ... } from '$MOD';
+                      ...
+                  - pattern-inside: |
+                      import { ..., $FN as $LOCAL, ... } from '$MOD';
+                      ...
+                  - pattern-inside: |
+                      const { ..., $FN, ... } = require('$MOD');
+                      ...
+              - pattern: $FN(...)
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      import $CP from '$MOD';
+                      ...
+                  - pattern-inside: |
+                      import * as $CP from '$MOD';
+                      ...
+                  - pattern-inside: |
+                      const $CP = require('$MOD');
+                      ...
+              - pattern: $CP.$FN(...)
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(node:)?child_process$
+      # Which function it is, by name: the call above is already known to
+      # be child_process's, so a regular expression's exec() is never one.
+      - pattern-either:
+          # exec and execSync: the command itself.
+          - patterns:
+              - pattern-either:
+                  - pattern: exec($COMMAND, ...)
+                  - pattern: execSync($COMMAND, ...)
+                  - pattern: $CP.exec($COMMAND, ...)
+                  - pattern: $CP.execSync($COMMAND, ...)
+              - metavariable-pattern:
+                  metavariable: $COMMAND
+                  patterns:
+                    - pattern: $VALUE
+                    - pattern-not: '"..."'
+          # spawn and execFile with the shell: the command, the list of
+          # arguments when it isn't written out, or any one argument in it.
+          - patterns:
+              - pattern-either:
+                  - pattern: '$SPAWN($COMMAND, ..., {..., shell: true, ...})'
+                  - pattern: '$CP.$SPAWN($COMMAND, ..., {..., shell: true, ...})'
+              - metavariable-regex:
+                  metavariable: $SPAWN
+                  regex: ^(spawn|spawnSync|execFile|execFileSync)$
+              - pattern-either:
+                  - patterns:
+                      - pattern: $CALL($COMMAND, ...)
+                      - metavariable-pattern:
+                          metavariable: $COMMAND
+                          patterns:
+                            - pattern: $VALUE
+                            - pattern-not: '"..."'
+                  - patterns:
+                      - pattern: $CALL($COMMAND, $ARGS, $OPTIONS)
+                      - pattern-not: $CALL($COMMAND, [...], $OPTIONS)
+                  - patterns:
+                      - pattern: $CALL($COMMAND, [..., $ARG, ...], $OPTIONS)
+                      - metavariable-pattern:
+                          metavariable: $ARG
+                          patterns:
+                            - pattern: $VALUE
+                            - pattern-not: '"..."'
+
+  # A page asking the Mac to open what it names. Whatever a handler is
+  # given came from the page, so it is opened only after a check: an `if`
+  # (or `&&`, or `?:`) that looks at it before it gets there. Besides
+  # ipcMain itself, the app's own wrappers are looked at: anything named
+  # like an ipc object, and handle, handleFrom, on and onFrom called as
+  # functions. A wrapper's handler is given the page's arguments without
+  # the event, and handleFrom's and onFrom's first is the page that sent
+  # them, which the page can't choose.
+  - id: open-external-from-ipc
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      shell.openExternal is given what a page sent, unchecked: a page could
+      open any file, app or URL scheme on the Mac. Check it first, for
+      example that it is an https: address.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: '$IPC.$METHOD($CHANNEL, ($EVENT, ..., $ARG, ...) => { ... })'
+              - metavariable-regex:
+                  metavariable: $IPC
+                  regex: (?i)ipc
+              - metavariable-regex:
+                  metavariable: $METHOD
+                  regex: ^(handle|handleOnce|on|once)$
+          - patterns:
+              - pattern-inside: '$IPC.$METHOD($CHANNEL, function ($EVENT, ..., $ARG, ...) { ... })'
+              - metavariable-regex:
+                  metavariable: $IPC
+                  regex: (?i)ipc
+              - metavariable-regex:
+                  metavariable: $METHOD
+                  regex: ^(handle|handleOnce|on|once)$
+          - patterns:
+              - pattern-inside: '$WRAPPER($CHANNEL, ($PAGE, ..., $ARG, ...) => { ... })'
+              - metavariable-regex:
+                  metavariable: $WRAPPER
+                  regex: ^(handleFrom|onFrom)$
+          - patterns:
+              - pattern-inside: '$WRAPPER($CHANNEL, (..., $ARG, ...) => { ... })'
+              - metavariable-regex:
+                  metavariable: $WRAPPER
+                  regex: ^(handle|on)$
+      - pattern-either:
+          - pattern: shell.openExternal(<... $ARG ...>, ...)
+          - pattern: $ELECTRON.shell.openExternal(<... $ARG ...>, ...)
+      # A check of the argument, before the call or around it.
+      - pattern-not-inside: |
+          if (<... $ARG ...>) $THEN;
+          ...
+      - pattern-not-inside: |
+          if (<... $ARG ...>) $THEN; else $ELSE;
+          ...
+      - pattern-not-inside: if (<... $ARG ...>) $THEN;
+      - pattern-not-inside: if (<... $ARG ...>) $THEN; else $ELSE;
+      - pattern-not-inside: <... $ARG ...> && $OPEN
+      - pattern-not-inside: '<... $ARG ...> ? $OPEN : $OTHER'
+      - pattern-not-inside: '<... $ARG ...> ? $OTHER : $OPEN'
