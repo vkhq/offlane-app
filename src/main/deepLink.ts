@@ -13,7 +13,9 @@
 //   offlane://history                       History
 //   offlane://settings[/<group>]            Settings, on a group
 //   offlane://<tool-id>                     a tool, in a new tab
-//   offlane://<tool-id>?file=<path>[&file=…]  …with these files added
+//   offlane://<tool-id>?file=<path>[&file=…]  …with these files added (or
+//                                           folders, for a tool that
+//                                           takes them as themselves)
 //   offlane://<tool-id>?link=<https link>   …with this link pasted in
 //   offlane://auth?code=<code>&state=<state>  a sign-in, handed back
 //   offlane://run/<item-id>                 an item of the launcher's, run
@@ -45,6 +47,26 @@ const HAND_BACK = /^[A-Za-z0-9_-]{16,512}$/;
 /** The tools that are opened with a web link rather than files. */
 const LINK_TOOLS: ReadonlySet<string> = new Set(['download-video']);
 
+/**
+ * Tools whose page takes any file, though their manifest names no kind of
+ * file: a tool that names none isn't offered for every file the launcher
+ * holds. A link may give them files all the same, as a drop on their page
+ * may.
+ */
+export const ANY_FILE_TOOLS: ReadonlySet<string> = new Set([
+  'create-archive',
+  'extract-archive',
+]);
+
+/**
+ * Tools whose page takes a folder dropped on it as itself, to work on,
+ * rather than as the files in it. A link may give them folders too.
+ */
+export const FOLDER_TOOLS: ReadonlySet<string> = new Set([
+  'batch-rename',
+  'create-archive',
+]);
+
 export type DeepLink =
   | {
       kind: 'page';
@@ -52,6 +74,9 @@ export type DeepLink =
       path: string;
       /** Absolute paths to add, for a tool that takes files. */
       files?: string[];
+      /** Whether a folder among them is added as itself, for a tool
+       *  whose page takes folders. */
+      folders?: true;
       /** A web link to paste in, for a tool that takes one. */
       link?: string;
     }
@@ -70,6 +95,46 @@ export interface KnownTools {
   ids: ReadonlySet<string>;
   /** Those that take files. */
   takeFiles: ReadonlySet<string>;
+  /** Those of them that also take folders as themselves (none if not
+   *  given). */
+  takeFolders?: ReadonlySet<string>;
+}
+
+/**
+ * What a link may open, from the tools there are and the kinds of file
+ * each one's manifest names. A tool takes files from a link if it names a
+ * kind, or if its page takes any file though it names none; folders only
+ * if its page takes them as themselves.
+ */
+export function linkTools(
+  accepts: ReadonlyMap<string, { readonly accepts: readonly string[] }>,
+): KnownTools {
+  const ids = new Set(accepts.keys());
+  const takeFiles = new Set(
+    [...accepts]
+      .filter(([id, info]) => info.accepts.length > 0 || ANY_FILE_TOOLS.has(id))
+      .map(([id]) => id),
+  );
+  const takeFolders = new Set(
+    [...FOLDER_TOOLS].filter((id) => takeFiles.has(id)),
+  );
+  return { ids, takeFiles, takeFolders };
+}
+
+/** What a path a link gave turned out to be, once looked at. */
+export interface FoundPath {
+  isFile(): boolean;
+  isDirectory(): boolean;
+}
+
+/**
+ * Whether a path a link gave is added: a file always, a folder only where
+ * the link's tool takes folders as themselves, and nothing else (a device
+ * or a socket, say).
+ */
+export function isAddable(found: FoundPath, link: { folders?: true }): boolean {
+  if (found.isFile()) return true;
+  return link.folders === true && found.isDirectory();
 }
 
 /**
@@ -131,7 +196,11 @@ export function parseDeepLink(raw: string, tools: KnownTools): DeepLink | null {
   if (files.length > 0) {
     if (!tools.takeFiles.has(first) || files.length > MAX_FILES) return null;
     if (!files.every(isAbsolutePath)) return null;
-    return { ...page, files: [...new Set(files)] };
+    return {
+      ...page,
+      files: [...new Set(files)],
+      ...(tools.takeFolders?.has(first) === true && { folders: true as const }),
+    };
   }
   if (links.length > 0) {
     const [link] = links;
@@ -156,12 +225,19 @@ export function deepLinkArg(argv: readonly string[]): string | null {
   );
 }
 
-/** An absolute path on macOS or Linux, or a drive path on Windows. */
+/**
+ * An absolute path on macOS or Linux, or a drive path on Windows, named
+ * plainly: no `.` or `..` in it, which a drop never gives, and not the
+ * top of the disk, which is nothing to add.
+ */
 function isAbsolutePath(file: string): boolean {
   if (file.length === 0 || file.length > 4096 || file.includes('\0')) {
     return false;
   }
-  return file.startsWith('/') || /^[A-Za-z]:[\\/]/.test(file);
+  if (!file.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(file)) return false;
+  const names = file.split(/[\\/]/).slice(1);
+  if (names.some((name) => name === '.' || name === '..')) return false;
+  return names.some((name) => name !== '');
 }
 
 function isWebLink(link: string): boolean {

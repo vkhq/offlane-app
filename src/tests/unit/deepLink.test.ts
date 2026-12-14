@@ -1,20 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 
 import {
+  ANY_FILE_TOOLS,
   deepLinkArg,
   DeepLinks,
+  FOLDER_TOOLS,
+  isAddable,
   type KnownTools,
+  linkTools,
   MAX_FILES,
   parseDeepLink,
 } from '../../main/deepLink';
+import { catalog } from 'offlane-core/shared';
 import { schemeLink } from 'offlane-core/shared/launcher/scheme';
 import { BUILT_IN_SCHEMES } from 'offlane-core/shared/launcher/schemeBuiltIns';
 
 const tools: KnownTools = {
-  ids: new Set(['compress-video', 'download-video', 'record-audio']),
-  takeFiles: new Set(['compress-video']),
+  ids: new Set([
+    'compress-video',
+    'create-archive',
+    'download-video',
+    'extract-archive',
+    'record-audio',
+  ]),
+  takeFiles: new Set(['compress-video', 'create-archive', 'extract-archive']),
+  takeFolders: new Set(['create-archive']),
 };
 const parse = (raw: string) => parseDeepLink(raw, tools);
 const code = 'c0de_C0DE-c0de_C0DE-c0de';
@@ -82,6 +96,110 @@ test('a tool that takes files opens with them, never with a relative path', () =
     (_, i) => `file=%2Fv${i}.mov`,
   ).join('&');
   assert.equal(parse(`offlane://compress-video?${many}`), null);
+});
+
+test('a path is named plainly, and is more than the top of the disk', () => {
+  for (const file of ['/', '//', '/a/../b', '/a/./b', '/..', 'C:\\..\\x']) {
+    assert.equal(
+      parse(`offlane://compress-video?file=${encodeURIComponent(file)}`),
+      null,
+      file,
+    );
+  }
+  assert.deepEqual(parse('offlane://compress-video?file=%2Fa..b%2F.c'), {
+    kind: 'page',
+    path: '/compress-video',
+    files: ['/a..b/.c'],
+  });
+});
+
+test('a link gives folders only to a tool whose page takes them', () => {
+  const folder = encodeURIComponent('/Users/me/Photos');
+  assert.deepEqual(parse(`offlane://create-archive?file=${folder}`), {
+    kind: 'page',
+    path: '/create-archive',
+    files: ['/Users/me/Photos'],
+    folders: true,
+  });
+  assert.deepEqual(parse(`offlane://extract-archive?file=${folder}`), {
+    kind: 'page',
+    path: '/extract-archive',
+    files: ['/Users/me/Photos'],
+  });
+  const file = { isFile: () => true, isDirectory: () => false };
+  const dir = { isFile: () => false, isDirectory: () => true };
+  const other = { isFile: () => false, isDirectory: () => false };
+  assert.equal(isAddable(file, {}), true);
+  assert.equal(isAddable(file, { folders: true }), true);
+  assert.equal(isAddable(dir, {}), false);
+  assert.equal(isAddable(dir, { folders: true }), true);
+  assert.equal(isAddable(other, { folders: true }), false);
+});
+
+// What the tools' pages take, read from their source as the tests of the
+// catalogue read it.
+const toolsDir = path.join(__dirname, '..', '..', 'tools');
+const pages = readdirSync(toolsDir, { recursive: true, encoding: 'utf8' })
+  .filter((file) => file.endsWith('/page.tsx'))
+  .map((file) => ({
+    id: file.split('/')[1],
+    source: readFileSync(path.join(toolsDir, file), 'utf8'),
+  }));
+const pagesWith = (pattern: RegExp) =>
+  pages
+    .filter(({ source }) => pattern.test(source))
+    .map(({ id }) => id)
+    .sort();
+const ANY_FILE = /\bdrop\(\s*'file',\s*'\*\/\*'/;
+const FOLDERS = /\bwithFolders\(/;
+const fromCatalog = linkTools(
+  new Map(
+    catalog.map(({ manifest }) => [
+      manifest.id,
+      { accepts: manifest.accepts ?? [] },
+    ]),
+  ),
+);
+
+test('a link may give files to every tool whose page takes any file', () => {
+  const anyFile = pagesWith(ANY_FILE);
+  assert.ok(anyFile.includes('create-archive'));
+  assert.ok(anyFile.includes('extract-archive'));
+  for (const id of anyFile) {
+    assert.ok(fromCatalog.takeFiles.has(id), id);
+    const raw = `offlane://${id}?file=%2Fa%2Fb`;
+    assert.deepEqual(parseDeepLink(raw, fromCatalog)?.kind, 'page', id);
+  }
+  // The list names only such tools, and only those whose manifest names
+  // no kind, which are the ones it is for.
+  for (const id of ANY_FILE_TOOLS) {
+    assert.ok(anyFile.includes(id), id);
+    const entry = catalog.find(({ manifest }) => manifest.id === id);
+    assert.deepEqual(entry?.manifest.accepts ?? [], [], id);
+  }
+});
+
+test('a link gives folders to exactly the tools whose page takes them', () => {
+  const withFolders = pagesWith(FOLDERS);
+  assert.ok(withFolders.includes('create-archive'));
+  assert.deepEqual([...FOLDER_TOOLS].sort(), withFolders);
+  assert.deepEqual([...(fromCatalog.takeFolders ?? [])].sort(), withFolders);
+});
+
+test('a tool whose page takes no files, or a web link, is given none', () => {
+  for (const id of ['record-audio', 'download-video']) {
+    assert.ok(fromCatalog.ids.has(id), id);
+    assert.equal(fromCatalog.takeFiles.has(id), false, id);
+    assert.equal(parseDeepLink(`offlane://${id}?file=%2Fa`, fromCatalog), null);
+  }
+  // Every tool that takes none from a link names no kind of file, and
+  // its page takes no file of any kind.
+  const takesSome = /\bdrop\w*\(|DeskView|Desk\b/;
+  for (const id of fromCatalog.ids) {
+    if (fromCatalog.takeFiles.has(id)) continue;
+    const page = pages.find((one) => one.id === id);
+    assert.equal(takesSome.test(page?.source ?? ''), false, id);
+  }
 });
 
 test('a tool that takes a web link opens with one, and only a web link', () => {
