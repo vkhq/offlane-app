@@ -81,7 +81,14 @@ const lockHash = () =>
 /** Installs the core's packages when its lockfile isn't the one installed. */
 function installCore() {
   const hash = lockHash();
-  const seen = existsSync(LOCK_SEEN) ? readFileSync(LOCK_SEEN, 'utf8') : '';
+  // Read rather than first asked whether it is there, so nothing can come
+  // or go between the two.
+  let seen = '';
+  try {
+    seen = readFileSync(LOCK_SEEN, 'utf8');
+  } catch {
+    // Not installed by this script yet.
+  }
   if (existsSync(path.join(CORE, 'node_modules')) && seen === hash) return;
   say('Installing the core’s packages…');
   execFileSync('npm', ['ci', '--no-audit', '--no-fund'], {

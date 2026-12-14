@@ -44,16 +44,18 @@ if (!existsSync(path.join(core, 'options.ts'))) {
 
 const dir = path.join('src/tools', group, id);
 const page = path.join(dir, 'page.tsx');
-if (existsSync(page)) fail(`${page} already exists.`);
 mkdirSync(dir, { recursive: true });
 
 // Every new source file says its licence; older files gain the line over time.
 // REUSE-IgnoreStart
 const spdx = '// SPDX-License-Identifier: GPL-3.0-or-later\n';
 // REUSE-IgnoreEnd
-writeFileSync(
-  page,
-  `${spdx}import { options } from 'offlane-core/tools/${group}/${id}/options';
+// Made only if it isn't there, in one step, so a page that appears
+// meanwhile is never written over.
+try {
+  writeFileSync(
+    page,
+    `${spdx}import { options } from 'offlane-core/tools/${group}/${id}/options';
 import { dropFiles, standardTool } from '../../ui';
 
 export default standardTool({
@@ -62,7 +64,12 @@ export default standardTool({
   action: '${name}',
 });
 `,
-);
+    { flag: 'wx' },
+  );
+} catch (error) {
+  if (error.code === 'EEXIST') fail(`${page} already exists.`);
+  throw error;
+}
 
 console.log(
   `Wrote ${page}. It shows up in the sidebar, Home and search once the app reloads.`,
