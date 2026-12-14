@@ -214,7 +214,9 @@ import {
   type DeepLink,
   deepLinkArg,
   DeepLinks,
+  isAddable,
   type KnownTools,
+  linkTools,
   parseDeepLink,
   URL_SCHEME,
 } from './deepLink';
@@ -1993,17 +1995,7 @@ const showMainWindow = async (
 /** The tools a link may open, worked out once. */
 let knownTools: KnownTools | null = null;
 const toolsForLinks = (): KnownTools => {
-  if (!knownTools) {
-    const { names, accepts } = bundledTools();
-    knownTools = {
-      ids: new Set(names.keys()),
-      takeFiles: new Set(
-        [...accepts]
-          .filter(([, info]) => info.accepts.length > 0)
-          .map(([id]) => id),
-      ),
-    };
-  }
+  knownTools ??= linkTools(bundledTools().accepts);
   return knownTools;
 };
 
@@ -2052,6 +2044,8 @@ let offeringScheme = false;
  * the files or link it names added, as the launcher opens one. Files are
  * added as the main window's, as if dropped there, so its page never
  * learns their paths; one that isn't there, or isn't a file, is left out.
+ * A folder is added as itself, as a drop adds it, only for a tool whose
+ * page takes folders; for any other it is left out too.
  * No tool is started. A link that names one of the launcher's items goes
  * to the core, which runs it if a link may. A link that holds a colour
  * scheme adds it only if the person says so. A link that isn't one of ours
@@ -2155,7 +2149,7 @@ const openDeepLink = async (raw: string): Promise<void> => {
       link.files.map(async (file): Promise<SavedFile[]> => {
         try {
           const stat = statSync(file);
-          if (!stat.isFile()) return [];
+          if (!isAddable(stat, link)) return [];
           return [
             await callForPage<SavedFile>(registry, page, 'sessions.addFile', {
               path: file,
