@@ -292,6 +292,10 @@ rules:
           - pattern: $FUNCTION(...)
           - pattern-not: $FUNCTION(..., (...) => $RESULT, ...)
           - pattern-not: '$FUNCTION(..., function (...) { ... }, ...)'
+          # Nor is one given the call itself, such as a time limit around
+          # it: what it is given is still opened.
+          - pattern-not: $FUNCTION(..., <... $OWNER.openExternal(...) ...>, ...)
+          - pattern-not: $FUNCTION(..., <... openExternal(...) ...>, ...)
           - metavariable-regex:
               metavariable: $FUNCTION
               regex: ^(?!(String|encodeURI|encodeURIComponent|decodeURI|decodeURIComponent|escape|unescape|openExternal)$)[A-Za-z_$][\w$]*$
@@ -352,22 +356,45 @@ rules:
               metavariable: $VALUE
               regex: ^[A-Za-z_$][\w$]*$
           - pattern: $VALUE
-      # A condition around the call.
+          # Boolean only tests whether the address is there: a truth test,
+          # not a check.
+          - pattern-not-inside: |
+              if (<... Boolean($VALUE) ...>) $LEAVE;
+              ...
+      # A condition around the call, written out for each kind of check,
+      # so that the value checked is the address the call is given: a
+      # condition on anything else doesn't decide what is opened.
       - patterns:
           - pattern-either:
-              - pattern: if ($CHECK) $THEN;
-              - pattern: if ($CHECK) $THEN; else $OTHER;
-              - pattern: $CHECK && $THEN
-              - pattern: '$CHECK ? $THEN : $OTHER'
+              - patterns:
+                  - pattern-either:
+                      - pattern: if (<... $CALLED(..., $VALUE, ...) ...>) $THEN;
+                      - pattern: if (<... $CALLED(..., $VALUE, ...) ...>) $THEN; else $OTHER;
+                      - pattern: <... $CALLED(..., $VALUE, ...) ...> && $THEN
+                      - pattern: '<... $CALLED(..., $VALUE, ...) ...> ? $THEN : $OTHER'
+                  # Boolean only tests whether the address is there: a
+                  # truth test, not a check.
+                  - metavariable-regex:
+                      metavariable: $CALLED
+                      regex: ^(?!Boolean$)
+              - pattern: if (<... new $CALLED(..., $VALUE, ...) ...>) $THEN;
+              - pattern: if (<... new $CALLED(..., $VALUE, ...) ...>) $THEN; else $OTHER;
+              - pattern: <... new $CALLED(..., $VALUE, ...) ...> && $THEN
+              - pattern: '<... new $CALLED(..., $VALUE, ...) ...> ? $THEN : $OTHER'
+              - pattern: if (<... $VALUE.startsWith(...) ...>) $THEN;
+              - pattern: if (<... $VALUE.startsWith(...) ...>) $THEN; else $OTHER;
+              - pattern: <... $VALUE.startsWith(...) ...> && $THEN
+              - pattern: '<... $VALUE.startsWith(...) ...> ? $THEN : $OTHER'
+              - pattern: if (<... $VALUE.protocol ...>) $THEN;
+              - pattern: if (<... $VALUE.protocol ...>) $THEN; else $OTHER;
+              - pattern: <... $VALUE.protocol ...> && $THEN
+              - pattern: '<... $VALUE.protocol ...> ? $THEN : $OTHER'
+          - metavariable-regex: *plain-name
           - metavariable-pattern:
-              metavariable: $CHECK
-              patterns:
-                - pattern-either:
-                    - pattern: <... $CALLED(..., $VALUE, ...) ...>
-                    - pattern: <... new $CALLED(..., $VALUE, ...) ...>
-                    - pattern: <... $VALUE.startsWith(...) ...>
-                    - pattern: <... $VALUE.protocol ...>
-                - metavariable-regex: *plain-name
+              metavariable: $THEN
+              pattern-either:
+                - pattern: <... $OWNER.openExternal(<... $VALUE ...>, ...) ...>
+                - pattern: <... openExternal(<... $VALUE ...>, ...) ...>
           - focus-metavariable: $THEN
 
   - id: open-external-from-ipc-app

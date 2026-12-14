@@ -104,6 +104,8 @@ start('ls', [folder]);
 // A page asking the Mac to open something
 
 declare function log(text: string): void;
+declare function isReady(value: unknown): boolean;
+declare function withTimeout<T>(work: Promise<T>, ms: number): Promise<T>;
 declare function openableLink(value: unknown): value is string;
 declare function isSettingsAction(value: unknown): value is 'privacy';
 declare function privacyPaneParam(value: unknown): string;
@@ -190,6 +192,32 @@ ipcMain.handle('open-link', (_event, url: string) => {
 ipcMain.handle('open-link', (_event, url: string) =>
   // ruleid: open-external-from-ipc
   shell.openExternal(String(url)),
+);
+ipcMain.handle('open-link', (_event, url: string) => {
+  // ruleid: open-external-from-ipc
+  if (isReady(folder)) return shell.openExternal(url);
+});
+ipcMain.handle('open-link', (_event, url: string) => {
+  // ruleid: open-external-from-ipc
+  if (names.includes(name)) void shell.openExternal(url);
+});
+ipcMain.handle(
+  'open-link',
+  // ruleid: open-external-from-ipc
+  (_event, url: string) => isReady(folder) && shell.openExternal(url),
+);
+ipcMain.handle('open-link', (_event, url: string) =>
+  // ruleid: open-external-from-ipc
+  Boolean(url) ? shell.openExternal(url) : null,
+);
+ipcMain.handle('open-link', (_event, url: string) => {
+  if (!Boolean(url)) return;
+  // ruleid: open-external-from-ipc
+  return shell.openExternal(url);
+});
+ipcMain.handle('open-link', (_event, url: string) =>
+  // ruleid: open-external-from-ipc
+  withTimeout(shell.openExternal(url), 5000),
 );
 function openLink(_event: unknown, url: string) {
   // ruleid: open-external-from-ipc
