@@ -28,6 +28,7 @@ import {
   placeShortcutsExtension,
   signShortcutsExtension,
 } from './src/build/shortcutsExtension';
+import { ASAR_UNPACK } from './src/build/asarUnpack';
 import { FOLDER_REASONS, PRIVACY_REASONS } from './src/build/privacyReasons';
 import { usageConfigResources } from './src/build/usageConfig';
 import { contentSecurityPolicy } from './src/shared/csp';
@@ -109,15 +110,10 @@ const NATIVE_LAUNCHER_CACHE = path.join(
 
 const config: ForgeConfig = {
   packagerConfig: {
-    // sharp and its libvips stay outside the archive, where the core and
-    // its image worker can load them (AutoUnpackNativesPlugin adds every
-    // .node too), and so do the core's own PDF engine, which reads its
-    // .wasm file from disk, the faces its PDF worker writes text with, and
-    // its native parts.
-    asar: {
-      unpack:
-        '{**/node_modules/{sharp,@img}/**,**/.webpack/core/{mupdf,fonts,native}/**}',
-    },
+    // sharp and its libvips stay outside the archive, and so do the core's
+    // PDF engine, fonts and native parts (see src/build/asarUnpack.ts).
+    // AutoUnpackNativesPlugin adds every .node too.
+    asar: { unpack: ASAR_UNPACK },
     // Permanent once released: see offlane-core/shared/brand.ts.
     appBundleId: brand.appBundleId,
     // Links into the app (offlane://…): macOS learns from Info.plist that
