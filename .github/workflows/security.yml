@@ -134,7 +134,16 @@ jobs:
             --exclude src/tests --exclude fixtures --exclude vendor \
             --exclude .webpack --exclude out --exclude node_modules \
             --exclude .github/semgrep \
+            --timeout 60 \
             --sarif --output "$partial"
+          # Semgrep gives up on a rule that runs too long on a file and still
+          # reports success, so a file it gave up on would look clean.
+          gave_up="$(jq -r '.runs[].invocations[]?.toolExecutionNotifications[]? | select(.descriptor.id == "Timeout" or .descriptor.id == "OutOfMemory") | .message.text | split("\n")[0]' "$partial")"
+          if [ -n "$gave_up" ]; then
+            printf '%s\n' "$gave_up"
+            echo "::error title=Semgrep gave up::Semgrep didn't finish every rule on every file, so its results are left out."
+            exit 1
+          fi
           ours="$(jq '[.runs[].tool.driver.rules[]?.id | select(startswith("github.semgrep."))] | length' "$partial")"
           registry="$(jq '[.runs[].tool.driver.rules[]?.id | select(startswith("github.semgrep.") | not)] | length' "$partial")"
           echo "Rules run: $registry from the registry, $ours of our own."
