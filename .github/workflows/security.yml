@@ -15,7 +15,8 @@
 # main, on the weekly run and on a run by hand it only reports, and a
 # scanner that fails there doesn't fail the run either: main is never
 # turned red by this workflow, because releases wait for it to be green.
-# The gate still names a scanner that left no results.
+# There each step that could fail is let through and the steps after it
+# are skipped; the gate then names the scanner that left no results.
 #
 # Tests, fixtures, vendor/ and built files are not scanned for findings in
 # code. Runs only in the public repository, on Ubuntu.
@@ -54,7 +55,8 @@ jobs:
         with:
           persist-credentials: false
       # Nothing is built: CodeQL reads the source as it is.
-      - uses: github/codeql-action/init@v4
+      - id: init
+        uses: github/codeql-action/init@v4
         continue-on-error: ${{ env.REPORT_ONLY == 'true' }}
         with:
           languages: javascript-typescript
@@ -72,6 +74,7 @@ jobs:
       # A pull request from a fork gets a token that can't upload to code
       # scanning, so its results are only kept for the gate.
       - uses: github/codeql-action/analyze@v4
+        if: steps.init.outcome == 'success'
         continue-on-error: ${{ env.REPORT_ONLY == 'true' }}
         with:
           category: /language:javascript-typescript
@@ -99,16 +102,22 @@ jobs:
         with:
           persist-credentials: false
       - name: Semgrep, in a virtual environment of its own
+        id: install
+        continue-on-error: ${{ env.REPORT_ONLY == 'true' }}
         run: |
           python3 -m venv "$RUNNER_TEMP/semgrep"
           "$RUNNER_TEMP/semgrep/bin/pip" install --quiet --disable-pip-version-check "semgrep==$SEMGREP_VERSION"
           echo "$RUNNER_TEMP/semgrep/bin" >> "$GITHUB_PATH"
       - name: Tests of our own rules
+        id: tests
+        if: steps.install.outcome == 'success'
+        continue-on-error: ${{ env.REPORT_ONLY == 'true' }}
         run: semgrep --test --metrics=off .github/semgrep/
       # A registry rule set that can't be fetched would leave a scan with
       # fewer rules that looks clean, so the scan doesn't start without all
       # of them, and afterwards both kinds of rule must be in its results.
       - name: Scan
+        if: steps.tests.outcome == 'success'
         continue-on-error: ${{ env.REPORT_ONLY == 'true' }}
         run: |
           for set in javascript typescript nodejs; do
@@ -157,6 +166,8 @@ jobs:
         with:
           persist-credentials: false
       - name: OSV-Scanner, checked against the SHA-256 above
+        id: install
+        continue-on-error: ${{ env.REPORT_ONLY == 'true' }}
         run: |
           case "$(uname -m)" in
             x86_64) build=linux_amd64 sum="$OSV_SCANNER_SHA256_AMD64" ;;
@@ -172,6 +183,7 @@ jobs:
       # It exits 1 when it found something, which is for the gate to judge;
       # anything above that is a scan that didn't happen.
       - name: Scan package-lock.json
+        if: steps.install.outcome == 'success'
         continue-on-error: ${{ env.REPORT_ONLY == 'true' }}
         run: |
           partial="$RUNNER_TEMP/osv.partial.sarif"
@@ -220,7 +232,7 @@ jobs:
       - name: Gate
         run: |
           results="$RUNNER_TEMP/results"
-          codeql="$(find "$results/security-codeql" -name '*.sarif' 2>/dev/null | sort | head -1)"
+          codeql="$({ find "$results/security-codeql" -name '*.sarif' 2>/dev/null || true; } | sort | head -1)"
           report=()
           if [ "$REPORT_ONLY" = true ]; then report=(--report-only); fi
           node scripts/ci/security-gate.mjs \
