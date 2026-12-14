@@ -30,8 +30,10 @@ const errorText = (error: unknown) =>
 /** What was last done or went wrong, said under a section. */
 type Said = { error: boolean; words: string };
 
+// No width here: each field gives its own where it is used, as two width
+// classes on one element leave which one wins to the stylesheet's order.
 const field =
-  'w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
+  'rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
 
 /** A line under a section: an error at once, anything else when it comes. */
 function Status({ said }: { said: Said | null }) {
@@ -154,7 +156,7 @@ function FeedbackForm() {
               // ⌘↵ sends, as ↵ alone is a new line here.
               if (event.key === 'Enter' && event.metaKey) submit(event);
             }}
-            className={`${field} resize-none py-2`}
+            className={`${field} w-full resize-none py-2`}
           />
           <p
             id="feedback-room"
@@ -172,7 +174,7 @@ function FeedbackForm() {
             autoComplete="email"
             spellCheck={false}
             onChange={(event) => setEmail(event.target.value)}
-            className={`${field} h-7 w-52 text-right`}
+            className={`${field} h-7 w-52 shrink-0 text-right`}
           />
         </Row>
         <Row
