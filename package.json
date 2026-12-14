@@ -108,5 +108,10 @@
     "react-markdown": "10.1.0",
     "react-router-dom": "^7.18.4",
     "sharp": "0.35.6"
+  },
+  "overrides": {
+    "@electron/rebuild": {
+      "node-gyp": "13.2.0"
+    }
   }
 }
