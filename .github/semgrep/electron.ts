@@ -103,6 +103,34 @@ start('ls', [folder]);
 
 // A page asking the Mac to open something
 
+declare function log(text: string): void;
+declare function openableLink(value: unknown): value is string;
+declare function isSettingsAction(value: unknown): value is 'privacy';
+declare function privacyPaneParam(value: unknown): string;
+declare function openNeedSettings(
+  open: (address: string) => Promise<void>,
+  need: unknown,
+): Promise<void>;
+declare function openExternal(address: string): Promise<void>;
+declare const deps: { openExternal(address: string): Promise<void> };
+declare const screen: {
+  handle(channel: string, fn: (...args: string[]) => unknown): void;
+};
+declare function fromOrigin(
+  origin: string,
+  ipc: typeof ipcMain,
+): { handle(channel: string, fn: (...args: string[]) => unknown): void };
+declare function handle(
+  channel: string,
+  fn: (...args: string[]) => unknown,
+): void;
+declare function handleFrom(
+  channel: string,
+  fn: (sender: Electron.WebContents, ...args: string[]) => unknown,
+): void;
+const SETTINGS_URLS = { privacy: 'x-apple.systempreferences:' };
+
+// Found: the address goes to shell.openExternal unchecked.
 ipcMain.handle('open-link', async (_event, url: string) => {
   // ruleid: open-external-from-ipc
   await shell.openExternal(url);
@@ -115,8 +143,78 @@ ipcMain.handle('open-link', (_event, url: string) =>
   // ruleid: open-external-from-ipc
   shell.openExternal(url),
 );
+ipcMain.handle('open-link', function (_event, url: string) {
+  // ruleid: open-external-from-ipc
+  return shell.openExternal(url);
+});
+ipcMain.handle('open-link', (_event, { url }: { url: string }) =>
+  // ruleid: open-external-from-ipc
+  shell.openExternal(url),
+);
+ipcMain.handle('open-link', (_event, { url }) =>
+  // ruleid: open-external-from-ipc
+  shell.openExternal(url),
+);
+ipcMain.handle('open-link', (_event, url: string) => {
+  const address = url;
+  // ruleid: open-external-from-ipc
+  return shell.openExternal(address);
+});
+ipcMain.handle('open-link', (_event, url: string) => {
+  if (url.length) log('opening');
+  // ruleid: open-external-from-ipc
+  return shell.openExternal(url);
+});
+ipcMain.handle('open-link', (_event, url: string) => {
+  if (url) {
+    log('opening');
+  }
+  // ruleid: open-external-from-ipc
+  return shell.openExternal(url);
+});
+ipcMain.handle('open-link', (_event, url: string) => {
+  if (!url) return;
+  // ruleid: open-external-from-ipc
+  return shell.openExternal(url);
+});
+ipcMain.handle('open-link', (_event, url: string) => {
+  if (openableLink(url)) log('opening');
+  // ruleid: open-external-from-ipc
+  return shell.openExternal(url);
+});
+ipcMain.handle('open-link', (_event, url: string) => {
+  if (openableLink(url)) log('opening');
+  // ruleid: open-external-from-ipc
+  else void shell.openExternal(url);
+});
+ipcMain.handle('open-link', (_event, url: string) =>
+  // ruleid: open-external-from-ipc
+  shell.openExternal(String(url)),
+);
+function openLink(_event: unknown, url: string) {
+  // ruleid: open-external-from-ipc
+  return shell.openExternal(url);
+}
+ipcMain.handle('open-link', openLink);
+// ruleid: open-external-from-ipc
+handle('open-link', (url) => shell.openExternal(url));
+// ruleid: open-external-from-ipc
+handleFrom('open-link', (_sender, url) => shell.openExternal(url));
+// ruleid: open-external-from-ipc
+screen.handle('open-link', (url) => shell.openExternal(url));
+fromOrigin('app://offlane', ipcMain).handle('open-link', (url) =>
+  // ruleid: open-external-from-ipc
+  shell.openExternal(url),
+);
+
+// Not found: a check decides whether the call happens.
 ipcMain.handle('open-link', async (_event, url: string) => {
   if (!url.startsWith('https://')) return;
+  // ok: open-external-from-ipc
+  await shell.openExternal(url);
+});
+ipcMain.handle('open-link', async (_event, url: string) => {
+  if (new URL(url).protocol !== 'https:') return;
   // ok: open-external-from-ipc
   await shell.openExternal(url);
 });
@@ -132,28 +230,74 @@ ipcMain.on(
     // ok: open-external-from-ipc
     url.startsWith('https://') && shell.openExternal(url),
 );
+ipcMain.handle('open-link', (_event, url: string) =>
+  // ok: open-external-from-ipc
+  openableLink(url) ? shell.openExternal(url) : false,
+);
+ipcMain.handle('open-link', (_event, { url }: { url: string }) => {
+  const address = url;
+  if (!openableLink(address)) throw new Error('That link can’t be opened.');
+  // ok: open-external-from-ipc
+  return shell.openExternal(address);
+});
 ipcMain.handle('open-settings', async (_event) => {
   // ok: open-external-from-ipc
   await shell.openExternal('x-apple.systempreferences:');
 });
-
-declare function handle(
-  channel: string,
-  fn: (...args: string[]) => unknown,
-): void;
-declare function handleFrom(
-  channel: string,
-  fn: (sender: Electron.WebContents, ...args: string[]) => unknown,
-): void;
-// ruleid: open-external-from-ipc
-handle('open-link', (url) => shell.openExternal(url));
-// ruleid: open-external-from-ipc
-handleFrom('open-link', (_sender, url) => shell.openExternal(url));
+ipcMain.handle('open-settings', (_event, pane: string) =>
+  // ok: open-external-from-ipc
+  shell.openExternal(privacyPaneParam(pane)),
+);
+function notRegistered(_event: unknown, url: string) {
+  // ok: open-external-from-ipc
+  return shell.openExternal(url);
+}
 handleFrom('open-link', (_sender, url) => {
   if (!url.startsWith('https://')) throw new Error('Not a web address');
   // ok: open-external-from-ipc
   return shell.openExternal(url);
 });
+
+// The app's own openExternal: a warning when unchecked.
+// ruleid: open-external-from-ipc-app
+handle('open-link', (url) => deps.openExternal(url));
+// ruleid: open-external-from-ipc-app
+handleFrom('open-link', (_sender, url) => openExternal(url));
+// ruleid: open-external-from-ipc-app
+screen.handle('open-link', (url) => deps.openExternal(url));
+ipcMain.handle('open-link', (_event, url: string) =>
+  // ruleid: open-external-from-ipc-app
+  deps.openExternal(url),
+);
+handleFrom('open-link', (_sender, { url }: { url: string }) =>
+  // ruleid: open-external-from-ipc-app
+  deps.openExternal(url),
+);
+
+// The app's present ways of checking, none of which is found.
+screen.handle('open-link', (href: unknown) => {
+  if (!openableLink(href)) throw new Error('That link can’t be opened.');
+  // ok: open-external-from-ipc-app
+  return deps.openExternal(href);
+});
+fromOrigin('app://offlane', ipcMain).handle('open-settings', (action) => {
+  if (!isSettingsAction(action)) throw new Error('Unknown settings.');
+  // ok: open-external-from-ipc-app
+  return deps.openExternal(SETTINGS_URLS[action]);
+});
+// ok: open-external-from-ipc-app
+handle('open-settings', (pane) => deps.openExternal(privacyPaneParam(pane)));
+// ok: open-external-from-ipc-app
+handle('open-settings', (need) => openNeedSettings(deps.openExternal, need));
+handleFrom('open-link', async (_sender, id) => {
+  const address = await lookUp(id);
+  if (address === null) throw new Error('That link can’t be opened.');
+  // ok: open-external-from-ipc-app
+  await openExternal(address);
+});
+// ok: open-external-from-ipc-app
+handleFrom('open-link', (sender) => openExternal(sender.getURL()));
+declare function lookUp(id: string): Promise<string | null>;
 
 export {
   boxed,
@@ -162,6 +306,7 @@ export {
   inWorker,
   isolated,
   made,
+  notRegistered,
   open,
   parsed,
   shared,
