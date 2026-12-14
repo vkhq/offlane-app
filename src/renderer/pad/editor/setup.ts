@@ -32,19 +32,32 @@ import { padSchema } from './schema';
 
 const { nodes, marks } = padSchema;
 
-const escape = (text: string) => text.replace(/[*`]/g, '\\$&');
+/** Text made literal in a regular expression, inside a character class
+ *  too: every character with a meaning there, the backslash first among
+ *  them, is escaped. */
+export const escapeRegExp = (text: string) =>
+  text.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
+
+/**
+ * What a mark typed as Markdown is found by: the opening mark, words that
+ * neither start nor end with a space nor hold the mark's first character,
+ * and the closing mark at the end. A mark doubled (`**`) is never read as a
+ * single one.
+ */
+export function markPattern(open: string, close: string): RegExp {
+  const char = escapeRegExp(open[0]);
+  return new RegExp(
+    `(?:^|[^${char}])${escapeRegExp(open)}([^${char}\\s](?:[^${char}]*[^${char}\\s])?)${escapeRegExp(close)}$`,
+  );
+}
 
 /**
  * A mark typed as Markdown: `**strong**`, `*em*`, `` `code` ``. As the
  * closing mark is typed, the marks go and the words between them take the
- * mark. The words neither start nor end with a space, and a mark doubled
- * (`**`) is never read as a single one.
+ * mark.
  */
 function markRule(open: string, close: string, type: MarkType): InputRule {
-  const char = escape(open[0]);
-  const pattern = new RegExp(
-    `(?:^|[^${char}])${escape(open)}([^${char}\\s](?:[^${char}]*[^${char}\\s])?)${escape(close)}$`,
-  );
+  const pattern = markPattern(open, close);
   return new InputRule(pattern, (state, match, start, end) => {
     const [whole, words] = match;
     const openStart =
