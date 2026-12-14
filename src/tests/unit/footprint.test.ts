@@ -62,6 +62,7 @@ describe('the bench’s options', () => {
       budget: null,
       out: null,
       sudo: false,
+      resting: false,
     });
   });
 
@@ -77,6 +78,7 @@ describe('the bench’s options', () => {
         '--out',
         'bench/footprint.json',
         '--sudo',
+        '--resting',
       ]),
       {
         app: '/work/out/Offlane.app',
@@ -84,6 +86,7 @@ describe('the bench’s options', () => {
         budget: 550,
         out: '/work/bench/footprint.json',
         sudo: true,
+        resting: true,
       },
     );
   });

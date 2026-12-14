@@ -56,6 +56,9 @@ export type Options = {
   /** Whether `footprint` is run through `sudo -n`, for a signed app whose
    *  memory macOS shows only to an administrator. */
   sudo: boolean;
+  /** Whether only the resting state is measured: the main window is opened
+   *  and closed once, and each round is then a minute's wait and a measure. */
+  resting: boolean;
 };
 
 export const DEFAULTS = {
@@ -67,6 +70,7 @@ export const USAGE = `Measures the memory each Offlane process holds, in four st
 
   npm run footprint -- [--app /Applications/Offlane.app] [--rounds 3]
                        [--budget <MB>] [--out <file.json>] [--sudo]
+                       [--resting]
 
 Quit Offlane first (⌘⌥Q); its core may keep running. The bench starts the
 app, then opens and closes its windows and launcher through the menu bar,
@@ -77,7 +81,9 @@ five minutes; leave the Mac alone while it runs.
 --budget  the most the resting state's total may be, in MB
 --out     also writes the results as JSON to this file
 --sudo    runs footprint through sudo -n (run sudo -v first), where macOS
-          won't show a signed app's memory otherwise`;
+          won't show a signed app's memory otherwise
+--resting measures only the resting state, after the main window was opened
+          and closed once; a round is then a minute`;
 
 /** A whole number within [min, max], or null. */
 function whole(text: string | undefined, min: number, max: number) {
@@ -100,12 +106,17 @@ export function parseArgs(
     budget: null,
     out: null,
     sudo: false,
+    resting: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const name = argv[i];
     if (name === '--help' || name === '-h') return { error: USAGE };
     if (name === '--sudo') {
       options.sudo = true;
+      continue;
+    }
+    if (name === '--resting') {
+      options.resting = true;
       continue;
     }
     const value = argv[i + 1];

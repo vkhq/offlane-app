@@ -145,6 +145,18 @@ async function measure(
   return sample;
 }
 
+/** Opens the main window on Home, through a link to it opened in this app. */
+async function openMain(pid: number, bundle: string): Promise<void> {
+  await run('open', ['-a', bundle, 'offlane://']);
+  await reach(pid, (s) => s.mainWindow, 'Opening the main window');
+}
+
+/** Closes the main window, and waits for it to be gone. */
+async function closeMain(pid: number): Promise<void> {
+  await osascript(CLOSE_WINDOWS, pid, false);
+  await reach(pid, (s) => !s.mainWindow, 'Closing the windows');
+}
+
 /** One round through the four states. */
 async function round(
   pid: number,
@@ -159,13 +171,17 @@ async function round(
     take(moment, sample);
   };
 
+  // With only the resting state asked for, the windows are closed already.
+  if (options.resting) {
+    await sleep(WAITS.settle);
+    await at('S1');
+    return;
+  }
+
   // S1: whatever is open closes.
   const now = await shows(pid);
   if (now.panel) throw new Error('The launcher shows already; hide it first.');
-  if (now.mainWindow) {
-    await osascript(CLOSE_WINDOWS, pid, false);
-    await reach(pid, (s) => !s.mainWindow, 'Closing the windows');
-  }
+  if (now.mainWindow) await closeMain(pid);
   await sleep(WAITS.settle);
   await at('S1');
 
@@ -180,15 +196,13 @@ async function round(
   await sleep(WAITS.settle - WAITS.show);
   await at('S2+60');
 
-  // S3: the main window on Home, through a link to it opened in this app.
-  await run('open', ['-a', bundle, 'offlane://']);
-  await reach(pid, (s) => s.mainWindow, 'Opening the main window');
+  // S3: the main window on Home.
+  await openMain(pid, bundle);
   await sleep(WAITS.settle);
   await at('S3');
 
   // S4: closed again.
-  await osascript(CLOSE_WINDOWS, pid, false);
-  await reach(pid, (s) => !s.mainWindow, 'Closing the windows');
+  await closeMain(pid);
   await sleep(WAITS.settle);
   await at('S4');
 }
@@ -264,6 +278,13 @@ async function bench(options: Options): Promise<number> {
         );
       }
       await sleep(250);
+    }
+    if (options.resting) {
+      // The first opening leaves memory in use for good, so it is part of
+      // what Offlane rests at once someone has used it.
+      await openMain(pid, bundle);
+      await sleep(WAITS.show);
+      await closeMain(pid);
     }
     for (let at = 1; at <= options.rounds; at += 1) {
       console.log(`Round ${at} of ${options.rounds}:`);

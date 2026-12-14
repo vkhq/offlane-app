@@ -19,6 +19,8 @@
 # releases/latest/download) and latest.json, which the install script
 # reads. A tag with a dash in it (v1.0.0-rc.1) makes a pre-release.
 # Offlane is built for Apple silicon (arm64) only.
+# A signed build's memory at rest is measured on a Mac too (memory.yml), and
+# a release over the limit isn't published.
 # Every release is then installed on a Mac with the install script
 # (install-test.yml). The Homebrew cask in vkhq/homebrew-tap follows each
 # full release at once: tap.yml starts the tap's update and waits for it.
@@ -503,14 +505,24 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/notary.p8"
 
-  release:
+  # What the signed build holds in memory at rest, on a Mac of GitHub's: over
+  # the limit it fails, and a release isn't published.
+  memory:
     needs: [plan, package]
+    if: >-
+      always() && needs.plan.outputs.sign == 'true'
+      && needs.package.result == 'success'
+    uses: ./.github/workflows/memory.yml
+
+  release:
+    needs: [plan, package, memory]
     # always(): the core and launcher jobs package waits for are skipped on a
     # release (it uses the pinned parts), and a skipped job further up would
     # otherwise skip this one too.
     if: >-
       always() && needs.plan.outputs.release == 'true'
       && needs.package.result == 'success'
+      && needs.memory.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: write

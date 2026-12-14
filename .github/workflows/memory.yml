@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Measures how much memory Offlane holds at rest on one of GitHub's Macs,
+# and fails when that is over the limit: its window was opened and closed
+# once, its launcher is hidden, and nothing is running. The bench is
+# scripts/footprint; the result is the median of three measures a minute
+# apart, with every process of Offlane's added up.
+#
+# The Build workflow runs it on each signed build, and a release is
+# published only if it passes. By hand it measures a published release:
+#   gh workflow run memory.yml -f version=1.2.3   (or none for the newest)
+#
+# The limit is for these Macs alone. On a Mac someone uses, Offlane rests
+# about 116 MB higher, for the larger screen, a file index and a history,
+# and may rest at 340 MB at most. Three builds measured on both moved up and
+# down together, and differed by 1 to 3 MB from run to run here, so 220 MB
+# here stands for those 340. Not seen here: what the file index holds,
+# since a new Mac has none, and what builds up over hours of use.
+name: Memory
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to measure, such as 1.2.3 (empty = the newest)
+        type: string
+        default: ''
+      limit:
+        description: The most it may hold at rest, in MB
+        type: number
+        default: 220
+  workflow_call:
+    inputs:
+      version:
+        description: Release to measure (empty = the build this run made)
+        type: string
+        default: ''
+      limit:
+        description: The most it may hold at rest, in MB
+        type: number
+        default: 220
+
+permissions:
+  contents: read
+
+jobs:
+  resting:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env:
+      # The bench needs no Electron of its own.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      OFFLANE_INSTALL_RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
+      VERSION: ${{ inputs.version }}
+      LIMIT: ${{ inputs.limit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --ignore-scripts
+
+      # github.workflow is the caller's name in a called workflow, so it is
+      # this one's only when started by hand.
+      - name: This run's build
+        if: inputs.version == '' && github.workflow != 'Memory'
+        uses: actions/download-artifact@v8
+        with:
+          name: offlane-mac-arm64
+          path: ${{ runner.temp }}/build
+      - name: Install
+        run: |
+          if [ -d "$RUNNER_TEMP/build" ]; then
+            (cd "$RUNNER_TEMP/build" && shasum -a 256 -c ./*.zip.sha256)
+            ditto -x -k "$RUNNER_TEMP"/build/Offlane-*.zip /Applications
+          elif [ -n "$VERSION" ]; then
+            sh scripts/install.sh --yes --no-open --version "${VERSION#v}"
+          else
+            sh scripts/install.sh --yes --no-open
+          fi
+          test -d /Applications/Offlane.app
+      # Offlane keeps its secrets in the Keychain, as in the install test.
+      - run: bash scripts/ci/prepare-keychain.sh prepare
+
+      # The bench answers 1 for over the limit, and 2 when it couldn't
+      # measure; only then is it tried once more.
+      - name: Memory at rest
+        run: |
+          set +e
+          table="$RUNNER_TEMP/table.txt"
+          for try in 1 2; do
+            npm run --silent footprint -- --resting --sudo --budget "$LIMIT" \
+              --out "$RUNNER_TEMP/out/footprint.json" 2>&1 | tee "$table"
+            code="${PIPESTATUS[0]}"
+            [ "$code" = 0 ] || [ "$code" = 1 ] && break
+            echo "Try $try couldn't measure."
+          done
+          case "$code" in
+            0) result="✅ Within the limit of $LIMIT MB" ;;
+            1)
+              result="❌ Over the limit of $LIMIT MB"
+              echo "::error::Offlane holds more than $LIMIT MB at rest. The table says which process."
+              ;;
+            *)
+              result="❌ Couldn't be measured"
+              echo "::error::Offlane's memory couldn't be measured."
+              ;;
+          esac
+          {
+            echo "### Memory at rest"
+            echo
+            echo "$result"
+            echo
+            echo '```'
+            cat "$table"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: What was on screen
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          screencapture -x "$RUNNER_TEMP/out/screen.png" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: memory-at-rest
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          overwrite: true
