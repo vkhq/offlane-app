@@ -142,8 +142,25 @@ describe('what changed', () => {
     assert.deepEqual([...dates].sort().reverse(), dates);
   });
 
-  test('the newest release names every PDF tool', () => {
-    const words = changelog[0].changes.join(' ');
+  test('versions fall from first to last', () => {
+    const parts = changelog.map(({ version }) => {
+      assert.match(version, /^\d+\.\d+\.\d+$/);
+      return version.split('.').map(Number);
+    });
+    for (let i = 1; i < parts.length; i++) {
+      const [before, after] = [parts[i - 1], parts[i]];
+      const at = before.findIndex((part, j) => part !== after[j]);
+      assert.ok(
+        at !== -1 && before[at] > after[at],
+        `${changelog[i - 1].version} before ${changelog[i].version}`,
+      );
+    }
+  });
+
+  test('the release the PDF tools came in names every one', () => {
+    const release = changelog.find(({ version }) => version === '1.1.0');
+    assert.ok(release);
+    const words = release.changes.join(' ');
     for (const { id, name } of pdfTools) {
       assert.ok(words.includes(name), id);
     }
