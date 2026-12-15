@@ -551,6 +551,39 @@ describe('scripts/install-build.sh', () => {
     assert.deepEqual(readdirSync(into).sort(), DOWNLOADED);
   });
 
+  test('--from gets past its first message in locales that read the ellipsis as letters', async () => {
+    const s = setup();
+    const into = path.join(s.root, 'next');
+    assert.equal(
+      (await runScript(s, signedFake, ['--download', into])).status,
+      0,
+    );
+    // The Mac's bash reads the bytes of "…" as letters in these, so a name
+    // written right before it runs on into them. Where a locale isn't
+    // installed the shell falls back to plain bytes, and the next test
+    // still holds.
+    for (const locale of ['en_US.UTF-8', 'en_US.ISO8859-1']) {
+      const r = await runScript(s, null, ['--from', into], {
+        LANG: locale,
+        LC_ALL: locale,
+      });
+      assert.doesNotMatch(r.out, /unbound variable/, locale);
+      assert.match(r.out, /Installing the build in .*next…/, locale);
+      // The fake ditto unpacks nothing, so it stops there, before quitting.
+      assert.match(r.out, /The zip holds no Offlane\.app/, locale);
+    }
+  });
+
+  test('writes no name right before a character that is not ASCII', () => {
+    // Such a character is part of the name in some locales, and set -u
+    // stops on it: the name goes in braces instead.
+    const text = readFileSync(SCRIPT, 'utf8');
+    assert.deepEqual(
+      text.match(/\$[A-Za-z_][A-Za-z0-9_]*[^\p{ASCII}]/gu),
+      null,
+    );
+  });
+
   test('--from an unsigned build needs --unsigned', async () => {
     const s = setup();
     const into = path.join(s.root, 'next');

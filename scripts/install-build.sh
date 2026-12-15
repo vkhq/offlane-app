@@ -190,8 +190,10 @@ trap 'rm -rf "$work"' EXIT
 build="$work/build"
 if [ -n "$from" ]; then
   # The build is copied out of the folder and checked there, so what is
-  # installed is what was checked, and the folder is only read.
-  echo "Installing the build in $from…"
+  # installed is what was checked, and the folder is only read. The braces
+  # end the name before the ellipsis, which some shells and locales would
+  # otherwise read as part of it, and set -u would stop on.
+  echo "Installing the build in ${from}…"
   zip="$(zip_in "$from")" || die "$from doesn't hold one Offlane zip."
   for file in "$zip.sha256" "$from/build-info.json"; do
     [ -f "$file" ] || die "$from has no $(basename "$file")."
