@@ -73,9 +73,25 @@ describe('what is being dragged', () => {
   test('kinds, where every file tells its own', () => {
     assert.deepEqual(
       kindsOfDrag([file('video/mp4'), file('image/png'), file('text/plain')]),
-      ['video', 'image', 'file'],
+      ['video', 'image', 'document'],
     );
     assert.deepEqual(kindsOfDrag([file('application/pdf')]), ['pdf']);
+    assert.deepEqual(
+      kindsOfDrag([
+        file(
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ),
+        file('application/vnd.ms-excel.sheet.macroEnabled.12'),
+        file('text/csv'),
+        file('application/epub+zip'),
+      ]),
+      ['document', 'document', 'document', 'document'],
+    );
+    // Any other type is a file of no kind of its own.
+    assert.deepEqual(
+      kindsOfDrag([file('application/zip'), file('application/json')]),
+      ['file', 'file'],
+    );
     // A folder has no type.
     assert.equal(kindsOfDrag([file('video/mp4'), file('')]), null);
     assert.equal(kindsOfDrag([{ kind: 'string', type: 'text/plain' }]), null);
