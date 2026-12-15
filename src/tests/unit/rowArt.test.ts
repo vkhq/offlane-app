@@ -15,6 +15,8 @@ import {
   toolArt,
 } from '../../renderer/launcher/rowArt';
 import { catalog } from 'offlane-core/shared';
+import { FILE_KINDS } from 'offlane-core/shared/fileKinds';
+import { offeredCatalog } from '../../renderer/tools/appTools';
 import { APP_COMMANDS } from 'offlane-core/shared/launcher/commands';
 import { fallbackItems } from 'offlane-core/shared/launcher/fallbacks';
 import {
@@ -23,8 +25,8 @@ import {
 } from 'offlane-core/shared/windows/commands';
 
 describe('the pictures of the launcher’s rows', () => {
-  test('every tool has one, and no tool that is gone', () => {
-    const ids = catalog.map(({ manifest }) => manifest.id);
+  test('every tool the app lists has one, and no tool that is gone', () => {
+    const ids = offeredCatalog(catalog).map(({ manifest }) => manifest.id);
     assert.deepEqual(Object.keys(toolArt).sort(), ids.sort());
   });
 
@@ -47,6 +49,12 @@ describe('the pictures of the launcher’s rows', () => {
     // every object has finds a picture that isn't one.
     assert.equal(phraseArtOf('command:system-sleep'), otherArt.phrase);
     assert.equal(phraseArtOf('phrase:constructor:row'), otherArt.phrase);
+  });
+
+  test('every kind of file has its own', () => {
+    assert.deepEqual(Object.keys(fileArt).sort(), [...FILE_KINDS].sort());
+    const looks = FILE_KINDS.map((kind) => JSON.stringify(fileArt[kind]));
+    assert.equal(new Set(looks).size, looks.length);
   });
 
   test('no two window commands look the same', () => {

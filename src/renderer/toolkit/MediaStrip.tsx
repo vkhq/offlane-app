@@ -6,6 +6,7 @@ import {
   type AppIcon,
   File as FileIcon,
   FilePdf,
+  FileText,
   Image,
   Link2,
   Music,
@@ -34,6 +35,7 @@ const kindIcons: Record<MediaItem['kind'], AppIcon> = {
   audio: Music,
   image: Image,
   pdf: FilePdf,
+  document: FileText,
   file: FileIcon,
   link: Link2,
 };

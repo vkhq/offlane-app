@@ -16,7 +16,12 @@ import {
   groupsWithIcons,
   toolsFromCatalog,
 } from '../../renderer/tools/fromCatalog';
-import { withAppTools } from '../../renderer/tools/appTools';
+import {
+  GROUPS_TO_COME,
+  offeredCatalog,
+  offeredGroups,
+  withAppTools,
+} from '../../renderer/tools/appTools';
 import { iconNamed } from '../../renderer/tools/icons';
 
 const toolsDir = path.join(import.meta.dirname, '../../tools');
@@ -33,8 +38,9 @@ const foldersWith = (file: string) =>
     .map((name) => path.dirname(name).split(path.sep).join('/'))
     .sort();
 
-// The app's own tools, which the catalogue doesn't list, have pages too.
-const catalogFolders = withAppTools(catalog)
+// The app's own tools, which the catalogue doesn't list, have pages too;
+// the groups still to come have none yet.
+const catalogFolders = withAppTools(offeredCatalog(catalog))
   .map(({ group, manifest }) => `${group}/${manifest.id}`)
   .sort();
 
@@ -52,12 +58,35 @@ describe('the tool catalogue and the app’s tool folders', () => {
 
   test('the app has a drawing for every icon the catalogue names', () => {
     const names = [
-      ...withAppTools(catalog).map(({ manifest }) => manifest.icon),
-      ...groups.map((group) => group.icon),
+      ...withAppTools(offeredCatalog(catalog)).map(
+        ({ manifest }) => manifest.icon,
+      ),
+      ...offeredGroups(groups).map((group) => group.icon),
     ];
     assert.deepEqual(
       names.filter((name) => !iconNamed(name)),
       [],
+    );
+  });
+
+  test('a group still to come is one of the catalogue’s, with no page yet', () => {
+    for (const id of GROUPS_TO_COME) {
+      assert.ok(
+        groups.some((group) => group.id === id),
+        id,
+      );
+      assert.deepEqual(
+        foldersWith('page.tsx').filter((folder) => folder.startsWith(`${id}/`)),
+        [],
+      );
+    }
+    assert.ok(
+      offeredCatalog(catalog).every(
+        ({ group }) => !GROUPS_TO_COME.includes(group),
+      ),
+    );
+    assert.ok(
+      offeredGroups(groups).every(({ id }) => !GROUPS_TO_COME.includes(id)),
     );
   });
 

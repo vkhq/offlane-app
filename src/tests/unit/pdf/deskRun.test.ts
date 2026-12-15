@@ -563,6 +563,7 @@ describe('the strip', () => {
     assert.equal(madeNoun(['a.pdf', 'b.PDF']), 'PDFs');
     assert.equal(madeNoun(['a.png', 'b.jpg']), 'pictures');
     assert.equal(madeNoun(['a.png', 'b.pdf']), 'files');
+    assert.equal(madeNoun(['a.docx', 'b.md']), 'documents');
     assert.equal(madeNoun(['notes']), 'files');
   });
 });

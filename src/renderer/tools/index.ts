@@ -15,12 +15,13 @@ import {
   toolFolder,
   toolsFromCatalog,
 } from './fromCatalog';
-import { withAppTools } from './appTools';
+import { offeredCatalog, offeredGroups, withAppTools } from './appTools';
 import { iconNamed } from './icons';
 
 export type { Tool, ToolGroup } from '../toolkit/types';
 
-// What each tool is comes from the core's catalogue; its page and its
+// What each tool is comes from the core's catalogue (less the groups whose
+// pages are still to come, see GROUPS_TO_COME); its page and its
 // banner are in its folder here, src/tools/<group>/<id>/, found by the
 // bundler. Manifests are there at once, as the sidebar, Home and search list
 // them; each page loads the first time it is opened.
@@ -47,6 +48,9 @@ const banners = new Map(
   }),
 );
 
+/** The groups the app lists. */
+const shownGroups = offeredGroups(groups);
+
 const pictures = {
   icon: iconNamed,
   fallbackIcon: WandSparkles,
@@ -60,8 +64,8 @@ const pictures = {
  */
 function discover(): Tool[] {
   const { tools: found, problems } = toolsFromCatalog(
-    withAppTools(catalog),
-    groups,
+    withAppTools(offeredCatalog(catalog)),
+    shownGroups,
     pictures,
   );
   for (const problem of problems) console.error(problem);
@@ -76,12 +80,13 @@ const found = discover();
  * sidebar, quick search and Home page all list tools from here. Every tool
  * gets its own route at `/<id>`.
  */
-export const toolGroups: ToolGroup[] = groupsWithIcons(groups, pictures).map(
-  (group) => ({
-    ...group,
-    tools: found.filter((tool) => tool.group === group.id).sort(byName),
-  }),
-);
+export const toolGroups: ToolGroup[] = groupsWithIcons(
+  shownGroups,
+  pictures,
+).map((group) => ({
+  ...group,
+  tools: found.filter((tool) => tool.group === group.id).sort(byName),
+}));
 
 export const tools: Tool[] = toolGroups.flatMap((group) => group.tools);
 

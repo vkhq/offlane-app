@@ -19,7 +19,7 @@ import { OptionsBar } from './OptionsBar';
 import { optionsShownFor } from './rawOptions';
 import type { OptionHints, StandardTool } from './standardTool';
 import type { Tool } from './types';
-import { countedAction, progressive } from './verbs';
+import { countedAction, progressive, wordedKind } from './verbs';
 
 // Kept here too, where the pages have always found it.
 export { runsLock } from './runLock';
@@ -124,7 +124,9 @@ export function RunSection<O extends Options>({
   );
   const label =
     config.actionLabel?.(values) ??
-    (count !== undefined && kind ? countedAction(action, count, kind) : action);
+    (count !== undefined && kind
+      ? countedAction(action, count, wordedKind(kind))
+      : action);
 
   return (
     <>

@@ -344,6 +344,18 @@ describe('where a run’s results lead on', () => {
     }
     assert.equal(takes(fromTool('translate'), output('notes.docx')), true);
     assert.equal(takes(fromTool('translate'), output('song.mp3')), false);
+    // A sheet, slides or a book is a document, but not one read as text.
+    for (const name of ['sheet.xlsx', 'deck.pptx', 'book.epub']) {
+      assert.equal(takes(fromTool('translate'), output(name)), false, name);
+      assert.equal(takes(fromTool('summarize'), output(name)), false, name);
+    }
+  });
+
+  test('a document goes on to a tool for any file, as before it had a kind', () => {
+    assert.equal(takes(fromTool('batch-rename'), output('notes.docx')), true);
+    assert.equal(takes(fromTool('batch-rename'), output('sheet.xlsx')), true);
+    // Only documents: a tool for any file isn't offered a video here.
+    assert.equal(takes(fromTool('batch-rename'), output('clip.mp4')), false);
   });
 
   test('Burn In takes one subtitle file a tool made, not several or a download', () => {

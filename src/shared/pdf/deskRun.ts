@@ -397,6 +397,7 @@ export function madeNoun(names: readonly string[]): string {
     image: 'pictures',
     video: 'videos',
     audio: 'sound files',
+    document: 'documents',
     file: 'files',
   }[only];
 }

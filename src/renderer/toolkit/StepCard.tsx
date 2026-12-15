@@ -220,6 +220,7 @@ function StepCard({ step }: { step: Step }) {
     audio: 'Audio',
     image: 'Images?',
     pdf: 'PDFs?',
+    document: 'Documents?',
     file: 'Files?',
   };
   const noun = nouns[step.inputs[0]?.kind ?? 'file'];

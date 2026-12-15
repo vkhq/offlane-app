@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { catalog } from 'offlane-core/shared';
+import { offeredCatalog } from '../../renderer/tools/appTools';
 import type { Launch } from 'offlane-core/shared/launcher/launch';
 import type { Options } from 'offlane-core/shared/tools';
 
@@ -36,9 +37,10 @@ export interface ToolFiles {
   readsText: boolean;
 }
 
-/** Every tool, with what it has; loaded as the tests run, as CommonJS. */
+/** Every tool the app lists, with what it has; loaded as the tests run, as
+ *  CommonJS. */
 export function loadTools(): ToolFiles[] {
-  return catalog.map(({ group, manifest, options }) => {
+  return offeredCatalog(catalog).map(({ group, manifest, options }) => {
     const dir = path.join(toolsDir, group, manifest.id);
     const coreDir = path.join(coreToolsDir, group, manifest.id);
     const launchFile = path.join(coreDir, 'launch.ts');

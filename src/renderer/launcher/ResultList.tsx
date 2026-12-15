@@ -53,6 +53,7 @@ import {
   File,
   FileImage,
   FilePdf,
+  FileText,
   Film,
   Music,
 } from '../components/icons';
@@ -88,6 +89,7 @@ export const fileIcons: Record<FileKind, AppIcon> = {
   audio: Music,
   image: FileImage,
   pdf: FilePdf,
+  document: FileText,
   file: File,
 };
 

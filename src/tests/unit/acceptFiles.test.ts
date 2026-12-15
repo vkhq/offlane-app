@@ -35,6 +35,18 @@ describe('splitting files by kind', () => {
     );
   });
 
+  test('a document is refused by a tool for other kinds', () => {
+    assert.deepEqual(
+      splitByKind(['report.docx', 'a.mov'], name, ['video']).refused,
+      ['report.docx'],
+    );
+    assert.deepEqual(
+      splitByKind(['report.docx', 'sheet.xlsx'], name, ['pdf', 'document'])
+        .refused,
+      [],
+    );
+  });
+
   test('any file, an unknown kind and a link are taken', () => {
     assert.deepEqual(splitByKind(['notes.pdf'], name, ['file']).refused, []);
     assert.deepEqual(splitByKind(['data.xyz'], name, ['video']).refused, []);
@@ -72,6 +84,21 @@ describe('what is said', () => {
     );
   });
 
+  test('documents, as the others are said', () => {
+    assert.equal(
+      refusalNote('Trim Video', ['video'], ['report.docx'], 0),
+      'Trim Video takes videos. “report.docx” is a document.',
+    );
+    assert.equal(
+      refusalNote('Trim Video', ['video'], ['a.docx', 'b.xlsx'], 0),
+      'Trim Video takes videos. These 2 files are documents.',
+    );
+    assert.equal(
+      refusalNote('Translate', ['pdf', 'document'], ['a.mov'], 0),
+      'Translate takes PDFs and documents. “a.mov” is a video.',
+    );
+  });
+
   test('some added: how many were left out', () => {
     assert.equal(
       refusalNote('Transcribe', ['audio', 'video'], ['a.png'], 2),
@@ -94,6 +121,12 @@ describe('where else they could go', () => {
     { id: 'delete-pages', name: 'Delete Pages', accepts: ['pdf'] },
     { id: 'batch-rename', name: 'Batch Rename', accepts: ['file'] },
     { id: 'extract-text', name: 'Extract Text', accepts: ['image', 'pdf'] },
+    {
+      id: 'translate',
+      name: 'Translate',
+      accepts: ['pdf', 'document'],
+      readsText: true,
+    },
   ];
   const all = new Set(tools.map(({ id }) => id));
   const ids = (list: ToolInfo[]) => list.map(({ id }) => id);
@@ -113,6 +146,22 @@ describe('where else they could go', () => {
     );
     assert.deepEqual(
       ids(openInstead(['a.mov'], tools, all, [], 'trim-video')),
+      [],
+    );
+  });
+
+  test('a document, to a tool that can read it, and only then', () => {
+    assert.deepEqual(
+      ids(openInstead(['report.docx'], tools, all, [], 'trim-video')),
+      ['translate'],
+    );
+    // A sheet is a document that isn't read as text.
+    assert.deepEqual(
+      ids(openInstead(['sheet.xlsx'], tools, all, [], 'trim-video')),
+      [],
+    );
+    assert.deepEqual(
+      ids(openInstead(['a.docx', 'b.xlsx'], tools, all, [], 'trim-video')),
       [],
     );
   });

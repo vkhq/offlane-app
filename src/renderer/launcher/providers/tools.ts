@@ -1,7 +1,7 @@
 import type { ExternalToolId } from 'offlane-core/shared/externalTools';
 import type { CantRun } from 'offlane-core/shared/launcher/cantRun';
 import { ITEM_ACTIONS } from 'offlane-core/shared/launcher/commands';
-import type { FileKind } from 'offlane-core/shared/fileKinds';
+import { FILE_KINDS, type FileKind } from 'offlane-core/shared/fileKinds';
 import {
   listsTool,
   toolsForKinds,
@@ -15,13 +15,15 @@ import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { catalog, groups } from 'offlane-core/shared';
 import { WandSparkles } from '../../components/icons';
 import type { ToolManifest } from '../../toolkit/types';
+import { offeredCatalog, offeredGroups } from '../../tools/appTools';
 import { toolsFromCatalog } from '../../tools/fromCatalog';
 import { iconNamed } from '../../tools/icons';
 
 // Offlane's tools, as launcher items, from the core's catalogue with the
 // same checks as the main window (discover() in src/renderer/tools/index.ts),
 // but without looking for their pages: importing that module would also
-// bundle every tool's page into the launcher.
+// bundle every tool's page into the launcher. The groups whose pages are
+// still to come are left out here too.
 
 /** A tool as the launcher lists it: its item and its manifest (for icons). */
 export interface ToolEntry {
@@ -31,22 +33,29 @@ export interface ToolEntry {
   group: string;
 }
 
+/** The groups the app lists. */
+const shownGroups = offeredGroups(groups);
+
 /**
  * The catalogue's tools in groups the app lists. One that fails a check is
  * left out with an error in the console.
  */
 function discover(): ToolEntry[] {
-  const { tools, problems } = toolsFromCatalog(catalog, groups, {
-    icon: iconNamed,
-    fallbackIcon: WandSparkles,
-  });
+  const { tools, problems } = toolsFromCatalog(
+    offeredCatalog(catalog),
+    shownGroups,
+    {
+      icon: iconNamed,
+      fallbackIcon: WandSparkles,
+    },
+  );
   for (const problem of problems) console.error(problem);
   return tools.map(({ group, ...manifest }) => ({
     item: {
       id: `tool:${manifest.id}`,
       source: 'tool',
       title: manifest.name,
-      subtitle: groups.find((known) => known.id === group)?.name ?? group,
+      subtitle: shownGroups.find((known) => known.id === group)?.name ?? group,
       keywords: manifest.keywords,
       description: manifest.description,
       actions: [...ITEM_ACTIONS.tool],
@@ -141,7 +150,9 @@ const listed = (
   );
 
 /** The tools that take all files of these kinds, as they are offered while
- *  files are being dragged: by name, as what is used most only main knows. */
+ *  files are being dragged: by name, as what is used most only main knows.
+ *  Their names aren't known until they are dropped, so a tool that takes
+ *  only some extensions isn't offered yet. */
 export function toolsForDrag(
   kinds: readonly FileKind[],
   enabledExternal: readonly ExternalToolId[],
@@ -154,6 +165,8 @@ export function toolsForDrag(
       name: manifest.name,
       accepts: manifest.accepts ?? [],
       oneFile: manifest.oneFile,
+      readsText: manifest.readsText,
+      extensions: manifest.extensions,
       enabledBy: manifest.enabledBy,
     })),
     enabledExternal,
@@ -195,18 +208,9 @@ export function finderItems(
   ];
 }
 
-/** Every kind of file, for a tool that takes any. */
-const ANY_KIND: readonly FileKind[] = [
-  'video',
-  'audio',
-  'image',
-  'pdf',
-  'file',
-];
-
 /** The kinds of file a tool takes, by its id; none for a tool that takes
  *  no file, which opens as it always has. */
 export function toolKindsOf(toolId: string): readonly FileKind[] {
   const accepts = toolEntries.get(`tool:${toolId}`)?.manifest.accepts ?? [];
-  return accepts.includes('file') ? ANY_KIND : accepts;
+  return accepts.includes('file') ? FILE_KINDS : accepts;
 }

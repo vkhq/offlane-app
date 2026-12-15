@@ -39,6 +39,7 @@ const KIND_WORDS: Record<FileKind, { one: string; many: string }> = {
   audio: { one: 'a sound file', many: 'sound files' },
   image: { one: 'an image', many: 'images' },
   pdf: { one: 'a PDF', many: 'PDFs' },
+  document: { one: 'a document', many: 'documents' },
   file: { one: 'a file', many: 'files' },
 };
 
@@ -91,13 +92,15 @@ export function openInstead(
   refusedBy: string,
 ): ToolInfo[] {
   if (refused.length === 0) return [];
-  const kinds = [...new Set(refused.map(fileKindOf))];
+  // With their names, so a tool that reads documents is offered only for
+  // those it can read, and one that takes some extensions only for those.
   return toolsForKinds(
-    kinds,
+    refused.map(fileKindOf),
     [...tools].filter(({ id }) => ready.has(id) && id !== refusedBy),
     enabledExternal,
     {},
     0,
+    refused,
   )
     .filter(({ accepts }) => !accepts.includes('file'))
     .slice(0, OPEN_INSTEAD);

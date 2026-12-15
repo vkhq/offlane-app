@@ -6,6 +6,7 @@ import type { AppKey, PickedFolder } from '../../../shared/connectedApps';
 import { Switch } from '../../components/settingsParts';
 import { X } from '../../components/icons';
 import { Sheet, cancelButton } from '../../engines/Sheet';
+import { offeredCatalog, offeredGroups } from '../../tools/appTools';
 import { goButton, iconButton, smallButton } from '../../toolkit/styles';
 import { listWords, neverOffered, tickedTools, toolChoices } from './choices';
 
@@ -13,10 +14,11 @@ import { listWords, neverOffered, tickedTools, toolChoices } from './choices';
 // folders it may read from and where its results go. Tools that only read
 // files and save new ones start ticked; the rest start off, and the few no
 // AI app may ever run aren't offered. Folders come from the system's own
-// dialog, shown by main; the page holds only their tokens.
+// dialog, shown by main; the page holds only their tokens. A group whose
+// pages are still to come isn't offered, as the app lists none of its tools.
 
-const choices = toolChoices(catalog, groups);
-const never = neverOffered(catalog);
+const choices = toolChoices(offeredCatalog(catalog), offeredGroups(groups));
+const never = neverOffered(offeredCatalog(catalog));
 
 /** The heading over each part of the form. */
 const partTitle = 'pt-2 text-[12px] font-semibold text-ink-soft';

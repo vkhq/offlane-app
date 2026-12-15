@@ -6,6 +6,7 @@ import {
   type AppIcon,
   CloudUpload,
   File as FileIcon,
+  FilePdf,
   FileText,
   FolderOpen,
   Image,
@@ -62,7 +63,10 @@ export const kindIcons: Record<FileKind, AppIcon> = {
   video: Play,
   audio: Music,
   image: Image,
-  pdf: FileText,
+  // A PDF has its own page, as everywhere else files are shown, so a
+  // document's lines of text are its alone.
+  pdf: FilePdf,
+  document: FileText,
   file: FileIcon,
 };
 

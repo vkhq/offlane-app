@@ -12,6 +12,7 @@ import {
   File as FileIcon,
   FilePdf,
   FilePenLine,
+  FileText,
   Image,
   Music,
   Video,
@@ -30,7 +31,7 @@ import { LiveText, RunTextResult } from './TextResult';
 import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
-import { madeLabel } from './verbs';
+import { madeLabel, wordedKind } from './verbs';
 import { renamedTitle } from 'offlane-core/shared/rename/run';
 
 /**
@@ -111,7 +112,7 @@ export function JobResults({
     status.tone === 'done' && action && first
       ? madeLabel(
           action,
-          fileKindOf(first),
+          wordedKind(fileKindOf(first)),
           allDone ? files : made.length,
           allDone ? files : jobs.length,
         )
@@ -184,6 +185,7 @@ const kindIcons: Record<FileKind, AppIcon> = {
   audio: Music,
   image: Image,
   pdf: FilePdf,
+  document: FileText,
   file: FileIcon,
 };
 

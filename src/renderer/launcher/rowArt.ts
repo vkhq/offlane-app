@@ -1602,6 +1602,9 @@ export const fileArt: Record<FileKind, RowArt> = {
   ]),
   image: filePage(['green', 'M6 17l3-4.25 1.75 2.25L13 11.5 16 17Z', 0.8]),
   pdf: filePage(['red', 'M7 11h8M7 14h8M7 17h4.5', 1.5]),
+  // Writing: a paragraph of four lines, in blue, apart from a PDF's three
+  // red ones by more than its colour.
+  document: filePage(['blue', 'M7 10.5h8M7 13h8M7 15.5h8M7 18h5', 1.25]),
   file: filePage(['cut', 'M7 11h8M7 14h8M7 17h4.5', 1.5]),
 };
 

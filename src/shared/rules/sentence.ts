@@ -14,7 +14,9 @@ import type {
   RulesList,
 } from 'offlane-core/shared/rules/types';
 
-/** The kinds a rule may look for, in the order the editor offers them. */
+/** The kinds a rule may look for, in the order the editor offers them.
+ *  Documents aren't offered apart: the core takes them as "another kind of
+ *  file", as rules were made before they were a kind of their own. */
 export const RULE_KINDS: readonly FileKind[] = [
   'video',
   'audio',
@@ -29,6 +31,7 @@ const KIND_WORDS: Record<FileKind, string> = {
   audio: 'a sound file',
   image: 'a picture',
   pdf: 'a PDF',
+  document: 'a document',
   file: 'another kind of file',
 };
 

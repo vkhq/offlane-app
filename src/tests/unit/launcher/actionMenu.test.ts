@@ -223,6 +223,15 @@ describe('a disabled command', () => {
       }).note,
       'Pinned for videos',
     );
+    assert.equal(
+      pinWords({
+        id: 'action:document:translate',
+        title: 'Translate',
+        what: 'pin',
+        kind: 'document',
+      }).note,
+      'Pinned for documents',
+    );
   });
 });
 

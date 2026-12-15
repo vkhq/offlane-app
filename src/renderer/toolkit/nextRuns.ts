@@ -51,13 +51,25 @@ export const SUBTITLES_INTO = {
   values: { subtitles: 'From File' },
 } as const;
 
-/** Whether `tool` takes `output` as its input: by its kind, or as a
- *  document, for a tool that reads them. */
-export const takes = (tool: NextTool, output: NextOutput): boolean =>
-  !!tool.accepts?.includes(output.kind) ||
-  (!!tool.readsText &&
-    output.kind === 'file' &&
-    documentKindOf(output.name) !== null);
+/**
+ * Whether `tool` takes `output` as its input: by its kind, or as a
+ * document, for a tool that reads them. Of documents, a tool that reads
+ * them takes only those it can read (not a sheet, slides or a book), and a
+ * tool for any other file takes them all, as it did before documents were
+ * a kind of their own.
+ */
+export function takes(tool: NextTool, output: NextOutput): boolean {
+  const readable = documentKindOf(output.name) !== null;
+  if (output.kind === 'document') {
+    return tool.readsText
+      ? readable
+      : !!tool.accepts?.some((kind) => kind === 'document' || kind === 'file');
+  }
+  return (
+    !!tool.accepts?.includes(output.kind) ||
+    (!!tool.readsText && output.kind === 'file' && readable)
+  );
+}
 
 /** Whether the outputs are one subtitle file a tool made, which
  *  SUBTITLES_INTO's tool takes with its video. Only a tool's results can
