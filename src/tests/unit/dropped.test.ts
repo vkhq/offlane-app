@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
+import { fileKindOf } from 'offlane-core/shared/fileKinds';
 import {
   classifyDrop,
+  DOCUMENT_TYPES,
   edgeScroll,
   fieldText,
   kindsOfDrag,
@@ -103,5 +107,42 @@ describe('what is being dragged', () => {
     assert.ok(edgeScroll(395, 100, 400) > 0);
     assert.equal(edgeScroll(250, 100, 400), 0);
     assert.equal(edgeScroll(90, 100, 400), 0);
+  });
+});
+
+describe('the types of documents', () => {
+  // The core keeps its document extensions to itself, so they are read
+  // from its source in the package the app is built with.
+  const source = readFileSync(
+    path.join(
+      import.meta.dirname,
+      '../../../node_modules/offlane-core/shared/fileKinds.ts',
+    ),
+    'utf8',
+  );
+  const list = /\n\s*document: \[([^\]]*)\]/.exec(source)?.[1];
+  const coreExtensions = [...(list ?? '').matchAll(/'([a-z0-9]+)'/g)].map(
+    ([, ext]) => ext,
+  );
+
+  test('there is an entry for every document extension of the core’s, and no other', () => {
+    assert.ok(coreExtensions.length > 20);
+    assert.deepEqual(
+      Object.keys(DOCUMENT_TYPES).sort(),
+      [...coreExtensions].sort(),
+    );
+    for (const ext of Object.keys(DOCUMENT_TYPES)) {
+      assert.equal(fileKindOf(`a.${ext}`), 'document', ext);
+    }
+  });
+
+  test('each type is a document while dragged, and named in lower case', () => {
+    for (const [ext, types] of Object.entries(DOCUMENT_TYPES)) {
+      assert.ok(types.length > 0, ext);
+      for (const type of types) {
+        assert.equal(type, type.toLowerCase(), type);
+        assert.deepEqual(kindsOfDrag([{ kind: 'file', type }]), ['document']);
+      }
+    }
   });
 });
