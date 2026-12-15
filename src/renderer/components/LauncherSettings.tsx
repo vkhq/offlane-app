@@ -83,7 +83,12 @@ export function LauncherSettings() {
 
   if (!api || !state) return null;
 
-  const save = async (patch: LauncherSettingsPatch) => {
+  /** Saves a change. Why it couldn't be is said at the foot of the page,
+   *  or by `failed`, for a part that says it beside what was changed. */
+  const save = async (
+    patch: LauncherSettingsPatch,
+    failed?: (failure: unknown) => void,
+  ) => {
     setError('');
     setNote('');
     try {
@@ -98,7 +103,8 @@ export function LauncherSettings() {
         );
       }
     } catch (failure) {
-      setError(errorText(failure));
+      if (failed) failed(failure);
+      else setError(errorText(failure));
     }
   };
 
@@ -356,7 +362,10 @@ export function LauncherSettings() {
           </Row>
         </Section>
       )}
-      <LauncherSpeakHistory state={state} save={(patch) => void save(patch)} />
+      <LauncherSpeakHistory
+        state={state}
+        save={(patch, failed) => void save(patch, failed)}
+      />
       <Section title="Clipboard History">
         <Row
           label="Keep Clipboard History"

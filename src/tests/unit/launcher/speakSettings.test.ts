@@ -8,6 +8,9 @@ import {
   DEFAULT_MICROPHONE,
   engineChoices,
   engineSetting,
+  keyErrorText,
+  keyNote,
+  LAUNCHER_OFF_NOTE,
   microphoneChoices,
   microphoneSetting,
   speakDetail,
@@ -157,32 +160,42 @@ describe('the engine menu', () => {
 describe('how it stands', () => {
   test('beside the heading: the key while on, what it does while off', () => {
     assert.equal(
-      speakDetail(true, status()),
+      speakDetail(true, status(), true),
       'Hold ⌥Space in any app and speak',
     );
-    assert.equal(speakDetail(false, status()), 'Type by speaking, in any app');
+    assert.equal(
+      speakDetail(false, status(), true),
+      'Type by speaking, in any app',
+    );
   });
 
   test('off, the switch says what it does, whatever stands in its way', () => {
-    const note = speakNote(false, status({ available: false, engine: null }));
+    const note = speakNote(
+      false,
+      status({ available: false, engine: null }),
+      true,
+    );
     assert.equal(note.warning, false);
     assert.match(note.text, /^Hold a key in any app, speak/);
   });
 
   test('on and ready, it names the engine', () => {
-    assert.deepEqual(speakNote(true, status({ engine: 'Whisper Base' })), {
-      text: 'Words are written by Whisper Base.',
-      warning: false,
-    });
+    assert.deepEqual(
+      speakNote(true, status({ engine: 'Whisper Base' }), true),
+      {
+        text: 'Words are written by Whisper Base.',
+        warning: false,
+      },
+    );
   });
 
   test('on, the first thing in its way is said, as a warning', () => {
-    assert.deepEqual(speakNote(true, status({ available: false })), {
+    assert.deepEqual(speakNote(true, status({ available: false }), true), {
       text: 'This Mac can’t hear the microphone for Offlane.',
       warning: true,
     });
     assert.deepEqual(
-      speakNote(true, status({ missing: ['microphone'], engine: null })),
+      speakNote(true, status({ missing: ['microphone'], engine: null }), true),
       {
         text: 'Allow Offlane in System Settings › Privacy & Security › Microphone.',
         warning: true,
@@ -194,6 +207,7 @@ describe('how it stands', () => {
         status({
           missing: ['input-monitoring', 'accessibility', 'microphone'],
         }),
+        true,
       ).text,
       'Allow Offlane in System Settings › Privacy & Security › Input Monitoring, Accessibility and Microphone.',
     );
@@ -201,17 +215,80 @@ describe('how it stands', () => {
       speakNote(
         true,
         status({ missing: ['input-monitoring', 'accessibility'] }),
+        true,
       ).text,
       'Allow Offlane in System Settings › Privacy & Security › Input Monitoring and Accessibility.',
     );
     const problem = '⌥Space opens the launcher. Choose another key.';
-    assert.deepEqual(speakNote(true, status({ problem, engine: null })), {
+    assert.deepEqual(speakNote(true, status({ problem, engine: null }), true), {
       text: problem,
       warning: true,
     });
-    assert.deepEqual(speakNote(true, status({ engine: null })), {
+    assert.deepEqual(speakNote(true, status({ engine: null }), true), {
       text: 'No speech engine. Download Whisper in Settings › Engines.',
       warning: true,
+      engines: true,
     });
+  });
+
+  test('on with the launcher off, that comes first: the core listens only while it is on', () => {
+    for (const over of [
+      {},
+      { engine: null },
+      { available: false },
+      { missing: ['microphone' as const] },
+      { problem: 'That key is used by another feature.' },
+    ]) {
+      assert.deepEqual(
+        speakNote(true, status(over), false),
+        { text: LAUNCHER_OFF_NOTE, warning: true },
+        JSON.stringify(over),
+      );
+    }
+    assert.equal(LAUNCHER_OFF_NOTE, 'Turn on the launcher to use it.');
+    assert.equal(
+      speakDetail(true, status(), false),
+      'Off while the launcher is off',
+    );
+    // Off, the launcher's state changes nothing it says.
+    assert.deepEqual(
+      speakNote(false, status(), false),
+      speakNote(false, status(), true),
+    );
+    assert.equal(
+      speakDetail(false, status(), false),
+      'Type by speaking, in any app',
+    );
+  });
+});
+
+describe('the Key row', () => {
+  test('while a key is pressed, what to press', () => {
+    assert.deepEqual(keyNote(true, 'That key opens the launcher.'), {
+      text: 'Press the new shortcut, with ⌘, ⌃ or ⌥. Esc cancels.',
+      warning: false,
+    });
+  });
+
+  test('why the last key wasn’t kept is said there, as a warning', () => {
+    assert.deepEqual(keyNote(false, 'That key opens the launcher.'), {
+      text: 'That key opens the launcher.',
+      warning: true,
+    });
+    assert.equal(keyNote(false, '').warning, false);
+    assert.match(keyNote(false, '').text, /^Hold it and speak/);
+  });
+
+  test('an error ends with a full stop, once', () => {
+    assert.equal(
+      keyErrorText(new Error('That key opens the launcher')),
+      'That key opens the launcher.',
+    );
+    assert.equal(
+      keyErrorText(new Error('That key can’t be used for Speak to Type ')),
+      'That key can’t be used for Speak to Type.',
+    );
+    assert.equal(keyErrorText('Choose another key.'), 'Choose another key.');
+    assert.equal(keyErrorText(new Error('')), 'That key couldn’t be set.');
   });
 });

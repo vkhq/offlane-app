@@ -9,6 +9,8 @@ import type {
 import {
   engineChoices,
   engineSetting,
+  keyErrorText,
+  keyNote,
   microphoneChoices,
   microphoneSetting,
   type SpeakMicrophone,
@@ -35,7 +37,12 @@ export function SpeakToTypeRows({
   onError,
 }: {
   state: LauncherSettingsState;
-  save: (patch: LauncherSettingsPatch) => void;
+  /** `failed` is told why a change couldn't be saved, in place of the
+   *  foot of the page. */
+  save: (
+    patch: LauncherSettingsPatch,
+    failed?: (failure: unknown) => void,
+  ) => void;
   /** Every speech engine, ready or not; null while they aren't known. */
   offers: readonly EngineOffer[] | null;
   onError: (failure: unknown) => void;
@@ -49,6 +56,10 @@ export function SpeakToTypeRows({
   );
   /** Whether a new key is being pressed for it. */
   const [recording, setRecording] = useState(false);
+  /** Why the last key chosen wasn't kept, said in the Key row, where the
+   *  person is looking, and not at the foot of the page. */
+  const [keyError, setKeyError] = useState('');
+  const keyButton = useRef<HTMLButtonElement>(null);
   // Recording holds every hotkey off; this makes sure it ends if the
   // window closes mid-recording.
   const recordingRef = useRef(false);
@@ -88,7 +99,15 @@ export function SpeakToTypeRows({
     [],
   );
 
+  /** Saves a key, or the default for null; why it couldn't be is said in
+   *  the Key row. */
+  const saveKey = (speakToTypeKey: string | null) => {
+    setKeyError('');
+    save({ speakToTypeKey }, (failure) => setKeyError(keyErrorText(failure)));
+  };
+
   const startRecording = () => {
+    setKeyError('');
     recordingRef.current = true;
     setRecording(true);
     window.launcherSettings?.startRecording().catch(onError);
@@ -115,12 +134,13 @@ export function SpeakToTypeRows({
     if (!accelerator) return; // still holding modifiers
     const key = speakKeyOf(accelerator);
     stopRecording().then(() => {
-      if (key) save({ speakToTypeKey: key });
-      else onError(new Error('Speak to Type can’t listen for that key.'));
+      if (key) saveKey(key);
+      else setKeyError(keyErrorText('Speak to Type can’t listen for that key'));
     }, onError);
   };
 
-  const note = speakNote(on, status);
+  const note = speakNote(on, status, state.enabled);
+  const keyLine = keyNote(recording, keyError);
   return (
     <>
       <Row
@@ -133,7 +153,7 @@ export function SpeakToTypeRows({
           )
         }
       >
-        {on && status.available && status.engine === null && (
+        {note.engines && (
           <button type="button" onClick={manageEngines} className={softButton}>
             Open Engines
           </button>
@@ -152,21 +172,31 @@ export function SpeakToTypeRows({
           <Row
             label="Key"
             note={
-              recording
-                ? 'Press the new shortcut, with ⌘, ⌃ or ⌥. Esc cancels.'
-                : 'Hold it and speak, or tap it to start and again to stop. Click to change it.'
+              keyLine.warning ? (
+                <span role="alert" className="text-red-600">
+                  {keyLine.text}
+                </span>
+              ) : (
+                keyLine.text
+              )
             }
           >
             {!recording && state.speakToTypeKey !== null && (
               <button
                 type="button"
-                onClick={() => save({ speakToTypeKey: null })}
+                onClick={() => {
+                  // This button goes once the default is back: focus moves
+                  // to the key it names, not to the top of the window.
+                  keyButton.current?.focus();
+                  saveKey(null);
+                }}
                 className={softButton}
               >
                 Use Default
               </button>
             )}
             <button
+              ref={keyButton}
               type="button"
               aria-label={speakKeyLabel(status)}
               onClick={() =>
@@ -198,7 +228,13 @@ export function SpeakToTypeRows({
           </Row>
           <Row
             label="Engine"
-            note="What writes the words. Automatic uses macOS’s where this Mac has it, else the quickest Whisper downloaded."
+            note={
+              // A long line, kept clear of the menu beside it.
+              <span className="block pr-8">
+                What writes the words. Automatic uses macOS’s where this Mac has
+                it, else the quickest Whisper downloaded.
+              </span>
+            }
           >
             <Select
               label="Speak to Type engine"

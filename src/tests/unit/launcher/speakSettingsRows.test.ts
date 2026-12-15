@@ -56,6 +56,7 @@ function draw(
   status: Partial<SpeakToTypeStatus> = {},
 ): string {
   const state = {
+    enabled: true,
     speakToType: false,
     speakToTypeKey: null,
     speakToTypeMicrophone: null,
@@ -168,5 +169,27 @@ describe('Speak to Type’s switch', () => {
     } finally {
       page.window = before;
     }
+  });
+
+  test('on with the launcher off, it says to turn the launcher on, and offers no engine', () => {
+    const html = draw({ speakToType: true, enabled: false }, { engine: null });
+    assert.match(html, /text-red-600">Turn on the launcher to use it\.</);
+    assert.doesNotMatch(html, /Words are written by/);
+    assert.doesNotMatch(html, /Open Engines/);
+    // Its key, microphone and engine can still be set meanwhile.
+    assert.match(html, /aria-label="Speak to Type key: ⌥Space"/);
+  });
+
+  test('the Engine row’s long line is kept clear of its menu', () => {
+    assert.match(
+      draw({ speakToType: true }),
+      /<span class="block pr-8">What writes the words\./,
+    );
+  });
+
+  test('the Key row says how the key is used until a key is refused', () => {
+    const html = draw({ speakToType: true });
+    assert.match(html, /Hold it and speak, or tap it to start/);
+    assert.doesNotMatch(html, /role="alert"/);
   });
 });

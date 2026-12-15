@@ -64,7 +64,12 @@ export function LauncherSpeakHistory({
   save,
 }: {
   state: LauncherSettingsState;
-  save: (patch: LauncherSettingsPatch) => void;
+  /** `failed` is told why a change couldn't be saved, in place of the
+   *  foot of the page. */
+  save: (
+    patch: LauncherSettingsPatch,
+    failed?: (failure: unknown) => void,
+  ) => void;
 }) {
   const api = window.speakHistory;
   const keeping = state.speakToTypeHistory;
@@ -183,7 +188,11 @@ export function LauncherSpeakHistory({
   return (
     <Section
       title="Speak to Type"
-      detail={speakDetail(state.speakToType, state.speakToTypeStatus)}
+      detail={speakDetail(
+        state.speakToType,
+        state.speakToTypeStatus,
+        state.enabled,
+      )}
     >
       <SpeakToTypeRows
         state={state}

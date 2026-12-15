@@ -141,30 +141,43 @@ function listed(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
-/** What the section says beside its name: the key to hold while it is on;
- *  while it is off, what it does. */
-export const speakDetail = (on: boolean, status: SpeakToTypeStatus): string =>
-  on
-    ? `Hold ${status.keyLabel} in any app and speak`
-    : 'Type by speaking, in any app';
+/** What the switch says while the launcher is off: the core listens for
+ *  the key only while the launcher is on. */
+export const LAUNCHER_OFF_NOTE = 'Turn on the launcher to use it.';
+
+/** What the section says beside its name: the key to hold while it is on
+ *  and the launcher is too; while the launcher is off, that it waits for
+ *  it; while it is off, what it does. */
+export function speakDetail(
+  on: boolean,
+  status: SpeakToTypeStatus,
+  launcherOn: boolean,
+): string {
+  if (!on) return 'Type by speaking, in any app';
+  if (!launcherOn) return 'Off while the launcher is off';
+  return `Hold ${status.keyLabel} in any app and speak`;
+}
 
 /**
  * What the switch says under it, from how the core says Speak to Type
  * stands: what it does while off; while on, the first thing in its way
- * (this Mac can't do it, a permission macOS hasn't given, the key, no
- * engine), else the engine that writes the words. `problem` alone is a
- * warning, as only a new key mends it.
+ * (the launcher is off, this Mac can't do it, a permission macOS hasn't
+ * given, the key, no engine), else the engine that writes the words. The
+ * core listens only while the launcher is on, whatever its status says, so
+ * that comes first. `engines` is set when Settings › Engines mends it.
  */
 export function speakNote(
   on: boolean,
   status: SpeakToTypeStatus,
-): { text: string; warning: boolean } {
+  launcherOn: boolean,
+): { text: string; warning: boolean; engines?: true } {
   if (!on) {
     return {
       text: 'Hold a key in any app, speak, and the words are typed where you are. Nothing you say leaves this Mac.',
       warning: false,
     };
   }
+  if (!launcherOn) return { text: LAUNCHER_OFF_NOTE, warning: true };
   if (!status.available) {
     return {
       text: 'This Mac can’t hear the microphone for Offlane.',
@@ -184,9 +197,41 @@ export function speakNote(
     return {
       text: 'No speech engine. Download Whisper in Settings › Engines.',
       warning: true,
+      engines: true,
     };
   }
   return { text: `Words are written by ${status.engine}.`, warning: false };
+}
+
+/** What the Key row says under it: what to press while a new key is
+ *  pressed; else why the last key chosen wasn't kept, as a warning, which
+ *  stays until a new key is tried; else how the key is used. */
+export function keyNote(
+  recording: boolean,
+  error: string,
+): { text: string; warning: boolean } {
+  if (recording) {
+    return {
+      text: 'Press the new shortcut, with ⌘, ⌃ or ⌥. Esc cancels.',
+      warning: false,
+    };
+  }
+  if (error !== '') return { text: error, warning: true };
+  return {
+    text: 'Hold it and speak, or tap it to start and again to stop. Click to change it.',
+    warning: false,
+  };
+}
+
+/** Why a key wasn't kept, as the core or the page said it, ending with a
+ *  full stop as every error in Settings does ("That key opens the
+ *  launcher."). */
+export function keyErrorText(failure: unknown): string {
+  const text = (
+    failure instanceof Error ? failure.message : String(failure)
+  ).trim();
+  if (text === '') return 'That key couldn’t be set.';
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
 /** The key as the key button names it, for VoiceOver. */
