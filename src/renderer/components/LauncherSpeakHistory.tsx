@@ -130,7 +130,9 @@ export function LauncherSpeakHistory({
     // Turned back on, the history starts empty, so it is asked for again.
   }, [api, query, keeping]);
 
-  if (!api || !stats) return null;
+  // Drawn before the words spoken are known, and if they can't be read:
+  // the switch that turns Speak to Type on is here, and so is the error.
+  if (!api) return null;
 
   const failed = (failure: unknown) => setError(errorText(failure));
 
@@ -175,9 +177,9 @@ export function LauncherSpeakHistory({
     api.clearStats().then(setStats, failed);
   };
 
-  const bars = dayBars(stats.days);
-  const first = stats.days[0];
-  const last = stats.days.at(-1);
+  const bars = stats ? dayBars(stats.days) : [];
+  const first = stats?.days[0];
+  const last = stats?.days.at(-1);
   return (
     <Section
       title="Speak to Type"
@@ -225,55 +227,57 @@ export function LauncherSpeakHistory({
           />
         )}
       </Row>
-      <div className="flex flex-col gap-2">
-        <Row label="Words Spoken" note={statsNote(stats)}>
-          {stats.all.goes > 0 &&
-            (asking === 'stats' ? (
-              <SureButtons
-                action="Clear"
-                what="Clear words spoken"
-                onYes={clearStats}
-                onNo={() => setAsking(null)}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAsking('stats')}
-                className={softButton}
-              >
-                Clear…
-              </button>
-            ))}
-        </Row>
-        {stats.all.goes > 0 && first && last && (
-          <figure className="flex flex-col gap-1">
-            <svg
-              viewBox={`0 0 ${BARS_WIDTH} ${BARS_HEIGHT}`}
-              preserveAspectRatio="none"
-              role="img"
-              aria-label={`Words spoken each day, the last ${stats.days.length} days. Today: ${wordsText(last.words)}.`}
-              className="h-14 w-full rounded-md bg-well"
-            >
-              {bars.map((bar) => (
-                <rect
-                  key={bar.day}
-                  x={bar.x}
-                  y={bar.y}
-                  width={bar.width}
-                  height={bar.height}
-                  className="fill-accent"
+      {stats && (
+        <div className="flex flex-col gap-2">
+          <Row label="Words Spoken" note={statsNote(stats)}>
+            {stats.all.goes > 0 &&
+              (asking === 'stats' ? (
+                <SureButtons
+                  action="Clear"
+                  what="Clear words spoken"
+                  onYes={clearStats}
+                  onNo={() => setAsking(null)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAsking('stats')}
+                  className={softButton}
                 >
-                  <title>{`${dayText(bar.day)}: ${wordsText(bar.words)}`}</title>
-                </rect>
+                  Clear…
+                </button>
               ))}
-            </svg>
-            <figcaption className="flex justify-between text-[11px] text-ink-faint">
-              <span>{dayText(first.day)}</span>
-              <span>Today</span>
-            </figcaption>
-          </figure>
-        )}
-      </div>
+          </Row>
+          {stats.all.goes > 0 && first && last && (
+            <figure className="flex flex-col gap-1">
+              <svg
+                viewBox={`0 0 ${BARS_WIDTH} ${BARS_HEIGHT}`}
+                preserveAspectRatio="none"
+                role="img"
+                aria-label={`Words spoken each day, the last ${stats.days.length} days. Today: ${wordsText(last.words)}.`}
+                className="h-14 w-full rounded-md bg-well"
+              >
+                {bars.map((bar) => (
+                  <rect
+                    key={bar.day}
+                    x={bar.x}
+                    y={bar.y}
+                    width={bar.width}
+                    height={bar.height}
+                    className="fill-accent"
+                  >
+                    <title>{`${dayText(bar.day)}: ${wordsText(bar.words)}`}</title>
+                  </rect>
+                ))}
+              </svg>
+              <figcaption className="flex justify-between text-[11px] text-ink-faint">
+                <span>{dayText(first.day)}</span>
+                <span>Today</span>
+              </figcaption>
+            </figure>
+          )}
+        </div>
+      )}
       {!keeping ? (
         <Row label="History" note="Off. Nothing you say is kept." />
       ) : (

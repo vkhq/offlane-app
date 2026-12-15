@@ -21,11 +21,13 @@ const enginesPath = require.resolve('../../../renderer/toolkit/engines');
 const engines = new Module(enginesPath);
 engines.filename = enginesPath;
 engines.loaded = true;
-engines.exports = { manageEngines: () => {} };
+engines.exports = { manageEngines: () => {}, useAreaOffers: () => null };
 require.cache[enginesPath] = engines;
 
 const { SpeakToTypeRows } =
   require('../../../renderer/components/LauncherSpeakSettings') as typeof import('../../../renderer/components/LauncherSpeakSettings');
+const { LauncherSpeakHistory } =
+  require('../../../renderer/components/LauncherSpeakHistory') as typeof import('../../../renderer/components/LauncherSpeakHistory');
 
 const ready: SpeakToTypeStatus = {
   available: true,
@@ -125,5 +127,41 @@ describe('Speak to Type’s switch', () => {
     assert.match(none, />Open Engines</);
     // Off, nothing is asked of the person.
     assert.doesNotMatch(draw({}, { engine: null }), /Open Engines/);
+  });
+
+  test('the switch is drawn before the words spoken are known', () => {
+    // The section as first drawn, before its effects ask for the words
+    // spoken: they may be slow to come, or not come at all, and the switch
+    // is the only way to turn Speak to Type on.
+    const pending = () => new Promise<never>(() => {});
+    const page = globalThis as { window?: unknown };
+    const before = page.window;
+    page.window = {
+      speakHistory: {
+        history: pending,
+        remove: pending,
+        clearHistory: pending,
+        stats: pending,
+        clearStats: pending,
+      },
+    };
+    try {
+      const state = {
+        speakToType: false,
+        speakToTypeKey: null,
+        speakToTypeMicrophone: null,
+        speakToTypeEngine: null,
+        speakToTypeHistory: true,
+        speakToTypeSounds: true,
+        speakToTypeStatus: ready,
+      } as unknown as LauncherSettingsState;
+      const html = renderToStaticMarkup(
+        createElement(LauncherSpeakHistory, { state, save: () => {} }),
+      );
+      assert.match(switchOf(html), /aria-checked="false"/);
+      assert.doesNotMatch(html, /Words Spoken/);
+    } finally {
+      page.window = before;
+    }
   });
 });
