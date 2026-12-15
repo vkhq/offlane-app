@@ -55,22 +55,30 @@ export const DEFAULT_MICROPHONE = 'Mac’s Default';
  * The microphones to choose from: the Mac's default first, then each the
  * core lists. One chosen that isn't plugged in now is kept on the list,
  * said to be missing, so the menu shows what is set and it can be put
- * back; it is heard again as soon as it is plugged in.
+ * back; it is heard again as soon as it is plugged in. `listed` is null
+ * while what is plugged in isn't known, and the one chosen isn't said to be
+ * missing then.
  */
 export function microphoneChoices(
-  listed: readonly SpeakMicrophone[],
+  listed: readonly SpeakMicrophone[] | null,
   chosen: string | null,
 ): SpeakChoice[] {
   const choices: SpeakChoice[] = [{ value: '', label: DEFAULT_MICROPHONE }];
   // A uid listed twice is offered once, as the menu keys its choices by it.
   const seen = new Set<string>();
-  for (const { uid, name } of listed) {
+  for (const { uid, name } of listed ?? []) {
     if (!isMicrophoneUid(uid) || seen.has(uid)) continue;
     seen.add(uid);
     choices.push({ value: uid, label: name.trim() || 'Unnamed Microphone' });
   }
   if (chosen !== null && !choices.some(({ value }) => value === chosen)) {
-    choices.push({ value: chosen, label: 'Chosen Microphone (Not Connected)' });
+    choices.push({
+      value: chosen,
+      label:
+        listed === null
+          ? 'Chosen Microphone'
+          : 'Chosen Microphone (Not Connected)',
+    });
   }
   return choices;
 }
@@ -89,22 +97,27 @@ export const AUTOMATIC_ENGINE = 'Automatic';
  * Mac has it, else the quickest Whisper downloaded), then each that can
  * run now. One chosen that can't any more, as when it was removed, stays
  * on the list, said to be missing: until it is back, the core uses what
- * Automatic would.
+ * Automatic would. `offers` is null while the engines aren't known, and
+ * the one chosen isn't said to be missing then.
  */
 export function engineChoices(
-  offers: readonly EngineOffer[],
+  offers: readonly EngineOffer[] | null,
   chosen: string | null,
 ): SpeakChoice[] {
   const choices: SpeakChoice[] = [{ value: '', label: AUTOMATIC_ENGINE }];
-  for (const offer of offers) {
+  for (const offer of offers ?? []) {
     if (offer.area === 'speech' && offer.ready) {
       choices.push({ value: offer.id, label: offer.name });
     }
   }
   if (chosen !== null && !choices.some(({ value }) => value === chosen)) {
-    const name =
-      offers.find(({ id }) => id === chosen)?.name ?? 'Chosen Engine';
-    choices.push({ value: chosen, label: `${name} (Not Downloaded)` });
+    if (offers === null) {
+      choices.push({ value: chosen, label: 'Chosen Engine' });
+    } else {
+      const name =
+        offers.find(({ id }) => id === chosen)?.name ?? 'Chosen Engine';
+      choices.push({ value: chosen, label: `${name} (Not Downloaded)` });
+    }
   }
   return choices;
 }

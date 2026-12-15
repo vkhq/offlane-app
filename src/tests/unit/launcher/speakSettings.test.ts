@@ -78,6 +78,13 @@ describe('the microphone menu', () => {
     assert.equal(microphoneChoices(listed, 'usb-1').length, 3);
   });
 
+  test('while what is plugged in isn’t known, the one chosen isn’t said to be missing', () => {
+    assert.deepEqual(microphoneChoices(null, 'usb-2'), [
+      { value: '', label: DEFAULT_MICROPHONE },
+      { value: 'usb-2', label: 'Chosen Microphone' },
+    ]);
+  });
+
   test('a uid that can’t be one, or comes twice, is left out; a blank name is named', () => {
     const choices = microphoneChoices(
       [
@@ -132,6 +139,13 @@ describe('the engine menu', () => {
       label: 'Chosen Engine (Not Downloaded)',
     });
     assert.equal(engineChoices(offers, 'whisper-base').length, 3);
+  });
+
+  test('while the engines aren’t known, the one chosen isn’t said to be missing', () => {
+    assert.deepEqual(engineChoices(null, 'whisper-small'), [
+      { value: '', label: AUTOMATIC_ENGINE },
+      { value: 'whisper-small', label: 'Chosen Engine' },
+    ]);
   });
 
   test('Automatic is saved as null, any other by its id', () => {

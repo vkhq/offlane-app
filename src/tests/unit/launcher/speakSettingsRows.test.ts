@@ -113,7 +113,12 @@ describe('Speak to Type’s switch', () => {
       speakToTypeMicrophone: 'usb-2',
       speakToTypeEngine: 'whisper-small',
     });
-    assert.match(html, /Chosen Microphone \(Not Connected\)/);
+    // What is plugged in isn't known until the core lists it, after the
+    // first drawing, so the microphone isn't said to be missing yet.
+    assert.match(
+      html,
+      /<option value="usb-2"[^>]*>Chosen Microphone<\/option>/,
+    );
     assert.match(html, /Chosen Engine \(Not Downloaded\)/);
   });
 

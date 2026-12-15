@@ -42,7 +42,11 @@ export function SpeakToTypeRows({
 }) {
   const on = state.speakToType;
   const status = state.speakToTypeStatus;
-  const [microphones, setMicrophones] = useState<SpeakMicrophone[]>([]);
+  // Null until the core has listed them, so the one chosen isn't said to
+  // be missing meanwhile.
+  const [microphones, setMicrophones] = useState<SpeakMicrophone[] | null>(
+    null,
+  );
   /** Whether a new key is being pressed for it. */
   const [recording, setRecording] = useState(false);
   // Recording holds every hotkey off; this makes sure it ends if the
@@ -199,7 +203,7 @@ export function SpeakToTypeRows({
             <Select
               label="Speak to Type engine"
               value={state.speakToTypeEngine ?? ''}
-              options={engineChoices(offers ?? [], state.speakToTypeEngine)}
+              options={engineChoices(offers, state.speakToTypeEngine)}
               onChange={(value) =>
                 save({ speakToTypeEngine: engineSetting(value) })
               }
