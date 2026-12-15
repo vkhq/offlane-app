@@ -102,6 +102,9 @@ interface Window {
   /** Settings › Launcher › Speak to Type: what was said, and how much;
    *  macOS only. */
   speakHistory?: import('../shared/launcher/speakHistory').SpeakHistoryApi;
+  /** Settings › Launcher › Speak to Type: the microphones it can hear;
+   *  macOS only. */
+  speakToType?: import('../shared/launcher/speakSettings').SpeakToTypeApi;
   /** Read Aloud, for a run's text result; macOS only. */
   readAloud?: import('../shared/launcher/reading').ReadAloudApi;
   /** Settings › Keys and Names: the launcher's short names and hotkeys;

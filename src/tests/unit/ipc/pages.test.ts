@@ -30,6 +30,7 @@ import {
   LAUNCHER_SETTINGS_SCREEN,
   LAUNCHER_WALKTHROUGH_METHODS,
   LAUNCHER_SPEAK_HISTORY_METHODS,
+  LAUNCHER_SPEAK_TO_TYPE_METHODS,
   LAUNCHER_WORK_SESSIONS_METHODS,
 } from '../../../main/launcher/ipc';
 import { ENGINE_DOWNLOADS_IPC } from 'offlane-core/shared/engineDownloads';
@@ -73,6 +74,7 @@ import { TRACE_IPC } from '../../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../../shared/launcherKind';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
+import { SPEAK_TO_TYPE_IPC } from '../../../shared/launcher/speakSettings';
 import { READ_ALOUD_IPC } from '../../../shared/launcher/reading';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { RECORDINGS_IPC } from '../../../shared/recordings';
@@ -143,6 +145,7 @@ const TABLES: Record<string, Record<string, string>> = {
   TIDY_IPC,
   WORK_SESSIONS_IPC,
   SPEAK_HISTORY_IPC,
+  SPEAK_TO_TYPE_IPC,
   READ_ALOUD_IPC,
   SCHEMES_IPC,
   PAD_IPC,
@@ -322,6 +325,7 @@ describe('the table of channels', () => {
     for (const [channel, method] of Object.entries({
       ...LAUNCHER_WORK_SESSIONS_METHODS,
       ...LAUNCHER_SPEAK_HISTORY_METHODS,
+      ...LAUNCHER_SPEAK_TO_TYPE_METHODS,
     })) {
       assert.deepEqual(channelOf(channel), { page: 'main', method });
     }
@@ -373,6 +377,7 @@ describe('the table of channels', () => {
       ...Object.values(ACTIVITY_IPC),
       ...Object.values(WORK_SESSIONS_IPC),
       ...Object.values(SPEAK_HISTORY_IPC),
+      ...Object.values(SPEAK_TO_TYPE_IPC),
       ...Object.values(KEYS_IPC),
       // And Read Aloud, for a text result a run made.
       ...Object.values(READ_ALOUD_IPC),

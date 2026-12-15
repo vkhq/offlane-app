@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import type { EngineOffer } from 'offlane-core/shared/engines';
+import type { SpeakToTypeStatus } from 'offlane-core/shared/launcher/speakToType';
+import {
+  AUTOMATIC_ENGINE,
+  DEFAULT_MICROPHONE,
+  engineChoices,
+  engineSetting,
+  microphoneChoices,
+  microphoneSetting,
+  speakDetail,
+  speakKeyLabel,
+  speakKeyOf,
+  speakNote,
+} from '../../../shared/launcher/speakSettings';
+
+const offer = (over: Partial<EngineOffer>): EngineOffer => ({
+  id: 'macos',
+  kind: 'macos',
+  area: 'speech',
+  name: 'macOS',
+  ready: true,
+  reason: null,
+  download: null,
+  onDisk: null,
+  ...over,
+});
+
+const status = (over: Partial<SpeakToTypeStatus> = {}): SpeakToTypeStatus => ({
+  available: true,
+  key: 'Alt+Space',
+  keyLabel: '⌥Space',
+  missing: [],
+  engine: 'macOS',
+  ...over,
+});
+
+describe('the key', () => {
+  test('a key a Mac has is kept as pressed', () => {
+    assert.equal(speakKeyOf('Alt+Space'), 'Alt+Space');
+    assert.equal(speakKeyOf('Control+Shift+D'), 'Control+Shift+D');
+    assert.equal(speakKeyOf('F5'), 'F5');
+  });
+
+  test('one it can’t listen for, or none, is left unset', () => {
+    for (const key of [null, '', 'Alt+F24', 'Space', 'Shift+A', 'Alt+Nope']) {
+      assert.equal(speakKeyOf(key), null, String(key));
+    }
+  });
+
+  test('its button names the key for VoiceOver', () => {
+    assert.equal(speakKeyLabel(status()), 'Speak to Type key: ⌥Space');
+  });
+});
+
+describe('the microphone menu', () => {
+  const listed = [
+    { uid: 'BuiltInMicrophoneDevice', name: 'MacBook Pro Microphone' },
+    { uid: 'usb-1', name: 'Desk Mic' },
+  ];
+
+  test('the Mac’s default comes first, then each listed, by uid', () => {
+    assert.deepEqual(microphoneChoices(listed, null), [
+      { value: '', label: DEFAULT_MICROPHONE },
+      { value: 'BuiltInMicrophoneDevice', label: 'MacBook Pro Microphone' },
+      { value: 'usb-1', label: 'Desk Mic' },
+    ]);
+  });
+
+  test('one chosen that isn’t plugged in stays, said to be missing', () => {
+    assert.deepEqual(microphoneChoices(listed, 'usb-2').at(-1), {
+      value: 'usb-2',
+      label: 'Chosen Microphone (Not Connected)',
+    });
+    // One plugged in isn't listed twice.
+    assert.equal(microphoneChoices(listed, 'usb-1').length, 3);
+  });
+
+  test('a uid that can’t be one, or comes twice, is left out; a blank name is named', () => {
+    const choices = microphoneChoices(
+      [
+        { uid: '', name: 'Empty' },
+        { uid: 'a\u0000b', name: 'Control' },
+        { uid: 'x'.repeat(513), name: 'Long' },
+        { uid: 'usb-1', name: '  ' },
+        { uid: 'usb-1', name: 'Again' },
+      ],
+      null,
+    );
+    assert.deepEqual(choices, [
+      { value: '', label: DEFAULT_MICROPHONE },
+      { value: 'usb-1', label: 'Unnamed Microphone' },
+    ]);
+  });
+
+  test('the default is saved as null, any other by its uid', () => {
+    assert.equal(microphoneSetting(''), null);
+    assert.equal(microphoneSetting('usb-1'), 'usb-1');
+  });
+});
+
+describe('the engine menu', () => {
+  const offers = [
+    offer({}),
+    offer({ id: 'whisper-base', kind: 'download', name: 'Whisper Base' }),
+    offer({
+      id: 'whisper-small',
+      kind: 'download',
+      name: 'Whisper Small',
+      ready: false,
+    }),
+    offer({ id: 'tesseract', area: 'text', name: 'Tesseract' }),
+  ];
+
+  test('Automatic first, then each speech engine that can run now', () => {
+    assert.deepEqual(engineChoices(offers, null), [
+      { value: '', label: AUTOMATIC_ENGINE },
+      { value: 'macos', label: 'macOS' },
+      { value: 'whisper-base', label: 'Whisper Base' },
+    ]);
+  });
+
+  test('one chosen that can’t run stays, said to be missing', () => {
+    assert.deepEqual(engineChoices(offers, 'whisper-small').at(-1), {
+      value: 'whisper-small',
+      label: 'Whisper Small (Not Downloaded)',
+    });
+    assert.deepEqual(engineChoices([], 'whisper-small').at(-1), {
+      value: 'whisper-small',
+      label: 'Chosen Engine (Not Downloaded)',
+    });
+    assert.equal(engineChoices(offers, 'whisper-base').length, 3);
+  });
+
+  test('Automatic is saved as null, any other by its id', () => {
+    assert.equal(engineSetting(''), null);
+    assert.equal(engineSetting('whisper-base'), 'whisper-base');
+  });
+});
+
+describe('how it stands', () => {
+  test('beside the heading: the key while on, what it does while off', () => {
+    assert.equal(
+      speakDetail(true, status()),
+      'Hold ⌥Space in any app and speak',
+    );
+    assert.equal(speakDetail(false, status()), 'Type by speaking, in any app');
+  });
+
+  test('off, the switch says what it does, whatever stands in its way', () => {
+    const note = speakNote(false, status({ available: false, engine: null }));
+    assert.equal(note.warning, false);
+    assert.match(note.text, /^Hold a key in any app, speak/);
+  });
+
+  test('on and ready, it names the engine', () => {
+    assert.deepEqual(speakNote(true, status({ engine: 'Whisper Base' })), {
+      text: 'Words are written by Whisper Base.',
+      warning: false,
+    });
+  });
+
+  test('on, the first thing in its way is said, as a warning', () => {
+    assert.deepEqual(speakNote(true, status({ available: false })), {
+      text: 'This Mac can’t hear the microphone for Offlane.',
+      warning: true,
+    });
+    assert.deepEqual(
+      speakNote(true, status({ missing: ['microphone'], engine: null })),
+      {
+        text: 'Allow Offlane in System Settings › Privacy & Security › Microphone.',
+        warning: true,
+      },
+    );
+    assert.equal(
+      speakNote(
+        true,
+        status({
+          missing: ['input-monitoring', 'accessibility', 'microphone'],
+        }),
+      ).text,
+      'Allow Offlane in System Settings › Privacy & Security › Input Monitoring, Accessibility and Microphone.',
+    );
+    assert.equal(
+      speakNote(
+        true,
+        status({ missing: ['input-monitoring', 'accessibility'] }),
+      ).text,
+      'Allow Offlane in System Settings › Privacy & Security › Input Monitoring and Accessibility.',
+    );
+    const problem = '⌥Space opens the launcher. Choose another key.';
+    assert.deepEqual(speakNote(true, status({ problem, engine: null })), {
+      text: problem,
+      warning: true,
+    });
+    assert.deepEqual(speakNote(true, status({ engine: null })), {
+      text: 'No speech engine. Download Whisper in Settings › Engines.',
+      warning: true,
+    });
+  });
+});

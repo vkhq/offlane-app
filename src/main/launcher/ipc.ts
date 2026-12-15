@@ -38,6 +38,7 @@ import {
   removeRequest as speakRemoveRequest,
   SPEAK_HISTORY_IPC,
 } from '../../shared/launcher/speakHistory';
+import { SPEAK_TO_TYPE_IPC } from '../../shared/launcher/speakSettings';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { type MainTrace, TRACE_IPC } from '../../shared/launcher/trace';
@@ -286,6 +287,15 @@ export const LAUNCHER_SPEAK_HISTORY_METHODS = {
   [SPEAK_HISTORY_IPC.clearStats]: 'launcher.speakToType.clearStats',
 } as const satisfies Record<
   (typeof SPEAK_HISTORY_IPC)[keyof typeof SPEAK_HISTORY_IPC],
+  LauncherMethodName
+>;
+
+/** Settings › Launcher's message for the microphones Speak to Type can
+ *  hear, which its Microphone menu lists. */
+export const LAUNCHER_SPEAK_TO_TYPE_METHODS = {
+  [SPEAK_TO_TYPE_IPC.microphones]: 'launcher.microphones',
+} as const satisfies Record<
+  (typeof SPEAK_TO_TYPE_IPC)[keyof typeof SPEAK_TO_TYPE_IPC],
   LauncherMethodName
 >;
 
@@ -692,6 +702,12 @@ export function registerLauncherSettingsIpc({
   );
   ipcHandle(SPEAK_HISTORY_IPC.stats, speak[SPEAK_HISTORY_IPC.stats]);
   ipcHandle(SPEAK_HISTORY_IPC.clearStats, speak[SPEAK_HISTORY_IPC.clearStats]);
+  // Its microphones, for the menu one is chosen in. The page sends nothing;
+  // the one chosen is a setting, which the service checks as it saves it.
+  ipcHandle(
+    SPEAK_TO_TYPE_IPC.microphones,
+    LAUNCHER_SPEAK_TO_TYPE_METHODS[SPEAK_TO_TYPE_IPC.microphones],
+  );
   // Settings › Keys and Names: every short name and hotkey, in parts, and
   // a change to one row. The page names a row by its item id and the parts
   // to change; the service checks each, and says what it couldn't do.

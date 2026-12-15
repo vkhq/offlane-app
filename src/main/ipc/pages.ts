@@ -34,6 +34,7 @@ import { FILE_SEARCH_IPC } from '../../shared/launcher/fileSearch';
 import { PREPARING_IPC } from '../../shared/launcher/preparing';
 import { WORK_SESSIONS_IPC } from '../../shared/launcher/workSessions';
 import { SPEAK_HISTORY_IPC } from '../../shared/launcher/speakHistory';
+import { SPEAK_TO_TYPE_IPC } from '../../shared/launcher/speakSettings';
 import { READ_ALOUD_IPC } from '../../shared/launcher/reading';
 import { SCHEMES_IPC } from '../../shared/launcher/schemeList';
 import { EDGE_TRAY_IPC } from '../../shared/launcher/edgeTray';
@@ -507,6 +508,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [SPEAK_HISTORY_IPC.clearHistory]: main('launcher.speakToType.clearHistory'),
     [SPEAK_HISTORY_IPC.stats]: main('launcher.speakToType.stats'),
     [SPEAK_HISTORY_IPC.clearStats]: main('launcher.speakToType.clearStats'),
+    // And the microphones it can hear, for the one it listens with.
+    [SPEAK_TO_TYPE_IPC.microphones]: main('launcher.microphones'),
     // Settings › Keys and Names: every short name and hotkey, and a change
     // to one.
     [KEYS_IPC.get]: main('launcher.keys.get'),

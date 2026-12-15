@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Speak to Type's own settings, as Settings › Launcher draws them: whether
+// it listens, the key it listens for, the microphone it hears and the
+// engine that writes the words. What each may be, and how it listens, are
+// the core's (see offlane-core/shared/launcher/speakToType.ts); here are
+// only the page's message for the microphones, the choices drawn and the
+// words said of how it stands. No Electron, Node or React imports, so
+// main, the preload, the page and the unit tests load it.
+import type { EngineOffer } from 'offlane-core/shared/engines';
+import {
+  isMicrophoneUid,
+  isSpeakKey,
+  type SpeakNeed,
+  type SpeakToTypeStatus,
+} from 'offlane-core/shared/launcher/speakToType';
+
+/** The main window's message for Speak to Type's microphones, answered by
+ *  the core. */
+export const SPEAK_TO_TYPE_IPC = {
+  /** The microphones it can hear, by uid and name. */
+  microphones: 'launcher-speak-to-type:microphones',
+} as const;
+
+/** A microphone as the core lists it. */
+export interface SpeakMicrophone {
+  uid: string;
+  name: string;
+}
+
+/** What the main window's preload exposes as `window.speakToType`. */
+export interface SpeakToTypeApi {
+  microphones(): Promise<SpeakMicrophone[]>;
+}
+
+/** A choice in one of the section's menus. The empty value stands for
+ *  null, the setting's own default, as a menu can only hold text. */
+export interface SpeakChoice {
+  value: string;
+  label: string;
+}
+
+// ---- The key
+
+/** The key a press makes, if Speak to Type can listen for it: null for one
+ *  a Mac has no code for, which is left unset rather than refused. */
+export const speakKeyOf = (accelerator: string | null): string | null =>
+  accelerator !== null && isSpeakKey(accelerator) ? accelerator : null;
+
+// ---- The microphone
+
+/** The Mac's default input, which the setting's null stands for. */
+export const DEFAULT_MICROPHONE = 'Mac’s Default';
+
+/**
+ * The microphones to choose from: the Mac's default first, then each the
+ * core lists. One chosen that isn't plugged in now is kept on the list,
+ * said to be missing, so the menu shows what is set and it can be put
+ * back; it is heard again as soon as it is plugged in.
+ */
+export function microphoneChoices(
+  listed: readonly SpeakMicrophone[],
+  chosen: string | null,
+): SpeakChoice[] {
+  const choices: SpeakChoice[] = [{ value: '', label: DEFAULT_MICROPHONE }];
+  // A uid listed twice is offered once, as the menu keys its choices by it.
+  const seen = new Set<string>();
+  for (const { uid, name } of listed) {
+    if (!isMicrophoneUid(uid) || seen.has(uid)) continue;
+    seen.add(uid);
+    choices.push({ value: uid, label: name.trim() || 'Unnamed Microphone' });
+  }
+  if (chosen !== null && !choices.some(({ value }) => value === chosen)) {
+    choices.push({ value: chosen, label: 'Chosen Microphone (Not Connected)' });
+  }
+  return choices;
+}
+
+/** The setting for a microphone chosen in the menu. */
+export const microphoneSetting = (value: string): string | null =>
+  value === '' ? null : value;
+
+// ---- The engine
+
+/** The engine the core picks while none is chosen. */
+export const AUTOMATIC_ENGINE = 'Automatic';
+
+/**
+ * The speech engines to choose from: Automatic first (macOS's where this
+ * Mac has it, else the quickest Whisper downloaded), then each that can
+ * run now. One chosen that can't any more, as when it was removed, stays
+ * on the list, said to be missing: until it is back, the core uses what
+ * Automatic would.
+ */
+export function engineChoices(
+  offers: readonly EngineOffer[],
+  chosen: string | null,
+): SpeakChoice[] {
+  const choices: SpeakChoice[] = [{ value: '', label: AUTOMATIC_ENGINE }];
+  for (const offer of offers) {
+    if (offer.area === 'speech' && offer.ready) {
+      choices.push({ value: offer.id, label: offer.name });
+    }
+  }
+  if (chosen !== null && !choices.some(({ value }) => value === chosen)) {
+    const name =
+      offers.find(({ id }) => id === chosen)?.name ?? 'Chosen Engine';
+    choices.push({ value: chosen, label: `${name} (Not Downloaded)` });
+  }
+  return choices;
+}
+
+/** The setting for an engine chosen in the menu. */
+export const engineSetting = (value: string): string | null =>
+  value === '' ? null : value;
+
+// ---- How it stands
+
+/** What each of macOS's permissions is called in System Settings. */
+const NEED_NAMES: Record<SpeakNeed, string> = {
+  'input-monitoring': 'Input Monitoring',
+  accessibility: 'Accessibility',
+  microphone: 'Microphone',
+};
+
+/** "A", "A and B", "A, B and C". */
+function listed(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** What the section says beside its name: the key to hold while it is on;
+ *  while it is off, what it does. */
+export const speakDetail = (on: boolean, status: SpeakToTypeStatus): string =>
+  on
+    ? `Hold ${status.keyLabel} in any app and speak`
+    : 'Type by speaking, in any app';
+
+/**
+ * What the switch says under it, from how the core says Speak to Type
+ * stands: what it does while off; while on, the first thing in its way
+ * (this Mac can't do it, a permission macOS hasn't given, the key, no
+ * engine), else the engine that writes the words. `problem` alone is a
+ * warning, as only a new key mends it.
+ */
+export function speakNote(
+  on: boolean,
+  status: SpeakToTypeStatus,
+): { text: string; warning: boolean } {
+  if (!on) {
+    return {
+      text: 'Hold a key in any app, speak, and the words are typed where you are. Nothing you say leaves this Mac.',
+      warning: false,
+    };
+  }
+  if (!status.available) {
+    return {
+      text: 'This Mac can’t hear the microphone for Offlane.',
+      warning: true,
+    };
+  }
+  if (status.missing.length > 0) {
+    return {
+      text: `Allow Offlane in System Settings › Privacy & Security › ${listed(
+        status.missing.map((need) => NEED_NAMES[need]),
+      )}.`,
+      warning: true,
+    };
+  }
+  if (status.problem) return { text: status.problem, warning: true };
+  if (status.engine === null) {
+    return {
+      text: 'No speech engine. Download Whisper in Settings › Engines.',
+      warning: true,
+    };
+  }
+  return { text: `Words are written by ${status.engine}.`, warning: false };
+}
+
+/** The key as the key button names it, for VoiceOver. */
+export const speakKeyLabel = (status: SpeakToTypeStatus): string =>
+  `Speak to Type key: ${status.keyLabel}`;

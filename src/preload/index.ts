@@ -103,6 +103,10 @@ import {
   SPEAK_HISTORY_IPC,
   type SpeakHistoryApi,
 } from '../shared/launcher/speakHistory';
+import {
+  SPEAK_TO_TYPE_IPC,
+  type SpeakToTypeApi,
+} from '../shared/launcher/speakSettings';
 import { READ_ALOUD_IPC, type ReadAloudApi } from '../shared/launcher/reading';
 import {
   LAUNCHER_KIND_IPC,
@@ -600,6 +604,11 @@ if (process.platform === 'darwin') {
     clearStats: () => call(SPEAK_HISTORY_IPC.clearStats),
   };
   contextBridge.exposeInMainWorld('speakHistory', speakHistory);
+  // And the microphones it can hear, for the one it listens with.
+  const speakToType: SpeakToTypeApi = {
+    microphones: () => call(SPEAK_TO_TYPE_IPC.microphones),
+  };
+  contextBridge.exposeInMainWorld('speakToType', speakToType);
   // Read Aloud, for a run's text result, by the run's id and its place.
   const readAloud: ReadAloudApi = {
     result: (jobId, index = 0) => call(READ_ALOUD_IPC.result, jobId, index),

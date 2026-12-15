@@ -17,6 +17,7 @@ import {
   LAUNCHER_SETTINGS_SCREEN,
   LAUNCHER_WALKTHROUGH_METHODS,
   LAUNCHER_SPEAK_HISTORY_METHODS,
+  LAUNCHER_SPEAK_TO_TYPE_METHODS,
   LAUNCHER_WORK_SESSIONS_METHODS,
   acting,
   registerLauncherIpc,
@@ -39,6 +40,7 @@ import { mainTrace, TRACE_IPC } from '../../../shared/launcher/trace';
 import { showTrace } from '../../../main/launcher/showTrace';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
+import { SPEAK_TO_TYPE_IPC } from '../../../shared/launcher/speakSettings';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { FILE_ACCESS_IPC } from '../../../shared/launcher/filesView';
 import { FILE_SEARCH_IPC } from '../../../shared/launcher/fileSearch';
@@ -130,6 +132,9 @@ function standIn(service: object, calls: Calls): void {
       from === 'try' ? null : { step: 'accessibility', number: 2, count: 3 },
     ),
     walkthroughSkip: answer('walkthroughSkip'),
+    microphones: answer('microphones', async () => [
+      { uid: 'usb-1', name: 'Desk Mic' },
+    ]),
   });
   const { settings, speakHistory } = service as {
     settings: object;
@@ -361,6 +366,7 @@ describe('the launcher’s channels', () => {
       ),
       ...Object.values(WORK_SESSIONS_IPC),
       ...Object.values(SPEAK_HISTORY_IPC),
+      ...Object.values(SPEAK_TO_TYPE_IPC),
       ...Object.values(GRID_IPC),
       // Its other message is main's to send.
       PANEL_IPC.slim,
@@ -393,6 +399,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_FILE_SEARCH_METHODS),
       ...Object.values(LAUNCHER_WORK_SESSIONS_METHODS),
       ...Object.values(LAUNCHER_SPEAK_HISTORY_METHODS),
+      ...Object.values(LAUNCHER_SPEAK_TO_TYPE_METHODS),
       ...Object.values(LAUNCHER_GRID_METHODS),
       ...Object.values(LAUNCHER_FILE_ACCESS_METHODS),
     ]) {
@@ -1180,9 +1187,28 @@ describe('the launcher’s channels', () => {
       );
     });
 
+    test('the microphones it can hear are listed, whatever the page sends', async () => {
+      const listed = { ok: true, value: [{ uid: 'usb-1', name: 'Desk Mic' }] };
+      assert.deepEqual(
+        await w.invoke(SPEAK_TO_TYPE_IPC.microphones, appOrigin),
+        listed,
+      );
+      assert.deepEqual(
+        await w.invoke(SPEAK_TO_TYPE_IPC.microphones, appOrigin, 'usb-2', {}),
+        listed,
+      );
+      assert.deepEqual(w.calls, [
+        { name: 'microphones', args: [] },
+        { name: 'microphones', args: [] },
+      ]);
+    });
+
     test('the launcher page, or a page gone elsewhere, reaches none of it', async () => {
       const forbidden = { ok: false, error: { message: 'Forbidden' } };
-      for (const channel of Object.values(SPEAK_HISTORY_IPC)) {
+      for (const channel of [
+        ...Object.values(SPEAK_HISTORY_IPC),
+        ...Object.values(SPEAK_TO_TYPE_IPC),
+      ]) {
         for (const url of [launcherOrigin, 'https://example.com/']) {
           assert.deepEqual(await w.invoke(channel, url, 3), forbidden, channel);
         }
