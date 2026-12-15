@@ -365,21 +365,20 @@ export function DropZone({
           className={`rounded-2xl bg-canvas px-4 py-3 shadow-card ${locked ? '' : 'mt-4'}`}
         >
           <MediaStrip
-            items={items.map(
-              (item, index): MediaItem =>
-                typeof item === 'string'
-                  ? {
-                      key: keys[index],
-                      name: item.replace(/^https?:\/\//, ''),
-                      kind: 'link',
-                    }
-                  : {
-                      key: keys[index],
-                      name: item.name,
-                      kind: input.files,
-                      size: input.sizes ? item.size : undefined,
-                      preview: () => itemPreview(item),
-                    },
+            items={items.map((item, index): MediaItem =>
+              typeof item === 'string'
+                ? {
+                    key: keys[index],
+                    name: item.replace(/^https?:\/\//, ''),
+                    kind: 'link',
+                  }
+                : {
+                    key: keys[index],
+                    name: item.name,
+                    kind: input.files,
+                    size: input.sizes ? item.size : undefined,
+                    preview: () => itemPreview(item),
+                  },
             )}
             locked={locked}
             onRemove={(index) =>

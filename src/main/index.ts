@@ -2608,15 +2608,14 @@ pageIpc.handle(APP_IPC.contextMenu, (event, given: unknown) => {
   const lines = menuLines(given);
   const window = BrowserWindow.fromWebContents(event.sender) ?? undefined;
   return new Promise<string | null>((resolve) => {
-    const template = lines.map(
-      (line): MenuItemConstructorOptions =>
-        line
-          ? {
-              label: line.label,
-              enabled: line.enabled,
-              click: () => resolve(line.id),
-            }
-          : { type: 'separator' },
+    const template = lines.map((line): MenuItemConstructorOptions =>
+      line
+        ? {
+            label: line.label,
+            enabled: line.enabled,
+            click: () => resolve(line.id),
+          }
+        : { type: 'separator' },
     );
     Menu.buildFromTemplate(template).popup({
       window,

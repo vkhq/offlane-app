@@ -52,7 +52,7 @@ function slowTool(root: string): ToolModules {
     run: async (context: Context) => {
       const out = context.outputPath('-slow', 'gif');
       writeFileSync(out, '');
-      for (let written = 0; ; ) {
+      for (let written = 0; ;) {
         if (context.signal.aborted) throw new Error('Cancelled');
         if (written < RESULT_BYTES) {
           writeFileSync(out, PIECE, { flag: 'a' });

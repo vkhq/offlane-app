@@ -217,7 +217,10 @@ function Redacting({
     const boxes = new Map<number, Box[]>();
     const texts: string[] = [];
     for (const { page, marks: on } of byPage) {
-      const got = takenOn(words.get(page)?.words, on.map((each) => each.box));
+      const got = takenOn(
+        words.get(page)?.words,
+        on.map((each) => each.box),
+      );
       boxes.set(page, got.boxes);
       texts.push(...got.texts);
     }

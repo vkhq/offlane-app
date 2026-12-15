@@ -48,17 +48,15 @@ const rowsOf = (
 ): ToolRows =>
   groups.map((group) => ({
     name: group.name,
-    rows: soonLast(group.tools, ready).map(
-      ({ tool, soon }): LinkRow => ({
-        soon,
-        kind: 'link',
-        to: `/${tool.id}`,
-        name: tool.name,
-        icon: tool.icon,
-        keywords: tool.keywords,
-        description: tool.description,
-      }),
-    ),
+    rows: soonLast(group.tools, ready).map(({ tool, soon }): LinkRow => ({
+      soon,
+      kind: 'link',
+      to: `/${tool.id}`,
+      name: tool.name,
+      icon: tool.icon,
+      keywords: tool.keywords,
+      description: tool.description,
+    })),
   }));
 
 /** With nothing typed: each group's first few tools, then the pages. */

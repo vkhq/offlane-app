@@ -52,7 +52,7 @@ describe('the grey dev icons', () => {
     assert.equal(file.toString('latin1', 0, 4), 'icns');
     assert.equal(file.readUInt32BE(4), file.length);
     const found = new Map<string, Buffer>();
-    for (let at = 8; at < file.length; ) {
+    for (let at = 8; at < file.length;) {
       assert.ok(at + 8 <= file.length, 'an entry runs past the end');
       const type = file.toString('latin1', at, at + 4);
       const length = file.readUInt32BE(at + 4);

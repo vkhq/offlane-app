@@ -53,14 +53,11 @@ import {
 
 /** `count` words, each half a second with a tenth between. */
 const talk = (count: number, text = (i: number) => `word${i}`) =>
-  Array.from(
-    { length: count },
-    (_, i): TimedWord => ({
-      text: text(i),
-      start: i * 0.6,
-      end: i * 0.6 + 0.5,
-    }),
-  );
+  Array.from({ length: count }, (_, i): TimedWord => ({
+    text: text(i),
+    start: i * 0.6,
+    end: i * 0.6 + 0.5,
+  }));
 
 /** The pages the core would answer for `words`, `size` words a page. */
 function pagesOf(words: TimedWord[], size: number, print = 'abcd1234') {
