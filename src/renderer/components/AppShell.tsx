@@ -42,6 +42,7 @@ import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
 import { ToolkitGate, ToolkitSplash } from './Toolkits';
 import { ExternalGate } from './ExternalTools';
+import { UnknownTool } from './UnknownTool';
 import { isToolOn, useExternalTools } from '../externalTools';
 import { sharing } from '../settings/privacy/useSharing';
 import { AskStep } from '../usage/AskCard';
@@ -212,7 +213,9 @@ function ToolRoute() {
   // A tool that runs a program the person installs stays off until they
   // turn it on (see externalTools); null while that is still loading.
   const external = useExternalTools();
-  if (!tool) return <Navigate to="/" replace />;
+  // A tool this app doesn't have says so, rather than sending what was
+  // opened in it to Home without a word.
+  if (!tool) return <UnknownTool />;
   if (!ready || !missing) return null;
   if (tool.enabledBy) {
     if (!external) return null;
