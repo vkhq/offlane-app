@@ -19,6 +19,9 @@ import {
   statsNote,
   wordsText,
 } from '../../shared/launcher/speakHistory';
+import { speakDetail } from '../../shared/launcher/speakSettings';
+import { useAreaOffers } from '../toolkit/engines';
+import { SpeakToTypeRows } from './LauncherSpeakSettings';
 import { SureButtons } from './LauncherWorkSessions';
 import { Row, Section, softButton, Switch } from './settingsParts';
 
@@ -48,7 +51,8 @@ const dayText = (day: number) =>
 const SEARCH_WAIT_MS = 200;
 
 /**
- * Settings › Launcher › Speak to Type: whether a sound plays as it starts
+ * Settings › Launcher › Speak to Type: whether it listens, and while it
+ * does, its key, microphone and engine; whether a sound plays as it starts
  * and stops listening, whether what was said is kept, how many words were
  * spoken, and what was said, searched and page by page. One thing said can
  * be deleted; the whole history, turning it off (which deletes it) and
@@ -64,6 +68,7 @@ export function LauncherSpeakHistory({
 }) {
   const api = window.speakHistory;
   const keeping = state.speakToTypeHistory;
+  const speechEngines = useAreaOffers('speech');
   const [stats, setStats] = useState<SpeakStats | null>(null);
   const [entries, setEntries] = useState<SpokenEntry[]>([]);
   const [more, setMore] = useState(false);
@@ -176,8 +181,14 @@ export function LauncherSpeakHistory({
   return (
     <Section
       title="Speak to Type"
-      detail={`Hold ${state.speakToTypeStatus.keyLabel} in any app and speak`}
+      detail={speakDetail(state.speakToType, state.speakToTypeStatus)}
     >
+      <SpeakToTypeRows
+        state={state}
+        save={save}
+        offers={speechEngines}
+        onError={failed}
+      />
       <Row
         label="Play Sounds"
         note="A short sound as it starts listening, and another as it stops."

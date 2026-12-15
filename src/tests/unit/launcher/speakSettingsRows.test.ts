@@ -1,0 +1,129 @@
+// Settings › Launcher › Speak to Type's first rows as they render: the
+// switch that turns it on, how it stands, and while it is on, its key,
+// microphone and engine. Drawn to markup, as the page draws them before
+// any effect runs.
+import assert from 'node:assert/strict';
+import Module, { createRequire } from 'node:module';
+import { describe, test } from 'node:test';
+
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import type { EngineOffer } from 'offlane-core/shared/engines';
+import type { SpeakToTypeStatus } from 'offlane-core/shared/launcher/speakToType';
+import type { LauncherSettingsState } from 'offlane-core/shared/launcher/types';
+
+const require = createRequire(import.meta.filename);
+
+// The engines' hooks reach the tools' list, which the page's bundler
+// gathers and isn't here; the rows only need the way to Settings › Engines.
+const enginesPath = require.resolve('../../../renderer/toolkit/engines');
+const engines = new Module(enginesPath);
+engines.filename = enginesPath;
+engines.loaded = true;
+engines.exports = { manageEngines: () => {} };
+require.cache[enginesPath] = engines;
+
+const { SpeakToTypeRows } =
+  require('../../../renderer/components/LauncherSpeakSettings') as typeof import('../../../renderer/components/LauncherSpeakSettings');
+
+const ready: SpeakToTypeStatus = {
+  available: true,
+  key: 'Alt+Space',
+  keyLabel: '⌥Space',
+  missing: [],
+  engine: 'macOS',
+};
+
+const offers: EngineOffer[] = [
+  {
+    id: 'macos',
+    kind: 'macos',
+    area: 'speech',
+    name: 'macOS',
+    ready: true,
+    reason: null,
+    download: null,
+    onDisk: null,
+  },
+];
+
+/** The rows for settings as given, the rest as they start. */
+function draw(
+  over: Partial<LauncherSettingsState> = {},
+  status: Partial<SpeakToTypeStatus> = {},
+): string {
+  const state = {
+    speakToType: false,
+    speakToTypeKey: null,
+    speakToTypeMicrophone: null,
+    speakToTypeEngine: null,
+    speakToTypeStatus: { ...ready, ...status },
+    ...over,
+  } as LauncherSettingsState;
+  return renderToStaticMarkup(
+    createElement(SpeakToTypeRows, {
+      state,
+      save: () => {},
+      offers,
+      onError: () => {},
+    }),
+  );
+}
+
+/** The switch's markup: its button and whether it is on. */
+const switchOf = (html: string) =>
+  /<button[^>]*role="switch"[^>]*aria-label="Enable Speak to Type"[^>]*>/.exec(
+    html,
+  )?.[0] ?? '';
+
+describe('Speak to Type’s switch', () => {
+  test('it can be turned on, and starts off with nothing else shown', () => {
+    const html = draw();
+    assert.match(switchOf(html), /aria-checked="false"/);
+    assert.match(html, /Enable Speak to Type/);
+    assert.doesNotMatch(html, /Speak to Type key/);
+    assert.doesNotMatch(html, /Speak to Type microphone/);
+    assert.doesNotMatch(html, /Speak to Type engine/);
+  });
+
+  test('on, its key, microphone and engine are offered', () => {
+    const html = draw({ speakToType: true });
+    assert.match(switchOf(html), /aria-checked="true"/);
+    assert.match(html, /aria-label="Speak to Type key: ⌥Space"/);
+    assert.match(html, /aria-label="Speak to Type microphone"/);
+    assert.match(html, /<option value=""[^>]*>Mac’s Default<\/option>/);
+    assert.match(html, /aria-label="Speak to Type engine"/);
+    assert.match(html, /<option value="macos">macOS<\/option>/);
+    assert.match(html, /Words are written by macOS\./);
+    // The key it starts with can't be put back to.
+    assert.doesNotMatch(html, /Use Default/);
+  });
+
+  test('a key chosen can be put back to the one it starts with', () => {
+    const html = draw({ speakToType: true, speakToTypeKey: 'Control+D' });
+    assert.match(html, /Use Default/);
+  });
+
+  test('a microphone and engine chosen are shown even when missing', () => {
+    const html = draw({
+      speakToType: true,
+      speakToTypeMicrophone: 'usb-2',
+      speakToTypeEngine: 'whisper-small',
+    });
+    assert.match(html, /Chosen Microphone \(Not Connected\)/);
+    assert.match(html, /Chosen Engine \(Not Downloaded\)/);
+  });
+
+  test('on, what stands in its way is said, and Engines offered for an engine', () => {
+    assert.match(
+      draw({ speakToType: true }, { missing: ['microphone'] }),
+      /text-red-600">Allow Offlane in System Settings › Privacy &amp; Security › Microphone\./,
+    );
+    const none = draw({ speakToType: true }, { engine: null });
+    assert.match(none, /No speech engine\./);
+    assert.match(none, />Open Engines</);
+    // Off, nothing is asked of the person.
+    assert.doesNotMatch(draw({}, { engine: null }), /Open Engines/);
+  });
+});
