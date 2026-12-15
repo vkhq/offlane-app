@@ -427,6 +427,40 @@ const finding = (tool: string, rule: string, file: string, high: boolean) => ({
   package: null,
 });
 
+describe('this repository’s waivers', () => {
+  const { valid, invalid } = waiversOf(
+    readFileSync(path.join(root, '.github', 'security-waivers.json'), 'utf8'),
+  );
+
+  test('every one waives, for a reason', () => {
+    assert.deepEqual(invalid, []);
+  });
+
+  test('xlsx 0.20.3’s two advisories, in the lock file only', () => {
+    // The core brings in xlsx 0.20.3, from SheetJS's own site; both
+    // advisories cover only older versions, and OSV matches the npm
+    // package's versions, which stop at 0.18.5.
+    for (const rule of ['CVE-2023-30533', 'CVE-2024-22363']) {
+      const waiver = valid.find((each) => each.rule === rule);
+      assert.ok(waiver, rule);
+      assert.equal(waiver.file, 'package-lock.json');
+      assert.match(waiver.reason, /xlsx 0\.20\.3/);
+      const advisory = {
+        ...finding('osv', rule, 'package-lock.json', true),
+        package: 'xlsx@0.20.3',
+      };
+      const verdict = judge({
+        findings: [advisory, finding('osv', rule, 'package.json', true)],
+        changed: new Set(['package.json', 'package-lock.json']),
+        waivers: valid,
+        exists: () => true,
+      });
+      assert.deepEqual(verdict.waived, [advisory]);
+      assert.equal(verdict.blocking.length, 1);
+    }
+  });
+});
+
 describe('judge', () => {
   const exists = () => true;
 
