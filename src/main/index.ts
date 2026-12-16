@@ -84,6 +84,7 @@ import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
 import { registerNotesFolderIpc } from './notesFolder';
+import { registerOfflaneFolderIpc } from './offlaneFolder';
 import { registerBreakNudgesIpc } from './breakNudges';
 import { registerAgendaIpc } from './agenda';
 import { registerTodayIpc } from './today';
@@ -1667,6 +1668,42 @@ registerNotesFolderIpc({
   },
 });
 
+// Settings › Offlane Folder: the core's, asked as the page. The folder
+// dialog is shown here, so a page never names a folder.
+const offlaneFolderIpc = registerOfflaneFolderIpc({
+  ipcMain: pageIpc,
+  registry,
+  appOrigin: pageOrigin,
+  home: app.getPath('home'),
+  chooseFolder: async (page, purpose, from) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const words =
+      purpose === 'move'
+        ? {
+            title: 'Move Your Offlane Folder',
+            message:
+              'Your Offlane folder is copied here and checked before it’s used.',
+            buttonLabel: 'Move Here',
+          }
+        : {
+            title: 'Choose a Folder for Offlane',
+            message:
+              'Your results, settings and everything you make are saved here.',
+            buttonLabel: 'Choose',
+          };
+    const options: Electron.OpenDialogOptions = {
+      ...words,
+      defaultPath: from,
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+  reveal: (folder) => shell.openPath(folder),
+});
+
 // Recipes: the core's, asked as the page. The dialogs are shown here, and
 // what a recipe does with its results is done here for the runs the main
 // window started; the page is told runs without where their files are.
@@ -1774,6 +1811,7 @@ app.on('web-contents-created', (_event, contents) => {
   const page = contents.id;
   contents.once('destroyed', () => {
     recipesIpc.forgetPage(page);
+    offlaneFolderIpc.forgetPage(page);
     rulesIpc.forgetPage(page);
   });
 });

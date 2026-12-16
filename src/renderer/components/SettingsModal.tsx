@@ -24,6 +24,7 @@ import {
   ChevronRight,
   FileText,
   Folder,
+  FolderOpen,
   Gauge,
   Info,
   LayoutGrid,
@@ -49,6 +50,8 @@ import { Account } from '../settings/account/Account';
 import { useAccount } from '../settings/account/useAccount';
 import { ACCOUNT_GROUP, hasAccountEntry } from '../settings/account/view';
 import { Background } from '../settings/background/Background';
+import { FOLDER_GROUP } from '../settings/folder/group';
+import { OfflaneFolder } from '../settings/folder/OfflaneFolder';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
 import { KeysAndNames } from '../settings/keys/KeysAndNames';
 import { KEYS_GROUP } from '../settings/keys/group';
@@ -98,6 +101,14 @@ const navSections: { title: string; groups: Group[] }[] = [
         keywords:
           'downloads folder simultaneous compatible formats metadata proxy speed limit network sign in cookies browser instagram login',
         content: () => <Preferences />,
+      },
+      {
+        id: FOLDER_GROUP,
+        name: 'Offlane Folder',
+        icon: FolderOpen,
+        keywords:
+          'offlane folder another mac copy move new mac password private locked unlock support data results save where saved check stop using show in finder privacy readable',
+        content: () => <OfflaneFolder />,
       },
       // Listed only where this build has sign-in: see `matches` below.
       {

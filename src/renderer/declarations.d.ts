@@ -123,6 +123,8 @@ interface Window {
   connectedApps: import('../shared/connectedApps').ConnectedAppsApi;
   /** Settings › Background: Offlane's background part. */
   background: import('../shared/background').BackgroundApi;
+  /** Settings › Offlane Folder: the folder everything is saved to. */
+  offlaneFolder: import('../shared/offlaneFolder').OfflaneFolderApi;
   /** Settings › Tweaks: the switches that change how the Mac behaves. */
   tweaks: import('../shared/tweaks').TweaksApi;
   /** Settings › Support: Send Diagnostics and Send Feedback. */

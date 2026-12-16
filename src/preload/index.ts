@@ -30,6 +30,7 @@ import type { ToolkitStatus, ToolkitsApi } from 'offlane-core/shared/toolkits';
 import { signatures } from './signatures';
 import { connectedApps } from './connectedApps';
 import { background } from './background';
+import { offlaneFolder } from './offlaneFolder';
 import { support } from './support';
 import { recordings } from './recordings';
 import { recordScreen } from './recordScreen';
@@ -411,6 +412,8 @@ contextBridge.exposeInMainWorld('signatures', signatures);
 contextBridge.exposeInMainWorld('connectedApps', connectedApps);
 // Settings › Background: Offlane's background part, Stop and Restart.
 contextBridge.exposeInMainWorld('background', background);
+// Settings › Offlane Folder: the folder everything is saved to.
+contextBridge.exposeInMainWorld('offlaneFolder', offlaneFolder);
 // Settings › Support: Send Diagnostics and Send Feedback.
 contextBridge.exposeInMainWorld('support', support);
 // Settings › Tweaks: the switches that change how the Mac behaves.

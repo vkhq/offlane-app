@@ -57,6 +57,7 @@ import { RECIPES_IPC } from '../../shared/recipes/ipc';
 import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
+import { OFFLANE_FOLDER_IPC } from '../../shared/offlaneFolder';
 import { BREAKS_IPC } from '../../shared/breakNudges';
 import { AGENDA_IPC } from '../../shared/agenda';
 import { TODAY_IPC } from '../../shared/today';
@@ -451,6 +452,24 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [NOTES_FOLDER_IPC.choose]: main('notes.choose'),
     [NOTES_FOLDER_IPC.setPattern]: main('notes.choose'),
     [NOTES_FOLDER_IPC.turnOff]: main('notes.choose'),
+    // Settings › Offlane Folder: how it stands, a folder chosen in the
+    // dialog main shows or the one suggested, confirmed by the page before
+    // it is used, and the folder's own actions. Each names the method it
+    // asks first.
+    [OFFLANE_FOLDER_IPC.state]: main('folder.state'),
+    [OFFLANE_FOLDER_IPC.size]: main('storage.report'),
+    [OFFLANE_FOLDER_IPC.chooseSuggested]: main('folder.choose'),
+    [OFFLANE_FOLDER_IPC.choose]: main('folder.choose'),
+    [OFFLANE_FOLDER_IPC.confirmChoose]: main('folder.choose'),
+    [OFFLANE_FOLDER_IPC.move]: main('folder.state'),
+    [OFFLANE_FOLDER_IPC.confirmMove]: main('folder.move'),
+    [OFFLANE_FOLDER_IPC.useHere]: main('folder.useHere'),
+    [OFFLANE_FOLDER_IPC.setPassword]: main('folder.setPassword'),
+    [OFFLANE_FOLDER_IPC.unlock]: main('folder.unlock'),
+    [OFFLANE_FOLDER_IPC.check]: main('folder.check'),
+    [OFFLANE_FOLDER_IPC.stop]: main('folder.stop'),
+    [OFFLANE_FOLDER_IPC.reveal]: main('folder.state'),
+    [OFFLANE_FOLDER_IPC.resultsHere]: main('folder.state'),
     // Settings › Launcher › Break Nudges: the switch and its two lengths.
     [BREAKS_IPC.state]: main('breaks.state'),
     [BREAKS_IPC.set]: main('breaks.set'),

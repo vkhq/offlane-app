@@ -84,6 +84,17 @@ It never sends your files or their names, paths, links, anything you type or sea
 
 Builds you make yourself never send anything.
 
+### Your Offlane folder
+
+Offlane saves your results, settings and what you make to one folder on your Mac, `~/Offlane` unless you choose another, so that you can copy it to another Mac. Nothing in it is sent anywhere: it leaves your Mac only if you copy it, or keep it in a folder a cloud service syncs.
+
+- **`data`** holds your results, as ordinary files.
+- **Readable in `support`:** settings, aliases, hotkeys and pins, quicklinks, colour schemes, window layouts, work session lists, translate pairs, characters and dictation words, this Mac's own settings, and your scripts. Anyone with a copy of the folder can read these.
+- **Locked in `support`:** snippets, recipes, folder rules, Pad pages and their pictures, signatures, History, learnt ranking and calculator history. They're encrypted with a password you choose, and nobody can read them without it, us included. Until you set one, they aren't saved to the folder at all.
+- **Never in the folder:** clipboard history, what Speak to Type typed, passwords typed in tools, your Offlane sign-in, connected AI apps and their keys, macOS permissions, approval to run a script, toolkits, engines and caches.
+
+Settings › Offlane Folder shows where the folder is, what's in it and how much space it takes, and lets you set its password, move it, check it or stop using it.
+
 ## Tools
 
 | Group     | Tools                                                                                                                                                                                                                                                            |
