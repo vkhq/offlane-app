@@ -8,6 +8,13 @@ import type {
 import { formatBytes } from '../downloads';
 
 /**
+ * The name its Remove… button is read out by: each toolkit's own, as a
+ * list of several would otherwise read as the same button again.
+ */
+export const removeButtonName = (toolkit: Pick<ToolkitStatus, 'name'>) =>
+  `Remove ${toolkit.name} Toolkit…`;
+
+/**
  * What is asked before a toolkit is removed, as removing it deletes it at
  * once: its name, and the room it gives back, when that is known.
  */

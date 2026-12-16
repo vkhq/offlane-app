@@ -23,7 +23,11 @@ import {
 import { ArrowDownToLine, Check, CircleAlert } from './icons';
 import { ProgressBar } from './ProgressBar';
 import { AskDialog } from './StopRunsDialog';
-import { licenceWords, removeToolkitWords } from './toolkitWords';
+import {
+  licenceWords,
+  removeButtonName,
+  removeToolkitWords,
+} from './toolkitWords';
 
 // Toolkits as the person meets them: on a tool page whose toolkit is
 // missing, in Settings, both through ToolkitCard, and on the screen shown on
@@ -249,6 +253,8 @@ export function ToolkitCard({
                   ref={removeButton}
                   type="button"
                   onClick={() => setAskingRemove(true)}
+                  // Says which, as Settings lists several toolkits.
+                  aria-label={removeButtonName(toolkit)}
                   className={smallButton}
                 >
                   Remove…

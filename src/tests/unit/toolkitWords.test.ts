@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ToolkitVariantOffer } from 'offlane-core/shared/toolkits';
 import {
   licenceWords,
+  removeButtonName,
   removeToolkitWords,
 } from '../../renderer/components/toolkitWords';
 import { AskDialog } from '../../renderer/components/StopRunsDialog';
@@ -33,6 +34,14 @@ const other: ToolkitVariantOffer = {
 };
 
 describe('removing a toolkit', () => {
+  test('each Remove… button is named for its own toolkit', () => {
+    const media = removeButtonName({ name: 'Media' });
+    const documents = removeButtonName({ name: 'Documents' });
+    assert.equal(media, 'Remove Media Toolkit…');
+    assert.equal(documents, 'Remove Documents Toolkit…');
+    assert.notEqual(media, documents);
+  });
+
   test('is asked first, naming it and the room it gives back', () => {
     const words = removeToolkitWords({
       name: 'Documents',
