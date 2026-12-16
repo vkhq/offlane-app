@@ -36,6 +36,7 @@ import { LiveText, RunTextResult } from './TextResult';
 import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
+import { cardNote, statusLine } from './jobLines';
 import { madeLabel, warnedLabel, wordedKind } from './verbs';
 import { renamedTitle } from 'offlane-core/shared/rename/run';
 
@@ -277,10 +278,11 @@ function JobCard({
       ]
         .filter(Boolean)
         .join(' · ')
-    : describe(job);
-  // What the core noted of it: on a line of its own on the card, as it is
-  // a sentence or two; after the details where they are shown otherwise.
-  const note = done ? job.note : undefined;
+    : statusLine(job);
+  // What the core noted of it, or why it failed: on a line of its own on
+  // the card, as it is a sentence or two; after the details where they are
+  // shown otherwise.
+  const note = cardNote(job);
   const detailsWithNote = [details, note].filter(Boolean).join(' · ');
 
   // A finished sound is its own player, in place of the card; a run that
@@ -492,21 +494,3 @@ const undoRename = (id: string) => {
     console.error('Undo didn’t work:', error);
   });
 };
-
-/** How a run is going, under its name. */
-function describe(job: ToolJob) {
-  switch (job.status) {
-    case 'queued':
-      return 'Waiting';
-    case 'running':
-      return job.progress === null
-        ? 'Starting…'
-        : `${Math.floor(job.progress)}%`;
-    case 'done':
-      return 'Done';
-    case 'cancelled':
-      return 'Cancelled';
-    case 'failed':
-      return job.error ?? 'Failed';
-  }
-}
