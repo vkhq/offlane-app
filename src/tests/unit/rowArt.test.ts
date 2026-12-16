@@ -19,6 +19,7 @@ import { FILE_KINDS } from 'offlane-core/shared/fileKinds';
 import { offeredCatalog } from '../../renderer/tools/appTools';
 import { APP_COMMANDS } from 'offlane-core/shared/launcher/commands';
 import { fallbackItems } from 'offlane-core/shared/launcher/fallbacks';
+import { FOLDER_COMMANDS } from 'offlane-core/shared/folder/launcherCommands';
 import {
   WINDOW_COMMANDS,
   WINDOW_MORE_COMMANDS,
@@ -61,6 +62,16 @@ describe('the pictures of the launcher’s rows', () => {
     const looks = [...WINDOW_COMMANDS, ...WINDOW_MORE_COMMANDS].map(({ id }) =>
       JSON.stringify(commandArt[id]),
     );
+    assert.equal(new Set(looks).size, looks.length);
+  });
+
+  test('the Offlane folder’s commands are folders, each its own', () => {
+    const ids = [
+      ...FOLDER_COMMANDS.map(({ id }) => id),
+      'command:show-save-folder',
+    ] as const;
+    for (const id of ids) assert.equal(commandArt[id].tile, 'folder', id);
+    const looks = ids.map((id) => JSON.stringify(commandArt[id]));
     assert.equal(new Set(looks).size, looks.length);
   });
 

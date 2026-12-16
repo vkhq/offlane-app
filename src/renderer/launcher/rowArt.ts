@@ -105,6 +105,31 @@ const folderMarks: readonly Mark[] = [
   ['white', rect(3.5, 8.5, 15, 9, 2)],
 ];
 
+// The Offlane folder: a folder with Offlane's own mark cut out of its front,
+// drawn small from Open Offlane's.
+const offlaneFolderMarks: readonly Mark[] = [
+  ...folderMarks,
+  ['cut', 'M12.12 11.2h-1.84a2.04 2.04 0 1 0 2.06 2', 1.1],
+  ['cut', circle(13.3, 11.2, 0.5)],
+];
+
+// A folder with a small gear cut out of its front, for its settings.
+const folderSettingsMarks: readonly Mark[] = (() => {
+  let spokes = '';
+  for (let step = 0; step < 8; step += 1) {
+    const angle = (step * Math.PI) / 4;
+    const at = (r: number) =>
+      `${(11 + r * Math.cos(angle)).toFixed(2)} ${(13 + r * Math.sin(angle)).toFixed(2)}`;
+    spokes += `M${at(1.9)}L${at(3.1)}`;
+  }
+  return [
+    ...folderMarks,
+    ['cut', spokes, 1.1],
+    ['cut', circle(11, 13, 2.2)],
+    ['white', circle(11, 13, 0.9)],
+  ];
+})();
+
 const clockMarks: readonly Mark[] = [
   ['white', circle(11, 11, 7)],
   ['cut', 'M11 7v4.25l2.75 1.75', 1.6],
@@ -676,6 +701,16 @@ export const commandArt: Record<CommandId, RowArt> = {
   'command:show-save-folder': {
     tile: 'folder',
     marks: [...folderMarks, ['cut', 'M11 10.25v4.5M9 13l2 2 2-2', 1.5]],
+  },
+  'command:show-offlane-folder': { tile: 'folder', marks: offlaneFolderMarks },
+  'command:offlane-folder-settings': {
+    tile: 'folder',
+    marks: folderSettingsMarks,
+  },
+  'command:save-offlane-folder': {
+    tile: 'folder',
+    marks: offlaneFolderMarks,
+    badge: 'down',
   },
   'command:pause-downloads': {
     tile: 'video',
