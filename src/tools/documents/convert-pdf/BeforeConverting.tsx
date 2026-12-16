@@ -17,6 +17,7 @@ import {
   formatNote,
   keepsScans,
   pagesToCheck,
+  readOnce,
   scanNote,
   scannedOf,
 } from '../../../shared/pdf/convertNotes';
@@ -70,19 +71,10 @@ async function check(token: string): Promise<Checked | null> {
   }
 }
 
-/** A PDF's reading, asked once for each token; a failed one is asked
- *  again the next time, as the file may be back. */
-function checkOnce(token: string): Promise<Checked | null> {
-  let pending = checked.get(token);
-  if (!pending) {
-    pending = check(token).catch(() => {
-      checked.delete(token);
-      return null;
-    });
-    checked.set(token, pending);
-  }
-  return pending;
-}
+/** A PDF's reading, asked once for each token; one that couldn't be read
+ *  is asked again the next time, as the file may be back. */
+const checkOnce = (token: string) =>
+  readOnce(checked, token, () => check(token));
 
 /** The tokens of the dropped or picked files, each once: a later step's
  *  files are an earlier run's results, which have no token, and aren't

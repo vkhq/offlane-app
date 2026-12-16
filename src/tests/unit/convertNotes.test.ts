@@ -12,9 +12,55 @@ import {
   formatNote,
   keepsScans,
   pagesToCheck,
+  readOnce,
   scanNote,
   scannedOf,
 } from '../../shared/pdf/convertNotes';
+
+describe('each PDF is read for scans once', () => {
+  test('a reading that found something is kept', async () => {
+    const kept = new Map<string, Promise<string | null>>();
+    let reads = 0;
+    const read = async () => {
+      reads += 1;
+      return 'scan';
+    };
+    assert.equal(await readOnce(kept, 'a', read), 'scan');
+    assert.equal(await readOnce(kept, 'a', read), 'scan');
+    assert.equal(reads, 1);
+  });
+
+  test('one that found nothing, or failed, is read again', async () => {
+    const kept = new Map<string, Promise<string | null>>();
+    let reads = 0;
+    // The file was gone, or the PDF reader too busy: nothing, not an error.
+    const nothing = async () => {
+      reads += 1;
+      return null;
+    };
+    assert.equal(await readOnce(kept, 'a', nothing), null);
+    assert.equal(await readOnce(kept, 'a', nothing), null);
+    assert.equal(reads, 2);
+    assert.equal(kept.size, 0);
+    const failing = async (): Promise<string | null> => {
+      throw new Error('busy');
+    };
+    assert.equal(await readOnce(kept, 'b', failing), null);
+    assert.equal(kept.size, 0);
+    assert.equal(await readOnce(kept, 'b', async () => 'back'), 'back');
+  });
+
+  test('two asking at once share one reading', async () => {
+    const kept = new Map<string, Promise<string | null>>();
+    let reads = 0;
+    const read = async () => {
+      reads += 1;
+      return 'text';
+    };
+    await Promise.all([readOnce(kept, 'a', read), readOnce(kept, 'a', read)]);
+    assert.equal(reads, 1);
+  });
+});
 
 const text = { words: 40, blank: false, scanned: false };
 const picture = { words: 0, blank: false, scanned: true };

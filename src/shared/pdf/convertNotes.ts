@@ -45,6 +45,29 @@ export function scannedOf(
   return pages.some((page) => page.words > 0) ? 'some' : 'all';
 }
 
+/**
+ * The reading of `key` kept in `kept`, or a new one from `read`. Only a
+ * reading that found something is kept: one that failed or found nothing
+ * (the file gone, locked, or the PDF reader too busy) is let go of once it
+ * settles, so it is asked again the next time.
+ */
+export function readOnce<T>(
+  kept: Map<string, Promise<T | null>>,
+  key: string,
+  read: () => Promise<T | null>,
+): Promise<T | null> {
+  const known = kept.get(key);
+  if (known) return known;
+  const pending = read()
+    .catch(() => null)
+    .then((found) => {
+      if (found === null && kept.get(key) === pending) kept.delete(key);
+      return found;
+    });
+  kept.set(key, pending);
+  return pending;
+}
+
 /** The formats made of the PDF's text alone, or CSV: a page with no text
  *  is left out of them, where the others keep it as a picture. */
 const TEXT_ALONE: readonly string[] = ['Markdown', 'HTML', 'EPUB', 'CSV'];
