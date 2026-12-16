@@ -22,6 +22,7 @@ import {
   nextTools,
   oneSubtitleFile,
   runnable,
+  spaceOpens,
   SUBTITLES_INTO,
   subtitleSeed,
   tabSeed,
@@ -285,6 +286,13 @@ export function NextSteps({
           load();
           setOpen((shown) => !shown);
         }}
+        onKeyDown={(event) => {
+          if (!spaceOpens(event)) return;
+          // Kept from the press it would make as it comes up.
+          event.preventDefault();
+          load();
+          setOpen((shown) => !shown);
+        }}
         className={chip}
       >
         What’s next?
@@ -343,6 +351,13 @@ export function NextStepNode({
           onPointerEnter={load}
           onFocus={load}
           onClick={() => {
+            load();
+            setOpen((shown) => !shown);
+          }}
+          onKeyDown={(event) => {
+            if (!spaceOpens(event)) return;
+            // Kept from the press it would make as it comes up.
+            event.preventDefault();
             load();
             setOpen((shown) => !shown);
           }}

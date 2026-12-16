@@ -26,7 +26,7 @@ import type { ResultRef } from 'offlane-core/shared/results';
 import type { ToolJob } from 'offlane-core/shared/tools';
 import { Ellipsis } from '../components/icons';
 import { takePlayFrom } from '../recordings/moments';
-import { revealLabel } from './ResultCard';
+import { moreActionsLabel, revealLabel } from './ResultCard';
 import { copyKey, dragProps } from './resultOut';
 import { type PlayRequest, SourcePlayer, sourceFile } from './SourcePlayer';
 
@@ -161,7 +161,7 @@ export function TextResult({
         {onMenu && (
           <button
             type="button"
-            aria-label="More actions"
+            aria-label={moreActionsLabel(title)}
             onClick={onMenu}
             className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >

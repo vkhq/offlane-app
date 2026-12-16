@@ -19,6 +19,7 @@ import {
 import type { ResultRef } from 'offlane-core/shared/results';
 import { Pause } from './playerIcons';
 import { copyKey, dragProps } from './resultOut';
+import { moreActionsLabel } from './ResultCard';
 
 /** How many bars the waveform has. */
 const bars = 60;
@@ -202,7 +203,7 @@ export function AudioPlayer({
         {onMenu && (
           <button
             type="button"
-            aria-label="More actions"
+            aria-label={moreActionsLabel(title)}
             onClick={onMenu}
             className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >

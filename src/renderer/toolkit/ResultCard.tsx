@@ -152,7 +152,8 @@ export function ResultCard({
             {title}
           </span>
           {progress !== undefined && (
-            <ProgressBar value={progress} label="Progress" />
+            // Named by its file, so among several bars each is told apart.
+            <ProgressBar value={progress} label={title} />
           )}
           <span
             className={`truncate text-[12px] ${failed ? 'text-brand' : 'text-ink-soft'}`}
@@ -188,7 +189,7 @@ export function ResultCard({
           )}
           <button
             type="button"
-            aria-label="More actions"
+            aria-label={moreActionsLabel(title)}
             onClick={() => onMenu(start)}
             className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >
@@ -244,6 +245,10 @@ export function HelpLines({ help }: { help: ResultHelp }) {
     </>
   );
 }
+
+/** A result's menu button's name: its file's too, as among several
+ *  results a bare "More actions" doesn't say whose. */
+export const moreActionsLabel = (name: string) => `More actions for ${name}`;
 
 /** Seconds as a video's length reads: 0:42, 3:07, 1:02:09. */
 export function clock(seconds: number) {

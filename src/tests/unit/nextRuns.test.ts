@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 
 import {
   LEADS,
+  spaceOpens,
   menuRows,
   type NextOutput,
   nextRuns,
@@ -453,5 +454,30 @@ describe('where a run’s results lead on', () => {
       values: { subtitles: 'From File' },
       attachments: { subtitleFile: 'srt-token' },
     });
+  });
+});
+
+describe('the What’s next? button’s keys', () => {
+  const key = (k: string, more: Partial<KeyboardEvent> = {}) => ({
+    key: k,
+    repeat: false,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    ...more,
+  });
+
+  test('Space opens it, as Return does', () => {
+    assert.equal(spaceOpens(key(' ')), true);
+  });
+
+  test('not held down, nor with a modifier, nor any other key', () => {
+    assert.equal(spaceOpens(key(' ', { repeat: true })), false);
+    assert.equal(spaceOpens(key(' ', { metaKey: true })), false);
+    assert.equal(spaceOpens(key(' ', { ctrlKey: true })), false);
+    assert.equal(spaceOpens(key(' ', { altKey: true })), false);
+    // Return is the button's own press.
+    assert.equal(spaceOpens(key('Enter')), false);
+    assert.equal(spaceOpens(key('a')), false);
   });
 });

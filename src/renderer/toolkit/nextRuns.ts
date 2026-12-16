@@ -253,3 +253,22 @@ export function tabSeed<F>(
     ...(run?.values && { values: run.values }),
   };
 }
+
+/**
+ * Whether a key on a What's Next? button opens or closes its list as a
+ * press would: Space, with no modifier and not repeated. It is taken as
+ * it goes down, as Return is, rather than left to the press a button
+ * makes as Space comes up, which didn't open the list on the canvas.
+ */
+export const spaceOpens = (event: {
+  key: string;
+  repeat: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+}) =>
+  event.key === ' ' &&
+  !event.repeat &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.altKey;

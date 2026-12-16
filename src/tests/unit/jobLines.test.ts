@@ -142,3 +142,25 @@ describe('what a tool adds to its runs’ cards', () => {
     assert.deepEqual(cardLines(running, cardWords({}, mac)), []);
   });
 });
+
+describe('a result card, as VoiceOver reads it', () => {
+  const markup = (progress?: number) =>
+    renderToStaticMarkup(
+      createElement(ResultCard, {
+        icon: FileIcon,
+        title: 'scan.pdf',
+        details: '46%',
+        progress,
+        onMenu: () => {},
+      }),
+    );
+
+  test('its menu button names its file', () => {
+    assert.match(markup(), /aria-label="More actions for scan\.pdf"/);
+    assert.doesNotMatch(markup(), /aria-label="More actions"/);
+  });
+
+  test('its progress bar names its file', () => {
+    assert.match(markup(46), /<progress aria-label="scan\.pdf"/);
+  });
+});
