@@ -321,6 +321,8 @@ describe('where a run’s results lead on', () => {
     const pdf = offered('extract-text', 'scan-searchable.pdf');
     assert.deepEqual(pdf.slice(0, 2), ['translate', 'summarize']);
     assert.ok(pdf.includes('compress-pdf'));
+    // And a scan made searchable can then be converted.
+    assert.ok(pdf.includes('convert-pdf'));
   });
 
   test('translated subtitles are burnt in', () => {

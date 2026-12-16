@@ -91,31 +91,35 @@ describe('the tool catalogue and the app’s tool folders', () => {
       { id: 'pdf', name: 'PDF', icon: 'FilePdf' },
       { id: 'documents', name: 'Documents', icon: 'FileText' },
     ];
-    const [toCome] = TOOLS_TO_COME;
+    // A tool of its own, as every page the catalogue lists is here.
+    const toCome = 'convert-everything';
     assert.deepEqual(
-      offeredGroups(twoGroups, [
-        entry('pdf', 'merge-pdfs'),
-        entry('documents', toCome),
-      ]).map(({ id }) => id),
+      offeredGroups(
+        twoGroups,
+        [entry('pdf', 'merge-pdfs'), entry('documents', toCome)],
+        [toCome],
+      ).map(({ id }) => id),
       ['pdf'],
     );
     assert.deepEqual(
-      offeredGroups(twoGroups, [
-        entry('documents', toCome),
-        entry('documents', 'convert-to-pdf'),
-      ]).map(({ id }) => id),
+      offeredGroups(
+        twoGroups,
+        [entry('documents', toCome), entry('documents', 'convert-to-pdf')],
+        [toCome],
+      ).map(({ id }) => id),
       ['documents'],
     );
   });
 
-  test('Documents is listed after PDF, with Convert to PDF and Convert Spreadsheet in it', () => {
+  test('Documents is listed after PDF, with Convert to PDF, Convert Spreadsheet and Convert PDF in it', () => {
     const shown = offeredGroups(groups, catalog).map(({ id }) => id);
     assert.equal(shown.indexOf('documents'), shown.indexOf('pdf') + 1);
     assert.deepEqual(
       offeredCatalog(catalog)
         .filter(({ group }) => group === 'documents')
-        .map(({ manifest }) => manifest.id),
-      ['convert-spreadsheet', 'convert-to-pdf'],
+        .map(({ manifest }) => manifest.id)
+        .sort(),
+      ['convert-pdf', 'convert-spreadsheet', 'convert-to-pdf'],
     );
   });
 

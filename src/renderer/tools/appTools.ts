@@ -51,13 +51,14 @@ export const withAppTools = (
  * launcher's tool rows, AI apps' choices), as none of them could be
  * opened. Taken off once their pages are here.
  */
-export const TOOLS_TO_COME: readonly string[] = ['convert-pdf'];
+export const TOOLS_TO_COME: readonly string[] = [];
 
 /** The catalogue without the tools whose pages are still to come. */
 export const offeredCatalog = (
   catalog: readonly CatalogEntry[],
+  toCome: readonly string[] = TOOLS_TO_COME,
 ): CatalogEntry[] =>
-  catalog.filter(({ manifest }) => !TOOLS_TO_COME.includes(manifest.id));
+  catalog.filter(({ manifest }) => !toCome.includes(manifest.id));
 
 /**
  * The catalogue's groups that have a tool the app lists, of those in
@@ -67,7 +68,8 @@ export const offeredCatalog = (
 export const offeredGroups = <Group extends { id: string }>(
   groups: readonly Group[],
   catalog: readonly CatalogEntry[],
+  toCome: readonly string[] = TOOLS_TO_COME,
 ): Group[] => {
-  const offered = offeredCatalog(catalog);
+  const offered = offeredCatalog(catalog, toCome);
   return groups.filter(({ id }) => offered.some(({ group }) => group === id));
 };

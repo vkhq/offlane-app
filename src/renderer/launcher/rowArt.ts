@@ -1554,6 +1554,17 @@ export const toolArt: Record<string, RowArt> = {
     ],
     badge: 'cycle',
   },
+  // A table with lines around its cells, as a PDF made into a spreadsheet
+  // or a document has it: on the PDF tools' tile, with the converting
+  // tools' badge.
+  'convert-pdf': {
+    tile: 'pdf',
+    marks: [
+      ['white', pageAt(5.5, 2.75, 11, 15)],
+      ['cut', 'M7.75 8.25h6.5v6.5h-6.5ZM7.75 11.5h6.5M11 8.25v6.5', 1.1],
+    ],
+    badge: 'cycle',
+  },
   // Text
   translate: { tile: 'text', marks: translateMarks },
   summarize: {

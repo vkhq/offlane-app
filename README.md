@@ -92,7 +92,7 @@ Builds you make yourself never send anything.
 | Audio     | Convert Audio, Trim Audio, Clean Up Audio, Record Audio, Extract Audio                                                                                                                                                                                           |
 | Images    | Compress Images, Convert Images, Resize Images, Rotate Images, Remove Metadata, Remove Background, Mark Up Image, Add Backdrop                                                                                                                                   |
 | PDF       | Organize PDF, Merge PDFs, Split PDF, Compress PDF, Delete Pages, Extract Pages, PDF to Images, Images to PDF, Add Password, Remove Password, Sign PDF, Add Page Numbers, Add Watermark, Crop Pages, Redact PDF, Remove PDF Metadata                              |
-| Documents | Convert to PDF, Convert Spreadsheet                                                                                                                                                                                                                              |
+| Documents | Convert to PDF, Convert Spreadsheet, Convert PDF                                                                                                                                                                                                                 |
 | Text      | Transcribe, Extract Text, Translate, Summarize                                                                                                                                                                                                                   |
 | Files     | Batch Rename, Create Archive, Extract Archive                                                                                                                                                                                                                    |
 
@@ -101,6 +101,8 @@ Remove Background, Extract Text, Transcribe, Translate and Summarize run on macO
 Convert to PDF makes PDFs of Markdown, HTML, EPUB and comic books with nothing more to download. Word, Excel, PowerPoint, OpenDocument, RTF, plain text and CSV files need the Documents toolkit, which it offers to install the first time you give it one; the toolkit is built for Macs with Apple silicon.
 
 Convert Spreadsheet changes spreadsheets between Excel, Excel 97–2004, OpenDocument, CSV, TSV and JSON with nothing to download. It keeps values, not charts, pictures, styles or how formulas are worked out. A workbook of several sheets made into CSV, TSV or JSON is a file for each sheet, in a folder named after the workbook.
+
+Convert PDF makes PDFs into Word, Excel, PowerPoint, OpenDocument, RTF, CSV, Markdown, HTML, EPUB or archival PDF/A files, and needs the Documents toolkit too.
 
 ## Build from source
 
