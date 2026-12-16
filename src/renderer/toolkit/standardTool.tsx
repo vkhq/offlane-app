@@ -93,6 +93,7 @@ import type { ToolPage } from './types';
 import type { ResultHelp } from './ResultCard';
 import { cardWords } from './jobLines';
 import { useToolForm, withTickets } from './useToolForm';
+import { type Rerun, ownPatch, withPatch } from './rerun';
 import { refreshRememberedSettings } from '../rememberedSettings';
 
 /** A standard tool's page, carrying the config it was made from. */
@@ -198,11 +199,13 @@ export type StandardTool<O extends Options> = {
    * What the page knows of each of its results beyond what the core said
    * (see ResultHelp): a warning, and a button for what to do about it, as
    * Convert PDF's Make Searchable PDF for a scan. A hook, called on every
-   * render of the page with the files added; it gives what to say of a run,
-   * or null for nothing.
+   * render of the page with the files added, and with `again` (see Rerun)
+   * while it can run, for a button that runs them again with other
+   * values; it gives what to say of a run, or null for nothing.
    */
   useResultHelp?: (
     files: readonly MediaRef[],
+    again: Rerun | null,
   ) => (job: ToolJob) => ResultHelp | null;
   /**
    * The core's note on a finished run in lines of their own, where its
@@ -378,7 +381,6 @@ export function standardTool<O extends Options>(
     );
     const ownHeld = config.useHeld?.(values, files) ?? null;
     const leftOut = config.useLeftOut?.(values, files) ?? [];
-    const helpFor = config.useResultHelp?.(files);
     const [notice, setNotice] = useTabState('notice', '');
     const [busy, setBusy] = useState(false);
     const [hints, setHints] = useState<OptionHints>({});
@@ -684,19 +686,21 @@ export function standardTool<O extends Options>(
 
     /** A run being started: a second press, however it comes, waits. */
     const starting = useRef(false);
-    const run = async () => {
-      if (!ready || locked || notReady || config.blocked?.(values)) return;
+    /** Runs it, with `patch` over its values, if given (see Rerun). */
+    const run = async (patch?: Record<string, SettingValue>) => {
+      const runValues = patch ? withPatch(values, patch) : values;
+      if (!ready || locked || notReady || config.blocked?.(runValues)) return;
       if (ownHeld) return;
       if (List && listHeld) return;
       if (starting.current) return;
       starting.current = true;
       try {
-        await start();
+        await start(runValues);
       } finally {
         starting.current = false;
       }
     };
-    const start = async () => {
+    const start = async (values: OptionValues<O>) => {
       const links =
         input.kind === 'link'
           ? [toLink(link)]
@@ -780,6 +784,22 @@ export function standardTool<O extends Options>(
       !ownHeld &&
       !config.blocked?.(values) &&
       !(List && listHeld);
+    // What its results' cards add (see StandardTool.useResultHelp), with a
+    // way to run its files again with other values while it can run.
+    const helpFor = config.useResultHelp?.(
+      files,
+      canRun
+        ? (patch) => {
+            // Kept, as a value chosen by hand would be.
+            for (const [key, value] of Object.entries(
+              ownPatch(values, patch),
+            )) {
+              setValue(key as keyof typeof options & string, value);
+            }
+            void run(patch);
+          }
+        : null,
+    );
     useEffect(() => {
       if (!canRun) return;
       const onKey = (event: KeyboardEvent) => {

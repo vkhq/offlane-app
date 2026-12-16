@@ -202,6 +202,23 @@ const PICTURE_PAGES =
 export const notesPicturePages = (note: string | undefined): boolean =>
   note !== undefined && PICTURE_PAGES.test(note);
 
+/** How the core says it refused to make slides of a PDF whose text the
+ *  Office document converter left out, as it does with a scan that has a
+ *  text layer: "…, so no presentation was made. Convert it to Word or
+ *  Markdown instead: both keep its text." */
+const NO_SLIDES = /\bso no presentation was made\b/;
+
+/** What a failed run that was refused as slides offers: Word keeps the
+ *  text, as a scan's text layer is made into a document. */
+export const CONVERT_TO_WORD = { label: 'Convert to Word', format: 'Word' };
+
+/** Whether `run` failed as the core refused to make slides of its PDF
+ *  (see NO_SLIDES): Convert to Word then runs it again with Word. */
+export const slidesRefused = (run: { status: string; error?: string }) =>
+  run.status === 'failed' &&
+  typeof run.error === 'string' &&
+  NO_SLIDES.test(run.error);
+
 /** How the core's note on a converted file says that the document was
  *  made of the PDF's text layer, as its scans with one, or the whole
  *  PDF, came back from the converter without their text: one sentence,

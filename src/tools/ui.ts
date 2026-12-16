@@ -52,6 +52,7 @@ export {
   type ToolPreviewProps,
   type ToolListProps,
 } from '../renderer/toolkit/standardTool';
+export type { Rerun } from '../renderer/toolkit/rerun';
 // A pop-up button with a macOS-style menu, for a tool's own controls.
 export { SelectMenu } from '../renderer/toolkit/SelectMenu';
 export {

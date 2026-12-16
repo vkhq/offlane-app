@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import {
   type Options,
   type SettingValue,
+  type ToolJob,
   parseValues,
   withoutSecrets,
 } from 'offlane-core/shared/tools';
-import type { FilePreview } from 'offlane-core/shared/types';
+import type { FilePreview, MediaRef } from 'offlane-core/shared/types';
 import { X } from '../components/icons';
 import { useDownloads } from '../downloads';
 import { addActivity } from '../history';
@@ -24,6 +25,8 @@ import { StepSound } from './AudioFileDetails';
 import { type MediaItem, MediaStrip } from './MediaStrip';
 import { RunSection, runsLock } from './RunSection';
 import { keptAsRunStarts } from './rounds';
+import { type Rerun, ownPatch, withPatch } from './rerun';
+import type { ResultHelp } from './ResultCard';
 import type { OptionHints, StandardTool } from './standardTool';
 import { StageContext, type Step, type StepInput, useSteps } from './steps';
 import { useOpenInTab } from './NextSteps';
@@ -189,14 +192,11 @@ function StepCard({ step }: { step: Step }) {
           : [...skipped, index],
     });
 
-  const run = async () => {
-    if (
-      !config ||
-      !values ||
-      notReady ||
-      toolkitsMissing.length > 0 ||
-      config.blocked?.(values)
-    ) {
+  /** Runs it, with `patch` over its values, if given (see Rerun). */
+  const run = async (patch?: Record<string, SettingValue>) => {
+    if (!config || !values) return;
+    const runValues = patch ? withPatch(values, patch) : values;
+    if (notReady || toolkitsMissing.length > 0 || config.blocked?.(runValues)) {
       return;
     }
     // Earlier runs that all failed go once this one is under way, so it is
@@ -216,7 +216,7 @@ function StepCard({ step }: { step: Step }) {
           jobId,
           index,
         })),
-        values: await withTickets(config.options, values),
+        values: await withTickets(config.options, runValues),
         attachments: step.attachments,
       });
       noteToolJobs(jobs);
@@ -236,6 +236,28 @@ function StepCard({ step }: { step: Step }) {
 
   // What starts it now, once its form is there (see the effect above).
   startNow.current = config && values ? () => void run() : null;
+  // Runs it again with other values from a result's card, while it could
+  // be run from its button (see Rerun). A value given is kept with the
+  // step, as one chosen in its options would be, but for a password, which
+  // a step never keeps.
+  const again: Rerun | null =
+    !ran &&
+    !busy &&
+    !notReady &&
+    chosen.length > 0 &&
+    toolkitsMissing.length === 0 &&
+    config &&
+    values
+      ? (patch) => {
+          steps.update(step.id, {
+            values: {
+              ...step.values,
+              ...withoutSecrets(config.options, ownPatch(values, patch)),
+            },
+          });
+          void run(patch);
+        }
+      : null;
 
   // What it does to what, as a heading: "Compress" and the file's name,
   // the tool's name without the word for its input ("Compress Video" on a
@@ -361,74 +383,101 @@ function StepCard({ step }: { step: Step }) {
         </FlowNode>
         {/* Its options, button and results, as on a tool's own page. */}
         {config && values && (
-          <RunSection
-            tool={tool}
-            config={config}
-            values={values}
-            hints={Editor ? hints : undefined}
-            onChange={(key, value) =>
-              config.options[key]?.kind === 'password'
-                ? setSecrets((current) => ({ ...current, [key]: value }))
-                : steps.update(step.id, {
-                    values: { ...step.values, [key]: value },
+          <StepResultHelp key={tool.id} config={config} again={again}>
+            {(helpFor) => (
+              <RunSection
+                tool={tool}
+                config={config}
+                values={values}
+                hints={Editor ? hints : undefined}
+                onChange={(key, value) =>
+                  config.options[key]?.kind === 'password'
+                    ? setSecrets((current) => ({ ...current, [key]: value }))
+                    : steps.update(step.id, {
+                        values: { ...step.values, [key]: value },
+                      })
+                }
+                onFile={(key, file) =>
+                  steps.update(step.id, {
+                    attachments: { ...step.attachments, [key]: file },
                   })
-            }
-            onFile={(key, file) =>
-              steps.update(step.id, {
-                attachments: { ...step.attachments, [key]: file },
-              })
-            }
-            count={chosen.length}
-            kind={step.inputs[0]?.kind}
-            locked={ran}
-            // Nothing ticked: nothing to run.
-            busy={busy || chosen.length === 0}
-            notice={notice}
-            onRun={() => void run()}
-            held={notReady ? notReadyNote(tool.name) : null}
-            reason={
-              !notReady &&
-              toolkitsMissing.length > 0 && (
-                <ToolkitNeeded
-                  toolkits={toolkitsMissing}
-                  files={filesNeeding(
-                    tool.requiresFor,
-                    names,
-                    toolkitsMissing.map(({ id }) => id),
-                  )}
-                  total={names.length}
-                />
-              )
-            }
-            ids={step.jobIds}
-            media={
-              (Editor || config.preview) && chosen[0]
-                ? {
-                    source: chosen[0].source,
-                    jobId: chosen[0].jobId,
-                    index: chosen[0].index,
-                  }
-                : null
-            }
-            // A preview without an editor is of every file it will run on.
-            files={
-              Editor
-                ? undefined
-                : chosen.map(({ source, jobId, index }) => ({
-                    source,
-                    jobId,
-                    index,
-                  }))
-            }
-            attachments={step.attachments}
-            engineFiles={engineFiles(chosen, step.attachments ?? {})}
-          />
+                }
+                count={chosen.length}
+                kind={step.inputs[0]?.kind}
+                locked={ran}
+                // Nothing ticked: nothing to run.
+                busy={busy || chosen.length === 0}
+                notice={notice}
+                onRun={() => void run()}
+                held={notReady ? notReadyNote(tool.name) : null}
+                reason={
+                  !notReady &&
+                  toolkitsMissing.length > 0 && (
+                    <ToolkitNeeded
+                      toolkits={toolkitsMissing}
+                      files={filesNeeding(
+                        tool.requiresFor,
+                        names,
+                        toolkitsMissing.map(({ id }) => id),
+                      )}
+                      total={names.length}
+                    />
+                  )
+                }
+                ids={step.jobIds}
+                media={
+                  (Editor || config.preview) && chosen[0]
+                    ? {
+                        source: chosen[0].source,
+                        jobId: chosen[0].jobId,
+                        index: chosen[0].index,
+                      }
+                    : null
+                }
+                // A preview without an editor is of every file it will run on.
+                files={
+                  Editor
+                    ? undefined
+                    : chosen.map(({ source, jobId, index }) => ({
+                        source,
+                        jobId,
+                        index,
+                      }))
+                }
+                attachments={step.attachments}
+                engineFiles={engineFiles(chosen, step.attachments ?? {})}
+                helpFor={helpFor}
+              />
+            )}
+          </StepResultHelp>
         )}
       </div>
       <Branches parent={step.id} />
     </StageContext>
   );
 }
+
+/**
+ * What a step's tool adds to its results' cards (see
+ * StandardTool.useResultHelp), given to `children`: in a component of its
+ * own, as the tool's form, which has the hook, loads after the step is
+ * first drawn. A step's files are an earlier run's results, which the
+ * page doesn't read, so none are given.
+ */
+function StepResultHelp({
+  config,
+  again,
+  children,
+}: {
+  config: StandardTool<Options>;
+  again: Rerun | null;
+  children: (helpFor?: (job: ToolJob) => ResultHelp | null) => ReactNode;
+}) {
+  return children(config.useResultHelp?.(NO_FILES, again));
+}
+
+/** No files, the same each time. */
+const NO_FILES: readonly MediaRef[] = [];
 
 /** A picture and length for each file a step can work on, by output. */
 const previews = new Map<string, Promise<FilePreview | null>>();

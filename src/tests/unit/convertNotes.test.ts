@@ -8,9 +8,11 @@ import {
   options,
 } from 'offlane-core/tools/documents/convert-pdf/options';
 import {
+  CONVERT_TO_WORD,
   MOST_PAGES_CHECKED,
   LITTLE_TEXT,
   convertNoteLines,
+  slidesRefused,
   formatNote,
   heldByScans,
   notesPicturePages,
@@ -344,5 +346,34 @@ describe('the core’s note on a converted file, in lines', () => {
     assert.deepEqual(convertNoteLines('Saved as PDF/A-2b.'), [
       'Saved as PDF/A-2b.',
     ]);
+  });
+});
+
+describe('a PDF refused as slides', () => {
+  // The core's words, when the converter leaves a PDF's text out of its
+  // slides, as with a scan that has a text layer.
+  const refusal =
+    'The Office document converter left out the text of scan.pdf, so no presentation was made. Convert it to Word or Markdown instead: both keep its text.';
+
+  test('is told apart from any other failure', () => {
+    assert.equal(slidesRefused({ status: 'failed', error: refusal }), true);
+    assert.equal(
+      slidesRefused({
+        status: 'failed',
+        error:
+          'No table was found in scan.pdf, so no spreadsheet was made. Only tables with lines drawn around their cells come out as tables.',
+      }),
+      false,
+    );
+    assert.equal(slidesRefused({ status: 'failed' }), false);
+    // Only a run that failed: an error kept from before doesn't count.
+    assert.equal(slidesRefused({ status: 'done', error: refusal }), false);
+    assert.equal(slidesRefused({ status: 'running', error: refusal }), false);
+  });
+
+  test('is converted to Word instead, a format of Convert PDF’s', () => {
+    assert.equal(CONVERT_TO_WORD.label, 'Convert to Word');
+    assert.ok(options.format.options.includes(CONVERT_TO_WORD.format));
+    assert.ok(FORMAT_NAMES.includes(CONVERT_TO_WORD.format as 'Word'));
   });
 });
