@@ -3,11 +3,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
 import type { ToolkitVariantOffer } from 'offlane-core/shared/toolkits';
 import {
   licenceWords,
   removeToolkitWords,
 } from '../../renderer/components/toolkitWords';
+import { AskDialog } from '../../renderer/components/StopRunsDialog';
 
 const standard: ToolkitVariantOffer = {
   id: 'standard',
@@ -43,6 +47,8 @@ describe('removing a toolkit', () => {
     assert.match(words.body, /^Removing it frees 450\.0 MB\. /);
     assert.equal(words.confirm, 'Remove');
     assert.equal(words.keep, 'Cancel');
+    // Return or Space, as it opens, keeps the toolkit.
+    assert.equal(words.focus, 'keep');
   });
 
   test('says nothing of its size when that isn’t known', () => {
@@ -52,6 +58,36 @@ describe('removing a toolkit', () => {
     });
     assert.doesNotMatch(body, /frees|MB/);
     assert.match(body, /won’t work until it’s installed again/);
+  });
+});
+
+describe('the dialog that asks', () => {
+  const ask = (focus?: 'confirm' | 'keep') =>
+    renderToStaticMarkup(
+      createElement(AskDialog, {
+        title: 'Remove the Documents Toolkit?',
+        body: 'Removing it frees 450.0 MB.',
+        confirm: 'Remove',
+        keep: 'Cancel',
+        focus,
+        onConfirm: () => {},
+        onCancel: () => {},
+      }),
+    );
+  /** The words of the button that starts with the focus. */
+  const focused = (markup: string) =>
+    markup.match(/<button[^>]*data-starts-focused[^>]*>([^<]*)</)?.[1];
+
+  test('gives Cancel the focus when going ahead can’t be undone', () => {
+    const markup = ask(
+      removeToolkitWords({ name: 'Documents', installed: null }).focus,
+    );
+    assert.equal(focused(markup), 'Cancel');
+    assert.equal(markup.match(/data-starts-focused/g)?.length, 1);
+  });
+
+  test('otherwise gives it to the button that goes ahead', () => {
+    assert.equal(focused(ask()), 'Remove');
   });
 });
 

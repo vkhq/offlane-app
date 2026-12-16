@@ -20,6 +20,8 @@ export function removeToolkitWords(
     body: `${size ? `Removing it frees ${formatBytes(size)}. ` : ''}The tools that run on it won’t work until it’s installed again.`,
     confirm: 'Remove',
     keep: 'Cancel',
+    // It can't be undone: Return and Space keep the toolkit.
+    focus: 'keep' as const,
   };
 }
 
