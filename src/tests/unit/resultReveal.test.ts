@@ -162,24 +162,28 @@ describe('a run’s results brought into view', () => {
 });
 
 /**
- * Frames drawn by hand: what was asked for before the next frame runs when
- * `draw` is called, as requestAnimationFrame does.
+ * Time passed by hand: what was asked to run after a while runs once
+ * `pass` has moved the time far enough, as setTimeout does.
  */
-function frames() {
+function clock() {
+  let time = 0;
   let next = 1;
-  let asked = new Map<number, () => void>();
+  const asked = new Map<number, { at: number; run: () => void }>();
   return {
-    frame: (run: () => void) => {
-      asked.set(next, run);
+    later: (run: () => void, ms: number) => {
+      asked.set(next, { at: time + ms, run });
       return next++;
     },
-    cancelFrame: (id: number) => {
+    cancel: (id: number) => {
       asked.delete(id);
     },
-    draw() {
-      const now = asked;
-      asked = new Map();
-      for (const run of now.values()) run();
+    pass(ms: number) {
+      time += ms;
+      for (const [id, { at, run }] of [...asked]) {
+        if (at > time) continue;
+        asked.delete(id);
+        run();
+      }
     },
     get waiting() {
       return asked.size;
@@ -187,193 +191,119 @@ function frames() {
   };
 }
 
+/** A group of results whose failed card grows, measured as the page
+ *  measures it, moved by the canvas's camera as a reveal moves it. */
+function growingGroup(bottom: number) {
+  const state = { bottom, camera: 0, shifts: [] as number[] };
+  const group = {
+    getBoundingClientRect: () =>
+      new Rect(857 + state.camera, state.bottom + state.camera),
+    querySelector: () => ({
+      getBoundingClientRect: () =>
+        new Rect(881 + state.camera, 909 + state.camera),
+    }),
+  };
+  const target = resultGroupOf({ querySelector: () => group });
+  assert.ok(target);
+  const reveal = () => {
+    const { dy } = revealShift(
+      view,
+      target.getBoundingClientRect(),
+      'nearest',
+      margin,
+    );
+    state.shifts.push(dy);
+    state.camera += dy;
+  };
+  return { state, target, reveal };
+}
+
 describe('keeping the results in view as they lay out', () => {
-  test('reveals once they have kept their size for a frame, not before', () => {
-    const clock = frames();
+  test('reveals once they have kept their size for 300 ms, not before', () => {
+    const time = clock();
     let reveals = 0;
-    const follow = followResult({
-      reveal: () => (reveals += 1),
-      now: () => 0,
-      ...clock,
-    });
+    const follow = followResult({ reveal: () => (reveals += 1), ...time });
     follow.resized();
+    time.pass(299);
     assert.equal(reveals, 0);
-    clock.draw();
-    assert.equal(reveals, 0);
-    clock.draw();
+    time.pass(1);
     assert.equal(reveals, 1);
     // Nothing more, while nothing changes.
-    clock.draw();
+    time.pass(5000);
     assert.equal(reveals, 1);
-    assert.equal(clock.waiting, 0);
+    assert.equal(time.waiting, 0);
   });
 
-  test('a group that grows after the first measure is revealed whole, once', () => {
-    // As on a Mac: the pill and a good card in view, then the failed card
-    // gets its message, help and button after the run's final state, its
-    // bottom ending at 1004, below a window ending at 800.
-    const clock = frames();
-    let bottom = 640;
-    let camera = 0;
-    const shifts: number[] = [];
-    const group = {
-      getBoundingClientRect: () => box(543 + camera, bottom + camera),
-      querySelector: () => null,
-    };
-    const target = resultGroupOf({ querySelector: () => group });
-    assert.ok(target);
-    const follow = followResult({
-      reveal: () => {
-        const { dy } = revealShift(
-          view,
-          target.getBoundingClientRect(),
-          'nearest',
-          margin,
-        );
-        shifts.push(dy);
-        camera += dy;
-      },
-      now: () => 0,
-      ...clock,
-    });
+  test('the status goes final first, then the failure’s help arrives: its button ends in view', () => {
+    // As on a Mac, a scan alone to Word: the run is final with the card's
+    // title, its Failed line and its message, the pill near the window's
+    // bottom; the help and its Make Searchable PDF button come in a later
+    // update, then the form above settles, each a few frames apart.
+    const time = clock();
+    const { state, target, reveal } = growingGroup(1033);
+    const follow = followResult({ reveal, ...time });
     follow.resized();
-    clock.draw();
-    // The failed card grows, one part a frame.
-    bottom = 760;
+    time.pass(16);
+    // The help row, then its button.
+    state.bottom = 1069;
     follow.resized();
-    clock.draw();
-    bottom = 900;
+    time.pass(32);
+    state.bottom = 1105;
     follow.resized();
-    clock.draw();
-    bottom = 1004;
-    follow.resized();
-    assert.deepEqual(shifts, []);
-    clock.draw();
-    clock.draw();
-    clock.draw();
-    // One glide, to where its bottom is in view, its top too.
-    assert.equal(shifts.length, 1);
+    time.pass(16);
+    assert.deepEqual(state.shifts, []);
+    time.pass(300);
+    // One glide, to where its bottom (and the button) is in view, with
+    // room below it, and its pill too.
+    assert.equal(state.shifts.length, 1);
     const shown = target.getBoundingClientRect();
     assert.equal(shown.bottom, 800 - margin);
     assert.ok(shown.top >= margin);
   });
 
+  test('help that arrives long after the run is still revealed once it settles', () => {
+    const time = clock();
+    const { state, target, reveal } = growingGroup(1033);
+    const follow = followResult({ reveal, ...time });
+    follow.resized();
+    time.pass(300);
+    assert.equal(target.getBoundingClientRect().bottom, 800 - margin);
+    // The PDF's reading ends 12 s later: its help and button come in.
+    time.pass(12_000);
+    state.bottom += 72;
+    follow.resized();
+    time.pass(300);
+    assert.equal(state.shifts.length, 2);
+    assert.equal(target.getBoundingClientRect().bottom, 800 - margin);
+  });
+
   test('a group grown taller than the window is shown from its pill', () => {
-    const clock = frames();
-    let bottom = 700;
-    let camera = 0;
-    const group = {
-      getBoundingClientRect: () => box(543 + camera, bottom + camera),
-      querySelector: () => null,
-    };
-    const target = resultGroupOf({ querySelector: () => group });
-    assert.ok(target);
-    const follow = followResult({
-      reveal: () => {
-        camera += revealShift(
-          view,
-          target.getBoundingClientRect(),
-          'nearest',
-          margin,
-        ).dy;
-      },
-      now: () => 0,
-      ...clock,
-    });
+    const time = clock();
+    const { state, target, reveal } = growingGroup(1033);
+    const follow = followResult({ reveal, ...time });
     follow.resized();
-    clock.draw();
-    bottom = 1500;
+    time.pass(100);
+    state.bottom = 1800;
     follow.resized();
-    clock.draw();
-    clock.draw();
+    time.pass(300);
+    assert.equal(state.shifts.length, 1);
+    // From the pill, not the line above it.
+    const pillTop = 881 + state.camera;
+    assert.equal(pillTop, margin);
     assert.equal(target.getBoundingClientRect().top, margin);
   });
 
-  test('a later change is revealed again, once it has settled', () => {
-    const clock = frames();
-    let time = 0;
-    let reveals = 0;
-    const follow = followResult({
-      reveal: () => (reveals += 1),
-      now: () => time,
-      settleMs: 10_000,
-      ...clock,
-    });
-    follow.resized();
-    clock.draw();
-    clock.draw();
-    assert.equal(reveals, 1);
-    time = 4000;
-    follow.resized();
-    clock.draw();
-    clock.draw();
-    assert.equal(reveals, 2);
-  });
-
-  test('stops watching once they have had time to settle', () => {
-    const clock = frames();
-    let time = 0;
-    let reveals = 0;
-    const follow = followResult({
-      reveal: () => (reveals += 1),
-      now: () => time,
-      settleMs: 10_000,
-      ...clock,
-    });
-    follow.resized();
-    clock.draw();
-    clock.draw();
-    time = 10_001;
-    follow.resized();
-    clock.draw();
-    clock.draw();
-    assert.equal(reveals, 1);
-  });
-
-  test('a change in time is still revealed when the next comes too late', () => {
-    const clock = frames();
-    let time = 0;
-    let reveals = 0;
-    const follow = followResult({
-      reveal: () => (reveals += 1),
-      now: () => time,
-      settleMs: 10_000,
-      ...clock,
-    });
-    // It grows just in time, and again just after: what it grew to in
-    // time is still shown, though the later change isn't waited for.
-    time = 9_999;
-    follow.resized();
-    clock.draw();
-    time = 10_001;
-    follow.resized();
-    clock.draw();
-    clock.draw();
-    assert.equal(reveals, 1);
-    // Nothing more is watched for.
-    follow.resized();
-    clock.draw();
-    clock.draw();
-    assert.equal(reveals, 1);
-  });
-
   test('never pulls the canvas back once the person has moved it', () => {
-    const clock = frames();
+    const time = clock();
     let reveals = 0;
-    const follow = followResult({
-      reveal: () => (reveals += 1),
-      now: () => 0,
-      ...clock,
-    });
+    const follow = followResult({ reveal: () => (reveals += 1), ...time });
     follow.resized();
-    clock.draw();
-    // Moved before it was revealed: nothing waits to be drawn.
+    time.pass(100);
+    // Moved before it was revealed: nothing waits to be done.
     follow.stop();
-    assert.equal(clock.waiting, 0);
-    clock.draw();
+    assert.equal(time.waiting, 0);
     follow.resized();
-    clock.draw();
-    clock.draw();
+    time.pass(1000);
     assert.equal(reveals, 0);
   });
 

@@ -2,23 +2,19 @@
 // whole group of results, from the pill that says how it went to the last
 // card, once it has stopped changing size, and again if a card grows later
 // (a picture, a failed card's button), until the person moves the canvas
-// themselves. Plain
-// logic, so the unit tests load it; RevealResult draws it.
+// themselves. Plain logic, so the unit tests load it; RevealResult draws
+// it.
 import type { ScreenBox } from './canvasReveal';
 
 /** A page's group of results (see Results.tsx), the newest first. */
 export const RESULT_GROUP = '[data-result-group]';
 /** The pill over a group, saying how its runs went (see FlowLink). */
 export const RESULT_PILL = '[data-flow-pill]';
-/** How long after a run ends its results are watched as they lay out:
- *  long enough for what arrives after the run's final state (a failed
- *  card's help and button, once the PDF it ran on has been read, a
- *  picture, a font) to be shown too. */
-export const RESULT_SETTLE_MS = 10_000;
-/** How many frames the results must keep their size before they are
- *  revealed: the first can still be laid out by what a size change set
- *  off, so it takes two. */
-export const RESULT_STILL_FRAMES = 2;
+/** How long the results must keep their size before they are revealed:
+ *  a failed card's message, help and button, a picture or a font can each
+ *  land a frame or two after the last, and a reveal part way leaves the
+ *  rest below the window. */
+export const RESULT_STILL_MS = 300;
 
 /** Anything on the page that can be measured, as an element can. */
 export type Measurable = { getBoundingClientRect(): ScreenBox };
@@ -69,56 +65,43 @@ export function resultGroupOf<
 
 /**
  * Reveals the results once they have stopped changing size: each time
- * they are `resized`, it waits until `stillFrames` frames have passed with
- * no other change, then reveals once. So a card that grows after the run's
- * final state (its help and button arriving) is shown whole, rather than
- * as it was part way. A change after that, while they are still watched
- * (`settleMs` from the start), is revealed the same way once it, too, has
- * settled. Stopped, as the person moving the canvas stops it, nothing more
- * is revealed: they are never pulled back from where they went.
+ * they are `resized`, it waits until `stillMs` have passed with no other
+ * change, then reveals once. So a card that grows after the run's final
+ * state (its help and button arriving) is shown whole, rather than as it
+ * was part way. It goes on watching: a change after that is revealed the
+ * same way once it, too, has settled, however late it comes. Stopped, as
+ * the person moving the canvas stops it, nothing more is revealed: they
+ * are never pulled back from where they went.
  */
 export function followResult({
   reveal,
-  now,
-  frame,
-  cancelFrame,
-  settleMs = RESULT_SETTLE_MS,
-  stillFrames = RESULT_STILL_FRAMES,
+  later,
+  cancel,
+  stillMs = RESULT_STILL_MS,
 }: {
   reveal: () => void;
-  now: () => number;
-  /** Asks for `run` before the next frame is drawn, as
-   *  requestAnimationFrame does; gives what cancelFrame takes. */
-  frame: (run: () => void) => number;
-  cancelFrame: (id: number) => void;
-  settleMs?: number;
-  stillFrames?: number;
+  /** Runs `run` once `ms` have passed, as setTimeout does; gives what
+   *  cancel takes. */
+  later: (run: () => void, ms: number) => number;
+  cancel: (id: number) => void;
+  stillMs?: number;
 }) {
-  const ends = now() + settleMs;
   let stopped = false;
   let waiting: number | null = null;
-  const wait = (left: number) => {
-    waiting = frame(() => {
-      waiting = null;
-      if (stopped) return;
-      if (left > 1) wait(left - 1);
-      else reveal();
-    });
-  };
   const stop = () => {
     stopped = true;
-    if (waiting !== null) cancelFrame(waiting);
+    if (waiting !== null) cancel(waiting);
     waiting = null;
   };
   return {
     /** They changed size (or were first drawn): wait for them to settle. */
     resized() {
       if (stopped) return;
-      // Too late to wait for: a reveal already waiting for an earlier
-      // change still goes ahead, as that change came in time.
-      if (now() > ends) return;
-      if (waiting !== null) cancelFrame(waiting);
-      wait(Math.max(1, stillFrames));
+      if (waiting !== null) cancel(waiting);
+      waiting = later(() => {
+        waiting = null;
+        if (!stopped) reveal();
+      }, stillMs);
     },
     stop,
   };
