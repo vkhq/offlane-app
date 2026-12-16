@@ -1,0 +1,103 @@
+// What Convert PDF's page says before a run: the format's note, which pages
+// of a long PDF are read for scans, and what is said of one.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import {
+  FORMAT_NAMES,
+  options,
+} from 'offlane-core/tools/documents/convert-pdf/options';
+import {
+  MOST_PAGES_CHECKED,
+  formatNote,
+  keepsScans,
+  pagesToCheck,
+  scanNote,
+  scannedOf,
+} from '../../shared/pdf/convertNotes';
+
+const text = { words: 40, blank: false, scanned: false };
+const picture = { words: 0, blank: false, scanned: true };
+const blank = { words: 0, blank: true, scanned: false };
+
+describe('what Convert PDF says before a run', () => {
+  test('every format its options offer has a note', () => {
+    assert.deepEqual(options.format.options, FORMAT_NAMES);
+    for (const format of FORMAT_NAMES) {
+      assert.ok(formatNote(format), format);
+    }
+    assert.equal(formatNote('Pages'), null);
+    // A name every object has isn't a format.
+    assert.equal(formatNote('constructor'), null);
+  });
+
+  test('documents warn of page breaks, sheets of tables without lines', () => {
+    for (const format of ['Word', 'RTF', 'OpenDocument Text']) {
+      assert.match(formatNote(format) ?? '', /Pages may break/, format);
+    }
+    for (const format of ['Excel', 'CSV', 'OpenDocument Spreadsheet']) {
+      assert.match(formatNote(format) ?? '', /lines drawn around/, format);
+    }
+    for (const format of ['Markdown', 'HTML', 'EPUB']) {
+      assert.match(formatNote(format) ?? '', /Only the PDF’s text/, format);
+    }
+  });
+
+  test('a short PDF is read whole, a long one at pages spread through it', () => {
+    assert.deepEqual(pagesToCheck(0), []);
+    assert.deepEqual(pagesToCheck(3), [0, 1, 2]);
+    assert.equal(pagesToCheck(MOST_PAGES_CHECKED).length, MOST_PAGES_CHECKED);
+    const long = pagesToCheck(500);
+    assert.equal(long.length, MOST_PAGES_CHECKED);
+    assert.equal(long[0], 0);
+    assert.equal(long.at(-1), 499);
+    assert.deepEqual(
+      long,
+      [...long].sort((a, b) => a - b),
+    );
+    assert.deepEqual(pagesToCheck(13, 4), [0, 4, 8, 12]);
+    assert.deepEqual(pagesToCheck(10, 1), [0]);
+    // What isn't a count reads nothing.
+    assert.deepEqual(pagesToCheck(Number.NaN), []);
+    assert.deepEqual(pagesToCheck(-2), []);
+  });
+
+  test('a scan is pages of pictures with no text', () => {
+    assert.equal(scannedOf([picture, picture]), 'all');
+    assert.equal(scannedOf([picture, blank]), 'all');
+    assert.equal(scannedOf([text, picture]), 'some');
+    assert.equal(scannedOf([text, blank]), 'none');
+    // A PDF of blank pages has nothing to say of scans: the run says it
+    // found no text.
+    assert.equal(scannedOf([blank]), 'none');
+    assert.equal(scannedOf([]), 'none');
+  });
+
+  test('a scan is said with what to do, unless it is kept as it is', () => {
+    const all = scanNote('Lease.pdf', 'all', 'Word');
+    assert.match(all ?? '', /^Lease\.pdf looks like a scan/);
+    assert.match(all ?? '', /searchable PDF/);
+    assert.equal(scanNote('Lease.pdf', 'none', 'Word'), null);
+    // An archival copy keeps every page as it is.
+    assert.ok(keepsScans('PDF/A'));
+    assert.equal(scanNote('Lease.pdf', 'all', 'PDF/A'), null);
+    assert.equal(scanNote('Lease.pdf', 'some', 'PDF/A'), null);
+  });
+
+  test('pages of pictures are left out of text, and kept elsewhere', () => {
+    for (const format of ['Markdown', 'HTML', 'EPUB', 'CSV']) {
+      assert.match(
+        scanNote('a.pdf', 'some', format) ?? '',
+        /are left out/,
+        format,
+      );
+    }
+    for (const format of ['Word', 'Excel', 'PowerPoint']) {
+      assert.match(
+        scanNote('a.pdf', 'some', format) ?? '',
+        /come out as pictures/,
+        format,
+      );
+    }
+  });
+});

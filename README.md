@@ -102,7 +102,7 @@ Convert to PDF makes PDFs of Markdown, HTML, EPUB and comic books with nothing m
 
 Convert Spreadsheet changes spreadsheets between Excel, Excel 97–2004, OpenDocument, CSV, TSV and JSON with nothing to download. It keeps values, not charts, pictures, styles or how formulas are worked out. A workbook of several sheets made into CSV, TSV or JSON is a file for each sheet, in a folder named after the workbook.
 
-Convert PDF makes PDFs into Word, Excel, PowerPoint, OpenDocument, RTF, CSV, Markdown, HTML, EPUB or archival PDF/A files, and needs the Documents toolkit too.
+Convert PDF makes PDFs into Word, Excel, PowerPoint, OpenDocument, RTF, CSV, Markdown, HTML, EPUB or archival PDF/A files, and needs the Documents toolkit too. A scanned PDF's pages are pictures with no text, so it offers to make a searchable PDF of it first, with Extract Text.
 
 ## Build from source
 
