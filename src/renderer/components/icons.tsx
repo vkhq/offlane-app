@@ -242,6 +242,13 @@ export const LayoutGrid = makeIcon('LayoutGrid', {
     rect(13.5, 13.5, 7, 7, 2),
 });
 
+// A sheet's table: a header row and a first column, as a spreadsheet's
+// launcher row draws it.
+export const Sheet = makeIcon('Sheet', {
+  body: rect(3.5, 3.5, 17, 17, 3.5),
+  cut: 'M3.5 9.25h17M3.5 14.75h17M9.25 9.25V20.5',
+});
+
 export const LayoutList = makeIcon('LayoutList', {
   body: rect(3.5, 4, 6, 6, 2) + rect(3.5, 14, 6, 6, 2),
   lines: 'M13.5 7h7M13.5 17h7',

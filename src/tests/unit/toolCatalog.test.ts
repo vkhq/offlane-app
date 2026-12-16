@@ -123,6 +123,12 @@ describe('the tool catalogue and the app’s tool folders', () => {
     );
   });
 
+  test('a sheet’s table is drawn, for a tool whose icon names it', () => {
+    // Convert Spreadsheet's launcher row draws a table; the app has the
+    // same picture for when its manifest names it.
+    assert.ok(iconNamed('Sheet'));
+  });
+
   test('no icon is found by a name that isn’t one', () => {
     assert.equal(iconNamed('toString'), undefined);
     assert.equal(iconNamed('constructor'), undefined);
