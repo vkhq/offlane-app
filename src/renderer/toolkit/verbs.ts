@@ -16,3 +16,15 @@ export {
  */
 export const wordedKind = (kind: FileKind): Exclude<FileKind, 'document'> =>
   kind === 'document' ? 'file' : kind;
+
+/**
+ * What a results link says once its runs are done and `warned` of the
+ * `total` carry a warning from their page (see ResultHelp), in place of
+ * what they made ("File Converted"), which would say all went well.
+ */
+export function warnedLabel(warned: number, total: number): string {
+  if (warned >= total) {
+    return total === 1 ? 'Done, with a Warning' : 'Done, with Warnings';
+  }
+  return `Done · ${warned} of ${total} with a Warning`;
+}

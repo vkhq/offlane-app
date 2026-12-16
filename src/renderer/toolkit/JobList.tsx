@@ -23,7 +23,12 @@ import type { FlowTone } from './Flow';
 import { useToolJobs } from './jobs';
 import { AudioPlayer } from './AudioPlayer';
 import { toolFile } from './PlayerModal';
-import { ResultCard, revealLabel } from './ResultCard';
+import {
+  HelpLines,
+  type ResultHelp,
+  ResultCard,
+  revealLabel,
+} from './ResultCard';
 import type { ResultRef } from 'offlane-core/shared/results';
 import { copyResult, trashResult } from './resultOut';
 import { Results } from './Results';
@@ -31,7 +36,7 @@ import { LiveText, RunTextResult } from './TextResult';
 import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
-import { madeLabel, wordedKind } from './verbs';
+import { madeLabel, warnedLabel, wordedKind } from './verbs';
 import { renamedTitle } from 'offlane-core/shared/rename/run';
 
 /**
@@ -77,9 +82,13 @@ export function JobResults({
   verb,
   action,
   heading,
+  helpFor,
 }: {
   toolId: string;
   ids: string[];
+  /** What the page knows of each result beyond what the core said (see
+   *  ResultHelp), or null for nothing. */
+  helpFor?: (job: ToolJob) => ResultHelp | null;
   /** Its group's name, among several (see Results). */
   heading?: { title: string; detail?: string };
   /** What a run does, while it runs: Compressing. */
@@ -108,15 +117,20 @@ export function JobResults({
   const files = made
     .flatMap((job) => job.outputs)
     .filter((file) => first && fileKindOf(file) === fileKindOf(first)).length;
+  // A run its page warns of was done, but not as all well: never "File
+  // Converted" over a result that may hold little of what was asked for.
+  const warned = made.filter((job) => helpFor?.(job)?.warning).length;
   const label =
-    status.tone === 'done' && action && first
-      ? madeLabel(
-          action,
-          wordedKind(fileKindOf(first)),
-          allDone ? files : made.length,
-          allDone ? files : jobs.length,
-        )
-      : null;
+    status.tone === 'done' && warned > 0
+      ? warnedLabel(warned, jobs.length)
+      : status.tone === 'done' && action && first
+        ? madeLabel(
+            action,
+            wordedKind(fileKindOf(first)),
+            allDone ? files : made.length,
+            allDone ? files : jobs.length,
+          )
+        : null;
 
   return (
     <Results
@@ -127,7 +141,9 @@ export function JobResults({
         id: job.id,
         active: isActive(job),
         outputs: job.status === 'done' ? outputsOf(job) : [],
-        render: (next) => <JobCard job={job} next={next} />,
+        render: (next) => (
+          <JobCard job={job} next={next} help={helpFor?.(job) ?? undefined} />
+        ),
       }))}
     />
   );
@@ -142,11 +158,13 @@ export function GroupedResults({
   groups,
   verb,
   action,
+  helpFor,
 }: {
   toolId: string;
   groups: ResultGroup[];
   verb?: string;
   action?: string;
+  helpFor?: (job: ToolJob) => ResultHelp | null;
 }) {
   if (groups.length <= 1) {
     return (
@@ -155,6 +173,7 @@ export function GroupedResults({
         ids={groups[0]?.ids ?? []}
         verb={verb}
         action={action}
+        helpFor={helpFor}
       />
     );
   }
@@ -165,6 +184,7 @@ export function GroupedResults({
       ids={group.ids}
       verb={verb}
       action={action}
+      helpFor={helpFor}
       heading={{ title: group.title, detail: group.settings }}
     />
   ));
@@ -208,7 +228,15 @@ function savingsOf(job: ToolJob) {
 }
 
 /** A run's card: what it made (or is making), on the shared ResultCard. */
-function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
+function JobCard({
+  job,
+  next,
+  help,
+}: {
+  job: ToolJob;
+  next: ReactNode;
+  help?: ResultHelp;
+}) {
   const api = window.tools;
   const done = job.status === 'done';
   // Done can mean nothing was saved (already as small as it gets): then
@@ -294,12 +322,19 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
   // Text (a transcript, a summary) shows its words on its card.
   if (saved && job.outputs.length === 1 && textKindOf(name)) {
     return (
-      <RunTextResult
-        job={job}
-        details={detailsWithNote}
-        onMenu={() => void jobMenu(job, false, () => {})}
-        next={next}
-      />
+      <div className="flex flex-col gap-2">
+        <RunTextResult
+          job={job}
+          details={detailsWithNote}
+          onMenu={() => void jobMenu(job, false, () => {})}
+          next={next}
+        />
+        {help && (
+          <div className="flex flex-col items-start gap-2 rounded-2xl bg-canvas px-4 py-2.5 shadow-card">
+            <HelpLines help={help} />
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -311,6 +346,7 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
       title={name}
       details={details}
       note={note}
+      help={isActive(job) ? undefined : help}
       failed={job.status === 'failed'}
       progress={job.status === 'running' ? job.progress : undefined}
       play={

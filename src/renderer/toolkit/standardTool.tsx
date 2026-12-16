@@ -12,6 +12,7 @@ import type {
   Options,
   OptionValues,
   SettingValue,
+  ToolJob,
 } from 'offlane-core/shared/tools';
 import {
   engineOption,
@@ -87,6 +88,7 @@ import { SaveAsRecipe } from '../recipes/SaveAsRecipe';
 import { ToolLayout } from './ToolLayout';
 import { usePageInput } from './usePageInput';
 import type { ToolPage } from './types';
+import type { ResultHelp } from './ResultCard';
 import { useToolForm, withTickets } from './useToolForm';
 import { refreshRememberedSettings } from '../rememberedSettings';
 
@@ -160,6 +162,27 @@ export type StandardTool<O extends Options> = {
    * sheet. An editor's words for the same choice take their place.
    */
   hints?: OptionHints;
+  /**
+   * Why the button is held by what is known of the files themselves, read
+   * as they are added, or null when it isn't: Convert PDF holds it while
+   * every PDF is a scan it can't convert. Said under the button. A hook,
+   * called on every render of the page with the files added (a later
+   * step's, which are an earlier run's results, aren't given).
+   */
+  useHeld?: (
+    values: OptionValues<O>,
+    files: readonly MediaRef[],
+  ) => string | null;
+  /**
+   * What the page knows of each of its results beyond what the core said
+   * (see ResultHelp): a warning, and a button for what to do about it, as
+   * Convert PDF's Make Searchable PDF for a scan. A hook, called on every
+   * render of the page with the files added; it gives what to say of a run,
+   * or null for nothing.
+   */
+  useResultHelp?: (
+    files: readonly MediaRef[],
+  ) => (job: ToolJob) => ResultHelp | null;
 };
 
 /** What a tool's own `useReason` gives. */
@@ -298,6 +321,15 @@ export function standardTool<O extends Options>(
       Record<string, File | SavedFile>
     >('attachments', {});
     const [link, setLink] = useTabState('link', '');
+    // The files added, as main names them: for its preview, and for what
+    // the page reads of them itself (see StandardTool.useHeld).
+    const files = useMediaRefs(
+      items,
+      !!(config.preview || config.useHeld || config.useResultHelp) &&
+        !config.editor,
+    );
+    const ownHeld = config.useHeld?.(values, files) ?? null;
+    const helpFor = config.useResultHelp?.(files);
     const [notice, setNotice] = useTabState('notice', '');
     const [busy, setBusy] = useState(false);
     const [hints, setHints] = useState<OptionHints>({});
@@ -584,6 +616,7 @@ export function standardTool<O extends Options>(
     const starting = useRef(false);
     const run = async () => {
       if (!ready || locked || notReady || config.blocked?.(values)) return;
+      if (ownHeld) return;
       if (List && listHeld) return;
       if (starting.current) return;
       starting.current = true;
@@ -653,6 +686,7 @@ export function standardTool<O extends Options>(
       !locked &&
       !busy &&
       !notReady &&
+      !ownHeld &&
       !config.blocked?.(values) &&
       !(List && listHeld);
     useEffect(() => {
@@ -677,7 +711,7 @@ export function standardTool<O extends Options>(
         opened,
         ready,
         locked,
-        blocked: notReady || !!config.blocked?.(values),
+        blocked: notReady || !!config.blocked?.(values) || !!ownHeld,
         editor: !!Editor || !!List,
         choose: mustChoose(options, values),
       }),
@@ -737,7 +771,6 @@ export function standardTool<O extends Options>(
     );
     const media = useMediaRef(editing ?? undefined);
     // A preview without an editor is of every file it will run on.
-    const files = useMediaRefs(items, !!config.preview && !Editor);
     const startOverShown = ready || own.length > 0;
     // A tool with a list shows it in place of the files once there are some.
     const listing = !!List && input.kind === 'drop' && items.length > 0;
@@ -985,7 +1018,8 @@ export function standardTool<O extends Options>(
             busy={busy}
             notice={notice}
             onRun={() => void run()}
-            held={unready}
+            held={unready ?? ownHeld}
+            helpFor={helpFor}
             reason={
               downloadCard(false) ||
               (reason ? (
@@ -1022,7 +1056,12 @@ export function standardTool<O extends Options>(
           />
         )}
         {!ready && (
-          <GroupedResults toolId={tool.id} groups={groups} action={action} />
+          <GroupedResults
+            toolId={tool.id}
+            groups={groups}
+            action={action}
+            helpFor={helpFor}
+          />
         )}
         {askingStartOver && unsavedWork && (
           <AskDialog

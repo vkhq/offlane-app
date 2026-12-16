@@ -6,6 +6,18 @@ import { GifPlayerModal } from './GifView';
 import type { ResultRef } from 'offlane-core/shared/results';
 import { type PlayerFile, PlayerModal } from './PlayerModal';
 import { copyKey, dragProps } from './resultOut';
+import { button } from './styles';
+
+/**
+ * What a tool's page knows of one of its results beyond what the core
+ * said, shown under its note: a warning, as Convert PDF gives for a scan
+ * whose text may not have come through, and a button for what to do about
+ * it (Make Searchable PDF).
+ */
+export type ResultHelp = {
+  warning?: string;
+  action?: { label: string; run: () => void };
+};
 
 /** What a card's Play plays, in the app's player. */
 export type Playable = {
@@ -37,6 +49,7 @@ export function ResultCard({
   details,
   note,
   failed = false,
+  help,
   progress,
   play,
   action,
@@ -60,6 +73,9 @@ export function ResultCard({
   note?: string;
   /** The line is an error. */
   failed?: boolean;
+  /** What the page knows of it beyond what the core said, under the note:
+   *  a warning, and a button for what to do about it (see ResultHelp). */
+  help?: ResultHelp;
   /** 0–100 or null while it can't tell, to show a bar; left out for none. */
   progress?: number | null;
   /** Set once it can play in the app. */
@@ -80,95 +96,104 @@ export function ResultCard({
   return (
     <div
       onKeyDown={(event) => copyKey(event, result)}
-      className="flex items-center gap-4 overflow-hidden rounded-3xl bg-canvas pr-4 shadow-card"
+      className="flex flex-col overflow-hidden rounded-3xl bg-canvas shadow-card"
     >
-      {/* Flush with the card's edges; once it plays, pressing it plays it,
+      <div className="flex items-center gap-4 pr-4">
+        {/* Flush with the card's edges; once it plays, pressing it plays it,
           with a play badge on hover. */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden
-        disabled={!play && !result}
-        onClick={play && start}
-        {...dragProps(result)}
-        className={`group relative grid aspect-video w-40 shrink-0 place-items-center self-stretch overflow-hidden bg-group text-ink-faint`}
-      >
-        {thumbnail ? (
-          <img
-            src={thumbnail}
-            alt=""
-            draggable={false}
-            className="absolute inset-0 size-full object-cover"
-          />
-        ) : (
-          <Icon size={20} />
-        )}
-        {duration ? (
-          <span className="absolute right-1.5 bottom-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-white tabular-nums backdrop-blur-sm">
-            {clock(duration)}
-          </span>
-        ) : null}
-        {play && (
-          <span className="absolute inset-0 grid place-items-center bg-black/30 text-white opacity-0 transition-opacity group-hover:opacity-100">
-            <Play size={22} />
-          </span>
-        )}
-      </button>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 py-3">
-        <span
-          title={hint ?? title}
-          {...dragProps(result)}
-          className="truncate text-[14px] font-semibold"
-        >
-          {title}
-        </span>
-        {progress !== undefined && (
-          <ProgressBar value={progress} label="Progress" />
-        )}
-        <span
-          className={`truncate text-[12px] ${failed ? 'text-brand' : 'text-ink-soft'}`}
-        >
-          {details}
-        </span>
-        {note && (
-          <span className="text-[12px] leading-4 text-ink-soft">{note}</span>
-        )}
-        {next}
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        {play ? (
-          <button
-            type="button"
-            aria-label="Play"
-            title="Play"
-            onClick={start}
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas"
-          >
-            <Play size={14} filled className="translate-x-px" />
-          </button>
-        ) : (
-          action && (
-            <button
-              type="button"
-              data-result-action
-              onClick={action.run}
-              className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold ${
-                action.danger ? 'text-brand' : 'bg-well text-ink'
-              }`}
-            >
-              {action.label}
-            </button>
-          )
-        )}
         <button
           type="button"
-          aria-label="More actions"
-          onClick={() => onMenu(start)}
-          className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
+          tabIndex={-1}
+          aria-hidden
+          disabled={!play && !result}
+          onClick={play && start}
+          {...dragProps(result)}
+          className={`group relative grid aspect-video w-40 shrink-0 place-items-center self-stretch overflow-hidden bg-group text-ink-faint`}
         >
-          <Ellipsis size={16} />
+          {thumbnail ? (
+            <img
+              src={thumbnail}
+              alt=""
+              draggable={false}
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : (
+            <Icon size={20} />
+          )}
+          {duration ? (
+            <span className="absolute right-1.5 bottom-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-white tabular-nums backdrop-blur-sm">
+              {clock(duration)}
+            </span>
+          ) : null}
+          {play && (
+            <span className="absolute inset-0 grid place-items-center bg-black/30 text-white opacity-0 transition-opacity group-hover:opacity-100">
+              <Play size={22} />
+            </span>
+          )}
         </button>
+        <div className="flex min-w-0 flex-1 flex-col gap-1 py-3">
+          <span
+            title={hint ?? title}
+            {...dragProps(result)}
+            className="truncate text-[14px] font-semibold"
+          >
+            {title}
+          </span>
+          {progress !== undefined && (
+            <ProgressBar value={progress} label="Progress" />
+          )}
+          <span
+            className={`truncate text-[12px] ${failed ? 'text-brand' : 'text-ink-soft'}`}
+          >
+            {details}
+          </span>
+          {next}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {play ? (
+            <button
+              type="button"
+              aria-label="Play"
+              title="Play"
+              onClick={start}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas"
+            >
+              <Play size={14} filled className="translate-x-px" />
+            </button>
+          ) : (
+            action && (
+              <button
+                type="button"
+                data-result-action
+                onClick={action.run}
+                className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold ${
+                  action.danger ? 'text-brand' : 'bg-well text-ink'
+                }`}
+              >
+                {action.label}
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            aria-label="More actions"
+            onClick={() => onMenu(start)}
+            className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
+          >
+            <Ellipsis size={16} />
+          </button>
+        </div>
       </div>
+      {/* The note, and the page's help, across the card's whole width: a
+          sentence or two reads badly in the column beside the picture. */}
+      {(note || help) && (
+        <div className="flex flex-col items-start gap-2 border-t border-hairline px-4 py-2.5">
+          {note && (
+            <p className="text-[12px] leading-4 text-ink-soft">{note}</p>
+          )}
+          {help && <HelpLines help={help} />}
+        </div>
+      )}
       {playing && play?.gif && (
         <GifPlayerModal
           load={play.gif}
@@ -184,6 +209,24 @@ export function ResultCard({
         />
       )}
     </div>
+  );
+}
+
+/** A result's help (see ResultHelp): its warning, then its button. */
+export function HelpLines({ help }: { help: ResultHelp }) {
+  return (
+    <>
+      {help.warning && (
+        <p className="text-[12px] leading-4 font-medium text-ink">
+          {help.warning}
+        </p>
+      )}
+      {help.action && (
+        <button type="button" onClick={help.action.run} className={button}>
+          {help.action.label}
+        </button>
+      )}
+    </>
   );
 }
 

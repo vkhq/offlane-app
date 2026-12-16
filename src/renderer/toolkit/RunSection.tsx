@@ -6,6 +6,7 @@ import {
   type Options,
   type OptionValues,
   type SettingValue,
+  type ToolJob,
   inBar,
 } from 'offlane-core/shared/tools';
 import type { EngineFiles } from 'offlane-core/shared/media/engines';
@@ -15,6 +16,7 @@ import { useEngineOffers } from './engines';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';
 import { GroupedResults, JobResults } from './JobList';
 import type { ResultGroup } from './rounds';
+import type { ResultHelp } from './ResultCard';
 import { withOwnHints } from './optionHints';
 import { OptionsBar } from './OptionsBar';
 import { optionsShownFor } from './rawOptions';
@@ -62,6 +64,7 @@ export function RunSection<O extends Options>({
   files,
   attachments,
   engineFiles,
+  helpFor,
 }: {
   tool: Tool;
   config: StandardTool<O>;
@@ -105,6 +108,8 @@ export function RunSection<O extends Options>({
   attachments?: Record<string, File | SavedFile>;
   /** The names of what it runs on, which its engines may not all read. */
   engineFiles?: EngineFiles;
+  /** What the page knows of each result beyond what the core said. */
+  helpFor?: (job: ToolJob) => ResultHelp | null;
 }) {
   const { action, preview } = config;
   // Those for camera RAW files alone show only while there is one.
@@ -191,6 +196,7 @@ export function RunSection<O extends Options>({
             groups={groups}
             verb={progressive(action)}
             action={action}
+            helpFor={helpFor}
           />
         ) : (
           <JobResults
@@ -198,6 +204,7 @@ export function RunSection<O extends Options>({
             ids={ids}
             verb={progressive(action)}
             action={action}
+            helpFor={helpFor}
           />
         )}
       </div>

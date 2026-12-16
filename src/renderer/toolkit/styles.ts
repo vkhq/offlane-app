@@ -15,5 +15,9 @@ export const softButton = smallButton;
 /** The one button that moves the workflow on: Go, Download, Compress. */
 export const goButton =
   'inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 text-[12px] font-semibold text-canvas disabled:bg-transparent disabled:text-ink-faint';
+/** A button for another way on, beside the main one: filled, so it reads
+ *  as a button, but quieter than the main one (Make Searchable PDF). */
+export const button =
+  'inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-well px-2.5 text-[12px] font-semibold text-ink hover:bg-field';
 export const iconButton =
   'grid size-6.5 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-ink/5 hover:text-ink';
