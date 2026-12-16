@@ -40,6 +40,7 @@ import { QuickSearch } from './QuickSearch';
 import { useOpenLauncher } from './useOpenLauncher';
 import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
+import { reusesHoldingTab } from './tabWork';
 import { ToolkitGate, ToolkitSplash } from './Toolkits';
 import { ExternalGate } from './ExternalTools';
 import { UnknownTool } from './UnknownTool';
@@ -411,7 +412,9 @@ export function AppShell() {
           // the launcher), checked there against the tool's options.
           if (items) {
             // A link that names files a tab of the tool already holds
-            // shows that tab, rather than adding one each time.
+            // shows that tab, rather than adding one each time; not one
+            // that offers to go back to another app, which that tab
+            // wouldn't.
             openSeeded(
               path,
               {
@@ -420,7 +423,7 @@ export function AppShell() {
                 ...(values && { values }),
                 ...back,
               },
-              { holding: via === 'link' && !values },
+              { holding: reusesHoldingTab(via, !!values, back !== null) },
             );
           } else if (link) {
             openSeeded(path, { link, ...(start && { start }), ...back });

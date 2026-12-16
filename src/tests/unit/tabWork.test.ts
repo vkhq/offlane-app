@@ -7,6 +7,7 @@ import {
   middleCut,
   outcomeOf,
   reusableTab,
+  reusesHoldingTab,
   settleDots,
   tabHolding,
   tabName,
@@ -222,5 +223,16 @@ describe('a link to files a tab already holds', () => {
       ),
       null,
     );
+  });
+});
+
+describe('which openings may show a tab already holding their files', () => {
+  test('only a plain link: not with options, nor one that hands back', () => {
+    assert.equal(reusesHoldingTab('link', false, false), true);
+    assert.equal(reusesHoldingTab('link', true, false), false);
+    // A tab already open has no Go Back to the app the link came from.
+    assert.equal(reusesHoldingTab('link', false, true), false);
+    assert.equal(reusesHoldingTab('launcher', false, false), false);
+    assert.equal(reusesHoldingTab(undefined, false, false), false);
   });
 });

@@ -241,3 +241,16 @@ export function tabHolding(
   });
   return (fits.find((tab) => tab.id === activeId) ?? fits[0])?.id ?? null;
 }
+
+/**
+ * Whether a page opened with files may show a tab already holding them
+ * (see tabHolding): only for a link (`via`), and only one that sets no
+ * options (`values`), which would change what that tab was set to, and
+ * offers no way back to the app it came from (`handsBack`), which a tab
+ * already open isn't given.
+ */
+export const reusesHoldingTab = (
+  via: string | undefined,
+  values: boolean,
+  handsBack: boolean,
+) => via === 'link' && !values && !handsBack;
