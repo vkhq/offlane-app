@@ -48,7 +48,12 @@ export function warnedLabel(
 }
 
 /** The results link's tone once its runs are done and `warned` of them
- *  carry a warning (see warnedLabel): the warning amber, never the green
- *  that says all went well. Otherwise `tone`, as it was. */
-export const warnedTone = (tone: FlowTone, warned: number): FlowTone =>
-  tone === 'done' && warned > 0 ? 'warning' : tone;
+ *  carry a warning (see warnedLabel), or `missed` of them didn't finish
+ *  ("1 of 2 Files Converted"): the warning amber, never the green that
+ *  says all went well. Otherwise `tone`, as it was. */
+export const warnedTone = (
+  tone: FlowTone,
+  warned: number,
+  missed = 0,
+): FlowTone =>
+  tone === 'done' && (warned > 0 || missed > 0) ? 'warning' : tone;

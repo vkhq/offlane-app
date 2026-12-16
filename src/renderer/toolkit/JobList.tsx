@@ -141,7 +141,9 @@ export function JobResults({
     <Results
       status={{
         label: label ?? status.label,
-        tone: warnedTone(status.tone, warned),
+        // Some done and some failed is amber too: never the green of all
+        // gone well.
+        tone: warnedTone(status.tone, warned, jobs.length - made.length),
       }}
       heading={heading}
       from={tools.find((tool) => tool.id === toolId)}

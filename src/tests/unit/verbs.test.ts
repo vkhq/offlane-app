@@ -61,6 +61,16 @@ describe('a results link with a warning', () => {
     assert.equal(warnedTone('failed', 1), 'failed');
   });
 
+  test('so is one where some runs failed beside those done', () => {
+    // "1 of 2 Files Converted": one failed, so not all went well.
+    assert.equal(warnedTone('done', 0, 1), 'warning');
+    assert.equal(warnedTone('done', 1, 1), 'warning');
+    assert.equal(warnedTone('done', 0, 0), 'done');
+    // None done is failed, and one still under way is busy, as they were.
+    assert.equal(warnedTone('failed', 0, 2), 'failed');
+    assert.equal(warnedTone('busy', 0, 1), 'busy');
+  });
+
   test('its pill is amber, with the warning icon', () => {
     const pill = (tone: FlowTone) =>
       renderToStaticMarkup(
