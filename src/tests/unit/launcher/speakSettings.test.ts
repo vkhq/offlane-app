@@ -175,7 +175,7 @@ describe('how it stands', () => {
       status({ available: false, engine: null }),
       true,
     );
-    assert.equal(note.warning, false);
+    assert.equal(note.tone, 'note');
     assert.match(note.text, /^Hold a key in any app, speak/);
   });
 
@@ -184,21 +184,21 @@ describe('how it stands', () => {
       speakNote(true, status({ engine: 'Whisper Base' }), true),
       {
         text: 'Words are written by Whisper Base.',
-        warning: false,
+        tone: 'note',
       },
     );
   });
 
-  test('on, the first thing in its way is said, as a warning', () => {
+  test('on, the first thing in its way is said, as an error', () => {
     assert.deepEqual(speakNote(true, status({ available: false }), true), {
       text: 'This Mac can’t hear the microphone for Offlane.',
-      warning: true,
+      tone: 'error',
     });
     assert.deepEqual(
       speakNote(true, status({ missing: ['microphone'], engine: null }), true),
       {
         text: 'Allow Offlane in System Settings › Privacy & Security › Microphone.',
-        warning: true,
+        tone: 'error',
       },
     );
     assert.equal(
@@ -222,16 +222,16 @@ describe('how it stands', () => {
     const problem = '⌥Space opens the launcher. Choose another key.';
     assert.deepEqual(speakNote(true, status({ problem, engine: null }), true), {
       text: problem,
-      warning: true,
+      tone: 'error',
     });
     assert.deepEqual(speakNote(true, status({ engine: null }), true), {
       text: 'No speech engine. Download Whisper in Settings › Engines.',
-      warning: true,
+      tone: 'error',
       engines: true,
     });
   });
 
-  test('on with the launcher off, that comes first: the core listens only while it is on', () => {
+  test('on with the launcher off, that comes first, as a warning: the core listens only while it is on', () => {
     for (const over of [
       {},
       { engine: null },
@@ -241,7 +241,9 @@ describe('how it stands', () => {
     ]) {
       assert.deepEqual(
         speakNote(true, status(over), false),
-        { text: LAUNCHER_OFF_NOTE, warning: true },
+        // A warning, not an error: the launcher was turned off on purpose,
+        // and nothing needs mending.
+        { text: LAUNCHER_OFF_NOTE, tone: 'warning' },
         JSON.stringify(over),
       );
     }

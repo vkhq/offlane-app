@@ -158,30 +158,37 @@ export function speakDetail(
   return `Hold ${status.keyLabel} in any app and speak`;
 }
 
+/** How a note under the switch is drawn: as a plain note; as a warning,
+ *  for a choice the person made that keeps it waiting, with nothing
+ *  broken; or as an error, for something in its way that needs mending. */
+export type SpeakNoteTone = 'note' | 'warning' | 'error';
+
 /**
  * What the switch says under it, from how the core says Speak to Type
  * stands: what it does while off; while on, the first thing in its way
  * (the launcher is off, this Mac can't do it, a permission macOS hasn't
  * given, the key, no engine), else the engine that writes the words. The
  * core listens only while the launcher is on, whatever its status says, so
- * that comes first. `engines` is set when Settings › Engines mends it.
+ * that comes first. The launcher being off is only a warning: it was
+ * turned off on purpose and nothing is broken. `engines` is set when
+ * Settings › Engines mends it.
  */
 export function speakNote(
   on: boolean,
   status: SpeakToTypeStatus,
   launcherOn: boolean,
-): { text: string; warning: boolean; engines?: true } {
+): { text: string; tone: SpeakNoteTone; engines?: true } {
   if (!on) {
     return {
       text: 'Hold a key in any app, speak, and the words are typed where you are. Nothing you say leaves this Mac.',
-      warning: false,
+      tone: 'note',
     };
   }
-  if (!launcherOn) return { text: LAUNCHER_OFF_NOTE, warning: true };
+  if (!launcherOn) return { text: LAUNCHER_OFF_NOTE, tone: 'warning' };
   if (!status.available) {
     return {
       text: 'This Mac can’t hear the microphone for Offlane.',
-      warning: true,
+      tone: 'error',
     };
   }
   if (status.missing.length > 0) {
@@ -189,18 +196,18 @@ export function speakNote(
       text: `Allow Offlane in System Settings › Privacy & Security › ${listed(
         status.missing.map((need) => NEED_NAMES[need]),
       )}.`,
-      warning: true,
+      tone: 'error',
     };
   }
-  if (status.problem) return { text: status.problem, warning: true };
+  if (status.problem) return { text: status.problem, tone: 'error' };
   if (status.engine === null) {
     return {
       text: 'No speech engine. Download Whisper in Settings › Engines.',
-      warning: true,
+      tone: 'error',
       engines: true,
     };
   }
-  return { text: `Words are written by ${status.engine}.`, warning: false };
+  return { text: `Words are written by ${status.engine}.`, tone: 'note' };
 }
 
 /** What the Key row says under it: what to press while a new key is

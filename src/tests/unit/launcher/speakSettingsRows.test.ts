@@ -173,7 +173,9 @@ describe('Speak to Type’s switch', () => {
 
   test('on with the launcher off, it says to turn the launcher on, and offers no engine', () => {
     const html = draw({ speakToType: true, enabled: false }, { engine: null });
-    assert.match(html, /text-red-600">Turn on the launcher to use it\.</);
+    // In the warning amber, not the error red: nothing is broken.
+    assert.match(html, /text-amber-700">Turn on the launcher to use it\.</);
+    assert.doesNotMatch(html, /text-red-600/);
     assert.doesNotMatch(html, /Words are written by/);
     assert.doesNotMatch(html, /Open Engines/);
     // Its key, microphone and engine can still be set meanwhile.

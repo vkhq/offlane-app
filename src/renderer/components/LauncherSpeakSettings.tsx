@@ -17,10 +17,19 @@ import {
   speakKeyLabel,
   speakKeyOf,
   speakNote,
+  type SpeakNoteTone,
 } from '../../shared/launcher/speakSettings';
 import { manageEngines } from '../toolkit/engines';
 import { Select } from './LauncherSettings';
 import { Row, softButton, Switch } from './settingsParts';
+
+/** The colour of the switch's note for each tone: the row's own grey for a
+ *  note, the app's warning amber for a state that is fine but waiting, and
+ *  red only for what needs mending. */
+const NOTE_COLOURS: Record<Exclude<SpeakNoteTone, 'note'>, string> = {
+  warning: 'text-amber-700',
+  error: 'text-red-600',
+};
 
 /**
  * Settings › Launcher › Speak to Type's first rows: the switch that turns
@@ -146,10 +155,10 @@ export function SpeakToTypeRows({
       <Row
         label="Enable Speak to Type"
         note={
-          note.warning ? (
-            <span className="text-red-600">{note.text}</span>
-          ) : (
+          note.tone === 'note' ? (
             note.text
+          ) : (
+            <span className={NOTE_COLOURS[note.tone]}>{note.text}</span>
           )
         }
       >
