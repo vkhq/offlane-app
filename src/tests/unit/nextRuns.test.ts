@@ -317,12 +317,15 @@ describe('where a run’s results lead on', () => {
       'batch-rename',
       'convert-to-pdf',
     ]);
-    // A searchable PDF is a PDF: the PDF tools follow.
+    // A scan made searchable is most often made to be converted, so
+    // Convert PDF comes first; the PDF tools follow, as it is a PDF.
     const pdf = offered('extract-text', 'scan-searchable.pdf');
-    assert.deepEqual(pdf.slice(0, 2), ['translate', 'summarize']);
+    assert.deepEqual(pdf.slice(0, 3), [
+      'convert-pdf',
+      'translate',
+      'summarize',
+    ]);
     assert.ok(pdf.includes('compress-pdf'));
-    // And a scan made searchable can then be converted.
-    assert.ok(pdf.includes('convert-pdf'));
   });
 
   test('translated subtitles are burnt in', () => {

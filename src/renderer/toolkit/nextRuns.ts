@@ -32,13 +32,15 @@ export interface NextOutput {
 /**
  * What a tool's results most often go on to, first in their list and in
  * this order: a recording is heard; a transcript is translated, summed up,
- * or burnt into its video; text read from a picture is translated or summed
- * up; translated subtitles are burnt in.
+ * or burnt into its video; a searchable PDF made of a scan is converted,
+ * as that is what it is most often made for, and text read from a picture
+ * is translated or summed up; translated subtitles are burnt in. A lead is
+ * offered only for the outputs it takes: Convert PDF for a PDF alone.
  */
 export const LEADS: Readonly<Record<string, readonly string[]>> = {
   'record-audio': ['transcribe'],
   transcribe: ['translate', 'summarize', 'burn-in-subtitles'],
-  'extract-text': ['translate', 'summarize'],
+  'extract-text': ['convert-pdf', 'translate', 'summarize'],
   translate: ['burn-in-subtitles'],
 };
 
