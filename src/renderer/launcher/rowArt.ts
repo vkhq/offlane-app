@@ -1540,6 +1540,20 @@ export const toolArt: Record<string, RowArt> = {
     ],
     badge: 'cycle',
   },
+  // A sheet's grid, with the converting tools' badge: on the text tools'
+  // tile, the blue a document's own row has.
+  'convert-spreadsheet': {
+    tile: 'text',
+    marks: [
+      ['white', rect(4.25, 4.25, 13.5, 13.5, 2.5)],
+      [
+        'cut',
+        'M4.25 8.25h13.5M4.25 11.5h13.5M4.25 14.75h13.5M9 8.25v9.5',
+        1.25,
+      ],
+    ],
+    badge: 'cycle',
+  },
   // Text
   translate: { tile: 'text', marks: translateMarks },
   summarize: {

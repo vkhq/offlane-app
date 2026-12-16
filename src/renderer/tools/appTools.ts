@@ -51,10 +51,7 @@ export const withAppTools = (
  * launcher's tool rows, AI apps' choices), as none of them could be
  * opened. Taken off once their pages are here.
  */
-export const TOOLS_TO_COME: readonly string[] = [
-  'convert-pdf',
-  'convert-spreadsheet',
-];
+export const TOOLS_TO_COME: readonly string[] = ['convert-pdf'];
 
 /** The catalogue without the tools whose pages are still to come. */
 export const offeredCatalog = (
