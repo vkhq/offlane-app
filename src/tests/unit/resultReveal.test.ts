@@ -73,7 +73,12 @@ describe('a run’s results brought into view', () => {
       target.getBoundingClientRect(),
       groupBox(box(519, 859), box(543, 571)),
     );
-    assert.deepEqual(asked, ['[data-result-group]', '[data-flow-pill]']);
+    // Found, then found again when measured, as it can be drawn anew.
+    assert.deepEqual(asked, [
+      '[data-result-group]',
+      '[data-result-group]',
+      '[data-flow-pill]',
+    ]);
     assert.equal(resultGroupOf({ querySelector: () => null }), null);
     assert.equal(resultGroupOf(null), null);
   });
@@ -92,43 +97,205 @@ describe('a run’s results brought into view', () => {
   });
 });
 
+/**
+ * Frames drawn by hand: what was asked for before the next frame runs when
+ * `draw` is called, as requestAnimationFrame does.
+ */
+function frames() {
+  let next = 1;
+  let asked = new Map<number, () => void>();
+  return {
+    frame: (run: () => void) => {
+      asked.set(next, run);
+      return next++;
+    },
+    cancelFrame: (id: number) => {
+      asked.delete(id);
+    },
+    draw() {
+      const now = asked;
+      asked = new Map();
+      for (const run of now.values()) run();
+    },
+    get waiting() {
+      return asked.size;
+    },
+  };
+}
+
 describe('keeping the results in view as they lay out', () => {
-  test('reveals at once, then again each time they change size', () => {
+  test('reveals once they have kept their size for a frame, not before', () => {
+    const clock = frames();
+    let reveals = 0;
+    const follow = followResult({
+      reveal: () => (reveals += 1),
+      now: () => 0,
+      ...clock,
+    });
+    follow.resized();
+    assert.equal(reveals, 0);
+    clock.draw();
+    assert.equal(reveals, 0);
+    clock.draw();
+    assert.equal(reveals, 1);
+    // Nothing more, while nothing changes.
+    clock.draw();
+    assert.equal(reveals, 1);
+    assert.equal(clock.waiting, 0);
+  });
+
+  test('a group that grows after the first measure is revealed whole, once', () => {
+    // As on a Mac: the pill and a good card in view, then the failed card
+    // gets its message, help and button after the run's final state, its
+    // bottom ending at 1004, below a window ending at 800.
+    const clock = frames();
+    let bottom = 640;
+    let camera = 0;
+    const shifts: number[] = [];
+    const group = {
+      getBoundingClientRect: () => box(543 + camera, bottom + camera),
+      querySelector: () => null,
+    };
+    const target = resultGroupOf({ querySelector: () => group });
+    assert.ok(target);
+    const follow = followResult({
+      reveal: () => {
+        const { dy } = revealShift(
+          view,
+          target.getBoundingClientRect(),
+          'nearest',
+          margin,
+        );
+        shifts.push(dy);
+        camera += dy;
+      },
+      now: () => 0,
+      ...clock,
+    });
+    follow.resized();
+    clock.draw();
+    // The failed card grows, one part a frame.
+    bottom = 760;
+    follow.resized();
+    clock.draw();
+    bottom = 900;
+    follow.resized();
+    clock.draw();
+    bottom = 1004;
+    follow.resized();
+    assert.deepEqual(shifts, []);
+    clock.draw();
+    clock.draw();
+    clock.draw();
+    // One glide, to where its bottom is in view, its top too.
+    assert.equal(shifts.length, 1);
+    const shown = target.getBoundingClientRect();
+    assert.equal(shown.bottom, 800 - margin);
+    assert.ok(shown.top >= margin);
+  });
+
+  test('a group grown taller than the window is shown from its pill', () => {
+    const clock = frames();
+    let bottom = 700;
+    let camera = 0;
+    const group = {
+      getBoundingClientRect: () => box(543 + camera, bottom + camera),
+      querySelector: () => null,
+    };
+    const target = resultGroupOf({ querySelector: () => group });
+    assert.ok(target);
+    const follow = followResult({
+      reveal: () => {
+        camera += revealShift(
+          view,
+          target.getBoundingClientRect(),
+          'nearest',
+          margin,
+        ).dy;
+      },
+      now: () => 0,
+      ...clock,
+    });
+    follow.resized();
+    clock.draw();
+    bottom = 1500;
+    follow.resized();
+    clock.draw();
+    clock.draw();
+    assert.equal(target.getBoundingClientRect().top, margin);
+  });
+
+  test('a later change is revealed again, once it has settled', () => {
+    const clock = frames();
     let time = 0;
     let reveals = 0;
-    const follow = followResult(
-      () => (reveals += 1),
-      () => time,
-      2500,
-    );
-    assert.equal(reveals, 1);
-    time = 400;
+    const follow = followResult({
+      reveal: () => (reveals += 1),
+      now: () => time,
+      settleMs: 10_000,
+      ...clock,
+    });
     follow.resized();
+    clock.draw();
+    clock.draw();
+    assert.equal(reveals, 1);
+    time = 4000;
+    follow.resized();
+    clock.draw();
+    clock.draw();
     assert.equal(reveals, 2);
   });
 
-  test('stops once they have settled', () => {
+  test('stops watching once they have had time to settle', () => {
+    const clock = frames();
     let time = 0;
     let reveals = 0;
-    const follow = followResult(
-      () => (reveals += 1),
-      () => time,
-      2500,
-    );
-    time = 2600;
+    const follow = followResult({
+      reveal: () => (reveals += 1),
+      now: () => time,
+      settleMs: 10_000,
+      ...clock,
+    });
     follow.resized();
+    clock.draw();
+    clock.draw();
+    time = 10_001;
+    follow.resized();
+    clock.draw();
+    clock.draw();
     assert.equal(reveals, 1);
   });
 
   test('never pulls the canvas back once the person has moved it', () => {
+    const clock = frames();
     let reveals = 0;
-    const follow = followResult(
-      () => (reveals += 1),
-      () => 0,
-      2500,
-    );
-    follow.stop();
+    const follow = followResult({
+      reveal: () => (reveals += 1),
+      now: () => 0,
+      ...clock,
+    });
     follow.resized();
-    assert.equal(reveals, 1);
+    clock.draw();
+    // Moved before it was revealed: nothing waits to be drawn.
+    follow.stop();
+    assert.equal(clock.waiting, 0);
+    clock.draw();
+    follow.resized();
+    clock.draw();
+    clock.draw();
+    assert.equal(reveals, 0);
+  });
+
+  test('a group drawn anew is measured where it is now', () => {
+    let group = {
+      getBoundingClientRect: () => box(519, 760),
+      querySelector: () => null,
+    };
+    const target = resultGroupOf({ querySelector: () => group });
+    group = {
+      getBoundingClientRect: () => box(519, 1004),
+      querySelector: () => null,
+    };
+    assert.equal(target?.getBoundingClientRect().bottom, 1004);
   });
 });
