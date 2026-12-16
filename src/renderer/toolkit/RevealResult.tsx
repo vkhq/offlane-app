@@ -49,7 +49,7 @@ export function RevealResult({
     const follow = followResult({
       reveal: () => canvas.reveal(target, 'nearest'),
       now: () => performance.now(),
-      frame: (run) => requestAnimationFrame(run),
+      frame: (draw) => requestAnimationFrame(draw),
       cancelFrame: (id) => cancelAnimationFrame(id),
     });
     // The group, and what holds it, as the form above it comes back. The
