@@ -1,7 +1,10 @@
 // What a toolkit's card asks before it changes what is on the Mac: before
 // a toolkit is removed, and before a build under a licence is installed.
 // Words alone, so the unit tests load them.
-import type { ToolkitStatus } from 'offlane-core/shared/toolkits';
+import type {
+  ToolkitStatus,
+  ToolkitVariantOffer,
+} from 'offlane-core/shared/toolkits';
 import { formatBytes } from '../downloads';
 
 /**
@@ -17,5 +20,29 @@ export function removeToolkitWords(
     body: `${size ? `Removing it frees ${formatBytes(size)}. ` : ''}The tools that run on it won’t work until it’s installed again.`,
     confirm: 'Remove',
     keep: 'Cancel',
+  };
+}
+
+/**
+ * What is said before a build under a licence is installed, either side of
+ * the link to its licence: once, and plainly. The build is named only when
+ * the toolkit has others to choose from; its size and source only when the
+ * card's line above doesn't already say them (`sourceShown`).
+ */
+export function licenceWords(
+  toolkit: Pick<ToolkitStatus, 'name' | 'offers'>,
+  offer: ToolkitVariantOffer,
+  sourceShown: boolean,
+): { before: string; after: string } {
+  const what =
+    toolkit.offers.length > 1
+      ? `The ${offer.name} build of the ${toolkit.name} toolkit`
+      : `The ${toolkit.name} toolkit`;
+  const source = sourceShown
+    ? ''
+    : ` It’s about ${formatBytes(offer.size)}, from ${offer.host}.`;
+  return {
+    before: `${what} isn’t part of this app, and comes under its own licence: the `,
+    after: `.${source} It’s checked against a known fingerprint and installed for your account only.`,
   };
 }

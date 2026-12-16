@@ -23,7 +23,7 @@ import {
 import { ArrowDownToLine, Check, CircleAlert } from './icons';
 import { ProgressBar } from './ProgressBar';
 import { AskDialog } from './StopRunsDialog';
-import { removeToolkitWords } from './toolkitWords';
+import { licenceWords, removeToolkitWords } from './toolkitWords';
 
 // Toolkits as the person meets them: on a tool page whose toolkit is
 // missing, in Settings, both through ToolkitCard, and on the screen shown on
@@ -169,6 +169,16 @@ export function ToolkitCard({
     ? toolkit.offers.filter((item) => item.id !== current)
     : [];
 
+  // Said once: the size and source are left to the line above when it
+  // already says them, of the same build.
+  const confirmWords =
+    confirming &&
+    licenceWords(
+      toolkit,
+      confirming,
+      !installed && offer !== null && offer.id === confirming.id,
+    );
+
   const line = busy
     ? installLine(toolkit)
     : installed
@@ -297,10 +307,10 @@ export function ToolkitCard({
             )}
           </div>
         ))}
-      {confirming && !busy && (
+      {confirming && confirmWords && !busy && (
         <div className="rounded-lg bg-group/70 px-3 py-2.5 text-xs text-ink-soft">
           <p>
-            The {confirming.name} build is licensed under the{' '}
+            {confirmWords.before}
             <a
               href={confirming.license?.url}
               target="_blank"
@@ -308,10 +318,8 @@ export function ToolkitCard({
               className="text-accent hover:underline"
             >
               {confirming.license?.name}
-            </a>{' '}
-            and isn’t part of this app. It’s downloaded from {confirming.host}{' '}
-            (about {formatBytes(confirming.size)}), checked against a known
-            fingerprint, and installed for your account only.
+            </a>
+            {confirmWords.after}
           </p>
           <div className="flex justify-end gap-1 pt-2">
             <button
