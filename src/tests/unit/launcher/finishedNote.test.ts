@@ -139,6 +139,9 @@ describe('a run’s note on its card', () => {
     assert.ok(line, 'the whole note is drawn');
     assert.match(line, /\bline-clamp-2\b/);
     assert.doesNotMatch(line, /\btruncate\b/);
+    // A word wider than the card, as a file's name can be, breaks onto the
+    // second line, where "…" ends it, rather than running off the card.
+    assert.match(line, /\bbreak-words\b/);
   });
 });
 
