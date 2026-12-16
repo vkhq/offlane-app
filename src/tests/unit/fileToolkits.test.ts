@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { catalog } from 'offlane-core/shared';
+import { offeredCatalog } from '../../renderer/tools/appTools';
 import {
   filesNeeding,
   neededToolkits,
@@ -25,6 +26,27 @@ describe('a toolkit a tool needs only for some files', () => {
     }
     // None before a file is chosen, so its page opens without asking.
     assert.deepEqual(neededToolkits([], requiresFor, []), []);
+  });
+
+  test('the Documents toolkit works both ways, as Settings says it does', () => {
+    // It is described as making Office files into PDFs and PDFs back into
+    // Office files: a tool must do each with it.
+    const listed = offeredCatalog(catalog).map(({ manifest }) => manifest);
+    assert.ok(
+      listed.some(
+        (tool) =>
+          tool.accepts?.includes('document') &&
+          tool.requiresFor?.documents?.includes('docx'),
+      ),
+    );
+    assert.ok(
+      listed.some(
+        (tool) =>
+          tool.accepts?.includes('pdf') &&
+          tool.requires?.includes('documents') &&
+          tool.description.includes('Word'),
+      ),
+    );
   });
 
   test('with its engine’s, each once, in the order toolkits are listed', () => {
