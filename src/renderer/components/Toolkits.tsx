@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import {
   type ToolkitId,
@@ -21,6 +22,8 @@ import {
 } from '../toolkits';
 import { ArrowDownToLine, Check, CircleAlert } from './icons';
 import { ProgressBar } from './ProgressBar';
+import { AskDialog } from './StopRunsDialog';
+import { removeToolkitWords } from './toolkitWords';
 
 // Toolkits as the person meets them: on a tool page whose toolkit is
 // missing, in Settings, both through ToolkitCard, and on the screen shown on
@@ -133,6 +136,15 @@ export function ToolkitCard({
   const [confirming, setConfirming] = useState<ToolkitVariantOffer | null>(
     null,
   );
+  // Remove deletes it at once, so it is asked first, with its size.
+  const [askingRemove, setAskingRemove] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  // The same from one render to the next, as the dialog takes its focus
+  // again whenever this changes.
+  const keepToolkit = useCallback(() => {
+    setAskingRemove(false);
+    removeButton.current?.focus();
+  }, []);
   const { installed } = toolkit;
   const busy = isInstalling(toolkit);
   const offer = installOffer(toolkit);
@@ -224,11 +236,12 @@ export function ToolkitCard({
             <span className="flex shrink-0 items-center gap-1">
               {installed.source === 'user' && (
                 <button
+                  ref={removeButton}
                   type="button"
-                  onClick={() => act(() => removeToolkit(toolkit.id))}
+                  onClick={() => setAskingRemove(true)}
                   className={smallButton}
                 >
-                  Remove
+                  Remove…
                 </button>
               )}
               {toolkit.updateAvailable && (
@@ -327,6 +340,20 @@ export function ToolkitCard({
           {shownError}
         </p>
       )}
+      {/* Over the whole window, not inside Settings' panel, whose blur
+          would hold a fixed layer to its own bounds. */}
+      {askingRemove &&
+        createPortal(
+          <AskDialog
+            {...removeToolkitWords(toolkit)}
+            onConfirm={() => {
+              setAskingRemove(false);
+              void act(() => removeToolkit(toolkit.id));
+            }}
+            onCancel={keepToolkit}
+          />,
+          document.body,
+        )}
     </div>
   );
 }
