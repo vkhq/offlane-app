@@ -711,7 +711,8 @@ describe('the released core, over its socket', () => {
     );
     const methods = socketMethods({ api: shipped, open: reach });
     const outcome = await call(methods, 'sessions.clear', 4);
-    assert.deepEqual(outcome, { result: null });
+    // With no Offlane folder in use, clearing has nothing more to say.
+    assert.deepEqual(outcome, { result: {} });
     for (let i = 0; i < 40 && !sent.includes(IPC.sessionsChanged); i += 1) {
       await new Promise((wait) => setTimeout(wait, 25));
     }
