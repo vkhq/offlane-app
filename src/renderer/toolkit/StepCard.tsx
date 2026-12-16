@@ -15,7 +15,10 @@ import { useCanvas } from './Canvas';
 import { Arrow, FlowNode } from './Flow';
 import { engineFiles } from './engines';
 import { noteToolJobs, useAllJobs } from './jobs';
-import { notReadyNote } from './readiness';
+import { missingToolkits } from 'offlane-core/shared/toolkits';
+import { useToolkits } from '../toolkits';
+import { ToolkitNeeded } from './ToolkitNeeded';
+import { filesNeeding, neededToolkits, notReadyNote } from './readiness';
 import { useReadyIds } from './ready';
 import { StepSound } from './AudioFileDetails';
 import { type MediaItem, MediaStrip } from './MediaStrip';
@@ -96,6 +99,7 @@ function StepCard({ step }: { step: Step }) {
   // A step saved with a tool that has no back end yet holds its button.
   const readyIds = useReadyIds();
   const notReady = readyIds !== null && !readyIds.has(step.toolId);
+  const toolkitList = useToolkits();
   const allJobs = useAllJobs();
   const strip = useStripItems(step.inputs);
   const [config, setConfig] = useState<StandardTool<Options> | null>();
@@ -158,6 +162,13 @@ function StepCard({ step }: { step: Step }) {
   const isChosen = (index: number) =>
     Editor ? index === only : !skipped.includes(index);
   const chosen = step.inputs.filter((_, index) => isChosen(index));
+  // A toolkit its tool needs for some of these files alone (Convert to
+  // PDF's Office files) is offered in place of its button, as on its
+  // page: the core would refuse the run without it.
+  const names = chosen.map(({ name }) => name);
+  const toolkitsMissing = toolkitList
+    ? missingToolkits(neededToolkits([], tool.requiresFor, names), toolkitList)
+    : [];
   const sounds =
     step.inputs.length > 0 &&
     step.inputs.every((input) => input.kind === 'audio');
@@ -178,7 +189,15 @@ function StepCard({ step }: { step: Step }) {
     });
 
   const run = async () => {
-    if (!config || !values || notReady || config.blocked?.(values)) return;
+    if (
+      !config ||
+      !values ||
+      notReady ||
+      toolkitsMissing.length > 0 ||
+      config.blocked?.(values)
+    ) {
+      return;
+    }
     setBusy(true);
     setNotice('');
     try {
@@ -357,6 +376,20 @@ function StepCard({ step }: { step: Step }) {
             notice={notice}
             onRun={() => void run()}
             held={notReady ? notReadyNote(tool.name) : null}
+            reason={
+              !notReady &&
+              toolkitsMissing.length > 0 && (
+                <ToolkitNeeded
+                  toolkits={toolkitsMissing}
+                  files={filesNeeding(
+                    tool.requiresFor,
+                    names,
+                    toolkitsMissing.map(({ id }) => id),
+                  )}
+                  total={names.length}
+                />
+              )
+            }
             ids={step.jobIds}
             media={
               (Editor || config.preview) && chosen[0]
