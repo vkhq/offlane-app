@@ -210,7 +210,10 @@ export class KeptList {
       const capture = this.listed.get(id);
       if (!capture) continue;
       try {
-        const file = await this.fileOf(id);
+        // Looked for as the sizes are: a capture without its file keeps
+        // its row, and its Delete.
+        const file = await this.pathOf(id);
+        if (file === null) continue;
         const picture = await this.deps.picture(
           file,
           squareOf(capture.width, capture.height, PICTURE_SIDE * 2),
@@ -237,7 +240,8 @@ export class KeptList {
    *  go of those no longer listed. One that can't be read is shown without
    *  a size. Only the number reaches the page, never the file. */
   private async readSizes(): Promise<void> {
-    for (const id of [...this.sizes.keys()]) {
+    // A key can be deleted from a map while its keys are gone through.
+    for (const id of this.sizes.keys()) {
       if (!this.listed.has(id)) this.sizes.delete(id);
     }
     const unread = [...this.listed.keys()].filter((id) => !this.sizes.has(id));
@@ -245,12 +249,16 @@ export class KeptList {
       const id = unread.shift();
       if (id === undefined) return;
       try {
-        const bytes = await this.deps.size(await this.fileOf(id));
+        // Its file is looked for without dropping it from the list: the
+        // core may still keep a capture whose file has gone, and that one
+        // must still be deleted from here.
+        const file = await this.pathOf(id);
+        const bytes = file === null ? null : await this.deps.size(file);
         if (bytes !== null && Number.isFinite(bytes) && bytes >= 0) {
           this.sizes.set(id, bytes);
         }
       } catch {
-        // Gone meanwhile: its row shows no size.
+        // The core couldn't say: its row shows no size.
       }
       return next();
     };
@@ -400,14 +408,20 @@ export class KeptList {
   /** Where a capture's file is, as the core says; rejects for one that
    *  has gone, which leaves the list. */
   private async fileOf(id: string): Promise<string> {
+    const path = await this.pathOf(id);
+    if (path !== null) return path;
+    this.listed.delete(id);
+    throw new Error(GONE);
+  }
+
+  /** Where a capture's file is, as the core says; null where it has none. */
+  private async pathOf(id: string): Promise<string | null> {
     const answer = await this.deps.call('capture.file', { id });
     const path =
       typeof answer === 'object' && answer !== null
         ? (answer as { path?: unknown }).path
         : null;
-    if (typeof path === 'string' && path.startsWith('/')) return path;
-    this.listed.delete(id);
-    throw new Error(GONE);
+    return typeof path === 'string' && path.startsWith('/') ? path : null;
   }
 }
 

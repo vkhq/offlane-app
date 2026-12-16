@@ -368,6 +368,8 @@ class FakeCore {
   captures: Capture[] = [];
   calls: [string, unknown][] = [];
   failRemove = new Set<string>();
+  /** Captures still kept whose file can't be had. */
+  noFile = new Set<string>();
   recipes: unknown[] = RECIPES;
   async call(method: string, params?: unknown) {
     this.calls.push([method, params]);
@@ -383,9 +385,10 @@ class FakeCore {
         return {};
       case 'capture.file':
         return {
-          path: capture
-            ? `/Captures/${id}.${capture.kind === 'picture' ? 'png' : 'mov'}`
-            : null,
+          path:
+            capture && !this.noFile.has(capture.id)
+              ? `/Captures/${id}.${capture.kind === 'picture' ? 'png' : 'mov'}`
+              : null,
         };
       case 'recipes.list':
         return { recipes: this.recipes };
@@ -487,6 +490,35 @@ describe('main’s list', () => {
       ['1:05, 1920 × 1080, 31 MB', '2880 × 1800'],
     );
     assert.deepEqual(sized, [`/Captures/${C}.png`]);
+  });
+
+  test('a capture whose file can’t be had shows no size, and still deletes', async () => {
+    // The core still keeps it, but its file has gone: reading the sizes
+    // mustn't drop it from what the page may name, or its Delete would
+    // only ever say it had gone, and Delete All would leave it.
+    core.noFile.add(A);
+    core.noFile.add(B);
+    const view = (await open()).view as ListView;
+    assert.equal(view.sections[0].items[1].label, '1:05, 1920 × 1080');
+    assert.deepEqual(await kept.pictures([keptPictureKey(A)]), {});
+    assert.deepEqual(await value(keptRowId(A), 'delete'), {
+      kind: 'done',
+      hide: false,
+      confirm: true,
+      toast: DELETE_ONE_QUESTION,
+    });
+    await run(keptRowId(A), 'delete');
+    assert.deepEqual(await value(keptRowId(B), 'delete'), {
+      kind: 'done',
+      hide: false,
+      confirm: true,
+      toast: DELETE_ONE_QUESTION,
+    });
+    await run(keptRowId(B), 'delete');
+    assert.deepEqual(core.removed(), [A, B]);
+    await run(DELETE_ALL_ID, 'delete');
+    await run(DELETE_ALL_ID, 'delete');
+    assert.deepEqual(core.captures, []);
   });
 
   test('with none kept, the list says so', async () => {
