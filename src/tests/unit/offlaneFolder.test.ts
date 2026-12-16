@@ -858,6 +858,16 @@ describe('choosing the save folder', () => {
     });
   });
 
+  test('a folder outside the home folder is told by its name, never where it is', async () => {
+    const dir = '/Volumes/Backup/Results';
+    const { answer, calls } = asked(dir);
+    assert.equal(await answer, 'Results');
+    assert.deepEqual(calls.at(-1), {
+      method: 'settings.update',
+      params: { downloadDir: dir },
+    });
+  });
+
   test('a dialog closed without a choice changes nothing', async () => {
     const { answer, calls } = asked(null);
     assert.equal(await answer, null);

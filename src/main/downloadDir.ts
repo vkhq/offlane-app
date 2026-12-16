@@ -2,9 +2,12 @@
 // The save folder, chosen in macOS's own dialog for the main window's page:
 // Preferences' Download Folder and the Offlane folder's Keep Results
 // Somewhere Else. The page never names the folder, and is told the one
-// chosen only as words from the home folder, never where it is.
+// chosen only as words from the home folder, or by its name alone when it
+// is elsewhere, never where it is.
 //
 // Electron values are passed in, so tests load this without it.
+import path from 'node:path';
+
 import { folderWords } from '../shared/recordings';
 
 export type ChooseDownloadDirDeps = {
@@ -19,7 +22,8 @@ export type ChooseDownloadDirDeps = {
 
 /**
  * Shows the dialog at the save folder in use, keeps the folder chosen, and
- * answers it as words, or null when the dialog was closed. The core checks
+ * answers it as words, or null when the dialog was closed. A folder outside
+ * the home folder is answered by its name, so no answer is a path. The core checks
  * it as it checks any change: it must be a folder of the person's own.
  */
 export async function chooseDownloadDir(
@@ -32,5 +36,6 @@ export async function chooseDownloadDir(
   const dir = await deps.choose(typeof now === 'string' ? now : undefined);
   if (!dir) return null;
   await deps.call('settings.update', { downloadDir: dir });
-  return folderWords(dir, deps.home);
+  const words = folderWords(dir, deps.home);
+  return words.startsWith('~') ? words : path.basename(dir) || 'the disk';
 }
