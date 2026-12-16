@@ -4,8 +4,6 @@ import { describe, test } from 'node:test';
 import {
   barStep,
   focusResultNow,
-  RESULT_CARD,
-  revealResult,
   revealResultNow,
   focusRunOnOpen,
   isRunKey,
@@ -103,40 +101,6 @@ describe('the keyboard on a tool’s page', () => {
     // Someone put the focus somewhere: it stays there.
     assert.equal(focusResultNow({ ...now, focusFree: false }), false);
     assert.equal(focusResultNow({ ...now, pending: false }), false);
-  });
-
-  test('it is the whole card that is brought into view, by the canvas', () => {
-    const card = { name: 'card' };
-    const pill = { name: 'pill' };
-    const asked: string[] = [];
-    const page = {
-      querySelector(selector: string) {
-        asked.push(selector);
-        // The card, never the pill over it.
-        return selector === RESULT_CARD ? card : pill;
-      },
-    };
-    const revealed: [unknown, string | undefined][] = [];
-    const canvas = {
-      reveal: (element: unknown, place?: 'start' | 'end' | 'nearest') =>
-        revealed.push([element, place]),
-    };
-    assert.equal(revealResult(page, canvas), true);
-    assert.deepEqual(asked, ['[data-result]']);
-    // As far as it must to be whole: its top too, if it is taller than
-    // the window.
-    assert.deepEqual(revealed, [[card, 'nearest']]);
-  });
-
-  test('nothing moves with no card or no canvas', () => {
-    const none = { querySelector: () => null };
-    let moved = false;
-    const canvas = { reveal: () => (moved = true) };
-    assert.equal(revealResult(none, canvas), false);
-    assert.equal(revealResult(null, canvas), false);
-    assert.equal(moved, false);
-    const page = { querySelector: () => ({}) };
-    assert.equal(revealResult(page, null), false);
   });
 
   test('the first result is brought into view once a run ends', () => {

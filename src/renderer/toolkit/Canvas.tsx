@@ -13,7 +13,7 @@ import {
 
 import { Maximize2, Minus, Plus } from '../components/icons';
 import { useTabStash } from '../tabState';
-import { revealShift } from './canvasReveal';
+import { type ScreenBox, revealShift } from './canvasReveal';
 
 /**
  * Where the canvas is looked at from: `x` is where, across the window, the
@@ -29,9 +29,13 @@ type CanvasApi = {
    * Glides the canvas so `element` is in view: its top near the window's
    * top (`start`), its bottom near the bottom (`end`), or only as far as it
    * must to be whole (`nearest`). Centred across, if it isn't in view
-   * across.
+   * across. Anything measured as an element is, so a box made of several
+   * (a group of results from its pill down) is shown whole.
    */
-  reveal: (element: Element, place?: 'start' | 'end' | 'nearest') => void;
+  reveal: (
+    element: { getBoundingClientRect(): ScreenBox },
+    place?: 'start' | 'end' | 'nearest',
+  ) => void;
 };
 
 const CanvasContext = createContext<CanvasApi | null>(null);

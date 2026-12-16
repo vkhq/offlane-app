@@ -53,23 +53,27 @@ export function Results({
 
   return (
     <>
-      <FlowLink label={status.label} tone={status.tone} />
-      <FlowNode title={heading?.title} detail={heading?.detail}>
-        {above}
-        <ul className="flex flex-col gap-3">
-          {items.map((item) => (
-            // Marked, for the focus to go to the first once a run ends.
-            <li key={item.id} data-result>
-              {item.render(
-                several && item.outputs.length > 0 ? (
-                  <NextSteps outputs={item.outputs} from={from} />
-                ) : null,
-              )}
-            </li>
-          ))}
-        </ul>
-        {below}
-      </FlowNode>
+      {/* Marked, to be brought into view whole, from its pill down, once
+          its run ends (see RevealResult). */}
+      <div data-result-group className="flex flex-col">
+        <FlowLink label={status.label} tone={status.tone} />
+        <FlowNode title={heading?.title} detail={heading?.detail}>
+          {above}
+          <ul className="flex flex-col gap-3">
+            {items.map((item) => (
+              // Marked, for the focus to go to the first once a run ends.
+              <li key={item.id} data-result>
+                {item.render(
+                  several && item.outputs.length > 0 ? (
+                    <NextSteps outputs={item.outputs} from={from} />
+                  ) : null,
+                )}
+              </li>
+            ))}
+          </ul>
+          {below}
+        </FlowNode>
+      </div>
       {settled && made.length > 0 && (
         <NextStepNode outputs={made} from={from} />
       )}

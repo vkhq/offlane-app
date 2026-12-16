@@ -130,26 +130,3 @@ export const revealResultNow = ({
   pending: boolean;
   settled: boolean;
 }): boolean => pending && settled;
-
-/** A result's whole card on a page's results (see Results.tsx): what is
- *  brought into view once a run ends, its heading and message with it,
- *  not the pill above it. */
-export const RESULT_CARD = '[data-result]';
-
-/**
- * Brings the first result card under `root` into view on its page's
- * `canvas`, as far as it must to be whole, or from its top if it is taller
- * than the window. The canvas moves its own camera, so nothing else that
- * scrolls (the sidebar) moves with it. Whether there was a card to show.
- */
-export function revealResult<E>(
-  root: { querySelector(selector: string): E | null } | null,
-  canvas: {
-    reveal(element: E, place?: 'start' | 'end' | 'nearest'): void;
-  } | null,
-): boolean {
-  const card = root?.querySelector(RESULT_CARD) ?? null;
-  if (!card || !canvas) return false;
-  canvas.reveal(card, 'nearest');
-  return true;
-}

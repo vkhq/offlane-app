@@ -136,6 +136,7 @@ export function FlowLink({
         <>
           <span
             role="status"
+            data-flow-pill
             // Above anything glowing behind a neighbouring card.
             className={`relative z-10 flex h-7 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium ${tones[tone]}`}
           >
