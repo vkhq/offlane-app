@@ -20,7 +20,8 @@ export type Playable = {
  * One result, the same card for every tool's and every download's: a
  * picture of it flush on the left (its length on it; a play badge on hover
  * when it plays), its name, a line of what it is or how it is going (a
- * progress bar under the name while under way), and its actions: Play once
+ * progress bar under the name while under way), what to know of it in a
+ * sentence when there is something, and its actions: Play once
  * it plays, else the action it has now (Pause, Retry, Cancel), then a menu
  * with the rest. Among several results, What's Next? sits under its line.
  *
@@ -34,6 +35,7 @@ export function ResultCard({
   title,
   hint,
   details,
+  note,
   failed = false,
   progress,
   play,
@@ -52,6 +54,10 @@ export function ResultCard({
   hint?: string;
   /** What it is (MP4 · 12 MB), or how it is going. */
   details: string;
+  /** What the person should know of what was made, in a sentence or two
+   *  ("Any fonts the converter doesn’t have are swapped…"): under its
+   *  details, in full, as a line cut short would say only half of it. */
+  note?: string;
   /** The line is an error. */
   failed?: boolean;
   /** 0–100 or null while it can't tell, to show a bar; left out for none. */
@@ -124,6 +130,9 @@ export function ResultCard({
         >
           {details}
         </span>
+        {note && (
+          <span className="text-[12px] leading-4 text-ink-soft">{note}</span>
+        )}
         {next}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">

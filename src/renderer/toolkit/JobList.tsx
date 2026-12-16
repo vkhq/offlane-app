@@ -243,11 +243,14 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
         job.outputs.length > 1 && `${job.outputs.length} files`,
         job.outputSize !== undefined && formatBytes(job.outputSize),
         savingsOf(job),
-        job.note,
       ]
         .filter(Boolean)
         .join(' · ')
     : describe(job);
+  // What the core noted of it: on a line of its own on the card, as it is
+  // a sentence or two; after the details where they are shown otherwise.
+  const note = done ? job.note : undefined;
+  const detailsWithNote = [details, note].filter(Boolean).join(' · ');
 
   // A finished sound is its own player, in place of the card; a run that
   // made several (Extract Audio's tracks) is a player for each, with What's
@@ -293,7 +296,7 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
     return (
       <RunTextResult
         job={job}
-        details={details}
+        details={detailsWithNote}
         onMenu={() => void jobMenu(job, false, () => {})}
         next={next}
       />
@@ -307,6 +310,7 @@ function JobCard({ job, next }: { job: ToolJob; next: ReactNode }) {
       duration={preview?.duration}
       title={name}
       details={details}
+      note={note}
       failed={job.status === 'failed'}
       progress={job.status === 'running' ? job.progress : undefined}
       play={
