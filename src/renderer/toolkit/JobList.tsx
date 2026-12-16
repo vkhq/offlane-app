@@ -37,7 +37,7 @@ import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
 import { cardNote, statusLine } from './jobLines';
-import { madeLabel, warnedLabel, wordedKind } from './verbs';
+import { madeLabel, warnedLabel, warnedTone, wordedKind } from './verbs';
 import { renamedTitle } from 'offlane-core/shared/rename/run';
 
 /**
@@ -138,7 +138,10 @@ export function JobResults({
 
   return (
     <Results
-      status={{ label: label ?? status.label, tone: status.tone }}
+      status={{
+        label: label ?? status.label,
+        tone: warnedTone(status.tone, warned),
+      }}
       heading={heading}
       from={tools.find((tool) => tool.id === toolId)}
       items={jobs.map((job) => ({

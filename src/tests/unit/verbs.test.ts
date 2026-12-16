@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import { type FlowTone, FlowLink } from '../../renderer/toolkit/Flow';
+
 import {
   countedAction,
   countedFiles,
   madeLabel,
   warnedLabel,
+  warnedTone,
   wordedKind,
 } from '../../renderer/toolkit/verbs';
 
@@ -43,6 +49,28 @@ describe('a run’s words, with a warning', () => {
     // Warning", which would say the other went well.
     assert.equal(warnedLabel(1, 2, 1), '1 of 2 done · 1 with a Warning');
     assert.equal(warnedLabel(2, 3, 2), '2 of 3 done · 2 with Warnings');
+  });
+});
+
+describe('a results link with a warning', () => {
+  test('is drawn in the warning amber, not a success’s green', () => {
+    assert.equal(warnedTone('done', 1), 'warning');
+    assert.equal(warnedTone('done', 0), 'done');
+    // Still under way, or none done: as it was.
+    assert.equal(warnedTone('busy', 1), 'busy');
+    assert.equal(warnedTone('failed', 1), 'failed');
+  });
+
+  test('its pill is amber, with the warning icon', () => {
+    const pill = (tone: FlowTone) =>
+      renderToStaticMarkup(
+        createElement(FlowLink, { label: 'Done, with a Warning', tone }),
+      );
+    const warning = pill('warning');
+    assert.match(warning, /bg-amber-100 text-amber-900/);
+    assert.doesNotMatch(warning, /green/);
+    assert.match(warning, /<svg/);
+    assert.match(pill('done'), /bg-green-100/);
   });
 });
 

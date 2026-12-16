@@ -1,6 +1,7 @@
 // What a tool's runs are doing, in words: kept with the tools' contract in
 // src/shared, as main says the same of runs started from the launcher.
 import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { FlowTone } from './Flow';
 
 export {
   countedAction,
@@ -45,3 +46,9 @@ export function warnedLabel(
   }
   return `Done · ${warned} of ${total} with a Warning`;
 }
+
+/** The results link's tone once its runs are done and `warned` of them
+ *  carry a warning (see warnedLabel): the warning amber, never the green
+ *  that says all went well. Otherwise `tone`, as it was. */
+export const warnedTone = (tone: FlowTone, warned: number): FlowTone =>
+  tone === 'done' && warned > 0 ? 'warning' : tone;

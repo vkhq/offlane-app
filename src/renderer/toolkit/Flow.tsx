@@ -69,13 +69,15 @@ export function FlowNode({
 }
 
 /** `success` marks an outcome worth showing off: found, downloaded.
- *  `info` names the step it leads to: Download Options. */
+ *  `info` names the step it leads to: Download Options. `warning` is done,
+ *  but with something to know first: Done, with a Warning. */
 export type FlowTone =
   | 'plain'
   | 'info'
   | 'busy'
   | 'done'
   | 'success'
+  | 'warning'
   | 'failed';
 
 // Each tone's fill and text: soft and opaque, so the canvas's dots stay
@@ -87,6 +89,8 @@ const tones: Record<FlowTone, string> = {
   busy: 'bg-flow-soft text-indigo-700',
   done: 'bg-green-100 text-green-900',
   success: 'bg-green-100 text-green-900',
+  // The amber the app draws its warnings in, never a success's green.
+  warning: 'bg-amber-100 text-amber-900',
   failed: 'bg-brand-soft text-red-700',
 };
 
@@ -97,6 +101,7 @@ const toneIcons: Record<FlowTone, AppIcon | null> = {
   busy: LoaderCircle,
   done: null,
   success: Check,
+  warning: CircleAlert,
   failed: CircleAlert,
 };
 
