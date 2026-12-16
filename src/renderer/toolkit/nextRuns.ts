@@ -17,6 +17,8 @@ export interface NextTool {
   accepts?: readonly FileKind[];
   /** It reads documents as text (see ToolManifest.readsText). */
   readsText?: boolean;
+  /** The only files it takes, by extension (see ToolManifest.extensions). */
+  extensions?: readonly string[];
 }
 
 /** One of the outputs the list is for, by its name and kind. */
@@ -56,9 +58,14 @@ export const SUBTITLES_INTO = {
  * document, for a tool that reads them. Of documents, a tool that reads
  * them takes only those it can read (not a sheet, slides or a book), and a
  * tool for any other file takes them all, as it did before documents were
- * a kind of their own.
+ * a kind of their own. A tool that lists its extensions takes only files
+ * with one of them, as the launcher offers it.
  */
 export function takes(tool: NextTool, output: NextOutput): boolean {
+  if (tool.extensions) {
+    const extension = /\.([^./]+)$/.exec(output.name)?.[1]?.toLowerCase();
+    return extension !== undefined && tool.extensions.includes(extension);
+  }
   const readable = documentKindOf(output.name) !== null;
   if (output.kind === 'document') {
     return tool.readsText

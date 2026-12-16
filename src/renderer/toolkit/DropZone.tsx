@@ -89,6 +89,7 @@ export function DropZone({
   onItemsChange,
   onNotice,
   accepts,
+  extensions,
   onRefused,
   locked = false,
   single = false,
@@ -98,6 +99,9 @@ export function DropZone({
   /** The kinds of file the tool takes, if it checks them: others are
    *  refused, and given to `onRefused` with how many were added. */
   accepts?: readonly FileKind[];
+  /** Of those, the extensions it takes, if it lists them: a file without
+   *  one is refused too, whatever its kind. */
+  extensions?: readonly string[];
   onRefused?: (refused: Item[], added: number) => void;
   /** One file at a time: another added takes its place. */
   single?: boolean;
@@ -131,6 +135,7 @@ export function DropZone({
     const { next, refused, added } = addItems(items, given, {
       single,
       accepts: onRefused ? accepts : undefined,
+      extensions,
       nameOf,
     });
     if (next) {

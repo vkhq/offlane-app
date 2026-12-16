@@ -153,7 +153,7 @@ export function ActionsFor() {
             : undefined;
           // On a tool: that tool, with those it takes, if it takes any.
           const taken = tool?.accepts
-            ? splitByKind(kept, nameOf, tool.accepts).accepted
+            ? splitByKind(kept, nameOf, tool.accepts, tool.extensions).accepted
             : [];
           if (tool && taken.length > 0) {
             toolOpened(`/${tool.id}`, 'drop');

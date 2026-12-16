@@ -35,6 +35,8 @@ export interface ToolFiles {
   oneFile: boolean;
   /** It reads documents as text (ToolManifest.readsText). */
   readsText: boolean;
+  /** The only files it takes, by extension (ToolManifest.extensions). */
+  extensions?: string[];
 }
 
 /** Every tool the app lists, with what it has; loaded as the tests run, as
@@ -61,6 +63,7 @@ export function loadTools(): ToolFiles[] {
       accepts: manifest.accepts ?? [],
       oneFile: manifest.oneFile === true,
       readsText: manifest.readsText === true,
+      ...(manifest.extensions && { extensions: manifest.extensions }),
     };
   });
 }

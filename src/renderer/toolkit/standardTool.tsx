@@ -319,6 +319,9 @@ export function standardTool<O extends Options>(
         accepts,
         refused.flatMap((item) => nameOf(item) ?? []),
         added,
+        // A tool that takes only some files of its kinds says which, in
+        // its drop zone's words.
+        tool.extensions && input.kind === 'drop' ? input.formats : undefined,
       );
       if (added > 0) {
         setRefusal(null);
@@ -668,7 +671,12 @@ export function standardTool<O extends Options>(
       // Files given it from elsewhere are checked as dropped ones are. A
       // session opened again is never: what it ran on stays.
       if (input.kind !== 'drop') return;
-      const { accepted, refused } = splitByKind(items, nameOf, accepts);
+      const { accepted, refused } = splitByKind(
+        items,
+        nameOf,
+        accepts,
+        tool.extensions,
+      );
       if (refused.length === 0) return;
       setItems(accepted);
       refuse(refused, accepted.length);
@@ -739,6 +747,7 @@ export function standardTool<O extends Options>(
       const { next, refused, added } = addItems(items, given, {
         single: !!Editor,
         accepts,
+        extensions: tool.extensions,
         nameOf,
       });
       if (next) {
@@ -888,6 +897,7 @@ export function standardTool<O extends Options>(
               items={items}
               locked={locked}
               accepts={accepts}
+              extensions={tool.extensions}
               onRefused={refuse}
               onItemsChange={(next) => {
                 setRefusal(null);

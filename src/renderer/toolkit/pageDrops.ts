@@ -64,7 +64,8 @@ export function pageTakes({
 
 /**
  * `given` added to `current`, as the drop zone adds them: those of a kind
- * the tool doesn't take (`accepts`) refused; with `single`, the first one
+ * the tool doesn't take (`accepts`), or without one of the `extensions` it
+ * lists, refused; with `single`, the first one
  * taken in place of what there was. `next` is null when nothing was added.
  */
 export function addItems<T>(
@@ -73,15 +74,17 @@ export function addItems<T>(
   {
     single = false,
     accepts,
+    extensions,
     nameOf,
   }: {
     single?: boolean;
     accepts?: readonly FileKind[];
+    extensions?: readonly string[];
     nameOf: (item: T) => string | null;
   },
 ): { next: T[] | null; refused: T[]; added: number } {
   const { accepted, refused } = accepts
-    ? splitByKind(given, nameOf, accepts)
+    ? splitByKind(given, nameOf, accepts, extensions)
     : { accepted: [...given], refused: [] };
   if (accepted.length === 0) return { next: null, refused, added: 0 };
   return {

@@ -65,6 +65,67 @@ describe('splitting files by kind', () => {
   });
 });
 
+describe('a tool that takes only some extensions', () => {
+  const office = ['docx', 'md', 'json'];
+
+  test('takes files with one of them, whatever the case', () => {
+    assert.deepEqual(
+      splitByKind(
+        ['a.docx', 'B.MD', 'c.ipynb', 'd.mov', 'https://x.test/a.docx'],
+        name,
+        ['document'],
+        office,
+      ),
+      {
+        accepted: ['a.docx', 'B.MD', 'https://x.test/a.docx'],
+        refused: ['c.ipynb', 'd.mov'],
+      },
+    );
+  });
+
+  test('a file of another kind named as one of them is taken, one with none refused', () => {
+    assert.deepEqual(
+      splitByKind(
+        ['data.json', 'README', 'notes.'],
+        name,
+        ['document'],
+        office,
+      ),
+      { accepted: ['data.json'], refused: ['README', 'notes.'] },
+    );
+  });
+
+  const formats = 'Word, Markdown and more';
+
+  test('one of its kind it doesn’t take is said to be one it doesn’t', () => {
+    assert.equal(
+      refusalNote('Convert to PDF', ['document'], ['book.ipynb'], 0, formats),
+      'Convert to PDF takes Word, Markdown and more, but not “book.ipynb”.',
+    );
+    assert.equal(
+      refusalNote(
+        'Convert to PDF',
+        ['document'],
+        ['a.tex', 'b.org'],
+        0,
+        formats,
+      ),
+      'Convert to PDF takes Word, Markdown and more, but none of these 2 files.',
+    );
+  });
+
+  test('one of another kind is said to be what it is', () => {
+    assert.equal(
+      refusalNote('Convert to PDF', ['document'], ['clip.mov'], 0, formats),
+      'Convert to PDF takes Word, Markdown and more. “clip.mov” is a video.',
+    );
+    assert.equal(
+      refusalNote('Convert to PDF', ['document'], ['a.tex'], 2, formats),
+      '“a.tex” was left out: Convert to PDF takes Word, Markdown and more.',
+    );
+  });
+});
+
 describe('what is said', () => {
   test('one file, none added', () => {
     assert.equal(

@@ -104,6 +104,19 @@ describe('adding what a page is given', () => {
     assert.equal(result.next, null);
     assert.deepEqual(result.refused, ['c.pdf']);
   });
+
+  test('a tool that lists its extensions refuses others of its kind', () => {
+    const result = addItems([], ['a.docx', 'b.ipynb', 'c.md'], {
+      accepts: ['document'],
+      extensions: ['docx', 'md'],
+      nameOf,
+    });
+    assert.deepEqual(result, {
+      next: ['a.docx', 'c.md'],
+      refused: ['b.ipynb'],
+      added: 2,
+    });
+  });
 });
 
 describe('a folder’s files', () => {

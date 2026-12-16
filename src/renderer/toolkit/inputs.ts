@@ -61,6 +61,11 @@ export const dropImages = () =>
 export const dropPdfs = () => drop('pdf', 'application/pdf', 'PDF');
 export const dropFiles = () => drop('file', '*/*', 'any file type');
 
+/** The upload dialog's filter for files with these extensions (lower case,
+ *  without the dot), for a tool that takes only some files of a kind. */
+export const acceptExtensions = (extensions: readonly string[]) =>
+  extensions.map((extension) => `.${extension}`).join(',');
+
 /** `input`, its files' sizes shown (see DropInput.sizes), on its page and
  *  as a later step. */
 export const withSizes = (input: DropInput): DropInput => ({

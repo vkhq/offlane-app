@@ -11,20 +11,30 @@ import {
 /** How many tools a refused file is offered to instead. */
 export const OPEN_INSTEAD = 3;
 
+/** A file's extension from its name, lower case, without the dot; '' for
+ *  none. */
+const extensionOf = (name: string) =>
+  /\.([^./\\]+)$/.exec(name)?.[1]?.toLowerCase() ?? '';
+
 /**
  * Splits items into those a tool takes and those it doesn't, by the kind
  * their names say (fileKindOf, which ignores case). A tool that takes any
  * file takes all; so does every tool a file whose kind is unknown, as its
- * handler is the one to decide. Links (no name) are always taken.
+ * handler is the one to decide. A tool that lists `extensions` takes only
+ * files with one of them, whatever their kind, as its manifest says.
+ * Links (no name) are always taken.
  */
 export function splitByKind<T>(
   items: readonly T[],
   nameOf: (item: T) => string | null,
   accepted: readonly FileKind[],
+  extensions?: readonly string[],
 ): { accepted: T[]; refused: T[] } {
   const takes = (item: T) => {
     const name = nameOf(item);
-    if (name === null || accepted.includes('file')) return true;
+    if (name === null) return true;
+    if (extensions) return extensions.includes(extensionOf(name));
+    if (accepted.includes('file')) return true;
     const kind = fileKindOf(name);
     return kind === 'file' || accepted.includes(kind);
   };
@@ -55,19 +65,33 @@ const kindsInWords = (kinds: readonly FileKind[]) => {
  * What is said of files a tool refused (`refused`, by name), when `added`
  * others were taken: "Trim Video takes videos. “notes.pdf” is a PDF.", or,
  * with some taken, "“notes.pdf” was left out: Trim Video takes videos."
+ * A tool that takes only some files of its kinds says which in `formats`,
+ * its drop zone's words, and a file of its kind it refused is said to be
+ * one it doesn't take.
  */
 export function refusalNote(
   tool: string,
   accepted: readonly FileKind[],
   refused: readonly string[],
   added: number,
+  formats?: string,
 ): string {
-  const takes = `${tool} takes ${kindsInWords(accepted)}`;
+  const takes = `${tool} takes ${formats ?? kindsInWords(accepted)}`;
   const [first] = refused;
   if (added > 0) {
     const what =
       refused.length === 1 ? `“${first}” was` : `${refused.length} files were`;
     return `${what} left out: ${takes}.`;
+  }
+  // Refused for what it is, not its kind: saying its kind would say
+  // nothing, as the tool takes that kind.
+  if (
+    formats !== undefined &&
+    refused.every((name) => accepted.includes(fileKindOf(name)))
+  ) {
+    return refused.length === 1
+      ? `${takes}, but not “${first}”.`
+      : `${takes}, but none of these ${refused.length} files.`;
   }
   if (refused.length === 1) {
     return `${takes}. “${first}” is ${KIND_WORDS[fileKindOf(first)].one}.`;
