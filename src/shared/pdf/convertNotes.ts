@@ -128,3 +128,61 @@ export function scanNote(
     : 'come out as pictures';
   return `Some pages of ${name} are pictures with no text, so they ${went}. A searchable PDF of it would give them text.`;
 }
+
+/** What the page read of one PDF: its name, and what its pages are. */
+export type ScanReading = { name: string; scanned: Scanned };
+
+/**
+ * Why Convert is held, or null: when every PDF added was read and each is
+ * a scan read whole (`all`), which the core refuses to convert, so the
+ * only way on is a searchable PDF first. One that is only likely a scan,
+ * or a PDF that wasn't read (locked, or past the most read), leaves the
+ * button be. `count` is how many PDFs were added; an archival copy keeps
+ * scans, so it is never held.
+ */
+export function heldByScans(
+  readings: readonly ScanReading[],
+  count: number,
+  format: string,
+): string | null {
+  if (keepsScans(format) || count === 0 || readings.length < count) {
+    return null;
+  }
+  if (!readings.every((pdf) => pdf.scanned === 'all')) return null;
+  return count === 1
+    ? `${readings[0].name} is a scan, so it can’t be converted. Make a searchable PDF of it first.`
+    : 'These PDFs are scans, so they can’t be converted. Make searchable PDFs of them first.';
+}
+
+/** Said on a converted file's card when the page found its PDF to be a
+ *  scan: the core may have made a file with little or no text in it. */
+export const LITTLE_TEXT =
+  'Little or none of its text may have come through: the pages checked are pictures with no text.';
+
+/**
+ * What a run's card says and offers beyond the core's own words, from what
+ * the page read of its PDF (`input`, by name; a name that more than one
+ * PDF added has is left alone, as which was run can't be told):
+ *
+ * - a run that failed on a PDF with pages of pictures offers a searchable
+ *   PDF, as its error names one;
+ * - one done but for an archival copy (a .pdf) on a PDF that is all, or
+ *   likely all, pictures warns that little text may have come through, and
+ *   offers one; on a PDF with some such pages, only offers one, as the
+ *   core's note says which.
+ *
+ * Null when there is nothing to add.
+ */
+export function resultScanHelp<R extends ScanReading>(
+  run: { status: string; input: string; outputs: readonly string[] },
+  readings: readonly R[],
+): { reading: R; warn: boolean } | null {
+  const named = readings.filter((pdf) => pdf.name === run.input);
+  if (named.length !== 1) return null;
+  const [reading] = named;
+  if (reading.scanned === 'none') return null;
+  if (run.status === 'failed') return { reading, warn: false };
+  if (run.status !== 'done' || run.outputs.length === 0) return null;
+  if (run.outputs.every((name) => /\.pdf$/i.test(name))) return null;
+  return { reading, warn: reading.scanned !== 'some' };
+}

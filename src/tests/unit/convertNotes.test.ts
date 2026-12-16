@@ -9,10 +9,13 @@ import {
 } from 'offlane-core/tools/documents/convert-pdf/options';
 import {
   MOST_PAGES_CHECKED,
+  LITTLE_TEXT,
   formatNote,
+  heldByScans,
   keepsScans,
   pagesToCheck,
   readOnce,
+  resultScanHelp,
   scanNote,
   scannedOf,
 } from '../../shared/pdf/convertNotes';
@@ -174,5 +177,70 @@ describe('what Convert PDF says before a run', () => {
         format,
       );
     }
+  });
+});
+
+describe('Convert PDF with scans among its files', () => {
+  const lease = { name: 'Lease.pdf', scanned: 'all' as const };
+  const deed = { name: 'Deed.pdf', scanned: 'all' as const };
+  const report = { name: 'Report.pdf', scanned: 'likely' as const };
+  const letter = { name: 'Letter.pdf', scanned: 'none' as const };
+
+  test('Convert is held only while every PDF is a scan read whole', () => {
+    assert.match(
+      heldByScans([lease], 1, 'Word') ?? '',
+      /^Lease\.pdf is a scan/,
+    );
+    assert.match(heldByScans([lease, deed], 2, 'Excel') ?? '', /scans/);
+    // One that may convert, or one with text, leaves the button be.
+    assert.equal(heldByScans([lease, report], 2, 'Word'), null);
+    assert.equal(heldByScans([lease, letter], 2, 'Word'), null);
+    // One that wasn't read (locked, or past the most read) might convert.
+    assert.equal(heldByScans([lease], 2, 'Word'), null);
+    // An archival copy keeps scans; nothing added holds nothing.
+    assert.equal(heldByScans([lease], 1, 'PDF/A'), null);
+    assert.equal(heldByScans([], 0, 'Word'), null);
+  });
+
+  test('a failed run on a scan offers a searchable PDF', () => {
+    const failed = { status: 'failed', input: 'Lease.pdf', outputs: [] };
+    assert.deepEqual(resultScanHelp(failed, [lease, letter]), {
+      reading: lease,
+      warn: false,
+    });
+    // One on a PDF with text has nothing to add.
+    const other = { ...failed, input: 'Letter.pdf' };
+    assert.equal(resultScanHelp(other, [lease, letter]), null);
+  });
+
+  test('a file made of a scan is warned of, not said to be fine', () => {
+    const done = {
+      status: 'done',
+      input: 'Report.pdf',
+      outputs: ['Report.docx'],
+    };
+    assert.deepEqual(resultScanHelp(done, [report]), {
+      reading: report,
+      warn: true,
+    });
+    assert.match(LITTLE_TEXT, /Little or none of its text/);
+    // Some pages of pictures: the core's note says which; only the offer.
+    const some = { name: 'Report.pdf', scanned: 'some' as const };
+    assert.deepEqual(resultScanHelp(done, [some]), {
+      reading: some,
+      warn: false,
+    });
+    // An archival copy keeps scans as they are.
+    const pdfa = { ...done, outputs: ['Report-pdfa.pdf'] };
+    assert.equal(resultScanHelp(pdfa, [report]), null);
+    // Still under way, or a name two PDFs share: nothing to add.
+    assert.equal(
+      resultScanHelp({ ...done, status: 'running', outputs: [] }, [report]),
+      null,
+    );
+    assert.equal(
+      resultScanHelp(done, [report, { ...report, scanned: 'none' }]),
+      null,
+    );
   });
 });

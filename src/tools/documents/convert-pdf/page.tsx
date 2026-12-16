@@ -1,7 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { options } from 'offlane-core/tools/documents/convert-pdf/options';
+import type { ToolJob } from 'offlane-core/shared/tools';
+import type { MediaRef } from 'offlane-core/shared/types';
+import {
+  LITTLE_TEXT,
+  heldByScans,
+  resultScanHelp,
+} from '../../../shared/pdf/convertNotes';
 import { dropPdfs, standardTool } from '../../ui';
 import { BeforeConverting } from './BeforeConverting';
+import {
+  makeSearchableLabel,
+  useMakeSearchable,
+  useScanReadings,
+} from './scans';
+
+/** Convert is held while every PDF added is a scan it can't convert: the
+ *  run would only fail. Make Searchable PDF is then the way on. */
+function useHeld(values: { format?: unknown }, files: readonly MediaRef[]) {
+  const { pdfs, count } = useScanReadings(files);
+  const format = typeof values.format === 'string' ? values.format : '';
+  return heldByScans(pdfs, count, format);
+}
+
+/** A result's card, for a PDF found to be a scan: that little text may
+ *  have come through, and Make Searchable PDF, which its note or its
+ *  error names. */
+function useResultHelp(files: readonly MediaRef[]) {
+  const { pdfs } = useScanReadings(files);
+  const makeSearchable = useMakeSearchable();
+  return (job: ToolJob) => {
+    const found = resultScanHelp(job, pdfs);
+    if (!found) return null;
+    return {
+      ...(found.warn && { warning: LITTLE_TEXT }),
+      action: {
+        label: makeSearchableLabel(1),
+        run: () => makeSearchable([found.reading]),
+      },
+    };
+  };
+}
 
 export default standardTool({
   input: dropPdfs(),
@@ -10,4 +49,6 @@ export default standardTool({
   // What the format chosen keeps and loses, and which PDFs are scans, read
   // before the button, as the result can't show what it left out.
   preview: { label: 'Before You Convert', view: BeforeConverting },
+  useHeld,
+  useResultHelp,
 });
