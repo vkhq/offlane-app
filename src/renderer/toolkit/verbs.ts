@@ -20,9 +20,19 @@ export const wordedKind = (kind: FileKind): Exclude<FileKind, 'document'> =>
 /**
  * What a results link says once its runs are done and `warned` of the
  * `total` carry a warning from their page (see ResultHelp), in place of
- * what they made ("File Converted"), which would say all went well.
+ * what they made ("File Converted"), which would say all went well. When
+ * only `done` of them finished, the rest having failed, it says so first,
+ * so a failed run is never counted among those that went well.
  */
-export function warnedLabel(warned: number, total: number): string {
+export function warnedLabel(
+  warned: number,
+  total: number,
+  done = total,
+): string {
+  if (done < total) {
+    const warnings = warned === 1 ? 'a Warning' : 'Warnings';
+    return `${done} of ${total} done · ${warned} with ${warnings}`;
+  }
   if (warned >= total) {
     return total === 1 ? 'Done, with a Warning' : 'Done, with Warnings';
   }

@@ -122,7 +122,7 @@ export function JobResults({
   const warned = made.filter((job) => helpFor?.(job)?.warning).length;
   const label =
     status.tone === 'done' && warned > 0
-      ? warnedLabel(warned, jobs.length)
+      ? warnedLabel(warned, jobs.length, made.length)
       : status.tone === 'done' && action && first
         ? madeLabel(
             action,
