@@ -104,10 +104,9 @@ export function followResult({
     /** They changed size (or were first drawn): wait for them to settle. */
     resized() {
       if (stopped) return;
-      if (now() > ends) {
-        stop();
-        return;
-      }
+      // Too late to wait for: a reveal already waiting for an earlier
+      // change still goes ahead, as that change came in time.
+      if (now() > ends) return;
       if (waiting !== null) cancelFrame(waiting);
       wait(Math.max(1, stillFrames));
     },

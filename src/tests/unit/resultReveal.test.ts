@@ -266,6 +266,33 @@ describe('keeping the results in view as they lay out', () => {
     assert.equal(reveals, 1);
   });
 
+  test('a change in time is still revealed when the next comes too late', () => {
+    const clock = frames();
+    let time = 0;
+    let reveals = 0;
+    const follow = followResult({
+      reveal: () => (reveals += 1),
+      now: () => time,
+      settleMs: 10_000,
+      ...clock,
+    });
+    // It grows just in time, and again just after: what it grew to in
+    // time is still shown, though the later change isn't waited for.
+    time = 9_999;
+    follow.resized();
+    clock.draw();
+    time = 10_001;
+    follow.resized();
+    clock.draw();
+    clock.draw();
+    assert.equal(reveals, 1);
+    // Nothing more is watched for.
+    follow.resized();
+    clock.draw();
+    clock.draw();
+    assert.equal(reveals, 1);
+  });
+
   test('never pulls the canvas back once the person has moved it', () => {
     const clock = frames();
     let reveals = 0;
