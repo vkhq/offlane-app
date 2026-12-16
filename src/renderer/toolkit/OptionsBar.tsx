@@ -114,6 +114,8 @@ export function OptionsBar<O extends Options>({
   // says why.
   const away = useCoreAway();
   const held = busy || away !== null;
+  // Its key is shown only while it would run it: held, ⌘↵ does nothing.
+  const keyShown = !!shortcut && !held;
   // Without scrolling: the canvas shows what it wants in view itself.
   useEffect(() => {
     if (focusAction) button.current?.focus({ preventScroll: true });
@@ -177,11 +179,11 @@ export function OptionsBar<O extends Options>({
           onClick={() => {
             if (!held) onRun?.();
           }}
-          aria-keyshortcuts={shortcut ? 'Meta+Enter' : undefined}
+          aria-keyshortcuts={keyShown ? 'Meta+Enter' : undefined}
           className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas aria-disabled:opacity-40"
         >
           {action}
-          {shortcut && (
+          {keyShown && (
             <kbd aria-hidden className="font-sans font-medium opacity-50">
               {shortcut}
             </kbd>
