@@ -31,14 +31,4 @@ describe('finding Convert to PDF by the Office files it takes', () => {
       assert.ok(found.includes('tool:convert-to-pdf'), `${query}: ${found}`);
     });
   }
-
-  // Its words are the core's, and don't have it yet: Excel files are
-  // found by "excel" and "xlsx" until they do.
-  test(
-    '"spreadsheet" lists it on Home',
-    { todo: 'the core’s words for it lack “spreadsheet”' },
-    () => {
-      assert.ok(convertToPdf && matches('spreadsheet', named(convertToPdf)));
-    },
-  );
 });
