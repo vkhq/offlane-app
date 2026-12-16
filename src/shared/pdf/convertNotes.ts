@@ -154,6 +154,23 @@ export function heldByScans(
     : 'These PDFs are scans, so they can’t be converted. Make searchable PDFs of them first.';
 }
 
+/**
+ * How many of the `count` PDFs added Convert's button leaves out of its
+ * count ("Convert 2 PDFs" for three, one a scan): those read whole as
+ * scans, which the core refuses, so a run on one only fails. None while every one is such a
+ * scan, as Convert is then held (see heldByScans), nor for an archival
+ * copy, which keeps scans.
+ */
+export function scansLeftOut(
+  readings: readonly ScanReading[],
+  count: number,
+  format: string,
+): number {
+  if (keepsScans(format)) return 0;
+  const scans = readings.filter((pdf) => pdf.scanned === 'all').length;
+  return scans < count ? scans : 0;
+}
+
 /** Said on a converted file when the page found its PDF to be a scan and
  *  the core's note doesn't say so: the core may have made a file with
  *  little or no text in it. */

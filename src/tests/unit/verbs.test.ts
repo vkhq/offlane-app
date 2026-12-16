@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 
 import {
   countedAction,
+  countedFiles,
   madeLabel,
   warnedLabel,
   wordedKind,
@@ -42,5 +43,30 @@ describe('a run’s words, with a warning', () => {
     // Warning", which would say the other went well.
     assert.equal(warnedLabel(1, 2, 1), '1 of 2 done · 1 with a Warning');
     assert.equal(warnedLabel(2, 3, 2), '2 of 3 done · 2 with Warnings');
+  });
+});
+
+describe('a button that leaves out files it knows will fail', () => {
+  test('counts only the rest', () => {
+    // A short scan beside two PDFs with text: Convert 2 PDFs; beside one,
+    // the button says its action alone, as for any one file.
+    assert.equal(
+      countedAction('Convert', countedFiles(3, 1), 'pdf'),
+      'Convert 2 PDFs',
+    );
+    assert.equal(
+      countedAction('Convert', countedFiles(2, 1), 'pdf'),
+      'Convert',
+    );
+    assert.equal(countedFiles(5, 2), 3);
+    assert.equal(countedFiles(3, 0), 3);
+  });
+
+  test('counts them all when it would leave out every one', () => {
+    // Every file a scan, or an earlier list's readings while a new one is
+    // read: never "Convert 0 PDFs".
+    assert.equal(countedFiles(1, 1), 1);
+    assert.equal(countedFiles(1, 2), 1);
+    assert.equal(countedFiles(0, 0), 0);
   });
 });

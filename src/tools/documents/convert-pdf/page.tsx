@@ -6,6 +6,7 @@ import {
   LITTLE_TEXT,
   heldByScans,
   resultScanHelp,
+  scansLeftOut,
 } from '../../../shared/pdf/convertNotes';
 import { dropPdfs, standardTool } from '../../ui';
 import { BeforeConverting } from './BeforeConverting';
@@ -21,6 +22,14 @@ function useHeld(values: { format?: unknown }, files: readonly MediaRef[]) {
   const { pdfs, count } = useScanReadings(files);
   const format = typeof values.format === 'string' ? values.format : '';
   return heldByScans(pdfs, count, format);
+}
+
+/** Convert counts only the PDFs it can convert: a scan read whole among
+ *  them would only fail, which Before You Convert says. */
+function useLeftOut(values: { format?: unknown }, files: readonly MediaRef[]) {
+  const { pdfs, count } = useScanReadings(files);
+  const format = typeof values.format === 'string' ? values.format : '';
+  return scansLeftOut(pdfs, count, format);
 }
 
 /** A result's card, for a PDF found to be a scan: that little text may
@@ -51,5 +60,6 @@ export default standardTool({
   // before the button, as the result can't show what it left out.
   preview: { label: 'Before You Convert', view: BeforeConverting },
   useHeld,
+  useLeftOut,
   useResultHelp,
 });

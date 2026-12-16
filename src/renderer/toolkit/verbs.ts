@@ -17,6 +17,13 @@ export {
 export const wordedKind = (kind: FileKind): Exclude<FileKind, 'document'> =>
   kind === 'document' ? 'file' : kind;
 
+/** How many of the `added` files a tool's button counts, with `leftOut`
+ *  of them left out (see StandardTool.useLeftOut): all of them when that
+ *  would be none or fewer, as what is known of the files may be of an
+ *  earlier list while the new one is read. */
+export const countedFiles = (added: number, leftOut: number) =>
+  leftOut > 0 && leftOut < added ? added - leftOut : added;
+
 /**
  * What a results link says once its runs are done and `warned` of the
  * `total` carry a warning from their page (see ResultHelp), in place of

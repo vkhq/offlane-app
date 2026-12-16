@@ -38,7 +38,7 @@ import { ChangeIt, ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
 import type { Input } from './inputs';
 import { GroupedResults } from './JobList';
 import { RunSection, runsLock } from './RunSection';
-import { pastTense } from './verbs';
+import { countedFiles, pastTense } from './verbs';
 import { isToolJobGone, noteToolJobs, useAllJobs } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
@@ -173,6 +173,14 @@ export type StandardTool<O extends Options> = {
     values: OptionValues<O>,
     files: readonly MediaRef[],
   ) => string | null;
+  /**
+   * How many of the files added its button leaves out of its count
+   * ("Convert 2 PDFs" for three, one a scan), from what is known of the
+   * files themselves: Convert PDF leaves out a scan it can't convert, as
+   * its run on it would only fail. A hook, called on every render of the
+   * page with the files added.
+   */
+  useLeftOut?: (values: OptionValues<O>, files: readonly MediaRef[]) => number;
   /**
    * What the page knows of each of its results beyond what the core said
    * (see ResultHelp): a warning, and a button for what to do about it, as
@@ -329,6 +337,7 @@ export function standardTool<O extends Options>(
         !config.editor,
     );
     const ownHeld = config.useHeld?.(values, files) ?? null;
+    const leftOut = config.useLeftOut?.(values, files) ?? 0;
     const helpFor = config.useResultHelp?.(files);
     const [notice, setNotice] = useTabState('notice', '');
     const [busy, setBusy] = useState(false);
@@ -1012,7 +1021,11 @@ export function standardTool<O extends Options>(
             onFile={(key, file) =>
               setAttachments((current) => ({ ...current, [key]: file }))
             }
-            count={input.kind === 'drop' ? items.length : undefined}
+            count={
+              input.kind === 'drop'
+                ? countedFiles(items.length, leftOut)
+                : undefined
+            }
             kind={input.kind === 'drop' ? input.files : undefined}
             locked={locked}
             busy={busy}

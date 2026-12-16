@@ -18,6 +18,7 @@ import {
   readOnce,
   resultScanHelp,
   scanNote,
+  scansLeftOut,
   scannedOf,
 } from '../../shared/pdf/convertNotes';
 
@@ -201,6 +202,20 @@ describe('Convert PDF with scans among its files', () => {
     // An archival copy keeps scans; nothing added holds nothing.
     assert.equal(heldByScans([lease], 1, 'PDF/A'), null);
     assert.equal(heldByScans([], 0, 'Word'), null);
+  });
+
+  test('Convert counts only the PDFs it can convert', () => {
+    // A short scan beside a PDF with text: the scan is left out.
+    assert.equal(scansLeftOut([lease, letter], 2, 'Word'), 1);
+    assert.equal(scansLeftOut([lease, deed, letter], 3, 'Excel'), 2);
+    // One only likely a scan may convert, and is counted.
+    assert.equal(scansLeftOut([report, letter], 2, 'Word'), 0);
+    // Every PDF a scan: Convert is held, and counts them all.
+    assert.equal(scansLeftOut([lease, deed], 2, 'Word'), 0);
+    // A PDF not read yet, or past the most read, is still counted.
+    assert.equal(scansLeftOut([lease], 2, 'Word'), 1);
+    // An archival copy keeps scans as they are.
+    assert.equal(scansLeftOut([lease, letter], 2, 'PDF/A'), 0);
   });
 
   test('a failed run on a scan offers a searchable PDF', () => {
