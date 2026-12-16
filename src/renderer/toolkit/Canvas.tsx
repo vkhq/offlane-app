@@ -13,6 +13,7 @@ import {
 
 import { Maximize2, Minus, Plus } from '../components/icons';
 import { useTabStash } from '../tabState';
+import { revealShift } from './canvasReveal';
 
 /**
  * Where the canvas is looked at from: `x` is where, across the window, the
@@ -168,6 +169,8 @@ function zoomKeyAction(event: KeyboardEvent) {
 export function Canvas({ children }: { children: ReactNode }) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  /** What the camera moves, drawn where it is now. */
+  const lens = useRef<HTMLDivElement>(null);
   const stash = useTabStash<Camera>('camera');
   const [camera, setCamera] = useState<Camera | null>(null);
   /** Easing to where it was asked to go (see reveal), not following a
@@ -375,24 +378,23 @@ export function Canvas({ children }: { children: ReactNode }) {
     () => ({
       reveal: (element, place = 'nearest') => {
         const view = viewport.current;
-        if (!view) return;
+        const drawn = lens.current;
+        if (!view || !drawn) return;
         const v = view.getBoundingClientRect();
         const e = element.getBoundingClientRect();
-        const margin = side;
-        let dy = 0;
-        const fromTop = v.top + margin - e.top;
-        const fromBottom = v.bottom - margin - e.bottom;
-        if (place === 'start') dy = fromTop;
-        else if (place === 'end') dy = fromBottom;
-        else if (e.top < v.top + margin || e.height > v.height - margin * 2) {
-          dy = fromTop;
-        } else if (e.bottom > v.bottom - margin) dy = fromBottom;
-        const dx =
-          e.left < v.left + margin || e.right > v.right - margin
-            ? v.left + v.width / 2 - (e.left + e.width / 2)
-            : 0;
-        if (!dx && !dy) return;
-        moveRef.current((c) => ({ ...c, x: c.x + dx, y: c.y + dy }), true);
+        // Where the camera is drawn now, which a glide under way hasn't
+        // yet carried as far as it is going.
+        const shown = new DOMMatrixReadOnly(getComputedStyle(drawn).transform);
+        moveRef.current((c) => {
+          // Only while it isn't zooming too: then the element's size is
+          // changing as well, and it is measured as it is.
+          const ahead =
+            Math.abs(shown.a - c.z) < 0.001
+              ? { x: c.x - shown.e, y: c.y - shown.f }
+              : undefined;
+          const { dx, dy } = revealShift(v, e, place, side, ahead);
+          return dx || dy ? { ...c, x: c.x + dx, y: c.y + dy } : c;
+        }, true);
       },
     }),
     [],
@@ -523,6 +525,7 @@ export function Canvas({ children }: { children: ReactNode }) {
         }`}
       >
         <div
+          ref={lens}
           // The camera: placed, then scaled from the content's top middle.
           style={{
             transform: camera
