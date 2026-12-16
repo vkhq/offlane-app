@@ -96,14 +96,14 @@ export function DownloadResults({
     stopped && !paused && jobs.some((job) => job.status === 'canceled');
   const tally =
     saved.length > 0 || jobs.length > 1
-      ? ` · ${saved.length} of ${jobs.length} downloaded`
+      ? ` · ${saved.length} of ${jobs.length} Downloaded`
       : '';
   const status = complete
     ? {
         label:
           jobs.length === 1
-            ? 'Download complete'
-            : `${jobs.length} downloads complete`,
+            ? 'Download Complete'
+            : `${jobs.length} Downloads Complete`,
         tone: 'success' as const,
       }
     : paused || cancelled

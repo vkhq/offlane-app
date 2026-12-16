@@ -49,8 +49,8 @@ describe('a run’s words, with a warning', () => {
   test('a run that failed beside them isn’t counted as done', () => {
     // Of two runs, one failed and one is warned of: not "1 of 2 with a
     // Warning", which would say the other went well.
-    assert.equal(warnedLabel(1, 2, 1), '1 of 2 done · 1 with a Warning');
-    assert.equal(warnedLabel(2, 3, 2), '2 of 3 done · 2 with Warnings');
+    assert.equal(warnedLabel(1, 2, 1), '1 of 2 Done · 1 with a Warning');
+    assert.equal(warnedLabel(2, 3, 2), '2 of 3 Done · 2 with Warnings');
   });
 });
 

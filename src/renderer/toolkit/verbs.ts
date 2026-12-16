@@ -47,6 +47,35 @@ export const leftOutOf = <T>(files: readonly T[], kept: readonly T[]): T[] =>
   files.filter((file) => !kept.includes(file));
 
 /**
+ * What a workflow step's runs came to, as the link down to them says it:
+ * spinning while any is under way, then how many are done.
+ */
+export function runStatus(
+  states: { active: boolean; done: boolean; progress: number | null }[],
+  verb = 'Working',
+): { label: string; tone: FlowTone } {
+  const active = states.filter((state) => state.active);
+  const done = states.filter((state) => state.done).length;
+  if (active.length > 0) {
+    const progress = active.length === 1 ? active[0].progress : null;
+    return {
+      label:
+        states.length > 1
+          ? `${verb} · ${done} of ${states.length} Done`
+          : progress === null
+            ? `${verb}…`
+            : `${verb} · ${Math.floor(progress)}%`,
+      tone: 'busy',
+    };
+  }
+  if (done === 0) return { label: 'Didn’t Finish', tone: 'failed' };
+  return {
+    label: done === states.length ? 'Done' : `${done} of ${states.length} Done`,
+    tone: 'done',
+  };
+}
+
+/**
  * What a results link says once its runs are done and `warned` of the
  * `total` carry a warning from their page (see ResultHelp), in place of
  * what they made ("File Converted"), which would say all went well. When
@@ -60,7 +89,7 @@ export function warnedLabel(
 ): string {
   if (done < total) {
     const warnings = warned === 1 ? 'a Warning' : 'Warnings';
-    return `${done} of ${total} done · ${warned} with ${warnings}`;
+    return `${done} of ${total} Done · ${warned} with ${warnings}`;
   }
   if (warned >= total) {
     return total === 1 ? 'Done, with a Warning' : 'Done, with Warnings';

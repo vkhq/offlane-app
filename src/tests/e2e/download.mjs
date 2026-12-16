@@ -389,7 +389,7 @@ const cases = {
     await lookUp('https://www.instagram.com/reel/mock-reel');
     expect(await until(shows('Video found'), lookupTime), await text());
     await download();
-    expect(await until(shows('Download complete'), downloadTime), await text());
+    expect(await until(shows('Download Complete'), downloadTime), await text());
     // Every frame from opening, the player's shape whenever it can be seen.
     await run(`(() => {
       window.seen = [];
@@ -421,7 +421,7 @@ const cases = {
     await lookUp('https://www.instagram.com/reel/mock-reel');
     expect(await until(shows('Video found'), lookupTime), await text());
     await download();
-    expect(await until(shows('Download complete'), downloadTime), await text());
+    expect(await until(shows('Download Complete'), downloadTime), await text());
     // The shape is read from the downloaded file itself.
     const aspects = await run(
       `window.downloader.listJobs().then((jobs) => jobs.map((job) => job.aspect))`,
@@ -527,7 +527,7 @@ const cases = {
     await lookUp(video);
     expect(await until(shows('Video found'), lookupTime), await text());
     await download();
-    expect(await until(shows('Download complete'), downloadTime), await text());
+    expect(await until(shows('Download Complete'), downloadTime), await text());
     const saved = await fs.readdir(saveDir);
     const field = () =>
       run(`(() => {

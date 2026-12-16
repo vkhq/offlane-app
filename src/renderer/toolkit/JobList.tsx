@@ -20,7 +20,7 @@ import {
 import { formatBytes } from '../downloads';
 import { usePdfCover } from '../pdf/usePdfCover';
 import { tools } from '../tools';
-import { FlowNotice, type FlowTone } from './Flow';
+import { FlowNotice } from './Flow';
 import { useToolJobs } from './jobs';
 import { AudioPlayer } from './AudioPlayer';
 import { toolFile } from './PlayerModal';
@@ -38,37 +38,18 @@ import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
 import { type CardWords, cardLines, cardNote, statusLine } from './jobLines';
-import { madeLabel, warnedLabel, warnedTone, wordedKind } from './verbs';
+import {
+  madeLabel,
+  runStatus,
+  warnedLabel,
+  warnedTone,
+  wordedKind,
+} from './verbs';
 import { renamedTitle } from 'offlane-core/shared/rename/run';
 
-/**
- * What a workflow step's runs came to, as the link down to them says it:
- * spinning while any is under way, then how many are done.
- */
-export function runStatus(
-  states: { active: boolean; done: boolean; progress: number | null }[],
-  verb = 'Working',
-): { label: string; tone: FlowTone } {
-  const active = states.filter((state) => state.active);
-  const done = states.filter((state) => state.done).length;
-  if (active.length > 0) {
-    const progress = active.length === 1 ? active[0].progress : null;
-    return {
-      label:
-        states.length > 1
-          ? `${verb} · ${done} of ${states.length} done`
-          : progress === null
-            ? `${verb}…`
-            : `${verb} · ${Math.floor(progress)}%`,
-      tone: 'busy',
-    };
-  }
-  if (done === 0) return { label: 'Didn’t finish', tone: 'failed' };
-  return {
-    label: done === states.length ? 'Done' : `${done} of ${states.length} done`,
-    tone: 'done',
-  };
-}
+// Kept with the words it says, so the unit tests load it; the tools'
+// pages reach it from here.
+export { runStatus };
 
 const isActive = (job: ToolJob) =>
   job.status === 'queued' || job.status === 'running';
