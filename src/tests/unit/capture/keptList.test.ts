@@ -19,6 +19,7 @@ import {
 } from '../../../main/capture/keptList';
 import { ConfirmDialog } from '../../../renderer/launcher/ConfirmDialog';
 import {
+  ALREADY_GONE,
   ASK_MS,
   CAPTURES_COMMAND,
   CAPTURES_VIEW_ID,
@@ -44,6 +45,27 @@ import {
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';
+
+const FOR_PICTURES = 'a'.repeat(32);
+const FOR_VIDEO = 'b'.repeat(32);
+
+/** Recipes as the core lists them: one takes pictures, one recordings. */
+const RECIPES = [
+  {
+    id: FOR_PICTURES,
+    name: 'Picture for Email',
+    accepts: ['image'],
+    used: 3,
+    problem: null,
+  },
+  {
+    id: FOR_VIDEO,
+    name: 'Video for Email',
+    accepts: ['video'],
+    used: 9,
+    problem: null,
+  },
+];
 
 /** 14:05 on 16 December 2026, by this machine's clock. */
 const NOW = new Date(2026, 11, 16, 14, 5).getTime();
@@ -149,6 +171,27 @@ describe('the rows', () => {
       ],
     );
     assert.equal(keptActions(A).at(-1)?.destructive, true);
+    // The recipes that take it come after Send to a Tool, in a sub-menu,
+    // each with its own name and choice.
+    const withRecipes = keptActions(A, [{ id: FOR_PICTURES, name: 'Small' }]);
+    assert.deepEqual(
+      withRecipes.map(({ id, title }) => [id, title]),
+      [
+        ['open', 'Open'],
+        ['reveal', 'Show in Finder'],
+        ['hold', 'Send to a Tool'],
+        ['run', 'Run Recipe'],
+        ['delete', 'Delete Capture'],
+      ],
+    );
+    assert.deepEqual(withRecipes[3].submenu, [
+      {
+        id: 'run',
+        title: 'Small',
+        group: 'tools',
+        choice: `recipe:${FOR_PICTURES}`,
+      },
+    ]);
     assert.deepEqual(
       keptActions('all').map(({ title }) => title),
       ['Delete All Captures'],
@@ -275,21 +318,31 @@ class FakeCore {
   captures: Capture[] = [];
   calls: [string, unknown][] = [];
   failRemove = new Set<string>();
+  recipes: unknown[] = RECIPES;
   async call(method: string, params?: unknown) {
     this.calls.push([method, params]);
     const id = (params as { id?: string } | undefined)?.id;
+    const capture = this.captures.find((one) => one.id === id);
     switch (method) {
       case 'capture.list':
         return { captures: this.captures };
       case 'capture.remove':
         if (id && this.failRemove.has(id)) throw new Error('Couldn’t');
+        if (!capture) throw new Error('That capture isn’t there');
         this.captures = this.captures.filter((one) => one.id !== id);
         return {};
       case 'capture.file':
         return {
-          path: this.captures.some((one) => one.id === id)
-            ? `/Captures/${id}.png`
+          path: capture
+            ? `/Captures/${id}.${capture.kind === 'picture' ? 'png' : 'mov'}`
             : null,
+        };
+      case 'recipes.list':
+        return { recipes: this.recipes };
+      case 'launcher.run':
+        return {
+          value: { kind: 'done', hide: true, toast: 'Recipe ran' },
+          effects: [{ kind: 'hide' }],
         };
       default:
         throw new Error(`Unknown ${method}`);
@@ -310,8 +363,8 @@ describe('main’s list', () => {
   let pictured: [string, Square][];
   let kept: KeptList;
 
-  const run = (itemId: string, action: string) =>
-    kept.run({ itemId, action, query: '' });
+  const run = (itemId: string, action: string, choice?: string) =>
+    kept.run({ itemId, action, query: '', ...(choice && { choice }) });
   const value = async (itemId: string, action: string) =>
     (await run(itemId, action)).value as RunResult;
   const open = async () => {
@@ -378,7 +431,7 @@ describe('main’s list', () => {
     assert.deepEqual(held, [[`/Captures/${A}.png`]]);
   });
 
-  test('a row is taken only once listed, and only for this show', async () => {
+  test('a row is taken only once listed, and until the list is dropped', async () => {
     await assert.rejects(run(keptRowId(A), 'open'), /isn’t there any more/);
     await open();
     await run(keptRowId(A), 'open');
@@ -500,25 +553,179 @@ describe('main’s list', () => {
     await open();
     core.captures = core.captures.filter(({ id }) => id !== A);
     await assert.rejects(run(keptRowId(A), 'open'), /isn’t there any more/);
-    await assert.rejects(run(keptRowId(A), 'delete'), /isn’t there any more/);
+    // Its row, left on the page, is deleted without a question: the list
+    // is shown again without it.
+    assert.deepEqual(await value(keptRowId(A), 'delete'), {
+      kind: 'done',
+      hide: false,
+      toast: ALREADY_GONE,
+    });
+    const sections = (patches.at(-1) as { payload: ListView['sections'] })
+      .payload;
+    assert.deepEqual(
+      sections[0].items.map(({ id }) => id),
+      [keptRowId(B), keptRowId(C)],
+    );
+    assert.deepEqual(core.removed(), []);
+  });
+
+  test('a capture gone while its delete was asked about is said to be gone', async () => {
+    await open();
+    await run(keptRowId(A), 'delete');
+    core.captures = core.captures.filter(({ id }) => id !== A);
+    assert.deepEqual(await value(keptRowId(A), 'delete'), {
+      kind: 'done',
+      hide: false,
+      toast: ALREADY_GONE,
+    });
+    const sections = (patches.at(-1) as { payload: ListView['sections'] })
+      .payload;
+    assert.deepEqual(
+      sections[0].items.map(({ id }) => id),
+      [keptRowId(B), keptRowId(C)],
+    );
+  });
+
+  test('a delete the core refuses, of one still there, fails', async () => {
+    core.failRemove.add(A);
+    await open();
+    await run(keptRowId(A), 'delete');
+    await assert.rejects(run(keptRowId(A), 'delete'), /Couldn’t/);
+  });
+
+  test('Delete All counts one gone already as deleted', async () => {
+    await open();
+    await run(DELETE_ALL_ID, 'delete');
+    core.captures = core.captures.filter(({ id }) => id !== C);
+    assert.deepEqual(await value(DELETE_ALL_ID, 'delete'), {
+      kind: 'done',
+      hide: false,
+      toast: '3 captures deleted',
+    });
+    assert.deepEqual(core.captures, []);
+  });
+
+  test('the rows outlive a hide, until the page drops the list', async () => {
+    // As with a place kept until the panel shows again, or for a while:
+    // the panel hides and shows with the list on the page, and main has
+    // forgotten nothing.
+    await open();
+    kept.hidden();
+    assert.equal((await run(keptRowId(A), 'open')).value.kind, 'done');
+    assert.equal((await run(keptRowId(A), 'reveal')).value.kind, 'done');
+    assert.deepEqual(
+      (await kept.actions({ itemId: keptRowId(A) })).map(({ id }) => id),
+      ['open', 'reveal', 'hold', 'run', 'delete'],
+    );
+    assert.deepEqual(Object.keys(await kept.pictures([keptPictureKey(A)])), [
+      keptPictureKey(A),
+    ]);
+    await run(keptRowId(A), 'delete');
+    assert.equal((await value(keptRowId(A), 'delete')).kind, 'done');
+    assert.deepEqual(core.removed(), [A]);
+    // The time is up, or a show isn't kept: the page drops the list, and
+    // its rows can't be named again until it is opened anew.
+    kept.forget();
+    await assert.rejects(run(keptRowId(B), 'open'), /isn’t there any more/);
+    assert.deepEqual(await kept.actions({ itemId: keptRowId(B) }), []);
+    assert.deepEqual(await kept.pictures([keptPictureKey(C)]), {});
+    await open();
+    assert.equal((await run(keptRowId(B), 'open')).value.kind, 'done');
+  });
+
+  test('a hide drops the question asked, but not the rows', async () => {
+    await open();
+    await run(keptRowId(A), 'delete');
+    kept.hidden();
+    const again = await value(keptRowId(A), 'delete');
+    assert.equal((again as { confirm?: boolean }).confirm, true);
+    assert.deepEqual(core.removed(), []);
+    assert.equal((await run(keptRowId(B), 'open')).value.kind, 'done');
+  });
+
+  test('opening the list anew drops a question asked before', async () => {
+    await open();
+    await run(keptRowId(A), 'delete');
+    await open();
+    const again = await value(keptRowId(A), 'delete');
+    assert.equal((again as { confirm?: boolean }).confirm, true);
+    assert.deepEqual(core.removed(), []);
+  });
+
+  test('Run Recipe offers the recipes that take the capture', async () => {
+    await open();
+    const recipesOf = async (id: string) =>
+      (await kept.actions({ itemId: keptRowId(id) }))
+        .find(({ title }) => title === 'Run Recipe')
+        ?.submenu?.map(({ title, choice }) => [title, choice]);
+    assert.deepEqual(await recipesOf(A), [
+      ['Picture for Email', `recipe:${FOR_PICTURES}`],
+    ]);
+    assert.deepEqual(await recipesOf(B), [
+      ['Video for Email', `recipe:${FOR_VIDEO}`],
+    ]);
+    // With none that takes it, or none to be had, there is no Run Recipe.
+    core.recipes = [RECIPES[1]];
+    assert.equal(await recipesOf(A), undefined);
+    core.recipes = ['not a recipe'];
+    assert.equal(await recipesOf(A), undefined);
+  });
+
+  test('a recipe picked runs on the capture held', async () => {
+    await open();
+    assert.deepEqual(await run(keptRowId(A), 'run', `recipe:${FOR_PICTURES}`), {
+      value: { kind: 'done', hide: true, toast: 'Recipe ran' },
+      effects: [{ kind: 'hide' }],
+    });
+    assert.deepEqual(held, [[`/Captures/${A}.png`]]);
+    assert.deepEqual(core.calls.at(-1), [
+      'launcher.run',
+      { itemId: `recipe:${FOR_PICTURES}`, action: 'run', query: '' },
+    ]);
+  });
+
+  test('a recipe not offered for the capture isn’t run', async () => {
+    await open();
+    for (const choice of [
+      `recipe:${FOR_VIDEO}`,
+      'recipe:../x',
+      'send:compress-video',
+      undefined,
+    ]) {
+      await assert.rejects(
+        run(keptRowId(A), 'run', choice),
+        /can’t be done/,
+        String(choice),
+      );
+    }
+    await assert.rejects(
+      kept.run({
+        itemId: keptRowId(A),
+        action: 'run',
+        choice: 'x'.repeat(500),
+      }),
+      /Invalid request/,
+    );
+    assert.deepEqual(held, []);
+    assert.ok(!core.calls.some(([method]) => method === 'launcher.run'));
   });
 
   test('actions are offered only for rows listed', async () => {
-    assert.deepEqual(kept.actions({ itemId: keptRowId(A) }), []);
+    assert.deepEqual(await kept.actions({ itemId: keptRowId(A) }), []);
     await open();
     assert.deepEqual(
-      kept.actions({ itemId: keptRowId(A) }).map(({ id }) => id),
-      ['open', 'reveal', 'hold', 'delete'],
+      (await kept.actions({ itemId: keptRowId(A) })).map(({ id }) => id),
+      ['open', 'reveal', 'hold', 'run', 'delete'],
     );
     assert.deepEqual(
-      kept.actions({ itemId: DELETE_ALL_ID }).map(({ id }) => id),
+      (await kept.actions({ itemId: DELETE_ALL_ID })).map(({ id }) => id),
       ['delete'],
     );
     assert.deepEqual(
-      kept.actions({ itemId: CAPTURES_COMMAND.id }).map(({ id }) => id),
+      (await kept.actions({ itemId: CAPTURES_COMMAND.id })).map(({ id }) => id),
       ['run'],
     );
-    assert.deepEqual(kept.actions(null), []);
+    assert.deepEqual(await kept.actions(null), []);
   });
 
   test('pictures are made only of pictures listed, in squares', async () => {

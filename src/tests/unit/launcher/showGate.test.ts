@@ -2,8 +2,32 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { keptAtShow, revealGate } from '../../../main/launcher/screen/showGate';
+import {
+  forgetAfterMs,
+  keepsAtHide,
+  keptAtShow,
+  revealGate,
+} from '../../../main/launcher/screen/showGate';
 import { showPaints } from '../../../renderer/launcher/useSearch';
+
+describe('how long a hidden page keeps its views', () => {
+  test('kept until it shows again: told to keep them, and never told the time is up', () => {
+    assert.equal(keepsAtHide('never'), true);
+    assert.equal(forgetAfterMs('never', true), null);
+  });
+
+  test('kept for a while: told to keep them, until the time is up', () => {
+    assert.equal(keepsAtHide(30), true);
+    assert.equal(forgetAfterMs(30, true), 30_000);
+    // Told to keep nothing after all (the page went), nothing is timed.
+    assert.equal(forgetAfterMs(30, false), null);
+  });
+
+  test('not kept: dropped as it hides, with nothing timed', () => {
+    assert.equal(keepsAtHide(0), false);
+    assert.equal(forgetAfterMs(0, false), null);
+  });
+});
 
 describe('whether the page is told at once what it shows', () => {
   const asked = Promise.resolve(true);

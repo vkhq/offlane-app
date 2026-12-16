@@ -283,7 +283,7 @@ function wired() {
           effects: [{ kind: 'hide' }],
         };
       },
-      actions: (request) => {
+      actions: async (request) => {
         calls.push({ name: 'own.actions', args: [request] });
         return [{ id: 'open', title: 'Open', group: 'main' }];
       },

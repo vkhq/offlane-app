@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The launcher's list of every capture Offlane keeps, answered by main: the
 // Captures command opens it, and each row can be opened, shown in Finder,
-// sent to a tool or deleted, as can every capture at once. The core keeps
+// sent to a tool, given to a recipe or deleted, as can every capture at
+// once. The core keeps
 // the captures (`capture.list`, `capture.remove`) and says where each one's
 // file is (`capture.file`); the words, rows and checks are in
 // ../../shared/capture/keptList.ts.
 //
-// The page names a capture by its row's id, and only those listed this
-// show are taken: what was listed is forgotten as the panel hides. Deleting
+// The page names a capture by its row's id, and only those listed are
+// taken: what was listed is kept for as long as the page keeps the list's
+// view (the panel keeps its place for a while, or until it shows again),
+// and forgotten when the page drops its views, or the list is opened anew. Deleting
 // is asked about first; the page asks the person in a dialog, and only a
 // second delete of the same row soon after deletes it. The page never gets
 // a capture's file: only words and small pictures.
@@ -21,8 +24,10 @@ import type {
   RunResult,
 } from 'offlane-core/shared/launcher/types';
 import type { ViewPatch } from 'offlane-core/shared/launcher/views';
+import { recipeItemId } from 'offlane-core/shared/recipes/launcher';
 
 import {
+  ALREADY_GONE,
   answers,
   type Asked,
   CAPTURES_COMMAND,
@@ -37,10 +42,13 @@ import {
   keptView,
   NO_CAPTURES_KEPT,
 } from '../../shared/capture/keptList';
+import { recipeOfChoice } from '../../shared/launcher/edgeTray';
+import { recipesForCapture } from './recipes';
 
 export interface KeptListDeps {
   /** Calls one of the core's methods as the app, as the capture cards do;
-   *  rejects with its error. */
+   *  rejects with its error. The recipes a capture can be given are asked
+   *  of it as the cards ask (./recipes.ts). */
   call(method: string, params?: unknown): Promise<unknown>;
   /** A small copy of a picture, made at `made` and cut to `cut`, as a
    *  data URL; null where it can't be read. */
@@ -92,7 +100,7 @@ const GONE = 'That capture isn’t there any more';
 const NOT_OFFERED = 'That can’t be done to this row';
 
 export class KeptList {
-  /** The captures listed this show, by id. */
+  /** The captures the page's list shows, by id. */
   private listed = new Map<string, Capture>();
   /** The question asked before deleting, until it is answered. */
   private asked: Asked | null = null;
@@ -102,17 +110,25 @@ export class KeptList {
     this.now = deps.now ?? Date.now;
   }
 
-  /** The panel hid: what was listed can no longer be named, and any
-   *  question asked is dropped. */
+  /** The page dropped its views (or lost them): what was listed can no
+   *  longer be named, and any question asked is dropped. Not on every
+   *  hide: a panel that keeps its place shows the list again as it was. */
   forget(): void {
     this.listed.clear();
+    this.asked = null;
+  }
+
+  /** The panel hid: the page closed any question it was asking, so a
+   *  delete after it shows again is asked about afresh. What was listed
+   *  stays, for as long as the page keeps the list. */
+  hidden(): void {
     this.asked = null;
   }
 
   /** Something picked in the list, or the command, from the page:
    *  untrusted. Rejects with words for the person. */
   async run(request: unknown): Promise<Acted<RunResult>> {
-    const { itemId, action } = requestOf(request);
+    const { itemId, action, choice } = requestOf(request);
     if (itemId === CAPTURES_COMMAND.id) {
       if (action !== 'run') throw new Error(NOT_OFFERED);
       return done(await this.open());
@@ -128,6 +144,7 @@ export class KeptList {
       if (action !== 'delete') throw new Error(NOT_OFFERED);
       return done(await this.deleteAll());
     }
+    if (action === 'delete') return done(await this.deleteOne(row));
     if (!this.listed.has(row)) throw new Error(GONE);
     switch (action) {
       case 'open':
@@ -147,15 +164,16 @@ export class KeptList {
         await this.deps.hold([file]);
         return done({ kind: 'done', hide: false, pop: true });
       }
-      case 'delete':
-        return done(await this.deleteOne(row));
+      case 'run':
+        return this.runRecipe(row, choice);
       default:
         throw new Error(NOT_OFFERED);
     }
   }
 
-  /** The ⌘K panel's actions for a row of the list, or the command. */
-  actions(request: unknown): ActionDescriptor[] {
+  /** The ⌘K panel's actions for a row of the list, or the command: a
+   *  capture's with the recipes that take it, as its card offers them. */
+  async actions(request: unknown): Promise<ActionDescriptor[]> {
     const itemId =
       typeof request === 'object' && request !== null
         ? (request as { itemId?: unknown }).itemId
@@ -165,7 +183,8 @@ export class KeptList {
     }
     const row = keptRowOf(itemId);
     if (row === null || (row !== 'all' && !this.listed.has(row))) return [];
-    return keptActions(row);
+    if (row === 'all') return keptActions(row);
+    return keptActions(row, await this.recipesFor(row).catch(() => []));
   }
 
   /** Small pictures of the pictures listed this show, by their keys: at
@@ -205,8 +224,10 @@ export class KeptList {
     return captures;
   }
 
+  /** The list, opened anew: nothing listed or asked before carries over,
+   *  even where it can't be listed now. */
   private async open(): Promise<RunResult> {
-    this.asked = null;
+    this.forget();
     const captures = await this.list();
     return {
       kind: 'push',
@@ -217,23 +238,65 @@ export class KeptList {
 
   /** Lists them again, and the page with them. One that can't be listed
    *  now leaves the page as it was: what was deleted is still deleted, and
-   *  a row of it left behind says so if it is picked. */
-  private async refresh(): Promise<void> {
+   *  a row of it left behind says so if it is picked. Whether it was
+   *  listed. */
+  private async refresh(): Promise<boolean> {
     let captures: Capture[];
     try {
       captures = await this.list();
     } catch {
-      return;
+      return false;
     }
     this.deps.patch({
       viewId: CAPTURES_VIEW_ID,
       op: 'set-items',
       payload: keptView(captures, this.now()).sections,
     });
+    return true;
   }
 
+  /** The recipes that take a capture, by its file's name. */
+  private async recipesFor(id: string) {
+    const file = await this.fileOf(id);
+    return recipesForCapture(
+      this.deps.call,
+      file.slice(file.lastIndexOf('/') + 1),
+    );
+  }
+
+  /** Gives a capture to one of the recipes offered for it: held, as files
+   *  are for a recipe picked in the launcher, and run as that recipe's row
+   *  runs, so what it asks and what it says come as they do there. */
+  private async runRecipe(
+    id: string,
+    choice: string | undefined,
+  ): Promise<Acted<RunResult>> {
+    const recipe = choice === undefined ? null : recipeOfChoice(choice);
+    if (recipe === null) throw new Error(NOT_OFFERED);
+    const file = await this.fileOf(id);
+    const offered = await recipesForCapture(
+      this.deps.call,
+      file.slice(file.lastIndexOf('/') + 1),
+    );
+    if (!offered.some((one) => one.id === recipe)) {
+      throw new Error(NOT_OFFERED);
+    }
+    await this.deps.hold([file]);
+    return actedOf(
+      await this.deps.call('launcher.run', {
+        itemId: recipeItemId(recipe),
+        action: 'run',
+        query: '',
+      }),
+    );
+  }
+
+  /** Deletes one capture, asked about first. One already gone (its row
+   *  left from before, or deleted meanwhile) isn't asked about or failed
+   *  on: the list is shown without it, and the person told. */
   private async deleteOne(id: string): Promise<RunResult> {
     const now = this.now();
+    if (!this.listed.has(id)) return this.alreadyGone();
     if (!answers(this.asked, id, now)) {
       this.asked = { row: id, ids: [id], at: now };
       return {
@@ -244,13 +307,27 @@ export class KeptList {
       };
     }
     this.asked = null;
-    await this.deps.call('capture.remove', { id });
+    try {
+      await this.deps.call('capture.remove', { id });
+    } catch (error) {
+      if ((await this.refresh()) && !this.listed.has(id)) {
+        return { kind: 'done', hide: false, toast: ALREADY_GONE };
+      }
+      throw error;
+    }
     await this.refresh();
     return { kind: 'done', hide: false, toast: deletedText(1, 0) };
   }
 
+  private async alreadyGone(): Promise<RunResult> {
+    this.asked = null;
+    await this.refresh();
+    return { kind: 'done', hide: false, toast: ALREADY_GONE };
+  }
+
   /** Deletes every capture listed when the question was asked: those the
-   *  person counted, and none taken since. */
+   *  person counted, and none taken since. What failed is what is still
+   *  listed after: one gone already, or meanwhile, counts as deleted. */
   private async deleteAll(): Promise<RunResult> {
     const now = this.now();
     if (!answers(this.asked, 'all', now)) {
@@ -268,18 +345,23 @@ export class KeptList {
     }
     const { ids } = this.asked;
     this.asked = null;
-    let deleted = 0;
-    let failed = 0;
+    let refused = 0;
     for (const id of ids) {
       try {
         await this.deps.call('capture.remove', { id });
-        deleted += 1;
       } catch {
-        failed += 1;
+        refused += 1;
       }
     }
-    await this.refresh();
-    return { kind: 'done', hide: false, toast: deletedText(deleted, failed) };
+    // Where the list can't be had, the core's refusals are all there is.
+    const failed = (await this.refresh())
+      ? ids.filter((id) => this.listed.has(id)).length
+      : refused;
+    return {
+      kind: 'done',
+      hide: false,
+      toast: deletedText(ids.length - failed, failed),
+    };
   }
 
   /** Where a capture's file is, as the core says; rejects for one that
@@ -296,21 +378,46 @@ export class KeptList {
   }
 }
 
-/** A run request's item and action, as far as this needs them. */
-function requestOf(request: unknown): { itemId: string; action: string } {
+/** A run request's item, action and choice, as far as this needs them. */
+function requestOf(request: unknown): {
+  itemId: string;
+  action: string;
+  choice?: string;
+} {
   if (typeof request !== 'object' || request === null) {
     throw new Error('Invalid request');
   }
-  const { itemId, action } = request as Record<string, unknown>;
+  const { itemId, action, choice } = request as Record<string, unknown>;
   if (
     typeof itemId !== 'string' ||
     itemId.length > 200 ||
     typeof action !== 'string' ||
-    action.length > 50
+    action.length > 50 ||
+    (choice !== undefined &&
+      (typeof choice !== 'string' || choice.length > 200))
   ) {
     throw new Error('Invalid request');
   }
-  return { itemId, action };
+  return { itemId, action, ...(choice !== undefined && { choice }) };
+}
+
+/** What the core answered a recipe's run with, as the launcher's own runs
+ *  are answered: what came of it, and what main is to do. */
+function actedOf(answer: unknown): Acted<RunResult> {
+  if (typeof answer === 'object' && answer !== null) {
+    const { value, effects } = answer as Record<string, unknown>;
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      typeof (value as { kind?: unknown }).kind === 'string'
+    ) {
+      return {
+        value: value as RunResult,
+        effects: Array.isArray(effects) ? (effects as Effect[]) : [],
+      };
+    }
+  }
+  throw new Error('That recipe didn’t run');
 }
 
 const done = (value: RunResult): Acted<RunResult> => ({ value, effects: [] });

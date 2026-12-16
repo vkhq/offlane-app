@@ -1070,7 +1070,9 @@ export function LauncherApp() {
         ...((chosen === 'open-in-tool' || chosen === 'quick-run') && {
           toolId,
         }),
-        ...(chosen === 'quick-run' && choice && { choice }),
+        // A capture's Run Recipe names its recipe the same way.
+        ...((chosen === 'quick-run' || keptRowOf(item.id) !== null) &&
+          choice && { choice }),
         ...(index !== undefined && { index }),
         ...(item.id === CALC_ANSWER_ID && calc && { calc }),
         // A dial's row runs at the stop it shows.
@@ -1102,6 +1104,7 @@ export function LauncherApp() {
         if (
           result.kind === 'done' &&
           result.confirm &&
+          chosen === 'delete' &&
           keptRowOf(item.id) !== null
         ) {
           setActionPanel(null);

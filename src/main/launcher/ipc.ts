@@ -315,7 +315,7 @@ export interface OwnItems {
   /** Whether an item, by its id, is main's own. */
   owns: (itemId: unknown) => boolean;
   run: (request: unknown) => Promise<Acted<RunResult>>;
-  actions: (request: unknown) => ActionDescriptor[];
+  actions: (request: unknown) => Promise<ActionDescriptor[]>;
   /** Whether a picture's key is for one of main's own rows. */
   ownsPicture: (key: unknown) => boolean;
   pictures: (keys: readonly string[]) => Promise<Record<string, string>>;

@@ -28,7 +28,6 @@ import { swallowedInPanel } from '../../../shared/launcher/quitKey';
 import {
   type InterfaceSize,
   type ReturnAfter,
-  returnsToSearch,
 } from 'offlane-core/shared/launcher/panel';
 import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import {
@@ -42,7 +41,7 @@ import { recoverPage } from '../../pageRecovery';
 import { logWindowLife } from '../../windowLog';
 import { hiddenSaving } from './hiddenSaving';
 import { quickLookState } from './quickLook';
-import { keptAtShow, revealGate } from './showGate';
+import { forgetAfterMs, keepsAtHide, keptAtShow, revealGate } from './showGate';
 
 declare const LAUNCHER_WINDOW_WEBPACK_ENTRY: string;
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -167,6 +166,9 @@ export function createPanel(
   /** Whether its glass is macOS's dark one, as the launcher's own colours
    *  are drawn on, or the light one, for a colour scheme's light set. */
   dark = true,
+  /** Called each time the page drops its views: what main keeps for the
+   *  rows they show can go with them. */
+  forgot: () => void = () => {},
 ): PanelControl {
   // Its own continuous corner, set below, where the native part can; the
   // system's rounded one otherwise.
@@ -463,14 +465,15 @@ export function createPanel(
    */
   const forgetLater = () => {
     endForgetting();
-    const { returnAfter } = look();
-    if (!toldKeep || returnAfter === 'never' || returnAfter === 0) return;
+    const after = forgetAfterMs(look().returnAfter, toldKeep);
+    if (after === null) return;
     forgetting = setTimeout(() => {
       forgetting = null;
       if (window.isDestroyed() || isVisible()) return;
       toldKeep = false;
       window.webContents.send(PANEL_IPC.forget);
-    }, returnAfter * 1000);
+      forgot();
+    }, after);
   };
   /** Rises with each show: an answer for an older one is dropped. */
   let shows = 0;
@@ -485,6 +488,8 @@ export function createPanel(
       recovering = true;
       toldKeep = false;
       slim = false;
+      // A page loaded again has no views.
+      forgot();
       if (isVisible() || hiding) finishHide();
     },
   });
@@ -516,6 +521,8 @@ export function createPanel(
       seq: show,
     };
     window.webContents.send(LAUNCHER_IPC.shown, told);
+    // Told it can't keep what it had, the page drops its views.
+    if (!kept) forgot();
   };
 
   const reveal = () => {
@@ -613,8 +620,10 @@ export function createPanel(
       finishHide();
     }, HIDE_TIMEOUT_MS);
     // Kept at all, for however long.
-    toldKeep = !returnsToSearch(look().returnAfter, 0);
+    toldKeep = keepsAtHide(look().returnAfter);
     window.webContents.send(LAUNCHER_IPC.willHide, toldKeep);
+    // Told to keep nothing, the page drops its views as it hides.
+    if (!toldKeep) forgot();
     return done;
   };
 

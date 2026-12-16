@@ -298,7 +298,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       panel?.ready();
       if (current.isVisible()) return;
       link.hidden();
-      kept.forget();
+      kept.hidden();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
     },
@@ -719,6 +719,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
           return { interfaceSize, slimStart, returnAfter };
         },
         deps.dark !== false,
+        // The captures' rows are kept as long as the page keeps their view.
+        () => kept.forget(),
       );
       syncGauges();
     },
@@ -731,6 +733,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       edgeTray.destroy();
       panel?.window.destroy();
       panel = null;
+      // Its page, and every view it had, went with it.
+      kept.forget();
       syncGauges();
     },
     holdHotkey,

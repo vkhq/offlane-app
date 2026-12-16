@@ -13,11 +13,11 @@ import {
   CAPTURE_SCREEN_IPC,
   captureOptionsPatchOf,
 } from '../../shared/capture/cardScreen';
-import { trayRecipesFor, trayRecipesOf } from '../../shared/launcher/edgeTray';
 import type { ipcAdapter } from '../ipc/adapter';
 import { type ChannelIpc, fromOrigin } from '../launcher/ipc';
 import { launcherOrigin } from '../launcher/screen/window';
 import { CaptureCards } from './cards';
+import { recipesForCapture } from './recipes';
 import { ScrollPreview } from './scrollPreview';
 import {
   makeCardsWindow,
@@ -58,16 +58,7 @@ export function startCaptureScreen(deps: CaptureScreenDeps): {
     picture: (file, width, height) =>
       pictureOf(file, width, height).catch(() => null),
     carryOut: deps.carryOut,
-    recipesFor: async (name) => {
-      const answer = await deps.call('recipes.list');
-      const listed =
-        typeof answer === 'object' &&
-        answer !== null &&
-        Array.isArray((answer as { recipes?: unknown }).recipes)
-          ? (answer as { recipes: unknown[] }).recipes
-          : [];
-      return trayRecipesFor(trayRecipesOf(listed), name);
-    },
+    recipesFor: (name) => recipesForCapture(deps.call, name),
     log,
   });
   const preview = new ScrollPreview({

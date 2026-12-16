@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Captures, the launcher's list of every capture Offlane keeps: one whose
 // card went before it was used can be opened, shown in Finder, sent to a
-// tool or deleted here, rather than waiting out the seven days. The core
+// tool, given to a recipe or deleted here, rather than waiting out the seven days. The core
 // keeps the captures and deletes them; main lists them for the panel and
 // carries out what is picked (../../main/capture/keptList.ts). Here is what
 // needs neither: the ids of the command and the rows, the rows themselves
@@ -19,6 +19,7 @@ import type {
 } from 'offlane-core/shared/launcher/types';
 import type { ListView } from 'offlane-core/shared/launcher/views';
 
+import { recipeChoice, type TrayRecipe } from '../launcher/edgeTray';
 import { captureOfWire } from './cardScreen';
 
 /** The launcher's command that opens the list. It is the app's own, not
@@ -170,6 +171,9 @@ export function keptSize(capture: Capture): string {
 export const NO_CAPTURES_KEPT =
   'No captures kept. Captures are kept for 7 days.';
 
+/** Said when a capture is deleted that had gone already. */
+export const ALREADY_GONE = 'That capture was already gone.';
+
 /** What is asked before one capture is deleted. */
 export const DELETE_ONE_QUESTION = 'Delete this capture? It can’t be undone.';
 
@@ -212,7 +216,7 @@ const ACTION_ENTRIES: Readonly<Partial<Record<ActionId, ActionDescriptor>>> = {
     id: 'hold',
     title: 'Send to a Tool',
     group: 'tools',
-    keywords: ['tool', 'recipe', 'run recipe'],
+    keywords: ['tool'],
   },
   delete: {
     id: 'delete',
@@ -222,9 +226,36 @@ const ACTION_ENTRIES: Readonly<Partial<Record<ActionId, ActionDescriptor>>> = {
   },
 };
 
-/** The ⌘K panel's actions for a row: a capture's, or the one at the end
- *  that deletes them all. */
-export function keptActions(row: string | 'all'): ActionDescriptor[] {
+/** Run Recipe, as a capture's card offers it: a sub-menu of the person's
+ *  recipes that take the capture, each run by its own choice. None where
+ *  no recipe takes it. */
+export function keptRecipes(
+  recipes: readonly TrayRecipe[],
+): ActionDescriptor[] {
+  if (recipes.length === 0) return [];
+  return [
+    {
+      id: 'run',
+      title: 'Run Recipe',
+      group: 'tools',
+      keywords: ['recipe'],
+      submenu: recipes.map((recipe) => ({
+        id: 'run',
+        title: recipe.name,
+        group: 'tools',
+        choice: recipeChoice(recipe.id),
+      })),
+    },
+  ];
+}
+
+/** The ⌘K panel's actions for a row: a capture's, with the recipes that
+ *  take it after Send to a Tool, or the one at the end that deletes them
+ *  all. */
+export function keptActions(
+  row: string | 'all',
+  recipes: readonly TrayRecipe[] = [],
+): ActionDescriptor[] {
   if (row === 'all') {
     return [
       {
@@ -237,7 +268,10 @@ export function keptActions(row: string | 'all'): ActionDescriptor[] {
   }
   return KEPT_ACTIONS.flatMap((id) => {
     const entry = ACTION_ENTRIES[id];
-    return entry ? [{ ...entry }] : [];
+    if (!entry) return [];
+    return id === 'hold'
+      ? [{ ...entry }, ...keptRecipes(recipes)]
+      : [{ ...entry }];
   });
 }
 

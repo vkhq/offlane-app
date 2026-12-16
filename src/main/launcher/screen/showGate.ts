@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What decides when the launcher's panel is told it shows and when it is
 // revealed, apart from the window, so the unit tests run it without Electron.
+import {
+  type ReturnAfter,
+  returnsToSearch,
+} from 'offlane-core/shared/launcher/panel';
+
+/** Whether the page is told, as the panel hides, to keep what was typed
+ *  and the view it was in: for a while, or until it shows again. */
+export const keepsAtHide = (returnAfter: ReturnAfter): boolean =>
+  !returnsToSearch(returnAfter, 0);
+
+/**
+ * How long after the panel hid a page told to keep its place is told the
+ * time is up, and drops its views: null where that never comes, as the
+ * place is kept until the panel shows again, or nothing was kept at all.
+ */
+export function forgetAfterMs(
+  returnAfter: ReturnAfter,
+  toldKeep: boolean,
+): number | null {
+  if (!toldKeep || returnAfter === 'never' || returnAfter === 0) return null;
+  return returnAfter * 1000;
+}
 
 /**
  * What the page is told as the panel shows, and when: whether it shows what
