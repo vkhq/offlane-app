@@ -173,6 +173,8 @@ let area: Box;
 let timers: { fn: () => void; ms: number; stopped: boolean }[];
 let carried: Effect[][];
 let logged: string[];
+/** How often the Download Folder was asked for. */
+let asked: number;
 let cards: CaptureCards;
 
 const run = (ms: number) => {
@@ -197,6 +199,7 @@ beforeEach(() => {
   timers = [];
   carried = [];
   logged = [];
+  asked = 0;
   cards = new CaptureCards({
     call: core.call,
     makeCards: (keys) => {
@@ -218,6 +221,7 @@ beforeEach(() => {
     },
     recipesFor: async () => [{ id: 'r1', name: 'Shrink' }],
     downloadFolder: async () => {
+      asked += 1;
       if (core.failing.has('settings.get')) throw new Error('No settings');
       return DOWNLOADS;
     },
@@ -498,6 +502,31 @@ describe('a card sent on', () => {
     ]);
     // The page is told the folder's name at most, never a path.
     assert.ok(!JSON.stringify(windows[0].views).includes('/Users/'));
+  });
+
+  test('is drawn again only as its run’s state changes, not its progress', async () => {
+    await tell(stackOf([sent(A, 'run-1')]));
+    cards.heardRun(runView('run-1'));
+    await settle();
+    const drawn = windows[0].views.length;
+    for (const progress of [10, 50, 90]) {
+      cards.heardRun(runView('run-1', { progress }));
+    }
+    await settle();
+    assert.equal(windows[0].views.length, drawn);
+    // Done is told twice; the Download Folder is asked once.
+    const done = runView('run-1', {
+      state: 'done',
+      results: [`${DOWNLOADS}/a.jpg`],
+    });
+    cards.heardRun(done);
+    cards.heardRun(done);
+    await settle();
+    assert.equal(asked, 1);
+    assert.deepEqual(lines(), [
+      'Ran Shrink Images',
+      'Saved in the Download Folder',
+    ]);
   });
 
   test('says a run that failed, or was cancelled', async () => {

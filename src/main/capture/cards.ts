@@ -268,11 +268,19 @@ export class CaptureCards {
     if (this.stopped) return;
     const view = runOf(raw);
     if (!view) return;
+    const name = view.name.trim().slice(0, MAX_RUN_NAME) || null;
+    const before = this.runs.get(view.id);
+    this.runs.delete(view.id);
+    // A run is told at each step of its progress, which no card shows: one
+    // that stands as it did is kept as it was, and nothing is drawn.
+    if (before && before.name === name && before.run.state === view.state) {
+      this.runs.set(view.id, before);
+      return;
+    }
     const known: KnownRun = {
-      name: view.name.trim().slice(0, MAX_RUN_NAME) || null,
+      name,
       run: { state: view.state, savedIn: null },
     };
-    this.runs.delete(view.id);
     this.runs.set(view.id, known);
     while (this.runs.size > KEPT_RUNS) {
       const [oldest] = this.runs.keys();
