@@ -91,6 +91,19 @@ export function installedLine(toolkit: ToolkitStatus) {
 }
 
 /**
+ * The licence of the build installed, or else of the one an install would
+ * get, if it has one the person should see (the Documents toolkit's Java
+ * runtime, FFmpeg's GPL build): Settings shows it beside the size.
+ */
+export function licenceOf(toolkit: ToolkitStatus) {
+  const variant = toolkit.installed?.variant;
+  const offer = variant
+    ? toolkit.offers.find((item) => item.id === variant)
+    : installOffer(toolkit);
+  return offer?.license ?? null;
+}
+
+/**
  * The build an install button gets: the default, else the only kind on
  * offer here, which may carry a licence to accept first (FFmpeg's GPL build
  * on macOS, until a Standard one is published).
@@ -123,6 +136,7 @@ export function ToolkitCard({
   const { installed } = toolkit;
   const busy = isInstalling(toolkit);
   const offer = installOffer(toolkit);
+  const licence = licenceOf(toolkit);
   const shownError =
     error || (toolkit.install.state === 'error' ? toolkit.install.message : '');
 
@@ -171,6 +185,19 @@ export function ToolkitCard({
           <p className="truncate text-xs text-ink-soft">{line}</p>
           {manage && !busy && (
             <p className="text-xs text-ink-faint">{toolkit.description}</p>
+          )}
+          {manage && !busy && licence && (
+            <p className="text-xs text-ink-faint">
+              Licence:{' '}
+              <a
+                href={licence.url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent hover:underline"
+              >
+                {licence.name}
+              </a>
+            </p>
           )}
           {manage && !busy && updateLine(toolkit) && (
             <p className="text-xs text-ink-soft">{updateLine(toolkit)}</p>
