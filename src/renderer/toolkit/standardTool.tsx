@@ -72,6 +72,7 @@ import {
 import { EngineProgress } from '../engines/EngineProgress';
 import { useMacReason, useReadyIds } from './ready';
 import type { Reason } from 'offlane-core/shared/helper/reasons';
+import type { EngineOffer } from 'offlane-core/shared/engines';
 import { Refused } from './Refused';
 import { RevealResult } from './RevealResult';
 import { changeIt, keptAsRunStarts, type Round, resultGroups } from './rounds';
@@ -90,6 +91,7 @@ import { ToolLayout } from './ToolLayout';
 import { usePageInput } from './usePageInput';
 import type { ToolPage } from './types';
 import type { ResultHelp } from './ResultCard';
+import { cardWords } from './jobLines';
 import { useToolForm, withTickets } from './useToolForm';
 import { refreshRememberedSettings } from '../rememberedSettings';
 
@@ -202,6 +204,20 @@ export type StandardTool<O extends Options> = {
   useResultHelp?: (
     files: readonly MediaRef[],
   ) => (job: ToolJob) => ResultHelp | null;
+  /**
+   * The core's note on a finished run in lines of their own, where its
+   * sentences are about different things: Convert PDF's note on scans
+   * with a text layer, apart from its note on page breaks, so the two
+   * don't read as one. Without it the note is one paragraph.
+   */
+  noteLines?: (note: string) => readonly string[];
+  /**
+   * What a run's card says while it runs on the file named `input` with
+   * `engine` (null without an Engine option, or while it isn't known), or
+   * null for nothing: Extract Text says a PDF read by macOS can take a few
+   * minutes, as its progress moves seldom.
+   */
+  runningNote?: (input: string, engine: EngineOffer | null) => string | null;
   /**
    * Values its files call for, from their names and the values now; null
    * for none. Convert Spreadsheet's Format moves off the format its files
@@ -1140,6 +1156,7 @@ export function standardTool<O extends Options>(
             groups={groups}
             action={action}
             helpFor={helpFor}
+            words={cardWords(config, engine)}
           />
         )}
         <RevealResult run={runsStarted} settled={settled} />

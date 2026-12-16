@@ -4,6 +4,7 @@ import type { ToolJob } from 'offlane-core/shared/tools';
 import type { MediaRef } from 'offlane-core/shared/types';
 import {
   LITTLE_TEXT,
+  convertNoteLines,
   heldByScans,
   resultScanHelp,
   scanLeftOutNote,
@@ -65,4 +66,7 @@ export default standardTool({
   useLeftOut,
   leftOutNote: scanLeftOutNote,
   useResultHelp,
+  // A document made of a scan's text layer says so on a line of its own,
+  // apart from what the format loses, so the two don't read as one.
+  noteLines: convertNoteLines,
 });

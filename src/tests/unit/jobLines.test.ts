@@ -6,7 +6,18 @@ import { describe, test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { cardNote, statusLine } from '../../renderer/toolkit/jobLines';
+import {
+  cardLines,
+  cardNote,
+  cardWords,
+  statusLine,
+} from '../../renderer/toolkit/jobLines';
+import { convertNoteLines } from '../../shared/pdf/convertNotes';
+import {
+  TAKES_A_WHILE,
+  runningNote,
+} from '../../tools/text/extract-text/running';
+import type { EngineOffer } from 'offlane-core/shared/engines';
 import { ResultCard } from '../../renderer/toolkit/ResultCard';
 import { File as FileIcon } from '../../renderer/components/icons';
 
@@ -66,5 +77,68 @@ describe('a run’s card', () => {
     assert.match(tag, /^<p /);
     assert.doesNotMatch(tag, /truncate/);
     assert.match(markup, /truncate text-\[12px\] text-brand">Failed</);
+  });
+});
+
+describe('what a tool adds to its runs’ cards', () => {
+  const scansNote =
+    'Some pages were scans with a text layer, so the document was built from their text; their layout isn’t kept. Pages may break in other places than in the PDF.';
+  const mac = { kind: 'macos' } as EngineOffer;
+  const downloaded = { kind: 'download' } as EngineOffer;
+
+  test('a done run’s note is in its tool’s lines, each a paragraph', () => {
+    const job = { status: 'done' as const, note: scansNote, input: 'a.pdf' };
+    const lines = cardLines(
+      job,
+      cardWords({ noteLines: convertNoteLines }, null),
+    );
+    assert.deepEqual(lines, [
+      'Some pages were scans with a text layer, so the document was built from their text; their layout isn’t kept.',
+      'Pages may break in other places than in the PDF.',
+    ]);
+    const markup = renderToStaticMarkup(
+      createElement(ResultCard, {
+        icon: FileIcon,
+        title: 'a.docx',
+        details: 'DOCX',
+        note: lines,
+        onMenu: () => {},
+      }),
+    );
+    // Two paragraphs, not one sentence run on into the other.
+    assert.match(markup, /isn’t kept\.<\/p><p [^>]*>Pages may break/);
+    // A tool without lines says the note as one paragraph, as before.
+    assert.deepEqual(cardLines(job), [scansNote]);
+    // Lines that would blank the note aren't used.
+    assert.deepEqual(cardLines(job, { lines: () => ['', ' '] }), [scansNote]);
+  });
+
+  test('a failed run’s reason is never split', () => {
+    const failed = {
+      status: 'failed' as const,
+      error: scansNote,
+      input: 'a.pdf',
+    };
+    assert.deepEqual(cardLines(failed, { lines: convertNoteLines }), [
+      scansNote,
+    ]);
+  });
+
+  test('a run under way says what its tool says of a long one', () => {
+    const words = cardWords({ runningNote }, mac);
+    const running = { status: 'running' as const, input: 'scan.pdf' };
+    assert.deepEqual(cardLines(running, words), [TAKES_A_WHILE]);
+    // Not before it starts, nor once it has ended without a note.
+    assert.deepEqual(cardLines({ ...running, status: 'queued' }, words), []);
+    assert.deepEqual(cardLines({ ...running, status: 'done' }, words), []);
+    // A picture is read in moments, and another engine says nothing.
+    assert.deepEqual(cardLines({ ...running, input: 'photo.heic' }, words), []);
+    assert.deepEqual(
+      cardLines(running, cardWords({ runningNote }, downloaded)),
+      [],
+    );
+    assert.deepEqual(cardLines(running, cardWords({ runningNote }, null)), []);
+    // A tool that says nothing adds nothing.
+    assert.deepEqual(cardLines(running, cardWords({}, mac)), []);
   });
 });

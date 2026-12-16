@@ -1,6 +1,7 @@
 import { drop, standardTool } from '../../ui';
 import { options } from 'offlane-core/tools/text/extract-text/options';
 import { withRawFiles } from '../../../shared/pictureFiles';
+import { runningNote } from './running';
 
 export default standardTool({
   // Pictures, camera RAW files among them, and PDFs.
@@ -11,4 +12,5 @@ export default standardTool({
   ),
   options,
   action: 'Extract Text',
+  runningNote,
 });

@@ -76,8 +76,10 @@ export function ResultCard({
   details: string;
   /** What the person should know of what was made, in a sentence or two
    *  ("Any fonts the converter doesn’t have are swapped…"): under its
-   *  details, in full, as a line cut short would say only half of it. */
-  note?: string;
+   *  details, in full, as a line cut short would say only half of it.
+   *  Several are each a paragraph of their own, so notes on different
+   *  things don't read as one sentence. */
+  note?: string | readonly string[];
   /** The line is an error. */
   failed?: boolean;
   /** What the page knows of it beyond what the core said, under the note:
@@ -99,6 +101,9 @@ export function ResultCard({
 }) {
   const [playing, setPlaying] = useState(false);
   const start = () => setPlaying(true);
+  const notes = (typeof note === 'string' ? [note] : (note ?? [])).filter(
+    Boolean,
+  );
 
   return (
     <div
@@ -193,11 +198,14 @@ export function ResultCard({
       </div>
       {/* The note, and the page's help, across the card's whole width: a
           sentence or two reads badly in the column beside the picture. */}
-      {(note || help) && (
+      {(notes.length > 0 || help) && (
         <div className="flex flex-col items-start gap-2 border-t border-hairline px-4 py-2.5">
-          {note && (
-            <p className="text-[12px] leading-4 text-ink-soft">{note}</p>
-          )}
+          {notes.map((line, at) => (
+            // A line's place is its key: the same words can come twice.
+            <p key={at} className="text-[12px] leading-4 text-ink-soft">
+              {line}
+            </p>
+          ))}
           {help && <HelpLines help={help} />}
         </div>
       )}

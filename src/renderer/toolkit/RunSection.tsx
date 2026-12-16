@@ -12,7 +12,8 @@ import {
 import type { EngineFiles } from 'offlane-core/shared/media/engines';
 import { missingToolkits } from 'offlane-core/shared/toolkits';
 import { useToolkits } from '../toolkits';
-import { useEngineOffers } from './engines';
+import { chosenEngine, useEngineOffers } from './engines';
+import { cardWords } from './jobLines';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';
 import { GroupedResults, JobResults } from './JobList';
 import type { ResultGroup } from './rounds';
@@ -118,6 +119,12 @@ export function RunSection<O extends Options>({
   const blocked = locked ? null : (held ?? config.blocked?.(values) ?? null);
   // What its Engine option lists, if it has one.
   const engineOffers = useEngineOffers(tool.id, engineFiles);
+  // What the tool adds to its results' cards, with the engine it runs on:
+  // its options are fixed while a run is under way, so it is that run's.
+  const words = cardWords(
+    config,
+    chosenEngine(config.options, values, engineOffers),
+  );
   // A preview is made by FFmpeg whatever the engine (macOS's has no way
   // to give one frame), so it isn't shown while a toolkit the tool names
   // is missing: on macOS's engine alone, the tool runs without it.
@@ -197,6 +204,7 @@ export function RunSection<O extends Options>({
             verb={progressive(action)}
             action={action}
             helpFor={helpFor}
+            words={words}
           />
         ) : (
           <JobResults
@@ -205,6 +213,7 @@ export function RunSection<O extends Options>({
             verb={progressive(action)}
             action={action}
             helpFor={helpFor}
+            words={words}
           />
         )}
       </div>

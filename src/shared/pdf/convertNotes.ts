@@ -202,6 +202,31 @@ const PICTURE_PAGES =
 export const notesPicturePages = (note: string | undefined): boolean =>
   note !== undefined && PICTURE_PAGES.test(note);
 
+/** How the core's note on a converted file says that the document was
+ *  made of the PDF's text layer, as its scans with one, or the whole
+ *  PDF, came back from the converter without their text: one sentence,
+ *  first in the note. */
+const FROM_TEXT_LAYER =
+  /(?:Some pages were scans with a text layer|The Office document converter gave back no text)\b[^.]*\./;
+
+/**
+ * The core's `note` on a converted file in lines: its sentence on a
+ * document made of the PDF's text layer (see FROM_TEXT_LAYER) on a line
+ * of its own, apart from the rest ("Pages may break in other places than
+ * in the PDF."), which is about something else; the note as it is when
+ * it has no such sentence.
+ */
+export function convertNoteLines(note: string): string[] {
+  const found = FROM_TEXT_LAYER.exec(note);
+  if (!found) return [note];
+  const rest = (
+    note.slice(0, found.index) + note.slice(found.index + found[0].length)
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
+  return rest ? [found[0], rest] : [found[0]];
+}
+
 /**
  * How a run's card warns of a scan: with LITTLE_TEXT (`own`); by the
  * core's own note alone (`core`), which says how many pages are pictures

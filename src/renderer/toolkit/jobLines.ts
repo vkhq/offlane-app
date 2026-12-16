@@ -1,6 +1,7 @@
 // What a run's card says of it in words: how it is going, under its name,
 // and what to know of it, across the card's whole width. Pure, so the unit
 // tests load it.
+import type { EngineOffer } from 'offlane-core/shared/engines';
 import type { ToolJob } from 'offlane-core/shared/tools';
 
 /** What a run's card says under its name while it isn't done: how it is
@@ -34,4 +35,57 @@ export function cardNote(
   if (job.status === 'done') return job.note || undefined;
   if (job.status === 'failed') return job.error?.trim() || undefined;
   return undefined;
+}
+
+/**
+ * What a tool adds to what its runs' cards say (see StandardTool.noteLines
+ * and StandardTool.runningNote): its note in lines of their own, and what
+ * to know while a run on `input` is under way.
+ */
+export type CardWords = {
+  lines?: (note: string) => readonly string[];
+  running?: (input: string) => string | null;
+};
+
+/**
+ * What a tool's `noteLines` and `runningNote` (see StandardTool) add to
+ * its runs' cards, with `engine` the one its values run on (null without
+ * an Engine option, or while it isn't known).
+ */
+export const cardWords = (
+  tool: {
+    noteLines?: (note: string) => readonly string[];
+    runningNote?: (input: string, engine: EngineOffer | null) => string | null;
+  },
+  engine: EngineOffer | null,
+): CardWords => ({
+  ...(tool.noteLines && { lines: tool.noteLines }),
+  ...(tool.runningNote && {
+    running: (input: string) => tool.runningNote?.(input, engine) ?? null,
+  }),
+});
+
+/**
+ * What a run's card says across its whole width, a paragraph a line: its
+ * note (see cardNote), in the lines its tool puts it in once done; or,
+ * while it runs, what its tool says of a run that takes a while. None
+ * when there is nothing to say.
+ */
+export function cardLines(
+  job: Pick<ToolJob, 'status' | 'note' | 'error' | 'input'>,
+  words: CardWords = {},
+): string[] {
+  const note = cardNote(job);
+  if (note !== undefined) {
+    // Blank lines are left out; with none left, the note is said whole,
+    // as the core gave it.
+    const lines =
+      job.status === 'done' && words.lines
+        ? words.lines(note).filter((line) => line.trim() !== '')
+        : [];
+    return lines.length > 0 ? lines : [note];
+  }
+  if (job.status !== 'running') return [];
+  const said = words.running?.(job.input);
+  return said ? [said] : [];
 }

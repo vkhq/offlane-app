@@ -10,6 +10,7 @@ import {
 import {
   MOST_PAGES_CHECKED,
   LITTLE_TEXT,
+  convertNoteLines,
   formatNote,
   heldByScans,
   notesPicturePages,
@@ -315,5 +316,33 @@ describe('Convert PDF with scans among its files', () => {
     });
     assert.equal(notesPicturePages(undefined), false);
     assert.equal(notesPicturePages(''), false);
+  });
+});
+
+describe('the core’s note on a converted file, in lines', () => {
+  const breaks = 'Pages may break in other places than in the PDF.';
+  const scans =
+    'Some pages were scans with a text layer, so the document was built from their text; their layout isn’t kept.';
+  const whole =
+    'The Office document converter gave back no text, so this document was made of the PDF’s own text instead: each page’s text, then a picture of each scanned page.';
+
+  test('a document made of a text layer says so on a line of its own', () => {
+    assert.deepEqual(convertNoteLines(`${scans} ${breaks}`), [scans, breaks]);
+    assert.deepEqual(convertNoteLines(`${whole} ${breaks}`), [whole, breaks]);
+    // What follows stays together, after it.
+    const left =
+      'The picture of 1 page couldn’t be kept, so only its text is there.';
+    assert.deepEqual(convertNoteLines(`${scans} ${breaks} ${left}`), [
+      scans,
+      `${breaks} ${left}`,
+    ]);
+    assert.deepEqual(convertNoteLines(scans), [scans]);
+  });
+
+  test('any other note is one line, as the core gave it', () => {
+    assert.deepEqual(convertNoteLines(breaks), [breaks]);
+    assert.deepEqual(convertNoteLines('Saved as PDF/A-2b.'), [
+      'Saved as PDF/A-2b.',
+    ]);
   });
 });

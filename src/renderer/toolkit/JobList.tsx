@@ -37,7 +37,7 @@ import { LiveText, RunTextResult } from './TextResult';
 import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
-import { cardNote, statusLine } from './jobLines';
+import { type CardWords, cardLines, cardNote, statusLine } from './jobLines';
 import { madeLabel, warnedLabel, warnedTone, wordedKind } from './verbs';
 import { renamedTitle } from 'offlane-core/shared/rename/run';
 
@@ -86,6 +86,7 @@ export function JobResults({
   heading,
   helpFor,
   leftOut,
+  words,
 }: {
   toolId: string;
   ids: string[];
@@ -94,6 +95,8 @@ export function JobResults({
   /** What the page knows of each result beyond what the core said (see
    *  ResultHelp), or null for nothing. */
   helpFor?: (job: ToolJob) => ResultHelp | null;
+  /** What its tool adds to what the cards say (see CardWords). */
+  words?: CardWords;
   /** Its group's name, among several (see Results). */
   heading?: { title: string; detail?: string };
   /** What a run does, while it runs: Compressing. */
@@ -159,7 +162,12 @@ export function JobResults({
         active: isActive(job),
         outputs: job.status === 'done' ? outputsOf(job) : [],
         render: (next) => (
-          <JobCard job={job} next={next} help={helpFor?.(job) ?? undefined} />
+          <JobCard
+            job={job}
+            next={next}
+            help={helpFor?.(job) ?? undefined}
+            words={words}
+          />
         ),
       }))}
     />
@@ -176,12 +184,14 @@ export function GroupedResults({
   verb,
   action,
   helpFor,
+  words,
 }: {
   toolId: string;
   groups: ResultGroup[];
   verb?: string;
   action?: string;
   helpFor?: (job: ToolJob) => ResultHelp | null;
+  words?: CardWords;
 }) {
   if (groups.length <= 1) {
     return (
@@ -192,6 +202,7 @@ export function GroupedResults({
         action={action}
         helpFor={helpFor}
         leftOut={groups[0]?.leftOut}
+        words={words}
       />
     );
   }
@@ -204,6 +215,7 @@ export function GroupedResults({
       action={action}
       helpFor={helpFor}
       leftOut={group.leftOut}
+      words={words}
       heading={{ title: group.title, detail: group.settings }}
     />
   ));
@@ -251,10 +263,12 @@ function JobCard({
   job,
   next,
   help,
+  words,
 }: {
   job: ToolJob;
   next: ReactNode;
   help?: ResultHelp;
+  words?: CardWords;
 }) {
   const api = window.tools;
   const done = job.status === 'done';
@@ -298,8 +312,8 @@ function JobCard({
         .join(' · ')
     : statusLine(job);
   // What the core noted of it, or why it failed: on a line of its own on
-  // the card, as it is a sentence or two; after the details where they are
-  // shown otherwise.
+  // the card, as it is a sentence or two (in its tool's lines, see
+  // cardLines); after the details where they are shown otherwise.
   const note = cardNote(job);
   const detailsWithNote = [details, note].filter(Boolean).join(' · ');
 
@@ -369,7 +383,7 @@ function JobCard({
       duration={preview?.duration}
       title={name}
       details={details}
-      note={note}
+      note={cardLines(job, words)}
       help={isActive(job) ? undefined : help}
       failed={job.status === 'failed'}
       progress={job.status === 'running' ? job.progress : undefined}
