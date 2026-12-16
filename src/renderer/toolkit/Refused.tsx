@@ -34,10 +34,15 @@ export function Refused({
   const names = files.flatMap((file) => nameOf(file) ?? []);
   const instead = openInstead(names, fileTools, ready, [], toolId);
   return (
-    <div role="status" className="flex flex-col items-start gap-2 px-1">
+    // Centred, as the notice it stands for is, with its buttons under the
+    // middle of what it says rather than at its left.
+    <div
+      role="status"
+      className="flex flex-col items-center gap-2 px-1 text-center"
+    >
       <p className="text-xs text-ink-soft">{note}</p>
       {instead.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           {instead.map((tool) => (
             <button
               key={tool.id}
