@@ -13,6 +13,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
 import { FOLDER_REFUSALS } from 'offlane-core/shared/folder/api';
 import { KINDS } from 'offlane-core/shared/folder/kinds';
 import { FOLDER_LINES } from 'offlane-core/shared/folder/launcherCommands';
@@ -28,6 +31,7 @@ import {
 import { PAGE_CHANNELS } from '../../main/ipc/pages';
 import { chooseDownloadDir } from '../../main/downloadDir';
 import { registerOfflaneFolderIpc } from '../../main/offlaneFolder';
+import { Confirm } from '../../renderer/settings/folder/OfflaneFolder';
 import {
   checkedWords,
   damagedWords,
@@ -861,5 +865,39 @@ describe('choosing the save folder', () => {
       calls.map(({ method }) => method),
       ['settings.get'],
     );
+  });
+});
+
+describe('a question on the page', () => {
+  const markup = (disabled: boolean) =>
+    renderToStaticMarkup(
+      createElement(Confirm, {
+        action: 'Move Here',
+        disabled,
+        onConfirm: () => {},
+        onCancel: () => {},
+        children: 'That folder has other things in it.',
+      }),
+    );
+  /** The buttons as drawn, by their words. */
+  const buttons = (html: string) =>
+    Object.fromEntries(
+      [...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(
+        ([, attributes, words]) => [words, / disabled=""/.test(attributes)],
+      ),
+    );
+
+  test('can’t be answered while something else is under way, but can be put away', () => {
+    assert.deepEqual(buttons(markup(true)), {
+      Cancel: false,
+      'Move Here': true,
+    });
+  });
+
+  test('can be answered otherwise', () => {
+    assert.deepEqual(buttons(markup(false)), {
+      Cancel: false,
+      'Move Here': false,
+    });
   });
 });

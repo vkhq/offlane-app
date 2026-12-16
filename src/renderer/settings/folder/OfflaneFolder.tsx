@@ -48,17 +48,20 @@ const dangerButton = goButton.replace('bg-ink', 'bg-brand');
 const fieldClass =
   'h-7 w-52 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
 
-/** A question asked before a step, under the rows. */
-function Confirm({
+/** A question asked before a step, under the rows. Its step can't be
+ *  started while anything else on the page is under way. */
+export function Confirm({
   children,
   action,
   danger = false,
+  disabled = false,
   onConfirm,
   onCancel,
 }: {
   children: ReactNode;
   action: string;
   danger?: boolean;
+  disabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -77,6 +80,7 @@ function Confirm({
         </button>
         <button
           type="button"
+          disabled={disabled}
           onClick={onConfirm}
           className={danger ? dangerButton : goButton}
         >
@@ -238,13 +242,18 @@ export function OfflaneFolder() {
   const question = asking && (
     <Confirm
       action={askAction(asking.ask, asking.moving)}
-      onConfirm={() =>
+      disabled={disabled}
+      onConfirm={() => {
+        // Main keeps the place for one confirmation only, so the question
+        // goes as it is answered, and can't be answered twice.
+        const { moving } = asking;
+        setAsking(null);
         void act(
-          asking.moving ? 'move' : 'choose',
-          asking.moving ? api.confirmMove : api.confirmChoose,
-          tookChoice(asking.moving),
-        )
-      }
+          moving ? 'move' : 'choose',
+          moving ? api.confirmMove : api.confirmChoose,
+          tookChoice(moving),
+        );
+      }}
       // Main keeps the place until the next choice, which replaces it.
       onCancel={() => setAsking(null)}
     >
@@ -453,6 +462,7 @@ export function OfflaneFolder() {
             <Confirm
               action="Stop Using"
               danger
+              disabled={disabled}
               onConfirm={() => {
                 setStopping(false);
                 void act('stop', api.stop, tookDone);
