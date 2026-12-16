@@ -16,6 +16,7 @@ import {
   closeSettings,
   groupToShow,
   setSettingsGroup,
+  showSettingsSection,
   useSettingsModal,
 } from '../settingsModal';
 import {
@@ -52,6 +53,12 @@ import { Background } from '../settings/background/Background';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
 import { KeysAndNames } from '../settings/keys/KeysAndNames';
 import { KEYS_GROUP } from '../settings/keys/group';
+import {
+  LAUNCHER_GROUP,
+  LAUNCHER_KEYWORDS,
+  SPEAK_TO_TYPE_SEARCH,
+} from '../settings/launcher/group';
+import { searchGroup, type SearchSection } from '../settings/search';
 import { Privacy } from '../settings/privacy/Privacy';
 import { Support } from '../settings/support/Support';
 import { Tweaks } from '../settings/tweaks/Tweaks';
@@ -84,6 +91,8 @@ type Group = {
   icon: AppIcon;
   /** What else a search finds the group by: the settings in it. */
   keywords: string;
+  /** Sections a search can open the group at, found by their own words. */
+  sections?: readonly SearchSection[];
   content: () => ReactNode;
 };
 
@@ -172,11 +181,13 @@ const navSections: { title: string; groups: Group[] }[] = [
       ...(window.launcherSettings
         ? [
             {
-              id: 'launcher',
+              id: LAUNCHER_GROUP,
               name: 'Launcher',
               icon: Search,
-              keywords:
-                'launcher hotkey shortcut menu bar icon open at login startup search anywhere reset learning ranking clipboard history copy paste permissions accessibility automation display excluded apps file search index full disk access folders look again delete index',
+              keywords: LAUNCHER_KEYWORDS,
+              // Speak to Type is drawn only where it exists, so only there
+              // is it found.
+              sections: window.speakHistory ? [SPEAK_TO_TYPE_SEARCH] : [],
               content: () => <LauncherSettings />,
             },
           ]
@@ -267,12 +278,11 @@ export function SettingsModal() {
     if (open) setQuery('');
   }, [open]);
 
-  if (!open) return null;
-
-  const needle = query.trim().toLowerCase();
-  const matches = (group: Group) =>
-    (group.id !== ACCOUNT_GROUP || hasAccount) &&
-    `${group.name} ${group.keywords}`.toLowerCase().includes(needle);
+  const found = (group: Group) =>
+    group.id !== ACCOUNT_GROUP || hasAccount
+      ? searchGroup(group, query)
+      : { found: false, section: null };
+  const matches = (group: Group) => found(group).found;
   const shown = groups.filter(matches);
   // While searching, show the chosen group if it matches, else the first
   // group that does.
@@ -281,6 +291,19 @@ export function SettingsModal() {
     shown.map(({ id }) => id),
   );
   const group = shown.find(({ id }) => id === showing) ?? null;
+  // The section the search found the group shown by, if it was one.
+  const foundSection = group ? found(group).section : null;
+
+  // A search that comes to find the group shown by one of its sections
+  // brings that section into view, once, and not again on each key while
+  // it goes on finding the same. The search field keeps the focus.
+  useEffect(() => {
+    if (open && showing !== null && foundSection !== null) {
+      showSettingsSection(foundSection);
+    }
+  }, [open, showing, foundSection]);
+
+  if (!open) return null;
 
   return (
     <div
@@ -338,14 +361,22 @@ export function SettingsModal() {
                     {section.title}
                   </p>
                   <ul className="flex flex-col gap-px">
-                    {listed.map(({ id, name, icon: Icon }) => {
+                    {listed.map((listedGroup) => {
+                      const { id, name, icon: Icon } = listedGroup;
                       const active = id === group?.id;
                       return (
                         <li key={id}>
                           <button
                             type="button"
                             aria-current={active ? 'page' : undefined}
-                            onClick={() => setSettingsGroup(id)}
+                            // Chosen while a search found it by a section,
+                            // it opens there.
+                            onClick={() =>
+                              setSettingsGroup(
+                                id,
+                                found(listedGroup).section ?? undefined,
+                              )
+                            }
                             className={`flex h-8 w-full items-center gap-3.5 rounded-lg px-2.5 text-left text-[14.5px] text-ink ${
                               active ? 'bg-ink/8' : 'hover:bg-ink/4'
                             }`}

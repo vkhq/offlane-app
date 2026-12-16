@@ -20,6 +20,8 @@ import {
   wordsText,
 } from '../../shared/launcher/speakHistory';
 import { speakDetail } from '../../shared/launcher/speakSettings';
+import { SPEAK_TO_TYPE_SECTION } from '../settings/launcher/group';
+import { settingsSection, useSettingsModal } from '../settingsModal';
 import { useAreaOffers } from '../toolkit/engines';
 import { SpeakToTypeRows } from './LauncherSpeakSettings';
 import { SureButtons } from './LauncherWorkSessions';
@@ -135,6 +137,17 @@ export function LauncherSpeakHistory({
     // Turned back on, the history starts empty, so it is asked for again.
   }, [api, query, keeping]);
 
+  // Found by a search in Settings: it is far down Launcher, so it is
+  // brought into view, at once if it is drawn, else as soon as it is. The
+  // focus stays in the search field, where the person is typing.
+  const here = useRef<HTMLDivElement>(null);
+  const wanted = useSettingsModal().section;
+  useEffect(() => {
+    if (wanted === SPEAK_TO_TYPE_SECTION && settingsSection(wanted)) {
+      here.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [wanted]);
+
   // Drawn before the words spoken are known, and if they can't be read:
   // the switch that turns Speak to Type on is here, and so is the error.
   if (!api) return null;
@@ -186,183 +199,189 @@ export function LauncherSpeakHistory({
   const first = stats?.days[0];
   const last = stats?.days.at(-1);
   return (
-    <Section
-      title="Speak to Type"
-      detail={speakDetail(
-        state.speakToType,
-        state.speakToTypeStatus,
-        state.enabled,
-      )}
-    >
-      <SpeakToTypeRows
-        state={state}
-        save={save}
-        offers={speechEngines}
-        onError={failed}
-      />
-      <Row
-        label="Play Sounds"
-        note="A short sound as it starts listening, and another as it stops."
-      >
-        <Switch
-          label="Play sounds"
-          checked={state.speakToTypeSounds}
-          onChange={(speakToTypeSounds) => save({ speakToTypeSounds })}
-        />
-      </Row>
-      <Row
-        label="Keep History"
-        note={
-          asking === 'off'
-            ? HISTORY_OFF_NOTE
-            : 'Keeps what you said on this Mac only, to read and search again.'
-        }
-      >
-        {asking === 'off' ? (
-          <SureButtons
-            action="Turn Off"
-            what="Turn off history and delete it"
-            onYes={turnOff}
-            onNo={() => setAsking(null)}
-          />
-        ) : (
-          <Switch
-            label="Keep history"
-            checked={keeping}
-            onChange={(on) => {
-              if (on) save({ speakToTypeHistory: true });
-              else setAsking('off');
-            }}
-          />
+    <div ref={here}>
+      <Section
+        title="Speak to Type"
+        detail={speakDetail(
+          state.speakToType,
+          state.speakToTypeStatus,
+          state.enabled,
         )}
-      </Row>
-      {stats && (
-        <div className="flex flex-col gap-2">
-          <Row label="Words Spoken" note={statsNote(stats)}>
-            {stats.all.goes > 0 &&
-              (asking === 'stats' ? (
-                <SureButtons
-                  action="Clear"
-                  what="Clear words spoken"
-                  onYes={clearStats}
-                  onNo={() => setAsking(null)}
-                />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setAsking('stats')}
-                  className={softButton}
-                >
-                  Clear…
-                </button>
-              ))}
-          </Row>
-          {stats.all.goes > 0 && first && last && (
-            <figure className="flex flex-col gap-1">
-              <svg
-                viewBox={`0 0 ${BARS_WIDTH} ${BARS_HEIGHT}`}
-                preserveAspectRatio="none"
-                role="img"
-                aria-label={`Words spoken each day, the last ${stats.days.length} days. Today: ${wordsText(last.words)}.`}
-                className="h-14 w-full rounded-md bg-well"
-              >
-                {bars.map((bar) => (
-                  <rect
-                    key={bar.day}
-                    x={bar.x}
-                    y={bar.y}
-                    width={bar.width}
-                    height={bar.height}
-                    className="fill-accent"
-                  >
-                    <title>{`${dayText(bar.day)}: ${wordsText(bar.words)}`}</title>
-                  </rect>
-                ))}
-              </svg>
-              <figcaption className="flex justify-between text-[11px] text-ink-faint">
-                <span>{dayText(first.day)}</span>
-                <span>Today</span>
-              </figcaption>
-            </figure>
-          )}
-        </div>
-      )}
-      {!keeping ? (
-        <Row label="History" note="Off. Nothing you say is kept." />
-      ) : (
-        <>
-          <Row label="History" note="Kept on this Mac only.">
-            <input
-              type="search"
-              value={query}
-              maxLength={SPOKEN_QUERY_MAX}
-              placeholder="Search"
-              aria-label="Search what you said"
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-7 w-44 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
-            />
-          </Row>
-          {entries.length === 0 ? (
-            <Row
-              label={query.trim() === '' ? 'Nothing Said Yet' : 'No Matches'}
-              note={
-                query.trim() === ''
-                  ? 'What you say with Speak to Type is listed here.'
-                  : 'Nothing you said has those words.'
-              }
+      >
+        <SpeakToTypeRows
+          state={state}
+          save={save}
+          offers={speechEngines}
+          onError={failed}
+        />
+        <Row
+          label="Play Sounds"
+          note="A short sound as it starts listening, and another as it stops."
+        >
+          <Switch
+            label="Play sounds"
+            checked={state.speakToTypeSounds}
+            onChange={(speakToTypeSounds) => save({ speakToTypeSounds })}
+          />
+        </Row>
+        <Row
+          label="Keep History"
+          note={
+            asking === 'off'
+              ? HISTORY_OFF_NOTE
+              : 'Keeps what you said on this Mac only, to read and search again.'
+          }
+        >
+          {asking === 'off' ? (
+            <SureButtons
+              action="Turn Off"
+              what="Turn off history and delete it"
+              onYes={turnOff}
+              onNo={() => setAsking(null)}
             />
           ) : (
-            entries.map((entry) => (
-              <Row
-                key={entry.id}
-                label={entry.text}
-                note={`${when(entry.at)}, ${entryNote(entry)}.`}
-              >
-                <button
-                  type="button"
-                  aria-label={`Delete what you said at ${when(entry.at)}`}
-                  onClick={() => remove(entry.id)}
-                  className={softButton}
-                >
-                  Delete
-                </button>
-              </Row>
-            ))
+            <Switch
+              label="Keep history"
+              checked={keeping}
+              onChange={(on) => {
+                if (on) save({ speakToTypeHistory: true });
+                else setAsking('off');
+              }}
+            />
           )}
-          {(more || (entries.length > 0 && query.trim() === '')) && (
-            <Row label="">
-              {more && (
-                <button type="button" onClick={showMore} className={softButton}>
-                  Show More
-                </button>
-              )}
-              {query.trim() === '' &&
-                entries.length > 0 &&
-                (asking === 'history' ? (
+        </Row>
+        {stats && (
+          <div className="flex flex-col gap-2">
+            <Row label="Words Spoken" note={statsNote(stats)}>
+              {stats.all.goes > 0 &&
+                (asking === 'stats' ? (
                   <SureButtons
                     action="Clear"
-                    what="Clear history"
-                    onYes={clearHistory}
+                    what="Clear words spoken"
+                    onYes={clearStats}
                     onNo={() => setAsking(null)}
                   />
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setAsking('history')}
+                    onClick={() => setAsking('stats')}
                     className={softButton}
                   >
-                    Clear History…
+                    Clear…
                   </button>
                 ))}
             </Row>
-          )}
-        </>
-      )}
-      {error && (
-        <p role="alert" className="text-xs text-red-600">
-          {error}
-        </p>
-      )}
-    </Section>
+            {stats.all.goes > 0 && first && last && (
+              <figure className="flex flex-col gap-1">
+                <svg
+                  viewBox={`0 0 ${BARS_WIDTH} ${BARS_HEIGHT}`}
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label={`Words spoken each day, the last ${stats.days.length} days. Today: ${wordsText(last.words)}.`}
+                  className="h-14 w-full rounded-md bg-well"
+                >
+                  {bars.map((bar) => (
+                    <rect
+                      key={bar.day}
+                      x={bar.x}
+                      y={bar.y}
+                      width={bar.width}
+                      height={bar.height}
+                      className="fill-accent"
+                    >
+                      <title>{`${dayText(bar.day)}: ${wordsText(bar.words)}`}</title>
+                    </rect>
+                  ))}
+                </svg>
+                <figcaption className="flex justify-between text-[11px] text-ink-faint">
+                  <span>{dayText(first.day)}</span>
+                  <span>Today</span>
+                </figcaption>
+              </figure>
+            )}
+          </div>
+        )}
+        {!keeping ? (
+          <Row label="History" note="Off. Nothing you say is kept." />
+        ) : (
+          <>
+            <Row label="History" note="Kept on this Mac only.">
+              <input
+                type="search"
+                value={query}
+                maxLength={SPOKEN_QUERY_MAX}
+                placeholder="Search"
+                aria-label="Search what you said"
+                onChange={(event) => setQuery(event.target.value)}
+                className="h-7 w-44 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+              />
+            </Row>
+            {entries.length === 0 ? (
+              <Row
+                label={query.trim() === '' ? 'Nothing Said Yet' : 'No Matches'}
+                note={
+                  query.trim() === ''
+                    ? 'What you say with Speak to Type is listed here.'
+                    : 'Nothing you said has those words.'
+                }
+              />
+            ) : (
+              entries.map((entry) => (
+                <Row
+                  key={entry.id}
+                  label={entry.text}
+                  note={`${when(entry.at)}, ${entryNote(entry)}.`}
+                >
+                  <button
+                    type="button"
+                    aria-label={`Delete what you said at ${when(entry.at)}`}
+                    onClick={() => remove(entry.id)}
+                    className={softButton}
+                  >
+                    Delete
+                  </button>
+                </Row>
+              ))
+            )}
+            {(more || (entries.length > 0 && query.trim() === '')) && (
+              <Row label="">
+                {more && (
+                  <button
+                    type="button"
+                    onClick={showMore}
+                    className={softButton}
+                  >
+                    Show More
+                  </button>
+                )}
+                {query.trim() === '' &&
+                  entries.length > 0 &&
+                  (asking === 'history' ? (
+                    <SureButtons
+                      action="Clear"
+                      what="Clear history"
+                      onYes={clearHistory}
+                      onNo={() => setAsking(null)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setAsking('history')}
+                      className={softButton}
+                    >
+                      Clear History…
+                    </button>
+                  ))}
+              </Row>
+            )}
+          </>
+        )}
+        {error && (
+          <p role="alert" className="text-xs text-red-600">
+            {error}
+          </p>
+        )}
+      </Section>
+    </div>
   );
 }

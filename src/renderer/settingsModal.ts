@@ -73,8 +73,16 @@ export function groupToShow(
   return listed[0] ?? null;
 }
 
-/** Remembers the group shown, so Settings reopens on it. */
-export const setSettingsGroup = (group: string) => set({ ...state, group });
+/** Remembers the group shown, so Settings reopens on it, with `section` in
+ *  view if given: a group chosen from a search found by a section's words.
+ *  Choosing a group drops a section asked for before. */
+export const setSettingsGroup = (group: string, section?: string) =>
+  set({ ...state, group, section: section ?? null });
+
+/** Brings `section` of the group shown into view: a search that has just
+ *  found the group by that section's words. */
+export const showSettingsSection = (section: string) =>
+  set({ ...state, section });
 
 /**
  * Links to Settings: "/settings", or "/settings/<group>" to open on a group.
