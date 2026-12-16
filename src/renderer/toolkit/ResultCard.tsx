@@ -45,6 +45,7 @@ export type Playable = {
  */
 export function ResultCard({
   thumbnail,
+  page = false,
   icon: Icon,
   duration,
   title,
@@ -62,6 +63,9 @@ export function ResultCard({
 }: {
   /** A picture of it, as a data: URL; its kind's icon until there is one. */
   thumbnail?: string | null;
+  /** The picture is a page (a PDF's first): shown whole, upright in the
+   *  space, rather than filling it. */
+  page?: boolean;
   icon: AppIcon;
   /** Seconds, shown on the picture. */
   duration?: number | null;
@@ -118,7 +122,7 @@ export function ResultCard({
               src={thumbnail}
               alt=""
               draggable={false}
-              className="absolute inset-0 size-full object-cover"
+              className={`absolute inset-0 size-full ${page ? 'object-contain py-2' : 'object-cover'}`}
             />
           ) : (
             <Icon size={20} />

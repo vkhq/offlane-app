@@ -18,6 +18,7 @@ import {
   Video,
 } from '../components/icons';
 import { formatBytes } from '../downloads';
+import { usePdfCover } from '../pdf/usePdfCover';
 import { tools } from '../tools';
 import type { FlowTone } from './Flow';
 import { useToolJobs } from './jobs';
@@ -266,6 +267,9 @@ function JobCard({
       live = false;
     };
   }, [api, done, job.id]);
+  // A PDF shows its first page, as the PDF screens show it: what made it
+  // has no picture of its own for it.
+  const cover = usePdfCover(job.id, saved && kind === 'pdf');
   // A GIF plays too, in the GIF player.
   const gif = saved && /\.gif$/i.test(name);
   const playable = saved && (kind === 'video' || gif);
@@ -348,7 +352,8 @@ function JobCard({
 
   const card = (
     <ResultCard
-      thumbnail={preview?.thumbnail}
+      thumbnail={preview?.thumbnail ?? cover}
+      page={!preview?.thumbnail && cover !== null}
       icon={kindIcons[kind]}
       duration={preview?.duration}
       title={name}
