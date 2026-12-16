@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { changeIt, resultGroups } from '../../renderer/toolkit/rounds';
+import {
+  changeIt,
+  keptAsRunStarts,
+  resultGroups,
+} from '../../renderer/toolkit/rounds';
 import type { ToolJob } from 'offlane-core/shared/tools';
 
 const job = (id: string, status: ToolJob['status']) =>
@@ -112,6 +116,31 @@ describe('a page run more than once', () => {
     assert.deepEqual(resultGroups(['a'], rounds), [
       { ids: ['a'], title: 'Run 1' },
     ]);
+  });
+});
+
+describe('runs kept as a new run starts', () => {
+  test('a run that failed goes, so it isn’t counted with the new one', () => {
+    assert.deepEqual(keptAsRunStarts(['a'], [job('a', 'failed')]), []);
+    assert.deepEqual(
+      keptAsRunStarts(['b', 'a'], [job('b', 'cancelled'), job('a', 'failed')]),
+      [],
+    );
+  });
+
+  test('runs that made something stay, as the record of what was done', () => {
+    // Change It runs again beside them: a failed one among them is part
+    // of that run's record, as "1 of 2" was so of it.
+    assert.deepEqual(
+      keptAsRunStarts(['b', 'a'], [job('b', 'failed'), job('a', 'done')]),
+      ['b', 'a'],
+    );
+    // One not heard of yet has only just started.
+    assert.deepEqual(keptAsRunStarts(['a'], [undefined]), ['a']);
+  });
+
+  test('nothing to keep before the first run', () => {
+    assert.deepEqual(keptAsRunStarts([], []), []);
   });
 });
 

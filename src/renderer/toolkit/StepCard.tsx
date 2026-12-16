@@ -23,6 +23,7 @@ import { useReadyIds } from './ready';
 import { StepSound } from './AudioFileDetails';
 import { type MediaItem, MediaStrip } from './MediaStrip';
 import { RunSection, runsLock } from './RunSection';
+import { keptAsRunStarts } from './rounds';
 import type { OptionHints, StandardTool } from './standardTool';
 import { StageContext, type Step, type StepInput, useSteps } from './steps';
 import { useOpenInTab } from './NextSteps';
@@ -198,6 +199,12 @@ function StepCard({ step }: { step: Step }) {
     ) {
       return;
     }
+    // Earlier runs that all failed go once this one is under way, so it is
+    // counted alone (see keptAsRunStarts).
+    const earlier = keptAsRunStarts(
+      step.jobIds,
+      step.jobIds.map((id) => allJobs.find((job) => job.id === id)),
+    );
     setBusy(true);
     setNotice('');
     try {
@@ -214,7 +221,7 @@ function StepCard({ step }: { step: Step }) {
       });
       noteToolJobs(jobs);
       steps.update(step.id, {
-        jobIds: [...jobs.map((job) => job.id), ...step.jobIds],
+        jobIds: [...jobs.map((job) => job.id), ...earlier],
       });
       addActivity(
         tool.id,

@@ -66,6 +66,21 @@ export function resultGroups(
 }
 
 /**
+ * The runs of `ids` (a stage's, with `jobs` the same runs as they stand)
+ * kept as a new run starts: every one while any is under way or done, as
+ * they are then its record (see runsLock); none once all of them failed or
+ * were cancelled. Those were tried and put right, so they go: kept, a run
+ * that failed would be counted beside the new one's results ("1 of 2 Files
+ * Converted") and still be listed with them.
+ */
+export function keptAsRunStarts(
+  ids: readonly string[],
+  jobs: readonly (ToolJob | undefined)[],
+): string[] {
+  return runsLock(jobs) ? [...ids] : [];
+}
+
+/**
  * Change It, beside Start Over: shown once a run has ended and what the
  * page holds is a record of it; held while a run is still under way.
  * Hidden while the page is already open to change (`changing`), or never

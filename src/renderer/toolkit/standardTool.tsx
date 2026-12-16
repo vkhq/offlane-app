@@ -74,7 +74,7 @@ import { useMacReason, useReadyIds } from './ready';
 import type { Reason } from 'offlane-core/shared/helper/reasons';
 import { Refused } from './Refused';
 import { RevealResult } from './RevealResult';
-import { changeIt, type Round, resultGroups } from './rounds';
+import { changeIt, keptAsRunStarts, type Round, resultGroups } from './rounds';
 import {
   focusResultNow,
   focusRunOnOpen,
@@ -689,6 +689,9 @@ export function standardTool<O extends Options>(
       // What the list shows now, with the values of this same moment: a key
       // typed while the run is being sent is in neither.
       const shown = List ? listShown.current?.() : undefined;
+      // Earlier runs that all failed go once this one is under way, so it
+      // is counted alone (see keptAsRunStarts).
+      const stays = new Set(keptAsRunStarts(kept, ownJobs));
       session.record();
       setBusy(true);
       try {
@@ -720,7 +723,11 @@ export function standardTool<O extends Options>(
         // What it ran with is what the next new page of it starts from.
         refreshRememberedSettings();
         record();
-        setOwn((current) => [...jobs.map((job) => job.id), ...current]);
+        const gone = (id: string) => kept.includes(id) && !stays.has(id);
+        setOwn((current) => [
+          ...jobs.map((job) => job.id),
+          ...current.filter((id) => !gone(id)),
+        ]);
         focusNext.current = 'result';
         setRunsStarted((count) => count + 1);
         setRounds((current) => [
@@ -729,7 +736,7 @@ export function standardTool<O extends Options>(
             settings: summarizeOptions(options, values).join(' · '),
             ...(leftOutNotes.length > 0 && { leftOut: leftOutNotes }),
           },
-          ...current,
+          ...current.filter((round) => !round.ids.every(gone)),
         ]);
         setChanging(false);
         setNotice('');
