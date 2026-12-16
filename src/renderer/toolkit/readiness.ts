@@ -13,7 +13,12 @@ import {
   runToolkits,
   toolkitsForRun,
 } from 'offlane-core/shared/media/engines';
-import type { ToolkitId } from 'offlane-core/shared/toolkits';
+import {
+  type FileToolkits,
+  type ToolkitId,
+  toolkitIds,
+  toolkitsForFiles,
+} from 'offlane-core/shared/toolkits';
 
 /** A tool in a list, and whether it is shown as coming soon. */
 export type Listed<T> = { tool: T; soon: boolean };
@@ -124,4 +129,55 @@ export function pageToolkits(
     return runToolkits(requires, first, noFiles);
   }
   return toolkitsForRun(requires, first, noFiles, offers);
+}
+
+/**
+ * The toolkits a run on the files called `names` needs: those of the
+ * engine it would run on (`engine`, see toolkitsForRun) and those its
+ * manifest needs for some of these files alone (`requiresFor`, see
+ * toolkitsForFiles), each once, in the order toolkits are listed. Convert
+ * to PDF needs the Documents toolkit for a Word file, and none for
+ * Markdown.
+ */
+export function neededToolkits(
+  engine: readonly ToolkitId[],
+  requiresFor: FileToolkits | undefined,
+  names: readonly string[],
+): ToolkitId[] {
+  const files = toolkitsForFiles(requiresFor, names);
+  return toolkitIds.filter((id) => engine.includes(id) || files.includes(id));
+}
+
+/** Of the files called `names`, those that need one of `missing`, by
+ *  their tool's `requiresFor`. */
+export const filesNeeding = (
+  requiresFor: FileToolkits | undefined,
+  names: readonly string[],
+  missing: readonly ToolkitId[],
+): string[] =>
+  names.filter((name) =>
+    toolkitsForFiles(requiresFor, [name]).some((id) => missing.includes(id)),
+  );
+
+/**
+ * What a page says of the toolkits it needs and hasn't (by name): that
+ * "this" needs them, or, when only some of its files do (`files`, of
+ * `total`), which, and that the rest run without them once those are
+ * taken out, as a run with any of them in is refused.
+ */
+export function toolkitNeededWords(
+  names: readonly string[],
+  files: readonly string[] = [],
+  total = 0,
+): string {
+  const many = names.length > 1;
+  const toolkits = `the ${names.join(' and ')} toolkit${many ? 's' : ''}`;
+  if (files.length === 0 || files.length >= total) {
+    return `This needs ${toolkits}.`;
+  }
+  const [first] = files;
+  const rest = `run the rest without ${many ? 'them' : 'it'}`;
+  return files.length === 1
+    ? `“${first}” needs ${toolkits}. Take it out to ${rest}.`
+    : `“${first}” and ${files.length - 1} more need ${toolkits}. Take them out to ${rest}.`;
 }

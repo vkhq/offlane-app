@@ -56,7 +56,7 @@ import {
 import { missingToolkits } from 'offlane-core/shared/toolkits';
 import { useToolkits } from '../toolkits';
 import { ToolkitNeeded } from './ToolkitNeeded';
-import { heldBy } from './readiness';
+import { filesNeeding, heldBy, neededToolkits } from './readiness';
 import { ReasonCard } from './ReasonCard';
 import {
   secondEngine,
@@ -362,16 +362,27 @@ export function standardTool<O extends Options>(
     );
     // The toolkits the engine chosen for these files needs and hasn't: the
     // page itself is held back by them only for a tool with no Engine
-    // option (see useMissingToolkits), as macOS's engine needs none.
+    // option (see useMissingToolkits), as macOS's engine needs none. Those
+    // a tool needs only for some files are asked for here too, once one of
+    // them is chosen, as the core refuses a run on it without them.
     const toolkitList = useToolkits();
     const engine = chosenEngine(options, values, offers);
+    const engineToolkits = engine
+      ? toolkitsForRun(tool.requires ?? [], engine, named, offers ?? [])
+      : [];
     const toolkitsMissing =
-      hold === null && engine && toolkitList
+      hold === null && toolkitList
         ? missingToolkits(
-            toolkitsForRun(tool.requires ?? [], engine, named, offers ?? []),
+            neededToolkits(engineToolkits, tool.requiresFor, named.inputs),
             toolkitList,
           )
         : [];
+    // Said by name when only some of its files need them, and not its
+    // engine: those can be taken out, and the rest run.
+    const missingIds = toolkitsMissing.map((toolkit) => toolkit.id);
+    const needingFiles = engineToolkits.some((id) => missingIds.includes(id))
+      ? []
+      : filesNeeding(tool.requiresFor, named.inputs, missingIds);
     const notReady = hold !== null || toolkitsMissing.length > 0;
     const unready = hold?.kind === 'soon' ? hold.note : null;
     const reason = hold?.kind === 'mac' ? hold.reason : null;
@@ -981,6 +992,8 @@ export function standardTool<O extends Options>(
                 toolkitsMissing.length > 0 && (
                   <ToolkitNeeded
                     toolkits={toolkitsMissing}
+                    files={needingFiles}
+                    total={named.inputs.length}
                     // On macOS's engine, only speech in a file macOS can't
                     // open needs one.
                     because={

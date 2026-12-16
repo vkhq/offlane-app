@@ -98,6 +98,8 @@ Builds you make yourself never send anything.
 
 Remove Background, Extract Text, Transcribe, Translate and Summarize run on macOS's own engines, on your Mac. Remove Background needs macOS 14, Transcribe and Summarize macOS 26, and Translate macOS 26.4; Summarize also needs Apple Intelligence turned on. On a Mac that can't run one, the tool says why and what to do.
 
+Convert to PDF makes PDFs of Markdown, HTML, EPUB and comic books with nothing more to download. Word, Excel, PowerPoint, OpenDocument, RTF, plain text and CSV files need the Documents toolkit, which it offers to install the first time you give it one; the toolkit is built for Macs with Apple silicon.
+
 ## Build from source
 
 You need [Node.js](https://nodejs.org) 22 or later, npm, and [gitleaks](https://github.com/gitleaks/gitleaks#installing) (used by the pre-commit check).
