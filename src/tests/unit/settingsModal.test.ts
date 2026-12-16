@@ -3,11 +3,17 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
+import { FOLDER_SETTINGS_PAGE } from 'offlane-core/shared/folder/launcherCommands';
+
+import { FOLDER_GROUP } from '../../renderer/settings/folder/group';
 import {
   closeSettings,
+  groupToShow,
   onBack,
   openSettings,
+  openSettingsPath,
   setSettingsGroup,
+  settingsGroup,
   settingsSection,
 } from '../../renderer/settingsModal';
 
@@ -52,4 +58,37 @@ test('the section Settings was opened for is told once', () => {
   openSettings('engines');
   assert.equal(settingsSection('make-notes'), false);
   closeSettings();
+});
+
+test('the launcher’s Offlane Folder Settings opens the folder’s group', () => {
+  assert.equal(openSettingsPath(FOLDER_SETTINGS_PAGE), true);
+  assert.equal(settingsGroup(), FOLDER_GROUP);
+  closeSettings();
+});
+
+test('the folder’s group, until Settings has it, shows Preferences', () => {
+  const listed = ['account', 'preferences', 'toolkits'];
+  assert.equal(groupToShow(FOLDER_GROUP, listed), 'preferences');
+  // Not the group shown before, nor the first listed.
+  setSettingsGroup('toolkits');
+  openSettingsPath(FOLDER_SETTINGS_PAGE);
+  assert.equal(groupToShow(settingsGroup(), listed), 'preferences');
+  closeSettings();
+  // Once Settings has it, it is shown.
+  assert.equal(
+    groupToShow(FOLDER_GROUP, [...listed, FOLDER_GROUP]),
+    FOLDER_GROUP,
+  );
+  // A search that leaves out Preferences shows the first that matches.
+  assert.equal(groupToShow(FOLDER_GROUP, ['toolkits']), 'toolkits');
+});
+
+test('any other group shows itself, or else the first listed', () => {
+  assert.equal(
+    groupToShow('toolkits', ['preferences', 'toolkits']),
+    'toolkits',
+  );
+  assert.equal(groupToShow('gone', ['account', 'preferences']), 'account');
+  assert.equal(groupToShow(null, ['account', 'preferences']), 'account');
+  assert.equal(groupToShow('preferences', []), null);
 });

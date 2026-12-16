@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { FOLDER_GROUP } from './settings/folder/group';
+
 /** Whether the Settings modal is showing, the group it opens on, and the
  *  section of it to bring into view, where one was asked for. */
 type State = { open: boolean; group: string | null; section: string | null };
@@ -45,6 +47,30 @@ export function onBack(listener: () => void): () => void {
     listeners.delete(changed);
     window.removeEventListener('focus', listener);
   };
+}
+
+/** The group Settings opens on, as last asked for. */
+export const settingsGroup = () => state.group;
+
+/** The group shown when one a link names isn't in Settings yet. The
+ *  Offlane folder's links are made before its page is there, so they land
+ *  on Preferences, never on whatever group happens to be first. */
+const STAND_INS: Readonly<Record<string, string>> = {
+  [FOLDER_GROUP]: 'preferences',
+};
+
+/**
+ * The group to show of those listed: the one asked for, else its stand-in,
+ * else the first. While searching, only the groups that match are listed.
+ */
+export function groupToShow(
+  wanted: string | null,
+  listed: readonly string[],
+): string | null {
+  if (wanted !== null && listed.includes(wanted)) return wanted;
+  const standIn = wanted === null ? undefined : STAND_INS[wanted];
+  if (standIn !== undefined && listed.includes(standIn)) return standIn;
+  return listed[0] ?? null;
 }
 
 /** Remembers the group shown, so Settings reopens on it. */

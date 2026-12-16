@@ -14,6 +14,7 @@ import { formatBytes } from '../downloads';
 import { useToolkits } from '../toolkits';
 import {
   closeSettings,
+  groupToShow,
   setSettingsGroup,
   useSettingsModal,
 } from '../settingsModal';
@@ -275,8 +276,11 @@ export function SettingsModal() {
   const shown = groups.filter(matches);
   // While searching, show the chosen group if it matches, else the first
   // group that does.
-  const group =
-    shown.find((candidate) => candidate.id === current) ?? shown[0] ?? null;
+  const showing = groupToShow(
+    current,
+    shown.map(({ id }) => id),
+  );
+  const group = shown.find(({ id }) => id === showing) ?? null;
 
   return (
     <div
