@@ -17,6 +17,7 @@ import { type Tool, type ToolGroup, toolGroups } from '../tools';
 import { hasModifier } from './keys';
 import { ActionsFor } from './ActionsFor';
 import { RotatingPlaceholder } from './RotatingPlaceholder';
+import { homeLine } from './homeLine';
 import { toolColors } from './toolColors';
 import {
   ChevronLeft,
@@ -111,7 +112,6 @@ export function HomePage() {
       ).map(({ tool }) => tool),
     }))
     .filter((group) => group.tools.length > 0);
-  const count = listed.reduce((sum, group) => sum + group.tools.length, 0);
 
   return (
     // Plain white: the window frame around it carries the app's colour.
@@ -126,10 +126,7 @@ export function HomePage() {
           <h1 className="font-serif text-[36px] leading-tight font-semibold tracking-[-0.02em]">
             What would you like to do?
           </h1>
-          <p className="pt-2 text-[14px] text-ink/70">
-            {count} tools for video, audio, images, PDFs and text, all in one
-            place.
-          </p>
+          <p className="pt-2 text-[14px] text-ink/70">{homeLine(listed)}</p>
           {/* Borderless like the cards below it: a faint grey fill at rest,
               solid white and lifted on a shadow while focused. */}
           <label
