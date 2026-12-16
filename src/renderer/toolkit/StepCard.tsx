@@ -25,7 +25,7 @@ import { StepSound } from './AudioFileDetails';
 import { type MediaItem, MediaStrip } from './MediaStrip';
 import { RunSection, runsLock } from './RunSection';
 import { keptAsRunStarts } from './rounds';
-import { type Rerun, ownPatch, withPatch } from './rerun';
+import { type Rerun, ownPatch, rerunOf, withPatch } from './rerun';
 import type { ResultHelp } from './ResultCard';
 import type { OptionHints, StandardTool } from './standardTool';
 import { StageContext, type Step, type StepInput, useSteps } from './steps';
@@ -192,8 +192,12 @@ function StepCard({ step }: { step: Step }) {
           : [...skipped, index],
     });
 
-  /** Runs it, with `patch` over its values, if given (see Rerun). */
-  const run = async (patch?: Record<string, SettingValue>) => {
+  /** Runs it, with `patch` over its values, if given; `again`, only on
+   *  the inputs given, putting right the runs named (see Rerun). */
+  const run = async (
+    patch?: Record<string, SettingValue>,
+    again?: { inputs: StepInput[]; runs: readonly string[] },
+  ) => {
     if (!config || !values) return;
     const runValues = patch ? withPatch(values, patch) : values;
     if (notReady || toolkitsMissing.length > 0 || config.blocked?.(runValues)) {
@@ -204,14 +208,15 @@ function StepCard({ step }: { step: Step }) {
     const earlier = keptAsRunStarts(
       step.jobIds,
       step.jobIds.map((id) => allJobs.find((job) => job.id === id)),
-    );
+    ).filter((id) => !again?.runs.includes(id));
+    const inputs = again?.inputs ?? chosen;
     setBusy(true);
     setNotice('');
     try {
       const jobs = await window.tools.run(tool.id, {
         files: [],
         links: [],
-        outputs: chosen.map(({ source, jobId, index }) => ({
+        outputs: inputs.map(({ source, jobId, index }) => ({
           source,
           jobId,
           index,
@@ -225,7 +230,7 @@ function StepCard({ step }: { step: Step }) {
       });
       addActivity(
         tool.id,
-        chosen.map((input) => ({ name: input.name, kind: 'file' })),
+        inputs.map((input) => ({ name: input.name, kind: 'file' })),
       );
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
@@ -236,26 +241,30 @@ function StepCard({ step }: { step: Step }) {
 
   // What starts it now, once its form is there (see the effect above).
   startNow.current = config && values ? () => void run() : null;
-  // Runs it again with other values from a result's card, while it could
-  // be run from its button (see Rerun). A value given is kept with the
-  // step, as one chosen in its options would be, but for a password, which
-  // a step never keeps.
+  // Runs some of its inputs again with other values, from a result's card
+  // (see Rerun), whether or not it has run: those of the runs picked. A
+  // value given is kept with the step, as one chosen in its options would
+  // be, but for a password, which a step never keeps.
   const again: Rerun | null =
-    !ran &&
-    !busy &&
-    !notReady &&
-    chosen.length > 0 &&
-    toolkitsMissing.length === 0 &&
-    config &&
-    values
-      ? (patch) => {
+    config && values
+      ? (patch, which) => {
+          if (busy) return;
+          const picked = rerunOf(
+            step.jobIds.map((id) => allJobs.find((job) => job.id === id)),
+            step.inputs,
+            which,
+          );
+          if (picked.files.length === 0) return;
           steps.update(step.id, {
             values: {
               ...step.values,
               ...withoutSecrets(config.options, ownPatch(values, patch)),
             },
           });
-          void run(patch);
+          void run(patch, {
+            inputs: picked.files,
+            runs: picked.runs.map((job) => job.id),
+          });
         }
       : null;
 

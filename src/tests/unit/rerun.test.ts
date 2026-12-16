@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { ownPatch, withPatch } from '../../renderer/toolkit/rerun';
+import type { ToolJob } from 'offlane-core/shared/tools';
+import { ownPatch, rerunOf, withPatch } from '../../renderer/toolkit/rerun';
 
 describe('a run again with other values', () => {
   const values = { format: 'PowerPoint', password: '' };
@@ -25,5 +26,43 @@ describe('a run again with other values', () => {
       withPatch(values, JSON.parse('{"__proto__": {"x": 1}}')),
       values,
     );
+  });
+});
+
+describe('which files a run again is given', () => {
+  const job = (id: string, input: string, status: ToolJob['status']) =>
+    ({ id, input, status }) as ToolJob;
+  const failed = (run: ToolJob) => run.status === 'failed';
+  const files = [{ name: 'scan.pdf' }, { name: 'text.pdf' }];
+
+  test('only those of the runs picked: the others stay as they were made', () => {
+    const again = rerunOf(
+      [job('a', 'scan.pdf', 'failed'), job('b', 'text.pdf', 'done')],
+      files,
+      failed,
+    );
+    assert.deepEqual(
+      again.runs.map((run) => run.id),
+      ['a'],
+    );
+    assert.deepEqual(again.files, [{ name: 'scan.pdf' }]);
+  });
+
+  test('a run not heard of yet, or of a file since taken out, gives none', () => {
+    assert.deepEqual(
+      rerunOf([undefined], files, () => true),
+      {
+        runs: [],
+        files: [],
+      },
+    );
+    const gone = rerunOf([job('a', 'other.pdf', 'failed')], files, failed);
+    assert.deepEqual(gone.files, []);
+  });
+
+  test('two files of one name are both run, as which ran can’t be told', () => {
+    const twins = [{ name: 'scan.pdf' }, { name: 'scan.pdf' }];
+    const again = rerunOf([job('a', 'scan.pdf', 'failed')], twins, failed);
+    assert.equal(again.files.length, 2);
   });
 });

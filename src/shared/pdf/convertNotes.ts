@@ -219,6 +219,27 @@ export const slidesRefused = (run: { status: string; error?: string }) =>
   typeof run.error === 'string' &&
   NO_SLIDES.test(run.error);
 
+/**
+ * What a run refused as slides (see slidesRefused) offers on its card:
+ * Convert to Word, which runs `again` with Word on the PDFs refused so,
+ * and only on those: a PDF of the same run that converted is left as it
+ * is. Null for any other run, or with no way to run again.
+ */
+export function convertToWord<R extends { status: string; error?: string }>(
+  run: R,
+  again:
+    | ((patch: { format: string }, which: (job: R) => boolean) => void)
+    | null,
+): { action: { label: string; run: () => void } } | null {
+  if (!again || !slidesRefused(run)) return null;
+  return {
+    action: {
+      label: CONVERT_TO_WORD.label,
+      run: () => again({ format: CONVERT_TO_WORD.format }, slidesRefused),
+    },
+  };
+}
+
 /** How the core's note on a converted file says that the document was
  *  made of the PDF's text layer, as its scans with one, or the whole
  *  PDF, came back from the converter without their text: one sentence,

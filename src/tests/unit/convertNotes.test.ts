@@ -12,6 +12,7 @@ import {
   MOST_PAGES_CHECKED,
   LITTLE_TEXT,
   convertNoteLines,
+  convertToWord,
   slidesRefused,
   formatNote,
   heldByScans,
@@ -375,5 +376,50 @@ describe('a PDF refused as slides', () => {
     assert.equal(CONVERT_TO_WORD.label, 'Convert to Word');
     assert.ok(options.format.options.includes(CONVERT_TO_WORD.format));
     assert.ok(FORMAT_NAMES.includes(CONVERT_TO_WORD.format as 'Word'));
+  });
+});
+
+describe('Convert to Word, on a PDF refused as slides', () => {
+  type Run = { status: string; input: string; error?: string };
+  const refused: Run = {
+    status: 'failed',
+    input: 'scan.pdf',
+    error:
+      'The Office document converter left out the text of scan.pdf, so no presentation was made. Convert it to Word or Markdown instead: both keep its text.',
+  };
+  const converted: Run = { status: 'done', input: 'text.pdf' };
+  const broken: Run = { status: 'failed', input: 'bad.pdf', error: 'Damaged.' };
+
+  test('is offered whenever the refusal shows and the files can run again', () => {
+    // Beside a PDF of the same run that converted: the page is then kept
+    // as that run's record, and still offers it.
+    const asked: { format: string }[] = [];
+    const help = convertToWord(refused, (patch) => asked.push(patch));
+    assert.equal(help?.action.label, 'Convert to Word');
+    help?.action.run();
+    assert.deepEqual(asked, [{ format: 'Word' }]);
+    // Not on any other run, nor once its files are gone.
+    assert.equal(
+      convertToWord(converted, () => {}),
+      null,
+    );
+    assert.equal(
+      convertToWord(broken, () => {}),
+      null,
+    );
+    assert.equal(convertToWord(refused, null), null);
+  });
+
+  test('runs again only the PDFs refused, not those converted', () => {
+    let which: ((job: Run) => boolean) | undefined;
+    convertToWord(refused, (_, picked) => {
+      which = picked;
+    })?.action.run();
+    assert.ok(which);
+    const runs = [refused, converted, broken];
+    assert.deepEqual(
+      runs.filter((run) => which?.(run)).map((run) => run.input),
+      ['scan.pdf'],
+    );
   });
 });

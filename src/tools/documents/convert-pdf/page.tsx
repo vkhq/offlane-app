@@ -3,14 +3,13 @@ import { options } from 'offlane-core/tools/documents/convert-pdf/options';
 import type { ToolJob } from 'offlane-core/shared/tools';
 import type { MediaRef } from 'offlane-core/shared/types';
 import {
-  CONVERT_TO_WORD,
   LITTLE_TEXT,
+  convertToWord,
   convertNoteLines,
   heldByScans,
   resultScanHelp,
   scanLeftOutNote,
   scansLeftOut,
-  slidesRefused,
 } from '../../../shared/pdf/convertNotes';
 import { type Rerun, dropPdfs, standardTool } from '../../ui';
 import { BeforeConverting } from './BeforeConverting';
@@ -42,19 +41,13 @@ function useLeftOut(values: { format?: unknown }, files: readonly MediaRef[]) {
  *  pictures, and Make Searchable PDF, which its note or its error names.
  *  A run refused as slides (a scan with a text layer, whose text the
  *  converter leaves out of them) offers Convert to Word instead, which
- *  runs the same files again with Word, while they can be run. */
+ *  runs the PDFs refused so again with Word, and only those. */
 function useResultHelp(files: readonly MediaRef[], again: Rerun | null) {
   const { pdfs } = useScanReadings(files);
   const makeSearchable = useMakeSearchable();
   return (job: ToolJob) => {
-    if (again && slidesRefused(job)) {
-      return {
-        action: {
-          label: CONVERT_TO_WORD.label,
-          run: () => again({ format: CONVERT_TO_WORD.format }),
-        },
-      };
-    }
+    const toWord = convertToWord(job, again);
+    if (toWord) return toWord;
     const found = resultScanHelp(job, pdfs);
     if (!found) return null;
     return {

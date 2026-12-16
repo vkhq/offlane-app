@@ -93,7 +93,7 @@ import type { ToolPage } from './types';
 import type { ResultHelp } from './ResultCard';
 import { cardWords } from './jobLines';
 import { useToolForm, withTickets } from './useToolForm';
-import { type Rerun, ownPatch, withPatch } from './rerun';
+import { type Rerun, ownPatch, rerunOf, withPatch } from './rerun';
 import { refreshRememberedSettings } from '../rememberedSettings';
 
 /** A standard tool's page, carrying the config it was made from. */
@@ -200,8 +200,8 @@ export type StandardTool<O extends Options> = {
    * (see ResultHelp): a warning, and a button for what to do about it, as
    * Convert PDF's Make Searchable PDF for a scan. A hook, called on every
    * render of the page with the files added, and with `again` (see Rerun)
-   * while it can run, for a button that runs them again with other
-   * values; it gives what to say of a run, or null for nothing.
+   * while it has files, for a button that runs some of them again with
+   * other values; it gives what to say of a run, or null for nothing.
    */
   useResultHelp?: (
     files: readonly MediaRef[],
@@ -665,7 +665,9 @@ export function standardTool<O extends Options>(
           ? link.trim().length > 0
           : recording.state === 'done' && recording.file !== null;
 
-    const record = () =>
+    /** Notes what it ran on in Recents: its files, or `only` those of them
+     *  run again (see Rerun). */
+    const record = (only?: readonly (File | SavedFile)[]) =>
       addActivity(
         tool.id,
         input.kind === 'record'
@@ -677,7 +679,7 @@ export function standardTool<O extends Options>(
             ]
           : input.kind === 'link'
             ? [{ name: link, kind: 'link' }]
-            : items.map((item) =>
+            : (only ?? items).map((item) =>
                 typeof item === 'string'
                   ? { name: item, kind: 'link' }
                   : { name: item.name, kind: 'file', size: item.size },
@@ -700,9 +702,15 @@ export function standardTool<O extends Options>(
         starting.current = false;
       }
     };
-    const start = async (values: OptionValues<O>) => {
-      const links =
-        input.kind === 'link'
+    /** Starts a run with `values`: on its files, or, `again`, only on
+     *  those given, putting right the runs named (see Rerun). */
+    const start = async (
+      values: OptionValues<O>,
+      again?: { files: (File | SavedFile)[]; runs: readonly string[] },
+    ) => {
+      const links = again
+        ? []
+        : input.kind === 'link'
           ? [toLink(link)]
           : items.filter((item) => typeof item === 'string');
       if (links.includes(null)) return setNotice(invalidLink);
@@ -716,16 +724,18 @@ export function standardTool<O extends Options>(
       setBusy(true);
       try {
         const added = items.filter((item) => typeof item !== 'string');
-        const given =
-          input.kind === 'record'
+        const given = again
+          ? again.files
+          : input.kind === 'record'
             ? recording.file
               ? [recording.file]
               : []
             : await withoutLeftOut(added, leftOut);
         // Said under its results, so a file added and not run is
-        // accounted for.
+        // accounted for. Not of a run again on some of them: the others
+        // were run before.
         const leftOutNotes =
-          input.kind === 'record'
+          input.kind === 'record' || again
             ? []
             : leftOutOf(added, given).map((file) =>
                 config.leftOutNote
@@ -742,8 +752,9 @@ export function standardTool<O extends Options>(
         noteToolJobs(jobs);
         // What it ran with is what the next new page of it starts from.
         refreshRememberedSettings();
-        record();
-        const gone = (id: string) => kept.includes(id) && !stays.has(id);
+        record(again?.files);
+        const gone = (id: string) =>
+          kept.includes(id) && (!stays.has(id) || !!again?.runs.includes(id));
         setOwn((current) => [
           ...jobs.map((job) => job.id),
           ...current.filter((id) => !gone(id)),
@@ -784,20 +795,42 @@ export function standardTool<O extends Options>(
       !ownHeld &&
       !config.blocked?.(values) &&
       !(List && listHeld);
+    /** Runs again some of its runs' files (see Rerun): whether or not
+     *  what it ran is kept as a record, as that is what it puts right. */
+    const runAgain = async (
+      patch: Record<string, SettingValue>,
+      which: (job: ToolJob) => boolean,
+    ) => {
+      const runValues = withPatch(values, patch);
+      if (busy || coreAway !== null || notReady) return;
+      if (config.blocked?.(runValues) || starting.current) return;
+      const again = rerunOf(
+        ownJobs,
+        items.filter((item) => typeof item !== 'string'),
+        which,
+      );
+      if (again.files.length === 0) return;
+      // Kept, as a value chosen by hand would be.
+      for (const [key, value] of Object.entries(ownPatch(values, patch))) {
+        setValue(key as keyof typeof options & string, value);
+      }
+      starting.current = true;
+      try {
+        await start(runValues, {
+          files: again.files,
+          runs: again.runs.map((job) => job.id),
+        });
+      } finally {
+        starting.current = false;
+      }
+    };
     // What its results' cards add (see StandardTool.useResultHelp), with a
-    // way to run its files again with other values while it can run.
+    // way to run some of its files again with other values, while it has
+    // files to run.
     const helpFor = config.useResultHelp?.(
       files,
-      canRun
-        ? (patch) => {
-            // Kept, as a value chosen by hand would be.
-            for (const [key, value] of Object.entries(
-              ownPatch(values, patch),
-            )) {
-              setValue(key as keyof typeof options & string, value);
-            }
-            void run(patch);
-          }
+      ready && input.kind === 'drop'
+        ? (patch, which) => void runAgain(patch, which)
         : null,
     );
     useEffect(() => {
