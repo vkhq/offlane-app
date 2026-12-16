@@ -154,6 +154,12 @@ export type StandardTool<O extends Options> = {
    * doing `onDownload`. A hook: called on every render of the page.
    */
   useReason?: (values: OptionValues<O>) => ToolReason | null;
+  /**
+   * Words beside an option's choices that are so whatever the files, as
+   * Convert Spreadsheet's Format says which formats make a file for each
+   * sheet. An editor's words for the same choice take their place.
+   */
+  hints?: OptionHints;
 };
 
 /** What a tool's own `useReason` gives. */

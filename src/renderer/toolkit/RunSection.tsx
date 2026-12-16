@@ -15,6 +15,7 @@ import { useEngineOffers } from './engines';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';
 import { GroupedResults, JobResults } from './JobList';
 import type { ResultGroup } from './rounds';
+import { withOwnHints } from './optionHints';
 import { OptionsBar } from './OptionsBar';
 import { optionsShownFor } from './rawOptions';
 import type { OptionHints, StandardTool } from './standardTool';
@@ -142,7 +143,7 @@ export function RunSection<O extends Options>({
             <OptionsBar
               options={options}
               values={values}
-              hints={hints}
+              hints={withOwnHints(config.hints, hints)}
               onChange={onChange}
               onReset={onReset}
               onFile={onFile}
