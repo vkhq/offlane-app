@@ -578,6 +578,17 @@ describe('a card sent on', () => {
       [['Running Shrink Images'], ['Running a Recipe']],
     );
   });
+
+  test('keeps the run of a card still there, however many runs follow', async () => {
+    await tell(stackOf([sent(A, 'run-0')]));
+    cards.heardRun(runView('run-0', { state: 'failed' }));
+    for (let i = 1; i <= KEPT_RUNS * 2; i++) {
+      cards.heardRun(runView(`run-${i}`));
+    }
+    // The stack is told again, as it is when the pointer comes onto it.
+    await tell(stackOf([sent(A, 'run-0')]));
+    assert.deepEqual(lines(), ['Shrink Images didn’t work']);
+  });
 });
 
 describe('where a run’s results went', () => {

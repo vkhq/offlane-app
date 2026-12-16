@@ -169,8 +169,9 @@ interface KnownRun {
   run: SentRun;
 }
 
-/** How many recent runs are kept: a run may be told before the card that
- *  started it says so, and a card is sent on once or twice at most. */
+/** How many recent runs are kept, besides those a card on screen names: a
+ *  run may be told before the card that started it says so, and a card is
+ *  sent on once or twice at most. */
 export const KEPT_RUNS = 16;
 
 /** The longest recipe name taken from a run. */
@@ -282,9 +283,13 @@ export class CaptureCards {
       run: { state: view.state, savedIn: null },
     };
     this.runs.set(view.id, known);
-    while (this.runs.size > KEPT_RUNS) {
-      const [oldest] = this.runs.keys();
-      this.runs.delete(oldest);
+    // A card sent on stays until it is closed, so the run it names is kept
+    // while it is there, however many runs follow: else it would go back
+    // to saying its recipe is running.
+    const named = new Set(this.stack.cards.map(sentJob));
+    for (const id of this.runs.keys()) {
+      if (this.runs.size <= KEPT_RUNS) break;
+      if (!named.has(id)) this.runs.delete(id);
     }
     if (view.state === 'done' && view.results.length > 0) {
       // Where its results went is said once the Download Folder is known.
