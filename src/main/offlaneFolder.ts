@@ -35,6 +35,7 @@ import {
   passwordParam,
   type Pending,
   pickOf,
+  resultsHereRefusal,
   viewIn,
 } from '../shared/offlaneFolder';
 import { callForPage, type MethodTable, screenHandlers } from './ipc/adapter';
@@ -267,14 +268,19 @@ export function registerOfflaneFolderIpc(
     if (problem !== '') throw new Error('The folder couldn’t be shown.');
   });
 
-  // Results go in the folder's own part for them from now on. The core
+  // Results go in the folder's own part for them from now on, only while
+  // the folder is there and written to: the page says why not otherwise,
+  // and the same is refused here whatever the page sends. The core
   // checks the save folder as it checks any, and keeps every result that
   // was saved before where it is.
   handleFrom(OFFLANE_FOLDER_IPC.resultsHere, async (page) => {
     const { view, folder } = await folderNow(page);
-    if ((view as { state?: unknown }).state === 'away') {
-      throw new Error(FOLDER_REFUSALS.notNow);
-    }
+    const { state, moving } = view as { state?: unknown; moving?: unknown };
+    const refusal = resultsHereRefusal(
+      state,
+      moving !== null && moving !== undefined,
+    );
+    if (refusal !== null) throw new Error(refusal);
     await call(page, 'settings.update', {
       downloadDir: path.join(folder, DATA),
     });

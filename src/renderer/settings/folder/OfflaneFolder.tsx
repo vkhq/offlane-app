@@ -12,10 +12,12 @@ import {
   missingWords,
   NEVER_SAVED,
   newerWords,
+  NOT_SAVED_UNLESS_ON,
   type OfflaneFolderView,
   PART_WORDS,
   PRIVACY_WORDS,
   READABLE_PARTS,
+  resultsHereRefusal,
   savedWords,
   waitingWords,
 } from '../../../shared/offlaneFolder';
@@ -148,11 +150,9 @@ export function OfflaneFolder() {
     moving: boolean;
   } | null>(null);
   const [stopping, setStopping] = useState(false);
-
-  const measure = () => {
-    setSize(undefined);
-    api.size().then(setSize, () => setSize(null));
-  };
+  /** Asks for the folder to be measured again, after a choice or a move. */
+  const [measures, setMeasures] = useState(0);
+  const measure = () => setMeasures((count) => count + 1);
 
   useEffect(() => {
     let live = true;
@@ -175,13 +175,21 @@ export function OfflaneFolder() {
     };
   }, [api]);
 
-  // Measured once there is a folder, as that reads the whole disk's use.
+  // Measured once there is a folder, and again when asked, not on every
+  // poll, as measuring reads the whole disk's use.
   const inUse = view?.place != null;
   useEffect(() => {
     if (!inUse) return;
+    let live = true;
     setSize(undefined);
-    api.size().then(setSize, () => setSize(null));
-  }, [api, inUse]);
+    api.size().then(
+      (measured) => live && setSize(measured),
+      () => live && setSize(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, inUse, measures]);
 
   if (!view) {
     return loadError ? (
@@ -296,6 +304,9 @@ export function OfflaneFolder() {
   }
 
   const moving = view.moving;
+  // A folder in a state this app doesn't know is read as `none`, which
+  // refuses as any state that writes nothing does.
+  const resultsRefusal = resultsHereRefusal(view.state, moving !== null);
   const notes = [
     waitingWords(view.waiting),
     newerWords(view.newer, view.newerIn),
@@ -376,16 +387,32 @@ export function OfflaneFolder() {
         </Row>
       </Section>
 
-      <Password view={view} disabled={disabled} onDone={tookDone} />
+      <Password
+        view={view}
+        busy={busy === 'password'}
+        disabled={disabled}
+        onBusy={(on) => setBusy(on ? 'password' : null)}
+        onDone={tookDone}
+      />
 
       {view.results && (
         <Section title="Results">
           <Row
             label={view.results.place}
             note={
-              view.results.inFolder
-                ? 'Results are saved in your Offlane folder, so they come along when you copy it.'
-                : 'Results are saved outside your Offlane folder, so they don’t come along when you copy it.'
+              view.results.inFolder ? (
+                'Results are saved in your Offlane folder, so they come along when you copy it.'
+              ) : (
+                <>
+                  <span className="block">
+                    Results are saved outside your Offlane folder, so they don’t
+                    come along when you copy it.
+                  </span>
+                  {resultsRefusal && (
+                    <span className="block">{resultsRefusal}</span>
+                  )}
+                </>
+              )
             }
           >
             {view.results.inFolder ? (
@@ -406,7 +433,7 @@ export function OfflaneFolder() {
             ) : (
               <button
                 type="button"
-                disabled={disabled || view.state === 'away'}
+                disabled={disabled || resultsRefusal !== null}
                 onClick={() => void act('results', api.resultsHere, tookDone)}
                 className={softButton}
               >
@@ -479,29 +506,37 @@ export function OfflaneFolder() {
  */
 function Password({
   view,
+  busy,
   disabled,
+  onBusy,
   onDone,
 }: {
   view: OfflaneFolderView;
+  /** Whether a password is being set or typed now. */
+  busy: boolean;
+  /** Whether anything on the page is under way, this included. */
   disabled: boolean;
+  /** Marks the whole page busy, so nothing else starts meanwhile. */
+  onBusy: (on: boolean) => void;
   onDone: (answer: FolderDone) => void;
 }) {
   const api = window.offlaneFolder;
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const setting = view.private === 'no-password';
   const typing = view.private === 'locked';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // Nothing starts while anything else on the page is under way.
+    if (disabled) return;
     setError('');
     if (setting && password !== again) {
       setError('The two passwords aren’t the same.');
       return;
     }
-    setBusy(true);
+    onBusy(true);
     try {
       onDone(
         await (setting ? api.setPassword(password) : api.unlock(password)),
@@ -511,7 +546,7 @@ function Password({
     } catch (failure) {
       setError(errorText(failure));
     } finally {
-      setBusy(false);
+      onBusy(false);
     }
   };
 
@@ -562,10 +597,16 @@ function Password({
             )}
             <button
               type="submit"
-              disabled={disabled || busy || password === ''}
+              disabled={disabled || password === ''}
               className={goButton}
             >
-              {setting ? 'Set Password' : 'Unlock'}
+              {busy
+                ? setting
+                  ? 'Setting…'
+                  : 'Unlocking…'
+                : setting
+                  ? 'Set Password'
+                  : 'Unlock'}
             </button>
           </div>
         </form>
@@ -574,7 +615,8 @@ function Password({
   );
 }
 
-/** What is saved to the folder, who can read it, and what never goes in. */
+/** What is saved to the folder, who can read it, what stays out until it
+ *  is turned on, and what never goes in. */
 function WhatIsSaved({
   view,
   size,
@@ -625,6 +667,15 @@ function WhatIsSaved({
                 ? PRIVACY_WORDS.lockedWithout
                 : PRIVACY_WORDS.locked}
             </span>
+          </>
+        }
+      />
+      <Row
+        label="Not Saved Unless Turned On"
+        note={
+          <>
+            <span className="block">{listWords(NOT_SAVED_UNLESS_ON)}.</span>
+            <span className="block">{PRIVACY_WORDS.unlessOn}</span>
           </>
         }
       />

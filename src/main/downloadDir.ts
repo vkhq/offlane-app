@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The save folder, chosen in macOS's own dialog for the main window's page:
+// Preferences' Download Folder and the Offlane folder's Keep Results
+// Somewhere Else. The page never names the folder, and is told the one
+// chosen only as words from the home folder, never where it is.
+//
+// Electron values are passed in, so tests load this without it.
+import { folderWords } from '../shared/recordings';
+
+export type ChooseDownloadDirDeps = {
+  /** Calls one of the core's methods for the page that asked. */
+  call: (method: string, params?: unknown) => Promise<unknown>;
+  /** Shows the folder dialog, opened at `from`; null when nothing was
+   *  chosen. */
+  choose: (from: string | undefined) => Promise<string | null>;
+  /** The person's home folder, which the folder is told from as "~". */
+  home: string;
+};
+
+/**
+ * Shows the dialog at the save folder in use, keeps the folder chosen, and
+ * answers it as words, or null when the dialog was closed. The core checks
+ * it as it checks any change: it must be a folder of the person's own.
+ */
+export async function chooseDownloadDir(
+  deps: ChooseDownloadDirDeps,
+): Promise<string | null> {
+  const settings = (await deps.call('settings.get')) as {
+    downloadDir?: unknown;
+  } | null;
+  const now = settings?.downloadDir;
+  const dir = await deps.choose(typeof now === 'string' ? now : undefined);
+  if (!dir) return null;
+  await deps.call('settings.update', { downloadDir: dir });
+  return folderWords(dir, deps.home);
+}

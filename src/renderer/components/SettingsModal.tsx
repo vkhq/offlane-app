@@ -535,8 +535,9 @@ function Preferences() {
   };
 
   const chooseFolder = async () => {
+    // Told only as words, so the setting is asked for again once changed.
     const dir = await window.downloader.chooseDownloadDir();
-    if (dir) setSettings({ ...settings, downloadDir: dir });
+    if (dir) setSettings(await window.downloader.getSettings());
   };
 
   return (

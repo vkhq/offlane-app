@@ -191,9 +191,26 @@ export const READABLE_PARTS = PARTS.filter((part) => !isLocked(part));
 /** What only the folder's password opens. */
 export const LOCKED_PARTS = PARTS.filter(isLocked);
 
-/** What is never saved to the folder, whatever is chosen. */
+/** What is never saved to the folder, whatever is chosen: what the core
+ *  lists as never going in. */
 export const NEVER_SAVED =
-  'Clipboard history, what Speak to Type typed, passwords typed in tools, your Offlane sign-in, connected AI apps and their keys, macOS permissions, approval to run a script, toolkits, engines and caches.';
+  'Passwords typed in tools, your Offlane sign-in, connected AI apps and their keys, macOS permissions, approval to run a script, toolkits, engines and caches.';
+
+/**
+ * What is kept out of the folder until the person turns it on, by what the
+ * core calls it in its list of where everything belongs, and as the page
+ * says it. A test fails when the core keeps out something more, so the
+ * page never calls it saved or never saved.
+ */
+export const WHEN_TURNED_ON: Readonly<Record<string, string>> = {
+  'Clipboard history': 'clipboard history',
+  'What Speak to Type typed': 'what Speak to Type typed',
+  'How much Speak to Type typed each day': 'what Speak to Type typed',
+  'Pictures copied': 'pictures copied',
+};
+
+/** What is kept out until turned on, as the page lists it. */
+export const NOT_SAVED_UNLESS_ON = [...new Set(Object.values(WHEN_TURNED_ON))];
 
 /** "a, b and c", the first word with a capital. */
 export function listWords(words: readonly string[]): string {
@@ -440,6 +457,51 @@ export function passwordParam(raw: unknown, isNew: boolean): string {
   return raw;
 }
 
+/** The states in which results may be saved in the folder from now on:
+ *  it is there, and is written to. */
+const RESULTS_ALLOWED: ReadonlySet<unknown> = new Set(['ready', 'locked']);
+
+/** Why results can't be saved in the folder, for each state that refuses
+ *  it. Never a path. */
+export const RESULTS_REFUSALS: Readonly<
+  Record<Exclude<FolderState, 'ready' | 'locked'>, string>
+> = {
+  none: FOLDER_REFUSALS.notNow,
+  away: 'Your Offlane folder can’t be found, so results can’t be saved in it now.',
+  refused:
+    'Offlane isn’t allowed to save to your Offlane folder, so results can’t be saved in it.',
+  full: 'The disk with your Offlane folder is full, so results can’t be saved in it.',
+  newer:
+    'Your Offlane folder needs a newer version of Offlane before results can be saved in it.',
+  migrating: 'Results can be saved in your Offlane folder once it’s updated.',
+  elsewhere:
+    'Another Mac is using your Offlane folder. Use it on this Mac before saving results in it.',
+  damaged:
+    'Your Offlane folder needs checking before results can be saved in it.',
+  restore:
+    'Bring back what you had from your Offlane folder before saving results in it.',
+};
+
+/** Said while the folder is being moved. */
+export const RESULTS_WHILE_MOVING =
+  'Results can be saved in your Offlane folder once it’s moved.';
+
+/**
+ * Why results can't be saved in the folder now, or null when they can:
+ * only while it is there and written to, and not while it moves. A state
+ * this app doesn't know refuses, as one that writes nothing would.
+ */
+export function resultsHereRefusal(
+  state: unknown,
+  moving: boolean,
+): string | null {
+  if (moving) return RESULTS_WHILE_MOVING;
+  if (RESULTS_ALLOWED.has(state)) return null;
+  return typeof state === 'string' && Object.hasOwn(RESULTS_REFUSALS, state)
+    ? RESULTS_REFUSALS[state as keyof typeof RESULTS_REFUSALS]
+    : FOLDER_REFUSALS.notNow;
+}
+
 /** Said when the folder main was asked about is no longer waiting. */
 export const NOTHING_ASKED = FOLDER_REFUSALS.changed;
 
@@ -501,6 +563,7 @@ export const PRIVACY_WORDS = {
   lockedWithout:
     'Not saved to the folder until you set a password, so nothing private is ever written unlocked.',
   never: 'Never saved to the folder.',
+  unlessOn: 'Not saved to the folder unless you turn it on.',
   stays:
     'The folder stays on this Mac. Nothing in it is sent anywhere, unless you copy it, or keep it in a folder a cloud service syncs.',
 } as const;

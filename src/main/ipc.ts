@@ -8,7 +8,7 @@
 import { BrowserWindow, clipboard, dialog, shell } from 'electron';
 
 import { statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { IPC } from 'offlane-core/shared/ipc';
@@ -37,6 +37,7 @@ import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads
 import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
 import { SILENCES_IPC } from '../shared/silences';
 import { historyList } from './ipc/historyList';
+import { chooseDownloadDir } from './downloadDir';
 import { registerResults } from './results';
 import { registerReadAloud } from './readAloudIpc';
 import { registerPlaying } from './media/playing';
@@ -194,26 +195,24 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     const { downloadDir: _, ...rest } = patch as Partial<Settings>;
     return rest;
   });
-  handleFrom(IPC.chooseDownloadDir, async (page) => {
-    const window = deps.getMainWindow();
-    const { downloadDir } = await callForPage<Settings>(
-      registry,
-      page,
-      'settings.get',
-    );
-    const options: Electron.OpenDialogOptions = {
-      defaultPath: downloadDir,
-      properties: ['openDirectory', 'createDirectory'],
-    };
-    const result = window
-      ? await dialog.showOpenDialog(window, options)
-      : await dialog.showOpenDialog(options);
-    const dir = result.canceled ? null : (result.filePaths[0] ?? null);
-    if (!dir) return null;
-    // Checked as any change is: it must be a folder of the person's own.
-    await callForPage(registry, page, 'settings.update', { downloadDir: dir });
-    return dir;
-  });
+  // The page is told the folder chosen as words, never where it is.
+  handleFrom(IPC.chooseDownloadDir, (page) =>
+    chooseDownloadDir({
+      call: (method, params) => callForPage(registry, page, method, params),
+      choose: async (from) => {
+        const window = deps.getMainWindow();
+        const options: Electron.OpenDialogOptions = {
+          ...(from !== undefined && { defaultPath: from }),
+          properties: ['openDirectory', 'createDirectory'],
+        };
+        const result = window
+          ? await dialog.showOpenDialog(window, options)
+          : await dialog.showOpenDialog(options);
+        return result.canceled ? null : (result.filePaths[0] ?? null);
+      },
+      home: homedir(),
+    }),
+  );
 
   // Tools and their jobs are methods: a page names its files by tokens or as
   // the person dropped or picked them, and what touches the screen asks for

@@ -91,7 +91,8 @@ Offlane saves your results, settings and what you make to one folder on your Mac
 - **`data`** holds your results, as ordinary files.
 - **Readable in `support`:** settings, aliases, hotkeys and pins, quicklinks, colour schemes, window layouts, work session lists, translate pairs, characters and dictation words, this Mac's own settings, and your scripts. Anyone with a copy of the folder can read these.
 - **Locked in `support`:** snippets, recipes, folder rules, Pad pages and their pictures, signatures, History, learnt ranking and calculator history. They're encrypted with a password you choose, and nobody can read them without it, us included. Until you set one, they aren't saved to the folder at all.
-- **Never in the folder:** clipboard history, what Speak to Type typed, passwords typed in tools, your Offlane sign-in, connected AI apps and their keys, macOS permissions, approval to run a script, toolkits, engines and caches.
+- **Not saved unless you turn it on:** clipboard history, what Speak to Type typed, and pictures copied.
+- **Never in the folder:** passwords typed in tools, your Offlane sign-in, connected AI apps and their keys, macOS permissions, approval to run a script, toolkits, engines and caches.
 
 Settings › Offlane Folder shows where the folder is, what's in it and how much space it takes, and lets you set its password, move it, check it or stop using it.
 
