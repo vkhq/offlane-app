@@ -204,11 +204,13 @@ function StepCard({ step }: { step: Step }) {
       return;
     }
     // Earlier runs that all failed go once this one is under way, so it is
-    // counted alone (see keptAsRunStarts).
+    // counted alone, and those a run again puts right (see
+    // keptAsRunStarts).
     const earlier = keptAsRunStarts(
       step.jobIds,
       step.jobIds.map((id) => allJobs.find((job) => job.id === id)),
-    ).filter((id) => !again?.runs.includes(id));
+      again?.runs,
+    );
     const inputs = again?.inputs ?? chosen;
     setBusy(true);
     setNotice('');

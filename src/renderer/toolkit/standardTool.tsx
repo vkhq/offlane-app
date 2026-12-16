@@ -718,8 +718,9 @@ export function standardTool<O extends Options>(
       // typed while the run is being sent is in neither.
       const shown = List ? listShown.current?.() : undefined;
       // Earlier runs that all failed go once this one is under way, so it
-      // is counted alone (see keptAsRunStarts).
-      const stays = new Set(keptAsRunStarts(kept, ownJobs));
+      // is counted alone, and those a run again puts right (see
+      // keptAsRunStarts).
+      const stays = new Set(keptAsRunStarts(kept, ownJobs, again?.runs));
       session.record();
       setBusy(true);
       try {
@@ -753,8 +754,7 @@ export function standardTool<O extends Options>(
         // What it ran with is what the next new page of it starts from.
         refreshRememberedSettings();
         record(again?.files);
-        const gone = (id: string) =>
-          kept.includes(id) && (!stays.has(id) || !!again?.runs.includes(id));
+        const gone = (id: string) => kept.includes(id) && !stays.has(id);
         setOwn((current) => [
           ...jobs.map((job) => job.id),
           ...current.filter((id) => !gone(id)),

@@ -71,12 +71,17 @@ export function resultGroups(
  * they are then its record (see runsLock); none once all of them failed or
  * were cancelled. Those were tried and put right, so they go: kept, a run
  * that failed would be counted beside the new one's results ("1 of 2 Files
- * Converted") and still be listed with them.
+ * Converted") and still be listed with them. A run again on some files
+ * only (see Rerun) keeps every run but those of `redone`, which it puts
+ * right: the others weren't tried again, so what they made, or why they
+ * failed, still holds.
  */
 export function keptAsRunStarts(
   ids: readonly string[],
   jobs: readonly (ToolJob | undefined)[],
+  redone?: readonly string[],
 ): string[] {
+  if (redone) return ids.filter((id) => !redone.includes(id));
   return runsLock(jobs) ? [...ids] : [];
 }
 

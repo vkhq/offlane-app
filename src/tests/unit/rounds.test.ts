@@ -142,6 +142,22 @@ describe('runs kept as a new run starts', () => {
   test('nothing to keep before the first run', () => {
     assert.deepEqual(keptAsRunStarts([], []), []);
   });
+
+  test('a run again on some files keeps every run but those it redoes', () => {
+    // A scan refused as slides and a damaged PDF, both failed: Convert to
+    // Word runs the scan alone, so the damaged one's failure must stay.
+    const jobs = [job('b', 'failed'), job('a', 'failed')];
+    assert.deepEqual(keptAsRunStarts(['b', 'a'], jobs, ['b']), ['a']);
+    // Beside a PDF that converted, as before: only the refused run goes.
+    assert.deepEqual(
+      keptAsRunStarts(
+        ['b', 'a'],
+        [job('b', 'failed'), job('a', 'done')],
+        ['b'],
+      ),
+      ['a'],
+    );
+  });
 });
 
 describe('Change It', () => {
