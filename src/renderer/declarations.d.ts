@@ -45,7 +45,7 @@ interface Window {
   externalTools: import('offlane-core/shared/externalTools').ExternalToolsApi;
   storage: import('offlane-core/shared/storage').StorageApi;
   tools: import('offlane-core/shared/tools').ToolsApi;
-  sessions: import('offlane-core/shared/types').SessionsApi;
+  sessions: import('../shared/sessions').SessionsApi;
   media: import('offlane-core/shared/types').MediaApi;
   /** Cut Silences: what would be cut of the file its page shows. */
   silences: import('../shared/silences').SilencesApi;

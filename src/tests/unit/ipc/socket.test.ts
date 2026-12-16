@@ -50,6 +50,7 @@ import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { MEETING_IPC } from '../../../shared/meetings';
 import { RECIPES_IPC } from '../../../shared/recipes/ipc';
 import { RECORD_SCREEN_IPC } from '../../../shared/recordScreen';
+import type { Cleared } from '../../../shared/sessions';
 import { RECIPE_RUN_TOPIC } from 'offlane-core/shared/recipes/run';
 import {
   MEETING_LINE_TOPIC,
@@ -584,7 +585,11 @@ describe('the released core, over its socket', () => {
       (await list()).map((session) => session.id),
       ids,
     );
-    await callForPage(methods, { id: 4 }, 'sessions.clear');
+    // Clearing answers the page an object, not null: nothing more to say.
+    assert.deepEqual(
+      await callForPage<Cleared>(methods, { id: 4 }, 'sessions.clear'),
+      {},
+    );
     methods.closeAll();
   });
 

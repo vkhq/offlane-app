@@ -59,11 +59,11 @@ import type {
   ProbeResult,
   SavedFile,
   MediaApi,
-  SessionsApi,
 } from 'offlane-core/shared/types';
 
 import { RESULTS_IPC, type ResultsApi } from 'offlane-core/shared/results';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
+import type { SessionsApi } from '../shared/sessions';
 import { KEYS_IPC, type KeysApi } from '../shared/launcher/keysPage';
 import {
   ACTIVITY_IPC,
