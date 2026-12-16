@@ -8,6 +8,7 @@ import {
   outcomeOf,
   reusableTab,
   settleDots,
+  tabHolding,
   tabName,
   workOf,
 } from '../../renderer/components/tabWork';
@@ -154,5 +155,72 @@ describe('the dot on a tab whose run ended out of sight', () => {
     assert.equal(outcomeOf(['completed']), 'done');
     assert.equal(outcomeOf(['cancelled', 'canceled']), null);
     assert.equal(outcomeOf([undefined]), null);
+  });
+});
+
+describe('a link to files a tab already holds', () => {
+  const saved = (token: string) => ({
+    kind: 'saved-file',
+    token,
+    name: `${token}.pdf`,
+    size: 1,
+    type: '',
+  });
+  const tabs = [
+    { id: 'home', path: '/' },
+    { id: 'a', path: '/convert-pdf?session=one' },
+    { id: 'b', path: '/convert-pdf' },
+    { id: 'c', path: '/compress-pdf' },
+  ];
+  const items: Record<string, unknown> = {
+    a: [saved('lease')],
+    b: [saved('lease'), saved('deed')],
+    c: [saved('lease')],
+  };
+  const itemsOf = (id: string) => items[id];
+
+  test('shows the tab of that tool with just those files', () => {
+    assert.equal(
+      tabHolding(tabs, '/convert-pdf', ['lease'], 'home', itemsOf),
+      'a',
+    );
+    assert.equal(
+      tabHolding(tabs, '/convert-pdf', ['deed', 'lease'], 'home', itemsOf),
+      'b',
+    );
+    // The same file twice is the same file.
+    assert.equal(
+      tabHolding(tabs, '/convert-pdf', ['lease', 'lease'], 'home', itemsOf),
+      'a',
+    );
+  });
+
+  test('the one in front first, when two hold them', () => {
+    const twice = [...tabs, { id: 'd', path: '/convert-pdf' }];
+    const more: Record<string, unknown> = { ...items, d: [saved('lease')] };
+    assert.equal(
+      tabHolding(twice, '/convert-pdf', ['lease'], 'd', (id) => more[id]),
+      'd',
+    );
+  });
+
+  test('none for other files, another tool, or a file dropped there', () => {
+    assert.equal(
+      tabHolding(tabs, '/convert-pdf', ['other'], 'home', itemsOf),
+      null,
+    );
+    assert.equal(
+      tabHolding(tabs, '/split-pdf', ['lease'], 'home', itemsOf),
+      null,
+    );
+    assert.equal(tabHolding(tabs, '/convert-pdf', [], 'home', itemsOf), null);
+    // A dropped file isn't saved by reference: it can't be told apart.
+    const dropped = { a: [saved('lease'), { name: 'x.pdf' }] };
+    assert.equal(
+      tabHolding(tabs, '/convert-pdf', ['lease'], 'home', (id) =>
+        id === 'a' ? dropped.a : undefined,
+      ),
+      null,
+    );
   });
 });

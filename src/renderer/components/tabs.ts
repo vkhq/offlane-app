@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { clearTabPage, clearTabState, seedTab, snapshotTab } from '../tabState';
 import { tools } from '../tools';
 import { pages } from './Sidebar';
-import { isEmptyPage, reusableTab } from './tabWork';
+import { isEmptyPage, reusableTab, tabHolding } from './tabWork';
 
 /** A tab is its own browsing history: the pages it has visited and where it is. */
 export type Tab = {
@@ -127,6 +127,29 @@ const emptyTabAt = (current: TabsState, to: string) =>
     current.activeId,
     (id) => isEmptyPage(snapshotTab(id, pagePath(to))),
   );
+
+/** The tab of `to`'s tool already holding just the files `values` adds,
+ *  by their tokens (see tabHolding), or null. */
+const tabHoldingAt = (
+  current: TabsState,
+  to: string,
+  values: Record<string, unknown>,
+) => {
+  const items = Array.isArray(values.items) ? values.items : [];
+  const tokens = items.flatMap((item: unknown) => {
+    const token = (item as { token?: unknown } | null)?.token;
+    return typeof token === 'string' ? [token] : [];
+  });
+  if (tokens.length === 0 || tokens.length !== items.length) return null;
+  const page = pagePath(to);
+  return tabHolding(
+    current.tabs.map((tab) => ({ id: tab.id, path: pathOf(tab) })),
+    page,
+    tokens,
+    current.activeId,
+    (id) => snapshotTab(id, page).items,
+  );
+};
 
 const createTab = (path: string): Tab => ({
   id: crypto.randomUUID(),
@@ -335,11 +358,23 @@ export function useTabs() {
    * Opens a page holding `values` (by tab-state key), and shows it: a tool
    * with a file added, say. As History fills a session's tab, the page
    * finds them there when it is first shown. It goes into an empty tab of
-   * the same tool if there is one (see emptyTabAt), else a new tab.
+   * the same tool if there is one (see emptyTabAt), else a new tab. With
+   * `holding`, a tab of that tool that already holds just those files
+   * (see tabHolding) is shown instead, as it is: a link that names the
+   * same file again shouldn't add a tab each time.
    */
   const openSeeded = useCallback(
-    (to: string, values: Record<string, unknown>) => {
+    (
+      to: string,
+      values: Record<string, unknown>,
+      { holding = false }: { holding?: boolean } = {},
+    ) => {
       if (!isPage(to)) return;
+      const held = holding ? tabHoldingAt(latest.current, to, values) : null;
+      if (held) {
+        setState((current) => ({ ...current, activeId: held }));
+        return;
+      }
       const reuse = emptyTabAt(latest.current, to);
       if (reuse) {
         // Filled afresh, and drawn again from the start (`reloads`), as its

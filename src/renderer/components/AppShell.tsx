@@ -410,12 +410,18 @@ export function AppShell() {
           // With the values main worked out for them (a choice picked in
           // the launcher), checked there against the tool's options.
           if (items) {
-            openSeeded(path, {
-              items,
-              opened: true,
-              ...(values && { values }),
-              ...back,
-            });
+            // A link that names files a tab of the tool already holds
+            // shows that tab, rather than adding one each time.
+            openSeeded(
+              path,
+              {
+                items,
+                opened: true,
+                ...(values && { values }),
+                ...back,
+              },
+              { holding: via === 'link' && !values },
+            );
           } else if (link) {
             openSeeded(path, { link, ...(start && { start }), ...back });
           } else if (back && !background) openSeeded(path, back);

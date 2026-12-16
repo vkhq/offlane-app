@@ -200,3 +200,44 @@ export const startOverWords = (work: string) => ({
   confirm: 'Start Over',
   keep: 'Keep Editing',
 });
+
+/** The tokens of the files a page keeps with its tab (`values.items`):
+ *  those saved by reference, as a link or the launcher adds them; a file
+ *  dropped on the page has none yet. */
+function savedTokens(items: unknown): string[] {
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item: unknown) => {
+    const { kind, token } = (item ?? {}) as { kind?: unknown; token?: unknown };
+    return kind === 'saved-file' && typeof token === 'string' ? [token] : [];
+  });
+}
+
+/**
+ * The tab whose page `path` already holds just the files `tokens` (by
+ * their saved files' tokens, which are the same each time a file is
+ * added), for a link that opens a tool with them to show rather than add
+ * another: the one in front first, else the first in the strip; null for
+ * none. `itemsOf` gives a tab's files as its page keeps them.
+ */
+export function tabHolding(
+  tabs: readonly { id: string; path: string }[],
+  path: string,
+  tokens: readonly string[],
+  activeId: string,
+  itemsOf: (id: string) => unknown,
+): string | null {
+  const wanted = new Set(tokens);
+  if (wanted.size === 0) return null;
+  const fits = tabs.filter((tab) => {
+    if (tab.path.split('?')[0] !== path) return false;
+    const held = itemsOf(tab.id);
+    const have = new Set(savedTokens(held));
+    return (
+      Array.isArray(held) &&
+      held.length === have.size &&
+      have.size === wanted.size &&
+      [...wanted].every((token) => have.has(token))
+    );
+  });
+  return (fits.find((tab) => tab.id === activeId) ?? fits[0])?.id ?? null;
+}
