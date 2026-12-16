@@ -35,6 +35,8 @@ export interface CaptureScreenDeps {
   onCapture: (listener: (topic: string, data: unknown) => void) => void;
   /** Told each time the core is reached again. */
   onBack: (listener: () => void) => void;
+  /** Told each recipe run as it moves on, for the cards sent to one. */
+  onRecipeRun: (listener: (view: unknown) => void) => void;
   /** Carries out what the core answered, as the launcher does. */
   carryOut: (effects: Effect[]) => Promise<boolean>;
   /** Whether the windows are made in macOS's dark appearance. */
@@ -59,6 +61,15 @@ export function startCaptureScreen(deps: CaptureScreenDeps): {
       pictureOf(file, width, height).catch(() => null),
     carryOut: deps.carryOut,
     recipesFor: (name) => recipesForCapture(deps.call, name),
+    downloadFolder: async () => {
+      const settings = await deps.call('settings.get');
+      const folder =
+        typeof settings === 'object' && settings !== null
+          ? (settings as { downloadDir?: unknown }).downloadDir
+          : null;
+      if (typeof folder !== 'string') throw new Error('No Download Folder');
+      return folder;
+    },
     log,
   });
   const preview = new ScrollPreview({
@@ -71,6 +82,7 @@ export function startCaptureScreen(deps: CaptureScreenDeps): {
     cards.heard(topic, data);
     preview.heard(topic, data);
   });
+  deps.onRecipeRun((view) => cards.heardRun(view));
   deps.onBack(() => void cards.refresh());
   void cards.refresh();
 

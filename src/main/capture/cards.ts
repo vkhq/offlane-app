@@ -10,7 +10,9 @@
 // own; a file dragged out is dragged from the window it was dragged on.
 //
 // Pages are given ids, pictures and words; only main knows where a
-// capture's file is, and asks the core for it as a card comes.
+// capture's file is, and asks the core for it as a card comes. A card sent
+// to a recipe says how its run went, from the runs the core tells of, and
+// where its results were saved by the folder's name alone.
 //
 // No Electron import: the windows, the screen and the core are passed in,
 // so unit tests drive this with fakes (see windows.ts for the real ones).
@@ -23,6 +25,7 @@ import {
 } from 'offlane-core/shared/capture/card';
 import { type Capture, CAPTURE_TOPIC } from 'offlane-core/shared/capture/types';
 import type { Effect } from 'offlane-core/shared/launcher/effects';
+import type { RecipeRunView } from 'offlane-core/shared/recipes/run';
 
 import type { TrayRecipe } from '../../shared/launcher/edgeTray';
 import {
@@ -43,6 +46,8 @@ import {
   type ScreenAct,
   screenActOf,
   type ScreenNote,
+  type SentRun,
+  sentLines,
 } from '../../shared/capture/cardScreen';
 
 /** One item of a card's menu: an action, or a list of recipes. */
@@ -100,6 +105,8 @@ export interface CaptureCardsDeps {
   carryOut(effects: Effect[]): Promise<boolean>;
   /** The person's recipes that take a file of this name. */
   recipesFor(name: string): Promise<TrayRecipe[]>;
+  /** The Download Folder's path, as Settings has it now. */
+  downloadFolder(): Promise<string>;
   log(line: string): void;
   /** Calls back after a time; what it answers stops it. */
   later?: (fn: () => void, ms: number) => () => void;
@@ -151,6 +158,48 @@ interface Known {
   workArea: Box;
   /** The file is being asked for. */
   asking: boolean;
+  /** The name of the recipe last picked from its menu. */
+  recipe: string | null;
+}
+
+/** A recipe's run as a card sent to it needs it: its recipe's name, and
+ *  how it stands. Where its results are is kept only in main. */
+interface KnownRun {
+  name: string | null;
+  run: SentRun;
+}
+
+/** How many recent runs are kept: a run may be told before the card that
+ *  started it says so, and a card is sent on once or twice at most. */
+export const KEPT_RUNS = 16;
+
+/** The longest recipe name taken from a run. */
+const MAX_RUN_NAME = 200;
+
+/** A path's folder: everything before its last slash. */
+const folderOf = (file: string) => file.slice(0, file.lastIndexOf('/'));
+
+/** A path without a slash at its end, but the root. */
+const trimmed = (folder: string) =>
+  folder.length > 1 && folder.endsWith('/') ? folder.slice(0, -1) : folder;
+
+/** Where a run's results were saved, as a card says it: the Download
+ *  Folder, another folder by its name, or null for none or for more than
+ *  one. Only absolute paths count. */
+export function savedInOf(
+  results: readonly string[],
+  downloadFolder: string,
+): SentRun['savedIn'] {
+  const folders = new Set(
+    results
+      .filter((file) => file.startsWith('/'))
+      .map((file) => folderOf(file) || '/'),
+  );
+  if (folders.size !== 1) return null;
+  const [folder] = folders;
+  if (trimmed(folder) === trimmed(downloadFolder)) return 'download';
+  const name = folder.slice(folder.lastIndexOf('/') + 1);
+  return name === '' ? null : { folder: name.slice(0, MAX_RUN_NAME) };
 }
 
 const errorText = (error: unknown) =>
@@ -175,6 +224,8 @@ export class CaptureCards {
   private readonly noteTimers = new Map<string | null, () => void>();
   /** Stops the wait to free the hidden window. */
   private stopIdle: (() => void) | null = null;
+  /** Recent recipe runs by their id, the oldest first. */
+  private readonly runs = new Map<string, KnownRun>();
   /** Menus open now: while one is, the window stays. */
   private menus = 0;
   private stopped = false;
@@ -210,6 +261,46 @@ export class CaptureCards {
     }
   }
 
+  /** A recipe's run moved on, as the core told it. A run whose card has
+   *  gone is kept a while: a card may say it was sent only after its run
+   *  was first told. */
+  heardRun(raw: unknown): void {
+    if (this.stopped) return;
+    const view = runOf(raw);
+    if (!view) return;
+    const known: KnownRun = {
+      name: view.name.trim().slice(0, MAX_RUN_NAME) || null,
+      run: { state: view.state, savedIn: null },
+    };
+    this.runs.delete(view.id);
+    this.runs.set(view.id, known);
+    while (this.runs.size > KEPT_RUNS) {
+      const [oldest] = this.runs.keys();
+      this.runs.delete(oldest);
+    }
+    if (view.state === 'done' && view.results.length > 0) {
+      // Where its results went is said once the Download Folder is known.
+      this.deps
+        .downloadFolder()
+        .then((folder) => {
+          if (this.runs.get(view.id) !== known) return;
+          known.run = {
+            ...known.run,
+            savedIn: savedInOf(view.results, folder),
+          };
+          this.draw();
+        })
+        .catch((error: unknown) => {
+          this.deps.log(
+            `The Download Folder couldn’t be asked for: ${errorText(error)}`,
+          );
+        });
+    }
+    if (this.stack.cards.some((card) => sentJob(card) === view.id)) {
+      this.draw();
+    }
+  }
+
   /** A capture was taken: its card goes in the corner of the screen it was
    *  taken on, which is the one the pointer is on as it is told. */
   private taken(id: string): void {
@@ -222,6 +313,7 @@ export class CaptureCards {
     this.stopIdle?.();
     for (const stop of this.noteTimers.values()) stop();
     this.noteTimers.clear();
+    this.runs.clear();
     for (const [id, pin] of this.pins) {
       this.unpinning.add(id);
       pin.destroy();
@@ -282,6 +374,7 @@ export class CaptureCards {
         large: null,
         workArea: this.deps.workArea(),
         asking: false,
+        recipe: null,
       };
       this.known.set(id, known);
     }
@@ -467,7 +560,12 @@ export class CaptureCards {
             label: ACTION_TITLES.recipe,
             submenu: list.map((recipe) => ({
               label: recipe.name,
-              pick: () => this.act(id, 'recipe', recipe.id),
+              pick: () => {
+                // Its name, for the card to say until its run tells it.
+                const known = this.known.get(id);
+                if (known) known.recipe = recipe.name;
+                this.act(id, 'recipe', recipe.id);
+              },
             })),
           },
         ];
@@ -554,6 +652,7 @@ export class CaptureCards {
         held: card.held,
         keys: this.focused && this.stack.keys === card.id,
         note: this.notes.get(card.id) ?? null,
+        sent: this.sentOf(card),
       })),
       note: gone,
       focused: this.focused,
@@ -564,6 +663,15 @@ export class CaptureCards {
       window.setClickThrough(true);
       window.show();
     }
+  }
+
+  /** What a card sent on says of where it went. */
+  private sentOf(card: CardStack['cards'][number]): string[] {
+    if (!card.sent) return [];
+    const job = sentJob(card);
+    const run = job === null ? undefined : this.runs.get(job);
+    const recipe = run?.name ?? this.known.get(card.id)?.recipe ?? null;
+    return sentLines(card.sent, recipe, run?.run ?? null);
   }
 
   private hide(): void {
@@ -594,6 +702,37 @@ export class CaptureCards {
       this.deps.log(`${method} failed: ${errorText(error)}`);
     });
   }
+}
+
+/** The run a card's recipe started; null for none. */
+function sentJob(card: CardStack['cards'][number]): string | null {
+  return card.sent?.to === 'recipe' ? (card.sent.job ?? null) : null;
+}
+
+const RUN_STATES: ReadonlySet<unknown> = new Set([
+  'running',
+  'done',
+  'failed',
+  'cancelled',
+]);
+
+/** A run as the core told it, as far as a card needs it, checked; null
+ *  for anything else. */
+function runOf(
+  raw: unknown,
+): Pick<RecipeRunView, 'id' | 'name' | 'state' | 'results'> | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { id, name, state, results } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || id === '' || typeof name !== 'string') {
+    return null;
+  }
+  if (!RUN_STATES.has(state) || !Array.isArray(results)) return null;
+  return {
+    id,
+    name,
+    state: state as RecipeRunView['state'],
+    results: results.filter((one): one is string => typeof one === 'string'),
+  };
 }
 
 /** A file's path as the core answered it; null for none. */

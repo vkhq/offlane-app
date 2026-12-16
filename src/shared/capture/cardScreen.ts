@@ -12,6 +12,7 @@
 // Pure: no Electron, Node or React here.
 import {
   type CardAction,
+  type CardSent,
   type CardStack,
   type CaptureCard,
   isCardAction,
@@ -70,6 +71,9 @@ export interface CardView {
   /** The card the keys reach, while the cards' window has them. */
   keys: boolean;
   note: ScreenNote | null;
+  /** Where its capture was sent, and how that went, a line each; none for
+   *  a card not sent on (sentLines). */
+  sent: string[];
 }
 
 /** The cards' window, top to bottom: the oldest card at the top and the
@@ -224,6 +228,22 @@ export function captureOfWire(raw: unknown): Capture | null {
   };
 }
 
+/** The longest run id taken from the core. */
+const MAX_JOB = 200;
+
+/** Where a card was sent, as the core told it, checked; null for none, and
+ *  for one this doesn't know, which is drawn as a card not sent on rather
+ *  than costing the whole stack. */
+export function cardSentOf(raw: unknown): CardSent | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { to, job } = raw as Record<string, unknown>;
+  if (to === 'tool') return { to };
+  if (to !== 'recipe') return null;
+  return typeof job === 'string' && job !== '' && job.length <= MAX_JOB
+    ? { to, job }
+    : { to };
+}
+
 /** The stack as the core told it, checked; null where it isn't one. */
 export function cardStackOf(raw: unknown): CardStack | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -235,10 +255,16 @@ export function cardStackOf(raw: unknown): CardStack | null {
   for (const one of cards) {
     const capture = captureOfWire(one);
     if (!capture) return null;
-    const { held, until } = one as Record<string, unknown>;
+    const { held, until, sent } = one as Record<string, unknown>;
     if (typeof held !== 'boolean') return null;
     if (until !== null && !Number.isSafeInteger(until)) return null;
-    checked.push({ ...capture, held, until: until as number | null });
+    const sentOn = cardSentOf(sent);
+    checked.push({
+      ...capture,
+      held,
+      until: until as number | null,
+      ...(sentOn && { sent: sentOn }),
+    });
   }
   const pinned: Capture[] = [];
   for (const one of pins) {
@@ -265,6 +291,58 @@ export function captureLabel(capture: Capture): string {
   const what = capture.kind === 'recording' ? 'Recording' : 'Capture';
   const of = capture.app ? ` of ${capture.app}` : '';
   return `${what}${of}, ${capture.width} × ${capture.height}`;
+}
+
+/** A recipe's run, as far as a card sent to it says: how it stands, and
+ *  where its results went once it is done: the Download Folder, another
+ *  folder by its name, or null while that isn't known or for results in
+ *  more than one place. */
+export interface SentRun {
+  state: 'running' | 'done' | 'failed' | 'cancelled';
+  savedIn: 'download' | { folder: string } | null;
+}
+
+/**
+ * What a card sent on says, a line each: where it went ("Sent to a Tool",
+ * "Ran Shrink Images") and, once a recipe's run is done, where its results
+ * were saved. A tool is picked in the launcher after the card was sent, so
+ * which one isn't known here. `recipe` is the recipe's name where it is
+ * known; `run` the run it started, once there is one.
+ */
+export function sentLines(
+  sent: CardSent,
+  recipe: string | null,
+  run: SentRun | null,
+): string[] {
+  if (sent.to === 'tool') return ['Sent to a Tool'];
+  const name = recipe ?? 'a Recipe';
+  // A recipe asking its options first starts no run until they are given.
+  if (sent.job === undefined) return [`Sent to ${name}`];
+  switch (run?.state) {
+    case undefined:
+    case 'running':
+      return [`Running ${name}`];
+    case 'failed':
+      return [`${recipe ?? 'The recipe'} didn’t work`];
+    case 'cancelled':
+      return [`${recipe ?? 'The recipe'} was cancelled`];
+    case 'done': {
+      const where = run.savedIn;
+      if (where === null) return [`Ran ${name}`];
+      return [
+        `Ran ${name}`,
+        where === 'download'
+          ? 'Saved in the Download Folder'
+          : `Saved in “${where.folder}”`,
+      ];
+    }
+  }
+}
+
+/** What VoiceOver reads for a card: the capture, then what its lines say
+ *  of where it was sent. */
+export function cardName(card: Pick<CardView, 'label' | 'sent'>): string {
+  return [card.label, ...card.sent].join(', ');
 }
 
 /** Each action's name, as its button and menu item say it. */

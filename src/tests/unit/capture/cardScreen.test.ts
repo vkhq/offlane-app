@@ -20,6 +20,8 @@ import {
   CORNER_MARGIN,
   captureLabel,
   captureOptionsPatchOf,
+  cardName,
+  cardSentOf,
   cardStackOf,
   cardsBounds,
   keyNameOf,
@@ -28,6 +30,7 @@ import {
   NOTE_HEIGHT,
   pinBounds,
   screenActOf,
+  sentLines,
 } from '../../../shared/capture/cardScreen';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -153,6 +156,46 @@ describe('the core’s stack, as it is believed', () => {
     assert.deepEqual(cardStackOf(stack), stack);
   });
 
+  test('keeps where a card was sent, and the run it started', () => {
+    const stack = {
+      cards: [
+        { ...card(A), until: null, sent: { to: 'recipe', job: 'run-1' } },
+        { ...card(B), until: null, sent: { to: 'tool' } },
+      ],
+      pins: [],
+      keys: null,
+      tabbed: null,
+    };
+    assert.deepEqual(cardStackOf(stack), stack);
+  });
+
+  test('draws a card sent somewhere it doesn’t know as one not sent on', () => {
+    const stack = cardStackOf({
+      cards: [{ ...card(A), sent: { to: 'printer' } }],
+      pins: [],
+      keys: null,
+      tabbed: null,
+    });
+    assert.deepEqual(stack?.cards[0], card(A));
+  });
+
+  test('takes a run id only as a short string', () => {
+    assert.deepEqual(cardSentOf({ to: 'recipe', job: 'r' }), {
+      to: 'recipe',
+      job: 'r',
+    });
+    for (const job of ['', 'x'.repeat(201), 7, null, {}]) {
+      assert.deepEqual(cardSentOf({ to: 'recipe', job }), { to: 'recipe' });
+    }
+    // Nothing more than where it went is kept.
+    assert.deepEqual(cardSentOf({ to: 'tool', job: 'r', path: '/x' }), {
+      to: 'tool',
+    });
+    for (const raw of [null, 'tool', [], { to: 'Tool' }]) {
+      assert.equal(cardSentOf(raw), null);
+    }
+  });
+
   test('names the keyboard’s card only where there is one', () => {
     assert.equal(
       cardStackOf({ cards: [card(A)], pins: [], keys: B, tabbed: B })?.keys,
@@ -272,6 +315,61 @@ describe('words and menus', () => {
     assert.equal(
       captureLabel({ ...capture(A), kind: 'picture' }),
       'Capture, 2880 × 1800',
+    );
+  });
+
+  test('a card sent to a tool says so; which tool is picked later', () => {
+    assert.deepEqual(sentLines({ to: 'tool' }, null, null), ['Sent to a Tool']);
+  });
+
+  test('a card sent to a recipe says how its run went', () => {
+    const recipe = { to: 'recipe', job: 'run-1' } as const;
+    // Still asking for its options: no run yet.
+    assert.deepEqual(sentLines({ to: 'recipe' }, 'Shrink', null), [
+      'Sent to Shrink',
+    ]);
+    assert.deepEqual(sentLines(recipe, 'Shrink', null), ['Running Shrink']);
+    assert.deepEqual(
+      sentLines(recipe, 'Shrink', { state: 'running', savedIn: null }),
+      ['Running Shrink'],
+    );
+    assert.deepEqual(
+      sentLines(recipe, 'Shrink', { state: 'done', savedIn: 'download' }),
+      ['Ran Shrink', 'Saved in the Download Folder'],
+    );
+    assert.deepEqual(
+      sentLines(recipe, 'Shrink', {
+        state: 'done',
+        savedIn: { folder: 'Invoices' },
+      }),
+      ['Ran Shrink', 'Saved in “Invoices”'],
+    );
+    assert.deepEqual(
+      sentLines(recipe, 'Shrink', { state: 'done', savedIn: null }),
+      ['Ran Shrink'],
+    );
+    assert.deepEqual(
+      sentLines(recipe, 'Shrink', { state: 'failed', savedIn: null }),
+      ['Shrink didn’t work'],
+    );
+    assert.deepEqual(
+      sentLines(recipe, 'Shrink', { state: 'cancelled', savedIn: null }),
+      ['Shrink was cancelled'],
+    );
+    // A recipe whose name isn't known yet.
+    assert.deepEqual(sentLines(recipe, null, null), ['Running a Recipe']);
+    assert.deepEqual(
+      sentLines(recipe, null, { state: 'failed', savedIn: null }),
+      ['The recipe didn’t work'],
+    );
+  });
+
+  test('a card’s accessible name says where it was sent', () => {
+    const label = 'Capture of TextEdit, 800 × 620';
+    assert.equal(cardName({ label, sent: [] }), label);
+    assert.equal(
+      cardName({ label, sent: ['Ran Shrink', 'Saved in the Download Folder'] }),
+      'Capture of TextEdit, 800 × 620, Ran Shrink, Saved in the Download Folder',
     );
   });
 

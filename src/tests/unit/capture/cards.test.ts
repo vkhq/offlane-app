@@ -19,8 +19,10 @@ import {
   type CardMenuItem,
   type CardsWindow,
   IDLE_MS,
+  KEPT_RUNS,
   pictureSize,
   type PinWindow,
+  savedInOf,
 } from '../../../main/capture/cards';
 import {
   type Box,
@@ -33,6 +35,8 @@ import {
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';
+
+const DOWNLOADS = '/Users/a/Downloads';
 
 const LEFT: Box = { x: 0, y: 25, width: 1512, height: 957 };
 const RIGHT: Box = { x: 1512, y: 0, width: 1920, height: 1055 };
@@ -213,6 +217,10 @@ beforeEach(() => {
       return true;
     },
     recipesFor: async () => [{ id: 'r1', name: 'Shrink' }],
+    downloadFolder: async () => {
+      if (core.failing.has('settings.get')) throw new Error('No settings');
+      return DOWNLOADS;
+    },
     log: (line) => logged.push(line),
     later: (fn, ms) => {
       const timer = { fn, ms, stopped: false };
@@ -430,6 +438,143 @@ describe('what a card’s page may ask', () => {
     assert.equal(windows[0].shown, true);
     windows[0].closeMenu?.();
     assert.equal(windows[0].shown, false);
+  });
+});
+
+describe('a card sent on', () => {
+  const sent = (id: string, job?: string): CaptureCard => ({
+    ...card(id),
+    until: null,
+    sent: { to: 'recipe', ...(job !== undefined && { job }) },
+  });
+  const runView = (id: string, extra: object = {}) => ({
+    id,
+    recipeId: 'r1',
+    name: 'Shrink Images',
+    state: 'running',
+    progress: 0,
+    step: 1,
+    steps: 1,
+    files: 1,
+    results: [],
+    failed: [],
+    startedAt: 1,
+    ...extra,
+  });
+  const lines = () => windows[0].view?.cards[0].sent;
+
+  test('to a tool says so', async () => {
+    await tell(stackOf([{ ...card(A), until: null, sent: { to: 'tool' } }]));
+    assert.deepEqual(lines(), ['Sent to a Tool']);
+  });
+
+  test('a card not sent on says nothing more', async () => {
+    await tell(stackOf([card(A)]));
+    assert.deepEqual(lines(), []);
+  });
+
+  test('to a recipe from its menu says its name, then how its run went', async () => {
+    await tell(stackOf([card(A)]));
+    cards.fromPage(windows[0].pageId, { do: 'menu', id: A });
+    await settle();
+    windows[0].menus[0][2].submenu?.[0].pick?.();
+    // The recipe asks its options first: no run yet.
+    await tell(stackOf([sent(A)]));
+    assert.deepEqual(lines(), ['Sent to Shrink']);
+    // The run is told before the card says it started it.
+    cards.heardRun(runView('run-1'));
+    await tell(stackOf([sent(A, 'run-1')]));
+    assert.deepEqual(lines(), ['Running Shrink Images']);
+    cards.heardRun(
+      runView('run-1', {
+        state: 'done',
+        results: [`${DOWNLOADS}/Shot.jpg`],
+      }),
+    );
+    await settle();
+    assert.deepEqual(lines(), [
+      'Ran Shrink Images',
+      'Saved in the Download Folder',
+    ]);
+    // The page is told the folder's name at most, never a path.
+    assert.ok(!JSON.stringify(windows[0].views).includes('/Users/'));
+  });
+
+  test('says a run that failed, or was cancelled', async () => {
+    await tell(stackOf([sent(A, 'run-1'), sent(B, 'run-2')]));
+    cards.heardRun(runView('run-1', { state: 'failed' }));
+    cards.heardRun(runView('run-2', { state: 'cancelled' }));
+    await settle();
+    assert.deepEqual(
+      windows[0].view?.cards.map((one) => one.sent),
+      [['Shrink Images was cancelled'], ['Shrink Images didn’t work']],
+    );
+  });
+
+  test('another card’s run, or one that isn’t one, changes nothing', async () => {
+    await tell(stackOf([sent(A, 'run-1')]));
+    const drawn = windows[0].views.length;
+    cards.heardRun(runView('run-9', { state: 'done' }));
+    for (const raw of [
+      null,
+      'run-1',
+      runView('run-1', { state: 'lost' }),
+      runView('run-1', { results: 'all' }),
+      runView('', {}),
+    ]) {
+      cards.heardRun(raw);
+    }
+    await settle();
+    assert.equal(windows[0].views.length, drawn);
+    assert.deepEqual(lines(), ['Running a Recipe']);
+  });
+
+  test('without the Download Folder, says it ran and logs why', async () => {
+    core.failing.add('settings.get');
+    await tell(stackOf([sent(A, 'run-1')]));
+    cards.heardRun(
+      runView('run-1', { state: 'done', results: [`${DOWNLOADS}/a.jpg`] }),
+    );
+    await settle();
+    assert.deepEqual(lines(), ['Ran Shrink Images']);
+    assert.match(logged.at(-1) ?? '', /Download Folder couldn’t be asked/);
+  });
+
+  test('keeps only the most recent runs', async () => {
+    cards.heardRun(runView('run-0', { state: 'failed' }));
+    for (let i = 1; i <= KEPT_RUNS; i++) cards.heardRun(runView(`run-${i}`));
+    await tell(stackOf([sent(A, 'run-0'), sent(B, `run-${KEPT_RUNS}`)]));
+    assert.deepEqual(
+      windows[0].view?.cards.map((one) => one.sent),
+      [['Running Shrink Images'], ['Running a Recipe']],
+    );
+  });
+});
+
+describe('where a run’s results went', () => {
+  test('the Download Folder, however its path ends', () => {
+    assert.equal(savedInOf([`${DOWNLOADS}/a.jpg`], DOWNLOADS), 'download');
+    assert.equal(
+      savedInOf([`${DOWNLOADS}/a.jpg`], `${DOWNLOADS}/`),
+      'download',
+    );
+  });
+
+  test('another folder by its name alone', () => {
+    assert.deepEqual(
+      savedInOf(
+        ['/Users/a/Invoices/a.jpg', '/Users/a/Invoices/b.jpg'],
+        DOWNLOADS,
+      ),
+      { folder: 'Invoices' },
+    );
+  });
+
+  test('nothing for none, more than one folder, or what isn’t a path', () => {
+    assert.equal(savedInOf([], DOWNLOADS), null);
+    assert.equal(savedInOf(['/a/x.jpg', '/b/y.jpg'], DOWNLOADS), null);
+    assert.equal(savedInOf(['x.jpg'], DOWNLOADS), null);
+    assert.equal(savedInOf(['/x.jpg'], DOWNLOADS), null);
   });
 });
 

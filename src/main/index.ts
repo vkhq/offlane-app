@@ -2427,6 +2427,7 @@ const appReady = app.whenReady().then(async () => {
       call: (method, params) => work.asApp(method, params),
       onCapture: (listener) => work.onCapture(listener),
       onBack: (listener) => work.onBack(listener),
+      onRecipeRun: (listener) => work.onRecipeRun(listener),
       carryOut: launcher.carryOut,
       dark: launcherMaterial !== 'light',
     });

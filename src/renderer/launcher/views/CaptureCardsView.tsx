@@ -6,7 +6,9 @@
 // window has the keys: Tab and ⇧Tab move between cards, and each card's
 // keys are the core's (⌘C, ⌘S, ⌘E, Esc and the rest). Which card the keys
 // reach, and what every key and button does, is decided by the core; this
-// only shows the cards and says what was done to them.
+// only shows the cards and says what was done to them. A card sent to a
+// tool or a recipe stays, and says where it went in place of its buttons
+// while nothing is on it.
 import { useEffect, useState } from 'react';
 
 import { CARD_KEYS } from 'offlane-core/shared/capture/card';
@@ -15,6 +17,7 @@ import {
   CARD_BUTTONS,
   type CardView,
   type CardsView,
+  cardName,
   keyNameOf,
 } from '../../../shared/capture/cardScreen';
 import { Ellipsis, X } from '../../components/icons';
@@ -29,7 +32,7 @@ function Card({ card }: { card: CardView }) {
   return (
     <div
       role="group"
-      aria-label={card.label}
+      aria-label={cardName(card)}
       aria-current={card.keys || undefined}
       draggable
       onDragStart={(event) => {
@@ -62,6 +65,19 @@ function Card({ card }: { card: CardView }) {
       >
         <X aria-hidden size={12} />
       </ActionButton>
+      {card.sent.length > 0 && (
+        // Read as part of the card's name, so not again on its own.
+        <div
+          aria-hidden
+          className={`absolute inset-x-0 bottom-0 flex flex-col bg-launcher-tint px-2 py-1 text-center text-launcher-caption text-launcher-ink ${card.held || card.keys ? 'opacity-0' : ''} group-focus-within:opacity-0 group-hover:opacity-0`}
+        >
+          {card.sent.map((line) => (
+            <span key={line} className="truncate">
+              {line}
+            </span>
+          ))}
+        </div>
+      )}
       <div
         className={`absolute inset-x-1 bottom-1 flex items-center justify-center gap-1 ${card.held || card.keys ? '' : 'opacity-0'} group-hover:opacity-100 focus-within:opacity-100`}
       >
