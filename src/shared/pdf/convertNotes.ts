@@ -32,17 +32,22 @@ export function pagesToCheck(
 }
 
 /**
- * What the pages read say: `all` when none has text and some are pictures
- * (a scan, which the core refuses to convert), `some` when some of them
- * are pictures with no text beside pages with text, and `none` otherwise.
- * Pages with no words that look blank are neither.
+ * What the pages read of a PDF say of it: `all` when every page was read
+ * and none has text, but some are pictures (a scan, which the core refuses
+ * to convert); `likely` when the same is so of the pages read, but not
+ * every page was, so one left unread may have text and the run may go
+ * ahead; `some` when some are pictures with no text beside pages with
+ * text; and `none` otherwise. Pages with no words that look blank are
+ * neither.
  */
-export function scannedOf(
-  pages: readonly PageFacts[],
-): 'all' | 'some' | 'none' {
+export type Scanned = 'all' | 'likely' | 'some' | 'none';
+
+/** What `pages`, read of a PDF of `count` pages, say (see Scanned). */
+export function scannedOf(pages: readonly PageFacts[], count: number): Scanned {
   const pictures = pagesToRecognize(pages).length;
   if (pictures === 0) return 'none';
-  return pages.some((page) => page.words > 0) ? 'some' : 'all';
+  if (pages.some((page) => page.words > 0)) return 'some';
+  return pages.length >= count ? 'all' : 'likely';
 }
 
 /**
@@ -106,12 +111,17 @@ export const keepsScans = (format: string) => format === 'PDF/A';
  */
 export function scanNote(
   name: string,
-  scanned: 'all' | 'some' | 'none',
+  scanned: Scanned,
   format: string,
 ): string | null {
   if (scanned === 'none' || keepsScans(format)) return null;
   if (scanned === 'all') {
     return `${name} looks like a scan: its pages are pictures with no text, so it can’t be converted. Make a searchable PDF of it first, then convert that.`;
+  }
+  // Only some of its pages were read: one of the others may have text, so
+  // it is said as a likelihood, and the run is left to go ahead.
+  if (scanned === 'likely') {
+    return `${name} looks like a scan: the pages checked are pictures with no text, so converting it may keep little of its text. A searchable PDF of it first would give its pages text.`;
   }
   const went = TEXT_ALONE.includes(format)
     ? 'are left out'

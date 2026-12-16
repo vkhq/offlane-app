@@ -109,14 +109,26 @@ describe('what Convert PDF says before a run', () => {
   });
 
   test('a scan is pages of pictures with no text', () => {
-    assert.equal(scannedOf([picture, picture]), 'all');
-    assert.equal(scannedOf([picture, blank]), 'all');
-    assert.equal(scannedOf([text, picture]), 'some');
-    assert.equal(scannedOf([text, blank]), 'none');
+    assert.equal(scannedOf([picture, picture], 2), 'all');
+    assert.equal(scannedOf([picture, blank], 2), 'all');
+    assert.equal(scannedOf([text, picture], 2), 'some');
+    assert.equal(scannedOf([text, blank], 2), 'none');
     // A PDF of blank pages has nothing to say of scans: the run says it
     // found no text.
-    assert.equal(scannedOf([blank]), 'none');
-    assert.equal(scannedOf([]), 'none');
+    assert.equal(scannedOf([blank], 1), 'none');
+    assert.equal(scannedOf([], 0), 'none');
+  });
+
+  test('a long PDF read in part is only likely a scan', () => {
+    // Twelve pages of five hundred read, none with text: one of the others
+    // may have some.
+    const read = pagesToCheck(500).map(() => picture);
+    assert.equal(scannedOf(read, 500), 'likely');
+    // Read whole, it is one.
+    const whole = pagesToCheck(MOST_PAGES_CHECKED).map(() => picture);
+    assert.equal(scannedOf(whole, MOST_PAGES_CHECKED), 'all');
+    // Text on a page read says so, whatever was left unread.
+    assert.equal(scannedOf([picture, text], 500), 'some');
   });
 
   test('a scan is said with what to do, unless it is kept as it is', () => {
@@ -124,6 +136,23 @@ describe('what Convert PDF says before a run', () => {
     assert.match(all ?? '', /^Lease\.pdf looks like a scan/);
     assert.match(all ?? '', /searchable PDF/);
     assert.equal(scanNote('Lease.pdf', 'none', 'Word'), null);
+  });
+
+  test('only a PDF read whole is said not to convert', () => {
+    // Every page read, none with text: the core refuses it.
+    assert.match(
+      scanNote('Lease.pdf', 'all', 'Word') ?? '',
+      /can’t be converted/,
+    );
+    // Some pages read: said as a likelihood, with a searchable PDF still
+    // offered (a note is what the page offers Make Searchable PDF for),
+    // and never that it can't be converted, as the run may go ahead.
+    const likely = scanNote('Report.pdf', 'likely', 'Word') ?? '';
+    assert.match(likely, /^Report\.pdf looks like a scan/);
+    assert.match(likely, /may keep little of its text/);
+    assert.match(likely, /searchable PDF/);
+    assert.doesNotMatch(likely, /can’t/);
+    assert.equal(scanNote('Report.pdf', 'likely', 'PDF/A'), null);
     // An archival copy keeps every page as it is.
     assert.ok(keepsScans('PDF/A'));
     assert.equal(scanNote('Lease.pdf', 'all', 'PDF/A'), null);

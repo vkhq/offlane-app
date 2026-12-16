@@ -17,6 +17,7 @@ import {
   formatNote,
   keepsScans,
   pagesToCheck,
+  type Scanned,
   readOnce,
   scanNote,
   scannedOf,
@@ -31,7 +32,7 @@ type Checked = {
   token: string;
   name: string;
   bytes: number;
-  scanned: 'all' | 'some' | 'none';
+  scanned: Scanned;
 };
 
 /** Each PDF's reading, by its saved file's token, read once a page. */
@@ -64,7 +65,7 @@ async function check(token: string): Promise<Checked | null> {
       token,
       name: info.name,
       bytes: info.bytes,
-      scanned: scannedOf(facts),
+      scanned: scannedOf(facts, info.pages.length),
     };
   } finally {
     window.pdf.close(info.id);
