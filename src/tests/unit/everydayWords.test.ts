@@ -155,6 +155,7 @@ describe('the README', () => {
     audio: 'Audio',
     images: 'Images',
     pdf: 'PDF',
+    documents: 'Documents',
     text: 'Text',
     files: 'Files',
   };

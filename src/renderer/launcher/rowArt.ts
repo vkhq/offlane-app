@@ -1529,6 +1529,17 @@ export const toolArt: Record<string, RowArt> = {
       ['white', pageAt(3.5, 6.25, 10.5, 13)],
     ],
   },
+  // Documents
+  // A page of writing, as a document's own row has it, made into a PDF: on
+  // the PDF tools' tile, with the converting tools' badge.
+  'convert-to-pdf': {
+    tile: 'pdf',
+    marks: [
+      ['white', pageAt(5.5, 2.75, 11, 15)],
+      ['cut', 'M8.25 9h5.5M8.25 11.5h5.5M8.25 14h3.5', 1.25],
+    ],
+    badge: 'cycle',
+  },
   // Text
   translate: { tile: 'text', marks: translateMarks },
   summarize: {

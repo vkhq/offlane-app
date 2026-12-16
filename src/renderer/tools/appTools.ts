@@ -46,20 +46,31 @@ export const withAppTools = (
 ): CatalogEntry[] => [...catalog, ...appToolsMissing(catalog)];
 
 /**
- * The catalogue's groups whose pages the app doesn't have yet: their tools
- * aren't listed anywhere the app lists tools (the sidebar, Home, search,
- * the launcher's tool rows, AI apps' choices), as none of them could be
+ * The catalogue's tools whose pages the app doesn't have yet: they aren't
+ * listed anywhere the app lists tools (the sidebar, Home, search, the
+ * launcher's tool rows, AI apps' choices), as none of them could be
  * opened. Taken off once their pages are here.
  */
-export const GROUPS_TO_COME: readonly string[] = ['documents'];
+export const TOOLS_TO_COME: readonly string[] = [
+  'convert-pdf',
+  'convert-spreadsheet',
+];
 
-/** The catalogue without the groups whose pages are still to come. */
+/** The catalogue without the tools whose pages are still to come. */
 export const offeredCatalog = (
   catalog: readonly CatalogEntry[],
 ): CatalogEntry[] =>
-  catalog.filter(({ group }) => !GROUPS_TO_COME.includes(group));
+  catalog.filter(({ manifest }) => !TOOLS_TO_COME.includes(manifest.id));
 
-/** The catalogue's groups, without those still to come. */
+/**
+ * The catalogue's groups that have a tool the app lists, of those in
+ * `catalog`: a group whose tools are all still to come would be a heading
+ * with nothing under it.
+ */
 export const offeredGroups = <Group extends { id: string }>(
   groups: readonly Group[],
-): Group[] => groups.filter(({ id }) => !GROUPS_TO_COME.includes(id));
+  catalog: readonly CatalogEntry[],
+): Group[] => {
+  const offered = offeredCatalog(catalog);
+  return groups.filter(({ id }) => offered.some(({ group }) => group === id));
+};

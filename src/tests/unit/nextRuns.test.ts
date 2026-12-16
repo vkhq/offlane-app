@@ -249,6 +249,7 @@ describe('where a run’s results lead on', () => {
     group: tool.group,
     accepts: tool.accepts as FileKind[],
     readsText: tool.readsText,
+    extensions: tool.extensions,
   }));
   const fromTool = (id: string) => {
     const tool = listed.find((one) => one.id === id);
@@ -293,11 +294,13 @@ describe('where a run’s results lead on', () => {
       'burn-in-subtitles',
       'batch-rename',
     ]);
-    // Plain text has no times to burn in. Batch Rename takes any file.
+    // Plain text has no times to burn in. Batch Rename takes any file,
+    // and Convert to PDF plain text.
     assert.deepEqual(offered('transcribe', 'talk.txt'), [
       'translate',
       'summarize',
       'batch-rename',
+      'convert-to-pdf',
     ]);
   });
 
@@ -306,11 +309,13 @@ describe('where a run’s results lead on', () => {
       'translate',
       'summarize',
       'batch-rename',
+      'convert-to-pdf',
     ]);
     assert.deepEqual(offered('extract-text', 'scan.md'), [
       'translate',
       'summarize',
       'batch-rename',
+      'convert-to-pdf',
     ]);
     // A searchable PDF is a PDF: the PDF tools follow.
     const pdf = offered('extract-text', 'scan-searchable.pdf');
@@ -332,7 +337,20 @@ describe('where a run’s results lead on', () => {
       'summarize',
       'translate',
       'batch-rename',
+      'convert-to-pdf',
     ]);
+  });
+
+  test('Convert to PDF is offered only for the files it takes', () => {
+    const convert = fromTool('convert-to-pdf');
+    for (const name of ['notes.docx', 'Sheet.XLSX', 'deck.pptx', 'a.md']) {
+      assert.equal(takes(convert, output(name)), true, name);
+    }
+    // Documents of other sorts, and what isn't a document at all.
+    for (const name of ['data.tsv', 'book.ipynb', 'scan.pdf', 'talk.srt']) {
+      assert.equal(takes(convert, output(name)), false, name);
+    }
+    assert.ok(!offered('transcribe', 'talk.srt').includes('convert-to-pdf'));
   });
 
   test('text tools aren’t offered for what isn’t a document', () => {

@@ -17,7 +17,7 @@ import {
   toolsFromCatalog,
 } from '../../renderer/tools/fromCatalog';
 import {
-  GROUPS_TO_COME,
+  TOOLS_TO_COME,
   offeredCatalog,
   offeredGroups,
   withAppTools,
@@ -39,7 +39,7 @@ const foldersWith = (file: string) =>
     .sort();
 
 // The app's own tools, which the catalogue doesn't list, have pages too;
-// the groups still to come have none yet.
+// the tools still to come have none yet.
 const catalogFolders = withAppTools(offeredCatalog(catalog))
   .map(({ group, manifest }) => `${group}/${manifest.id}`)
   .sort();
@@ -61,7 +61,7 @@ describe('the tool catalogue and the app’s tool folders', () => {
       ...withAppTools(offeredCatalog(catalog)).map(
         ({ manifest }) => manifest.icon,
       ),
-      ...offeredGroups(groups).map((group) => group.icon),
+      ...offeredGroups(groups, catalog).map((group) => group.icon),
     ];
     assert.deepEqual(
       names.filter((name) => !iconNamed(name)),
@@ -69,24 +69,53 @@ describe('the tool catalogue and the app’s tool folders', () => {
     );
   });
 
-  test('a group still to come is one of the catalogue’s, with no page yet', () => {
-    for (const id of GROUPS_TO_COME) {
-      assert.ok(
-        groups.some((group) => group.id === id),
-        id,
-      );
-      assert.deepEqual(
-        foldersWith('page.tsx').filter((folder) => folder.startsWith(`${id}/`)),
-        [],
-      );
+  test('a tool still to come is one of the catalogue’s, with no page yet', () => {
+    for (const id of TOOLS_TO_COME) {
+      const entry = catalog.find(({ manifest }) => manifest.id === id);
+      assert.ok(entry, id);
+      assert.equal(existsSync(path.join(toolsDir, entry.group, id)), false);
     }
     assert.ok(
       offeredCatalog(catalog).every(
-        ({ group }) => !GROUPS_TO_COME.includes(group),
+        ({ manifest }) => !TOOLS_TO_COME.includes(manifest.id),
       ),
     );
-    assert.ok(
-      offeredGroups(groups).every(({ id }) => !GROUPS_TO_COME.includes(id)),
+  });
+
+  test('a group is listed once it has a tool the app lists', () => {
+    const entry = (group: string, id: string): CatalogEntry => ({
+      group,
+      manifest: { id, name: id, description: '', icon: 'Video' },
+    });
+    const twoGroups: ToolGroupInfo[] = [
+      { id: 'pdf', name: 'PDF', icon: 'FilePdf' },
+      { id: 'documents', name: 'Documents', icon: 'FileText' },
+    ];
+    const [toCome] = TOOLS_TO_COME;
+    assert.deepEqual(
+      offeredGroups(twoGroups, [
+        entry('pdf', 'merge-pdfs'),
+        entry('documents', toCome),
+      ]).map(({ id }) => id),
+      ['pdf'],
+    );
+    assert.deepEqual(
+      offeredGroups(twoGroups, [
+        entry('documents', toCome),
+        entry('documents', 'convert-to-pdf'),
+      ]).map(({ id }) => id),
+      ['documents'],
+    );
+  });
+
+  test('Documents is listed after PDF, with Convert to PDF in it', () => {
+    const shown = offeredGroups(groups, catalog).map(({ id }) => id);
+    assert.equal(shown.indexOf('documents'), shown.indexOf('pdf') + 1);
+    assert.deepEqual(
+      offeredCatalog(catalog)
+        .filter(({ group }) => group === 'documents')
+        .map(({ manifest }) => manifest.id),
+      ['convert-to-pdf'],
     );
   });
 

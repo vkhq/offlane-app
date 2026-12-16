@@ -22,7 +22,7 @@ import { iconNamed } from '../../tools/icons';
 // Offlane's tools, as launcher items, from the core's catalogue with the
 // same checks as the main window (discover() in src/renderer/tools/index.ts),
 // but without looking for their pages: importing that module would also
-// bundle every tool's page into the launcher. The groups whose pages are
+// bundle every tool's page into the launcher. The tools whose pages are
 // still to come are left out here too.
 
 /** A tool as the launcher lists it: its item and its manifest (for icons). */
@@ -34,7 +34,7 @@ export interface ToolEntry {
 }
 
 /** The groups the app lists. */
-const shownGroups = offeredGroups(groups);
+const shownGroups = offeredGroups(groups, catalog);
 
 /**
  * The catalogue's tools in groups the app lists. One that fails a check is

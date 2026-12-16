@@ -20,8 +20,8 @@ import { iconNamed } from './icons';
 
 export type { Tool, ToolGroup } from '../toolkit/types';
 
-// What each tool is comes from the core's catalogue (less the groups whose
-// pages are still to come, see GROUPS_TO_COME); its page and its
+// What each tool is comes from the core's catalogue (less the tools whose
+// pages are still to come, see TOOLS_TO_COME); its page and its
 // banner are in its folder here, src/tools/<group>/<id>/, found by the
 // bundler. Manifests are there at once, as the sidebar, Home and search list
 // them; each page loads the first time it is opened.
@@ -49,7 +49,7 @@ const banners = new Map(
 );
 
 /** The groups the app lists. */
-const shownGroups = offeredGroups(groups);
+const shownGroups = offeredGroups(groups, catalog);
 
 const pictures = {
   icon: iconNamed,
