@@ -9,6 +9,7 @@ import { type FlowTone, FlowLink } from '../../renderer/toolkit/Flow';
 import {
   countedAction,
   countedFiles,
+  keptFiles,
   madeLabel,
   warnedLabel,
   warnedTone,
@@ -106,5 +107,34 @@ describe('a button that leaves out files it knows will fail', () => {
     assert.equal(countedFiles(1, 1), 1);
     assert.equal(countedFiles(1, 2), 1);
     assert.equal(countedFiles(0, 0), 0);
+  });
+});
+
+describe('a run that leaves out files it knows will fail', () => {
+  const saved = [{ token: 'a' }, { token: 'scan' }, { token: 'c' }];
+
+  test('is given only the rest', () => {
+    assert.deepEqual(
+      keptFiles(['a.pdf', 'scan.pdf', 'c.pdf'], saved, ['scan']),
+      ['a.pdf', 'c.pdf'],
+    );
+    assert.deepEqual(keptFiles(['a.pdf', 'scan.pdf'], saved, []), [
+      'a.pdf',
+      'scan.pdf',
+    ]);
+  });
+
+  test('is given every file rather than none', () => {
+    // As the button counts them all then (see countedFiles).
+    assert.deepEqual(keptFiles(['scan.pdf'], [{ token: 'scan' }], ['scan']), [
+      'scan.pdf',
+    ]);
+  });
+
+  test('keeps a file whose saved token isn’t known', () => {
+    assert.deepEqual(keptFiles(['a.pdf', 'b.pdf'], [], ['a']), [
+      'a.pdf',
+      'b.pdf',
+    ]);
   });
 });

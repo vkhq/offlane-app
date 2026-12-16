@@ -38,7 +38,7 @@ import { ChangeIt, ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
 import type { Input } from './inputs';
 import { GroupedResults } from './JobList';
 import { RunSection, runsLock } from './RunSection';
-import { countedFiles, pastTense } from './verbs';
+import { countedFiles, keptFiles, pastTense } from './verbs';
 import { isToolJobGone, noteToolJobs, useAllJobs } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
@@ -174,13 +174,17 @@ export type StandardTool<O extends Options> = {
     files: readonly MediaRef[],
   ) => string | null;
   /**
-   * How many of the files added its button leaves out of its count
-   * ("Convert 2 PDFs" for three, one a scan), from what is known of the
-   * files themselves: Convert PDF leaves out a scan it can't convert, as
-   * its run on it would only fail. A hook, called on every render of the
-   * page with the files added.
+   * The files added that its run leaves out, and its button's count with
+   * it ("Convert 2 PDFs" for three, one a scan), by their saved files'
+   * tokens, from what is known of the files themselves: Convert PDF leaves
+   * out a scan it can't convert, as its run on it would only fail. Never
+   * every file (see keptFiles). A hook, called on every render of the page
+   * with the files added.
    */
-  useLeftOut?: (values: OptionValues<O>, files: readonly MediaRef[]) => number;
+  useLeftOut?: (
+    values: OptionValues<O>,
+    files: readonly MediaRef[],
+  ) => readonly string[];
   /**
    * What the page knows of each of its results beyond what the core said
    * (see ResultHelp): a warning, and a button for what to do about it, as
@@ -350,7 +354,7 @@ export function standardTool<O extends Options>(
         !config.editor,
     );
     const ownHeld = config.useHeld?.(values, files) ?? null;
-    const leftOut = config.useLeftOut?.(values, files) ?? 0;
+    const leftOut = config.useLeftOut?.(values, files) ?? [];
     const helpFor = config.useResultHelp?.(files);
     const [notice, setNotice] = useTabState('notice', '');
     const [busy, setBusy] = useState(false);
@@ -677,13 +681,17 @@ export function standardTool<O extends Options>(
       session.record();
       setBusy(true);
       try {
+        const given =
+          input.kind === 'record'
+            ? recording.file
+              ? [recording.file]
+              : []
+            : await withoutLeftOut(
+                items.filter((item) => typeof item !== 'string'),
+                leftOut,
+              );
         const jobs = await window.tools.run(tool.id, {
-          files:
-            input.kind === 'record'
-              ? recording.file
-                ? [recording.file]
-                : []
-              : items.filter((item) => typeof item !== 'string'),
+          files: given,
           links: links as string[],
           values: await withTickets(options, values),
           attachments,
@@ -1053,7 +1061,7 @@ export function standardTool<O extends Options>(
             }
             count={
               input.kind === 'drop'
-                ? countedFiles(items.length, leftOut)
+                ? countedFiles(items.length, leftOut.length)
                 : undefined
             }
             kind={input.kind === 'drop' ? input.files : undefined}
@@ -1121,6 +1129,24 @@ export function standardTool<O extends Options>(
   };
   // Kept with the page, so a step in a chain can show the same form.
   return Object.assign(page, { config: config as StandardTool<Options> });
+}
+
+/**
+ * The files a run is given: those added, but for the ones its tool leaves
+ * out (see StandardTool.useLeftOut), named by their saved files' tokens.
+ * Every one of them, should what they are not be known.
+ */
+async function withoutLeftOut(
+  files: (File | SavedFile)[],
+  leftOut: readonly string[],
+): Promise<(File | SavedFile)[]> {
+  if (leftOut.length === 0) return files;
+  try {
+    const saved = await Promise.all(files.map(savedFileOf));
+    return keptFiles(files, saved, leftOut);
+  } catch {
+    return files;
+  }
 }
 
 /** Past tenses of the verbs tools' buttons start with. */

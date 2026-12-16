@@ -10,6 +10,7 @@ import {
   heldByScans,
   keepsScans,
   scanNote,
+  scansLeftOut,
 } from '../../../shared/pdf/convertNotes';
 import { type ToolPreviewProps, styles } from '../../ui';
 import {
@@ -22,8 +23,17 @@ export function BeforeConverting({ files, values }: ToolPreviewProps) {
   const format = typeof values.format === 'string' ? values.format : '';
   const { reading, pdfs, count } = useScanReadings(files);
   const makeSearchable = useMakeSearchable();
+  // Those Convert leaves out of its run, as its button does.
+  const leftOut = new Set(
+    scansLeftOut(pdfs, count, format).map((pdf) => pdf.token),
+  );
   const said = pdfs.flatMap((pdf) => {
-    const note = scanNote(pdf.name, pdf.scanned, format);
+    const note = scanNote(
+      pdf.name,
+      pdf.scanned,
+      format,
+      leftOut.has(pdf.token),
+    );
     return note ? [{ pdf, note }] : [];
   });
   const scans = said.map(({ pdf }) => pdf);

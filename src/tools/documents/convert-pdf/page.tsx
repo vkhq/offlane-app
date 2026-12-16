@@ -24,12 +24,13 @@ function useHeld(values: { format?: unknown }, files: readonly MediaRef[]) {
   return heldByScans(pdfs, count, format);
 }
 
-/** Convert counts only the PDFs it can convert: a scan read whole among
- *  them would only fail, which Before You Convert says. */
+/** Convert runs on, and counts, only the PDFs it can convert: a scan read
+ *  whole among them would only fail, so it is left out, which Before You
+ *  Convert says. */
 function useLeftOut(values: { format?: unknown }, files: readonly MediaRef[]) {
   const { pdfs, count } = useScanReadings(files);
   const format = typeof values.format === 'string' ? values.format : '';
-  return scansLeftOut(pdfs, count, format);
+  return scansLeftOut(pdfs, count, format).map((pdf) => pdf.token);
 }
 
 /** A result's card, for a PDF found to be a scan: that little text may

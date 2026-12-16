@@ -205,18 +205,30 @@ describe('Convert PDF with scans among its files', () => {
     assert.equal(heldByScans([], 0, 'Word'), null);
   });
 
-  test('Convert counts only the PDFs it can convert', () => {
+  test('Convert runs on, and counts, only the PDFs it can convert', () => {
     // A short scan beside a PDF with text: the scan is left out.
-    assert.equal(scansLeftOut([lease, letter], 2, 'Word'), 1);
-    assert.equal(scansLeftOut([lease, deed, letter], 3, 'Excel'), 2);
+    assert.deepEqual(scansLeftOut([lease, letter], 2, 'Word'), [lease]);
+    assert.deepEqual(scansLeftOut([lease, deed, letter], 3, 'Excel'), [
+      lease,
+      deed,
+    ]);
     // One only likely a scan may convert, and is counted.
-    assert.equal(scansLeftOut([report, letter], 2, 'Word'), 0);
+    assert.deepEqual(scansLeftOut([report, letter], 2, 'Word'), []);
     // Every PDF a scan: Convert is held, and counts them all.
-    assert.equal(scansLeftOut([lease, deed], 2, 'Word'), 0);
+    assert.deepEqual(scansLeftOut([lease, deed], 2, 'Word'), []);
     // A PDF not read yet, or past the most read, is still counted.
-    assert.equal(scansLeftOut([lease], 2, 'Word'), 1);
+    assert.deepEqual(scansLeftOut([lease], 2, 'Word'), [lease]);
     // An archival copy keeps scans as they are.
-    assert.equal(scansLeftOut([lease, letter], 2, 'PDF/A'), 0);
+    assert.deepEqual(scansLeftOut([lease, letter], 2, 'PDF/A'), []);
+  });
+
+  test('a scan left out of the run says so', () => {
+    assert.match(
+      scanNote('Lease.pdf', 'all', 'Word', true) ?? '',
+      /can’t be converted and is left out\./,
+    );
+    // Held, with every PDF a scan, nothing is run to leave it out of.
+    assert.doesNotMatch(scanNote('Lease.pdf', 'all', 'Word') ?? '', /left out/);
   });
 
   test('a failed run on a scan offers a searchable PDF', () => {

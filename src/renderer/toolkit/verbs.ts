@@ -19,11 +19,27 @@ export const wordedKind = (kind: FileKind): Exclude<FileKind, 'document'> =>
   kind === 'document' ? 'file' : kind;
 
 /** How many of the `added` files a tool's button counts, with `leftOut`
- *  of them left out (see StandardTool.useLeftOut): all of them when that
- *  would be none or fewer, as what is known of the files may be of an
- *  earlier list while the new one is read. */
+ *  of them left out of its run (see StandardTool.useLeftOut): all of them
+ *  when that would be none or fewer, as what is known of the files may be
+ *  of an earlier list while the new one is read. */
 export const countedFiles = (added: number, leftOut: number) =>
   leftOut > 0 && leftOut < added ? added - leftOut : added;
+
+/**
+ * The `files` a run is given, but for those whose saved file (`saved`,
+ * in the same order) is one of the tokens `leftOut`. All of them when that
+ * would leave none, as the button counts them all then (see countedFiles).
+ */
+export function keptFiles<T>(
+  files: readonly T[],
+  saved: readonly { token: string }[],
+  leftOut: readonly string[],
+): T[] {
+  const kept = files.filter(
+    (_, at) => !(saved[at] && leftOut.includes(saved[at].token)),
+  );
+  return kept.length > 0 ? kept : [...files];
+}
 
 /**
  * What a results link says once its runs are done and `warned` of the

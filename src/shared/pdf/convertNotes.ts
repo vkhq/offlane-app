@@ -107,16 +107,20 @@ export const keepsScans = (format: string) => format === 'PDF/A';
 
 /**
  * What is said of a PDF named `name` whose pages read were `scanned`,
- * converted to `format`; null when nothing need be.
+ * converted to `format`, and whether it is `leftOut` of the run; null
+ * when nothing need be.
  */
 export function scanNote(
   name: string,
   scanned: Scanned,
   format: string,
+  leftOut = false,
 ): string | null {
   if (scanned === 'none' || keepsScans(format)) return null;
+  // One left out of the run (see scansLeftOut) says so, so the button's
+  // count and what is run agree with what is said.
   if (scanned === 'all') {
-    return `${name} looks like a scan: its pages are pictures with no text, so it can’t be converted. Make a searchable PDF of it first, then convert that.`;
+    return `${name} looks like a scan: its pages are pictures with no text, so it can’t be converted${leftOut ? ' and is left out' : ''}. Make a searchable PDF of it first, then convert that.`;
   }
   // Only some of its pages were read: one of the others may have text, so
   // it is said as a likelihood, and the run is left to go ahead. With every
@@ -158,20 +162,20 @@ export function heldByScans(
 }
 
 /**
- * How many of the `count` PDFs added Convert's button leaves out of its
- * count ("Convert 2 PDFs" for three, one a scan): those read whole as
- * scans, which the core refuses, so a run on one only fails. None while every one is such a
- * scan, as Convert is then held (see heldByScans), nor for an archival
- * copy, which keeps scans.
+ * The PDFs of the `count` added that Convert leaves out of its run and of
+ * its button's count ("Convert 2 PDFs" for three, one a scan): those read
+ * whole as scans, which the core refuses, so a run on one only fails.
+ * None while every one is such a scan, as Convert is then held (see
+ * heldByScans), nor for an archival copy, which keeps scans.
  */
-export function scansLeftOut(
-  readings: readonly ScanReading[],
+export function scansLeftOut<R extends ScanReading>(
+  readings: readonly R[],
   count: number,
   format: string,
-): number {
-  if (keepsScans(format)) return 0;
-  const scans = readings.filter((pdf) => pdf.scanned === 'all').length;
-  return scans < count ? scans : 0;
+): R[] {
+  if (keepsScans(format)) return [];
+  const scans = readings.filter((pdf) => pdf.scanned === 'all');
+  return scans.length < count ? scans : [];
 }
 
 /** Said on a converted file when the page found its PDF to be a scan and
