@@ -45,7 +45,7 @@ export function LauncherChoices({
           label="Save results"
           value={state.saveResults}
           options={[
-            { value: 'folder', label: 'In the Save Folder' },
+            { value: 'folder', label: 'In the Download Folder' },
             { value: 'beside', label: 'Beside the Original' },
           ]}
           onChange={(value) =>

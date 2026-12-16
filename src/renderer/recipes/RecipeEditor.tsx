@@ -308,6 +308,7 @@ export function RecipeEditor({
   finder = null,
   trial,
   Bar,
+  settingsSave = null,
 }: {
   recipe: PageRecipe;
   /** It differs from what is kept, or isn't kept yet. */
@@ -329,6 +330,9 @@ export function RecipeEditor({
   finder?: FinderSwitch | null;
   trial: ReactNode;
   Bar: StepBar;
+  /** Where Settings saves every tool's results, where it is known: then
+   *  results "where Settings says" are named as the Download Folder. */
+  settingsSave?: 'folder' | 'beside' | null;
 }) {
   const nameId = useId();
   const resultsName = useId();
@@ -446,7 +450,9 @@ export function RecipeEditor({
               onChange={() => onChange(setEnd(recipe, { save: 'settings' }))}
               className="accent-accent"
             />
-            Where Settings Says
+            {settingsSave === 'folder'
+              ? 'In the Download Folder'
+              : 'Where Settings Says'}
           </label>
           <label className="flex items-center gap-2">
             <input

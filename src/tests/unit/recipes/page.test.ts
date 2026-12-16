@@ -103,11 +103,16 @@ const gif = setThen(
   true,
 );
 
-const editor = (recipe = pdfs, finder: FinderSwitch | null = null) =>
+const editor = (
+  recipe = pdfs,
+  finder: FinderSwitch | null = null,
+  settingsSave: 'folder' | 'beside' | null = null,
+) =>
   renderToStaticMarkup(
     createElement(RecipeEditor, {
       recipe,
       finder,
+      settingsSave,
       changed: true,
       saving: false,
       problem: null,
@@ -225,6 +230,18 @@ describe('the editor', () => {
     assert.match(html, /In a Folder/);
     assert.match(html, /Show in Finder/);
     assert.match(html, /Save Recipe/);
+  });
+
+  test('names the Download Folder where that is where Settings saves', () => {
+    const inFolder = editor(pdfs, null, 'folder');
+    assert.match(inFolder, /In the Download Folder/);
+    assert.doesNotMatch(inFolder, /Where Settings Says/);
+    // Beside each original, or not known: Settings decides.
+    for (const save of ['beside', null] as const) {
+      const other = editor(pdfs, null, save);
+      assert.match(other, /Where Settings Says/);
+      assert.doesNotMatch(other, /In the Download Folder/);
+    }
   });
 
   test('says beside a step why it doesn’t fit', () => {

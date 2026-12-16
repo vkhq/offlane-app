@@ -130,6 +130,30 @@ export function RecipesPage({
   // The recipes in Finder's right-click menu, by id; null until known.
   const [inFinder, setInFinder] = useState<ReadonlySet<string> | null>(null);
   const [finderNote, setFinderNote] = useState<string | null>(null);
+  // Where Settings › Launcher saves every tool's results, so the editor
+  // can name the Download Folder where that is where they go; asked as the
+  // editor opens, as it may have changed meanwhile, and null until known
+  // or where there is no launcher.
+  const [settingsSave, setSettingsSave] = useState<'folder' | 'beside' | null>(
+    null,
+  );
+  const editorOpen = editing !== null;
+  useEffect(() => {
+    if (!editorOpen) return;
+    let current = true;
+    window.launcherSettings
+      ?.get()
+      .then((state) => {
+        if (current) setSettingsSave(state.saveResults);
+      })
+      .catch(() => {
+        // Not known: the editor says only that Settings decides.
+        if (current) setSettingsSave(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [editorOpen]);
 
   const reloadFinder = useCallback(() => {
     window.recipes
@@ -234,6 +258,7 @@ export function RecipesPage({
         look={look}
         choices={choices}
         Bar={Bar}
+        settingsSave={settingsSave}
         onChange={(recipe) => {
           setEditing({ ...editing, recipe });
           setProblem(null);
@@ -376,7 +401,7 @@ export function RecipesPage({
           window.recipes
             .exportFile(id)
             .then(({ name }) =>
-              setNote(`Saved as “${name}” in your save folder.`),
+              setNote(`Saved as “${name}” in your Download Folder.`),
             )
             .catch((error: unknown) => setNote(wordsOf(error)));
         }}
