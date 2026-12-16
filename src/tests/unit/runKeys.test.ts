@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import {
   barStep,
   focusResultNow,
+  revealResultNow,
   focusRunOnOpen,
   isRunKey,
   type KeyPress,
@@ -100,5 +101,12 @@ describe('the keyboard on a tool’s page', () => {
     // Someone put the focus somewhere: it stays there.
     assert.equal(focusResultNow({ ...now, focusFree: false }), false);
     assert.equal(focusResultNow({ ...now, pending: false }), false);
+  });
+
+  test('the first result is brought into view once a run ends', () => {
+    assert.equal(revealResultNow({ pending: true, settled: true }), true);
+    // Still under way, or not a run started here: left where it is.
+    assert.equal(revealResultNow({ pending: true, settled: false }), false);
+    assert.equal(revealResultNow({ pending: false, settled: true }), false);
   });
 });

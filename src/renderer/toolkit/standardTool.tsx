@@ -76,6 +76,7 @@ import { Refused } from './Refused';
 import { changeIt, type Round, resultGroups } from './rounds';
 import {
   focusResultNow,
+  revealResultNow,
   focusRunOnOpen,
   isRunKey,
   mustChoose,
@@ -588,8 +589,12 @@ export function standardTool<O extends Options>(
     // first result once a run started here has ended, and to the options
     // once Change It opens them. Never away from where someone put it, and
     // without scrolling: the canvas brings it into view itself when the
-    // keyboard is in use, and otherwise stays where it was looked at.
+    // keyboard is in use. A run's result is brought into view on its own
+    // once it has ended (see revealNext), as it may sit below the window.
     const focusNext = useRef<'result' | 'options' | null>(null);
+    /** A run started here hasn't ended yet: once it has, its first result
+     *  is scrolled into view, wherever the focus is. */
+    const revealNext = useRef(false);
     const newest = groups[0]?.ids ?? [];
     const settled =
       newest.length > 0 &&
@@ -598,6 +603,14 @@ export function standardTool<O extends Options>(
         return !!job && job.status !== 'queued' && job.status !== 'running';
       });
     useEffect(() => {
+      if (revealResultNow({ pending: revealNext.current, settled })) {
+        revealNext.current = false;
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.querySelector('main [data-result]')?.scrollIntoView({
+          block: 'nearest',
+          behavior: still ? 'auto' : 'smooth',
+        });
+      }
       const focused = document.activeElement;
       const focusFree = !focused || focused === document.body;
       if (focusNext.current === 'options' && !locked) {
@@ -703,6 +716,7 @@ export function standardTool<O extends Options>(
         record();
         setOwn((current) => [...jobs.map((job) => job.id), ...current]);
         focusNext.current = 'result';
+        revealNext.current = true;
         setRounds((current) => [
           {
             ids: jobs.map((job) => job.id),

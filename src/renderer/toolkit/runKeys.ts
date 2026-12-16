@@ -116,3 +116,17 @@ export const focusResultNow = ({
   settled: boolean;
   focusFree: boolean;
 }): boolean => pending && settled && focusFree;
+
+/**
+ * Whether the first result is brought into view now: a run started here
+ * has ended (`settled`), whether it went well or not, so its card is seen
+ * though it sits below the window, as a failed run's does under the form
+ * left open. Wherever the focus is: only the scrolling is done.
+ */
+export const revealResultNow = ({
+  pending,
+  settled,
+}: {
+  pending: boolean;
+  settled: boolean;
+}): boolean => pending && settled;
