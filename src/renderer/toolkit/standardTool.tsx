@@ -191,6 +191,16 @@ export type StandardTool<O extends Options> = {
   useResultHelp?: (
     files: readonly MediaRef[],
   ) => (job: ToolJob) => ResultHelp | null;
+  /**
+   * Values its files call for, from their names and the values now; null
+   * for none. Convert Spreadsheet's Format moves off the format its files
+   * are already in. Asked as files are added or taken out, before it has
+   * run, and used only while no option has been changed by hand.
+   */
+  fit?: (
+    names: readonly string[],
+    values: OptionValues<O>,
+  ) => Partial<OptionValues<O>> | null;
 };
 
 /** What a tool's own `useReason` gives. */
@@ -321,7 +331,10 @@ export function standardTool<O extends Options>(
 ): StandardToolPage {
   const page: ToolPage = function StandardToolPage({ tool }) {
     const { input, options, action, editor: Editor, list: List } = config;
-    const [values, setValue, resetValues] = useToolForm(options, tool.id);
+    const [values, setValue, resetValues, fitValues] = useToolForm(
+      options,
+      tool.id,
+    );
     const [items, setItems] = useTabState<Item[]>('items', []);
     /** The file picked for each file option, kept with the tab (sessions
      *  save Files by reference). */
@@ -549,6 +562,23 @@ export function standardTool<O extends Options>(
     const locked = runsLock(ownJobs) && !changing;
     const groups = resultGroups(kept, rounds);
     const change = changeIt(ownJobs, changing);
+
+    // What its files call for (see StandardTool.fit), asked again as they
+    // change, until it has first run: from then on its values are what it
+    // ran with.
+    const fit = config.fit;
+    const fileNames = named.inputs.join('\n');
+    useEffect(() => {
+      if (!fit || kept.length > 0) return;
+      const patch = fit(named.inputs, values) ?? {};
+      const changed = Object.entries(patch).filter(
+        (entry): entry is [string, SettingValue] =>
+          entry[1] !== undefined && entry[1] !== values[entry[0]],
+      );
+      if (changed.length > 0) fitValues(Object.fromEntries(changed));
+      // Only when the files change: a value changed by hand stays.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fileNames]);
 
     // Where the focus goes once the control it was on has gone: to the
     // first result once a run started here has ended, and to the options

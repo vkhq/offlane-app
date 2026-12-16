@@ -77,7 +77,15 @@ export function useToolForm<O extends Options>(options: O, toolId?: string) {
         if (!edited) setEdited(true);
       }
     : undefined;
-  return [values as OptionValues<O>, setValue, reset] as const;
+  /** Sets values the page chose from its files (see StandardTool.fit),
+   *  while nothing has been changed by hand: a choice the person made is
+   *  never undone, and these don't count as made by hand. */
+  const fit = (patch: Record<string, SettingValue>) => {
+    if (edited) return;
+    const kept = withoutSecrets(options, patch);
+    setSaved((current) => ({ ...current, ...kept }));
+  };
+  return [values as OptionValues<O>, setValue, reset, fit] as const;
 }
 
 /** Of `secrets`, only those under keys that still hold a password. */
