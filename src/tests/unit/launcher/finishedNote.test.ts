@@ -1,6 +1,7 @@
-// A run's note on where its result was saved, as the launcher draws it:
-// whole on the run's card, and after the title on its Just Finished row.
-// Drawn to markup, as the page would draw it before any effect runs.
+// A run's note on where its result was saved, as the launcher and Settings
+// draw it: whole on the run's card, after the title on its Just Finished
+// row, and in the help under Save Results. Drawn to markup, as each page
+// would draw it before any effect runs.
 import assert from 'node:assert/strict';
 import Module, { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
@@ -10,6 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { finishedItem } from 'offlane-core/shared/launcher/finished';
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
+import type { LauncherSettingsState } from 'offlane-core/shared/launcher/types';
 
 const require = createRequire(import.meta.filename);
 
@@ -22,10 +24,26 @@ noTools.loaded = true;
 noTools.exports = { toolEntries: new Map(), toolLaunches: new Map() };
 require.cache[toolsPath] = noTools;
 
+// Settings › Launcher draws the tools' pages too; Save Results needs only
+// its menu, drawn here as a plain one.
+const settingsPath =
+  require.resolve('../../../renderer/components/LauncherSettings');
+const settings = new Module(settingsPath);
+settings.filename = settingsPath;
+settings.loaded = true;
+settings.exports = {
+  Select: ({ label }: { label: string }) =>
+    createElement('select', { 'aria-label': label }),
+};
+require.cache[settingsPath] = settings;
+
 const { ResultList } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 const { JobCards } =
   require('../../../renderer/launcher/JobCards') as typeof import('../../../renderer/launcher/JobCards');
+const { LauncherChoices } =
+  require('../../../renderer/components/LauncherChoices') as typeof import('../../../renderer/components/LauncherChoices');
+
 const NOTE =
   'Saved in the Download Folder, so it isn’t deleted with the original.';
 
@@ -121,5 +139,24 @@ describe('a run’s note on its card', () => {
     assert.ok(line, 'the whole note is drawn');
     assert.match(line, /\bline-clamp-2\b/);
     assert.doesNotMatch(line, /\btruncate\b/);
+  });
+});
+
+describe('Settings › Launcher › Save Results', () => {
+  test('its help names captures and screen recordings among what always goes to the Download Folder', () => {
+    const state = {
+      returnOnFile: 'open',
+      saveResults: 'beside',
+      justNow: true,
+      confirmSeconds: 2,
+      decimalSeparator: 'system',
+    } as LauncherSettingsState;
+    const markup = renderToStaticMarkup(
+      createElement(LauncherChoices, { state, save: () => {} }),
+    );
+    assert.match(
+      markup,
+      /captures and screen recordings, which Offlane deletes after a while, always go to the Download Folder/,
+    );
   });
 });

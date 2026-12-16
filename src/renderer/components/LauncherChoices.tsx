@@ -39,7 +39,7 @@ export function LauncherChoices({
       </Row>
       <Row
         label="Save Results"
-        note="For every tool, from the launcher or a page. Beside the original, macOS may ask first for some folders; links, downloads and pasted or recorded files always go to the save folder, as does a file in a folder Offlane can't write to. ⌘K on an action saves the other way once."
+        note="For every tool, from the launcher or a page. Beside the original, macOS may ask first for some folders; links, downloads, what was pasted, and captures and screen recordings, which Offlane deletes after a while, always go to the Download Folder, as does a file in a folder Offlane can't write to. ⌘K on an action saves the other way once."
       >
         <Select
           label="Save results"
