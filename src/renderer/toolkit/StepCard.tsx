@@ -273,7 +273,10 @@ function StepCard({ step }: { step: Step }) {
             !ran && (
               <button
                 type="button"
-                aria-label={`Remove ${tool.name} step`}
+                // Not named after its tool: it comes before the step's own
+                // button, so finding that button by its tool's word ("Convert")
+                // would find this one first.
+                aria-label="Remove this step"
                 title="Remove this step and the ones made from it"
                 onClick={() => steps.remove(step.id)}
                 className={iconButton}
