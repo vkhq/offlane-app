@@ -42,7 +42,6 @@ export {
   useToolJobs,
 } from '../renderer/toolkit/jobs';
 export { useToolForm } from '../renderer/toolkit/useToolForm';
-export { awayFromOwn } from '../renderer/toolkit/fileDefaults';
 export { invalidLink, toLink } from '../renderer/toolkit/links';
 export * from '../renderer/toolkit/inputs';
 export * as styles from '../renderer/toolkit/styles';
