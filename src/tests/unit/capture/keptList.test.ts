@@ -18,6 +18,7 @@ import {
   squareOf,
 } from '../../../main/capture/keptList';
 import { ConfirmDialog } from '../../../renderer/launcher/ConfirmDialog';
+import { rowActionTitle } from '../../../shared/launcher/rowAction';
 import {
   ALREADY_GONE,
   ASK_MS,
@@ -106,6 +107,55 @@ describe('the rows', () => {
     assert.equal(row.subtitle, 'Yesterday at 09:12');
     assert.equal(row.label, '1:05, 1920 × 1080');
     assert.equal(row.icon, undefined);
+  });
+
+  test('a row says its file’s size, where main read it', () => {
+    assert.equal(
+      keptRow(picture(A), NOW, 2_412_345).label,
+      '2880 × 1800, 2.4 MB',
+    );
+    assert.equal(
+      keptRow(picture(A), NOW, 850_000).label,
+      '2880 × 1800, 850 KB',
+    );
+    assert.equal(
+      keptRow(recording(B), NOW, 31_000_000).label,
+      '1:05, 1920 × 1080, 31 MB',
+    );
+    assert.equal(
+      keptRowSpoken(keptRow(picture(A), NOW, 2_412_345)),
+      'Picture of Safari, Today at 14:04, 2880 by 1800, 2.4 MB',
+    );
+    const view = keptView(
+      [picture(A), recording(B)],
+      NOW,
+      new Map([[A, 4_000]]),
+    );
+    assert.deepEqual(
+      view.sections[0].items.map(({ label }) => label),
+      ['2880 × 1800, 4.0 KB', '1:05, 1920 × 1080'],
+    );
+  });
+
+  test('every Captures row’s ↵ is said in the bar by its own words', () => {
+    const view = keptView([picture(A), recording(B)], NOW);
+    const said = view.sections
+      .flatMap(({ items }) => items)
+      .map((item) => [item.title, rowActionTitle(item.actions[0], item)]);
+    assert.deepEqual(said, [
+      ['Picture of Safari', 'Open'],
+      ['Recording', 'Open'],
+      ['Delete All Captures…', 'Delete All Captures…'],
+    ]);
+    // The command that opens the list, as other commands are.
+    assert.equal(
+      rowActionTitle('run', {
+        id: CAPTURES_COMMAND.id,
+        source: 'command',
+        actions: ['run'],
+      }),
+      'Run Command',
+    );
   });
 
   test('older ones say the day', () => {
@@ -361,6 +411,10 @@ describe('main’s list', () => {
   let patches: ViewPatch[];
   let held: string[][];
   let pictured: [string, Square][];
+  /** The files whose sizes were read, and each one's size; a file with
+   *  none can't be read. */
+  let sized: string[];
+  let bytes: Map<string, number>;
   let kept: KeptList;
 
   const run = (itemId: string, action: string, choice?: string) =>
@@ -380,11 +434,20 @@ describe('main’s list', () => {
     patches = [];
     held = [];
     pictured = [];
+    sized = [];
+    bytes = new Map([
+      [`/Captures/${A}.png`, 2_400_000],
+      [`/Captures/${B}.mov`, 31_000_000],
+    ]);
     kept = new KeptList({
       call: (method, params) => core.call(method, params),
       picture: async (file, square) => {
         pictured.push([file, square]);
         return 'data:image/png;base64,AA==';
+      },
+      size: async (file) => {
+        sized.push(file);
+        return bytes.get(file) ?? null;
       },
       hold: async (paths) => void held.push(paths),
       patch: (patch) => void patches.push(patch),
@@ -400,6 +463,30 @@ describe('main’s list', () => {
       view.sections[0].items.map(({ id }) => id),
       [keptRowId(A), keptRowId(B), keptRowId(C)],
     );
+  });
+
+  test('each row says its file’s size, read once, and never its file', async () => {
+    const view = (await open()).view as ListView;
+    assert.deepEqual(
+      view.sections[0].items.map(({ label }) => label),
+      ['2880 × 1800, 2.4 MB', '1:05, 1920 × 1080, 31 MB', '2880 × 1800'],
+    );
+    assert.ok(!JSON.stringify(view).includes('/Captures/'));
+    assert.deepEqual(
+      new Set(sized),
+      new Set(bytes.keys()).add(`/Captures/${C}.png`),
+    );
+    // Listed again after a delete: the sizes known aren't read again.
+    sized = [];
+    await run(keptRowId(A), 'delete');
+    await run(keptRowId(A), 'delete');
+    const sections = (patches.at(-1) as { payload: ListView['sections'] })
+      .payload;
+    assert.deepEqual(
+      sections[0].items.map(({ label }) => label),
+      ['1:05, 1920 × 1080, 31 MB', '2880 × 1800'],
+    );
+    assert.deepEqual(sized, [`/Captures/${C}.png`]);
   });
 
   test('with none kept, the list says so', async () => {

@@ -17,6 +17,7 @@ import type {
   ActionId,
   LauncherItem,
 } from 'offlane-core/shared/launcher/types';
+import { sizeText } from 'offlane-core/shared/launcher/held';
 import type { ListView } from 'offlane-core/shared/launcher/views';
 
 import { recipeChoice, type TrayRecipe } from '../launcher/edgeTray';
@@ -158,14 +159,23 @@ export const keptTitle = (capture: Capture) =>
     capture.app ? ` of ${capture.app}` : ''
   }`;
 
-/** Its size, as the row shows it at its right: "2880 × 1800", and how long
- *  a recording lasts first, where that is known. */
-export function keptSize(capture: Capture): string {
+/** Its size, as the row shows it at its right: "2880 × 1800, 2.4 MB",
+ *  with how long a recording lasts first where that is known, and the
+ *  file's size last where main could read it: what a person weighs when
+ *  choosing what to delete. */
+export function keptSize(capture: Capture, bytes?: number): string {
   const pixels = `${capture.width} × ${capture.height}`;
-  return capture.seconds === undefined
-    ? pixels
-    : `${lastsFor(capture.seconds)}, ${pixels}`;
+  return [
+    capture.seconds === undefined ? null : lastsFor(capture.seconds),
+    pixels,
+    bytes === undefined ? null : sizeText(bytes),
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
+
+/** The file sizes main read, in bytes, by capture id. */
+export type KeptBytes = ReadonlyMap<string, number>;
 
 /** What the list says with no captures in it. */
 export const NO_CAPTURES_KEPT =
@@ -277,13 +287,17 @@ export function keptActions(
 
 /** A capture's row: its picture (a recording has its icon in place of
  *  one), what it is of, when it was taken, and its size. */
-export function keptRow(capture: Capture, now: number): LauncherItem {
+export function keptRow(
+  capture: Capture,
+  now: number,
+  bytes?: number,
+): LauncherItem {
   return {
     id: keptRowId(capture.id),
     source: 'capture',
     title: keptTitle(capture),
     subtitle: takenWhen(capture.at, now),
-    label: keptSize(capture),
+    label: keptSize(capture, bytes),
     keywords: [capture.kind === 'recording' ? 'recording' : 'screenshot'],
     ...(capture.kind === 'picture' && {
       icon: { type: 'cached', key: keptPictureKey(capture.id) } as const,
@@ -298,12 +312,19 @@ export const deleteAllRow = (): LauncherItem => ({
   source: 'capture',
   title: 'Delete All Captures…',
   label: '',
+  // Its ↵ asks before deleting every capture: said as such in the bar, not
+  // as a delete's own words elsewhere.
+  enter: 'Delete All Captures…',
   actions: ['delete'],
 });
 
 /** The list: every capture, newest first, then Delete All Captures… on its
  *  own. With none, it has no rows, and says why. */
-export function keptView(captures: readonly Capture[], now: number): ListView {
+export function keptView(
+  captures: readonly Capture[],
+  now: number,
+  sizes: KeptBytes = new Map(),
+): ListView {
   return {
     type: 'list',
     title: CAPTURES_COMMAND.title,
@@ -315,7 +336,9 @@ export function keptView(captures: readonly Capture[], now: number): ListView {
         : [
             {
               title: CAPTURES_COMMAND.title,
-              items: captures.map((capture) => keptRow(capture, now)),
+              items: captures.map((capture) =>
+                keptRow(capture, now, sizes.get(capture.id)),
+              ),
             },
             { title: 'All Captures', items: [deleteAllRow()] },
           ],

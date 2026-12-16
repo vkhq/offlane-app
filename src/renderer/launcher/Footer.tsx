@@ -1,10 +1,8 @@
 import { Fragment } from 'react';
 
-import {
-  actionTitle,
-  secondaryOf,
-} from 'offlane-core/shared/launcher/commands';
+import { secondaryOf } from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
+import { rowActionTitle } from '../../shared/launcher/rowAction';
 import { heldToolOf } from 'offlane-core/shared/launcher/held';
 import type {
   ActionId,
@@ -19,9 +17,7 @@ function footerTitle(action: ActionId, item: LauncherItem): string {
   if (item.source === 'held' && action === 'do' && item.does === 'run') {
     return toolLaunches.get(heldToolOf(item.id) ?? '')?.action ?? 'Run';
   }
-  // A row may say what its Return does: "Restart Finder".
-  if (item.enter && action === item.actions[0]) return item.enter;
-  return actionTitle(action, item.source, item.id);
+  return rowActionTitle(action, item);
 }
 
 type FooterProps = {

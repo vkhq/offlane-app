@@ -53,6 +53,8 @@ export interface KeptListDeps {
   /** A small copy of a picture, made at `made` and cut to `cut`, as a
    *  data URL; null where it can't be read. */
   picture(file: string, square: Square): Promise<string | null>;
+  /** A file's size in bytes; null where it can't be read. */
+  size(file: string): Promise<number | null>;
   /** Holds files in the launcher, which then offers what takes them. */
   hold(paths: string[]): Promise<void>;
   /** Changes the list the page shows. */
@@ -65,6 +67,9 @@ const PICTURE_SIDE = 64;
 
 /** The most pictures one answer carries; the page asks for the rest. */
 const MOST_PICTURES = 30;
+
+/** How many captures' files are looked at, for their sizes, at once. */
+const SIZES_AT_ONCE = 8;
 
 /** How a square copy of a picture is made: at a size in its own
  *  proportions whose shorter side is the square's, then its middle cut
@@ -104,6 +109,9 @@ export class KeptList {
   private listed = new Map<string, Capture>();
   /** The question asked before deleting, until it is answered. */
   private asked: Asked | null = null;
+  /** The size of each capture's file, once read: a capture kept doesn't
+   *  change, so each is read only once while it is listed. */
+  private sizes = new Map<string, number>();
   private readonly now: () => number;
 
   constructor(private readonly deps: KeptListDeps) {
@@ -221,7 +229,32 @@ export class KeptList {
   private async list(): Promise<Capture[]> {
     const captures = keptCapturesOf(await this.deps.call('capture.list'));
     this.listed = new Map(captures.map((capture) => [capture.id, capture]));
+    await this.readSizes();
     return captures;
+  }
+
+  /** Reads the size of each listed capture's file not read yet, and lets
+   *  go of those no longer listed. One that can't be read is shown without
+   *  a size. Only the number reaches the page, never the file. */
+  private async readSizes(): Promise<void> {
+    for (const id of [...this.sizes.keys()]) {
+      if (!this.listed.has(id)) this.sizes.delete(id);
+    }
+    const unread = [...this.listed.keys()].filter((id) => !this.sizes.has(id));
+    const next = async (): Promise<void> => {
+      const id = unread.shift();
+      if (id === undefined) return;
+      try {
+        const bytes = await this.deps.size(await this.fileOf(id));
+        if (bytes !== null && Number.isFinite(bytes) && bytes >= 0) {
+          this.sizes.set(id, bytes);
+        }
+      } catch {
+        // Gone meanwhile: its row shows no size.
+      }
+      return next();
+    };
+    await Promise.all(Array.from({ length: SIZES_AT_ONCE }, next));
   }
 
   /** The list, opened anew: nothing listed or asked before carries over,
@@ -232,7 +265,7 @@ export class KeptList {
     return {
       kind: 'push',
       viewId: CAPTURES_VIEW_ID,
-      view: keptView(captures, this.now()),
+      view: keptView(captures, this.now(), this.sizes),
     };
   }
 
@@ -250,7 +283,7 @@ export class KeptList {
     this.deps.patch({
       viewId: CAPTURES_VIEW_ID,
       op: 'set-items',
-      payload: keptView(captures, this.now()).sections,
+      payload: keptView(captures, this.now(), this.sizes).sections,
     });
     return true;
   }

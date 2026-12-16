@@ -4,6 +4,8 @@
 // service through a link (see screen/link.ts): the service's own object
 // while the core runs in this process, or the core's methods over its
 // socket. Main starts it here and knows it only by `Launcher`.
+import { stat } from 'node:fs/promises';
+
 import {
   app,
   type BrowserWindow,
@@ -321,6 +323,11 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   const kept = new KeptList({
     call: deps.captureCall,
     picture: (file, square) => squarePictureOf(file, square).catch(() => null),
+    size: (file) =>
+      stat(file).then(
+        (info) => (info.isFile() ? info.size : null),
+        () => null,
+      ),
     hold: async (paths) => {
       await link.holdFiles(paths, 'app');
     },
