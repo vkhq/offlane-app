@@ -182,7 +182,9 @@ export function ToolkitCard({
               </span>
             )}
           </p>
-          <p className="truncate text-xs text-ink-soft">{line}</p>
+          {/* Wrapped, never cut: where a toolkit comes from is said before
+              it is downloaded, and a narrow card would cut that part off. */}
+          <p className="text-xs wrap-break-word text-ink-soft">{line}</p>
           {manage && !busy && (
             <p className="text-xs text-ink-faint">{toolkit.description}</p>
           )}

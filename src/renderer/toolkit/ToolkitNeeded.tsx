@@ -9,7 +9,9 @@ import { toolkitNeededWords } from './readiness';
  * needs, with the way to install it, as Settings shows it; the button
  * comes back as soon as it is in. On macOS's engine alone, none is asked
  * for. A tool that needs one only for some files (Convert to PDF's Office
- * files) asks for it once one is chosen, and says which.
+ * files) asks for it once one is chosen, and says which. A little wider
+ * than a reason card, as a toolkit's name, contents, size and source sit
+ * beside its Install button.
  */
 export function ToolkitNeeded({
   toolkits,
@@ -33,7 +35,7 @@ export function ToolkitNeeded({
   return (
     <div
       data-toolkit-needed
-      className="flex w-full max-w-96 flex-col gap-2 rounded-[14px] bg-group px-5 py-4"
+      className="flex w-full max-w-110 flex-col gap-2 rounded-[14px] bg-group px-5 py-4"
     >
       <p className="text-[13px] leading-5 text-ink">
         {because && `${because} `}
