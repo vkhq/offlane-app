@@ -2,11 +2,18 @@
 // what to say of those that aren't, and where they could go instead. No
 // Electron, Node or React import, so the unit tests load it.
 import type { ExternalToolId } from 'offlane-core/shared/externalTools';
-import { type FileKind, fileKindOf } from 'offlane-core/shared/fileKinds';
 import {
+  FILE_KINDS,
+  type FileKind,
+  fileKindOf,
+} from 'offlane-core/shared/fileKinds';
+import {
+  takesExtensions,
   type ToolInfo,
   toolsForKinds,
 } from 'offlane-core/shared/launcher/fileTools';
+import { fitsTool } from 'offlane-core/shared/launcher/toolFirst';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 
 /** How many tools a refused file is offered to instead. */
 export const OPEN_INSTEAD = 3;
@@ -128,4 +135,36 @@ export function openInstead(
   )
     .filter(({ accepts }) => !accepts.includes('file'))
     .slice(0, OPEN_INSTEAD);
+}
+
+/**
+ * The kinds of file to look for, for a tool picked first in the launcher:
+ * every kind for a tool that takes any file, else those it takes, and, for
+ * a tool that lists its extensions, the kinds those are, as it takes a file
+ * of another kind named as one of them (JSON, to Convert Spreadsheet).
+ */
+export function kindsToPick(
+  accepts: readonly FileKind[],
+  extensions?: readonly string[],
+): readonly FileKind[] {
+  if (accepts.includes('file')) return FILE_KINDS;
+  const named = (extensions ?? []).map((ext) => fileKindOf(`.${ext}`));
+  return [...new Set([...accepts, ...named])];
+}
+
+/**
+ * Whether a row found is a file the tool picked first takes: a file, of
+ * one of its kinds (`kinds`, see kindsToPick), and, for a tool that lists
+ * its `extensions`, named with one of them, as main would refuse it else.
+ */
+export function fitsPicked(
+  item: Pick<LauncherItem, 'source' | 'kind' | 'folder' | 'title'>,
+  kinds: readonly FileKind[],
+  extensions?: readonly string[],
+): boolean {
+  return (
+    fitsTool(item, kinds) &&
+    (!extensions ||
+      takesExtensions([item.kind ?? 'file'], [item.title], extensions))
+  );
 }

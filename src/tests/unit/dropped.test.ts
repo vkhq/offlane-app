@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
+import { catalog } from 'offlane-core/shared';
 import { fileKindOf } from 'offlane-core/shared/fileKinds';
+import { toolsForKinds } from 'offlane-core/shared/launcher/fileTools';
 import {
   classifyDrop,
   DOCUMENT_TYPES,
@@ -12,7 +14,10 @@ import {
   kindsOfDrag,
   linkInList,
   MAX_FIELD_TEXT,
+  namesOfDrag,
+  OTHER_NAMED_TYPES,
 } from '../../shared/launcher/dropped';
+import { offeredCatalog } from '../../renderer/tools/appTools';
 
 const none = { files: 0, found: 0, uriList: '', text: '' };
 
@@ -100,6 +105,65 @@ describe('what is being dragged', () => {
     assert.equal(kindsOfDrag([file('video/mp4'), file('')]), null);
     assert.equal(kindsOfDrag([{ kind: 'string', type: 'text/plain' }]), null);
     assert.equal(kindsOfDrag([]), null);
+  });
+
+  test('names, by what their types say of their extensions', () => {
+    assert.deepEqual(
+      namesOfDrag([
+        file('application/vnd.ms-excel'),
+        file('TEXT/CSV'),
+        file('application/json'),
+        file('text/markdown'),
+        file('application/zip'),
+        { kind: 'string', type: 'text/plain' },
+      ]),
+      ['dragged.xls', 'dragged.csv', 'dragged.json', 'dragged.md', ''],
+    );
+  });
+
+  // As the launcher offers them while files are dragged over it.
+  const listed = offeredCatalog(catalog).map(({ manifest }) => ({
+    id: manifest.id,
+    name: manifest.name,
+    accepts: manifest.accepts ?? [],
+    oneFile: manifest.oneFile,
+    readsText: manifest.readsText,
+    extensions: manifest.extensions,
+  }));
+  const offered = (...types: string[]) => {
+    const items = types.map(file);
+    const kinds = kindsOfDrag(items) ?? [];
+    return toolsForKinds(kinds, listed, [], {}, 0, namesOfDrag(items)).map(
+      ({ id }) => id,
+    );
+  };
+
+  test('a tool that lists its extensions is offered for those alone', () => {
+    const excel =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const word =
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    assert.ok(offered(excel).includes('convert-spreadsheet'));
+    assert.ok(offered(excel, 'text/csv').includes('convert-spreadsheet'));
+    assert.ok(offered('application/json').includes('convert-spreadsheet'));
+    assert.ok(!offered(word).includes('convert-spreadsheet'));
+    assert.ok(!offered(excel, word).includes('convert-spreadsheet'));
+    assert.ok(!offered('application/zip').includes('convert-spreadsheet'));
+    // A sheet is no document a tool reads as text.
+    assert.ok(!offered(excel).includes('summarize'));
+    assert.ok(offered(word).includes('summarize'));
+  });
+
+  test('every extension a tool lists has a type a drag may give it', () => {
+    for (const { manifest } of catalog) {
+      for (const ext of manifest.extensions ?? []) {
+        assert.ok(
+          Object.hasOwn(DOCUMENT_TYPES, ext) ||
+            Object.hasOwn(OTHER_NAMED_TYPES, ext),
+          `${manifest.id}: ${ext}`,
+        );
+      }
+    }
   });
 
   test('the list scrolls near its ends only', () => {

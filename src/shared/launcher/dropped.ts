@@ -131,6 +131,41 @@ export function kindsOfDrag(
   return kinds.every((kind) => kind !== null) ? kinds : null;
 }
 
+/**
+ * The types a drag may give files that are no document, by extension, for
+ * a tool that takes them by name all the same: JSON, which Convert
+ * Spreadsheet reads.
+ */
+export const OTHER_NAMED_TYPES: Readonly<Record<string, readonly string[]>> = {
+  json: ['application/json'],
+};
+
+/** Each extension above, by its type, the first where several share one
+ *  (Markdown's). */
+const extensionByType: ReadonlyMap<string, string> = new Map(
+  Object.entries({ ...OTHER_NAMED_TYPES, ...DOCUMENT_TYPES })
+    .flatMap(([ext, types]) => types.map((type) => [type, ext] as const))
+    .reverse(),
+);
+
+/**
+ * A name for each file being dragged, by its type ("dragged.xlsx"), in the
+ * order kindsOfDrag gives their kinds; '' where the type says no extension.
+ * Its real name isn't known until it is dropped, but its extension is all
+ * a tool that takes some extensions, or reads only some documents, asks of
+ * it.
+ */
+export function namesOfDrag(
+  items: readonly { kind: string; type: string }[],
+): string[] {
+  return items
+    .filter(({ kind }) => kind === 'file')
+    .map(({ type }) => {
+      const ext = extensionByType.get(type.toLowerCase());
+      return ext ? `dragged.${ext}` : '';
+    });
+}
+
 /** How far the list scrolls as something is dragged near its top or bottom,
  *  a look at a time; 0 elsewhere in it. */
 export function edgeScroll(y: number, top: number, bottom: number): number {

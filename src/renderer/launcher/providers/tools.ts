@@ -1,7 +1,7 @@
 import type { ExternalToolId } from 'offlane-core/shared/externalTools';
 import type { CantRun } from 'offlane-core/shared/launcher/cantRun';
 import { ITEM_ACTIONS } from 'offlane-core/shared/launcher/commands';
-import { FILE_KINDS, type FileKind } from 'offlane-core/shared/fileKinds';
+import type { FileKind } from 'offlane-core/shared/fileKinds';
 import {
   listsTool,
   toolsForKinds,
@@ -13,6 +13,7 @@ import {
 import type { Launch } from 'offlane-core/shared/launcher/launch';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { catalog, groups } from 'offlane-core/shared';
+import { fitsPicked, kindsToPick } from '../../../shared/acceptFiles';
 import { WandSparkles } from '../../components/icons';
 import type { ToolManifest } from '../../toolkit/types';
 import { offeredCatalog, offeredGroups } from '../../tools/appTools';
@@ -151,10 +152,13 @@ const listed = (
 
 /** The tools that take all files of these kinds, as they are offered while
  *  files are being dragged: by name, as what is used most only main knows.
- *  Their names aren't known until they are dropped, so a tool that takes
- *  only some extensions isn't offered yet. */
+ *  Their real names aren't known until they are dropped, so they go by the
+ *  names their types give them (`names`, see namesOfDrag): a tool that
+ *  takes only some extensions, or reads only some documents, is offered
+ *  for those alone, and for none when there are no names. */
 export function toolsForDrag(
   kinds: readonly FileKind[],
+  names: readonly string[] | null,
   enabledExternal: readonly ExternalToolId[],
   ready: ReadonlySet<string>,
 ): LauncherItem[] {
@@ -172,6 +176,7 @@ export function toolsForDrag(
     enabledExternal,
     {},
     0,
+    names ?? undefined,
   );
   return tools.flatMap(({ id }) => toolEntries.get(`tool:${id}`)?.item ?? []);
 }
@@ -208,9 +213,22 @@ export function finderItems(
   ];
 }
 
-/** The kinds of file a tool takes, by its id; none for a tool that takes
- *  no file, which opens as it always has. */
+/** The kinds of file a tool takes, by its id (see kindsToPick); none for a
+ *  tool that takes no file, which opens as it always has. */
 export function toolKindsOf(toolId: string): readonly FileKind[] {
-  const accepts = toolEntries.get(`tool:${toolId}`)?.manifest.accepts ?? [];
-  return accepts.includes('file') ? FILE_KINDS : accepts;
+  const manifest = toolEntries.get(`tool:${toolId}`)?.manifest;
+  return kindsToPick(manifest?.accepts ?? [], manifest?.extensions);
 }
+
+/** Whether a row found is a file the tool picked first takes (see
+ *  fitsPicked), by its id. */
+export const fitsToolFirst = (
+  item: Pick<LauncherItem, 'source' | 'kind' | 'folder' | 'title'>,
+  toolId: string,
+  kinds: readonly FileKind[],
+): boolean =>
+  fitsPicked(
+    item,
+    kinds,
+    toolEntries.get(`tool:${toolId}`)?.manifest.extensions,
+  );

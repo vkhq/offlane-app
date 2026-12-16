@@ -137,7 +137,6 @@ import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import {
   firstChoice,
-  fitsTool,
   type ToolFirst,
   toolFirstStep,
   toolFirstVerb,
@@ -188,6 +187,7 @@ import {
   type CantRunTools,
   featuredToolItems,
   finderItems,
+  fitsToolFirst,
   listedToolItems,
   toolKindsOf,
   toolLaunches,
@@ -588,10 +588,13 @@ export function LauncherApp() {
   });
   // What they can be dropped on, where that is known before they are.
   const dragKinds = view ? null : (dragging?.kinds ?? null);
+  const dragNames = dragging?.names ?? null;
   const dropItems = useMemo(
     () =>
-      dragKinds ? toolsForDrag(dragKinds, enabledExternal, readyTools) : [],
-    [dragKinds, enabledExternal, readyTools],
+      dragKinds
+        ? toolsForDrag(dragKinds, dragNames, enabledExternal, readyTools)
+        : [],
+    [dragKinds, dragNames, enabledExternal, readyTools],
   );
   // While the file index looks, "Preparing Offlane…" first, above the main
   // results only: outside the rows, so it is never chosen.
@@ -662,7 +665,8 @@ export function LauncherApp() {
     // For a tool picked first: what Offlane made lately, then files found,
     // only those it takes.
     if (toolFirst) {
-      const fits = (item: LauncherItem) => fitsTool(item, toolFirst.kinds);
+      const fits = (item: LauncherItem) =>
+        fitsToolFirst(item, toolFirst.toolId, toolFirst.kinds);
       return [
         { heading: 'Recent Outputs', items: outputs.filter(fits) },
         { heading: 'Files', items: files.items.filter(fits) },
@@ -1391,7 +1395,9 @@ export function LauncherApp() {
   ) => {
     const tool = toolFirstRef.current;
     if (!tool || picking.current) return;
-    const these = chosen.filter((item) => fitsTool(item, tool.kinds));
+    const these = chosen.filter((item) =>
+      fitsToolFirst(item, tool.toolId, tool.kinds),
+    );
     if (these.length === 0) return;
     picking.current = true;
     const typed = query;

@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { catalog } from 'offlane-core/shared';
+import { FILE_KINDS } from 'offlane-core/shared/fileKinds';
+import type { ToolInfo } from 'offlane-core/shared/launcher/fileTools';
 import {
+  fitsPicked,
+  kindsToPick,
   openInstead,
   refusalNote,
   splitByKind,
 } from '../../shared/acceptFiles';
-import type { ToolInfo } from 'offlane-core/shared/launcher/fileTools';
 
 const name = (item: string) => (item.startsWith('http') ? null : item);
 
@@ -231,6 +235,89 @@ describe('where else they could go', () => {
     assert.deepEqual(
       ids(openInstead(['a.pdf', 'b.png'], tools, all, [], 'trim-video')),
       ['extract-text'],
+    );
+  });
+});
+
+describe('where Convert Spreadsheet is offered instead', () => {
+  const sheets = catalog.find(
+    ({ manifest }) => manifest.id === 'convert-spreadsheet',
+  )?.manifest;
+  const tools: ToolInfo[] = [
+    { id: 'trim-video', name: 'Trim Video', accepts: ['video'] },
+    {
+      id: 'convert-spreadsheet',
+      name: 'Convert Spreadsheet',
+      accepts: sheets?.accepts ?? [],
+      extensions: sheets?.extensions,
+    },
+  ];
+  const all = new Set(tools.map(({ id }) => id));
+  const ids = (list: ToolInfo[]) => list.map(({ id }) => id);
+
+  test('for sheets and JSON a video tool refused, and not for writing', () => {
+    assert.ok(sheets?.extensions);
+    for (const name of ['Budget.XLSX', 'old.xls', 'a.ods', 'b.csv', 'c.json']) {
+      assert.deepEqual(
+        ids(openInstead([name], tools, all, [], 'trim-video')),
+        ['convert-spreadsheet'],
+        name,
+      );
+    }
+    for (const name of ['notes.docx', 'deck.pptx', 'data.xml']) {
+      assert.deepEqual(
+        ids(openInstead([name], tools, all, [], 'trim-video')),
+        [],
+        name,
+      );
+    }
+  });
+});
+
+describe('a tool picked first in the launcher', () => {
+  const row = (title: string, kind?: (typeof FILE_KINDS)[number]) => ({
+    source: 'file' as const,
+    title,
+    kind,
+  });
+
+  test('looks for its kinds, and those of the extensions it lists', () => {
+    assert.deepEqual(kindsToPick(['video']), ['video']);
+    assert.deepEqual(kindsToPick(['file']), FILE_KINDS);
+    // JSON is no document, so files of no kind are looked for too.
+    assert.deepEqual(kindsToPick(['document'], ['xlsx', 'csv', 'json']), [
+      'document',
+      'file',
+    ]);
+    assert.deepEqual(kindsToPick(['document'], ['xlsx', 'csv']), ['document']);
+  });
+
+  test('takes only the files named with an extension it lists', () => {
+    const extensions = ['xlsx', 'csv', 'json'];
+    const kinds = kindsToPick(['document'], extensions);
+    assert.equal(
+      fitsPicked(row('Q3.XLSX', 'document'), kinds, extensions),
+      true,
+    );
+    assert.equal(fitsPicked(row('rows.json', 'file'), kinds, extensions), true);
+    assert.equal(
+      fitsPicked(row('notes.docx', 'document'), kinds, extensions),
+      false,
+    );
+    assert.equal(fitsPicked(row('a.zip', 'file'), kinds, extensions), false);
+    // Never a folder, whatever its name.
+    assert.equal(
+      fitsPicked({ ...row('x.csv'), folder: true }, kinds, extensions),
+      false,
+    );
+  });
+
+  test('a tool that lists none takes every file of its kinds', () => {
+    assert.equal(fitsPicked(row('a.mov', 'video'), ['video']), true);
+    assert.equal(fitsPicked(row('a.pdf', 'pdf'), ['video']), false);
+    assert.equal(
+      fitsPicked({ source: 'app', title: 'a.mov', kind: 'video' }, ['video']),
+      false,
     );
   });
 });
