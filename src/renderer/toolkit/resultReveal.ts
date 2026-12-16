@@ -25,13 +25,23 @@ export type Measurable = { getBoundingClientRect(): ScreenBox };
 
 /**
  * The box of a group of results: from its pill's top, as the line above
- * the pill is only a link to it, to the bottom of its last card.
+ * the pill is only a link to it, to the bottom of its last card. Each side
+ * is copied by name: a DOMRect keeps them on its prototype, so spreading
+ * one copies none of them, and a box without its bottom is never moved up
+ * to show it.
  */
 export function groupBox(group: ScreenBox, pill: ScreenBox | null): ScreenBox {
   const top = pill
     ? Math.min(Math.max(pill.top, group.top), group.bottom)
     : group.top;
-  return { ...group, top, height: group.bottom - top };
+  return {
+    top,
+    bottom: group.bottom,
+    left: group.left,
+    right: group.right,
+    width: group.width,
+    height: group.bottom - top,
+  };
 }
 
 /**

@@ -27,7 +27,71 @@ const box = (top: number, bottom: number): ScreenBox => ({
 const view = box(0, 800);
 const margin = 48;
 
+/**
+ * A box as the page measures it: a DOMRect keeps its sides on its
+ * prototype, not on itself, so they are left behind when it is spread.
+ */
+class Rect {
+  constructor(
+    private readonly y: number,
+    private readonly to: number,
+  ) {}
+  get top() {
+    return this.y;
+  }
+  get bottom() {
+    return this.to;
+  }
+  get left() {
+    return 300;
+  }
+  get right() {
+    return 828;
+  }
+  get width() {
+    return 528;
+  }
+  get height() {
+    return this.to - this.y;
+  }
+}
+
 describe('a run’s results brought into view', () => {
+  test('keep every side of a box measured on the page', () => {
+    const measured = groupBox(new Rect(519, 951), new Rect(543, 571));
+    assert.deepEqual(measured, {
+      top: 543,
+      bottom: 951,
+      left: 300,
+      right: 828,
+      width: 528,
+      height: 408,
+    });
+  });
+
+  test('a group measured on the page below the window comes up into view', () => {
+    // As on a Mac: the scan's failed card ends at 1069, below a window that
+    // ends at 800, its pill at 881. Measured as the page measures it.
+    let camera = 0;
+    const group = {
+      getBoundingClientRect: () => new Rect(857 + camera, 1069 + camera),
+      querySelector: () => ({
+        getBoundingClientRect: () => new Rect(881 + camera, 909 + camera),
+      }),
+    };
+    const target = resultGroupOf({ querySelector: () => group });
+    assert.ok(target);
+    const { dy } = revealShift(
+      view,
+      target.getBoundingClientRect(),
+      'nearest',
+      margin,
+    );
+    camera += dy;
+    assert.equal(target.getBoundingClientRect().bottom, 800 - margin);
+    assert.ok(target.getBoundingClientRect().top >= margin);
+  });
+
   test('are measured from the pill’s top to the last card’s bottom', () => {
     // The link line above the pill isn't part of it.
     const measured = groupBox(box(519, 951), box(543, 571));
