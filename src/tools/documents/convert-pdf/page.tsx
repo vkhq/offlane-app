@@ -24,8 +24,8 @@ function useHeld(values: { format?: unknown }, files: readonly MediaRef[]) {
 }
 
 /** A result's card, for a PDF found to be a scan: that little text may
- *  have come through, and Make Searchable PDF, which its note or its
- *  error names. */
+ *  have come through, unless the core's note says which pages are
+ *  pictures, and Make Searchable PDF, which its note or its error names. */
 function useResultHelp(files: readonly MediaRef[]) {
   const { pdfs } = useScanReadings(files);
   const makeSearchable = useMakeSearchable();
@@ -33,7 +33,8 @@ function useResultHelp(files: readonly MediaRef[]) {
     const found = resultScanHelp(job, pdfs);
     if (!found) return null;
     return {
-      ...(found.warn && { warning: LITTLE_TEXT }),
+      ...(found.warn === 'own' && { warning: LITTLE_TEXT }),
+      ...(found.warn === 'core' && { warned: true }),
       action: {
         label: makeSearchableLabel(1),
         run: () => makeSearchable([found.reading]),

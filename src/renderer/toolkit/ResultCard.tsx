@@ -16,6 +16,9 @@ import { button } from './styles';
  */
 export type ResultHelp = {
   warning?: string;
+  /** Warned of with no line of the page's own, as the core's note says
+   *  it already: counted with those warned of all the same. */
+  warned?: boolean;
   action?: { label: string; run: () => void };
 };
 

@@ -119,7 +119,10 @@ export function JobResults({
     .filter((file) => first && fileKindOf(file) === fileKindOf(first)).length;
   // A run its page warns of was done, but not as all well: never "File
   // Converted" over a result that may hold little of what was asked for.
-  const warned = made.filter((job) => helpFor?.(job)?.warning).length;
+  const warned = made.filter((job) => {
+    const help = helpFor?.(job);
+    return !!(help?.warning || help?.warned);
+  }).length;
   const label =
     status.tone === 'done' && warned > 0
       ? warnedLabel(warned, jobs.length, made.length)

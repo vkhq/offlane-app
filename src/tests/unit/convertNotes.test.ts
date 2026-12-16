@@ -12,6 +12,7 @@ import {
   LITTLE_TEXT,
   formatNote,
   heldByScans,
+  notesPicturePages,
   keepsScans,
   pagesToCheck,
   readOnce,
@@ -206,7 +207,7 @@ describe('Convert PDF with scans among its files', () => {
     const failed = { status: 'failed', input: 'Lease.pdf', outputs: [] };
     assert.deepEqual(resultScanHelp(failed, [lease, letter]), {
       reading: lease,
-      warn: false,
+      warn: null,
     });
     // One on a PDF with text has nothing to add.
     const other = { ...failed, input: 'Letter.pdf' };
@@ -221,14 +222,14 @@ describe('Convert PDF with scans among its files', () => {
     };
     assert.deepEqual(resultScanHelp(done, [report]), {
       reading: report,
-      warn: true,
+      warn: 'own',
     });
     assert.match(LITTLE_TEXT, /Little or none of its text/);
     // Some pages of pictures: the core's note says which; only the offer.
     const some = { name: 'Report.pdf', scanned: 'some' as const };
     assert.deepEqual(resultScanHelp(done, [some]), {
       reading: some,
-      warn: false,
+      warn: null,
     });
     // An archival copy keeps scans as they are.
     const pdfa = { ...done, outputs: ['Report-pdfa.pdf'] };
@@ -242,5 +243,41 @@ describe('Convert PDF with scans among its files', () => {
       resultScanHelp(done, [report, { ...report, scanned: 'none' }]),
       null,
     );
+  });
+
+  test('a scan the core’s note already speaks of is warned of once', () => {
+    // A long scan read in part: the core reads every page, finds text on
+    // some and says how many are pictures, so the page adds no line of its
+    // own, nor says little or none came through, but still counts it as
+    // warned of.
+    const note =
+      '18 pages are pictures with no text, so they came out as pictures. Extract Text’s Searchable PDF can give them text first. Pages may break in other places than in the PDF.';
+    const done = {
+      status: 'done',
+      input: 'Report.pdf',
+      outputs: ['Report.docx'],
+      note,
+    };
+    assert.deepEqual(resultScanHelp(done, [report]), {
+      reading: report,
+      warn: 'core',
+    });
+    // One page, and the words of a format of text alone, too.
+    assert.ok(
+      notesPicturePages(
+        '1 page is a picture with no text, so it was left out. Extract Text’s Searchable PDF can give it text first.',
+      ),
+    );
+    // A note of something else leaves the page's own line.
+    const other = {
+      ...done,
+      note: 'Pages may break in other places than in the PDF.',
+    };
+    assert.deepEqual(resultScanHelp(other, [report]), {
+      reading: report,
+      warn: 'own',
+    });
+    assert.equal(notesPicturePages(undefined), false);
+    assert.equal(notesPicturePages(''), false);
   });
 });

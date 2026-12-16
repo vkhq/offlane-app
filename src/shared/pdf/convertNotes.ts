@@ -154,10 +154,31 @@ export function heldByScans(
     : 'These PDFs are scans, so they can’t be converted. Make searchable PDFs of them first.';
 }
 
-/** Said on a converted file's card when the page found its PDF to be a
- *  scan: the core may have made a file with little or no text in it. */
+/** Said on a converted file when the page found its PDF to be a scan and
+ *  the core's note doesn't say so: the core may have made a file with
+ *  little or no text in it. */
 export const LITTLE_TEXT =
   'Little or none of its text may have come through: the pages checked are pictures with no text.';
+
+/** How the core's note on a converted file says that pages of its PDF are
+ *  pictures with no text: "1 page is a picture with no text, …" or "18
+ *  pages are pictures with no text, …". It says it after reading every
+ *  page, and only of a PDF it converted, which had text on others. */
+const PICTURE_PAGES =
+  /\b(?:1 page is a picture|\d+ pages are pictures) with no text\b/;
+
+/** Whether the core's `note` on a run says that pages of its PDF are
+ *  pictures with no text. */
+export const notesPicturePages = (note: string | undefined): boolean =>
+  note !== undefined && PICTURE_PAGES.test(note);
+
+/**
+ * How a run's card warns of a scan: with LITTLE_TEXT (`own`); by the
+ * core's own note alone (`core`), which says how many pages are pictures
+ * and so that the others had text, the run still counted as warned of; or
+ * not at all (null).
+ */
+export type ScanWarning = 'own' | 'core' | null;
 
 /**
  * What a run's card says and offers beyond the core's own words, from what
@@ -167,22 +188,29 @@ export const LITTLE_TEXT =
  * - a run that failed on a PDF with pages of pictures offers a searchable
  *   PDF, as its error names one;
  * - one done but for an archival copy (a .pdf) on a PDF that is all, or
- *   likely all, pictures warns that little text may have come through, and
+ *   likely all, pictures warns that little text may have come through,
+ *   unless the core's note already says which pages are pictures, and
  *   offers one; on a PDF with some such pages, only offers one, as the
  *   core's note says which.
  *
  * Null when there is nothing to add.
  */
 export function resultScanHelp<R extends ScanReading>(
-  run: { status: string; input: string; outputs: readonly string[] },
+  run: {
+    status: string;
+    input: string;
+    outputs: readonly string[];
+    note?: string;
+  },
   readings: readonly R[],
-): { reading: R; warn: boolean } | null {
+): { reading: R; warn: ScanWarning } | null {
   const named = readings.filter((pdf) => pdf.name === run.input);
   if (named.length !== 1) return null;
   const [reading] = named;
   if (reading.scanned === 'none') return null;
-  if (run.status === 'failed') return { reading, warn: false };
+  if (run.status === 'failed') return { reading, warn: null };
   if (run.status !== 'done' || run.outputs.length === 0) return null;
   if (run.outputs.every((name) => /\.pdf$/i.test(name))) return null;
-  return { reading, warn: reading.scanned !== 'some' };
+  if (reading.scanned === 'some') return { reading, warn: null };
+  return { reading, warn: notesPicturePages(run.note) ? 'core' : 'own' };
 }
