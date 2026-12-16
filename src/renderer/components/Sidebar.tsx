@@ -21,7 +21,7 @@ import {
 } from './icons';
 import { OutOfReachDot } from './OutOfReach';
 import { SidebarFoot } from './SidebarFoot';
-import { NavItem, navRow } from './sidebarRow';
+import { NavItem, navRow, sidebarList } from './sidebarRow';
 import { ToolkitBadge } from './Toolkits';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
 import { useReadyIds } from '../toolkit/ready';
@@ -349,10 +349,7 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav
-          onScroll={() => open && place()}
-          className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pt-3 pb-4"
-        >
+        <nav onScroll={() => open && place()} className={sidebarList}>
           <button
             type="button"
             onClick={onNew}
