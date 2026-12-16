@@ -73,3 +73,11 @@ export const captureArt = {
     ],
   },
 } satisfies Partial<Record<CommandId, RowArt>>;
+
+/** The list of captures kept: its command, a recording's row (which has
+ *  no picture of its own), and the row that deletes every capture. */
+export const keptArt = {
+  list: { tile: 'images', marks: [corners], badge: 'list' },
+  recording: { tile: 'video', marks: recording },
+  deleteAll: { tile: 'images', marks: [corners], badge: 'cross' },
+} satisfies Record<string, RowArt>;

@@ -9,12 +9,15 @@ import { beforeEach, describe, test } from 'node:test';
 import type { Capture } from 'offlane-core/shared/capture/types';
 import type { RunResult } from 'offlane-core/shared/launcher/types';
 import type { ListView, ViewPatch } from 'offlane-core/shared/launcher/views';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
   KeptList,
   type Square,
   squareOf,
 } from '../../../main/capture/keptList';
+import { ConfirmDialog } from '../../../renderer/launcher/ConfirmDialog';
 import {
   ASK_MS,
   CAPTURES_COMMAND,
@@ -211,6 +214,36 @@ describe('the questions', () => {
       '2 captures deleted. 1 capture couldn’t be deleted',
     );
     assert.equal(deletedText(0, 2), '2 captures couldn’t be deleted');
+  });
+});
+
+describe('the dialog that asks', () => {
+  const html = renderToStaticMarkup(
+    createElement(ConfirmDialog, {
+      question: DELETE_ONE_QUESTION,
+      confirm: 'Delete',
+      onConfirm: () => {},
+      onCancel: () => {},
+    }),
+  );
+
+  test('is an alert, named by its question', () => {
+    assert.match(html, /role="alertdialog"/);
+    assert.match(html, /aria-modal="true"/);
+    const labelled = /aria-labelledby="([^"]+)"/.exec(html)?.[1];
+    assert.ok(labelled);
+    assert.ok(html.includes(`id="${labelled}"`));
+    assert.ok(html.includes('Delete this capture? It can’t be undone.'));
+  });
+
+  test('has Cancel first, with the keys, then the button that does it', () => {
+    const buttons = [...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)];
+    assert.deepEqual(
+      buttons.map(([, , text]) => text),
+      ['Cancel', 'Delete'],
+    );
+    assert.match(buttons[0][1], /autofocus/i);
+    assert.doesNotMatch(buttons[1][1], /autofocus/i);
   });
 });
 

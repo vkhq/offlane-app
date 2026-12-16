@@ -163,6 +163,8 @@ import { MapPin, Search } from '../components/icons';
 import { useLauncherCoreAway } from '../coreState';
 import { isProcessItemId } from 'offlane-core/shared/launcher/processRows';
 import { ActionPanel } from './ActionPanel';
+import { ConfirmDialog } from './ConfirmDialog';
+import { DELETE_ALL_ID, keptRowOf } from '../../shared/capture/keptList';
 import { FileAccess } from './FileAccess';
 import { Footer } from './Footer';
 import { HeldChip } from './HeldChip';
@@ -375,6 +377,13 @@ export function LauncherApp() {
   const [focusJob, setFocusJob] = useState<string | null>(null);
   /** The destructive action awaiting its second ↵ in the ⌘K panel. */
   const [confirming, setConfirming] = useState<ActionId | null>(null);
+  /** What a row of the list of captures asks in a dialog before it is
+   *  done: the row, the action and the question main sent. */
+  const [asking, setAsking] = useState<{
+    item: LauncherItem;
+    action: ActionId;
+    question: string;
+  } | null>(null);
   /** A short note of what an action did, shown in the footer for a moment. */
   const [toast, setToast] = useState<string | null>(null);
   // The stop a row's dial was moved to, kept while the same text is typed.
@@ -1088,6 +1097,18 @@ export function LauncherApp() {
         }
         // Re-ranked with the panel open: the list stays where it is.
         if (!view && holdsPlace(chosen, result)) holdPlace();
+        // A capture kept is asked about once, in a dialog, rather than by
+        // ↵ again: the second ask is the dialog's button.
+        if (
+          result.kind === 'done' &&
+          result.confirm &&
+          keptRowOf(item.id) !== null
+        ) {
+          setActionPanel(null);
+          setConfirming(null);
+          setAsking({ item, action: chosen, question: result.toast ?? '' });
+          return;
+        }
         if (result.kind === 'done' && result.confirm) {
           setConfirming(chosen);
           // From its row: said in the footer.
@@ -1783,6 +1804,7 @@ export function LauncherApp() {
           setSelectedId(null);
           setActionPanel(null);
           setConfirming(null);
+          setAsking(null);
           setCopiedHost(null);
           setCopied(null);
           setKeptOpen(false);
@@ -2542,6 +2564,22 @@ export function LauncherApp() {
           onClose={() => {
             setActionPanel(null);
             setConfirming(null);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
+      {asking && (
+        <ConfirmDialog
+          question={asking.question}
+          confirm={asking.item.id === DELETE_ALL_ID ? 'Delete All' : 'Delete'}
+          onConfirm={() => {
+            setAsking(null);
+            run(asking.item, asking.action);
+          }}
+          onCancel={() => {
+            setAsking(null);
+            // Main drops the question too, so a later delete asks again.
+            run(asking.item, 'dismiss');
             inputRef.current?.focus();
           }}
         />

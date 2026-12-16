@@ -25,6 +25,11 @@ import {
   dialLabel,
 } from '../../shared/launcher/dialRow';
 import type { CommandId } from 'offlane-core/shared/launcher/commands';
+import {
+  CAPTURES_COMMAND,
+  keptRowOf,
+  keptRowSpoken,
+} from '../../shared/capture/keptList';
 import { SEARCH_FILES_ID } from 'offlane-core/shared/launcher/fallbacks';
 import { dragsOut } from '../../shared/launcher/escape';
 import { FINDER_REFUSED_ID } from 'offlane-core/shared/launcher/finder';
@@ -73,6 +78,7 @@ import {
   type TileName,
   toolArt,
 } from './rowArt';
+import { keptArt } from './captureArt';
 import { LineIcon, RowIcon } from './RowIcon';
 import { focusedElement, giveKeysBack } from './rowKeys';
 import { useIcons } from './useIcons';
@@ -122,7 +128,10 @@ const chosen = (symbol: string | undefined, art: RowArt): Look =>
 function lookOf(item: LauncherItem): Look {
   switch (item.source) {
     case 'command':
-      return commandArt[item.id as CommandId];
+      // The list of captures is the app's own command, not the core's.
+      return item.id === CAPTURES_COMMAND.id
+        ? keptArt.list
+        : commandArt[item.id as CommandId];
     case 'quicklink':
       return chosen(item.symbol, otherArt.quicklink);
     case 'library':
@@ -156,8 +165,13 @@ function lookOf(item: LauncherItem): Look {
     // one be drawn as a row: its finder's picture.
     case 'character':
       return otherArt.character;
-    case 'capture':
-      return otherArt.capture;
+    // A row of the list of captures: a picture's own shows in its place,
+    // once it comes.
+    case 'capture': {
+      const kept = keptRowOf(item.id);
+      if (kept === 'all') return keptArt.deleteAll;
+      return kept !== null && !item.icon ? keptArt.recording : otherArt.capture;
+    }
     // A menu item of the app in front, a window that is open (whose app's
     // icon shows where the launcher knows it), a layout or window command
     // of the person's own, and a journey's travel time.
@@ -716,9 +730,14 @@ export function ResultList({
                   aria-disabled={item.dimmed ? true : undefined}
                   // A card is read as one: what was worked out, its answer,
                   // and what ↵ does with it. So is a dial: its stop, and
-                  // how to move it.
+                  // how to move it; and a capture kept, what it is, when it
+                  // was taken and how large it is.
                   aria-label={
-                    card ? cardLabel(card) : dial ? dialLabel(dial) : undefined
+                    card
+                      ? cardLabel(card)
+                      : dial
+                        ? dialLabel(dial)
+                        : keptRowSpoken(item)
                   }
                   aria-description={
                     item.dimmed ??
@@ -765,7 +784,14 @@ export function ResultList({
                               src={image}
                               alt=""
                               draggable={false}
-                              className="size-full"
+                              // A capture's picture is square, with a
+                              // tile's corners, as it has no shape of its
+                              // own.
+                              className={
+                                item.source === 'capture'
+                                  ? 'size-full rounded-launcher-tile-css squircle'
+                                  : 'size-full'
+                              }
                             />
                           )}
                         </span>

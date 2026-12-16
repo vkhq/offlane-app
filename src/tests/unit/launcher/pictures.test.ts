@@ -8,6 +8,7 @@ import {
   cyclerShotKey,
   windowShotKey,
 } from 'offlane-core/shared/windows/windowList';
+import { keptPictureKey } from '../../../shared/capture/keptList';
 import { forThisShow, sortAnswer } from '../../../shared/launcher/pictures';
 
 const shot = (n: number) => windowShotKey(n);
@@ -20,6 +21,14 @@ describe('a picture good only for this show', () => {
 
   test('is a window’s picture in Window Cycler’s strip', () => {
     assert.equal(forThisShow(cyclerShotKey(41)), true);
+  });
+
+  test('is a capture’s in the list of those kept, which may be deleted', () => {
+    assert.equal(
+      forThisShow(keptPictureKey('11111111-1111-4111-8111-111111111111')),
+      true,
+    );
+    assert.equal(forThisShow('kept-capture-picture:x'), false);
   });
 
   test('isn’t an app’s icon, a site’s or anything else', () => {
