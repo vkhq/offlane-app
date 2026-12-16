@@ -10,6 +10,7 @@ import {
   countedAction,
   countedFiles,
   keptFiles,
+  leftOutOf,
   madeLabel,
   warnedLabel,
   warnedTone,
@@ -129,6 +130,13 @@ describe('a run that leaves out files it knows will fail', () => {
     assert.deepEqual(keptFiles(['scan.pdf'], [{ token: 'scan' }], ['scan']), [
       'scan.pdf',
     ]);
+  });
+
+  test('knows which files it left out, to say so', () => {
+    const files = ['a.pdf', 'scan.pdf', 'c.pdf'];
+    const kept = keptFiles(files, saved, ['scan']);
+    assert.deepEqual(leftOutOf(files, kept), ['scan.pdf']);
+    assert.deepEqual(leftOutOf(files, files), []);
   });
 
   test('keeps a file whose saved token isn’t known', () => {

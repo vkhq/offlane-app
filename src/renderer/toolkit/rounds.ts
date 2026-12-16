@@ -4,9 +4,11 @@
 import type { ToolJob } from 'offlane-core/shared/tools';
 import { runsLock } from './runLock';
 
-/** One press of the page's button: the jobs it started, and its settings
- *  in words ("Quality 60% · MP4"). Kept with the tab, newest first. */
-export type Round = { ids: string[]; settings: string };
+/** One press of the page's button: the jobs it started, its settings in
+ *  words ("Quality 60% · MP4"), and what it says of files added that it
+ *  left out ("scan.pdf was left out: …"). Kept with the tab, newest
+ *  first. */
+export type Round = { ids: string[]; settings: string; leftOut?: string[] };
 
 /** A group of results as the page shows it. */
 export type ResultGroup = {
@@ -15,6 +17,8 @@ export type ResultGroup = {
   title: string;
   /** Its settings, when they were noted. */
   settings?: string;
+  /** What is said under it of files added that it left out. */
+  leftOut?: string[];
 };
 
 /**
@@ -37,11 +41,19 @@ export function resultGroups(
         typeof id === 'string' && present.has(id) && !named.has(id),
     );
     ids.forEach((id) => named.add(id));
+    // Kept with the tab, so read as it may have been saved: only words.
+    const givenLeft: unknown[] = Array.isArray(round?.leftOut)
+      ? round.leftOut
+      : [];
+    const leftOut = givenLeft.filter(
+      (note): note is string => typeof note === 'string' && note !== '',
+    );
     if (ids.length > 0) {
       groups.push({
         ids,
         ...(typeof round.settings === 'string' &&
           round.settings && { settings: round.settings }),
+        ...(leftOut.length > 0 && { leftOut }),
       });
     }
   }

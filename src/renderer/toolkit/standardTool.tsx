@@ -38,7 +38,7 @@ import { ChangeIt, ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
 import type { Input } from './inputs';
 import { GroupedResults } from './JobList';
 import { RunSection, runsLock } from './RunSection';
-import { countedFiles, keptFiles, pastTense } from './verbs';
+import { countedFiles, keptFiles, leftOutOf, pastTense } from './verbs';
 import { isToolJobGone, noteToolJobs, useAllJobs } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
@@ -186,6 +186,12 @@ export type StandardTool<O extends Options> = {
     values: OptionValues<O>,
     files: readonly MediaRef[],
   ) => readonly string[];
+  /**
+   * What is said under a run's results of a file it left out (see
+   * useLeftOut), by its name: Convert PDF's "scan.pdf was left out: it’s
+   * a scan with no text." Else that it was left out, and no more.
+   */
+  leftOutNote?: (name: string) => string;
   /**
    * What the page knows of each of its results beyond what the core said
    * (see ResultHelp): a warning, and a button for what to do about it, as
@@ -686,14 +692,22 @@ export function standardTool<O extends Options>(
       session.record();
       setBusy(true);
       try {
+        const added = items.filter((item) => typeof item !== 'string');
         const given =
           input.kind === 'record'
             ? recording.file
               ? [recording.file]
               : []
-            : await withoutLeftOut(
-                items.filter((item) => typeof item !== 'string'),
-                leftOut,
+            : await withoutLeftOut(added, leftOut);
+        // Said under its results, so a file added and not run is
+        // accounted for.
+        const leftOutNotes =
+          input.kind === 'record'
+            ? []
+            : leftOutOf(added, given).map((file) =>
+                config.leftOutNote
+                  ? config.leftOutNote(file.name)
+                  : `${file.name} was left out.`,
               );
         const jobs = await window.tools.run(tool.id, {
           files: given,
@@ -713,6 +727,7 @@ export function standardTool<O extends Options>(
           {
             ids: jobs.map((job) => job.id),
             settings: summarizeOptions(options, values).join(' · '),
+            ...(leftOutNotes.length > 0 && { leftOut: leftOutNotes }),
           },
           ...current,
         ]);

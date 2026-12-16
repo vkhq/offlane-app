@@ -6,6 +6,7 @@ import {
   LITTLE_TEXT,
   heldByScans,
   resultScanHelp,
+  scanLeftOutNote,
   scansLeftOut,
 } from '../../../shared/pdf/convertNotes';
 import { dropPdfs, standardTool } from '../../ui';
@@ -62,5 +63,6 @@ export default standardTool({
   preview: { label: 'Before You Convert', view: BeforeConverting },
   useHeld,
   useLeftOut,
+  leftOutNote: scanLeftOutNote,
   useResultHelp,
 });

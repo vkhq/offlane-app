@@ -20,7 +20,7 @@ import {
 import { formatBytes } from '../downloads';
 import { usePdfCover } from '../pdf/usePdfCover';
 import { tools } from '../tools';
-import type { FlowTone } from './Flow';
+import { FlowNotice, type FlowTone } from './Flow';
 import { useToolJobs } from './jobs';
 import { AudioPlayer } from './AudioPlayer';
 import { toolFile } from './PlayerModal';
@@ -85,9 +85,12 @@ export function JobResults({
   action,
   heading,
   helpFor,
+  leftOut,
 }: {
   toolId: string;
   ids: string[];
+  /** What is said under them of files added that their run left out. */
+  leftOut?: string[];
   /** What the page knows of each result beyond what the core said (see
    *  ResultHelp), or null for nothing. */
   helpFor?: (job: ToolJob) => ResultHelp | null;
@@ -147,6 +150,10 @@ export function JobResults({
       }}
       heading={heading}
       from={tools.find((tool) => tool.id === toolId)}
+      below={
+        leftOut &&
+        leftOut.length > 0 && <FlowNotice>{leftOut.join(' ')}</FlowNotice>
+      }
       items={jobs.map((job) => ({
         id: job.id,
         active: isActive(job),
@@ -184,6 +191,7 @@ export function GroupedResults({
         verb={verb}
         action={action}
         helpFor={helpFor}
+        leftOut={groups[0]?.leftOut}
       />
     );
   }
@@ -195,6 +203,7 @@ export function GroupedResults({
       verb={verb}
       action={action}
       helpFor={helpFor}
+      leftOut={group.leftOut}
       heading={{ title: group.title, detail: group.settings }}
     />
   ));

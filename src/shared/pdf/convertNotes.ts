@@ -178,6 +178,12 @@ export function scansLeftOut<R extends ScanReading>(
   return scans.length < count ? scans : [];
 }
 
+/** Said under a run's results of a PDF named `name` that Convert left out
+ *  of it (see scansLeftOut), so a file added and not run is accounted
+ *  for. */
+export const scanLeftOutNote = (name: string) =>
+  `${name} was left out: it’s a scan with no text.`;
+
 /** Said on a converted file when the page found its PDF to be a scan and
  *  the core's note doesn't say so: the core may have made a file with
  *  little or no text in it. */

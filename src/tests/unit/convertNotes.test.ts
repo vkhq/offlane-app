@@ -17,6 +17,7 @@ import {
   pagesToCheck,
   readOnce,
   resultScanHelp,
+  scanLeftOutNote,
   scanNote,
   scansLeftOut,
   scannedOf,
@@ -220,6 +221,13 @@ describe('Convert PDF with scans among its files', () => {
     assert.deepEqual(scansLeftOut([lease], 2, 'Word'), [lease]);
     // An archival copy keeps scans as they are.
     assert.deepEqual(scansLeftOut([lease, letter], 2, 'PDF/A'), []);
+  });
+
+  test('under its results, a run says which scan it left out', () => {
+    assert.equal(
+      scanLeftOutNote('scan.pdf'),
+      'scan.pdf was left out: it’s a scan with no text.',
+    );
   });
 
   test('a scan left out of the run says so', () => {

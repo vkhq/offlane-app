@@ -7,6 +7,30 @@ import type { ToolJob } from 'offlane-core/shared/tools';
 const job = (id: string, status: ToolJob['status']) =>
   ({ id, status }) as ToolJob;
 
+describe('a run that left out files added', () => {
+  test('says so under its own group', () => {
+    const note = 'scan.pdf was left out: it’s a scan with no text.';
+    const groups = resultGroups(
+      ['b', 'a'],
+      [
+        { ids: ['b'], settings: 'Word', leftOut: [note] },
+        { ids: ['a'], settings: 'Excel' },
+      ],
+    );
+    assert.deepEqual(groups[0].leftOut, [note]);
+    assert.equal('leftOut' in groups[1], false);
+  });
+
+  test('keeps only words, as it is kept with the tab', () => {
+    const rounds = [
+      { ids: ['a'], settings: '', leftOut: ['a.pdf was left out.', 3, ''] },
+    ] as unknown as Parameters<typeof resultGroups>[1];
+    assert.deepEqual(resultGroups(['a'], rounds)[0].leftOut, [
+      'a.pdf was left out.',
+    ]);
+  });
+});
+
 describe('a page run more than once', () => {
   test('one run shows as one group', () => {
     const groups = resultGroups(

@@ -41,6 +41,11 @@ export function keptFiles<T>(
   return kept.length > 0 ? kept : [...files];
 }
 
+/** The `files` a run was not given: those of them not `kept` (see
+ *  keptFiles), in the order they were added. */
+export const leftOutOf = <T>(files: readonly T[], kept: readonly T[]): T[] =>
+  files.filter((file) => !kept.includes(file));
+
 /**
  * What a results link says once its runs are done and `warned` of the
  * `total` carry a warning from their page (see ResultHelp), in place of
