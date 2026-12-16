@@ -1,0 +1,125 @@
+// A run's note on where its result was saved, as the launcher draws it:
+// whole on the run's card, and after the title on its Just Finished row.
+// Drawn to markup, as the page would draw it before any effect runs.
+import assert from 'node:assert/strict';
+import Module, { createRequire } from 'node:module';
+import { describe, test } from 'node:test';
+
+import { createElement, createRef } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import { finishedItem } from 'offlane-core/shared/launcher/finished';
+import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
+
+const require = createRequire(import.meta.filename);
+
+// The tools' list is gathered by the page's bundler, which isn't here, and
+// the list is drawn with none.
+const toolsPath = require.resolve('../../../renderer/launcher/providers/tools');
+const noTools = new Module(toolsPath);
+noTools.filename = toolsPath;
+noTools.loaded = true;
+noTools.exports = { toolEntries: new Map(), toolLaunches: new Map() };
+require.cache[toolsPath] = noTools;
+
+const { ResultList } =
+  require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
+const { JobCards } =
+  require('../../../renderer/launcher/JobCards') as typeof import('../../../renderer/launcher/JobCards');
+const NOTE =
+  'Saved in the Download Folder, so it isn’t deleted with the original.';
+
+const run = (state: 'done' | 'failed') =>
+  finishedItem({
+    id: '0b6f3c56-1f3e-4c8e-9d2a-5e7f8a9b0c1d',
+    title: 'Made GIF of Screen Recording 2026-12-05 at 10.41.09.mov',
+    detail: NOTE,
+    state,
+    made: state === 'done' ? 1 : 0,
+    endedAt: 0,
+    carded: false,
+    seen: false,
+    retry: false,
+  });
+
+const drawRows = (items = [run('done')]) =>
+  renderToStaticMarkup(
+    createElement(ResultList, {
+      sections: [{ heading: 'Just Finished', items }],
+      selected: 0,
+      onSelect: () => {},
+      onRun: () => {},
+    }),
+  );
+
+/** The opening tag of the span whose text is `text`. */
+const spanOf = (markup: string, text: string) =>
+  [...markup.matchAll(/<span([^>]*)>([^<]*)<\/span>/g)].find(
+    ([, , inner]) => inner === text,
+  )?.[1];
+
+describe('a run’s note on its Just Finished row', () => {
+  test('the title stays in view, and only the note after it is cut', () => {
+    const markup = drawRows();
+    const title = spanOf(
+      markup,
+      'Made GIF of Screen Recording 2026-12-05 at 10.41.09.mov',
+    );
+    const note = spanOf(markup, NOTE);
+    assert.ok(title && note, 'the title and the note are both drawn');
+    assert.match(title, /\bshrink-0\b/);
+    assert.match(note, /\bmin-w-0\b/);
+    assert.match(note, /\btruncate\b/);
+    assert.doesNotMatch(note, /\bshrink-0\b/);
+    assert.ok(markup.indexOf(NOTE) > markup.indexOf('Made GIF of'));
+  });
+
+  test('“Result” isn’t read aloud after the note, but “Failed” is', () => {
+    const done = spanOf(drawRows([run('done')]), 'Result');
+    assert.ok(done !== undefined, '“Result” is still shown');
+    assert.match(done, /aria-hidden="true"/);
+    const failed = spanOf(drawRows([run('failed')]), 'Failed');
+    assert.ok(failed !== undefined, '“Failed” is shown');
+    assert.doesNotMatch(failed, /aria-hidden/);
+  });
+
+  test('other rows keep their kind read aloud', () => {
+    const markup = drawRows([
+      { id: 'app:safari', source: 'app', title: 'Safari', actions: ['open'] },
+    ]);
+    const kind = spanOf(markup, 'Application');
+    assert.ok(kind !== undefined);
+    assert.doesNotMatch(kind, /aria-hidden/);
+  });
+});
+
+describe('a run’s note on its card', () => {
+  test('the note may take two lines, and is there whole', () => {
+    const job: QuickJob = {
+      id: 'job-1',
+      toolId: 'make-gif',
+      label: 'Screen Recording.mov',
+      title: 'Made GIF of Screen Recording.mov',
+      detail: NOTE,
+      state: 'done',
+      progress: null,
+      made: 1,
+      endedAt: 0,
+    };
+    const markup = renderToStaticMarkup(
+      createElement(JobCards, {
+        jobs: [job],
+        focusId: null,
+        inputRef: createRef<HTMLInputElement>(),
+        onAction: () => {},
+        onUndo: () => {},
+      }),
+    );
+    const line = [...markup.matchAll(/<p([^>]*)>([^<]*)<\/p>/g)].find(
+      ([, , inner]) => inner === NOTE,
+    )?.[1];
+    assert.ok(line, 'the whole note is drawn');
+    assert.match(line, /\bline-clamp-2\b/);
+    assert.doesNotMatch(line, /\btruncate\b/);
+  });
+});

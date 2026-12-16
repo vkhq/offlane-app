@@ -224,8 +224,9 @@ function JobCard({
               {title}
             </p>
           )}
+          {/* Two lines, so a note on where it was saved is read whole. */}
           <p
-            className={`truncate text-launcher-small ${state === 'failed' ? 'text-launcher-error-soft' : 'text-launcher-soft'}`}
+            className={`line-clamp-2 text-launcher-small ${state === 'failed' ? 'text-launcher-error-soft' : 'text-launcher-soft'}`}
           >
             {detail}
           </p>

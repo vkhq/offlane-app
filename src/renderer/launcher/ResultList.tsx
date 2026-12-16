@@ -98,6 +98,18 @@ export const fileIcons: Record<FileKind, AppIcon> = {
 const isFile = (item: LauncherItem) =>
   item.source === 'file' || item.source === 'output';
 
+/** Whether a row's title stays in view and what follows it is cut instead:
+ *  a file's name, a calculation, and a run that ended, whose note can be a
+ *  whole sentence. */
+const keepsTitle = (item: LauncherItem) =>
+  isFile(item) || item.source === 'calc' || item.source === 'run';
+
+/** Whether a row's kind is left out of what is read aloud: a run that worked
+ *  is under Just Finished already, so "Result" says nothing more, while
+ *  "Failed" is still read. */
+const kindUnread = (item: LauncherItem) =>
+  item.source === 'run' && item.actions.includes('reveal');
+
 /** The picture of a row, or the line icon the person chose for it. */
 type Look = RowArt | { Icon: AppIcon; tile: TileName };
 
@@ -775,13 +787,13 @@ export function ResultList({
                         <LineIcon {...look} />
                       )}
                       <span
-                        className={`truncate text-launcher-ink ${answer ? 'text-launcher-answer' : ''} ${isFile(item) || item.source === 'calc' ? 'max-w-[70%] shrink-0' : ''}`}
+                        className={`truncate text-launcher-ink ${answer ? 'text-launcher-answer' : ''} ${keepsTitle(item) ? 'max-w-[70%] shrink-0' : ''}`}
                       >
                         <CalcLine line={item.title} parts={item.calc?.title} />
                       </span>
                       {item.subtitle && (
                         <span
-                          className={`text-launcher-soft ${isFile(item) || item.source === 'calc' ? 'min-w-0 truncate' : 'shrink-0'}`}
+                          className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
                         >
                           <CalcLine
                             line={item.subtitle}
@@ -799,6 +811,7 @@ export function ResultList({
                       the wider, so the row never moves. */}
                       <span className="ml-auto grid shrink-0 pl-3 text-launcher-soft">
                         <span
+                          aria-hidden={kindUnread(item) || undefined}
                           className={`col-start-1 row-start-1 ${numbers && shortcut ? 'invisible' : ''}`}
                         >
                           {labelOf(item)}
