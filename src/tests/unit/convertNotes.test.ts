@@ -154,7 +154,8 @@ describe('what Convert PDF says before a run', () => {
     // and never that it can't be converted, as the run may go ahead.
     const likely = scanNote('Report.pdf', 'likely', 'Word') ?? '';
     assert.match(likely, /^Report\.pdf looks like a scan/);
-    assert.match(likely, /may keep little of its text/);
+    assert.match(likely, /may not convert at all/);
+    assert.doesNotMatch(likely, /little of its text/);
     assert.match(likely, /searchable PDF/);
     assert.doesNotMatch(likely, /can’t/);
     assert.equal(scanNote('Report.pdf', 'likely', 'PDF/A'), null);

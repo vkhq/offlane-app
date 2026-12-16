@@ -119,9 +119,12 @@ export function scanNote(
     return `${name} looks like a scan: its pages are pictures with no text, so it can’t be converted. Make a searchable PDF of it first, then convert that.`;
   }
   // Only some of its pages were read: one of the others may have text, so
-  // it is said as a likelihood, and the run is left to go ahead.
+  // it is said as a likelihood, and the run is left to go ahead. With every
+  // page read a picture, it may well be all pictures, which the core
+  // refuses: so it is said that it may not convert, not that a little of
+  // its text may come through.
   if (scanned === 'likely') {
-    return `${name} looks like a scan: the pages checked are pictures with no text, so converting it may keep little of its text. A searchable PDF of it first would give its pages text.`;
+    return `${name} looks like a scan: the pages checked are pictures with no text, so it may not convert at all. A searchable PDF of it first would give its pages text.`;
   }
   const went = TEXT_ALONE.includes(format)
     ? 'are left out'
