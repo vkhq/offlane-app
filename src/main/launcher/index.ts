@@ -21,7 +21,10 @@ import type { Choice, LauncherFace } from 'offlane-core/dist/core.js';
 import { BACKUP_EXTENSION } from 'offlane-core/shared/launcher/backup';
 import type { AppWindow, Effect } from 'offlane-core/shared/launcher/effects';
 import { FULL_DISK_SETTINGS_URL } from 'offlane-core/shared/launcher/fileAccess';
-import type { OpenRequest } from 'offlane-core/shared/launcher/types';
+import {
+  LAUNCHER_IPC,
+  type OpenRequest,
+} from 'offlane-core/shared/launcher/types';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
 import { electronFiles } from '../electronClipboard';
 import type { MethodTable } from '../ipc/adapter';
@@ -46,6 +49,9 @@ import {
   writeClipboardImage,
 } from './screen/electron';
 import { padIdFromRoute } from '../../shared/pad/window';
+import { isKeptItem, keptPictureOf } from '../../shared/capture/keptList';
+import { KeptList } from '../capture/keptList';
+import { squarePictureOf } from '../capture/windows';
 import { mainTrace, traceOn } from '../../shared/launcher/trace';
 import { showTrace } from './showTrace';
 import { createExecutor } from './screen/executor';
@@ -134,6 +140,9 @@ export interface LauncherDeps {
     menu(): Promise<RulesMenu | null>;
     pause(paused: boolean): void;
   };
+  /** Calls one of the core's capture methods as the app, for the list of
+   *  captures: as the capture cards call them. */
+  captureCall: (method: string, params?: unknown) => Promise<unknown>;
   /** The core's `agenda.alerts`: whether the next event shows beside the
    *  menu bar icon, and its line now. */
   agendaAlerts?: () => Promise<unknown>;
@@ -289,6 +298,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       panel?.ready();
       if (current.isVisible()) return;
       link.hidden();
+      kept.forget();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
     },
@@ -307,6 +317,15 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     if (!panel || panel.window.isDestroyed()) return;
     panel.window.webContents.send(channel, data);
   };
+  // The list of captures, which main answers itself: the core keeps them.
+  const kept = new KeptList({
+    call: deps.captureCall,
+    picture: (file, square) => squarePictureOf(file, square).catch(() => null),
+    hold: async (paths) => {
+      await link.holdFiles(paths, 'app');
+    },
+    patch: (patch) => publish(LAUNCHER_IPC.viewPatch, patch),
+  });
 
   // Pasting into the app in front, and what macOS allows.
   const trusted = (ask: boolean) =>
@@ -775,6 +794,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       log: traceLog,
     }),
     showTrace: shows,
+    own: {
+      owns: isKeptItem,
+      run: (request) => kept.run(request),
+      actions: (request) => kept.actions(request),
+      ownsPicture: (key) => keptPictureOf(key) !== null,
+      pictures: (keys) => kept.pictures(keys),
+    },
   });
 
   registerWindowIpc({

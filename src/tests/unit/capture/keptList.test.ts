@@ -1,0 +1,502 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The launcher's list of captures: its rows and their words, what it says
+// with none, what each row offers, and main's answers with a fake core:
+// what is listed and may be named, what is asked before deleting and when
+// a delete is the answer to it, and what the page is told afterwards.
+import assert from 'node:assert/strict';
+import { beforeEach, describe, test } from 'node:test';
+
+import type { Capture } from 'offlane-core/shared/capture/types';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
+import type { ListView, ViewPatch } from 'offlane-core/shared/launcher/views';
+
+import {
+  KeptList,
+  type Square,
+  squareOf,
+} from '../../../main/capture/keptList';
+import {
+  ASK_MS,
+  CAPTURES_COMMAND,
+  CAPTURES_VIEW_ID,
+  DELETE_ALL_ID,
+  DELETE_ONE_QUESTION,
+  deleteAllQuestion,
+  deletedText,
+  isKeptItem,
+  keptActions,
+  keptCapturesOf,
+  keptPictureKey,
+  keptPictureOf,
+  keptRow,
+  keptRowId,
+  keptRowOf,
+  keptRowSpoken,
+  keptView,
+  lastsFor,
+  NO_CAPTURES_KEPT,
+  takenWhen,
+} from '../../../shared/capture/keptList';
+
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
+const C = '33333333-3333-4333-8333-333333333333';
+
+/** 14:05 on 16 December 2026, by this machine's clock. */
+const NOW = new Date(2026, 11, 16, 14, 5).getTime();
+
+const picture = (id: string, at = NOW - 60_000): Capture => ({
+  id,
+  kind: 'picture',
+  width: 2880,
+  height: 1800,
+  scale: 2,
+  app: 'Safari',
+  at,
+});
+const recording = (id: string): Capture => ({
+  id,
+  kind: 'recording',
+  width: 1920,
+  height: 1080,
+  scale: 1,
+  at: new Date(2026, 11, 15, 9, 12).getTime(),
+  seconds: 65,
+});
+
+describe('the rows', () => {
+  test('a picture’s row: what it is of, when, its size and its picture', () => {
+    const row = keptRow(picture(A), NOW);
+    assert.equal(row.id, keptRowId(A));
+    assert.equal(row.title, 'Picture of Safari');
+    assert.equal(row.subtitle, 'Today at 14:04');
+    assert.equal(row.label, '2880 × 1800');
+    assert.deepEqual(row.icon, { type: 'cached', key: keptPictureKey(A) });
+    assert.deepEqual(row.actions, ['open', 'reveal', 'hold', 'delete']);
+  });
+
+  test('a recording’s row has no picture, and says how long it lasts', () => {
+    const row = keptRow(recording(B), NOW);
+    assert.equal(row.title, 'Recording');
+    assert.equal(row.subtitle, 'Yesterday at 09:12');
+    assert.equal(row.label, '1:05, 1920 × 1080');
+    assert.equal(row.icon, undefined);
+  });
+
+  test('older ones say the day', () => {
+    const at = new Date(2026, 11, 10, 8, 30).getTime();
+    assert.equal(takenWhen(at, NOW), 'Thu 10 Dec at 08:30');
+    // One in the future, from a clock put back, counts as today's.
+    assert.equal(takenWhen(NOW + 3_600_000, NOW), 'Today at 15:05');
+  });
+
+  test('how long a recording lasts', () => {
+    assert.equal(lastsFor(0), '0:00');
+    assert.equal(lastsFor(42.4), '0:42');
+    assert.equal(lastsFor(725), '12:05');
+    assert.equal(lastsFor(3729), '1:02:09');
+  });
+
+  test('each row is read as one, with × read as “by”', () => {
+    assert.equal(
+      keptRowSpoken(keptRow(picture(A), NOW)),
+      'Picture of Safari, Today at 14:04, 2880 by 1800',
+    );
+    assert.equal(
+      keptRowSpoken({ id: DELETE_ALL_ID, title: 'Delete All Captures…' }),
+      'Delete All Captures',
+    );
+    // Any other row is read as it is drawn.
+    assert.equal(
+      keptRowSpoken({ id: 'tool:compress-video', title: 'Compress Video' }),
+      undefined,
+    );
+  });
+
+  test('the list: newest first as given, then Delete All Captures… on its own', () => {
+    const view = keptView([picture(A), recording(B)], NOW);
+    assert.equal(view.title, 'Captures');
+    assert.deepEqual(
+      view.sections.map(({ items }) => items.map(({ id }) => id)),
+      [[keptRowId(A), keptRowId(B)], [DELETE_ALL_ID]],
+    );
+    const all = view.sections[1].items[0];
+    assert.equal(all.title, 'Delete All Captures…');
+    assert.deepEqual(all.actions, ['delete']);
+  });
+
+  test('with no captures, the list has no rows and says why', () => {
+    const view = keptView([], NOW);
+    assert.deepEqual(view.sections, []);
+    assert.equal(view.empty, NO_CAPTURES_KEPT);
+    assert.equal(
+      NO_CAPTURES_KEPT,
+      'No captures kept. Captures are kept for 7 days.',
+    );
+  });
+
+  test('each action has a name to be read by', () => {
+    assert.deepEqual(
+      keptActions(A).map(({ id, title }) => [id, title]),
+      [
+        ['open', 'Open'],
+        ['reveal', 'Show in Finder'],
+        ['hold', 'Send to a Tool'],
+        ['delete', 'Delete Capture'],
+      ],
+    );
+    assert.equal(keptActions(A).at(-1)?.destructive, true);
+    assert.deepEqual(
+      keptActions('all').map(({ title }) => title),
+      ['Delete All Captures'],
+    );
+  });
+});
+
+describe('ids and the core’s answer', () => {
+  test('rows and pictures are named by capture ids only', () => {
+    assert.equal(keptRowOf(keptRowId(A)), A);
+    assert.equal(keptRowOf(DELETE_ALL_ID), 'all');
+    assert.equal(keptRowOf('kept-capture:../etc'), null);
+    assert.equal(keptRowOf('tool:compress-video'), null);
+    assert.equal(keptRowOf(42), null);
+    assert.equal(keptPictureOf(keptPictureKey(A)), A);
+    assert.equal(keptPictureOf('kept-capture-picture:x'), null);
+    assert.ok(isKeptItem(CAPTURES_COMMAND.id));
+    assert.ok(isKeptItem(DELETE_ALL_ID));
+    assert.ok(!isKeptItem('command:history'));
+  });
+
+  test('what the core lists is checked, one by one', () => {
+    assert.deepEqual(keptCapturesOf(null), []);
+    assert.deepEqual(keptCapturesOf({ captures: 'all' }), []);
+    const listed = keptCapturesOf({
+      captures: [
+        picture(A),
+        { ...picture(B), id: 'not an id' },
+        picture(A),
+        { ...recording(C), seconds: -1 },
+        { ...recording(B), file: '/secret/path.mov' },
+      ],
+    });
+    assert.deepEqual(
+      listed.map(({ id }) => id),
+      [A, C, B],
+    );
+    // How long is kept only where it makes sense; nothing else comes along.
+    assert.equal(listed[1].seconds, undefined);
+    assert.equal(listed[2].seconds, 65);
+    assert.equal('file' in listed[2], false);
+  });
+});
+
+describe('the questions', () => {
+  test('one, and every one with how many', () => {
+    assert.equal(
+      DELETE_ONE_QUESTION,
+      'Delete this capture? It can’t be undone.',
+    );
+    assert.equal(deleteAllQuestion(1), 'Delete 1 capture? It can’t be undone.');
+    assert.equal(
+      deleteAllQuestion(1200),
+      'Delete all 1,200 captures? They can’t be undone.',
+    );
+  });
+
+  test('what is said once done', () => {
+    assert.equal(deletedText(1, 0), 'Capture deleted');
+    assert.equal(deletedText(3, 0), '3 captures deleted');
+    assert.equal(
+      deletedText(2, 1),
+      '2 captures deleted. 1 capture couldn’t be deleted',
+    );
+    assert.equal(deletedText(0, 2), '2 captures couldn’t be deleted');
+  });
+});
+
+describe('a picture’s square', () => {
+  test('made in its proportions, its middle cut out', () => {
+    assert.deepEqual(squareOf(2880, 1800, 128), {
+      made: { width: 205, height: 128 },
+      cut: { x: 38, y: 0, width: 128, height: 128 },
+    });
+    assert.deepEqual(squareOf(400, 1000, 128).cut, {
+      x: 0,
+      y: 96,
+      width: 128,
+      height: 128,
+    });
+  });
+
+  test('never larger than the picture', () => {
+    assert.deepEqual(squareOf(40, 20, 128), {
+      made: { width: 40, height: 20 },
+      cut: { x: 10, y: 0, width: 20, height: 20 },
+    });
+  });
+});
+
+// ---- Main's answers, with a fake core
+
+class FakeCore {
+  captures: Capture[] = [];
+  calls: [string, unknown][] = [];
+  failRemove = new Set<string>();
+  async call(method: string, params?: unknown) {
+    this.calls.push([method, params]);
+    const id = (params as { id?: string } | undefined)?.id;
+    switch (method) {
+      case 'capture.list':
+        return { captures: this.captures };
+      case 'capture.remove':
+        if (id && this.failRemove.has(id)) throw new Error('Couldn’t');
+        this.captures = this.captures.filter((one) => one.id !== id);
+        return {};
+      case 'capture.file':
+        return {
+          path: this.captures.some((one) => one.id === id)
+            ? `/Captures/${id}.png`
+            : null,
+        };
+      default:
+        throw new Error(`Unknown ${method}`);
+    }
+  }
+  removed() {
+    return this.calls
+      .filter(([method]) => method === 'capture.remove')
+      .map(([, params]) => (params as { id: string }).id);
+  }
+}
+
+describe('main’s list', () => {
+  let core: FakeCore;
+  let now: number;
+  let patches: ViewPatch[];
+  let held: string[][];
+  let pictured: [string, Square][];
+  let kept: KeptList;
+
+  const run = (itemId: string, action: string) =>
+    kept.run({ itemId, action, query: '' });
+  const value = async (itemId: string, action: string) =>
+    (await run(itemId, action)).value as RunResult;
+  const open = async () => {
+    const result = await value(CAPTURES_COMMAND.id, 'run');
+    assert.equal(result.kind, 'push');
+    return result as Extract<RunResult, { kind: 'push' }>;
+  };
+
+  beforeEach(() => {
+    core = new FakeCore();
+    core.captures = [picture(A), recording(B), picture(C)];
+    now = NOW;
+    patches = [];
+    held = [];
+    pictured = [];
+    kept = new KeptList({
+      call: (method, params) => core.call(method, params),
+      picture: async (file, square) => {
+        pictured.push([file, square]);
+        return 'data:image/png;base64,AA==';
+      },
+      hold: async (paths) => void held.push(paths),
+      patch: (patch) => void patches.push(patch),
+      now: () => now,
+    });
+  });
+
+  test('the command opens the list, as the core keeps it', async () => {
+    const result = await open();
+    assert.equal(result.viewId, CAPTURES_VIEW_ID);
+    const view = result.view as ListView;
+    assert.deepEqual(
+      view.sections[0].items.map(({ id }) => id),
+      [keptRowId(A), keptRowId(B), keptRowId(C)],
+    );
+  });
+
+  test('with none kept, the list says so', async () => {
+    core.captures = [];
+    const view = (await open()).view as ListView;
+    assert.deepEqual(view.sections, []);
+    assert.equal(view.empty, NO_CAPTURES_KEPT);
+  });
+
+  test('open and Show in Finder hide the panel and show the file', async () => {
+    await open();
+    assert.deepEqual(await run(keptRowId(A), 'open'), {
+      value: { kind: 'done', hide: true },
+      effects: [{ kind: 'hide' }, { kind: 'open', path: `/Captures/${A}.png` }],
+    });
+    assert.deepEqual((await run(keptRowId(A), 'reveal')).effects, [
+      { kind: 'hide' },
+      { kind: 'reveal', paths: [`/Captures/${A}.png`] },
+    ]);
+  });
+
+  test('Send to a Tool holds the file in the launcher, leaving the list', async () => {
+    await open();
+    assert.deepEqual(await value(keptRowId(A), 'hold'), {
+      kind: 'done',
+      hide: false,
+      pop: true,
+    });
+    assert.deepEqual(held, [[`/Captures/${A}.png`]]);
+  });
+
+  test('a row is taken only once listed, and only for this show', async () => {
+    await assert.rejects(run(keptRowId(A), 'open'), /isn’t there any more/);
+    await open();
+    await run(keptRowId(A), 'open');
+    await assert.rejects(run(keptRowId(A), 'trash'), /can’t be done/);
+    await assert.rejects(run(CAPTURES_COMMAND.id, 'delete'), /can’t be done/);
+    kept.forget();
+    await assert.rejects(run(keptRowId(A), 'open'), /isn’t there any more/);
+    await assert.rejects(kept.run('rm -rf'), /Invalid request/);
+    await assert.rejects(
+      kept.run({ itemId: 'x'.repeat(500), action: 'open' }),
+      /Invalid request/,
+    );
+    // None of them deleted or showed anything.
+    assert.deepEqual(core.removed(), []);
+  });
+
+  test('a delete is asked about first, and done once it is asked again', async () => {
+    await open();
+    assert.deepEqual(await value(keptRowId(A), 'delete'), {
+      kind: 'done',
+      hide: false,
+      confirm: true,
+      toast: DELETE_ONE_QUESTION,
+    });
+    assert.deepEqual(core.removed(), []);
+    now += 5_000;
+    assert.deepEqual(await value(keptRowId(A), 'delete'), {
+      kind: 'done',
+      hide: false,
+      toast: 'Capture deleted',
+    });
+    assert.deepEqual(core.removed(), [A]);
+    // The page's list follows, and the row deleted can't be named again.
+    assert.equal(patches.length, 1);
+    assert.equal(patches[0].viewId, CAPTURES_VIEW_ID);
+    assert.equal(patches[0].op, 'set-items');
+    const sections = (patches[0] as { payload: ListView['sections'] }).payload;
+    assert.deepEqual(
+      sections[0].items.map(({ id }) => id),
+      [keptRowId(B), keptRowId(C)],
+    );
+    await assert.rejects(run(keptRowId(A), 'open'), /isn’t there any more/);
+  });
+
+  test('a question answered No, gone stale or about another row deletes nothing', async () => {
+    await open();
+    await run(keptRowId(A), 'delete');
+    await run(keptRowId(A), 'dismiss');
+    assert.equal((await value(keptRowId(A), 'delete')).kind, 'done');
+    assert.deepEqual(core.removed(), []);
+    // Asked about A; B is asked about in turn, not deleted.
+    const other = await value(keptRowId(B), 'delete');
+    assert.equal((other as { confirm?: boolean }).confirm, true);
+    assert.deepEqual(core.removed(), []);
+    // Asked too long ago: asked again.
+    now += ASK_MS + 1;
+    const stale = await value(keptRowId(B), 'delete');
+    assert.equal((stale as { confirm?: boolean }).confirm, true);
+    assert.deepEqual(core.removed(), []);
+    // The panel hid meanwhile: the question went with it.
+    kept.forget();
+    await open();
+    const after = await value(keptRowId(B), 'delete');
+    assert.equal((after as { confirm?: boolean }).confirm, true);
+    assert.deepEqual(core.removed(), []);
+  });
+
+  test('Delete All asks with the count, and deletes those counted only', async () => {
+    await open();
+    assert.deepEqual(await value(DELETE_ALL_ID, 'delete'), {
+      kind: 'done',
+      hide: false,
+      confirm: true,
+      toast: 'Delete all 3 captures? They can’t be undone.',
+    });
+    // One taken meanwhile isn't one the person counted.
+    const D = '44444444-4444-4444-8444-444444444444';
+    core.captures = [picture(D, NOW), ...core.captures];
+    assert.deepEqual(await value(DELETE_ALL_ID, 'delete'), {
+      kind: 'done',
+      hide: false,
+      toast: '3 captures deleted',
+    });
+    assert.deepEqual(core.removed(), [A, B, C]);
+    assert.deepEqual(
+      core.captures.map(({ id }) => id),
+      [D],
+    );
+  });
+
+  test('Delete All says what couldn’t be deleted', async () => {
+    core.failRemove.add(B);
+    await open();
+    await run(DELETE_ALL_ID, 'delete');
+    assert.deepEqual(await value(DELETE_ALL_ID, 'delete'), {
+      kind: 'done',
+      hide: false,
+      toast: '2 captures deleted. 1 capture couldn’t be deleted',
+    });
+    const sections = (patches.at(-1) as { payload: ListView['sections'] })
+      .payload;
+    assert.deepEqual(
+      sections[0].items.map(({ id }) => id),
+      [keptRowId(B)],
+    );
+  });
+
+  test('Delete All with nothing listed asks nothing', async () => {
+    core.captures = [];
+    await open();
+    assert.deepEqual(await value(DELETE_ALL_ID, 'delete'), {
+      kind: 'done',
+      hide: false,
+      toast: NO_CAPTURES_KEPT,
+    });
+  });
+
+  test('a capture gone meanwhile leaves the list, and says so', async () => {
+    await open();
+    core.captures = core.captures.filter(({ id }) => id !== A);
+    await assert.rejects(run(keptRowId(A), 'open'), /isn’t there any more/);
+    await assert.rejects(run(keptRowId(A), 'delete'), /isn’t there any more/);
+  });
+
+  test('actions are offered only for rows listed', async () => {
+    assert.deepEqual(kept.actions({ itemId: keptRowId(A) }), []);
+    await open();
+    assert.deepEqual(
+      kept.actions({ itemId: keptRowId(A) }).map(({ id }) => id),
+      ['open', 'reveal', 'hold', 'delete'],
+    );
+    assert.deepEqual(
+      kept.actions({ itemId: DELETE_ALL_ID }).map(({ id }) => id),
+      ['delete'],
+    );
+    assert.deepEqual(
+      kept.actions({ itemId: CAPTURES_COMMAND.id }).map(({ id }) => id),
+      ['run'],
+    );
+    assert.deepEqual(kept.actions(null), []);
+  });
+
+  test('pictures are made only of pictures listed, in squares', async () => {
+    const keys = [keptPictureKey(A), keptPictureKey(B), 'app:Finder'];
+    assert.deepEqual(await kept.pictures(keys), {});
+    await open();
+    assert.deepEqual(await kept.pictures(keys), {
+      [keptPictureKey(A)]: 'data:image/png;base64,AA==',
+    });
+    assert.deepEqual(pictured, [
+      [`/Captures/${A}.png`, squareOf(2880, 1800, 128)],
+    ]);
+  });
+});

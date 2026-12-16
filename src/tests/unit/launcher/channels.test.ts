@@ -123,6 +123,7 @@ function standIn(service: object, calls: Calls): void {
       { cells: [{ id: 'character:👍', title: 'thumbs up', glyph: '👍' }] },
     ]),
     holdFiles: answer('holdFiles', async () => null),
+    icons: answer('icons', async () => ({ 'app:Finder': 'data:,finder' })),
     run: answer('run', async () => acted({ kind: 'done', hide: true })),
     dragOut: answer('dragOut', () => ({
       value: undefined,
@@ -271,6 +272,30 @@ function wired() {
       void screen.push(`trayAct:${page.id}:${JSON.stringify(act)}`),
     trace,
     showTrace: shows,
+    // Main's own items: the launcher's list of captures.
+    own: {
+      owns: (itemId) =>
+        typeof itemId === 'string' && itemId.startsWith('mine:'),
+      run: async (request) => {
+        calls.push({ name: 'own.run', args: [request] });
+        return {
+          value: { kind: 'done', hide: true },
+          effects: [{ kind: 'hide' }],
+        };
+      },
+      actions: (request) => {
+        calls.push({ name: 'own.actions', args: [request] });
+        return [{ id: 'open', title: 'Open', group: 'main' }];
+      },
+      ownsPicture: (key) =>
+        typeof key === 'string' && key.startsWith('mine-picture:'),
+      pictures: async (keys) => {
+        calls.push({ name: 'own.pictures', args: [keys] });
+        return Object.fromEntries(
+          keys.map((key) => [key, 'data:image/png;base64,AA==']),
+        );
+      },
+    },
   });
   registerLauncherSettingsIpc({
     ipcMain: ipc.ipcMain as never,
@@ -545,6 +570,61 @@ describe('the launcher’s channels', () => {
       ['run', 'carryOut'],
     );
     assert.deepEqual(w.carried, [[{ kind: 'toast', text: 'Done' }]]);
+  });
+
+  test('main’s own items are run by main, not the service, and carried out', async () => {
+    const request = { itemId: 'mine:1', action: 'open', query: '' };
+    const answer = await w.invoke(LAUNCHER_IPC.run, launcherOrigin, request);
+    assert.deepEqual(answer, { ok: true, value: { kind: 'done', hide: true } });
+    assert.deepEqual(w.calls, [
+      { name: 'own.run', args: [request] },
+      { name: 'carryOut', args: [[{ kind: 'hide' }]] },
+    ]);
+  });
+
+  test('main’s own items have their actions from main', async () => {
+    const request = { itemId: 'mine:1', submenus: true };
+    const answer = await w.invoke(
+      LAUNCHER_IPC.actions,
+      launcherOrigin,
+      request,
+    );
+    assert.deepEqual(answer, {
+      ok: true,
+      value: [{ id: 'open', title: 'Open', group: 'main' }],
+    });
+    assert.deepEqual(w.calls, [{ name: 'own.actions', args: [request] }]);
+  });
+
+  test('pictures of main’s own rows are made by main, the rest asked of the service', async () => {
+    const answer = await w.invoke(LAUNCHER_IPC.icons, launcherOrigin, [
+      'mine-picture:1',
+      'app:Finder',
+    ]);
+    assert.deepEqual(answer, {
+      ok: true,
+      value: {
+        'app:Finder': 'data:,finder',
+        'mine-picture:1': 'data:image/png;base64,AA==',
+      },
+    });
+    assert.deepEqual(w.calls, [
+      { name: 'icons', args: [['app:Finder']] },
+      { name: 'own.pictures', args: [['mine-picture:1']] },
+    ]);
+    w.calls.length = 0;
+    // Only main's own keys: the service isn't asked at all.
+    const mine = await w.invoke(LAUNCHER_IPC.icons, launcherOrigin, [
+      'mine-picture:2',
+    ]);
+    assert.deepEqual(mine, {
+      ok: true,
+      value: { 'mine-picture:2': 'data:image/png;base64,AA==' },
+    });
+    assert.deepEqual(
+      w.calls.map(({ name }) => name),
+      ['own.pictures'],
+    );
   });
 
   test('a bad request is answered with its reason, and nothing runs', async () => {

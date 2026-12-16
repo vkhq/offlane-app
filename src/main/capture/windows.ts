@@ -28,6 +28,7 @@ import {
 import { setDarkAppearance, keepInactive } from '../launcher/screen/appearance';
 import { pageUrl } from '../launcher/screen/window';
 import type { CardMenuItem, CardsWindow, PinWindow } from './cards';
+import type { Square } from './keptList';
 import type { PreviewWindow } from './scrollPreview';
 
 declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -294,4 +295,16 @@ export async function pictureOf(
     height,
   });
   return image.isEmpty() ? null : image.toDataURL();
+}
+
+/** A small square copy of a picture, made and cut as `square` says, as a
+ *  PNG data URL; null where it can't be read. */
+export async function squarePictureOf(
+  file: string,
+  square: Square,
+): Promise<string | null> {
+  const image = await nativeImage.createThumbnailFromPath(file, square.made);
+  if (image.isEmpty()) return null;
+  const cut = image.crop(square.cut);
+  return cut.isEmpty() ? null : cut.toDataURL();
 }

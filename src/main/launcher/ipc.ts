@@ -9,6 +9,7 @@ import type { LauncherMethodName } from 'offlane-core/shared/core/launcherApi';
 import type { IpcResult } from 'offlane-core/shared/ipc';
 import type { Acted, Effect } from 'offlane-core/shared/launcher/effects';
 import {
+  type ActionDescriptor,
   LAUNCHER_IPC,
   LAUNCHER_SETTINGS_IPC,
   type LauncherSettingsState,
@@ -307,6 +308,25 @@ export const LAUNCHER_SETTINGS_SCREEN: readonly SettingsChannel[] = [
   LAUNCHER_SETTINGS_IPC.openLoginItems,
 ];
 
+/** Items main answers itself rather than the core: the launcher's list of
+ *  captures, whose command and rows are the app's own. What the page sends
+ *  about them is untrusted, and checked there. */
+export interface OwnItems {
+  /** Whether an item, by its id, is main's own. */
+  owns: (itemId: unknown) => boolean;
+  run: (request: unknown) => Promise<Acted<RunResult>>;
+  actions: (request: unknown) => ActionDescriptor[];
+  /** Whether a picture's key is for one of main's own rows. */
+  ownsPicture: (key: unknown) => boolean;
+  pictures: (keys: readonly string[]) => Promise<Record<string, string>>;
+}
+
+/** The item a request names, if it names one. */
+const itemIdOf = (request: unknown): unknown =>
+  typeof request === 'object' && request !== null
+    ? (request as { itemId?: unknown }).itemId
+    : undefined;
+
 export interface LauncherIpcDeps {
   ipcMain: ChannelIpc;
   /** The methods, the launcher's among them, which every request calls. */
@@ -335,6 +355,8 @@ export interface LauncherIpcDeps {
   trace: MainTrace;
   /** Main's half of each show's timing trace; does nothing when off. */
   showTrace: Pick<ShowTrace, 'asked' | 'report'>;
+  /** The items main answers itself. */
+  own: OwnItems;
 }
 
 /** The launcher page's messages to main; only the launcher page may send
@@ -354,6 +376,7 @@ export function registerLauncherIpc({
   edgeTrayAct,
   trace,
   showTrace,
+  own,
 }: LauncherIpcDeps): void {
   const ipcHandle = ipcAdapter({
     ipcMain,
@@ -372,12 +395,21 @@ export function registerLauncherIpc({
 
   handle(LAUNCHER_IPC.hide, () => panel.hide());
   // Runs what the page picked, named only by item id and action; checked
-  // before anything is done (see the core's launcher/actions.ts).
+  // before anything is done (see the core's launcher/actions.ts, or main's
+  // own items).
   handleFrom(LAUNCHER_IPC.run, (page, request: unknown) =>
-    act(call<Acted<RunResult>>(page, methods[LAUNCHER_IPC.run], request)),
+    act(
+      own.owns(itemIdOf(request))
+        ? own.run(request)
+        : call<Acted<RunResult>>(page, methods[LAUNCHER_IPC.run], request),
+    ),
   );
   // Every action for the selected item, for the ⌘K panel; checked the same.
-  ipcHandle(LAUNCHER_IPC.actions, methods[LAUNCHER_IPC.actions], given);
+  handleFrom(LAUNCHER_IPC.actions, (page, request: unknown) =>
+    own.owns(itemIdOf(request))
+      ? own.actions(request)
+      : call<ActionDescriptor[]>(page, methods[LAUNCHER_IPC.actions], request),
+  );
   // A search, timed on its way to the core and back when the trace is on.
   // The page's trace id goes to the core with the request, which repeats
   // it in its own line.
@@ -465,10 +497,23 @@ export function registerLauncherIpc({
     ),
   );
   // Icons for the rows on screen, at most 30 a call, each an app in the
-  // index (see the core's launcher/providers/icons.ts).
-  ipcHandle(LAUNCHER_IPC.icons, methods[LAUNCHER_IPC.icons], (keys) => ({
-    keys,
-  }));
+  // index (see the core's launcher/providers/icons.ts), or a picture of one
+  // of main's own rows, which main makes.
+  handleFrom(LAUNCHER_IPC.icons, async (page, keys: unknown) => {
+    const icons = methods[LAUNCHER_IPC.icons];
+    if (!Array.isArray(keys) || !keys.some(own.ownsPicture)) {
+      return call<Record<string, string>>(page, icons, { keys });
+    }
+    const mine = keys.filter(own.ownsPicture) as string[];
+    const rest = keys.filter((key) => !own.ownsPicture(key));
+    const [theirs, ours] = await Promise.all([
+      rest.length > 0
+        ? call<Record<string, string>>(page, icons, { keys: rest })
+        : {},
+      own.pictures(mine),
+    ]);
+    return { ...theirs, ...ours };
+  });
   // A button of the view that asks for access to files, named only by which
   // of the three it is: what it needs done (System Settings opened, the
   // panel kept) is carried out before the page is told what to show.
