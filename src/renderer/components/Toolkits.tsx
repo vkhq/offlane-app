@@ -173,15 +173,20 @@ export function ToolkitCard({
     >
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium">
-            {toolkit.name} Toolkit
-            {toolkit.contents.length > 0 && (
-              <span className="font-normal text-ink-faint">
-                {' '}
-                · {toolkit.contents.join(', ')}
-              </span>
-            )}
-          </p>
+          <p className="text-[13px] font-medium">{toolkit.name} Toolkit</p>
+          {/* On a line of their own, under its name, so a narrow card never
+              breaks the list in the middle of a name: where it must wrap,
+              it does between them. */}
+          {toolkit.contents.length > 0 && (
+            <p className="text-xs text-ink-faint">
+              {toolkit.contents.map((item, at) => (
+                <span key={item} className="whitespace-nowrap">
+                  {item}
+                  {at < toolkit.contents.length - 1 && ', '}
+                </span>
+              ))}
+            </p>
+          )}
           {/* Wrapped, never cut: where a toolkit comes from is said before
               it is downloaded, and a narrow card would cut that part off. */}
           <p className="text-xs wrap-break-word text-ink-soft">{line}</p>
