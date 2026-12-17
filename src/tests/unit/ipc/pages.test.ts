@@ -483,6 +483,7 @@ describe('the table of channels', () => {
         // is on.
         TRACE_IPC.report,
         TRACE_IPC.show,
+        TRACE_IPC.frames,
         // A press on an overlay, checked by the screen that shows it, and
         // a key or a drag on a grid.
         OVERLAY_IPC.press,

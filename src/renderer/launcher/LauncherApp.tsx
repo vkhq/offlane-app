@@ -209,6 +209,7 @@ import {
   useSuggestions,
 } from './useSearch';
 import { eventAt, launcherTrace } from './trace';
+import { useFrameTrace } from './frameTrace';
 
 import { DetailView } from './views/DetailView';
 import { FormView } from './views/FormView';
@@ -485,6 +486,20 @@ export function LauncherApp() {
   );
   // "o gif" searches only outputs for "gif"; and so on.
   const { scope, text } = parseScope(query, { clipboard: clipboardOn });
+  // What the panel shows, as the frame trace names it: a key that changes
+  // it is timed to its first frame, when the trace is on.
+  useFrameTrace(
+    actionPanel
+      ? 'actions'
+      : view?.view.type === 'grid'
+        ? 'grid'
+        : view
+          ? 'view'
+          : scope === 'clipboard'
+            ? 'clipboard'
+            : 'main',
+    listRef,
+  );
   // Until the person has said whether Offlane may list their files, the
   // files view (or the search for files to add to what is held) shows the
   // core's view that asks, in place of any rows.

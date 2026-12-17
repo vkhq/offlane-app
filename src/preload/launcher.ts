@@ -51,6 +51,7 @@ import {
   TRACE_IPC,
   traceOn,
 } from '../shared/launcher/trace';
+import type { FrameReport } from '../shared/launcher/frameTrace';
 import type {
   WalkStep,
   Walkthrough,
@@ -114,6 +115,9 @@ const launcher = {
   /** A show's times in the page, for main to write with its own. */
   showTrace: (report: ShowReport): void =>
     ipcRenderer.send(TRACE_IPC.show, report),
+  /** A view's first frame, or a scroll's frames, for main to write. */
+  frameTrace: (report: FrameReport): void =>
+    ipcRenderer.send(TRACE_IPC.frames, report),
   /** Does something to an item (opens a tool, runs a command), named by
    *  its id; main checks it and does the rest. */
   run: async (request: RunRequest): Promise<RunResult> => {

@@ -39,6 +39,7 @@ import { OVERLAY_IPC } from '../../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../../shared/launcher/size';
 import { mainTrace, TRACE_IPC } from '../../../shared/launcher/trace';
 import { showTrace } from '../../../main/launcher/showTrace';
+import { mainFrameTrace } from '../../../shared/launcher/frameTrace';
 import { WALKTHROUGH_IPC } from '../../../shared/launcher/walkthrough';
 import { SPEAK_HISTORY_IPC } from '../../../shared/launcher/speakHistory';
 import { SPEAK_TO_TYPE_IPC } from '../../../shared/launcher/speakSettings';
@@ -286,6 +287,12 @@ function wired() {
     log: (line) => void lines.push(line),
     newId: () => 'e1e2e3e4',
   });
+  const frames = mainFrameTrace({
+    on: true,
+    now: () => clock++,
+    log: (line) => void lines.push(line),
+    newId: () => 'f1f2f3f4',
+  });
   const panel = {
     hide: async () => void screen.push('hide'),
     droppedOn: () => {
@@ -316,6 +323,7 @@ function wired() {
       void screen.push(`trayAct:${page.id}:${JSON.stringify(act)}`),
     trace,
     showTrace: shows,
+    frameTrace: frames,
     // Main's own items: the launcher's list of captures.
     own: {
       owns: (itemId) =>
@@ -451,6 +459,8 @@ describe('the launcher’s channels', () => {
       TRACE_IPC.report,
       // And a show's.
       TRACE_IPC.show,
+      // And a view's first frame, or a scroll's frames.
+      TRACE_IPC.frames,
       // A button of the view that asks for access to files; the end of the
       // wait for access is main's to send.
       FILE_ACCESS_IPC.choose,
@@ -601,6 +611,23 @@ describe('the launcher’s channels', () => {
     // Reported again, it writes nothing more.
     w.send(TRACE_IPC.show, launcherOrigin, report);
     assert.equal(w.lines.length, 1);
+  });
+
+  test('a view’s frame line is written for the launcher’s page alone, from checked numbers', () => {
+    const report = { kind: 'view', view: 'actions', at: 1000, paint: 1012.34 };
+    w.send(TRACE_IPC.frames, appOrigin, report);
+    w.send(TRACE_IPC.frames, launcherOrigin, 'launcher-trace {}');
+    w.send(TRACE_IPC.frames, launcherOrigin, { ...report, view: 'x\ny' });
+    assert.equal(w.lines.length, 0);
+    w.send(TRACE_IPC.frames, launcherOrigin, report);
+    assert.equal(w.lines.length, 1);
+    assert.deepEqual(JSON.parse(w.lines[0].slice('launcher-trace '.length)), {
+      side: 'classic',
+      id: 'f1f2f3f4',
+      view: 'actions',
+      at: 1000,
+      ms: { paint: 12.3 },
+    });
   });
 
   test('a run’s effects are carried out before the page has its answer', async () => {
