@@ -57,7 +57,7 @@ import {
   KIND_HEADINGS,
   loadMore,
   loadStillNeeded,
-} from '../../renderer/settings/folder/stillNeeded';
+} from '../../renderer/settings/folder/stillNeededTurns';
 
 /** One of each kind, as the parts that own them would say. */
 const FACTS: StillNeededFacts = {

@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "target": "ESNext",
+    "forceConsistentCasingInFileNames": true,
     "module": "preserve",
     "jsx": "react-jsx",
     "moduleResolution": "bundler",

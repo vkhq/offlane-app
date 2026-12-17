@@ -21,7 +21,7 @@ import {
   loadStillNeeded,
   STILL_NEEDED_POLL_MS,
   type StillNeededList,
-} from './stillNeeded';
+} from './stillNeededTurns';
 import {
   errorText,
   linkButton,
