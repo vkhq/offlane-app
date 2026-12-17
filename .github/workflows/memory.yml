@@ -155,7 +155,10 @@ jobs:
   launchers:
     if: inputs.launcher == 'native' || inputs.launcher == 'both'
     runs-on: macos-latest
-    timeout-minutes: 75
+    # The bench keeps to 32 minutes for both launchers (BENCH_MINUTES in
+    # scripts/footprint/compare.ts), and writes what it ran out of time for
+    # as not taken, so the table comes well inside this.
+    timeout-minutes: 45
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       OFFLANE_INSTALL_RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
@@ -245,6 +248,7 @@ jobs:
           fi
 
       - name: The launchers
+        timeout-minutes: 38
         run: |
           set +e
           mkdir -p "$RUNNER_TEMP/out"
