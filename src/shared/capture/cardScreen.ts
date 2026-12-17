@@ -257,8 +257,9 @@ const shortText = (value: unknown, most: number): string | undefined => {
  * for one this doesn't know, which is drawn as a card not sent on rather
  * than costing the whole stack. Kept: the tool it went to, the run it
  * started, how that run ended, where its results were saved, and the line
- * the core says of it. Each part that doesn't fit is left out on its own.
- * The names of the files saved are not kept: a card doesn't show them.
+ * the core says of it, unless it has a path in it. Each part that doesn't
+ * fit is left out on its own. The names of the files saved are not kept: a
+ * card doesn't show them.
  */
 export function cardSentOf(raw: unknown): CardSent | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -281,7 +282,11 @@ export function cardSentOf(raw: unknown): CardSent | null {
     typeof job === 'string' && job !== '' && job.length <= MAX_JOB
       ? job
       : undefined;
-  const checkedNote = shortText(note, MAX_NOTE);
+  // A failure's words may quote an error that names a file by its path,
+  // and a page is never given one: such a note is left out, and the card
+  // says only that the run didn't work.
+  const shortNote = shortText(note, MAX_NOTE);
+  const checkedNote = shortNote?.includes('/') ? undefined : shortNote;
   return {
     to,
     ...(checkedTool && { tool: checkedTool }),
@@ -423,8 +428,7 @@ export function sentLines(
     if (sent.outcome === undefined) return [went];
     return endedLines(sent.outcome, sent, went, title ?? 'The tool', null);
   }
-  const known = recipe ?? sent.tool?.title ?? null;
-  const name = known ?? 'a Recipe';
+  const name = recipe ?? 'a Recipe';
   // A recipe asking its options first starts no run until they are given.
   if (sent.job === undefined && sent.outcome === undefined) {
     return [`Sent to ${name}`];
@@ -436,7 +440,7 @@ export function sentLines(
     outcome,
     sent,
     `Ran ${name}`,
-    known ?? 'The recipe',
+    recipe ?? 'The recipe',
     savedIn,
   );
 }

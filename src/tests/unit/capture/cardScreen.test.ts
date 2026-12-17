@@ -238,6 +238,15 @@ describe('the core’s stack, as it is believed', () => {
     assert.deepEqual(cardSentOf({ to: 'tool', note: 'x'.repeat(301) }), {
       to: 'tool',
     });
+    // A page is never given a path, even inside an error's words.
+    assert.deepEqual(
+      cardSentOf({
+        to: 'tool',
+        outcome: 'failed',
+        note: "Shot.png: ENOENT: no such file, open '/Users/me/Shot.png'",
+      }),
+      { to: 'tool', outcome: 'failed' },
+    );
   });
 
   test('names the keyboard’s card only where there is one', () => {

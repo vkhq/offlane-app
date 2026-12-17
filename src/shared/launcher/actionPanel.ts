@@ -49,9 +49,8 @@ export const unfoldActions = (
  * given (see orderActions), with only the first PANEL_TOOLS tools; a row
  * that holds a sub-menu stays one row. Typed: every action that matches,
  * those inside sub-menus too, by their own words or the sub-menu's, best
- * first, one that can't be undone still
- * last; equal ones as given. No row holds a sub-menu then, so ← and → are
- * the field's.
+ * first, one that can't be undone still last; equal ones as given. No row
+ * holds a sub-menu then, so ← and → are the field's.
  */
 export function panelList(
   actions: readonly ActionDescriptor[],
