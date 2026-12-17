@@ -774,3 +774,137 @@ export const CLOSE_WINDOWS = `on run argv
     click (first button of window 1 of (first process whose unix id is offlanePid) whose subrole is "AXCloseButton")
   end tell
 end run`;
+
+/**
+ * What the bench must put back if it is stopped part-way (^C): each undo
+ * is run once, newest first, and every one is tried whatever the others
+ * do. Each must be synchronous, as the process ends right after.
+ */
+export class Undos {
+  readonly #undos: (() => void)[] = [];
+
+  /** Adds an undo; gives a way to drop it once it was done in turn. */
+  add(undo: () => void): () => void {
+    this.#undos.push(undo);
+    return () => {
+      const at = this.#undos.indexOf(undo);
+      if (at !== -1) this.#undos.splice(at, 1);
+    };
+  }
+
+  runAll(): void {
+    for (const undo of this.#undos.splice(0).reverse()) {
+      try {
+        undo();
+      } catch {
+        // Each is tried, whatever the others do.
+      }
+    }
+  }
+}
+
+/**
+ * Runs `run` with a setting changed to `value`, and puts the setting back
+ * as `read` found it afterwards, whether `run` succeeded or failed. A stop
+ * part-way puts it back too, through `undos`.
+ */
+export async function withSetting<S, T>(
+  setting: { read: () => S; write: (value: S) => void },
+  value: S,
+  undos: Undos,
+  run: () => Promise<T>,
+): Promise<T> {
+  const was = setting.read();
+  const done = undos.add(() => setting.write(was));
+  try {
+    setting.write(value);
+    return await run();
+  } finally {
+    setting.write(was);
+    done();
+  }
+}
+
+/** The menu bar gauges the bench turns on: those every Mac can show. */
+export const BENCH_GAUGES = ['cpu', 'memory', 'network'] as const;
+
+/**
+ * The launcher's stored settings (launcher.json, as the core keeps them
+ * for Settings › Launcher) with the menu bar gauges on, and all else as it
+ * was. The file's layout is version 1; one that is missing gives a file
+ * with this setting alone, and one of another layout, or that can't be
+ * read, is refused rather than overwritten.
+ */
+export function gaugesOnText(text: string | null): string {
+  let data: Record<string, unknown> = { v: 1 };
+  if (text !== null) {
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      throw new Error('launcher.json can’t be read, so it was left alone.');
+    }
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      Array.isArray(value) ||
+      (value as { v?: unknown }).v !== 1
+    ) {
+      throw new Error(
+        'launcher.json isn’t of the layout the bench knows, so it was left alone.',
+      );
+    }
+    data = value as Record<string, unknown>;
+  }
+  const settings = data.settings;
+  return `${JSON.stringify({
+    ...data,
+    settings: {
+      ...(typeof settings === 'object' &&
+      settings !== null &&
+      !Array.isArray(settings)
+        ? settings
+        : {}),
+      menuBarGauges: [...BENCH_GAUGES],
+    },
+  })}\n`;
+}
+
+/**
+ * Runs `run` with the menu bar gauges on in `file` (launcher.json), and
+ * puts the file back as it was afterwards, whether `run` succeeded or
+ * failed. The core reads the file as it starts and keeps it in memory, so
+ * the caller stops the core before; `stopped` is awaited before the file is
+ * put back, so the core can't write its own copy over it, and a stop
+ * part-way calls `stoppedNow` before putting it back.
+ */
+export async function withGaugesOn<T>(
+  file: string,
+  undos: Undos,
+  core: { stopped: () => Promise<void>; stoppedNow: () => void },
+  run: () => Promise<T>,
+): Promise<T> {
+  const saved = saveFile(file);
+  const done = undos.add(() => {
+    core.stoppedNow();
+    restoreFile(file, saved);
+  });
+  try {
+    const text = gaugesOnText(
+      saved.exists ? saved.bytes.toString('utf8') : null,
+    );
+    rmSync(file, { force: true });
+    writeFileSync(file, text, {
+      mode: saved.exists ? saved.mode : 0o600,
+      flag: 'wx',
+    });
+    return await run();
+  } finally {
+    try {
+      await core.stopped();
+    } finally {
+      restoreFile(file, saved);
+      done();
+    }
+  }
+}
