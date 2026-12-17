@@ -24,6 +24,7 @@ export const SPEAK_TO_TYPE_SECTION = 'speak-to-type';
  */
 export const SPEAK_TO_TYPE_SEARCH: SearchSection = {
   id: SPEAK_TO_TYPE_SECTION,
+  name: 'Speak to Type',
   words:
     'speak to type enable speak to type speech dictation dictate dictating voice type by voice talk key hold to talk microphone mic engine automatic whisper what writes the words words spoken play sounds keep history',
 };

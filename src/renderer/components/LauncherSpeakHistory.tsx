@@ -20,7 +20,10 @@ import {
   wordsText,
 } from '../../shared/launcher/speakHistory';
 import { speakDetail } from '../../shared/launcher/speakSettings';
-import { SPEAK_TO_TYPE_SECTION } from '../settings/launcher/group';
+import {
+  SPEAK_TO_TYPE_SEARCH,
+  SPEAK_TO_TYPE_SECTION,
+} from '../settings/launcher/group';
 import { settingsSection, useSettingsModal } from '../settingsModal';
 import { useAreaOffers } from '../toolkit/engines';
 import { SpeakToTypeRows } from './LauncherSpeakSettings';
@@ -200,8 +203,9 @@ export function LauncherSpeakHistory({
   const last = stats?.days.at(-1);
   return (
     <div ref={here}>
+      {/* Its heading is the name a Settings search shows it by. */}
       <Section
-        title="Speak to Type"
+        title={SPEAK_TO_TYPE_SEARCH.name}
         detail={speakDetail(
           state.speakToType,
           state.speakToTypeStatus,
