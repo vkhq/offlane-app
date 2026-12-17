@@ -6,7 +6,7 @@ import {
   firstEngine,
   shortReason,
 } from 'offlane-core/shared/engines';
-import type { MacView } from 'offlane-core/shared/helper/reasons';
+import type { MacView, Reason } from 'offlane-core/shared/helper/reasons';
 import type { CantRun } from 'offlane-core/shared/launcher/cantRun';
 import {
   type EngineFiles,
@@ -181,3 +181,37 @@ export function toolkitNeededWords(
     ? `“${first}” needs ${toolkits}. Take it out to ${rest}.`
     : `“${first}” and ${files.length - 1} more need ${toolkits}. Take them out to ${rest}.`;
 }
+
+/** The reason given for each engine offer still to be downloaded, kept so
+ *  a page sees the same one for as long as the offer stands. */
+const notDownloaded = new WeakMap<EngineOffer, Reason>();
+
+/**
+ * Why a tool can't run on a downloaded engine it has chosen that isn't on
+ * this Mac yet: only an area with no engine of macOS's own comes to one
+ * (Convert Document's document converter), as any other falls back to
+ * macOS's. The run would only fail, so the page holds it, and its card
+ * offers the download (see secondEngine), whose sheet says what would come
+ * before anything does. Null for one that can't be downloaded either,
+ * whose own reason, if any, holds.
+ */
+export function notDownloadedReason(offer: EngineOffer): Reason | null {
+  if (offer.kind !== 'download' || !offer.download) return null;
+  let reason = notDownloaded.get(offer);
+  if (!reason) {
+    reason = {
+      code: 'unavailable',
+      // The words a run says when sent without it, so the two agree.
+      words: `${offer.name} isn’t downloaded yet.`,
+      action: null,
+    };
+    notDownloaded.set(offer, reason);
+  }
+  return reason;
+}
+
+/** Why `offer`, the engine a tool runs on, can't run now: its own reason,
+ *  or that it is still to be downloaded (see notDownloadedReason); null
+ *  when it can. */
+export const offerReason = (offer: EngineOffer): Reason | null =>
+  offer.ready ? null : (offer.reason ?? notDownloadedReason(offer));

@@ -23,7 +23,7 @@ import {
 import { openLanguageSheet } from '../engines/downloads';
 import { liveStore } from '../liveStore';
 import { openSettings } from '../settingsModal';
-import { outOfReach } from './readiness';
+import { offerReason, outOfReach } from './readiness';
 import { useMacView } from './ready';
 
 /** What main says each tool's engines are (see EngineView); null until it
@@ -172,7 +172,8 @@ export function chosenEngine(
 
 /**
  * Why a tool with an Engine option can't run on the engine chosen: macOS's
- * reason, if that is the one; null if it can run. Undefined for a tool
+ * reason, if that is the one, or that a downloaded one isn't here yet (see
+ * offerReason); null if it can run. Undefined for a tool
  * without one, or while its engines aren't known, when the Mac's reason
  * for the tool holds instead.
  */
@@ -183,7 +184,7 @@ export function engineReason(
 ): Reason | null | undefined {
   const offer = chosenEngine(options, values, offers);
   if (!offer) return undefined;
-  return offer.ready ? null : offer.reason;
+  return offerReason(offer);
 }
 
 /** Engines are downloaded and removed in Settings › Engines. */
