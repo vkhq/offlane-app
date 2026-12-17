@@ -26,6 +26,7 @@ import {
 import { RecipeList } from '../../../renderer/recipes/RecipeList';
 import { TryRecipe } from '../../../renderer/recipes/TryRecipe';
 import { fitsNarrowest, keyboardReady, themeOnly } from './markup';
+import { describedBy } from '../describedBy';
 
 const tools = recipeToolsOf(catalog);
 const look = (toolId: string) => ({
@@ -350,9 +351,58 @@ describe('Try on Files', () => {
     assert.doesNotMatch(html, /\/Users\//);
   });
 
+  test('says under a result why it was saved away from its original', () => {
+    const line =
+      'Saved in your Download Folder: the original is in a temporary folder.';
+    const pasted = { savedTo: 'download-folder', savedWhy: 'pasted' } as const;
+    const one = trial({ ...run, saved: [pasted] });
+    // In the result's own item, so it is read with it, and never cut short.
+    assert.match(
+      one,
+      new RegExp(`<li[^>]*><span[^>]*>Holiday\\.gif</span><p>${line}</p></li>`),
+    );
+    assert.doesNotMatch(one, /<li class="truncate"/);
+    // The same for every result: said once, describing the list.
+    const both = trial({
+      ...run,
+      results: ['Holiday.gif', 'Beach.gif'],
+      saved: [pasted, pasted],
+    });
+    assert.equal(both.split(line).length - 1, 1);
+    assert.equal(describedBy(both, /<ul aria-label="Saved"[^>]*>/), line);
+    // Different for each: each under its own.
+    const mixed = trial({
+      ...run,
+      results: ['Holiday.gif', 'Beach.gif'],
+      saved: [pasted, { savedTo: 'beside' }],
+    });
+    assert.match(mixed, new RegExp(`Holiday\\.gif</span><p>${line}</p>`));
+    assert.match(mixed, /Beach\.gif<\/span><\/li>/);
+  });
+
+  test('adds nothing beside the original, by the setting, or in its folder', () => {
+    for (const place of [
+      { savedTo: 'beside' },
+      { savedTo: 'download-folder', savedWhy: 'setting' },
+      { savedTo: 'recipe-folder' },
+    ] as const) {
+      const html = trial({ ...run, saved: [place] });
+      assert.doesNotMatch(html, /Saved in your/);
+      assert.doesNotMatch(html, /aria-describedby/);
+    }
+    assert.doesNotMatch(trial(run), /Saved in your/);
+  });
+
   for (const [name, shown] of [
     ['before a run', trial(null)],
     ['after a run', trial(run)],
+    [
+      'after a run saved away',
+      trial({
+        ...run,
+        saved: [{ savedTo: 'download-folder', savedWhy: 'link' }],
+      }),
+    ],
     ['while running', trial({ ...run, state: 'running', progress: 40 })],
   ] as const) {
     test(`${name}: light and dark, keyboard and 940 px`, () => {

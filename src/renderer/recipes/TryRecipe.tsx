@@ -9,6 +9,7 @@ import { type StepBar, stepValues } from './RecipeEditor';
 import { rowAction } from './RecipeList';
 import { quietButton, type ToolLook } from './SaveRecipeSheet';
 import { SavesToLine } from '../toolkit/SavesTo';
+import { savedLines } from '../../shared/savesTo';
 
 /** How a run stands, in words. */
 export function runWords(run: RecipeRunPage): string {
@@ -84,8 +85,13 @@ export function TryRecipe({
   const picker = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const savesToId = useId();
+  const savedId = useId();
   const running = run?.state === 'running';
   const count = chosen?.length ?? 0;
+  // Why what it saved isn't beside the file it was made from, where that
+  // wasn't the recipe's or Save Results' choice: under each result, or
+  // once under them all when it is the same for every one.
+  const saved = run ? savedLines(run.saved, run.results.length) : null;
   const asking = recipe.steps.flatMap((step, at) => {
     const tool = tools(step.toolId);
     if (!tool || !step.ask?.length) return [];
@@ -200,13 +206,25 @@ export function TryRecipe({
             </div>
           )}
           {run.results.length > 0 && (
-            <ul aria-label="Saved" className="pt-2 text-[12px] text-ink-soft">
+            <ul
+              aria-label="Saved"
+              aria-describedby={saved?.all ? savedId : undefined}
+              className="pt-2 text-[12px] text-ink-soft"
+            >
               {run.results.map((name, at) => (
-                <li key={`${at}:${name}`} className="truncate">
-                  {name}
+                <li key={`${at}:${name}`}>
+                  <span className="block truncate">{name}</span>
+                  {/* In the item, so it is read with the result; it wraps
+                      rather than being cut short. */}
+                  {saved?.each[at] && <p>{saved.each[at]}</p>}
                 </li>
               ))}
             </ul>
+          )}
+          {saved?.all && (
+            <p id={savedId} className="pt-1 text-[12px] text-ink-soft">
+              {saved.all}
+            </p>
           )}
           {run.failed.length > 0 && (
             <ul aria-label="Failed" className="pt-2 text-[12px] text-brand">
