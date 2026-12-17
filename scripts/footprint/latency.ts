@@ -397,16 +397,31 @@ export const VIEW_WORDS: Readonly<Record<(typeof VIEWS)[number], string>> = {
   main: 'Esc back',
 };
 
+/** CPU at rest over a minute: the launcher's process, and all of Offlane
+ *  (whichever process draws the menu bar's gauges among them). */
+export type RestUse = {
+  launcherCpu: Taken;
+  launcherWakeups: Taken;
+  allCpu: Taken;
+  allWakeups: Taken;
+};
+
+/** Every measure of a rest, not taken for the same reason. */
+export const restUntaken = (why: string): RestUse => {
+  const none = notTaken(why);
+  return {
+    launcherCpu: none,
+    launcherWakeups: none,
+    allCpu: none,
+    allWakeups: none,
+  };
+};
+
 /** Everything measured of one launcher. */
 export type KindResult = {
   memory: Record<MemoryMoment, { launcher: Taken; all: Taken }>;
-  rest: {
-    launcherCpu: Taken;
-    launcherWakeups: Taken;
-    allCpu: Taken;
-    allWakeups: Taken;
-    gaugesOn: Taken;
-  };
+  /** At rest with the menu bar gauges off (as installed), then on. */
+  rest: { gaugesOff: RestUse; gaugesOn: RestUse };
   /** CPU seconds of all of Offlane across the 20 queries. */
   typingCpu: Taken;
   show: { cold: Taken; warm: Taken };
@@ -432,13 +447,7 @@ export function untaken(why: string): KindResult {
   const pair = { launcher: none, all: none };
   return {
     memory: { S1: pair, 'S2+5': pair, 'S2+60': pair, Q50: pair },
-    rest: {
-      launcherCpu: none,
-      launcherWakeups: none,
-      allCpu: none,
-      allWakeups: none,
-      gaugesOn: none,
-    },
+    rest: { gaugesOff: restUntaken(why), gaugesOn: restUntaken(why) },
     typingCpu: none,
     show: { cold: none, warm: none },
     firstLetter: {
@@ -556,42 +565,38 @@ export function tableRows(
       below(150),
     );
   }
-  add(
-    'CPU at rest',
-    'CPU at rest, 60 s, gauges off: launcher process',
-    '%',
-    (r) => r.rest.launcherCpu,
-    '< 0.1 %',
-    below(0.1),
-  );
-  add(
-    'CPU at rest',
-    'Idle wakeups at rest, gauges off: launcher process',
-    '/s',
-    (r) => r.rest.launcherWakeups,
-    '< 1 /s',
-    below(1),
-  );
-  add(
-    'CPU at rest',
-    'CPU at rest, 60 s, gauges off: all of Offlane',
-    '%',
-    (r) => r.rest.allCpu,
-  );
-  add(
-    'CPU at rest',
-    'Idle wakeups at rest, gauges off: all of Offlane',
-    '/s',
-    (r) => r.rest.allWakeups,
-  );
-  add(
-    'CPU at rest',
-    'CPU at rest, 60 s, gauges on: launcher process',
-    '%',
-    (r) => r.rest.gaugesOn,
-    '< 0.1 %',
-    below(0.1),
-  );
+  for (const gauges of ['off', 'on'] as const) {
+    const rest = (r: KindResult) =>
+      gauges === 'off' ? r.rest.gaugesOff : r.rest.gaugesOn;
+    add(
+      'CPU at rest',
+      `CPU at rest, 60 s, gauges ${gauges}: launcher process`,
+      '%',
+      (r) => rest(r).launcherCpu,
+      '< 0.1 %',
+      below(0.1),
+    );
+    add(
+      'CPU at rest',
+      `Idle wakeups at rest, gauges ${gauges}: launcher process`,
+      '/s',
+      (r) => rest(r).launcherWakeups,
+      '< 1 /s',
+      below(1),
+    );
+    add(
+      'CPU at rest',
+      `CPU at rest, 60 s, gauges ${gauges}: all of Offlane`,
+      '%',
+      (r) => rest(r).allCpu,
+    );
+    add(
+      'CPU at rest',
+      `Idle wakeups at rest, gauges ${gauges}: all of Offlane`,
+      '/s',
+      (r) => rest(r).allWakeups,
+    );
+  }
   add(
     'CPU typing',
     'CPU time while typing 20 queries: all of Offlane',

@@ -507,6 +507,62 @@ describe('the table', () => {
     assert.equal(row('⌘K actions, to first frame').ok, null);
   });
 
+  test('at rest, gauges off and on alike: the launcher and all of Offlane', () => {
+    const resting: KindResult = {
+      ...native,
+      rest: {
+        gaugesOff: {
+          launcherCpu: 0.05,
+          launcherWakeups: 0.4,
+          allCpu: 0.3,
+          allWakeups: 6,
+        },
+        // Drawn by the launcher's process: it is seen there, and in all.
+        gaugesOn: {
+          launcherCpu: 0.4,
+          launcherWakeups: 2.5,
+          allCpu: 1.1,
+          allWakeups: 9,
+        },
+      },
+    };
+    const rested = tableRows(classic, resting);
+    const at = (what: string) => rested.find((r) => r.what === what);
+    for (const gauges of ['off', 'on']) {
+      for (const what of [
+        `CPU at rest, 60 s, gauges ${gauges}: launcher process`,
+        `Idle wakeups at rest, gauges ${gauges}: launcher process`,
+        `CPU at rest, 60 s, gauges ${gauges}: all of Offlane`,
+        `Idle wakeups at rest, gauges ${gauges}: all of Offlane`,
+      ]) {
+        assert.ok(at(what), what);
+      }
+    }
+    assert.equal(
+      at('CPU at rest, 60 s, gauges off: launcher process')?.ok,
+      true,
+    );
+    assert.equal(
+      at('CPU at rest, 60 s, gauges on: launcher process')?.ok,
+      false,
+    );
+    assert.equal(
+      at('Idle wakeups at rest, gauges on: launcher process')?.ok,
+      false,
+    );
+    assert.equal(
+      at('CPU at rest, 60 s, gauges on: all of Offlane')?.native,
+      1.1,
+    );
+    // Classic's gauges weren't taken here, and say so.
+    assert.deepEqual(
+      at('CPU at rest, 60 s, gauges on: all of Offlane')?.classic,
+      {
+        notTaken: 'unused',
+      },
+    );
+  });
+
   test('a measure not taken says why, never a 0', () => {
     const scroll = row('Scrolling 500 file rows: frames dropped');
     assert.equal(
