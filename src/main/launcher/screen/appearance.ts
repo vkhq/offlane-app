@@ -108,6 +108,24 @@ export function keepInactive(
 /** The menu bar items the native part couldn't find, each told of once. */
 const unlabelled = new Set<string>();
 
+/** The most bytes of UTF-8 the native part takes for a name: it refuses a
+ *  longer one, as if the item weren't there. */
+const LABEL_MAX_BYTES = 1023;
+
+/** `label`, cut at a whole character so it fits what the native part
+ *  takes: a note beside the icon can be a long error. */
+function fitLabel(label: string): string {
+  if (Buffer.byteLength(label) <= LABEL_MAX_BYTES) return label;
+  let fitted = '';
+  let bytes = 0;
+  for (const character of label) {
+    bytes += Buffer.byteLength(character);
+    if (bytes > LABEL_MAX_BYTES) break;
+    fitted += character;
+  }
+  return fitted;
+}
+
 /**
  * Gives the menu bar item made with `guid` a name VoiceOver reads, as
  * Electron's Tray can't: it reads the tooltip as help only. Does nothing
@@ -124,7 +142,7 @@ export function labelMenuBarItem(
   if (typeof native?.labelStatusItem !== 'function') return false;
   if (guid === '' || label === '') return false;
   try {
-    if (native.labelStatusItem(guid, label)) return true;
+    if (native.labelStatusItem(guid, fitLabel(label))) return true;
     if (!unlabelled.has(guid)) {
       unlabelled.add(guid);
       console.warn(

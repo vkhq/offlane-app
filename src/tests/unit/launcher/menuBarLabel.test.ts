@@ -81,6 +81,26 @@ describe('a menu bar item’s name', () => {
     assert.equal(asked, 0);
   });
 
+  test('is cut, at a whole character, to what the native part takes', () => {
+    // The native part refuses a name of 1024 bytes or more, as it does an
+    // item it can't find; a long note beside the icon must still name it.
+    const asked: string[] = [];
+    const native: WindowAppearance = {
+      setDark: () => true,
+      labelStatusItem: (_guid, label) => {
+        asked.push(label);
+        return Buffer.byteLength(label) < 1024;
+      },
+    };
+    const long = `Offlane, ${'é'.repeat(600)}`;
+    assert.equal(labelMenuBarItem(TRAY_GUID, long, native), true);
+    assert.ok(Buffer.byteLength(asked[0]) <= 1023);
+    assert.ok(long.startsWith(asked[0]));
+    assert.ok(!asked[0].includes('\uFFFD'));
+    assert.equal(labelMenuBarItem(TRAY_GUID, 'Offlane', native), true);
+    assert.equal(asked[1], 'Offlane');
+  });
+
   test('doesn’t stop the menu bar when the native part fails', () => {
     const failing: WindowAppearance = {
       setDark: () => true,
