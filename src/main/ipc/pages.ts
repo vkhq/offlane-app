@@ -58,6 +58,7 @@ import { RECIPES_IPC } from '../../shared/recipes/ipc';
 import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
+import { OFFLANE_FOLDER_IPC } from '../../shared/offlaneFolder';
 import { BREAKS_IPC } from '../../shared/breakNudges';
 import { AGENDA_IPC } from '../../shared/agenda';
 import { TODAY_IPC } from '../../shared/today';
@@ -454,6 +455,16 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [NOTES_FOLDER_IPC.choose]: main('notes.choose'),
     [NOTES_FOLDER_IPC.setPattern]: main('notes.choose'),
     [NOTES_FOLDER_IPC.turnOff]: main('notes.choose'),
+    // The Offlane folder, asked for on first start and from Home. The
+    // folder dialog is the app's own; the folder it gives, or the one
+    // suggested, is kept by main and reaches the core only through Use.
+    [OFFLANE_FOLDER_IPC.state]: main('folder.state'),
+    [OFFLANE_FOLDER_IPC.suggest]: main('folder.choose'),
+    [OFFLANE_FOLDER_IPC.change]: main('folder.choose'),
+    [OFFLANE_FOLDER_IPC.open]: main('folder.choose'),
+    [OFFLANE_FOLDER_IPC.use]: main('folder.choose'),
+    [OFFLANE_FOLDER_IPC.setPassword]: main('folder.setPassword'),
+    [OFFLANE_FOLDER_IPC.unlock]: main('folder.unlock'),
     // Settings › Launcher › Break Nudges: the switch and its two lengths.
     [BREAKS_IPC.state]: main('breaks.state'),
     [BREAKS_IPC.set]: main('breaks.set'),

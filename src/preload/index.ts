@@ -88,6 +88,10 @@ import {
   type CaptureOptionsApi,
 } from '../shared/capture/cardScreen';
 import { NOTES_FOLDER_IPC, type NotesFolderApi } from '../shared/notesFolder';
+import {
+  OFFLANE_FOLDER_IPC,
+  type OfflaneFolderApi,
+} from '../shared/offlaneFolder';
 import { BREAKS_IPC, type BreakNudgesApi } from '../shared/breakNudges';
 import { AGENDA_IPC, type AgendaApi } from '../shared/agenda';
 import { TODAY_IPC, type TodayApi } from '../shared/today';
@@ -539,6 +543,18 @@ if (process.platform === 'darwin') {
     turnOff: () => call(NOTES_FOLDER_IPC.turnOff),
   };
   contextBridge.exposeInMainWorld('notesFolder', notesFolder);
+  // The Offlane folder, asked for on first start and from Home: the page
+  // is told words, and never names a folder.
+  const offlaneFolder: OfflaneFolderApi = {
+    state: () => call(OFFLANE_FOLDER_IPC.state),
+    suggest: () => call(OFFLANE_FOLDER_IPC.suggest),
+    change: () => call(OFFLANE_FOLDER_IPC.change),
+    open: () => call(OFFLANE_FOLDER_IPC.open),
+    use: () => call(OFFLANE_FOLDER_IPC.use),
+    setPassword: (password) => call(OFFLANE_FOLDER_IPC.setPassword, password),
+    unlock: (password) => call(OFFLANE_FOLDER_IPC.unlock, password),
+  };
+  contextBridge.exposeInMainWorld('offlaneFolder', offlaneFolder);
   // Settings › Launcher › Break Nudges: the switch and its two lengths.
   const breakNudges: BreakNudgesApi = {
     state: () => call(BREAKS_IPC.state),

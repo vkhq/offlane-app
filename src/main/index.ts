@@ -53,7 +53,13 @@ import {
 } from 'offlane-core/shared/core/topics';
 import type { ToolJob } from 'offlane-core/shared/tools';
 import type { Job, SavedFile } from 'offlane-core/shared/types';
-import { coreDir, launcherNativeFile, loadCore, toolkitTarget } from './core';
+import {
+  coreDir,
+  devUserData,
+  launcherNativeFile,
+  loadCore,
+  toolkitTarget,
+} from './core';
 import {
   APP_SECRET_FILE,
   CORE_LOG_FILE,
@@ -84,6 +90,7 @@ import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
 import { registerNotesFolderIpc } from './notesFolder';
+import { registerOfflaneFolderIpc, suggestedFolder } from './offlaneFolder';
 import { registerBreakNudgesIpc } from './breakNudges';
 import { registerAgendaIpc } from './agenda';
 import { registerTodayIpc } from './today';
@@ -1665,6 +1672,46 @@ registerNotesFolderIpc({
       : await dialog.showOpenDialog(options);
     return picked.canceled ? null : (picked.filePaths[0] ?? null);
   },
+});
+
+// The Offlane folder, asked for on first start and from Home: the core's,
+// asked as the page. The folder dialog is shown here, and main keeps the
+// folder shown, so a page never names one.
+registerOfflaneFolderIpc({
+  ipcMain: pageIpc,
+  ipcHandle: mainIpc.ipcHandle,
+  registry,
+  appOrigin: pageOrigin,
+  home: app.getPath('home'),
+  suggested: suggestedFolder(
+    app.getPath('home'),
+    devUserData(app.isPackaged, process.env, app.getPath('appData')) !== null,
+  ),
+  chooseFolder: async (page, kind) => {
+    const window = BrowserWindow.fromWebContents(page);
+    const options: Electron.OpenDialogOptions =
+      kind === 'new'
+        ? {
+            title: 'Choose a Folder for Offlane',
+            message:
+              'Your results, settings and everything you make are saved here.',
+            buttonLabel: 'Choose',
+            defaultPath: app.getPath('home'),
+            properties: ['openDirectory', 'createDirectory'],
+          }
+        : {
+            title: 'Choose Your Offlane Folder',
+            message: 'Choose the Offlane folder you copied to this Mac.',
+            buttonLabel: 'Choose',
+            defaultPath: app.getPath('home'),
+            properties: ['openDirectory'],
+          };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    return picked.canceled ? null : (picked.filePaths[0] ?? null);
+  },
+  log: (line) => console.warn(line),
 });
 
 // Recipes: the core's, asked as the page. The dialogs are shown here, and

@@ -86,6 +86,7 @@ import { RECIPES_IPC } from '../../../shared/recipes/ipc';
 import { RULES_IPC } from '../../../shared/rules/ipc';
 import { MEETING_IPC } from '../../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../../shared/notesFolder';
+import { OFFLANE_FOLDER_IPC } from '../../../shared/offlaneFolder';
 import { AGENDA_IPC } from '../../../shared/agenda';
 import { TODAY_IPC } from '../../../shared/today';
 import { PROJECTS_IPC } from '../../../shared/projects';
@@ -154,6 +155,7 @@ const TABLES: Record<string, Record<string, string>> = {
   FILE_ACCESS_IPC,
   PREPARING_IPC,
   NOTES_FOLDER_IPC,
+  OFFLANE_FOLDER_IPC,
   BREAKS_IPC,
   AGENDA_IPC,
   TODAY_IPC,
