@@ -230,8 +230,10 @@ export function savedLine(
  * Folder, and why ("Saved in the Download Folder, as Offlane can’t save
  * beside the original."): then the line would say it a second time. The
  * core's launcher card asks the same before it adds its line. The core
- * doesn't share its list of those notes, so they are known by how every
- * one of them begins, with the folder's name as the core gives it.
+ * doesn't share its list of those notes, so they are known by the words
+ * every one of them opens with, with the folder's name as the core gives
+ * it, wherever in the note they come: the core puts them before the
+ * rest of what a run says.
  */
 export const saysWhere = (note?: string): boolean =>
   !!note?.includes(`Saved in the ${SAVE_FOLDER_NAME}`);
