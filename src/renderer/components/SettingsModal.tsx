@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import type {
   StorageGroup,
@@ -16,7 +16,7 @@ import {
   closeSettings,
   groupToShow,
   setSettingsGroup,
-  showSettingsSection,
+  showSettingsSectionSoon,
   useSettingsModal,
 } from '../settingsModal';
 import {
@@ -73,7 +73,6 @@ import {
   DOWNLOADS,
   ENGINES_SEARCH,
   ERASE_ALL,
-  FOUND_PROGRAMS,
   KEYS_SEARCH,
   NETWORK,
   NEWEST_RELEASE,
@@ -304,13 +303,23 @@ export function SettingsModal() {
   const foundSection = group ? found(group).section : null;
 
   // A search that comes to find the group shown by one of its sections
-  // brings that section into view, once, and not again on each key while
-  // it goes on finding the same. The search field keeps the focus.
+  // brings that section into view once the person stops typing for a
+  // moment, so the page doesn't jump on each key; then not again while it
+  // goes on finding the same. The search field keeps the focus.
+  const brought = useRef<string | null>(null);
   useEffect(() => {
-    if (open && showing !== null && foundSection !== null) {
-      showSettingsSection(foundSection);
+    // Closed, or finding nothing in particular, the next find is new.
+    if (!open || showing === null || foundSection === null) {
+      brought.current = null;
+      return undefined;
     }
-  }, [open, showing, foundSection]);
+    const found = `${showing} ${foundSection}`;
+    if (brought.current === found) return undefined;
+    return showSettingsSectionSoon(foundSection, () => {
+      brought.current = found;
+    });
+    // Each key the person types starts the wait again.
+  }, [open, showing, foundSection, query]);
 
   if (!open) return null;
 
@@ -701,8 +710,7 @@ function FoundPrograms() {
 
   return (
     <Section
-      title={FOUND_PROGRAMS.name}
-      anchor={FOUND_PROGRAMS.id}
+      title="Found on This Computer"
       detail="Programs you installed yourself"
       intro={externalIntro}
       footer={

@@ -20,7 +20,6 @@ import {
   wholeKeysPage,
 } from '../../../shared/launcher/keysPage';
 import { Row, Section, softButton } from '../../components/settingsParts';
-import { keysAnchor } from '../searchGroups';
 
 // Settings › Keys and Names: every short name and hotkey in the launcher,
 // by kind, each changed or removed in its row. The core says what is wrong
@@ -144,11 +143,7 @@ export function KeysAndNames() {
         </Section>
       )}
       {keysSections(page.rows).map((section) => (
-        <Section
-          key={section.kind}
-          title={section.title}
-          anchor={keysAnchor(section.kind)}
-        >
+        <Section key={section.kind} title={section.title}>
           {section.rows.map((row) => (
             <KeysRowLine
               key={row.itemId}

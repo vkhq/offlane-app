@@ -1,4 +1,3 @@
-import type { KeysKind } from 'offlane-core/shared/launcher/keysPage';
 import type { StorageGroup } from 'offlane-core/shared/storage';
 import type { TweakGroup } from 'offlane-core/shared/tweaks/types';
 import { brand, officialBuild } from 'offlane-core/shared/brand';
@@ -57,16 +56,13 @@ export const TOOLKITS = section(
   'Toolkits',
   'install update remove media engine ffmpeg ffprobe codecs gpl lgpl x264 x265 pdf ocr ai builds',
 );
-/** Drawn only once a program the person installed is found. */
-export const FOUND_PROGRAMS = section(
-  'toolkits',
-  'found',
-  'Found on This Computer',
-  'installed programs yt-dlp download video turn on enable look again choose find on its own',
-);
 export const TOOLKITS_SEARCH: SearchGroup = {
   name: 'Toolkits',
-  sections: [TOOLKITS, FOUND_PROGRAMS],
+  // Found on This Computer is drawn only once a program the person
+  // installed is found, so what it shows finds Toolkits at its top.
+  words:
+    'found on this computer installed programs yt-dlp download video turn on enable look again choose find on its own',
+  sections: [TOOLKITS],
 };
 
 export const ENGINES = section(
@@ -247,36 +243,13 @@ export const TWEAKS_SEARCH: SearchGroup = {
   ],
 };
 
-/** The id of a kind's section of Keys and Names, as its page draws it. */
-export const keysAnchor = (kind: KeysKind) => `keys-${kind}`;
-
-const keysSection = (
-  kind: KeysKind,
-  name: string,
-  words: string,
-): SearchSection => ({ id: keysAnchor(kind), name, words });
-
 export const KEYS_SEARCH: SearchGroup = {
   name: 'Keys and Names',
-  sections: [
-    // The launcher's own row is always there, first: what is said of every
-    // row is found at it.
-    keysSection(
-      'launcher',
-      'Launcher',
-      'hotkeys shortcuts aliases short name keyword conflict clash taken macos suggested remove',
-    ),
-    keysSection('tool', 'Tools', 'tool'),
-    keysSection('action', 'Actions', 'action'),
-    keysSection('command', 'Commands', 'command'),
-    keysSection('app', 'Apps', 'app'),
-    keysSection('setting', 'Settings', 'setting'),
-    keysSection('quicklink', 'Quicklinks', 'quicklink'),
-    keysSection('snippet', 'Snippets', 'snippet'),
-    keysSection('script', 'Scripts', 'script'),
-    keysSection('translate-pair', 'Translations', 'translate'),
-    keysSection('window-layout', 'Window Layouts', 'window layout'),
-  ],
+  // Each kind of thing given an alias or a hotkey has a heading only where
+  // the person gave one such a name, so the page is found at its top.
+  words:
+    'launcher hotkey hotkeys shortcut shortcuts alias aliases short name keyword snippet quicklink tool action command app setting script translation window layout conflict clash taken macos suggested remove',
+  sections: [],
 };
 
 /** About Offlane's heading, as its page draws it. */

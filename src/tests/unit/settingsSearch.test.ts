@@ -4,7 +4,7 @@
 // to Type is also found by the words people use for talking instead of
 // typing. A group found by its own name opens at its top, named alone.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -25,18 +25,24 @@ import {
 } from '../../renderer/settings/search';
 import {
   ALL_SEARCH_GROUPS,
+  BACKGROUND_SEARCH,
+  CONNECTED_APPS_SEARCH,
   ENGINES_SEARCH,
+  KEYS_SEARCH,
   PREFERENCES_SEARCH,
   SUPPORT_SEARCH,
+  TOOLKITS_SEARCH,
   TWEAKS_SEARCH,
 } from '../../renderer/settings/searchGroups';
 import {
   closeSettings,
   openSettings,
+  SEARCH_SCROLL_WAIT_MS,
   setSettingsGroup,
   settingsGroup,
   settingsSection,
   showSettingsSection,
+  showSettingsSectionSoon,
 } from '../../renderer/settingsModal';
 
 const launcher = LAUNCHER_SEARCH_GROUP;
@@ -95,8 +101,77 @@ test('a heading that matches is found before words that mention it', () => {
   assert.equal(label(launcher, 'permissions'), 'Launcher › Permissions');
   assert.equal(label(launcher, 'learning'), 'Launcher › Learning');
   assert.equal(label(launcher, 'whisper'), 'Launcher › Speak to Type');
-  assert.equal(label(ENGINES_SEARCH, 'whisper'), 'Engines › Engines');
   assert.equal(label(PREFERENCES_SEARCH, 'proxy'), 'Preferences › Network');
+});
+
+test('a section headed with its group’s own name opens the group at its top', () => {
+  // Engines, Toolkits, Connected Apps, Background and Launcher each start
+  // with a heading of their own name: found there, they are named alone.
+  const cases: [SearchGroup, string][] = [
+    [ENGINES_SEARCH, 'whisper'],
+    [TOOLKITS_SEARCH, 'codecs'],
+    [CONNECTED_APPS_SEARCH, 'mcp'],
+    [BACKGROUND_SEARCH, 'restart'],
+    [launcher, 'startup'],
+  ];
+  for (const [group, word] of cases) {
+    assert.deepEqual(
+      searchGroup(group, word),
+      { found: true, section: null, label: null },
+      `${group.name}: ${word}`,
+    );
+  }
+});
+
+test('what is drawn only for some people finds its group at the top', () => {
+  // Found on This Computer is drawn only once yt-dlp is found, and Keys and
+  // Names draws a heading for a kind only where something of it has a
+  // name, so neither is named: their words open the group at its top.
+  for (const word of [
+    'yt-dlp',
+    'enable',
+    'download video',
+    'installed programs',
+  ]) {
+    assert.deepEqual(
+      searchGroup(TOOLKITS_SEARCH, word),
+      {
+        found: true,
+        section: null,
+        label: null,
+      },
+      word,
+    );
+  }
+  for (const word of ['snippet', 'quicklink', 'alias', 'conflict']) {
+    assert.deepEqual(
+      searchGroup(KEYS_SEARCH, word),
+      {
+        found: true,
+        section: null,
+        label: null,
+      },
+      word,
+    );
+  }
+});
+
+test('a search across a heading and its words still finds it', () => {
+  assert.equal(searchGroup(launcher, 'launcher hotkey').found, true);
+  assert.equal(searchGroup(KEYS_SEARCH, 'launcher hotkey').found, true);
+  assert.equal(
+    labelOf(launcher, 'file search index'),
+    'Launcher › File Search',
+  );
+  assert.equal(
+    labelOf(launcher, 'clipboard history copy'),
+    'Launcher › Clipboard History',
+  );
+  assert.equal(
+    labelOf(PREFERENCES_SEARCH, 'network proxy'),
+    'Preferences › Network',
+  );
+  assert.equal(labelOf(launcher, 'reset learning'), 'Launcher › Learning');
 });
 
 test('a button’s own words find the section that draws it', () => {
@@ -112,8 +187,9 @@ test('a button’s own words find the section that draws it', () => {
 });
 
 // Each group's words before they were given to its sections: every one
-// must still find the group, now at a section, unless it is in the group's
-// own name. Sound is left out of Tweaks, which draws no sound tweaks.
+// must still find the group, at a section it draws, or at its top where the
+// word is in its name or its own words, or under a heading of its own name.
+// Sound is left out of Tweaks, which draws no sound tweaks.
 const formerWords: Record<string, string> = {
   Preferences:
     'downloads folder simultaneous compatible formats metadata proxy speed limit network sign in cookies browser instagram login',
@@ -152,12 +228,16 @@ test('every group’s words, searched for, name the group and a section', () => 
     Object.keys(formerWords),
   );
   for (const group of ALL_SEARCH_GROUPS) {
-    const headings = new Set(group.sections.map(({ name }) => name));
+    const headings = new Set(
+      group.sections
+        .map(({ name }) => name)
+        .filter((name) => name !== group.name),
+    );
     for (const word of formerWords[group.name].split(' ')) {
-      const { found, label } = searchGroup(group, word);
+      const { found, section, label } = searchGroup(group, word);
       assert.ok(found, `${group.name}: ${word}`);
-      if (group.name.toLowerCase().includes(word)) {
-        assert.equal(label, null, `${group.name}: ${word}`);
+      if (label === null) {
+        assert.equal(section, null, `${group.name}: ${word}`);
         continue;
       }
       const prefix = `${group.name} › `;
@@ -181,7 +261,9 @@ test('each section is found by its own heading, and by each of its words', () =>
         .some(({ name }) =>
           name.toLowerCase().includes(section.name.toLowerCase()),
         );
-      if (
+      if (section.name === group.name) {
+        assert.equal(searchGroup(group, section.name).label, null);
+      } else if (
         !earlier &&
         !group.name.toLowerCase().includes(section.name.toLowerCase())
       ) {
@@ -231,11 +313,22 @@ test('choosing what a search found asks for that section, for every section', ()
   for (const group of ALL_SEARCH_GROUPS) {
     for (const section of group.sections) {
       openSettings('engines');
-      // As SettingsModal does when its row is chosen.
-      const found = searchGroup(group, section.words.split(' ')[0]);
+      // As SettingsModal does when its row is chosen. Its heading and words
+      // together find this section and no other.
+      const found = searchGroup(group, `${section.name} ${section.words}`);
       setSettingsGroup(group.name, found.section ?? undefined);
       assert.equal(settingsGroup(), group.name);
-      assert.ok(found.section, `${group.name} › ${section.name}`);
+      if (section.name === group.name) {
+        // The group's top: nothing to bring into view.
+        assert.equal(found.section, null);
+        closeSettings();
+        continue;
+      }
+      assert.equal(
+        found.section,
+        section.id,
+        `${group.name} › ${section.name}`,
+      );
       // Only the section asked for is brought into view, and only once.
       assert.equal(settingsSection(found.section), true);
       assert.equal(settingsSection(found.section), false);
@@ -298,10 +391,11 @@ test('a group found by a section names it under the group, and is read by it', (
   assert.match(markup, /aria-current="page"/);
 });
 
-test('a heading that is the group’s own name is read as the group, then it', () => {
-  const label = labelOf(ENGINES_SEARCH, 'whisper');
-  assert.equal(label, 'Engines › Engines');
-  assert.match(row('Engines', label), /aria-label="Engines › Engines"/);
+test('a heading that is the group’s own name is read as the group alone', () => {
+  const markup = row('Engines', labelOf(ENGINES_SEARCH, 'whisper'), true);
+  assert.match(markup, />Engines<\/span>/);
+  assert.doesNotMatch(markup, /›/);
+  assert.doesNotMatch(markup, /aria-label/);
 });
 
 test('a group found by its own name shows only its name, and is read by it', () => {
@@ -310,4 +404,29 @@ test('a group found by its own name shows only its name, and is read by it', () 
   assert.doesNotMatch(markup, /›/);
   assert.doesNotMatch(markup, /aria-label/);
   assert.doesNotMatch(markup, /aria-current/);
+});
+
+test('while typing, the page moves only once the search has been still', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    openSettings(LAUNCHER_GROUP);
+    const shown: string[] = [];
+    // Each key cancels the wait the one before it started.
+    const cancel = showSettingsSectionSoon('launcher-clipboard', () =>
+      shown.push('clipboard'),
+    );
+    mock.timers.tick(SEARCH_SCROLL_WAIT_MS - 1);
+    cancel();
+    showSettingsSectionSoon(SPEAK_TO_TYPE_SECTION, () => shown.push('speak'));
+    mock.timers.tick(SEARCH_SCROLL_WAIT_MS - 1);
+    assert.equal(settingsSection(SPEAK_TO_TYPE_SECTION), false);
+    mock.timers.tick(1);
+    assert.deepEqual(shown, ['speak']);
+    assert.equal(settingsSection('launcher-clipboard'), false);
+    assert.equal(settingsSection(SPEAK_TO_TYPE_SECTION), true);
+    assert.ok(SEARCH_SCROLL_WAIT_MS >= 250 && SEARCH_SCROLL_WAIT_MS <= 400);
+    closeSettings();
+  } finally {
+    mock.timers.reset();
+  }
 });
