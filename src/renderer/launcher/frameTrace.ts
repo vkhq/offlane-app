@@ -6,14 +6,9 @@
 // clock or sends anything.
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
-import {
-  droppedFrames,
-  type FrameScreen,
-} from '../../shared/launcher/frameTrace';
+import { type FrameScreen } from '../../shared/launcher/frameTrace';
+import { scrollFrames } from './scrollFrames';
 import { eventAt, pageNow } from './trace';
-
-/** How long the list stays still before a scroll is taken as over. */
-const SCROLL_END_MS = 150;
 
 /**
  * Times what `screen` changes to after a key, and the frames of each scroll
@@ -59,47 +54,25 @@ export function useFrameTrace(
   }, [on, screen]);
 
   useEffect(() => {
-    const element = list.current;
-    if (!on || !element) return;
-    /** The frames of the scroll under way, in epoch ms; null when still. */
-    let frames: number[] | null = null;
-    let lastScroll = 0;
-    let frame = 0;
-    const tick = () => {
-      if (!frames) return;
-      const now = pageNow();
-      if (now - lastScroll > SCROLL_END_MS) {
-        // Only the frames up to the last move count: the still ones after
-        // it were waited through to know it had ended.
-        const moving = frames.filter((time) => time <= lastScroll + 50);
-        frames = null;
-        if (moving.length === 0) return;
-        const first = moving[0];
-        const { dropped, interval } = droppedFrames(moving);
-        window.launcher.frameTrace({
-          kind: 'scroll',
-          at: first,
-          ms: moving[moving.length - 1] - first,
-          frames: moving.length,
-          dropped,
-          interval,
-        });
-        return;
-      }
-      frames.push(now);
-      frame = requestAnimationFrame(tick);
-    };
-    const onScroll = () => {
-      lastScroll = pageNow();
-      if (frames) return;
-      frames = [];
-      frame = requestAnimationFrame(tick);
-    };
-    element.addEventListener('scroll', onScroll, { passive: true });
+    if (!on) return;
+    // Every scroll in the page is heard, in the capture phase, and only the
+    // list there is when it comes counts: the list is mounted again as
+    // views come and go, so a listener on the first one would go deaf.
+    const frames = scrollFrames({
+      list: () => list.current,
+      now: pageNow,
+      frame: (tick) => requestAnimationFrame(tick),
+      cancel: (handle) => cancelAnimationFrame(handle),
+      send: (report) => window.launcher.frameTrace(report),
+    });
+    const onScroll = (event: Event) => frames.scrolled(event.target);
+    document.addEventListener('scroll', onScroll, {
+      capture: true,
+      passive: true,
+    });
     return () => {
-      element.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(frame);
-      frames = null;
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      frames.stop();
     };
   }, [on, list]);
 }
