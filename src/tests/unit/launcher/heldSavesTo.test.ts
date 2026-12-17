@@ -232,4 +232,30 @@ describe('the footer’s line', () => {
     });
     assert.doesNotMatch(markup, /Saves beside/);
   });
+
+  test('the note beside it gives way first, and the line keeps its whole width', () => {
+    const markup = footer({
+      savesTo: 'Saves to: Download Folder',
+      details: '1 page · 706 bytes',
+      repeat: 'Repeat: Compress PDF',
+    });
+    /** The classes of the element that opens just before `inner`. */
+    const classesBefore = (inner: RegExp) => {
+      const found = new RegExp(
+        `<span[^>]*class="([^"]*)"[^>]*>(?=${inner.source})`,
+      ).exec(markup);
+      assert.ok(found, String(inner));
+      return found[1].split(' ');
+    };
+    // The line's pill doesn't shrink; it is only ever as wide as the bar's
+    // left part, where its own text is cut.
+    const line = classesBefore(/<span id="[^"]+" title="Saves to/);
+    assert.ok(line.includes('shrink-0'), line.join(' '));
+    assert.ok(line.includes('max-w-full'), line.join(' '));
+    // The note and its pill may shrink below their text, which is cut.
+    const note = classesBefore(/<span class="truncate">1 page/);
+    assert.ok(note.includes('min-w-0') && !note.includes('shrink-0'));
+    const status = /<span role="status" class="([^"]*)"/.exec(markup)?.[1];
+    assert.ok(status?.split(' ').includes('min-w-0'), status ?? 'no status');
+  });
 });

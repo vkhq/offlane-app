@@ -67,16 +67,18 @@ function Said({
 }) {
   return (
     <span className="flex min-w-0 items-center text-launcher-small text-launcher-soft">
-      <span role="status" className="min-w-0">
+      {/* The note gives way first: where a run will save keeps its whole
+          width, and is cut only when the bar's left part can't hold it. */}
+      <span role="status" className="flex min-w-0">
         {text && (
-          <span className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
+          <span className="flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
             <span className="truncate">{text}</span>
           </span>
         )}
       </span>
       {savesTo && (
         <span
-          className={`flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5 ${text ? 'ml-1.5' : ''}`}
+          className={`flex h-launcher-bar max-w-full shrink-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5 ${text ? 'ml-1.5' : ''}`}
         >
           <span
             id={savesToId}
