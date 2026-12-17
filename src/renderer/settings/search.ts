@@ -85,3 +85,16 @@ export function searchGroup(group: SearchGroup, query: string): SearchMatch {
     label: sectionLabel(group.name, section.name),
   };
 }
+
+/** What a search for `query` finds of `group` as it is drawn here, where
+ *  `has` says which of the page's parts exist: its sections not drawn are
+ *  left out, and its own words still find it at its top. */
+export const searchDrawn = (
+  group: SearchGroup,
+  query: string,
+  has: (needs: string) => boolean,
+): SearchMatch =>
+  searchGroup(
+    { ...group, sections: drawnSections(group.sections, has) },
+    query,
+  );

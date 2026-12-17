@@ -19,6 +19,7 @@ import {
 import {
   drawnSections,
   missed,
+  searchDrawn,
   type SearchGroup,
   searchGroup,
   sectionLabel,
@@ -154,6 +155,34 @@ test('what is drawn only for some people finds its group at the top', () => {
       word,
     );
   }
+});
+
+test('as Settings draws them, groups are still found by their own words', () => {
+  // Settings leaves out the sections a Mac doesn't draw, but a group's own
+  // words are kept: Keys and Names has no section to find it by at all.
+  const drawnNowhere = () => false;
+  for (const [group, word] of [
+    [KEYS_SEARCH, 'snippet'],
+    [KEYS_SEARCH, 'quicklink'],
+    [KEYS_SEARCH, 'launcher hotkey'],
+    [TOOLKITS_SEARCH, 'yt-dlp'],
+    [TOOLKITS_SEARCH, 'installed programs'],
+  ] as const) {
+    assert.deepEqual(
+      searchDrawn(group, word, drawnNowhere),
+      { found: true, section: null, label: null },
+      `${group.name}: ${word}`,
+    );
+  }
+  assert.notEqual(
+    searchDrawn(launcher, 'dictation', drawnNowhere).section,
+    SPEAK_TO_TYPE_SECTION,
+  );
+  assert.equal(
+    searchDrawn(launcher, 'dictation', (needs) => needs === 'speakHistory')
+      .label,
+    'Launcher › Speak to Type',
+  );
 });
 
 test('a search across a heading and its words still finds it', () => {

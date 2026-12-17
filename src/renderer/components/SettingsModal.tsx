@@ -57,12 +57,7 @@ import {
   LAUNCHER_GROUP,
   LAUNCHER_SEARCH_GROUP,
 } from '../settings/launcher/group';
-import {
-  drawnSections,
-  missed,
-  searchGroup,
-  type SearchGroup,
-} from '../settings/search';
+import { missed, searchDrawn, type SearchGroup } from '../settings/search';
 import {
   ABOUT,
   ABOUT_SEARCH,
@@ -282,13 +277,7 @@ export function SettingsModal() {
 
   const found = (group: Group) =>
     group.id !== ACCOUNT_GROUP || hasAccount
-      ? searchGroup(
-          {
-            name: group.name,
-            sections: drawnSections(group.sections, hasPart),
-          },
-          query,
-        )
+      ? searchDrawn(group, query, hasPart)
       : missed;
   const matches = (group: Group) => found(group).found;
   const shown = groups.filter(matches);
