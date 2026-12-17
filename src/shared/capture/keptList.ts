@@ -124,21 +124,21 @@ const clock = (time: number) =>
     minute: '2-digit',
   });
 
-/** When a capture was taken, by this Mac's clock: "Today at 14:05",
- *  "Yesterday at 09:12", or "Mon 7 Dec at 10:00". One taken in the future
- *  (a clock put back) counts as today's. */
-export function takenWhen(at: number, now: number): string {
+/** The day a capture was taken, by this Mac's clock: "Today",
+ *  "Yesterday", or "Mon 7 Dec". One taken in the future (a clock put back)
+ *  counts as today's. */
+export function takenDay(at: number, now: number): string {
   const today = dayStart(now);
-  if (at >= today) return `Today at ${clock(at)}`;
+  if (at >= today) return 'Today';
   // A day back by the calendar, so a clock change doesn't move it.
   const yesterday = dayStart(today - DAY_MS / 2);
-  if (at >= yesterday) return `Yesterday at ${clock(at)}`;
+  if (at >= yesterday) return 'Yesterday';
   const day = new Date(at).toLocaleDateString('en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
   });
-  return `${day.replace(',', '')} at ${clock(at)}`;
+  return day.replace(',', '');
 }
 
 /** How long a recording lasts: "0:42", "12:05", "1:02:09". */
@@ -159,6 +159,12 @@ export const keptTitle = (capture: Capture) =>
   `${capture.kind === 'recording' ? 'Recording' : 'Picture'}${
     capture.app ? ` of ${capture.app}` : ''
   }`;
+
+/** A capture's name, as its row and its ⌘K panel say it: what it is of and
+ *  the time it was taken, "Picture of Safari, 14:05", so that VoiceOver
+ *  tells two of the same app apart. The row says the day under it. */
+export const keptName = (capture: Capture) =>
+  `${keptTitle(capture)}, ${clock(capture.at)}`;
 
 /** Its size, as the row shows it at its right: "2880 × 1800, 2.4 MB",
  *  with how long a recording lasts first where that is known, and the
@@ -185,8 +191,19 @@ export const NO_CAPTURES_KEPT =
 /** Said when a capture is deleted that had gone already. */
 export const ALREADY_GONE = 'That capture was already gone.';
 
-/** What is asked before one capture is deleted. */
-export const DELETE_ONE_QUESTION = 'Delete this capture? It can’t be undone.';
+/** What is asked before one capture is deleted, naming it: "Delete the
+ *  capture of TextEdit from 14:07? It can’t be undone.", or "from
+ *  yesterday at 09:12", or "from Mon 7 Dec at 10:00". */
+export function deleteOneQuestion(capture: Capture, now: number): string {
+  const what = capture.kind === 'recording' ? 'recording' : 'capture';
+  const of = capture.app ? ` of ${capture.app}` : '';
+  const day = takenDay(capture.at, now);
+  const when =
+    day === 'Today'
+      ? clock(capture.at)
+      : `${day === 'Yesterday' ? 'yesterday' : day} at ${clock(capture.at)}`;
+  return `Delete the ${what}${of} from ${when}? It can’t be undone.`;
+}
 
 /** What is asked before every capture is deleted, with how many there are. */
 export const deleteAllQuestion = (count: number) =>
@@ -287,7 +304,7 @@ export function keptActions(
 }
 
 /** A capture's row: its picture (a recording has its icon in place of
- *  one), what it is of, when it was taken, and its size. */
+ *  one), its name, the day it was taken, and its size. */
 export function keptRow(
   capture: Capture,
   now: number,
@@ -296,8 +313,8 @@ export function keptRow(
   return {
     id: keptRowId(capture.id),
     source: 'capture',
-    title: keptTitle(capture),
-    subtitle: takenWhen(capture.at, now),
+    title: keptName(capture),
+    subtitle: takenDay(capture.at, now),
     label: keptSize(capture, bytes),
     keywords: [capture.kind === 'recording' ? 'recording' : 'screenshot'],
     ...(capture.kind === 'picture' && {

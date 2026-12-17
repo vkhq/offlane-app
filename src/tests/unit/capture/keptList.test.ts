@@ -25,8 +25,8 @@ import {
   CAPTURES_COMMAND,
   CAPTURES_VIEW_ID,
   DELETE_ALL_ID,
-  DELETE_ONE_QUESTION,
   deleteAllQuestion,
+  deleteOneQuestion,
   deletedText,
   isKeptItem,
   keptActions,
@@ -41,7 +41,8 @@ import {
   keptView,
   lastsFor,
   NO_CAPTURES_KEPT,
-  takenWhen,
+  keptName,
+  takenDay,
 } from '../../../shared/capture/keptList';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -95,8 +96,8 @@ describe('the rows', () => {
   test('a picture’s row: what it is of, when, its size and its picture', () => {
     const row = keptRow(picture(A), NOW);
     assert.equal(row.id, keptRowId(A));
-    assert.equal(row.title, 'Picture of Safari');
-    assert.equal(row.subtitle, 'Today at 14:04');
+    assert.equal(row.title, 'Picture of Safari, 14:04');
+    assert.equal(row.subtitle, 'Today');
     assert.equal(row.label, '2880 × 1800');
     assert.deepEqual(row.icon, { type: 'cached', key: keptPictureKey(A) });
     assert.deepEqual(row.actions, ['open', 'reveal', 'hold', 'delete']);
@@ -104,8 +105,8 @@ describe('the rows', () => {
 
   test('a recording’s row has no picture, and says how long it lasts', () => {
     const row = keptRow(recording(B), NOW);
-    assert.equal(row.title, 'Recording');
-    assert.equal(row.subtitle, 'Yesterday at 09:12');
+    assert.equal(row.title, 'Recording, 09:12');
+    assert.equal(row.subtitle, 'Yesterday');
     assert.equal(row.label, '1:05, 1920 × 1080');
     assert.equal(row.icon, undefined);
   });
@@ -125,7 +126,7 @@ describe('the rows', () => {
     );
     assert.equal(
       keptRowSpoken(keptRow(picture(A), NOW, 2_412_345)),
-      'Picture of Safari, Today at 14:04, 2880 by 1800, 2.4 MB',
+      'Picture of Safari, 14:04, Today, 2880 by 1800, 2.4 MB',
     );
     const view = keptView(
       [picture(A), recording(B)],
@@ -144,8 +145,8 @@ describe('the rows', () => {
       .flatMap(({ items }) => items)
       .map((item) => [item.title, rowActionTitle(item.actions[0], item)]);
     assert.deepEqual(said, [
-      ['Picture of Safari', 'Open'],
-      ['Recording', 'Open'],
+      ['Picture of Safari, 14:04', 'Open'],
+      ['Recording, 09:12', 'Open'],
       ['Delete All Captures…', 'Delete All Captures…'],
     ]);
     // The command that opens the list, as other commands are.
@@ -161,9 +162,25 @@ describe('the rows', () => {
 
   test('older ones say the day', () => {
     const at = new Date(2026, 11, 10, 8, 30).getTime();
-    assert.equal(takenWhen(at, NOW), 'Thu 10 Dec at 08:30');
+    assert.equal(takenDay(at, NOW), 'Thu 10 Dec');
+    assert.equal(
+      keptRow(picture(A, at), NOW).title,
+      'Picture of Safari, 08:30',
+    );
     // One in the future, from a clock put back, counts as today's.
-    assert.equal(takenWhen(NOW + 3_600_000, NOW), 'Today at 15:05');
+    assert.equal(takenDay(NOW + 3_600_000, NOW), 'Today');
+  });
+
+  test('a name says the time, so two of one app are told apart', () => {
+    const one = picture(A, new Date(2026, 11, 16, 14, 7).getTime());
+    const two = picture(B, new Date(2026, 11, 16, 14, 9).getTime());
+    assert.equal(keptName(one), 'Picture of Safari, 14:07');
+    assert.notEqual(keptName(one), keptName(two));
+    // The ⌘K panel is named by the row's title.
+    assert.equal(
+      `Actions for ${keptRow({ ...one, app: 'TextEdit' }, NOW).title}`,
+      'Actions for Picture of TextEdit, 14:07',
+    );
   });
 
   test('how long a recording lasts', () => {
@@ -176,7 +193,7 @@ describe('the rows', () => {
   test('each row is read as one, with × read as “by”', () => {
     assert.equal(
       keptRowSpoken(keptRow(picture(A), NOW)),
-      'Picture of Safari, Today at 14:04, 2880 by 1800',
+      'Picture of Safari, 14:04, Today, 2880 by 1800',
     );
     assert.equal(
       keptRowSpoken({ id: DELETE_ALL_ID, title: 'Delete All Captures…' }),
@@ -290,8 +307,19 @@ describe('ids and the core’s answer', () => {
 describe('the questions', () => {
   test('one, and every one with how many', () => {
     assert.equal(
-      DELETE_ONE_QUESTION,
-      'Delete this capture? It can’t be undone.',
+      deleteOneQuestion(picture(A), NOW),
+      'Delete the capture of Safari from 14:04? It can’t be undone.',
+    );
+    assert.equal(
+      deleteOneQuestion(recording(B), NOW),
+      'Delete the recording from yesterday at 09:12? It can’t be undone.',
+    );
+    assert.equal(
+      deleteOneQuestion(
+        { ...recording(B), app: 'Keynote' },
+        new Date(2026, 11, 20, 10, 0).getTime(),
+      ),
+      'Delete the recording of Keynote from Tue 15 Dec at 09:12? It can’t be undone.',
     );
     assert.equal(deleteAllQuestion(1), 'Delete 1 capture? It can’t be undone.');
     assert.equal(
@@ -314,7 +342,7 @@ describe('the questions', () => {
 describe('the dialog that asks', () => {
   const html = renderToStaticMarkup(
     createElement(ConfirmDialog, {
-      question: DELETE_ONE_QUESTION,
+      question: deleteOneQuestion(picture(A), NOW),
       confirm: 'Delete',
       onConfirm: () => {},
       onCancel: () => {},
@@ -327,7 +355,11 @@ describe('the dialog that asks', () => {
     const labelled = /aria-labelledby="([^"]+)"/.exec(html)?.[1];
     assert.ok(labelled);
     assert.ok(html.includes(`id="${labelled}"`));
-    assert.ok(html.includes('Delete this capture? It can’t be undone.'));
+    assert.ok(
+      html.includes(
+        'Delete the capture of Safari from 14:04? It can’t be undone.',
+      ),
+    );
   });
 
   test('has Cancel first, with the keys, then the button that does it', () => {
@@ -508,14 +540,15 @@ describe('main’s list', () => {
       kind: 'done',
       hide: false,
       confirm: true,
-      toast: DELETE_ONE_QUESTION,
+      toast: 'Delete the capture of Safari from 14:04? It can’t be undone.',
     });
     await run(keptRowId(A), 'delete');
     assert.deepEqual(await value(keptRowId(B), 'delete'), {
       kind: 'done',
       hide: false,
       confirm: true,
-      toast: DELETE_ONE_QUESTION,
+      toast:
+        'Delete the recording from yesterday at 09:12? It can’t be undone.',
     });
     await run(keptRowId(B), 'delete');
     assert.deepEqual(core.removed(), [A, B]);
@@ -595,7 +628,7 @@ describe('main’s list', () => {
       kind: 'done',
       hide: false,
       confirm: true,
-      toast: DELETE_ONE_QUESTION,
+      toast: 'Delete the capture of Safari from 14:04? It can’t be undone.',
     });
     assert.deepEqual(core.removed(), []);
     now += 5_000;

@@ -32,8 +32,8 @@ import {
   type Asked,
   CAPTURES_COMMAND,
   CAPTURES_VIEW_ID,
-  DELETE_ONE_QUESTION,
   deleteAllQuestion,
+  deleteOneQuestion,
   deletedText,
   keptActions,
   keptCapturesOf,
@@ -347,14 +347,15 @@ export class KeptList {
    *  on: the list is shown without it, and the person told. */
   private async deleteOne(id: string): Promise<RunResult> {
     const now = this.now();
-    if (!this.listed.has(id)) return this.alreadyGone();
+    const capture = this.listed.get(id);
+    if (!capture) return this.alreadyGone();
     if (!answers(this.asked, id, now)) {
       this.asked = { row: id, ids: [id], at: now };
       return {
         kind: 'done',
         hide: false,
         confirm: true,
-        toast: DELETE_ONE_QUESTION,
+        toast: deleteOneQuestion(capture, now),
       };
     }
     this.asked = null;
