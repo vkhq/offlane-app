@@ -59,6 +59,7 @@ import { mainFrameTrace } from '../../shared/launcher/frameTrace';
 import { showTrace } from './showTrace';
 import { createExecutor } from './screen/executor';
 import { PendingShow } from './screen/pendingShow';
+import { LoadedShow } from './screen/loadedShow';
 import { handBack } from './screen/handBack';
 import type { LauncherLink } from './screen/link';
 import {
@@ -168,7 +169,8 @@ export interface Launcher {
   /** Shows its panel as the hotkey does. Asked before there is a panel
    *  (the app is starting, or has just stepped in for the native
    *  launcher), the show waits for the core to turn the launcher on, a
-   *  little while at most. */
+   *  little while at most; asked while the panel's page is still loading,
+   *  it waits for the page. */
   show: () => void;
   /** Whether there is a panel to show now. */
   showable: () => boolean;
@@ -336,6 +338,17 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
     log: (line) => console.warn(line),
   });
+  // A show asked for while the panel's page is still loading, carried out
+  // once it has loaded: told of the show before then, the page would miss
+  // it.
+  const loadedShow = new LoadedShow();
+  /** Shows `made`, once its page has loaded, if it is still the panel. */
+  const showLoaded = (made: PanelControl) => {
+    if (made.window.isDestroyed()) return;
+    loadedShow.show(made.window.webContents, () => {
+      if (panel === made && !made.window.isDestroyed()) current.show();
+    });
+  };
   const publish = (channel: string, data: unknown) => {
     if (!panel || panel.window.isDestroyed()) return;
     panel.window.webContents.send(channel, data);
@@ -751,19 +764,11 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         // The captures' rows are kept as long as the page keeps their view.
         () => kept.forget(),
       );
+      const made = panel;
       syncGauges();
       deps.changed?.();
-      // A show held for it is carried out once its page has loaded: told
-      // of the show before then, the page would miss it.
-      const made = panel;
-      pendingShow.ready(() => {
-        const contents = made.window.webContents;
-        const show = () => {
-          if (panel === made && !made.window.isDestroyed()) current.show();
-        };
-        if (contents.isLoading()) contents.once('did-finish-load', show);
-        else show();
-      });
+      // A show held for it is carried out once its page has loaded.
+      pendingShow.ready(() => showLoaded(made));
     },
     turnOff: () => {
       if (held?.ok) unregisterHotkey(held.accelerator);
@@ -772,6 +777,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       pill.destroy();
       overlays.destroy();
       edgeTray.destroy();
+      loadedShow.cancel();
       panel?.window.destroy();
       panel = null;
       // Its page, and every view it had, went with it.
@@ -908,7 +914,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       return showing;
     },
     show: () => {
-      if (panel) current.show();
+      if (panel) showLoaded(panel);
       else pendingShow.ask();
     },
     showable: () => panel !== null,
