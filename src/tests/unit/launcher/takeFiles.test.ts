@@ -163,6 +163,7 @@ const START: StartWaiting = {
   link: false,
   reopen: false,
   page: false,
+  launcher: false,
 };
 
 /** Starts the app as main does: the window opens at once if it is to, and
@@ -221,6 +222,23 @@ describe('a start of the app because files were opened', () => {
     assert.equal(windowAtStart({ ...START, files: true, link: true }), true);
     assert.equal(windowAtStart({ ...START, files: true, reopen: true }), true);
     assert.equal(windowAtStart({ ...START, files: true, page: true }), true);
+  });
+
+  test('only a link to the launcher: the window stays shut', () => {
+    assert.equal(windowAtStart({ ...START, launcher: true }), false);
+  });
+
+  test('a link to the launcher and anything else: as without it', () => {
+    assert.equal(windowAtStart({ ...START, launcher: true, link: true }), true);
+    assert.equal(
+      windowAtStart({ ...START, launcher: true, reopen: true }),
+      true,
+    );
+    assert.equal(windowAtStart({ ...START, launcher: true, page: true }), true);
+    assert.equal(
+      windowAtStart({ ...START, launcher: true, files: true }),
+      false,
+    );
   });
 
   test('in the background: not at once, files or not', () => {

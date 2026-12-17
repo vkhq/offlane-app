@@ -2045,6 +2045,17 @@ const startLinkOpensWindow = (): boolean => {
   return deepLinks.pending(isLauncherLink);
 };
 
+/** Whether the app was started with a link to the launcher, or was sent
+ *  one before it was ready. Only while the app's own launcher is in use:
+ *  the link can't show the native one, so the window opens instead. */
+const startedForLauncher = (): boolean => {
+  if (launcherInUse !== 'classic') return false;
+  const arg = deepLinkArg(process.argv);
+  if (arg !== null && isLauncherLink(arg)) return true;
+  // Kept links that aren't to the launcher are passed over: any left is.
+  return deepLinks.pending((raw) => !isLauncherLink(raw));
+};
+
 /** The main window, opened if it was closed, brought to the front. */
 const showMainWindow = async (
   via: Parameters<typeof windowShown>[0],
@@ -2453,6 +2464,7 @@ const appReady = app.whenReady().then(async () => {
       link: startLinkOpensWindow(),
       reopen: reopenWaiting,
       page: pagesWaiting.length > 0,
+      launcher: startedForLauncher(),
     })
   ) {
     createWindow();
