@@ -27,6 +27,7 @@ import {
   ALL_SEARCH_GROUPS,
   ENGINES_SEARCH,
   PREFERENCES_SEARCH,
+  SUPPORT_SEARCH,
   TWEAKS_SEARCH,
 } from '../../renderer/settings/searchGroups';
 import {
@@ -96,6 +97,18 @@ test('a heading that matches is found before words that mention it', () => {
   assert.equal(label(launcher, 'whisper'), 'Launcher › Speak to Type');
   assert.equal(label(ENGINES_SEARCH, 'whisper'), 'Engines › Engines');
   assert.equal(label(PREFERENCES_SEARCH, 'proxy'), 'Preferences › Network');
+});
+
+test('a button’s own words find the section that draws it', () => {
+  // Support's Diagnostics section draws a Send Diagnostics button and a
+  // Diagnostics File row, so either, searched for, opens there.
+  for (const words of ['Send Diagnostics', 'diagnostics file']) {
+    assert.equal(
+      labelOf(SUPPORT_SEARCH, words),
+      'Support › Diagnostics',
+      words,
+    );
+  }
 });
 
 // Each group's words before they were given to its sections: every one

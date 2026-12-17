@@ -295,7 +295,7 @@ export const DIAGNOSTICS = section(
   'support',
   'diagnostics',
   'Diagnostics',
-  'logs zip report problem bug file',
+  'send diagnostics file logs zip report problem bug',
 );
 export const SEND_FEEDBACK = section(
   'support',
