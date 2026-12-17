@@ -2,6 +2,7 @@ import {
   type RefObject,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,13 +16,14 @@ import { rememberedFor } from '../rememberedSettings';
 import { OpenSeededContext } from '../tabState';
 import { type Tool, configOf, toolGroups, tools } from '../tools';
 import { canvasMoveEvent } from './Canvas';
+import { NextRow } from './NextRow';
 import {
+  menuKey,
   menuRows,
   type NextRun,
   nextRuns,
   nextTools,
   oneSubtitleFile,
-  runnable,
   spaceOpens,
   SUBTITLES_INTO,
   subtitleSeed,
@@ -43,14 +45,16 @@ const chip =
 const menuAttribute = 'data-next-menu';
 
 /**
- * Whether a What's Next? menu is open, and the element its button lives in:
- * a press outside both, or Escape, closes it. It also closes when the
- * page scrolls or the canvas moves, as it would no longer sit by its
- * button.
+ * Whether a What's Next? menu is open, the element its button lives in, and
+ * the button: a press outside both, or Escape, closes it. It also closes
+ * when the page scrolls or the canvas moves, as it would no longer sit by
+ * its button. Closed while it has the keys, it gives them back to the
+ * button (see NextToolsMenu).
  */
 function useMenu() {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
     const inside = (target: EventTarget | null) =>
@@ -82,7 +86,7 @@ function useMenu() {
       window.removeEventListener(canvasMoveEvent, onCanvas);
     };
   }, [open]);
-  return { open, setOpen, wrapper };
+  return { open, setOpen, wrapper, button };
 }
 
 const warn = (what: string) => (error: unknown) =>
@@ -270,8 +274,7 @@ export function NextSteps({
     next?.outputs ?? [],
     next?.next ?? [],
   );
-  const { open, setOpen, wrapper } = useMenu();
-  const button = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, wrapper, button } = useMenu();
   if (!next) return null;
   return (
     <div ref={wrapper} className="pt-2">
@@ -304,6 +307,7 @@ export function NextSteps({
           tools={next.next}
           runs={runs}
           tabs={inTabs(tabs, next.tabbed)}
+          onClose={() => setOpen(false)}
           onPick={(tool, run, now) => {
             setOpen(false);
             next.start(tool, run, now);
@@ -334,8 +338,7 @@ export function NextStepNode({
     next?.outputs ?? [],
     next?.next ?? [],
   );
-  const { open, setOpen, wrapper } = useMenu();
-  const button = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, wrapper, button } = useMenu();
 
   if (!next) return null;
   return (
@@ -372,6 +375,7 @@ export function NextStepNode({
             tools={next.next}
             runs={runs}
             tabs={inTabs(tabs, next.tabbed)}
+            onClose={() => setOpen(false)}
             onPick={(tool, run, now) => {
               setOpen(false);
               next.start(tool, run, now);
@@ -387,14 +391,17 @@ export function NextStepNode({
  * The list a What's Next? button opens, as a dark popover: a plain search
  * line over a rule, then every tool that takes these outputs in one list,
  * under quiet labels for their categories (Video, Audio…), each its icon
- * and name. Typing narrows it. The row under the pointer, or
- * picked with the arrow keys, is lit softly; Return picks it.
+ * and name. The search field has the keys as it opens, as the Format
+ * list's does (see menuKey): typing narrows the list, the arrows move the
+ * lit row, Return picks it, and Escape or Tab close it. The row under the
+ * pointer is lit too.
  */
 function NextToolsMenu({
   tools: offered,
   runs,
   tabs,
   onPick,
+  onClose,
   anchor,
 }: {
   tools: Tool[];
@@ -405,11 +412,15 @@ function NextToolsMenu({
   tabs: Set<string> | null;
   /** Adds the tool's step, with a run's values; `now` starts it too. */
   onPick: (tool: Tool, run?: NextRun, now?: boolean) => void;
+  /** Closes it, which gives the keys back to its button. */
+  onClose: () => void;
   /** The button it opens from: it floats beside it, over the page. */
   anchor: RefObject<HTMLElement | null>;
 }) {
+  const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   // What can be run, as known when it opened. Known later, it is shown only
@@ -460,6 +471,25 @@ function NextToolsMenu({
     });
   }, [anchor]);
 
+  // The search field takes the keys once the list is placed: hidden until
+  // then, it can't take them, which left them with the button.
+  const placed = place !== null;
+  useLayoutEffect(() => {
+    if (placed) search.current?.focus({ preventScroll: true });
+  }, [placed]);
+  // Closed while it has the keys, however it closes (Escape, a pick, the
+  // page scrolling), it gives them back to its button rather than lose
+  // them to the page. Run before it is taken away, while they are still in
+  // it; a press elsewhere then takes them on as it would.
+  useLayoutEffect(() => {
+    const box = panel.current;
+    return () => {
+      if (box?.contains(document.activeElement)) {
+        anchor.current?.focus({ preventScroll: true });
+      }
+    };
+  }, [anchor]);
+
   const needle = query.trim().toLowerCase();
   const available = shownRuns ?? [];
   /** A run found by what is typed, by its own title ("mp3"). */
@@ -504,16 +534,16 @@ function NextToolsMenu({
     }
   }, [lit]);
 
-  const row = (on: boolean) =>
-    `flex h-10 w-full cursor-default items-center gap-3 rounded-[12px] px-3 text-left text-[14px] ${
-      on ? 'bg-white/10' : ''
-    }`;
+  /** How the search field names the row at `at`, which it lights. */
+  const rowId = (at: number) => `${id}-${at}`;
   const menu = (
     <div
       ref={panel}
-      role="menu"
-      aria-label="Tools to use next"
       {...{ [menuAttribute]: '' }}
+      // A press anywhere in it but the field leaves the keys in the field.
+      onMouseDown={(event) => {
+        if (event.target !== search.current) event.preventDefault();
+      }}
       // Hidden until it has been placed.
       style={
         place
@@ -524,27 +554,45 @@ function NextToolsMenu({
     >
       <div className="shrink-0 px-5 pt-4">
         <input
-          autoFocus
+          ref={search}
+          role="combobox"
+          aria-expanded
+          aria-controls={id}
+          // The lit row, heard as the arrows move it, while the field keeps
+          // the keys.
+          aria-activedescendant={rows[lit] ? rowId(lit) : undefined}
+          aria-autocomplete="list"
+          autoComplete="off"
+          spellCheck={false}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
           }}
           onKeyDown={(event) => {
-            if (rows.length === 0) return;
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            const composing = event.nativeEvent.isComposing;
+            const does = menuKey(
+              {
+                key: event.key,
+                repeat: event.repeat,
+                metaKey: event.metaKey,
+                isComposing: composing,
+              },
+              lit,
+              rows,
+            );
+            // ⌘↵ on a row that can't run is kept from the page too, which
+            // would otherwise take it as its own run's key; Return ending a
+            // word being composed is the input method's.
+            if (does || (event.key === 'Enter' && !composing)) {
               event.preventDefault();
-              const step = event.key === 'ArrowDown' ? 1 : -1;
-              setActive((lit + step + rows.length) % rows.length);
-            } else if (event.key === 'Enter' && rows[lit]) {
-              event.preventDefault();
-              // ⌘↵ runs it at once, where it can be; ↵ adds it to set up.
-              // Held down, it isn't pressed again.
-              if (event.repeat) return;
-              const now = event.metaKey && runnable(rows[lit]);
-              if (event.metaKey && !now) return;
-              onPick(rows[lit].tool, rows[lit].run, now);
             }
+            if (!does) return;
+            // The page's own keys (the canvas's, a run's ⌘↵) stay out.
+            event.stopPropagation();
+            if ('close' in does) onClose();
+            else if ('move' in does) setActive(does.move);
+            else onPick(rows[does.pick].tool, rows[does.pick].run, does.now);
           }}
           placeholder="Search tools…"
           aria-label="Search tools"
@@ -555,6 +603,9 @@ function NextToolsMenu({
       </div>
       <div
         ref={list}
+        id={id}
+        role="menu"
+        aria-label="Tools to use next"
         className="relative min-h-0 flex-1 overflow-y-auto px-2 py-2"
       >
         {rows.length === 0 ? (
@@ -563,61 +614,30 @@ function NextToolsMenu({
           </p>
         ) : (
           sections.map((section) => (
-            <section key={section.id} className="pb-1">
-              <p className="px-3 pt-1.5 pb-1.5 text-[12px] text-white/60">
+            <section
+              key={section.id}
+              role="group"
+              aria-label={section.name}
+              className="pb-1"
+            >
+              <p
+                aria-hidden
+                className="px-3 pt-1.5 pb-1.5 text-[12px] text-white/60"
+              >
                 {section.name}
               </p>
               {section.rows.map((line) => {
-                const { tool, run } = line;
                 const at = rows.indexOf(line);
-                const Icon = tool.icon;
-                const on = at === lit;
-                // A choice's line, under its tool's.
-                const choice = run?.choice !== undefined;
                 return (
-                  <div
-                    key={`${tool.id}:${run?.choice ?? ''}`}
-                    role="menuitem"
-                    tabIndex={-1}
-                    data-lit={on}
-                    aria-keyshortcuts={
-                      runnable(line) ? 'Meta+Enter' : undefined
-                    }
-                    onPointerMove={() => setActive(at)}
-                    onClick={() => onPick(tool, run)}
-                    className={`${row(on)} ${choice ? 'pl-10' : ''}`}
-                  >
-                    {!choice && (
-                      <Icon size={16} className="shrink-0 text-white/85" />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">
-                      {choice ? run.title : tool.name}
-                    </span>
-                    {run?.blocked && (
-                      <span className="shrink-0 text-[12px] text-white/60">
-                        {run.blocked}
-                      </span>
-                    )}
-                    {!choice && tabs?.has(tool.id) && (
-                      <span className="shrink-0 text-[12px] text-white/60">
-                        New Tab
-                      </span>
-                    )}
-                    {runnable(line) && (
-                      <button
-                        type="button"
-                        aria-label={`Run ${choice ? run?.title : tool.name} Now`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          // A double click starts it once.
-                          if (event.detail <= 1) onPick(tool, run, true);
-                        }}
-                        className="h-6 shrink-0 rounded-full px-2.5 text-[12px] font-medium text-white/70 ring-1 ring-white/15 ring-inset"
-                      >
-                        Run
-                      </button>
-                    )}
-                  </div>
+                  <NextRow
+                    key={`${line.tool.id}:${line.run?.choice ?? ''}`}
+                    id={rowId(at)}
+                    line={line}
+                    lit={at === lit}
+                    inTab={!!tabs?.has(line.tool.id)}
+                    onLight={() => setActive(at)}
+                    onPick={(now) => onPick(line.tool, line.run, now)}
+                  />
                 );
               })}
             </section>

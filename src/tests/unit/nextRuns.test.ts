@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import {
   LEADS,
   spaceOpens,
+  menuKey,
   menuRows,
   type NextOutput,
   nextRuns,
@@ -479,5 +480,61 @@ describe('the What’s next? button’s keys', () => {
     // Return is the button's own press.
     assert.equal(spaceOpens(key('Enter')), false);
     assert.equal(spaceOpens(key('a')), false);
+  });
+});
+
+describe('the keys of a What’s next? list’s search field', () => {
+  const key = (k: string, more: Partial<KeyboardEvent> = {}) => ({
+    key: k,
+    repeat: false,
+    metaKey: false,
+    isComposing: false,
+    ...more,
+  });
+  // A tool with a run of it as it is, a tool alone, and a run refused.
+  const rows = [
+    { tool: 'a', run: { toolId: 'a', title: 'Compress' } },
+    { tool: 'b' },
+    { tool: 'c', run: { toolId: 'c', title: 'Mute', blocked: 'No sound' } },
+  ];
+
+  test('↓ and ↑ move the lit row, round from one end to the other', () => {
+    assert.deepEqual(menuKey(key('ArrowDown'), 0, rows), { move: 1 });
+    assert.deepEqual(menuKey(key('ArrowDown'), 2, rows), { move: 0 });
+    assert.deepEqual(menuKey(key('ArrowUp'), 0, rows), { move: 2 });
+    assert.deepEqual(menuKey(key('ArrowUp'), 2, rows), { move: 1 });
+  });
+
+  test('Return adds the lit row’s tool, and ⌘↵ runs it where it can', () => {
+    assert.deepEqual(menuKey(key('Enter'), 1, rows), { pick: 1, now: false });
+    assert.deepEqual(menuKey(key('Enter', { metaKey: true }), 0, rows), {
+      pick: 0,
+      now: true,
+    });
+    // A row with nothing to run, or a run refused, isn't added by ⌘↵.
+    assert.equal(menuKey(key('Enter', { metaKey: true }), 1, rows), null);
+    assert.equal(menuKey(key('Enter', { metaKey: true }), 2, rows), null);
+  });
+
+  test('Return held down, or with a word being composed, picks nothing', () => {
+    assert.equal(menuKey(key('Enter', { repeat: true }), 0, rows), null);
+    assert.equal(menuKey(key('Enter', { isComposing: true }), 0, rows), null);
+    assert.equal(
+      menuKey(key('ArrowDown', { isComposing: true }), 0, rows),
+      null,
+    );
+  });
+
+  test('Escape and Tab close it, even with no rows', () => {
+    assert.deepEqual(menuKey(key('Escape'), 0, rows), { close: true });
+    assert.deepEqual(menuKey(key('Tab'), 0, rows), { close: true });
+    assert.deepEqual(menuKey(key('Escape'), -1, []), { close: true });
+  });
+
+  test('typed letters, and keys with no rows, are the field’s own', () => {
+    assert.equal(menuKey(key('a'), 0, rows), null);
+    assert.equal(menuKey(key(' '), 0, rows), null);
+    assert.equal(menuKey(key('ArrowDown'), -1, []), null);
+    assert.equal(menuKey(key('Enter'), -1, []), null);
   });
 });

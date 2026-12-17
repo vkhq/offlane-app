@@ -272,3 +272,42 @@ export const spaceOpens = (event: {
   !event.metaKey &&
   !event.ctrlKey &&
   !event.altKey;
+
+/** What a key does in a What's Next? list's search field (see menuKey). */
+export type MenuKey =
+  | { move: number }
+  | { pick: number; now: boolean }
+  | { close: true }
+  | null;
+
+/**
+ * What a key pressed in a What's Next? list's search field does, as the
+ * Format list's keys do: ↓ and ↑ move the lit row, round from the last to
+ * the first; ↵ adds the lit row's tool, and ⌘↵ runs it at once where it
+ * can be run; Esc and Tab close the list, the keys going back to its
+ * button. A key held down picks nothing again, and a key typed while a
+ * word is being composed is the input method's. Null for a key that is
+ * the field's own, as typed letters are.
+ */
+export function menuKey(
+  event: {
+    key: string;
+    repeat: boolean;
+    metaKey: boolean;
+    isComposing?: boolean;
+  },
+  lit: number,
+  rows: readonly MenuRow<unknown>[],
+): MenuKey {
+  if (event.isComposing) return null;
+  if (event.key === 'Escape' || event.key === 'Tab') return { close: true };
+  if (rows.length === 0) return null;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    return { move: (lit + step + rows.length) % rows.length };
+  }
+  if (event.key !== 'Enter' || event.repeat || !rows[lit]) return null;
+  // ⌘↵ on a row that can't be run does nothing, rather than add it.
+  if (event.metaKey && !runnable(rows[lit])) return null;
+  return { pick: lit, now: event.metaKey };
+}
