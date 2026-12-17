@@ -144,6 +144,10 @@ const isLockedPart = (part: Part): boolean =>
     ? KINDS[part as keyof typeof KINDS].locked
     : ONE_FILES[part as keyof typeof ONE_FILES].locked;
 
+/** The last moment a date can name (ms): a time past it is a whole
+ *  number the folder's file may hold, but says no day at all. */
+const LAST_DATE = 8_640_000_000_000_000;
+
 /** The most of anything the page is told: far more than a folder holds,
  *  so a folder someone changed can't make the page draw without end. */
 const MOST = 1_000_000_000;
@@ -240,7 +244,10 @@ export function insideView(inside: unknown): FolderInsideView | null {
     setUpLike,
     // A time in milliseconds, said only beside the choice it is for.
     savedAt:
-      setUpLike && Number.isSafeInteger(savedAt) && (savedAt as number) > 0
+      setUpLike &&
+      Number.isSafeInteger(savedAt) &&
+      (savedAt as number) > 0 &&
+      (savedAt as number) <= LAST_DATE
         ? (savedAt as number)
         : null,
     newer: newerOfflaneWords(inside.needs),

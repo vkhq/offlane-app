@@ -147,6 +147,18 @@ describe('what the page is told of what a folder holds', () => {
     assert.ok(!JSON.stringify(view).includes('example.com'));
   });
 
+  test('a time no date can be is never said', () => {
+    // A whole number of milliseconds the folder's file may hold, but past
+    // the last day a date can name.
+    for (const savedAt of [8_640_000_000_000_001, Number.MAX_SAFE_INTEGER]) {
+      const view = insideView({ ...INSIDE, savedAt });
+      assert.ok(view);
+      assert.equal(view.setUpLike, true);
+      assert.equal(view.savedAt, null);
+      assert.equal(setUpLikeWords(view.savedAt, Date.now()), '');
+    }
+  });
+
   test('a copy cut short says how much is missing, in the core’s words', () => {
     const short = [
       { name: 'snippets', should: 12, has: 9 },
