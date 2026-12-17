@@ -18,6 +18,7 @@ import { useTabScroll, useTabState } from '../tabState';
 import { FolderRulesTab, type RuleEditing } from './FolderRules';
 import { RecipeEditor, type StepBar, type ToolChoice } from './RecipeEditor';
 import { RecipeList } from './RecipeList';
+import { followSettingsSave, type SettingsSave } from './settingsSave';
 import { quietButton, Sheet, type ToolLook } from './SaveRecipeSheet';
 import { TryRecipe } from './TryRecipe';
 
@@ -133,29 +134,24 @@ export function RecipesPage({
   const [inFinder, setInFinder] = useState<ReadonlySet<string> | null>(null);
   const [finderNote, setFinderNote] = useState<string | null>(null);
   // Where Settings › Launcher saves every tool's results, so the editor
-  // can name the Download Folder where that is where they go; asked as the
-  // editor opens, as it may have changed meanwhile, and null until known
-  // or where there is no launcher.
-  const [settingsSave, setSettingsSave] = useState<'folder' | 'beside' | null>(
-    null,
+  // can name the Download Folder where that is where they go: followed
+  // while the page is open, as it may change, or be answered only once the
+  // launcher has started; null until known or where there is no launcher.
+  const [settingsSave, setSettingsSave] = useState<SettingsSave>(null);
+  useEffect(
+    () =>
+      followSettingsSave(
+        {
+          ...(window.launcherSettings && {
+            get: window.launcherSettings.get,
+          }),
+          ...(window.fileSearch && { onChanged: window.fileSearch.onChanged }),
+          onBack,
+        },
+        setSettingsSave,
+      ),
+    [],
   );
-  const editorOpen = editing !== null;
-  useEffect(() => {
-    if (!editorOpen) return;
-    let current = true;
-    window.launcherSettings
-      ?.get()
-      .then((state) => {
-        if (current) setSettingsSave(state.saveResults);
-      })
-      .catch(() => {
-        // Not known: the editor says only that Settings decides.
-        if (current) setSettingsSave(null);
-      });
-    return () => {
-      current = false;
-    };
-  }, [editorOpen]);
 
   const reloadFinder = useCallback(() => {
     window.recipes
