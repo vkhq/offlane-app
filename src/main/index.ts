@@ -2095,11 +2095,11 @@ const signedIn = async (
 };
 
 /**
- * Shows the launcher in use as its hotkey shows it, from a link, with
- * these words typed in its search field if given. Nothing typed is run.
- * The native launcher is shown only by the core, which can't yet be asked
- * to show it with nothing to hold, nor to type in it: so far, only the
- * app's own is shown from here.
+ * Shows the launcher in use as its hotkey shows it, from a link or from
+ * Window › Show Launcher, with these words typed in its search field if
+ * given. Nothing typed is run. The native launcher is shown only by the
+ * core, which can't yet be asked to show it with nothing to hold, nor to
+ * type in it: so far, only the app's own is shown from here.
  */
 const showLauncher = (typed?: string): void => {
   if (hidden || quitting) return;
@@ -2108,6 +2108,27 @@ const showLauncher = (typed?: string): void => {
     launcherInUse === 'native'
       ? '[launcher] The native launcher can’t be shown from the app.'
       : '[launcher] The launcher is off: there is no panel to show.',
+  );
+};
+
+/** Whether the app's menu bar has been set, so it is set again as what it
+ *  says of the launcher changes. */
+let appMenuSet = false;
+/** Sets macOS's menu bar, with the launcher as it is now. */
+const updateAppMenu = (): void => {
+  if (!appMenuSet) return;
+  setAppMenu(
+    Menu,
+    displayName,
+    {
+      closeWindows,
+      quit: quitOfflane,
+      showLauncher: () => showLauncher(),
+    },
+    {
+      showable: launcher?.showable() ?? false,
+      hotkey: launcher?.hotkey() ?? null,
+    },
   );
 };
 
@@ -2477,6 +2498,9 @@ const appReady = app.whenReady().then(async () => {
         captureCall: (method, params) => work.asApp(method, params),
         agendaAlerts: () => work.asApp('agenda.alerts'),
         closeProject: (id) => work.asApp('projects.close', { id }),
+        // Window › Show Launcher says whether there is a panel to show,
+        // and its hotkey.
+        changed: updateAppMenu,
         // The folder rules at work, asked for as the menu bar's menu opens.
         folderRules: {
           menu: async () => {
@@ -2521,7 +2545,8 @@ const appReady = app.whenReady().then(async () => {
     );
   }
   if (process.platform === 'darwin') {
-    setAppMenu(Menu, displayName, { closeWindows, quit: quitOfflane });
+    appMenuSet = true;
+    updateAppMenu();
   }
   // Over the core's socket the panel is made once the core has said so:
   // waited for, a little, before deciding whether it can be reached.
