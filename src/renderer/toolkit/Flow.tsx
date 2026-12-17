@@ -184,11 +184,25 @@ export function Arrow({ length }: { length: string }) {
   );
 }
 
-/** A line under a step: what went wrong, or what to know. */
-export function FlowNotice({ children }: { children: ReactNode }) {
+/**
+ * A line under a step: what went wrong, or what to know. `centred` under a
+ * button drawn in the middle of its step, as a tool's run button is, so it
+ * lines up with the button and the line under it rather than with the
+ * step's left edge.
+ */
+export function FlowNotice({
+  children,
+  centred = false,
+}: {
+  children: ReactNode;
+  centred?: boolean;
+}) {
   if (!children) return null;
   return (
-    <p role="status" className="px-1 text-xs text-ink-soft">
+    <p
+      role="status"
+      className={`px-1 text-xs text-ink-soft${centred ? ' text-center' : ''}`}
+    >
       {children}
     </p>
   );

@@ -211,7 +211,8 @@ export function RunSection<O extends Options>({
                 )
               }
             />
-            <FlowNotice>{notice || blocked}</FlowNotice>
+            {/* Under the button, centred as it is, as is where it saves. */}
+            <FlowNotice centred>{notice || blocked}</FlowNotice>
           </FlowNode>
         </>
       )}
