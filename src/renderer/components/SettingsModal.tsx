@@ -58,7 +58,8 @@ import {
   LAUNCHER_KEYWORDS,
   SPEAK_TO_TYPE_SEARCH,
 } from '../settings/launcher/group';
-import { searchGroup, type SearchSection } from '../settings/search';
+import { missed, searchGroup, type SearchSection } from '../settings/search';
+import { GroupLink } from '../settings/GroupLink';
 import { Privacy } from '../settings/privacy/Privacy';
 import { Support } from '../settings/support/Support';
 import { Tweaks } from '../settings/tweaks/Tweaks';
@@ -281,7 +282,7 @@ export function SettingsModal() {
   const found = (group: Group) =>
     group.id !== ACCOUNT_GROUP || hasAccount
       ? searchGroup(group, query)
-      : { found: false, section: null };
+      : missed;
   const matches = (group: Group) => found(group).found;
   const shown = groups.filter(matches);
   // While searching, show the chosen group if it matches, else the first
@@ -362,28 +363,21 @@ export function SettingsModal() {
                   </p>
                   <ul className="flex flex-col gap-px">
                     {listed.map((listedGroup) => {
-                      const { id, name, icon: Icon } = listedGroup;
-                      const active = id === group?.id;
+                      const { id, name, icon } = listedGroup;
+                      const { section, label } = found(listedGroup);
                       return (
                         <li key={id}>
-                          <button
-                            type="button"
-                            aria-current={active ? 'page' : undefined}
+                          <GroupLink
+                            name={name}
+                            icon={icon}
+                            label={label}
+                            active={id === group?.id}
                             // Chosen while a search found it by a section,
                             // it opens there.
-                            onClick={() =>
-                              setSettingsGroup(
-                                id,
-                                found(listedGroup).section ?? undefined,
-                              )
+                            onChoose={() =>
+                              setSettingsGroup(id, section ?? undefined)
                             }
-                            className={`flex h-8 w-full items-center gap-3.5 rounded-lg px-2.5 text-left text-[14.5px] text-ink ${
-                              active ? 'bg-ink/8' : 'hover:bg-ink/4'
-                            }`}
-                          >
-                            <Icon size={17} className="shrink-0" />
-                            <span className="truncate">{name}</span>
-                          </button>
+                          />
                         </li>
                       );
                     })}
