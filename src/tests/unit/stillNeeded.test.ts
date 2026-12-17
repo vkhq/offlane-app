@@ -53,6 +53,7 @@ import {
   busyWords,
   byKind,
   callerApi,
+  inTurn,
   KIND_HEADINGS,
   loadMore,
   loadStillNeeded,
@@ -688,6 +689,52 @@ describe('main, the list and its buttons', () => {
     await main.list('50');
     assert.equal((await main.press('app:com.example.app60')).ok, true);
     assert.deepEqual(main.opened, [appStoreSearch('App 60')]);
+  });
+
+  test('a press waits while the screen reads its list again, so a later page’s button still works', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({
+      ...ALL.find(({ kind }) => kind === 'app')!,
+      key: `app:com.example.app${i}`,
+      title: `App ${i}`,
+      press: { do: 'find-app' as const, bundleId: `com.example.app${i}` },
+    }));
+    const main = wired(many);
+    const valueOf = async <T>(answer: Promise<Result>): Promise<T> => {
+      const { ok, value, error } = await answer;
+      if (!ok) throw new Error(error?.message);
+      return value as T;
+    };
+    /** Called once the first page of a reading is in, and its later pages
+     *  aren't yet: where a press comes as the screen reads again. */
+    let between: (() => void) | null = null;
+    const api = {
+      list: async (cursor?: string) => {
+        const page = await valueOf<StillNeededPageView>(main.list(cursor));
+        if (cursor === undefined) between?.();
+        return page;
+      },
+      press: (key: string) => valueOf<{ go: null }>(main.press(key)),
+    };
+    const turn = inTurn(api);
+    // The screen is shown the first two pages.
+    await turn.load(100);
+    // It reads them again (the window came back, or something is under
+    // way), and the person presses a second-page button in between.
+    let pressed: Promise<unknown> | null = null;
+    let direct: Promise<unknown> | null = null;
+    between = () => {
+      between = null;
+      direct = api
+        .press('app:com.example.app60')
+        .catch((error: Error) => error.message);
+      pressed = turn.press('app:com.example.app61');
+    };
+    await turn.load(100);
+    // Pressed straight away, main had let go of the second page's buttons.
+    assert.equal(await direct, NOTHING_TO_PRESS);
+    // Pressed in turn, it waits for the reading and does what it says.
+    assert.deepEqual(await pressed, { go: null });
+    assert.deepEqual(main.opened, [appStoreSearch('App 61')]);
   });
 });
 

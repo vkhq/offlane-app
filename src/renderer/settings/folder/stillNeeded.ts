@@ -103,6 +103,30 @@ export async function loadStillNeeded(
   return { items, total: page.total, next: page.next };
 }
 
+/**
+ * One part of the page's reading of the list and its presses, in turn.
+ * Asking for the first page again starts main's buttons for this part
+ * afresh, and a later page's come back only as that page is asked for
+ * again; a press in between would find its thing gone from the list. So
+ * a press waits until every reading started before it has ended.
+ */
+export function inTurn(api: CallerApi) {
+  let reading: Promise<unknown> = Promise.resolve();
+  return {
+    load(atLeast: number): Promise<StillNeededList> {
+      const run = loadStillNeeded(api, atLeast);
+      // A reading that fails ends all the same, and its failure is said
+      // where it was asked for.
+      reading = Promise.all([reading, run.catch(() => {})]);
+      return run;
+    },
+    async press(key: string): Promise<StillNeededPressed> {
+      await reading;
+      return api.press(key);
+    },
+  };
+}
+
 /** The next page, joined to the list shown. */
 export async function loadMore(
   api: Pick<CallerApi, 'list'>,

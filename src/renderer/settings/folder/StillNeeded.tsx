@@ -16,6 +16,7 @@ import {
   byKind,
   type CallerApi,
   callerApi,
+  inTurn,
   loadMore,
   loadStillNeeded,
   STILL_NEEDED_POLL_MS,
@@ -164,15 +165,17 @@ export function StillNeededScreen({
    *  its own row. */
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [bridge] = useState(() => api ?? bridgeFor('screen'));
+  /** Its readings and presses, a press only once the list is read. */
+  const [turn] = useState(() => (bridge ? inTurn(bridge) : null));
   /** How many things are shown, so asking again keeps them all. */
   const shown = useRef(first?.items.length ?? 0);
   shown.current = list?.items.length ?? shown.current;
 
   const refresh = useRef(async () => {});
   refresh.current = async () => {
-    if (!bridge) return;
+    if (!turn) return;
     try {
-      setList(await loadStillNeeded(bridge, shown.current));
+      setList(await turn.load(shown.current));
     } catch (error) {
       setProblem(errorText(error));
     }
@@ -205,12 +208,12 @@ export function StillNeededScreen({
     });
 
   const press = async (key: string) => {
-    if (!bridge || busy) return;
+    if (!turn || busy) return;
     setBusy(true);
     setProblem('');
     sayIn(key, '');
     try {
-      const { go } = await bridge.press(key);
+      const { go } = await turn.press(key);
       if (go !== null && go !== 'launcher') {
         onGo(go);
         return;
