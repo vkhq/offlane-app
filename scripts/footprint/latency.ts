@@ -304,7 +304,8 @@ export function perKey(
 }
 
 /** The first line of a log that says the launcher is ready, as `ready` on
- *  its own; not one that says it is getting ready, is late or failed. Null
+ *  its own; not one that says it is getting ready, is late, failed, or
+ *  couldn't be got ready (any "not" or "n't", either apostrophe). Null
  *  when there is none. */
 export function firstReady(
   entries: readonly { time: number; message: string }[],
@@ -312,7 +313,7 @@ export function firstReady(
   for (const entry of entries) {
     if (
       /\bready\b/i.test(entry.message) &&
-      !/\bfail|\bnot ready|\bgetting\b.*\bready|taking a while/i.test(
+      !/\bfail|\bnot\b|n['’]t\b|\bgetting\b.*\bready|taking a while/i.test(
         entry.message,
       )
     ) {
