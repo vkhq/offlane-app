@@ -21,8 +21,9 @@ export interface ScrollFramesDeps {
   list: () => EventTarget | null;
   /** Wall-clock time in epoch ms. */
   now: () => number;
-  /** Asks for `tick` at the next frame; gives a handle to cancel it. */
-  frame: (tick: () => void) => number;
+  /** Asks for `tick` at the next frame, with that frame's time in epoch
+   *  ms; gives a handle to cancel it. */
+  frame: (tick: (time: number) => void) => number;
   cancel: (handle: number) => void;
   send: (report: ScrollReport) => void;
 }
@@ -62,7 +63,10 @@ export function scrollFrames(deps: ScrollFramesDeps): ScrollFrames {
     });
   };
 
-  const tick = () => {
+  // Each frame is counted at the frame's own time, not when its callback
+  // happens to run: a callback runs a few ms late or early as the page is
+  // busy, and those few ms would read as frames missed.
+  const tick = (time: number) => {
     if (!frames) return;
     // The list went (its view closed) mid-scroll: nothing is said of it.
     if (list() !== scrolling) {
@@ -70,8 +74,7 @@ export function scrollFrames(deps: ScrollFramesDeps): ScrollFrames {
       scrolling = null;
       return;
     }
-    const time = now();
-    if (time - lastScroll > SCROLL_END_MS) {
+    if (now() - lastScroll > SCROLL_END_MS) {
       end();
       return;
     }

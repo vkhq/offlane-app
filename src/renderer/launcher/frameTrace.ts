@@ -61,7 +61,9 @@ export function useFrameTrace(
     const frames = scrollFrames({
       list: () => list.current,
       now: pageNow,
-      frame: (tick) => requestAnimationFrame(tick),
+      // The frame's own time, on the same clock as pageNow.
+      frame: (tick) =>
+        requestAnimationFrame((stamp) => tick(performance.timeOrigin + stamp)),
       cancel: (handle) => cancelAnimationFrame(handle),
       send: (report) => window.launcher.frameTrace(report),
     });

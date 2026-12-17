@@ -9,25 +9,31 @@ import {
 
 /** A page with a list that can be unmounted and mounted again, a clock,
  *  and frames that come when the test says. */
-function page() {
+function page(late: (frame: number) => number = () => 0) {
   let clock = 1000;
+  /** How late the callbacks of the frame being drawn run, in ms. */
+  let lateBy = 0;
+  let drawn = 0;
   let list: EventTarget | null = new EventTarget();
-  const queued: (() => void)[] = [];
+  const queued: ((time: number) => void)[] = [];
   const sent: ScrollReport[] = [];
   const frames = scrollFrames({
     list: () => list,
-    now: () => clock,
+    now: () => clock + lateBy,
     frame: (tick) => queued.push(tick),
     cancel: (handle) => {
       queued[handle - 1] = () => {};
     },
     send: (report) => void sent.push(report),
   });
-  /** Draws a frame 16 ms on. */
+  /** Draws a frame 16 ms on; its callbacks run `late` ms after it. */
   const draw = () => {
     clock += 16;
+    lateBy = late(drawn);
+    drawn += 1;
     const ticks = queued.splice(0);
-    for (const tick of ticks) tick();
+    for (const tick of ticks) tick(clock);
+    lateBy = 0;
   };
   /** Scrolls `target` for `count` frames, then waits for the end. */
   const scroll = (target: EventTarget | null, count: number) => {
@@ -64,6 +70,16 @@ describe('the frames of a scroll of the launcher’s list', () => {
     assert.equal(p.sent[0].frames, 12);
     assert.equal(p.sent[0].dropped, 0);
     assert.ok(SCROLL_END_MS > 16);
+  });
+
+  test('a callback that runs late or early is no frame missed', () => {
+    // Each frame's callbacks run 0.5 to 4 ms after it, as on a busy page.
+    const late = [0.5, 3.8, 1.2, 3.5, 0.7, 2.9, 4, 0.6, 2, 3.1];
+    const p = page((frame) => late[frame % late.length]);
+    p.scroll(p.list, 60);
+    assert.equal(p.sent.length, 1);
+    assert.equal(p.sent[0].dropped, 0);
+    assert.equal(p.sent[0].interval, 16);
   });
 
   test('a scroll of anything else in the page is left out', () => {
