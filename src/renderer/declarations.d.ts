@@ -87,6 +87,9 @@ interface Window {
   /** The Offlane folder, asked for on first start, from Home and in
    *  Settings › Offlane Folder; macOS only. */
   offlaneFolder?: import('../shared/offlaneFolder').OfflaneFolderApi;
+  /** What this Mac still needs once an Offlane folder from another Mac is
+   *  opened on it; macOS only. */
+  stillNeeded?: import('../shared/stillNeeded').StillNeededApi;
   /** Settings › Launcher › Break Nudges: whether a nudge comes after a
    *  stretch of work, and when; macOS only. */
   breakNudges?: import('../shared/breakNudges').BreakNudgesApi;

@@ -32,6 +32,8 @@ import {
 import { FOLDER_GROUP } from './group';
 import { stillOpening } from './opening';
 import { OpeningScreen, OpenScreen } from './OpenFolder';
+import { StillNeededDialog } from './StillNeeded';
+import { loadStillNeeded, type StillNeededList } from './stillNeeded';
 import {
   errorText,
   field,
@@ -432,8 +434,10 @@ function UnlockScreen({ onDone }: { onDone: () => void }) {
 /**
  * The folder's screens, one after the other: the folder; for an Offlane
  * folder already, what it holds and how it is opened, then how far taking
- * it in has gone; then its password. `onDone` is told the folder's state
- * once they are over, or null when the person chose to do it later.
+ * it in has gone; then its password; and last, for an Offlane folder
+ * already, what this Mac still needs, where it needs anything. `onDone` is
+ * told the folder's state once they are over, or null when the person
+ * chose to do it later.
  */
 export function FolderSteps({
   keepsResults,
@@ -445,18 +449,45 @@ export function FolderSteps({
   onDone: (state: FolderKnown) => void;
 }) {
   const [screen, setScreen] = useState<
-    'folder' | 'open' | 'opening' | 'password' | 'unlock'
+    'folder' | 'open' | 'opening' | 'password' | 'unlock' | 'needs'
   >('folder');
   const [used, setUsed] = useState<FolderPageView | null>(null);
   /** The Offlane folder already shown on the screen that opens it. */
   const [existing, setExisting] = useState<FolderPickView | null>(null);
-  const finish = () => onDone(used?.state ?? null);
+  /** Whether an Offlane folder already was opened, so what this Mac still
+   *  needs is shown last. */
+  const opened = useRef(false);
+  /** What this Mac still needs, once asked for. */
+  const [needs, setNeeds] = useState<StillNeededList | null>(null);
+  /** The end, or first what this Mac still needs, where an Offlane folder
+   *  already was opened and the list has anything on it. A list that can't
+   *  be had is left for Settings › Offlane Folder to show. */
+  const end = (state: FolderKnown) => {
+    const bridge = window.stillNeeded;
+    if (!opened.current || !bridge) {
+      onDone(state);
+      return;
+    }
+    opened.current = false;
+    loadStillNeeded(bridge, 0).then(
+      (list) => {
+        if (list.total === 0) {
+          onDone(state);
+          return;
+        }
+        setNeeds(list);
+        setScreen('needs');
+      },
+      () => onDone(state),
+    );
+  };
+  const finish = () => end(used?.state ?? null);
   /** The password's screen once a folder is in use, or the end. */
   const afterUse = (view: FolderPageView) => {
     setUsed(view);
     const next = passwordStep(view);
     if (next) setScreen(next);
-    else onDone(view.state);
+    else end(view.state);
   };
   // Once the screens close, the focus goes back to what opened them
   // (Choose Folder…), where that is still on the page. It is noted as they
@@ -471,6 +502,14 @@ export function FolderSteps({
     [opener],
   );
 
+  if (screen === 'needs') {
+    return (
+      <StillNeededDialog
+        first={needs}
+        onDone={() => onDone(used?.state ?? null)}
+      />
+    );
+  }
   if (screen === 'password') return <PasswordScreen onDone={finish} />;
   if (screen === 'unlock') return <UnlockScreen onDone={finish} />;
   if (screen === 'opening' && used) {
@@ -484,6 +523,7 @@ export function FolderSteps({
         // main keeps to be used from then on.
         onBack={() => setScreen('folder')}
         onOpened={(view) => {
+          opened.current = true;
           if (stillOpening(view.opening)) {
             setUsed(view);
             setScreen('opening');

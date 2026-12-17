@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What this Mac still needs, as its screen lists it: each kind under a
+// heading of its own, in the order the core lists them, and the pages of
+// the list asked for again, as many as were shown, so what was done drops
+// off while the rest stays where it was.
+//
+// No React and no `window` here, so it is tested without a page.
+import {
+  STILL_NEEDED_KINDS,
+  type StillNeededKind,
+} from 'offlane-core/shared/folder/stillNeeded';
+import type {
+  StillNeededApi,
+  StillNeededPageView,
+  StillNeededView,
+} from '../../../shared/stillNeeded';
+
+/** How often the list is asked for again while something on it is under
+ *  way, so a finished download drops off by itself. */
+export const STILL_NEEDED_POLL_MS = 2000;
+
+/** The most pages asked for at once: far more than the list can hold. */
+const MOST_PAGES = 100;
+
+/** Each kind's heading, in Title Case. */
+export const KIND_HEADINGS: Readonly<Record<StillNeededKind, string>> = {
+  toolkit: 'Toolkits to Download',
+  permission: 'Permissions',
+  script: 'Scripts to Approve',
+  rule: 'Folder Rules to Turn On',
+  hotkey: 'Hotkeys Another App Holds',
+  app: 'Apps That Aren’t Installed',
+  folder: 'Folders That Aren’t Here',
+};
+
+/** The things under each kind's heading, in the order the core lists the
+ *  kinds, leaving out kinds with nothing. */
+export function byKind(
+  items: readonly StillNeededView[],
+): { kind: StillNeededKind; heading: string; items: StillNeededView[] }[] {
+  return STILL_NEEDED_KINDS.flatMap((kind) => {
+    const of = items.filter((item) => item.kind === kind);
+    return of.length === 0
+      ? []
+      : [{ kind, heading: KIND_HEADINGS[kind], items: of }];
+  });
+}
+
+/** The list as the screen holds it: every page asked for so far, joined. */
+export interface StillNeededList {
+  items: StillNeededView[];
+  total: number;
+  next: string | null;
+}
+
+/**
+ * The list from its start, at least `atLeast` things long where it is that
+ * long: the pages shown before, asked for again. A key the core repeats
+ * across pages is listed once.
+ */
+export async function loadStillNeeded(
+  api: Pick<StillNeededApi, 'list'>,
+  atLeast: number,
+): Promise<StillNeededList> {
+  const items: StillNeededView[] = [];
+  const seen = new Set<string>();
+  let page: StillNeededPageView = await api.list();
+  for (let asked = 1; ; asked += 1) {
+    for (const item of page.items) {
+      if (seen.has(item.key)) continue;
+      seen.add(item.key);
+      items.push(item);
+    }
+    if (page.next === null || items.length >= atLeast || asked >= MOST_PAGES) {
+      break;
+    }
+    page = await api.list(page.next);
+  }
+  return { items, total: page.total, next: page.next };
+}
+
+/** The next page, joined to the list shown. */
+export async function loadMore(
+  api: Pick<StillNeededApi, 'list'>,
+  list: StillNeededList,
+): Promise<StillNeededList> {
+  if (list.next === null) return list;
+  const page = await api.list(list.next);
+  const seen = new Set(list.items.map(({ key }) => key));
+  return {
+    items: [...list.items, ...page.items.filter(({ key }) => !seen.has(key))],
+    total: page.total,
+    next: page.next,
+  };
+}
+
+/** Whether anything on the list is under way, so it is asked for again. */
+export const anyBusy = (list: StillNeededList | null): boolean =>
+  list !== null && list.items.some((item) => item.busy);
+
+/** What is said where a button's work is under way, in place of it. */
+export const busyWords = (kind: StillNeededKind): string =>
+  kind === 'toolkit' ? 'Downloading…' : 'Under way…';

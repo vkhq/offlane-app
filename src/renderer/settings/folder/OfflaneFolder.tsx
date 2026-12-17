@@ -30,6 +30,7 @@ import { Row, Section, softButton } from '../../components/settingsParts';
 import { goButton } from '../../toolkit/styles';
 import { FOLDER_PLACE, FOLDER_SAVED } from '../searchGroups';
 import { FolderSteps } from './FolderSteps';
+import { StillNeededRow } from './StillNeeded';
 
 // Settings › Offlane Folder: the folder Offlane saves everything to, so it
 // can be copied to another Mac. Where it is and how it stands, its
@@ -500,6 +501,7 @@ export function OfflaneFolder() {
           )
         }
       >
+        <StillNeededRow disabled={disabled} />
         <Row
           label="Check Folder"
           note="Compares this Mac, the folder and the launcher’s lists, and puts right what it can."

@@ -95,6 +95,7 @@ import {
   registerOfflaneFolderIpc,
   suggestedFolder,
 } from './offlaneFolder';
+import { registerStillNeededIpc } from './stillNeeded';
 import { registerBreakNudgesIpc } from './breakNudges';
 import { registerAgendaIpc } from './agenda';
 import { registerTodayIpc } from './today';
@@ -1717,6 +1718,15 @@ const offlaneFolderIpc = registerOfflaneFolderIpc({
   reveal: (folder) => shell.openPath(folder),
   log: (line) => console.warn(line),
 });
+// What this Mac still needs once a folder from another Mac is opened: the
+// core's list, and each thing's button, done only when it is pressed.
+const stillNeededIpc = registerStillNeededIpc({
+  ipcMain: pageIpc,
+  registry,
+  appOrigin: pageOrigin,
+  openExternal: (url) => shell.openExternal(url),
+  showLauncher: () => showLauncher(),
+});
 
 // Recipes: the core's, asked as the page. The dialogs are shown here, and
 // what a recipe does with its results is done here for the runs the main
@@ -1826,6 +1836,7 @@ app.on('web-contents-created', (_event, contents) => {
   contents.once('destroyed', () => {
     recipesIpc.forgetPage(page);
     offlaneFolderIpc.forgetPage(page);
+    stillNeededIpc.forgetPage(page);
     rulesIpc.forgetPage(page);
   });
 });

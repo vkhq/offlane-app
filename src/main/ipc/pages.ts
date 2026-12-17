@@ -59,6 +59,7 @@ import { RULES_IPC } from '../../shared/rules/ipc';
 import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
 import { OFFLANE_FOLDER_IPC } from '../../shared/offlaneFolder';
+import { STILL_NEEDED_IPC } from '../../shared/stillNeeded';
 import { BREAKS_IPC } from '../../shared/breakNudges';
 import { AGENDA_IPC } from '../../shared/agenda';
 import { TODAY_IPC } from '../../shared/today';
@@ -480,6 +481,10 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [OFFLANE_FOLDER_IPC.changePassword]: main('folder.setPassword'),
     [OFFLANE_FOLDER_IPC.trashOld]: main('folder.trashOld'),
     [OFFLANE_FOLDER_IPC.keepOld]: main('folder.keepOld'),
+    // What this Mac still needs once a folder is opened, and each thing's
+    // button: a download asks the core for it; the rest is main's own.
+    [STILL_NEEDED_IPC.list]: main('folder.stillNeeded'),
+    [STILL_NEEDED_IPC.press]: main('folder.stillNeeded'),
     // Settings › Launcher › Break Nudges: the switch and its two lengths.
     [BREAKS_IPC.state]: main('breaks.state'),
     [BREAKS_IPC.set]: main('breaks.set'),

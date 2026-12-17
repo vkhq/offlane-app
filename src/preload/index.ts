@@ -92,6 +92,7 @@ import {
   OFFLANE_FOLDER_IPC,
   type OfflaneFolderApi,
 } from '../shared/offlaneFolder';
+import { STILL_NEEDED_IPC, type StillNeededApi } from '../shared/stillNeeded';
 import { BREAKS_IPC, type BreakNudgesApi } from '../shared/breakNudges';
 import { AGENDA_IPC, type AgendaApi } from '../shared/agenda';
 import { TODAY_IPC, type TodayApi } from '../shared/today';
@@ -567,6 +568,13 @@ if (process.platform === 'darwin') {
     keepOld: () => call(OFFLANE_FOLDER_IPC.keepOld),
   };
   contextBridge.exposeInMainWorld('offlaneFolder', offlaneFolder);
+  // What this Mac still needs once a folder is opened: the page names each
+  // thing by its key alone.
+  const stillNeeded: StillNeededApi = {
+    list: (cursor) => call(STILL_NEEDED_IPC.list, cursor),
+    press: (key) => call(STILL_NEEDED_IPC.press, key),
+  };
+  contextBridge.exposeInMainWorld('stillNeeded', stillNeeded);
   // Settings › Launcher › Break Nudges: the switch and its two lengths.
   const breakNudges: BreakNudgesApi = {
     state: () => call(BREAKS_IPC.state),
