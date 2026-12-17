@@ -66,6 +66,7 @@ import {
   searchDrawn,
   type SearchGroup,
 } from '../settings/search';
+import { holdTab } from '../focusTrap';
 import {
   ABOUT,
   ABOUT_SEARCH,
@@ -273,11 +274,16 @@ export function SettingsModal() {
   const hasAccount = hasAccountEntry(useAccount().state);
   const [query, setQuery] = useState('');
 
-  // Esc closes it, as it does Quick Search.
+  // Esc closes it, as it does Quick Search. Tab stays inside it, as it is
+  // modal: the window behind it can't be reached until it closes.
+  const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeSettings();
+      else if (dialog.current) {
+        holdTab(event, dialog.current, document.activeElement);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -339,6 +345,7 @@ export function SettingsModal() {
       }}
     >
       <div
+        ref={dialog}
         role="dialog"
         aria-modal
         aria-label="Settings"
