@@ -355,6 +355,9 @@ export interface LauncherIpcDeps {
   trace: MainTrace;
   /** Main's half of each show's timing trace; does nothing when off. */
   showTrace: Pick<ShowTrace, 'asked' | 'report'>;
+  /** Main's half of the frame trace: the page's report of a view's first
+   *  frame or a scroll's, untrusted; does nothing when off. */
+  frameTrace: (report: unknown) => void;
   /** The items main answers itself. */
   own: OwnItems;
 }
@@ -376,6 +379,7 @@ export function registerLauncherIpc({
   edgeTrayAct,
   trace,
   showTrace,
+  frameTrace,
   own,
 }: LauncherIpcDeps): void {
   const ipcHandle = ipcAdapter({
@@ -428,6 +432,7 @@ export function registerLauncherIpc({
   );
   onFrom(TRACE_IPC.report, (_page, report) => trace.report(report));
   onFrom(TRACE_IPC.show, (_page, report) => showTrace.report(report));
+  onFrom(TRACE_IPC.frames, (_page, report) => frameTrace(report));
   onFrom(LAUNCHER_IPC.cancel, (page) =>
     call(page, methods[LAUNCHER_IPC.cancel]),
   );

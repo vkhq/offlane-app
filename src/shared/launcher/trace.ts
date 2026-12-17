@@ -13,11 +13,13 @@ export const TRACE_LAUNCHER = 'launcher';
 /** What every line starts with, so the lines can be picked from the log. */
 export const TRACE_PREFIX = 'launcher-trace ';
 
-/** The launcher page's report of a query's times, and of a show's, one way
- *  to main. */
+/** The launcher page's report of a query's times, of a show's, and of a
+ *  view's first frame or a scroll's frames (frameTrace.ts), one way to
+ *  main. */
 export const TRACE_IPC = {
   report: 'launcher:trace',
   show: 'launcher:show-trace',
+  frames: 'launcher:frame-trace',
 } as const;
 
 /** What the page reports of a show: when it had the first answer after it,

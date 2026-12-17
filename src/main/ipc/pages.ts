@@ -602,6 +602,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [TRACE_IPC.report]: launcher(null),
     // A show's times, likewise.
     [TRACE_IPC.show]: launcher(null),
+    // A view's first frame, or a scroll's frames, likewise.
+    [TRACE_IPC.frames]: launcher(null),
     // A press on an overlay, which the screen passes on by its own way to
     // the service once it has checked it.
     [OVERLAY_IPC.press]: launcher(null),

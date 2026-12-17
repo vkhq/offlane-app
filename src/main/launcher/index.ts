@@ -55,6 +55,7 @@ import { isKeptItem, keptPictureOf } from '../../shared/capture/keptList';
 import { KeptList } from '../capture/keptList';
 import { squarePictureOf } from '../capture/windows';
 import { mainTrace, traceOn } from '../../shared/launcher/trace';
+import { mainFrameTrace } from '../../shared/launcher/frameTrace';
 import { showTrace } from './showTrace';
 import { createExecutor } from './screen/executor';
 import { PendingShow } from './screen/pendingShow';
@@ -839,6 +840,11 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       log: traceLog,
     }),
     showTrace: shows,
+    frameTrace: mainFrameTrace({
+      on: traceOn(process.env),
+      now: Date.now,
+      log: traceLog,
+    }),
     own: {
       owns: isKeptItem,
       run: (request) => kept.run(request),
