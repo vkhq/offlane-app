@@ -62,6 +62,7 @@ export function OptionsBar<O extends Options>({
   action,
   onRun,
   busy = false,
+  heldBecause = null,
   disabled = false,
   shortcut,
   focusAction = false,
@@ -88,6 +89,10 @@ export function OptionsBar<O extends Options>({
   onRun?: () => void;
   /** Holds the action while a run is starting. */
   busy?: boolean;
+  /** Why the action is held, when it is for a reason the page shows under
+   *  it (every PDF added is a scan): the button's description too, so a
+   *  screen reader hears why it is dimmed with it. */
+  heldBecause?: string | null;
   disabled?: boolean;
   /** The key that runs it, shown quietly on the button: "⌘↵". */
   shortcut?: string;
@@ -183,6 +188,9 @@ export function OptionsBar<O extends Options>({
           data-run-button
           aria-disabled={held}
           title={away ?? undefined}
+          aria-description={
+            held ? (away ?? heldBecause ?? undefined) : undefined
+          }
           onClick={() => {
             if (!held) onRun?.();
           }}

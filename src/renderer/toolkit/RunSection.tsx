@@ -171,6 +171,7 @@ export function RunSection<O extends Options>({
               onFile={onFile}
               action={label}
               busy={busy || blocked !== null}
+              heldBecause={blocked}
               inPlaceOfAction={reason}
               savesTo={savesTo}
               engineOffers={engineOffers}

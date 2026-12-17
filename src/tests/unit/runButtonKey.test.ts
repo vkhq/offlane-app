@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { RUN_SHORTCUT } from '../../renderer/toolkit/runKeys';
+import { heldByScans } from '../../shared/pdf/convertNotes';
 
 const require = createRequire(import.meta.filename);
 
@@ -33,7 +34,7 @@ require.cache[statePath] = state;
 const { OptionsBar } =
   require('../../renderer/toolkit/OptionsBar') as typeof import('../../renderer/toolkit/OptionsBar');
 
-const bar = (busy: boolean) =>
+const bar = (busy: boolean, heldBecause: string | null = null) =>
   renderToStaticMarkup(
     createElement(OptionsBar, {
       options: {},
@@ -42,6 +43,7 @@ const bar = (busy: boolean) =>
       action: 'Convert',
       shortcut: RUN_SHORTCUT,
       busy,
+      heldBecause,
     }),
   );
 
@@ -66,6 +68,34 @@ describe('the run button’s key', () => {
       const markup = bar(false);
       assert.match(markup, /aria-disabled="true"/);
       assert.ok(!markup.includes(RUN_SHORTCUT));
+    } finally {
+      away = null;
+    }
+  });
+});
+
+describe('the run button held for a reason', () => {
+  test('is off, and described by why, on a scan Convert PDF can’t convert', () => {
+    const why = heldByScans([{ name: 'scan.pdf', scanned: 'all' }], 1, 'Word');
+    assert.ok(why);
+    const markup = bar(true, why);
+    assert.match(markup, /aria-disabled="true"/);
+    assert.ok(markup.includes(`aria-description="${why}"`));
+  });
+
+  test('has no description while it runs', () => {
+    assert.doesNotMatch(bar(false), /aria-description/);
+    // Held only as a run starts: there is nothing to say.
+    assert.doesNotMatch(bar(true), /aria-description/);
+  });
+
+  test('says the core is away before any other reason', () => {
+    away = 'Reconnecting…';
+    try {
+      assert.match(
+        bar(true, 'scan.pdf is a scan'),
+        /aria-description="Reconnecting…"/,
+      );
     } finally {
       away = null;
     }
