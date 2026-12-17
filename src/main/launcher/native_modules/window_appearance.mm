@@ -90,7 +90,8 @@ static napi_value KeepInactive(napi_env env, napi_callback_info info) {
 }
 // Electron's menu bar items have no accessibility name: VoiceOver reads
 // their tooltip as help, and an item with a picture alone reads as nothing.
-// macOS keeps each item in a window of its own, which knows the item.
+// macOS keeps each item in a window of its own, which knows the item, but
+// says so only privately: only such windows are asked.
 @interface NSWindow (OfflaneStatusItem)
 - (NSStatusItem *)statusItem;
 @end
@@ -118,6 +119,7 @@ static napi_value LabelStatusItem(napi_env env, napi_callback_info info) {
   if (!name || !label) return done;
   bool found = false;
   for (NSWindow *window in NSApp.windows) {
+    if (![NSStringFromClass(window.class) containsString:@"StatusBar"]) continue;
     if (![window respondsToSelector:@selector(statusItem)]) continue;
     id item = [window statusItem];
     if (![item isKindOfClass:NSStatusItem.class]) continue;
