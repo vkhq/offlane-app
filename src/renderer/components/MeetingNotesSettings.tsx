@@ -4,6 +4,7 @@ import { engineWords, type MeetingNotesState } from '../../shared/meetingNotes';
 import { forgetNotes } from '../meetings/MeetingNotes';
 import { settingsSection } from '../settingsModal';
 import { Row, Section, Switch } from './settingsParts';
+import { MAKE_NOTES } from '../settings/searchGroups';
 
 /** Names these settings, for what opens Settings on them. */
 export const MAKE_NOTES_SECTION = 'make-notes';
@@ -63,7 +64,11 @@ export function MeetingNotesSettings() {
 
   return (
     <div ref={here}>
-      <Section title="Make Notes" detail="Notes from a meeting’s recording">
+      <Section
+        title={MAKE_NOTES.name}
+        anchor={MAKE_NOTES.id}
+        detail="Notes from a meeting’s recording"
+      >
         {state && (
           <Row
             label="Make Notes from Recordings"

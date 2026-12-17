@@ -21,6 +21,7 @@ import {
   sinceWords,
   stoppedJobWords,
 } from './words';
+import { AT_LOGIN, BACKGROUND } from '../searchGroups';
 
 // Settings › Background: Offlane's background part, which runs the jobs,
 // downloads and the launcher, and carries on after the app's windows close.
@@ -119,7 +120,7 @@ function StartAtLogin() {
   };
 
   return (
-    <Section title="At Login">
+    <Section title={AT_LOGIN.name} anchor={AT_LOGIN.id}>
       <Row
         label="Start at Login"
         note={
@@ -238,7 +239,8 @@ function BackgroundPart() {
   if (view.where === 'in-app') {
     return (
       <Section
-        title="Background"
+        title={BACKGROUND.name}
+        anchor={BACKGROUND.id}
         detail="What Offlane does while its window is closed"
         intro="In this build, Offlane’s background part runs inside the app: quitting Offlane stops its jobs and downloads."
       >
@@ -250,7 +252,8 @@ function BackgroundPart() {
   if (view.where === 'away') {
     return (
       <Section
-        title="Background"
+        title={BACKGROUND.name}
+        anchor={BACKGROUND.id}
         detail="What Offlane does while its window is closed"
         footer={
           <div className="flex justify-end">
@@ -270,7 +273,8 @@ function BackgroundPart() {
 
   return (
     <Section
-      title="Background"
+      title={BACKGROUND.name}
+      anchor={BACKGROUND.id}
       detail="What Offlane does while its window is closed"
       intro="Offlane’s background part runs your jobs, downloads and the launcher, and keeps going after you close Offlane’s windows. Stop quits all of Offlane, until you open it again."
       footer={

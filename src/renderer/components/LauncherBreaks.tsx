@@ -10,6 +10,7 @@ import {
 } from '../../shared/breakNudges';
 import { Select } from './LauncherSettings';
 import { Row, Section, Switch } from './settingsParts';
+import { LAUNCHER_BREAKS } from '../settings/launcher/group';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -53,7 +54,8 @@ export function LauncherBreaks() {
   const { on, workMinutes, laterMinutes } = state.settings;
   return (
     <Section
-      title="Break Nudges"
+      title={LAUNCHER_BREAKS.name}
+      anchor={LAUNCHER_BREAKS.id}
       detail="A gentle note after a stretch of work"
     >
       <Row

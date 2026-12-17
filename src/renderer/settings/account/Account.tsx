@@ -13,6 +13,7 @@ import {
   WAITING_NOTE,
   WHAT_FOR,
 } from './view';
+import { OFFLANE_ACCOUNT } from '../searchGroups';
 
 // Settings › Account: the person's Offlane account. Signing in happens in
 // their browser, on Offlane's own page, so nothing is typed here: this pane
@@ -76,7 +77,8 @@ export function Account() {
   if (view.kind === 'signedOut') {
     return (
       <Section
-        title="Offlane Account"
+        title={OFFLANE_ACCOUNT.name}
+        anchor={OFFLANE_ACCOUNT.id}
         footer={
           <Footer notice={view.notice} error={error}>
             <button
@@ -98,7 +100,8 @@ export function Account() {
   if (view.kind === 'signingIn') {
     return (
       <Section
-        title="Offlane Account"
+        title={OFFLANE_ACCOUNT.name}
+        anchor={OFFLANE_ACCOUNT.id}
         footer={
           <Footer notice={view.notice} error={error}>
             <button
@@ -148,7 +151,8 @@ export function Account() {
 
   return (
     <Section
-      title="Offlane Account"
+      title={OFFLANE_ACCOUNT.name}
+      anchor={OFFLANE_ACCOUNT.id}
       footer={
         <Footer notice={view.notice} error={error}>
           <button

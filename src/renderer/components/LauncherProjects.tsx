@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { allowedBrowsers } from '../../shared/projects';
 import { Row, Section, Switch } from './settingsParts';
+import { LAUNCHER_PROJECTS } from '../settings/launcher/group';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -48,7 +49,8 @@ export function LauncherProjects() {
 
   return (
     <Section
-      title="Save as Project"
+      title={LAUNCHER_PROJECTS.name}
+      anchor={LAUNCHER_PROJECTS.id}
       detail="The browsers whose open tabs it may read"
     >
       {browsers.length === 0 ? (

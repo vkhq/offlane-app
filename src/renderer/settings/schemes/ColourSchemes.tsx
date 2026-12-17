@@ -21,6 +21,7 @@ import { Row, Section, softButton } from '../../components/settingsParts';
 import { goButton } from '../../toolkit/styles';
 import { SchemePreview } from './SchemePreview';
 import { APPEARANCE_OPTIONS, MODE_LABELS, TOKEN_LABELS } from './words';
+import { LAUNCHER_SCHEMES } from '../launcher/group';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -96,7 +97,8 @@ export function ColourSchemes() {
 
   return (
     <Section
-      title="Colour Schemes"
+      title={LAUNCHER_SCHEMES.name}
+      anchor={LAUNCHER_SCHEMES.id}
       detail="The launcher’s colours, with a light and a dark set each."
     >
       <Row

@@ -7,6 +7,7 @@ import {
   searchedWords,
 } from '../../shared/recordingSearch';
 import { Row, Section, softButton, Switch } from './settingsParts';
+import { LAUNCHER_RECORDINGS } from '../settings/launcher/group';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -76,7 +77,8 @@ export function LauncherRecordingSearch() {
 
   return (
     <Section
-      title="Search Recordings"
+      title={LAUNCHER_RECORDINGS.name}
+      anchor={LAUNCHER_RECORDINGS.id}
       detail="Find what was said, in the launcher"
     >
       <Row

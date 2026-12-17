@@ -11,6 +11,7 @@ import {
 } from '../../shared/agenda';
 import { Select } from './LauncherSettings';
 import { Row, Section, softButton, Switch } from './settingsParts';
+import { LAUNCHER_AGENDA } from '../settings/launcher/group';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -100,7 +101,8 @@ export function LauncherAgenda() {
 
   return (
     <Section
-      title="Agenda"
+      title={LAUNCHER_AGENDA.name}
+      anchor={LAUNCHER_AGENDA.id}
       detail="Your next event, from the calendars on this Mac"
     >
       <Row label={permission.label} note={permission.note}>
