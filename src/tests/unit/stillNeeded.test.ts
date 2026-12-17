@@ -285,7 +285,10 @@ describe('main, the list and its buttons', () => {
   type Result = { ok: boolean; value?: unknown; error?: { message: string } };
 
   /** Main's handlers over a fake core that lists `items`. */
-  function wired(items = ALL) {
+  function wired(
+    items = ALL,
+    install: () => Promise<unknown> = async () => ({ result: [] }),
+  ) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: Record<string, unknown> }[] = [];
     const opened: string[] = [];
@@ -298,7 +301,7 @@ describe('main, the list and its buttons', () => {
         if (method === 'folder.stillNeeded') {
           return { result: answerOf(items, params.cursor, params.limit) };
         }
-        if (method === 'toolkits.install') return { result: [] };
+        if (method === 'toolkits.install') return install();
         return { error: { code: -32601, message: 'No such method' } };
       },
     };
@@ -386,6 +389,53 @@ describe('main, the list and its buttons', () => {
       params: { id: 'media' },
     });
     assert.deepEqual(main.opened, []);
+  });
+
+  test('Download answers once the download has started, not once it ends', async () => {
+    // The core answers `toolkits.install` only when the whole toolkit is
+    // in, which can be minutes: the screen must not wait that long.
+    let finish = () => {};
+    const main = wired(
+      ALL,
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ result: [] });
+        }),
+    );
+    await main.list();
+    const answer = await Promise.race([
+      main.press('toolkit:media'),
+      new Promise((resolve) => setTimeout(() => resolve('waiting'), 5000)),
+    ]);
+    finish();
+    assert.deepEqual(answer, { ok: true, value: { go: null } });
+  });
+
+  test('a download refused as it starts says why', async () => {
+    const main = wired(ALL, async () => ({
+      error: { code: -32000, message: 'No internet connection.' },
+    }));
+    await main.list();
+    const answer = await main.press('toolkit:media');
+    assert.equal(answer.ok, false);
+  });
+
+  test('a download that fails later is left to the list', async () => {
+    let fail = () => {};
+    const main = wired(
+      ALL,
+      () =>
+        new Promise((resolve) => {
+          fail = () =>
+            resolve({ error: { code: -32000, message: 'Download failed.' } });
+        }),
+    );
+    await main.list();
+    const answer = await main.press('toolkit:media');
+    assert.deepEqual(answer, { ok: true, value: { go: null } });
+    // Failing once the press has answered is no unhandled rejection.
+    fail();
+    await new Promise((resolve) => setImmediate(resolve));
   });
 
   test('a toolkit under way has no button to press', async () => {

@@ -46,6 +46,10 @@ export interface StillNeededIpc {
   forgetPage(page: number): void;
 }
 
+/** How long a press of Download waits for the core to refuse the download
+ *  before it answers that the download has started. */
+const DOWNLOAD_STARTS_MS = 1000;
+
 /** A thing's button, as kept for the page that was shown it, with its
  *  title, which an app's search is made with. */
 type Kept = { press: StillNeededPress; title: string };
@@ -97,13 +101,28 @@ export function registerStillNeededIpc(
       const place = pressPlace(press);
       if (place !== 'main') return { go: place };
       switch (press.do) {
-        case 'download':
+        case 'download': {
           // The core downloads it as Settings › Toolkits would, and the
-          // list says it is under way the next time it is asked.
-          await callForPage(registry, page, 'toolkits.install', {
+          // list says it is under way the next time it is asked. The core
+          // answers only once the whole toolkit is in, which can take
+          // minutes, so the press answers once it has started: a refusal
+          // straight away is said, and a failure later shows in the list
+          // and in Settings › Toolkits.
+          const download = callForPage(registry, page, 'toolkits.install', {
             id: press.toolkit,
           });
+          download.catch(() => {});
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const started = new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, DOWNLOAD_STARTS_MS);
+          });
+          try {
+            await Promise.race([download, started]);
+          } finally {
+            clearTimeout(timer);
+          }
           break;
+        }
         case 'open-settings':
           await deps.openExternal(press.url);
           break;
