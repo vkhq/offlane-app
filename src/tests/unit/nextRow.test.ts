@@ -1,8 +1,8 @@
 // A What's Next? row is an option of the list its search field controls,
-// heard by its title alone, its tool's one-line description and the rest of
-// its line its description: not its words and its Run button's run
-// together, as they used to be, and not its tool's name in place of what
-// the tool does.
+// heard by its title alone and the rest of its line its description: not its
+// words and its Run button's run together, as they used to be. A tool's own
+// row says what the tool does; its choices' rows under it don't say that
+// again, each only what is its own.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -51,14 +51,14 @@ describe('a What’s next? row', () => {
     );
   });
 
-  test('is an option named by its title, its tool’s description its description', () => {
+  test('is an option named by its title, the rest of its line its description', () => {
     const markup = row({
       tool,
       run: { toolId: tool.id, choice: 'Word', title: 'Convert PDF to Word' },
     });
     assert.match(
       markup,
-      /^<div id="next-0" role="option" aria-selected="false" aria-label="Convert PDF to Word" aria-description="Make PDFs into Word, Excel or PDF\/A files, Run Now: ⌘↵"/,
+      /^<div id="next-0" role="option" aria-selected="false" aria-label="Convert PDF to Word" aria-description="Run Now: ⌘↵"/,
     );
     assert.match(markup, /aria-keyshortcuts="Meta\+Enter"/);
     // Its Run button is the pointer's: out of the option's name, and out
@@ -115,12 +115,18 @@ describe('a What’s next? row', () => {
     assert.doesNotMatch(tabbed, /<button/);
   });
 
-  test('says what its tool does on every row of a group, before Run Now', () => {
+  test('says what its tool does on the tool’s row alone, not on each choice', () => {
     const own = 'Make PDFs into Word, Excel or PDF/A files.';
-    // The tool's own row, which can be run as it is, and its choices': each
-    // says what the tool does, never only the tool's name.
-    const lines: MenuRow<Tool>[] = [
-      { tool, run: { toolId: tool.id, title: 'Convert' } },
+    // The tool's own row, which can be run as it is, says what the tool
+    // does, before Run Now.
+    assert.equal(
+      rowLine({ tool, run: { toolId: tool.id, title: 'Convert' } }, false),
+      'Make PDFs into Word, Excel or PDF/A files, Run Now: ⌘↵',
+    );
+    // Its choices' rows don't repeat it: each is heard only as what it
+    // can do now, so a list of many choices isn't the description again
+    // and again.
+    const choices: MenuRow<Tool>[] = [
       {
         tool,
         run: { toolId: tool.id, choice: 'Word', title: 'Convert PDF to Word' },
@@ -134,12 +140,27 @@ describe('a What’s next? row', () => {
         },
       },
     ];
-    for (const line of lines) {
-      assert.equal(
-        rowLine(line, false),
-        'Make PDFs into Word, Excel or PDF/A files, Run Now: ⌘↵',
-      );
+    for (const line of choices) {
+      assert.equal(rowLine(line, false), 'Run Now: ⌘↵');
+      // Not that it opens in a tab either: a choice runs, as its tool does.
+      assert.equal(rowLine(line, true), 'Run Now: ⌘↵');
     }
+    // A choice that is refused says only why.
+    assert.equal(
+      rowLine(
+        {
+          tool,
+          run: {
+            toolId: tool.id,
+            choice: 'Word',
+            title: 'Convert PDF to Word',
+            blocked: 'It’s locked',
+          },
+        },
+        false,
+      ),
+      'It’s locked',
+    );
     // A tool's row with nothing to run at once says what it does too, as
     // the tool list shows it, its full stop kept as nothing follows it.
     assert.equal(rowLine({ tool }, false), own);

@@ -7,10 +7,12 @@ export const rowTitle = ({ tool, run }: MenuRow<Tool>) =>
   run?.choice !== undefined ? run.title : tool.name;
 
 /**
- * What a screen reader hears of a row after its title: its tool's one-line
- * description, as the tool list shows it, on a tool's row and each of its
- * choices' alike; why its run is refused; that it opens in a new tab; and
- * that ⌘↵ runs it now, where it can be run. Undefined when there is
+ * What a screen reader hears of a row after its title. A tool's own row
+ * says what the tool does, its one-line description as the tool list shows
+ * it, and that it opens in a new tab. A choice's row, one of several under
+ * its tool, doesn't say the description again: it is the same for each, and
+ * heard once on the tool's row is enough. Each says why its run is refused,
+ * and that ⌘↵ runs it now, where it can be run. Undefined when there is
  * nothing.
  */
 export function rowLine(line: MenuRow<Tool>, inTab: boolean) {
@@ -21,6 +23,7 @@ export function rowLine(line: MenuRow<Tool>, inTab: boolean) {
     !choice && inTab ? 'New Tab' : null,
     runnable(line) ? 'Run Now: ⌘↵' : null,
   ].filter((part) => part !== null);
+  if (choice) return rest.length > 0 ? rest.join(', ') : undefined;
   // A description ends with a full stop, left off when more of the line
   // follows so the line doesn't read "files., Run Now".
   const own =
@@ -36,11 +39,10 @@ export function rowLine(line: MenuRow<Tool>, inTab: boolean) {
  * its choices under it; why its run is refused, or that it opens in a new
  * tab; and Run, where it can be run at once. To a screen reader it is an
  * option of the list the search field controls, named by its title alone,
- * its tool's description and the rest of its line its description (see
- * rowLine); its Run button, also ⌘↵ from the
- * field, is the pointer's and is left out of it. Lit under the pointer, or
- * by the arrow keys, which move it from the search field above (`id` is how
- * that field names it).
+ * the rest of its line its description (see rowLine); its Run button, also
+ * ⌘↵ from the field, is the pointer's and is left out of it. Lit under the
+ * pointer, or by the arrow keys, which move it from the search field above
+ * (`id` is how that field names it).
  */
 export function NextRow({
   id,
