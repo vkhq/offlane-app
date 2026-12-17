@@ -7,6 +7,7 @@ import {
   type FolderDone,
   type FolderPickView,
   type FolderSize,
+  FORGOT_WORDS,
   LOCKED_PARTS,
   listSentence,
   missingWords,
@@ -15,7 +16,9 @@ import {
   newerWords,
   newPasswordProblem,
   NOT_SAVED_UNLESS_ON,
+  OLD_COPY_WORDS,
   PART_WORDS,
+  passwordChangeOf,
   PRIVACY_WORDS,
   READABLE_PARTS,
   resultsHereRefusal,
@@ -30,10 +33,11 @@ import { FolderSteps } from './FolderSteps';
 
 // Settings › Offlane Folder: the folder Offlane saves everything to, so it
 // can be copied to another Mac. Where it is and how it stands, its
-// password, where results go, what is saved in it and who can read it, and
-// Move, Check Folder, Show in Finder and Stop Using. With no folder yet,
-// the one Offlane suggests, and the same screens a first start shows to
-// choose it and set its password.
+// password and a new one for it, where results go, what is saved in it and
+// who can read it, and Move, Check Folder, Show in Finder and Stop Using.
+// Once the folder has moved, its old copy, to keep or put in the Trash.
+// With no folder yet, the one Offlane suggests, and the same screens a
+// first start shows to choose it and set its password.
 //
 // The core owns the folder; this page only shows what main tells it, which
 // never holds a path, and asks main to act.
@@ -147,6 +151,8 @@ export function OfflaneFolder() {
   /** Whether the screens that choose a folder are open. */
   const [choosing, setChoosing] = useState(false);
   const [stopping, setStopping] = useState(false);
+  /** Whether the question before the old copy goes in the Trash is open. */
+  const [trashing, setTrashing] = useState(false);
   /** Asks for the folder to be measured again, after a choice or a move. */
   const [measures, setMeasures] = useState(0);
   const measure = () => setMeasures((count) => count + 1);
@@ -229,6 +235,25 @@ export function OfflaneFolder() {
       .then(setView, (failure: unknown) => setError(errorText(failure)));
 
   const disabled = busy !== null;
+  const old = view.old;
+  // Asked only while the core still offers the old copy: one it no longer
+  // does takes the question away with it.
+  const trashQuestion = trashing && old !== null && (
+    <Confirm
+      action="Move to Trash"
+      danger
+      disabled={disabled}
+      onConfirm={() => {
+        setTrashing(false);
+        // Main asks the core to put in the Trash the copy it kept, never
+        // anything the page names.
+        void act('trash', api.trashOld, tookDone);
+      }}
+      onCancel={() => setTrashing(false)}
+    >
+      <p>{OLD_COPY_WORDS.ask(old)}</p>
+    </Confirm>
+  );
   const question = asking && (
     <Confirm
       action="Move Here"
@@ -304,6 +329,7 @@ export function OfflaneFolder() {
         footer={
           <>
             {question}
+            {trashQuestion}
             <Said error={error} said={said} />
           </>
         }
@@ -336,6 +362,7 @@ export function OfflaneFolder() {
               disabled={disabled || moving !== null}
               onClick={() => {
                 setAsking(null);
+                setTrashing(false);
                 void act('move', api.move, setAsking);
               }}
               className={softButton}
@@ -370,6 +397,22 @@ export function OfflaneFolder() {
             </button>
           )}
         </Row>
+        {old !== null && (
+          <OldCopy
+            old={old}
+            // The core says no to either while the folder moves.
+            disabled={disabled || moving !== null}
+            trashing={busy === 'trash'}
+            onKeep={() => {
+              setTrashing(false);
+              void act('keep', api.keepOld, tookDone);
+            }}
+            onTrash={() => {
+              setAsking(null);
+              setTrashing(true);
+            }}
+          />
+        )}
       </Section>
 
       <Password
@@ -490,6 +533,49 @@ export function OfflaneFolder() {
 }
 
 /**
+ * The old copy of a moved folder, left whole where it was: Keep It, which
+ * stops offering it, or Move to Trash…, which asks first.
+ */
+export function OldCopy({
+  old,
+  disabled,
+  trashing,
+  onKeep,
+  onTrash,
+}: {
+  /** Where it is, as words. */
+  old: string;
+  disabled: boolean;
+  /** Whether it is being put in the Trash now. */
+  trashing: boolean;
+  onKeep: () => void;
+  onTrash: () => void;
+}) {
+  return (
+    <Row label={`Old copy at ${old}`} note={OLD_COPY_WORDS.note}>
+      <span className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onKeep}
+          className={softButton}
+        >
+          Keep It
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onTrash}
+          className={`${softButton} text-brand`}
+        >
+          {trashing ? 'Moving to Trash…' : 'Move to Trash…'}
+        </button>
+      </span>
+    </Row>
+  );
+}
+
+/**
  * The page while no folder is in use: it says so, and that results still
  * go to the Download Folder, then offers the folder Offlane suggests.
  */
@@ -533,9 +619,12 @@ export function NoFolder({
 /**
  * The folder's password: set one, so what is private is saved too; type
  * it, where this Mac doesn't have the folder's key; or a line saying what
- * it locks. The fields are emptied once a password has gone to main.
+ * it locks, with Change Password… to set a new one. A new one is set with
+ * the current password, or without it where it was forgotten, as this Mac
+ * keeps the folder's key. The fields are emptied once a password has gone
+ * to main and been taken.
  */
-function Password({
+export function Password({
   view,
   busy,
   disabled,
@@ -555,23 +644,53 @@ function Password({
   const api = window.offlaneFolder;
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
+  const [current, setCurrent] = useState('');
   const [error, setError] = useState('');
+  /** Whether Change Password… was pressed, and whether the person said they
+   *  forgot the current one. */
+  const [changeAsked, setChangeAsked] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const setting = view.private === 'no-password';
   const typing = view.private === 'locked';
+  // Only a folder whose key this Mac keeps has a password to change here; a
+  // poll that finds it otherwise puts the form away.
+  const changing = changeAsked && view.private === 'saved';
+  const newOne = setting || changing;
+
+  const closeChange = () => {
+    setChangeAsked(false);
+    setForgot(false);
+    setPassword('');
+    setAgain('');
+    setCurrent('');
+    setError('');
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     // Nothing starts while anything else on the page is under way.
     if (!api || disabled) return;
     setError('');
-    const wrong = setting ? newPasswordProblem(password, again) : null;
+    const asked = changing
+      ? passwordChangeOf({ password, again, current, forgot })
+      : null;
+    const wrong =
+      asked !== null && 'problem' in asked
+        ? asked.problem
+        : setting
+          ? newPasswordProblem(password, again)
+          : null;
     if (wrong) {
       setError(wrong);
       return;
     }
     onBusy(true);
     try {
-      if (setting) {
+      if (asked !== null && 'change' in asked) {
+        const { note } = await api.changePassword(asked.change);
+        closeChange();
+        onDone(note);
+      } else if (setting) {
         const { note } = await api.setPassword(password);
         onDone(note);
       } else {
@@ -582,6 +701,7 @@ function Password({
       }
       setPassword('');
       setAgain('');
+      setCurrent('');
     } catch (failure) {
       setError(errorText(failure));
     } finally {
@@ -602,28 +722,52 @@ function Password({
         note={
           <>
             <span className="block">{view.privateWords}</span>
-            {setting && (
-              <span className="block">{FORGOTTEN_PASSWORD_NOTE}</span>
+            {newOne && <span className="block">{FORGOTTEN_PASSWORD_NOTE}</span>}
+            {typing && <span className="block">{FORGOT_WORDS.elsewhere}</span>}
+            {changing && forgot && (
+              <span className="block">{FORGOT_WORDS.here}</span>
             )}
           </>
         }
-      />
-      {(setting || typing) && (
+      >
+        {view.private === 'saved' && !changing && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setChangeAsked(true)}
+            className={softButton}
+          >
+            Change Password…
+          </button>
+        )}
+      </Row>
+      {(setting || typing || changing) && (
         <form
           onSubmit={(event) => void submit(event)}
           className="flex flex-col gap-2"
         >
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {changing && !forgot && (
+              <input
+                type="password"
+                aria-label="Current password"
+                placeholder="Current password"
+                autoComplete="current-password"
+                value={current}
+                onChange={(event) => setCurrent(event.target.value)}
+                className={fieldClass}
+              />
+            )}
             <input
               type="password"
-              aria-label={setting ? 'New password' : 'Password'}
-              placeholder={setting ? 'New password' : 'Password'}
-              autoComplete={setting ? 'new-password' : 'current-password'}
+              aria-label={newOne ? 'New password' : 'Password'}
+              placeholder={newOne ? 'New password' : 'Password'}
+              autoComplete={newOne ? 'new-password' : 'current-password'}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               className={fieldClass}
             />
-            {setting && (
+            {newOne && (
               <input
                 type="password"
                 aria-label="New password again"
@@ -640,14 +784,38 @@ function Password({
               className={goButton}
             >
               {busy
-                ? setting
+                ? newOne
                   ? 'Setting…'
                   : 'Unlocking…'
-                : setting
+                : newOne
                   ? 'Set Password'
                   : 'Unlock'}
             </button>
           </div>
+          {changing && (
+            <div className="flex justify-end gap-1">
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  setForgot(!forgot);
+                  setCurrent('');
+                  setError('');
+                }}
+                className={softButton}
+              >
+                {forgot ? 'I Know the Current One' : 'Forgot Password?'}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={closeChange}
+                className={softButton}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
         </form>
       )}
     </Section>

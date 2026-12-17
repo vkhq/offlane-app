@@ -562,6 +562,9 @@ if (process.platform === 'darwin') {
     stop: () => call(OFFLANE_FOLDER_IPC.stop),
     reveal: () => call(OFFLANE_FOLDER_IPC.reveal),
     resultsHere: () => call(OFFLANE_FOLDER_IPC.resultsHere),
+    changePassword: (change) => call(OFFLANE_FOLDER_IPC.changePassword, change),
+    trashOld: () => call(OFFLANE_FOLDER_IPC.trashOld),
+    keepOld: () => call(OFFLANE_FOLDER_IPC.keepOld),
   };
   contextBridge.exposeInMainWorld('offlaneFolder', offlaneFolder);
   // Settings › Launcher › Break Nudges: the switch and its two lengths.

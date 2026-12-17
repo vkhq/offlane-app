@@ -477,6 +477,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [OFFLANE_FOLDER_IPC.stop]: main('folder.stop'),
     [OFFLANE_FOLDER_IPC.reveal]: main('folder.state'),
     [OFFLANE_FOLDER_IPC.resultsHere]: main('folder.state'),
+    [OFFLANE_FOLDER_IPC.changePassword]: main('folder.setPassword'),
+    [OFFLANE_FOLDER_IPC.trashOld]: main('folder.trashOld'),
+    [OFFLANE_FOLDER_IPC.keepOld]: main('folder.keepOld'),
     // Settings › Launcher › Break Nudges: the switch and its two lengths.
     [BREAKS_IPC.state]: main('breaks.state'),
     [BREAKS_IPC.set]: main('breaks.set'),

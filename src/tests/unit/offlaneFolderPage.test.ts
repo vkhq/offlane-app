@@ -2,7 +2,9 @@
 // Settings › Offlane Folder as it renders: the question asked before the
 // folder is moved can't be answered while something else is under way,
 // and can always be put away; with no folder, the page says none is in use;
-// and what is saved is drawn under headings, each list one sentence.
+// what is saved is drawn under headings, each list one sentence; the old
+// copy of a moved folder is offered to keep or put in the Trash; and the
+// password offers a new one, or says where a forgotten one is put right.
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 
@@ -11,11 +13,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 
 import {
+  CURRENT_FIRST,
+  FORGOT_WORDS,
   listSentence,
   LOCKED_PARTS,
   NO_FOLDER_WORDS,
   NOT_SAVED_UNLESS_ON,
+  OLD_COPY_WORDS,
   PART_WORDS,
+  passwordChangeOf,
   PRIVACY_WORDS,
   READABLE_PARTS,
 } from '../../shared/offlaneFolder';
@@ -27,12 +33,14 @@ type Page = typeof import('../../renderer/settings/folder/OfflaneFolder');
 let Confirm: FunctionComponent<ConfirmProps>;
 let NoFolder: Page['NoFolder'];
 let WhatIsSaved: Page['WhatIsSaved'];
+let OldCopy: Page['OldCopy'];
+let Password: Page['Password'];
 
 before(async () => {
   // The page's modules read `window` as they load, so a bare one is in
   // place first.
   Object.assign(globalThis, { window: { usage: {} } });
-  ({ Confirm, NoFolder, WhatIsSaved } =
+  ({ Confirm, NoFolder, WhatIsSaved, OldCopy, Password } =
     await import('../../renderer/settings/folder/OfflaneFolder'));
 });
 
@@ -153,3 +161,117 @@ describe('what is saved, as the page draws it', () => {
 /** Text as React writes it in markup. */
 const escape = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+describe('the old copy of a moved folder', () => {
+  const markup = (disabled: boolean, trashing = false) =>
+    renderToStaticMarkup(
+      createElement(OldCopy, {
+        old: '~/Old/Offlane',
+        disabled,
+        trashing,
+        onKeep: () => {},
+        onTrash: () => {},
+      }),
+    );
+  /** The buttons as drawn, by their words, and whether each is off. */
+  const buttons = (html: string) =>
+    Object.fromEntries(
+      [...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(
+        ([, attributes, words]) => [words, / disabled=""/.test(attributes)],
+      ),
+    );
+
+  test('says where it is, and offers to keep it or put it in the Trash', () => {
+    const html = markup(false);
+    assert.match(html, />Old copy at ~\/Old\/Offlane</);
+    assert.ok(html.includes(escape(OLD_COPY_WORDS.note)));
+    assert.deepEqual(buttons(html), {
+      'Keep It': false,
+      'Move to Trash…': false,
+    });
+  });
+
+  test('can’t be dealt with while something else is under way', () => {
+    assert.deepEqual(buttons(markup(true, true)), {
+      'Keep It': true,
+      'Moving to Trash…': true,
+    });
+  });
+
+  test('the question before the Trash says where, and that it can come back', () => {
+    const asked = OLD_COPY_WORDS.ask('~/Old/Offlane');
+    assert.match(asked, /~\/Old\/Offlane/);
+    assert.match(asked, /take it back out/);
+  });
+});
+
+describe('the folder’s password', () => {
+  const markup = (privateState: string) =>
+    renderToStaticMarkup(
+      createElement(Password, {
+        view: { private: privateState, privateWords: 'Words.' } as never,
+        busy: false,
+        disabled: false,
+        onBusy: () => {},
+        onDone: () => {},
+      }),
+    );
+
+  test('a password set offers a new one, and asks for nothing until pressed', () => {
+    const html = markup('saved');
+    assert.match(html, />Change Password…<\/button>/);
+    assert.doesNotMatch(html, /<input/);
+  });
+
+  test('a folder whose key isn’t here says where a forgotten password is put right', () => {
+    const html = markup('locked');
+    assert.ok(html.includes(escape(FORGOT_WORDS.elsewhere)));
+    assert.doesNotMatch(html, /Change Password/);
+    assert.equal([...html.matchAll(/<input/g)].length, 1);
+  });
+
+  test('no password yet asks for a new one twice, with no current one', () => {
+    const html = markup('no-password');
+    assert.doesNotMatch(html, /Current password/);
+    assert.equal([...html.matchAll(/<input/g)].length, 2);
+  });
+});
+
+describe('a new password for a folder that has one', () => {
+  const fields = {
+    password: 'a long new password',
+    again: 'a long new password',
+    current: 'the old password',
+    forgot: false,
+  };
+
+  test('goes with the current one', () => {
+    assert.deepEqual(passwordChangeOf(fields), {
+      change: { password: fields.password, current: fields.current },
+    });
+  });
+
+  test('goes without it where it was forgotten, whatever was typed there', () => {
+    assert.deepEqual(passwordChangeOf({ ...fields, forgot: true }), {
+      change: { password: fields.password },
+    });
+  });
+
+  test('asks for the current one where it wasn’t said to be forgotten', () => {
+    assert.deepEqual(passwordChangeOf({ ...fields, current: '' }), {
+      problem: CURRENT_FIRST,
+    });
+  });
+
+  test('is refused when the two typings differ, or it is too short', () => {
+    const differ = passwordChangeOf({ ...fields, again: 'something else' });
+    assert.ok('problem' in differ && /aren’t the same/.test(differ.problem));
+    const short = passwordChangeOf({
+      ...fields,
+      password: 'x',
+      again: 'x',
+      forgot: true,
+    });
+    assert.ok('problem' in short);
+  });
+});

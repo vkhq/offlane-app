@@ -17,6 +17,7 @@ import path from 'node:path';
 import {
   FOLDER_REFUSALS,
   type FolderPick,
+  OLD_NOTES,
 } from 'offlane-core/shared/folder/api';
 import { showFolderStep } from 'offlane-core/shared/folder/launcherCommands';
 import { DEFAULT_CLASH } from 'offlane-core/shared/folder/opening';
@@ -36,6 +37,8 @@ import {
   NOTHING_TO_MOVE,
   NOTHING_TO_USE,
   OFFLANE_FOLDER_IPC,
+  oldNote,
+  passwordChangeParam,
   passwordParam,
   pickOf,
   pickView,
@@ -287,19 +290,36 @@ export function registerOfflaneFolderIpc(
     return view(chosen);
   });
 
-  handleFrom(OFFLANE_FOLDER_IPC.setPassword, async (page, raw: unknown) => {
-    const password = passwordParam(raw);
+  /** Sets the folder's password, and answers with the note the core says
+   *  once it is made. Both passwords go straight to the core, and neither
+   *  is kept here or answered back. */
+  const setPassword = async (
+    page: WebContents,
+    params: { password: string; current?: string },
+  ) => {
     const answer = await callForPage<{ view?: unknown; note?: unknown }>(
       registry,
       page,
       'folder.setPassword',
-      { password },
+      params,
     );
     return {
       view: view(answer?.view),
       note: typeof answer?.note === 'string' ? answer.note : '',
     };
-  });
+  };
+
+  handleFrom(OFFLANE_FOLDER_IPC.setPassword, async (page, raw: unknown) =>
+    setPassword(page, { password: passwordParam(raw) }),
+  );
+
+  // A new password for a folder that has one. The core checks the current
+  // one whenever it is given; without it, only a Mac that keeps the
+  // folder's key can set a new one, which is how a forgotten password is
+  // put right.
+  handleFrom(OFFLANE_FOLDER_IPC.changePassword, async (page, raw: unknown) =>
+    setPassword(page, passwordChangeParam(raw)),
+  );
 
   ipcHandle(
     OFFLANE_FOLDER_IPC.unlock,
@@ -448,6 +468,22 @@ export function registerOfflaneFolderIpc(
     });
     return done(page, await call(page, 'folder.state'));
   });
+
+  // The old copy of a moved folder. The core keeps where it is, and puts
+  // only that same folder in the Trash; the page names nothing, so it can't
+  // have anything else put there. What is said is one of the core's known
+  // notes, which name no place, or else what was asked for.
+  const oldDone = async (
+    page: WebContents,
+    answer: unknown,
+    fallback: string,
+  ) => done(page, answer, oldNote(answer, fallback));
+  handleFrom(OFFLANE_FOLDER_IPC.trashOld, async (page) =>
+    oldDone(page, await call(page, 'folder.trashOld'), OLD_NOTES.trashed),
+  );
+  handleFrom(OFFLANE_FOLDER_IPC.keepOld, async (page) =>
+    oldDone(page, await call(page, 'folder.keepOld'), OLD_NOTES.kept),
+  );
 
   return { forgetPage: (page) => void shown.delete(page) };
 }

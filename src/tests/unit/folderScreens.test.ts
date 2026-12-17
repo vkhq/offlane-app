@@ -31,6 +31,9 @@ before(async () => {
     stop: never,
     reveal: never,
     resultsHere: never,
+    changePassword: never,
+    trashOld: never,
+    keepOld: never,
   };
   // The page's copies are made from `window` as their modules load, so the
   // fakes are in place first.

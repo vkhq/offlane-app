@@ -19,6 +19,7 @@ import {
   type FolderPick,
   type FolderUse,
   type FolderView,
+  OLD_NOTES,
 } from 'offlane-core/shared/folder/api';
 import { KINDS } from 'offlane-core/shared/folder/kinds';
 import { ONE_FILES } from 'offlane-core/shared/folder/oneFiles';
@@ -83,6 +84,13 @@ export const OFFLANE_FOLDER_IPC = {
   reveal: 'offlane-folder:reveal',
   /** Saves results in the folder's `data` from now on. */
   resultsHere: 'offlane-folder:results-here',
+  /** Sets a new password for a folder that has one: with the one it has
+   *  now, or without it on a Mac that keeps the folder's key. */
+  changePassword: 'offlane-folder:change-password',
+  /** Puts where the folder was before its last move in the Trash. */
+  trashOld: 'offlane-folder:trash-old',
+  /** Leaves where the folder was before its last move as it is. */
+  keepOld: 'offlane-folder:keep-old',
 } as const;
 
 /** How the folder stands, as the page is told. */
@@ -155,6 +163,9 @@ export interface FolderDetailsView extends FolderPageView {
   /** Where results are saved; null while there is no folder, or the
    *  setting couldn't be read. */
   results: ResultsPlace | null;
+  /** Where the folder was before its last move, left whole there, as
+   *  words; null when there is none to offer for the Trash. */
+  old: string | null;
 }
 
 /** What an action in Settings answers: the folder as it now stands, and
@@ -195,6 +206,17 @@ export interface OfflaneFolderApi {
   stop(): Promise<FolderDone>;
   reveal(): Promise<void>;
   resultsHere(): Promise<FolderDone>;
+  /** `current` is left out where the person has forgotten it. */
+  changePassword(change: FolderPasswordChange): Promise<FolderPasswordView>;
+  trashOld(): Promise<FolderDone>;
+  keepOld(): Promise<FolderDone>;
+}
+
+/** A new password for a folder that has one, as the page sends it. */
+export interface FolderPasswordChange {
+  password: string;
+  /** The password the folder has now, where the person knows it. */
+  current?: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -345,6 +367,21 @@ export function passwordParam(raw: unknown): string {
   return raw;
 }
 
+/**
+ * A password change the page sent, checked: the new password and the
+ * current one, if it was given, each text the core takes, and nothing else.
+ * Whether the current one is right, the core says.
+ */
+export function passwordChangeParam(raw: unknown): FolderPasswordChange {
+  if (!isRecord(raw)) throw new Error('Invalid request');
+  const { password, current, ...rest } = raw;
+  if (Object.keys(rest).length > 0) throw new Error('Invalid request');
+  return {
+    password: passwordParam(password),
+    ...(current !== undefined && { current: passwordParam(current) }),
+  };
+}
+
 /** Why a new password can't be set, said before it is sent: the core's
  *  own rules, and the two typings must match. Null when it can. */
 export function newPasswordProblem(
@@ -354,6 +391,29 @@ export function newPasswordProblem(
   const problem = folderPasswordProblem(password);
   if (problem !== null) return `${problem}.`;
   return password === again ? null : 'The two passwords aren’t the same.';
+}
+
+/** Said when a new password is asked for without the current one, where
+ *  the person didn't say they forgot it. */
+export const CURRENT_FIRST = 'Type the current password first.';
+
+/**
+ * A new password for a folder that has one, as the page sends it, or why it
+ * can't be sent: the new one must be one the core takes, typed twice the
+ * same, and the current one typed unless the person forgot it, in which
+ * case it is left out altogether.
+ */
+export function passwordChangeOf(fields: {
+  password: string;
+  again: string;
+  current: string;
+  forgot: boolean;
+}): { change: FolderPasswordChange } | { problem: string } {
+  const problem = newPasswordProblem(fields.password, fields.again);
+  if (problem !== null) return { problem };
+  if (fields.forgot) return { change: { password: fields.password } };
+  if (fields.current === '') return { problem: CURRENT_FIRST };
+  return { change: { password: fields.password, current: fields.current } };
 }
 
 /** Said when the folder picked to open isn't an Offlane folder. */
@@ -508,7 +568,24 @@ export function folderDetailsView(
         ? { from: folderWords(from, home), to: folderWords(to, home) }
         : null,
     results: resultsPlace(options.saveFolder, folder, home),
+    old: oldWords(folder, view.old, home),
   };
+}
+
+/**
+ * Where the folder was before its last move, as words: only while a folder
+ * is in use, and never the folder in use itself, which the Trash must not
+ * be offered for whatever the core said.
+ */
+function oldWords(
+  folder: string | null,
+  raw: unknown,
+  home: string,
+): string | null {
+  const old = pathOf(raw);
+  if (folder === null || old === null) return null;
+  if (within(folder, old) || within(old, folder)) return null;
+  return folderWords(old, home);
 }
 
 /** The view in an answer that holds one (`{ view }`), or the answer
@@ -516,14 +593,15 @@ export function folderDetailsView(
 export const viewIn = (answer: unknown): unknown =>
   isRecord(answer) && isRecord(answer.view) ? answer.view : answer;
 
-/** What a move says of where results now go, and of the old folder. */
+/** What a move says of where results now go, and of the old folder,
+ *  which Settings then offers to put in the Trash. */
 export function movedWords(answer: unknown, home: string): string | null {
   if (!isRecord(answer)) return null;
   const said: string[] = [];
   const old = pathOf(answer.old);
   if (old !== null) {
     said.push(
-      `Your old folder is still at ${folderWords(old, home)}. Put it in the Trash once you’re sure you don’t need it.`,
+      `Your folder was copied and checked. The old copy is still at ${folderWords(old, home)}, until you choose what to do with it.`,
     );
   }
   if (isRecord(answer.results) && typeof answer.results.note === 'string') {
@@ -598,6 +676,33 @@ export function resultsHereRefusal(
     ? RESULTS_REFUSALS[state as keyof typeof RESULTS_REFUSALS]
     : FOLDER_REFUSALS.notNow;
 }
+
+/** What is said once the old copy of a moved folder is dealt with: the
+ *  core's note where it is one of those it is known to say, which name no
+ *  place, or else `fallback`. */
+export function oldNote(answer: unknown, fallback: string): string {
+  const note = isRecord(answer) ? answer.note : undefined;
+  return (Object.values(OLD_NOTES) as unknown[]).includes(note)
+    ? (note as string)
+    : fallback;
+}
+
+/** What the page says of the old copy of a moved folder, and asks before
+ *  it goes in the Trash. */
+export const OLD_COPY_WORDS = {
+  note: 'Left as it was when your folder moved. Put it in the Trash once you’re sure you don’t need it.',
+  ask: (old: string) =>
+    `The old copy at ${old} goes in the Trash. You can take it back out until the Trash is emptied.`,
+} as const;
+
+/** What the page says of a forgotten password: where this Mac keeps the
+ *  folder's key, it can set a new one without the old one; where it
+ *  doesn't, only a Mac where the password was typed before can. */
+export const FORGOT_WORDS = {
+  here: 'This Mac keeps your folder’s key, so it can set a new password without the old one. Macs that opened the folder before carry on as they are; on any other Mac, type the new one.',
+  elsewhere:
+    'Forgotten it? Set a new one on a Mac where it was typed before, then type that here.',
+} as const;
 
 /** Said when Move Here comes with no place kept to move to. */
 export const NOTHING_TO_MOVE = 'Choose where to move it first.';

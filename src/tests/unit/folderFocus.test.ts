@@ -209,6 +209,9 @@ before(async () => {
     stop: never,
     reveal: never,
     resultsHere: never,
+    changePassword: never,
+    trashOld: never,
+    keepOld: never,
   };
   const view = {
     document: page,

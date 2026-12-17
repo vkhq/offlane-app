@@ -5,7 +5,8 @@
 // nothing shown yet, a folder that isn't an Offlane folder, the core's own
 // refusals, and a password that isn't one. Then what Settings › Offlane
 // Folder adds: how the folder stands in full, what is saved and who can
-// read it, Move, Check Folder, Stop Using, Show in Finder, and saving
+// read it, Move and the old copy it leaves, Check Folder, Stop Using, Show
+// in Finder, a new password with the current one or without it, and saving
 // results in the folder.
 //
 // The folder suggested is always a temporary one: the tests give it, as
@@ -16,7 +17,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
-import { FOLDER_REFUSALS } from 'offlane-core/shared/folder/api';
+import { FOLDER_REFUSALS, OLD_NOTES } from 'offlane-core/shared/folder/api';
 import { KINDS } from 'offlane-core/shared/folder/kinds';
 import { FOLDER_LINES } from 'offlane-core/shared/folder/launcherCommands';
 import { ONE_FILES } from 'offlane-core/shared/folder/oneFiles';
@@ -53,7 +54,10 @@ import {
   NOTHING_TO_USE,
   noteWords,
   OFFLANE_FOLDER_IPC,
+  OLD_COPY_WORDS,
+  oldNote,
   PART_WORDS,
+  passwordChangeParam,
   passwordParam,
   pickOf,
   READABLE_PARTS,
@@ -161,6 +165,34 @@ describe('what the page is told', () => {
       'x'.repeat(MAX_FOLDER_PASSWORD + 1),
     ]) {
       assert.throws(() => passwordParam(raw), /Invalid request/);
+    }
+  });
+
+  test('a new password from the page is text the core takes, and nothing more', () => {
+    assert.deepEqual(passwordChangeParam({ password: 'long enough' }), {
+      password: 'long enough',
+    });
+    assert.deepEqual(
+      passwordChangeParam({ password: 'long enough', current: 'old one' }),
+      { password: 'long enough', current: 'old one' },
+    );
+    for (const raw of [
+      undefined,
+      null,
+      'long enough',
+      [],
+      {},
+      { current: 'old one' },
+      { password: '' },
+      { password: 'long enough', current: '' },
+      { password: 'long enough', current: 7 },
+      { password: 'long enough', current: null },
+      { password: 'x'.repeat(MAX_FOLDER_PASSWORD + 1) },
+      { password: 'long enough', current: 'x'.repeat(MAX_FOLDER_PASSWORD + 1) },
+      // Nothing else rides along to the core.
+      { password: 'long enough', path: '/etc' },
+    ]) {
+      assert.throws(() => passwordChangeParam(raw), /Invalid request/);
     }
   });
 
@@ -724,6 +756,34 @@ describe('what Settings is told of the folder', () => {
     }
   });
 
+  test('the old copy of a moved folder as words, and never the folder in use', () => {
+    const old = path.join(HOME, 'Old', 'Offlane');
+    assert.equal(
+      folderDetailsView(coreView({ old }), options()).old,
+      '~/Old/Offlane',
+    );
+    for (const over of [
+      {},
+      { old: null },
+      { old: 7 },
+      { old: 'Offlane' },
+      { old: `${HOME}/../Old` },
+      // The folder in use, a folder inside it, or one it is inside is
+      // never offered for the Trash.
+      { old: FOLDER },
+      { old: path.join(FOLDER, 'data') },
+      { old: HOME },
+      // With no folder in use there's no old copy to offer.
+      { path: null, old },
+    ]) {
+      assert.equal(
+        folderDetailsView(coreView(over), options()).old,
+        null,
+        JSON.stringify(over),
+      );
+    }
+  });
+
   test('results outside the folder are said to be', () => {
     const view = folderDetailsView(
       coreView(),
@@ -754,6 +814,7 @@ describe('what Settings is told of the folder', () => {
       assert.equal(view.state, 'none');
       assert.equal(view.results, null);
       assert.equal(view.moving, null);
+      assert.equal(view.old, null);
       assert.equal(view.suggested, '~/Offlane');
     }
   });
@@ -903,10 +964,27 @@ describe('the words Settings shows', () => {
       },
       HOME,
     );
-    assert.match(said ?? '', /still at ~\/Old\./);
+    assert.match(said ?? '', /still at ~\/Old, until you choose/);
     assert.match(said ?? '', /Results moved\.$/);
     assert.doesNotMatch(said ?? '', new RegExp(HOME));
     assert.equal(movedWords({ done: true }, HOME), null);
+  });
+
+  test('what is said of the old copy is a known note, never a place', () => {
+    assert.equal(
+      oldNote({ note: OLD_NOTES.trashed }, OLD_NOTES.kept),
+      OLD_NOTES.trashed,
+    );
+    for (const answer of [
+      null,
+      {},
+      { note: 7 },
+      { note: '' },
+      { note: `Moved ${HOME}/Old to the Trash.` },
+    ]) {
+      assert.equal(oldNote(answer, OLD_NOTES.kept), OLD_NOTES.kept);
+    }
+    assert.match(OLD_COPY_WORDS.ask('~/Old'), /^The old copy at ~\/Old /);
   });
 });
 
@@ -962,6 +1040,7 @@ describe('Settings’ messages to main', () => {
       done: false,
       pick: { use: 'make', path: params.path, notes: [] },
     }),
+    refuse = {} as Record<string, string>,
   } = {}) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: unknown }[] = [];
@@ -986,8 +1065,13 @@ describe('Settings’ messages to main', () => {
             }
           : judge(params),
       'folder.useHere': () => coreView(),
-      'folder.setPassword': () => ({ view: coreView(), note: '' }),
+      'folder.setPassword': () => ({
+        view: coreView({ private: 'saved' }),
+        note: 'If you forget it…',
+      }),
       'folder.unlock': () => coreView(),
+      'folder.trashOld': () => ({ view: coreView(), note: OLD_NOTES.trashed }),
+      'folder.keepOld': () => ({ view: coreView(), note: OLD_NOTES.kept }),
       'folder.check': () => ({
         view: coreView(),
         takenIn: 1,
@@ -1012,6 +1096,9 @@ describe('Settings’ messages to main', () => {
       has: (name: string) => Object.hasOwn(answers, name),
       call: async (method: string, _ctx: unknown, params: unknown) => {
         asked.push({ method, params });
+        if (Object.hasOwn(refuse, method)) {
+          return { error: { code: -32000, message: refuse[method] } };
+        }
         return { result: answers[method](params as never) };
       },
     };
@@ -1053,7 +1140,7 @@ describe('Settings’ messages to main', () => {
     const fromPage = (channel: string, ...args: unknown[]) =>
       invoke(channel, `${appOrigin}/settings`, 7, ...args);
     const methods = () => asked.map(({ method }) => method);
-    return { ipc, asked, methods, dialogs, shown, invoke, fromPage };
+    return { ipc, asked, methods, dialogs, shown, invoke, fromPage, refuse };
   }
 
   /** A core that says a place to move to holds other things. */
@@ -1119,7 +1206,7 @@ describe('Settings’ messages to main', () => {
     );
     const value = done.value as { view: { where: string }; said: string };
     assert.equal(value.view.where, '~/Work');
-    assert.match(value.said, /still at ~\/Offlane\. .*Results moved\.$/);
+    assert.match(value.said, /still at ~\/Offlane, .*Results moved\.$/);
     assert.doesNotMatch(JSON.stringify([answer, done]), new RegExp(HOME));
     // Once only.
     const again = await fromPage(OFFLANE_FOLDER_IPC.confirmMove);
@@ -1226,6 +1313,124 @@ describe('Settings’ messages to main', () => {
     );
     assert.equal((await fromPage(OFFLANE_FOLDER_IPC.confirmMove)).ok, false);
     assert.deepEqual(methods(), ['folder.state', 'folder.move', 'folder.stop']);
+  });
+
+  test('a new password goes to the core with the current one, or without it where forgotten', async () => {
+    const { fromPage, asked } = wired();
+    const withCurrent = await fromPage(OFFLANE_FOLDER_IPC.changePassword, {
+      password: 'a new one here',
+      current: 'the old one',
+    });
+    assert.equal(withCurrent.ok, true);
+    const forgotten = await fromPage(OFFLANE_FOLDER_IPC.changePassword, {
+      password: 'a new one here',
+    });
+    assert.equal(forgotten.ok, true);
+    assert.deepEqual(asked, [
+      {
+        method: 'folder.setPassword',
+        params: { password: 'a new one here', current: 'the old one' },
+      },
+      { method: 'folder.setPassword', params: { password: 'a new one here' } },
+    ]);
+    const value = forgotten.value as {
+      view: { private: string };
+      note: string;
+    };
+    assert.equal(value.view.private, 'saved');
+    assert.equal(value.note, 'If you forget it…');
+    // Neither password is ever answered back.
+    assert.doesNotMatch(
+      JSON.stringify([withCurrent, forgotten]),
+      /a new one here|the old one/,
+    );
+  });
+
+  test('a new password that isn’t one never reaches the core', async () => {
+    const { fromPage, asked } = wired();
+    for (const raw of [
+      'a new one here',
+      { password: '' },
+      { password: 'a new one here', current: '' },
+      { password: 'a new one here', path: '/etc' },
+    ]) {
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.changePassword, raw);
+      assert.equal(answer.ok, false, JSON.stringify(raw));
+    }
+    assert.deepEqual(asked, []);
+  });
+
+  test('a wrong current password, or a Mac without the key, is said in the core’s words', async () => {
+    for (const refusal of [
+      'That isn’t this folder’s password',
+      FOLDER_REFUSALS.typeCurrent,
+      FOLDER_REFUSALS.useHereFirst,
+    ]) {
+      const { fromPage } = wired({
+        refuse: { 'folder.setPassword': refusal },
+      });
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.changePassword, {
+        password: 'a new one here',
+      });
+      assert.equal(answer.ok, false);
+      assert.equal(answer.error?.message, refusal);
+    }
+  });
+
+  test('the old copy goes in the Trash, or is kept, as the core keeps it, never where a page says', async () => {
+    for (const [channel, method, note] of [
+      [OFFLANE_FOLDER_IPC.trashOld, 'folder.trashOld', OLD_NOTES.trashed],
+      [OFFLANE_FOLDER_IPC.keepOld, 'folder.keepOld', OLD_NOTES.kept],
+    ] as const) {
+      const { fromPage, asked } = wired();
+      const answer = await fromPage(channel, '/etc', { path: '/etc' });
+      assert.equal(answer.ok, true, channel);
+      const value = answer.value as { view: { where: string }; said: string };
+      assert.equal(value.said, note);
+      assert.equal(value.view.where, '~/Offlane');
+      assert.deepEqual(asked[0], { method, params: undefined });
+      assert.doesNotMatch(JSON.stringify(answer), new RegExp(HOME));
+    }
+  });
+
+  test('an old copy the core won’t put in the Trash is said in its words', async () => {
+    for (const refusal of [
+      FOLDER_REFUSALS.noOld,
+      FOLDER_REFUSALS.oldChanged,
+      FOLDER_REFUSALS.oldHoldsResults,
+      FOLDER_REFUSALS.notTrashed,
+    ]) {
+      const { fromPage } = wired({ refuse: { 'folder.trashOld': refusal } });
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.trashOld);
+      assert.equal(answer.ok, false);
+      assert.equal(answer.error?.message, refusal);
+    }
+  });
+
+  test('a stop the core refuses, as when scripts couldn’t be copied out, is said in its words', async () => {
+    const { fromPage } = wired({
+      refuse: { 'folder.stop': FOLDER_REFUSALS.scriptsNotCopied },
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.equal(answer.error?.message, FOLDER_REFUSALS.scriptsNotCopied);
+  });
+
+  test('a move the core refuses is said in its words, and the place kept to try again', async () => {
+    const to = path.join(HOME, 'Work');
+    for (const refusal of [
+      FOLDER_REFUSALS.noSpace,
+      FOLDER_REFUSALS.notMoved,
+      FOLDER_REFUSALS.elsewhereForMove,
+    ]) {
+      const { fromPage, refuse } = wired({ picked: to });
+      assert.equal((await fromPage(OFFLANE_FOLDER_IPC.move)).ok, true);
+      // The place was judged; the move itself is refused.
+      refuse['folder.move'] = refusal;
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.confirmMove);
+      assert.equal(answer.error?.message, refusal);
+      delete refuse['folder.move'];
+      assert.equal((await fromPage(OFFLANE_FOLDER_IPC.confirmMove)).ok, true);
+    }
   });
 
   test('Use It on This Mac asks the core', async () => {

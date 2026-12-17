@@ -65,7 +65,7 @@ export const FOLDER_SEARCH: SearchGroup = {
   // Password, Results and the folder's actions are drawn only once a
   // folder is chosen, so what they show finds the group at its top.
   words:
-    'password unlock results save in offlane folder keep results somewhere else check folder stop using support data',
+    'password unlock change password forgot password results save in offlane folder keep results somewhere else check folder stop using old copy trash support data',
   sections: [FOLDER_PLACE, FOLDER_SAVED],
 };
 
