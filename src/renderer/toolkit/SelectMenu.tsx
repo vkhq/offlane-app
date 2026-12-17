@@ -249,42 +249,18 @@ export function SelectMenu({
                       className="mx-1.5 my-1 h-px shrink-0 bg-ink/10"
                     />
                   )}
-                  <div
+                  <MenuChoice
                     id={`${id}-${index}`}
-                    role="option"
-                    aria-selected={chosen}
-                    aria-disabled={greyed || undefined}
+                    text={text}
+                    detail={detail}
+                    chosen={chosen}
+                    greyed={greyed}
+                    lit={lit}
+                    active={index === active}
+                    readOnly={readOnly}
                     onPointerMove={() => setActive(index)}
                     onClick={() => pick(index)}
-                    className={`flex h-[26px] shrink-0 cursor-default items-center gap-1.5 rounded-[8px] pr-4 pl-1.5 whitespace-nowrap ${
-                      lit ? 'bg-accent text-accent-ink' : ''
-                    } ${(readOnly && !chosen) || greyed ? 'text-ink-faint' : ''} ${
-                      index === active && greyed && !readOnly
-                        ? 'bg-ink/[0.06]'
-                        : ''
-                    }`}
-                  >
-                    <span className="flex w-3.5 shrink-0 justify-center">
-                      {chosen && <Check size={12} strokeWidth={2.75} />}
-                    </span>
-                    {text}
-                    {detail && (
-                      // What the row says on its right ("Downloaded ·
-                      // 470 MB") is read as fully as its name; a greyed
-                      // row's stays as grey as the row.
-                      <span
-                        className={`ml-auto pl-4 ${
-                          lit
-                            ? 'text-accent-ink'
-                            : (readOnly && !chosen) || greyed
-                              ? ''
-                              : 'text-ink-soft'
-                        }`}
-                      >
-                        {detail}
-                      </span>
-                    )}
-                  </div>
+                  />
                 </Fragment>
               );
             })}
@@ -292,5 +268,75 @@ export function SelectMenu({
           document.body,
         )}
     </>
+  );
+}
+
+/**
+ * A choice in a SelectMenu's list: an option, said to be selected when it
+ * is the choice made (ticked), and dimmed when it can't be picked, so a
+ * screen reader hears which is chosen as the arrows move through them.
+ */
+export function MenuChoice({
+  id,
+  text,
+  detail,
+  chosen,
+  greyed,
+  lit,
+  active,
+  readOnly,
+  onPointerMove,
+  onClick,
+}: {
+  id: string;
+  text: string;
+  /** Words after it, in a softer grey. */
+  detail?: string;
+  /** It is the choice made. */
+  chosen: boolean;
+  /** It can't be picked. */
+  greyed: boolean;
+  /** Drawn lit: the one the arrows or the pointer are on. */
+  lit: boolean;
+  /** The arrows are on it, lit or not. */
+  active: boolean;
+  readOnly: boolean;
+  onPointerMove?: () => void;
+  onClick?: () => void;
+}) {
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={chosen}
+      aria-disabled={greyed || undefined}
+      onPointerMove={onPointerMove}
+      onClick={onClick}
+      className={`flex h-[26px] shrink-0 cursor-default items-center gap-1.5 rounded-[8px] pr-4 pl-1.5 whitespace-nowrap ${
+        lit ? 'bg-accent text-accent-ink' : ''
+      } ${(readOnly && !chosen) || greyed ? 'text-ink-faint' : ''} ${
+        active && greyed && !readOnly ? 'bg-ink/[0.06]' : ''
+      }`}
+    >
+      <span className="flex w-3.5 shrink-0 justify-center">
+        {chosen && <Check size={12} strokeWidth={2.75} />}
+      </span>
+      {text}
+      {detail && (
+        // What the row says on its right ("Downloaded · 470 MB") is read
+        // as fully as its name; a greyed row's stays as grey as the row.
+        <span
+          className={`ml-auto pl-4 ${
+            lit
+              ? 'text-accent-ink'
+              : (readOnly && !chosen) || greyed
+                ? ''
+                : 'text-ink-soft'
+          }`}
+        >
+          {detail}
+        </span>
+      )}
+    </div>
   );
 }
