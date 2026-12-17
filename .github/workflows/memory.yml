@@ -9,6 +9,14 @@
 # published only if it passes. By hand it measures a published release:
 #   gh workflow run memory.yml -f version=1.2.3   (or none for the newest)
 #
+# With launcher set to native or both, it measures the launchers instead,
+# Classic and the native one side by side in the same run (memory, CPU and
+# the times their traces give), and puts the table on the run's page:
+#   gh workflow run memory.yml -f version=1.2.3 -f launcher=both
+# Which launcher a release ships is never changed: each is chosen only for
+# the run, and the choice is put back after. The budgets beside the table
+# are printed, not enforced; classic (the default) keeps the limit check.
+#
 # The limit is for these Macs alone. On a Mac someone uses, Offlane rests
 # about 116 MB higher, for the larger screen, a file index and a history,
 # and may rest at 340 MB at most. Three builds measured on both moved up and
@@ -28,6 +36,11 @@ on:
         description: The most it may hold at rest, in MB
         type: number
         default: 220
+      launcher:
+        description: classic (memory at rest, with the limit), or native or both (the launchers side by side)
+        type: choice
+        options: [classic, native, both]
+        default: classic
   workflow_call:
     inputs:
       version:
@@ -38,12 +51,17 @@ on:
         description: The most it may hold at rest, in MB
         type: number
         default: 220
+      launcher:
+        description: classic (memory at rest, with the limit), or native or both (the launchers side by side)
+        type: string
+        default: classic
 
 permissions:
   contents: read
 
 jobs:
   resting:
+    if: inputs.launcher == 'classic' || inputs.launcher == ''
     runs-on: macos-latest
     timeout-minutes: 25
     env:
@@ -128,6 +146,95 @@ jobs:
         if: always()
         with:
           name: memory-at-rest
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          overwrite: true
+
+  # The launchers side by side. Nothing else in this workflow changes the
+  # launcher chosen; the bench puts the choice back as it was when it ends.
+  launchers:
+    if: inputs.launcher == 'native' || inputs.launcher == 'both'
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      OFFLANE_INSTALL_RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
+      VERSION: ${{ inputs.version }}
+      LAUNCHER: ${{ inputs.launcher }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --ignore-scripts
+
+      - name: This run's build
+        if: inputs.version == '' && github.workflow != 'Memory'
+        uses: actions/download-artifact@v8
+        with:
+          name: offlane-mac-arm64
+          path: ${{ runner.temp }}/build
+      - name: Install
+        run: |
+          if [ -d "$RUNNER_TEMP/build" ]; then
+            (cd "$RUNNER_TEMP/build" && shasum -a 256 -c ./*.zip.sha256)
+            ditto -x -k "$RUNNER_TEMP"/build/Offlane-*.zip /Applications
+          elif [ -n "$VERSION" ]; then
+            sh scripts/install.sh --yes --no-open --version "${VERSION#v}"
+          else
+            sh scripts/install.sh --yes --no-open
+          fi
+          test -d /Applications/Offlane.app
+      - run: bash scripts/ci/prepare-keychain.sh prepare
+
+      # The data folder and the core come with a first start, as for a
+      # person: opened once in the background, then quit (the core stays).
+      - name: First start
+        run: |
+          open -n -g /Applications/Offlane.app --args --background
+          for _ in $(seq 60); do
+            [ -d "$HOME/Library/Application Support/Offlane" ] && break
+            sleep 1
+          done
+          sleep 10
+          pkill -TERM -f '^/Applications/Offlane.app/Contents/MacOS/Offlane --background' || true
+          pkill -TERM -f '^/Applications/Offlane.app/Contents/Library/LoginItems/Offlane Launcher.app/Contents/MacOS/Offlane Launcher' || true
+          sleep 5
+
+      - name: The launchers
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/out"
+          npm run --silent footprint -- --launcher "$LAUNCHER" --sudo \
+            --out "$RUNNER_TEMP/out/launchers.json" 2>&1 | tee "$RUNNER_TEMP/out/launchers.log"
+          code="${PIPESTATUS[0]}"
+          {
+            echo "### The launchers, side by side ($LAUNCHER)"
+            echo
+            if [ -s "$RUNNER_TEMP/out/launchers.md" ]; then
+              cat "$RUNNER_TEMP/out/launchers.md"
+            else
+              echo "❌ Couldn't be measured. The log is in the run's files."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          version=$(plutil -extract CFBundleShortVersionString raw /Applications/Offlane.app/Contents/Info.plist)
+          if [ -s "$RUNNER_TEMP/out/launchers.json" ]; then
+            cp "$RUNNER_TEMP/out/launchers.json" "$RUNNER_TEMP/out/launchers-$version.json"
+          fi
+          exit "$code"
+
+      - name: What was on screen
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          screencapture -x "$RUNNER_TEMP/out/screen.png" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: launchers
           path: ${{ runner.temp }}/out
           if-no-files-found: ignore
           overwrite: true
