@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -483,6 +484,11 @@ describe('the table', () => {
     // A pipe in a reason can't break the table.
     const piped = markdownTable(tableRows(null, untaken('a | b')).slice(0, 1));
     assert.match(piped, /not taken: a \\\| b/);
+    // Nor can a backslash before a pipe undo the pipe's escape.
+    const slashed = markdownTable(
+      tableRows(null, untaken('a \\| b \\ c')).slice(0, 1),
+    );
+    assert.match(slashed, /not taken: a \\\\\\\| b \\\\ c \|/);
   });
 
   test('one launcher alone leaves the other’s column not run', () => {
@@ -605,5 +611,19 @@ describe('the launcher-kind file', () => {
     assert.equal(readFileSync(target, 'utf8'), 'keep');
     assert.ok(lstatSync(file).isSymbolicLink());
     rmSync(file);
+  });
+
+  test('a folder in its place is left alone and nothing runs', async () => {
+    mkdirSync(file);
+    let ran = false;
+    await assert.rejects(
+      withLauncherKind(file, 'native', async () => {
+        ran = true;
+      }),
+      /isn’t a plain file/,
+    );
+    assert.equal(ran, false);
+    assert.ok(lstatSync(file).isDirectory());
+    rmSync(file, { recursive: true });
   });
 });
