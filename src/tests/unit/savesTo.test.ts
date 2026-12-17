@@ -13,7 +13,7 @@ import { SAVE_FOLDER_NAME } from 'offlane-core/shared/saveFolder';
 import {
   savedLine,
   savedLines,
-  noteBesideLine,
+  noteWithoutFolder,
   savesToLine,
   saysWhere,
 } from '../../shared/savesTo';
@@ -283,26 +283,29 @@ describe('a run’s note that already says where its result went', () => {
   const notes: string[] = [...declared.matchAll(/_NOTE = "([^"]*)"/g)].map(
     ([, note]) => JSON.parse(`"${note}"`),
   );
-  const line =
-    'Saved in your Download Folder: Offlane can’t save in that folder.';
-
   test('every one of the core’s folder notes is known, and taken out', () => {
     assert.equal(notes.length, 3);
     for (const note of notes) {
       assert.equal(saysWhere(note), true, note);
       // Alone, nothing is left of it; with more, the rest stays, whole.
-      assert.equal(noteBesideLine(note, line), undefined, note);
+      assert.equal(noteWithoutFolder(note), undefined, note);
       assert.equal(
-        noteBesideLine(`${note} Some fonts were swapped.`, line),
+        noteWithoutFolder(`${note} Some fonts were swapped.`),
         'Some fonts were swapped.',
         note,
       );
     }
   });
 
-  test('kept whole with no line to say where it went instead', () => {
+  test('taken out of a run that made nothing too', () => {
+    // A PDF already as small as it gets: nothing went to the folder, so
+    // saying it did would be untrue.
     for (const note of notes) {
-      assert.equal(noteBesideLine(note, null), note);
+      assert.equal(
+        noteWithoutFolder(`${note} Already as small as it gets.`),
+        'Already as small as it gets.',
+        note,
+      );
     }
   });
 
@@ -311,9 +314,10 @@ describe('a run’s note that already says where its result went', () => {
     assert.equal(saysWhere(''), false);
     assert.equal(saysWhere('Already as small as it gets.'), false);
     assert.equal(
-      noteBesideLine('Already as small as it gets.', line),
+      noteWithoutFolder('Already as small as it gets.'),
       'Already as small as it gets.',
     );
-    assert.equal(noteBesideLine(undefined, line), undefined);
+    assert.equal(noteWithoutFolder(undefined), undefined);
+    assert.equal(noteWithoutFolder(''), '');
   });
 });

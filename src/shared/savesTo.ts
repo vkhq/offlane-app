@@ -215,7 +215,7 @@ export function savesToLine(targets: PageSaveTargets): string | null {
  * where there is nothing to explain: saved beside the original, in a
  * recipe's own folder, in the save folder because Save Results says so, or
  * not told where (a run from before the core said it). Where the run's own
- * note says the same, the note shown leaves it out (see noteBesideLine).
+ * note says the same, the note shown leaves it out (see noteWithoutFolder).
  */
 export function savedLine(place: Partial<SavedPlace>): string | null {
   const { savedTo, savedWhy } = place;
@@ -242,17 +242,14 @@ export const saysWhere = (note?: string): boolean =>
 const folderSentence = new RegExp(`${FOLDER_NOTE_OPENING}[^.]*\\.\\s*`, 'g');
 
 /**
- * A run's note as it is shown beside the line under its result (see
- * savedLine): without the core's sentence saying where it went and why, as
- * the line says that already, in the same words as the launcher's card and
- * in full. The rest of the note stays. `line` is the one shown, if any:
- * without it, the note is left whole, so the reason is still said.
+ * A run's note as a card shows it: without the core's sentence saying where
+ * its result went and why. Where a file was saved away, the line under it
+ * says that (see savedLine), in the same words as the launcher's card and in
+ * full; where none was made, as a PDF already as small as it gets, nothing
+ * went there, so saying it would be untrue. The rest of the note stays.
  */
-export function noteBesideLine(
-  note: string | undefined,
-  line: string | null,
-): string | undefined {
-  if (!note || !line || !saysWhere(note)) return note;
+export function noteWithoutFolder(note?: string): string | undefined {
+  if (!note || !saysWhere(note)) return note;
   return note.replace(folderSentence, '').trim() || undefined;
 }
 

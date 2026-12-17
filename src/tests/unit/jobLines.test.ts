@@ -428,16 +428,58 @@ describe('a run whose note already says where it was saved', () => {
     }
   });
 
-  test('with no line under it, the note is left whole', () => {
-    // Saved nothing, as a PDF already as small as it gets: no line, so the
-    // note says what it says.
-    const job = {
+  describe('a run that made nothing', () => {
+    // Already as small as it gets, in a folder Offlane can't write: nothing
+    // went to the Download Folder, so no card says it did.
+    const none = (note: string) => ({
       ...recording,
       outputs: [],
       savedWhy: 'unwritable' as const,
-      note: folderNotes[0][1],
-    };
-    assert.equal(savedCardLine(job), null);
-    assert.equal(cardNote(job), folderNotes[0][1]);
+      note: `${note} Already as small as it gets.`,
+    });
+
+    test('its note says only why nothing was made', () => {
+      for (const [, note] of folderNotes) {
+        const job = none(note);
+        assert.equal(savedCardLine(job), null);
+        assert.equal(cardNote(job), 'Already as small as it gets.');
+        assert.deepEqual(cardLines(job), ['Already as small as it gets.']);
+      }
+    });
+
+    test('on each card, as the run’s card gives it', () => {
+      for (const [, note] of folderNotes) {
+        const job = none(note);
+        const cards = [
+          // The input's card (see JobCard), with the note across it.
+          createElement(ResultCard, {
+            icon: FileIcon,
+            title: job.input,
+            details: 'Done',
+            note: cardLines(job),
+            saved: savedCardLine(job),
+            onMenu: () => {},
+          }),
+          // The text and sound cards, with the note in their details.
+          createElement(TextResult, {
+            title: 'Recording.txt',
+            details: ['TXT', cardNote(job)].filter(Boolean).join(' · '),
+            text: { kind: 'plain', text: 'Hello.' },
+            saved: savedCardLine(job),
+          }),
+          createElement(AudioPlayer, {
+            file: { id: 'job-1' } as PlayerFile,
+            title: 'Recording.m4a',
+            details: ['M4A', cardNote(job)].filter(Boolean).join(' · '),
+            saved: savedCardLine(job),
+          }),
+        ];
+        for (const card of cards) {
+          const markup = renderToStaticMarkup(card);
+          assert.doesNotMatch(markup, /Download Folder/, note);
+          assert.match(markup, /Already as small as it gets\./, note);
+        }
+      }
+    });
   });
 });

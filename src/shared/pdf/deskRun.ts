@@ -20,7 +20,7 @@ import { fileKindOf } from 'offlane-core/shared/fileKinds';
 import type { SaveWhy } from 'offlane-core/shared/saveTargets';
 import { MAX_PLAN_PAGES } from 'offlane-core/shared/pdf/plan';
 import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
-import { noteBesideLine, savedLine } from '../savesTo';
+import { noteWithoutFolder, savedLine } from '../savesTo';
 
 /** One of the screen's files, by its place: open, with its id and page
  *  count, or not open (opening, locked, or failed). */
@@ -449,8 +449,9 @@ export function stripOf(
   );
   const failed = jobs.filter((job) => job.status === 'failed');
   // Why each file made was saved away, said once for those saved away for
-  // the same reason; and each run's note without the core's sentence that
-  // says the same (see noteBesideLine), so it is said once, in full.
+  // the same reason; and each run's note without the core's sentence on
+  // where it went (see noteWithoutFolder), so it is said once, in full, and
+  // never for a run that made nothing.
   const lineOf = (job: StripJob) =>
     job.status === 'done' && job.outputs.length > 0 ? savedLine(job) : null;
   const saved = [
@@ -465,8 +466,7 @@ export function stripOf(
   const note = [
     ...new Set(
       jobs.flatMap((job) => {
-        const shown =
-          job.status === 'done' ? noteBesideLine(job.note, lineOf(job)) : '';
+        const shown = job.status === 'done' ? noteWithoutFolder(job.note) : '';
         return shown ? [shown] : [];
       }),
     ),

@@ -684,23 +684,34 @@ describe('the strip', () => {
     assert.equal(stripHeard(working, ''), 'Saving Lease.pdf…');
   });
 
-  test('a run that saved nothing keeps its whole note', () => {
-    // No line under it, so the note still says where it would have gone.
-    const folder =
-      'Saved in the Download Folder, as Offlane can’t save beside the original.';
-    const said = stripOf(
-      [
-        job({
-          outputs: [],
-          note: folder,
-          savedTo: 'download-folder',
-          savedWhy: 'unwritable',
-        }),
-      ],
-      words,
-    );
-    assert.equal(said?.line, folder);
-    assert.equal(savedOf(said), undefined);
+  test('a run that made nothing says nothing of the Download Folder', () => {
+    // A PDF already as small as it gets, in a folder Offlane can't write:
+    // nothing went to the Download Folder, so only why nothing was made is
+    // said, shown and heard.
+    for (const folder of [
+      'Saved in the Download Folder, as Offlane can’t save beside the original.',
+      'Saved in the Download Folder, as its files are in different folders.',
+      'Saved in the Download Folder, so it isn’t deleted with the original.',
+    ]) {
+      const said = stripOf(
+        [
+          job({
+            outputs: [],
+            note: `${folder} Already as small as it gets.`,
+            savedTo: 'download-folder',
+            savedWhy: 'unwritable',
+          }),
+        ],
+        words,
+      );
+      assert.deepEqual(said, {
+        state: 'done',
+        line: 'Already as small as it gets.',
+        made: [],
+        note: '',
+      });
+      assert.equal(stripHeard(said, ''), 'Already as small as it gets.');
+    }
   });
 
   test('names what was made by its kind', () => {
