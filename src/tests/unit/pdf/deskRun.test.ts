@@ -559,6 +559,64 @@ describe('the strip', () => {
     );
   });
 
+  /** What the strip says of where what was made was saved, if anything. */
+  const savedOf = (said: ReturnType<typeof stripOf>) =>
+    said && said.state !== 'working' ? said.saved : undefined;
+
+  test('says why what was made isn’t beside its original, once', () => {
+    const pasted =
+      'Saved in your Download Folder: the original is in a temporary folder.';
+    const away = (id: string, outputs: string[]) =>
+      job({
+        id,
+        outputs,
+        savedTo: 'download-folder',
+        savedWhy: 'pasted',
+      });
+    const one = stripOf([away('job-1', ['Lease-small.pdf'])], words);
+    assert.equal(one?.state, 'done');
+    assert.equal(savedOf(one), pasted);
+    // Two files saved away for the same reason say it once.
+    const two = stripOf(
+      [away('job-1', ['a.pdf']), away('job-2', ['b.pdf'])],
+      words,
+    );
+    assert.equal(savedOf(two), pasted);
+    // Said too when some failed and some were made.
+    const partly = stripOf(
+      [away('job-1', ['a.pdf']), job({ id: 'job-2', status: 'failed' })],
+      words,
+    );
+    assert.equal(partly?.state, 'partly');
+    assert.equal(savedOf(partly), pasted);
+  });
+
+  test('says nothing of where beside it, or by the setting', () => {
+    for (const place of [
+      { savedTo: 'beside' },
+      { savedTo: 'download-folder', savedWhy: 'setting' },
+      {},
+    ] as const) {
+      const said = stripOf([job({ outputs: ['a.pdf'], ...place })], words);
+      assert.equal(said?.state, 'done');
+      assert.equal(savedOf(said), undefined);
+    }
+    // Nor for a run that saved nothing, as a PDF already as small as it
+    // gets.
+    const none = stripOf(
+      [
+        job({
+          outputs: [],
+          note: 'Already as small as it gets.',
+          savedTo: 'download-folder',
+          savedWhy: 'pasted',
+        }),
+      ],
+      words,
+    );
+    assert.equal(savedOf(none), undefined);
+  });
+
   test('names what was made by its kind', () => {
     assert.equal(madeNoun(['a.pdf', 'b.PDF']), 'PDFs');
     assert.equal(madeNoun(['a.png', 'b.jpg']), 'pictures');

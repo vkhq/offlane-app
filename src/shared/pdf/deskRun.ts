@@ -17,8 +17,10 @@ import {
   boardOf,
 } from 'offlane-core/shared/pdf/board';
 import { fileKindOf } from 'offlane-core/shared/fileKinds';
+import type { SaveWhy } from 'offlane-core/shared/saveTargets';
 import { MAX_PLAN_PAGES } from 'offlane-core/shared/pdf/plan';
 import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
+import { savedLine } from '../savesTo';
 
 /** One of the screen's files, by its place: open, with its id and page
  *  count, or not open (opening, locked, or failed). */
@@ -364,6 +366,8 @@ export interface StripJob {
   outputs: string[];
   note?: string;
   error?: string;
+  savedTo?: 'beside' | 'download-folder';
+  savedWhy?: SaveWhy;
 }
 
 /** One file a run made, by its job and place among the job's outputs. */
@@ -381,6 +385,10 @@ export type StripState =
       made: Made[];
       /** Anything the person should know about what was made. */
       note: string;
+      /** Why what was made isn't beside its original, when it isn't for a
+       *  reason of its own (see savedLine): none when it is, or when Save
+       *  Results put it in the Download Folder. */
+      saved?: string;
     };
 
 /** Said when a run was stopped before it finished. */
@@ -440,6 +448,19 @@ export function stripOf(
       : [],
   );
   const failed = jobs.filter((job) => job.status === 'failed');
+  // Said once for files saved away for the same reason.
+  const saved = [
+    ...new Set(
+      jobs.flatMap((job) => {
+        const line =
+          job.status === 'done' && job.outputs.length > 0
+            ? savedLine(job)
+            : null;
+        return line ? [line] : [];
+      }),
+    ),
+  ].join(' ');
+  const savedPart = saved ? { saved } : {};
   const note = [
     ...new Set(
       jobs.flatMap((job) =>
@@ -452,7 +473,9 @@ export function stripOf(
       ? `${words.done} ${made[0].name}${words.detail ? ` · ${words.detail}` : ''}`
       : `${words.done} ${made.length} ${madeNoun(made.map(({ name }) => name))}`;
   if (failed.length === 0) {
-    if (made.length > 0) return { state: 'done', line: madeLine, made, note };
+    if (made.length > 0) {
+      return { state: 'done', line: madeLine, made, note, ...savedPart };
+    }
     // Finished with nothing to make, as a PDF already as small as it gets:
     // the run says why, rather than that it was stopped.
     if (note && jobs.every((job) => job.status === 'done')) {
@@ -467,6 +490,7 @@ export function stripOf(
       line: `${madeLine} · ${failed.length === 1 ? `${failed[0].input} failed: ${why}` : `${failed.length} failed`}`,
       made,
       note,
+      ...savedPart,
     };
   }
   return { state: 'failed', line: why, made, note };

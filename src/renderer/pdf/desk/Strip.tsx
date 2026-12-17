@@ -52,6 +52,7 @@ export function Strip({
   const navigate = useNavigate();
   const [listOpen, setListOpen] = useState(false);
   const listId = useId();
+  const savedId = useId();
   const wrapper = useRef<HTMLElement>(null);
   const said = stripOf(run.jobs, {
     doing: run.doing,
@@ -81,10 +82,15 @@ export function Strip({
   // What a screen reader is told, in a line that is always there: words
   // put into a live region as it first appears may never be read, so the
   // region waits, empty, for the run to say something.
+  // Why what was made isn't beside its original is heard with it.
   const showing = run.shown && Boolean(said || run.error);
+  const savedWhy =
+    !run.error && said && said.state !== 'working' ? (said.saved ?? '') : '';
   const heard = (
     <p role="status" className="sr-only">
-      {showing ? run.error || said?.line || '' : ''}
+      {showing
+        ? run.error || [said?.line, savedWhy].filter(Boolean).join(' ')
+        : ''}
     </p>
   );
   // Always two children, so the line is the same element when the strip
@@ -147,6 +153,8 @@ export function Strip({
   const made = said && said.state !== 'working' ? said.made : [];
   const note = said && said.state !== 'working' ? said.note : '';
   const settled = said ? said.state !== 'working' : true;
+  // Its buttons are described by it too, for whoever moves to them later.
+  const describedBy = savedWhy ? savedId : undefined;
   const backShown =
     run.handBack !== undefined &&
     handBackShown(
@@ -161,7 +169,7 @@ export function Strip({
       <section
         ref={wrapper}
         aria-label="Result"
-        className="relative z-10 flex h-14 shrink-0 items-center gap-3 border-t border-line bg-canvas px-4"
+        className="relative z-10 flex min-h-14 shrink-0 items-center gap-3 border-t border-line bg-canvas px-4 py-2"
       >
         {busy ? (
           <span aria-hidden className="size-4 shrink-0" />
@@ -187,6 +195,13 @@ export function Strip({
               {note}
             </p>
           )}
+          {savedWhy && (
+            // Wraps rather than being cut short, the strip growing to hold
+            // it: the reason is the point of it.
+            <p id={savedId} className="text-[12px] text-ink-soft">
+              {savedWhy}
+            </p>
+          )}
         </div>
         {busy && (
           <button type="button" onClick={run.cancel} className={smallButton}>
@@ -198,6 +213,7 @@ export function Strip({
             <button
               type="button"
               data-result-action
+              aria-describedby={describedBy}
               onClick={() => void reveal(made[0])}
               className={smallButton}
             >
@@ -218,6 +234,7 @@ export function Strip({
               type="button"
               aria-expanded={listOpen}
               aria-controls={listOpen ? listId : undefined}
+              aria-describedby={describedBy}
               onClick={() => setListOpen((now) => !now)}
               className={smallButton}
             >
