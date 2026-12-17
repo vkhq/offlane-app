@@ -189,7 +189,7 @@ export function OpenScreen({
           />
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-medium">
-              Set Up Like the Other Mac
+              {inside.setUpLabel}
             </span>
             <span id={`${id}-setup`} className="block text-xs text-ink-soft">
               Also takes that Mac’s own settings, except those that can’t work

@@ -9,7 +9,9 @@
 //
 // What the core says of the folder comes from files someone may have handed
 // over or changed, so every count is a count, every name one this app knows,
-// and no text from the folder reaches the page: what is said is made here.
+// and what is said is made here. The one piece of text from the folder that
+// reaches the page is the name of the Mac that used it: cleaned again here,
+// cut short, and only ever shown as text.
 //
 // No Electron, Node or React here: main, the preload, the page and the unit
 // tests load it.
@@ -21,7 +23,11 @@ import {
   shortWords,
 } from 'offlane-core/shared/folder/opening';
 import { SCRIPTS } from 'offlane-core/shared/folder/layout';
-import { contentsName, type Part } from 'offlane-core/shared/folder/saving';
+import {
+  cleanMacName,
+  contentsName,
+  type Part,
+} from 'offlane-core/shared/folder/saving';
 import { KINDS } from 'offlane-core/shared/folder/kinds';
 import { ONE_FILES } from 'offlane-core/shared/folder/oneFiles';
 
@@ -37,11 +43,17 @@ export interface HeldView {
 }
 
 /** What a folder in use already holds, as the page is told it: words and
- *  counts, never a path or text from the folder. */
+ *  counts, never a path, and no text from the folder but the other Mac's
+ *  name, cleaned and cut short. */
 export interface FolderInsideView {
   usedBy: UsedBy;
-  /** What to say of `usedBy`. */
+  /** What to say of `usedBy`, naming the other Mac where it is known. */
   from: string;
+  /** The name of the other Mac that used it, cut short to be shown, or
+   *  null where the folder doesn't say. Plain text, never markup. */
+  macName: string | null;
+  /** The label of the choice to set this Mac up like the other one. */
+  setUpLabel: string;
   /** Whether it has a password, which opens what is private in it. */
   locked: boolean;
   /** Each part that holds something, in the order Settings lists them. */
@@ -94,6 +106,46 @@ export const USED_BY_WORDS: Readonly<Record<UsedBy, string>> = {
   none: 'Not in use on any Mac yet.',
   unknown: 'Offlane can’t tell which Mac used it last.',
 };
+
+/** The most characters of a Mac's name the screen shows: a longer one
+ *  is cut short, with an ellipsis, so it can't push the screen apart. */
+export const MAC_NAME_SHOWN = 32;
+
+/**
+ * The name of the Mac that used the folder, as the screen shows it, from
+ * the core's `macName`, read as untrusted: cleaned as the core cleans it
+ * (no control characters, nor marks that turn text around), and cut short
+ * with an ellipsis where it is longer than `MAC_NAME_SHOWN` characters,
+ * never inside one. Null where there is no name.
+ */
+export function shownMacName(value: unknown): string | null {
+  const name = cleanMacName(value);
+  if (name === null) return null;
+  // Counted as the person sees characters, so an emoji or an accented
+  // letter made of several code points is never cut in two.
+  const characters = Array.from(
+    new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(name),
+    ({ segment }) => segment,
+  );
+  if (characters.length <= MAC_NAME_SHOWN) return name;
+  return `${characters
+    .slice(0, MAC_NAME_SHOWN - 1)
+    .join('')
+    .trimEnd()}…`;
+}
+
+/** What is said of which Mac used the folder, naming the other Mac where
+ *  its name is known; otherwise the words of `USED_BY_WORDS`. */
+export function usedByWords(usedBy: UsedBy, macName: string | null): string {
+  return usedBy === 'other' && macName !== null
+    ? `Last used on ${macName}. Once it’s open here, that Mac stops saving to it.`
+    : USED_BY_WORDS[usedBy];
+}
+
+/** The label of the choice to set this Mac up like the one that used the
+ *  folder, by its name where it is known. */
+export const setUpLikeLabel = (macName: string | null): string =>
+  macName === null ? 'Set Up Like the Other Mac' : `Set Up Like ${macName}`;
 
 /** How a part's count reads: things, days of History, or one file whose
  *  count says only that it is there. */
@@ -235,9 +287,14 @@ export function insideView(inside: unknown): FolderInsideView | null {
     : 'unknown';
   const setUpLike = inside.setUpLike === true;
   const { savedAt } = inside;
+  // The core names only another Mac; a name said of this Mac, or of none,
+  // is left out rather than shown as if it were another's.
+  const macName = usedBy === 'other' ? shownMacName(inside.macName) : null;
   return {
     usedBy,
-    from: USED_BY_WORDS[usedBy],
+    from: usedByWords(usedBy, macName),
+    macName,
+    setUpLabel: setUpLikeLabel(macName),
     locked: inside.locked === true,
     holds: holdsOf(inside.holds),
     short: shortWords(shortOf(inside.short)),

@@ -66,8 +66,8 @@ export function progressWords(opening: FolderOpeningView, most: number) {
     : `${count} Still to come: ${listWords(opening.left)}.`;
 }
 
-/** What is said beside Set Up Like the Other Mac of when that Mac last
- *  saved its own settings; empty when it isn't known. */
+/** What is said beside the choice to set this Mac up like the other of
+ *  when that Mac last saved its own settings; empty when it isn't known. */
 export function setUpLikeWords(savedAt: number | null, now: number): string {
   if (savedAt === null) return '';
   const at = new Date(savedAt);
