@@ -192,6 +192,13 @@ jobs:
 
       # The data folder and the core come with a first start, as for a
       # person: opened once in the background, then quit (the core stays).
+      # The bench won't start while any copy of the app or of the native
+      # launcher runs, so each is asked to quit, then made to, and the step
+      # waits until none has run for 5 s: a quit takes up to the core's
+      # shutdown, and a copy may be opened again meanwhile. The processes
+      # are picked as the bench picks them: the app's program with neither
+      # --core (the core, which stays) nor --type= (its helpers), and the
+      # native launcher's.
       - name: First start
         run: |
           open -n -g /Applications/Offlane.app --args --background
@@ -200,9 +207,42 @@ jobs:
             sleep 1
           done
           sleep 10
-          pkill -TERM -f '^/Applications/Offlane.app/Contents/MacOS/Offlane --background' || true
-          pkill -TERM -f '^/Applications/Offlane.app/Contents/Library/LoginItems/Offlane Launcher.app/Contents/MacOS/Offlane Launcher' || true
-          sleep 5
+          offlane_left() {
+            ps -axo pid=,command= | awk \
+              -v app='/Applications/Offlane.app/Contents/MacOS/Offlane' \
+              -v native='/Applications/Offlane.app/Contents/Library/LoginItems/Offlane Launcher.app/Contents/MacOS/Offlane Launcher' '
+              function runs(cmd, program) {
+                return index(cmd, program) == 1 &&
+                  (length(cmd) == length(program) || substr(cmd, length(program) + 1, 1) == " ")
+              }
+              {
+                pid = $1
+                cmd = $0
+                sub(/^[ \t]*[0-9]+[ \t]+/, "", cmd)
+                if (runs(cmd, native)) print pid
+                else if (runs(cmd, app) && cmd !~ / --core( |$)/ && cmd !~ / --type=/) print pid
+              }'
+          }
+          still=0
+          for try in $(seq 90); do
+            left=$(offlane_left)
+            if [ -z "$left" ]; then
+              still=$((still + 1))
+              [ "$still" -ge 5 ] && break
+            else
+              still=0
+              # Asked for 30 s, which covers the core's shutdown; then made to.
+              if [ "$try" -le 30 ]; then signal=TERM; else signal=KILL; fi
+              # shellcheck disable=SC2086
+              kill -s "$signal" $left 2>/dev/null || true
+            fi
+            sleep 1
+          done
+          if [ "$still" -lt 5 ]; then
+            echo "::error::Offlane or its native launcher kept running after the first start."
+            ps -axo pid=,command= | grep -F /Applications/Offlane.app || true
+            exit 1
+          fi
 
       - name: The launchers
         run: |
