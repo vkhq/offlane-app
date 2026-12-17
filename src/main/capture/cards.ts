@@ -11,8 +11,10 @@
 //
 // Pages are given ids, pictures and words; only main knows where a
 // capture's file is, and asks the core for it as a card comes. A card sent
-// to a recipe says how its run went, from the runs the core tells of, and
-// where its results were saved by the folder's name alone.
+// on says how its run went and where its results were saved, as the core
+// says of the card; for a recipe's run, until the core has said, as the
+// runs it tells of say, with where they were saved by the folder's name
+// alone.
 //
 // No Electron import: the windows, the screen and the core are passed in,
 // so unit tests drive this with fakes (see windows.ts for the real ones).

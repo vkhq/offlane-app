@@ -231,17 +231,70 @@ export function captureOfWire(raw: unknown): Capture | null {
 /** The longest run id taken from the core. */
 const MAX_JOB = 200;
 
-/** Where a card was sent, as the core told it, checked; null for none, and
- *  for one this doesn't know, which is drawn as a card not sent on rather
- *  than costing the whole stack. */
+/** The longest tool title taken from the core. */
+const MAX_TITLE = 200;
+
+/** The longest line the core says of a run that is taken: a card shows
+ *  one line of it, and VoiceOver reads it all. */
+const MAX_NOTE = 300;
+
+const OUTCOMES: ReadonlySet<unknown> = new Set(['done', 'failed', 'cancelled']);
+const SAVE_TOS: ReadonlySet<unknown> = new Set([
+  'beside',
+  'download-folder',
+  'recipe-folder',
+]);
+
+/** A short string with something in it, or undefined. */
+const shortText = (value: unknown, most: number): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim();
+  return text !== '' && text.length <= most ? text : undefined;
+};
+
+/**
+ * Where a card was sent, as the core told it, checked; null for none, and
+ * for one this doesn't know, which is drawn as a card not sent on rather
+ * than costing the whole stack. Kept: the tool it went to, the run it
+ * started, how that run ended, where its results were saved, and the line
+ * the core says of it. Each part that doesn't fit is left out on its own.
+ * The names of the files saved are not kept: a card doesn't show them.
+ */
 export function cardSentOf(raw: unknown): CardSent | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { to, job } = raw as Record<string, unknown>;
-  if (to === 'tool') return { to };
-  if (to !== 'recipe') return null;
-  return typeof job === 'string' && job !== '' && job.length <= MAX_JOB
-    ? { to, job }
-    : { to };
+  const { to, tool, job, outcome, savedTo, note, undone } = raw as Record<
+    string,
+    unknown
+  >;
+  if (to !== 'tool' && to !== 'recipe') return null;
+  const toolOf = (): CardSent['tool'] => {
+    if (typeof tool !== 'object' || tool === null) return undefined;
+    const { id, title } = tool as Record<string, unknown>;
+    const checkedId = shortText(id, MAX_JOB);
+    const checkedTitle = shortText(title, MAX_TITLE);
+    return checkedId && checkedTitle
+      ? { id: checkedId, title: checkedTitle }
+      : undefined;
+  };
+  const checkedTool = toolOf();
+  const checkedJob =
+    typeof job === 'string' && job !== '' && job.length <= MAX_JOB
+      ? job
+      : undefined;
+  const checkedNote = shortText(note, MAX_NOTE);
+  return {
+    to,
+    ...(checkedTool && { tool: checkedTool }),
+    ...(checkedJob !== undefined && { job: checkedJob }),
+    ...(OUTCOMES.has(outcome) && {
+      outcome: outcome as NonNullable<CardSent['outcome']>,
+    }),
+    ...(SAVE_TOS.has(savedTo) && {
+      savedTo: savedTo as NonNullable<CardSent['savedTo']>,
+    }),
+    ...(checkedNote !== undefined && { note: checkedNote }),
+    ...(undone === true && { undone }),
+  };
 }
 
 /** The stack as the core told it, checked; null where it isn't one. */
@@ -302,41 +355,90 @@ export interface SentRun {
   savedIn: 'download' | { folder: string } | null;
 }
 
+/** Where a finished run's results were saved, as a card says it: by where
+ *  the core said they went, else by the folder main found them in; null
+ *  where neither is known, or they went to more than one place. */
+function savedLine(
+  savedTo: CardSent['savedTo'],
+  savedIn: SentRun['savedIn'],
+): string | null {
+  const folder =
+    savedIn !== null && savedIn !== 'download'
+      ? `Saved in “${savedIn.folder}”`
+      : null;
+  switch (savedTo) {
+    case 'download-folder':
+      return 'Saved in the Download Folder';
+    case 'beside':
+      return 'Saved beside the capture';
+    case 'recipe-folder':
+      return folder ?? 'Saved in the recipe’s folder';
+    case undefined:
+      return savedIn === 'download' ? 'Saved in the Download Folder' : folder;
+  }
+}
+
+/** The lines of a run that has ended: what it did, then where its results
+ *  went, or the core's own words of what went wrong or was undone. */
+function endedLines(
+  outcome: NonNullable<CardSent['outcome']>,
+  sent: CardSent,
+  did: string,
+  name: string,
+  savedIn: SentRun['savedIn'],
+): string[] {
+  const second = (line: string | null | undefined) =>
+    line ? [line] : ([] as string[]);
+  switch (outcome) {
+    case 'failed':
+      return [`${name} didn’t work`, ...second(sent.note)];
+    case 'cancelled':
+      return [`${name} was cancelled`];
+    case 'done':
+      // Undo has since moved what it saved to the Trash, as its note says.
+      if (sent.undone) return [did, ...second(sent.note)];
+      return [did, ...second(savedLine(sent.savedTo, savedIn))];
+  }
+}
+
 /**
- * What a card sent on says, a line each: where it went ("Sent to a Tool",
- * "Ran Shrink Images") and, once a recipe's run is done, where its results
- * were saved. A tool is picked in the launcher after the card was sent, so
- * which one isn't known here. `recipe` is the recipe's name where it is
- * known; `run` the run it started, once there is one.
+ * What a card sent on says, a line each: where it went ("Sent to Rotate
+ * Images", "Ran Shrink Images") and, once its run has ended, where the
+ * results were saved, or what went wrong. How the run ended is the core's
+ * word where it has said it, else that of the recipe's run as main heard
+ * it. A tool is named where the core named it: one sent on from a card is
+ * picked in the launcher afterwards, and named once its run starts.
+ * `recipe` is the recipe's name where it is known; `run` the recipe's run,
+ * as main heard it, once there is one.
  */
 export function sentLines(
   sent: CardSent,
   recipe: string | null,
   run: SentRun | null,
 ): string[] {
-  if (sent.to === 'tool') return ['Sent to a Tool'];
-  const name = recipe ?? 'a Recipe';
-  // A recipe asking its options first starts no run until they are given.
-  if (sent.job === undefined) return [`Sent to ${name}`];
-  switch (run?.state) {
-    case undefined:
-    case 'running':
-      return [`Running ${name}`];
-    case 'failed':
-      return [`${recipe ?? 'The recipe'} didn’t work`];
-    case 'cancelled':
-      return [`${recipe ?? 'The recipe'} was cancelled`];
-    case 'done': {
-      const where = run.savedIn;
-      if (where === null) return [`Ran ${name}`];
-      return [
-        `Ran ${name}`,
-        where === 'download'
-          ? 'Saved in the Download Folder'
-          : `Saved in “${where.folder}”`,
-      ];
-    }
+  const savedIn = run?.savedIn ?? null;
+  if (sent.to === 'tool') {
+    const title = sent.tool?.title ?? null;
+    const went = `Sent to ${title ?? 'a Tool'}`;
+    if (sent.outcome === undefined) return [went];
+    return endedLines(sent.outcome, sent, went, title ?? 'The tool', null);
   }
+  const known = recipe ?? sent.tool?.title ?? null;
+  const name = known ?? 'a Recipe';
+  // A recipe asking its options first starts no run until they are given.
+  if (sent.job === undefined && sent.outcome === undefined) {
+    return [`Sent to ${name}`];
+  }
+  const outcome =
+    sent.outcome ?? (run?.state === 'running' ? undefined : run?.state);
+  if (outcome === undefined) return [`Running ${name}`];
+  return endedLines(
+    outcome,
+    sent,
+    `Ran ${name}`,
+    known ?? 'The recipe',
+    savedIn,
+  );
 }
 
 /** What VoiceOver reads for a card: the capture, then what its lines say

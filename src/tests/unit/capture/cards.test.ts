@@ -472,6 +472,56 @@ describe('a card sent on', () => {
     assert.deepEqual(lines(), ['Sent to a Tool']);
   });
 
+  test('to a tool names it, then says where its run saved', async () => {
+    const rotate = {
+      to: 'tool',
+      tool: { id: 'rotate-image', title: 'Rotate Images' },
+      job: 'j1',
+    } as const;
+    await tell(stackOf([{ ...card(A), until: null, sent: rotate }]));
+    assert.deepEqual(lines(), ['Sent to Rotate Images']);
+    await tell(
+      stackOf([
+        {
+          ...card(A),
+          until: null,
+          sent: { ...rotate, outcome: 'done', savedTo: 'download-folder' },
+        },
+      ]),
+    );
+    assert.deepEqual(lines(), [
+      'Sent to Rotate Images',
+      'Saved in the Download Folder',
+    ]);
+  });
+
+  test('to a recipe, ended as the core says though its run was heard running', async () => {
+    await tell(stackOf([card(A)]));
+    cards.fromPage(windows[0].pageId, { do: 'menu', id: A });
+    await settle();
+    windows[0].menus[0][2].submenu?.[0].pick?.();
+    cards.heardRun(runView('run-1'));
+    await tell(stackOf([sent(A, 'run-1')]));
+    assert.deepEqual(lines(), ['Running Shrink Images']);
+    await tell(
+      stackOf([
+        {
+          ...sent(A, 'run-1'),
+          sent: {
+            to: 'recipe',
+            job: 'run-1',
+            outcome: 'done',
+            savedTo: 'download-folder',
+          },
+        },
+      ]),
+    );
+    assert.deepEqual(lines(), [
+      'Ran Shrink Images',
+      'Saved in the Download Folder',
+    ]);
+  });
+
   test('a card not sent on says nothing more', async () => {
     await tell(stackOf([card(A)]));
     assert.deepEqual(lines(), []);

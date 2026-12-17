@@ -187,13 +187,57 @@ describe('the core’s stack, as it is believed', () => {
     for (const job of ['', 'x'.repeat(201), 7, null, {}]) {
       assert.deepEqual(cardSentOf({ to: 'recipe', job }), { to: 'recipe' });
     }
-    // Nothing more than where it went is kept.
+    // What the core says beyond that isn't kept.
     assert.deepEqual(cardSentOf({ to: 'tool', job: 'r', path: '/x' }), {
       to: 'tool',
+      job: 'r',
     });
     for (const raw of [null, 'tool', [], { to: 'Tool' }]) {
       assert.equal(cardSentOf(raw), null);
     }
+  });
+
+  test('keeps the tool, how its run ended and where it saved', () => {
+    assert.deepEqual(
+      cardSentOf({
+        to: 'tool',
+        tool: { id: 'rotate-image', title: 'Rotate Images' },
+        job: 'j1',
+        outcome: 'done',
+        results: ['Shot.png'],
+        savedTo: 'download-folder',
+        savedWhy: 'capture',
+        note: 'Saved as Shot.png',
+        undone: true,
+      }),
+      {
+        to: 'tool',
+        tool: { id: 'rotate-image', title: 'Rotate Images' },
+        job: 'j1',
+        outcome: 'done',
+        savedTo: 'download-folder',
+        note: 'Saved as Shot.png',
+        undone: true,
+      },
+    );
+    // Each part that doesn't fit is left out on its own.
+    assert.deepEqual(
+      cardSentOf({
+        to: 'recipe',
+        tool: { id: 'rotate-image', title: 'x'.repeat(201) },
+        outcome: 'lost',
+        savedTo: '/Users/me',
+        note: 7,
+        undone: 'yes',
+      }),
+      { to: 'recipe' },
+    );
+    for (const tool of [null, 'Rotate Images', { title: 'Rotate' }]) {
+      assert.deepEqual(cardSentOf({ to: 'tool', tool }), { to: 'tool' });
+    }
+    assert.deepEqual(cardSentOf({ to: 'tool', note: 'x'.repeat(301) }), {
+      to: 'tool',
+    });
   });
 
   test('names the keyboard’s card only where there is one', () => {
@@ -318,8 +362,114 @@ describe('words and menus', () => {
     );
   });
 
-  test('a card sent to a tool says so; which tool is picked later', () => {
+  test('a card sent to a tool names it, then where its run saved', () => {
+    // Which tool isn't known until one is picked in the launcher.
     assert.deepEqual(sentLines({ to: 'tool' }, null, null), ['Sent to a Tool']);
+    const rotate = {
+      to: 'tool',
+      tool: { id: 'rotate-image', title: 'Rotate Images' },
+      job: 'j1',
+    } as const;
+    assert.deepEqual(sentLines(rotate, null, null), ['Sent to Rotate Images']);
+    assert.deepEqual(
+      sentLines(
+        { ...rotate, outcome: 'done', savedTo: 'download-folder' },
+        null,
+        null,
+      ),
+      ['Sent to Rotate Images', 'Saved in the Download Folder'],
+    );
+    assert.deepEqual(
+      sentLines({ ...rotate, outcome: 'done', savedTo: 'beside' }, null, null),
+      ['Sent to Rotate Images', 'Saved beside the capture'],
+    );
+    // Its results in more than one place: only that it ran.
+    assert.deepEqual(sentLines({ ...rotate, outcome: 'done' }, null, null), [
+      'Sent to Rotate Images',
+    ]);
+    assert.deepEqual(
+      sentLines(
+        {
+          ...rotate,
+          outcome: 'failed',
+          note: 'Shot.png: The file is damaged.',
+        },
+        null,
+        null,
+      ),
+      ['Rotate Images didn’t work', 'Shot.png: The file is damaged.'],
+    );
+    assert.deepEqual(
+      sentLines(
+        { ...rotate, outcome: 'cancelled', note: 'Cancelled' },
+        null,
+        null,
+      ),
+      ['Rotate Images was cancelled'],
+    );
+    assert.deepEqual(
+      sentLines(
+        {
+          ...rotate,
+          outcome: 'done',
+          savedTo: 'download-folder',
+          undone: true,
+          note: 'Undone: moved to the Trash',
+        },
+        null,
+        null,
+      ),
+      ['Sent to Rotate Images', 'Undone: moved to the Trash'],
+    );
+    // A tool not named that failed.
+    assert.deepEqual(sentLines({ to: 'tool', outcome: 'failed' }, null, null), [
+      'The tool didn’t work',
+    ]);
+  });
+
+  test('a recipe’s run ends as the core says, whatever was heard of it', () => {
+    const recipe = { to: 'recipe', job: 'run-1' } as const;
+    const running = { state: 'running', savedIn: null } as const;
+    // The run was never heard of, or still is running as heard: the core's
+    // word that it ended is taken.
+    assert.deepEqual(
+      sentLines(
+        { ...recipe, outcome: 'done', savedTo: 'download-folder' },
+        'Pictures for the Web',
+        null,
+      ),
+      ['Ran Pictures for the Web', 'Saved in the Download Folder'],
+    );
+    assert.deepEqual(
+      sentLines(
+        { ...recipe, outcome: 'done', savedTo: 'recipe-folder' },
+        'Pictures for the Web',
+        running,
+      ),
+      ['Ran Pictures for the Web', 'Saved in the recipe’s folder'],
+    );
+    // The folder's name, where main found the results in it.
+    assert.deepEqual(
+      sentLines(
+        { ...recipe, outcome: 'done', savedTo: 'recipe-folder' },
+        'Shrink',
+        { state: 'done', savedIn: { folder: 'Invoices' } },
+      ),
+      ['Ran Shrink', 'Saved in “Invoices”'],
+    );
+    assert.deepEqual(
+      sentLines(
+        { ...recipe, outcome: 'failed', note: 'Shot.png: No space left.' },
+        'Shrink',
+        running,
+      ),
+      ['Shrink didn’t work', 'Shot.png: No space left.'],
+    );
+    // Ended before the card was told its run.
+    assert.deepEqual(
+      sentLines({ to: 'recipe', outcome: 'cancelled' }, 'Shrink', null),
+      ['Shrink was cancelled'],
+    );
   });
 
   test('a card sent to a recipe says how its run went', () => {
