@@ -242,9 +242,23 @@ import {
 import { followAppOpen } from './appOpen';
 import { startRecordScreen } from './recordScreen';
 import { jobRoute, showJobArg, showJobEvent } from './showJob';
+import { startTrace } from './launcher/startTrace';
+import { traceOn } from '../shared/launcher/trace';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
+
+// A cold start's times, from the process starting to the launcher first
+// shown, written only when the app was started with OFFLANE_TRACE=launcher.
+// Its first point is now: main's script has begun, every module it imports
+// loaded.
+const coldStart = startTrace({
+  on: traceOn(process.env),
+  sinceStart: () => performance.now(),
+  origin: performance.timeOrigin,
+  log: (line) => console.log(line),
+});
+coldStart.mark('main');
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -2307,7 +2321,10 @@ const appReady = app.whenReady().then(async () => {
   // nothing answers); asking the person, if it can't be, whether to try
   // again or quit. What this Mac can do is asked again on coming back to
   // the app after a while, as its settings may have changed meanwhile.
-  if (!(await work.start())) {
+  coldStart.mark('workStart');
+  const workStarted = await work.start();
+  coldStart.mark('workDone');
+  if (!workStarted) {
     app.quit();
     return;
   }
@@ -2493,6 +2510,7 @@ const appReady = app.whenReady().then(async () => {
   launcher = link
     ? startLauncher({
         link,
+        startTrace: coldStart,
         ipcMain: pageIpc,
         registry,
         isQuitting: () => quitting,

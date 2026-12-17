@@ -60,6 +60,7 @@ import { showTrace } from './showTrace';
 import { createExecutor } from './screen/executor';
 import { PendingShow } from './screen/pendingShow';
 import { LoadedShow } from './screen/loadedShow';
+import type { StartTrace } from './startTrace';
 import { handBack } from './screen/handBack';
 import type { LauncherLink } from './screen/link';
 import {
@@ -157,6 +158,10 @@ export interface LauncherDeps {
   /** Told when whether the panel can be shown, or the hotkey that shows
    *  it, may have changed: the app's own menu says both. */
   changed?: () => void;
+  /** The cold start's trace, for the points the screen passes: the core
+   *  turning the launcher on, the panel made, its page loaded, a show
+   *  asked for and the first one carried out. */
+  startTrace?: StartTrace;
 }
 
 /** The launcher's screen, running. */
@@ -746,11 +751,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     publish,
     visible: () => current.isVisible(),
     turnOn: () => {
+      deps.startTrace?.mark('turnOn');
       // Stood down, the native launcher draws the launcher.
       if (panel || standing) return;
       panel = createPanel(
         deps.isQuitting,
         () => {
+          deps.startTrace?.mark('shown');
           shows.shown();
           return link.shown();
         },
@@ -764,7 +771,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         // The captures' rows are kept as long as the page keeps their view.
         () => kept.forget(),
       );
+      deps.startTrace?.mark('panel');
       const made = panel;
+      if (deps.startTrace) {
+        made.window.webContents.once('did-finish-load', () =>
+          deps.startTrace?.mark('pageLoaded'),
+        );
+      }
       syncGauges();
       deps.changed?.();
       // A show held for it is carried out once its page has loaded.
@@ -914,6 +927,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       return showing;
     },
     show: () => {
+      deps.startTrace?.mark('asked');
       if (panel) showLoaded(panel);
       else pendingShow.ask();
     },
