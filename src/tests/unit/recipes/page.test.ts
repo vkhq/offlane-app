@@ -145,7 +145,11 @@ const run: RecipeRunPage = {
   endedAt: 1,
 };
 
-const trial = (shown: RecipeRunPage | null) =>
+const trial = (
+  shown: RecipeRunPage | null,
+  chosen: File[] | null = null,
+  savesTo: string | null = null,
+) =>
   renderToStaticMarkup(
     createElement(TryRecipe, {
       recipe: gif,
@@ -156,7 +160,10 @@ const trial = (shown: RecipeRunPage | null) =>
       asked: [null, { width: '480 px' }],
       note: null,
       onAsk: nothing,
-      onFiles: nothing,
+      chosen,
+      savesTo,
+      onChoose: nothing,
+      onTry: nothing,
       onCancel: nothing,
       onUndo: nothing,
       onReveal: nothing,
@@ -298,8 +305,39 @@ describe('the editor', () => {
 describe('Try on Files', () => {
   test('asks for what a step asks each time, before it runs', () => {
     const html = trial(null);
-    assert.match(html, /Try on Files…/);
+    assert.match(html, /Choose Files…/);
     assert.match(html, /Width/);
+    // Nothing chosen: nothing to try, and nothing to say of where.
+    assert.doesNotMatch(html, />Try on/);
+    assert.doesNotMatch(html, /Saves/);
+  });
+
+  test('says where the results will go before Try, as its description', () => {
+    // Window has no launcher here: plain words, not a link.
+    const page = globalThis as { window?: unknown };
+    page.window = {};
+    try {
+      const files = [new File(['x'], 'a.mov'), new File(['y'], 'b.mov')];
+      const html = trial(null, files, 'Saves to the recipe’s folder');
+      assert.match(html, />Try on 2 Files</);
+      assert.match(html, /a\.mov, b\.mov/);
+      assert.match(html, /Choose Other Files…/);
+      const id = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+      assert.ok(id);
+      assert.match(
+        html,
+        new RegExp(`id="${id}"[^>]*>Saves to the recipe’s folder<`),
+      );
+      themeOnly(html);
+      keyboardReady(html);
+      fitsNarrowest(html);
+      // Not known yet: the button, but no line.
+      const unknown = trial(null, files, null);
+      assert.match(unknown, />Try on 2 Files</);
+      assert.doesNotMatch(unknown, /aria-describedby/);
+    } finally {
+      delete page.window;
+    }
   });
 
   test('says what a run saved and what failed, with why', () => {

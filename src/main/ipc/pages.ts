@@ -328,6 +328,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [RECIPES_IPC.exportFile]: main('recipes.export'),
     [RECIPES_IPC.chooseFolder]: main(null),
     [RECIPES_IPC.run]: main('recipes.run'),
+    [RECIPES_IPC.saveTargets]: main('recipes.saveTargets'),
     [RECIPES_IPC.runs]: main('recipes.runs'),
     [RECIPES_IPC.cancelRun]: main('recipes.cancelRun'),
     [RECIPES_IPC.undoRun]: main('recipes.undoRun'),

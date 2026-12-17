@@ -20,6 +20,7 @@ import {
   type Values,
 } from 'offlane-core/shared/recipes/types';
 import type { SavedFile } from 'offlane-core/shared/types';
+import type { PageSaveTargets } from '../savesTo';
 
 export const RECIPES_IPC = {
   list: 'recipes:list',
@@ -34,6 +35,8 @@ export const RECIPES_IPC = {
   /** The system's folder dialog, for where a recipe saves its results. */
   chooseFolder: 'recipes:choose-folder',
   run: 'recipes:run',
+  /** Where a run on the files given would save its results, before it. */
+  saveTargets: 'recipes:save-targets',
   runs: 'recipes:runs',
   cancelRun: 'recipes:cancel-run',
   undoRun: 'recipes:undo-run',
@@ -96,6 +99,12 @@ export interface RecipesApi {
     files: readonly (File | SavedFile)[],
     asked?: readonly (Values | null)[],
   ): Promise<RecipeRunPage>;
+  /** Where a run of a kept recipe on these files would save its results,
+   *  as its own Results choice says: never a folder. */
+  saveTargets(
+    id: string,
+    files: readonly (File | SavedFile)[],
+  ): Promise<PageSaveTargets>;
   runs(): Promise<{ runs: RecipeRunPage[] }>;
   cancelRun(run: string): Promise<void>;
   undoRun(run: string): Promise<{ moved: number; left: number }>;

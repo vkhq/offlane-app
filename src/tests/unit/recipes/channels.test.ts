@@ -93,6 +93,17 @@ function setup() {
       path: `${home}/Downloads/Video for Email.offlanerecipe`,
     },
     'recipes.run': view(),
+    'recipes.saveTargets': {
+      items: [
+        { input: { picked: `${home}/Movies/a.mov` }, to: 'recipe-folder' },
+        {
+          input: { picked: `${home}/Desktop/Screenshot.png` },
+          to: 'download-folder',
+          why: 'capture',
+        },
+      ],
+      summary: 'mixed',
+    },
     'recipes.runs': {
       runs: [
         view({
@@ -458,5 +469,46 @@ describe('what the page sends', () => {
       view({ failed: [{ file: '/Users/sam/a.mov', step: 1, error: 'x' }] }),
     );
     assert.deepEqual(shown.failed, [{ file: 'a.mov', step: 1, error: 'x' }]);
+  });
+});
+
+describe('where a recipe’s run would save, asked before it', () => {
+  test('the core is asked with the files as a run names them', async () => {
+    const { invoke, asked } = setup();
+    const answer = await invoke(RECIPES_IPC.saveTargets, page, id, [
+      '/Users/sam/Movies/a.mov',
+      { token: 'tok' },
+    ]);
+    assert.ok(answer.ok, JSON.stringify(answer));
+    assert.deepEqual(asked.at(-1), {
+      name: 'recipes.saveTargets',
+      params: {
+        id,
+        files: [{ picked: '/Users/sam/Movies/a.mov' }, { token: 'tok' }],
+      },
+    });
+    // Where each goes and why, never the file it was asked of.
+    assert.deepEqual(answer.value, {
+      items: [
+        { to: 'recipe-folder' },
+        { to: 'download-folder', why: 'capture' },
+      ],
+      summary: 'mixed',
+    });
+    assert.doesNotMatch(JSON.stringify(answer.value), /\/Users\//);
+  });
+
+  test('a bad id, or no files, is refused before the core is asked', async () => {
+    const { invoke, asked } = setup();
+    for (const args of [
+      ['../x', ['/a.mov']],
+      [id, []],
+      [id, 'a.mov'],
+      [id, [{ token: 5 }]],
+    ]) {
+      const answer = await invoke(RECIPES_IPC.saveTargets, page, ...args);
+      assert.equal(answer.ok, false, JSON.stringify(args));
+    }
+    assert.deepEqual(asked, []);
   });
 });

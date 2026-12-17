@@ -35,6 +35,8 @@ export const recipes: RecipesApi = {
   chooseFolder: () => call(RECIPES_IPC.chooseFolder),
   run: (id, files, asked = []) =>
     call(RECIPES_IPC.run, id, files.map(fileOf), asked),
+  saveTargets: (id, files) =>
+    call(RECIPES_IPC.saveTargets, id, files.map(fileOf)),
   runs: () => call(RECIPES_IPC.runs),
   cancelRun: (run) => call(RECIPES_IPC.cancelRun, run),
   undoRun: (run) => call(RECIPES_IPC.undoRun, run),

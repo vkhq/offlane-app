@@ -34,6 +34,7 @@ import {
   runForPage,
   runParams,
 } from '../shared/recipes/ipc';
+import { savesToAnswer } from '../shared/savesTo';
 import { folderLabel } from './connectedApps';
 import {
   callForPage,
@@ -306,6 +307,16 @@ export function registerRecipesIpc(deps: RecipesIpcDeps) {
       ends.started(view.id);
       return runForPage(view);
     },
+  );
+  // Where a run would save its results, said before it starts: the core
+  // answers by the recipe's own Results choice and the rules a run uses.
+  // Its answer names each file again, by its path for one dropped or
+  // picked, so the page is given only where each goes and why.
+  ipcHandle(
+    RECIPES_IPC.saveTargets,
+    'recipes.saveTargets',
+    (id, files) => ({ ...idParams(id), files: runFiles(files) }),
+    savesToAnswer,
   );
   handleFrom(RECIPES_IPC.runs, async (page) => {
     const { runs } = await call<{ runs: RecipeRunView[] }>(

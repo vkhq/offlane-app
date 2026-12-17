@@ -8,6 +8,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { type StepBar, stepValues } from './RecipeEditor';
 import { rowAction } from './RecipeList';
 import { quietButton, type ToolLook } from './SaveRecipeSheet';
+import { SavesToLine } from '../toolkit/SavesTo';
 
 /** How a run stands, in words. */
 export function runWords(run: RecipeRunPage): string {
@@ -33,7 +34,9 @@ export function runWords(run: RecipeRunPage): string {
  * Try It: runs the recipe as it is kept on files the person drops or picks,
  * asking first for what its steps ask for each time, and follows the run:
  * how far it is, what it saved and what failed, with Cancel, Show in Finder
- * and Undo. A recipe that has changed since it was kept is saved first.
+ * and Undo. The files chosen are held until Try, which says under it where
+ * the results will be saved, by the recipe's own Results choice. A recipe
+ * that has changed since it was kept is saved first.
  */
 export function TryRecipe({
   recipe,
@@ -43,8 +46,11 @@ export function TryRecipe({
   run,
   asked,
   note,
+  chosen,
+  savesTo,
   onAsk,
-  onFiles,
+  onChoose,
+  onTry,
   onCancel,
   onUndo,
   onReveal,
@@ -60,8 +66,16 @@ export function TryRecipe({
   asked: readonly (Values | null)[];
   /** What the last thing done came to, or why it couldn't be done. */
   note: string | null;
+  /** The files chosen to try it on, held until Try; null for none. */
+  chosen: readonly File[] | null;
+  /** Where a run on them would save its results, said under Try (see
+   *  shared/savesTo.ts); null while not known. */
+  savesTo: string | null;
   onAsk: (at: number, key: string, value: Values[string]) => void;
-  onFiles: (files: File[]) => void;
+  /** Files dropped or picked: held, not yet run. */
+  onChoose: (files: File[]) => void;
+  /** Runs it on the files chosen. */
+  onTry: () => void;
   onCancel: () => void;
   onUndo: () => void;
   onReveal: () => void;
@@ -69,7 +83,9 @@ export function TryRecipe({
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const titleId = useId();
+  const savesToId = useId();
   const running = run?.state === 'running';
+  const count = chosen?.length ?? 0;
   const asking = recipe.steps.flatMap((step, at) => {
     const tool = tools(step.toolId);
     if (!tool || !step.ask?.length) return [];
@@ -87,7 +103,7 @@ export function TryRecipe({
       onDrop={(event) => {
         event.preventDefault();
         const files = [...event.dataTransfer.files];
-        if (files.length > 0 && !running) onFiles(files);
+        if (files.length > 0 && !running) onChoose(files);
       }}
       className="mt-6 rounded-[22px] border-2 border-dashed border-line p-4"
     >
@@ -120,21 +136,37 @@ export function TryRecipe({
           onChange={(event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = '';
-            if (files.length > 0) onFiles(files);
+            if (files.length > 0) onChoose(files);
           }}
         />
+        {count > 0 && (
+          <button
+            type="button"
+            disabled={running || recipe.steps.length === 0}
+            aria-describedby={savesTo ? savesToId : undefined}
+            onClick={onTry}
+            className={`${quietButton} disabled:opacity-40`}
+          >
+            {`${changed ? 'Save and Try' : 'Try'} on ${count === 1 ? '1 File' : `${count} Files`}`}
+          </button>
+        )}
         <button
           type="button"
           disabled={running || recipe.steps.length === 0}
           onClick={() => picker.current?.click()}
           className={`${quietButton} disabled:opacity-40`}
         >
-          {changed ? 'Save and Try on Files…' : 'Try on Files…'}
+          {count > 0 ? 'Choose Other Files…' : 'Choose Files…'}
         </button>
-        <span className="text-[12px] text-ink-soft">
-          Or drop files here. The originals aren’t changed.
+        <span className="min-w-0 truncate text-[12px] text-ink-soft">
+          {count > 0
+            ? (chosen ?? []).map((file) => file.name).join(', ')
+            : 'Or drop files here. The originals aren’t changed.'}
         </span>
       </div>
+      {count > 0 && savesTo && (
+        <SavesToLine id={savesToId} line={savesTo} className="mt-1.5" />
+      )}
       {note && (
         <p role="status" className="pt-2 text-[12px] text-ink-soft">
           {note}

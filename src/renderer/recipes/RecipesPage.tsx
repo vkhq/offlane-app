@@ -12,6 +12,8 @@ import {
   sameRecipe,
 } from '../../shared/recipes/editor';
 import type { PageRecipe, RecipeRunPage } from '../../shared/recipes/ipc';
+import { savesToLine } from '../../shared/savesTo';
+import { onBack } from '../settingsModal';
 import { useTabScroll, useTabState } from '../tabState';
 import { FolderRulesTab, type RuleEditing } from './FolderRules';
 import { RecipeEditor, type StepBar, type ToolChoice } from './RecipeEditor';
@@ -189,6 +191,7 @@ export function RecipesPage({
 
   const open = (recipe: PageRecipe, kept: PageRecipe | null) => {
     setEditing({ recipe, kept });
+    setChosen(null);
     setProblem(null);
     setRun(null);
     setAsked([]);
@@ -203,6 +206,36 @@ export function RecipesPage({
   };
   const changed =
     !!editing && (!editing.kept || !sameRecipe(editing.recipe, editing.kept));
+
+  // The files chosen to try the recipe on, held until Try: where a run on
+  // them would save its results is said first, as the core answers by the
+  // recipe's own Results choice. Not said for changes not yet saved, as
+  // the core knows only the recipe as it is kept.
+  const [chosen, setChosen] = useState<File[] | null>(null);
+  const [savesTo, setSavesTo] = useState<string | null>(null);
+  const [askedAgain, setAskedAgain] = useState(0);
+  useEffect(() => onBack(() => setAskedAgain((count) => count + 1)), []);
+  const keptId = editing?.kept?.id ?? null;
+  const keptEnd = editing?.kept ? JSON.stringify(editing.kept.end) : null;
+  useEffect(() => {
+    if (!chosen || chosen.length === 0 || !keptId || changed) {
+      setSavesTo(null);
+      return;
+    }
+    let current = true;
+    window.recipes
+      .saveTargets(keptId, chosen)
+      .then((targets) => {
+        if (current) setSavesTo(savesToLine(targets));
+      })
+      .catch(() => {
+        // Not known, so nothing is said: never a place that may be wrong.
+        if (current) setSavesTo(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [chosen, keptId, keptEnd, changed, askedAgain]);
 
   /** Keeps the recipe being made; the kept one, or null if refused. */
   const save = async (): Promise<PageRecipe | null> => {
@@ -230,6 +263,7 @@ export function RecipesPage({
 
   const tryOn = async (files: File[]) => {
     setTryNote(null);
+    setChosen(null);
     const kept = changed ? await save() : editing?.kept;
     if (!kept) return;
     const steps = kept.steps.map((step, at) =>
@@ -328,7 +362,15 @@ export function RecipesPage({
                 return next;
               })
             }
-            onFiles={(files) => void tryOn(files)}
+            chosen={chosen}
+            savesTo={savesTo}
+            onChoose={(files) => {
+              setTryNote(null);
+              setChosen(files);
+            }}
+            onTry={() => {
+              if (chosen) void tryOn(chosen);
+            }}
             onCancel={() => {
               if (run) {
                 window.recipes
