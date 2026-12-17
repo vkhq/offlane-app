@@ -12,10 +12,7 @@ import { join } from 'node:path';
 import { measureArt } from '../src/renderer/launcher/measureArt';
 import { artTables } from '../src/renderer/launcher/rowArt';
 
-const out = join(
-  import.meta.dirname,
-  '../src/renderer/launcher/artBoxes.json',
-);
+const out = join(import.meta.dirname, '../src/renderer/launcher/artBoxes.json');
 
 const lines: string[] = [];
 for (const [table, rows] of Object.entries(artTables)) {
