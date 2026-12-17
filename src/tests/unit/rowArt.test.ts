@@ -38,6 +38,32 @@ describe('the pictures of the launcher’s rows', () => {
     assert.deepEqual(Object.keys(toolArt).sort(), ids.sort());
   });
 
+  test('a tool’s action looks the same in every kind of tool it is in', () => {
+    const same = [
+      ['trim-video', 'trim-audio'],
+      ['convert-video', 'convert-audio', 'convert-images'],
+      ['merge-videos', 'merge-pdfs'],
+      ['compress-video', 'compress-images', 'compress-pdf'],
+      ['crop-video', 'crop-pdf'],
+      ['rotate-video', 'rotate-images'],
+      ['resize-video', 'resize-images'],
+      ['remove-metadata', 'remove-pdf-metadata'],
+    ];
+    for (const [first, ...others] of same) {
+      for (const other of others) {
+        // One drawing, not a copy of it; only the tile tells them apart.
+        assert.equal(toolArt[other].marks, toolArt[first].marks, other);
+      }
+    }
+    assert.notEqual(toolArt['crop-pdf'].tile, toolArt['crop-video'].tile);
+  });
+
+  test('no tool shows a badge', () => {
+    for (const [id, { badge }] of Object.entries(toolArt)) {
+      assert.equal(badge, undefined, id);
+    }
+  });
+
   test('every command and fallback has one', () => {
     for (const { id } of APP_COMMANDS) assert.ok(commandArt[id], id);
     for (const { id } of fallbackItems) assert.ok(fallbackArt[id], id);

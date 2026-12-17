@@ -273,12 +273,6 @@ const picture = (x: number, y: number, w: number, h: number): Mark[] => [
   ],
 ];
 
-const note: readonly Mark[] = [
-  ['white', circle(7.4, 15.4, 2.6) + circle(14.9, 13.9, 2.6)],
-  ['white', 'M9.1 15.4V6.1l7.5-1.6v9.4', 1.8],
-  ['white', 'M9.1 5.6l7.5-1.6v2.6L9.1 8.2Z'],
-];
-
 const mic: readonly Mark[] = [
   ['white', rect(8, 3, 6, 10, 3)],
   ['white', 'M5 10.5a6 6 0 0 0 12 0M11 16.5V19', 1.8],
@@ -294,21 +288,10 @@ const wordsMarks: readonly Mark[] = [
   ['cut', 'M8 10.5h6M8 13.5h4', 1.4],
 ];
 
-/** A tag, for the details a file keeps about itself. */
-const tagMarks: readonly Mark[] = [
-  [
-    'white',
-    'M4 5.75A1.75 1.75 0 0 1 5.75 4h5a2 2 0 0 1 1.4.6l5.5 5.5a1.75 1.75 0 0 1 0 2.5l-5.05 5.05a1.75 1.75 0 0 1-2.5 0l-5.5-5.5a2 2 0 0 1-.6-1.4Z',
-  ],
-  ['cut', circle(8, 8, 1.5)],
-];
-
-const arrowsIn = 'M12.6 9.4l3.4-3.4M12.4 6.6v3h3M9.4 12.6 6 16M9.6 15.4v-3h-3';
 const arrowsOut =
   'M12.3 9.7 15.6 6.4M12.9 6.3h2.8v2.8M9.7 12.3 6.4 15.6M9.1 15.7H6.3v-2.8';
 const cycle =
   'M16.9 9.2A6.2 6.2 0 0 0 5.4 8.6M5.1 12.8a6.2 6.2 0 0 0 11.5.6M5.1 5.1v3.5h3.5M16.9 16.9v-3.5h-3.5';
-const turn = 'M16.4 7.7A6.3 6.3 0 1 0 17.3 11M16.8 4.2v3.6h-3.6';
 
 const spark = (cx: number, cy: number, r: number) => {
   const k = r * 0.22;
@@ -317,8 +300,6 @@ const spark = (cx: number, cy: number, r: number) => {
     `Q${cx - k} ${cy + k} ${cx - r} ${cy}Q${cx - k} ${cy - k} ${cx} ${cy - r}Z`
   );
 };
-
-const bars = 'M4.5 9.5v3M7.75 6.5v9M11 4.5v13M14.25 7.5v7M17.5 9.5v3';
 
 const globe: readonly Mark[] = [
   ['white', circle(11, 11, 7.25)],
@@ -1275,6 +1256,135 @@ export const commandArt: Record<CommandId, RowArt> = {
   },
 };
 
+// The tools' own drawings: bold shapes with a rounded edge, lines, and
+// details cut out of them. The same action looks the same in every kind of
+// tool it is in; only the tile's colour tells them apart.
+
+/** A tool's filled shape, its corners rounded by an edge in its paint. */
+const fill = (path: string): Mark => ['white', path, undefined, { edge: true }];
+
+/** A tool's white line, of this width on the grid, dashed if `dash` is. */
+const line = (path: string, width: number, dash?: string): Mark =>
+  dash ? ['white', path, width, { dash }] : ['white', path, width];
+
+/** A line cut out of a tool's white, in the tile's colour. */
+const cut = (path: string, width: number): Mark => ['cut', path, width];
+
+/** A point on a ring about cx, cy, at this many degrees round from the
+ *  right, to two places. */
+const onRing = (
+  cx: number,
+  cy: number,
+  r: number,
+  degrees: number,
+): [number, number] => {
+  const angle = (degrees * Math.PI) / 180;
+  return [
+    +(cx + r * Math.cos(angle)).toFixed(2),
+    +(cy + r * Math.sin(angle)).toFixed(2),
+  ];
+};
+
+/** A clockwise arc of a ring, from one angle to another, with an
+ *  arrowhead at its end. */
+function arrowArc(
+  cx: number,
+  cy: number,
+  r: number,
+  from: number,
+  to: number,
+  width = 2.8,
+  head = 2.4,
+): Mark[] {
+  // The degrees of the ring the head takes.
+  const back = (head * 1.5 * 180) / (Math.PI * r);
+  const end = to - back;
+  const [x1, y1] = onRing(cx, cy, r, from);
+  const [x2, y2] = onRing(cx, cy, r, end + 1);
+  const large = end - from > 180 ? 1 : 0;
+  const tip = onRing(cx, cy, r, to);
+  const outer = onRing(cx, cy, r + head, end);
+  const inner = onRing(cx, cy, r - head, end);
+  return [
+    line(`M${x1} ${y1}A${r} ${r} 0 ${large} 1 ${x2} ${y2}`, width),
+    fill(
+      `M${outer[0]} ${outer[1]}L${tip[0]} ${tip[1]}L${inner[0]} ${inner[1]}Z`,
+    ),
+  ];
+}
+
+/** A page with its top right corner folded, its top left at x, y. */
+const foldedPageAt = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fold: number,
+  r = 1.8,
+) =>
+  `M${x + r} ${y}H${x + w - fold}L${x + w} ${y + fold}V${y + h - r}` +
+  `A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}` +
+  `V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+
+/** A tool's page, with the crease of its fold cut out. */
+const foldedPage = (x = 4.5, y = 2.5, w = 13, h = 17, fold = 4.5): Mark[] => [
+  fill(foldedPageAt(x, y, w, h, fold)),
+  cut(`M${x + w - fold} ${y - 1}V${y + fold}H${x + w + 1}`, 1.3),
+];
+
+/** A four-pointed sparkle, its points sharp. */
+const sparkle = (cx: number, cy: number, r: number) =>
+  `M${cx} ${cy - r}Q${cx} ${cy} ${cx + r} ${cy}Q${cx} ${cy} ${cx} ${cy + r}` +
+  `Q${cx} ${cy} ${cx - r} ${cy}Q${cx} ${cy} ${cx} ${cy - r}Z`;
+
+/** A speech bubble, its tail at the bottom left. */
+const bubble =
+  'M4.5 3.5h13A2.5 2.5 0 0 1 20 6v7.5a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V16h-1A2.5 2.5 0 0 1 2 13.5V6a2.5 2.5 0 0 1 2.5-2.5Z';
+
+// The actions several kinds of tool share, each drawn once.
+
+/** Trim: scissors. */
+const trimMarks: readonly Mark[] = [
+  line(circle(6.5, 6.5, 2.3) + circle(6.5, 15.5, 2.3), 2.2),
+  line('M8.6 8.1 18 15.5M8.6 13.9 18 6.5', 2.4),
+];
+
+/** Convert: two arrows chasing round a ring. */
+const convertMarks: readonly Mark[] = [
+  ...arrowArc(11, 11, 6.5, 190, 340),
+  ...arrowArc(11, 11, 6.5, 10, 160),
+];
+
+/** Merge: two lines joining into one arrow. */
+const mergeMarks: readonly Mark[] = [
+  line('M4 5.5 10 11 4 16.5M10 11h4.5', 2.8),
+  fill('M14 7.2 19 11l-5 3.8Z'),
+];
+
+/** Compress: two arrowheads pressing in on a bar. */
+const compressMarks: readonly Mark[] = [
+  fill('M3.5 6.5v9l5-4.5Z'),
+  fill('M18.5 6.5v9l-5-4.5Z'),
+  line('M11 4.5v13', 2.6),
+];
+
+/** Crop: two crossing corners. */
+const cropMarks: readonly Mark[] = [line('M7 3.5V15h11.5M3.5 7H15v11.5', 2.8)];
+
+/** Rotate: most of a ring, turning. */
+const rotateMarks: readonly Mark[] = arrowArc(11, 11.5, 6.2, 140, 400, 3);
+
+/** Resize: two corners pulled apart. */
+const resizeMarks: readonly Mark[] = [
+  line('M12.5 4.5h5v5M17.5 4.5 12 10M9.5 17.5h-5v-5M4.5 17.5 10 12', 2.8),
+];
+
+/** Remove a file's details: a label, as what the file says of itself. */
+const removeMetadataMarks: readonly Mark[] = [
+  fill('M3 4.75A1.75 1.75 0 0 1 4.75 3H10.5l8.5 8.5-7.5 7.5L3 10.5Z'),
+  cut('M7 7h.01', 2.6),
+];
+
 /** Each tool's, by its id. */
 export const toolArt: Record<string, RowArt> = {
   // Video
@@ -1288,387 +1398,332 @@ export const toolArt: Record<string, RowArt> = {
       ],
     ],
   },
-  'trim-video': {
-    tile: 'video',
-    marks: [
-      ['white', circle(6.5, 6.75, 2.2) + circle(6.5, 15.25, 2.2), 1.9],
-      ['white', 'M8.4 8.2 18 15.75M8.4 13.8 18 6.25', 1.9],
-    ],
-  },
-  'convert-video': { tile: 'video', marks: [['white', cycle, 2.1]] },
-  // A waveform whose quiet middle is closed up: the sound either side,
-  // and two marks pushing it together.
+  'trim-video': { tile: 'video', marks: trimMarks },
+  'convert-video': { tile: 'video', marks: convertMarks },
+  // A waveform with its quiet middle taken out, down to a dot.
   'cut-silences': {
     tile: 'video',
     marks: [
-      ['white', 'M3.75 9.5v3M6.5 6.5v9M15.5 6.5v9M18.25 9.5v3', 1.9],
-      ['white', 'M8.6 8.9 10.3 11l-1.7 2.1M13.4 8.9 11.7 11l1.7 2.1', 1.6],
+      line('M3.75 9v4M7.5 5.5v11M14.5 5.5v11M18.25 9v4', 2.6),
+      line('M11 11h.01', 2.4),
     ],
   },
-  // Lines of a transcript, one word in the middle struck out.
+  // Lines of a transcript, a word in the middle crossed out.
   'cut-by-words': {
     tile: 'video',
     marks: [
-      ['white', 'M4 6.5h14M4 15.5h9M4 11h3.5M16.5 11h1.5', 1.9],
-      ['soft', 'M9.5 11h5', 1.9],
-      ['white', 'M9 13.5 15 8.5', 1.4],
+      line('M3.5 5.5h15M3.5 16.5h15M3.5 11h3M15.5 11h3', 2.6),
+      line('M9.5 9l3 4M12.5 9l-3 4', 2.4),
     ],
   },
-  'merge-videos': {
-    tile: 'video',
-    marks: [
-      ['soft', rect(6.5, 3.75, 12.5, 9.5, 2.25)],
-      ['white', rect(3, 7.75, 12.5, 10, 2.25)],
-      ['cut', 'M7.9 10.5v4.5l3.6-2.25Z', 1.2],
-    ],
-  },
-  'compress-video': {
-    tile: 'video',
-    marks: [
-      ['white', rect(3.25, 3.25, 15.5, 15.5, 3.25)],
-      ['cut', arrowsIn, 1.6],
-    ],
-  },
+  'merge-videos': { tile: 'video', marks: mergeMarks },
+  'compress-video': { tile: 'video', marks: compressMarks },
+  // A screen with two caption lines cut out of it.
   'burn-in-subtitles': {
     tile: 'video',
     marks: [
-      ['white', screen],
-      ['cut', 'M6 11.25h3M11.75 11.25H16M6 14h6.5M15.25 14H16', 1.5],
+      fill(rect(2.5, 4, 17, 14, 3.6)),
+      cut('M6.25 11.75h9.5M8.25 14.75h5.5', 1.9),
     ],
   },
+  // A wide frame and a tall one, crossing.
   'change-aspect-ratio': {
     tile: 'video',
     marks: [
-      ['soft', rect(3, 6.5, 16, 9, 2.25)],
-      ['white', rect(7, 3.25, 8, 15.5, 2.25)],
+      line(rect(2.5, 6.5, 17, 9, 2.2), 2.4),
+      line(rect(7, 2.5, 8, 17, 2.2), 2.4),
     ],
   },
+  // A clip that plays round and round.
   'video-to-gif': {
     tile: 'video',
-    marks: [
-      ['white', screen],
-      [
-        'cut',
-        'M8.6 9.4a2.1 2.1 0 1 0 .3 2.4V11h-1M11.3 8.75v4.5M13.6 13.25v-4.5h2.4M13.6 11h1.9',
-        1.3,
-      ],
-    ],
+    marks: [...arrowArc(11, 11, 7.5, 120, 420, 2.6), fill('M9.25 8v6l5-3Z')],
   },
-  'crop-video': {
-    tile: 'video',
-    marks: [
-      ['white', 'M7 3.5v9.5a2 2 0 0 0 2 2h9.5M3.5 7H13a2 2 0 0 1 2 2v9.5', 2.1],
-    ],
-  },
-  // A pointer, with a ring where it clicked.
+  'crop-video': { tile: 'video', marks: cropMarks },
+  // A pointer, clicking.
   'easier-to-follow': {
     tile: 'video',
     marks: [
-      ['soft', rect(3.5, 3.5, 9.5, 9.5, 4.75)],
-      [
-        'white',
-        'M8.6 7.6 18 11.1a.6.6 0 0 1 0 1.1l-3.6 1.5a1 1 0 0 0-.6.6L12.3 18a.6.6 0 0 1-1.1 0L7.6 8.6a.8.8 0 0 1 1-1Z',
-      ],
+      fill('M5 4v13l3.6-3.3 2.4 5.3 2.5-1.1-2.4-5.2 4.9-.2Z'),
+      line('M14.5 4.5l1.75-1.75M16.5 8.5H19M10.5 2.5V1', 2.4),
     ],
   },
+  // Fast forward.
   'change-speed': {
     tile: 'video',
-    marks: [
-      [
-        'white',
-        'M3.25 13.25a7.75 7.75 0 0 1 15.5 0c0 1.2-.28 2.3-.75 3.3a1.3 1.3 0 0 1-1.2.7H5.2a1.3 1.3 0 0 1-1.2-.7 7.6 7.6 0 0 1-.75-3.3Z',
-      ],
-      ['cut', 'M11 13.5l3.5-4', 1.8],
-      ['cut', 'M6.25 12.75h.01M8.1 9.1h.01', 1.6],
-    ],
+    marks: [fill('M3 5.5v11l7.5-5.5Z'), fill('M11 5.5v11l7.5-5.5Z')],
   },
+  // A speaker, crossed out.
   'mute-video': {
     tile: 'video',
     marks: [
-      ['white', speaker],
-      ['white', 'M14.5 8.75l4.5 4.5m0-4.5-4.5 4.5', 1.9],
+      fill('M3 8.25h3.25L10.5 4.5v13l-4.25-3.75H3Z'),
+      line('M13.5 8.5l5 5M18.5 8.5l-5 5', 2.4),
     ],
   },
-  'rotate-video': {
+  'rotate-video': { tile: 'video', marks: rotateMarks },
+  'resize-video': { tile: 'video', marks: resizeMarks },
+  // A music note, as the new sound.
+  'replace-audio': {
     tile: 'video',
     marks: [
-      ['white', turn, 2.1],
-      ['white', 'M9.6 8.4v5.2l4.1-2.6Z', 0.8],
+      fill(circle(6.75, 16, 2.75)),
+      fill(circle(15.25, 13.5, 2.75)),
+      line('M9.25 16V5.5l8.5-2.25V13.5', 2.6),
     ],
   },
-  'resize-video': {
-    tile: 'video',
-    marks: [
-      ['white', rect(3.25, 3.25, 15.5, 15.5, 3.25)],
-      ['cut', arrowsOut, 1.6],
-    ],
-  },
-  'replace-audio': { tile: 'video', marks: note, badge: 'swap' },
   // Audio
-  'extract-audio': { tile: 'audio', marks: [['white', bars, 2]], badge: 'out' },
+  // A screen, with an arrow taking the sound down out of it.
+  'extract-audio': {
+    tile: 'audio',
+    marks: [
+      fill(rect(3, 2.5, 16, 9.5, 2.6)),
+      line('M11 14v5.5M8 16.75l3 3 3-3', 2.6),
+    ],
+  },
+  // A waveform with a sparkle.
   'clean-up-audio': {
     tile: 'audio',
     marks: [
-      [
-        'white',
-        spark(9.25, 12, 6.5) + spark(16.5, 5.75, 3) + spark(16.75, 16.25, 2),
-      ],
+      line('M3.5 9.5v4M7 6v11M10.5 8.5v6', 2.6),
+      fill(sparkle(16, 8, 4.5)),
+      fill(sparkle(15.5, 16.5, 2.5)),
     ],
   },
-  'trim-audio': {
+  'trim-audio': { tile: 'audio', marks: trimMarks },
+  'convert-audio': { tile: 'audio', marks: convertMarks },
+  // A microphone.
+  'record-audio': {
     tile: 'audio',
     marks: [
-      [
-        'white',
-        'M5.75 4.5H5a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 5 17.5h.75M16.25 4.5H17A1.5 1.5 0 0 1 18.5 6v10a1.5 1.5 0 0 1-1.5 1.5h-.75',
-        1.9,
-      ],
-      ['white', 'M7.9 9.75v2.5M11 6.75v8.5M14.1 8.75v4.5', 1.9],
+      fill(rect(8, 2.5, 6, 10.5, 3)),
+      line('M5 10.5a6 6 0 0 0 12 0M11 16.5v3', 2.4),
     ],
   },
-  'convert-audio': { tile: 'audio', marks: note },
-  'record-audio': { tile: 'audio', marks: mic },
   // Images
-  'convert-images': {
-    tile: 'images',
-    marks: picture(3.25, 4.25, 15.5, 13.5),
-    badge: 'cycle',
-  },
-  'compress-images': {
-    tile: 'images',
-    marks: [
-      ['white', rect(3.25, 3.25, 15.5, 15.5, 3.25)],
-      ['cut', arrowsIn, 1.6],
-    ],
-  },
-  'resize-images': {
-    tile: 'images',
-    marks: [
-      ['white', rect(3.25, 3.25, 15.5, 15.5, 3.25)],
-      ['cut', arrowsOut, 1.6],
-    ],
-  },
-  'rotate-images': {
-    tile: 'images',
-    marks: [
-      ['white', turn, 2.1],
-      ['white', circle(11, 11, 2)],
-    ],
-  },
+  'convert-images': { tile: 'images', marks: convertMarks },
+  'compress-images': { tile: 'images', marks: compressMarks },
+  'resize-images': { tile: 'images', marks: resizeMarks },
+  'rotate-images': { tile: 'images', marks: rotateMarks },
+  // A person, with only a dotted line where the background was.
   'remove-background': {
     tile: 'images',
     marks: [
-      [
-        'soft',
-        'M4 7V6a2 2 0 0 1 2-2h1M15 4h1a2 2 0 0 1 2 2v1M18 15v1a2 2 0 0 1-2 2h-1M7 18H6a2 2 0 0 1-2-2v-1',
-        1.8,
-      ],
-      ['white', circle(11, 8.25, 2.9)],
-      [
-        'white',
-        'M11 12.25c3 0 5 1.6 5 3.6 0 .8-.6 1.4-1.4 1.4H7.4c-.8 0-1.4-.6-1.4-1.4 0-2 2-3.6 5-3.6Z',
-      ],
+      line(rect(3, 3, 16, 16, 3.5), 2.2, '1.6 2.4'),
+      fill(circle(11, 8.6, 2.6)),
+      fill('M6.6 15.9a4.4 4.4 0 0 1 8.8 0Z'),
     ],
   },
-  'remove-metadata': { tile: 'images', marks: tagMarks, badge: 'cross' },
-  // A picture with an arrow drawn on it.
+  'remove-metadata': { tile: 'images', marks: removeMetadataMarks },
+  // A pen and the squiggle it drew.
   'mark-up-image': {
     tile: 'images',
     marks: [
-      ['white', rect(3.25, 3.25, 15.5, 15.5, 3.25)],
-      ['cut', 'M7.25 14.75 14.25 7.75M10 7.25h4.75V12', 1.8],
+      fill('M14.5 2.75l4.25 4.25L10 15.75l-5 1 1-5Z'),
+      cut('M12.5 4.75l4.25 4.25', 1.3),
+      line('M3 19.5c1.5-1.75 3-1.75 4.5 0s3 1.75 4.5 0 3-1.75 4.5 0', 2.4),
     ],
   },
-  // A picture on a wider backdrop round it.
+  // A picture set on a larger backdrop.
   'add-backdrop': {
     tile: 'images',
     marks: [
-      ['soft', rect(2.5, 2.5, 17, 17, 4)],
-      ['white', rect(6, 6, 10, 10, 2)],
+      line(rect(2.75, 2.75, 16.5, 16.5, 3.75), 2.4),
+      fill(rect(6.5, 6.5, 9, 9, 2)),
+      cut('M8.4 13.4l2.1-2.3 1.6 1.6.9-.9 1 1', 1.3),
     ],
   },
   // PDF
+  // A page cut in two.
   'split-pdf': {
     tile: 'pdf',
-    marks: [
-      [
-        'white',
-        'M5.5 4h3.75v14H5.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12.75 4h3.75a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3.75Z',
-      ],
-      ['soft', 'M11 3.5v2.25M11 8.5v1.75M11 13v1.75M11 17.25v1.25', 1.2],
-    ],
+    marks: [...foldedPage(), cut('M0 11h22', 2)],
   },
+  // Four pages in a grid.
   'organize-pdf': {
     tile: 'pdf',
     marks: [
-      ['white', rect(4, 3.5, 6.25, 7, 1.6) + rect(11.75, 11.5, 6.25, 7, 1.6)],
-      ['soft', rect(11.75, 3.5, 6.25, 7, 1.6) + rect(4, 11.5, 6.25, 7, 1.6)],
+      fill(rect(3.5, 3.5, 6.5, 6.5, 1.6)),
+      fill(rect(12, 3.5, 6.5, 6.5, 1.6)),
+      fill(rect(3.5, 12, 6.5, 6.5, 1.6)),
+      fill(rect(12, 12, 6.5, 6.5, 1.6)),
     ],
   },
-  'extract-pages': { tile: 'pdf', marks: pageMarks, badge: 'out' },
+  // A page, an arrow taking something up out of it.
+  'extract-pages': {
+    tile: 'pdf',
+    marks: [...foldedPage(), cut('M11 16.5V9M7.75 12 11 8.75 14.25 12', 2)],
+  },
+  // A pen over the line to sign on.
   'sign-pdf': {
     tile: 'pdf',
     marks: [
-      [
-        'white',
-        'M4.25 14.6l.5-2.3a1.6 1.6 0 0 1 .45-.8l7.3-7.3a1.9 1.9 0 0 1 2.7 0l.85.85a1.9 1.9 0 0 1 0 2.7l-7.3 7.3a1.6 1.6 0 0 1-.8.45l-2.3.5a1.2 1.2 0 0 1-1.4-1.4Z',
-      ],
-      ['cut', 'M10.75 6.25 14.5 10', 1.3],
-      ['white', 'M9.5 18.25h8.25', 1.9],
+      fill('M14.5 3.25l4.25 4.25L9 17.25l-5 1 1-5Z'),
+      cut('M12.5 5.25l4.25 4.25', 1.3),
+      line('M12 19.25h7', 2.6),
     ],
   },
+  // Two pictures, one behind the other.
   'pdf-to-images': {
     tile: 'pdf',
-    marks: [['soft', pageAt(3.5, 2.75, 11, 14)], ...picture(7, 8.25, 12, 10.5)],
+    marks: [
+      line(rect(7.5, 3, 11.5, 10, 2.2), 2.4),
+      fill(rect(3, 7.5, 13, 11.5, 2.4)),
+      cut('M5.75 16.25l3.5-4 3 3.25 1.5-1.5 1.25 1.25', 1.7),
+      cut('M12.75 10.75h.01', 2.2),
+    ],
   },
+  // A picture on a page.
   'images-to-pdf': {
     tile: 'pdf',
     marks: [
-      ['soft', rect(2.75, 3.25, 12, 10.5, 2.5)],
-      ['white', pageAt(8, 5.5, 10.5, 13.5)],
-      ['cut', 'M10.75 12.5h5M10.75 15.5h3', 1.4],
+      ...foldedPage(),
+      cut('M7.5 15.75l3-3.5 2.5 2.75 1-1 1.5 1.5', 1.7),
+      cut('M9 8.75h.01', 2.2),
     ],
   },
+  // A padlock, open.
   'remove-password': {
     tile: 'pdf',
-    marks: padlock('M7.25 10V7.25a3.75 3.75 0 0 1 7.2-1.5'),
+    marks: [
+      line('M7.5 10V7.25a3.5 3.5 0 0 1 6.9-.8', 3),
+      fill(rect(4, 10, 14, 9.5, 2.6)),
+      cut('M11 13.5v2.5', 2),
+    ],
   },
+  // A padlock, shut.
   'add-password': {
     tile: 'pdf',
-    marks: padlock('M7.25 10V7.5a3.75 3.75 0 0 1 7.5 0V10'),
-  },
-  'compress-pdf': {
-    tile: 'pdf',
     marks: [
-      ['white', rect(5, 3, 12, 16, 2.25)],
-      [
-        'cut',
-        'M11 5v3.75M9.25 7.25 11 9l1.75-1.75M11 17v-3.75M9.25 14.75 11 13l1.75 1.75M7.5 11h7',
-        1.4,
-      ],
+      line('M7.5 10V7.25a3.5 3.5 0 0 1 7 0V10', 3),
+      fill(rect(4, 10, 14, 9.5, 2.6)),
+      cut('M11 13.5v2.5', 2),
     ],
   },
-  'delete-pages': { tile: 'pdf', marks: pageMarks, badge: 'minus' },
-  'remove-pdf-metadata': { tile: 'pdf', marks: tagMarks, badge: 'cross' },
+  'compress-pdf': { tile: 'pdf', marks: compressMarks },
+  // A bin.
+  'delete-pages': {
+    tile: 'pdf',
+    marks: [
+      fill('M5.5 7.5h11l-1 10a2 2 0 0 1-2 1.8h-5a2 2 0 0 1-2-1.8Z'),
+      line('M3.5 5h15M9 2.75h4', 2.4),
+      cut('M9.25 10.5v5.5M12.75 10.5v5.5', 1.5),
+    ],
+  },
+  'remove-pdf-metadata': { tile: 'pdf', marks: removeMetadataMarks },
+  // A number sign.
   'add-page-numbers': {
     tile: 'pdf',
-    marks: [
-      ['white', rect(5, 3, 12, 16, 2.25)],
-      ['cut', 'M8 7h6M8 10h6M8 13h4', 1.3],
-      ['cut', 'M10 16.25h2', 1.6],
-    ],
+    marks: [line('M9 3.5 7.5 18.5M15 3.5l-1.5 15M4.5 8h14M3.5 14h14', 2.6)],
   },
+  // A drop of water.
   'add-watermark': {
     tile: 'pdf',
     marks: [
-      ['white', rect(5, 3, 12, 16, 2.25)],
-      ['cut', 'M7.75 15.75 14.25 6.25', 2.2],
+      fill(
+        'M11 2.5c3.5 4.5 6 7.75 6 10.75a6 6 0 0 1-12 0c0-3 2.5-6.25 6-10.75Z',
+      ),
     ],
   },
+  // Lines of text, the middle one blacked out.
   'redact-pdf': {
     tile: 'pdf',
-    marks: [
-      ['white', rect(5, 3, 12, 16, 2.25)],
-      ['cut', 'M8 7h6M8 15h6', 1.3],
-      ['dark', rect(7.25, 9.75, 7.5, 2.5, 0.5)],
-    ],
+    marks: [line('M3.5 5h15M3.5 17h9', 2.6), fill(rect(3.5, 8.5, 15, 5, 1.8))],
   },
-  'crop-pdf': {
-    tile: 'pdf',
-    marks: [
-      ['soft', rect(6.5, 6.5, 9, 9, 1)],
-      ['white', 'M6.5 2.75v12.75h12.75M2.75 6.5h12.75v12.75', 2],
-    ],
-  },
-  'merge-pdfs': {
-    tile: 'pdf',
-    marks: [
-      ['soft', pageAt(8, 2.75, 10.5, 13)],
-      ['white', pageAt(3.5, 6.25, 10.5, 13)],
-    ],
-  },
+  'crop-pdf': { tile: 'pdf', marks: cropMarks },
+  'merge-pdfs': { tile: 'pdf', marks: mergeMarks },
   // Documents
-  // A page of writing, as a document's own row has it, made into a PDF: on
-  // the PDF tools' tile, with the converting tools' badge.
+  // An arrow going into a page.
   'convert-to-pdf': {
     tile: 'pdf',
     marks: [
-      ['white', pageAt(5.5, 2.75, 11, 15)],
-      ['cut', 'M8.25 9h5.5M8.25 11.5h5.5M8.25 14h3.5', 1.25],
+      line('M2 11h4', 2.8),
+      fill('M6 7.75 9.25 11 6 14.25Z'),
+      ...foldedPage(10.5, 3, 9, 16, 3.5),
     ],
-    badge: 'cycle',
   },
-  // A sheet's grid, with the converting tools' badge: on the text tools'
-  // tile, the blue a document's own row has.
+  // A table.
   'convert-spreadsheet': {
     tile: 'text',
     marks: [
-      ['white', rect(4.25, 4.25, 13.5, 13.5, 2.5)],
-      [
-        'cut',
-        'M4.25 8.25h13.5M4.25 11.5h13.5M4.25 14.75h13.5M9 8.25v9.5',
-        1.25,
-      ],
+      fill(rect(3, 3.5, 16, 15, 2.6)),
+      cut('M2 8.75h18M2 13.5h18M8.75 3v16', 1.4),
     ],
-    badge: 'cycle',
   },
-  // A table with lines around its cells, as a PDF made into a spreadsheet
-  // or a document has it: on the PDF tools' tile, with the converting
-  // tools' badge.
+  // A page, an arrow coming out of it.
   'convert-pdf': {
     tile: 'pdf',
     marks: [
-      ['white', pageAt(5.5, 2.75, 11, 15)],
-      ['cut', 'M7.75 8.25h6.5v6.5h-6.5ZM7.75 11.5h6.5M11 8.25v6.5', 1.1],
+      ...foldedPage(2.5, 3, 9, 16, 3.5),
+      line('M13 11h3', 2.8),
+      fill('M16 7.75 19.25 11 16 14.25Z'),
     ],
-    badge: 'cycle',
   },
   // Text
-  translate: { tile: 'text', marks: translateMarks },
+  // Two speech bubbles, one answering the other.
+  translate: {
+    tile: 'text',
+    marks: [
+      line(
+        'M9 4.5A2 2 0 0 1 11 2.5h7A2 2 0 0 1 20 4.5v4.5a2 2 0 0 1-2 2h-.5v2.25L14.75 11H13',
+        2.2,
+      ),
+      fill(
+        'M4 8h7.5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8l-3 2.5V17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2Z',
+      ),
+    ],
+  },
+  // Lines getting shorter, and a sparkle.
   summarize: {
     tile: 'text',
     marks: [
-      ['white', 'M4 5.5h14M4 9.25h14M4 13h9M4 16.75h5.5', 2],
-      ['white', spark(16, 15.25, 3.2)],
+      line('M3.5 5h15M3.5 10h11M3.5 15h6', 2.6),
+      fill(sparkle(16, 15.5, 4)),
     ],
   },
+  // A letter T, caught in the corners of a scan.
   'extract-text': {
     tile: 'text',
     marks: [
-      [
-        'white',
-        'M4 7.5V6a2 2 0 0 1 2-2h1.5M14.5 4H16a2 2 0 0 1 2 2v1.5M18 14.5V16a2 2 0 0 1-2 2h-1.5M7.5 18H6a2 2 0 0 1-2-2v-1.5',
-        1.9,
-      ],
-      ['white', 'M7.75 9V7.75h6.5V9M11 7.75v6.75M9.75 14.5h2.5', 1.8],
+      line(
+        'M3 7V5.5A2.5 2.5 0 0 1 5.5 3H7M15 3h1.5A2.5 2.5 0 0 1 19 5.5V7M19 15v1.5a2.5 2.5 0 0 1-2.5 2.5H15M7 19H5.5A2.5 2.5 0 0 1 3 16.5V15',
+        2.4,
+      ),
+      line('M7.5 7.5h7M11 7.5V15', 2.6),
     ],
   },
+  // A speech bubble with lines of text in it.
   transcribe: {
     tile: 'text',
-    marks: [
-      [
-        'white',
-        'M3.5 6.5a2.75 2.75 0 0 1 2.75-2.75h9.5A2.75 2.75 0 0 1 18.5 6.5v6a2.75 2.75 0 0 1-2.75 2.75H11l-3.6 2.9a.8.8 0 0 1-1.3-.6v-2.3A2.75 2.75 0 0 1 3.5 12.5Z',
-      ],
-      ['cut', 'M7 8.75v1.5M9.65 7v5M12.3 8v3M15 8.75v1.5', 1.5],
-    ],
+    marks: [fill(bubble), cut('M6 8h10M6 11.75h6', 1.7)],
   },
   // Files
+  // A name field and a text cursor.
   'batch-rename': {
     tile: 'files',
     marks: [
-      ['white', rect(3, 6.25, 16, 9.5, 2.5)],
-      ['cut', 'M6 13l1.9-4.5L9.8 13M6.6 11.6h2.6M13.75 8.5v5', 1.4],
-      ['white', 'M12.25 4h3M13.75 4v14M12.25 18h3', 1.4],
-      ['cut', 'M13.75 7v8', 1.4],
+      fill(rect(2.5, 6.5, 12, 9, 2.4)),
+      line('M17.5 4v14M15.75 4h3.5M15.75 18h3.5', 2.2),
     ],
   },
-  // A box zipped shut, and one whose files come out of it.
+  // A box, shut.
   'create-archive': {
     tile: 'files',
-    marks: box('M11 11v.01M11 13.25v.01M11 15.5v.01'),
+    marks: [
+      fill(rect(2.5, 3.5, 17, 4.5, 1.6)),
+      fill(rect(4, 9.5, 14, 9.5, 2)),
+      cut('M9 12.75h4', 1.8),
+    ],
   },
-  'extract-archive': { tile: 'files', marks: backupBox, badge: 'out' },
+  // A box, an arrow coming up out of it.
+  'extract-archive': {
+    tile: 'files',
+    marks: [
+      fill(rect(4, 10.5, 14, 8.5, 2)),
+      cut('M9 13.5h4', 1.8),
+      line('M11 2.5v5.5M8 5.25l3-3 3 3', 2.4),
+    ],
+  },
 };
 
 /** A file's own picture, with no tile: a page, marked with its kind. */
