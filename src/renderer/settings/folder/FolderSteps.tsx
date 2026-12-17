@@ -16,14 +16,21 @@ import {
 } from '../../../shared/offlaneFolder';
 import { CircleAlert, Folder, Info } from '../../components/icons';
 import { onBack, openSettings } from '../../settingsModal';
+import { softButton } from '../../toolkit/styles';
+import { DOWNLOADS, PREFERENCES_SEARCH } from '../searchGroups';
 import { askPlace } from '../privacy/sharing';
 import { useSharing } from '../privacy/useSharing';
 import {
+  changeLabel,
   closeButton,
   createCardAnswer,
+  dialogKey,
+  firstFocus,
   folderCardShows,
+  folderIntro,
   type FolderKnown,
   passwordStep,
+  resultsStay,
 } from './steps';
 import { FOLDER_GROUP } from './group';
 
@@ -72,6 +79,44 @@ const linkButton =
 const field =
   'h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent';
 
+/** What can take the focus inside a dialog. */
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Keeps the keys inside the dialog while it is open: Tab and Shift-Tab go
+ * round its own controls and never out to the window behind, and Escape
+ * is the dialog's alone. Both are taken before anything else hears them,
+ * so Settings behind it stays open. `onEscape` closes the dialog where it
+ * can be closed now.
+ */
+function useDialogKeys(
+  dialog: { current: HTMLElement | null },
+  onEscape: (() => void) | undefined,
+) {
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const box = dialog.current;
+      if (!box) return;
+      const controls = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const focused = document.activeElement;
+      const at = controls.indexOf(focused as HTMLElement);
+      // Focus on the dialog itself, not one of its controls, counts as the
+      // first, so Tab moves on from there.
+      dialogKey(
+        event,
+        controls,
+        at < 0 && box.contains(focused) ? 0 : at,
+        escape.current,
+      );
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [dialog]);
+}
+
 /** The window a step is drawn in, as the toolkits' first screen is. */
 function StepDialog({
   title,
@@ -79,18 +124,26 @@ function StepDialog({
   children,
   footer,
   onSubmit,
+  onEscape,
 }: {
   title: string;
   text: string;
   children?: ReactNode;
   footer: ReactNode;
   onSubmit?: (event: FormEvent) => void;
+  /** What Escape does: closes the dialog, where it can be closed now. */
+  onEscape?: () => void;
 }) {
   const id = useId();
+  const box = useRef<HTMLElement | null>(null);
+  useDialogKeys(box, onEscape);
   const Body = onSubmit ? 'form' : 'div';
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-12 py-12">
       <Body
+        ref={(node: HTMLElement | null) => {
+          box.current = node;
+        }}
         role="dialog"
         aria-modal
         aria-labelledby={`${id}-title`}
@@ -165,7 +218,13 @@ function FolderScreen({
   const [problem, setProblem] = useState('');
   const [failed, setFailed] = useState(false);
   const [using, setUsing] = useState(false);
-  const useButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  /** The button to give the focus once it can take it. */
+  const [focusOn, setFocusOn] = useState<'cancel' | 'change' | 'open' | null>(
+    firstFocus(cancellable),
+  );
   const bridge = window.offlaneFolder;
 
   /** Runs one of main's steps, saying why if it fails. */
@@ -191,10 +250,22 @@ function FolderScreen({
     // Asked once, as the screen opens.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Use This Folder waits for a folder to show, then takes ↵.
+  // The focus starts on Cancel, or Change… on a first start, and goes back
+  // to the button that opened the folder dialog once it closes. A button
+  // waits until it can be pressed. It never starts on Use This Folder,
+  // which a stray Return would press.
   useEffect(() => {
-    if (pick) useButton.current?.focus();
-  }, [pick]);
+    if (focusOn === null) return;
+    const button = {
+      cancel: cancelButton,
+      change: changeButton,
+      open: openButton,
+    }[focusOn].current;
+    if (button && !button.disabled) {
+      button.focus();
+      setFocusOn(null);
+    }
+  }, [focusOn, busy, pick, failed]);
 
   if (!bridge) return null;
 
@@ -202,6 +273,7 @@ function FolderScreen({
   const choose = async (open: boolean) => {
     const shown = await step(() => (open ? bridge.open() : bridge.change()));
     if (shown) setPick(shown);
+    setFocusOn(open ? 'open' : 'change');
   };
   const use = async () => {
     setUsing(true);
@@ -216,10 +288,12 @@ function FolderScreen({
   return (
     <StepDialog
       title="Choose a Folder for Offlane"
-      text="Your results, settings and everything you make are saved here. To move to another Mac, copy this folder to it."
+      text={folderIntro(keepsResults)}
+      onEscape={close === 'on' ? onLater : undefined}
       footer={
         <>
           <button
+            ref={openButton}
             type="button"
             disabled={busy}
             onClick={() => void choose(true)}
@@ -229,6 +303,7 @@ function FolderScreen({
           </button>
           {close !== 'none' && (
             <button
+              ref={cancelButton}
               type="button"
               disabled={close === 'off'}
               onClick={onLater}
@@ -238,7 +313,6 @@ function FolderScreen({
             </button>
           )}
           <button
-            ref={useButton}
             type="button"
             disabled={busy || pick === null}
             onClick={() => void use()}
@@ -255,10 +329,12 @@ function FolderScreen({
           {pick?.where ?? '\u00a0'}
         </p>
         <button
+          ref={changeButton}
           type="button"
           disabled={busy}
+          aria-label={changeLabel(pick?.where ?? null)}
           onClick={() => void choose(false)}
-          className={quietButton}
+          className={`${softButton} shrink-0`}
         >
           Change…
         </button>
@@ -271,8 +347,7 @@ function FolderScreen({
       ))}
       {keepsResults && (
         <p className="text-xs text-ink-faint">
-          Results are still saved where they are now. You can change that in
-          Settings.
+          {resultsStay(`${PREFERENCES_SEARCH.name} › ${DOWNLOADS.name}`)}
         </p>
       )}
       <Problem text={problem} />
@@ -316,6 +391,7 @@ function PasswordScreen({ onDone }: { onDone: () => void }) {
       title="Protect What’s Private"
       text="A password locks your snippets, notes, recipes, signatures and history in this folder. You’ll type it once on a new Mac. If you forget it, nobody can open them, us included."
       onSubmit={(event) => void submit(event)}
+      onEscape={busy ? undefined : onDone}
       footer={
         <>
           <span className="flex-1" />
@@ -400,6 +476,7 @@ function UnlockScreen({ onDone }: { onDone: () => void }) {
       title="Type the Folder’s Password"
       text="Your snippets, notes, recipes, signatures and history in this folder are locked. Type its password to use them on this Mac."
       onSubmit={(event) => void submit(event)}
+      onEscape={busy ? undefined : onDone}
       footer={
         <>
           <span className="flex-1" />
@@ -461,6 +538,18 @@ export function FolderSteps({
   );
   const [used, setUsed] = useState<FolderPageView | null>(null);
   const finish = () => onDone(used?.state ?? null);
+  // Once the screens close, the focus goes back to what opened them
+  // (Choose Folder…), where that is still on the page. It is noted as they
+  // first draw, before a screen moves the focus into itself.
+  const [opener] = useState(() =>
+    typeof document === 'undefined' ? null : document.activeElement,
+  );
+  useEffect(
+    () => () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    },
+    [opener],
+  );
 
   if (screen === 'password') return <PasswordScreen onDone={finish} />;
   if (screen === 'unlock') return <UnlockScreen onDone={finish} />;

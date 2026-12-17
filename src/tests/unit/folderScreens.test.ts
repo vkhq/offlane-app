@@ -82,4 +82,24 @@ describe('the folder’s first screen', () => {
     assert.match(page, />Cancel<\/button>/);
     assert.match(page, /Results are still saved where they are now/);
   });
+
+  test('from Settings or Home it says results once, with the page that holds them', () => {
+    const page = render(true);
+    assert.match(page, /Your settings and everything you make are saved here/);
+    assert.doesNotMatch(page, /Your results/);
+    assert.match(page, /change that in Settings › Preferences › Downloads\./);
+  });
+
+  test('nothing starts focused by the page itself, Use This Folder least', () => {
+    // The focus is given by the screen once a button can take it: Cancel,
+    // or Change… on a first start.
+    for (const keeps of [true, false]) {
+      assert.doesNotMatch(render(keeps), /autofocus/i);
+    }
+  });
+
+  test('Change… is a button VoiceOver names for what it does', () => {
+    const page = render(false);
+    assert.match(page, /aria-label="Change Folder…"[^>]*>Change…<\/button>/);
+  });
 });

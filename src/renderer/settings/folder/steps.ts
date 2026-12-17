@@ -94,6 +94,89 @@ export function closeButton({
   return busy && !cancellable ? 'off' : 'on';
 }
 
+/**
+ * The first line of the folder's first screen. From Settings or Home the
+ * install keeps its save folder, so results aren't promised to the folder.
+ */
+export const folderIntro = (keepsResults: boolean): string =>
+  keepsResults
+    ? 'Your settings and everything you make are saved here. To move to another Mac, copy this folder to it.'
+    : 'Your results, settings and everything you make are saved here. To move to another Mac, copy this folder to it.';
+
+/** Where results stay, naming the Settings page that holds the save
+ *  folder: `place` is its path, as "Preferences › Downloads". */
+export const resultsStay = (place: string): string =>
+  `Results are still saved where they are now. You can change that in Settings › ${place}.`;
+
+/**
+ * Which button the first screen's focus starts on: Cancel where there is
+ * one, else Change…. Never Use This Folder, so a stray Return or Space
+ * can't make a folder and put it to use.
+ */
+export const firstFocus = (cancellable: boolean): 'cancel' | 'change' =>
+  cancellable ? 'cancel' : 'change';
+
+/** What VoiceOver says for Change…: what it does, and the folder shown. */
+export const changeLabel = (where: string | null): string =>
+  where === null ? 'Change Folder…' : `Change folder, now ${where}`;
+
+/**
+ * Where Tab takes the focus inside a dialog, so it never leaves it: the
+ * index of the control to focus among `count` that can take it, or null to
+ * let the browser move it. `at` is the focused one's index, -1 when the
+ * focus is outside the dialog.
+ */
+export function tabTarget(
+  count: number,
+  at: number,
+  back: boolean,
+): number | null {
+  if (count === 0) return null;
+  if (at < 0) return back ? count - 1 : 0;
+  if (back && at === 0) return count - 1;
+  if (!back && at === count - 1) return 0;
+  return null;
+}
+
+/** A key pressed while a dialog is open, as `dialogKey` reads it. */
+export type DialogKeyEvent = {
+  key: string;
+  shiftKey: boolean;
+  preventDefault(): void;
+  stopImmediatePropagation(): void;
+};
+
+/** A control that can take the focus. */
+export type Focusable = { focus(): void };
+
+/**
+ * What a dialog does with a key, heard before anything else on the page:
+ * Escape is the dialog's alone, and closes it where it can be closed now
+ * (`onEscape`), never Settings behind it; Tab and Shift-Tab go round the
+ * dialog's own `controls` and never out to the window. `active` is the
+ * focused control's index among them, -1 when the focus is elsewhere.
+ */
+export function dialogKey(
+  event: DialogKeyEvent,
+  controls: readonly Focusable[],
+  active: number,
+  onEscape: (() => void) | undefined,
+): void {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    onEscape?.();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const target = tabTarget(controls.length, active, event.shiftKey);
+  // With nothing to go to, the focus stays where it is.
+  if (controls.length === 0) event.preventDefault();
+  if (target === null) return;
+  event.preventDefault();
+  controls[target].focus();
+}
+
 /** What decides whether Home asks for the folder. */
 export type CardFacts = {
   /** Whether the toolkits were chosen before, null until known. */

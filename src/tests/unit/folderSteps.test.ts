@@ -17,6 +17,13 @@ import {
   firstStep,
   folderCardShows,
   passwordStep,
+  changeLabel,
+  dialogKey,
+  type DialogKeyEvent,
+  firstFocus,
+  folderIntro,
+  resultsStay,
+  tabTarget,
 } from '../../renderer/settings/folder/steps';
 import { newPasswordProblem } from '../../shared/offlaneFolder';
 
@@ -229,5 +236,131 @@ describe('the first screen’s way out', () => {
     // password skipped, and Home would still ask for one.
     assert.equal(close({ cancellable: true, busy: true, using: true }), 'off');
     assert.equal(close({ failed: true, busy: true, using: true }), 'off');
+  });
+});
+
+describe('the folder screen from Settings or Home', () => {
+  test('doesn’t promise results to the folder, which stay where they are', () => {
+    assert.match(folderIntro(true), /^Your settings and everything you make/);
+    assert.doesNotMatch(folderIntro(true), /results/i);
+    // A first start's results do go to the folder.
+    assert.match(folderIntro(false), /^Your results, settings/);
+  });
+
+  test('names the Settings page that holds the save folder', () => {
+    assert.equal(
+      resultsStay('Preferences › Downloads'),
+      'Results are still saved where they are now. You can change that in Settings › Preferences › Downloads.',
+    );
+  });
+
+  test('focus starts on Cancel or Change…, never on Use This Folder', () => {
+    assert.equal(firstFocus(true), 'cancel');
+    assert.equal(firstFocus(false), 'change');
+  });
+
+  test('Change… says what it does and the folder shown', () => {
+    assert.equal(changeLabel('~/Offlane'), 'Change folder, now ~/Offlane');
+    assert.equal(changeLabel(null), 'Change Folder…');
+  });
+});
+
+/** A key as the dialog hears it, noting what was done with it. */
+function key(name: string, shiftKey = false) {
+  const done = { prevented: false, stopped: false };
+  const event: DialogKeyEvent = {
+    key: name,
+    shiftKey,
+    preventDefault: () => {
+      done.prevented = true;
+    },
+    stopImmediatePropagation: () => {
+      done.stopped = true;
+    },
+  };
+  return { event, done };
+}
+
+/** Three controls, noting which was given the focus. */
+function controls() {
+  const focused: number[] = [];
+  const list = [0, 1, 2].map((at) => ({ focus: () => void focused.push(at) }));
+  return { list, focused };
+}
+
+describe('keys in the folder dialog', () => {
+  test('Tab from the last control goes round to the first', () => {
+    const { list, focused } = controls();
+    const { event, done } = key('Tab');
+    dialogKey(event, list, 2, undefined);
+    assert.deepEqual(focused, [0]);
+    assert.equal(done.prevented, true);
+  });
+
+  test('Shift-Tab from the first goes round to the last', () => {
+    const { list, focused } = controls();
+    const { event, done } = key('Tab', true);
+    dialogKey(event, list, 0, undefined);
+    assert.deepEqual(focused, [2]);
+    assert.equal(done.prevented, true);
+  });
+
+  test('Tab between controls is left to the browser', () => {
+    const { list, focused } = controls();
+    const { event, done } = key('Tab');
+    dialogKey(event, list, 1, undefined);
+    assert.deepEqual(focused, []);
+    assert.equal(done.prevented, false);
+  });
+
+  test('focus outside the dialog is brought back into it', () => {
+    const forward = controls();
+    dialogKey(key('Tab').event, forward.list, -1, undefined);
+    assert.deepEqual(forward.focused, [0]);
+    const back = controls();
+    dialogKey(key('Tab', true).event, back.list, -1, undefined);
+    assert.deepEqual(back.focused, [2]);
+  });
+
+  test('with nothing to focus, Tab still doesn’t leave', () => {
+    const { event, done } = key('Tab');
+    dialogKey(event, [], -1, undefined);
+    assert.equal(done.prevented, true);
+  });
+
+  test('Escape closes only the dialog: nothing behind it hears it', () => {
+    let closed = 0;
+    const { event, done } = key('Escape');
+    dialogKey(event, controls().list, 0, () => {
+      closed += 1;
+    });
+    assert.equal(closed, 1);
+    assert.equal(done.stopped, true);
+    assert.equal(done.prevented, true);
+  });
+
+  test('Escape while the dialog can’t close does nothing, and still stops there', () => {
+    const { event, done } = key('Escape');
+    dialogKey(event, controls().list, 0, undefined);
+    assert.equal(done.stopped, true);
+  });
+
+  test('other keys are left alone', () => {
+    const { list, focused } = controls();
+    const { event, done } = key('Enter');
+    dialogKey(event, list, 1, undefined);
+    assert.deepEqual(focused, []);
+    assert.deepEqual(done, { prevented: false, stopped: false });
+  });
+});
+
+describe('Tab’s target', () => {
+  test('wraps at both ends, and only there', () => {
+    assert.equal(tabTarget(3, 2, false), 0);
+    assert.equal(tabTarget(3, 0, true), 2);
+    assert.equal(tabTarget(3, 0, false), null);
+    assert.equal(tabTarget(3, 2, true), null);
+    assert.equal(tabTarget(1, 0, false), 0);
+    assert.equal(tabTarget(0, -1, false), null);
   });
 });
