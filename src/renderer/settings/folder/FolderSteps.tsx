@@ -18,6 +18,7 @@ import { CircleAlert, Folder, Info } from '../../components/icons';
 import { askPlace } from '../privacy/sharing';
 import { useSharing } from '../privacy/useSharing';
 import {
+  closeButton,
   createCardAnswer,
   folderCardShows,
   type FolderKnown,
@@ -161,6 +162,7 @@ function FolderScreen({
   const [busy, setBusy] = useState(true);
   const [problem, setProblem] = useState('');
   const [failed, setFailed] = useState(false);
+  const [using, setUsing] = useState(false);
   const useButton = useRef<HTMLButtonElement>(null);
   const bridge = window.offlaneFolder;
 
@@ -200,12 +202,15 @@ function FolderScreen({
     if (shown) setPick(shown);
   };
   const use = async () => {
+    setUsing(true);
     const view = await step(() => bridge.use());
+    setUsing(false);
     if (view) onUsed(view);
     else setFailed(true);
   };
 
   const lines = pick ? pickLines(pick) : [];
+  const close = closeButton({ cancellable, failed, busy, using });
   return (
     <StepDialog
       title="Choose a Folder for Offlane"
@@ -220,10 +225,10 @@ function FolderScreen({
           >
             I Already Have an Offlane Folder…
           </button>
-          {(cancellable || failed) && (
+          {close !== 'none' && (
             <button
               type="button"
-              disabled={busy && !cancellable}
+              disabled={close === 'off'}
               onClick={onLater}
               className={quietButton}
             >

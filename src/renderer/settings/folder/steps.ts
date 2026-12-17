@@ -64,6 +64,36 @@ export function passwordStep(
   return null;
 }
 
+/** What decides the first screen's Cancel, or Choose Later. */
+export type CloseFacts = {
+  /** Opened from Home, so it can be closed at any time. */
+  cancellable: boolean;
+  /** Something failed, so a first start can be left too. */
+  failed: boolean;
+  /** One of main's steps is under way. */
+  busy: boolean;
+  /** Use This Folder is under way. */
+  using: boolean;
+};
+
+/**
+ * Whether the first screen offers a way out, and whether it can be pressed.
+ * From Home it can be closed while a folder is judged, so a slow disk holds
+ * nobody there. Never while Use This Folder is under way: the folder may be
+ * in use a moment later, and a screen closed by then would skip its
+ * password and leave Home asking for a folder the core already has.
+ */
+export function closeButton({
+  cancellable,
+  failed,
+  busy,
+  using,
+}: CloseFacts): 'none' | 'on' | 'off' {
+  if (!cancellable && !failed) return 'none';
+  if (using) return 'off';
+  return busy && !cancellable ? 'off' : 'on';
+}
+
 /** What decides whether Home asks for the folder. */
 export type CardFacts = {
   /** Whether the toolkits were chosen before, null until known. */

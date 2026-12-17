@@ -10,6 +10,8 @@ import { FOLDER_STATES } from 'offlane-core/shared/folder/saving';
 import {
   CARD_KEY,
   type CardFacts,
+  type CloseFacts,
+  closeButton,
   type CardStorage,
   createCardAnswer,
   firstStep,
@@ -158,5 +160,35 @@ describe('Home’s card', () => {
     answer.answer();
     // Still answered for this launch.
     assert.equal(answer.get(), true);
+  });
+});
+
+describe('the first screen’s way out', () => {
+  const close = (over: Partial<CloseFacts> = {}) =>
+    closeButton({
+      cancellable: false,
+      failed: false,
+      busy: false,
+      using: false,
+      ...over,
+    });
+
+  test('a first start has none until something fails', () => {
+    assert.equal(close(), 'none');
+    assert.equal(close({ busy: true }), 'none');
+    assert.equal(close({ failed: true }), 'on');
+    assert.equal(close({ failed: true, busy: true }), 'off');
+  });
+
+  test('from Home it closes while a folder is judged', () => {
+    assert.equal(close({ cancellable: true }), 'on');
+    assert.equal(close({ cancellable: true, busy: true }), 'on');
+  });
+
+  test('never while Use This Folder is under way', () => {
+    // Closed then, the folder would be in use a moment later with its
+    // password skipped, and Home would still ask for one.
+    assert.equal(close({ cancellable: true, busy: true, using: true }), 'off');
+    assert.equal(close({ failed: true, busy: true, using: true }), 'off');
   });
 });
