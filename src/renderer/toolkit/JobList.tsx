@@ -37,8 +37,13 @@ import { LiveText, RunTextResult } from './TextResult';
 import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
-import { savedLine } from '../../shared/savesTo';
-import { type CardWords, cardLines, cardNote, statusLine } from './jobLines';
+import {
+  type CardWords,
+  cardLines,
+  cardNote,
+  savedCardLine,
+  statusLine,
+} from './jobLines';
 import {
   madeLabel,
   runStatus,
@@ -366,7 +371,7 @@ function JobCard({
       title={name}
       details={details}
       note={cardLines(job, words)}
-      saved={savedLine(job)}
+      saved={savedCardLine(job)}
       help={isActive(job) ? undefined : help}
       failed={job.status === 'failed'}
       progress={job.status === 'running' ? job.progress : undefined}
@@ -455,7 +460,7 @@ function AudioResult({
       title={output}
       details={details}
       next={next}
-      saved={index === 0 ? savedLine(job) : null}
+      saved={index === 0 ? savedCardLine(job) : null}
       onMenu={() => void jobMenu(job, false, () => {}, index)}
       result={{ source: 'tool', id: job.id, index }}
     />

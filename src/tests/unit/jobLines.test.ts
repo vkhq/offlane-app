@@ -10,6 +10,7 @@ import {
   cardLines,
   cardNote,
   cardWords,
+  savedCardLine,
   statusLine,
 } from '../../renderer/toolkit/jobLines';
 import { convertNoteLines } from '../../shared/pdf/convertNotes';
@@ -267,5 +268,32 @@ describe('a text or sound result saved away from its original', () => {
       line,
     );
     assert.doesNotMatch(markup(), /Saved in your|aria-describedby/);
+  });
+});
+
+describe('why a run’s card says its result was saved away', () => {
+  const away = {
+    status: 'done' as const,
+    outputs: ['scan-small.pdf'],
+    savedTo: 'download-folder' as const,
+    savedWhy: 'pasted' as const,
+  };
+
+  test('says it of a run that saved a file', () => {
+    assert.equal(
+      savedCardLine(away),
+      'Saved in your Download Folder: the original is in a temporary folder.',
+    );
+  });
+
+  test('says nothing of a run that saved no file', () => {
+    // Done with nothing made, as a PDF already as small as it gets: the
+    // core still says where it would have gone, but nothing went there.
+    assert.equal(savedCardLine({ ...away, outputs: [] }), null);
+  });
+
+  test('says nothing beside the original, or by the setting', () => {
+    assert.equal(savedCardLine({ ...away, savedTo: 'beside' }), null);
+    assert.equal(savedCardLine({ ...away, savedWhy: 'setting' }), null);
   });
 });

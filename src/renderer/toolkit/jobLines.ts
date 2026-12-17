@@ -3,6 +3,7 @@
 // tests load it.
 import type { EngineOffer } from 'offlane-core/shared/engines';
 import type { ToolJob } from 'offlane-core/shared/tools';
+import { savedLine } from '../../shared/savesTo';
 
 /** What a run's card says under its name while it isn't done: how it is
  *  going, or how it ended. A failed run's reason is its note (see
@@ -88,4 +89,18 @@ export function cardLines(
   if (job.status !== 'running') return [];
   const said = words.running?.(job.input);
   return said ? [said] : [];
+}
+
+/**
+ * Why a run's card says its result was saved away from its original (see
+ * savedLine), or null. Only for a run that saved a file: one done with
+ * nothing made, as a PDF already as small as it gets, is still told where
+ * its result would have gone, but its card is the input's, and nothing was
+ * saved there.
+ */
+export function savedCardLine(
+  job: Pick<ToolJob, 'status' | 'outputs' | 'savedTo' | 'savedWhy'>,
+): string | null {
+  if (job.status !== 'done' || job.outputs.length === 0) return null;
+  return savedLine(job);
 }
