@@ -303,6 +303,19 @@ describe('the measures taken from the lines', () => {
       null,
     );
   });
+
+  test('a line saying the launcher couldn’t be got ready isn’t its ready line', () => {
+    // As the core writes them when a screen joins before the launcher is.
+    const core = coreLogEntries(
+      [
+        '2026-12-17T10:31:11.100Z info  The launcher’s screen couldn’t be got ready: Error: The launcher isn’t ready',
+        "2026-12-17T10:31:11.200Z info  The launcher's screen couldn't be got ready: Error: The launcher isn't ready",
+        '2026-12-17T10:31:11.300Z info  The launcher can’t be ready yet.',
+        '2026-12-17T10:31:11.950Z info  The launcher is ready (pid 4410).',
+      ].join('\n'),
+    );
+    assert.equal(firstReady(core), Date.parse('2026-12-17T10:31:11.950Z'));
+  });
 });
 
 describe('CPU', () => {
