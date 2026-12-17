@@ -2,6 +2,8 @@
 // light. Electron can only set that for the whole app (nativeTheme).
 // It also rounds a window's corners as continuous curves, which Electron
 // can't: its own rounded corners are the system's, of a fixed radius.
+// And it gives the menu bar items a name VoiceOver reads, which Electron's
+// Tray can't.
 // Build it with `npm run build:window-appearance`; the result,
 // window_appearance.node, is committed beside this file.
 #import <AppKit/AppKit.h>
@@ -86,10 +88,55 @@ static napi_value KeepInactive(napi_env env, napi_callback_info info) {
   [window _setPreventsActivation:YES];
   napi_get_boolean(env, true, &done); return done;
 }
+// Electron's menu bar items have no accessibility name: VoiceOver reads
+// their tooltip as help, and an item with a picture alone reads as nothing.
+// macOS keeps each item in a window of its own, which knows the item.
+@interface NSWindow (OfflaneStatusItem)
+- (NSStatusItem *)statusItem;
+@end
+// A string argument of at most `size - 1` bytes; nil if it isn't one, or is
+// empty or longer.
+static NSString *StringOf(napi_env env, napi_value value, char *buffer, size_t size) {
+  size_t length = 0;
+  if (napi_get_value_string_utf8(env, value, nullptr, 0, &length) != napi_ok) return nil;
+  if (length == 0 || length >= size) return nil;
+  if (napi_get_value_string_utf8(env, value, buffer, size, &length) != napi_ok) return nil;
+  return [NSString stringWithUTF8String:buffer];
+}
+// Takes the name a menu bar item was saved under (the Tray's GUID, which
+// Electron gives it as its autosave name) and the label VoiceOver is to
+// read; whether such an item was found and labelled. The name is matched
+// as part of the autosave name, in case Electron adds to it.
+static napi_value LabelStatusItem(napi_env env, napi_callback_info info) {
+  size_t argc = 2; napi_value argv[2];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  napi_value done; napi_get_boolean(env, false, &done);
+  if (argc < 2 || !NSThread.isMainThread) return done;
+  char nameBuffer[256]; char labelBuffer[1024];
+  NSString *name = StringOf(env, argv[0], nameBuffer, sizeof nameBuffer);
+  NSString *label = StringOf(env, argv[1], labelBuffer, sizeof labelBuffer);
+  if (!name || !label) return done;
+  bool found = false;
+  for (NSWindow *window in NSApp.windows) {
+    if (![window respondsToSelector:@selector(statusItem)]) continue;
+    id item = [window statusItem];
+    if (![item isKindOfClass:NSStatusItem.class]) continue;
+    NSStatusItem *statusItem = (NSStatusItem *)item;
+    NSString *saved = statusItem.autosaveName;
+    if (!saved || [saved rangeOfString:name].location == NSNotFound) continue;
+    NSStatusBarButton *button = statusItem.button;
+    if (!button) continue;
+    button.accessibilityLabel = label;
+    if (button.image) button.image.accessibilityDescription = label;
+    found = true;
+  }
+  napi_get_boolean(env, found, &done); return done;
+}
 NAPI_MODULE_INIT() {
   napi_value fn;
   napi_create_function(env, "setDark", NAPI_AUTO_LENGTH, SetDark, nullptr, &fn); napi_set_named_property(env, exports, "setDark", fn);
   napi_create_function(env, "setCorner", NAPI_AUTO_LENGTH, SetCorner, nullptr, &fn); napi_set_named_property(env, exports, "setCorner", fn);
   napi_create_function(env, "keepInactive", NAPI_AUTO_LENGTH, KeepInactive, nullptr, &fn); napi_set_named_property(env, exports, "keepInactive", fn);
+  napi_create_function(env, "labelStatusItem", NAPI_AUTO_LENGTH, LabelStatusItem, nullptr, &fn); napi_set_named_property(env, exports, "labelStatusItem", fn);
   return exports;
 }
