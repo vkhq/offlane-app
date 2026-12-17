@@ -3,9 +3,12 @@
 // keeps and loses, and which PDFs are scans, with a button that opens
 // Extract Text on them to make searchable PDFs first. Said here, before a
 // run, so it is read before the result is trusted; the run's own note says
-// the same of what it made, on its card.
+// the same of what it made, on its card. Once a run on a scan has failed,
+// its card says why, with the same button: this then names it in a line.
 
 import {
+  failedOnCardNote,
+  failedOnCards,
   formatNote,
   heldByScans,
   keepsScans,
@@ -19,7 +22,7 @@ import {
   useScanReadings,
 } from './scans';
 
-export function BeforeConverting({ files, values }: ToolPreviewProps) {
+export function BeforeConverting({ files, values, runs }: ToolPreviewProps) {
   const format = typeof values.format === 'string' ? values.format : '';
   const { reading, pdfs, count } = useScanReadings(files);
   const makeSearchable = useMakeSearchable();
@@ -27,16 +30,22 @@ export function BeforeConverting({ files, values }: ToolPreviewProps) {
   const leftOut = new Set(
     scansLeftOut(pdfs, count, format).map((pdf) => pdf.token),
   );
+  // Those a failed run's card already speaks of, with Make Searchable PDF:
+  // a line here, and left out of the button, so neither is said twice.
+  const onCards = new Set(failedOnCards(runs, pdfs));
   const said = pdfs.flatMap((pdf) => {
+    if (onCards.has(pdf)) {
+      return [{ pdf, note: failedOnCardNote(pdf.name), onCard: true }];
+    }
     const note = scanNote(
       pdf.name,
       pdf.scanned,
       format,
       leftOut.has(pdf.token),
     );
-    return note ? [{ pdf, note }] : [];
+    return note ? [{ pdf, note, onCard: false }] : [];
   });
-  const scans = said.map(({ pdf }) => pdf);
+  const scans = said.filter(({ onCard }) => !onCard).map(({ pdf }) => pdf);
   const note = formatNote(format);
   // With Convert held, as every PDF is a scan, this is the way on: it
   // looks like the main button. Otherwise it is a button beside it.
@@ -48,8 +57,9 @@ export function BeforeConverting({ files, values }: ToolPreviewProps) {
       <div role="status" className="flex flex-col gap-1.5">
         {note && <p>{note}</p>}
         {reading && !keepsScans(format) && <p>Checking for scans…</p>}
-        {said.map(({ pdf, note: scanned }) => (
-          <p key={pdf.token} className="text-ink">
+        {said.map(({ pdf, note: scanned, onCard }) => (
+          // A line pointing to a card is said as quietly as the format's.
+          <p key={pdf.token} className={onCard ? undefined : 'text-ink'}>
             {scanned}
           </p>
         ))}

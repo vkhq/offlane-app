@@ -240,6 +240,37 @@ export function convertToWord<R extends { status: string; error?: string }>(
   };
 }
 
+/**
+ * The PDFs of `readings` whose run failed, with its card under Before You
+ * Convert already saying why and offering Make Searchable PDF (see
+ * resultScanHelp): Before You Convert says no more of them than a line, as
+ * saying it all again, button and all, would only repeat the card. A run
+ * refused as slides offers Convert to Word on its card instead, so its PDF
+ * is said in full. None before any run.
+ */
+export function failedOnCards<R extends ScanReading>(
+  runs: readonly {
+    status: string;
+    input: string;
+    outputs: readonly string[];
+    error?: string;
+  }[],
+  readings: readonly R[],
+): R[] {
+  const found = new Set<R>();
+  for (const run of runs) {
+    if (run.status !== 'failed' || slidesRefused(run)) continue;
+    const help = resultScanHelp(run, readings);
+    if (help) found.add(help.reading);
+  }
+  return readings.filter((pdf) => found.has(pdf));
+}
+
+/** What Before You Convert says of a PDF whose failed run's card says why
+ *  (see failedOnCards), in place of its note. */
+export const failedOnCardNote = (name: string) =>
+  `${name} wasn’t converted: its card below says why.`;
+
 /** How the core's note on a converted file says that the document was
  *  made of the PDF's text layer, as its scans with one, or the whole
  *  PDF, came back from the converter without their text: one sentence,

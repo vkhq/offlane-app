@@ -250,6 +250,9 @@ export type ToolPreviewProps = {
   attachments: Record<string, File | SavedFile>;
   /** The tool's option values, as they would be run. */
   values: Record<string, SettingValue>;
+  /** The runs whose cards show under it, none before any run: what a
+   *  card already says, a preview needn't say again. */
+  runs: readonly ToolJob[];
 };
 
 /**

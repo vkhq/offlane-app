@@ -16,6 +16,7 @@ import { chosenEngine, useEngineOffers } from './engines';
 import { cardWords } from './jobLines';
 import { FlowLink, FlowNode, FlowNotice } from './Flow';
 import { GroupedResults, JobResults } from './JobList';
+import { useAllJobs } from './jobs';
 import type { ResultGroup } from './rounds';
 import type { ResultHelp } from './ResultCard';
 import { withOwnHints } from './optionHints';
@@ -132,6 +133,11 @@ export function RunSection<O extends Options>({
   const previewable =
     !toolkits || missingToolkits(tool.requires, toolkits).length === 0;
   const Preview = previewable ? preview?.view : undefined;
+  // The runs its cards show, for its preview, which needn't say again
+  // what one of them says.
+  const allJobs = useAllJobs();
+  const shownIds = groups ? groups.flatMap((group) => group.ids) : ids;
+  const runs = allJobs.filter((job) => shownIds.includes(job.id));
   const hasOptions = Object.keys(options).some((key) =>
     inBar(options, key, values),
   );
@@ -184,6 +190,7 @@ export function RunSection<O extends Options>({
                         files={files ?? [media]}
                         attachments={attachments ?? {}}
                         values={values}
+                        runs={runs}
                       />
                     </FlowNode>
                   </>

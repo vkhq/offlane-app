@@ -13,6 +13,8 @@ import {
   LITTLE_TEXT,
   convertNoteLines,
   convertToWord,
+  failedOnCardNote,
+  failedOnCards,
   slidesRefused,
   formatNote,
   heldByScans,
@@ -421,5 +423,60 @@ describe('Convert to Word, on a PDF refused as slides', () => {
       runs.filter((run) => which?.(run)).map((run) => run.input),
       ['scan.pdf'],
     );
+  });
+});
+
+describe('Before You Convert, after a run on a scan failed', () => {
+  // A long scan read in part: Convert runs on it, and the core refuses it.
+  const scan = { name: 'Scan.pdf', scanned: 'likely' as const };
+  const letter = { name: 'Letter.pdf', scanned: 'none' as const };
+  const failed = {
+    status: 'failed',
+    input: 'Scan.pdf',
+    outputs: [],
+    error:
+      'Scan.pdf has no text to convert: its pages are pictures. Extract Text’s Searchable PDF can give it text first.',
+  };
+
+  test('says before any run all it would', () => {
+    assert.deepEqual(failedOnCards([], [scan, letter]), []);
+  });
+
+  test('says in a line what the failed run’s card already says', () => {
+    // The card says why, with Make Searchable PDF: not said again here.
+    assert.deepEqual(failedOnCards([failed], [scan, letter]), [scan]);
+    assert.equal(
+      failedOnCardNote('Scan.pdf'),
+      'Scan.pdf wasn’t converted: its card below says why.',
+    );
+    // One line, with nothing to press.
+    assert.doesNotMatch(failedOnCardNote('Scan.pdf'), /\n|Searchable/);
+  });
+
+  test('says all it would of the PDFs no failed card speaks of', () => {
+    // Done, still under way, or a PDF with text: no card with the offer.
+    const done = { ...failed, status: 'done', outputs: ['Scan.docx'] };
+    assert.deepEqual(failedOnCards([done], [scan]), []);
+    const running = { ...failed, status: 'running' };
+    assert.deepEqual(failedOnCards([running], [scan]), []);
+    const other = { ...failed, input: 'Letter.pdf' };
+    assert.deepEqual(failedOnCards([other], [scan, letter]), []);
+    // A name two PDFs added share: which failed can't be told.
+    assert.deepEqual(failedOnCards([failed], [scan, { ...scan }]), []);
+    // Files changed: the PDF that failed is no longer among them.
+    assert.deepEqual(failedOnCards([failed], [letter]), []);
+  });
+
+  test('a run refused as slides offers Convert to Word, so is said in full', () => {
+    const slides = {
+      ...failed,
+      error:
+        'The Office document converter left out the text of Scan.pdf, so no presentation was made. Convert it to Word or Markdown instead: both keep its text.',
+    };
+    assert.deepEqual(failedOnCards([slides], [scan]), []);
+  });
+
+  test('a PDF is named once, however many of its runs failed', () => {
+    assert.deepEqual(failedOnCards([failed, { ...failed }], [scan]), [scan]);
   });
 });
