@@ -5,10 +5,10 @@
 // runs one of the launcher's items. Anything could have made one, so each
 // part is checked here and nothing in a link is started or sent anywhere: a
 // tool only opens with its files or link added, for the person to start,
-// and the launcher only with words typed in its search field. A link that
-// runs an item names it by its id alone, and is handed to the core as it
-// came: the core decides whether there is such an item and whether a link
-// may run it. No Electron import, so unit tests can load it.
+// and the launcher only shows, as its hotkey shows it. A link that runs an
+// item names it by its id alone, and is handed to the core as it came: the
+// core decides whether there is such an item and whether a link may run
+// it. No Electron import, so unit tests can load it.
 //
 //   offlane://                              Home
 //   offlane://history                       History
@@ -18,8 +18,8 @@
 //                                           folders, for a tool that
 //                                           takes them as themselves)
 //   offlane://<tool-id>?link=<https link>   …with this link pasted in
-//   offlane://launcher[?q=<text>]           the launcher, as its hotkey
-//                                           opens it, with this typed
+//   offlane://launcher                      the launcher, as its hotkey
+//                                           shows it
 //   offlane://auth?code=<code>&state=<state>  a sign-in, handed back
 //   offlane://run/<item-id>                 an item of the launcher's, run
 //   offlane://scheme/<packed scheme>        a colour scheme, offered
@@ -37,9 +37,6 @@ export const MAX_FILES = 50;
 
 /** Longest web link a tool is opened with. */
 const MAX_WEB_LINK = 2048;
-
-/** Most characters a link types in the launcher's search field. */
-export const MAX_LAUNCHER_QUERY = 200;
 
 /** A tool's id, as its page's route takes it. */
 const TOOL_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -86,9 +83,8 @@ export type DeepLink =
       /** A web link to paste in, for a tool that takes one. */
       link?: string;
     }
-  /** The launcher, shown as its hotkey shows it, with these words typed
-   *  in its search field if given: only typed, never run. */
-  | { kind: 'launcher'; query?: string }
+  /** The launcher, shown as its hotkey shows it, and nothing more. */
+  | { kind: 'launcher' }
   | { kind: 'sign-in'; code: string; state: string }
   /** One of the launcher's items to run: the link as it came, for the
    *  core to read again and check. */
@@ -188,14 +184,10 @@ export function parseDeepLink(raw: string, tools: KnownTools): DeepLink | null {
       ? { kind: 'page', path: `/settings/${group}` }
       : null;
   }
+  // Whatever else it holds is no part of this link, and is left alone:
+  // nothing it says is typed in the launcher or run there.
   if (first === 'launcher') {
-    if (rest.length > 0) return null;
-    // Anything else it holds is no part of this link, and is left alone.
-    const queries = query.getAll('q');
-    if (queries.length > 1) return null;
-    const [typed = ''] = queries;
-    if (typed === '') return { kind: 'launcher' };
-    return isPlainQuery(typed) ? { kind: 'launcher', query: typed } : null;
+    return rest.length === 0 ? { kind: 'launcher' } : null;
   }
   if (first === 'auth') {
     const code = query.get('code');
@@ -256,16 +248,6 @@ function isAbsolutePath(file: string): boolean {
   const names = file.split(/[\\/]/).slice(1);
   if (names.some((name) => name === '.' || name === '..')) return false;
   return names.some((name) => name !== '');
-}
-
-/**
- * Words a link may type in the launcher's search field: one line of plain
- * text, short enough to be read at a glance, with nothing unseen that
- * could move the cursor or end the line.
- */
-function isPlainQuery(typed: string): boolean {
-  if ([...typed].length > MAX_LAUNCHER_QUERY) return false;
-  return !/\p{Cc}/u.test(typed);
 }
 
 function isWebLink(link: string): boolean {

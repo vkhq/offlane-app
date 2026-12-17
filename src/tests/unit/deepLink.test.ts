@@ -13,7 +13,6 @@ import {
   type KnownTools,
   linkTools,
   MAX_FILES,
-  MAX_LAUNCHER_QUERY,
   parseDeepLink,
 } from '../../main/deepLink';
 import { catalog } from 'offlane-core/shared';
@@ -233,13 +232,12 @@ test('a tool that takes a web link opens with one, and only a web link', () => {
   );
 });
 
-test('a link opens the launcher, with nothing typed', () => {
+test('a link opens the launcher, and nothing more', () => {
   for (const raw of [
     'offlane://launcher',
     'offlane://launcher/',
     'offlane://LAUNCHER',
     'offlane:launcher',
-    'offlane://launcher?q=',
   ]) {
     assert.deepEqual(parse(raw), { kind: 'launcher' }, raw);
   }
@@ -248,72 +246,28 @@ test('a link opens the launcher, with nothing typed', () => {
   assert.equal(parse('offlane://launchers'), null);
 });
 
-test('a link opens the launcher with words typed, as they were written', () => {
-  assert.deepEqual(parse('offlane://launcher?q=folder'), {
-    kind: 'launcher',
-    query: 'folder',
-  });
-  // Spaces, capitals and other scripts are kept, as typed.
-  assert.deepEqual(parse('offlane://launcher?q=Compress%20My%20Video'), {
-    kind: 'launcher',
-    query: 'Compress My Video',
-  });
-  assert.deepEqual(
-    parse('offlane://launcher?q=r%C3%A9sum%C3%A9+%F0%9F%93%84'),
-    {
-      kind: 'launcher',
-      query: 'résumé 📄',
-    },
-  );
-  // Words that would name a command or a path are only typed: the link
-  // carries no more than the text.
-  assert.deepEqual(
-    parse(`offlane://launcher?q=${encodeURIComponent('offlane://run/x')}`),
-    { kind: 'launcher', query: 'offlane://run/x' },
-  );
-});
-
-test('a link types at most so many characters in the launcher', () => {
-  const most = 'a'.repeat(MAX_LAUNCHER_QUERY);
-  assert.deepEqual(parse(`offlane://launcher?q=${most}`), {
-    kind: 'launcher',
-    query: most,
-  });
-  assert.equal(parse(`offlane://launcher?q=${most}a`), null);
-  // Counted in characters, not in the units a string is stored in.
-  const faces = '😀'.repeat(MAX_LAUNCHER_QUERY);
-  assert.deepEqual(parse(`offlane://launcher?q=${encodeURIComponent(faces)}`), {
-    kind: 'launcher',
-    query: faces,
-  });
-  assert.equal(
-    parse(`offlane://launcher?q=${encodeURIComponent(`${faces}😀`)}`),
-    null,
-  );
-});
-
-test('a link types only one line of plain text in the launcher', () => {
-  for (const typed of ['a\nb', 'a\rb', 'a\tb', 'a\u0000b', '\u001b[2J']) {
-    const raw = `offlane://launcher?q=${encodeURIComponent(typed)}`;
-    assert.equal(parse(raw), null, JSON.stringify(typed));
+test('a link to the launcher types nothing in it, whatever it says', () => {
+  for (const raw of [
+    'offlane://launcher?q=',
+    'offlane://launcher?q=folder',
+    `offlane://launcher?q=${'a'.repeat(5000)}`,
+    `offlane://launcher?q=${encodeURIComponent('a\nb')}`,
+    'offlane://launcher?q=a&q=b',
+    `offlane://launcher?q=${encodeURIComponent('offlane://run/x')}`,
+  ]) {
+    assert.deepEqual(parse(raw), { kind: 'launcher' }, raw.slice(0, 60));
   }
-  // Two lots of words is no link of ours.
-  assert.equal(parse('offlane://launcher?q=a&q=b'), null);
 });
 
 test('a link to the launcher leaves alone what else it holds', () => {
   for (const raw of [
     'offlane://launcher?run=1',
     'offlane://launcher?file=%2Fetc%2Fhosts',
-    'offlane://launcher?Q=folder',
+    'offlane://launcher?item=command:system-sleep&q=folder',
     'offlane://launcher#folder',
   ]) {
     assert.deepEqual(parse(raw), { kind: 'launcher' }, raw);
   }
-  assert.deepEqual(parse('offlane://launcher?run=1&q=folder&item=x'), {
-    kind: 'launcher',
-    query: 'folder',
-  });
 });
 
 test('a sign-in comes back with a code and its state, as made', () => {

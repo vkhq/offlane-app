@@ -163,10 +163,9 @@ export interface Launcher {
   reachable: () => boolean;
   /** Hides its panel; whether it was showing. */
   dismiss: () => boolean;
-  /** Shows its panel as the hotkey does, with these words typed in its
-   *  search field if given (never run); whether there was a panel to
+  /** Shows its panel as the hotkey does; whether there was a panel to
    *  show. None while the launcher is off or stood down. */
-  show: (typed?: string) => boolean;
+  show: () => boolean;
   /** Whether there is a panel to show now. */
   showable: () => boolean;
   /** The hotkey that shows the panel, while macOS gave it; null else. */
@@ -299,7 +298,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   // The page's messages are registered once, for the life of the app, so
   // they go through this stand-in, which forwards to the panel there is.
   const current: Omit<PanelControl, 'window'> = {
-    show: (typed) => panel?.show(typed),
+    show: () => panel?.show(),
     hide: () => panel?.hide() ?? Promise.resolve(),
     toggle: () => panel?.toggle(),
     isVisible: () => panel?.isVisible() ?? false,
@@ -881,9 +880,9 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       if (showing) void current.hide();
       return showing;
     },
-    show: (typed) => {
+    show: () => {
       if (!panel) return false;
-      current.show(typed);
+      current.show();
       return true;
     },
     showable: () => panel !== null,

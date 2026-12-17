@@ -2095,15 +2095,13 @@ const signedIn = async (
 };
 
 /**
- * Shows the launcher in use as its hotkey shows it, from a link or from
- * Window › Show Launcher, with these words typed in its search field if
- * given. Nothing typed is run. The native launcher is shown only by the
- * core, which can't yet be asked to show it with nothing to hold, nor to
- * type in it: so far, only the app's own is shown from here.
+ * Shows the launcher as its hotkey shows it, from a link or from Window ›
+ * Show Launcher. Only the app's own: the native launcher is shown only by
+ * the core, which can't be asked to show it with nothing to hold.
  */
-const showLauncher = (typed?: string): void => {
+const showLauncher = (): void => {
   if (hidden || quitting) return;
-  if (launcher?.show(typed)) return;
+  if (launcher?.show()) return;
   console.warn(
     launcherInUse === 'native'
       ? '[launcher] The native launcher can’t be shown from the app.'
@@ -2123,7 +2121,7 @@ const updateAppMenu = (): void => {
     {
       closeWindows,
       quit: quitOfflane,
-      showLauncher: () => showLauncher(),
+      showLauncher,
     },
     {
       showable: launcher?.showable() ?? false,
@@ -2156,9 +2154,8 @@ const openDeepLink = async (raw: string): Promise<void> => {
     return;
   }
   if (link.kind === 'sign-in') return signedIn(link);
-  // The launcher, as its hotkey shows it: what the link typed is only
-  // typed, for the person to run or not.
-  if (link.kind === 'launcher') return showLauncher(link.query);
+  // The launcher, as its hotkey shows it, and nothing more.
+  if (link.kind === 'launcher') return showLauncher();
   // One of the launcher's items, run as its hotkey would run it: the core
   // checks the link itself, and refuses one that may not run anything.
   if (link.kind === 'run') {
