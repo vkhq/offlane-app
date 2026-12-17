@@ -483,3 +483,68 @@ describe('a run whose note already says where it was saved', () => {
     });
   });
 });
+
+describe('every button of a result saved away is described by why', () => {
+  const line = 'Saved in your Download Folder: a link has no folder.';
+
+  test('the text card’s Copy, Read Aloud, Open, Show in Finder and menu', () => {
+    const markup = renderToStaticMarkup(
+      createElement(TextResult, {
+        title: 'talk.txt',
+        details: 'TXT',
+        text: { kind: 'plain', text: 'Hello.' },
+        saved: line,
+        onOpen: () => {},
+        onReveal: () => {},
+        onReadAloud: async () => null,
+        onMenu: () => {},
+      }),
+    );
+    for (const name of ['Copy', 'Read Aloud', 'Open', 'Show in']) {
+      const tag = new RegExp(`<button[^>]*>${name}`).exec(markup)?.[0];
+      assert.ok(tag, name);
+      assert.equal(describedBy(markup, new RegExp(escape(tag))), line, name);
+    }
+    assert.equal(
+      describedBy(markup, /<button[^>]*data-result-menu[^>]*>/),
+      line,
+    );
+  });
+
+  test('the sound player’s Play and menu', () => {
+    const markup = renderToStaticMarkup(
+      createElement(AudioPlayer, {
+        file: { id: 'job-1' } as PlayerFile,
+        title: 'talk.m4a',
+        details: 'M4A',
+        saved: line,
+        onMenu: () => {},
+      }),
+    );
+    assert.equal(
+      describedBy(markup, /<button[^>]*aria-label="Play"[^>]*>/),
+      line,
+    );
+    assert.equal(
+      describedBy(markup, /<button[^>]*data-result-menu[^>]*>/),
+      line,
+    );
+  });
+
+  test('none of them described without a line', () => {
+    const markup = renderToStaticMarkup(
+      createElement(TextResult, {
+        title: 'talk.txt',
+        details: 'TXT',
+        text: { kind: 'plain', text: 'Hello.' },
+        onOpen: () => {},
+        onReveal: () => {},
+        onMenu: () => {},
+      }),
+    );
+    assert.doesNotMatch(markup, /aria-describedby/);
+  });
+});
+
+/** `text` as a regular expression matches it, literally. */
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

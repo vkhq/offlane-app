@@ -212,6 +212,7 @@ export function AudioPlayer({
           <button
             type="button"
             aria-label={moreActionsLabel(title)}
+            aria-describedby={describedBy}
             // Never where a run's end puts the focus (see RESULT_FOCUS).
             data-result-menu
             onClick={onMenu}

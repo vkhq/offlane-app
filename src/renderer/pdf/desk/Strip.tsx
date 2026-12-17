@@ -220,6 +220,7 @@ export function Strip({
             </button>
             <button
               type="button"
+              aria-describedby={describedBy}
               onClick={() => void open(made[0])}
               className={smallButton}
             >
@@ -281,6 +282,7 @@ export function Strip({
           <button
             type="button"
             aria-haspopup="menu"
+            aria-describedby={describedBy}
             onClick={() => next(made)}
             className="inline-flex h-6.5 shrink-0 items-center gap-1 rounded-md bg-ink px-2.5 text-[12px] font-semibold text-canvas"
           >

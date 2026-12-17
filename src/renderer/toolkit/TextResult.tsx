@@ -171,6 +171,7 @@ export function TextResult({
           <button
             type="button"
             aria-label={moreActionsLabel(title)}
+            aria-describedby={describedBy}
             // Never where a run's end puts the focus (see RESULT_FOCUS).
             data-result-menu
             onClick={onMenu}
@@ -222,10 +223,20 @@ export function TextResult({
           Copy
         </button>
         {onReadAloud && text && (
-          <SoftButton onClick={readAloud}>Read Aloud</SoftButton>
+          <SoftButton onClick={readAloud} describedBy={describedBy}>
+            Read Aloud
+          </SoftButton>
         )}
-        {onOpen && <SoftButton onClick={onOpen}>Open</SoftButton>}
-        {onReveal && <SoftButton onClick={onReveal}>{revealLabel}</SoftButton>}
+        {onOpen && (
+          <SoftButton onClick={onOpen} describedBy={describedBy}>
+            Open
+          </SoftButton>
+        )}
+        {onReveal && (
+          <SoftButton onClick={onReveal} describedBy={describedBy}>
+            {revealLabel}
+          </SoftButton>
+        )}
         {/* Said to a screen reader as well as shown. */}
         <span role="status" className="text-[12px] text-ink-soft">
           {said}
@@ -244,15 +255,19 @@ export function TextResult({
 
 function SoftButton({
   onClick,
+  describedBy,
   children,
 }: {
   onClick: () => void;
+  /** What describes the result it acts on (see TextResult's `saved`). */
+  describedBy?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-describedby={describedBy}
       className="inline-flex h-8 items-center rounded-full bg-well px-3.5 text-[13px] font-semibold text-ink"
     >
       {children}
