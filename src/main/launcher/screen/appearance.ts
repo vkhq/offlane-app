@@ -105,11 +105,16 @@ export function keepInactive(
   return false;
 }
 
+/** The menu bar items the native part couldn't find, each told of once. */
+const unlabelled = new Set<string>();
+
 /**
  * Gives the menu bar item made with `guid` a name VoiceOver reads, as
  * Electron's Tray can't: it reads the tooltip as help only. Does nothing
- * where the native part, or this part of it, isn't there. An item not found
- * isn't warned of, as a gauge's name is given again each time it changes.
+ * where the native part, or this part of it, isn't there. An item the
+ * native part couldn't find is told of once, by its GUID: its name may
+ * hold what the person is doing, and a gauge's is given again each time it
+ * changes.
  */
 export function labelMenuBarItem(
   guid: string,
@@ -119,9 +124,15 @@ export function labelMenuBarItem(
   if (typeof native?.labelStatusItem !== 'function') return false;
   if (guid === '' || label === '') return false;
   try {
-    return native.labelStatusItem(guid, label);
+    if (native.labelStatusItem(guid, label)) return true;
+    if (!unlabelled.has(guid)) {
+      unlabelled.add(guid);
+      console.warn(
+        `[launcher] The menu bar item ${guid} couldn’t be found to be named.`,
+      );
+    }
   } catch (error) {
     console.warn('[launcher] A menu bar item couldn’t be named:', error);
-    return false;
   }
+  return false;
 }

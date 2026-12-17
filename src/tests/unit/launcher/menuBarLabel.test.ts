@@ -34,12 +34,29 @@ describe('a menu bar item’s name', () => {
     ]);
   });
 
-  test('says when the item wasn’t found', () => {
+  test('says when the item wasn’t found, once for each, without its name', () => {
     const native: WindowAppearance = {
       setDark: () => true,
       labelStatusItem: () => false,
     };
-    assert.equal(labelMenuBarItem(TRAY_GUID, 'Offlane', native), false);
+    const warned: string[] = [];
+    const warn = console.warn;
+    console.warn = (text: string) => warned.push(text);
+    try {
+      for (let i = 0; i < 3; i += 1) {
+        assert.equal(labelMenuBarItem(TRAY_GUID, 'Meeting', native), false);
+      }
+      assert.equal(
+        labelMenuBarItem(GAUGE_GUIDS.memory, 'Memory 40%', native),
+        false,
+      );
+    } finally {
+      console.warn = warn;
+    }
+    assert.equal(warned.length, 2);
+    assert.match(warned[0], new RegExp(TRAY_GUID));
+    assert.match(warned[1], new RegExp(GAUGE_GUIDS.memory));
+    for (const text of warned) assert.doesNotMatch(text, /Meeting|Memory 40/);
   });
 
   test('is left out by a native part built before it, or none', () => {
