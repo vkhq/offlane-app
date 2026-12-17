@@ -400,6 +400,13 @@ export function listWords(words: readonly string[]): string {
   return all.charAt(0).toUpperCase() + all.slice(1);
 }
 
+/** A list as a sentence of its own, its full stop part of the text, so a
+ *  screen reader reads it as one. Empty when the list is. */
+export const listSentence = (words: readonly string[]): string => {
+  const list = listWords(words);
+  return list === '' ? '' : `${list}.`;
+};
+
 /** The parts named in a list from the core, as words, each once. */
 const partWords = (value: unknown): string[] =>
   Array.isArray(value)
@@ -603,6 +610,14 @@ export const missingWords = (parts: readonly string[]): string =>
   parts.length === 0
     ? ''
     : `Missing from the folder: ${parts.join(', ')}. Offlane writes them again from this Mac.`;
+
+/** What Settings says while no folder is in use: nothing is saved to one
+ *  yet, and results go where they always have. */
+export const NO_FOLDER_WORDS = {
+  status: 'Not in use',
+  intro:
+    'No folder chosen yet. Choose one to keep your settings and everything you make in one place you can copy to another Mac. Results keep saving to your Download Folder.',
+} as const;
 
 /** What the page says of what is in the folder, who can read it, and what
  *  never goes in: the same as the folder's README says. */

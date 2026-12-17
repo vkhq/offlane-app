@@ -8,9 +8,10 @@ import {
   type FolderPickView,
   type FolderSize,
   LOCKED_PARTS,
-  listWords,
+  listSentence,
   missingWords,
   NEVER_SAVED,
+  NO_FOLDER_WORDS,
   newerWords,
   newPasswordProblem,
   NOT_SAVED_UNLESS_ON,
@@ -271,26 +272,12 @@ export function OfflaneFolder() {
   if (view.where === null) {
     return (
       <>
-        <Section
-          title={FOLDER_PLACE.name}
-          anchor={FOLDER_PLACE.id}
-          intro="Your results, settings and everything you make are saved here. To move to another Mac, copy this folder to it."
+        <NoFolder
+          suggested={view.suggested}
+          disabled={disabled || choosing}
+          onChoose={() => setChoosing(true)}
           footer={<Said error={error} said={said} />}
-        >
-          <Row
-            label={view.suggested}
-            note="The folder Offlane suggests. You can choose another, or one you copied from another Mac."
-          >
-            <button
-              type="button"
-              disabled={disabled || choosing}
-              onClick={() => setChoosing(true)}
-              className={goButton}
-            >
-              Choose Folder…
-            </button>
-          </Row>
-        </Section>
+        />
         <WhatIsSaved view={view} size={undefined} />
         {steps}
       </>
@@ -503,6 +490,47 @@ export function OfflaneFolder() {
 }
 
 /**
+ * The page while no folder is in use: it says so, and that results still
+ * go to the Download Folder, then offers the folder Offlane suggests.
+ */
+export function NoFolder({
+  suggested,
+  disabled,
+  onChoose,
+  footer,
+}: {
+  /** The folder Offlane suggests, as words. */
+  suggested: string;
+  disabled: boolean;
+  onChoose: () => void;
+  footer?: ReactNode;
+}) {
+  return (
+    <Section
+      title={FOLDER_PLACE.name}
+      anchor={FOLDER_PLACE.id}
+      intro={NO_FOLDER_WORDS.intro}
+      footer={footer}
+    >
+      <Row label={NO_FOLDER_WORDS.status} />
+      <Row
+        label={suggested}
+        note="The folder Offlane suggests. You can choose another, or one you copied from another Mac."
+      >
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onChoose}
+          className={goButton}
+        >
+          Choose Folder…
+        </button>
+      </Row>
+    </Section>
+  );
+}
+
+/**
  * The folder's password: set one, so what is private is saved too; type
  * it, where this Mac doesn't have the folder's key; or a line saying what
  * it locks. The fields are emptied once a password has gone to main.
@@ -628,7 +656,7 @@ function Password({
 
 /** What is saved to the folder, who can read it, what stays out until it
  *  is turned on, and what never goes in. */
-function WhatIsSaved({
+export function WhatIsSaved({
   view,
   size,
 }: {
@@ -654,14 +682,15 @@ function WhatIsSaved({
       title={FOLDER_SAVED.name}
       anchor={FOLDER_SAVED.id}
       detail={sizeWords}
-      footer={<p className="text-xs text-ink-faint">{PRIVACY_WORDS.stays}</p>}
+      footer={<p className="text-xs text-ink-soft">{PRIVACY_WORDS.stays}</p>}
     >
       <Row
         label="Readable"
+        heading
         note={
           <>
             <span className="block">
-              {listWords(READABLE_PARTS.map((part) => PART_WORDS[part]))}.
+              {listSentence(READABLE_PARTS.map((part) => PART_WORDS[part]))}
             </span>
             <span className="block">{PRIVACY_WORDS.readable}</span>
           </>
@@ -669,10 +698,11 @@ function WhatIsSaved({
       />
       <Row
         label="Locked"
+        heading
         note={
           <>
             <span className="block">
-              {listWords(LOCKED_PARTS.map((part) => PART_WORDS[part]))}.
+              {listSentence(LOCKED_PARTS.map((part) => PART_WORDS[part]))}
             </span>
             <span className="block">
               {view.private === 'no-password'
@@ -684,15 +714,17 @@ function WhatIsSaved({
       />
       <Row
         label="Not Saved Unless Turned On"
+        heading
         note={
           <>
-            <span className="block">{listWords(NOT_SAVED_UNLESS_ON)}.</span>
+            <span className="block">{listSentence(NOT_SAVED_UNLESS_ON)}</span>
             <span className="block">{PRIVACY_WORDS.unlessOn}</span>
           </>
         }
       />
       <Row
         label="Never Saved"
+        heading
         note={
           <>
             <span className="block">{NEVER_SAVED}</span>

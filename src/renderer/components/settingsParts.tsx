@@ -80,16 +80,23 @@ const panel =
 export function Row({
   label,
   note,
+  heading = false,
   children,
 }: {
   label: ReactNode;
   note?: ReactNode;
+  /** Whether the label heads what follows it, so a screen reader can move
+   *  from one to the next: a heading under the section's own. */
+  heading?: boolean;
   children?: ReactNode;
 }) {
+  const Label = heading ? 'h3' : 'p';
   return (
     <div className="flex items-center gap-4">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium text-ink">{label}</p>
+        <Label className="truncate text-[13px] font-medium text-ink">
+          {label}
+        </Label>
         {note && <p className="text-xs text-ink-soft">{note}</p>}
       </div>
       {children}
