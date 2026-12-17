@@ -78,7 +78,8 @@ import { Pill } from './screen/pill';
 import { Selection } from './screen/selection';
 import { takeFiles } from './screen/takeFiles';
 import { GaugeItems, gaugeMenuItems } from './screen/gauges';
-import { createGaugeItem, createTray, TrayClock } from './screen/tray';
+import { createGaugeItem, createTray } from './screen/tray';
+import { TrayClock } from './screen/trayClock';
 import { AgendaLine } from './screen/agendaLine';
 import { trayMenu } from './screen/trayMenu';
 import {
