@@ -28,6 +28,9 @@
   /* The footer's bar, and the lines round it and its keys. */
   --color-launcher-bar: rgb(255 255 255 / 0.13);
   --color-launcher-line: rgb(255 255 255 / 0.2);
+  /* The footer's line that says where a held row's run will save: as soft
+     as the notes beside it, and so with them in Increase Contrast. */
+  --color-launcher-saves-to: var(--color-launcher-soft);
   /* The ⌘K panel, opaque as it lies over the rows. */
   --color-launcher-menu: #2e2e2e;
   /* A form field's ground; and a calculation's card where it isn't the
@@ -104,6 +107,8 @@
   --text-launcher-caption: 11px;
   /* Notes, labels, chips and the footer. */
   --text-launcher-small: 12px;
+  /* The footer's line that says where a held row's run will save. */
+  --text-launcher-saves-to: var(--text-launcher-small);
   /* Rows, fields and menus. */
   --text-launcher-body: 13px;
   /* A page's second heading. */
@@ -366,6 +371,14 @@
 /* A continuous corner, as macOS draws it, for any launcher radius. */
 @utility squircle {
   corner-shape: superellipse(1.585);
+}
+
+/* The footer's line that says where a held row's run will save, in its
+   token's colour and size together: a text- class gives only one of the
+   two. */
+@utility launcher-saves-to {
+  color: var(--color-launcher-saves-to);
+  font-size: var(--text-launcher-saves-to);
 }
 
 /* A pinned picture moves with its window as it is dragged; its buttons

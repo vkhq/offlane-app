@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useId } from 'react';
 
 import { secondaryOf } from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
@@ -42,29 +42,52 @@ type FooterProps = {
   /** The terminal command the selected row stands for: shown at the left
    *  when there is nothing else to say there. */
   command?: string;
+  /** Where the selected held row's run will save its results, as the core
+   *  answered ("Saves to: Download Folder"); none while it isn't known, or
+   *  for a row that saves nothing. */
+  savesTo?: string | null;
 };
 
 /** What is said at the left, over the list's end: on the bar's own ground,
  *  so the rows under it don't show through. With nothing to say, the
  *  terminal command the row stands for, as plain text that is never run;
- *  it is no news, so it isn't announced as the notes are. */
+ *  it is no news, so it isn't announced as the notes are. Where a held
+ *  row's run will save is said beside the note, not announced either: it
+ *  is read with ↵'s action, which names it in its description. */
 function Said({
   text,
   command,
+  savesTo,
+  savesToId,
 }: {
   text: string | undefined;
   command?: string;
+  savesTo?: string | null;
+  savesToId?: string;
 }) {
   return (
-    <span className="min-w-0 text-launcher-small text-launcher-soft">
-      <span role="status">
+    <span className="flex min-w-0 items-center text-launcher-small text-launcher-soft">
+      <span role="status" className="min-w-0">
         {text && (
           <span className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
             <span className="truncate">{text}</span>
           </span>
         )}
       </span>
-      {!text && command && (
+      {savesTo && (
+        <span
+          className={`flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5 ${text ? 'ml-1.5' : ''}`}
+        >
+          <span
+            id={savesToId}
+            title={savesTo}
+            className="truncate launcher-saves-to"
+          >
+            {savesTo}
+          </span>
+        </span>
+      )}
+      {!text && !savesTo && command && (
         <span
           title={command}
           className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5"
@@ -92,7 +115,9 @@ export function Footer({
   repeat,
   enterTitle,
   command,
+  savesTo,
 }: FooterProps) {
+  const savesToId = useId();
   // Said at the left, after what is known of what is held.
   const said =
     toast ??
@@ -103,6 +128,8 @@ export function Footer({
   const second = item ? secondaryOf(item) : null;
   // A dial's row: ← and → move it.
   const dial = (item?.dial?.stops.length ?? 0) > 0;
+  // Only with the action it describes.
+  const line = item && action ? savesTo : null;
   if (!action && !said) return null;
   if (ticked > 1) {
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
@@ -128,7 +155,12 @@ export function Footer({
   }
   return (
     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
-      <Said text={said} command={command} />
+      <Said
+        text={said}
+        command={command}
+        savesTo={line}
+        savesToId={savesToId}
+      />
       {item && action && forTool && holdsFile(item) ? (
         // A file for a tool picked first: ↵ does the tool, ⌘↵ adjusts.
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
@@ -144,7 +176,11 @@ export function Footer({
       ) : (
         item &&
         action && (
-          <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
+          <div
+            // Where ↵'s run will save is read with what ↵ does.
+            aria-describedby={line ? savesToId : undefined}
+            className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink"
+          >
             <span className="mr-1 max-w-60 truncate">
               {action === 'paste-clip' && frontApp
                 ? `Paste into ${frontApp}`

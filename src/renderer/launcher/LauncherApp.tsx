@@ -172,6 +172,8 @@ import { ListNotes } from './ListNotes';
 import { PreparingRow } from './PreparingRow';
 import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
+import { useHeldSavesTo } from './useHeldSavesTo';
+import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
 import {
   KEYS_VIEW_ID,
@@ -377,6 +379,8 @@ export function LauncherApp() {
   const [focusJob, setFocusJob] = useState<string | null>(null);
   /** The destructive action awaiting its second ↵ in the ⌘K panel. */
   const [confirming, setConfirming] = useState<ActionId | null>(null);
+  /** The action selected in the ⌘K panel, while it is open. */
+  const [panelChoice, setPanelChoice] = useState<ActionId | null>(null);
   /** What a row of the list of captures asks in a dialog before it is
    *  done: the row, the action and the question main sent. */
   const [asking, setAsking] = useState<{
@@ -945,6 +949,18 @@ export function LauncherApp() {
     // Only when the answer comes: what it runs is what is shown then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typedNow]);
+
+  // Where the selected held row's run will save, said in the footer: as ↵
+  // would run it, or as ⌘K's Run and Save Elsewhere would while that is
+  // selected in the panel opened for the row.
+  const savesTo = useHeldSavesTo(
+    heldSavesAsk(
+      rows[selected],
+      actionPanel !== null &&
+        actionPanel.item.id === rows[selected]?.id &&
+        panelChoice === 'save-elsewhere',
+    ),
+  );
 
   // At the first row, the list shows its heading too.
   // Not while the list keeps its place after a re-rank.
@@ -2520,6 +2536,7 @@ export function LauncherApp() {
                   ? SHOW_ACTIONS
                   : undefined
               }
+              savesTo={savesTo}
               repeat={
                 attached && !adding && repeatRow(attached)
                   ? repeatHint(repeatRow(attached)!)
@@ -2554,6 +2571,7 @@ export function LauncherApp() {
           moveKeys={moveKeys}
           actions={actionPanel.actions}
           confirming={confirming}
+          onSelected={setPanelChoice}
           onRun={(action) =>
             run(
               actionPanel.item,

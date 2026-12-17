@@ -30,6 +30,9 @@ type ActionPanelProps = {
   onRun: (action: SubAction) => void;
   /** Esc: closes this panel only; the launcher stays open. */
   onClose: () => void;
+  /** Told which action is selected, as the selection moves, for what the
+   *  launcher's footer says of it. */
+  onSelected?: (action: ActionId | null) => void;
 };
 
 /** An action's id in the menu, for the field's aria-activedescendant. */
@@ -113,6 +116,7 @@ export function ActionPanel({
   confirming,
   onRun,
   onClose,
+  onSelected,
 }: ActionPanelProps) {
   const [filter, setFilter] = useState('');
   const [menu, setMenu] = useState<MenuState>(MENU_START);
@@ -149,6 +153,10 @@ export function ActionPanel({
   const inside = shown[selected]?.submenu ?? [];
   const open = menu.open && inside.length > 0;
   const sub = Math.min(menu.sub, Math.max(0, inside.length - 1));
+  const chosen = (open ? inside[sub] : shown[selected])?.id ?? null;
+  useEffect(() => onSelected?.(chosen), [chosen, onSelected]);
+  // Closed, nothing in it is selected.
+  useEffect(() => () => onSelected?.(null), [onSelected]);
 
   let first = 0;
   return (
