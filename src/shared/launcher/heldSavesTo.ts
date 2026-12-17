@@ -20,6 +20,31 @@ export const MAX_ROW_ID = 200;
  *  Elsewhere is the one chosen, which saves the other way once. */
 export type HeldSavesAsk = { row: string; elsewhere?: true };
 
+/** What the core said for a question: the footer's line, or null where it
+ *  had nothing to say or couldn't be asked. */
+export type HeldSavesAnswer = { ask: HeldSavesAsk; line: string | null };
+
+/** Whether two questions are the same: the same row, run the same way. */
+export const sameAsk = (one: HeldSavesAsk, other: HeldSavesAsk): boolean =>
+  one.row === other.row &&
+  (one.elsewhere === true) === (other.elsewhere === true);
+
+/**
+ * The line to show for the question asked now: the last answer, if it was
+ * for this same question. Asking the same again (as the launcher shows, or
+ * its settings change, which the file index does every second while it
+ * looks) keeps the line until the new answer replaces it, so it doesn't
+ * blink, nor its description come and go. An answer for another row, or
+ * for the other way of running it, is never shown.
+ */
+export function shownLine(
+  answered: HeldSavesAnswer | null,
+  ask: HeldSavesAsk | null,
+): string | null {
+  if (!answered || !ask || !sameAsk(answered.ask, ask)) return null;
+  return answered.line;
+}
+
 /** Whether a row's id is one of a held row that runs a tool or a kept
  *  recipe: the rows whose runs save anything from the launcher. */
 function runsToSave(itemId: string): boolean {

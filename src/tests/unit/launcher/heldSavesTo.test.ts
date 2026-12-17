@@ -13,6 +13,7 @@ import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   heldSavesAsk,
   heldSavesParams,
+  shownLine,
 } from '../../../shared/launcher/heldSavesTo';
 import { describedBy } from '../describedBy';
 
@@ -87,6 +88,43 @@ describe('which rows say where their run will save', () => {
     ]) {
       assert.equal(heldSavesAsk(item, false), null, JSON.stringify(item));
     }
+  });
+});
+
+describe('which answer is shown', () => {
+  const line = 'Saves beside the original';
+  const answer = { ask: { row: toolRow.id }, line };
+
+  test('an answer for the same row stays as it is asked again', () => {
+    // Asked again (a show, or the settings changed): the question is the
+    // same, so the line stays until the new answer comes.
+    assert.equal(shownLine(answer, heldSavesAsk(toolRow, false)), line);
+    assert.equal(shownLine(answer, { row: toolRow.id }), line);
+    // And the new answer replaces it.
+    const again = {
+      ask: { row: toolRow.id },
+      line: 'Saves to: Download Folder',
+    };
+    assert.equal(shownLine(again, { row: toolRow.id }), again.line);
+  });
+
+  test('an answer for another row, or the other way, is never shown', () => {
+    assert.equal(shownLine(answer, { row: recipeRow.id }), null);
+    assert.equal(shownLine(answer, { row: toolRow.id, elsewhere: true }), null);
+    assert.equal(
+      shownLine(
+        { ask: { row: toolRow.id, elsewhere: true }, line },
+        { row: toolRow.id },
+      ),
+      null,
+    );
+    // A row of the next hold has a new id.
+    assert.equal(shownLine(answer, { row: 'held:h2:compress-video' }), null);
+  });
+
+  test('nothing for no row, or once forgotten', () => {
+    assert.equal(shownLine(answer, null), null);
+    assert.equal(shownLine(null, { row: toolRow.id }), null);
   });
 });
 
