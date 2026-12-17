@@ -22,6 +22,11 @@ type JobCardsProps = {
 
 export const JOB_CARDS_ID = 'launcher-jobs';
 
+/** What a card's title says it does: it opens the run's own tab in the
+ *  main window ("notes.pdf · Convert"), not History, so it is named for
+ *  the app rather than for History. */
+export const OPEN_RUN_TITLE = 'Open in Offlane';
+
 /** A card's buttons that do something to it, not its title. */
 const BUTTONS = 'button:not([data-title])';
 
@@ -202,11 +207,11 @@ function JobCard({
         )}
         <div className="min-w-0 flex-1" title={detail}>
           {job.opens ? (
-            // ↵ on it opens the run in History.
+            // ↵ on it opens the run's tab in the main window.
             <button
               type="button"
               data-title
-              aria-label={`${title}: ${quickJobTitles.session}`}
+              aria-label={`${title}: ${OPEN_RUN_TITLE}`}
               onClick={(event) => {
                 if (event.detail <= 1) onAction('session');
               }}

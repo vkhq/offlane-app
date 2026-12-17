@@ -1,7 +1,7 @@
 // A run's note on where its result was saved, as the launcher and Settings
 // draw it: whole on the run's card, after the title on its Just Finished
-// row, and in the help under Save Results. Drawn to markup, as each page
-// would draw it before any effect runs.
+// row, and in the help under Save Results; and what the card's title opens.
+// Drawn to markup, as each page would draw it before any effect runs.
 import assert from 'node:assert/strict';
 import Module, { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
@@ -142,6 +142,35 @@ describe('a run’s note on its card', () => {
     // A word wider than the card, as a file's name can be, breaks onto the
     // second line, where "…" ends it, rather than running off the card.
     assert.match(line, /\bbreak-words\b/);
+  });
+
+  test('its title is named for what it opens: the run’s tab in Offlane', () => {
+    const job: QuickJob = {
+      id: 'job-2',
+      toolId: 'convert-pdf',
+      label: 'notes.pdf',
+      title: 'Converted notes.pdf',
+      detail: NOTE,
+      state: 'done',
+      progress: null,
+      made: 1,
+      endedAt: 0,
+      opens: true,
+    };
+    const markup = renderToStaticMarkup(
+      createElement(JobCards, {
+        jobs: [job],
+        focusId: null,
+        inputRef: createRef<HTMLInputElement>(),
+        onAction: () => {},
+        onUndo: () => {},
+      }),
+    );
+    assert.match(
+      markup,
+      /<button[^>]*data-title="true"[^>]*aria-label="Converted notes.pdf: Open in Offlane"/,
+    );
+    assert.doesNotMatch(markup, /History/);
   });
 });
 
