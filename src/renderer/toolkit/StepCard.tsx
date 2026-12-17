@@ -463,7 +463,8 @@ function StepCard({ step }: { step: Step }) {
                 busy={busy || chosen.length === 0}
                 notice={notice}
                 onRun={() => void run()}
-                held={notReady ? notReadyNote(tool.name) : held}
+                held={notReady ? notReadyNote(tool.name) : null}
+                heldByFiles={held}
                 reason={
                   !notReady &&
                   toolkitsMissing.length > 0 && (

@@ -57,6 +57,7 @@ export function RunSection<O extends Options>({
   notice,
   onRun,
   held,
+  heldByFiles,
   reason,
   shortcut,
   focusAction,
@@ -90,6 +91,10 @@ export function RunSection<O extends Options>({
   onRun: () => void;
   /** Why the button is held whatever the values: the tool isn't ready. */
   held?: string | null;
+  /** Why its tool holds the button by what it read of the files
+   *  themselves (see StandardTool.useHeld): the way on is then another, so
+   *  the button is drawn as a quiet one. */
+  heldByFiles?: string | null;
   /** Shown in place of the button: why this Mac can't run it (see
    *  ReasonCard). */
   reason?: ReactNode;
@@ -121,7 +126,9 @@ export function RunSection<O extends Options>({
   // Those for camera RAW files alone show only while there is one.
   const options = optionsShownFor(config.options, engineFiles?.inputs ?? []);
   // Values it can't run with hold the button, saying why.
-  const blocked = locked ? null : (held ?? config.blocked?.(values) ?? null);
+  const blocked = locked
+    ? null
+    : (held ?? heldByFiles ?? config.blocked?.(values) ?? null);
   // What its Engine option lists, if it has one.
   const engineOffers = useEngineOffers(tool.id, engineFiles);
   // What the tool adds to its results' cards, with the engine it runs on:
@@ -172,6 +179,7 @@ export function RunSection<O extends Options>({
               action={label}
               busy={busy || blocked !== null}
               heldBecause={blocked}
+              heldQuiet={!locked && !held && !!heldByFiles}
               inPlaceOfAction={reason}
               savesTo={savesTo}
               engineOffers={engineOffers}

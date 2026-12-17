@@ -122,7 +122,7 @@ describe('a held step’s Convert button', () => {
         busy: false,
         notice: '',
         onRun: () => {},
-        held: why,
+        heldByFiles: why,
         ids: [],
       } as never),
     );
@@ -133,5 +133,34 @@ describe('a held step’s Convert button', () => {
     assert.doesNotMatch(button, /bg-ink /);
     // Said under it too.
     assert.ok(markup.includes(why));
+  });
+
+  test('held by its values instead stays the main button, and says why', () => {
+    const why = 'Choose the audio to put in.';
+    const markup = renderToStaticMarkup(
+      createElement(RunSection, {
+        tool: { id: 'convert-pdf', name: 'Convert PDF', group: 'documents' },
+        config: {
+          input: { kind: 'drop', files: 'pdf' },
+          options,
+          action: 'Convert',
+          blocked: () => why,
+        },
+        values: { format: 'Word', password: '' },
+        onChange: () => {},
+        onFile: () => {},
+        count: 1,
+        kind: 'pdf',
+        locked: false,
+        busy: false,
+        notice: '',
+        onRun: () => {},
+        ids: [],
+      } as never),
+    );
+    const button = /<button[^>]*data-run-button[^>]*>/.exec(markup)?.[0] ?? '';
+    assert.match(button, /aria-disabled="true"/);
+    assert.ok(button.includes(`aria-description="${why}"`));
+    assert.match(button, /bg-ink /);
   });
 });

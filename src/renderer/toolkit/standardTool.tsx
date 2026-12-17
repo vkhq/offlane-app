@@ -1211,7 +1211,8 @@ export function standardTool<O extends Options>(
             busy={busy}
             notice={notice}
             onRun={() => void run()}
-            held={unready ?? ownHeld}
+            held={unready}
+            heldByFiles={ownHeld}
             helpFor={helpFor}
             reason={
               downloadCard(false) ||

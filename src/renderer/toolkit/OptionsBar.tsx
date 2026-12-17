@@ -63,6 +63,7 @@ export function OptionsBar<O extends Options>({
   onRun,
   busy = false,
   heldBecause = null,
+  heldQuiet = false,
   disabled = false,
   shortcut,
   focusAction = false,
@@ -93,6 +94,10 @@ export function OptionsBar<O extends Options>({
    *  it (every PDF added is a scan): the button's description too, so a
    *  screen reader hears why it is dimmed with it. */
   heldBecause?: string | null;
+  /** Held for what was read of the files themselves (see
+   *  StandardTool.useHeld), it is drawn as a quiet button, not the main
+   *  one, as the way on is another (Make Searchable PDF). */
+  heldQuiet?: boolean;
   disabled?: boolean;
   /** The key that runs it, shown quietly on the button: "⌘↵". */
   shortcut?: string;
@@ -196,10 +201,10 @@ export function OptionsBar<O extends Options>({
           }}
           aria-keyshortcuts={keyShown ? 'Meta+Enter' : undefined}
           aria-describedby={savesTo ? savesToId : undefined}
-          // Held for a reason, it is drawn as a quiet button, not the main
-          // one: the way on is another (Make Searchable PDF).
+          // Held by what was read of its files, it is drawn as a quiet
+          // button, not the main one: the way on is another.
           className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold ${
-            held && heldBecause
+            held && heldQuiet
               ? 'bg-well text-ink-soft'
               : 'bg-ink text-canvas aria-disabled:opacity-40'
           }`}
