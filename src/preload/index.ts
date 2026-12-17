@@ -543,8 +543,8 @@ if (process.platform === 'darwin') {
     turnOff: () => call(NOTES_FOLDER_IPC.turnOff),
   };
   contextBridge.exposeInMainWorld('notesFolder', notesFolder);
-  // The Offlane folder, asked for on first start and from Home: the page
-  // is told words, and never names a folder.
+  // The Offlane folder, asked for on first start, from Home and in
+  // Settings: the page is told words, and never names a folder.
   const offlaneFolder: OfflaneFolderApi = {
     state: () => call(OFFLANE_FOLDER_IPC.state),
     suggest: () => call(OFFLANE_FOLDER_IPC.suggest),
@@ -553,6 +553,15 @@ if (process.platform === 'darwin') {
     use: () => call(OFFLANE_FOLDER_IPC.use),
     setPassword: (password) => call(OFFLANE_FOLDER_IPC.setPassword, password),
     unlock: (password) => call(OFFLANE_FOLDER_IPC.unlock, password),
+    details: () => call(OFFLANE_FOLDER_IPC.details),
+    size: () => call(OFFLANE_FOLDER_IPC.size),
+    move: () => call(OFFLANE_FOLDER_IPC.move),
+    confirmMove: () => call(OFFLANE_FOLDER_IPC.confirmMove),
+    useHere: () => call(OFFLANE_FOLDER_IPC.useHere),
+    check: () => call(OFFLANE_FOLDER_IPC.check),
+    stop: () => call(OFFLANE_FOLDER_IPC.stop),
+    reveal: () => call(OFFLANE_FOLDER_IPC.reveal),
+    resultsHere: () => call(OFFLANE_FOLDER_IPC.resultsHere),
   };
   contextBridge.exposeInMainWorld('offlaneFolder', offlaneFolder);
   // Settings › Launcher › Break Nudges: the switch and its two lengths.

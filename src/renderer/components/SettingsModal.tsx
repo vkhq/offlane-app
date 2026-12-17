@@ -25,6 +25,7 @@ import {
   ChevronRight,
   FileText,
   Folder,
+  FolderOpen,
   Gauge,
   Info,
   LayoutGrid,
@@ -50,6 +51,8 @@ import { Account } from '../settings/account/Account';
 import { useAccount } from '../settings/account/useAccount';
 import { ACCOUNT_GROUP, hasAccountEntry } from '../settings/account/view';
 import { Background } from '../settings/background/Background';
+import { FOLDER_GROUP } from '../settings/folder/group';
+import { OfflaneFolder } from '../settings/folder/OfflaneFolder';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
 import { KeysAndNames } from '../settings/keys/KeysAndNames';
 import { KEYS_GROUP } from '../settings/keys/group';
@@ -68,6 +71,7 @@ import {
   DOWNLOADS,
   ENGINES_SEARCH,
   ERASE_ALL,
+  FOLDER_SEARCH,
   KEYS_SEARCH,
   NETWORK,
   NEWEST_RELEASE,
@@ -133,6 +137,12 @@ const navSections: { title: string; groups: Group[] }[] = [
         ...PREFERENCES_SEARCH,
         icon: SlidersHorizontal,
         content: () => <Preferences />,
+      },
+      {
+        id: FOLDER_GROUP,
+        ...FOLDER_SEARCH,
+        icon: FolderOpen,
+        content: () => <OfflaneFolder />,
       },
       // Listed only where this build has sign-in: see `matches` below.
       {
@@ -555,8 +565,9 @@ function Preferences() {
   };
 
   const chooseFolder = async () => {
+    // Told only as words, so the setting is asked for again once changed.
     const dir = await window.downloader.chooseDownloadDir();
-    if (dir) setSettings({ ...settings, downloadDir: dir });
+    if (dir) setSettings(await window.downloader.getSettings());
   };
 
   return (

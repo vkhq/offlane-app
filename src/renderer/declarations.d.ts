@@ -84,8 +84,8 @@ interface Window {
   /** Settings › Launcher › Notes Folder: the folder notes are added to,
    *  and the name of the day's note; macOS only. */
   notesFolder?: import('../shared/notesFolder').NotesFolderApi;
-  /** The Offlane folder, asked for on first start and from Home; macOS
-   *  only. */
+  /** The Offlane folder, asked for on first start, from Home and in
+   *  Settings › Offlane Folder; macOS only. */
   offlaneFolder?: import('../shared/offlaneFolder').OfflaneFolderApi;
   /** Settings › Launcher › Break Nudges: whether a nudge comes after a
    *  stretch of work, and when; macOS only. */

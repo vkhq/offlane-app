@@ -1,29 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Choosing the Offlane folder, for the main window's page: on a new
-// install's first start, and from Home for an install set up before. The
+// The Offlane folder, for the main window's page: choosing it on a new
+// install's first start, from Home for an install set up before, and from
+// Settings › Offlane Folder, which also moves, checks and stops it. The
 // core owns the folder (`folder.*`); each channel here asks it as the page.
 //
 // The page never names a folder. Offlane suggests one, or the person
 // chooses one in macOS's own dialog, shown here; the core judges it, and
 // main keeps it for that page, telling the page only words. Use This Folder
 // then uses the one main kept, so a page can't make the core use any other.
+// A place to move the folder to is kept the same way, for Move Here.
 //
 // Electron values are passed in, so tests load this without it.
 import type { IpcMain, WebContents } from 'electron';
 import path from 'node:path';
 
-import type { FolderPick } from 'offlane-core/shared/folder/api';
-import { DATA, FOLDER_NAME } from 'offlane-core/shared/folder/layout';
 import {
+  FOLDER_REFUSALS,
+  type FolderPick,
+} from 'offlane-core/shared/folder/api';
+import { showFolderStep } from 'offlane-core/shared/folder/launcherCommands';
+import { DATA, FOLDER_NAME } from 'offlane-core/shared/folder/layout';
+import type { StorageReport } from 'offlane-core/shared/storage';
+import {
+  checkedWords,
   chosenViewOf,
+  type FolderDetailsView,
+  folderDetailsView,
+  type FolderDone,
   folderPageView,
   folderPathOf,
+  type FolderSize,
+  movedWords,
   NOT_AN_OFFLANE_FOLDER,
+  NOTHING_TO_MOVE,
   NOTHING_TO_USE,
   OFFLANE_FOLDER_IPC,
   passwordParam,
   pickOf,
   pickView,
+  resultsHereRefusal,
+  viewIn,
 } from '../shared/offlaneFolder';
 import { DEV_DATA_NAME } from './core';
 import {
@@ -33,8 +49,9 @@ import {
   screenHandlers,
 } from './ipc/adapter';
 
-/** What the dialog is for: a new folder, or one made before. */
-export type FolderDialog = 'new' | 'existing';
+/** What the dialog is for: a new folder, one made before, or a place to
+ *  move the folder to. */
+export type FolderDialog = 'new' | 'existing' | 'move';
 
 export type OfflaneFolderIpcDeps = {
   ipcMain: Pick<IpcMain, 'handle'>;
@@ -47,12 +64,15 @@ export type OfflaneFolderIpcDeps = {
   /** The folder Offlane suggests. Always given: tests give a temporary
    *  folder, so none can reach a real one. */
   suggested: string;
-  /** Shows the folder dialog over the page's window; null when the person
-   *  chose nothing. */
+  /** Shows the folder dialog over the page's window, opened at `from`
+   *  when given; null when the person chose nothing. */
   chooseFolder: (
     page: WebContents,
     kind: FolderDialog,
+    from?: string,
   ) => Promise<string | null>;
+  /** Opens a folder in Finder; answers why it couldn't, or ''. */
+  reveal: (folder: string) => Promise<string>;
   /** Writes down what went wrong where nobody is waiting for it. */
   log?: (line: string) => void;
 };
@@ -65,7 +85,17 @@ export type OfflaneFolderIpcDeps = {
 export const suggestedFolder = (home: string, development: boolean): string =>
   path.join(home, development ? DEV_DATA_NAME : FOLDER_NAME);
 
-export function registerOfflaneFolderIpc(deps: OfflaneFolderIpcDeps): void {
+export interface OfflaneFolderIpc {
+  /** Forgets what was kept for a page that went. */
+  forgetPage(page: number): void;
+}
+
+/** A place kept for a page: a folder to use, or one to move the folder to. */
+type Kept = { for: 'use' | 'move'; pick: FolderPick };
+
+export function registerOfflaneFolderIpc(
+  deps: OfflaneFolderIpcDeps,
+): OfflaneFolderIpc {
   const { ipcHandle, registry, home } = deps;
   const log = deps.log ?? (() => {});
   const { handleFrom } = screenHandlers({
@@ -74,9 +104,14 @@ export function registerOfflaneFolderIpc(deps: OfflaneFolderIpcDeps): void {
   });
   const view = (answer: unknown) => folderPageView(answer, home);
 
-  /** The folder each page was last shown, by its window's number. Only the
-   *  last is kept: a page uses the folder it is showing. */
-  const shown = new Map<number, FolderPick>();
+  /** The place each page was last shown, by its window's number. Only the
+   *  last is kept: a page uses, or moves to, the place it is showing. */
+  const shown = new Map<number, Kept>();
+  const call = <T = unknown>(
+    page: WebContents,
+    method: string,
+    params?: unknown,
+  ) => callForPage<T>(registry, page, method, params);
 
   /** Asks the core what can be done with `folder`. A refusal is the
    *  core's, in its words, and leaves the folder the page shows as it was,
@@ -88,9 +123,14 @@ export function registerOfflaneFolderIpc(deps: OfflaneFolderIpcDeps): void {
     if (pick === null) throw new Error('That folder can’t be used.');
     return pick;
   };
-  const keep = (page: WebContents, pick: FolderPick) => {
-    shown.set(page.id, pick);
+  const keep = (page: WebContents, pick: FolderPick, use: Kept['for']) => {
+    shown.set(page.id, { for: use, pick });
     return pickView(pick, home);
+  };
+  /** The place kept for this page for `use`, or null. */
+  const kept = (page: WebContents, use: Kept['for']) => {
+    const place = shown.get(page.id);
+    return place?.for === use ? place.pick : null;
   };
 
   /**
@@ -114,7 +154,7 @@ export function registerOfflaneFolderIpc(deps: OfflaneFolderIpcDeps): void {
   ipcHandle(OFFLANE_FOLDER_IPC.state, 'folder.state', () => ({}), view);
 
   handleFrom(OFFLANE_FOLDER_IPC.suggest, async (page) =>
-    keep(page, await judge(page, deps.suggested)),
+    keep(page, await judge(page, deps.suggested), 'use'),
   );
 
   // A closed dialog keeps the folder shown before, which the page still
@@ -122,7 +162,7 @@ export function registerOfflaneFolderIpc(deps: OfflaneFolderIpcDeps): void {
   handleFrom(OFFLANE_FOLDER_IPC.change, async (page) => {
     const folder = await deps.chooseFolder(page, 'new');
     if (folder === null) return null;
-    return keep(page, await judge(page, folder));
+    return keep(page, await judge(page, folder), 'use');
   });
 
   // A folder copied from another Mac. One picked that holds an Offlane
@@ -135,15 +175,15 @@ export function registerOfflaneFolderIpc(deps: OfflaneFolderIpcDeps): void {
       pick = await judge(page, pick.found);
     }
     if (pick.use !== 'open') throw new Error(NOT_AN_OFFLANE_FOLDER);
-    return keep(page, pick);
+    return keep(page, pick, 'use');
   });
 
   // Uses the folder the page was shown, as it was judged: the core refuses
   // it if it has changed since. It is kept until it is used, so a refusal
   // that passes (the folder busy a moment) can be tried again.
   handleFrom(OFFLANE_FOLDER_IPC.use, async (page) => {
-    const pick = shown.get(page.id);
-    if (pick === undefined) throw new Error(NOTHING_TO_USE);
+    const pick = kept(page, 'use');
+    if (pick === null) throw new Error(NOTHING_TO_USE);
     const newInstall = await firstStart(page);
     const chosen = chosenViewOf(
       await callForPage(registry, page, 'folder.choose', {
@@ -186,4 +226,145 @@ export function registerOfflaneFolderIpc(deps: OfflaneFolderIpcDeps): void {
     (raw: unknown) => ({ password: passwordParam(raw) }),
     view,
   );
+
+  // ---- Settings › Offlane Folder
+
+  /** Where results are saved, as it is; null if it can't be read. */
+  const saveFolder = async (page: WebContents): Promise<string | null> => {
+    try {
+      const settings = await call<{ downloadDir?: unknown }>(
+        page,
+        'settings.get',
+      );
+      const dir = settings?.downloadDir;
+      return typeof dir === 'string' && path.isAbsolute(dir) ? dir : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /** What Settings is told of a folder view from the core. */
+  const details = async (
+    page: WebContents,
+    answer: unknown,
+  ): Promise<FolderDetailsView> =>
+    folderDetailsView(answer, {
+      home,
+      suggested: deps.suggested,
+      saveFolder: folderPathOf(answer) === null ? null : await saveFolder(page),
+    });
+
+  const done = async (
+    page: WebContents,
+    answer: unknown,
+    said: string | null = null,
+  ): Promise<FolderDone> => ({
+    view: await details(page, viewIn(answer)),
+    said,
+  });
+
+  /** The folder in use, as it is; refused when there is none. */
+  const folderNow = async (page: WebContents) => {
+    const answer = await call(page, 'folder.state');
+    const folder = folderPathOf(answer);
+    if (folder === null) throw new Error(FOLDER_REFUSALS.none);
+    return { answer, folder };
+  };
+
+  handleFrom(OFFLANE_FOLDER_IPC.details, async (page) =>
+    details(page, await call(page, 'folder.state')),
+  );
+
+  // Storage measures the folder with everything else; only its line is
+  // passed on, and never where it is.
+  handleFrom(
+    OFFLANE_FOLDER_IPC.size,
+    async (page): Promise<FolderSize | null> => {
+      const report = await call<StorageReport>(page, 'storage.report');
+      const item = report?.items?.find(({ id }) => id === 'offlane-folder');
+      if (!item || typeof item.size !== 'number') return null;
+      return {
+        bytes: item.size,
+        files: typeof item.files === 'number' ? item.files : null,
+      };
+    },
+  );
+
+  // The dialog opens beside the folder in use, where a new place for it is
+  // most likely to be. The core judges the place without moving anything,
+  // and main keeps it until the person says Move Here. A closed dialog
+  // forgets the place shown before, as the page stops asking about it.
+  handleFrom(OFFLANE_FOLDER_IPC.move, async (page) => {
+    if (kept(page, 'move') !== null) shown.delete(page.id);
+    const { folder } = await folderNow(page);
+    const picked = await deps.chooseFolder(page, 'move', path.dirname(folder));
+    if (picked === null) return null;
+    const pick = pickOf(await call(page, 'folder.move', { path: picked }));
+    if (pick === null) throw new Error('The folder can’t be moved there.');
+    return keep(page, pick, 'move');
+  });
+
+  // Moves the folder to the place kept, as it was judged: the core refuses
+  // it if it has changed since. It is kept until the move is done, so a
+  // refusal that passes can be tried again.
+  handleFrom(OFFLANE_FOLDER_IPC.confirmMove, async (page) => {
+    const pick = kept(page, 'move');
+    if (pick === null) throw new Error(NOTHING_TO_MOVE);
+    const answer = await call(page, 'folder.move', {
+      path: pick.path,
+      use: pick.use,
+    });
+    shown.delete(page.id);
+    return done(page, answer, movedWords(answer, home));
+  });
+
+  handleFrom(OFFLANE_FOLDER_IPC.useHere, async (page) =>
+    done(page, await call(page, 'folder.useHere')),
+  );
+  handleFrom(OFFLANE_FOLDER_IPC.check, async (page) => {
+    const answer = await call(page, 'folder.check');
+    return done(page, answer, checkedWords(answer));
+  });
+  handleFrom(OFFLANE_FOLDER_IPC.stop, async (page) => {
+    shown.delete(page.id);
+    return done(page, await call(page, 'folder.stop'));
+  });
+
+  // Shown as the launcher's Show Offlane Folder shows it: refused, in its
+  // words, while the folder can't be found.
+  handleFrom(OFFLANE_FOLDER_IPC.reveal, async (page) => {
+    const step = showFolderStep(
+      (await call(page, 'folder.state')) as Parameters<
+        typeof showFolderStep
+      >[0],
+    );
+    if (step.do === 'choose') throw new Error(FOLDER_REFUSALS.none);
+    if (step.do === 'say') throw new Error(step.text);
+    if (folderPathOf({ path: step.path }) === null) {
+      throw new Error(FOLDER_REFUSALS.none);
+    }
+    const problem = await deps.reveal(step.path);
+    if (problem !== '') throw new Error('The folder couldn’t be shown.');
+  });
+
+  // Results go in the folder's own part for them from now on, only while
+  // the folder is there and written to: the page says why not otherwise,
+  // and the same is refused here whatever the page sends. The core checks
+  // the save folder as it checks any, and keeps every result that was
+  // saved before where it is.
+  handleFrom(OFFLANE_FOLDER_IPC.resultsHere, async (page) => {
+    const { answer, folder } = await folderNow(page);
+    const { state, moving } = answer as { state?: unknown; moving?: unknown };
+    const refusal = resultsHereRefusal(
+      state,
+      moving !== null && moving !== undefined,
+    );
+    if (refusal !== null) throw new Error(refusal);
+    await call(page, 'settings.update', {
+      downloadDir: path.join(folder, DATA),
+    });
+    return done(page, await call(page, 'folder.state'));
+  });
+
+  return { forgetPage: (page) => void shown.delete(page) };
 }

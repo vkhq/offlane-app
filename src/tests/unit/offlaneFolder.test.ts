@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Choosing the Offlane folder, as main does it for the window: what the
-// page is told (words, never where a folder is), that only the folder main
-// showed the page can be used, and the refusals: another page, a dialog
-// closed, nothing shown yet, a folder that isn't an Offlane folder, the
-// core's own refusals, and a password that isn't one.
+// The Offlane folder, as main does it for the window: what the page is told
+// (words, never where a folder is), that only the folder main showed the
+// page can be used, and the refusals: another page, a dialog closed,
+// nothing shown yet, a folder that isn't an Offlane folder, the core's own
+// refusals, and a password that isn't one. Then what Settings › Offlane
+// Folder adds: how the folder stands in full, what is saved and who can
+// read it, Move, Check Folder, Stop Using, Show in Finder, and saving
+// results in the folder.
 //
 // The folder suggested is always a temporary one: the tests give it, as
 // main has no default.
@@ -14,7 +17,16 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 
 import { FOLDER_REFUSALS } from 'offlane-core/shared/folder/api';
+import { KINDS } from 'offlane-core/shared/folder/kinds';
+import { FOLDER_LINES } from 'offlane-core/shared/folder/launcherCommands';
+import { ONE_FILES } from 'offlane-core/shared/folder/oneFiles';
 import { PICK_NOTES } from 'offlane-core/shared/folder/pick';
+import * as register from 'offlane-core/shared/folder/register';
+import {
+  FOLDER_STATE_WORDS,
+  FOLDER_STATES,
+} from 'offlane-core/shared/folder/saving';
+import { chooseDownloadDir } from '../../main/downloadDir';
 import { ipcAdapter } from '../../main/ipc/adapter';
 import { PAGE_CHANNELS } from '../../main/ipc/pages';
 import {
@@ -23,14 +35,32 @@ import {
   suggestedFolder,
 } from '../../main/offlaneFolder';
 import {
+  checkedWords,
+  damagedWords,
+  folderDetailsView,
   folderPageView,
+  LOCKED_PARTS,
+  listWords,
   MAX_FOLDER_PASSWORD,
+  movedWords,
+  NEVER_SAVED,
+  newerWords,
   NOT_AN_OFFLANE_FOLDER,
+  NOT_SAVED_UNLESS_ON,
+  NOTHING_TO_MOVE,
   NOTHING_TO_USE,
   noteWords,
   OFFLANE_FOLDER_IPC,
+  PART_WORDS,
   passwordParam,
   pickOf,
+  READABLE_PARTS,
+  RESULTS_REFUSALS,
+  RESULTS_WHILE_MOVING,
+  resultsHereRefusal,
+  savedWords,
+  waitingWords,
+  WHEN_TURNED_ON,
 } from '../../shared/offlaneFolder';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'offlane-folder-')));
@@ -230,6 +260,7 @@ describe('the page’s messages to main', () => {
         dialogs.push(kind);
         return dialog.shift() ?? null;
       },
+      reveal: async () => '',
       log: (line) => logged.push(line),
     });
     const invoke = (
@@ -261,7 +292,12 @@ describe('the page’s messages to main', () => {
     );
     for (const channel of Object.values(OFFLANE_FOLDER_IPC)) {
       assert.equal(PAGE_CHANNELS[channel].page, 'main', channel);
-      assert.match(PAGE_CHANNELS[channel].method ?? '', /^folder\./);
+      // The folder's size is its line of Storage.
+      assert.match(
+        PAGE_CHANNELS[channel].method ?? '',
+        /^(folder\.|storage\.report$)/,
+        channel,
+      );
     }
   });
 
@@ -575,5 +611,711 @@ describe('the page’s messages to main', () => {
       assert.equal(answer.ok, true);
       assert.ok(!JSON.stringify(answer).includes(root), JSON.stringify(answer));
     }
+  });
+});
+
+// ---- Settings › Offlane Folder
+
+/** The folder in use in these tests: the one suggested, in the home
+ *  folder of the tests' own. */
+const FOLDER = SUGGESTED;
+
+/** The states in which results may be saved in the folder. */
+const RESULTS_STATES = ['ready', 'locked'];
+/** Every other state the core has, each of which refuses it. */
+const REFUSING_STATES = FOLDER_STATES.filter(
+  (state) => !RESULTS_STATES.includes(state),
+);
+
+/** Every placement in the core's list of where everything belongs, found
+ *  wherever it is nested. */
+function placements(value: unknown, found: Record<string, unknown>[] = []) {
+  if (Array.isArray(value)) {
+    for (const item of value) placements(item, found);
+  } else if (typeof value === 'object' && value !== null) {
+    const record = value as Record<string, unknown>;
+    if (typeof record.belongs === 'string') found.push(record);
+    for (const item of Object.values(record)) placements(item, found);
+  }
+  return found;
+}
+
+/** How the core answers `folder.state` for a folder in use. */
+const coreView = (over: Record<string, unknown> = {}) => ({
+  path: FOLDER,
+  state: 'ready',
+  words: FOLDER_STATE_WORDS.ready,
+  private: 'saved',
+  privateWords: 'What’s private is locked with your password.',
+  savedAt: 1_700_000_000_000,
+  waiting: 0,
+  newer: 0,
+  damaged: 0,
+  newerIn: [],
+  damagedIn: [],
+  missingIn: [],
+  notes: [],
+  moving: null,
+  ...over,
+});
+
+const NONE = coreView({ path: null, state: 'none', savedAt: null });
+
+const options = (saveFolder: string | null = path.join(FOLDER, 'data')) => ({
+  home: HOME,
+  suggested: SUGGESTED,
+  saveFolder,
+});
+
+describe('what Settings is told of the folder', () => {
+  test('every path as words from the home folder', () => {
+    const view = folderDetailsView(
+      coreView({
+        moving: { from: FOLDER, to: path.join(HOME, 'Work', 'Offlane') },
+      }),
+      options(),
+    );
+    assert.equal(view.where, '~/Offlane');
+    assert.equal(view.suggested, '~/Offlane');
+    assert.deepEqual(view.moving, {
+      from: '~/Offlane',
+      to: '~/Work/Offlane',
+    });
+    assert.deepEqual(view.results, { place: '~/Offlane/data', inFolder: true });
+    assert.doesNotMatch(JSON.stringify(view), new RegExp(HOME));
+  });
+
+  test('is what the first start is told, and more', () => {
+    const answer = coreView({ notes: ['cloud'] });
+    const page = folderPageView(answer, HOME);
+    const view = folderDetailsView(answer, options());
+    for (const [key, value] of Object.entries(page)) {
+      assert.deepEqual(view[key as keyof typeof view], value, key);
+    }
+  });
+
+  test('results outside the folder are said to be', () => {
+    const view = folderDetailsView(
+      coreView(),
+      options(path.join(HOME, 'Downloads')),
+    );
+    assert.deepEqual(view.results, { place: '~/Downloads', inFolder: false });
+    // A folder whose name only starts the same is outside it.
+    assert.equal(
+      folderDetailsView(coreView(), options(`${FOLDER} Old/data`)).results
+        ?.inFolder,
+      false,
+    );
+  });
+
+  test('no folder, or an answer that isn’t one, reads as none, with the suggested one', () => {
+    for (const answer of [
+      NONE,
+      coreView({ path: null }),
+      null,
+      7,
+      'x',
+      [],
+      {},
+      { path: 'Offlane' },
+    ]) {
+      const view = folderDetailsView(answer, options());
+      assert.equal(view.where, null);
+      assert.equal(view.state, 'none');
+      assert.equal(view.results, null);
+      assert.equal(view.moving, null);
+      assert.equal(view.suggested, '~/Offlane');
+    }
+  });
+
+  test('counts are counts, and only known states, parts and notes are kept', () => {
+    const view = folderDetailsView(
+      coreView({
+        state: 'teleported',
+        words: '',
+        private: 'open',
+        savedAt: -4,
+        waiting: 2.5,
+        newer: -1,
+        damaged: '3',
+        newerIn: ['snippet', 'snippet', 'hologram', 4],
+        damagedIn: ['scripts'],
+        missingIn: ['learnt', '__proto__'],
+        notes: ['cloud', 'cloud', 'moon'],
+        moving: { from: FOLDER, to: 'elsewhere' },
+      }),
+      options(),
+    );
+    // Still the folder in use, never taken for none.
+    assert.equal(view.where, '~/Offlane');
+    assert.notEqual(view.state, 'none');
+    assert.doesNotMatch(view.words, /No Offlane folder/);
+    assert.equal(view.private, 'no-password');
+    assert.equal(view.savedAt, null);
+    assert.deepEqual([view.waiting, view.newer, view.damaged], [0, 0, 0]);
+    assert.deepEqual(view.newerIn, ['snippets']);
+    assert.deepEqual(view.damagedIn, ['scripts']);
+    assert.deepEqual(view.missingIn, [PART_WORDS.learnt]);
+    assert.deepEqual(view.notes, [PICK_NOTES.cloud]);
+    assert.equal(view.moving, null);
+  });
+
+  test('the core’s own words are shown as it says them, or the state’s', () => {
+    const away = folderDetailsView(
+      coreView({ state: 'away', words: 'Your folder is away.' }),
+      options(),
+    );
+    assert.equal(away.state, 'away');
+    assert.equal(away.words, 'Your folder is away.');
+    assert.equal(
+      folderDetailsView(coreView({ state: 'away', words: 3 }), options()).words,
+      FOLDER_STATE_WORDS.away,
+    );
+  });
+});
+
+describe('what is saved, and who can read it', () => {
+  test('every part the core saves has words', () => {
+    for (const part of [...Object.keys(KINDS), ...Object.keys(ONE_FILES)]) {
+      assert.ok(Object.hasOwn(PART_WORDS, part), part);
+    }
+  });
+
+  test('locked and readable are as the core saves them', () => {
+    for (const [kind, { locked }] of Object.entries(KINDS)) {
+      const list = locked ? LOCKED_PARTS : READABLE_PARTS;
+      assert.ok((list as string[]).includes(kind), kind);
+    }
+    for (const [file, { locked }] of Object.entries(ONE_FILES)) {
+      const list = locked ? LOCKED_PARTS : READABLE_PARTS;
+      assert.ok((list as string[]).includes(file), file);
+    }
+    assert.ok(READABLE_PARTS.includes('scripts'));
+    assert.equal(
+      READABLE_PARTS.length + LOCKED_PARTS.length,
+      Object.keys(PART_WORDS).length,
+    );
+  });
+
+  test('what stays out until turned on is all the core keeps out so, and nothing else', () => {
+    const chosen = placements(Object.values(register)).filter(
+      (placement) => placement.onlyWhenChosen === true,
+    );
+    assert.ok(chosen.length > 0);
+    for (const { what } of chosen) {
+      assert.ok(Object.hasOwn(WHEN_TURNED_ON, what as string), String(what));
+    }
+    assert.deepEqual(NOT_SAVED_UNLESS_ON, [
+      'clipboard history',
+      'what Speak to Type typed',
+      'pictures copied',
+    ]);
+  });
+
+  test('none of it is said never to be saved', () => {
+    for (const words of NOT_SAVED_UNLESS_ON) {
+      assert.doesNotMatch(NEVER_SAVED.toLowerCase(), new RegExp(words));
+    }
+    assert.doesNotMatch(NEVER_SAVED, /clipboard|Speak to Type|copied/i);
+  });
+
+  test('a list reads as a sentence', () => {
+    assert.equal(listWords([]), '');
+    assert.equal(listWords(['snippets']), 'Snippets');
+    assert.equal(listWords(['a', 'b', 'c']), 'A, b and c');
+  });
+});
+
+describe('the words Settings shows', () => {
+  test('when it was last saved', () => {
+    const now = new Date(2026, 11, 16, 15, 0).getTime();
+    assert.equal(savedWords(null, now), 'Nothing saved yet');
+    assert.match(
+      savedWords(new Date(2026, 11, 16, 9, 5).getTime(), now),
+      /^Last saved today at /,
+    );
+    assert.match(
+      savedWords(new Date(2026, 11, 1, 9, 5).getTime(), now),
+      /^Last saved (?!today)/,
+    );
+  });
+
+  test('what waits, what needs a newer Offlane, and what couldn’t be read', () => {
+    assert.equal(waitingWords(0), '');
+    assert.equal(waitingWords(1), '1 change waits to be saved.');
+    assert.equal(newerWords(0, []), '');
+    assert.equal(
+      newerWords(12, ['snippets']),
+      '12 things here need a newer version of Offlane (snippets). They’re safe, and will show once you update.',
+    );
+    assert.equal(damagedWords(0, []), '');
+    assert.equal(
+      damagedWords(1, []),
+      '1 file couldn’t be read. It’s left as it is.',
+    );
+  });
+
+  test('what Check Folder found', () => {
+    assert.match(checkedWords({ takenIn: 0, listsPutRight: 0 }), /matched/);
+    assert.equal(
+      checkedWords({ takenIn: 2, listsPutRight: 1 }),
+      '2 things this Mac lacked were taken back from the folder. 1 list was put right in the launcher.',
+    );
+    assert.match(checkedWords(null), /matched/);
+  });
+
+  test('what a move says of the old folder and of results, never more', () => {
+    const said = movedWords(
+      {
+        done: true,
+        old: path.join(HOME, 'Old'),
+        results: { path: '/x', moved: true, note: 'Results moved.' },
+      },
+      HOME,
+    );
+    assert.match(said ?? '', /still at ~\/Old\./);
+    assert.match(said ?? '', /Results moved\.$/);
+    assert.doesNotMatch(said ?? '', new RegExp(HOME));
+    assert.equal(movedWords({ done: true }, HOME), null);
+  });
+});
+
+describe('saving results in the folder', () => {
+  test('only while it is there and written to', () => {
+    for (const state of RESULTS_STATES) {
+      assert.equal(resultsHereRefusal(state, false), null, state);
+    }
+  });
+
+  test('every other state says why not, plainly and without a path', () => {
+    assert.ok(REFUSING_STATES.length > 0);
+    for (const state of REFUSING_STATES) {
+      const refusal = resultsHereRefusal(state, false);
+      assert.equal(
+        refusal,
+        RESULTS_REFUSALS[state as keyof typeof RESULTS_REFUSALS],
+        state,
+      );
+      assert.ok(refusal && refusal.length > 0, state);
+      assert.doesNotMatch(refusal ?? '', /\//, state);
+    }
+  });
+
+  test('not while it moves, nor in a state this app doesn’t know', () => {
+    assert.equal(resultsHereRefusal('ready', true), RESULTS_WHILE_MOVING);
+    assert.equal(
+      resultsHereRefusal('teleported', false),
+      FOLDER_REFUSALS.notNow,
+    );
+    assert.equal(resultsHereRefusal(undefined, false), FOLDER_REFUSALS.notNow);
+  });
+});
+
+describe('Settings’ messages to main', () => {
+  const appOrigin = 'app://bundle/main_window';
+  type Listener = (event: unknown, ...args: unknown[]) => Promise<unknown>;
+  type Answer = { ok: boolean; value?: unknown; error?: { message: string } };
+
+  const insideAt = path.join(HOME, 'Documents', 'Offlane');
+
+  /**
+   * Main's handlers over a core that answers `view` for folder.state,
+   * noting what it was asked; the dialog gives `picked`, or each of a list
+   * in turn, and Finder notes
+   * what it was asked to show. `judge` is what the core makes of a place
+   * to move the folder to.
+   */
+  function wired({
+    view = coreView() as Record<string, unknown>,
+    picked = null as string | null | (string | null)[],
+    judge = (params: { path: string }) => ({
+      done: false,
+      pick: { use: 'make', path: params.path, notes: [] },
+    }),
+  } = {}) {
+    const handlers = new Map<string, Listener>();
+    const asked: { method: string; params: unknown }[] = [];
+    const dialogs: { kind: FolderDialog; from?: string }[] = [];
+    const shown: string[] = [];
+    const answers: Record<string, (params: never) => unknown> = {
+      'folder.state': () => view,
+      'folder.choose': (params: { path: string; use?: string }) =>
+        params.use
+          ? { done: true, view: coreView({ path: params.path }) }
+          : {
+              done: false,
+              pick: { use: 'make', path: params.path, notes: [] },
+            },
+      'folder.move': (params: { path: string; use?: string }) =>
+        params.use
+          ? {
+              done: true,
+              view: coreView({ path: params.path }),
+              old: FOLDER,
+              results: { path: '/x', moved: true, note: 'Results moved.' },
+            }
+          : judge(params),
+      'folder.useHere': () => coreView(),
+      'folder.setPassword': () => ({ view: coreView(), note: '' }),
+      'folder.unlock': () => coreView(),
+      'folder.check': () => ({
+        view: coreView(),
+        takenIn: 1,
+        listsPutRight: 0,
+      }),
+      'folder.stop': () => NONE,
+      'settings.get': () => ({
+        downloadDir: path.join(HOME, 'Downloads'),
+        toolkitsOnboarded: true,
+      }),
+      'settings.update': () => ({}),
+      'storage.report': () => ({
+        dataFolder: '~/Library',
+        total: 10,
+        items: [
+          { id: 'history', size: 3, files: 1, location: HOME },
+          { id: 'offlane-folder', size: 7, files: 2, location: FOLDER },
+        ],
+      }),
+    };
+    const registry = {
+      has: (name: string) => Object.hasOwn(answers, name),
+      call: async (method: string, _ctx: unknown, params: unknown) => {
+        asked.push({ method, params });
+        return { result: answers[method](params as never) };
+      },
+    };
+    const ipcMain = {
+      handle: (channel: string, fn: Listener) => void handlers.set(channel, fn),
+    };
+    const deps = {
+      ipcMain: ipcMain as never,
+      registry: registry as never,
+      appOrigin,
+    };
+    const ipc = registerOfflaneFolderIpc({
+      ...deps,
+      ipcHandle: ipcAdapter(deps),
+      home: HOME,
+      suggested: SUGGESTED,
+      chooseFolder: async (_page, kind, from) => {
+        dialogs.push({ kind, from });
+        return Array.isArray(picked) ? (picked.shift() ?? null) : picked;
+      },
+      reveal: async (folder) => {
+        shown.push(folder);
+        return '';
+      },
+    });
+    const invoke = (
+      channel: string,
+      url: string,
+      page: number,
+      ...args: unknown[]
+    ) => {
+      const fn = handlers.get(channel);
+      if (!fn) throw new Error(`No handler: ${channel}`);
+      return fn(
+        { senderFrame: { url }, sender: { id: page } },
+        ...args,
+      ) as Promise<Answer>;
+    };
+    const fromPage = (channel: string, ...args: unknown[]) =>
+      invoke(channel, `${appOrigin}/settings`, 7, ...args);
+    const methods = () => asked.map(({ method }) => method);
+    return { ipc, asked, methods, dialogs, shown, invoke, fromPage };
+  }
+
+  /** A core that says a place to move to holds other things. */
+  const crowded = () => ({
+    done: false,
+    pick: { use: 'inside', path: insideAt, notes: [] },
+  });
+
+  test('how it stands, with where results go, and never a path', async () => {
+    const { fromPage, methods } = wired();
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.details);
+    assert.equal(answer.ok, true);
+    const view = answer.value as ReturnType<typeof folderDetailsView>;
+    assert.equal(view.where, '~/Offlane');
+    assert.deepEqual(view.results, { place: '~/Downloads', inFolder: false });
+    assert.deepEqual(methods(), ['folder.state', 'settings.get']);
+    assert.doesNotMatch(JSON.stringify(answer), new RegExp(HOME));
+  });
+
+  test('with no folder, the save folder isn’t asked for', async () => {
+    const { fromPage, methods } = wired({ view: NONE });
+    const view = (await fromPage(OFFLANE_FOLDER_IPC.details)).value as {
+      where: unknown;
+      suggested: string;
+    };
+    assert.equal(view.where, null);
+    assert.equal(view.suggested, '~/Offlane');
+    assert.deepEqual(methods(), ['folder.state']);
+  });
+
+  test('its size is the folder’s line of Storage, and nothing else', async () => {
+    const { fromPage } = wired();
+    assert.deepEqual((await fromPage(OFFLANE_FOLDER_IPC.size)).value, {
+      bytes: 7,
+      files: 2,
+    });
+  });
+
+  test('a move opens the dialog beside the folder, asks, and then moves', async () => {
+    const to = path.join(HOME, 'Work');
+    const { fromPage, asked, dialogs } = wired({ picked: to });
+    // What a page sends with it is never looked at.
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.move, '/etc');
+    assert.deepEqual(dialogs, [{ kind: 'move', from: HOME }]);
+    assert.deepEqual(answer.value, {
+      use: 'make',
+      where: '~/Work',
+      found: null,
+      notes: [],
+    });
+    // Nothing is moved before the person says Move Here.
+    assert.deepEqual(
+      asked.filter(({ method }) => method === 'folder.move'),
+      [{ method: 'folder.move', params: { path: to } }],
+    );
+    const done = await fromPage(OFFLANE_FOLDER_IPC.confirmMove, '/etc');
+    assert.deepEqual(
+      asked.filter(({ method }) => method === 'folder.move')[1],
+      {
+        method: 'folder.move',
+        params: { path: to, use: 'make' },
+      },
+    );
+    const value = done.value as { view: { where: string }; said: string };
+    assert.equal(value.view.where, '~/Work');
+    assert.match(value.said, /still at ~\/Offlane\. .*Results moved\.$/);
+    assert.doesNotMatch(JSON.stringify([answer, done]), new RegExp(HOME));
+    // Once only.
+    const again = await fromPage(OFFLANE_FOLDER_IPC.confirmMove);
+    assert.equal(again.error?.message, NOTHING_TO_MOVE);
+  });
+
+  test('a place that holds other things is told as the folder made inside it', async () => {
+    const { fromPage, asked } = wired({
+      picked: path.join(HOME, 'Documents'),
+      judge: crowded,
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.move);
+    assert.deepEqual(answer.value, {
+      use: 'inside',
+      where: '~/Documents/Offlane',
+      found: null,
+      notes: [],
+    });
+    await fromPage(OFFLANE_FOLDER_IPC.confirmMove);
+    assert.deepEqual(
+      asked.filter(({ method }) => method === 'folder.move')[1],
+      {
+        method: 'folder.move',
+        params: { path: insideAt, use: 'inside' },
+      },
+    );
+  });
+
+  test('only the page that was asked can move, and only to where it was asked', async () => {
+    const { fromPage, invoke, ipc, methods } = wired({
+      picked: path.join(HOME, 'Documents'),
+      judge: crowded,
+    });
+    await fromPage(OFFLANE_FOLDER_IPC.move);
+    const other = await invoke(
+      OFFLANE_FOLDER_IPC.confirmMove,
+      `${appOrigin}/settings`,
+      8,
+    );
+    assert.equal(other.error?.message, NOTHING_TO_MOVE);
+    // A place to move to is never a folder to use.
+    assert.equal(
+      (await fromPage(OFFLANE_FOLDER_IPC.use)).error?.message,
+      NOTHING_TO_USE,
+    );
+    assert.deepEqual(methods(), ['folder.state', 'folder.move']);
+    // Nor is a folder to use a place to move to.
+    await fromPage(OFFLANE_FOLDER_IPC.suggest);
+    assert.equal(
+      (await fromPage(OFFLANE_FOLDER_IPC.confirmMove)).error?.message,
+      NOTHING_TO_MOVE,
+    );
+    // A page that goes leaves nothing behind.
+    await fromPage(OFFLANE_FOLDER_IPC.move);
+    ipc.forgetPage(7);
+    assert.equal(
+      (await fromPage(OFFLANE_FOLDER_IPC.confirmMove)).error?.message,
+      NOTHING_TO_MOVE,
+    );
+  });
+
+  test('a dialog closed without a choice forgets the place asked about before', async () => {
+    const { fromPage, methods } = wired({
+      picked: [path.join(HOME, 'Work'), null],
+    });
+    assert.equal((await fromPage(OFFLANE_FOLDER_IPC.move)).ok, true);
+    assert.deepEqual(await fromPage(OFFLANE_FOLDER_IPC.move), {
+      ok: true,
+      value: null,
+    });
+    assert.equal(
+      (await fromPage(OFFLANE_FOLDER_IPC.confirmMove)).error?.message,
+      NOTHING_TO_MOVE,
+    );
+    assert.equal(
+      methods().filter((method) => method === 'folder.move').length,
+      1,
+    );
+  });
+
+  test('with no folder there is nothing to move, and no dialog', async () => {
+    const { fromPage, dialogs } = wired({ view: NONE, picked: HOME });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.move);
+    assert.equal(answer.error?.message, FOLDER_REFUSALS.none);
+    assert.deepEqual(dialogs, []);
+  });
+
+  test('Check Folder says what it found', async () => {
+    const { fromPage } = wired();
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.check);
+    assert.match((answer.value as { said: string }).said, /^1 thing this Mac/);
+  });
+
+  test('Stop Using answers no folder, and forgets where it was to move', async () => {
+    const { fromPage, methods } = wired({
+      picked: path.join(HOME, 'Documents'),
+      judge: crowded,
+    });
+    await fromPage(OFFLANE_FOLDER_IPC.move);
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.equal(
+      (answer.value as { view: { where: unknown } }).view.where,
+      null,
+    );
+    assert.equal((await fromPage(OFFLANE_FOLDER_IPC.confirmMove)).ok, false);
+    assert.deepEqual(methods(), ['folder.state', 'folder.move', 'folder.stop']);
+  });
+
+  test('Use It on This Mac asks the core', async () => {
+    const { fromPage, methods } = wired({
+      view: coreView({ state: 'elsewhere' }),
+    });
+    assert.equal((await fromPage(OFFLANE_FOLDER_IPC.useHere)).ok, true);
+    assert.equal(methods()[0], 'folder.useHere');
+  });
+
+  test('Show in Finder opens the folder in use, and only it', async () => {
+    const { fromPage, shown } = wired();
+    assert.equal((await fromPage(OFFLANE_FOLDER_IPC.reveal, '/etc')).ok, true);
+    assert.deepEqual(shown, [FOLDER]);
+  });
+
+  test('Show in Finder says why it can’t, with no folder or one away', async () => {
+    const none = wired({ view: NONE });
+    assert.equal(
+      (await none.fromPage(OFFLANE_FOLDER_IPC.reveal)).error?.message,
+      FOLDER_REFUSALS.none,
+    );
+    const away = wired({ view: coreView({ state: 'away' }) });
+    assert.equal(
+      (await away.fromPage(OFFLANE_FOLDER_IPC.reveal)).error?.message,
+      FOLDER_LINES.away,
+    );
+    assert.deepEqual([...none.shown, ...away.shown], []);
+  });
+
+  test('results are saved in the folder’s data, never where a page says', async () => {
+    const { fromPage, asked } = wired();
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.resultsHere, '/etc');
+    assert.equal(answer.ok, true);
+    assert.deepEqual(
+      asked.find(({ method }) => method === 'settings.update'),
+      {
+        method: 'settings.update',
+        params: { downloadDir: path.join(FOLDER, 'data') },
+      },
+    );
+  });
+
+  test('results are saved in a locked folder too', async () => {
+    const { fromPage, methods } = wired({
+      view: coreView({ state: 'locked' }),
+    });
+    assert.equal((await fromPage(OFFLANE_FOLDER_IPC.resultsHere)).ok, true);
+    assert.ok(methods().includes('settings.update'));
+  });
+
+  test('results aren’t moved to a folder in any other state, nor while it moves', async () => {
+    const cases = [
+      ...REFUSING_STATES.map((state) => ({
+        view: coreView({ state }),
+        said: RESULTS_REFUSALS[state as keyof typeof RESULTS_REFUSALS],
+      })),
+      {
+        view: coreView({ moving: { from: FOLDER, to: path.join(HOME, 'W') } }),
+        said: RESULTS_WHILE_MOVING,
+      },
+      { view: coreView({ state: 'teleported' }), said: FOLDER_REFUSALS.notNow },
+      { view: NONE, said: FOLDER_REFUSALS.none },
+    ];
+    for (const { view, said } of cases) {
+      const { fromPage, methods } = wired({ view });
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.resultsHere);
+      assert.equal(answer.ok, false, String(view.state));
+      assert.equal(answer.error?.message, said, String(view.state));
+      assert.equal(methods().includes('settings.update'), false);
+    }
+  });
+});
+
+describe('choosing the save folder', () => {
+  /** The dialog gives `picked`; the core's settings say `now`. */
+  function asked(picked: string | null, now = path.join(HOME, 'Downloads')) {
+    const calls: { method: string; params: unknown }[] = [];
+    const opened: (string | undefined)[] = [];
+    const answer = chooseDownloadDir({
+      call: async (method, params) => {
+        calls.push({ method, params });
+        return method === 'settings.get' ? { downloadDir: now } : {};
+      },
+      choose: async (from) => {
+        opened.push(from);
+        return picked;
+      },
+      home: HOME,
+    });
+    return { answer, calls, opened };
+  }
+
+  test('the folder chosen is kept, and the page is told it only as words', async () => {
+    const dir = path.join(HOME, 'Results');
+    const { answer, calls, opened } = asked(dir);
+    assert.equal(await answer, '~/Results');
+    assert.deepEqual(opened, [path.join(HOME, 'Downloads')]);
+    assert.deepEqual(calls.at(-1), {
+      method: 'settings.update',
+      params: { downloadDir: dir },
+    });
+  });
+
+  test('a folder outside the home folder is told by its name, never where it is', async () => {
+    const dir = '/Volumes/Backup/Results';
+    const { answer, calls } = asked(dir);
+    assert.equal(await answer, 'Results');
+    assert.deepEqual(calls.at(-1), {
+      method: 'settings.update',
+      params: { downloadDir: dir },
+    });
+  });
+
+  test('a dialog closed without a choice changes nothing', async () => {
+    const { answer, calls } = asked(null);
+    assert.equal(await answer, null);
+    assert.deepEqual(
+      calls.map(({ method }) => method),
+      ['settings.get'],
+    );
   });
 });

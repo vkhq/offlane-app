@@ -222,6 +222,8 @@ test('a button’s own words find the section that draws it', () => {
 const formerWords: Record<string, string> = {
   Preferences:
     'downloads folder simultaneous compatible formats metadata proxy speed limit network sign in cookies browser instagram login',
+  'Offlane Folder':
+    'offlane folder another mac copy move new mac password private locked unlock support data results save where saved check stop using show in finder privacy readable',
   Account:
     'account offlane sign in sign up sign out log in create profile name email delete manage',
   Toolkits:

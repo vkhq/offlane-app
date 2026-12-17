@@ -39,6 +39,27 @@ export const PREFERENCES_SEARCH: SearchGroup = {
   sections: [DOWNLOADS, NETWORK],
 };
 
+export const FOLDER_PLACE = section(
+  'folder',
+  'folder',
+  'Offlane Folder',
+  'another mac copy move new mac where show in finder use this folder change',
+);
+export const FOLDER_SAVED = section(
+  'folder',
+  'saved',
+  'What’s Saved',
+  'readable locked private never saved clipboard history speak to type pictures copied size privacy',
+);
+export const FOLDER_SEARCH: SearchGroup = {
+  name: 'Offlane Folder',
+  // Password, Results and the folder's actions are drawn only once a
+  // folder is chosen, so what they show finds the group at its top.
+  words:
+    'password unlock results save in offlane folder keep results somewhere else check folder stop using support data',
+  sections: [FOLDER_PLACE, FOLDER_SAVED],
+};
+
 export const OFFLANE_ACCOUNT = section(
   'account',
   'account',
@@ -307,6 +328,7 @@ export const CHANGELOG_SEARCH: SearchGroup = {
 /** Every group a search can find, in Settings' order, for the tests. */
 export const ALL_SEARCH_GROUPS: readonly SearchGroup[] = [
   PREFERENCES_SEARCH,
+  FOLDER_SEARCH,
   ACCOUNT_SEARCH,
   TOOLKITS_SEARCH,
   ENGINES_SEARCH,

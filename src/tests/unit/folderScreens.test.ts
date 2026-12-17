@@ -22,6 +22,15 @@ before(async () => {
     use: never,
     setPassword: never,
     unlock: never,
+    details: never,
+    size: never,
+    move: never,
+    confirmMove: never,
+    useHere: never,
+    check: never,
+    stop: never,
+    reveal: never,
+    resultsHere: never,
   };
   // The page's copies are made from `window` as their modules load, so the
   // fakes are in place first.

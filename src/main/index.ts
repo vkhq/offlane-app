@@ -1674,10 +1674,10 @@ registerNotesFolderIpc({
   },
 });
 
-// The Offlane folder, asked for on first start and from Home: the core's,
-// asked as the page. The folder dialog is shown here, and main keeps the
-// folder shown, so a page never names one.
-registerOfflaneFolderIpc({
+// The Offlane folder, asked for on first start, from Home and in Settings:
+// the core's, asked as the page. The folder dialog is shown here, and main
+// keeps the folder shown, so a page never names one.
+const offlaneFolderIpc = registerOfflaneFolderIpc({
   ipcMain: pageIpc,
   ipcHandle: mainIpc.ipcHandle,
   registry,
@@ -1687,30 +1687,40 @@ registerOfflaneFolderIpc({
     app.getPath('home'),
     devUserData(app.isPackaged, process.env, app.getPath('appData')) !== null,
   ),
-  chooseFolder: async (page, kind) => {
+  chooseFolder: async (page, kind, from) => {
     const window = BrowserWindow.fromWebContents(page);
     const options: Electron.OpenDialogOptions =
-      kind === 'new'
+      kind === 'move'
         ? {
-            title: 'Choose a Folder for Offlane',
+            title: 'Move Your Offlane Folder',
             message:
-              'Your results, settings and everything you make are saved here.',
-            buttonLabel: 'Choose',
-            defaultPath: app.getPath('home'),
+              'Your Offlane folder is copied here and checked before it’s used.',
+            buttonLabel: 'Move Here',
+            defaultPath: from ?? app.getPath('home'),
             properties: ['openDirectory', 'createDirectory'],
           }
-        : {
-            title: 'Choose Your Offlane Folder',
-            message: 'Choose the Offlane folder you copied to this Mac.',
-            buttonLabel: 'Choose',
-            defaultPath: app.getPath('home'),
-            properties: ['openDirectory'],
-          };
+        : kind === 'new'
+          ? {
+              title: 'Choose a Folder for Offlane',
+              message:
+                'Your results, settings and everything you make are saved here.',
+              buttonLabel: 'Choose',
+              defaultPath: app.getPath('home'),
+              properties: ['openDirectory', 'createDirectory'],
+            }
+          : {
+              title: 'Choose Your Offlane Folder',
+              message: 'Choose the Offlane folder you copied to this Mac.',
+              buttonLabel: 'Choose',
+              defaultPath: app.getPath('home'),
+              properties: ['openDirectory'],
+            };
     const picked = window
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options);
     return picked.canceled ? null : (picked.filePaths[0] ?? null);
   },
+  reveal: (folder) => shell.openPath(folder),
   log: (line) => console.warn(line),
 });
 
@@ -1821,6 +1831,7 @@ app.on('web-contents-created', (_event, contents) => {
   const page = contents.id;
   contents.once('destroyed', () => {
     recipesIpc.forgetPage(page);
+    offlaneFolderIpc.forgetPage(page);
     rulesIpc.forgetPage(page);
   });
 });
