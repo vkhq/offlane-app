@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import artBoxes from '../../renderer/launcher/artBoxes.json';
+import { keptArt } from '../../renderer/launcher/captureArt';
+import { measureArt } from '../../renderer/launcher/measureArt';
 import {
+  artTables,
   badges,
+  boxOf,
   commandArt,
   fallbackArt,
   fileArt,
@@ -11,6 +16,8 @@ import {
   otherArt,
   phraseArt,
   phraseArtOf,
+  projectArt,
+  reminderArt,
   type RowArt,
   toolArt,
 } from '../../renderer/launcher/rowArt';
@@ -94,5 +101,56 @@ describe('the pictures of the launcher’s rows', () => {
       }
       if (badge) assert.ok(badges[badge]);
     }
+  });
+});
+
+describe('the boxes the pictures are fitted to their tiles by', () => {
+  const every = Object.entries(artTables).flatMap(([table, rows]) =>
+    Object.entries(rows).map(([key, art]) => ({
+      name: `${table}/${key}`,
+      art,
+    })),
+  );
+
+  test('cover every table of pictures', () => {
+    const tables = Object.values(artTables);
+    for (const table of [
+      toolArt,
+      commandArt,
+      phraseArt,
+      otherArt,
+      fallbackArt,
+      heldFileArt,
+      keptArt,
+    ]) {
+      assert.ok(tables.includes(table));
+    }
+    const pictures = new Set(every.map(({ art }) => art));
+    for (const art of [
+      ...Object.values(fileArt),
+      folderArt,
+      projectArt,
+      reminderArt,
+    ]) {
+      assert.ok(pictures.has(art));
+    }
+  });
+
+  test('are kept for every picture', () => {
+    for (const { name, art } of every) assert.ok(boxOf(art), name);
+  });
+
+  test('are each what its picture measures', () => {
+    // Run `npm run art-boxes` after drawing a picture, to measure it.
+    for (const { name, art } of every) {
+      assert.deepEqual(boxOf(art), measureArt(art.marks), name);
+    }
+  });
+
+  test('are kept for no picture that is gone', () => {
+    assert.deepEqual(
+      Object.keys(artBoxes).sort(),
+      every.map(({ name }) => name).sort(),
+    );
   });
 });

@@ -60,12 +60,14 @@ function cssColour(value: string): string | null {
   return hexOf({ r: Number(r), g: Number(g), b: Number(b), a: Number(a) });
 }
 
-/** Each colour token a block of the launcher's CSS sets, by name. */
+/** Each colour token a block of the launcher's CSS sets, by name. A row's
+ *  picture, its tile and the white glyph on it, is left out: it is the same
+ *  in every scheme, as an app's icon is, so no scheme sets it. */
 const colourTokens = (block: string) =>
   new Map(
-    [...block.matchAll(/--color-launcher-([a-z-]+):\s*([^;]+);/g)].map(
-      ([, name, value]) => [name, value.trim()],
-    ),
+    [...block.matchAll(/--color-launcher-([a-z-]+):\s*([^;]+);/g)]
+      .filter(([, name]) => name !== 'glyph' && !name.startsWith('tile-'))
+      .map(([, name, value]) => [name, value.trim()]),
   );
 
 describe('a scheme’s tokens', () => {

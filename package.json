@@ -39,6 +39,7 @@
     "banners": "node scripts/bake-banners.mjs",
     "icons": "node scripts/make-icons.mjs",
     "icons:dev": "node scripts/make-dev-icons.mjs",
+    "art-boxes": "tsx scripts/launcher-art-boxes.ts",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "nativeLauncher": {

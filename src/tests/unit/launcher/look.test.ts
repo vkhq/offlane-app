@@ -38,10 +38,6 @@ const parts = readdirSync(launcherDir, { recursive: true, encoding: 'utf8' })
     return { file, strings };
   });
 
-/** Its pictures' tiles keep their own colours: they are artwork, drawn the
- *  same from row art in both launchers. */
-const ART = 'RowIcon.tsx';
-
 describe('the launcher’s tokens', () => {
   test('have the radii measured on the native launcher', () => {
     assert.equal(tokens.get('--radius-launcher-panel'), '26.5px');
@@ -114,7 +110,6 @@ describe('the launcher’s parts', () => {
           /\b(?:shadow|leading|text)-\[/,
           `${file}: ${classes}`,
         );
-        if (file === ART) continue;
         assert.doesNotMatch(
           classes,
           /\b(?:text|bg|border|ring|caret|accent|outline)-(?:white|black|(?:red|emerald|purple|indigo|green|blue)-\d+)\b/,

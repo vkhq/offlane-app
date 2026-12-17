@@ -11,14 +11,36 @@ import {
 } from 'offlane-core/shared/windows/commands';
 import { layoutFrame } from 'offlane-core/shared/windows/layout';
 import { phraseRowOf } from 'offlane-core/shared/launcher/systemPhrases';
-import { captureArt } from './captureArt';
+import artBoxes from './artBoxes.json';
+import { captureArt, keptArt } from './captureArt';
 
-/** white (shaded), soft (see-through white), cut (the tile's colour), dark,
- *  and three for what a colour says. */
+/** white, soft (see-through white), cut (the tile's colour), and four that
+ *  the tile's colour paints too: dark, for a slash through something, which
+ *  is drawn white with a gap cut round it, and three for what a colour once
+ *  said. A picture has two colours only, its tile's and white. */
 export type Tone = 'white' | 'soft' | 'cut' | 'dark' | 'red' | 'green' | 'blue';
 
+/** How a mark is drawn, beyond its tone and width. */
+export interface MarkStyle {
+  /** A filled shape has an edge 1 unit wide in its own paint, with round
+   *  joins, which rounds its corners. */
+  edge?: boolean;
+  /** A line is drawn in dashes: its dash and gap lengths, in the units of
+   *  its picture. */
+  dash?: string;
+}
+
 /** One shape on the 22-unit grid: filled, or a line of this width. */
-export type Mark = readonly [tone: Tone, path: string, line?: number];
+export type Mark = readonly [
+  tone: Tone,
+  path: string,
+  line?: number,
+  style?: MarkStyle,
+];
+
+/** The box a picture's white covers, as [left, top, right, bottom] on its
+ *  grid: what the picture is fitted to the tile by. */
+export type Box = readonly [x0: number, y0: number, x1: number, y1: number];
 
 export type TileName =
   | 'brand'
@@ -36,10 +58,11 @@ export type TileName =
   | 'ink'
   | 'web'
   | 'quiet'
-  /** No tile: the picture is the whole icon. */
+  /** A file's or folder's own picture, for when macOS gives none. */
   | 'none';
 
-/** A small black disc at the bottom right, with what it does on it. */
+/** What a row once showed on a small disc at the bottom right. It stays
+ *  in the data, but nothing draws it: a row shows its picture alone. */
 export type Badge = keyof typeof badges;
 
 export interface RowArt {
@@ -1818,3 +1841,35 @@ export function phraseArtOf(itemId: string): RowArt {
     ? phraseArt[card]
     : otherArt.phrase;
 }
+
+/** Every table of pictures, by the name their boxes are kept under in
+ *  artBoxes.json: a picture is `<table>/<key>` there. */
+export const artTables: Readonly<
+  Record<string, Readonly<Record<string, RowArt>>>
+> = {
+  tools: toolArt,
+  commands: commandArt,
+  phrases: phraseArt,
+  other: otherArt,
+  'search-with': fallbackArt,
+  'held-files': heldFileArt,
+  'file-kinds': { ...fileArt, folder: folderArt },
+  captures: keptArt,
+  more: { project: projectArt, reminder: reminderArt },
+};
+
+/** Each picture's box, by its marks: rows that share a drawing share its
+ *  box. The boxes were measured beforehand (npm run art-boxes), never as
+ *  the launcher draws. */
+const boxes = new WeakMap<readonly Mark[], Box>();
+const stored: Readonly<Record<string, readonly number[] | undefined>> =
+  artBoxes;
+for (const [table, rows] of Object.entries(artTables)) {
+  for (const [key, art] of Object.entries(rows)) {
+    const box = stored[`${table}/${key}`];
+    if (box) boxes.set(art.marks, [box[0], box[1], box[2], box[3]]);
+  }
+}
+
+/** The box a picture is fitted to its tile by. */
+export const boxOf = (art: RowArt): Box | undefined => boxes.get(art.marks);

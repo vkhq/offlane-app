@@ -246,6 +246,32 @@
   --spacing-launcher-walk-hotkey: 160px;
   --spacing-launcher-walk-tick: 14px;
 
+  /* A row's picture: one flat white glyph on a tile of one solid colour,
+     with no gradient, shine or shadow. Each kind of row has its tile's
+     colour, the same in every colour scheme, as an app's icon is; what is
+     cut out of the glyph is the tile's colour too. */
+  --color-launcher-glyph: #ffffff;
+  --color-launcher-tile-video: #2b6cf0;
+  --color-launcher-tile-pdf: #e5453b;
+  --color-launcher-tile-images: #1fa45a;
+  --color-launcher-tile-audio: #f08a1c;
+  --color-launcher-tile-text: #0f9fb5;
+  --color-launcher-tile-files: #8556e8;
+  --color-launcher-tile-system: #5f6672;
+  /* Open Offlane, and a recipe of Offlane's tools. */
+  --color-launcher-tile-brand: var(--color-brand);
+  --color-launcher-tile-clipboard: #e0a100;
+  --color-launcher-tile-link: #5b5bd6;
+  --color-launcher-tile-timer: #e85d8a;
+  --color-launcher-tile-folder: #1e9bf0;
+  /* Scripts and commands typed. */
+  --color-launcher-tile-ink: #30343c;
+  --color-launcher-tile-web: #0a84ff;
+  /* A hint, which does nothing itself. */
+  --color-launcher-tile-quiet: #c9ccd3;
+  /* A file's or folder's own picture, for when macOS gives none. */
+  --color-launcher-tile-none: #9aa0aa;
+
   /* Corners, measured in points on the native launcher, where each is a
      continuous corner. */
   --radius-launcher-panel: 26.5px;
@@ -323,13 +349,9 @@
     var(--radius-launcher-code-block) * 1.4
   );
 
-  /* The ⌘K panel's lift off the rows, and the light along a tile's top, as
-     on an app's icon. */
+  /* The ⌘K panel's lift off the rows. */
   --shadow-launcher-menu:
     0 0 0 0.5px rgb(0 0 0 / 0.18), 0 18px 50px rgb(0 0 0 / 0.22);
-  --shadow-launcher-tile:
-    inset 0 0.5px 0 rgb(255 255 255 / 0.35),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
   /* A capture's card's lift off whatever is behind it: it lies on the
      person's own windows, with no panel round it. */
   --shadow-launcher-capture:
