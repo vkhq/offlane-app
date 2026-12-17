@@ -530,7 +530,7 @@ export function FolderCardView({
         >
           Choose Folder…
         </button>
-        <p id={later} className="basis-full text-xs text-ink-faint">
+        <p id={later} className="basis-full text-xs text-ink-soft">
           You can choose a folder later in{' '}
           <button
             type="button"

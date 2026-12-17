@@ -66,6 +66,15 @@ describe('Home’s folder card', () => {
     );
   });
 
+  test('that line is drawn in the secondary text colour, which reads', () => {
+    // The faint colour is about 2.3:1 on the card, too light for words a
+    // person needs; the secondary one is above 4.5:1.
+    assert.match(
+      card(),
+      /<p id="[^"]+" class="[^"]*\btext-ink-soft\b[^"]*">You can choose/,
+    );
+  });
+
   test('Not Now is described by that line', () => {
     const page = card();
     const described = /aria-describedby="([^"]+)"[^>]*>Not Now</.exec(page);
