@@ -137,7 +137,12 @@ export function RecipesPage({
   // can name the Download Folder where that is where they go: followed
   // while the page is open, as it may change, or be answered only once the
   // launcher has started; null until known or where there is no launcher.
+  // Followed afresh, and so asked at once, as the editor opens: while the
+  // native launcher is in use the core tells it, not this page, that the
+  // settings changed, so a page drawn before main could answer would
+  // otherwise wait for the window to be left and come back to.
   const [settingsSave, setSettingsSave] = useState<SettingsSave>(null);
+  const editorOpen = editing !== null;
   useEffect(
     () =>
       followSettingsSave(
@@ -150,7 +155,7 @@ export function RecipesPage({
         },
         setSettingsSave,
       ),
-    [],
+    [editorOpen],
   );
 
   const reloadFinder = useCallback(() => {

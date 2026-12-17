@@ -82,6 +82,21 @@ describe('where Settings saves results', () => {
     assert.equal(told.at(-1), 'folder');
   });
 
+  test('is known as the editor opens, though the core told the page nothing', async () => {
+    // The native launcher is in use, so the core tells it, not the page,
+    // that the settings changed; and the window was never left.
+    const stop = follow();
+    await settle();
+    settings.ready = true;
+    await settle();
+    assert.deepEqual(told, [null]);
+    // The editor opens: the page follows afresh, and asks at once.
+    stop();
+    follow();
+    await settle();
+    assert.deepEqual(told, [null, 'folder']);
+  });
+
   test('follows a change made while the page is open', async () => {
     settings.ready = true;
     follow();
