@@ -90,6 +90,7 @@ import {
   appPids,
   Deadline,
   kindsOf,
+  quitRunning,
   launcherPids,
   LIST_WINDOWS,
   NATIVE_PROCESS,
@@ -123,7 +124,7 @@ import {
   type Key,
 } from './keys';
 
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /** The programs the bench runs, by their full paths on every Mac, so none
  *  is found through PATH. */
@@ -157,6 +158,36 @@ function run(
       },
     );
   });
+}
+
+/** Asks each app bundle given that is running to quit, by its bundle id,
+ *  as the Dock's Quit does. One that isn't running isn't opened. */
+async function quitApps(bundles: readonly string[]): Promise<void> {
+  for (const bundle of bundles) {
+    const id = (
+      await run(PLUTIL, [
+        '-extract',
+        'CFBundleIdentifier',
+        'raw',
+        path.join(bundle, 'Contents', 'Info.plist'),
+      ]).catch(() => '')
+    ).trim();
+    if (!/^[\w.-]{1,200}$/.test(id)) continue;
+    // The id is passed as an argument, never put in the script's text.
+    await run(
+      OSASCRIPT,
+      [
+        '-e',
+        'on run argv',
+        '-e',
+        'if application id (item 1 of argv) is running then tell application id (item 1 of argv) to quit',
+        '-e',
+        'end run',
+        id,
+      ],
+      15_000,
+    ).catch(() => '');
+  }
 }
 
 /** Offlane's data folder and the files the bench reads or changes in it. */
@@ -1203,12 +1234,28 @@ export async function compareLaunchers(options: Options): Promise<number> {
     );
     return 2;
   }
-  const procs = parsePs(await run(PS, ['-axo', 'pid=,ppid=,command=']));
-  if (
-    appPids(procs, executable).length > 0 ||
-    launcherPids(procs, launcher).length > 0
-  ) {
-    console.error('Offlane is running. Quit it first (⌘⌥Q).');
+  const running = async () => {
+    const procs = parsePs(await run(PS, ['-axo', 'pid=,ppid=,command=']));
+    return [...appPids(procs, executable), ...launcherPids(procs, launcher)];
+  };
+  const left = await quitRunning(process.env, {
+    pids: running,
+    quit: () =>
+      quitApps([bundle, path.dirname(path.dirname(path.dirname(launcher)))]),
+    kill: (pids) => {
+      for (const pid of pids) {
+        try {
+          process.kill(pid, 'SIGKILL');
+        } catch {
+          // Gone meanwhile.
+        }
+      }
+    },
+    wait: sleep,
+    now: Date.now,
+  });
+  if (left !== null) {
+    console.error(left);
     return 2;
   }
   const version = (

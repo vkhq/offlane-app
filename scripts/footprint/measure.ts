@@ -978,3 +978,55 @@ export function showWayOf(
           'needs GitHub’s Mac (the hotkey is posted system-wide only there)',
       };
 }
+
+/** What the launchers' bench does about a copy of Offlane already running. */
+export type Running = {
+  /** The app's and the native launcher's pids now (never the core's). */
+  pids: () => Promise<number[]>;
+  /** Asks each to quit, as a person's quit does. */
+  quit: () => Promise<void>;
+  /** Makes them quit. */
+  kill: (pids: readonly number[]) => void;
+  wait: (ms: number) => Promise<void>;
+  now: () => number;
+};
+
+/** How long a running Offlane has to quit when asked, and then to go once
+ *  made to. */
+export const QUIT_WAIT = { asked: 30_000, made: 5_000 } as const;
+
+/**
+ * Makes sure no copy of the app nor of the native launcher runs before the
+ * bench starts its own. On GitHub's Mac, where the install may leave
+ * Offlane open and nobody uses it, the bench quits it: asked first, and
+ * made to after 30 s. On a person's Mac it is theirs, so the bench refuses
+ * and says how to quit it. The core is left running either way, as a quit
+ * leaves it. Gives null once none runs, else why the bench can't go on.
+ */
+export async function quitRunning(
+  env: Readonly<Record<string, string | undefined>>,
+  running: Running,
+): Promise<string | null> {
+  if ((await running.pids()).length === 0) return null;
+  if (env.GITHUB_ACTIONS !== 'true') {
+    return 'Offlane is running. Quit it first (⌘⌥Q).';
+  }
+  console.log('Offlane is running (left by the install); quitting it.');
+  // A quit that fails to be asked is made to happen below all the same.
+  await running.quit().catch(() => {});
+  const goneBy = async (ms: number) => {
+    const end = running.now() + ms;
+    for (;;) {
+      const left = await running.pids();
+      if (left.length === 0) return [];
+      if (running.now() >= end) return left;
+      await running.wait(250);
+    }
+  };
+  const left = await goneBy(QUIT_WAIT.asked);
+  if (left.length === 0) return null;
+  running.kill(left);
+  return (await goneBy(QUIT_WAIT.made)).length === 0
+    ? null
+    : 'Offlane kept running after it was quit and then killed.';
+}

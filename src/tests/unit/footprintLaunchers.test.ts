@@ -68,6 +68,8 @@ import {
   nameProcesses,
   OutOfTime,
   type Options,
+  quitRunning,
+  QUIT_WAIT,
   parseArgs,
   parsePs,
   gaugesOnText,
@@ -1037,5 +1039,88 @@ describe('the menu bar gauges, on for a stretch', () => {
     assert.equal(readFileSync(file, 'utf8'), SETTINGS);
     finish();
     await running;
+  });
+});
+
+describe('an Offlane already running when the bench starts', () => {
+  /** A Mac whose Offlane goes `quitAfter` ms after it is asked to quit
+   *  (never, for null), and at once when killed. */
+  const fakeMac = (quitAfter: number | null, killable = true) => {
+    const mac = {
+      now: 0,
+      pids: [41, 42],
+      asked: null as number | null,
+      killed: [] as number[],
+    };
+    return {
+      mac,
+      running: {
+        pids: async () => {
+          if (
+            mac.asked !== null &&
+            quitAfter !== null &&
+            mac.now >= mac.asked + quitAfter
+          ) {
+            mac.pids = [];
+          }
+          return [...mac.pids];
+        },
+        quit: async () => {
+          mac.asked = mac.now;
+        },
+        kill: (pids: readonly number[]) => {
+          mac.killed.push(...pids);
+          if (killable) mac.pids = [];
+        },
+        wait: async (ms: number) => {
+          mac.now += ms;
+        },
+        now: () => mac.now,
+      },
+    };
+  };
+  const onGitHub = { GITHUB_ACTIONS: 'true' };
+
+  test('on a person’s Mac the bench refuses and touches nothing', async () => {
+    const { mac, running } = fakeMac(0);
+    assert.equal(
+      await quitRunning({}, running),
+      'Offlane is running. Quit it first (⌘⌥Q).',
+    );
+    assert.equal(mac.asked, null);
+    assert.deepEqual(mac.killed, []);
+    assert.deepEqual(mac.pids, [41, 42]);
+  });
+
+  test('on GitHub’s Mac it is asked to quit, and waited for', async () => {
+    const { mac, running } = fakeMac(3000);
+    assert.equal(await quitRunning(onGitHub, running), null);
+    assert.equal(mac.asked, 0);
+    assert.deepEqual(mac.killed, []);
+    assert.ok(mac.now >= 3000 && mac.now < QUIT_WAIT.asked);
+  });
+
+  test('on GitHub’s Mac it is killed if still there after 30 s', async () => {
+    const { mac, running } = fakeMac(null);
+    assert.equal(await quitRunning(onGitHub, running), null);
+    assert.deepEqual(mac.killed, [41, 42]);
+    assert.ok(mac.now >= QUIT_WAIT.asked);
+  });
+
+  test('one that outlives being killed is said, not run beside', async () => {
+    const { running } = fakeMac(null, false);
+    assert.equal(
+      await quitRunning(onGitHub, running),
+      'Offlane kept running after it was quit and then killed.',
+    );
+  });
+
+  test('none running: nothing is asked, anywhere', async () => {
+    for (const env of [{}, onGitHub]) {
+      const { mac, running } = fakeMac(0);
+      mac.pids = [];
+      assert.equal(await quitRunning(env, running), null);
+      assert.equal(mac.asked, null);
+    }
   });
 });
