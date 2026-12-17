@@ -297,3 +297,81 @@ describe('why a run’s card says its result was saved away', () => {
     assert.equal(savedCardLine({ ...away, savedWhy: 'setting' }), null);
   });
 });
+
+/** The core's notes on a run it saved in the Download Folder instead of
+ *  beside its original, each of which says where and why itself. */
+const folderNotes = [
+  [
+    'unwritable',
+    'Saved in the Download Folder, as Offlane can’t save beside the original.',
+  ],
+  [
+    'split',
+    'Saved in the Download Folder, as its files are in different folders.',
+  ],
+  [
+    'capture',
+    'Saved in the Download Folder, so it isn’t deleted with the original.',
+  ],
+] as const;
+
+describe('a run whose note already says where it was saved', () => {
+  const unwritable = {
+    status: 'done' as const,
+    input: 'Report.pdf',
+    outputs: ['Report.docx'],
+    savedTo: 'download-folder' as const,
+  };
+
+  test('its card says it once, in the note, with no line of its own', () => {
+    for (const [savedWhy, note] of folderNotes) {
+      const job = { ...unwritable, savedWhy, note };
+      assert.equal(savedCardLine(job), null, savedWhy);
+      const markup = renderToStaticMarkup(
+        createElement(ResultCard, {
+          icon: FileIcon,
+          title: 'Report.docx',
+          details: 'DOCX',
+          note: cardLines(job),
+          saved: savedCardLine(job),
+          onMenu: () => {},
+        }),
+      );
+      assert.equal(markup.split('Download Folder').length - 1, 1, savedWhy);
+      assert.match(markup, new RegExp(note));
+      assert.doesNotMatch(markup, /Saved in your/);
+    }
+    // Said in the middle of a longer note too.
+    assert.equal(
+      savedCardLine({
+        ...unwritable,
+        savedWhy: 'unwritable',
+        note: `Some fonts were swapped. ${folderNotes[0][1]}`,
+      }),
+      null,
+    );
+  });
+
+  test('a note that doesn’t say where keeps the line', () => {
+    const job = {
+      ...unwritable,
+      savedWhy: 'unwritable' as const,
+      note: 'Any fonts the converter doesn’t have are swapped for similar ones.',
+    };
+    const line =
+      'Saved in your Download Folder: Offlane can’t save in that folder.';
+    assert.equal(savedCardLine(job), line);
+    const markup = renderToStaticMarkup(
+      createElement(ResultCard, {
+        icon: FileIcon,
+        title: 'Report.docx',
+        details: 'DOCX',
+        note: cardLines(job),
+        saved: savedCardLine(job),
+        onMenu: () => {},
+      }),
+    );
+    assert.match(markup, new RegExp(line));
+    assert.match(markup, /fonts the converter/);
+  });
+});

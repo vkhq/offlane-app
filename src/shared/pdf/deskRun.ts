@@ -448,7 +448,8 @@ export function stripOf(
       : [],
   );
   const failed = jobs.filter((job) => job.status === 'failed');
-  // Said once for files saved away for the same reason.
+  // Said once for files saved away for the same reason; not at all for a
+  // run whose note, said on the strip already, says where it went.
   const saved = [
     ...new Set(
       jobs.flatMap((job) => {

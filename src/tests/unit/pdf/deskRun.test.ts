@@ -617,6 +617,47 @@ describe('the strip', () => {
     assert.equal(savedOf(none), undefined);
   });
 
+  test('says nothing more when the run’s note says where it went', () => {
+    for (const note of [
+      'Saved in the Download Folder, as Offlane can’t save beside the original.',
+      'Saved in the Download Folder, as its files are in different folders.',
+      'Saved in the Download Folder, so it isn’t deleted with the original.',
+    ]) {
+      const said = stripOf(
+        [
+          job({
+            outputs: ['Lease-small.pdf'],
+            note,
+            savedTo: 'download-folder',
+            savedWhy: 'unwritable',
+          }),
+        ],
+        words,
+      );
+      // The note says it, once.
+      assert.equal(said?.state !== 'working' && said?.note, note);
+      assert.equal(savedOf(said), undefined);
+    }
+  });
+
+  test('keeps the line when the note says something else', () => {
+    const said = stripOf(
+      [
+        job({
+          outputs: ['Lease-small.pdf'],
+          note: 'Some pictures were already as small as they get.',
+          savedTo: 'download-folder',
+          savedWhy: 'unwritable',
+        }),
+      ],
+      words,
+    );
+    assert.equal(
+      savedOf(said),
+      'Saved in your Download Folder: Offlane can’t save in that folder.',
+    );
+  });
+
   test('names what was made by its kind', () => {
     assert.equal(madeNoun(['a.pdf', 'b.PDF']), 'PDFs');
     assert.equal(madeNoun(['a.png', 'b.jpg']), 'pictures');

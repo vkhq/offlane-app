@@ -10,7 +10,12 @@ import {
   saveTargets,
 } from 'offlane-core/shared/saveTargets';
 import { SAVE_FOLDER_NAME } from 'offlane-core/shared/saveFolder';
-import { savedLine, savedLines, savesToLine } from '../../shared/savesTo';
+import {
+  savedLine,
+  savedLines,
+  savesToLine,
+  saysWhere,
+} from '../../shared/savesTo';
 
 const require = createRequire(import.meta.url);
 
@@ -263,5 +268,44 @@ describe('why a finished result was saved away from its original', () => {
       each: [line, null],
       all: null,
     });
+  });
+});
+
+describe('a run’s note that already says where its result went', () => {
+  // The core's own notes, as the pinned core declares them: its list isn't
+  // shared, so a note it adds or rewords fails here rather than being said
+  // twice on a card.
+  const declared = readFileSync(
+    require.resolve('offlane-core/dist/types/src/tools/outputFolder.d.ts'),
+    'utf8',
+  );
+  const notes = [...declared.matchAll(/_NOTE = "([^"]*)"/g)].map(([, note]) =>
+    JSON.parse(`"${note}"`),
+  );
+
+  test('every one of the core’s folder notes is known', () => {
+    assert.equal(notes.length, 3);
+    for (const note of notes) {
+      assert.equal(saysWhere(note), true, note);
+      assert.equal(
+        savedLine({ savedTo: 'download-folder', savedWhy: 'unwritable', note }),
+        null,
+        note,
+      );
+    }
+  });
+
+  test('other notes, or none, don’t', () => {
+    assert.equal(saysWhere(undefined), false);
+    assert.equal(saysWhere(''), false);
+    assert.equal(saysWhere('Already as small as it gets.'), false);
+    assert.equal(
+      savedLine({
+        savedTo: 'download-folder',
+        savedWhy: 'unwritable',
+        note: 'Already as small as it gets.',
+      }),
+      'Saved in your Download Folder: Offlane can’t save in that folder.',
+    );
   });
 });

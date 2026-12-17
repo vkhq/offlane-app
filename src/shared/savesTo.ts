@@ -213,14 +213,28 @@ export function savesToLine(targets: PageSaveTargets): string | null {
  * temporary folder." Worded by the core, by the same reasons it gave before
  * the run, so this line and the launcher's card always say the same. Null
  * where there is nothing to explain: saved beside the original, in a
- * recipe's own folder, in the save folder because Save Results says so, or
- * not told where (a run from before the core said it).
+ * recipe's own folder, in the save folder because Save Results says so,
+ * not told where (a run from before the core said it), or already said by
+ * the run's own `note` (see saysWhere).
  */
-export function savedLine(place: Partial<SavedPlace>): string | null {
-  const { savedTo, savedWhy } = place;
-  if (savedTo === undefined) return null;
+export function savedLine(
+  place: Partial<SavedPlace> & { note?: string },
+): string | null {
+  const { savedTo, savedWhy, note } = place;
+  if (savedTo === undefined || saysWhere(note)) return null;
   return savedAwayLine({ savedTo, savedWhy });
 }
+
+/**
+ * Whether a run's own note already says its results went to the Download
+ * Folder, and why ("Saved in the Download Folder, as Offlane can’t save
+ * beside the original."): then the line would say it a second time. The
+ * core's launcher card asks the same before it adds its line. The core
+ * doesn't share its list of those notes, so they are known by how every
+ * one of them begins, with the folder's name as the core gives it.
+ */
+export const saysWhere = (note?: string): boolean =>
+  !!note?.includes(`Saved in the ${SAVE_FOLDER_NAME}`);
 
 /**
  * What a recipe run's results say of where they were saved, from the core's

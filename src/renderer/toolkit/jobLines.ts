@@ -96,10 +96,11 @@ export function cardLines(
  * savedLine), or null. Only for a run that saved a file: one done with
  * nothing made, as a PDF already as small as it gets, is still told where
  * its result would have gone, but its card is the input's, and nothing was
- * saved there.
+ * saved there. Nor when the run's note, on the card already, says where it
+ * went and why.
  */
 export function savedCardLine(
-  job: Pick<ToolJob, 'status' | 'outputs' | 'savedTo' | 'savedWhy'>,
+  job: Pick<ToolJob, 'status' | 'outputs' | 'note' | 'savedTo' | 'savedWhy'>,
 ): string | null {
   if (job.status !== 'done' || job.outputs.length === 0) return null;
   return savedLine(job);
