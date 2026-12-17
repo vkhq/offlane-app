@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
 
-import { type SaveTarget, saveTargets } from 'offlane-core/shared/saveTargets';
+import {
+  type SaveTarget,
+  type SaveWhy,
+  saveTargets,
+} from 'offlane-core/shared/saveTargets';
 import { SAVE_FOLDER_NAME } from 'offlane-core/shared/saveFolder';
-import { savesToLine } from '../../shared/savesTo';
+import { savedLine, savedLines, savesToLine } from '../../shared/savesTo';
+
+const require = createRequire(import.meta.url);
 
 /** The line for inputs going where `places` say, summed up as the core
  *  sums them up. */
@@ -140,5 +148,120 @@ describe('where results will be saved, said before the run', () => {
       ),
       null,
     );
+  });
+});
+
+describe('why a finished result was saved away from its original', () => {
+  test('each reason names the Download Folder and why', () => {
+    const lines: Partial<Record<SaveWhy, string>> = {
+      link: 'Saved in your Download Folder: a link has no folder.',
+      download: 'Saved in your Download Folder: the download is there.',
+      pasted:
+        'Saved in your Download Folder: the original is in a temporary folder.',
+      capture:
+        'Saved in your Download Folder: Offlane deletes captures later, with what is beside them.',
+      recording:
+        'Saved in your Download Folder: Offlane keeps the recording only a while.',
+      unwritable:
+        'Saved in your Download Folder: Offlane can’t save in that folder.',
+      split:
+        'Saved in your Download Folder: the files are in different folders.',
+    };
+    for (const [why, line] of Object.entries(lines) as [SaveWhy, string][]) {
+      assert.equal(
+        savedLine({ savedTo: 'download-folder', savedWhy: why }),
+        line,
+        why,
+      );
+    }
+  });
+
+  test('every reason the core can give is worded or left out on purpose', () => {
+    // A reason the core adds later fails here until it is worded, or said
+    // to need no line.
+    const said: SaveWhy[] = [
+      'link',
+      'download',
+      'pasted',
+      'capture',
+      'recording',
+      'unwritable',
+      'split',
+    ];
+    const unsaid: SaveWhy[] = ['setting', 'in-place'];
+    const schema = JSON.parse(
+      readFileSync(
+        require.resolve('offlane-core/dist/core-api.schema.json'),
+        'utf8',
+      ),
+    ) as {
+      $defs: { SavedPlace: { properties: { savedWhy: { enum: string[] } } } };
+    };
+    assert.deepEqual(
+      [...schema.$defs.SavedPlace.properties.savedWhy.enum].sort(),
+      [...said, ...unsaid].sort(),
+    );
+    for (const why of said) {
+      assert.notEqual(
+        savedLine({ savedTo: 'download-folder', savedWhy: why }),
+        null,
+        why,
+      );
+    }
+  });
+
+  test('nothing when Save Results chose the Download Folder', () => {
+    assert.equal(
+      savedLine({ savedTo: 'download-folder', savedWhy: 'setting' }),
+      null,
+    );
+  });
+
+  test('nothing when the result is beside its original', () => {
+    assert.equal(savedLine({ savedTo: 'beside' }), null);
+    assert.equal(savedLine({ savedTo: 'beside', savedWhy: 'in-place' }), null);
+  });
+
+  test('nothing in a recipe’s own folder, or where the core didn’t say', () => {
+    assert.equal(savedLine({ savedTo: 'recipe-folder' }), null);
+    assert.equal(savedLine({}), null);
+    assert.equal(savedLine({ savedWhy: 'pasted' }), null);
+  });
+
+  test('a recipe run says a line shared by all its results once', () => {
+    const pasted = {
+      savedTo: 'download-folder',
+      savedWhy: 'pasted',
+    } as const;
+    const line =
+      'Saved in your Download Folder: the original is in a temporary folder.';
+    assert.deepEqual(savedLines([pasted, pasted], 2), {
+      each: [null, null],
+      all: line,
+    });
+    assert.deepEqual(savedLines([pasted], 1), { each: [line], all: null });
+    assert.deepEqual(savedLines([pasted, { savedTo: 'beside' }], 2), {
+      each: [line, null],
+      all: null,
+    });
+    assert.deepEqual(
+      savedLines(
+        [
+          { savedTo: 'download-folder', savedWhy: 'setting' },
+          { savedTo: 'download-folder', savedWhy: 'setting' },
+        ],
+        2,
+      ),
+      { each: [null, null], all: null },
+    );
+    // Not told yet, or told for fewer than it saved: nothing for those.
+    assert.deepEqual(savedLines(undefined, 2), {
+      each: [null, null],
+      all: null,
+    });
+    assert.deepEqual(savedLines([pasted], 2), {
+      each: [line, null],
+      all: null,
+    });
   });
 });

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The short line by a Run button that says where its results will be saved,
-// before the run. The core decides where each input's results go, by the
+// before the run, and the line on a finished result that says why it was
+// saved away from its original. The core decides where each input's results go, by the
 // same code its runs use (`tools.saveTargets`, and `launcher.saveTargets`
 // for a row of what the launcher holds); this only words its answer, and
 // names the channels the main window's page and the launcher's ask it on.
@@ -8,10 +9,12 @@
 // No Electron, Node or React here: main, the preload, the page and the unit
 // tests load it.
 import { SAVE_FOLDER_NAME } from 'offlane-core/shared/saveFolder';
-import type {
-  SaveTargets,
-  SaveTo,
-  SaveWhy,
+import {
+  type SavedPlace,
+  type SaveTargets,
+  type SaveTo,
+  type SaveWhy,
+  savedAwayLine,
 } from 'offlane-core/shared/saveTargets';
 
 export const SAVES_TO_IPC = {
@@ -202,4 +205,40 @@ export function savesToLine(targets: PageSaveTargets): string | null {
     return `${whoOf(group.map(({ why }) => why))} ${placeWords[to]}`;
   });
   return parts.join('; ');
+}
+
+/**
+ * The line under a finished result saved away from its original, naming the
+ * folder and why: "Saved in your Download Folder: the original is in a
+ * temporary folder." Worded by the core, by the same reasons it gave before
+ * the run, so this line and the launcher's card always say the same. Null
+ * where there is nothing to explain: saved beside the original, in a
+ * recipe's own folder, in the save folder because Save Results says so, or
+ * not told where (a run from before the core said it).
+ */
+export function savedLine(place: Partial<SavedPlace>): string | null {
+  const { savedTo, savedWhy } = place;
+  if (savedTo === undefined) return null;
+  return savedAwayLine({ savedTo, savedWhy });
+}
+
+/**
+ * What a recipe run's results say of where they were saved, from the core's
+ * `saved` (one for each result, in order): the line for each one, or, when
+ * every result has the same line, that line once for them all, so many
+ * files don't each repeat it.
+ */
+export function savedLines(
+  saved: readonly SavedPlace[] | undefined,
+  count: number,
+): { each: (string | null)[]; all: string | null } {
+  const each = Array.from({ length: count }, (_, at) => {
+    const place = saved?.[at];
+    return place ? savedLine(place) : null;
+  });
+  const [first] = each;
+  if (count > 1 && first && each.every((line) => line === first)) {
+    return { each: each.map(() => null), all: first };
+  }
+  return { each, all: null };
 }
