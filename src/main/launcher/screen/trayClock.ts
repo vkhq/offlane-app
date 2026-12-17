@@ -6,7 +6,14 @@ import { brand } from 'offlane-core/shared/brand';
 import { SECOND } from 'offlane-core/shared/launcher/timers';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
 
-import { trayText, trayTitle, trayToolTip } from './trayMenu';
+import { labelMenuBarItem } from './appearance';
+import {
+  TRAY_GUID,
+  trayLabel,
+  trayText,
+  trayTitle,
+  trayToolTip,
+} from './trayMenu';
 
 /** What of the menu bar icon is drawn here. */
 export type ClockTray = Pick<Tray, 'isDestroyed' | 'setTitle' | 'setToolTip'>;
@@ -20,6 +27,9 @@ const SAY_MS = 60_000;
 export class TrayClock {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private said: { text: string; until: number } | null = null;
+  /** The icon last named, and what it was named, so it is named again only
+   *  when that changes, or when the icon is made again. */
+  private labelled: { tray: ClockTray; label: string } | null = null;
 
   constructor(
     private readonly tray: () => ClockTray | null,
@@ -33,6 +43,11 @@ export class TrayClock {
     /** The next event and its countdown, where that line is on; null for
      *  none. */
     private readonly agenda: () => string | null = () => null,
+    /** Gives the icon, by its GUID, the name VoiceOver reads. */
+    private readonly label: (
+      guid: string,
+      label: string,
+    ) => boolean = labelMenuBarItem,
   ) {}
 
   /** Says something there for a while instead. */
@@ -64,6 +79,11 @@ export class TrayClock {
     const muted = this.micsMuted();
     tray.setTitle(trayTitle(text, muted), { fontType: 'monospacedDigit' });
     tray.setToolTip(trayToolTip(brand.productName, muted, session, now));
+    const label = trayLabel(brand.productName, text, muted);
+    if (this.labelled?.tray !== tray || this.labelled.label !== label) {
+      this.labelled = { tray, label };
+      this.label(TRAY_GUID, label);
+    }
     if (this.said) {
       this.timer = setTimeout(() => this.update(), this.said.until - now);
       return;

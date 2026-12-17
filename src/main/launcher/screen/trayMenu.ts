@@ -131,6 +131,28 @@ export function trayText(
     .join('  ');
 }
 
+/**
+ * The icon's name, as VoiceOver reads it: Offlane, then the plain words
+ * drawn beside it (`text`, as trayText gives it, and the sign while the
+ * microphones are muted), without the sign's colour. "Offlane, Mic Off,
+ * 12:34"; Offlane alone when nothing is drawn.
+ */
+export function trayLabel(
+  productName: string,
+  text: string,
+  micsMuted: boolean,
+): string {
+  return [
+    productName,
+    micsMuted ? MICS_MUTED_SIGN : '',
+    // trayText puts two spaces between what it says.
+    ...text.split(/\s{2,}/),
+  ]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(', ');
+}
+
 /** What the icon says when the pointer rests on it, and to VoiceOver: the
  *  microphones muted, and the work session under way. */
 export function trayToolTip(
