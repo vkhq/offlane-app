@@ -7,19 +7,27 @@ export const rowTitle = ({ tool, run }: MenuRow<Tool>) =>
   run?.choice !== undefined ? run.title : tool.name;
 
 /**
- * What a screen reader hears of a row after its title: the tool a choice
- * is of, why its run is refused, that it opens in a new tab, and that ⌘↵
- * runs it now, where it can be run. Undefined when there is nothing.
+ * What a screen reader hears of a row after its title: its tool's one-line
+ * description, as the tool list shows it, on a tool's row and each of its
+ * choices' alike; why its run is refused; that it opens in a new tab; and
+ * that ⌘↵ runs it now, where it can be run. Undefined when there is
+ * nothing.
  */
 export function rowLine(line: MenuRow<Tool>, inTab: boolean) {
   const { tool, run } = line;
   const choice = run?.choice !== undefined;
-  const said = [
-    choice ? tool.name : null,
+  const rest = [
     run?.blocked ?? null,
     !choice && inTab ? 'New Tab' : null,
     runnable(line) ? 'Run Now: ⌘↵' : null,
   ].filter((part) => part !== null);
+  // A description ends with a full stop, left off when more of the line
+  // follows so the line doesn't read "files., Run Now".
+  const own =
+    tool.description && rest.length > 0
+      ? tool.description.replace(/\.$/, '')
+      : tool.description;
+  const said = own ? [own, ...rest] : rest;
   return said.length > 0 ? said.join(', ') : undefined;
 }
 
@@ -28,7 +36,8 @@ export function rowLine(line: MenuRow<Tool>, inTab: boolean) {
  * its choices under it; why its run is refused, or that it opens in a new
  * tab; and Run, where it can be run at once. To a screen reader it is an
  * option of the list the search field controls, named by its title alone,
- * the rest of its line its description; its Run button, also ⌘↵ from the
+ * its tool's description and the rest of its line its description (see
+ * rowLine); its Run button, also ⌘↵ from the
  * field, is the pointer's and is left out of it. Lit under the pointer, or
  * by the arrow keys, which move it from the search field above (`id` is how
  * that field names it).

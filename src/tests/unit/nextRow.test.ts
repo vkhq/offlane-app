@@ -1,6 +1,8 @@
 // A What's Next? row is an option of the list its search field controls,
-// heard by its title alone, the rest of its line its description: not its
-// words and its Run button's run together, as they used to be.
+// heard by its title alone, its tool's one-line description and the rest of
+// its line its description: not its words and its Run button's run
+// together, as they used to be, and not its tool's name in place of what
+// the tool does.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -15,6 +17,7 @@ const Icon = () => createElement('svg');
 const tool = {
   id: 'convert-pdf',
   name: 'Convert PDF',
+  description: 'Make PDFs into Word, Excel or PDF/A files.',
   group: 'documents',
   icon: Icon,
 } as unknown as Tool;
@@ -48,14 +51,14 @@ describe('a What’s next? row', () => {
     );
   });
 
-  test('is an option named by its title, its tool’s line its description', () => {
+  test('is an option named by its title, its tool’s description its description', () => {
     const markup = row({
       tool,
       run: { toolId: tool.id, choice: 'Word', title: 'Convert PDF to Word' },
     });
     assert.match(
       markup,
-      /^<div id="next-0" role="option" aria-selected="false" aria-label="Convert PDF to Word" aria-description="Convert PDF, Run Now: ⌘↵"/,
+      /^<div id="next-0" role="option" aria-selected="false" aria-label="Convert PDF to Word" aria-description="Make PDFs into Word, Excel or PDF\/A files, Run Now: ⌘↵"/,
     );
     assert.match(markup, /aria-keyshortcuts="Meta\+Enter"/);
     // Its Run button is the pointer's: out of the option's name, and out
@@ -79,7 +82,10 @@ describe('a What’s next? row', () => {
       run: { toolId: tool.id, title: 'Convert', blocked: 'It’s locked' },
     });
     assert.match(refused, /aria-label="Convert PDF"/);
-    assert.match(refused, /aria-description="It’s locked"/);
+    assert.match(
+      refused,
+      /aria-description="Make PDFs into Word, Excel or PDF\/A files, It’s locked"/,
+    );
     assert.equal(
       rowLine(
         {
@@ -88,15 +94,55 @@ describe('a What’s next? row', () => {
         },
         false,
       ),
-      'It’s locked',
+      'Make PDFs into Word, Excel or PDF/A files, It’s locked',
     );
-    assert.equal(rowLine({ tool }, false), undefined);
+    assert.equal(
+      rowLine({ tool }, false),
+      'Make PDFs into Word, Excel or PDF/A files.',
+    );
+    assert.equal(
+      rowLine({ tool: { ...tool, description: '' } }, false),
+      undefined,
+    );
     assert.doesNotMatch(refused, /<button/);
     assert.doesNotMatch(refused, /aria-keyshortcuts/);
 
     const tabbed = row({ tool }, true);
-    assert.match(tabbed, /aria-description="New Tab"/);
+    assert.match(
+      tabbed,
+      /aria-description="Make PDFs into Word, Excel or PDF\/A files, New Tab"/,
+    );
     assert.doesNotMatch(tabbed, /<button/);
+  });
+
+  test('says what its tool does on every row of a group, before Run Now', () => {
+    const own = 'Make PDFs into Word, Excel or PDF/A files.';
+    // The tool's own row, which can be run as it is, and its choices': each
+    // says what the tool does, never only the tool's name.
+    const lines: MenuRow<Tool>[] = [
+      { tool, run: { toolId: tool.id, title: 'Convert' } },
+      {
+        tool,
+        run: { toolId: tool.id, choice: 'Word', title: 'Convert PDF to Word' },
+      },
+      {
+        tool,
+        run: {
+          toolId: tool.id,
+          choice: 'Excel',
+          title: 'Convert PDF to Excel',
+        },
+      },
+    ];
+    for (const line of lines) {
+      assert.equal(
+        rowLine(line, false),
+        'Make PDFs into Word, Excel or PDF/A files, Run Now: ⌘↵',
+      );
+    }
+    // A tool's row with nothing to run at once says what it does too, as
+    // the tool list shows it, its full stop kept as nothing follows it.
+    assert.equal(rowLine({ tool }, false), own);
   });
 
   test('is named for the search field that lights it', () => {
