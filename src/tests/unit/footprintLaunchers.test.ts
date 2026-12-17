@@ -34,10 +34,13 @@ import {
   isKeyList,
   KEY,
   keysOf,
+  POST_HOTKEY,
+  POST_KEYS,
 } from '../../../scripts/footprint/keys';
 import {
   cellText,
   coreLogEntries,
+  escapeBackMedian,
   firstReady,
   type KindResult,
   launchersFile,
@@ -59,13 +62,16 @@ import {
 } from '../../../scripts/footprint/latency';
 import {
   appPaths,
+  Deadline,
   kindsOf,
   launcherPids,
   nameProcesses,
+  OutOfTime,
   type Options,
   parseArgs,
   parsePs,
   gaugesOnText,
+  showWayOf,
   Undos,
   withGaugesOn,
   withLauncherKind,
@@ -253,6 +259,29 @@ describe('the measures taken from the lines', () => {
     assert.deepEqual(queryMedian(classic, 'native', 's'), {
       notTaken: 'no native trace line for “s”',
     });
+  });
+
+  test('Esc back to the search: only a change that followed an Esc', () => {
+    const lines = [
+      ...classic,
+      ...traceLinesOf(
+        'launcher-trace {"side":"classic","id":"f1f2f3f6","view":"main","at":1765965092000,"ms":{"paint":30}}',
+      ),
+    ];
+    // The change at …91000 came after an Esc the bench posted; the one at
+    // …92000 after another key (↵ on a row, say), so it isn't counted.
+    const escapes = [{ from: 1765965090900, to: 1765965091050 }];
+    assert.equal(escapeBackMedian(lines, 'classic', escapes), 12);
+    assert.deepEqual(escapeBackMedian(lines, 'classic', []), {
+      notTaken: 'no classic trace line for Esc back to the search',
+    });
+    // A change to another view after an Esc isn't one back to the search.
+    assert.deepEqual(
+      escapeBackMedian(lines, 'classic', [
+        { from: 1765965089900, to: 1765965090050 },
+      ]),
+      { notTaken: 'no classic trace line for Esc back to the search' },
+    );
   });
 
   test('only the lines within a stretch of the bench', () => {
@@ -681,18 +710,110 @@ describe('the hotkey posted to show a launcher', () => {
 
   test('the table says how each launcher was shown', () => {
     const shown = tableRows(
-      { ...untaken('x'), shownBy: '⌥Space posted to the app’s process by pid' },
-      untaken('the native launcher isn’t running'),
+      {
+        ...untaken('x'),
+        shownBy:
+          '⌥Space posted to the session, with the app frontmost (GitHub’s Mac)',
+      },
+      untaken(
+        'needs GitHub’s Mac (the hotkey is posted system-wide only there)',
+      ),
     )[0];
     assert.equal(shown.what, 'Shown by');
     assert.equal(
       cellText(shown.classic, shown.unit),
-      '⌥Space posted to the app’s process by pid',
+      '⌥Space posted to the session, with the app frontmost (GitHub’s Mac)',
     );
     assert.equal(
       cellText(shown.native, shown.unit),
-      'not shown: the native launcher isn’t running',
+      'not shown: needs GitHub’s Mac (the hotkey is posted system-wide only there)',
     );
+  });
+});
+
+describe('how the panel is shown, and where', () => {
+  test('the hotkey goes to the session only on GitHub’s Mac', () => {
+    assert.deepEqual(showWayOf({ GITHUB_ACTIONS: 'true' }), { way: 'session' });
+    for (const env of [{}, { GITHUB_ACTIONS: 'false' }, { CI: 'true' }]) {
+      assert.deepEqual(showWayOf(env), {
+        notTaken:
+          'needs GitHub’s Mac (the hotkey is posted system-wide only there)',
+      });
+    }
+  });
+
+  test('the hotkey is posted to the session with the launcher in front', () => {
+    // The launcher's own process is brought forward, and no key is posted
+    // unless it came.
+    assert.match(POST_HOTKEY, /runningApplicationWithProcessIdentifier\(pid\)/);
+    assert.match(POST_HOTKEY, /activateWithOptions\(2\)/);
+    assert.match(POST_HOTKEY, /if \(front\(\) !== pid\) \{\s*throw new Error/);
+    // 1 is kCGSessionEventTap: the session, where a registered hot key
+    // fires; never the HID tap, and never by pid.
+    assert.match(POST_HOTKEY, /\$\.CGEventPost\(1, event\)/);
+    assert.doesNotMatch(POST_HOTKEY, /CGEventPost\(0|CGEventPostToPid/);
+    // Every other key goes to the launcher's process alone.
+    assert.match(POST_KEYS, /CGEventPostToPid/);
+    assert.doesNotMatch(POST_KEYS, /CGEventPost\(/);
+  });
+});
+
+describe('the time the bench has', () => {
+  /** A clock that moves only as the bench waits. */
+  const fakeClock = () => {
+    const clock = { now: 1000, waited: [] as number[] };
+    return {
+      clock,
+      deadline: (ms: number) =>
+        new Deadline({
+          end: clock.now + ms,
+          what: 'the native launcher’s 16 minutes',
+          now: () => clock.now,
+          sleep: async (wait) => {
+            clock.waited.push(wait);
+            clock.now += wait;
+          },
+        }),
+    };
+  };
+
+  test('a wait inside the time waits', async () => {
+    const { clock, deadline } = fakeClock();
+    const time = deadline(10_000);
+    await time.wait(4000);
+    await time.wait(6000);
+    assert.deepEqual(clock.waited, [4000, 6000]);
+    assert.equal(time.left(), 0);
+  });
+
+  test('a wait past the deadline fails at once, saying why', async () => {
+    const { clock, deadline } = fakeClock();
+    const time = deadline(10_000);
+    await time.wait(9000);
+    await assert.rejects(time.wait(2000), (error: unknown) => {
+      assert.ok(error instanceof OutOfTime);
+      assert.equal(
+        (error as Error).message,
+        'the native launcher’s 16 minutes ran out of time',
+      );
+      return true;
+    });
+    // Nothing was waited for it.
+    assert.deepEqual(clock.waited, [9000]);
+    assert.doesNotThrow(() => time.check());
+    clock.now += 1000;
+    assert.throws(() => time.check(), OutOfTime);
+  });
+
+  test('a program may run at most what is left, and a second at least', () => {
+    const { clock, deadline } = fakeClock();
+    const time = deadline(60_000);
+    assert.equal(time.limit(30_000), 30_000);
+    clock.now += 50_000;
+    assert.equal(time.limit(30_000), 10_000);
+    clock.now += 20_000;
+    assert.equal(time.left(), 0);
+    assert.equal(time.limit(30_000), 1000);
   });
 });
 

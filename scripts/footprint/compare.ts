@@ -14,14 +14,20 @@
 // CPU at rest again; the core is stopped around that stretch, as it reads
 // the gauges only as it starts. Then with the trace on: the start, the
 // show, the keys, the views and a scroll, each read from the lines both
-// launchers write. Both launchers are shown the same way, by their hotkey
-// posted to the launcher's process by its pid, and every key is posted to
-// that process alone, never to the app in front nor system-wide. No menu
-// is clicked and no other app is scripted.
+// launchers write. Both launchers are shown the same way: their real
+// hotkey, posted to the session with the launcher's own process in front,
+// so the hotkey macOS registered for it fires as it does for a person. That
+// input reaches every app, so it is posted only on GitHub's Macs, where
+// nobody else is; anywhere else the measures that need a show are written
+// as not taken. Every other key is posted to the launcher's process alone,
+// by its pid, and views and scopes are left with Esc, as a person leaves
+// them. No menu is clicked and no other app is scripted.
 //
 // It is for a Mac in CI (see .github/workflows/memory.yml): it changes
 // which launcher is chosen while it runs, and leaves the Mac alone only
-// once it has put it back. latency.ts and cpu.ts decide what is measured.
+// once it has put it back. Every wait keeps to a deadline, so the table is
+// written within the job's limit whatever hangs. latency.ts and cpu.ts
+// decide what is measured.
 import {
   type ChildProcess,
   execFile,
@@ -48,6 +54,8 @@ import {
   BURST_GAPS,
   BURST_WORDS,
   coreLogEntries,
+  type EscapeAt,
+  escapeBackMedian,
   FIRST_LETTERS,
   firstReady,
   isTaken,
@@ -78,6 +86,7 @@ import {
 import {
   appPaths,
   appPids,
+  Deadline,
   kindsOf,
   launcherPids,
   LIST_WINDOWS,
@@ -91,6 +100,7 @@ import {
   sampleOf,
   saveFile,
   screenState,
+  showWayOf,
   withLauncherKind,
   windowsFromLog,
   Undos,
@@ -105,6 +115,7 @@ import {
   isKeyList,
   keysOf,
   KEY,
+  POST_HOTKEY,
   POST_KEYS,
   SCROLL,
   type Key,
@@ -168,6 +179,11 @@ const WAIT = {
   /** Between runs, so each starts from a still launcher. */
   pause: 1_000,
 } as const;
+
+/** The most the bench takes for every launcher it measures, in minutes,
+ *  so it ends well inside the job's limit; a measure it runs out of time
+ *  for is written as not taken. */
+const BENCH_MINUTES = 32;
 
 /** The queries typed for memory after 50 queries, and the 20 timed for CPU. */
 const QUERIES = [
@@ -302,21 +318,44 @@ class Bench {
   app: Started | null = null;
   /** The launcher's hotkey, as launcher.json keeps it. */
   readonly hotkey: string;
+  /** The time this launcher has, which every wait keeps to. */
+  readonly deadline: Deadline;
+  /** How its panel may be shown here, or why it may not. */
+  readonly showWay: ReturnType<typeof showWayOf>;
+  /** Why the first show failed, once it has: every show after fails at
+   *  once with it, rather than wait again. */
+  showBroken: string | null = null;
+  /** Whether a show has been checked yet. */
+  #shown = false;
+  /** Whether something is typed in the field, for Esc to clear. */
+  #typed = false;
+  /** When each Esc was posted. */
+  readonly escapes: EscapeAt[] = [];
 
   constructor(
     kind: Kind,
     paths: { executable: string; launcher: string },
     options: Options,
+    deadline: Deadline,
   ) {
     this.kind = kind;
     this.executable = paths.executable;
     this.launcher = paths.launcher;
     this.options = options;
     this.hotkey = hotkeyInSettings(readText(LAUNCHER_SETTINGS));
+    this.deadline = deadline;
+    this.showWay = showWayOf(process.env);
   }
 
+  /** Waits, within the launcher's time. */
+  wait = (ms: number) => this.deadline.wait(ms);
+
+  /** Runs a program, for no longer than 30 s nor the time left. */
+  run = (file: string, args: readonly string[]) =>
+    run(file, args, this.deadline.limit(30_000));
+
   async procs() {
-    return parsePs(await run('ps', ['-axo', 'pid=,ppid=,command=']));
+    return parsePs(await this.run('ps', ['-axo', 'pid=,ppid=,command=']));
   }
 
   /** The launcher's process: the app's for Classic, its own for native. */
@@ -358,10 +397,10 @@ class Bench {
     return this.kind === 'classic' ? 'renderer: launcher' : NATIVE_PROCESS;
   }
 
-  /** Whether the launcher's panel shows now. */
+  /** Whether the launcher's panel shows now, by the window list. */
   async panelShows(): Promise<boolean> {
     const pid = await this.launcherPid();
-    const text = await run('osascript', [
+    const text = await this.run('osascript', [
       '-l',
       'JavaScript',
       '-e',
@@ -371,17 +410,15 @@ class Bench {
     return screenState(parseScreenWindows(text), pid).panel;
   }
 
-  async until(
-    shows: boolean,
-    what: string,
-    ms: number = WAIT.reach,
-  ): Promise<boolean> {
+  /** Waits until the panel shows, or doesn't, for at most `ms`; whether
+   *  it came. */
+  async until(shows: boolean, ms: number = WAIT.reach): Promise<boolean> {
     const end = Date.now() + ms;
     while (Date.now() < end) {
+      this.deadline.check();
       if ((await this.panelShows()) === shows) return true;
-      await sleep(100);
+      await this.wait(100);
     }
-    if (what) throw new Error(`${what} didn’t happen within ${ms / 1000} s.`);
     return false;
   }
 
@@ -390,8 +427,9 @@ class Bench {
     if (!isKeyList(keys) || !(gap >= 0 && gap <= 1000)) {
       throw new Error('Those aren’t keys the bench posts.');
     }
+    this.deadline.check();
     const pid = await this.launcherPid();
-    await run('osascript', [
+    await this.run('osascript', [
       '-l',
       'JavaScript',
       '-e',
@@ -402,38 +440,101 @@ class Bench {
     ]);
   }
 
-  /** Types `text` into the launcher, `gap` ms a key. */
-  type = (text: string, gap = 80) => this.keys(keysOf(text), gap);
+  /** Types `text` into the launcher, `gap` ms a key, showing the panel
+   *  first if an Esc hid it. */
+  async type(text: string, gap = 80): Promise<void> {
+    if (!(await this.panelShows())) await this.show();
+    await this.keys(keysOf(text), gap);
+    if (text.length > 0) this.#typed = true;
+  }
 
-  /** Clears what is typed: ⌘A, then Delete. */
-  clear = () => this.keys([KEY.selectAll, KEY.backspace], 20);
+  /** Posts Esc, and notes when, so a change back to the search it brings
+   *  is told apart from one another key brought. */
+  async esc(): Promise<void> {
+    const from = Date.now();
+    await this.keys([KEY.escape]);
+    this.escapes.push({ from, to: Date.now() + 20 });
+  }
+
+  /** Clears what is typed the way a person leaves a query or a scope:
+   *  Esc, and only when something is typed (Esc in an empty field hides
+   *  the panel). */
+  async clear(): Promise<void> {
+    if (!this.#typed) return;
+    await this.esc();
+    this.#typed = false;
+  }
+
+  /** The words for how the panel is shown here. */
+  get shownBy(): string {
+    const key = hotkeyKey(this.hotkey);
+    if (!key) {
+      return `not shown: the hotkey ${this.hotkey} isn’t one the bench can post`;
+    }
+    if ('notTaken' in this.showWay)
+      return `not shown: ${this.showWay.notTaken}`;
+    const front = this.kind === 'classic' ? 'the app' : 'the native launcher';
+    return `${hotkeyWords(key)} posted to the session, with ${front} frontmost (GitHub’s Mac)`;
+  }
 
   /**
-   * Shows the panel the same way for both launchers: the hotkey, as
-   * launcher.json keeps it, posted to the launcher's own process by its pid
-   * (CGEventPostToPid). No menu is clicked and no other app is scripted.
+   * Shows the panel the same way for both launchers: its real hotkey, as
+   * launcher.json keeps it, posted to the session with the launcher's own
+   * process frontmost, so the hotkey macOS registered for it fires. Only on
+   * GitHub's Macs (showWayOf); anywhere else it refuses. The first show is
+   * checked against the window list, and a failure is said loudly and kept:
+   * every show after fails at once with it.
    */
   async show(): Promise<void> {
-    if (await this.panelShows()) throw new Error('The launcher shows already.');
+    if ('notTaken' in this.showWay) throw new Error(this.showWay.notTaken);
+    if (this.showBroken) throw new Error(this.showBroken);
     const key = hotkeyKey(this.hotkey);
     if (!key) {
       throw new Error(`the hotkey ${this.hotkey} isn’t one the bench can post`);
     }
-    await this.keys([key]);
-    if (await this.until(true, '', WAIT.reach)) return;
-    throw new Error(
-      `the panel didn’t show for ${hotkeyWords(key)} posted to its process`,
-    );
+    if (await this.panelShows()) throw new Error('The launcher shows already.');
+    await this.run('osascript', [
+      '-l',
+      'JavaScript',
+      '-e',
+      POST_HOTKEY,
+      String(await this.launcherPid()),
+      JSON.stringify(key),
+    ]);
+    this.#typed = false;
+    if (await this.until(true)) {
+      if (!this.#shown) {
+        this.#shown = true;
+        console.log(
+          `  The ${this.kind} panel showed for ${hotkeyWords(key)} (window list).`,
+        );
+      }
+      return;
+    }
+    const why = `the panel didn’t show for ${hotkeyWords(key)} posted to the session`;
+    if (!this.#shown) {
+      this.showBroken = why;
+      console.error(`::error::The ${this.kind} launcher: ${why}.`);
+    }
+    throw new Error(why);
   }
 
-  /** Hides the panel with Esc, posted to the launcher alone, and waits. */
+  /** Hides the panel with Esc, posted to the launcher alone, and waits:
+   *  each Esc first clears what is typed or closes a view, then hides. */
   async hide(): Promise<void> {
-    if (!(await this.panelShows())) return;
-    await this.keys([KEY.escape]);
-    if (await this.until(false, '', 2000)) return;
-    // Esc first clears what is typed or closes a view; then it hides.
-    await this.keys([KEY.escape, KEY.escape], 100);
-    await this.until(false, 'Hiding the launcher');
+    for (let at = 0; at < 4; at += 1) {
+      if (!(await this.panelShows())) {
+        this.#typed = false;
+        return;
+      }
+      // Not noted as an Esc back to the search: it hides the panel.
+      await this.keys([KEY.escape]);
+      if (await this.until(false, 1000)) {
+        this.#typed = false;
+        return;
+      }
+    }
+    throw new Error('the panel didn’t hide for Esc');
   }
 
   /** Every Offlane process's memory, now, in MB: the launcher's and all. */
@@ -442,8 +543,8 @@ class Bench {
     const named = await this.named();
     const args = named.flatMap(({ pid }) => ['-p', String(pid)]);
     const text = this.options.sudo
-      ? await run('sudo', ['-n', 'footprint', ...args])
-      : await run('footprint', args);
+      ? await this.run('sudo', ['-n', 'footprint', ...args])
+      : await this.run('footprint', args);
     const sample = sampleOf(named, parseFootprint(text));
     const launcher = sample.byName[this.launcherName];
     return {
@@ -459,8 +560,10 @@ class Bench {
     const named = await this.named();
     const pids = named.map(({ pid }) => pid).join(',');
     const [ps, top] = await Promise.all([
-      run('ps', ['-o', 'pid=,time=', '-p', pids]),
-      run('top', ['-l', '1', '-c', 'e', '-stats', 'pid,idlew']).catch(() => ''),
+      this.run('ps', ['-o', 'pid=,time=', '-p', pids]),
+      this.run('top', ['-l', '1', '-c', 'e', '-stats', 'pid,idlew']).catch(
+        () => '',
+      ),
     ]);
     return {
       named,
@@ -522,7 +625,7 @@ class Bench {
         // The app may have gone already: it isn't needed beside it.
         break;
       }
-      await sleep(250);
+      await this.wait(250);
     }
     return at;
   }
@@ -620,7 +723,7 @@ async function attempt<T>(
 /** Every Offlane process's CPU use and idle wakeups over a minute's rest. */
 async function restUse(bench: Bench) {
   const start = await bench.cpuReading();
-  await sleep(WAIT.rest);
+  await bench.wait(WAIT.rest);
   const end = await bench.cpuReading();
   return useBetween(
     start.named,
@@ -635,7 +738,7 @@ async function restUse(bench: Bench) {
 async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
   await bench.start(false);
   console.log('  Started with the trace off; settling a minute.');
-  await sleep(WAIT.settle);
+  await bench.wait(WAIT.settle);
   result.memory.S1 = await bench.memory();
 
   const use = await restUse(bench);
@@ -654,11 +757,11 @@ async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
   await attempt(
     async () => {
       await bench.show();
-      await sleep(WAIT.show);
+      await bench.wait(WAIT.show);
       await bench.hide();
-      await sleep(WAIT.show);
+      await bench.wait(WAIT.show);
       result.memory['S2+5'] = await bench.memory();
-      await sleep(WAIT.settle - WAIT.show);
+      await bench.wait(WAIT.settle - WAIT.show);
       result.memory['S2+60'] = await bench.memory();
     },
     (why) => {
@@ -672,11 +775,11 @@ async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
       await bench.show();
       for (let at = 0; at < 50; at += 1) {
         await bench.type(QUERIES[at % QUERIES.length]);
-        await sleep(WAIT.rows / 2);
+        await bench.wait(WAIT.rows / 2);
         await bench.clear();
       }
       await bench.hide();
-      await sleep(WAIT.show);
+      await bench.wait(WAIT.show);
       result.memory.Q50 = await bench.memory();
     },
     (why) => {
@@ -699,7 +802,7 @@ async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
         async () => {
           await bench.start(false);
           console.log('  Gauges on; settling a minute.');
-          await sleep(WAIT.settle);
+          await bench.wait(WAIT.settle);
           const on = (await restUse(bench)).byName[bench.launcherName];
           if (!on) {
             throw new Error(`no CPU time read for the ${bench.launcherName}`);
@@ -731,16 +834,16 @@ async function tracedStretch(
   const coreFrom = sizeOf(CORE_LOG);
   const started = await bench.start(true);
   console.log('  Started with the trace on.');
-  await sleep(WAIT.show);
+  await bench.wait(WAIT.show);
 
   await attempt(
     () =>
       mark('show', async () => {
         for (let at = 0; at < 11; at += 1) {
           await bench.show();
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
           await bench.hide();
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
         }
       }),
     () => {},
@@ -753,22 +856,22 @@ async function tracedStretch(
         await mark(`letter ${letter}`, async () => {
           for (let at = 0; at < 10; at += 1) {
             await bench.clear();
-            await sleep(WAIT.pause);
+            await bench.wait(WAIT.pause);
             await bench.type(letter);
-            await sleep(WAIT.rows);
+            await bench.wait(WAIT.rows);
             await bench.type(SECOND_LETTER[letter]);
-            await sleep(WAIT.rows);
+            await bench.wait(WAIT.rows);
           }
         });
       }
       for (const word of BURST_WORDS) {
         for (const gap of BURST_GAPS) {
           await mark(`burst ${word} ${gap}`, async () => {
-            for (let at = 0; at < 10; at += 1) {
+            for (let at = 0; at < 5; at += 1) {
               await bench.clear();
-              await sleep(WAIT.pause);
+              await bench.wait(WAIT.pause);
               await bench.type(word, gap);
-              await sleep(WAIT.pause);
+              await bench.wait(WAIT.pause);
             }
           });
         }
@@ -776,9 +879,9 @@ async function tracedStretch(
       await mark('long', async () => {
         for (let at = 0; at < 5; at += 1) {
           await bench.clear();
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
           await bench.type(LONG_QUERY, 80);
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
         }
       });
       await bench.clear();
@@ -788,11 +891,11 @@ async function tracedStretch(
 
   result.typingCpu = await attempt(
     async () => {
-      await sleep(WAIT.pause);
+      await bench.wait(WAIT.pause);
       const start = await bench.cpuReading();
       for (let at = 0; at < 20; at += 1) {
         await bench.type(QUERIES[at % QUERIES.length]);
-        await sleep(WAIT.rows);
+        await bench.wait(WAIT.rows);
         await bench.clear();
       }
       const end = await bench.cpuReading();
@@ -810,31 +913,38 @@ async function tracedStretch(
     () =>
       mark('views', async () => {
         for (let at = 0; at < 5; at += 1) {
+          // Each view and scope is left with Esc alone, as a person leaves
+          // it, and each Esc is noted so that only the changes back to
+          // the search it brought are timed.
           // The actions of the first row, and back.
           await bench.clear();
           await bench.type('safari');
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
           await bench.keys([KEY.actions]);
-          await sleep(WAIT.pause);
-          await bench.keys([KEY.escape]);
-          await sleep(WAIT.pause);
-          // Clipboard History, by its own scope, and back.
+          await bench.wait(WAIT.pause);
+          await bench.esc();
+          await bench.wait(WAIT.pause);
           await bench.clear();
+          await bench.wait(WAIT.pause);
+          // Clipboard History, by its own scope; its Esc leaves the scope.
           await bench.type('c ');
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
           await bench.clear();
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
           // A grid: the emoji, opened from the first row.
           await bench.type('emoji');
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
           await bench.keys([KEY.enter]);
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
           if (!(await bench.panelShows())) {
-            await bench.show();
+            // ↵ ran the row and the panel hid: nothing is left to leave.
+            await bench.hide();
             continue;
           }
-          await bench.keys([KEY.escape]);
-          await sleep(WAIT.pause);
+          await bench.esc();
+          await bench.wait(WAIT.pause);
+          await bench.clear();
+          await bench.wait(WAIT.pause);
         }
       }),
     () => {},
@@ -846,10 +956,10 @@ async function tracedStretch(
         if (!(await bench.panelShows())) await bench.show();
         await bench.clear();
         await bench.type('f ');
-        await sleep(2 * WAIT.pause);
+        await bench.wait(2 * WAIT.pause);
         const pid = await bench.launcherPid();
         for (let at = 0; at < 3; at += 1) {
-          await run('osascript', [
+          await bench.run('osascript', [
             '-l',
             'JavaScript',
             '-e',
@@ -858,7 +968,7 @@ async function tracedStretch(
             '120',
             '-40',
           ]);
-          await sleep(WAIT.pause);
+          await bench.wait(WAIT.pause);
         }
         await bench.clear();
       }),
@@ -868,7 +978,7 @@ async function tracedStretch(
     () => bench.hide(),
     () => {},
   );
-  await sleep(WAIT.pause);
+  await bench.wait(WAIT.pause);
   return { marks, started, coreFrom };
 }
 
@@ -877,9 +987,10 @@ async function measureKind(
   kind: Kind,
   paths: { executable: string; launcher: string },
   options: Options,
-): Promise<KindResult> {
+  deadline: Deadline,
+): Promise<{ result: KindResult; showBroken: string | null }> {
   const result = untaken('the run stopped before it');
-  const bench = new Bench(kind, paths, options);
+  const bench = new Bench(kind, paths, options, deadline);
   // Stopped part-way, the app and the native launcher are stopped at once,
   // as Bench.stop does; the core stays, as when a person quits.
   const dropStop = undos.add(() =>
@@ -887,10 +998,7 @@ async function measureKind(
   );
   console.log(`The ${kind} launcher:`);
 
-  const key = hotkeyKey(bench.hotkey);
-  result.shownBy = key
-    ? `${hotkeyWords(key)} posted to the ${kind === 'classic' ? 'app' : 'native launcher'}’s process by pid`
-    : `not shown: the hotkey ${bench.hotkey} isn’t one the bench can post`;
+  result.shownBy = bench.shownBy;
   const traced: { stretch: Awaited<ReturnType<typeof tracedStretch>> | null } =
     { stretch: null };
   // The native launcher's lines are read from the unified log as they come.
@@ -942,7 +1050,7 @@ async function measureKind(
   }
   if (failure !== null)
     replaceUntaken(result, `the run stopped first: ${failure}`);
-  return result;
+  return { result, showBroken: bench.showBroken };
 }
 
 /** Fills in every measure the trace gives, from the lines of each side. */
@@ -998,7 +1106,7 @@ function fillTraced(
     actions: viewMedian(views, kind, 'actions'),
     clipboard: viewMedian(views, kind, 'clipboard'),
     grid: viewMedian(views, kind, 'grid'),
-    main: viewMedian(views, kind, 'main'),
+    main: escapeBackMedian(views, kind, bench.escapes),
   };
   const scroll = scrollDrops(at('scroll'), kind);
   result.scroll = isTaken(scroll.dropped)
@@ -1058,7 +1166,8 @@ function replaceUntaken(result: KindResult, why: string): void {
 /**
  * Measures the launchers `options.launcher` names, and writes the JSON and
  * the Markdown table beside it. Gives 0 once measured (the budgets are
- * printed, not enforced), 2 when it couldn't start at all.
+ * printed, not enforced), 1 when a panel didn't show for its hotkey on
+ * GitHub's Mac, 2 when it couldn't start at all.
  */
 export async function compareLaunchers(options: Options): Promise<number> {
   if (process.platform !== 'darwin') {
@@ -1109,14 +1218,26 @@ export async function compareLaunchers(options: Options): Promise<number> {
   const dropKind = undos.add(() => restoreFile(KIND_FILE, kindWas));
 
   const results: Partial<Record<Kind, KindResult>> = {};
-  for (const kind of kindsOf(options.launcher)) {
+  const broken: string[] = [];
+  const kinds = kindsOf(options.launcher);
+  const end = Date.now() + BENCH_MINUTES * 60_000;
+  for (const [at, kind] of kinds.entries()) {
     if (kind === 'native' && !existsSync(launcher)) {
       results.native = untaken('this copy of Offlane has no native launcher');
       continue;
     }
-    results[kind] = await withLauncherKind(KIND_FILE, kind, () =>
-      measureKind(kind, { executable, launcher }, options),
+    // Each launcher has an equal share of the time still left, so the
+    // first can't take the second's.
+    const share = (end - Date.now()) / (kinds.length - at);
+    const deadline = new Deadline({
+      end: Date.now() + share,
+      what: `the ${kind} launcher’s ${Math.round(share / 60_000)} minutes`,
+    });
+    const measured = await withLauncherKind(KIND_FILE, kind, () =>
+      measureKind(kind, { executable, launcher }, options, deadline),
     );
+    results[kind] = measured.result;
+    if (measured.showBroken) broken.push(`${kind}: ${measured.showBroken}`);
   }
   dropKind();
 
@@ -1132,5 +1253,13 @@ export async function compareLaunchers(options: Options): Promise<number> {
   );
   writeFileSync(out.replace(/\.json$/, '') + '.md', `${table}\n`);
   console.log(`\nWritten to ${out}`);
+  if (broken.length > 0) {
+    // Said loudly: on GitHub's Mac the hotkey should show each panel, and
+    // a table whose shows all failed would compare nothing.
+    console.error(
+      `::error::The panel didn’t show for its hotkey (${broken.join('; ')}).`,
+    );
+    return 1;
+  }
   return 0;
 }

@@ -260,6 +260,31 @@ export function viewMedian(
   return medianOr(frames, `no ${side} trace line for the ${view} view`);
 }
 
+/** When the bench posted an Esc: from just before the call to just after
+ *  it returned, in epoch ms. */
+export type EscapeAt = { from: number; to: number };
+
+/**
+ * The median time from Esc to the first frame of the search again: only
+ * the changes to main whose key came within an Esc the bench posted, so a
+ * change after another key (↵, a letter) isn't counted.
+ */
+export function escapeBackMedian(
+  lines: readonly TraceLine[],
+  side: Kind,
+  escapes: readonly EscapeAt[],
+): Taken {
+  const frames = lines.flatMap((line) =>
+    line.side === side &&
+    line.view === 'main' &&
+    line.ms.paint !== undefined &&
+    escapes.some((esc) => line.at >= esc.from && line.at <= esc.to)
+      ? [line.ms.paint]
+      : [],
+  );
+  return medianOr(frames, `no ${side} trace line for Esc back to the search`);
+}
+
 /** The share of frames missed while scrolling, in percent, and the
  *  display's rate as the frames say; or why there is none. */
 export function scrollDrops(
