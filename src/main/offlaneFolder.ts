@@ -11,7 +11,7 @@
 // A place to move the folder to is kept the same way, for Move Here.
 //
 // Electron values are passed in, so tests load this without it.
-import type { IpcMain, WebContents } from 'electron';
+import type { IpcMain, OpenDialogOptions, WebContents } from 'electron';
 import path from 'node:path';
 
 import {
@@ -53,6 +53,56 @@ import {
  *  move the folder to. */
 export type FolderDialog = 'new' | 'existing' | 'move';
 
+/** Where the folder dialog opens, and what it says. */
+export type FolderDialogPlace = {
+  /** The folder it opens at, for a move. */
+  from?: string;
+  /** Whether results stay where they are now, as they do for an install
+   *  set up before: the dialog for a new folder then doesn't promise them
+   *  to it. */
+  keepsResults?: boolean;
+};
+
+/**
+ * What the folder dialog shows for `kind`, opened at `place.from` or the
+ * home folder. The dialog for a new folder says what is saved in it, which
+ * leaves results out where they stay where they are now.
+ */
+export function folderDialogOptions(
+  kind: FolderDialog,
+  place: FolderDialogPlace,
+  home: string,
+): OpenDialogOptions {
+  if (kind === 'move') {
+    return {
+      title: 'Move Your Offlane Folder',
+      message:
+        'Your Offlane folder is copied here and checked before it’s used.',
+      buttonLabel: 'Move Here',
+      defaultPath: place.from ?? home,
+      properties: ['openDirectory', 'createDirectory'],
+    };
+  }
+  if (kind === 'new') {
+    return {
+      title: 'Choose a Folder for Offlane',
+      message: place.keepsResults
+        ? 'Your settings and everything you make are saved here.'
+        : 'Your results, settings and everything you make are saved here.',
+      buttonLabel: 'Choose',
+      defaultPath: home,
+      properties: ['openDirectory', 'createDirectory'],
+    };
+  }
+  return {
+    title: 'Choose Your Offlane Folder',
+    message: 'Choose the Offlane folder you copied to this Mac.',
+    buttonLabel: 'Choose',
+    defaultPath: home,
+    properties: ['openDirectory'],
+  };
+}
+
 export type OfflaneFolderIpcDeps = {
   ipcMain: Pick<IpcMain, 'handle'>;
   /** Answers a channel with the method the table of channels names. */
@@ -64,12 +114,13 @@ export type OfflaneFolderIpcDeps = {
   /** The folder Offlane suggests. Always given: tests give a temporary
    *  folder, so none can reach a real one. */
   suggested: string;
-  /** Shows the folder dialog over the page's window, opened at `from`
-   *  when given; null when the person chose nothing. */
+  /** Shows the folder dialog over the page's window, as
+   *  `folderDialogOptions` says for `kind` and `place`; null when the
+   *  person chose nothing. */
   chooseFolder: (
     page: WebContents,
     kind: FolderDialog,
-    from?: string,
+    place: FolderDialogPlace,
   ) => Promise<string | null>;
   /** Opens a folder in Finder; answers why it couldn't, or ''. */
   reveal: (folder: string) => Promise<string>;
@@ -159,8 +210,11 @@ export function registerOfflaneFolderIpc(
 
   // A closed dialog keeps the folder shown before, which the page still
   // shows.
+  // Its words leave results out where they stay where they are, as Use
+  // This Folder will leave them.
   handleFrom(OFFLANE_FOLDER_IPC.change, async (page) => {
-    const folder = await deps.chooseFolder(page, 'new');
+    const keepsResults = !(await firstStart(page));
+    const folder = await deps.chooseFolder(page, 'new', { keepsResults });
     if (folder === null) return null;
     return keep(page, await judge(page, folder), 'use');
   });
@@ -168,7 +222,7 @@ export function registerOfflaneFolderIpc(
   // A folder copied from another Mac. One picked that holds an Offlane
   // folder stands for it; anything else isn't one.
   handleFrom(OFFLANE_FOLDER_IPC.open, async (page) => {
-    const folder = await deps.chooseFolder(page, 'existing');
+    const folder = await deps.chooseFolder(page, 'existing', {});
     if (folder === null) return null;
     let pick = await judge(page, folder);
     if (pick.use === 'inside' && pick.found !== undefined) {
@@ -297,7 +351,9 @@ export function registerOfflaneFolderIpc(
   handleFrom(OFFLANE_FOLDER_IPC.move, async (page) => {
     if (kept(page, 'move') !== null) shown.delete(page.id);
     const { folder } = await folderNow(page);
-    const picked = await deps.chooseFolder(page, 'move', path.dirname(folder));
+    const picked = await deps.chooseFolder(page, 'move', {
+      from: path.dirname(folder),
+    });
     if (picked === null) return null;
     const pick = pickOf(await call(page, 'folder.move', { path: picked }));
     if (pick === null) throw new Error('The folder can’t be moved there.');

@@ -31,6 +31,8 @@ import { ipcAdapter } from '../../main/ipc/adapter';
 import { PAGE_CHANNELS } from '../../main/ipc/pages';
 import {
   type FolderDialog,
+  folderDialogOptions,
+  type FolderDialogPlace,
   registerOfflaneFolderIpc,
   suggestedFolder,
 } from '../../main/offlaneFolder';
@@ -194,6 +196,7 @@ describe('the page’s messages to main', () => {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: unknown }[] = [];
     const dialogs: FolderDialog[] = [];
+    const places: FolderDialogPlace[] = [];
     const logged: string[] = [];
     const call = async (method: string, params: unknown): Promise<Answer> => {
       asked.push({ method, params });
@@ -256,8 +259,9 @@ describe('the page’s messages to main', () => {
       ipcHandle: ipcAdapter(deps),
       home: HOME,
       suggested: SUGGESTED,
-      chooseFolder: async (_page, kind) => {
+      chooseFolder: async (_page, kind, place) => {
         dialogs.push(kind);
+        places.push(place);
         return dialog.shift() ?? null;
       },
       reveal: async () => '',
@@ -281,7 +285,16 @@ describe('the page’s messages to main', () => {
         error?: { message: string };
       }>;
     const methods = () => asked.map(({ method }) => method);
-    return { handlers, asked, dialogs, logged, invoke, fromPage, methods };
+    return {
+      handlers,
+      asked,
+      dialogs,
+      places,
+      logged,
+      invoke,
+      fromPage,
+      methods,
+    };
   }
 
   test('every channel has a handler, and each is the main window’s', () => {
@@ -504,6 +517,17 @@ describe('the page’s messages to main', () => {
           JSON.stringify({ path: inside, use: 'inside' }),
       ),
     );
+  });
+
+  test('Change…’s dialog promises results to the folder only on a first start', async () => {
+    const first = wired({ onboarded: false, dialog: [null] });
+    await first.fromPage(OFFLANE_FOLDER_IPC.change);
+    assert.deepEqual(first.places, [{ keepsResults: false }]);
+    // An install set up before keeps its save folder, from Home or
+    // Settings, so the dialog leaves results out.
+    const before = wired({ onboarded: true, dialog: [null] });
+    await before.fromPage(OFFLANE_FOLDER_IPC.change);
+    assert.deepEqual(before.places, [{ keepsResults: true }]);
   });
 
   test('a dialog closed without a choice keeps the folder shown', async () => {
@@ -998,7 +1022,7 @@ describe('Settings’ messages to main', () => {
       ipcHandle: ipcAdapter(deps),
       home: HOME,
       suggested: SUGGESTED,
-      chooseFolder: async (_page, kind, from) => {
+      chooseFolder: async (_page, kind, { from }) => {
         dialogs.push({ kind, from });
         return Array.isArray(picked) ? (picked.shift() ?? null) : picked;
       },
@@ -1317,5 +1341,34 @@ describe('choosing the save folder', () => {
       calls.map(({ method }) => method),
       ['settings.get'],
     );
+  });
+});
+
+describe('the folder dialog’s words', () => {
+  const home = path.join(tmpdir(), 'home');
+
+  test('a new folder on a first start: results are saved in it', () => {
+    const options = folderDialogOptions('new', { keepsResults: false }, home);
+    assert.equal(options.title, 'Choose a Folder for Offlane');
+    assert.equal(
+      options.message,
+      'Your results, settings and everything you make are saved here.',
+    );
+    assert.equal(options.defaultPath, home);
+  });
+
+  test('a new folder for an install that keeps its results: they are left out', () => {
+    const options = folderDialogOptions('new', { keepsResults: true }, home);
+    assert.equal(
+      options.message,
+      'Your settings and everything you make are saved here.',
+    );
+    assert.doesNotMatch(options.message ?? '', /results/i);
+  });
+
+  test('a move opens where the folder is, and a folder made before at home', () => {
+    const from = path.join(home, 'Documents');
+    assert.equal(folderDialogOptions('move', { from }, home).defaultPath, from);
+    assert.equal(folderDialogOptions('existing', {}, home).defaultPath, home);
   });
 });

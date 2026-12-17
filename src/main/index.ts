@@ -90,7 +90,11 @@ import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
 import { registerNotesFolderIpc } from './notesFolder';
-import { registerOfflaneFolderIpc, suggestedFolder } from './offlaneFolder';
+import {
+  folderDialogOptions,
+  registerOfflaneFolderIpc,
+  suggestedFolder,
+} from './offlaneFolder';
 import { registerBreakNudgesIpc } from './breakNudges';
 import { registerAgendaIpc } from './agenda';
 import { registerTodayIpc } from './today';
@@ -1702,34 +1706,9 @@ const offlaneFolderIpc = registerOfflaneFolderIpc({
     app.getPath('home'),
     devUserData(app.isPackaged, process.env, app.getPath('appData')) !== null,
   ),
-  chooseFolder: async (page, kind, from) => {
+  chooseFolder: async (page, kind, place) => {
     const window = BrowserWindow.fromWebContents(page);
-    const options: Electron.OpenDialogOptions =
-      kind === 'move'
-        ? {
-            title: 'Move Your Offlane Folder',
-            message:
-              'Your Offlane folder is copied here and checked before it’s used.',
-            buttonLabel: 'Move Here',
-            defaultPath: from ?? app.getPath('home'),
-            properties: ['openDirectory', 'createDirectory'],
-          }
-        : kind === 'new'
-          ? {
-              title: 'Choose a Folder for Offlane',
-              message:
-                'Your results, settings and everything you make are saved here.',
-              buttonLabel: 'Choose',
-              defaultPath: app.getPath('home'),
-              properties: ['openDirectory', 'createDirectory'],
-            }
-          : {
-              title: 'Choose Your Offlane Folder',
-              message: 'Choose the Offlane folder you copied to this Mac.',
-              buttonLabel: 'Choose',
-              defaultPath: app.getPath('home'),
-              properties: ['openDirectory'],
-            };
+    const options = folderDialogOptions(kind, place, app.getPath('home'));
     const picked = window
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options);
