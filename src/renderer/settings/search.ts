@@ -21,6 +21,11 @@ export type SearchSection = {
 /** A group as a search sees it: its name and the sections its page draws. */
 export type SearchGroup = {
   name: string;
+  /** What else finds the group at its top: what its page shows under
+   *  headings that are drawn only for some people, such as one for each
+   *  kind of thing they gave a hotkey, so a search never names a heading
+   *  the page may not show. */
+  words?: string;
   sections: readonly SearchSection[];
 };
 
@@ -41,35 +46,42 @@ export const missed: SearchMatch = { found: false, section: null, label: null };
 export const sectionLabel = (group: string, section: string) =>
   `${group} › ${section}`;
 
-/** The sections drawn here: only these are found, so a search never names
- *  a heading the page doesn't show. */
+/** The sections drawn here, where a part of the page exists only on some
+ *  Macs: only these are found. A heading drawn only for what a person has
+ *  is no section at all: what it shows is the group's own words. */
 export const drawnSections = (
   sections: readonly SearchSection[],
   has: (needs: string) => boolean,
 ): SearchSection[] =>
   sections.filter(({ needs }) => needs === undefined || has(needs));
 
+/** A group found at its top: named alone, as nothing in it is singled out. */
+const atTop: SearchMatch = { found: true, section: null, label: null };
+
 /**
  * What a search for `query` finds of `group`. A match on the group's own
- * name opens it at its top. Otherwise a section whose heading matches is
- * found before one found by its other words, so "clipboard" opens Launcher
- * at Clipboard History rather than at the first section that mentions it.
- * An empty search finds every group, at its top.
+ * name or words opens it at its top. Otherwise a section whose heading
+ * matches is found before one found by its other words, so "clipboard"
+ * opens Launcher at Clipboard History rather than at the first section
+ * that mentions it, and last one found by its heading and words read
+ * together, so "file search index" still finds File Search. A section
+ * whose heading is the group's own name is its top: it opens there, named
+ * alone, never as "Engines › Engines". An empty search finds every group,
+ * at its top.
  */
 export function searchGroup(group: SearchGroup, query: string): SearchMatch {
   const needle = query.trim().toLowerCase();
-  if (group.name.toLowerCase().includes(needle)) {
-    return { found: true, section: null, label: null };
-  }
   const has = (text: string) => text.toLowerCase().includes(needle);
+  if (has(`${group.name} ${group.words ?? ''}`)) return atTop;
   const section =
     group.sections.find(({ name }) => has(name)) ??
-    group.sections.find(({ words }) => has(words));
-  return section
-    ? {
-        found: true,
-        section: section.id,
-        label: sectionLabel(group.name, section.name),
-      }
-    : missed;
+    group.sections.find(({ words }) => has(words)) ??
+    group.sections.find(({ name, words }) => has(`${name} ${words}`));
+  if (!section) return missed;
+  if (section.name.toLowerCase() === group.name.toLowerCase()) return atTop;
+  return {
+    found: true,
+    section: section.id,
+    label: sectionLabel(group.name, section.name),
+  };
 }

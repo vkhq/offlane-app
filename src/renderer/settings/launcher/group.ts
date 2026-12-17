@@ -18,7 +18,7 @@ const section = (
 export const LAUNCHER_MAIN = section(
   'main',
   'Launcher',
-  'enable launcher classic native hotkey shortcut show on display pointer front window menu bar icon notify when done open at login startup login items search anywhere',
+  'hotkey shortcut enable launcher classic native show on display pointer front window menu bar icon notify when done open at login startup login items search anywhere',
 );
 export const LAUNCHER_SCHEMES = section(
   'schemes',
@@ -87,7 +87,7 @@ export const LAUNCHER_FINDER = section(
 export const LAUNCHER_FILE_SEARCH = section(
   'file-search',
   'File Search',
-  'file index full disk access home folder other folders look again delete index',
+  'index full disk access home folder other folders look again delete index',
   'fileSearch',
 );
 export const LAUNCHER_APPS = section(

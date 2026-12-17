@@ -84,6 +84,23 @@ export const setSettingsGroup = (group: string, section?: string) =>
 export const showSettingsSection = (section: string) =>
   set({ ...state, section });
 
+/** How long a search must be still before the page moves to what it found,
+ *  so it doesn't jump on each key. */
+export const SEARCH_SCROLL_WAIT_MS = 300;
+
+/** Brings `section` into view once the search has been still for a moment,
+ *  then tells `shown`. Answers what cancels it, as the next key does. */
+export function showSettingsSectionSoon(
+  section: string,
+  shown: () => void = () => {},
+): () => void {
+  const timer = setTimeout(() => {
+    showSettingsSection(section);
+    shown();
+  }, SEARCH_SCROLL_WAIT_MS);
+  return () => clearTimeout(timer);
+}
+
 /**
  * Links to Settings: "/settings", or "/settings/<group>" to open on a group.
  * Settings is a modal, not a page, so these never become tabs.
