@@ -26,7 +26,15 @@ import {
   psSeconds,
   useBetween,
 } from '../../../scripts/footprint/cpu';
-import { isKeyList, KEY, keysOf } from '../../../scripts/footprint/keys';
+import {
+  DEFAULT_HOTKEY,
+  hotkeyInSettings,
+  hotkeyKey,
+  hotkeyWords,
+  isKeyList,
+  KEY,
+  keysOf,
+} from '../../../scripts/footprint/keys';
 import {
   cellText,
   coreLogEntries,
@@ -57,7 +65,11 @@ import {
   type Options,
   parseArgs,
   parsePs,
+  gaugesOnText,
+  Undos,
+  withGaugesOn,
   withLauncherKind,
+  withSetting,
 } from '../../../scripts/footprint/measure';
 
 const APP = '/Applications/Offlane.app';
@@ -482,11 +494,11 @@ describe('the table', () => {
       ),
     );
     // A pipe in a reason can't break the table.
-    const piped = markdownTable(tableRows(null, untaken('a | b')).slice(0, 1));
+    const piped = markdownTable(tableRows(null, untaken('a | b')).slice(1, 2));
     assert.match(piped, /not taken: a \\\| b/);
     // Nor can a backslash before a pipe undo the pipe's escape.
     const slashed = markdownTable(
-      tableRows(null, untaken('a \\| b \\ c')).slice(0, 1),
+      tableRows(null, untaken('a \\| b \\ c')).slice(1, 2),
     );
     assert.match(slashed, /not taken: a \\\\\\\| b \\\\ c \|/);
   });
@@ -559,7 +571,8 @@ describe('the keys posted', () => {
   test('only known keys and modifiers may be posted', () => {
     assert.ok(isKeyList([KEY.actions, KEY.escape, ...keysOf('weather tokyo')]));
     assert.ok(!isKeyList([{ code: 999 }]));
-    assert.ok(!isKeyList([{ code: 0, flags: 0x40000 }]));
+    assert.ok(!isKeyList([{ code: 0, flags: 0x10000 }]));
+    assert.ok(isKeyList([{ code: 49, flags: 0x80000 | 0x100000 }]));
     assert.ok(!isKeyList('a'));
     assert.ok(!isKeyList(Array.from({ length: 201 }, () => KEY.escape)));
   });
@@ -625,5 +638,214 @@ describe('the launcher-kind file', () => {
     assert.equal(ran, false);
     assert.ok(lstatSync(file).isDirectory());
     rmSync(file, { recursive: true });
+  });
+});
+
+describe('the hotkey posted to show a launcher', () => {
+  test('an accelerator as a key with its modifiers', () => {
+    assert.deepEqual(hotkeyKey(DEFAULT_HOTKEY), { code: 49, flags: 0x80000 });
+    assert.deepEqual(hotkeyKey('Command+Shift+K'), {
+      code: 40,
+      flags: 0x100000 | 0x20000,
+    });
+    assert.equal(hotkeyWords(hotkeyKey('Alt+Space')!), '⌥Space');
+    assert.equal(hotkeyWords(hotkeyKey('Control+Option+K')!), '⌃⌥K');
+    // A key alone, an unknown modifier or key, can't be pressed.
+    for (const bad of ['Space', 'Hyper+Space', 'Alt+F13', 'Alt+;', '']) {
+      assert.equal(hotkeyKey(bad), null, bad);
+    }
+  });
+
+  test('read from launcher.json as the core keeps it, else the default', () => {
+    assert.equal(
+      hotkeyInSettings('{"v":1,"settings":{"hotkey":"Command+Space"}}'),
+      'Command+Space',
+    );
+    assert.equal(hotkeyInSettings('{"v":1,"settings":{}}'), DEFAULT_HOTKEY);
+    assert.equal(hotkeyInSettings(null), DEFAULT_HOTKEY);
+    assert.equal(hotkeyInSettings('not json'), DEFAULT_HOTKEY);
+  });
+
+  test('the table says how each launcher was shown', () => {
+    const shown = tableRows(
+      { ...untaken('x'), shownBy: '⌥Space posted to the app’s process by pid' },
+      untaken('the native launcher isn’t running'),
+    )[0];
+    assert.equal(shown.what, 'Shown by');
+    assert.equal(
+      cellText(shown.classic, shown.unit),
+      '⌥Space posted to the app’s process by pid',
+    );
+    assert.equal(
+      cellText(shown.native, shown.unit),
+      'not shown: the native launcher isn’t running',
+    );
+  });
+});
+
+describe('what the bench puts back', () => {
+  test('undos run once, newest first, each whatever the others do', () => {
+    const undos = new Undos();
+    const done: string[] = [];
+    undos.add(() => void done.push('first'));
+    undos.add(() => {
+      throw new Error('broken');
+    });
+    const drop = undos.add(() => void done.push('dropped'));
+    undos.add(() => void done.push('last'));
+    drop();
+    undos.runAll();
+    undos.runAll();
+    assert.deepEqual(done, ['last', 'first']);
+  });
+
+  test('the native launcher’s trace default is put back after a failing run, and at a stop', async () => {
+    // A stand-in for `defaults` on app.offlane.launcher OfflaneTrace.
+    let stored: string | null = 'custom';
+    const setting = {
+      read: () => stored,
+      write: (value: string | null) => {
+        stored = value;
+      },
+    };
+    const undos = new Undos();
+    await assert.rejects(
+      withSetting(setting, null, undos, async () => {
+        assert.equal(stored, null);
+        setting.write('launcher');
+        throw new Error('the app didn’t start');
+      }),
+      /didn’t start/,
+    );
+    assert.equal(stored, 'custom');
+    // Nothing is left to undo once it was put back.
+    stored = 'later';
+    undos.runAll();
+    assert.equal(stored, 'later');
+
+    // Stopped part-way (^C), the stop puts it back.
+    stored = null;
+    let stop: () => void = () => {};
+    const running = withSetting(setting, 'launcher', undos, async () => {
+      await new Promise<void>((resolve) => {
+        stop = resolve;
+      });
+    });
+    assert.equal(stored, 'launcher');
+    undos.runAll();
+    assert.equal(stored, null);
+    stop();
+    await running;
+  });
+});
+
+describe('the menu bar gauges, on for a stretch', () => {
+  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'gauges-')));
+  after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = path.join(folder, 'launcher.json');
+  const SETTINGS =
+    '{"v":1,"frecency":{"app:safari":[3,1765965072000]},"settings":{"hotkey":"Alt+Space","menuBarGauges":[]}}\n';
+
+  test('set as the core stores them, everything else kept', () => {
+    assert.deepEqual(JSON.parse(gaugesOnText(SETTINGS)), {
+      v: 1,
+      frecency: { 'app:safari': [3, 1765965072000] },
+      settings: {
+        hotkey: 'Alt+Space',
+        menuBarGauges: ['cpu', 'memory', 'network'],
+      },
+    });
+    assert.deepEqual(JSON.parse(gaugesOnText(null)), {
+      v: 1,
+      settings: { menuBarGauges: ['cpu', 'memory', 'network'] },
+    });
+    assert.throws(() => gaugesOnText('{"v":2}'), /layout/);
+    assert.throws(() => gaugesOnText('[1]'), /layout/);
+    assert.throws(() => gaugesOnText('{oops'), /can’t be read/);
+  });
+
+  test('put back after a failing run, once the core is stopped', async () => {
+    writeFileSync(file, SETTINGS, { mode: 0o600 });
+    const steps: string[] = [];
+    await assert.rejects(
+      withGaugesOn(
+        file,
+        new Undos(),
+        {
+          stopped: async () => {
+            // The file still says on while the core is being stopped.
+            steps.push(`stopped ${readFileSync(file, 'utf8').includes('cpu')}`);
+          },
+          stoppedNow: () => {},
+        },
+        async () => {
+          steps.push('run');
+          throw new Error('no CPU time read');
+        },
+      ),
+      /no CPU time read/,
+    );
+    assert.deepEqual(steps, ['run', 'stopped true']);
+    assert.equal(readFileSync(file, 'utf8'), SETTINGS);
+    assert.equal(lstatSync(file).mode & 0o777, 0o600);
+  });
+
+  test('removed again when there was none', async () => {
+    rmSync(file, { force: true });
+    await withGaugesOn(
+      file,
+      new Undos(),
+      { stopped: async () => {}, stoppedNow: () => {} },
+      async () => {
+        assert.match(readFileSync(file, 'utf8'), /menuBarGauges/);
+      },
+    );
+    assert.equal(existsSync(file), false);
+  });
+
+  test('a file of another layout is left as it was', async () => {
+    writeFileSync(file, '{"v":2}');
+    let ran = false;
+    await assert.rejects(
+      withGaugesOn(
+        file,
+        new Undos(),
+        { stopped: async () => {}, stoppedNow: () => {} },
+        async () => {
+          ran = true;
+        },
+      ),
+      /layout/,
+    );
+    assert.equal(ran, false);
+    assert.equal(readFileSync(file, 'utf8'), '{"v":2}');
+  });
+
+  test('a stop part-way stops the core, then puts the file back', async () => {
+    writeFileSync(file, SETTINGS);
+    const undos = new Undos();
+    const steps: string[] = [];
+    let finish: () => void = () => {};
+    const running = withGaugesOn(
+      file,
+      undos,
+      {
+        stopped: async () => {},
+        stoppedNow: () => {
+          steps.push(
+            `core stopped ${readFileSync(file, 'utf8').includes('cpu')}`,
+          );
+        },
+      },
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    undos.runAll();
+    assert.deepEqual(steps, ['core stopped true']);
+    assert.equal(readFileSync(file, 'utf8'), SETTINGS);
+    finish();
+    await running;
   });
 });

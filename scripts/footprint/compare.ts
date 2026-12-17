@@ -5,15 +5,19 @@
 // trace gives (OFFLANE_TRACE=launcher). Each launcher is chosen in turn
 // through the launcher-kind file in Offlane's data folder, as Settings ›
 // Launcher keeps the choice, and the file is put back as it was afterwards,
-// whatever happens. So is the native launcher's trace setting.
+// whatever happens. So are the native launcher's trace default and, after
+// a stretch with them on, the menu bar gauges in launcher.json.
 //
-// For each launcher it starts the installed app twice. First with the trace
-// off: memory at rest, after one show and after 50 queries, and CPU at
-// rest. Then with the trace on: the start, the show, the keys, the views
-// and a scroll, each read from the lines both launchers write. The launcher
-// is shown only through its own way in (Classic's menu bar item, native's
-// own, or its hotkey posted to its process), and every key is posted to
-// the launcher's process alone, never to the app in front nor system-wide.
+// For each launcher it starts the installed app three times. First with
+// the trace off: memory at rest, after one show and after 50 queries, and
+// CPU at rest. Then, the trace still off, with the menu bar gauges on, for
+// CPU at rest again; the core is stopped around that stretch, as it reads
+// the gauges only as it starts. Then with the trace on: the start, the
+// show, the keys, the views and a scroll, each read from the lines both
+// launchers write. Both launchers are shown the same way, by their hotkey
+// posted to the launcher's process by its pid, and every key is posted to
+// that process alone, never to the app in front nor system-wide. No menu
+// is clicked and no other app is scripted.
 //
 // It is for a Mac in CI (see .github/workflows/memory.yml): it changes
 // which launcher is chosen while it runs, and leaves the Mac alone only
@@ -79,7 +83,6 @@ import {
   LIST_WINDOWS,
   NATIVE_PROCESS,
   nameProcesses,
-  OPEN_LAUNCHER,
   type Options,
   parseFootprint,
   parsePs,
@@ -90,8 +93,22 @@ import {
   screenState,
   withLauncherKind,
   windowsFromLog,
+  Undos,
+  withGaugesOn,
+  withSetting,
 } from './measure';
-import { isKeyList, keysOf, KEY, POST_KEYS, SCROLL, type Key } from './keys';
+import { isCoreCommand } from '../start-time/measure';
+import {
+  hotkeyInSettings,
+  hotkeyKey,
+  hotkeyWords,
+  isKeyList,
+  keysOf,
+  KEY,
+  POST_KEYS,
+  SCROLL,
+  type Key,
+} from './keys';
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -122,9 +139,20 @@ function run(
 const DATA = path.join(homedir(), 'Library', 'Application Support', 'Offlane');
 const KIND_FILE = path.join(DATA, 'launcher-kind');
 const CORE_LOG = path.join(homedir(), 'Library', 'Logs', 'Offlane', 'core.log');
+/** The launcher's stored settings, which the core keeps for Settings ›
+ *  Launcher: its hotkey, and the menu bar gauges. */
+const LAUNCHER_SETTINGS = path.join(DATA, 'launcher.json');
 
-/** The native launcher's own setting that turns its trace on, as the app
- *  passes the trace on to it. */
+/** A file's text, read once without following a link; null for none. */
+function readText(file: string): string | null {
+  const saved = saveFile(file);
+  return saved.exists ? saved.bytes.toString('utf8') : null;
+}
+
+/** The native launcher's own default that turns its trace on. The native
+ *  launcher reads it itself as it starts, beside OFFLANE_TRACE in its own
+ *  environment: the app opens it with `open`, which passes no environment
+ *  on, so the default is how the bench turns the trace on. */
 const NATIVE_DOMAIN = 'app.offlane.launcher';
 const NATIVE_TRACE_KEY = 'OfflaneTrace';
 
@@ -155,19 +183,48 @@ const QUERIES = [
   'convert video to gif',
 ];
 
-/** Things put back when the bench is stopped part-way (^C). */
-const onStop: (() => void)[] = [];
+/** What is put back when the bench is stopped part-way (^C). */
+const undos = new Undos();
 
-/** Puts back what the bench changed, at once; for a stop part-way. */
+/** Puts back what the bench changed, and stops what it started, at once;
+ *  for a stop part-way. */
 export function stopNow(): void {
-  for (const undo of onStop.splice(0).reverse()) {
+  undos.runAll();
+}
+
+/**
+ * Stops Offlane's processes at once, without waiting: the app's own, the
+ * native launcher's, and with `core` the core's too. Each is asked to quit
+ * (the core is made to, so it can't write its settings again on the way
+ * out). For a stop part-way, where nothing can be awaited.
+ */
+function stopSync(executable: string, launcher: string, core: boolean): void {
+  const procs = parsePs(
+    execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' }),
+  );
+  const signals: [number, NodeJS.Signals][] = [
+    ...appPids(procs, executable).map(
+      (pid) => [pid, 'SIGTERM'] as [number, NodeJS.Signals],
+    ),
+    ...launcherPids(procs, launcher).map(
+      (pid) => [pid, 'SIGTERM'] as [number, NodeJS.Signals],
+    ),
+    ...(core ? corePids(procs, executable) : []).map(
+      (pid) => [pid, 'SIGKILL'] as [number, NodeJS.Signals],
+    ),
+  ];
+  for (const [pid, signal] of signals) {
     try {
-      undo();
+      process.kill(pid, signal);
     } catch {
-      // Each is tried, whatever the others do.
+      // Gone meanwhile.
     }
   }
 }
+
+/** The core's processes now running from `executable`. */
+const corePids = (procs: ReturnType<typeof parsePs>, executable: string) =>
+  procs.filter((p) => isCoreCommand(p.command, executable)).map((p) => p.pid);
 
 /** The native launcher's trace setting, as it was: null for none. */
 function readNativeTrace(): string | null {
@@ -243,8 +300,8 @@ class Bench {
   readonly launcher: string;
   readonly options: Options;
   app: Started | null = null;
-  /** How the native launcher was shown the first time it was, kept. */
-  nativeWay: 'menu' | 'hotkey' | null = null;
+  /** The launcher's hotkey, as launcher.json keeps it. */
+  readonly hotkey: string;
 
   constructor(
     kind: Kind,
@@ -255,6 +312,7 @@ class Bench {
     this.executable = paths.executable;
     this.launcher = paths.launcher;
     this.options = options;
+    this.hotkey = hotkeyInSettings(readText(LAUNCHER_SETTINGS));
   }
 
   async procs() {
@@ -350,37 +408,21 @@ class Bench {
   /** Clears what is typed: ⌘A, then Delete. */
   clear = () => this.keys([KEY.selectAll, KEY.backspace], 20);
 
-  /** Shows the panel through the launcher's own way in, and waits for it. */
+  /**
+   * Shows the panel the same way for both launchers: the hotkey, as
+   * launcher.json keeps it, posted to the launcher's own process by its pid
+   * (CGEventPostToPid). No menu is clicked and no other app is scripted.
+   */
   async show(): Promise<void> {
     if (await this.panelShows()) throw new Error('The launcher shows already.');
-    if (this.kind === 'classic') {
-      await run('osascript', ['-e', OPEN_LAUNCHER, String(this.appPid())]);
-      await this.until(true, 'Showing the launcher');
-      return;
+    const key = hotkeyKey(this.hotkey);
+    if (!key) {
+      throw new Error(`the hotkey ${this.hotkey} isn’t one the bench can post`);
     }
-    const pid = await this.launcherPid();
-    // The native launcher's own menu bar item first, as for Classic; its
-    // hotkey (⌥Space, as installed) posted to its process alone next.
-    if (this.nativeWay !== 'hotkey') {
-      try {
-        await run('osascript', ['-e', OPEN_LAUNCHER, String(pid)]);
-        if (await this.until(true, '', 3000)) {
-          this.nativeWay = 'menu';
-          return;
-        }
-      } catch {
-        // No such menu, or no such item in it: the menu is closed, if it
-        // opened, and the hotkey is tried.
-        await this.keys([KEY.escape]).catch(() => {});
-      }
-    }
-    await this.keys([KEY.hotkey]);
-    if (await this.until(true, '', 3000)) {
-      this.nativeWay = 'hotkey';
-      return;
-    }
+    await this.keys([key]);
+    if (await this.until(true, '', WAIT.reach)) return;
     throw new Error(
-      'The native launcher couldn’t be shown, by its menu bar item nor by ⌥Space posted to it.',
+      `the panel didn’t show for ${hotkeyWords(key)} posted to its process`,
     );
   }
 
@@ -532,6 +574,32 @@ class Bench {
     }
     throw new Error('Offlane’s processes couldn’t be stopped.');
   }
+
+  /** Stops the core too, after the app and the native launcher, and waits
+   *  until none has run for 3 s: the next start of the app starts a new
+   *  one, which reads the launcher's settings afresh. */
+  async stopAll(): Promise<void> {
+    await this.stop();
+    let still = 0;
+    for (let tries = 0; tries < 120; tries += 1) {
+      const left = corePids(await this.procs(), this.executable);
+      if (left.length === 0) {
+        still += 1;
+        if (still >= 6) return;
+      } else {
+        still = 0;
+        for (const pid of left) {
+          try {
+            process.kill(pid, tries < 60 ? 'SIGTERM' : 'SIGKILL');
+          } catch {
+            // Gone meanwhile.
+          }
+        }
+      }
+      await sleep(500);
+    }
+    throw new Error('The core couldn’t be stopped.');
+  }
 }
 
 /** Runs `step`, and keeps why it failed in place of what it would have
@@ -549,23 +617,28 @@ async function attempt<T>(
   }
 }
 
-/** The first stretch, trace off: memory, and CPU at rest. */
+/** Every Offlane process's CPU use and idle wakeups over a minute's rest. */
+async function restUse(bench: Bench) {
+  const start = await bench.cpuReading();
+  await sleep(WAIT.rest);
+  const end = await bench.cpuReading();
+  return useBetween(
+    start.named,
+    { start: start.times, end: end.times },
+    { start: start.wakeups, end: end.wakeups },
+    (end.at - start.at) / 1000,
+  );
+}
+
+/** The first stretch, trace off: memory, and CPU at rest with the menu bar
+ *  gauges off (as installed), then on. */
 async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
   await bench.start(false);
   console.log('  Started with the trace off; settling a minute.');
   await sleep(WAIT.settle);
   result.memory.S1 = await bench.memory();
 
-  const start = await bench.cpuReading();
-  await sleep(WAIT.rest);
-  const end = await bench.cpuReading();
-  const seconds = (end.at - start.at) / 1000;
-  const use = useBetween(
-    start.named,
-    { start: start.times, end: end.times },
-    { start: start.wakeups, end: end.wakeups },
-    seconds,
-  );
+  const use = await restUse(bench);
   const own = use.byName[bench.launcherName];
   const noTop = 'top gave no idle wakeups';
   result.rest = {
@@ -575,9 +648,7 @@ async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
     launcherWakeups: own?.wakeups ?? notTaken(noTop),
     allCpu: use.total.percent,
     allWakeups: use.total.wakeups ?? notTaken(noTop),
-    gaugesOn: notTaken(
-      'the menu bar gauges are turned on in Settings › Launcher, which the bench doesn’t drive',
-    ),
+    gaugesOn: notTaken('the run stopped before it'),
   };
 
   await attempt(
@@ -611,6 +682,33 @@ async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
     (why) => {
       result.memory.Q50 = { launcher: notTaken(why), all: notTaken(why) };
     },
+  );
+
+  // Gauges on, set as Settings › Launcher keeps them, for a core started
+  // afresh to read; put back as they were, with that core stopped first.
+  result.rest.gaugesOn = await attempt(
+    async () => {
+      await bench.stopAll();
+      return withGaugesOn(
+        LAUNCHER_SETTINGS,
+        undos,
+        {
+          stopped: () => bench.stopAll(),
+          stoppedNow: () => stopSync(bench.executable, bench.launcher, true),
+        },
+        async () => {
+          await bench.start(false);
+          console.log('  Gauges on; settling a minute.');
+          await sleep(WAIT.settle);
+          const on = (await restUse(bench)).byName[bench.launcherName];
+          if (!on) {
+            throw new Error(`no CPU time read for the ${bench.launcherName}`);
+          }
+          return on.percent;
+        },
+      );
+    },
+    (why) => notTaken(why),
   );
   await bench.stop();
 }
@@ -782,12 +880,19 @@ async function measureKind(
 ): Promise<KindResult> {
   const result = untaken('the run stopped before it');
   const bench = new Bench(kind, paths, options);
-  onStop.push(() => {
-    bench.app?.child.kill('SIGTERM');
-  });
+  // Stopped part-way, the app and the native launcher are stopped at once,
+  // as Bench.stop does; the core stays, as when a person quits.
+  const dropStop = undos.add(() =>
+    stopSync(paths.executable, paths.launcher, false),
+  );
   console.log(`The ${kind} launcher:`);
 
-  let stretch: Awaited<ReturnType<typeof tracedStretch>> | null = null;
+  const key = hotkeyKey(bench.hotkey);
+  result.shownBy = key
+    ? `${hotkeyWords(key)} posted to the ${kind === 'classic' ? 'app' : 'native launcher'}’s process by pid`
+    : `not shown: the hotkey ${bench.hotkey} isn’t one the bench can post`;
+  const traced: { stretch: Awaited<ReturnType<typeof tracedStretch>> | null } =
+    { stretch: null };
   // The native launcher's lines are read from the unified log as they come.
   const log = spawn(
     'log',
@@ -809,26 +914,31 @@ async function measureKind(
     // Bounded: a launcher that writes without end can't fill the memory.
     if (logText.length < 64 * 1024 * 1024) logText += text;
   });
-  onStop.push(() => log.kill('SIGTERM'));
-  const traceWas = readNativeTrace();
-  onStop.push(() => setNativeTrace(traceWas));
+  const dropLog = undos.add(() => log.kill('SIGTERM'));
 
+  // The native launcher's trace default is off for the first stretch and
+  // on for the second, and put back as it was after both, or at a stop.
+  const nativeTrace = { read: readNativeTrace, write: setNativeTrace };
   let failure: string | null = null;
   try {
-    await bench.stop();
-    setNativeTrace(null);
-    await quietStretch(bench, result);
-    setNativeTrace('launcher');
-    stretch = await tracedStretch(bench, result);
+    await withSetting(nativeTrace, null, undos, async () => {
+      await bench.stop();
+      await quietStretch(bench, result);
+      setNativeTrace('launcher');
+      traced.stretch = await tracedStretch(bench, result);
+    });
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
     console.log(`  Stopped: ${failure}`);
   } finally {
     const appLines = bench.app?.lines ?? [];
     await bench.stop().catch(() => {});
-    setNativeTrace(traceWas);
     log.kill('SIGTERM');
-    if (stretch) fillTraced(kind, result, stretch, appLines, logText, bench);
+    dropLog();
+    dropStop();
+    if (traced.stretch) {
+      fillTraced(kind, result, traced.stretch, appLines, logText, bench);
+    }
   }
   if (failure !== null)
     replaceUntaken(result, `the run stopped first: ${failure}`);
@@ -996,7 +1106,7 @@ export async function compareLaunchers(options: Options): Promise<number> {
 
   // Put back at a stop part-way too, before anything is changed.
   const kindWas = saveFile(KIND_FILE);
-  onStop.push(() => restoreFile(KIND_FILE, kindWas));
+  const dropKind = undos.add(() => restoreFile(KIND_FILE, kindWas));
 
   const results: Partial<Record<Kind, KindResult>> = {};
   for (const kind of kindsOf(options.launcher)) {
@@ -1008,7 +1118,7 @@ export async function compareLaunchers(options: Options): Promise<number> {
       measureKind(kind, { executable, launcher }, options),
     );
   }
-  onStop.splice(0);
+  dropKind();
 
   const rows = tableRows(results.classic ?? null, results.native ?? null);
   const table = markdownTable(rows);

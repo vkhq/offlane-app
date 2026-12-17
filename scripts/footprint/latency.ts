@@ -396,6 +396,8 @@ export type KindResult = {
   scroll: { dropped: Taken; hz: number | null };
   views: Record<(typeof VIEWS)[number], Taken>;
   start: { launcher: Taken; core: Taken };
+  /** How its panel was shown, in words. */
+  shownBy: string;
 };
 
 /** A result with every measure not taken, for the same reason. */
@@ -425,6 +427,7 @@ export function untaken(why: string): KindResult {
     scroll: { dropped: none, hz: null },
     views: { actions: none, clipboard: none, grid: none, main: none },
     start: { launcher: none, core: none },
+    shownBy: `not shown: ${why}`,
   };
 }
 
@@ -435,8 +438,9 @@ export type Row = {
   id: string;
   what: string;
   unit: string;
-  classic: Taken | null;
-  native: Taken | null;
+  /** A measure, or words where the row says how something was done. */
+  classic: Taken | string | null;
+  native: Taken | string | null;
   budget: string;
   ok: boolean | null;
 };
@@ -457,7 +461,17 @@ export function tableRows(
   classic: KindResult | null,
   native: KindResult | null,
 ): Row[] {
-  const rows: Row[] = [];
+  const rows: Row[] = [
+    {
+      id: 'Show',
+      what: 'Shown by',
+      unit: '',
+      classic: classic ? classic.shownBy : null,
+      native: native ? native.shownBy : null,
+      budget: '',
+      ok: null,
+    },
+  ];
   const add = (
     id: string,
     what: string,
@@ -668,8 +682,9 @@ function shown(value: number, unit: string): string {
 }
 
 /** A cell of the table. */
-export function cellText(taken: Taken | null, unit: string): string {
+export function cellText(taken: Taken | string | null, unit: string): string {
   if (taken === null) return 'not run';
+  if (typeof taken === 'string') return taken;
   if (!isTaken(taken)) return `not taken: ${taken.notTaken}`;
   return shown(taken, unit);
 }

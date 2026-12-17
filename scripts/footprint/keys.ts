@@ -11,6 +11,22 @@ export type Key = { code: number; flags?: number };
 /** The modifier flags of a CGEvent. */
 const COMMAND = 0x100000;
 const OPTION = 0x80000;
+const CONTROL = 0x40000;
+const SHIFT = 0x20000;
+const MODIFIERS = COMMAND | OPTION | CONTROL | SHIFT;
+
+/** The modifiers of an accelerator, as Electron and the core write them. */
+const MODIFIER_WORDS: Readonly<Record<string, number>> = {
+  alt: OPTION,
+  option: OPTION,
+  command: COMMAND,
+  cmd: COMMAND,
+  commandorcontrol: COMMAND,
+  cmdorctrl: COMMAND,
+  control: CONTROL,
+  ctrl: CONTROL,
+  shift: SHIFT,
+};
 
 /** The key codes of a US keyboard, by the character each types. */
 const CODES: Readonly<Record<string, number>> = {
@@ -62,9 +78,45 @@ export const KEY = {
   selectAll: { code: 0, flags: COMMAND },
   /** ⌘K, the actions of the selected row. */
   actions: { code: 40, flags: COMMAND },
-  /** ⌥Space, the launcher's hotkey as installed. */
-  hotkey: { code: 49, flags: OPTION },
 } as const satisfies Record<string, Key>;
+
+/** The launcher's hotkey as installed, when none was chosen. */
+export const DEFAULT_HOTKEY = 'Alt+Space';
+
+/**
+ * The key an accelerator such as "Alt+Space" or "Command+Shift+K" names,
+ * with its modifiers: one key the bench can type, and at least one
+ * modifier. Null for anything else, which the bench then can't press.
+ */
+export function hotkeyKey(accelerator: string): Key | null {
+  const words = accelerator.split('+').map((word) => word.trim());
+  if (words.length < 2 || words.length > 5) return null;
+  const last = words.pop()!.toLowerCase();
+  const code = CODES[last === 'space' ? ' ' : last];
+  if (code === undefined) return null;
+  let flags = 0;
+  for (const word of words) {
+    const flag = MODIFIER_WORDS[word.toLowerCase()];
+    if (flag === undefined) return null;
+    flags |= flag;
+  }
+  return { code, flags };
+}
+
+/** An accelerator as macOS writes it: ⌥Space, ⌘⇧K. */
+export function hotkeyWords(key: Key): string {
+  const flags = key.flags ?? 0;
+  const character = Object.entries(CODES).find(
+    ([, code]) => code === key.code,
+  )?.[0];
+  return (
+    (flags & CONTROL ? '⌃' : '') +
+    (flags & OPTION ? '⌥' : '') +
+    (flags & SHIFT ? '⇧' : '') +
+    (flags & COMMAND ? '⌘' : '') +
+    (character === ' ' ? 'Space' : (character ?? '?').toUpperCase())
+  );
+}
 
 /** The keys that type `text`; throws for a character the bench doesn't
  *  type, so a query can't quietly be typed as something else. */
@@ -92,8 +144,8 @@ export function isKeyList(value: unknown): value is Key[] {
       key !== null &&
       codes.has((key as Key).code) &&
       ((key as Key).flags === undefined ||
-        (key as Key).flags === COMMAND ||
-        (key as Key).flags === OPTION),
+        (Number.isInteger((key as Key).flags) &&
+          ((key as Key).flags! & ~MODIFIERS) === 0)),
   );
 }
 
@@ -148,3 +200,18 @@ function run(argv) {
     delay(0.016);
   }
 }`;
+
+/** The launcher's hotkey as launcher.json keeps it, or the default when
+ *  there is no file, no hotkey chosen, or it can't be read. */
+export function hotkeyInSettings(text: string | null): string {
+  if (text === null) return DEFAULT_HOTKEY;
+  try {
+    const hotkey = (JSON.parse(text) as { settings?: { hotkey?: unknown } })
+      ?.settings?.hotkey;
+    return typeof hotkey === 'string' && hotkey.length <= 64
+      ? hotkey
+      : DEFAULT_HOTKEY;
+  } catch {
+    return DEFAULT_HOTKEY;
+  }
+}
