@@ -164,7 +164,11 @@ import { useLauncherCoreAway } from '../coreState';
 import { isProcessItemId } from 'offlane-core/shared/launcher/processRows';
 import { ActionPanel } from './ActionPanel';
 import { ConfirmDialog } from './ConfirmDialog';
-import { DELETE_ALL_ID, keptRowOf } from '../../shared/capture/keptList';
+import {
+  DELETE_ALL_ID,
+  keptRowOf,
+  keptSentOn,
+} from '../../shared/capture/keptList';
 import { FileAccess } from './FileAccess';
 import { Footer } from './Footer';
 import { HeldChip } from './HeldChip';
@@ -1120,6 +1124,12 @@ export function LauncherApp() {
             (result.job || (heldInsideOf(item.id) && !result.toast))) ||
             (item.source === 'run' && chosen === 'repeat' && !result.toast))
         ) {
+          setQuery('');
+          setSelectedId(null);
+        }
+        // A capture sent on from the list goes back to the main view, where
+        // what was typed to open the list would hide what takes it.
+        if (keptSentOn(item.id, chosen, result)) {
           setQuery('');
           setSelectedId(null);
         }

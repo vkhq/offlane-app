@@ -37,6 +37,7 @@ import {
   keptRowId,
   keptRowOf,
   keptRowSpoken,
+  keptSentOn,
   keptView,
   lastsFor,
   NO_CAPTURES_KEPT,
@@ -371,6 +372,11 @@ class FakeCore {
   /** Captures still kept whose file can't be had. */
   noFile = new Set<string>();
   recipes: unknown[] = RECIPES;
+  /** What a recipe's run answers. */
+  ran: unknown = {
+    value: { kind: 'done', hide: true, toast: 'Recipe ran' },
+    effects: [{ kind: 'hide' }],
+  };
   async call(method: string, params?: unknown) {
     this.calls.push([method, params]);
     const id = (params as { id?: string } | undefined)?.id;
@@ -393,10 +399,7 @@ class FakeCore {
       case 'recipes.list':
         return { recipes: this.recipes };
       case 'launcher.run':
-        return {
-          value: { kind: 'done', hide: true, toast: 'Recipe ran' },
-          effects: [{ kind: 'hide' }],
-        };
+        return this.ran;
       default:
         throw new Error(`Unknown ${method}`);
     }
@@ -548,6 +551,25 @@ describe('main’s list', () => {
       pop: true,
     });
     assert.deepEqual(held, [[`/Captures/${A}.png`]]);
+    // The page clears what was typed to open the list.
+    const sent = await value(keptRowId(A), 'hold');
+    assert.equal(keptSentOn(keptRowId(A), 'hold', sent), true);
+  });
+
+  test('only a capture’s row sent on clears what was typed', () => {
+    const popped: RunResult = { kind: 'done', hide: false, pop: true };
+    assert.equal(keptSentOn(keptRowId(A), 'run', popped), true);
+    assert.equal(keptSentOn(keptRowId(A), 'open', popped), false);
+    assert.equal(keptSentOn(DELETE_ALL_ID, 'hold', popped), false);
+    assert.equal(keptSentOn('tool:rotate-image', 'hold', popped), false);
+    assert.equal(
+      keptSentOn(keptRowId(A), 'hold', { kind: 'done', hide: false }),
+      false,
+    );
+    assert.equal(
+      keptSentOn(keptRowId(A), 'hold', { kind: 'done', hide: true, pop: true }),
+      true,
+    );
   });
 
   test('a row is taken only once listed, and until the list is dropped', async () => {
@@ -801,6 +823,28 @@ describe('main’s list', () => {
       'launcher.run',
       { itemId: `recipe:${FOR_PICTURES}`, action: 'run', query: '' },
     ]);
+  });
+
+  test('a recipe’s run that leaves the panel open goes back to the main view', async () => {
+    await open();
+    core.ran = { value: { kind: 'done', hide: false, job: 'j1' }, effects: [] };
+    const ran = await run(keptRowId(A), 'run', `recipe:${FOR_PICTURES}`);
+    assert.deepEqual(ran, {
+      value: { kind: 'done', hide: false, job: 'j1', pop: true },
+      effects: [],
+    });
+    assert.equal(keptSentOn(keptRowId(A), 'run', ran.value), true);
+    // One asked again, refused, or asking its options first stays.
+    for (const value of [
+      { kind: 'done', hide: false, confirm: true },
+      { kind: 'done', hide: false, refused: 'Not allowed' },
+      { kind: 'push', viewId: 'form', view: { type: 'list', sections: [] } },
+    ]) {
+      core.ran = { value, effects: [] };
+      const again = await run(keptRowId(A), 'run', `recipe:${FOR_PICTURES}`);
+      assert.deepEqual(again.value, value);
+      assert.equal(keptSentOn(keptRowId(A), 'run', again.value), false);
+    }
   });
 
   test('a recipe not offered for the capture isn’t run', async () => {

@@ -16,6 +16,7 @@ import type {
   ActionDescriptor,
   ActionId,
   LauncherItem,
+  RunResult,
 } from 'offlane-core/shared/launcher/types';
 import { sizeText } from 'offlane-core/shared/launcher/held';
 import type { ListView } from 'offlane-core/shared/launcher/views';
@@ -357,6 +358,25 @@ export function keptRowSpoken(
     .filter(Boolean)
     .join(', ');
 }
+
+/** Whether a row of the list was sent on: to a tool, held in the launcher
+ *  for one, or to a recipe, run on it. Either goes back to the main view,
+ *  where what was typed to open the list (“Captures”) would hide every
+ *  tool and recipe for the capture, so it is cleared. */
+export const keptSentOn = (
+  itemId: string,
+  action: ActionId,
+  result: RunResult,
+): boolean => {
+  const row = keptRowOf(itemId);
+  return (
+    row !== null &&
+    row !== 'all' &&
+    (action === 'hold' || action === 'run') &&
+    result.kind === 'done' &&
+    result.pop === true
+  );
+};
 
 // ---- Asking first
 

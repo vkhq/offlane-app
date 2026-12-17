@@ -307,7 +307,9 @@ export class KeptList {
 
   /** Gives a capture to one of the recipes offered for it: held, as files
    *  are for a recipe picked in the launcher, and run as that recipe's row
-   *  runs, so what it asks and what it says come as they do there. */
+   *  runs, so what it asks and what it says come as they do there. A run
+   *  that leaves the panel open goes back to the main view, as Send to a
+   *  Tool does, where its card shows how it goes. */
   private async runRecipe(
     id: string,
     choice: string | undefined,
@@ -323,13 +325,21 @@ export class KeptList {
       throw new Error(NOT_OFFERED);
     }
     await this.deps.hold([file]);
-    return actedOf(
+    const acted = actedOf(
       await this.deps.call('launcher.run', {
         itemId: recipeItemId(recipe),
         action: 'run',
         query: '',
       }),
     );
+    const { value } = acted;
+    // Asked again, or refused, it stays where it was asked.
+    return value.kind === 'done' &&
+      !value.hide &&
+      !value.confirm &&
+      !value.refused
+      ? { ...acted, value: { ...value, pop: true } }
+      : acted;
   }
 
   /** Deletes one capture, asked about first. One already gone (its row
