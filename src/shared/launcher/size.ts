@@ -80,6 +80,21 @@ export interface PanelShown {
   /** This show's number, which the page sends back once it has drawn the
    *  show, for the panel to be revealed. */
   seq: number;
+  /** Words to put in the search field, as if just typed, in place of what
+   *  was there: a link to the launcher gave them. Only ever typed, never
+   *  run. Never with `kept`. */
+  typed?: string;
+}
+
+/**
+ * What the page is told as the panel shows. Words to type start it
+ * afresh, in main search, so with them it never keeps what it had.
+ */
+export function panelShown(
+  show: Omit<PanelShown, 'typed'>,
+  typed: string | undefined,
+): PanelShown {
+  return typed === undefined ? show : { ...show, kept: false, typed };
 }
 
 /** The launcher page's messages about its own window, which are the app's:

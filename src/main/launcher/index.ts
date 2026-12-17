@@ -151,6 +151,9 @@ export interface LauncherDeps {
   /** The core's `projects.close`, for Close Project in the menu bar:
    *  rejects with the core's words. */
   closeProject?: (id: string) => Promise<unknown>;
+  /** Told when whether the panel can be shown, or the hotkey that shows
+   *  it, may have changed: the app's own menu says both. */
+  changed?: () => void;
 }
 
 /** The launcher's screen, running. */
@@ -160,6 +163,14 @@ export interface Launcher {
   reachable: () => boolean;
   /** Hides its panel; whether it was showing. */
   dismiss: () => boolean;
+  /** Shows its panel as the hotkey does, with these words typed in its
+   *  search field if given (never run); whether there was a panel to
+   *  show. None while the launcher is off or stood down. */
+  show: (typed?: string) => boolean;
+  /** Whether there is a panel to show now. */
+  showable: () => boolean;
+  /** The hotkey that shows the panel, while macOS gave it; null else. */
+  hotkey: () => string | null;
   /** Whether its panel shows and has the keyboard, so a key pressed now
    *  was pressed in it. */
   focused: () => boolean;
@@ -288,7 +299,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   // The page's messages are registered once, for the life of the app, so
   // they go through this stand-in, which forwards to the panel there is.
   const current: Omit<PanelControl, 'window'> = {
-    show: () => panel?.show(),
+    show: (typed) => panel?.show(typed),
     hide: () => panel?.hide() ?? Promise.resolve(),
     toggle: () => panel?.toggle(),
     isVisible: () => panel?.isVisible() ?? false,
@@ -532,6 +543,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       shows.press('hotkey', () => current.toggle()),
     );
     held = { accelerator, ok };
+    deps.changed?.();
     if (!ok) {
       console.warn(
         `[launcher] Couldn't register ${accelerator}: another app holds it, ` +
@@ -730,6 +742,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         () => kept.forget(),
       );
       syncGauges();
+      deps.changed?.();
     },
     turnOff: () => {
       if (held?.ok) unregisterHotkey(held.accelerator);
@@ -743,6 +756,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       // Its page, and every view it had, went with it.
       kept.forget();
       syncGauges();
+      deps.changed?.();
     },
     holdHotkey,
     hotkey: () => held,
@@ -867,6 +881,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       if (showing) void current.hide();
       return showing;
     },
+    show: (typed) => {
+      if (!panel) return false;
+      current.show(typed);
+      return true;
+    },
+    showable: () => panel !== null,
+    hotkey: () => (held?.ok ? held.accelerator : null),
     focused: () =>
       panel !== null &&
       !panel.window.isDestroyed() &&

@@ -11,7 +11,7 @@ import {
   PANEL_WIDTH,
   panelBounds,
   panelRadius,
-  type PanelShown,
+  panelShown,
 } from '../../../shared/launcher/size';
 import {
   DRAG_LIMIT_MS,
@@ -91,7 +91,9 @@ export type PanelHandle = Omit<PanelControl, 'window'>;
 /** The launcher panel, and how main shows and hides it. */
 export interface PanelControl {
   window: BrowserWindow;
-  show(): void;
+  /** Shows the panel, as the hotkey does; with `typed`, these words are in
+   *  its search field, in place of whatever it had, as if just typed. */
+  show(typed?: string): void;
   /** Hides the panel once its page has cleared itself (see below);
    *  resolves when it is hidden, or at once if it already was. */
   hide(): Promise<void>;
@@ -432,6 +434,8 @@ export function createPanel(
     endDragOut();
     gate.end();
     setKeptOpen(false);
+    // Words a link typed are the page's now, kept or not as it hid.
+    typing = null;
     forgetLater();
     settle();
   };
@@ -477,6 +481,9 @@ export function createPanel(
   };
   /** Rises with each show: an answer for an older one is dropped. */
   let shows = 0;
+  /** The words the latest show is to have typed, by that show's number:
+   *  null for none. */
+  let typing: { show: number; typed: string } | null = null;
 
   // Without its page it is blank and takes no keys, so it is put away, with
   // nothing kept. Shown again before the page is back, it is loaded at once,
@@ -498,6 +505,9 @@ export function createPanel(
     recovering = false;
     if (!isVisible() || hiding) return;
     shows += 1;
+    // Words that show was to have typed are typed now: the page that was
+    // told of them had gone.
+    if (typing) typing = { show: shows, typed: typing.typed };
     tellShown(shows, false);
   });
 
@@ -513,16 +523,15 @@ export function createPanel(
     if (show !== shows || window.isDestroyed()) return;
     // Told: an answer that comes after this one finds its show has passed.
     shows += 1;
+    const typed = typing?.show === show ? typing.typed : undefined;
     const { slimStart } = look();
-    const told: PanelShown = {
-      kept,
-      interfaceSize: size,
-      slimStart,
-      seq: show,
-    };
+    const told = panelShown(
+      { kept, interfaceSize: size, slimStart, seq: show },
+      typed,
+    );
     window.webContents.send(LAUNCHER_IPC.shown, told);
     // Told it can't keep what it had, the page drops its views.
-    if (!kept) forgot();
+    if (!told.kept) forgot();
   };
 
   const reveal = () => {
@@ -540,7 +549,7 @@ export function createPanel(
    * when the page says it has drawn this show's own rows, found for it, so
    * the first frame seen is the one that stays; or after 150 ms anyway.
    */
-  const show = () => {
+  const show = (typed?: string) => {
     // A show during a hide (the hotkey pressed again at once) cancels it;
     // the panel is still on screen, so it needs no reveal.
     const stillShown = isVisible();
@@ -580,6 +589,7 @@ export function createPanel(
     // it hid, it isn't waited for at all (keptAtShow).
     shows += 1;
     const show = shows;
+    typing = typed === undefined ? null : { show, typed };
     // Still transparent from a show a moment ago, it is revealed by this
     // show's frame now, not that one's.
     if (!stillShown || revealing) gate.wait(show);

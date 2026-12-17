@@ -14,6 +14,7 @@ import {
   panelBounds,
   panelHeight,
   panelRadius,
+  panelShown,
   SLIM_HEIGHT,
 } from '../../shared/launcher/size';
 
@@ -104,5 +105,25 @@ describe('the panel started slim', () => {
       const { height } = panelBounds(display, size, true);
       assert.ok(panelRadius(size) * 2 <= height, size);
     }
+  });
+});
+
+test('a show with words to type starts afresh, and one without is as it was', () => {
+  const show = {
+    kept: true,
+    interfaceSize: 'large' as const,
+    slimStart: true,
+    seq: 3,
+  };
+  assert.deepEqual(panelShown(show, undefined), show);
+  assert.deepEqual(panelShown({ ...show, kept: false }, undefined), {
+    ...show,
+    kept: false,
+  });
+  // Typed in place of what it had, never beside it.
+  assert.deepEqual(panelShown(show, 'folder'), {
+    ...show,
+    kept: false,
+    typed: 'folder',
   });
 });

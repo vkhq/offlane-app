@@ -1650,7 +1650,8 @@ export function LauncherApp() {
         setPlace(null);
         setShowSeq(shown.seq);
         if (shown.kept) return;
-        setQuery('');
+        // Words a link gave are typed afresh, in main search.
+        setQuery(shown.typed ?? '');
         setSelectedId(null);
         clearViews();
       });
