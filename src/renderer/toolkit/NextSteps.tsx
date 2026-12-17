@@ -281,7 +281,7 @@ export function NextSteps({
       <button
         ref={button}
         type="button"
-        aria-haspopup="menu"
+        aria-haspopup="listbox"
         aria-expanded={open}
         onPointerEnter={load}
         onFocus={load}
@@ -349,7 +349,7 @@ export function NextStepNode({
         <button
           ref={button}
           type="button"
-          aria-haspopup="menu"
+          aria-haspopup="listbox"
           aria-expanded={open}
           onPointerEnter={load}
           onFocus={load}
@@ -604,7 +604,7 @@ function NextToolsMenu({
       <div
         ref={list}
         id={id}
-        role="menu"
+        role="listbox"
         aria-label="Tools to use next"
         className="relative min-h-0 flex-1 overflow-y-auto px-2 py-2"
       >

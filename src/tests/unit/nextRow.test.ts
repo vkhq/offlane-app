@@ -1,13 +1,13 @@
-// A What's Next? row is heard by its title alone, and its Run button as
-// "Run Now": not the two run together, as a row's words and its button's
-// used to be.
+// A What's Next? row is an option of the list its search field controls,
+// heard by its title alone, the rest of its line its description: not its
+// words and its Run button's run together, as they used to be.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { NextRow, rowTitle } from '../../renderer/toolkit/NextRow';
+import { NextRow, rowLine, rowTitle } from '../../renderer/toolkit/NextRow';
 import type { MenuRow } from '../../renderer/toolkit/nextRuns';
 import type { Tool } from '../../renderer/tools';
 
@@ -19,12 +19,12 @@ const tool = {
   icon: Icon,
 } as unknown as Tool;
 
-const row = (line: MenuRow<Tool>, inTab = false) =>
+const row = (line: MenuRow<Tool>, inTab = false, lit = false) =>
   renderToStaticMarkup(
     createElement(NextRow, {
       id: 'next-0',
       line,
-      lit: false,
+      lit,
       inTab,
       onLight: () => {},
       onPick: () => {},
@@ -48,21 +48,29 @@ describe('a What’s next? row', () => {
     );
   });
 
-  test('is heard by its title, and its Run button as Run Now', () => {
+  test('is an option named by its title, its tool’s line its description', () => {
     const markup = row({
       tool,
       run: { toolId: tool.id, choice: 'Word', title: 'Convert PDF to Word' },
     });
     assert.match(
       markup,
-      /role="menuitem"[^>]*aria-label="Convert PDF to Word"/,
+      /^<div id="next-0" role="option" aria-selected="false" aria-label="Convert PDF to Word" aria-description="Convert PDF, Run Now: ⌘↵"/,
     );
-    assert.match(markup, /<button[^>]*aria-label="Run Now"/);
-    // Nothing reads the two together any more.
-    assert.doesNotMatch(markup, /Run Convert PDF to Word Now/);
     assert.match(markup, /aria-keyshortcuts="Meta\+Enter"/);
-    // Tab stays in the search field rather than stop on each Run.
-    assert.match(markup, /<button[^>]*tabindex="-1"/);
+    // Its Run button is the pointer's: out of the option's name, and out
+    // of Tab's way.
+    assert.match(markup, /<button[^>]*tabindex="-1" aria-hidden="true"/);
+    assert.match(markup, /<button[^>]*title="Run Now"/);
+    assert.doesNotMatch(markup, /<button[^>]*aria-label/);
+    assert.doesNotMatch(markup, /Run Convert PDF to Word Now/);
+  });
+
+  test('is selected while it is lit', () => {
+    assert.match(
+      row({ tool }, false, true),
+      /role="option" aria-selected="true"/,
+    );
   });
 
   test('says why a run is refused, or that it opens in a tab, after its title', () => {
@@ -72,6 +80,17 @@ describe('a What’s next? row', () => {
     });
     assert.match(refused, /aria-label="Convert PDF"/);
     assert.match(refused, /aria-description="It’s locked"/);
+    assert.equal(
+      rowLine(
+        {
+          tool,
+          run: { toolId: tool.id, title: 'Convert', blocked: 'It’s locked' },
+        },
+        false,
+      ),
+      'It’s locked',
+    );
+    assert.equal(rowLine({ tool }, false), undefined);
     assert.doesNotMatch(refused, /<button/);
     assert.doesNotMatch(refused, /aria-keyshortcuts/);
 

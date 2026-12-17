@@ -7,12 +7,31 @@ export const rowTitle = ({ tool, run }: MenuRow<Tool>) =>
   run?.choice !== undefined ? run.title : tool.name;
 
 /**
+ * What a screen reader hears of a row after its title: the tool a choice
+ * is of, why its run is refused, that it opens in a new tab, and that ⌘↵
+ * runs it now, where it can be run. Undefined when there is nothing.
+ */
+export function rowLine(line: MenuRow<Tool>, inTab: boolean) {
+  const { tool, run } = line;
+  const choice = run?.choice !== undefined;
+  const said = [
+    choice ? tool.name : null,
+    run?.blocked ?? null,
+    !choice && inTab ? 'New Tab' : null,
+    runnable(line) ? 'Run Now: ⌘↵' : null,
+  ].filter((part) => part !== null);
+  return said.length > 0 ? said.join(', ') : undefined;
+}
+
+/**
  * A line of a What's Next? list: a tool, by its icon and name, or one of
  * its choices under it; why its run is refused, or that it opens in a new
- * tab; and Run, where it can be run at once. A screen reader hears the row
- * by its title alone and its Run button as "Run Now", not the two run
- * together. Lit under the pointer, or by the arrow keys, which move it from
- * the search field above (`id` is how that field names it).
+ * tab; and Run, where it can be run at once. To a screen reader it is an
+ * option of the list the search field controls, named by its title alone,
+ * the rest of its line its description; its Run button, also ⌘↵ from the
+ * field, is the pointer's and is left out of it. Lit under the pointer, or
+ * by the arrow keys, which move it from the search field above (`id` is how
+ * that field names it).
  */
 export function NextRow({
   id,
@@ -38,13 +57,11 @@ export function NextRow({
   return (
     <div
       id={id}
-      role="menuitem"
-      tabIndex={-1}
+      role="option"
+      aria-selected={lit}
       aria-label={rowTitle(line)}
       // What else the row shows, heard after its title.
-      aria-description={
-        run?.blocked ?? (!choice && inTab ? 'New Tab' : undefined)
-      }
+      aria-description={rowLine(line, inTab)}
       data-lit={lit}
       aria-keyshortcuts={runnable(line) ? 'Meta+Enter' : undefined}
       onPointerMove={onLight}
@@ -66,10 +83,13 @@ export function NextRow({
       {runnable(line) && (
         <button
           type="button"
-          // Reached by ⌘↵ from the search field, so Tab doesn't stop on
-          // every row's.
+          // The pointer's: from the keys, ⌘↵ in the search field does the
+          // same, as the row's description says. Hidden from a screen
+          // reader, so it isn't heard in the row's name, and kept out of
+          // Tab's way.
           tabIndex={-1}
-          aria-label="Run Now"
+          aria-hidden
+          title="Run Now"
           onClick={(event) => {
             event.stopPropagation();
             // A double click starts it once.
