@@ -1,5 +1,5 @@
 import type { AppIcon } from '../components/icons';
-import { fitTransform, GAP, lineWidth } from './artFit';
+import { fitTransform, gapWidth, lineWidth } from './artFit';
 import {
   boxOf,
   type Box,
@@ -69,7 +69,7 @@ function MarkShape({ mark, box }: { mark: Mark; box: Box | undefined }) {
           d={path}
           fill="none"
           stroke="currentColor"
-          strokeWidth={+(width + GAP).toFixed(3)}
+          strokeWidth={gapWidth(width, box)}
         />
         <path
           d={path}

@@ -20,8 +20,8 @@ export const LINE = 1.4;
  *  drawn for; a line's weight is then made even, but a dot keeps its size. */
 export const DRAWN = 0.72;
 
-/** How much wider than its white line a dark line's gap is, so the slash
- *  stands clear of what it crosses. */
+/** How much wider than its white line a dark line's gap shows on the
+ *  tile, in tile units, so the slash stands clear of what it crosses. */
 export const GAP = 2.4;
 
 const round = (value: number, places: number) => +value.toFixed(places);
@@ -63,3 +63,13 @@ export function lineWidth(
   if (isDot(path)) return tone === 'cut' ? line : drawnWidth(line);
   return round(LINE / fitScale(box), 3);
 }
+
+/**
+ * A dark line's gap, in its glyph's own units: its white line's `width`
+ * and GAP more, GAP as it shows once fitted. Fitted like the line, so every
+ * slash stands as clear of what it crosses whatever its glyph's scale: a
+ * gap in the glyph's own units would be narrower on a glyph drawn large and
+ * scaled down, as the microphone's is, and that slash would look heavier.
+ */
+export const gapWidth = (width: number, box: Box | undefined): number =>
+  round(width + GAP / fitScale(box), 3);

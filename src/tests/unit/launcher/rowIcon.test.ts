@@ -225,7 +225,33 @@ describe('a row’s picture', () => {
     assert.equal(gap.className, undefined);
     assert.equal(line.className, 'text-launcher-glyph');
     assert.ok(Math.abs(line.width * scaleOf(markup) - LINE) < 0.005);
-    assert.ok(Math.abs(gap.width - (line.width + GAP)) < 0.0015);
+    assert.ok(Math.abs(gap.width * scaleOf(markup) - (LINE + GAP)) < 0.005);
+  });
+
+  test('stands every slash as clear of what it crosses, whatever its scale', () => {
+    // Each row with a slash: Mute All Microphones beside the others, whose
+    // glyphs are fitted at other scales.
+    const slashed = Object.values({ ...commandArt, ...otherArt })
+      .filter((art): art is RowArt => art !== undefined)
+      .filter(({ marks }) =>
+        marks.some(([tone, d]) => tone === 'dark' && d === 'M4.5 4.5l13 13'),
+      );
+    assert.ok(slashed.includes(commandArt['command:mute-microphones']!));
+    assert.ok(slashed.length >= 4);
+    const scales = new Set<number>();
+    for (const art of slashed) {
+      const markup = draw(art);
+      const [gap, line] = paths(markup).filter(
+        ({ d }) => d === 'M4.5 4.5l13 13',
+      );
+      const scale = scaleOf(markup);
+      scales.add(scale);
+      // The same weight and the same gap on the tile, so none looks
+      // heavier than another.
+      assert.ok(Math.abs(line.width * scale - LINE) < 0.005);
+      assert.ok(Math.abs(gap.width * scale - (LINE + GAP)) < 0.005);
+    }
+    assert.ok(scales.size > 1, 'the slashed glyphs are fitted at other scales');
   });
 
   test('rounds a filled shape with an edge only when it asks for one', () => {
