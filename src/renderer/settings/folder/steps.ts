@@ -119,12 +119,13 @@ export const folderCardShows = ({
   onboarded === true && folder === 'none' && !answered && !asking;
 
 /** Where the card's answer is kept, in this browser profile only. It says
- *  that the card was answered and nothing else. */
+ *  that the card was answered and nothing else, and Settings › Support can
+ *  drop it. */
 export const CARD_KEY = 'folder-card';
 const ANSWERED = 'answered';
 
 /** The part of the page's storage this uses. */
-export type CardStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type CardStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Whether the card was answered, remembered across launches. */
 export function createCardAnswer(storage: () => CardStorage) {
@@ -148,7 +149,8 @@ export function createCardAnswer(storage: () => CardStorage) {
         listeners.delete(listener);
       };
     },
-    /** Not Now, or a folder chosen: the card is never put again. */
+    /** Not Now, or a folder chosen: the card isn't put again unless the
+     *  answer is dropped (see `forget`). */
     answer(): void {
       if (answered) return;
       answered = true;
@@ -157,6 +159,18 @@ export function createCardAnswer(storage: () => CardStorage) {
       } catch {
         // Storage is full or unavailable; it still holds for this session.
       }
+      listeners.forEach((listener) => listener());
+    },
+    /** Settings › Support's Show the Offlane Folder Card Again: the answer
+     *  is dropped, so Home puts the card again while no folder is chosen. */
+    forget(): void {
+      try {
+        storage().removeItem(CARD_KEY);
+      } catch {
+        // Storage is unavailable, so nothing was kept there to drop.
+      }
+      if (!answered) return;
+      answered = false;
       listeners.forEach((listener) => listener());
     },
   };

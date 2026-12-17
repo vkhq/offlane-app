@@ -100,6 +100,7 @@ const memory = (kept = new Map<string, string>()) => ({
   storage: {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
   } satisfies CardStorage,
 });
 
@@ -154,12 +155,50 @@ describe('Home’s card', () => {
       setItem: () => {
         throw new Error('No storage');
       },
+      removeItem: () => {
+        throw new Error('No storage');
+      },
     };
     const answer = createCardAnswer(() => broken);
     assert.equal(answer.get(), false);
     answer.answer();
     // Still answered for this launch.
     assert.equal(answer.get(), true);
+    // And shown again when asked, though nothing could be dropped.
+    answer.forget();
+    assert.equal(answer.get(), false);
+  });
+
+  test('its answer, dropped, shows it again, now and next launch', () => {
+    const { kept, storage } = memory();
+    const answer = createCardAnswer(() => storage);
+    answer.answer();
+    let told = 0;
+    answer.subscribe(() => {
+      told += 1;
+    });
+    answer.forget();
+    assert.equal(answer.get(), false);
+    assert.equal(told, 1);
+    // Nothing of it is left behind.
+    assert.equal(kept.size, 0);
+    assert.equal(createCardAnswer(() => storage).get(), false);
+    assert.equal(folderCardShows(facts({ answered: answer.get() })), true);
+    // Dropped again, nobody is told twice; answered again, it is kept.
+    answer.forget();
+    assert.equal(told, 1);
+    answer.answer();
+    assert.equal(answer.get(), true);
+    assert.deepEqual([...kept], [[CARD_KEY, 'answered']]);
+  });
+
+  test('an answer kept by another window is dropped too', () => {
+    // This window read no answer, but another Home answered since.
+    const { kept, storage } = memory();
+    const answer = createCardAnswer(() => storage);
+    kept.set(CARD_KEY, 'answered');
+    answer.forget();
+    assert.equal(kept.size, 0);
   });
 });
 
