@@ -15,6 +15,7 @@ import {
   newPasswordProblem,
 } from '../../../shared/offlaneFolder';
 import { CircleAlert, Folder, Info } from '../../components/icons';
+import { onBack, openSettings } from '../../settingsModal';
 import { askPlace } from '../privacy/sharing';
 import { useSharing } from '../privacy/useSharing';
 import {
@@ -24,6 +25,7 @@ import {
   type FolderKnown,
   passwordStep,
 } from './steps';
+import { FOLDER_GROUP } from './group';
 
 // The Offlane folder, asked for in the window: two short screens, the
 // folder and then its password, before a new install's toolkits; and a
@@ -480,17 +482,82 @@ export function FolderSteps({
 /** One copy for the page: every Home tab closes with the same answer. */
 const card = createCardAnswer(() => localStorage);
 
+/** Whether Home's card was answered: Settings › Support offers to show it
+ *  again only once it was. The same before the page is drawn, as tests
+ *  draw it to markup. */
+export const useFolderCardAnswered = () =>
+  useSyncExternalStore(card.subscribe, card.get, card.get);
+
+/** Drops the card's answer, so Home puts it again while no folder is
+ *  chosen. */
+export const showFolderCardAgain = () => card.forget();
+
+/** Opens Settings › Offlane Folder, where a folder can be chosen at any
+ *  time: the card's last line says so, as Not Now closes it for good. */
+export const openFolderSettings = () => openSettings(FOLDER_GROUP);
+
+/** The card itself, as Home draws it while it asks. */
+export function FolderCardView({
+  onNotNow,
+  onChoose,
+}: {
+  onNotNow: () => void;
+  onChoose: () => void;
+}) {
+  const later = useId();
+  return (
+    <section
+      aria-label="Choose a folder for Offlane"
+      className="mx-auto mb-6 flex w-full max-w-208 px-10"
+    >
+      <div className="flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-2.5 rounded-2xl bg-canvas px-5 py-3.5 shadow-float">
+        <p className="min-w-60 flex-1 text-[13px] text-ink">
+          Offlane can now save your settings and everything you make to one
+          folder, so you can copy it to another Mac.
+        </p>
+        <button
+          type="button"
+          aria-describedby={later}
+          onClick={onNotNow}
+          className="h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium"
+        >
+          Not Now
+        </button>
+        <button
+          type="button"
+          onClick={onChoose}
+          className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas"
+        >
+          Choose Folder…
+        </button>
+        <p id={later} className="basis-full text-xs text-ink-faint">
+          You can choose a folder later in{' '}
+          <button
+            type="button"
+            onClick={openFolderSettings}
+            className="font-medium text-accent hover:underline"
+          >
+            Settings › Offlane Folder
+          </button>
+          .
+        </p>
+      </div>
+    </section>
+  );
+}
+
 /**
  * The card on Home for an install set up before: put once, and nothing
  * moves until the person chooses. Choose Folder… opens the same screens a
- * new install sees; Not Now only closes it.
+ * new install sees; Not Now only closes it, for good, so the line under
+ * the buttons says where a folder can be chosen later.
  */
 export function FolderCard() {
   const [known, setKnown] = useFolderKnown();
   // One question on Home at a time: the one about usage data goes first.
   const sharing = useSharing();
   const asking = askPlace(sharing.state, sharing.stage) === 'home';
-  const answered = useSyncExternalStore(card.subscribe, card.get);
+  const answered = useFolderCardAnswered();
   const [choosing, setChoosing] = useState(false);
   // Read once, as Home first shows: the card is for an install past its
   // first start, which has chosen its toolkits.
@@ -506,6 +573,19 @@ export function FolderCard() {
     };
   }, []);
 
+  // A folder chosen in Settings, which the card's last line opens, takes
+  // the card away as the person comes back from it.
+  useEffect(
+    () =>
+      onBack(() => {
+        window.offlaneFolder
+          ?.state()
+          .then((view) => setKnown(view.state))
+          .catch(() => {});
+      }),
+    [setKnown],
+  );
+
   const shows = folderCardShows({
     onboarded,
     folder: known,
@@ -517,31 +597,10 @@ export function FolderCard() {
   return (
     <>
       {shows && (
-        <section
-          aria-label="Choose a folder for Offlane"
-          className="mx-auto mb-6 flex w-full max-w-208 px-10"
-        >
-          <div className="flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-2.5 rounded-2xl bg-canvas px-5 py-3.5 shadow-float">
-            <p className="min-w-60 flex-1 text-[13px] text-ink">
-              Offlane can now save your settings and everything you make to one
-              folder, so you can copy it to another Mac.
-            </p>
-            <button
-              type="button"
-              onClick={() => card.answer()}
-              className="h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium"
-            >
-              Not Now
-            </button>
-            <button
-              type="button"
-              onClick={() => setChoosing(true)}
-              className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas"
-            >
-              Choose Folder…
-            </button>
-          </div>
-        </section>
+        <FolderCardView
+          onNotNow={() => card.answer()}
+          onChoose={() => setChoosing(true)}
+        />
       )}
       {choosing && (
         <FolderSteps

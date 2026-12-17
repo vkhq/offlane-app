@@ -17,13 +17,18 @@ import {
   Switch,
 } from '../../components/settingsParts';
 import { goButton } from '../../toolkit/styles';
-import { DIAGNOSTICS, SEND_FEEDBACK } from '../searchGroups';
+import {
+  showFolderCardAgain,
+  useFolderCardAnswered,
+} from '../folder/FolderSteps';
+import { DIAGNOSTICS, FOLDER_CARD, SEND_FEEDBACK } from '../searchGroups';
 
 // Settings › Support: Send Diagnostics, which makes a file of Offlane's
 // logs with anything that names the person or their files taken out, and
 // Send Feedback, a form that becomes an email in the person's own email
 // app. Offlane sends nothing itself: the file is shown in Finder and the
-// email waits to be sent.
+// email waits to be sent. And a way to bring back Home's card about the
+// Offlane folder, for whoever chose Not Now on it.
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -200,12 +205,51 @@ function FeedbackForm() {
   );
 }
 
+/** Home's Offlane folder card, answered with Not Now for good: this drops
+ *  the answer, so Home asks again while no folder is chosen. */
+function FolderCardAgain() {
+  const answered = useFolderCardAnswered();
+  const [said, setSaid] = useState<Said | null>(null);
+
+  const showAgain = () => {
+    showFolderCardAgain();
+    setSaid({
+      error: false,
+      words: 'Home shows the card again while no folder is chosen.',
+    });
+  };
+
+  return (
+    <Section
+      title={FOLDER_CARD.name}
+      anchor={FOLDER_CARD.id}
+      detail="Home’s question about the Offlane folder"
+      footer={said && <Status said={said} />}
+    >
+      <Row
+        label="Folder Card on Home"
+        note="Home asks once whether to save your settings and everything you make to one folder. If you chose Not Now, this brings the card back."
+      >
+        <button
+          type="button"
+          disabled={!answered}
+          onClick={showAgain}
+          className={softButton}
+        >
+          Show the Offlane Folder Card Again
+        </button>
+      </Row>
+    </Section>
+  );
+}
+
 export function Support() {
   // Each a section of its own, spaced as the Settings window spaces them.
   return (
     <>
       <Diagnostics />
       <FeedbackForm />
+      <FolderCardAgain />
     </>
   );
 }

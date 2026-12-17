@@ -297,9 +297,15 @@ export const SEND_FEEDBACK = section(
   'Send Feedback',
   'help contact email include diagnostics',
 );
+export const FOLDER_CARD = section(
+  'support',
+  'folder-card',
+  'Offlane Folder Card',
+  'show the offlane folder card again home not now choose a folder later ask',
+);
 export const SUPPORT_SEARCH: SearchGroup = {
   name: 'Support',
-  sections: [DIAGNOSTICS, SEND_FEEDBACK],
+  sections: [DIAGNOSTICS, SEND_FEEDBACK, FOLDER_CARD],
 };
 
 export const VERSIONS = section(
