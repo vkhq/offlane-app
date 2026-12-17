@@ -125,6 +125,17 @@ import {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** The programs the bench runs, by their full paths on every Mac, so none
+ *  is found through PATH. */
+const PS = '/bin/ps';
+const DEFAULTS = '/usr/bin/defaults';
+const OSASCRIPT = '/usr/bin/osascript';
+const SUDO = '/usr/bin/sudo';
+const FOOTPRINT = '/usr/bin/footprint';
+const TOP = '/usr/bin/top';
+const PLUTIL = '/usr/bin/plutil';
+const LOG = '/usr/bin/log';
+
 /** Runs a program and gives what it printed; fails with what it said. */
 function run(
   file: string,
@@ -218,7 +229,7 @@ export function stopNow(): void {
  */
 function stopSync(executable: string, launcher: string, core: boolean): void {
   const procs = parsePs(
-    execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' }),
+    execFileSync(PS, ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' }),
   );
   const signals: [number, NodeJS.Signals][] = [
     ...appPids(procs, executable).map(
@@ -247,7 +258,7 @@ const corePids = (procs: ReturnType<typeof parsePs>, executable: string) =>
 /** The native launcher's trace setting, as it was: null for none. */
 function readNativeTrace(): string | null {
   try {
-    return execFileSync('defaults', ['read', NATIVE_DOMAIN, NATIVE_TRACE_KEY], {
+    return execFileSync(DEFAULTS, ['read', NATIVE_DOMAIN, NATIVE_TRACE_KEY], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
@@ -259,7 +270,7 @@ function readNativeTrace(): string | null {
 function setNativeTrace(value: string | null): void {
   if (value === null) {
     try {
-      execFileSync('defaults', ['delete', NATIVE_DOMAIN, NATIVE_TRACE_KEY], {
+      execFileSync(DEFAULTS, ['delete', NATIVE_DOMAIN, NATIVE_TRACE_KEY], {
         stdio: 'ignore',
       });
     } catch {
@@ -267,7 +278,7 @@ function setNativeTrace(value: string | null): void {
     }
   } else {
     execFileSync(
-      'defaults',
+      DEFAULTS,
       ['write', NATIVE_DOMAIN, NATIVE_TRACE_KEY, '-string', value],
       {
         stdio: 'ignore',
@@ -357,7 +368,7 @@ class Bench {
     run(file, args, this.deadline.limit(30_000));
 
   async procs() {
-    return parsePs(await this.run('ps', ['-axo', 'pid=,ppid=,command=']));
+    return parsePs(await this.run(PS, ['-axo', 'pid=,ppid=,command=']));
   }
 
   /** The launcher's process: the app's for Classic, its own for native. */
@@ -402,7 +413,7 @@ class Bench {
   /** Whether the launcher's panel shows now, by the window list. */
   async panelShows(): Promise<boolean> {
     const pid = await this.launcherPid();
-    const text = await this.run('osascript', [
+    const text = await this.run(OSASCRIPT, [
       '-l',
       'JavaScript',
       '-e',
@@ -431,7 +442,7 @@ class Bench {
     }
     this.deadline.check();
     const pid = await this.launcherPid();
-    await this.run('osascript', [
+    await this.run(OSASCRIPT, [
       '-l',
       'JavaScript',
       '-e',
@@ -495,7 +506,7 @@ class Bench {
       throw new Error(`the hotkey ${this.hotkey} isn’t one the bench can post`);
     }
     if (await this.panelShows()) throw new Error('The launcher shows already.');
-    await this.run('osascript', [
+    await this.run(OSASCRIPT, [
       '-l',
       'JavaScript',
       '-e',
@@ -545,8 +556,8 @@ class Bench {
     const named = await this.named();
     const args = named.flatMap(({ pid }) => ['-p', String(pid)]);
     const text = this.options.sudo
-      ? await this.run('sudo', ['-n', 'footprint', ...args])
-      : await this.run('footprint', args);
+      ? await this.run(SUDO, ['-n', FOOTPRINT, ...args])
+      : await this.run(FOOTPRINT, args);
     const sample = sampleOf(named, parseFootprint(text));
     const launcher = sample.byName[this.launcherName];
     return {
@@ -562,8 +573,8 @@ class Bench {
     const named = await this.named();
     const pids = named.map(({ pid }) => pid).join(',');
     const [ps, top] = await Promise.all([
-      this.run('ps', ['-o', 'pid=,time=', '-p', pids]),
-      this.run('top', ['-l', '1', '-c', 'e', '-stats', 'pid,idlew']).catch(
+      this.run(PS, ['-o', 'pid=,time=', '-p', pids]),
+      this.run(TOP, ['-l', '1', '-c', 'e', '-stats', 'pid,idlew']).catch(
         () => '',
       ),
     ]);
@@ -959,7 +970,7 @@ async function tracedStretch(
         await bench.wait(2 * WAIT.pause);
         const pid = await bench.launcherPid();
         for (let at = 0; at < 3; at += 1) {
-          await bench.run('osascript', [
+          await bench.run(OSASCRIPT, [
             '-l',
             'JavaScript',
             '-e',
@@ -1003,7 +1014,7 @@ async function measureKind(
     { stretch: null };
   // The native launcher's lines are read from the unified log as they come.
   const log = spawn(
-    'log',
+    LOG,
     [
       'stream',
       '--style',
@@ -1192,7 +1203,7 @@ export async function compareLaunchers(options: Options): Promise<number> {
     );
     return 2;
   }
-  const procs = parsePs(await run('ps', ['-axo', 'pid=,ppid=,command=']));
+  const procs = parsePs(await run(PS, ['-axo', 'pid=,ppid=,command=']));
   if (
     appPids(procs, executable).length > 0 ||
     launcherPids(procs, launcher).length > 0
@@ -1201,7 +1212,7 @@ export async function compareLaunchers(options: Options): Promise<number> {
     return 2;
   }
   const version = (
-    await run('plutil', [
+    await run(PLUTIL, [
       '-extract',
       'CFBundleShortVersionString',
       'raw',
