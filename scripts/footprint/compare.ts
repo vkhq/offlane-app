@@ -71,6 +71,8 @@ import {
   parseUnifiedLog,
   perKey,
   queryMedian,
+  restUntaken,
+  type RestUse,
   scrollDrops,
   SECOND_LETTER,
   showMedian,
@@ -720,17 +722,28 @@ async function attempt<T>(
   }
 }
 
-/** Every Offlane process's CPU use and idle wakeups over a minute's rest. */
-async function restUse(bench: Bench) {
+/** Every Offlane process's CPU use and idle wakeups over a minute's rest:
+ *  the launcher's process, and all of Offlane. */
+async function restUse(bench: Bench): Promise<RestUse> {
   const start = await bench.cpuReading();
   await bench.wait(WAIT.rest);
   const end = await bench.cpuReading();
-  return useBetween(
+  const use = useBetween(
     start.named,
     { start: start.times, end: end.times },
     { start: start.wakeups, end: end.wakeups },
     (end.at - start.at) / 1000,
   );
+  const own = use.byName[bench.launcherName];
+  const noTop = 'top gave no idle wakeups';
+  return {
+    launcherCpu: own
+      ? own.percent
+      : notTaken(`no CPU time read for the ${bench.launcherName}`),
+    launcherWakeups: own?.wakeups ?? notTaken(noTop),
+    allCpu: use.total.percent,
+    allWakeups: use.total.wakeups ?? notTaken(noTop),
+  };
 }
 
 /** The first stretch, trace off: memory, and CPU at rest with the menu bar
@@ -741,18 +754,7 @@ async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
   await bench.wait(WAIT.settle);
   result.memory.S1 = await bench.memory();
 
-  const use = await restUse(bench);
-  const own = use.byName[bench.launcherName];
-  const noTop = 'top gave no idle wakeups';
-  result.rest = {
-    launcherCpu: own
-      ? own.percent
-      : notTaken(`no CPU time read for the ${bench.launcherName}`),
-    launcherWakeups: own?.wakeups ?? notTaken(noTop),
-    allCpu: use.total.percent,
-    allWakeups: use.total.wakeups ?? notTaken(noTop),
-    gaugesOn: notTaken('the run stopped before it'),
-  };
+  result.rest.gaugesOff = await restUse(bench);
 
   await attempt(
     async () => {
@@ -789,6 +791,8 @@ async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
 
   // Gauges on, set as Settings › Launcher keeps them, for a core started
   // afresh to read; put back as they were, with that core stopped first.
+  // All of Offlane is measured as with them off: Classic draws the gauges
+  // in the app's main process, the native launcher in its own.
   result.rest.gaugesOn = await attempt(
     async () => {
       await bench.stopAll();
@@ -803,15 +807,11 @@ async function quietStretch(bench: Bench, result: KindResult): Promise<void> {
           await bench.start(false);
           console.log('  Gauges on; settling a minute.');
           await bench.wait(WAIT.settle);
-          const on = (await restUse(bench)).byName[bench.launcherName];
-          if (!on) {
-            throw new Error(`no CPU time read for the ${bench.launcherName}`);
-          }
-          return on.percent;
+          return restUse(bench);
         },
       );
     },
-    (why) => notTaken(why),
+    (why) => restUntaken(why),
   );
   await bench.stop();
 }
