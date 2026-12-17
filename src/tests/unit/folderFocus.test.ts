@@ -169,6 +169,17 @@ function findAll(node: FakeNode, text: string): FakeElement[] {
     : inner;
 }
 
+/** The buttons under `node` that Tab can land on, in the page's order,
+ *  which is the order Tab takes them in. */
+function tabOrder(node: FakeNode): string[] {
+  const inner = node.childNodes.flatMap((child) => tabOrder(child));
+  return node instanceof FakeElement &&
+    node.nodeName === 'BUTTON' &&
+    !node.hasAttribute('disabled')
+    ? [node.textContent, ...inner]
+    : inner;
+}
+
 /** Presses a button as a click would, through what React gave it. */
 async function press(button: FakeElement) {
   const props = Object.entries(button).find(([name]) =>
@@ -272,6 +283,36 @@ describe('the focus on the folder’s first screen', () => {
     for (const keepsResults of [true, false]) {
       assert.notEqual(await draw(keepsResults), 'Use This Folder');
     }
+  });
+});
+
+describe('Tab on the folder’s first screen', () => {
+  test('goes from Cancel to Change…, then Use This Folder, then a folder made before', async () => {
+    const screen = await show(true);
+    const order = tabOrder(screen.box);
+    const from = order.indexOf('Cancel');
+    assert.ok(from >= 0);
+    const turn = [...order.slice(from), ...order.slice(0, from)];
+    assert.deepEqual(turn, [
+      'Cancel',
+      'Change…',
+      'Use This Folder',
+      'I Already Have an Offlane Folder…',
+    ]);
+    // The focus still starts on Cancel.
+    assert.equal(page.activeElement.textContent, 'Cancel');
+    await screen.close();
+  });
+
+  test('on a first start, from Change… to Use This Folder', async () => {
+    const screen = await show(false);
+    assert.deepEqual(tabOrder(screen.box), [
+      'Change…',
+      'Use This Folder',
+      'I Already Have an Offlane Folder…',
+    ]);
+    assert.equal(page.activeElement.textContent, 'Change…');
+    await screen.close();
   });
 });
 

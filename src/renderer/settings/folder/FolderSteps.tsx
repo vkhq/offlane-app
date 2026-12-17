@@ -274,13 +274,24 @@ function FolderScreen({
       text={folderIntro(keepsResults)}
       onEscape={close === 'on' ? onLater : undefined}
       footer={
+        // Tab goes from Cancel to Change… above, then Use This Folder and
+        // I Already Have an Offlane Folder…, so the buttons are on the page
+        // in that turn, and drawn in the footer's own order.
         <>
+          <button
+            type="button"
+            disabled={busy || pick === null}
+            onClick={() => void use()}
+            className={`${primaryButton} order-last`}
+          >
+            Use This Folder
+          </button>
           <button
             ref={openButton}
             type="button"
             disabled={busy}
             onClick={() => void choose(true)}
-            className={`${linkButton} mr-auto`}
+            className={`${linkButton} order-first mr-auto`}
           >
             I Already Have an Offlane Folder…
           </button>
@@ -295,14 +306,6 @@ function FolderScreen({
               {cancellable ? 'Cancel' : 'Choose Later'}
             </button>
           )}
-          <button
-            type="button"
-            disabled={busy || pick === null}
-            onClick={() => void use()}
-            className={primaryButton}
-          >
-            Use This Folder
-          </button>
         </>
       }
     >
@@ -329,7 +332,7 @@ function FolderScreen({
         </p>
       ))}
       {keepsResults && (
-        <p className="text-xs text-ink-faint">
+        <p className="text-xs text-ink-soft">
           {resultsStay(`${FOLDER_SEARCH.name} › ${FOLDER_RESULTS.name}`)}
         </p>
       )}

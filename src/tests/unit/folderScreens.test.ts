@@ -121,4 +121,26 @@ describe('the folder’s first screen', () => {
     // The folder is still being judged as the screen first draws.
     assert.match(button, /disabled=""/);
   });
+
+  test('the line about results is dark enough to read', () => {
+    const page = render(true);
+    const line = /<p class="([^"]*)">Results are still saved/.exec(page)?.[1];
+    assert.ok(line);
+    assert.match(line, /\btext-ink-soft\b/);
+    assert.doesNotMatch(line, /text-ink-faint/);
+  });
+
+  test('the footer is drawn as before: a folder made before, then Cancel and Use This Folder', () => {
+    const page = render(true);
+    const classOf = (name: string) =>
+      new RegExp(`<button[^>]*class="([^"]*)"[^>]*>${name}</button>`).exec(
+        page,
+      )?.[1] ?? '';
+    assert.match(
+      classOf('I Already Have an Offlane Folder…'),
+      /\border-first\b/,
+    );
+    assert.match(classOf('Use This Folder'), /\border-last\b/);
+    assert.doesNotMatch(classOf('Cancel'), /\border-/);
+  });
 });
