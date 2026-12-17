@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The short line by a Run button that says where its results will be saved,
 // before the run. The core decides where each input's results go, by the
-// same code its runs use (`tools.saveTargets`); this only words its answer,
-// and the channel the main window's page asks it on.
+// same code its runs use (`tools.saveTargets`, and `launcher.saveTargets`
+// for a row of what the launcher holds); this only words its answer, and
+// names the channels the main window's page and the launcher's ask it on.
 //
 // No Electron, Node or React here: main, the preload, the page and the unit
 // tests load it.
@@ -16,6 +17,8 @@ import type {
 export const SAVES_TO_IPC = {
   /** Where a tool's run on the inputs given would save its results. */
   tools: 'saves-to:tools',
+  /** Where a run of a held row in the launcher would save its results. */
+  launcher: 'launcher:saves-to',
 } as const;
 
 /** An earlier result a later step runs on, as the page names it. */

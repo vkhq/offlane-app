@@ -26,6 +26,7 @@ import {
   LAUNCHER_LAST_WINDOW_METHODS,
   LAUNCHER_PAGE_METHODS,
   LAUNCHER_PAGE_SCREEN,
+  LAUNCHER_SAVES_TO_METHODS,
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
   LAUNCHER_WALKTHROUGH_METHODS,
@@ -296,9 +297,10 @@ describe('the table of channels', () => {
     for (const channel of LAUNCHER_SETTINGS_SCREEN) {
       assert.deepEqual(channelOf(channel), { page: 'main', method: null });
     }
-    for (const [channel, method] of Object.entries(
-      LAUNCHER_WALKTHROUGH_METHODS,
-    )) {
+    for (const [channel, method] of Object.entries({
+      ...LAUNCHER_WALKTHROUGH_METHODS,
+      ...LAUNCHER_SAVES_TO_METHODS,
+    })) {
       assert.deepEqual(channelOf(channel), { page: 'launcher', method });
     }
     for (const [channel, method] of Object.entries(LAUNCHER_KEYS_METHODS)) {

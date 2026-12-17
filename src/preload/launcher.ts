@@ -43,6 +43,7 @@ import type {
 } from 'offlane-core/shared/launcher/fileAccess';
 import { FILE_ACCESS_IPC } from '../shared/launcher/filesView';
 import { PREPARING_IPC } from '../shared/launcher/preparing';
+import { type PageSaveTargets, SAVES_TO_IPC } from '../shared/savesTo';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 import {
   type PageReport,
@@ -130,6 +131,21 @@ const launcher = {
       itemId,
       submenus: true,
     })) as IpcResult<ActionDescriptor[]>;
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  },
+  /** Where ↵ on a held row would save its results, or (`elsewhere`) ⌘K's
+   *  Run and Save Elsewhere would, as the core answers: where each file's
+   *  results go and why, never the files. */
+  savesTo: async (
+    row: string,
+    elsewhere: boolean,
+  ): Promise<PageSaveTargets> => {
+    const answer = (await ipcRenderer.invoke(
+      SAVES_TO_IPC.launcher,
+      row,
+      elsewhere,
+    )) as IpcResult<PageSaveTargets>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },

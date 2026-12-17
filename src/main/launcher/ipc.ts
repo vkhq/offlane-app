@@ -42,6 +42,8 @@ import {
 import { SPEAK_TO_TYPE_IPC } from '../../shared/launcher/speakSettings';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
+import { heldSavesParams } from '../../shared/launcher/heldSavesTo';
+import { SAVES_TO_IPC, savesToAnswer } from '../../shared/savesTo';
 import { type MainTrace, TRACE_IPC } from '../../shared/launcher/trace';
 import type { ShowTrace } from './showTrace';
 import {
@@ -188,6 +190,15 @@ export const LAUNCHER_FILE_ACCESS_METHODS = {
   [FILE_ACCESS_IPC.choose]: 'launcher.fileAccess',
 } as const satisfies Record<
   (typeof FILE_ACCESS_IPC)['choose'],
+  LauncherMethodName
+>;
+
+/** The launcher page's message for where a held row's run would save its
+ *  results, by the one method it calls. */
+export const LAUNCHER_SAVES_TO_METHODS = {
+  [SAVES_TO_IPC.launcher]: 'launcher.saveTargets',
+} as const satisfies Record<
+  (typeof SAVES_TO_IPC)['launcher'],
   LauncherMethodName
 >;
 
@@ -528,6 +539,17 @@ export function registerLauncherIpc({
       ),
     );
   });
+  // Where ↵ on a held row, or ⌘K's Run and Save Elsewhere, would save its
+  // results, said in the footer before it runs: the core decides, by the
+  // rules the run follows. The page names only the row. The core's answer
+  // names each file again, which the page is not given: only where each
+  // goes and why.
+  ipcHandle(
+    SAVES_TO_IPC.launcher,
+    LAUNCHER_SAVES_TO_METHODS[SAVES_TO_IPC.launcher],
+    heldSavesParams,
+    savesToAnswer,
+  );
   // Asked on every show.
   ipcHandle(LAUNCHER_IPC.state, methods[LAUNCHER_IPC.state]);
   on(LAUNCHER_IPC.recordHotkey, (recording) =>

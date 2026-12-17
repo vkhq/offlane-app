@@ -587,6 +587,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [LAUNCHER_IPC.dragOut]: launcher('launcher.dragOut'),
     [LAUNCHER_IPC.typed]: launcher('launcher.typed'),
     [LAUNCHER_IPC.jobAction]: launcher('launcher.jobAction'),
+    // Where a held row's run would save its results, said in the footer.
+    [SAVES_TO_IPC.launcher]: launcher('launcher.saveTargets'),
     [LAUNCHER_IPC.hide]: launcher(null),
     [LAUNCHER_IPC.keepOpen]: launcher(null),
     [LAUNCHER_IPC.recordHotkey]: launcher(null),

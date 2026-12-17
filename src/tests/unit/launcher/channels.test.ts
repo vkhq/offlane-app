@@ -13,6 +13,7 @@ import {
   LAUNCHER_LAST_WINDOW_METHODS,
   LAUNCHER_PAGE_METHODS,
   LAUNCHER_PAGE_SCREEN,
+  LAUNCHER_SAVES_TO_METHODS,
   LAUNCHER_SETTINGS_METHODS,
   LAUNCHER_SETTINGS_SCREEN,
   LAUNCHER_WALKTHROUGH_METHODS,
@@ -44,6 +45,7 @@ import { SPEAK_TO_TYPE_IPC } from '../../../shared/launcher/speakSettings';
 import { WORK_SESSIONS_IPC } from '../../../shared/launcher/workSessions';
 import { FILE_ACCESS_IPC } from '../../../shared/launcher/filesView';
 import { FILE_SEARCH_IPC } from '../../../shared/launcher/fileSearch';
+import { SAVES_TO_IPC, savesToLine } from '../../../shared/savesTo';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
 const launcherOrigin = 'app://launcher/';
@@ -129,6 +131,48 @@ function standIn(service: object, calls: Calls): void {
       value: undefined,
       effects: [{ kind: 'dragOut', files: ['/Users/someone/a.mp4'] }],
     })),
+    // Where a held row's run would save: each file named again, here by a
+    // path as a careless answer might, which the page must never be given.
+    heldSaveTargets: answer('heldSaveTargets', async (row: string) => {
+      const file = (name: string) => ({
+        held: 0,
+        name,
+        path: `/Users/a/${name}`,
+      });
+      const one = (to: string, why?: string) => ({
+        input: file('clip.mov'),
+        to,
+        ...(why && { why }),
+      });
+      const recipe = /:recipe-(\w+)$/.exec(row)?.[1] ?? '';
+      if (recipe.startsWith('a')) {
+        return { items: [one('recipe-folder')], summary: 'recipe-folder' };
+      }
+      if (recipe.startsWith('b')) {
+        return { items: [one('beside')], summary: 'beside' };
+      }
+      if (recipe.startsWith('c')) {
+        return {
+          items: [one('download-folder', 'setting')],
+          summary: 'download-folder',
+        };
+      }
+      if (row.endsWith(':convert-image')) {
+        return {
+          items: [
+            one('beside'),
+            one('beside'),
+            {
+              input: '/Users/a/Desktop/Screenshot.png',
+              to: 'download-folder',
+              why: 'capture',
+            },
+          ],
+          summary: 'mixed',
+        };
+      }
+      return { items: [one('beside')], summary: 'beside' };
+    }),
     walkthroughNext: answer('walkthroughNext', (from: string) =>
       from === 'try' ? null : { step: 'accessibility', number: 2, count: 3 },
     ),
@@ -410,6 +454,8 @@ describe('the launcher’s channels', () => {
       // A button of the view that asks for access to files; the end of the
       // wait for access is main's to send.
       FILE_ACCESS_IPC.choose,
+      // Where a held row's run would save.
+      SAVES_TO_IPC.launcher,
     ].sort();
     assert.deepEqual(registered, expected);
   });
@@ -427,6 +473,7 @@ describe('the launcher’s channels', () => {
       ...Object.values(LAUNCHER_SPEAK_TO_TYPE_METHODS),
       ...Object.values(LAUNCHER_GRID_METHODS),
       ...Object.values(LAUNCHER_FILE_ACCESS_METHODS),
+      ...Object.values(LAUNCHER_SAVES_TO_METHODS),
     ]) {
       assert.ok(w.registry.has(method), method);
     }
@@ -797,6 +844,109 @@ describe('the launcher’s channels', () => {
       'trayAct:7:{"do":"clear"}',
     ]);
     assert.deepEqual(w.calls, []);
+  });
+
+  describe('where a held row’s run will save', () => {
+    const hold = 'h1';
+    const ask = async (row: unknown, elsewhere?: unknown) =>
+      (await w.invoke(
+        SAVES_TO_IPC.launcher,
+        launcherOrigin,
+        row,
+        elsewhere,
+      )) as { ok: boolean; value: Parameters<typeof savesToLine>[0] };
+    const recipe = (first: string) =>
+      `held:${hold}:recipe-${first}${'0'.repeat(31)}`;
+
+    test('a tool’s row is asked about by its id alone, and the files are never named', async () => {
+      const answer = await ask(`held:${hold}:compress-video`, false);
+      assert.deepEqual(answer, {
+        ok: true,
+        value: { items: [{ to: 'beside' }], summary: 'beside' },
+      });
+      assert.deepEqual(w.calls, [
+        {
+          name: 'heldSaveTargets',
+          args: [`held:${hold}:compress-video`, false],
+        },
+      ]);
+      assert.equal(savesToLine(answer.value), 'Saves beside the original');
+    });
+
+    test('⌘K’s Run and Save Elsewhere is asked about as such', async () => {
+      await ask(`held:${hold}:compress-video`, true);
+      assert.deepEqual(w.calls[0].args, [`held:${hold}:compress-video`, true]);
+    });
+
+    test('a recipe’s row says its own Results choice', async () => {
+      const lines = [];
+      for (const first of ['a', 'b', 'c']) {
+        lines.push(savesToLine((await ask(recipe(first), false)).value));
+      }
+      assert.deepEqual(lines, [
+        'Saves to the recipe’s folder',
+        'Saves beside the original',
+        'Saves to: Download Folder',
+      ]);
+    });
+
+    test('a mixed answer says which go where, with no path in what the page gets', async () => {
+      const answer = await ask(`held:${hold}:convert-image`);
+      assert.equal(answer.ok, true);
+      assert.doesNotMatch(
+        JSON.stringify(answer),
+        /\/Users|clip\.mov|Screenshot/,
+      );
+      assert.deepEqual(answer.value.items, [
+        { to: 'beside' },
+        { to: 'beside' },
+        { to: 'download-folder', why: 'capture' },
+      ]);
+      assert.equal(
+        savesToLine(answer.value),
+        'Beside the originals; the capture to the Download Folder',
+      );
+    });
+
+    test('anything but a held row that runs a tool or a recipe is refused, and reaches nothing', async () => {
+      for (const [row, elsewhere] of [
+        [undefined, false],
+        [null, false],
+        [42, false],
+        [{ row: `held:${hold}:compress-video` }, false],
+        ['', false],
+        ['tool:compress-video', false],
+        [`held:${hold}`, false],
+        [`held:${hold}:file-open`, false],
+        [`held:${hold}:inside-video`, false],
+        [`held:${hold}:again`, false],
+        [`held:${hold}:Compress`, false],
+        [`held:${'x'.repeat(33)}:compress-video`, false],
+        [`held:${hold}:${'a'.repeat(65)}`, false],
+        [`held:${hold}:compress-video${' '.repeat(300)}`, false],
+        [`held:${hold}:compress-video`, 'yes'],
+        [`held:${hold}:compress-video`, 1],
+      ] as [unknown, unknown][]) {
+        const answer = await ask(row, elsewhere);
+        assert.deepEqual(
+          answer,
+          { ok: false, error: { message: 'Forbidden' } },
+          JSON.stringify([row, elsewhere]),
+        );
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
+    test('only the launcher’s page may ask', async () => {
+      const answer = await w.invoke(
+        SAVES_TO_IPC.launcher,
+        appOrigin,
+        `held:${hold}:compress-video`,
+        false,
+      );
+      assert.deepEqual(answer, { ok: false, error: { message: 'Forbidden' } });
+      assert.deepEqual(w.calls, []);
+    });
   });
 
   test('Settings › Launcher reaches the service through methods', async () => {
