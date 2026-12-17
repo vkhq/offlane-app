@@ -9,6 +9,7 @@ import { type FlowTone, FlowLink } from '../../renderer/toolkit/Flow';
 import {
   countedAction,
   countedFiles,
+  filesToRun,
   keptFiles,
   leftOutOf,
   madeLabel,
@@ -143,6 +144,38 @@ describe('a run that leaves out files it knows will fail', () => {
     assert.deepEqual(keptFiles(['a.pdf', 'b.pdf'], [], ['a']), [
       'a.pdf',
       'b.pdf',
+    ]);
+  });
+});
+
+describe('the files a run will be given, said before it starts', () => {
+  const refs = [{ token: 'a' }, { token: 'cap' }, { token: 'c' }];
+
+  test('leave out what the run leaves out', () => {
+    // A capture left out says nothing of where its result would go.
+    assert.deepEqual(
+      filesToRun(['a.pdf', 'capture.pdf', 'c.pdf'], refs, ['cap']),
+      ['a.pdf', 'c.pdf'],
+    );
+    assert.deepEqual(filesToRun(['a.pdf', 'c.pdf'], refs.slice(0, 2), []), [
+      'a.pdf',
+      'c.pdf',
+    ]);
+  });
+
+  test('are all of them while the list read is of other files', () => {
+    assert.deepEqual(filesToRun(['a.pdf', 'b.pdf'], refs, ['cap']), [
+      'a.pdf',
+      'b.pdf',
+    ]);
+    assert.deepEqual(filesToRun(['x.pdf'], [{ source: 'tool' }], ['cap']), [
+      'x.pdf',
+    ]);
+  });
+
+  test('are all of them rather than none', () => {
+    assert.deepEqual(filesToRun(['capture.pdf'], [{ token: 'cap' }], ['cap']), [
+      'capture.pdf',
     ]);
   });
 });

@@ -41,6 +41,25 @@ export function keptFiles<T>(
   return kept.length > 0 ? kept : [...files];
 }
 
+/**
+ * The files a run will be given, before it is started: those added, but
+ * for the ones left out, matched by their saved files (`refs`, the page's
+ * own list of them, in the same order) as the run matches them. While
+ * that list is of an earlier set of files, all of them.
+ */
+export function filesToRun<T>(
+  files: readonly T[],
+  refs: readonly ({ token: string } | object)[],
+  leftOut: readonly string[],
+): T[] {
+  if (leftOut.length === 0 || refs.length !== files.length) return [...files];
+  return keptFiles(
+    files,
+    refs.map((ref) => ('token' in ref ? ref : { token: '' })),
+    leftOut,
+  );
+}
+
 /** The `files` a run was not given: those of them not `kept` (see
  *  keptFiles), in the order they were added. */
 export const leftOutOf = <T>(files: readonly T[], kept: readonly T[]): T[] =>

@@ -38,7 +38,13 @@ import { ChangeIt, ClearButton, FlowNode, FlowNotice, StartOver } from './Flow';
 import type { Input } from './inputs';
 import { GroupedResults } from './JobList';
 import { RunSection, runsLock } from './RunSection';
-import { countedFiles, keptFiles, leftOutOf, pastTense } from './verbs';
+import {
+  countedFiles,
+  filesToRun,
+  keptFiles,
+  leftOutOf,
+  pastTense,
+} from './verbs';
 import { isToolJobGone, noteToolJobs, useAllJobs } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
@@ -687,7 +693,13 @@ export function standardTool<O extends Options>(
         : input.kind === 'link'
           ? { files: [], links: linkAsked ? [linkAsked] : [] }
           : {
-              files: items.filter((item) => typeof item !== 'string'),
+              // Only those the run will be given: never a file it leaves
+              // out (see StandardTool.useLeftOut).
+              files: filesToRun(
+                items.filter((item) => typeof item !== 'string'),
+                files,
+                leftOut,
+              ),
               links: items.filter((item) => typeof item === 'string'),
             };
     const savesTo = useSavesTo(tool.id, savesToAsk);
