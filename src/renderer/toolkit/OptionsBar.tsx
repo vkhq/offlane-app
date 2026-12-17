@@ -196,7 +196,13 @@ export function OptionsBar<O extends Options>({
           }}
           aria-keyshortcuts={keyShown ? 'Meta+Enter' : undefined}
           aria-describedby={savesTo ? savesToId : undefined}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas aria-disabled:opacity-40"
+          // Held for a reason, it is drawn as a quiet button, not the main
+          // one: the way on is another (Make Searchable PDF).
+          className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold ${
+            held && heldBecause
+              ? 'bg-well text-ink-soft'
+              : 'bg-ink text-canvas aria-disabled:opacity-40'
+          }`}
         >
           {action}
           {keyShown && (

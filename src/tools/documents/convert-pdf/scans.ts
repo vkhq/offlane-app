@@ -2,8 +2,9 @@
 // What Convert PDF's page reads of the PDFs added, to tell which are scans,
 // whose pages are pictures with no text: before a run (BeforeConverting),
 // to hold its button (useHeld), and on its results' cards (useResultHelp).
-// Read through window.pdf, as any PDF screen reads a PDF: the page is given
-// ids and words, never the file's path or its bytes.
+// The same is read of an earlier run's PDFs when Convert PDF is a step of a
+// workflow. Read through window.pdf, as any PDF screen reads a PDF: the
+// page is given ids and words, never the file's path or its bytes.
 
 import { useContext, useEffect, useState } from 'react';
 
@@ -15,23 +16,37 @@ import {
   readOnce,
   scannedOf,
 } from '../../../shared/pdf/convertNotes';
-import { OpenSeededContext } from '../../ui';
+import { OpenSeededContext, refKey } from '../../ui';
 
 /** The most PDFs read for scans: past it, the rest are left unread. */
 const MOST_FILES_CHECKED = 20;
 
-/** What reading a PDF found: its token and size too, to open it again. */
-export type Checked = ScanReading & { token: string; bytes: number };
+/** What reading a PDF found: how a tool's useLeftOut names it (see
+ *  refKey), and its token and size too, to open it again. */
+export type Checked = ScanReading & {
+  key: string;
+  token: string;
+  bytes: number;
+};
 
-/** Each PDF's reading, by its saved file's token, read once a page. */
+/** A PDF the page can read: one dropped or picked, or an earlier run's. A
+ *  download isn't one main gives again. */
+type Readable = Exclude<MediaRef, { source: 'download' }>;
+
+/** Each PDF's reading, by its key (see refKey), read once a page. */
 const checked = new Map<string, Promise<Checked | null>>();
 
 /**
- * Reads some pages of the PDF `token` names, and lets go of it. Null for
+ * Reads some pages of the PDF `ref` names, and lets go of it. Null for
  * one that can't be read now: locked, damaged or gone. A locked one is
- * left to the run, which says so once its password is given.
+ * left to the run, which says so once its password is given. An earlier
+ * run's PDF is given by main as a token first, as What's Next? gives one.
  */
-async function check(token: string): Promise<Checked | null> {
+async function check(ref: Readable): Promise<Checked | null> {
+  const token =
+    ref.source === 'file'
+      ? ref.token
+      : (await window.tools.outputFile(ref.jobId, ref.index)).token;
   const opened = await window.pdf.open(token);
   if (opened.state === 'locked') {
     window.pdf.close(opened.id);
@@ -50,6 +65,7 @@ async function check(token: string): Promise<Checked | null> {
       });
     }
     return {
+      key: refKey(ref),
       token,
       name: info.name,
       bytes: info.bytes,
@@ -60,19 +76,20 @@ async function check(token: string): Promise<Checked | null> {
   }
 }
 
-/** A PDF's reading, asked once for each token; one that couldn't be read
- *  is asked again the next time, as the file may be back. */
-const checkOnce = (token: string) =>
-  readOnce(checked, token, () => check(token));
+/** A PDF's reading, asked once for each; one that couldn't be read is
+ *  asked again the next time, as the file may be back. */
+const checkOnce = (ref: Readable) =>
+  readOnce(checked, refKey(ref), () => check(ref));
 
-/** The tokens of the dropped or picked files, each once: a later step's
- *  files are an earlier run's results, which have no token, and aren't
- *  read. */
-const tokensOf = (files: readonly MediaRef[]) => [
-  ...new Set(
-    files.flatMap((file) => (file.source === 'file' ? [file.token] : [])),
-  ),
-];
+/** The PDFs the page can read of `files`, each once: those dropped or
+ *  picked, and an earlier run's (a step's). */
+const readableOf = (files: readonly MediaRef[]) => {
+  const found = new Map<string, Readable>();
+  for (const file of files) {
+    if (file.source !== 'download') found.set(refKey(file), file);
+  }
+  return [...found.values()];
+};
 
 /**
  * What was read of the PDFs added: `reading` until all are, then `pdfs`,
@@ -83,11 +100,11 @@ export function useScanReadings(files: readonly MediaRef[]): {
   pdfs: Checked[];
   count: number;
 } {
-  const all = tokensOf(files);
-  const tokens = all.slice(0, MOST_FILES_CHECKED);
+  const all = readableOf(files);
+  const refs = all.slice(0, MOST_FILES_CHECKED);
   // Read again only when the files are others: a new list of the same
   // files comes with every change of an option.
-  const tokensKey = tokens.join('\n');
+  const tokensKey = refs.map(refKey).join('\n');
   const [found, setFound] = useState<{
     key: string;
     pdfs: Checked[];
@@ -98,9 +115,9 @@ export function useScanReadings(files: readonly MediaRef[]): {
     // the other screens read pages with; none once the files have changed.
     const read = async () => {
       const pdfs: Checked[] = [];
-      for (const token of tokens) {
+      for (const ref of refs) {
         if (!live) return;
-        const pdf = await checkOnce(token);
+        const pdf = await checkOnce(ref);
         if (pdf) pdfs.push(pdf);
       }
       if (live) setFound({ key: tokensKey, pdfs });
@@ -113,7 +130,7 @@ export function useScanReadings(files: readonly MediaRef[]): {
   }, [tokensKey]);
   const done = found?.key === tokensKey;
   return {
-    reading: tokens.length > 0 && !done,
+    reading: refs.length > 0 && !done,
     pdfs: done ? found.pdfs : [],
     // All of them, read or not: past the most read, some are left unread.
     count: all.length,

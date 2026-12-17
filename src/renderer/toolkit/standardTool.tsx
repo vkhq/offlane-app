@@ -179,21 +179,22 @@ export type StandardTool<O extends Options> = {
   /**
    * Why the button is held by what is known of the files themselves, read
    * as they are added, or null when it isn't: Convert PDF holds it while
-   * every PDF is a scan it can't convert. Said under the button. A hook,
-   * called on every render of the page with the files added (a later
-   * step's, which are an earlier run's results, aren't given).
+   * every PDF is a scan it can't convert. Said under the button. Undefined
+   * while it isn't known yet: a step started from What's Next? waits for
+   * it. A hook, called on every render of the page with the files added,
+   * or of a step with the earlier run's results it works on.
    */
   useHeld?: (
     values: OptionValues<O>,
     files: readonly MediaRef[],
-  ) => string | null;
+  ) => string | null | undefined;
   /**
    * The files added that its run leaves out, and its button's count with
-   * it ("Convert 2 PDFs" for three, one a scan), by their saved files'
-   * tokens, from what is known of the files themselves: Convert PDF leaves
-   * out a scan it can't convert, as its run on it would only fail. Never
-   * every file (see keptFiles). A hook, called on every render of the page
-   * with the files added.
+   * it ("Convert 2 PDFs" for three, one a scan), each as refKey names it,
+   * from what is known of the files themselves: Convert PDF leaves out a
+   * scan it can't convert, as its run on it would only fail. Never every
+   * file (see keptFiles, keptInputs). A hook, called on every render of the
+   * page with the files added, or of a step with its inputs.
    */
   useLeftOut?: (
     values: OptionValues<O>,

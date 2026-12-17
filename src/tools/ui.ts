@@ -33,6 +33,7 @@ export {
   useSpeechLanguageReason,
 } from '../renderer/toolkit/speechLanguage';
 export { summarizeOptions } from 'offlane-core/shared/tools';
+export { refKey } from '../renderer/toolkit/verbs';
 export { savedFileOf, useSession } from '../renderer/sessions';
 export { JobResults, runStatus } from '../renderer/toolkit/JobList';
 export { NextStepNode, NextSteps } from '../renderer/toolkit/NextSteps';

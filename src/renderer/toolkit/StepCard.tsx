@@ -31,9 +31,11 @@ import type { ResultHelp } from './ResultCard';
 import type { OptionHints, StandardTool } from './standardTool';
 import { StageContext, type Step, type StepInput, useSteps } from './steps';
 import { useOpenInTab } from './NextSteps';
+import { type StepHold, autorunNow } from './stepHold';
 import { iconButton, smallButton } from './styles';
 import { SECRET_KEY, useTabState } from '../tabState';
 import { withTickets } from './useToolForm';
+import { countedFiles, keptInputs } from './verbs';
 
 /** The gap between branches side by side, and half of it, in px. */
 const branchGap = 'gap-16';
@@ -111,6 +113,9 @@ function StepCard({ step }: { step: Step }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [hints, setHints] = useState<OptionHints>({});
+  // What its tool knows of its inputs themselves, once its form is there
+  // (see StepHolder): null until it has said.
+  const [hold, setHold] = useState<StepHold | null>(null);
   const card = useRef<HTMLElement>(null);
   const canvas = useCanvas();
   const openInTab = useOpenInTab();
@@ -140,15 +145,22 @@ function StepCard({ step }: { step: Step }) {
     return () => cancelAnimationFrame(frame);
   }, [fresh, config, canvas]);
 
-  // Run from What's Next?: started once its form is there, and only once,
-  // however often the card is drawn.
+  // Run from What's Next?: started once its form is there and what holds
+  // it is known, and only once, however often the card is drawn. Held
+  // (every PDF a scan Convert PDF can't convert), it is not started, nor
+  // later should what holds it change.
   const startNow = useRef<(() => void) | null>(null);
   const autorun = useRef(false);
   useEffect(() => {
-    if (!step.autorun || autorun.current || !startNow.current) return;
+    const now = autorunNow({
+      asked: !!step.autorun && !autorun.current,
+      ready: !!startNow.current,
+      hold,
+    });
+    if (now === 'wait') return;
     autorun.current = true;
     steps?.update(step.id, { autorun: undefined });
-    startNow.current();
+    if (now === 'start') startNow.current?.();
   });
 
   // Of several inputs, those ticked; all of them once it has run, as
@@ -160,12 +172,17 @@ function StepCard({ step }: { step: Step }) {
   const isChosen = (index: number) =>
     Editor ? index === only : !skipped.includes(index);
   const chosen = step.inputs.filter((_, index) => isChosen(index));
+  // Why its tool holds it for these inputs, and those it leaves out of a
+  // run and of its button's count, as its page does (Convert PDF's scans).
+  const held = hold?.held ?? null;
+  const leftOut = hold?.leftOut ?? [];
   // Where its results will be saved, said by its button before it runs:
-  // the core answers for the earlier results it would run on.
+  // the core answers for the earlier results it would run on, but for
+  // those its tool leaves out.
   const savesTo = useSavesTo(step.toolId, {
     files: [],
     links: [],
-    outputs: chosen.map(({ source, jobId, index }) => ({
+    outputs: keptInputs(chosen, leftOut).map(({ source, jobId, index }) => ({
       source,
       jobId,
       index,
@@ -213,7 +230,12 @@ function StepCard({ step }: { step: Step }) {
   ) => {
     if (!config || !values) return;
     const runValues = patch ? withPatch(values, patch) : values;
-    if (notReady || toolkitsMissing.length > 0 || config.blocked?.(runValues)) {
+    if (
+      notReady ||
+      held ||
+      toolkitsMissing.length > 0 ||
+      config.blocked?.(runValues)
+    ) {
       return;
     }
     // Earlier runs that all failed go once this one is under way, so it is
@@ -224,7 +246,7 @@ function StepCard({ step }: { step: Step }) {
       step.jobIds.map((id) => allJobs.find((job) => job.id === id)),
       again?.runs,
     );
-    const inputs = again?.inputs ?? chosen;
+    const inputs = again?.inputs ?? keptInputs(chosen, leftOut);
     setBusy(true);
     setNotice('');
     try {
@@ -405,6 +427,14 @@ function StepCard({ step }: { step: Step }) {
             </div>
           )}
         </FlowNode>
+        {config && values && (
+          <StepHolder
+            config={config}
+            values={values}
+            inputs={chosen}
+            onHold={setHold}
+          />
+        )}
         {/* Its options, button and results, as on a tool's own page. */}
         {config && values && (
           <StepResultHelp key={tool.id} config={config} again={again}>
@@ -426,14 +456,14 @@ function StepCard({ step }: { step: Step }) {
                     attachments: { ...step.attachments, [key]: file },
                   })
                 }
-                count={chosen.length}
+                count={countedFiles(chosen.length, leftOut.length)}
                 kind={step.inputs[0]?.kind}
                 locked={ran}
                 // Nothing ticked: nothing to run.
                 busy={busy || chosen.length === 0}
                 notice={notice}
                 onRun={() => void run()}
-                held={notReady ? notReadyNote(tool.name) : null}
+                held={notReady ? notReadyNote(tool.name) : held}
                 reason={
                   !notReady &&
                   toolkitsMissing.length > 0 && (
@@ -500,6 +530,41 @@ function StepResultHelp({
 }) {
   return children(config.useResultHelp?.(NO_FILES, again));
 }
+
+/**
+ * What a step's tool knows of the inputs it will run on themselves (see
+ * StandardTool.useHeld and useLeftOut), told to `onHold` as it changes: in
+ * a component of its own, as the tool's form, which has the hooks, loads
+ * after the step is first drawn. A tool with neither says nothing holds it
+ * at once.
+ */
+function StepHolder({
+  config,
+  values,
+  inputs,
+  onHold,
+}: {
+  config: StandardTool<Options>;
+  values: Record<string, SettingValue>;
+  inputs: readonly StepInput[];
+  onHold: (hold: StepHold) => void;
+}) {
+  const refs = inputs.map(({ source, jobId, index }): MediaRef => ({
+    source,
+    jobId,
+    index,
+  }));
+  const held = config.useHeld ? config.useHeld(values, refs) : null;
+  const leftOut = config.useLeftOut?.(values, refs) ?? NO_KEYS;
+  const leftOutKey = leftOut.join('\n');
+  useEffect(() => {
+    onHold({ held, leftOut: leftOutKey ? leftOutKey.split('\n') : [] });
+  }, [held, leftOutKey, onHold]);
+  return null;
+}
+
+/** None left out, the same each time. */
+const NO_KEYS: readonly string[] = [];
 
 /** No files, the same each time. */
 const NO_FILES: readonly MediaRef[] = [];

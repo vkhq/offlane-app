@@ -1,6 +1,7 @@
 // What a tool's runs are doing, in words: kept with the tools' contract in
 // src/shared, as main says the same of runs started from the launcher.
 import type { FileKind } from 'offlane-core/shared/fileKinds';
+import type { MediaRef } from 'offlane-core/shared/types';
 import type { FlowTone } from './Flow';
 
 export {
@@ -58,6 +59,26 @@ export function filesToRun<T>(
     refs.map((ref) => ('token' in ref ? ref : { token: '' })),
     leftOut,
   );
+}
+
+/**
+ * How a tool's useLeftOut names a file it leaves out (see
+ * StandardTool.useLeftOut): a dropped or picked file by its saved file's
+ * token, as keptFiles matches it; an earlier run's result, a step's input,
+ * by the run and its place.
+ */
+export const refKey = (ref: MediaRef) =>
+  ref.source === 'file' ? ref.token : `${ref.source}:${ref.jobId}:${ref.index}`;
+
+/** A step's `inputs` but for those `leftOut` names (see refKey); all of
+ *  them when that would leave none, as its button counts them all then
+ *  (see countedFiles). */
+export function keptInputs<T extends MediaRef>(
+  inputs: readonly T[],
+  leftOut: readonly string[],
+): T[] {
+  const kept = inputs.filter((input) => !leftOut.includes(refKey(input)));
+  return kept.length > 0 ? kept : [...inputs];
 }
 
 /** The `files` a run was not given: those of them not `kept` (see

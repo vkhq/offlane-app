@@ -28,7 +28,7 @@ export function BeforeConverting({ files, values, runs }: ToolPreviewProps) {
   const makeSearchable = useMakeSearchable();
   // Those Convert leaves out of its run, as its button does.
   const leftOut = new Set(
-    scansLeftOut(pdfs, count, format).map((pdf) => pdf.token),
+    scansLeftOut(pdfs, count, format).map((pdf) => pdf.key),
   );
   // Those a failed run's card already speaks of, with Make Searchable PDF:
   // a line here, and left out of the button, so neither is said twice.
@@ -37,12 +37,7 @@ export function BeforeConverting({ files, values, runs }: ToolPreviewProps) {
     if (onCards.has(pdf)) {
       return [{ pdf, note: failedOnCardNote(pdf.name), onCard: true }];
     }
-    const note = scanNote(
-      pdf.name,
-      pdf.scanned,
-      format,
-      leftOut.has(pdf.token),
-    );
+    const note = scanNote(pdf.name, pdf.scanned, format, leftOut.has(pdf.key));
     return note ? [{ pdf, note, onCard: false }] : [];
   });
   const scans = said.filter(({ onCard }) => !onCard).map(({ pdf }) => pdf);
@@ -59,7 +54,7 @@ export function BeforeConverting({ files, values, runs }: ToolPreviewProps) {
         {reading && !keepsScans(format) && <p>Checking for scans…</p>}
         {said.map(({ pdf, note: scanned, onCard }) => (
           // A line pointing to a card is said as quietly as the format's.
-          <p key={pdf.token} className={onCard ? undefined : 'text-ink'}>
+          <p key={pdf.key} className={onCard ? undefined : 'text-ink'}>
             {scanned}
           </p>
         ))}

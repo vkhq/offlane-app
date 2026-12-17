@@ -7,6 +7,7 @@ import {
   convertToWord,
   convertNoteLines,
   heldByScans,
+  keepsScans,
   resultScanHelp,
   scanLeftOutNote,
   scansLeftOut,
@@ -20,10 +21,12 @@ import {
 } from './scans';
 
 /** Convert is held while every PDF added is a scan it can't convert: the
- *  run would only fail. Make Searchable PDF is then the way on. */
+ *  run would only fail. Make Searchable PDF is then the way on. Not known
+ *  (undefined) while the PDFs are read, unless the format keeps scans. */
 function useHeld(values: { format?: unknown }, files: readonly MediaRef[]) {
-  const { pdfs, count } = useScanReadings(files);
+  const { reading, pdfs, count } = useScanReadings(files);
   const format = typeof values.format === 'string' ? values.format : '';
+  if (reading && !keepsScans(format)) return undefined;
   return heldByScans(pdfs, count, format);
 }
 
@@ -33,7 +36,7 @@ function useHeld(values: { format?: unknown }, files: readonly MediaRef[]) {
 function useLeftOut(values: { format?: unknown }, files: readonly MediaRef[]) {
   const { pdfs, count } = useScanReadings(files);
   const format = typeof values.format === 'string' ? values.format : '';
-  return scansLeftOut(pdfs, count, format).map((pdf) => pdf.token);
+  return scansLeftOut(pdfs, count, format).map((pdf) => pdf.key);
 }
 
 /** A result's card, for a PDF found to be a scan: that little text may
