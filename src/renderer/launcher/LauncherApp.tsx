@@ -177,6 +177,7 @@ import { PreparingRow } from './PreparingRow';
 import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
 import { useHeldSavesTo } from './useHeldSavesTo';
+import { withCommandSubtitles } from '../../shared/launcher/commandSubtitles';
 import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
 import {
@@ -305,12 +306,20 @@ export function LauncherApp() {
   /** The sets of ⌃ keys that move the selection, as Settings › Launcher
    *  has them. */
   const [moveKeys, setMoveKeys] = useState<MoveKeys>(DEFAULT_MOVE_KEYS);
+  /** A command's subtitle in place of its usual one, by command id, while
+   *  the core has something to say before it is run. */
+  const [commandSubtitles, setCommandSubtitles] = useState<
+    Record<string, string> | undefined
+  >();
   const commands = useMemo(
     () =>
-      clipboardOn
-        ? commandItems
-        : commandItems.filter(({ id }) => id !== 'command:clipboard-history'),
-    [clipboardOn],
+      withCommandSubtitles(
+        clipboardOn
+          ? commandItems
+          : commandItems.filter(({ id }) => id !== 'command:clipboard-history'),
+        commandSubtitles,
+      ),
+    [clipboardOn, commandSubtitles],
   );
   /** The site of a web link on the clipboard, noticed as it showed. */
   const [copiedHost, setCopiedHost] = useState<string | null>(null);
@@ -1613,6 +1622,13 @@ export function LauncherApp() {
           known?.shift === state.comboKey?.shift ? known : state.comboKey,
         );
         setClipboardOn(state.clipboardHistory);
+        // Kept as they are while they say the same, as the number style is:
+        // new ones would make the command rows, and the search, again.
+        setCommandSubtitles((known) =>
+          JSON.stringify(known) === JSON.stringify(state.commandSubtitles)
+            ? known
+            : state.commandSubtitles,
+        );
         setQuicklinks(state.quicklinks);
         setPinState(state.pins);
         setReturnOnFile(state.returnOnFile);
