@@ -490,7 +490,7 @@ describe('a card sent on', () => {
       ]),
     );
     assert.deepEqual(lines(), [
-      'Sent to Rotate Images',
+      'Ran Rotate Images',
       'Saved in the Download Folder',
     ]);
   });

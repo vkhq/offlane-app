@@ -386,16 +386,39 @@ describe('words and menus', () => {
         null,
         null,
       ),
-      ['Sent to Rotate Images', 'Saved in the Download Folder'],
+      ['Ran Rotate Images', 'Saved in the Download Folder'],
     );
     assert.deepEqual(
       sentLines({ ...rotate, outcome: 'done', savedTo: 'beside' }, null, null),
-      ['Sent to Rotate Images', 'Saved beside the capture'],
+      ['Ran Rotate Images', 'Saved beside the capture'],
     );
-    // Its results in more than one place: only that it ran.
+    // No saved place given (none saved, or more than one place): that it
+    // ran, and the core's line where it gives one.
     assert.deepEqual(sentLines({ ...rotate, outcome: 'done' }, null, null), [
-      'Sent to Rotate Images',
+      'Ran Rotate Images',
     ]);
+    assert.deepEqual(
+      sentLines(
+        { ...rotate, outcome: 'done', note: 'Saved as Shot.png, Shot 2.png' },
+        null,
+        null,
+      ),
+      ['Ran Rotate Images', 'Saved as Shot.png, Shot 2.png'],
+    );
+    // The place, where given, rather than the note.
+    assert.deepEqual(
+      sentLines(
+        {
+          ...rotate,
+          outcome: 'done',
+          savedTo: 'download-folder',
+          note: 'Saved as Shot.png',
+        },
+        null,
+        null,
+      ),
+      ['Ran Rotate Images', 'Saved in the Download Folder'],
+    );
     assert.deepEqual(
       sentLines(
         {
@@ -428,7 +451,21 @@ describe('words and menus', () => {
         null,
         null,
       ),
-      ['Sent to Rotate Images', 'Undone: moved to the Trash'],
+      ['Ran Rotate Images', 'Undone: moved to the Trash'],
+    );
+    // As the core gives it once the run is done, with or without a place.
+    const tool = { id: 'rotate-image', title: 'Rotate Images' };
+    assert.deepEqual(
+      sentLines({ to: 'tool', tool, outcome: 'done' }, null, null),
+      ['Ran Rotate Images'],
+    );
+    assert.deepEqual(
+      sentLines(
+        { to: 'tool', tool, outcome: 'done', savedTo: 'download-folder' },
+        null,
+        null,
+      ),
+      ['Ran Rotate Images', 'Saved in the Download Folder'],
     );
     // A tool not named that failed.
     assert.deepEqual(sentLines({ to: 'tool', outcome: 'failed' }, null, null), [

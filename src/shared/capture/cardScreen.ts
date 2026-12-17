@@ -408,7 +408,8 @@ function endedLines(
 
 /**
  * What a card sent on says, a line each: where it went ("Sent to Rotate
- * Images", "Ran Shrink Images") and, once its run has ended, where the
+ * Images"), or that it ran ("Ran Rotate Images", "Ran Shrink Images") and,
+ * once its run has ended, where the
  * results were saved, or what went wrong. How the run ended is the core's
  * word where it has said it, else that of the recipe's run as main heard
  * it. A tool is named where the core named it: one sent on from a card is
@@ -424,9 +425,15 @@ export function sentLines(
   const savedIn = run?.savedIn ?? null;
   if (sent.to === 'tool') {
     const title = sent.tool?.title ?? null;
-    const went = `Sent to ${title ?? 'a Tool'}`;
-    if (sent.outcome === undefined) return [went];
-    return endedLines(sent.outcome, sent, went, title ?? 'The tool', null);
+    if (sent.outcome === undefined) return [`Sent to ${title ?? 'a Tool'}`];
+    // A finished run says so: "Ran Rotate Images", then where it saved, or
+    // the core's own line where its results aren't in one place, or there
+    // are none.
+    const ran = `Ran ${title ?? 'a Tool'}`;
+    if (sent.outcome === 'done' && !sent.undone && !sent.savedTo) {
+      return sent.note ? [ran, sent.note] : [ran];
+    }
+    return endedLines(sent.outcome, sent, ran, title ?? 'The tool', null);
   }
   const name = recipe ?? 'a Recipe';
   // A recipe asking its options first starts no run until they are given.
