@@ -80,6 +80,55 @@ describe('the ⌘K menu’s list', () => {
     assert.equal(listed('video').length, 3);
   });
 
+  test('typing a sub-menu’s own name finds what it holds', () => {
+    // As a capture's Run Recipe holds the person's recipes.
+    const recipes: ActionDescriptor[] = [
+      { id: 'open', title: 'Open', group: 'main' },
+      {
+        id: 'run',
+        title: 'Run Recipe',
+        group: 'tools',
+        keywords: ['recipe'],
+        submenu: [
+          {
+            id: 'run',
+            title: 'Pictures for the Web',
+            group: 'tools',
+            choice: 'recipe:a',
+          },
+          {
+            id: 'run',
+            title: 'Shrink Images',
+            group: 'tools',
+            choice: 'recipe:b',
+          },
+        ],
+      },
+      {
+        id: 'delete',
+        title: 'Delete Capture',
+        group: 'danger',
+        destructive: true,
+      },
+    ];
+    const found = (filter: string) =>
+      titles(
+        panelList(recipes, filter).sections.flatMap(({ actions }) => actions),
+      );
+    assert.deepEqual(found('Run Recipe'), [
+      'Pictures for the Web',
+      'Shrink Images',
+    ]);
+    assert.deepEqual(found('recipe'), [
+      'Pictures for the Web',
+      'Shrink Images',
+    ]);
+    // Its own words still find one alone.
+    assert.deepEqual(found('shrink'), ['Shrink Images']);
+    // In the panel that folds the tools, so do their sub-menu's.
+    assert.deepEqual(titles(listed(OPEN_WITH)), titles(FLAT.slice(2, 5)));
+  });
+
   test('what can’t be undone is still last, however well it matches', () => {
     const found = titles(listed('t'));
     assert.equal(found.at(-1), 'Move to Trash');

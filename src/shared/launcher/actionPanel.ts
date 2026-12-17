@@ -48,7 +48,8 @@ export const unfoldActions = (
  * The panel's list. With nothing typed: the actions by group, in the order
  * given (see orderActions), with only the first PANEL_TOOLS tools; a row
  * that holds a sub-menu stays one row. Typed: every action that matches,
- * those inside sub-menus too, best first, one that can't be undone still
+ * those inside sub-menus too, by their own words or the sub-menu's, best
+ * first, one that can't be undone still
  * last; equal ones as given. No row holds a sub-menu then, so ← and → are
  * the field's.
  */
@@ -71,8 +72,18 @@ export function panelList(
     }
     return { sections, more };
   }
-  const found = unfoldActions(actions)
-    .map((action, place) => ({ action, place, match: matchOf(filter, action) }))
+  // An action inside a sub-menu is found by the sub-menu's own name too:
+  // "Run Recipe" finds every recipe it holds.
+  const found = actions
+    .flatMap((action) => {
+      if (!action.submenu) return [{ action, match: matchOf(filter, action) }];
+      const holder = matchOf(filter, action);
+      return action.submenu.map((inner) => ({
+        action: inner,
+        match: Math.max(holder, matchOf(filter, inner)),
+      }));
+    })
+    .map((one, place) => ({ ...one, place }))
     .filter(({ match }) => match >= MIN_MATCH)
     .sort(
       (a, b) =>
