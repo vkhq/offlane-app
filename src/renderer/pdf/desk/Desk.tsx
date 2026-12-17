@@ -345,6 +345,7 @@ export function Desk({
   }, [mode]);
 
   const shared: DeskShared = {
+    toolId: tool.id,
     documents,
     kind,
     mode,

@@ -98,6 +98,7 @@ import { cardWords } from './jobLines';
 import { useToolForm, withTickets } from './useToolForm';
 import { type Rerun, ownPatch, rerunOf, withPatch } from './rerun';
 import { refreshRememberedSettings } from '../rememberedSettings';
+import { type SavesToInputs, useSavesTo } from './SavesTo';
 
 /** A standard tool's page, carrying the config it was made from. */
 export type StandardToolPage = ToolPage & { config: StandardTool<Options> };
@@ -676,6 +677,21 @@ export function standardTool<O extends Options>(
           ? link.trim().length > 0
           : recording.state === 'done' && recording.file !== null;
 
+    // Where its results will be saved, said by its button before it runs:
+    // the core answers for what it would run on now.
+    const linkAsked = input.kind === 'link' ? toLink(link) : null;
+    const savesToAsk: SavesToInputs | null = !ready
+      ? null
+      : input.kind === 'record'
+        ? { files: recording.file ? [recording.file] : [], links: [] }
+        : input.kind === 'link'
+          ? { files: [], links: linkAsked ? [linkAsked] : [] }
+          : {
+              files: items.filter((item) => typeof item !== 'string'),
+              links: items.filter((item) => typeof item === 'string'),
+            };
+    const savesTo = useSavesTo(tool.id, savesToAsk);
+
     /** Notes what it ran on in Recents: its files, or `only` those of them
      *  run again (see Rerun). */
     const record = (only?: readonly (File | SavedFile)[]) =>
@@ -1217,6 +1233,7 @@ export function standardTool<O extends Options>(
             files={media ? [media] : files}
             attachments={attachments}
             engineFiles={named}
+            savesTo={savesTo}
           />
         )}
         {!ready && (

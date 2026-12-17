@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import {
   type MacChoiceSetting,
@@ -36,6 +36,7 @@ import {
 import { barStep } from './runKeys';
 import { useCoreAway } from '../coreState';
 import { SelectMenu } from './SelectMenu';
+import { SavesToLine } from './SavesTo';
 
 /**
  * A tool's options and its action. The options are a menu bar, as macOS
@@ -45,7 +46,8 @@ import { SelectMenu } from './SelectMenu';
  * capped in width, so all of them stay in one row, in view. Each name has what it is set to beneath it. The action
  * is its own button under the bar, centred on the flow and linked to the
  * bar by an arrow, as each step leads to the next; `beforeAction` puts a
- * step between them.
+ * step between them. Under the action, `savesTo` says where its results
+ * will be saved (see SavesTo.tsx).
  *
  * `disabled`, once a step has run, keeps the bar as a record of what was
  * chosen, faded: its options no longer open, and there is no action. With no options there is only the action, and nothing once run.
@@ -65,6 +67,7 @@ export function OptionsBar<O extends Options>({
   focusAction = false,
   beforeAction,
   inPlaceOfAction,
+  savesTo = null,
   engineOffers = null,
   toolId,
 }: {
@@ -96,6 +99,9 @@ export function OptionsBar<O extends Options>({
   /** Shown instead of the action: why it can't run on this Mac (see
    *  ReasonCard). */
   inPlaceOfAction?: ReactNode;
+  /** Where its results will be saved, said under the action and read as
+   *  part of its description; null while not known. */
+  savesTo?: string | null;
   /** The engines the tool offers (see EngineView), for its Engine option;
    *  null while they aren't known. */
   engineOffers?: readonly EngineOffer[] | null;
@@ -110,6 +116,7 @@ export function OptionsBar<O extends Options>({
     inBar(options, key, values),
   );
   const button = useRef<HTMLButtonElement>(null);
+  const savesToId = useId();
   // While Offlane's core is away nothing can run: the action is held, and
   // says why.
   const away = useCoreAway();
@@ -180,6 +187,7 @@ export function OptionsBar<O extends Options>({
             if (!held) onRun?.();
           }}
           aria-keyshortcuts={keyShown ? 'Meta+Enter' : undefined}
+          aria-describedby={savesTo ? savesToId : undefined}
           className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas aria-disabled:opacity-40"
         >
           {action}
@@ -190,6 +198,9 @@ export function OptionsBar<O extends Options>({
           )}
           <ArrowRight size={14} />
         </button>
+      )}
+      {!disabled && action !== undefined && !inPlaceOfAction && savesTo && (
+        <SavesToLine id={savesToId} line={savesTo} className="mt-1.5" />
       )}
     </div>
   );

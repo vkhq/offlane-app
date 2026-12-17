@@ -10,6 +10,10 @@ export const LAUNCHER_GROUP = 'launcher';
 export const LAUNCHER_KEYWORDS =
   'launcher hotkey shortcut menu bar icon open at login startup search anywhere reset learning ranking clipboard history copy paste permissions accessibility automation display excluded apps file search index full disk access folders look again delete index';
 
+/** Names Save Results, for a link that opens Launcher there: the line by
+ *  a Run button that says where its results will be saved. */
+export const SAVE_RESULTS_SECTION = 'save-results';
+
 /** Names Speak to Type's section, for a search that opens Launcher there. */
 export const SPEAK_TO_TYPE_SECTION = 'speak-to-type';
 

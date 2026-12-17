@@ -8,12 +8,14 @@ import { MAX_NAME_BYTES } from 'offlane-core/shared/pdf/names';
 import {
   type ReadyDoc,
   SIGNED,
+  readyDocs,
   TOO_BIG_TO_SAVE,
   mainReason,
   signedToWarn,
   tooBigToSave,
   unchangedLine,
 } from 'offlane-core/shared/pdf/desk';
+import { SavesToLine, useSavesTo } from '../../toolkit/SavesTo';
 import { smallButton } from '../../toolkit/styles';
 import { useDesk } from './context';
 
@@ -95,10 +97,17 @@ export function MainButton({
   saveBytes?: number;
   onPress: () => void | Promise<void>;
 }) {
-  const { documents, kind, mode, onSplit, takesLocked } = useDesk();
+  const { toolId, documents, kind, mode, onSplit, takesLocked } = useDesk();
   const whyId = useId();
   const signedId = useId();
+  const savesToId = useId();
   const { docs } = documents;
+  // Where its results will be saved, said by the button before it runs:
+  // the core answers for the files open now.
+  const savesTo = useSavesTo(toolId, {
+    files: readyDocs(docs).flatMap((doc) => documents.itemOf(doc.key) ?? []),
+    links: [],
+  });
   const off = mainReason({ docs, toolReason: reason, saveBytes, takesLocked });
   const [pressing, setPressing] = useState(false);
   const [signed, setSigned] = useState<ReadyDoc[] | null>(null);
@@ -167,7 +176,11 @@ export function MainButton({
     <button
       type="button"
       aria-disabled={Boolean(off) || pressing}
-      aria-describedby={off ? whyId : undefined}
+      aria-describedby={
+        [off ? whyId : '', savesTo ? savesToId : '']
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
       onClick={() => void press()}
       className={`h-9 shrink-0 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white aria-disabled:bg-field aria-disabled:text-ink-soft ${
         drawer ? 'min-w-40' : 'w-full'
@@ -184,6 +197,13 @@ export function MainButton({
         </p>
       ) : null}
       <p className="text-[12px] text-ink-soft">{unchangedLine(docs, kind)}</p>
+      {savesTo && (
+        <SavesToLine
+          id={savesToId}
+          line={savesTo}
+          className="self-start text-left"
+        />
+      )}
     </div>
   );
 

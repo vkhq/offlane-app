@@ -25,6 +25,7 @@ export {
   useStopwatch,
 } from '../renderer/toolkit/Recorder';
 export { OptionsBar } from '../renderer/toolkit/OptionsBar';
+export { useSavesTo } from '../renderer/toolkit/SavesTo';
 // Why a tool that transcribes can't yet, with Download for a language; and
 // the same for a tool that hears speech on macOS's engine beside its own.
 export {

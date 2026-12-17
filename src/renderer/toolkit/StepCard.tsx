@@ -24,6 +24,7 @@ import { useReadyIds } from './ready';
 import { StepSound } from './AudioFileDetails';
 import { type MediaItem, MediaStrip } from './MediaStrip';
 import { RunSection, runsLock } from './RunSection';
+import { useSavesTo } from './SavesTo';
 import { keptAsRunStarts } from './rounds';
 import { type Rerun, ownPatch, rerunOf, withPatch } from './rerun';
 import type { ResultHelp } from './ResultCard';
@@ -150,13 +151,6 @@ function StepCard({ step }: { step: Step }) {
     startNow.current();
   });
 
-  if (!steps || !tool) return null;
-  const values = config
-    ? parseValues(config.options, {
-        ...withoutSecrets(config.options, step.values),
-        ...secrets,
-      })
-    : null;
   // Of several inputs, those ticked; all of them once it has run, as
   // they were then. A tool with an editor works on one: the first not
   // left out.
@@ -166,6 +160,25 @@ function StepCard({ step }: { step: Step }) {
   const isChosen = (index: number) =>
     Editor ? index === only : !skipped.includes(index);
   const chosen = step.inputs.filter((_, index) => isChosen(index));
+  // Where its results will be saved, said by its button before it runs:
+  // the core answers for the earlier results it would run on.
+  const savesTo = useSavesTo(step.toolId, {
+    files: [],
+    links: [],
+    outputs: chosen.map(({ source, jobId, index }) => ({
+      source,
+      jobId,
+      index,
+    })),
+  });
+
+  if (!steps || !tool) return null;
+  const values = config
+    ? parseValues(config.options, {
+        ...withoutSecrets(config.options, step.values),
+        ...secrets,
+      })
+    : null;
   // A toolkit its tool needs for some of these files alone (Convert to
   // PDF's Office files) is offered in place of its button, as on its
   // page: the core would refuse the run without it.
@@ -458,6 +471,7 @@ function StepCard({ step }: { step: Step }) {
                 attachments={step.attachments}
                 engineFiles={engineFiles(chosen, step.attachments ?? {})}
                 helpFor={helpFor}
+                savesTo={savesTo}
               />
             )}
           </StepResultHelp>

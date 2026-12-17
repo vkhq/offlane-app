@@ -28,6 +28,7 @@ import {
   useDownloads,
   useCanvas,
   useTabState,
+  useSavesTo,
 } from '../../ui';
 import { DownloadResults, FfmpegRow } from './DownloadList';
 import { type Found, FoundCard, keepThumbnail, thumbnailOf } from './FoundCard';
@@ -95,6 +96,12 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
     : 'Video';
   const lookup = found && optionsFor(found, download);
   const values = lookup && parseValues(lookup.options, saved);
+  // Where the downloads will be saved, said by the button before they
+  // start: a download is no tool's run, so the core answers as for a link.
+  const savesTo = useSavesTo(
+    null,
+    found ? { files: [], links: [found.url] } : null,
+  );
 
   // A session opened from History brings its thumbnail back to the card.
   if (found && thumbnail && !thumbnailOf(found)) {
@@ -384,6 +391,7 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
               busy={busy || chosenCount === 0}
               disabled={started}
               onRun={() => void enqueue()}
+              savesTo={savesTo}
             />
             {!started && <FfmpegRow />}
             <FlowNotice>{notice}</FlowNotice>

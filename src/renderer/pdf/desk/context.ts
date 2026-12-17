@@ -14,6 +14,8 @@ export interface NextTool {
 }
 
 export interface DeskShared {
+  /** The tool the Desk is for. */
+  toolId: string;
   documents: Documents;
   /** What the Desk takes: PDFs, or pictures. */
   kind: 'pdf' | 'image';

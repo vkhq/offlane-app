@@ -67,6 +67,7 @@ export function RunSection<O extends Options>({
   attachments,
   engineFiles,
   helpFor,
+  savesTo,
 }: {
   tool: Tool;
   config: StandardTool<O>;
@@ -112,6 +113,9 @@ export function RunSection<O extends Options>({
   engineFiles?: EngineFiles;
   /** What the page knows of each result beyond what the core said. */
   helpFor?: (job: ToolJob) => ResultHelp | null;
+  /** Where its results will be saved, said under its button (see
+   *  SavesTo.tsx); null while not known. */
+  savesTo?: string | null;
 }) {
   const { action, preview } = config;
   // Those for camera RAW files alone show only while there is one.
@@ -168,6 +172,7 @@ export function RunSection<O extends Options>({
               action={label}
               busy={busy || blocked !== null}
               inPlaceOfAction={reason}
+              savesTo={savesTo}
               engineOffers={engineOffers}
               toolId={tool.id}
               disabled={locked}
