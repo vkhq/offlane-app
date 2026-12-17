@@ -44,6 +44,7 @@ import {
   windowsFromLog,
   allWithin,
 } from './measure';
+import { compareLaunchers, stopNow } from './compare';
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -318,6 +319,8 @@ for (const [signal, code] of [
 ] as const) {
   process.once(signal, () => {
     started?.kill('SIGTERM');
+    // The launchers' bench puts back the launcher chosen, and its trace.
+    stopNow();
     process.exit(code);
   });
 }
@@ -328,7 +331,7 @@ if ('error' in options) {
   (help ? console.log : console.error)(options.error);
   process.exitCode = help ? 0 : 2;
 } else {
-  bench(options).then(
+  (options.launcher === null ? bench(options) : compareLaunchers(options)).then(
     (code) => {
       process.exitCode = code;
     },

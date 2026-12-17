@@ -1,0 +1,609 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the launchers' bench decides: the trace lines of the app, the core
+// and the native launcher as their logs hold them, lined up by trace id;
+// the measures taken from them; CPU from ps and top; the table; the keys it
+// may post; and that the launcher-kind file is put back as it was, even
+// when the run fails.
+import assert from 'node:assert/strict';
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, describe, test } from 'node:test';
+
+import {
+  parsePsTimes,
+  parseTopIdlew,
+  psSeconds,
+  useBetween,
+} from '../../../scripts/footprint/cpu';
+import { isKeyList, KEY, keysOf } from '../../../scripts/footprint/keys';
+import {
+  cellText,
+  coreLogEntries,
+  firstReady,
+  type KindResult,
+  launchersFile,
+  lineUp,
+  logTime,
+  markdownTable,
+  nativeTraceLines,
+  parseTraceLine,
+  parseUnifiedLog,
+  perKey,
+  queryMedian,
+  scrollDrops,
+  showMedian,
+  tableRows,
+  traceLinesOf,
+  untaken,
+  viewMedian,
+  within,
+} from '../../../scripts/footprint/latency';
+import {
+  appPaths,
+  kindsOf,
+  launcherPids,
+  nameProcesses,
+  type Options,
+  parseArgs,
+  parsePs,
+  withLauncherKind,
+} from '../../../scripts/footprint/measure';
+
+const APP = '/Applications/Offlane.app';
+const { executable: EXE, launcher: NATIVE } = appPaths(APP);
+
+// What the app wrote on its output with OFFLANE_TRACE=launcher, as it
+// writes it: its window lines and its trace lines, among others.
+const APP_LOG = `[core] connected to the core at /Users/runner/Library/Application Support/Offlane/run/core.sock
+offlane-window opened id=3 kind=launcher pid=4410
+launcher-trace {"side":"classic","id":"e1e2e3e4","show":"menu","first":true,"at":1765965072000,"ms":{"hotkey":0,"shown":31.2,"asked":33,"answer":61.5,"paint":88.4}}
+launcher-trace {"side":"classic","id":"a0b1c2d3","show":"menu","first":false,"at":1765965075000,"ms":{"hotkey":0,"shown":6.1,"asked":7,"answer":15.2,"paint":21.9}}
+launcher-trace {"side":"classic","id":"a0b1c2d4","show":"menu","first":false,"at":1765965078000,"ms":{"hotkey":0,"shown":5.8,"asked":6.4,"answer":14.1,"paint":19.9}}
+launcher-trace {"side":"classic","id":"3f9a0c21","q":"s","at":1765965080000.5,"ms":{"toMain":0.6,"toCore":1.1,"fromCore":3.9,"inPage":4.8,"paint":41.7}}
+launcher-trace {"side":"classic","id":"3f9a0c22","q":"sa","at":1765965080700.5,"ms":{"toMain":0.5,"toCore":0.9,"fromCore":3.1,"inPage":3.9,"paint":22.3}}
+launcher-trace {"side":"classic","id":"3f9a0c23","q":"s","at":1765965082000.5,"ms":{"toMain":0.6,"toCore":1.2,"fromCore":4.4,"inPage":5.1,"paint":45.7}}
+launcher-trace {"side":"classic","id":"3f9a0c24","q":"sa","at":1765965082700.5,"ms":{"toMain":0.4,"toCore":0.8,"fromCore":2.9,"inPage":3.6,"paint":20.3}}
+launcher-trace {"side":"classic","id":"3f9a0c25","q":"saf","at":1765965083000.1,"ms":{"toMain":0.4,"paint":30},"error":true}
+launcher-trace {"side":"classic","id":"f1f2f3f4","view":"actions","at":1765965090000,"ms":{"paint":18.4}}
+launcher-trace {"side":"classic","id":"f1f2f3f5","view":"main","at":1765965091000,"ms":{"paint":12}}
+launcher-trace {"side":"classic","id":"f1f2f3f6","scroll":true,"at":1765965095000,"ms":{"scroll":990,"interval":16.7},"frames":58,"dropped":2}
+[launcher] The icons couldn’t be read: timeout
+`;
+
+// The core's lines in core.log for the same queries.
+const CORE_LOG = `2026-12-17T10:31:10.001Z info  core 1.51.0 starting (pid 4380)
+2026-12-17T10:31:11.204Z info  A hello from pid 4410 was turned away for now.
+2026-12-17T10:31:11.500Z info  Getting the launcher ready is taking a while; going on.
+2026-12-17T10:31:11.950Z info  The launcher is ready (pid 4410).
+2026-12-17T10:31:20.002Z info  launcher-trace {"side":"core","id":"3f9a0c21","q":"s","at":1765965080001.6,"ms":{"apps":0.4,"commands":0.2,"calc":0.1,"order":0.3,"sent":1.4}}
+2026-12-17T10:31:20.702Z info  launcher-trace {"side":"core","id":"3f9a0c22","q":"sa","at":1765965080701.4,"ms":{"apps":0.3,"commands":0.2,"calc":0.1,"order":0.2,"sent":1.1}}
+2026-12-17T10:31:21.003Z error Getting the launcher ready failed: no screen
+`;
+
+/** One entry as `log stream --style ndjson` writes it. */
+const entry = (
+  time: string,
+  category: string,
+  message: string,
+  subsystem = 'app.offlane.launcher',
+) =>
+  JSON.stringify({
+    traceID: 81_604_378_628,
+    eventMessage: message,
+    eventType: 'logEvent',
+    source: null,
+    formatString: '%{public}s',
+    activityIdentifier: 0,
+    subsystem,
+    category,
+    threadID: 1_210_427,
+    senderImageUUID: '6C1D3A57-34F7-3C35-9C6F-0E8C0A2A3B10',
+    processImagePath: NATIVE,
+    senderImagePath: NATIVE,
+    timestamp: time,
+    machTimestamp: 1_243_520_301_927,
+    messageType: 'Default',
+    processImageUUID: '6C1D3A57-34F7-3C35-9C6F-0E8C0A2A3B10',
+    processID: 4502,
+    senderProgramCounter: 104_212,
+    parentActivityIdentifier: 0,
+    timezoneName: '',
+  });
+
+const NATIVE_LOG = [
+  'Filtering the log data using "subsystem == "app.offlane.launcher""',
+  entry('2026-12-17 10:41:10.120000+0000', 'core', 'Connected to the core.'),
+  entry('2026-12-17 10:41:10.355000+0000', 'panel', 'Launcher ready.'),
+  entry(
+    '2026-12-17 10:41:20.031000+0000',
+    'trace',
+    'launcher-trace {"side":"native","id":"9c0d1e2f","q":"s","at":1765965680000.2,"ms":{"toSocket":2.1,"fromSocket":16.8,"laidOut":187.4}}',
+  ),
+  entry(
+    '2026-12-17 10:41:20.731000+0000',
+    'trace',
+    'launcher-trace {"side":"native","id":"9c0d1e30","q":"sa","at":1765965680700.1,"ms":{"toSocket":1.4,"fromSocket":13.9,"laidOut":24.2}}',
+  ),
+  entry(
+    '2026-12-17 10:41:21.000000+0000',
+    'trace',
+    'launcher-trace {"side":"native","id":"9c0d1e31","q":"safari","at":1765965681000,"ms":{"toSocket":135.2,"fromSocket":149.8,"laidOut":157.4}}',
+  ),
+  // Another subsystem's line with the same prefix isn't the launcher's.
+  entry(
+    '2026-12-17 10:41:21.100000+0000',
+    'trace',
+    'launcher-trace {"side":"native","id":"00000000","q":"x","at":1,"ms":{}}',
+    'com.example.other',
+  ),
+  '{"broken json',
+].join('\n');
+
+describe('the trace lines of each side', () => {
+  test('the app’s lines are read from its output, the others left', () => {
+    const lines = traceLinesOf(APP_LOG);
+    assert.equal(lines.length, 11);
+    assert.deepEqual(lines[0], {
+      side: 'classic',
+      id: 'e1e2e3e4',
+      show: 'menu',
+      first: true,
+      at: 1765965072000,
+      ms: { hotkey: 0, shown: 31.2, asked: 33, answer: 61.5, paint: 88.4 },
+    });
+    assert.equal(lines[3].q, 's');
+    assert.equal(lines[10].scroll, true);
+    assert.equal(lines[10].dropped, 2);
+  });
+
+  test('the core’s are read from core.log, after its time and level', () => {
+    const lines = traceLinesOf(CORE_LOG);
+    assert.deepEqual(
+      lines.map(({ side, id }) => `${side} ${id}`),
+      ['core 3f9a0c21', 'core 3f9a0c22'],
+    );
+  });
+
+  test('native’s are read from the unified log, its own subsystem and category only', () => {
+    const entries = parseUnifiedLog(NATIVE_LOG);
+    assert.equal(entries.length, 6);
+    assert.equal(entries[1].time, Date.UTC(2026, 11, 17, 10, 41, 10, 355));
+    const lines = nativeTraceLines(entries);
+    assert.deepEqual(
+      lines.map(({ id, q, ms }) => [id, q, ms.laidOut]),
+      [
+        ['9c0d1e2f', 's', 187.4],
+        ['9c0d1e30', 'sa', 24.2],
+        ['9c0d1e31', 'safari', 157.4],
+      ],
+    );
+  });
+
+  test('a line that isn’t a trace line’s gives nothing', () => {
+    for (const bad of [
+      'launcher-trace not json',
+      'launcher-trace {"side":"other","id":"3f9a0c21","at":1,"ms":{}}',
+      'launcher-trace {"side":"core","id":"XYZ","at":1,"ms":{}}',
+      'launcher-trace {"side":"core","id":"3f9a0c21","at":"1","ms":{}}',
+      'nothing here',
+    ]) {
+      assert.equal(parseTraceLine(bad), null, bad);
+    }
+  });
+
+  test('a time from log, with its zone, in epoch ms', () => {
+    assert.equal(
+      logTime('2026-12-17 11:41:10.355000+0100'),
+      Date.UTC(2026, 11, 17, 10, 41, 10, 355),
+    );
+    assert.equal(logTime('yesterday'), null);
+  });
+
+  test('the sides of one query line up by its trace id', () => {
+    const lined = lineUp([
+      ...traceLinesOf(APP_LOG),
+      ...traceLinesOf(CORE_LOG),
+      ...nativeTraceLines(parseUnifiedLog(NATIVE_LOG)),
+    ]);
+    const query = lined.get('3f9a0c21');
+    assert.equal(query?.classic?.ms.paint, 41.7);
+    assert.equal(query?.core?.ms.sent, 1.4);
+    assert.equal(query?.native, undefined);
+    assert.equal(lined.get('9c0d1e31')?.native?.ms.laidOut, 157.4);
+    assert.equal(lined.get('9c0d1e31')?.classic, undefined);
+  });
+});
+
+describe('the measures taken from the lines', () => {
+  const classic = traceLinesOf(APP_LOG);
+  const native = nativeTraceLines(parseUnifiedLog(NATIVE_LOG));
+
+  test('a query’s time to rows drawn, by each launcher’s last point', () => {
+    assert.equal(queryMedian(classic, 'classic', 's'), 43.7);
+    assert.equal(queryMedian(classic, 'classic', 'sa'), 21.3);
+    assert.equal(queryMedian(native, 'native', 's'), 187.4);
+    // A query that failed isn't a time.
+    assert.deepEqual(queryMedian(classic, 'classic', 'saf'), {
+      notTaken: 'no classic trace line for “saf”',
+    });
+    // Nor is one side's line the other's.
+    assert.deepEqual(queryMedian(classic, 'native', 's'), {
+      notTaken: 'no native trace line for “s”',
+    });
+  });
+
+  test('only the lines within a stretch of the bench', () => {
+    const early = within(classic, { from: 1765965080000, to: 1765965081000 });
+    assert.equal(queryMedian(early, 'classic', 's'), 41.7);
+  });
+
+  test('a show, cold and warm, to its first frame', () => {
+    assert.equal(showMedian(classic, 'classic', true), 88.4);
+    assert.equal(showMedian(classic, 'classic', false), 20.9);
+    assert.deepEqual(showMedian(native, 'native', true), {
+      notTaken: 'no native trace line for a first show',
+    });
+  });
+
+  test('a view’s first frame, and a scroll’s frames dropped', () => {
+    assert.equal(viewMedian(classic, 'classic', 'actions'), 18.4);
+    assert.equal(viewMedian(classic, 'classic', 'main'), 12);
+    assert.deepEqual(viewMedian(classic, 'classic', 'grid'), {
+      notTaken: 'no classic trace line for the grid view',
+    });
+    const scroll = scrollDrops(classic, 'classic');
+    assert.ok(Math.abs((scroll.dropped as number) - (2 / 60) * 100) < 1e-9);
+    assert.equal(scroll.hz, 60);
+    assert.deepEqual(scrollDrops(native, 'native'), {
+      dropped: { notTaken: 'no native trace line for a scroll' },
+      hz: null,
+    });
+  });
+
+  test('a long query, per key', () => {
+    assert.deepEqual(perKey(native, 'native', 'sa'), [187.4, 24.2]);
+  });
+
+  test('the first line saying the launcher is ready', () => {
+    const core = coreLogEntries(CORE_LOG);
+    assert.equal(core.length, 7);
+    assert.equal(
+      firstReady(core.filter((e) => /launcher/i.test(e.message))),
+      Date.parse('2026-12-17T10:31:11.950Z'),
+    );
+    assert.equal(
+      firstReady(parseUnifiedLog(NATIVE_LOG)),
+      Date.UTC(2026, 11, 17, 10, 41, 10, 355),
+    );
+    assert.equal(
+      firstReady([{ time: 1, message: 'Getting ready failed' }]),
+      null,
+    );
+  });
+});
+
+describe('CPU', () => {
+  test('ps’s time column, in seconds', () => {
+    assert.equal(psSeconds('0:01.23'), 1.23);
+    assert.equal(psSeconds('12:34.56'), 754.56);
+    assert.equal(psSeconds('1:02:03.45'), 3723.45);
+    assert.equal(psSeconds('2-01:02:03'), 176_523);
+    assert.equal(psSeconds('soon'), null);
+    const times = parsePsTimes(' 4410   0:03.12\n 4502   0:00.41\ngarbage\n');
+    assert.deepEqual(
+      [...times],
+      [
+        [4410, 3.12],
+        [4502, 0.41],
+      ],
+    );
+  });
+
+  test('top’s idle wakeups, from its table only', () => {
+    const top = `Processes: 512 total, 3 running, 509 sleeping, 2468 threads
+2026/12/17 10:41:12
+Load Avg: 1.87, 2.10, 2.15
+CPU usage: 5.26% user, 10.52% sys, 84.21% idle
+SharedLibs: 512M resident, 98M data, 64M linkedit.
+MemRegions: 158623 total, 5236M resident, 210M private, 2087M shared.
+PhysMem: 15G used (2066M wired, 1046M compressor), 1084M unused.
+VM: 238T vsize, 4683M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 3141/2M in, 2718/1M out.
+Disks: 512094/9G read, 316624/6G written.
+
+PID    IDLEW
+4502   1203
+4410   48K+
+4380*  7
+1      notanumber
+`;
+    assert.deepEqual(
+      [...parseTopIdlew(top)],
+      [
+        [4502, 1203],
+        [4410, 48_000],
+        [4380, 7],
+      ],
+    );
+  });
+
+  test('use between two readings, per name and in all', () => {
+    const named = [
+      { pid: 1, name: 'main' },
+      { pid: 2, name: 'native launcher' },
+      { pid: 3, name: 'core' },
+      // Started between the readings: left out.
+      { pid: 4, name: 'core worker' },
+    ];
+    const use = useBetween(
+      named,
+      {
+        start: new Map([
+          [1, 10],
+          [2, 1],
+          [3, 5],
+        ]),
+        end: new Map([
+          [1, 10.6],
+          [2, 1.03],
+          [3, 5.3],
+          [4, 1],
+        ]),
+      },
+      {
+        start: new Map([[2, 100]]),
+        end: new Map([[2, 130]]),
+      },
+      60,
+    );
+    assert.ok(Math.abs(use.byName['native launcher'].percent - 0.05) < 1e-9);
+    assert.ok(
+      Math.abs((use.byName['native launcher'].wakeups ?? 0) - 0.5) < 1e-9,
+    );
+    assert.equal(use.byName.main.wakeups, null);
+    assert.equal(use.byName['core worker'], undefined);
+    assert.ok(Math.abs(use.total.seconds - 0.93) < 1e-9);
+    assert.ok(Math.abs(use.total.percent - 1.55) < 1e-9);
+  });
+});
+
+describe('the table', () => {
+  const classic: KindResult = {
+    ...untaken('unused'),
+    memory: {
+      S1: { launcher: 61.2, all: 212.4 },
+      'S2+5': { launcher: 70.1, all: 230 },
+      'S2+60': { launcher: 64, all: 219.8 },
+      Q50: { launcher: 75.5, all: 240.2 },
+    },
+    show: { cold: 88.4, warm: 20.9 },
+    firstLetter: {
+      s: { first: 43.7, later: 21.3 },
+      z: { first: 40, later: 22 },
+    },
+    typingCpu: 1.2,
+  };
+  const native: KindResult = {
+    ...untaken('native 0.9.2 writes no such line'),
+    memory: {
+      S1: { launcher: 25.5, all: 140 },
+      'S2+5': { launcher: 41, all: 151 },
+      'S2+60': { launcher: 30, all: 142 },
+      Q50: { launcher: 32, all: 145 },
+    },
+    show: { cold: 120, warm: 35 },
+    firstLetter: {
+      s: { first: 187.4, later: 24.2 },
+      z: { first: 30, later: 25 },
+    },
+    typingCpu: 1.0,
+    burst: {
+      safari: { 5: 157.4, 80: 26 },
+      'weather tokyo': { 5: 85.8, 80: 24 },
+    },
+  };
+  const rows = tableRows(classic, native);
+  const row = (what: string) => {
+    const found = rows.find((r) => r.what === what);
+    assert.ok(found, what);
+    return found;
+  };
+
+  test('each budget is judged on the native launcher', () => {
+    assert.equal(
+      row('Memory, S1 rest (hidden, 60 s settled): launcher process').ok,
+      true,
+    );
+    assert.equal(
+      row('Memory, S2 + 5 s after one show: launcher process').ok,
+      false,
+    );
+    assert.equal(
+      row('Memory, S2 + 5 s after one show: all of Offlane').ok,
+      false,
+    );
+    assert.equal(
+      row('Show, to first frame: cold (first after start)').ok,
+      true,
+    );
+    assert.equal(row('Show, to first frame: warm').ok, false);
+    // 187.4 is more than 1.5× the later key's 24.2.
+    assert.equal(row('First letter “s” from the empty query').ok, false);
+    // 30 is within 1.5× 25 and no slower than Classic’s 40.
+    assert.equal(row('First letter “z” from the empty query').ok, true);
+    assert.equal(
+      row('CPU time while typing 20 queries: all of Offlane').ok,
+      true,
+    );
+    // 157.4 against a single key's 24.2.
+    assert.equal(row('Burst “safari”, keys 5 ms apart: last key').ok, false);
+    assert.equal(row('Burst “safari”, keys 80 ms apart: last key').ok, true);
+    // Nothing to judge where native wasn't taken.
+    assert.equal(row('⌘K actions, to first frame').ok, null);
+  });
+
+  test('a measure not taken says why, never a 0', () => {
+    const scroll = row('Scrolling 500 file rows: frames dropped');
+    assert.equal(
+      cellText(scroll.native, scroll.unit),
+      'not taken: native 0.9.2 writes no such line',
+    );
+    assert.equal(cellText(null, 'ms'), 'not run');
+    assert.equal(cellText(12.34, 'ms'), '12.3 ms');
+  });
+
+  test('Markdown: one row a measure, Classic, Native and the budget', () => {
+    const table = markdownTable(rows);
+    const lines = table.split('\n');
+    assert.equal(
+      lines[0],
+      '| Measure | What | Classic | Native | Budget (native) |',
+    );
+    assert.equal(lines.length, rows.length + 2);
+    assert.ok(
+      lines.includes(
+        '| Show | Show, to first frame: warm | 20.9 ms | 35.0 ms ❌ | < 30 ms |',
+      ),
+    );
+    assert.ok(
+      lines.includes(
+        '| Memory | Memory, S1 rest (hidden, 60 s settled): launcher process | 61.2 MB | 25.5 MB ✅ | < 40 MB |',
+      ),
+    );
+    // A pipe in a reason can't break the table.
+    const piped = markdownTable(tableRows(null, untaken('a | b')).slice(0, 1));
+    assert.match(piped, /not taken: a \\\| b/);
+  });
+
+  test('one launcher alone leaves the other’s column not run', () => {
+    const alone = tableRows(classic, null);
+    assert.ok(alone.every((r) => r.native === null && r.ok === null));
+    const file = launchersFile('1.12.0', new Date(0), { classic }, alone);
+    assert.deepEqual(file.launchers, ['classic']);
+    assert.equal(file.when, '1970-01-01T00:00:00.000Z');
+  });
+});
+
+describe('the launchers chosen', () => {
+  test('--launcher takes classic, native or both, and nothing else', () => {
+    const parsed = parseArgs(['--launcher', 'both'], '/work') as Options;
+    assert.equal(parsed.launcher, 'both');
+    assert.deepEqual(kindsOf('both'), ['classic', 'native']);
+    assert.deepEqual(kindsOf('native'), ['native']);
+    assert.match(
+      (parseArgs(['--launcher', 'electron'], '/work') as { error: string })
+        .error,
+      /classic, native or both/,
+    );
+    assert.match(
+      (
+        parseArgs(['--launcher', 'native', '--resting'], '/work') as {
+          error: string;
+        }
+      ).error,
+      /different things/,
+    );
+  });
+
+  test('the native launcher’s process is Offlane’s, by its whole path', () => {
+    const procs = parsePs(
+      [
+        `  4410     1 ${EXE}`,
+        `  4502     1 ${NATIVE}`,
+        `  4503     1 ${NATIVE}-copy`,
+        `  4600  4502 /usr/libexec/helper`,
+        `  4700     1 /Applications/Other.app/Contents/MacOS/Offlane Launcher`,
+      ].join('\n'),
+    );
+    assert.deepEqual(launcherPids(procs, NATIVE), [4502]);
+    assert.deepEqual(nameProcesses(procs, EXE, new Map(), NATIVE), [
+      { pid: 4410, name: 'main' },
+      { pid: 4502, name: 'native launcher' },
+      { pid: 4600, name: 'other' },
+    ]);
+    // Without the native launcher's program, it isn't looked for.
+    assert.deepEqual(nameProcesses(procs, EXE, new Map()), [
+      { pid: 4410, name: 'main' },
+    ]);
+  });
+});
+
+describe('the keys posted', () => {
+  test('the bench’s text as key codes, and nothing it can’t type', () => {
+    assert.deepEqual(keysOf('sa z'), [
+      { code: 1 },
+      { code: 0 },
+      { code: 49 },
+      { code: 6 },
+    ]);
+    assert.throws(() => keysOf('Safari'), /doesn’t type “S”/);
+    assert.throws(() => keysOf('a;b'), /doesn’t type “;”/);
+  });
+
+  test('only known keys and modifiers may be posted', () => {
+    assert.ok(isKeyList([KEY.actions, KEY.escape, ...keysOf('weather tokyo')]));
+    assert.ok(!isKeyList([{ code: 999 }]));
+    assert.ok(!isKeyList([{ code: 0, flags: 0x40000 }]));
+    assert.ok(!isKeyList('a'));
+    assert.ok(!isKeyList(Array.from({ length: 201 }, () => KEY.escape)));
+  });
+});
+
+describe('the launcher-kind file', () => {
+  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'kind-')));
+  after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = path.join(folder, 'launcher-kind');
+
+  test('says the kind while the run lasts, and is put back after a failing run', async () => {
+    writeFileSync(file, 'classic\n', { mode: 0o640 });
+    let during = '';
+    await assert.rejects(
+      withLauncherKind(file, 'native', async () => {
+        during = readFileSync(file, 'utf8');
+        assert.equal(lstatSync(file).mode & 0o777, 0o600);
+        throw new Error('the app didn’t start');
+      }),
+      /the app didn’t start/,
+    );
+    assert.equal(during, 'native');
+    assert.equal(readFileSync(file, 'utf8'), 'classic\n');
+    assert.equal(lstatSync(file).mode & 0o777, 0o640);
+  });
+
+  test('is removed again when there was none, after a good run too', async () => {
+    rmSync(file, { force: true });
+    const answer = await withLauncherKind(file, 'classic', async () => {
+      assert.equal(readFileSync(file, 'utf8'), 'classic');
+      return 7;
+    });
+    assert.equal(answer, 7);
+    assert.equal(existsSync(file), false);
+  });
+
+  test('a link is left alone and nothing runs', async () => {
+    const target = path.join(folder, 'elsewhere');
+    writeFileSync(target, 'keep');
+    symlinkSync(target, file);
+    let ran = false;
+    await assert.rejects(
+      withLauncherKind(file, 'native', async () => {
+        ran = true;
+      }),
+      /isn’t a plain file/,
+    );
+    assert.equal(ran, false);
+    assert.equal(readFileSync(target, 'utf8'), 'keep');
+    assert.ok(lstatSync(file).isSymbolicLink());
+    rmSync(file);
+  });
+});

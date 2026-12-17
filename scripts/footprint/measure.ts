@@ -13,6 +13,13 @@
 //   5 s and 60 s later.
 // - S3 window open: the main window open on Home, measured 60 s later.
 // - S4 closed again: the main window closed after S3, measured 60 s later.
+import {
+  chmodSync,
+  lstatSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 import { PANEL_WIDTH } from '../../src/shared/launcher/size';
@@ -59,7 +66,19 @@ export type Options = {
   /** Whether only the resting state is measured: the main window is opened
    *  and closed once, and each round is then a minute's wait and a measure. */
   resting: boolean;
+  /** Which launchers to measure side by side, each chosen through the
+   *  launcher-kind file as Settings keeps it; null for the four states
+   *  above alone, with whichever launcher is chosen. */
+  launcher: LauncherChoice | null;
 };
+
+/** The launchers the bench can compare, one or both. */
+export const LAUNCHER_CHOICES = ['classic', 'native', 'both'] as const;
+export type LauncherChoice = (typeof LAUNCHER_CHOICES)[number];
+
+/** The kinds a choice measures, in the order they run. */
+export const kindsOf = (choice: LauncherChoice): ('classic' | 'native')[] =>
+  choice === 'both' ? ['classic', 'native'] : [choice];
 
 export const DEFAULTS = {
   app: '/Applications/Offlane.app',
@@ -70,7 +89,7 @@ export const USAGE = `Measures the memory each Offlane process holds, in four st
 
   npm run footprint -- [--app /Applications/Offlane.app] [--rounds 3]
                        [--budget <MB>] [--out <file.json>] [--sudo]
-                       [--resting]
+                       [--resting] [--launcher classic|native|both]
 
 Quit Offlane first (⌘⌥Q); its core may keep running. The bench starts the
 app, then opens and closes its windows and launcher through the menu bar,
@@ -83,7 +102,13 @@ five minutes; leave the Mac alone while it runs.
 --sudo    runs footprint through sudo -n (run sudo -v first), where macOS
           won't show a signed app's memory otherwise
 --resting measures only the resting state, after the main window was opened
-          and closed once; a round is then a minute`;
+          and closed once; a round is then a minute
+--launcher measures the launchers instead, Classic, Native or both in one
+          run, each chosen in turn through the launcher-kind file, which is
+          put back as it was after: memory, CPU, and times from the trace
+          (OFFLANE_TRACE=launcher), in one table. --out names the JSON,
+          with the table beside it as .md; without it,
+          launchers-<version>.json here. Takes about ten minutes a launcher.`;
 
 /** A whole number within [min, max], or null. */
 function whole(text: string | undefined, min: number, max: number) {
@@ -107,6 +132,7 @@ export function parseArgs(
     out: null,
     sudo: false,
     resting: false,
+    launcher: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const name = argv[i];
@@ -145,21 +171,63 @@ export function parseArgs(
       case '--out':
         options.out = path.resolve(cwd, value);
         break;
+      case '--launcher':
+        if (!(LAUNCHER_CHOICES as readonly string[]).includes(value)) {
+          return { error: '--launcher is classic, native or both.' };
+        }
+        options.launcher = value as LauncherChoice;
+        break;
       default:
         return { error: `${name} isn't known.\n\n${USAGE}` };
     }
   }
+  if (options.launcher !== null && options.resting) {
+    return { error: '--resting and --launcher measure different things.' };
+  }
   return options;
 }
 
-/** The app bundle's folder and the program in it that is the app. */
-export function appPaths(app: string): { bundle: string; executable: string } {
+/** The native launcher's name, as its bundle and its program are named. */
+export const NATIVE_LAUNCHER_NAME = 'Offlane Launcher';
+
+/** The app bundle's folder, the program in it that is the app, and the
+ *  native launcher's program inside it (there or not). */
+export function appPaths(app: string): {
+  bundle: string;
+  executable: string;
+  launcher: string;
+} {
   const executable = executableOf(app);
+  const bundle = path.resolve(executable, '..', '..', '..');
   return {
     executable,
-    bundle: path.resolve(executable, '..', '..', '..'),
+    bundle,
+    launcher: path.join(
+      bundle,
+      'Contents',
+      'Library',
+      'LoginItems',
+      `${NATIVE_LAUNCHER_NAME}.app`,
+      'Contents',
+      'MacOS',
+      NATIVE_LAUNCHER_NAME,
+    ),
   };
 }
+
+/** Whether `command` runs exactly the program `program`, with or without
+ *  arguments. */
+export function runsProgram(command: string, program: string): boolean {
+  const line = command.trim();
+  return (
+    line.startsWith(program) &&
+    (line.length === program.length || line[program.length] === ' ')
+  );
+}
+
+/** The native launchers now running from `program`. */
+export const launcherPids = (procs: readonly Proc[], program: string) =>
+  procs.filter((p) => runsProgram(p.command, program)).map((p) => p.pid);
 
 /** One process as `ps -axo pid=,ppid=,command=` lists it. */
 export type Proc = { pid: number; ppid: number; command: string };
@@ -265,6 +333,9 @@ export function nameProcesses(
   procs: readonly Proc[],
   executable: string,
   windows: ReadonlyMap<number, WindowKind>,
+  /** The native launcher's program: its processes are Offlane's too, and
+   *  are named "native launcher". */
+  launcher?: string,
 ): Named[] {
   const children = new Map<number, Proc[]>();
   for (const proc of procs) {
@@ -294,7 +365,73 @@ export function nameProcesses(
   for (const proc of procs) {
     if (isAppCommand(proc.command, executable)) walk(proc, 'main', false);
   }
+  if (launcher) {
+    for (const proc of procs) {
+      if (runsProgram(proc.command, launcher)) {
+        walk(proc, NATIVE_PROCESS, false);
+      }
+    }
+  }
   return named;
+}
+
+/** The name the native launcher's process is reported under. */
+export const NATIVE_PROCESS = 'native launcher';
+
+/** The launcher-kind file, as it was before the bench changed it. */
+export type SavedFile =
+  | { exists: false }
+  | { exists: true; bytes: Buffer; mode: number };
+
+/** Reads the file as it is now, to put back later. A link is refused: the
+ *  app never reads the choice through one, and the bench writes nothing
+ *  through one either. */
+export function saveFile(file: string): SavedFile {
+  let stat;
+  try {
+    stat = lstatSync(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { exists: false };
+    }
+    throw error;
+  }
+  if (!stat.isFile()) {
+    throw new Error(`${file} isn’t a plain file, so the bench leaves it be.`);
+  }
+  return { exists: true, bytes: readFileSync(file), mode: stat.mode & 0o777 };
+}
+
+/** Puts the file back as it was: its bytes and mode, or gone. */
+export function restoreFile(file: string, saved: SavedFile): void {
+  if (!saved.exists) {
+    rmSync(file, { force: true });
+    return;
+  }
+  // Made anew, never written through whatever is there by then.
+  rmSync(file, { force: true });
+  writeFileSync(file, saved.bytes, { mode: saved.mode, flag: 'wx' });
+  chmodSync(file, saved.mode);
+}
+
+/**
+ * Runs `run` with the launcher-kind file saying `kind`, as the app writes
+ * it (the one word, for this person alone), and puts the file back as it
+ * was afterwards, whether `run` succeeded or failed.
+ */
+export async function withLauncherKind<T>(
+  file: string,
+  kind: 'classic' | 'native',
+  run: () => Promise<T>,
+): Promise<T> {
+  const saved = saveFile(file);
+  try {
+    rmSync(file, { force: true });
+    writeFileSync(file, kind, { mode: 0o600, flag: 'wx' });
+    return await run();
+  } finally {
+    restoreFile(file, saved);
+  }
 }
 
 /** What `footprint` said: each process's footprint in MB, and the total

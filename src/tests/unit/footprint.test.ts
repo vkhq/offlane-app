@@ -63,6 +63,7 @@ describe('the bench’s options', () => {
       out: null,
       sudo: false,
       resting: false,
+      launcher: null,
     });
   });
 
@@ -87,6 +88,7 @@ describe('the bench’s options', () => {
         out: '/work/bench/footprint.json',
         sudo: true,
         resting: true,
+        launcher: null,
       },
     );
   });
@@ -102,8 +104,17 @@ describe('the bench’s options', () => {
   });
 
   test('the program inside the app, and the app around the program', () => {
-    assert.deepEqual(appPaths(APP), { executable: EXE, bundle: APP });
-    assert.deepEqual(appPaths(EXE), { executable: EXE, bundle: APP });
+    const launcher = `${APP}/Contents/Library/LoginItems/Offlane Launcher.app/Contents/MacOS/Offlane Launcher`;
+    assert.deepEqual(appPaths(APP), {
+      executable: EXE,
+      bundle: APP,
+      launcher,
+    });
+    assert.deepEqual(appPaths(EXE), {
+      executable: EXE,
+      bundle: APP,
+      launcher,
+    });
   });
 });
 
