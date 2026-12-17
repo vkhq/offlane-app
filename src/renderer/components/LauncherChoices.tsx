@@ -5,11 +5,13 @@ import type {
   LauncherSettingsPatch,
   LauncherSettingsState,
 } from 'offlane-core/shared/launcher/types';
-import { SAVE_RESULTS_SECTION } from '../settings/launcher/group';
+import {
+  LAUNCHER_FILES_RESULTS,
+  SAVE_RESULTS_SECTION,
+} from '../settings/launcher/group';
 import { settingsSection } from '../settingsModal';
 import { Select } from './LauncherSettings';
 import { Row, Section, Switch } from './settingsParts';
-import { LAUNCHER_FILES_RESULTS } from '../settings/launcher/group';
 
 /**
  * Settings › Launcher › Files and Results: what ↵ does on a file found,
