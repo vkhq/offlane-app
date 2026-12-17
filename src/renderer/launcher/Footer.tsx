@@ -68,8 +68,10 @@ function Said({
   return (
     <span className="flex min-w-0 items-center text-launcher-small text-launcher-soft">
       {/* The note gives way first: where a run will save keeps its whole
-          width, and is cut only when the bar's left part can't hold it. */}
-      <span role="status" className="flex min-w-0">
+          width, and is cut only when the bar's left part can't hold it.
+          Then the note has no room at all, and what is left of its pill is
+          hidden, not drawn under the line's. */}
+      <span role="status" className="flex min-w-0 overflow-hidden">
         {text && (
           <span className="flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
             <span className="truncate">{text}</span>

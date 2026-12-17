@@ -257,5 +257,8 @@ describe('the footer’s line', () => {
     assert.ok(note.includes('min-w-0') && !note.includes('shrink-0'));
     const status = /<span role="status" class="([^"]*)"/.exec(markup)?.[1];
     assert.ok(status?.split(' ').includes('min-w-0'), status ?? 'no status');
+    // A line too long for the bar leaves the note no room: its pill's own
+    // padding mustn't then be drawn under the line's pill.
+    assert.ok(status?.split(' ').includes('overflow-hidden'), status ?? '');
   });
 });
