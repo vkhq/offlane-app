@@ -200,10 +200,8 @@ export function pathBounds(d: string): Bounds | null {
     const cy1 = (-k * ry * x1) / rx;
     const cx = cos * cx1 - sin * cy1 + (x + ex) / 2;
     const cy = sin * cx1 + cos * cy1 + (y + ey) / 2;
-    const angle = (ux: number, uy: number, vx: number, vy: number) => {
-      const a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-      return a;
-    };
+    const angle = (ux: number, uy: number, vx: number, vy: number) =>
+      Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
     const start = angle(1, 0, (x1 - cx1) / rx, (y1 - cy1) / ry);
     let span = angle(
       (x1 - cx1) / rx,
