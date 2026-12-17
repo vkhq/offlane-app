@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {
   type FormEvent,
-  type ReactNode,
   useEffect,
   useId,
   useRef,
@@ -14,7 +13,7 @@ import {
   type FolderPickView,
   newPasswordProblem,
 } from '../../../shared/offlaneFolder';
-import { CircleAlert, Folder, Info } from '../../components/icons';
+import { Folder, Info } from '../../components/icons';
 import { onBack, openSettings } from '../../settingsModal';
 import { FOLDER_RESULTS, FOLDER_SEARCH } from '../searchGroups';
 import { askPlace } from '../privacy/sharing';
@@ -23,7 +22,6 @@ import {
   changeLabel,
   closeButton,
   createCardAnswer,
-  dialogKeys,
   firstFocus,
   folderCardShows,
   folderIntro,
@@ -32,15 +30,23 @@ import {
   resultsStay,
 } from './steps';
 import { FOLDER_GROUP } from './group';
+import { stillOpening } from './opening';
+import { OpeningScreen, OpenScreen } from './OpenFolder';
+import {
+  errorText,
+  field,
+  linkButton,
+  primaryButton,
+  Problem,
+  quietButton,
+  StepDialog,
+} from './StepDialog';
 
 // The Offlane folder, asked for in the window: two short screens, the
 // folder and then its password, before a new install's toolkits; and a
 // card on Home for an install set up before. The folder is the core's;
 // main shows the dialog and keeps the folder shown, so this page holds
 // only words.
-
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
 
 /**
  * How the folder stands, asked of main once: null until it answers, and
@@ -69,108 +75,14 @@ export function useFolderKnown() {
   return [known, setKnown] as const;
 }
 
-const primaryButton =
-  'h-7.5 shrink-0 rounded-lg bg-ink px-3.5 font-semibold text-canvas disabled:opacity-50';
-const quietButton =
-  'h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium disabled:opacity-50';
-const linkButton =
-  'shrink-0 text-[13px] font-medium text-accent hover:underline disabled:opacity-50';
-const field =
-  'h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent';
-
-/**
- * Keeps the keys inside the dialog while it is open: Escape is the
- * dialog's alone, heard before anything else, so Settings behind it stays
- * open; and Tab and Shift-Tab go round its own controls, never out to the
- * window behind. `onEscape` closes the dialog where it can be closed now.
- */
-function useDialogKeys(
-  dialog: { current: HTMLElement | null },
-  onEscape: (() => void) | undefined,
-) {
-  const escape = useRef(onEscape);
-  escape.current = onEscape;
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const box = dialog.current;
-      if (box) dialogKeys(event, box, document.activeElement, escape.current);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [dialog]);
-}
-
-/** The window a step is drawn in, as the toolkits' first screen is. */
-function StepDialog({
-  title,
-  text,
-  children,
-  footer,
-  onSubmit,
-  onEscape,
-}: {
-  title: string;
-  text: string;
-  children?: ReactNode;
-  footer: ReactNode;
-  onSubmit?: (event: FormEvent) => void;
-  /** What Escape does: closes the dialog, where it can be closed now. */
-  onEscape?: () => void;
-}) {
-  const id = useId();
-  const box = useRef<HTMLElement | null>(null);
-  useDialogKeys(box, onEscape);
-  const Body = onSubmit ? 'form' : 'div';
-  return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-12 py-12">
-      <Body
-        ref={(node: HTMLElement | null) => {
-          box.current = node;
-        }}
-        role="dialog"
-        aria-modal
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-text`}
-        onSubmit={onSubmit}
-        className="flex max-h-full w-full max-w-128 flex-col overflow-hidden rounded-2xl bg-canvas/95 shadow-popup backdrop-blur-2xl"
-      >
-        <div className="flex flex-col gap-2 overflow-y-auto px-7 pt-7 pb-5">
-          <h1
-            id={`${id}-title`}
-            className="font-serif text-[24px] leading-tight font-bold"
-          >
-            {title}
-          </h1>
-          <p id={`${id}-text`} className="text-[13px] text-ink-soft">
-            {text}
-          </p>
-          {children}
-        </div>
-        <div className="flex items-center gap-3 border-t border-rule px-7 py-4">
-          {footer}
-        </div>
-      </Body>
-    </div>
-  );
-}
-
-/** What went wrong, said where the person is looking. */
-function Problem({ text }: { text: string }) {
-  if (!text) return null;
-  return (
-    <p role="alert" className="flex gap-1.5 text-xs text-brand">
-      <CircleAlert size={13} className="mt-px shrink-0" />
-      {text}
-    </p>
-  );
-}
-
 /** What else is said of the folder shown: what Offlane does with it, then
  *  where it is (a cloud folder, another disk, a place macOS asks about). */
 function pickLines(pick: FolderPickView): string[] {
   const lines: string[] = [];
   if (pick.use === 'open') {
-    lines.push('This is an Offlane folder already. Offlane uses what’s in it.');
+    lines.push(
+      'This is an Offlane folder already. Offlane shows what’s in it before it’s used.',
+    );
   } else if (pick.use === 'inside') {
     lines.push(
       pick.found
@@ -182,11 +94,13 @@ function pickLines(pick: FolderPickView): string[] {
 }
 
 /** The first screen: the folder Offlane suggests, Change…, and a folder
- *  made before. */
+ *  made before. An Offlane folder already, from either, is opened on the
+ *  next screen (`onExisting`), which shows what it holds first. */
 function FolderScreen({
   keepsResults,
   cancellable,
   onUsed,
+  onExisting,
   onLater,
 }: {
   keepsResults: boolean;
@@ -194,6 +108,7 @@ function FolderScreen({
    *  it can be left only once something fails, so nobody is held there. */
   cancellable: boolean;
   onUsed: (view: FolderPageView) => void;
+  onExisting: (pick: FolderPickView) => void;
   onLater: () => void;
 }) {
   const [pick, setPick] = useState<FolderPickView | null>(null);
@@ -252,13 +167,22 @@ function FolderScreen({
 
   if (!bridge) return null;
 
-  /** A folder from the dialog; a closed dialog keeps the one shown. */
+  /** A folder from the dialog; a closed dialog keeps the one shown. One
+   *  asked for as made before goes straight to what it holds. */
   const choose = async (open: boolean) => {
     const shown = await step(() => (open ? bridge.open() : bridge.change()));
+    if (shown && open && shown.use === 'open') {
+      onExisting(shown);
+      return;
+    }
     if (shown) setPick(shown);
     setFocusOn(open ? 'open' : 'change');
   };
   const use = async () => {
+    if (pick?.use === 'open') {
+      onExisting(pick);
+      return;
+    }
     setUsing(true);
     const view = await step(() => bridge.use());
     setUsing(false);
@@ -284,7 +208,7 @@ function FolderScreen({
             onClick={() => void use()}
             className={`${primaryButton} order-last`}
           >
-            Use This Folder
+            {pick?.use === 'open' ? 'Use This Folder…' : 'Use This Folder'}
           </button>
           <button
             ref={openButton}
@@ -506,9 +430,10 @@ function UnlockScreen({ onDone }: { onDone: () => void }) {
 }
 
 /**
- * The folder's screens, one after the other: the folder, then its
- * password. `onDone` is told the folder's state once they are over, or
- * null when the person chose to do it later.
+ * The folder's screens, one after the other: the folder; for an Offlane
+ * folder already, what it holds and how it is opened, then how far taking
+ * it in has gone; then its password. `onDone` is told the folder's state
+ * once they are over, or null when the person chose to do it later.
  */
 export function FolderSteps({
   keepsResults,
@@ -519,11 +444,20 @@ export function FolderSteps({
   keepsResults: boolean;
   onDone: (state: FolderKnown) => void;
 }) {
-  const [screen, setScreen] = useState<'folder' | 'password' | 'unlock'>(
-    'folder',
-  );
+  const [screen, setScreen] = useState<
+    'folder' | 'open' | 'opening' | 'password' | 'unlock'
+  >('folder');
   const [used, setUsed] = useState<FolderPageView | null>(null);
+  /** The Offlane folder already shown on the screen that opens it. */
+  const [existing, setExisting] = useState<FolderPickView | null>(null);
   const finish = () => onDone(used?.state ?? null);
+  /** The password's screen once a folder is in use, or the end. */
+  const afterUse = (view: FolderPageView) => {
+    setUsed(view);
+    const next = passwordStep(view);
+    if (next) setScreen(next);
+    else onDone(view.state);
+  };
   // Once the screens close, the focus goes back to what opened them
   // (Choose Folder…), where that is still on the page. It is noted as they
   // first draw, before a screen moves the focus into itself.
@@ -539,16 +473,34 @@ export function FolderSteps({
 
   if (screen === 'password') return <PasswordScreen onDone={finish} />;
   if (screen === 'unlock') return <UnlockScreen onDone={finish} />;
+  if (screen === 'opening' && used) {
+    return <OpeningScreen first={used} onDone={afterUse} />;
+  }
+  if (screen === 'open' && existing) {
+    return (
+      <OpenScreen
+        pick={existing}
+        // The first screen suggests a folder again, and that is the one
+        // main keeps to be used from then on.
+        onBack={() => setScreen('folder')}
+        onOpened={(view) => {
+          if (stillOpening(view.opening)) {
+            setUsed(view);
+            setScreen('opening');
+          } else afterUse(view);
+        }}
+      />
+    );
+  }
   return (
     <FolderScreen
       keepsResults={keepsResults}
       cancellable={keepsResults}
       onLater={() => onDone(null)}
-      onUsed={(view) => {
-        setUsed(view);
-        const next = passwordStep(view);
-        if (next) setScreen(next);
-        else onDone(view.state);
+      onUsed={afterUse}
+      onExisting={(pick) => {
+        setExisting(pick);
+        setScreen('open');
       }}
     />
   );

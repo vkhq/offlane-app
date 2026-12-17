@@ -15,6 +15,7 @@
 // unit tests load it.
 import {
   FOLDER_REFUSALS,
+  type FolderInside,
   type FolderPick,
   type FolderUse,
   type FolderView,
@@ -35,6 +36,13 @@ import {
   type Part,
   type PrivateState,
 } from 'offlane-core/shared/folder/saving';
+import {
+  type FolderInsideView,
+  type FolderOpenChoice,
+  type FolderOpeningView,
+  insideView,
+  openingView,
+} from './folderOpening';
 import { folderWords } from './recordings';
 
 /** The main window's messages for the Offlane folder: choosing it, on
@@ -91,6 +99,8 @@ export interface FolderPageView {
   where: string | null;
   /** What the person should know of where it is, as sentences. */
   notes: string[];
+  /** Set while a folder that was in use already is being taken in. */
+  opening?: FolderOpeningView;
 }
 
 /** A folder the page may use, as the page is told. */
@@ -104,6 +114,9 @@ export interface FolderPickView {
   /** What the person should know of where it is, as sentences: a cloud
    *  folder, another disk, or a place macOS asks about. */
   notes: string[];
+  /** For an Offlane folder already: what it holds, or null when that
+   *  couldn't be read. */
+  inside?: FolderInsideView | null;
 }
 
 /** What a password set is answered with. */
@@ -165,7 +178,9 @@ export interface OfflaneFolderApi {
   change(): Promise<FolderPickView | null>;
   /** Null when the dialog was closed without a choice. */
   open(): Promise<FolderPickView | null>;
-  use(): Promise<FolderPageView>;
+  /** `choice` only for an Offlane folder already, which is opened as it
+   *  says. */
+  use(choice?: FolderOpenChoice): Promise<FolderPageView>;
   setPassword(password: string): Promise<FolderPasswordView>;
   unlock(password: string): Promise<FolderPageView>;
   details(): Promise<FolderDetailsView>;
@@ -248,8 +263,15 @@ export function folderPageView(answer: unknown, home: string): FolderPageView {
       typeof answer.privateWords === 'string' ? answer.privateWords : '',
     where: path === null ? null : folderWords(path, home),
     notes: path === null ? [] : noteWords(answer.notes),
+    ...opening(path === null ? null : answer.opening, answer.private),
   };
 }
+
+/** How taking in a folder stands, where it is under way. */
+const opening = (raw: unknown, privateState: unknown) => {
+  const view = openingView(raw, privateState === 'locked', PART_WORDS);
+  return view === null ? {} : { opening: view };
+};
 
 /**
  * The pick in the core's answer to `folder.choose` asked without `use`,
@@ -268,9 +290,25 @@ export function pickOf(answer: unknown): FolderPick | null {
       )
     : [];
   const inside = use === 'inside' ? pathOf(found) : null;
-  return use === 'inside'
-    ? { use, path, notes: kept, ...(inside !== null && { found: inside }) }
-    : { use: use as 'make' | 'open', path, notes: kept };
+  if (use === 'inside') {
+    return {
+      use,
+      path,
+      notes: kept,
+      ...(inside !== null && { found: inside }),
+    };
+  }
+  // What an Offlane folder already holds is kept as the core said it, and
+  // read as untrusted each time the page is told it (`insideView`).
+  const held = answer.pick.inside;
+  return use === 'open'
+    ? {
+        use,
+        path,
+        notes: kept,
+        ...(isRecord(held) && { inside: held as unknown as FolderInside }),
+      }
+    : { use: 'make', path, notes: kept };
 }
 
 /** What the page is told of a pick: words, never where it is. */
@@ -282,6 +320,7 @@ export const pickView = (pick: FolderPick, home: string): FolderPickView => ({
       ? folderWords(pick.found, home)
       : null,
   notes: noteWords(pick.notes),
+  ...(pick.use === 'open' && { inside: insideView(pick.inside) }),
 });
 
 /** The view in the core's answer to `folder.choose` once it was done. */

@@ -550,7 +550,7 @@ if (process.platform === 'darwin') {
     suggest: () => call(OFFLANE_FOLDER_IPC.suggest),
     change: () => call(OFFLANE_FOLDER_IPC.change),
     open: () => call(OFFLANE_FOLDER_IPC.open),
-    use: () => call(OFFLANE_FOLDER_IPC.use),
+    use: (choice) => call(OFFLANE_FOLDER_IPC.use, choice),
     setPassword: (password) => call(OFFLANE_FOLDER_IPC.setPassword, password),
     unlock: (password) => call(OFFLANE_FOLDER_IPC.unlock, password),
     details: () => call(OFFLANE_FOLDER_IPC.details),

@@ -362,7 +362,11 @@ describe('the page’s messages to main', () => {
   test('Use This Folder uses the one shown, as it was judged', async () => {
     const { fromPage, asked } = wired();
     await fromPage(OFFLANE_FOLDER_IPC.suggest);
-    const answer = await fromPage(OFFLANE_FOLDER_IPC.use, '/etc');
+    // A page can't name a folder to use: anything but a choice of how to
+    // open one is refused.
+    const named = await fromPage(OFFLANE_FOLDER_IPC.use, '/etc');
+    assert.equal(named.ok, false);
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.use);
     assert.equal(answer.ok, true);
     assert.deepEqual(
       asked.find(
@@ -578,13 +582,15 @@ describe('the page’s messages to main', () => {
       where: '~/Copied/Offlane',
       found: null,
       notes: [PICK_NOTES.cloud],
+      inside: null,
     });
+    // Opened as Keep Both where the page chose nothing, so nothing is lost.
     await fromPage(OFFLANE_FOLDER_IPC.use);
     assert.ok(
       asked.some(
         ({ params }) =>
           JSON.stringify(params) ===
-          JSON.stringify({ path: found, use: 'open' }),
+          JSON.stringify({ path: found, use: 'open', clash: 'both' }),
       ),
     );
   });

@@ -19,6 +19,7 @@ import {
   type FolderPick,
 } from 'offlane-core/shared/folder/api';
 import { showFolderStep } from 'offlane-core/shared/folder/launcherCommands';
+import { DEFAULT_CLASH } from 'offlane-core/shared/folder/opening';
 import { DATA, FOLDER_NAME } from 'offlane-core/shared/folder/layout';
 import type { StorageReport } from 'offlane-core/shared/storage';
 import {
@@ -41,6 +42,7 @@ import {
   resultsHereRefusal,
   viewIn,
 } from '../shared/offlaneFolder';
+import { openChoiceParam } from '../shared/folderOpening';
 import { DEV_DATA_NAME } from './core';
 import {
   callForPage,
@@ -234,15 +236,40 @@ export function registerOfflaneFolderIpc(
 
   // Uses the folder the page was shown, as it was judged: the core refuses
   // it if it has changed since. It is kept until it is used, so a refusal
-  // that passes (the folder busy a moment) can be tried again.
-  handleFrom(OFFLANE_FOLDER_IPC.use, async (page) => {
+  // that passes (the folder busy a moment, a password mistyped) can be tried
+  // again.
+  //
+  // An Offlane folder already is opened as the page chose: what is done
+  // where this Mac and the folder both have the same thing (Keep Both
+  // unless it said otherwise), whether this Mac is set up like the one that
+  // used it, where that Mac's own settings are in the folder, and the
+  // folder's password, where it has one. The password goes straight to the
+  // core, which keeps only the key it opens, in this Mac's Keychain; it is
+  // never kept here or answered back.
+  handleFrom(OFFLANE_FOLDER_IPC.use, async (page, raw: unknown) => {
+    const choice = openChoiceParam(raw, passwordParam);
     const pick = kept(page, 'use');
     if (pick === null) throw new Error(NOTHING_TO_USE);
+    if (choice !== null && pick.use !== 'open') {
+      throw new Error(FOLDER_REFUSALS.notOpen);
+    }
+    const inside = pick.use === 'open' ? pick.inside : undefined;
+    const opening =
+      pick.use === 'open'
+        ? {
+            clash: choice?.clash ?? DEFAULT_CLASH,
+            ...(choice?.setUpLike &&
+              inside?.setUpLike === true && { setUpLike: true }),
+            ...(choice?.password !== undefined &&
+              inside?.locked !== false && { password: choice.password }),
+          }
+        : {};
     const newInstall = await firstStart(page);
     const chosen = chosenViewOf(
       await callForPage(registry, page, 'folder.choose', {
         path: pick.path,
         use: pick.use,
+        ...opening,
       }),
     );
     const folder = folderPathOf(chosen);
