@@ -674,9 +674,13 @@ export function cellText(taken: Taken | null, unit: string): string {
   return shown(taken, unit);
 }
 
-/** Pipes and line breaks would break a Markdown table. */
+/** Pipes and line breaks would break a Markdown table. Backslashes are
+ *  escaped first, so one already before a pipe can't undo the pipe's. */
 const safe = (text: string) =>
-  text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
+  text
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/\s*\n\s*/g, ' ');
 
 /** The table as Markdown, for the run's summary page and the terminal. */
 export function markdownTable(rows: readonly Row[]): string {

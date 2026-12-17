@@ -15,7 +15,10 @@
 // - S4 closed again: the main window closed after S3, measured 60 s later.
 import {
   chmodSync,
-  lstatSync,
+  closeSync,
+  constants as fsConstants,
+  fstatSync,
+  openSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -385,21 +388,32 @@ export type SavedFile =
 
 /** Reads the file as it is now, to put back later. A link is refused: the
  *  app never reads the choice through one, and the bench writes nothing
- *  through one either. */
+ *  through one either. The file is opened once, without following a link
+ *  and without waiting on a pipe, and what is checked is what was opened,
+ *  so nothing put in its place in between can be read in its stead. */
 export function saveFile(file: string): SavedFile {
-  let stat;
+  const refused = () =>
+    new Error(`${file} isn’t a plain file, so the bench leaves it be.`);
+  let fd;
   try {
-    stat = lstatSync(file);
+    fd = openSync(
+      file,
+      fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK,
+    );
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { exists: false };
-    }
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') return { exists: false };
+    // O_NOFOLLOW answers ELOOP for a link (and EMLINK on some systems).
+    if (code === 'ELOOP' || code === 'EMLINK') throw refused();
     throw error;
   }
-  if (!stat.isFile()) {
-    throw new Error(`${file} isn’t a plain file, so the bench leaves it be.`);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw refused();
+    return { exists: true, bytes: readFileSync(fd), mode: stat.mode & 0o777 };
+  } finally {
+    closeSync(fd);
   }
-  return { exists: true, bytes: readFileSync(file), mode: stat.mode & 0o777 };
 }
 
 /** Puts the file back as it was: its bytes and mode, or gone. */
