@@ -69,13 +69,11 @@ const CODES: Readonly<Record<string, number>> = {
   ' ': 49,
 };
 
-/** The other keys the bench presses. */
+/** The other keys the bench presses. What is typed is cleared, and views
+ *  and scopes are left, with Esc alone, as a person does. */
 export const KEY = {
   escape: { code: 53 },
   enter: { code: 36 },
-  backspace: { code: 51 },
-  /** ⌘A, which selects what is typed. */
-  selectAll: { code: 0, flags: COMMAND },
   /** ⌘K, the actions of the selected row. */
   actions: { code: 40, flags: COMMAND },
 } as const satisfies Record<string, Key>;
@@ -215,3 +213,37 @@ export function hotkeyInSettings(text: string | null): string {
     return DEFAULT_HOTKEY;
   }
 }
+
+/**
+ * Posts the launcher's hotkey as a person presses it: to the session
+ * (CGEventPost to kCGSessionEventTap), so the hotkey macOS has registered
+ * for the launcher fires, as no key posted to one process can make it.
+ * Takes the launcher's pid, and the key as JSON ({ code, flags }). The
+ * launcher's own process is brought to the front first, and nothing is
+ * posted unless it is frontmost, so the key can't land in another app. It
+ * reaches the whole session, so the bench runs it only on GitHub's Macs
+ * (showWayOf), where nobody else is.
+ */
+export const POST_HOTKEY = `ObjC.import('CoreGraphics');
+ObjC.import('AppKit');
+function run(argv) {
+  const pid = Number(argv[0]);
+  const key = JSON.parse(argv[1]);
+  if (!(pid > 0)) throw new Error('No process to bring forward.');
+  const app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);
+  if (!app || app.isNil()) throw new Error('The launcher isn’t running.');
+  // 2 is NSApplicationActivateIgnoringOtherApps.
+  app.activateWithOptions(2);
+  const front = () =>
+    $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+  for (let tries = 0; tries < 20 && front() !== pid; tries += 1) delay(0.05);
+  if (front() !== pid) {
+    throw new Error('The launcher didn’t come to the front, so no key was posted.');
+  }
+  // 1 is kCGSessionEventTap.
+  for (const down of [true, false]) {
+    const event = $.CGEventCreateKeyboardEvent($(), key.code, down);
+    $.CGEventSetFlags(event, key.flags || 0);
+    $.CGEventPost(1, event);
+  }
+}`;

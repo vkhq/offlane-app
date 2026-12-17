@@ -908,3 +908,73 @@ export async function withGaugesOn<T>(
     }
   }
 }
+
+/** Why a wait was cut short: the bench's time for a launcher ran out. */
+export class OutOfTime extends Error {}
+
+/**
+ * The time the bench has left for one launcher. Every wait goes through
+ * it, so none outlasts it: a wait that would end past the deadline fails at
+ * once with why, and the measures still to come are written as not taken,
+ * so the table is always written within the job's limit.
+ */
+export class Deadline {
+  readonly #end: number;
+  readonly #now: () => number;
+  readonly #sleep: (ms: number) => Promise<void>;
+  readonly #what: string;
+
+  constructor(deps: {
+    end: number;
+    what: string;
+    now?: () => number;
+    sleep?: (ms: number) => Promise<void>;
+  }) {
+    this.#end = deps.end;
+    this.#what = deps.what;
+    this.#now = deps.now ?? Date.now;
+    this.#sleep =
+      deps.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
+  }
+
+  /** The ms left, never below 0. */
+  left(): number {
+    return Math.max(0, this.#end - this.#now());
+  }
+
+  /** Fails if the time is up. */
+  check(): void {
+    if (this.left() <= 0) {
+      throw new OutOfTime(`${this.#what} ran out of time`);
+    }
+  }
+
+  /** Waits `ms`, or fails at once if that would pass the deadline. */
+  async wait(ms: number): Promise<void> {
+    if (ms > this.left()) {
+      throw new OutOfTime(`${this.#what} ran out of time`);
+    }
+    await this.#sleep(ms);
+  }
+
+  /** The longest a program may run now: `most`, or what is left if less,
+   *  and at least a second so a program can still answer. */
+  limit(most: number): number {
+    return Math.max(1000, Math.min(most, this.left()));
+  }
+}
+
+/** How a launcher's panel may be shown here. The only way is its real
+ *  hotkey posted to the session, which reaches every app, so it is done
+ *  only on GitHub's Macs, where nobody else is; on a person's Mac the
+ *  bench never posts input system-wide. */
+export function showWayOf(
+  env: Readonly<Record<string, string | undefined>>,
+): { way: 'session' } | { notTaken: string } {
+  return env.GITHUB_ACTIONS === 'true'
+    ? { way: 'session' }
+    : {
+        notTaken:
+          'needs GitHub’s Mac (the hotkey is posted system-wide only there)',
+      };
+}
