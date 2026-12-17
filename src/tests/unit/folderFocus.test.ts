@@ -151,6 +151,32 @@ const suggested = {
 
 let page: FakeDocument;
 let draw: (keepsResults: boolean) => Promise<string>;
+/** Draws the screen and leaves it open, for a test to press its buttons. */
+let show: (keepsResults: boolean) => Promise<{
+  box: FakeElement;
+  close: () => Promise<void>;
+}>;
+/** What the folder dialog behind Change… answers: null once it is closed. */
+let changeAnswer: () => Promise<
+  Awaited<ReturnType<OfflaneFolderApi['change']>>
+> = () => new Promise(() => {});
+
+/** The elements under `node` whose text is `text`, innermost first. */
+function findAll(node: FakeNode, text: string): FakeElement[] {
+  const inner = node.childNodes.flatMap((child) => findAll(child, text));
+  return node instanceof FakeElement && node.textContent === text
+    ? [...inner, node]
+    : inner;
+}
+
+/** Presses a button as a click would, through what React gave it. */
+async function press(button: FakeElement) {
+  const props = Object.entries(button).find(([name]) =>
+    name.startsWith('__reactProps$'),
+  )?.[1] as { onClick?: () => void } | undefined;
+  assert.ok(props?.onClick, 'the button can be pressed');
+  await act(async () => props.onClick?.());
+}
 
 before(async () => {
   page = new FakeDocument();
@@ -158,7 +184,7 @@ before(async () => {
   const offlaneFolder: OfflaneFolderApi = {
     state: never,
     suggest: async () => suggested,
-    change: never,
+    change: () => changeAnswer(),
     open: never,
     use: never,
     setPassword: never,
@@ -194,6 +220,24 @@ before(async () => {
   const { createRoot } = await import('react-dom/client');
   const { FolderSteps } =
     await import('../../renderer/settings/folder/FolderSteps');
+  show = async (keepsResults) => {
+    const box = page.createElement('div');
+    page.body.appendChild(box);
+    const root = createRoot(box as never);
+    await act(async () => {
+      root.render(
+        createElement(FolderSteps, { keepsResults, onDone: () => {} }),
+      );
+    });
+    await act(async () => {});
+    return {
+      box,
+      close: async () => {
+        await act(async () => root.unmount());
+        box.parentNode?.removeChild(box);
+      },
+    };
+  };
   draw = async (keepsResults) => {
     const box = page.createElement('div');
     page.body.appendChild(box);
@@ -228,5 +272,32 @@ describe('the focus on the folder’s first screen', () => {
     for (const keepsResults of [true, false]) {
       assert.notEqual(await draw(keepsResults), 'Use This Folder');
     }
+  });
+});
+
+describe('the focus after the folder’s first screen is left', () => {
+  test('comes back to Change… once the folder dialog is closed', async () => {
+    changeAnswer = async () => null;
+    const screen = await show(false);
+    const [change] = findAll(screen.box, 'Change…');
+    const [useIt] = findAll(screen.box, 'Use This Folder');
+    // The focus is somewhere else in the screen as Change… is pressed.
+    useIt.focus();
+    await press(change);
+    await act(async () => {});
+    assert.equal(page.activeElement, change);
+    await screen.close();
+  });
+
+  test('goes back to what opened the screen once it closes', async () => {
+    const opener = page.createElement('button');
+    opener.textContent = 'Choose Folder…';
+    page.body.appendChild(opener);
+    opener.focus();
+    const screen = await show(true);
+    assert.equal(page.activeElement.textContent, 'Cancel');
+    await screen.close();
+    assert.equal(page.activeElement, opener);
+    page.body.removeChild(opener);
   });
 });

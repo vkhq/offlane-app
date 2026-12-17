@@ -104,8 +104,8 @@ export const folderIntro = (keepsResults: boolean): string =>
     ? 'Your settings and everything you make are saved here. To move to another Mac, copy this folder to it.'
     : 'Your results, settings and everything you make are saved here. To move to another Mac, copy this folder to it.';
 
-/** Where results stay, naming the Settings page that holds the save
- *  folder: `place` is its path, as "Preferences › Downloads". */
+/** Where results stay, naming the place in Settings that holds where
+ *  they are kept: `place` is its path, as "Offlane Folder › Results". */
 export const resultsStay = (place: string): string =>
   `Results are still saved where they are now. You can change that in Settings › ${place}.`;
 
