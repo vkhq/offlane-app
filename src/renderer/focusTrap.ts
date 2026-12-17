@@ -63,6 +63,8 @@ export type TabPress = {
   altKey: boolean;
   ctrlKey: boolean;
   metaKey: boolean;
+  /** Set where another part of the page already handled the press. */
+  defaultPrevented: boolean;
   preventDefault(): void;
 };
 
@@ -79,6 +81,9 @@ export function holdTab(
   if (press.key !== 'Tab' || press.altKey || press.ctrlKey || press.metaKey) {
     return false;
   }
+  // A sheet that holds Tab itself, such as Add an AI App inside Settings,
+  // has moved the focus already: moving it again would skip a control.
+  if (press.defaultPrevented) return false;
   const inner = Array.from(dialog.querySelectorAll(MODAL)) as unknown[];
   const root = (inner.at(-1) as FocusRoot | undefined) ?? dialog;
   const items = Array.from(root.querySelectorAll(TABBABLE)).filter(

@@ -44,6 +44,7 @@ function press(over: Partial<KeyboardEvent> = {}) {
     altKey: false,
     ctrlKey: false,
     metaKey: false,
+    defaultPrevented: false,
     stopped: false,
     preventDefault() {
       event.stopped = true;
@@ -143,6 +144,16 @@ describe('a Tab press in the Settings dialog', () => {
     const event = press();
     assert.equal(holdTab(event, dialog([]), null), false);
     assert.equal(event.stopped, true);
+  });
+
+  test('a Tab another part of the page already took is left to it', () => {
+    // A sheet inside Settings moves the focus itself and stops the
+    // browser; the press then reaches Settings with the focus already
+    // moved, and moving it again would skip a control.
+    const [cancel, add] = [control('cancel'), control('add')];
+    const event = press({ defaultPrevented: true });
+    assert.equal(holdTab(event, dialog([cancel, add]), add), false);
+    assert.equal(cancel.focused, 0);
   });
 
   test('other keys, and Tab with ⌘, ⌥ or ⌃, are left alone', () => {
