@@ -297,11 +297,12 @@ describe('where a run’s results lead on', () => {
       'batch-rename',
     ]);
     // Plain text has no times to burn in. Batch Rename takes any file,
-    // and Convert to PDF plain text.
+    // and Convert Document and Convert to PDF plain text.
     assert.deepEqual(offered('transcribe', 'talk.txt'), [
       'translate',
       'summarize',
       'batch-rename',
+      'convert-document',
       'convert-to-pdf',
     ]);
   });
@@ -311,12 +312,14 @@ describe('where a run’s results lead on', () => {
       'translate',
       'summarize',
       'batch-rename',
+      'convert-document',
       'convert-to-pdf',
     ]);
     assert.deepEqual(offered('extract-text', 'scan.md'), [
       'translate',
       'summarize',
       'batch-rename',
+      'convert-document',
       'convert-to-pdf',
     ]);
     // A scan made searchable is most often made to be converted, so
@@ -344,6 +347,7 @@ describe('where a run’s results lead on', () => {
       'summarize',
       'translate',
       'batch-rename',
+      'convert-document',
       'convert-to-pdf',
     ]);
   });
@@ -358,6 +362,26 @@ describe('where a run’s results lead on', () => {
       assert.equal(takes(convert, output(name)), false, name);
     }
     assert.ok(!offered('transcribe', 'talk.srt').includes('convert-to-pdf'));
+  });
+
+  test('Convert Document is offered only for the files it reads', () => {
+    const convert = fromTool('convert-document');
+    for (const name of [
+      'notes.docx',
+      'a.md',
+      'page.HTM',
+      'book.epub',
+      'notebook.ipynb',
+      'paper.tex',
+      'letter.rtf',
+    ]) {
+      assert.equal(takes(convert, output(name)), true, name);
+    }
+    // Documents it doesn't read, and what isn't a document at all.
+    for (const name of ['Sheet.xlsx', 'deck.pptx', 'scan.pdf', 'talk.srt']) {
+      assert.equal(takes(convert, output(name)), false, name);
+    }
+    assert.ok(!offered('transcribe', 'talk.srt').includes('convert-document'));
   });
 
   test('text tools aren’t offered for what isn’t a document', () => {

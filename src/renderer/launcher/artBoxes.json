@@ -47,6 +47,7 @@
   "tools/merge-pdfs": [2.99, 4.49, 19.5, 17.51],
   "tools/convert-to-pdf": [0.99, 2.5, 20, 19.5],
   "tools/convert-spreadsheet": [2.5, 3, 19.5, 19],
+  "tools/convert-document": [4, 2, 18, 20],
   "tools/convert-pdf": [2, 2.5, 19.75, 19.5],
   "tools/translate": [1.5, 1.71, 20.79, 20],
   "tools/summarize": [2.565, 4.065, 20.5, 20],

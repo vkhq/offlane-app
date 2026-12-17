@@ -104,7 +104,7 @@ Settings › Offlane Folder shows where the folder is, what's in it and how much
 | Audio     | Convert Audio, Trim Audio, Clean Up Audio, Record Audio, Extract Audio                                                                                                                                                                                           |
 | Images    | Compress Images, Convert Images, Resize Images, Rotate Images, Remove Metadata, Remove Background, Mark Up Image, Add Backdrop                                                                                                                                   |
 | PDF       | Organize PDF, Merge PDFs, Split PDF, Compress PDF, Delete Pages, Extract Pages, PDF to Images, Images to PDF, Add Password, Remove Password, Sign PDF, Add Page Numbers, Add Watermark, Crop Pages, Redact PDF, Remove PDF Metadata                              |
-| Documents | Convert to PDF, Convert Spreadsheet, Convert PDF                                                                                                                                                                                                                 |
+| Documents | Convert to PDF, Convert Spreadsheet, Convert PDF, Convert Document                                                                                                                                                                                               |
 | Text      | Transcribe, Extract Text, Translate, Summarize                                                                                                                                                                                                                   |
 | Files     | Batch Rename, Create Archive, Extract Archive                                                                                                                                                                                                                    |
 
@@ -115,6 +115,8 @@ Convert to PDF makes PDFs of Markdown, HTML, EPUB and comic books with nothing m
 Convert Spreadsheet changes spreadsheets between Excel, Excel 97–2004, OpenDocument, CSV, TSV and JSON with nothing to download. It keeps values, not charts, pictures, styles or how formulas are worked out. A workbook of several sheets made into CSV, TSV or JSON is a file for each sheet, in a folder named after the workbook.
 
 Convert PDF makes PDFs into Word, Excel, PowerPoint, OpenDocument, RTF, CSV, Markdown, HTML, EPUB or archival PDF/A files, and needs the Documents toolkit too. A scanned PDF's pages are pictures with no text, so it offers to make a searchable PDF of it first, with Extract Text.
+
+Convert Document changes documents between Word, Markdown, HTML, EPUB, plain text, OpenDocument and RTF, and reads Jupyter notebooks, reStructuredText, Org and LaTeX too. It runs on the document converter (pandoc, about 16 MB), which it offers to download the first time, saying its size, who made it and its licence before anything comes. What flows comes over; a page's design (headers, footers, columns, exact fonts) doesn't, and the result says so.
 
 ## Build from source
 

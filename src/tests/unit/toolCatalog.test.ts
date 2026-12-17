@@ -111,7 +111,7 @@ describe('the tool catalogue and the app’s tool folders', () => {
     );
   });
 
-  test('Documents is listed after PDF, with Convert to PDF, Convert Spreadsheet and Convert PDF in it', () => {
+  test('Documents is listed after PDF, with Convert to PDF, Convert Spreadsheet, Convert PDF and Convert Document in it', () => {
     const shown = offeredGroups(groups, catalog).map(({ id }) => id);
     assert.equal(shown.indexOf('documents'), shown.indexOf('pdf') + 1);
     assert.deepEqual(
@@ -119,7 +119,12 @@ describe('the tool catalogue and the app’s tool folders', () => {
         .filter(({ group }) => group === 'documents')
         .map(({ manifest }) => manifest.id)
         .sort(),
-      ['convert-pdf', 'convert-spreadsheet', 'convert-to-pdf'],
+      [
+        'convert-document',
+        'convert-pdf',
+        'convert-spreadsheet',
+        'convert-to-pdf',
+      ],
     );
   });
 

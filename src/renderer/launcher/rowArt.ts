@@ -1650,6 +1650,16 @@ export const toolArt: Record<string, RowArt> = {
       cut('M2 8.75h18M2 13.5h18M8.75 3v16', 1.4),
     ],
   },
+  // A page with an arrow going each way across it, as a document goes from
+  // one format to another.
+  'convert-document': {
+    tile: 'text',
+    marks: [
+      ...foldedPage(),
+      cut('M7.5 10h7M12.5 8l2 2-2 2', 1.5),
+      cut('M14.5 15h-7M9.5 13l-2 2 2 2', 1.5),
+    ],
+  },
   // A page, an arrow coming out of it.
   'convert-pdf': {
     tile: 'pdf',
