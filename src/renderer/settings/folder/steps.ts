@@ -11,6 +11,7 @@
 // card's answer is kept is passed in.
 import type { FolderState } from 'offlane-core/shared/folder/saving';
 import type { FolderPageView } from '../../../shared/offlaneFolder';
+import { type FocusRoot, holdTab, type TabPress } from '../../focusTrap';
 
 /**
  * How the folder stands as the page knows it: null until main has
@@ -120,61 +121,42 @@ export const firstFocus = (cancellable: boolean): 'cancel' | 'change' =>
 export const changeLabel = (where: string | null): string =>
   where === null ? 'Change Folder…' : `Change folder, now ${where}`;
 
-/**
- * Where Tab takes the focus inside a dialog, so it never leaves it: the
- * index of the control to focus among `count` that can take it, or null to
- * let the browser move it. `at` is the focused one's index, -1 when the
- * focus is outside the dialog.
- */
-export function tabTarget(
-  count: number,
-  at: number,
-  back: boolean,
-): number | null {
-  if (count === 0) return null;
-  if (at < 0) return back ? count - 1 : 0;
-  if (back && at === 0) return count - 1;
-  if (!back && at === count - 1) return 0;
-  return null;
-}
-
-/** A key pressed while a dialog is open, as `dialogKey` reads it. */
+/** A key pressed while a dialog is open, as `dialogEscape` reads it. */
 export type DialogKeyEvent = {
   key: string;
-  shiftKey: boolean;
   preventDefault(): void;
   stopImmediatePropagation(): void;
 };
 
-/** A control that can take the focus. */
-export type Focusable = { focus(): void };
+/**
+ * Escape in a dialog, heard before anything else on the page: it is the
+ * dialog's alone, and closes it where it can be closed now (`onEscape`),
+ * never Settings behind it. Answers whether it was Escape.
+ */
+export function dialogEscape(
+  event: DialogKeyEvent,
+  onEscape: (() => void) | undefined,
+): boolean {
+  if (event.key !== 'Escape') return false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  onEscape?.();
+  return true;
+}
 
 /**
- * What a dialog does with a key, heard before anything else on the page:
- * Escape is the dialog's alone, and closes it where it can be closed now
- * (`onEscape`), never Settings behind it; Tab and Shift-Tab go round the
- * dialog's own `controls` and never out to the window. `active` is the
- * focused control's index among them, -1 when the focus is elsewhere.
+ * A key pressed while a dialog is open: Escape as `dialogEscape` says, and
+ * Tab and Shift-Tab kept going round the dialog's own controls, never out
+ * to the window behind it.
  */
-export function dialogKey(
-  event: DialogKeyEvent,
-  controls: readonly Focusable[],
-  active: number,
+export function dialogKeys(
+  event: DialogKeyEvent & TabPress,
+  dialog: FocusRoot,
+  active: unknown,
   onEscape: (() => void) | undefined,
 ): void {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    onEscape?.();
-    return;
-  }
-  if (event.key !== 'Tab') return;
-  const target = tabTarget(controls.length, active, event.shiftKey);
-  // With nothing to go to, the focus stays where it is.
-  if (controls.length === 0) event.preventDefault();
-  if (target === null) return;
-  event.preventDefault();
-  controls[target].focus();
+  if (dialogEscape(event, onEscape)) return;
+  holdTab(event, dialog, active);
 }
 
 /** What decides whether Home asks for the folder. */

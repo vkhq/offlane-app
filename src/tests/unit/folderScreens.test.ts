@@ -87,7 +87,7 @@ describe('the folder’s first screen', () => {
     const page = render(true);
     assert.match(page, /Your settings and everything you make are saved here/);
     assert.doesNotMatch(page, /Your results/);
-    assert.match(page, /change that in Settings › Preferences › Downloads\./);
+    assert.match(page, /change that in Settings › Offlane Folder › Results\./);
   });
 
   test('nothing starts focused by the page itself, Use This Folder least', () => {
@@ -101,5 +101,24 @@ describe('the folder’s first screen', () => {
   test('Change… is a button VoiceOver names for what it does', () => {
     const page = render(false);
     assert.match(page, /aria-label="Change Folder…"[^>]*>Change…<\/button>/);
+  });
+
+  test('Change… looks like a button, and looks off while the folder is judged', () => {
+    const page = render(false);
+    const button = /<button[^>]*aria-label="Change Folder…"[^>]*>/.exec(
+      page,
+    )?.[0];
+    assert.ok(button);
+    const classes = /class="([^"]*)"/.exec(button)?.[1].split(' ') ?? [];
+    assert.ok(
+      classes.some((name) => name.startsWith('bg-')),
+      'a filled look',
+    );
+    assert.ok(
+      classes.some((name) => name.startsWith('disabled:')),
+      'a look while it can’t be pressed',
+    );
+    // The folder is still being judged as the screen first draws.
+    assert.match(button, /disabled=""/);
   });
 });

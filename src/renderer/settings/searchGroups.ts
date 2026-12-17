@@ -51,6 +51,15 @@ export const FOLDER_SAVED = section(
   'What’s Saved',
   'readable locked private never saved clipboard history speak to type pictures copied size privacy',
 );
+/** The folder page's Results section, which holds where results are kept.
+ *  It is drawn only once a folder is chosen, so a search finds it through
+ *  the group's own words, and it is not listed among the group's sections. */
+export const FOLDER_RESULTS = section(
+  'folder',
+  'results',
+  'Results',
+  'results save in keep results somewhere else',
+);
 export const FOLDER_SEARCH: SearchGroup = {
   name: 'Offlane Folder',
   // Password, Results and the folder's actions are drawn only once a

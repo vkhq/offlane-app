@@ -16,15 +16,14 @@ import {
 } from '../../../shared/offlaneFolder';
 import { CircleAlert, Folder, Info } from '../../components/icons';
 import { onBack, openSettings } from '../../settingsModal';
-import { softButton } from '../../toolkit/styles';
-import { DOWNLOADS, PREFERENCES_SEARCH } from '../searchGroups';
+import { FOLDER_RESULTS, FOLDER_SEARCH } from '../searchGroups';
 import { askPlace } from '../privacy/sharing';
 import { useSharing } from '../privacy/useSharing';
 import {
   changeLabel,
   closeButton,
   createCardAnswer,
-  dialogKey,
+  dialogKeys,
   firstFocus,
   folderCardShows,
   folderIntro,
@@ -79,16 +78,11 @@ const linkButton =
 const field =
   'h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent';
 
-/** What can take the focus inside a dialog. */
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
-
 /**
- * Keeps the keys inside the dialog while it is open: Tab and Shift-Tab go
- * round its own controls and never out to the window behind, and Escape
- * is the dialog's alone. Both are taken before anything else hears them,
- * so Settings behind it stays open. `onEscape` closes the dialog where it
- * can be closed now.
+ * Keeps the keys inside the dialog while it is open: Escape is the
+ * dialog's alone, heard before anything else, so Settings behind it stays
+ * open; and Tab and Shift-Tab go round its own controls, never out to the
+ * window behind. `onEscape` closes the dialog where it can be closed now.
  */
 function useDialogKeys(
   dialog: { current: HTMLElement | null },
@@ -99,18 +93,7 @@ function useDialogKeys(
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const box = dialog.current;
-      if (!box) return;
-      const controls = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const focused = document.activeElement;
-      const at = controls.indexOf(focused as HTMLElement);
-      // Focus on the dialog itself, not one of its controls, counts as the
-      // first, so Tab moves on from there.
-      dialogKey(
-        event,
-        controls,
-        at < 0 && box.contains(focused) ? 0 : at,
-        escape.current,
-      );
+      if (box) dialogKeys(event, box, document.activeElement, escape.current);
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
@@ -334,7 +317,7 @@ function FolderScreen({
           disabled={busy}
           aria-label={changeLabel(pick?.where ?? null)}
           onClick={() => void choose(false)}
-          className={`${softButton} shrink-0`}
+          className={quietButton}
         >
           Change…
         </button>
@@ -347,7 +330,7 @@ function FolderScreen({
       ))}
       {keepsResults && (
         <p className="text-xs text-ink-faint">
-          {resultsStay(`${PREFERENCES_SEARCH.name} › ${DOWNLOADS.name}`)}
+          {resultsStay(`${FOLDER_SEARCH.name} › ${FOLDER_RESULTS.name}`)}
         </p>
       )}
       <Problem text={problem} />
