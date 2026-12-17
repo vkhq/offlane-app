@@ -3,7 +3,7 @@
 // tests load it.
 import type { EngineOffer } from 'offlane-core/shared/engines';
 import type { ToolJob } from 'offlane-core/shared/tools';
-import { savedLine } from '../../shared/savesTo';
+import { noteBesideLine, savedLine } from '../../shared/savesTo';
 
 /** What a run's card says under its name while it isn't done: how it is
  *  going, or how it ended. A failed run's reason is its note (see
@@ -28,12 +28,19 @@ export function statusLine(job: Pick<ToolJob, 'status' | 'progress'>) {
 /**
  * What a run's card says across its whole width, in full: the core's note
  * once it is done, or why it failed. A reason cut short to one line, as
- * the line under the name would cut it, says only half of it.
+ * the line under the name would cut it, says only half of it. Without the
+ * core's sentence on where it was saved when the card's own line says that
+ * (see savedCardLine).
  */
 export function cardNote(
-  job: Pick<ToolJob, 'status' | 'note' | 'error'>,
+  job: Pick<ToolJob, 'status' | 'note' | 'error'> &
+    Partial<Pick<ToolJob, 'outputs' | 'savedTo' | 'savedWhy'>>,
 ): string | undefined {
-  if (job.status === 'done') return job.note || undefined;
+  if (job.status === 'done') {
+    // Where it went and why is said once, in the line under it.
+    const line = savedCardLine({ ...job, outputs: job.outputs ?? [] });
+    return noteBesideLine(job.note, line) || undefined;
+  }
   if (job.status === 'failed') return job.error?.trim() || undefined;
   return undefined;
 }
@@ -96,11 +103,10 @@ export function cardLines(
  * savedLine), or null. Only for a run that saved a file: one done with
  * nothing made, as a PDF already as small as it gets, is still told where
  * its result would have gone, but its card is the input's, and nothing was
- * saved there. Nor when the run's note, on the card already, says where it
- * went and why.
+ * saved there.
  */
 export function savedCardLine(
-  job: Pick<ToolJob, 'status' | 'outputs' | 'note' | 'savedTo' | 'savedWhy'>,
+  job: Pick<ToolJob, 'status' | 'outputs' | 'savedTo' | 'savedWhy'>,
 ): string | null {
   if (job.status !== 'done' || job.outputs.length === 0) return null;
   return savedLine(job);

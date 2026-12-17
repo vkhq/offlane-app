@@ -39,6 +39,7 @@ import {
   keepBoard,
   madeNoun,
   restoreBoard,
+  stripHeard,
   stripOf,
   workOf,
 } from '../../../shared/pdf/deskRun';
@@ -617,35 +618,49 @@ describe('the strip', () => {
     assert.equal(savedOf(none), undefined);
   });
 
-  test('says nothing more when the run’s note says where it went', () => {
-    for (const note of [
+  test('says where once, in its line, when the run’s note says it too', () => {
+    const rest = 'Some pictures were already as small as they get.';
+    for (const folder of [
       'Saved in the Download Folder, as Offlane can’t save beside the original.',
       'Saved in the Download Folder, as its files are in different folders.',
       'Saved in the Download Folder, so it isn’t deleted with the original.',
     ]) {
-      const said = stripOf(
-        [
-          job({
-            outputs: ['Lease-small.pdf'],
-            note,
-            savedTo: 'download-folder',
-            savedWhy: 'unwritable',
-          }),
-        ],
-        words,
-      );
-      // The note says it, once.
-      assert.equal(said?.state !== 'working' && said?.note, note);
-      assert.equal(savedOf(said), undefined);
+      for (const [note, kept] of [
+        [folder, ''],
+        [`${folder} ${rest}`, rest],
+      ]) {
+        const said = stripOf(
+          [
+            job({
+              outputs: ['Lease-small.pdf'],
+              note,
+              savedTo: 'download-folder',
+              savedWhy: 'unwritable',
+            }),
+          ],
+          words,
+        );
+        // The line says it, wrapping, and is heard with the result; the
+        // note shown is the rest, if any.
+        assert.equal(
+          savedOf(said),
+          'Saved in your Download Folder: Offlane can’t save in that folder.',
+        );
+        assert.equal(said?.state !== 'working' && said?.note, kept);
+        const heard = stripHeard(said, '');
+        assert.match(heard, /^Saved Lease-small\.pdf · 12 pages /);
+        assert.equal(heard.split('Download Folder').length - 1, 1, note);
+      }
     }
   });
 
-  test('keeps the line when the note says something else', () => {
+  test('keeps the note and the line when the note says something else', () => {
+    const note = 'Some pictures were already as small as they get.';
     const said = stripOf(
       [
         job({
           outputs: ['Lease-small.pdf'],
-          note: 'Some pictures were already as small as they get.',
+          note,
           savedTo: 'download-folder',
           savedWhy: 'unwritable',
         }),
@@ -656,6 +671,36 @@ describe('the strip', () => {
       savedOf(said),
       'Saved in your Download Folder: Offlane can’t save in that folder.',
     );
+    assert.equal(said?.state !== 'working' && said?.note, note);
+    assert.match(stripHeard(said, ''), /Download Folder: Offlane can’t save/);
+  });
+
+  test('heard: why it failed, or its line, with where when it says so', () => {
+    assert.equal(stripHeard(null, ''), '');
+    assert.equal(stripHeard(null, 'It didn’t work.'), 'It didn’t work.');
+    const beside = stripOf([job({ outputs: ['a.pdf'] })], words);
+    assert.equal(stripHeard(beside, ''), 'Saved a.pdf · 12 pages');
+    const working = stripOf([job({ status: 'running', progress: 5 })], words);
+    assert.equal(stripHeard(working, ''), 'Saving Lease.pdf…');
+  });
+
+  test('a run that saved nothing keeps its whole note', () => {
+    // No line under it, so the note still says where it would have gone.
+    const folder =
+      'Saved in the Download Folder, as Offlane can’t save beside the original.';
+    const said = stripOf(
+      [
+        job({
+          outputs: [],
+          note: folder,
+          savedTo: 'download-folder',
+          savedWhy: 'unwritable',
+        }),
+      ],
+      words,
+    );
+    assert.equal(said?.line, folder);
+    assert.equal(savedOf(said), undefined);
   });
 
   test('names what was made by its kind', () => {

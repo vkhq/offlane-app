@@ -450,7 +450,8 @@ function AudioResult({
     !info && job.outputs.length === 1 && job.outputSize !== undefined
       ? formatBytes(job.outputSize)
       : null,
-    index === 0 && job.note,
+    // Its note, without where it was saved when the line under it says so.
+    index === 0 && cardNote(job),
   ]
     .filter(Boolean)
     .join(' · ');

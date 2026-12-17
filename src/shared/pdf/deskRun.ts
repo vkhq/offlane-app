@@ -20,7 +20,7 @@ import { fileKindOf } from 'offlane-core/shared/fileKinds';
 import type { SaveWhy } from 'offlane-core/shared/saveTargets';
 import { MAX_PLAN_PAGES } from 'offlane-core/shared/pdf/plan';
 import type { PdfId, Turn } from 'offlane-core/shared/pdf/types';
-import { savedLine } from '../savesTo';
+import { noteBesideLine, savedLine } from '../savesTo';
 
 /** One of the screen's files, by its place: open, with its id and page
  *  count, or not open (opening, locked, or failed). */
@@ -448,15 +448,15 @@ export function stripOf(
       : [],
   );
   const failed = jobs.filter((job) => job.status === 'failed');
-  // Said once for files saved away for the same reason; not at all for a
-  // run whose note, said on the strip already, says where it went.
+  // Why each file made was saved away, said once for those saved away for
+  // the same reason; and each run's note without the core's sentence that
+  // says the same (see noteBesideLine), so it is said once, in full.
+  const lineOf = (job: StripJob) =>
+    job.status === 'done' && job.outputs.length > 0 ? savedLine(job) : null;
   const saved = [
     ...new Set(
       jobs.flatMap((job) => {
-        const line =
-          job.status === 'done' && job.outputs.length > 0
-            ? savedLine(job)
-            : null;
+        const line = lineOf(job);
         return line ? [line] : [];
       }),
     ),
@@ -464,9 +464,11 @@ export function stripOf(
   const savedPart = saved ? { saved } : {};
   const note = [
     ...new Set(
-      jobs.flatMap((job) =>
-        job.status === 'done' && job.note ? [job.note] : [],
-      ),
+      jobs.flatMap((job) => {
+        const shown =
+          job.status === 'done' ? noteBesideLine(job.note, lineOf(job)) : '';
+        return shown ? [shown] : [];
+      }),
     ),
   ].join(' ');
   const madeLine =
@@ -495,6 +497,18 @@ export function stripOf(
     };
   }
   return { state: 'failed', line: why, made, note };
+}
+
+/**
+ * What the strip tells a screen reader, in its status line: why a run
+ * failed, or its line, with why what it made was saved away from its
+ * original (see StripState.saved) heard with it.
+ */
+export function stripHeard(said: StripState | null, error: string): string {
+  if (error) return error;
+  if (!said) return '';
+  const saved = said.state === 'working' ? undefined : said.saved;
+  return [said.line, saved].filter(Boolean).join(' ');
 }
 
 /**

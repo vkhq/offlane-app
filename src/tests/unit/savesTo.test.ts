@@ -13,6 +13,7 @@ import { SAVE_FOLDER_NAME } from 'offlane-core/shared/saveFolder';
 import {
   savedLine,
   savedLines,
+  noteBesideLine,
   savesToLine,
   saysWhere,
 } from '../../shared/savesTo';
@@ -279,33 +280,40 @@ describe('a run’s note that already says where its result went', () => {
     require.resolve('offlane-core/dist/types/src/tools/outputFolder.d.ts'),
     'utf8',
   );
-  const notes = [...declared.matchAll(/_NOTE = "([^"]*)"/g)].map(([, note]) =>
-    JSON.parse(`"${note}"`),
+  const notes: string[] = [...declared.matchAll(/_NOTE = "([^"]*)"/g)].map(
+    ([, note]) => JSON.parse(`"${note}"`),
   );
+  const line =
+    'Saved in your Download Folder: Offlane can’t save in that folder.';
 
-  test('every one of the core’s folder notes is known', () => {
+  test('every one of the core’s folder notes is known, and taken out', () => {
     assert.equal(notes.length, 3);
     for (const note of notes) {
       assert.equal(saysWhere(note), true, note);
+      // Alone, nothing is left of it; with more, the rest stays, whole.
+      assert.equal(noteBesideLine(note, line), undefined, note);
       assert.equal(
-        savedLine({ savedTo: 'download-folder', savedWhy: 'unwritable', note }),
-        null,
+        noteBesideLine(`${note} Some fonts were swapped.`, line),
+        'Some fonts were swapped.',
         note,
       );
     }
   });
 
-  test('other notes, or none, don’t', () => {
+  test('kept whole with no line to say where it went instead', () => {
+    for (const note of notes) {
+      assert.equal(noteBesideLine(note, null), note);
+    }
+  });
+
+  test('other notes, or none, are left as they are', () => {
     assert.equal(saysWhere(undefined), false);
     assert.equal(saysWhere(''), false);
     assert.equal(saysWhere('Already as small as it gets.'), false);
     assert.equal(
-      savedLine({
-        savedTo: 'download-folder',
-        savedWhy: 'unwritable',
-        note: 'Already as small as it gets.',
-      }),
-      'Saved in your Download Folder: Offlane can’t save in that folder.',
+      noteBesideLine('Already as small as it gets.', line),
+      'Already as small as it gets.',
     );
+    assert.equal(noteBesideLine(undefined, line), undefined);
   });
 });

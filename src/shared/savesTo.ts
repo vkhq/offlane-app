@@ -213,30 +213,48 @@ export function savesToLine(targets: PageSaveTargets): string | null {
  * temporary folder." Worded by the core, by the same reasons it gave before
  * the run, so this line and the launcher's card always say the same. Null
  * where there is nothing to explain: saved beside the original, in a
- * recipe's own folder, in the save folder because Save Results says so,
- * not told where (a run from before the core said it), or already said by
- * the run's own `note` (see saysWhere).
+ * recipe's own folder, in the save folder because Save Results says so, or
+ * not told where (a run from before the core said it). Where the run's own
+ * note says the same, the note shown leaves it out (see noteBesideLine).
  */
-export function savedLine(
-  place: Partial<SavedPlace> & { note?: string },
-): string | null {
-  const { savedTo, savedWhy, note } = place;
-  if (savedTo === undefined || saysWhere(note)) return null;
+export function savedLine(place: Partial<SavedPlace>): string | null {
+  const { savedTo, savedWhy } = place;
+  if (savedTo === undefined) return null;
   return savedAwayLine({ savedTo, savedWhy });
 }
 
+/** The words every one of the core's folder notes opens with, with the
+ *  folder's name as the core gives it. */
+const FOLDER_NOTE_OPENING = `Saved in the ${SAVE_FOLDER_NAME}`;
+
 /**
- * Whether a run's own note already says its results went to the Download
- * Folder, and why ("Saved in the Download Folder, as Offlane can’t save
- * beside the original."): then the line would say it a second time. The
- * core's launcher card asks the same before it adds its line. The core
- * doesn't share its list of those notes, so they are known by the words
- * every one of them opens with, with the folder's name as the core gives
- * it, wherever in the note they come: the core puts them before the
- * rest of what a run says.
+ * Whether a run's own note says its results went to the Download Folder,
+ * and why ("Saved in the Download Folder, as Offlane can’t save beside the
+ * original."). The core doesn't share its list of those notes, so they are
+ * known by the words every one of them opens with, wherever in the note
+ * they come: the core puts them before the rest of what a run says.
  */
 export const saysWhere = (note?: string): boolean =>
-  !!note?.includes(`Saved in the ${SAVE_FOLDER_NAME}`);
+  !!note?.includes(FOLDER_NOTE_OPENING);
+
+/** A folder note, from its opening to the end of its sentence, and the
+ *  space after it. None of them has a full stop before its end. */
+const folderSentence = new RegExp(`${FOLDER_NOTE_OPENING}[^.]*\\.\\s*`, 'g');
+
+/**
+ * A run's note as it is shown beside the line under its result (see
+ * savedLine): without the core's sentence saying where it went and why, as
+ * the line says that already, in the same words as the launcher's card and
+ * in full. The rest of the note stays. `line` is the one shown, if any:
+ * without it, the note is left whole, so the reason is still said.
+ */
+export function noteBesideLine(
+  note: string | undefined,
+  line: string | null,
+): string | undefined {
+  if (!note || !line || !saysWhere(note)) return note;
+  return note.replace(folderSentence, '').trim() || undefined;
+}
 
 /**
  * What a recipe run's results say of where they were saved, from the core's

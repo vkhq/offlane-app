@@ -8,7 +8,7 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { type Made, stripOf } from '../../../shared/pdf/deskRun';
+import { type Made, stripHeard, stripOf } from '../../../shared/pdf/deskRun';
 import { fileKindOf } from 'offlane-core/shared/fileKinds';
 import { handBackShown } from 'offlane-core/shared/launcher/window';
 import type { SavedFile } from 'offlane-core/shared/types';
@@ -82,15 +82,14 @@ export function Strip({
   // What a screen reader is told, in a line that is always there: words
   // put into a live region as it first appears may never be read, so the
   // region waits, empty, for the run to say something.
+  // Why what was made isn't beside its original is heard with it (see
+  // stripHeard), shown under it, and describes its buttons.
   const showing = run.shown && Boolean(said || run.error);
-  // Why what was made isn't beside its original is heard with it.
   const savedWhy =
     !run.error && said && said.state !== 'working' ? (said.saved ?? '') : '';
   const heard = (
     <p role="status" className="sr-only">
-      {showing
-        ? run.error || [said?.line, savedWhy].filter(Boolean).join(' ')
-        : ''}
+      {showing ? stripHeard(said, run.error) : ''}
     </p>
   );
   // Always two children, so the line is the same element when the strip

@@ -316,62 +316,128 @@ const folderNotes = [
 ] as const;
 
 describe('a run whose note already says where it was saved', () => {
-  const unwritable = {
+  const recording = {
     status: 'done' as const,
-    input: 'Report.pdf',
-    outputs: ['Report.docx'],
+    input: 'Recording.m4a',
+    outputs: ['Recording.txt'],
     savedTo: 'download-folder' as const,
   };
+  const rest = 'Some words may be wrong.';
+  /** Each core note alone, and with more after it, as the core joins them;
+   *  and a note that says nothing of where. */
+  const cases = [
+    ...folderNotes.flatMap(([savedWhy, note]) => [
+      { savedWhy, note, kept: undefined },
+      { savedWhy, note: `${note} ${rest}`, kept: rest },
+    ]),
+    { savedWhy: 'unwritable' as const, note: rest, kept: rest },
+  ];
+  const lineOf = (savedWhy: string) =>
+    savedCardLine({ ...recording, savedWhy: savedWhy as 'capture' });
+  /** The words of the elements in `markup` that hold `words` and are cut
+   *  short to one line. */
+  const cutShort = (markup: string, words: RegExp) =>
+    [...markup.matchAll(/<(p|span)([^>]*)>([^<]*)</g)].filter(
+      ([, , attributes, text]) =>
+        /truncate/.test(attributes) && words.test(text),
+    );
 
-  test('its card says it once, in the note, with no line of its own', () => {
-    for (const [savedWhy, note] of folderNotes) {
-      const job = { ...unwritable, savedWhy, note };
-      assert.equal(savedCardLine(job), null, savedWhy);
+  test('the generic card: its line says it, once, heard with its button', () => {
+    // As the review found it: a recording's transcript, in the captures
+    // folder, whose note says where it went.
+    for (const { savedWhy, note, kept } of cases) {
+      const job = { ...recording, savedWhy, note };
+      const line = lineOf(savedWhy);
+      assert.ok(line, savedWhy);
       const markup = renderToStaticMarkup(
         createElement(ResultCard, {
           icon: FileIcon,
-          title: 'Report.docx',
-          details: 'DOCX',
+          title: 'Recording.txt',
+          details: 'TXT',
           note: cardLines(job),
           saved: savedCardLine(job),
+          action: { label: 'Show in Finder', run: () => {} },
           onMenu: () => {},
         }),
       );
-      assert.equal(markup.split('Download Folder').length - 1, 1, savedWhy);
-      assert.match(markup, new RegExp(note));
-      assert.doesNotMatch(markup, /Saved in your/);
+      assert.match(
+        describedBy(markup, /<button[^>]*data-result-action[^>]*>/) ?? '',
+        /Download Folder/,
+      );
+      assert.equal(markup.split('Download Folder').length - 1, 1, note);
+      assert.ok(markup.includes(line), note);
+      assert.doesNotMatch(markup, /Saved in the Download Folder/);
+      if (kept) assert.ok(markup.includes(kept), note);
+      assert.deepEqual(cardLines(job), kept ? [kept] : [], note);
     }
-    // Said in the middle of a longer note too.
-    assert.equal(
-      savedCardLine({
-        ...unwritable,
-        savedWhy: 'unwritable',
-        note: `Some fonts were swapped. ${folderNotes[0][1]}`,
-      }),
-      null,
-    );
   });
 
-  test('a note that doesn’t say where keeps the line', () => {
+  test('the text card: said in full, never cut short, and heard', () => {
+    for (const { savedWhy, note, kept } of cases) {
+      const job = { ...recording, savedWhy, note };
+      // Its details and note as the run's card gives them (see JobCard).
+      const details = ['TXT', '4 KB', cardNote(job)]
+        .filter(Boolean)
+        .join(' · ');
+      const markup = renderToStaticMarkup(
+        createElement(TextResult, {
+          title: 'Recording.txt',
+          details,
+          text: { kind: 'plain', text: 'Hello.' },
+          saved: savedCardLine(job),
+        }),
+      );
+      // Some element not cut short holds where it went.
+      assert.ok(
+        [...markup.matchAll(/<(p|span)([^>]*)>([^<]*)</g)].some(
+          ([, , attributes, text]) =>
+            !/truncate/.test(attributes) && /Download Folder/.test(text),
+        ),
+        note,
+      );
+      assert.deepEqual(cutShort(markup, /Download Folder/), [], note);
+      assert.equal(markup.split('Download Folder').length - 1, 1, note);
+      assert.match(
+        describedBy(markup, /<div role="group"[^>]*>/) ?? '',
+        /Download Folder/,
+      );
+      assert.equal(details.includes(rest), kept !== undefined, note);
+    }
+  });
+
+  test('the sound player: said in full, never cut short, and heard', () => {
+    for (const { savedWhy, note, kept } of cases) {
+      const job = { ...recording, outputs: ['Recording.m4a'], savedWhy, note };
+      // Its details as the run's card gives them (see AudioResult).
+      const details = ['M4A', cardNote(job)].filter(Boolean).join(' · ');
+      const markup = renderToStaticMarkup(
+        createElement(AudioPlayer, {
+          file: { id: 'job-1' } as PlayerFile,
+          title: 'Recording.m4a',
+          details,
+          saved: savedCardLine(job),
+        }),
+      );
+      assert.deepEqual(cutShort(markup, /Download Folder/), [], note);
+      assert.equal(markup.split('Download Folder').length - 1, 1, note);
+      assert.match(
+        describedBy(markup, /<button[^>]*aria-label="Play"[^>]*>/) ?? '',
+        /Download Folder/,
+      );
+      assert.equal(details.includes(rest), kept !== undefined, note);
+    }
+  });
+
+  test('with no line under it, the note is left whole', () => {
+    // Saved nothing, as a PDF already as small as it gets: no line, so the
+    // note says what it says.
     const job = {
-      ...unwritable,
+      ...recording,
+      outputs: [],
       savedWhy: 'unwritable' as const,
-      note: 'Any fonts the converter doesn’t have are swapped for similar ones.',
+      note: folderNotes[0][1],
     };
-    const line =
-      'Saved in your Download Folder: Offlane can’t save in that folder.';
-    assert.equal(savedCardLine(job), line);
-    const markup = renderToStaticMarkup(
-      createElement(ResultCard, {
-        icon: FileIcon,
-        title: 'Report.docx',
-        details: 'DOCX',
-        note: cardLines(job),
-        saved: savedCardLine(job),
-        onMenu: () => {},
-      }),
-    );
-    assert.match(markup, new RegExp(line));
-    assert.match(markup, /fonts the converter/);
+    assert.equal(savedCardLine(job), null);
+    assert.equal(cardNote(job), folderNotes[0][1]);
   });
 });
