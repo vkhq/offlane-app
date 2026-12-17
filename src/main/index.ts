@@ -2094,6 +2094,23 @@ const signedIn = async (
   else say();
 };
 
+/**
+ * Shows the launcher in use as its hotkey shows it, from a link, with
+ * these words typed in its search field if given. Nothing typed is run.
+ * The native launcher is shown only by the core, which can't yet be asked
+ * to show it with nothing to hold, nor to type in it: so far, only the
+ * app's own is shown from here.
+ */
+const showLauncher = (typed?: string): void => {
+  if (hidden || quitting) return;
+  if (launcher?.show(typed)) return;
+  console.warn(
+    launcherInUse === 'native'
+      ? '[launcher] The native launcher can’t be shown from the app.'
+      : '[launcher] The launcher is off: there is no panel to show.',
+  );
+};
+
 /** Whether a link's colour scheme is being asked about just now. */
 let offeringScheme = false;
 
@@ -2118,6 +2135,9 @@ const openDeepLink = async (raw: string): Promise<void> => {
     return;
   }
   if (link.kind === 'sign-in') return signedIn(link);
+  // The launcher, as its hotkey shows it: what the link typed is only
+  // typed, for the person to run or not.
+  if (link.kind === 'launcher') return showLauncher(link.query);
   // One of the launcher's items, run as its hotkey would run it: the core
   // checks the link itself, and refuses one that may not run anything.
   if (link.kind === 'run') {
