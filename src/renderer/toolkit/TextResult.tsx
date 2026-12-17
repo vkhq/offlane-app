@@ -162,6 +162,8 @@ export function TextResult({
           <button
             type="button"
             aria-label={moreActionsLabel(title)}
+            // Never where a run's end puts the focus (see RESULT_FOCUS).
+            data-result-menu
             onClick={onMenu}
             className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >
@@ -203,6 +205,8 @@ export function TextResult({
           type="button"
           onClick={copy}
           disabled={!text}
+          // Its own action, where a run's end puts the focus.
+          data-result-action
           className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas disabled:opacity-40"
         >
           Copy

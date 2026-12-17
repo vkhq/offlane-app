@@ -3,7 +3,10 @@ import { describe, test } from 'node:test';
 
 import {
   barStep,
+  focusBackTo,
   focusResultNow,
+  RESULT_FOCUS,
+  resultFocusSpent,
   revealResultNow,
   focusRunOnOpen,
   isRunKey,
@@ -101,6 +104,49 @@ describe('the keyboard on a tool’s page', () => {
     // Someone put the focus somewhere: it stays there.
     assert.equal(focusResultNow({ ...now, focusFree: false }), false);
     assert.equal(focusResultNow({ ...now, pending: false }), false);
+  });
+
+  test('a run’s wait to move the focus ends with the run, moved or not', () => {
+    // The focus was elsewhere as the run ended: it is not taken later,
+    // the next time it is free, for an older run's card.
+    assert.equal(resultFocusSpent({ pending: true, settled: true }), true);
+    assert.equal(resultFocusSpent({ pending: true, settled: false }), false);
+    assert.equal(resultFocusSpent({ pending: false, settled: true }), false);
+  });
+
+  test('a result’s menu and the page’s offer on it never take the focus', () => {
+    // Play, then its own action, as before.
+    assert.equal(RESULT_FOCUS[0], 'button[aria-label="Play"]');
+    assert.match(RESULT_FOCUS[1], /^\[data-result-action\]/);
+    const other = RESULT_FOCUS[RESULT_FOCUS.length - 1];
+    assert.match(other, /:not\(\[data-result-menu\]\)/);
+    assert.match(other, /:not\(\[data-result-help\]\)/);
+    for (const selector of RESULT_FOCUS) {
+      assert.doesNotMatch(selector, /More actions/);
+    }
+  });
+
+  test('with nothing on its result to take it, the focus goes back', () => {
+    const element = (
+      connected: boolean,
+      ...marks: string[]
+    ): { isConnected: boolean; matches: (selector: string) => boolean } => ({
+      isConnected: connected,
+      matches: (selector) => marks.includes(selector),
+    });
+    // An option it was on, still there and enabled again.
+    const field = element(true);
+    assert.equal(focusBackTo(field, null), field);
+    // The run button, gone as it ran: the one drawn anew in its place.
+    const pressed = element(false, '[data-run-button]');
+    const drawn = element(true, '[data-run-button]');
+    assert.equal(focusBackTo(pressed, drawn), drawn);
+    assert.equal(focusBackTo(pressed, null), null);
+    // Anything else gone, or still disabled: left where it is.
+    assert.equal(focusBackTo(element(false), drawn), null);
+    assert.equal(focusBackTo(element(true, ':disabled'), drawn), null);
+    // It was nowhere: it stays nowhere.
+    assert.equal(focusBackTo(null, drawn), null);
   });
 
   test('the first result is brought into view once a run ends', () => {

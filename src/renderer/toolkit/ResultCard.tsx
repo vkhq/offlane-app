@@ -190,6 +190,8 @@ export function ResultCard({
           <button
             type="button"
             aria-label={moreActionsLabel(title)}
+            // Never where a run's end puts the focus (see RESULT_FOCUS).
+            data-result-menu
             onClick={() => onMenu(start)}
             className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >
@@ -238,7 +240,14 @@ export function HelpLines({ help }: { help: ResultHelp }) {
         </p>
       )}
       {help.action && (
-        <button type="button" onClick={help.action.run} className={button}>
+        <button
+          type="button"
+          onClick={help.action.run}
+          // Not where a run's end puts the focus: it is the page's offer,
+          // not the result (see RESULT_FOCUS).
+          data-result-help
+          className={button}
+        >
           {help.action.label}
         </button>
       )}

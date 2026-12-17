@@ -204,6 +204,8 @@ export function AudioPlayer({
           <button
             type="button"
             aria-label={moreActionsLabel(title)}
+            // Never where a run's end puts the focus (see RESULT_FOCUS).
+            data-result-menu
             onClick={onMenu}
             className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-well hover:text-ink"
           >

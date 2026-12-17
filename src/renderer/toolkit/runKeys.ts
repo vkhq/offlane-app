@@ -118,6 +118,55 @@ export const focusResultNow = ({
 }): boolean => pending && settled && focusFree;
 
 /**
+ * Whether a run started here has stopped waiting to move the focus: once
+ * it has ended, whether or not the focus was free to move then. A wait
+ * kept past its run would take the focus later, from an older card, the
+ * next time it is free.
+ */
+export const resultFocusSpent = ({
+  pending,
+  settled,
+}: {
+  pending: boolean;
+  settled: boolean;
+}): boolean => pending && settled;
+
+/**
+ * Where in the first result the focus goes once a run ends, the first
+ * found: its Play, else its own action (Show in Finder, Copy), else another
+ * of its buttons. Never its menu (…), nor what the page adds to it (Make
+ * Searchable PDF): a failed run's card has only those, and then the focus
+ * goes back where it was (see focusBackTo).
+ */
+export const RESULT_FOCUS: readonly string[] = [
+  'button[aria-label="Play"]',
+  '[data-result-action]:not(:disabled)',
+  'button:not([tabindex="-1"]):not(:disabled):not([data-result-menu]):not([data-result-help])',
+];
+
+/** What focusBackTo is given of an element: a DOM Element is one. */
+export interface Focusable {
+  isConnected: boolean;
+  matches: (selector: string) => boolean;
+}
+
+/**
+ * Where the focus goes back to once a run ends with nothing on its result
+ * to take it: `from`, where it was as the run started, while it is still
+ * there and can take it. The run button is drawn anew once a failed run
+ * leaves the form open, so the focus goes to the new one (`runButton`).
+ * Null when it was nowhere, or where it was is gone.
+ */
+export function focusBackTo<T extends Focusable>(
+  from: T | null,
+  runButton: T | null,
+): T | null {
+  if (!from) return null;
+  if (from.isConnected && !from.matches(':disabled')) return from;
+  return from.matches('[data-run-button]') ? runButton : null;
+}
+
+/**
  * Whether the first result is brought into view now: a run started here
  * has ended (`settled`), whether it went well or not, so its card is seen
  * though it sits below the window, as a failed run's does under the form

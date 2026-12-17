@@ -77,8 +77,11 @@ import { Refused } from './Refused';
 import { RevealResult } from './RevealResult';
 import { changeIt, keptAsRunStarts, type Round, resultGroups } from './rounds';
 import {
+  focusBackTo,
   focusResultNow,
   focusRunOnOpen,
+  RESULT_FOCUS,
+  resultFocusSpent,
   isRunKey,
   mustChoose,
   OVERLAYS,
@@ -616,6 +619,9 @@ export function standardTool<O extends Options>(
     // keyboard is in use. A run's result is brought into view on its own
     // once it has ended (see RevealResult), as it may sit below the window.
     const focusNext = useRef<'result' | 'options' | null>(null);
+    /** Where the focus was as the latest run started: it goes back there
+     *  when the run's result has nothing to take it (see RESULT_FOCUS). */
+    const focusFrom = useRef<Element | null>(null);
     /** How many runs were started on the page while it was open: the
      *  newest is brought into view once it has ended (see RevealResult). */
     const [runsStarted, setRunsStarted] = useState(0);
@@ -637,24 +643,26 @@ export function standardTool<O extends Options>(
             'main [role="menubar"] > button:not(:disabled), main [data-run-button]',
           )
           ?.focus({ preventScroll: true });
-      } else if (
-        focusResultNow({
-          pending: focusNext.current === 'result',
-          settled,
-          focusFree,
-        })
-      ) {
-        focusNext.current = null;
-        // Its Play, else its own action (Show in Finder), else what it has.
-        const first = document.querySelector('main [data-result]');
-        const target = [
-          'button[aria-label="Play"]',
-          '[data-result-action]',
-          'button:not([tabindex="-1"]):not(:disabled)',
-        ]
-          .map((selector) => first?.querySelector<HTMLElement>(selector))
-          .find(Boolean);
-        target?.focus({ preventScroll: true });
+      } else {
+        const pending = focusNext.current === 'result';
+        const move = focusResultNow({ pending, settled, focusFree });
+        // Once the run has ended, the wait is over, moved or not: it never
+        // takes the focus later from where someone put it since.
+        if (resultFocusSpent({ pending, settled })) {
+          focusNext.current = null;
+          const from = focusFrom.current;
+          focusFrom.current = null;
+          if (!move) return;
+          const first = document.querySelector('main [data-result]');
+          const target =
+            RESULT_FOCUS.map((selector) =>
+              first?.querySelector<HTMLElement>(selector),
+            ).find(Boolean) ??
+            focusBackTo(from, document.querySelector('main [data-run-button]'));
+          if (target instanceof HTMLElement) {
+            target.focus({ preventScroll: true });
+          }
+        }
       }
     });
 
@@ -721,6 +729,10 @@ export function standardTool<O extends Options>(
       // is counted alone, and those a run again puts right (see
       // keptAsRunStarts).
       const stays = new Set(keptAsRunStarts(kept, ownJobs, again?.runs));
+      // Where the focus is as it starts, before its button goes, for it to
+      // go back to should the result have nothing to take it.
+      const focused = document.activeElement;
+      const startedFrom = focused === document.body ? null : focused;
       session.record();
       setBusy(true);
       try {
@@ -760,6 +772,7 @@ export function standardTool<O extends Options>(
           ...current.filter((id) => !gone(id)),
         ]);
         focusNext.current = 'result';
+        focusFrom.current = startedFrom;
         setRunsStarted((count) => count + 1);
         setRounds((current) => [
           {
