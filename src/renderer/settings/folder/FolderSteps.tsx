@@ -33,7 +33,12 @@ import { FOLDER_GROUP } from './group';
 import { stillOpening } from './opening';
 import { OpeningScreen, OpenScreen } from './OpenFolder';
 import { StillNeededDialog } from './StillNeeded';
-import { loadStillNeeded, type StillNeededList } from './stillNeeded';
+import {
+  type CallerApi,
+  callerApi,
+  loadStillNeeded,
+  type StillNeededList,
+} from './stillNeeded';
 import {
   errorText,
   field,
@@ -458,7 +463,10 @@ export function FolderSteps({
    *  needs is shown last. */
   const opened = useRef(false);
   /** What this Mac still needs, once asked for. */
-  const [needs, setNeeds] = useState<StillNeededList | null>(null);
+  const [needs, setNeeds] = useState<{
+    list: StillNeededList;
+    api: CallerApi;
+  } | null>(null);
   /** The end, or first what this Mac still needs, where an Offlane folder
    *  already was opened and the list has anything on it. A list that can't
    *  be had is left for Settings › Offlane Folder to show. */
@@ -469,13 +477,15 @@ export function FolderSteps({
       return;
     }
     opened.current = false;
-    loadStillNeeded(bridge, 0).then(
+    // Asked as the screen that shows it, which goes on asking as itself.
+    const api = callerApi(bridge, 'screen');
+    loadStillNeeded(api, 0).then(
       (list) => {
         if (list.total === 0) {
           onDone(state);
           return;
         }
-        setNeeds(list);
+        setNeeds({ list, api });
         setScreen('needs');
       },
       () => onDone(state),
@@ -505,7 +515,8 @@ export function FolderSteps({
   if (screen === 'needs') {
     return (
       <StillNeededDialog
-        first={needs}
+        first={needs?.list ?? null}
+        api={needs?.api ?? null}
         onDone={() => onDone(used?.state ?? null)}
       />
     );

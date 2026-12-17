@@ -3,13 +3,18 @@
 // opened on it, for the main window's page: the list, a page at a time,
 // and each thing's button. The core works the list out
 // (`folder.stillNeeded`); main tells the page words, and keeps what each
-// button does for the page it told, by the thing's key.
+// button does for the part of the page it told (the screen, or Settings'
+// row), by the thing's key. Each part asks afresh on its own, so one never
+// takes away the buttons another still shows.
 //
-// A press does only what the core listed for that key, for that page:
+// A press does only what the core listed for that key, for that part:
 // downloading a toolkit, opening System Settings at the permission's own
-// pane, showing the launcher, or searching the App Store for an app. The
-// rest (the Recipes page, Settings › Keys and Names) is the page's to show,
-// and main answers only where. Nothing is done until the person presses.
+// pane, showing the app's own launcher searching for the thing, or
+// searching the App Store for an app. The rest (the Recipes page, Settings
+// › Keys and Names) is the page's to show, and main answers only where.
+// Nothing is done until the person presses. While the native launcher is
+// in use, which can't be told what to search for, nothing is offered that
+// would show the launcher.
 //
 // Electron values are passed in, so tests load this without it.
 import type { IpcMain, WebContents } from 'electron';
@@ -17,8 +22,11 @@ import type { IpcMain, WebContents } from 'electron';
 import type { StillNeededPress } from 'offlane-core/shared/folder/stillNeeded';
 import {
   appStoreSearch,
+  callerParam,
   cursorParam,
   keyParam,
+  LAUNCHER_NOT_SHOWN,
+  MAX_CALLERS,
   MAX_STILL_NEEDED,
   NOTHING_TO_PRESS,
   pressPlace,
@@ -37,8 +45,11 @@ export type StillNeededIpcDeps = {
   /** Opens a link in the app macOS gives it to: System Settings or the
    *  App Store, here. */
   openExternal: (url: string) => Promise<void>;
-  /** Shows the launcher as its hotkey does. */
-  showLauncher: () => void;
+  /** Whether the native launcher is the one in use. */
+  nativeLauncher: () => boolean;
+  /** Shows the app's own launcher with `text` in its search field;
+   *  whether it could be shown. */
+  showLauncherSearching: (text: string) => boolean;
 };
 
 export interface StillNeededIpc {
@@ -63,42 +74,78 @@ export function registerStillNeededIpc(
     appOrigin: deps.appOrigin,
   });
 
-  /** Each page's buttons, by key, from the pages of the list it was told
-   *  since it last asked for the first. */
-  const shown = new Map<number, Map<string, Kept>>();
+  /** Each page's buttons, by the part of it that asked and then by key,
+   *  from the pages of the list that part was told since it last asked
+   *  for the first. The part asked of last is last. */
+  const shown = new Map<number, Map<string, Map<string, Kept>>>();
+
+  /** The buttons kept for `caller` on `page`, made where `fresh`: past the
+   *  most callers kept, the one asked of longest ago is let go of. */
+  const keptFor = (page: number, caller: string, fresh: boolean) => {
+    const callers = shown.get(page) ?? new Map<string, Map<string, Kept>>();
+    shown.set(page, callers);
+    const was = callers.get(caller);
+    callers.delete(caller);
+    const kept = fresh || was === undefined ? new Map<string, Kept>() : was;
+    callers.set(caller, kept);
+    for (const old of callers.keys()) {
+      if (callers.size <= MAX_CALLERS) break;
+      callers.delete(old);
+    }
+    return kept;
+  };
 
   handleFrom(
     STILL_NEEDED_IPC.list,
-    async (page: WebContents, raw: unknown): Promise<StillNeededPageView> => {
+    async (
+      page: WebContents,
+      rawCaller: unknown,
+      raw: unknown,
+    ): Promise<StillNeededPageView> => {
+      const caller = callerParam(rawCaller);
       const cursor = cursorParam(raw);
       const answer = await callForPage(registry, page, 'folder.stillNeeded', {
         ...(cursor !== undefined && { cursor }),
         limit: STILL_NEEDED_PAGE_SIZE,
       });
-      const { page: view, presses } = stillNeededPageOf(answer);
-      // The first page starts the list afresh: what was done since has
-      // dropped off it, and its buttons with it.
-      const kept =
-        cursor === undefined ? new Map<string, Kept>() : shown.get(page.id);
-      const into = kept ?? new Map<string, Kept>();
+      const { page: view, presses } = stillNeededPageOf(answer, {
+        launcher: !deps.nativeLauncher(),
+      });
+      // The first page starts this caller's list afresh: what was done
+      // since has dropped off it, and its buttons with it. Other callers'
+      // stay as they were.
+      const into = keptFor(page.id, caller, cursor === undefined);
       for (const item of view.items) {
         const press = presses.get(item.key);
         if (press === undefined || into.size >= MAX_STILL_NEEDED) continue;
         into.set(item.key, { press, title: item.title });
       }
-      shown.set(page.id, into);
       return view;
     },
   );
 
   handleFrom(
     STILL_NEEDED_IPC.press,
-    async (page: WebContents, raw: unknown): Promise<StillNeededPressed> => {
+    async (
+      page: WebContents,
+      rawCaller: unknown,
+      raw: unknown,
+    ): Promise<StillNeededPressed> => {
+      const caller = callerParam(rawCaller);
       const key = keyParam(raw);
-      const kept = shown.get(page.id)?.get(key);
+      const kept = shown.get(page.id)?.get(caller)?.get(key);
       if (kept === undefined) throw new Error(NOTHING_TO_PRESS);
       const { press } = kept;
       const place = pressPlace(press);
+      if (place === 'launcher') {
+        // Shown searching for the thing by its title, which finds it among
+        // the launcher's items. The native launcher may have been turned
+        // on since the list was asked for: it can't be, then.
+        if (deps.nativeLauncher() || !deps.showLauncherSearching(kept.title)) {
+          throw new Error(LAUNCHER_NOT_SHOWN);
+        }
+        return { go: 'launcher' };
+      }
       if (place !== 'main') return { go: place };
       switch (press.do) {
         case 'download': {
@@ -128,12 +175,6 @@ export function registerStillNeededIpc(
           break;
         case 'find-app':
           await deps.openExternal(appStoreSearch(kept.title));
-          break;
-        // A script is approved as it is first run from the launcher, and a
-        // quicklink's folder is changed there.
-        case 'review-script':
-        case 'choose-folder':
-          deps.showLauncher();
           break;
         default:
           throw new Error(NOTHING_TO_PRESS);

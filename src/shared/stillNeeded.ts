@@ -69,14 +69,26 @@ export interface StillNeededPageView {
  *  What main does itself (a download, System Settings, the launcher) is
  *  done by the time it answers. */
 export interface StillNeededPressed {
-  go: StillNeededPlace | null;
+  /** `launcher` once the app's own launcher shows the thing. */
+  go: StillNeededPlace | 'launcher' | null;
 }
 
 /** What the main window's preload exposes as `window.stillNeeded`. */
 export interface StillNeededApi {
-  list(cursor?: string): Promise<StillNeededPageView>;
-  press(key: string): Promise<StillNeededPressed>;
+  /** `caller` names the part of the page that asks (the screen, or
+   *  Settings' row), so one asking afresh never takes away the buttons
+   *  another still shows. */
+  list(caller: string, cursor?: string): Promise<StillNeededPageView>;
+  press(caller: string, key: string): Promise<StillNeededPressed>;
 }
+
+/** The most callers main keeps buttons for, for one page: the oldest is
+ *  let go of past this. */
+export const MAX_CALLERS = 16;
+
+/** Said in the row when its thing couldn't be shown in the launcher. */
+export const LAUNCHER_NOT_SHOWN =
+  'The launcher couldn’t be shown. Turn it on in Settings › Launcher, then try again.';
 
 /** The most things listed in all: each kind at its most. */
 export const MAX_STILL_NEEDED = MAX_OF_A_KIND * STILL_NEEDED_KINDS.length;
@@ -212,19 +224,25 @@ export const PRESS_LABELS: Readonly<Record<StillNeededPress['do'], string>> = {
 };
 
 /**
- * Who carries out a press: main itself, or the page, which takes the person
- * to one of its own places. A folder named by a quicklink is chosen in the
- * launcher, where quicklinks are changed; by a rule or a recipe, on the
- * Recipes page.
+ * Who carries out a press: main itself; the app's own launcher, which main
+ * shows searching for the thing; or the page, which takes the person to one
+ * of its own places. A script is approved as it first runs from the
+ * launcher, and a folder named by a quicklink is chosen there, where
+ * quicklinks are changed; one named by a rule or a recipe, on the Recipes
+ * page.
  */
-export function pressPlace(press: StillNeededPress): StillNeededPlace | 'main' {
+export function pressPlace(
+  press: StillNeededPress,
+): StillNeededPlace | 'launcher' | 'main' {
   switch (press.do) {
     case 'review-rule':
       return 'recipes';
     case 'change-hotkey':
       return 'keys';
+    case 'review-script':
+      return 'launcher';
     case 'choose-folder':
-      return press.owner === 'quicklink' ? 'main' : 'recipes';
+      return press.owner === 'quicklink' ? 'launcher' : 'recipes';
     default:
       return 'main';
   }
@@ -245,7 +263,7 @@ export interface CheckedThing {
   press: StillNeededPress | null;
 }
 
-function thingOf(raw: unknown): CheckedThing | null {
+function thingOf(raw: unknown, launcher: boolean): CheckedThing | null {
   if (!isRecord(raw) || !isStillNeededKey(raw.key) || !isKind(raw.kind)) {
     return null;
   }
@@ -253,7 +271,13 @@ function thingOf(raw: unknown): CheckedThing | null {
   if (!raw.key.startsWith(`${raw.kind}:`)) return null;
   const title = oneLine(raw.title, MAX_TITLE);
   if (title === null) return null;
-  const press = pressOf(raw.press);
+  const known = pressOf(raw.press);
+  // A button that would show the app's own launcher does nothing while
+  // the native launcher is in use, so none is offered.
+  const press =
+    known !== null && !launcher && pressPlace(known) === 'launcher'
+      ? null
+      : known;
   const busy = raw.busy === true;
   const size =
     typeof raw.size === 'number' && Number.isSafeInteger(raw.size)
@@ -277,9 +301,15 @@ function thingOf(raw: unknown): CheckedThing | null {
 /**
  * One page of the list, from the core's answer, read as untrusted: each
  * thing checked, each key once, and the page no longer than the most it
- * may be. The things main keeps, by key, come with it.
+ * may be. The things main keeps, by key, come with it. `launcher` is
+ * whether the app's own launcher is the one in use: with the native one,
+ * a thing that only the app's launcher could show is listed without its
+ * button.
  */
-export function stillNeededPageOf(answer: unknown): {
+export function stillNeededPageOf(
+  answer: unknown,
+  { launcher = true }: { launcher?: boolean } = {},
+): {
   page: StillNeededPageView;
   presses: Map<string, StillNeededPress>;
 } {
@@ -290,7 +320,7 @@ export function stillNeededPageOf(answer: unknown): {
   }
   const seen = new Set<string>();
   for (const raw of answer.items.slice(0, MAX_STILL_NEEDED_PAGE)) {
-    const thing = thingOf(raw);
+    const thing = thingOf(raw, launcher);
     if (thing === null || seen.has(thing.view.key)) continue;
     seen.add(thing.view.key);
     page.items.push(thing.view);
@@ -316,6 +346,17 @@ export function stillNeededPageOf(answer: unknown): {
 export function cursorParam(raw: unknown): string | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== 'string' || readStillNeededCursor(raw) === null) {
+    throw new Error('Invalid request');
+  }
+  return raw;
+}
+
+/** Which part of the page asks, as it names itself: a short word. */
+const CALLER = /^[A-Za-z0-9-]{1,40}$/;
+
+/** A caller the page sent, checked. */
+export function callerParam(raw: unknown): string {
+  if (typeof raw !== 'string' || !CALLER.test(raw)) {
     throw new Error('Invalid request');
   }
   return raw;

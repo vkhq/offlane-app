@@ -14,6 +14,8 @@ import {
   anyBusy,
   busyWords,
   byKind,
+  type CallerApi,
+  callerApi,
   loadMore,
   loadStillNeeded,
   STILL_NEEDED_POLL_MS,
@@ -33,15 +35,24 @@ import {
 // core works the list out again each time it is asked, so what was done
 // drops off by itself. Nothing is done until a button is pressed; the page
 // names the thing by its key alone, and main does what the core listed.
+// The screen and Settings' row each ask as themselves, so one asking afresh
+// never takes away the buttons the other shows.
 
-/** One thing, its words and its button, or what is under way. */
+/** The list's bridge for a new part of the page, where there is one. */
+const bridgeFor = (name: string): CallerApi | null =>
+  window.stillNeeded ? callerApi(window.stillNeeded, name) : null;
+
+/** One thing, its words and its button, or what is under way; and why its
+ *  button couldn't do what it says, where it couldn't. */
 function Thing({
   item,
   disabled,
+  problem,
   onPress,
 }: {
   item: StillNeededView;
   disabled: boolean;
+  problem: string;
   onPress: (key: string) => void;
 }) {
   const id = useId();
@@ -58,6 +69,7 @@ function Thing({
           {item.detail}
           {item.size !== null && ` ${item.size}.`}
         </span>
+        <Problem text={problem} />
       </span>
       {item.busy ? (
         <span className="shrink-0 text-xs text-ink-soft">
@@ -87,10 +99,13 @@ function Thing({
 export function NeedsList({
   list,
   disabled,
+  problems = {},
   onPress,
 }: {
   list: StillNeededList;
   disabled: boolean;
+  /** Why a thing's button couldn't do what it says, by its key. */
+  problems?: Readonly<Record<string, string>>;
   onPress: (key: string) => void;
 }) {
   const id = useId();
@@ -110,6 +125,9 @@ export function NeedsList({
                 key={item.key}
                 item={item}
                 disabled={disabled}
+                problem={
+                  Object.hasOwn(problems, item.key) ? problems[item.key] : ''
+                }
                 onPress={onPress}
               />
             ))}
@@ -123,23 +141,29 @@ export function NeedsList({
 /**
  * The screen: the list, asked for as it opens, as the window comes back to
  * the front and after each press, and every little while while something
- * on it is under way. `first` is the list where it was already asked for.
- * `onGo` takes the person to the page's own place a button names; `onDone`
- * closes the screen, as Done and Escape do.
+ * on it is under way. `first` is the list where it was already asked for,
+ * with `api`, the bridge it was asked with. `onGo` takes the person to the
+ * page's own place a button names; `onDone` closes the screen, as Done and
+ * Escape do. A thing shown in the launcher leaves the screen as it is.
  */
 export function StillNeededScreen({
   first = null,
+  api = null,
   onGo,
   onDone,
 }: {
   first?: StillNeededList | null;
+  api?: CallerApi | null;
   onGo: (place: StillNeededPlace) => void;
   onDone: () => void;
 }) {
   const [list, setList] = useState<StillNeededList | null>(first);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const bridge = window.stillNeeded;
+  /** Why a thing's button couldn't do what it says, by its key: said in
+   *  its own row. */
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [bridge] = useState(() => api ?? bridgeFor('screen'));
   /** How many things are shown, so asking again keeps them all. */
   const shown = useRef(first?.items.length ?? 0);
   shown.current = list?.items.length ?? shown.current;
@@ -173,19 +197,27 @@ export function StillNeededScreen({
     return () => clearInterval(timer);
   }, [waiting]);
 
+  /** Sets or clears what is said in `key`'s row. */
+  const sayIn = (key: string, text: string) =>
+    setProblems((was) => {
+      const { [key]: _gone, ...rest } = was;
+      return text === '' ? rest : { ...rest, [key]: text };
+    });
+
   const press = async (key: string) => {
     if (!bridge || busy) return;
     setBusy(true);
     setProblem('');
+    sayIn(key, '');
     try {
       const { go } = await bridge.press(key);
-      if (go !== null) {
+      if (go !== null && go !== 'launcher') {
         onGo(go);
         return;
       }
       await refresh.current();
     } catch (error) {
-      setProblem(errorText(error));
+      sayIn(key, errorText(error));
     } finally {
       setBusy(false);
     }
@@ -241,6 +273,7 @@ export function StillNeededScreen({
         <NeedsList
           list={list}
           disabled={busy}
+          problems={problems}
           onPress={(key) => void press(key)}
         />
       )}
@@ -255,9 +288,11 @@ export function StillNeededScreen({
  */
 export function StillNeededDialog({
   first = null,
+  api = null,
   onDone,
 }: {
   first?: StillNeededList | null;
+  api?: CallerApi | null;
   onDone: () => void;
 }) {
   const navigate = useNavigate();
@@ -270,7 +305,9 @@ export function StillNeededDialog({
     closeSettings();
     navigate('/recipes');
   };
-  return <StillNeededScreen first={first} onGo={go} onDone={onDone} />;
+  return (
+    <StillNeededScreen first={first} api={api} onGo={go} onDone={onDone} />
+  );
 }
 
 /**
@@ -279,7 +316,7 @@ export function StillNeededDialog({
  * Show List…, which opens the screen. Nothing where the list can't be had.
  */
 export function StillNeededRow({ disabled }: { disabled: boolean }) {
-  const bridge = window.stillNeeded;
+  const [bridge] = useState(() => bridgeFor('row'));
   const [list, setList] = useState<StillNeededList | null>(null);
   const [showing, setShowing] = useState(false);
   const [reads, setReads] = useState(0);

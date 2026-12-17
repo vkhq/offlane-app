@@ -12,8 +12,32 @@ import {
 import type {
   StillNeededApi,
   StillNeededPageView,
+  StillNeededPressed,
   StillNeededView,
 } from '../../../shared/stillNeeded';
+
+/** The list's bridge as one part of the page uses it: asking as itself. */
+export interface CallerApi {
+  list(cursor?: string): Promise<StillNeededPageView>;
+  press(key: string): Promise<StillNeededPressed>;
+}
+
+/** How many parts have asked so far, to name each one apart. */
+let callers = 0;
+
+/**
+ * The bridge for a new part of the page (`name`, "screen" or "row"):
+ * named apart from every other, so its asking afresh never takes away the
+ * buttons another part still shows.
+ */
+export function callerApi(api: StillNeededApi, name: string): CallerApi {
+  callers += 1;
+  const caller = `${name}-${callers}`;
+  return {
+    list: (cursor) => api.list(caller, cursor),
+    press: (key) => api.press(caller, key),
+  };
+}
 
 /** How often the list is asked for again while something on it is under
  *  way, so a finished download drops off by itself. */
@@ -59,7 +83,7 @@ export interface StillNeededList {
  * across pages is listed once.
  */
 export async function loadStillNeeded(
-  api: Pick<StillNeededApi, 'list'>,
+  api: Pick<CallerApi, 'list'>,
   atLeast: number,
 ): Promise<StillNeededList> {
   const items: StillNeededView[] = [];
@@ -81,7 +105,7 @@ export async function loadStillNeeded(
 
 /** The next page, joined to the list shown. */
 export async function loadMore(
-  api: Pick<StillNeededApi, 'list'>,
+  api: Pick<CallerApi, 'list'>,
   list: StillNeededList,
 ): Promise<StillNeededList> {
   if (list.next === null) return list;

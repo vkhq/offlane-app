@@ -1725,7 +1725,12 @@ const stillNeededIpc = registerStillNeededIpc({
   registry,
   appOrigin: pageOrigin,
   openExternal: (url) => shell.openExternal(url),
-  showLauncher: () => showLauncher(),
+  nativeLauncher: () => launcherInUse === 'native',
+  showLauncherSearching: (text) =>
+    !hidden &&
+    !quitting &&
+    launcherInUse !== 'native' &&
+    (launcher?.showSearching(text) ?? false),
 });
 
 // Recipes: the core's, asked as the page. The dialogs are shown here, and

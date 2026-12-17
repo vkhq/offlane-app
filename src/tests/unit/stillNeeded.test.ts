@@ -23,12 +23,14 @@ import {
 } from 'offlane-core/shared/folder/stillNeeded';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
 import { registerStillNeededIpc } from '../../main/stillNeeded';
-import { PAGE_CHANNELS } from '../../main/ipc/pages';
+import { PAGE_CHANNELS, PAGE_EVENTS } from '../../main/ipc/pages';
 import {
   appStoreSearch,
   cursorParam,
   isStillNeededKey,
   keyParam,
+  LAUNCHER_NOT_SHOWN,
+  MAX_CALLERS,
   NOTHING_TO_PRESS,
   PRESS_LABELS,
   pressOf,
@@ -41,9 +43,16 @@ import {
   stillNeededWords,
 } from '../../shared/stillNeeded';
 import {
+  MAX_SEARCH_FOR,
+  PendingSearch,
+  SEARCH_FOR_WAIT_MS,
+  SEARCH_ON_SHOW_IPC,
+} from '../../shared/launcher/searchOnShow';
+import {
   anyBusy,
   busyWords,
   byKind,
+  callerApi,
   KIND_HEADINGS,
   loadMore,
   loadStillNeeded,
@@ -147,7 +156,9 @@ describe('what the page is told of the list', () => {
       const press = pressOf(item.press);
       assert.ok(press, item.key);
       assert.ok(PRESS_LABELS[press.do]);
-      assert.ok(['main', 'recipes', 'keys'].includes(pressPlace(press)));
+      assert.ok(
+        ['main', 'recipes', 'keys', 'launcher'].includes(pressPlace(press)),
+      );
     }
   });
 
@@ -284,15 +295,19 @@ describe('main, the list and its buttons', () => {
   type Listener = (event: unknown, ...args: unknown[]) => Promise<unknown>;
   type Result = { ok: boolean; value?: unknown; error?: { message: string } };
 
-  /** Main's handlers over a fake core that lists `items`. */
+  /** Main's handlers over a fake core that lists `items`. `launcher` is
+   *  which launcher is in use, and whether the app's own one is on, so it
+   *  can be shown; both may change between calls. */
   function wired(
     items = ALL,
     install: () => Promise<unknown> = async () => ({ result: [] }),
+    launcher: { native: boolean; on: boolean } = { native: false, on: true },
   ) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: Record<string, unknown> }[] = [];
     const opened: string[] = [];
-    let launcherShown = 0;
+    /** What the app's own launcher was shown searching for, each time. */
+    const searched: string[] = [];
     const registry = {
       has: () => true,
       call: async (method: string, _ctx: unknown, raw: unknown) => {
@@ -313,32 +328,40 @@ describe('main, the list and its buttons', () => {
       registry: registry as never,
       appOrigin,
       openExternal: async (url) => void opened.push(url),
-      showLauncher: () => void (launcherShown += 1),
+      nativeLauncher: () => launcher.native,
+      showLauncherSearching: (text) => {
+        if (launcher.native || !launcher.on) return false;
+        searched.push(text);
+        return true;
+      },
     });
     const fromPage = (
       channel: string,
-      arg?: unknown,
+      args: unknown[],
       { page = 7, origin = appOrigin } = {},
     ) => {
       const fn = handlers.get(channel);
       if (!fn) throw new Error(`No handler: ${channel}`);
       return fn(
         { senderFrame: { url: `${origin}/` }, sender: { id: page } },
-        arg,
+        ...args,
       ) as Promise<Result>;
     };
-    const list = (cursor?: string, options?: { page?: number }) =>
-      fromPage(STILL_NEEDED_IPC.list, cursor, options);
-    const press = (key: unknown, options?: { page?: number }) =>
-      fromPage(STILL_NEEDED_IPC.press, key, options);
+    type From = { page?: number; caller?: string };
+    const list = (cursor?: string, { caller = 'screen-1', ...at }: From = {}) =>
+      fromPage(STILL_NEEDED_IPC.list, [caller, cursor], at);
+    const press = (key: unknown, { caller = 'screen-1', ...at }: From = {}) =>
+      fromPage(STILL_NEEDED_IPC.press, [caller, key], at);
     return {
       handlers,
       asked,
       opened,
+      searched,
+      launcher,
       list,
       press,
       fromPage,
-      launcherShown: () => launcherShown,
+      launcherShown: () => searched.length,
     };
   }
 
@@ -364,7 +387,10 @@ describe('main, the list and its buttons', () => {
   test('a cursor that isn’t one is refused before the core is asked', async () => {
     const main = wired();
     for (const raw of ['x', '-1', 7, {}]) {
-      const answer = await main.fromPage(STILL_NEEDED_IPC.list, raw);
+      const answer = await main.fromPage(STILL_NEEDED_IPC.list, [
+        'screen-1',
+        raw,
+      ]);
       assert.equal(answer.ok, false, JSON.stringify(raw));
     }
     assert.deepEqual(main.asked, []);
@@ -372,7 +398,7 @@ describe('main, the list and its buttons', () => {
 
   test('another origin is refused', async () => {
     const main = wired();
-    const answer = await main.fromPage(STILL_NEEDED_IPC.list, undefined, {
+    const answer = await main.fromPage(STILL_NEEDED_IPC.list, ['screen-1'], {
       origin: 'https://example.com',
     });
     assert.equal(answer.ok, false);
@@ -466,13 +492,123 @@ describe('main, the list and its buttons', () => {
     assert.deepEqual(main.opened, [appStoreSearch('Paint')]);
   });
 
-  test('a script, and a quicklink’s folder, show the launcher', async () => {
+  test('the app’s own launcher shows a script, or a quicklink, by its title', async () => {
+    const main = wired();
+    const view = (await main.list()).value as StillNeededPageView;
+    for (const key of [
+      'script:script:support/hello.sh',
+      'folder:quicklink:ql-1',
+    ]) {
+      assert.ok(view.items.find((item) => item.key === key)?.label, key);
+    }
+    assert.deepEqual(
+      (await main.press('script:script:support/hello.sh')).value,
+      {
+        go: 'launcher',
+      },
+    );
+    assert.deepEqual((await main.press('folder:quicklink:ql-1')).value, {
+      go: 'launcher',
+    });
+    assert.deepEqual(main.searched, ['Hello', 'Projects']);
+    assert.deepEqual(main.opened, []);
+  });
+
+  test('a launcher that couldn’t be shown is said, not answered as shown', async () => {
+    const main = wired(ALL, undefined, { native: false, on: false });
+    await main.list();
+    const answer = await main.press('script:script:support/hello.sh');
+    assert.equal(answer.ok, false);
+    assert.equal(answer.error?.message, LAUNCHER_NOT_SHOWN);
+    assert.deepEqual(main.searched, []);
+  });
+
+  test('with the native launcher, nothing is offered that would show the launcher', async () => {
+    const main = wired(ALL, undefined, { native: true, on: true });
+    const view = (await main.list()).value as StillNeededPageView;
+    for (const key of [
+      'script:script:support/hello.sh',
+      'folder:quicklink:ql-1',
+    ]) {
+      const item = view.items.find((one) => one.key === key);
+      // Still listed, with its words, but with no button.
+      assert.ok(item?.title, key);
+      assert.ok(item?.detail, key);
+      assert.equal(item?.label, '', key);
+      const answer = await main.press(key);
+      assert.equal(answer.error?.message, NOTHING_TO_PRESS, key);
+    }
+    // The rest keep their buttons.
+    assert.ok(
+      view.items.find(({ key }) => key === 'folder:recipe:recipe-1')?.label,
+    );
+    assert.ok(view.items.find(({ key }) => key === 'toolkit:media')?.label);
+    assert.deepEqual(main.searched, []);
+  });
+
+  test('the native launcher turned on after the list was asked shows nothing', async () => {
     const main = wired();
     await main.list();
-    await main.press('script:script:support/hello.sh');
-    await main.press('folder:quicklink:ql-1');
-    assert.equal(main.launcherShown(), 2);
-    assert.deepEqual(main.opened, []);
+    main.launcher.native = true;
+    const answer = await main.press('script:script:support/hello.sh');
+    assert.equal(answer.error?.message, LAUNCHER_NOT_SHOWN);
+    assert.deepEqual(main.searched, []);
+  });
+
+  test('a caller that isn’t one is refused before the core is asked', async () => {
+    const main = wired();
+    for (const caller of ['', 'a b', 'x'.repeat(41), '../row']) {
+      assert.equal((await main.list(undefined, { caller })).ok, false, caller);
+    }
+    for (const raw of [7, null, { caller: 'row-1' }]) {
+      const answer = await main.fromPage(STILL_NEEDED_IPC.list, [raw]);
+      assert.equal(answer.ok, false, JSON.stringify(raw));
+    }
+    assert.deepEqual(main.asked, []);
+  });
+
+  test('one caller asking afresh leaves another’s buttons as they were', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({
+      ...ALL.find(({ kind }) => kind === 'app')!,
+      key: `app:com.example.app${i}`,
+      title: `App ${i}`,
+      press: { do: 'find-app' as const, bundleId: `com.example.app${i}` },
+    }));
+    const main = wired(many);
+    // The screen is shown the first two pages.
+    await main.list(undefined, { caller: 'screen-1' });
+    await main.list('50', { caller: 'screen-1' });
+    // Settings' row asks for the first page as the window comes back.
+    await main.list(undefined, { caller: 'row-2' });
+    // A button on the screen's second page still does what it says.
+    const answer = await main.press('app:com.example.app60', {
+      caller: 'screen-1',
+    });
+    assert.deepEqual(answer, { ok: true, value: { go: null } });
+    // The row was never shown it.
+    assert.equal(
+      (await main.press('app:com.example.app60', { caller: 'row-2' })).error
+        ?.message,
+      NOTHING_TO_PRESS,
+    );
+    assert.deepEqual(main.opened, [appStoreSearch('App 60')]);
+  });
+
+  test('past the most callers, the one asked of longest ago is let go', async () => {
+    const main = wired();
+    await main.list(undefined, { caller: 'screen-0' });
+    for (let i = 1; i <= MAX_CALLERS; i += 1) {
+      await main.list(undefined, { caller: `row-${i}` });
+    }
+    assert.equal(
+      (await main.press('app:com.example.paint', { caller: 'screen-0' })).error
+        ?.message,
+      NOTHING_TO_PRESS,
+    );
+    assert.equal(
+      (await main.press('app:com.example.paint', { caller: 'row-1' })).ok,
+      true,
+    );
   });
 
   test('a rule, a recipe’s folder and a hotkey are the page’s to show', async () => {
@@ -644,6 +780,24 @@ describe('the screen', () => {
     assert.match(page, /role="status"[^>]*>\d+ things can’t come in a folder/);
   });
 
+  test('says in its own row why a button couldn’t do what it says', () => {
+    const page = renderToStaticMarkup(
+      createElement(NeedsList, {
+        list: listOf(),
+        disabled: false,
+        problems: { 'script:script:support/hello.sh': LAUNCHER_NOT_SHOWN },
+        onPress: () => {},
+      }),
+    );
+    const row = /<li[^>]*>(?:(?!<\/li>).)*>Hello<(?:(?!<\/li>).)*<\/li>/.exec(
+      page,
+    )?.[0];
+    assert.ok(row);
+    assert.match(row, /role="alert"/);
+    assert.ok(row.includes(LAUNCHER_NOT_SHOWN));
+    assert.equal((page.match(/role="alert"/g) ?? []).length, 1);
+  });
+
   test('is a dialog whose focus starts on Done, and offers more while there is', () => {
     const first = { ...listOf(), next: '50' };
     const page = renderToStaticMarkup(
@@ -675,5 +829,72 @@ describe('the screen', () => {
       createElement(StillNeededScreen, { onGo: () => {}, onDone: () => {} }),
     );
     assert.match(page, />Looking…</);
+  });
+});
+
+describe('the launcher, shown searching for one thing', () => {
+  test('main alone tells the launcher’s page what to search for', () => {
+    assert.equal(PAGE_EVENTS[SEARCH_ON_SHOW_IPC.searchFor], 'launcher');
+  });
+
+  test('typed in at once where the panel shows already', () => {
+    const pending = new PendingSearch();
+    assert.equal(pending.heard({ text: 'Hello', now: true }, 0), 'Hello');
+    // Nothing waits for a show.
+    assert.equal(pending.shown(10), null);
+  });
+
+  test('typed in as the next show clears the field, once', () => {
+    const pending = new PendingSearch();
+    assert.equal(pending.heard({ text: 'Hello', now: false }, 1000), null);
+    assert.equal(pending.shown(1200), 'Hello');
+    // A later show by the hotkey starts empty.
+    assert.equal(pending.shown(1300), null);
+  });
+
+  test('a search with no show in time is dropped', () => {
+    const pending = new PendingSearch();
+    pending.heard({ text: 'Hello', now: false }, 0);
+    assert.equal(pending.shown(SEARCH_FOR_WAIT_MS + 1), null);
+  });
+
+  test('what main says is one line, cut to length, or nothing', () => {
+    const pending = new PendingSearch();
+    assert.equal(
+      pending.heard({ text: 'Two\nlines\u202e', now: true }, 0),
+      'Two lines',
+    );
+    assert.equal(
+      pending.heard({ text: 'x'.repeat(500), now: true }, 0)?.length,
+      MAX_SEARCH_FOR,
+    );
+    for (const raw of [null, 'Hello', { text: 7 }, { text: ' \u0007 ' }]) {
+      assert.equal(pending.heard(raw, 0), null, JSON.stringify(raw));
+    }
+  });
+});
+
+describe('each part of the page asks as itself', () => {
+  test('two parts are named apart, and each names itself every time', async () => {
+    const asked: string[] = [];
+    const api = {
+      list: async (caller: string) => {
+        asked.push(caller);
+        return { items: [], total: 0, next: null };
+      },
+      press: async (caller: string) => {
+        asked.push(caller);
+        return { go: null };
+      },
+    };
+    const screen = callerApi(api, 'screen');
+    const row = callerApi(api, 'row');
+    await screen.list();
+    await row.list();
+    await screen.press('toolkit:media');
+    assert.equal(asked[0], asked[2]);
+    assert.notEqual(asked[0], asked[1]);
+    assert.match(asked[0], /^screen-\d+$/);
+    assert.match(asked[1], /^row-\d+$/);
   });
 });

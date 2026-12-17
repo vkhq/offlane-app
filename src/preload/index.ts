@@ -571,8 +571,8 @@ if (process.platform === 'darwin') {
   // What this Mac still needs once a folder is opened: the page names each
   // thing by its key alone.
   const stillNeeded: StillNeededApi = {
-    list: (cursor) => call(STILL_NEEDED_IPC.list, cursor),
-    press: (key) => call(STILL_NEEDED_IPC.press, key),
+    list: (caller, cursor) => call(STILL_NEEDED_IPC.list, caller, cursor),
+    press: (caller, key) => call(STILL_NEEDED_IPC.press, caller, key),
   };
   contextBridge.exposeInMainWorld('stillNeeded', stillNeeded);
   // Settings › Launcher › Break Nudges: the switch and its two lengths.

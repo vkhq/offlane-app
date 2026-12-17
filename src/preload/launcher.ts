@@ -2,6 +2,7 @@
 // panel's page gets only the few functions it needs. As there, it never gets
 // ipcRenderer itself, which could call any channel.
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import { SEARCH_ON_SHOW_IPC } from '../shared/launcher/searchOnShow';
 
 import type { IpcResult } from 'offlane-core/shared/ipc';
 import type {
@@ -465,6 +466,14 @@ const launcher = {
   /** Only the search field shows now, or no longer: main makes the panel
    *  as tall as that. */
   slim: (on: boolean): void => ipcRenderer.send(PANEL_IPC.slim, on),
+  /** What main asks to be typed in the search as the panel shows, to show
+   *  one thing in it. What it says is read as the page takes it in. */
+  onSearchFor: (cb: (said: unknown) => void): (() => void) => {
+    const listener = (_event: unknown, said: unknown) => cb(said);
+    ipcRenderer.on(SEARCH_ON_SHOW_IPC.searchFor, listener);
+    return () =>
+      ipcRenderer.removeListener(SEARCH_ON_SHOW_IPC.searchFor, listener);
+  },
   /** Just after it: what main noticed, if anything (a copied link). */
   onContext: (cb: (context: LauncherContext) => void): (() => void) => {
     const listener = (_event: unknown, context: LauncherContext) => cb(context);
