@@ -133,6 +133,14 @@ export function OptionsBar<O extends Options>({
   const held = busy || away !== null;
   // Its key is shown only while it would run it: held, ⌘↵ does nothing.
   const keyShown = !!shortcut && !held;
+  // Why it is held, as its description, before where it saves: both are
+  // named by aria-describedby, as a browser hears aria-description only
+  // when there is none.
+  const heldWhy = held ? (away ?? heldBecause) : null;
+  const heldId = useId();
+  const describedBy = [heldWhy && heldId, savesTo && savesToId]
+    .filter(Boolean)
+    .join(' ');
   // Without scrolling: the canvas shows what it wants in view itself.
   useEffect(() => {
     if (focusAction) button.current?.focus({ preventScroll: true });
@@ -193,14 +201,11 @@ export function OptionsBar<O extends Options>({
           data-run-button
           aria-disabled={held}
           title={away ?? undefined}
-          aria-description={
-            held ? (away ?? heldBecause ?? undefined) : undefined
-          }
           onClick={() => {
             if (!held) onRun?.();
           }}
           aria-keyshortcuts={keyShown ? 'Meta+Enter' : undefined}
-          aria-describedby={savesTo ? savesToId : undefined}
+          aria-describedby={describedBy || undefined}
           // Held by what was read of its files, it is drawn as a quiet
           // button, not the main one: the way on is another.
           className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold ${
@@ -217,6 +222,13 @@ export function OptionsBar<O extends Options>({
           )}
           <ArrowRight size={14} />
         </button>
+      )}
+      {!disabled && action !== undefined && !inPlaceOfAction && heldWhy && (
+        // Read only as the button's description: the words are shown under
+        // it already, by the page.
+        <span id={heldId} hidden>
+          {heldWhy}
+        </span>
       )}
       {!disabled && action !== undefined && !inPlaceOfAction && savesTo && (
         <SavesToLine id={savesToId} line={savesTo} className="mt-1.5" />

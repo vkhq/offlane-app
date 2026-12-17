@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { RUN_SHORTCUT } from '../../renderer/toolkit/runKeys';
 import { heldByScans } from '../../shared/pdf/convertNotes';
+import { describedBy } from './describedBy';
 
 const require = createRequire(import.meta.filename);
 
@@ -34,7 +35,11 @@ require.cache[statePath] = state;
 const { OptionsBar } =
   require('../../renderer/toolkit/OptionsBar') as typeof import('../../renderer/toolkit/OptionsBar');
 
-const bar = (busy: boolean, heldBecause: string | null = null) =>
+const bar = (
+  busy: boolean,
+  heldBecause: string | null = null,
+  savesTo: string | null = null,
+) =>
   renderToStaticMarkup(
     createElement(OptionsBar, {
       options: {},
@@ -44,8 +49,13 @@ const bar = (busy: boolean, heldBecause: string | null = null) =>
       shortcut: RUN_SHORTCUT,
       busy,
       heldBecause,
+      savesTo,
     }),
   );
+
+/** The run button's description, as a screen reader hears it. */
+const description = (markup: string) =>
+  describedBy(markup, /<button[^>]*data-run-button[^>]*>/);
 
 describe('the run button’s key', () => {
   test('is shown while the button runs', () => {
@@ -80,21 +90,40 @@ describe('the run button held for a reason', () => {
     assert.ok(why);
     const markup = bar(true, why);
     assert.match(markup, /aria-disabled="true"/);
-    assert.ok(markup.includes(`aria-description="${why}"`));
+    assert.equal(description(markup), why);
   });
 
   test('has no description while it runs', () => {
-    assert.doesNotMatch(bar(false), /aria-description/);
+    assert.equal(description(bar(false)), null);
     // Held only as a run starts: there is nothing to say.
-    assert.doesNotMatch(bar(true), /aria-description/);
+    assert.equal(description(bar(true)), null);
+  });
+
+  test('says why it is held, then where it saves', (t) => {
+    // The line is drawn as plain words where there are no launcher
+    // settings to open, as here.
+    const scope = globalThis as { window?: object };
+    const had = 'window' in scope;
+    scope.window ??= {};
+    t.after(() => {
+      if (!had) delete scope.window;
+    });
+    const why = 'scan.pdf is a scan, so it can’t be converted.';
+    const saves = 'Saves to Downloads';
+    assert.equal(description(bar(true, why, saves)), `${why} ${saves}`);
+    // Not held: where it saves alone.
+    assert.equal(description(bar(false, null, saves)), saves);
+    // A browser hears aria-description only without aria-describedby, so
+    // the reason is never put there.
+    assert.doesNotMatch(bar(true, why, saves), /aria-description/);
   });
 
   test('says the core is away before any other reason', () => {
     away = 'Reconnecting…';
     try {
-      assert.match(
-        bar(true, 'scan.pdf is a scan'),
-        /aria-description="Reconnecting…"/,
+      assert.equal(
+        description(bar(true, 'scan.pdf is a scan')),
+        'Reconnecting…',
       );
     } finally {
       away = null;

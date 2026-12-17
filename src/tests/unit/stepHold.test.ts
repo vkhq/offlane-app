@@ -12,6 +12,7 @@ import { options } from 'offlane-core/tools/documents/convert-pdf/options';
 import { autorunNow } from '../../renderer/toolkit/stepHold';
 import { countedFiles, keptInputs, refKey } from '../../renderer/toolkit/verbs';
 import { heldByScans } from '../../shared/pdf/convertNotes';
+import { describedBy } from './describedBy';
 
 const require = createRequire(import.meta.filename);
 
@@ -128,7 +129,7 @@ describe('a held step’s Convert button', () => {
     );
     const button = /<button[^>]*data-run-button[^>]*>/.exec(markup)?.[0] ?? '';
     assert.match(button, /aria-disabled="true"/);
-    assert.ok(button.includes(`aria-description="${why}"`));
+    assert.equal(describedBy(markup, /<button[^>]*data-run-button[^>]*>/), why);
     // Not drawn as the main button: Make Searchable PDF is the way on.
     assert.doesNotMatch(button, /bg-ink /);
     // Said under it too.
@@ -160,7 +161,7 @@ describe('a held step’s Convert button', () => {
     );
     const button = /<button[^>]*data-run-button[^>]*>/.exec(markup)?.[0] ?? '';
     assert.match(button, /aria-disabled="true"/);
-    assert.ok(button.includes(`aria-description="${why}"`));
+    assert.equal(describedBy(markup, /<button[^>]*data-run-button[^>]*>/), why);
     assert.match(button, /bg-ink /);
   });
 });
