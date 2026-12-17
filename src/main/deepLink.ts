@@ -222,6 +222,17 @@ export function parseDeepLink(raw: string, tools: KnownTools): DeepLink | null {
   return page;
 }
 
+/** No tools at all: for reading what kind of link one is, and no more. */
+const NO_TOOLS: KnownTools = { ids: new Set(), takeFiles: new Set() };
+
+/**
+ * Whether `raw` is a link to the launcher. A start of the app only for one
+ * shows the launcher, not the main window: the person asked for that.
+ */
+export function isLauncherLink(raw: string): boolean {
+  return parseDeepLink(raw, NO_TOOLS)?.kind === 'launcher';
+}
+
 /**
  * The link among `argv`, if the app was started with one (Windows and
  * Linux pass it as an argument; macOS sends it as an event instead).
@@ -275,9 +286,10 @@ export class DeepLinks {
     else if (this.waiting.length < 8) this.waiting.push(raw);
   }
 
-  /** Whether any are kept, not yet handed over. */
-  pending(): boolean {
-    return this.waiting.length > 0;
+  /** Whether any are kept, not yet handed over; only those `besides`
+   *  doesn't pick, if given. */
+  pending(besides?: (raw: string) => boolean): boolean {
+    return this.waiting.some((raw) => !besides?.(raw));
   }
 
   ready(give: (raw: string) => void): void {

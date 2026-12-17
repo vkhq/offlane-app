@@ -10,6 +10,7 @@ import {
   DeepLinks,
   FOLDER_TOOLS,
   isAddable,
+  isLauncherLink,
   type KnownTools,
   linkTools,
   MAX_FILES,
@@ -257,6 +258,36 @@ test('a link to the launcher types nothing in it, whatever it says', () => {
   ]) {
     assert.deepEqual(parse(raw), { kind: 'launcher' }, raw.slice(0, 60));
   }
+});
+
+test('a link to the launcher is told apart from every other link', () => {
+  for (const raw of [
+    'offlane://launcher',
+    'OFFLANE://Launcher/',
+    'offlane://launcher?q=x',
+  ]) {
+    assert.equal(isLauncherLink(raw), true, raw);
+  }
+  for (const raw of [
+    'offlane://',
+    'offlane://history',
+    'offlane://compress-video',
+    'offlane://launcher/x',
+    'offlane://run/command:launcher',
+    'https://launcher',
+    'not a link',
+  ]) {
+    assert.equal(isLauncherLink(raw), false, raw);
+  }
+});
+
+test('links to the launcher can be left out of what waits', () => {
+  const links = new DeepLinks();
+  links.add('offlane://launcher');
+  assert.equal(links.pending(), true);
+  assert.equal(links.pending(isLauncherLink), false);
+  links.add('offlane://history');
+  assert.equal(links.pending(isLauncherLink), true);
 });
 
 test('a link to the launcher leaves alone what else it holds', () => {

@@ -222,6 +222,7 @@ import {
   deepLinkArg,
   DeepLinks,
   isAddable,
+  isLauncherLink,
   type KnownTools,
   linkTools,
   parseDeepLink,
@@ -2036,6 +2037,14 @@ app.on('second-instance', async (_event, argv) => {
   await showMainWindow('start');
 });
 
+/** Whether a link the app was started with, or that came before it was
+ *  ready, opens the main window: any but a link to the launcher. */
+const startLinkOpensWindow = (): boolean => {
+  const arg = deepLinkArg(process.argv);
+  if (arg !== null && !isLauncherLink(arg)) return true;
+  return deepLinks.pending(isLauncherLink);
+};
+
 /** The main window, opened if it was closed, brought to the front. */
 const showMainWindow = async (
   via: Parameters<typeof windowShown>[0],
@@ -2096,17 +2105,18 @@ const signedIn = async (
 
 /**
  * Shows the launcher as its hotkey shows it, from a link or from Window ›
- * Show Launcher. Only the app's own: the native launcher is shown only by
+ * Show Launcher: at once, or once the core has turned it on, if the app is
+ * still starting. Only the app's own: the native launcher is shown only by
  * the core, which can't be asked to show it with nothing to hold.
  */
 const showLauncher = (): void => {
   if (hidden || quitting) return;
-  if (launcher?.show()) return;
-  console.warn(
-    launcherInUse === 'native'
-      ? '[launcher] The native launcher can’t be shown from the app.'
-      : '[launcher] The launcher is off: there is no panel to show.',
-  );
+  if (launcherInUse === 'native') {
+    console.warn('[launcher] The native launcher can’t be shown from the app.');
+    return;
+  }
+  if (launcher) launcher.show();
+  else console.warn('[launcher] There is no launcher to show.');
 };
 
 /** Whether the app's menu bar has been set, so it is set again as what it
@@ -2438,10 +2448,9 @@ const appReady = app.whenReady().then(async () => {
     windowAtStart({
       background,
       files: !hidden && openedFiles.pending(),
-      link:
-        openedWith.link ||
-        deepLinkArg(process.argv) !== null ||
-        deepLinks.pending(),
+      // A link to the launcher shows the launcher, not the window: only
+      // another link opens it.
+      link: startLinkOpensWindow(),
       reopen: reopenWaiting,
       page: pagesWaiting.length > 0,
     })

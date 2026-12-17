@@ -57,6 +57,7 @@ import { squarePictureOf } from '../capture/windows';
 import { mainTrace, traceOn } from '../../shared/launcher/trace';
 import { showTrace } from './showTrace';
 import { createExecutor } from './screen/executor';
+import { PendingShow } from './screen/pendingShow';
 import { handBack } from './screen/handBack';
 import type { LauncherLink } from './screen/link';
 import {
@@ -163,9 +164,11 @@ export interface Launcher {
   reachable: () => boolean;
   /** Hides its panel; whether it was showing. */
   dismiss: () => boolean;
-  /** Shows its panel as the hotkey does; whether there was a panel to
-   *  show. None while the launcher is off or stood down. */
-  show: () => boolean;
+  /** Shows its panel as the hotkey does. Asked before there is a panel
+   *  (the app is starting, or has just stepped in for the native
+   *  launcher), the show waits for the core to turn the launcher on, a
+   *  little while at most. */
+  show: () => void;
   /** Whether there is a panel to show now. */
   showable: () => boolean;
   /** The hotkey that shows the panel, while macOS gave it; null else. */
@@ -325,6 +328,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     painted: (seq) => panel?.painted(seq),
     slim: (on) => panel?.slim(on),
   };
+  // A show asked for before the core has turned the launcher on, which
+  // makes the panel: carried out once it has.
+  const pendingShow = new PendingShow({
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+    log: (line) => console.warn(line),
+  });
   const publish = (channel: string, data: unknown) => {
     if (!panel || panel.window.isDestroyed()) return;
     panel.window.webContents.send(channel, data);
@@ -742,6 +752,17 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       );
       syncGauges();
       deps.changed?.();
+      // A show held for it is carried out once its page has loaded: told
+      // of the show before then, the page would miss it.
+      const made = panel;
+      pendingShow.ready(() => {
+        const contents = made.window.webContents;
+        const show = () => {
+          if (panel === made && !made.window.isDestroyed()) current.show();
+        };
+        if (contents.isLoading()) contents.once('did-finish-load', show);
+        else show();
+      });
     },
     turnOff: () => {
       if (held?.ok) unregisterHotkey(held.accelerator);
@@ -881,9 +902,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       return showing;
     },
     show: () => {
-      if (!panel) return false;
-      current.show();
-      return true;
+      if (panel) current.show();
+      else pendingShow.ask();
     },
     showable: () => panel !== null,
     hotkey: () => (held?.ok ? held.accelerator : null),
@@ -904,6 +924,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     standDown: () => {
       if (standing) return;
       standing = true;
+      // The native launcher is to be used: a show held for this one goes.
+      pendingShow.cancel();
       if (hasJoined) link.leave();
       if (recordingTimer) stopRecording();
       face.turnOff();
