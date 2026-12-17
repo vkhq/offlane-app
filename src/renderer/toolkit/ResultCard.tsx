@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { type AppIcon, Ellipsis, Play } from '../components/icons';
 import { ProgressBar } from '../components/ProgressBar';
@@ -52,6 +52,7 @@ export function ResultCard({
   hint,
   details,
   note,
+  saved,
   failed = false,
   help,
   progress,
@@ -80,6 +81,11 @@ export function ResultCard({
    *  Several are each a paragraph of their own, so notes on different
    *  things don't read as one sentence. */
   note?: string | readonly string[];
+  /** Why it was saved where it was, when not beside its original ("Saved
+   *  in your Download Folder: …", see savedLine): under its details, and
+   *  said with each of its buttons, so a screen reader hears it with the
+   *  result rather than only by reading on past it. */
+  saved?: string | null;
   /** The line is an error. */
   failed?: boolean;
   /** What the page knows of it beyond what the core said, under the note:
@@ -104,6 +110,8 @@ export function ResultCard({
   const notes = (typeof note === 'string' ? [note] : (note ?? [])).filter(
     Boolean,
   );
+  const savedId = useId();
+  const describedBy = saved ? savedId : undefined;
 
   return (
     <div
@@ -168,6 +176,7 @@ export function ResultCard({
               type="button"
               aria-label="Play"
               title="Play"
+              aria-describedby={describedBy}
               onClick={start}
               className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-canvas"
             >
@@ -178,6 +187,7 @@ export function ResultCard({
               <button
                 type="button"
                 data-result-action
+                aria-describedby={describedBy}
                 onClick={action.run}
                 className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold ${
                   action.danger ? 'text-brand' : 'bg-well text-ink'
@@ -190,6 +200,7 @@ export function ResultCard({
           <button
             type="button"
             aria-label={moreActionsLabel(title)}
+            aria-describedby={describedBy}
             // Never where a run's end puts the focus (see RESULT_FOCUS).
             data-result-menu
             onClick={() => onMenu(start)}
@@ -199,10 +210,17 @@ export function ResultCard({
           </button>
         </div>
       </div>
-      {/* The note, and the page's help, across the card's whole width: a
-          sentence or two reads badly in the column beside the picture. */}
-      {(notes.length > 0 || help) && (
+      {/* Why it was saved where it was, the note, and the page's help,
+          across the card's whole width: a sentence or two reads badly in
+          the column beside the picture. */}
+      {(saved || notes.length > 0 || help) && (
         <div className="flex flex-col items-start gap-2 border-t border-hairline px-4 py-2.5">
+          {saved && (
+            // Wraps rather than being cut short: the reason is the point.
+            <p id={savedId} className="text-[12px] leading-4 text-ink-soft">
+              {saved}
+            </p>
+          )}
           {notes.map((line, at) => (
             // A line's place is its key: the same words can come twice.
             <p key={at} className="text-[12px] leading-4 text-ink-soft">

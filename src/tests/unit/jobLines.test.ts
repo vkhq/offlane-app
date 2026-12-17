@@ -20,6 +20,10 @@ import {
 import type { EngineOffer } from 'offlane-core/shared/engines';
 import { ResultCard } from '../../renderer/toolkit/ResultCard';
 import { File as FileIcon } from '../../renderer/components/icons';
+import { describedBy } from './describedBy';
+import { TextResult } from '../../renderer/toolkit/TextResult';
+import { AudioPlayer } from '../../renderer/toolkit/AudioPlayer';
+import type { PlayerFile } from '../../renderer/toolkit/PlayerModal';
 
 const reason =
   'long-scan-20.pdf is a scan: its pages are pictures with no text, so converting it would give pictures and no words. Make a searchable copy with Extract Text’s Searchable PDF first, then convert that.';
@@ -162,5 +166,106 @@ describe('a result card, as VoiceOver reads it', () => {
 
   test('its progress bar names its file', () => {
     assert.match(markup(46), /<progress aria-label="scan\.pdf"/);
+  });
+});
+
+describe('a result card saved away from its original', () => {
+  const line =
+    'Saved in your Download Folder: the original is in a temporary folder.';
+  const card = (saved?: string | null) =>
+    renderToStaticMarkup(
+      createElement(ResultCard, {
+        icon: FileIcon,
+        title: 'scan.pdf',
+        details: 'PDF · 1 MB',
+        saved,
+        action: { label: 'Show in Finder', run: () => {} },
+        onMenu: () => {},
+      }),
+    );
+
+  test('says where and why under it, wrapping, in small grey words', () => {
+    const markup = card(line);
+    const at = markup.indexOf(line);
+    assert.ok(at > 0);
+    const tag = markup.slice(markup.lastIndexOf('<', at), at);
+    assert.match(tag, /^<p /);
+    assert.match(tag, /text-\[12px\]/);
+    assert.match(tag, /text-ink-soft/);
+    assert.doesNotMatch(tag, /truncate/);
+  });
+
+  test('is heard with its buttons, where a run’s end puts the focus', () => {
+    const markup = card(line);
+    assert.equal(
+      describedBy(markup, /<button[^>]*data-result-action[^>]*>/),
+      line,
+    );
+    assert.equal(
+      describedBy(markup, /<button[^>]*data-result-menu[^>]*>/),
+      line,
+    );
+  });
+
+  test('adds nothing without a line: beside it, or by the setting', () => {
+    for (const saved of [undefined, null, '']) {
+      const markup = card(saved);
+      assert.doesNotMatch(markup, /Saved in your/);
+      assert.doesNotMatch(markup, /aria-describedby/);
+      // No empty strip across the card's foot either.
+      assert.doesNotMatch(markup, /border-t/);
+    }
+  });
+});
+
+describe('a text or sound result saved away from its original', () => {
+  const line = 'Saved in your Download Folder: a link has no folder.';
+
+  test('a text’s card says it, and is heard with it', () => {
+    const markup = (saved?: string) =>
+      renderToStaticMarkup(
+        createElement(TextResult, {
+          title: 'talk.srt',
+          details: 'SRT · 2 KB',
+          text: { kind: 'srt', text: '' },
+          saved,
+        }),
+      );
+    assert.match(
+      markup(line),
+      new RegExp(
+        `<p id="[^"]+" class="text-\\[12px\\] text-ink-soft">${line}</p>`,
+      ),
+    );
+    assert.equal(describedBy(markup(line), /<div role="group"[^>]*>/), line);
+    assert.equal(
+      describedBy(markup(line), /<button[^>]*data-result-action[^>]*>/),
+      line,
+    );
+    assert.doesNotMatch(markup(), /Saved in your|aria-describedby/);
+  });
+
+  test('a sound’s player says it, and is heard with it', () => {
+    const markup = (saved?: string) =>
+      renderToStaticMarkup(
+        createElement(AudioPlayer, {
+          file: { id: 'job-1' } as PlayerFile,
+          title: 'talk.m4a',
+          details: 'M4A',
+          saved,
+        }),
+      );
+    assert.match(
+      markup(line),
+      new RegExp(
+        `<p id="[^"]+" class="text-\\[12px\\] text-ink-soft">${line}</p>`,
+      ),
+    );
+    assert.equal(describedBy(markup(line), /<div role="group"[^>]*>/), line);
+    assert.equal(
+      describedBy(markup(line), /<button[^>]*aria-label="Play"[^>]*>/),
+      line,
+    );
+    assert.doesNotMatch(markup(), /Saved in your|aria-describedby/);
   });
 });

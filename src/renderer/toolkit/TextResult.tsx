@@ -2,6 +2,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -24,6 +25,7 @@ import {
 } from 'offlane-core/shared/textResult';
 import type { ResultRef } from 'offlane-core/shared/results';
 import type { ToolJob } from 'offlane-core/shared/tools';
+import { savedLine } from '../../shared/savesTo';
 import { Ellipsis } from '../components/icons';
 import { takePlayFrom } from '../recordings/moments';
 import { moreActionsLabel, revealLabel } from './ResultCard';
@@ -57,6 +59,7 @@ export function TextResult({
   original,
   problem,
   made,
+  saved,
   player,
   onSeek,
   heard,
@@ -78,6 +81,9 @@ export function TextResult({
   problem?: string;
   /** Where it was made: "Transcribed on this Mac" (see madeOnThisMac). */
   made?: string | null;
+  /** Why it was saved where it was, when not beside its original (see
+   *  savedLine): at the foot of the card, and said with it and its Copy. */
+  saved?: string | null;
   /** The source's player, for a transcript: above the text. */
   player?: ReactNode;
   /** Plays the source from `seconds` in, from a transcript's times. */
@@ -98,6 +104,8 @@ export function TextResult({
   /** The result it is: its name drags out, and ⌘C copies the file. */
   result?: ResultRef;
 }) {
+  const savedId = useId();
+  const describedBy = saved ? savedId : undefined;
   // What was just done, or why it couldn't be: said for a while beside the
   // buttons, a reason for longer, as it takes longer to read.
   const [said, setSaid] = useState('');
@@ -141,6 +149,7 @@ export function TextResult({
     <div
       role="group"
       aria-label={`${title}, text`}
+      aria-describedby={describedBy}
       onKeyDown={(event) => copyKey(event, result)}
       className="flex flex-col gap-3 rounded-3xl bg-canvas px-4 py-3 shadow-card"
     >
@@ -207,6 +216,7 @@ export function TextResult({
           disabled={!text}
           // Its own action, where a run's end puts the focus.
           data-result-action
+          aria-describedby={describedBy}
           className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-canvas disabled:opacity-40"
         >
           Copy
@@ -223,6 +233,11 @@ export function TextResult({
       </div>
 
       {made && <p className="text-[12px] text-ink-soft">{made}</p>}
+      {saved && (
+        <p id={savedId} className="text-[12px] text-ink-soft">
+          {saved}
+        </p>
+      )}
     </div>
   );
 }
@@ -549,6 +564,7 @@ export function RunTextResult({
       original={original}
       problem={problem}
       made={madeOnThisMac(job.toolId)}
+      saved={savedLine(job)}
       {...(plays && {
         player: (
           <SourcePlayer file={file} request={request} onTime={setHeard} />

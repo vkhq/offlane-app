@@ -37,6 +37,7 @@ import { LiveText, RunTextResult } from './TextResult';
 import { textKindOf } from 'offlane-core/shared/textResult';
 import type { ResultGroup } from './rounds';
 import type { StepInput } from './steps';
+import { savedLine } from '../../shared/savesTo';
 import { type CardWords, cardLines, cardNote, statusLine } from './jobLines';
 import {
   madeLabel,
@@ -365,6 +366,7 @@ function JobCard({
       title={name}
       details={details}
       note={cardLines(job, words)}
+      saved={savedLine(job)}
       help={isActive(job) ? undefined : help}
       failed={job.status === 'failed'}
       progress={job.status === 'running' ? job.progress : undefined}
@@ -412,7 +414,8 @@ const cardDetails = (output: string, info: AudioFileInfo | null) => [
 /**
  * A finished sound: its own player, in place of the card, with what it is
  * read from the file (type, codec, channels, sample rate, bitrate, size),
- * then the run's note. A run that made several (Extract Audio's tracks) is
+ * then the run's note, and why the run saved it where it did (on the first,
+ * as the note is). A run that made several (Extract Audio's tracks) is
  * one of these for each, with What's Next? (for them all) under the last.
  */
 function AudioResult({
@@ -452,6 +455,7 @@ function AudioResult({
       title={output}
       details={details}
       next={next}
+      saved={index === 0 ? savedLine(job) : null}
       onMenu={() => void jobMenu(job, false, () => {}, index)}
       result={{ source: 'tool', id: job.id, index }}
     />

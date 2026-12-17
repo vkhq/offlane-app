@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -52,6 +53,7 @@ export function AudioPlayer({
   leading,
   trailing,
   dimmed = false,
+  saved,
   result,
 }: {
   file: PlayerFile;
@@ -68,9 +70,14 @@ export function AudioPlayer({
   trailing?: ReactNode;
   /** Shown faded: a track not picked. */
   dimmed?: boolean;
+  /** Why it was saved where it was, when not beside its original (see
+   *  savedLine): at the foot of the player, and said with it and its Play. */
+  saved?: string | null;
   /** The result it is: its name drags out, and ⌘C copies it. */
   result?: ResultRef;
 }) {
+  const savedId = useId();
+  const describedBy = saved ? savedId : undefined;
   /** Asked to play (or seek): from then on it is readied and loaded. */
   const [wanted, setWanted] = useState(false);
   const sound = useRef<HTMLAudioElement>(null);
@@ -177,6 +184,7 @@ export function AudioPlayer({
     <div
       role="group"
       aria-label={`${title}, audio`}
+      aria-describedby={describedBy}
       onKeyDown={(event) => {
         onKeyDown(event);
         copyKey(event, result);
@@ -240,6 +248,7 @@ export function AudioPlayer({
           type="button"
           aria-label={playing ? 'Pause' : 'Play'}
           title={playing ? 'Pause (Space)' : 'Play (Space)'}
+          aria-describedby={describedBy}
           onClick={toggle}
           className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-[scale] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
@@ -267,6 +276,11 @@ export function AudioPlayer({
           </span>
         </Control>
       </div>
+      {saved && (
+        <p id={savedId} className="text-[12px] text-ink-soft">
+          {saved}
+        </p>
+      )}
     </div>
   );
 }
