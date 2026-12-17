@@ -50,17 +50,18 @@ export function pictureHint(format: DocumentFormat): string {
  * file's pictures went are about different things, so they don't read as
  * one sentence. The core joins its sentences with a space, each ending in a
  * full stop; a full stop inside the quotes of a folder's name is part of
- * the name, not the end of a sentence.
+ * the name, not the end of a sentence. Only the folder's name is quoted, and
+ * the name may hold quotes of its own, so it runs from the first opening
+ * quote to the last closing one.
  */
 export function documentNoteLines(note: string): string[] {
   const lines: string[] = [];
   let start = 0;
-  let quoted = false;
+  const opens = note.indexOf('“');
+  const closes = note.lastIndexOf('”');
   for (let at = 0; at < note.length; at += 1) {
-    const char = note[at];
-    if (char === '“') quoted = true;
-    else if (char === '”') quoted = false;
-    else if (char === '.' && !quoted && note[at + 1] === ' ') {
+    const quoted = opens !== -1 && opens < at && at < closes;
+    if (note[at] === '.' && !quoted && note[at + 1] === ' ') {
       lines.push(note.slice(start, at + 1).trim());
       start = at + 2;
     }

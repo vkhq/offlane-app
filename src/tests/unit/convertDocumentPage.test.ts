@@ -99,6 +99,24 @@ describe('the core’s note on a converted document', () => {
     );
   });
 
+  test('keeps a folder’s name whole when it has quotes of its own', () => {
+    assert.deepEqual(
+      documentNoteLines(
+        'Page design isn’t kept: headers, footers, columns and exact fonts are left out. Its pictures are in the folder “Say “hi”. Now_files” beside it.',
+      ),
+      [
+        'Page design isn’t kept: headers, footers, columns and exact fonts are left out.',
+        'Its pictures are in the folder “Say “hi”. Now_files” beside it.',
+      ],
+    );
+    assert.deepEqual(
+      documentNoteLines(
+        'Its pictures are in the folder “Draft”. Two_files” beside it.',
+      ),
+      ['Its pictures are in the folder “Draft”. Two_files” beside it.'],
+    );
+  });
+
   test('gives nothing for an empty note', () => {
     assert.deepEqual(documentNoteLines(''), []);
     assert.deepEqual(documentNoteLines('  '), []);
