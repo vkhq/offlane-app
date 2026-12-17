@@ -606,7 +606,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     openBoard: () => deps.openWindow('activity'),
   };
   const gaugeItems = new GaugeItems((id) =>
-    createGaugeItem(async () =>
+    createGaugeItem(id, async () =>
       gaugeMenuItems(id, await link.gaugeMenu(id), gaugeActions),
     ),
   );

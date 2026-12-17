@@ -5,6 +5,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 import type { LauncherMenu } from 'offlane-core/shared/core/launcherApi';
 import { writeLeft } from 'offlane-core/shared/launcher/timers';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
+import type { GaugeId } from 'offlane-core/shared/system/gauges';
 import type { JobStatus } from 'offlane-core/shared/types';
 import type { TrayState as CoreTrayState } from 'offlane-core/dist/types/src/launcher/menu.js';
 
@@ -68,6 +69,19 @@ export interface TrayActions {
  *  these colour codes and draws nothing of them. */
 const RED = '\u001b[31m';
 const PLAIN = '\u001b[0m';
+
+/** The GUID Offlane's own menu bar item is made with. macOS keeps its place
+ *  under it, and the native part finds the item by it to give it a name
+ *  VoiceOver reads. Never changed, so the item keeps its place. */
+export const TRAY_GUID = 'df31414c-9789-405b-9502-baa6ee878449';
+
+/** The GUID each gauge's menu bar item is made with, for the same. */
+export const GAUGE_GUIDS: Record<GaugeId, string> = {
+  cpu: '5f2d72da-75d7-4d37-9d13-6e0168001d6e',
+  memory: 'd38f0186-1d60-466f-8a07-410c4fec546c',
+  battery: '1e23e1dc-913e-4eba-a75d-cad571e0fafe',
+  network: 'b7d6d641-4a40-425f-a2cf-2063d3d60a24',
+};
 
 /** Beside the icon while every microphone is muted: red, so it is seen at a
  *  glance, and words, so VoiceOver says what it means. */

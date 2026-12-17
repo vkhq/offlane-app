@@ -11,9 +11,20 @@ import {
 import { brand } from 'offlane-core/shared/brand';
 import { SECOND } from 'offlane-core/shared/launcher/timers';
 import type { WorkSessionLine } from 'offlane-core/shared/launcher/workSessions';
+import type { GaugeId } from 'offlane-core/shared/system/gauges';
+import { labelMenuBarItem } from './appearance';
 import type { GaugeItem } from './gauges';
 
-import { trayText, trayTitle, trayToolTip } from './trayMenu';
+import {
+  GAUGE_GUIDS,
+  TRAY_GUID,
+  trayText,
+  trayTitle,
+  trayToolTip,
+} from './trayMenu';
+
+/** Gives a menu bar item, by its GUID, a name VoiceOver reads. */
+type LabelItem = (guid: string, label: string) => boolean;
 
 /** Black on transparent, and named …Template, so macOS draws it to suit the
  *  menu bar; the @2x beside it is found by name. */
@@ -27,15 +38,18 @@ const iconFile = () =>
 
 /**
  * The menu bar icon. Its menu is made each time it opens, so what it lists is
- * never old: at once, or once the core has said what it lists.
+ * never old: at once, or once the core has said what it lists. VoiceOver
+ * reads it as Offlane; its tooltip, which changes, is read as help.
  */
 export function createTray(
   menu: () =>
     | MenuItemConstructorOptions[]
     | Promise<MenuItemConstructorOptions[]>,
+  label: LabelItem = labelMenuBarItem,
 ): Tray {
-  const tray = new Tray(iconFile());
+  const tray = new Tray(iconFile(), TRAY_GUID);
   tray.setToolTip(brand.productName);
+  label(TRAY_GUID, brand.productName);
   const popUp = (items: MenuItemConstructorOptions[]) => {
     if (!tray.isDestroyed()) {
       tray.popUpContextMenu(Menu.buildFromTemplate(items));
@@ -59,9 +73,12 @@ export function createTray(
  * each time it is clicked, as the gauge's details are read only then.
  */
 export function createGaugeItem(
+  id: GaugeId,
   menu: () => Promise<MenuItemConstructorOptions[]>,
+  label: LabelItem = labelMenuBarItem,
 ): GaugeItem {
-  const tray = new Tray(nativeImage.createEmpty());
+  const guid = GAUGE_GUIDS[id];
+  const tray = new Tray(nativeImage.createEmpty(), guid);
   const open = () => {
     menu().then(
       (items) => {
@@ -81,8 +98,11 @@ export function createGaugeItem(
         tray.setTitle(title, { fontType: 'monospacedDigit' });
       }
     },
-    setLabel: (label) => {
-      if (!tray.isDestroyed()) tray.setToolTip(label);
+    setLabel: (text) => {
+      if (tray.isDestroyed()) return;
+      tray.setToolTip(text);
+      // Read by VoiceOver as the item's name, rather than its digits alone.
+      label(guid, text);
     },
     destroy: () => {
       if (!tray.isDestroyed()) tray.destroy();

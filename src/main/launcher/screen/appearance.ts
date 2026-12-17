@@ -12,6 +12,10 @@ export interface WindowAppearance {
    *  app in front where it is. A build from before this was added doesn't
    *  have it. */
   keepInactive?(handle: Buffer): boolean;
+  /** Takes the GUID a menu bar item was made with and the name VoiceOver
+   *  is to read for it; whether the item was found and named. A build from
+   *  before this was added doesn't have it. */
+  labelStatusItem?(guid: string, label: string): boolean;
 }
 
 let loaded: WindowAppearance | null | undefined;
@@ -99,4 +103,25 @@ export function keepInactive(
     console.warn('[launcher] A panel couldn’t be kept inactive:', error);
   }
   return false;
+}
+
+/**
+ * Gives the menu bar item made with `guid` a name VoiceOver reads, as
+ * Electron's Tray can't: it reads the tooltip as help only. Does nothing
+ * where the native part, or this part of it, isn't there. An item not found
+ * isn't warned of, as a gauge's name is given again each time it changes.
+ */
+export function labelMenuBarItem(
+  guid: string,
+  label: string,
+  native: WindowAppearance | null = windowAppearance(),
+): boolean {
+  if (typeof native?.labelStatusItem !== 'function') return false;
+  if (guid === '' || label === '') return false;
+  try {
+    return native.labelStatusItem(guid, label);
+  } catch (error) {
+    console.warn('[launcher] A menu bar item couldn’t be named:', error);
+    return false;
+  }
 }
