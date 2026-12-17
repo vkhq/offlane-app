@@ -14,7 +14,8 @@
 // CPU at rest again; the core is stopped around that stretch, as it reads
 // the gauges only as it starts. Then with the trace on: the start, the
 // show, the keys, the views and a scroll, each read from the lines both
-// launchers write. Both launchers are shown the same way: their real
+// launchers write. The core is stopped before each launcher and after it,
+// as the core takes the trace from the app that starts it. Both launchers are shown the same way: their real
 // hotkey, posted to the session with the launcher's own process in front,
 // so the hotkey macOS registered for it fires as it does for a person. That
 // input reaches every app, so it is posted only on GitHub's Macs, where
@@ -1033,10 +1034,12 @@ async function measureKind(
 ): Promise<{ result: KindResult; showBroken: string | null }> {
   const result = untaken('the run stopped before it');
   const bench = new Bench(kind, paths, options, deadline);
-  // Stopped part-way, the app and the native launcher are stopped at once,
-  // as Bench.stop does; the core stays, as when a person quits.
+  // Stopped part-way, the app, the native launcher and the core are stopped
+  // at once, as the end of each launcher's run stops them: a core the app
+  // started with the trace on would otherwise go on writing every query to
+  // its log.
   const dropStop = undos.add(() =>
-    stopSync(paths.executable, paths.launcher, false),
+    stopSync(paths.executable, paths.launcher, true),
   );
   console.log(`The ${kind} launcher:`);
 
@@ -1072,7 +1075,11 @@ async function measureKind(
   let failure: string | null = null;
   try {
     await withSetting(nativeTrace, null, undos, async () => {
-      await bench.stop();
+      // The core takes OFFLANE_TRACE from the app that starts it, and the
+      // last launcher's traced stretch may have left one running with it on.
+      // Each launcher starts from no core, so the app starts one with the
+      // trace off for the quiet stretch, as for the launcher before.
+      await bench.stopAll();
       await quietStretch(bench, result);
       setNativeTrace('launcher');
       traced.stretch = await tracedStretch(bench, result);
@@ -1082,7 +1089,9 @@ async function measureKind(
     console.log(`  Stopped: ${failure}`);
   } finally {
     const appLines = bench.app?.lines ?? [];
-    await bench.stop().catch(() => {});
+    // The core goes too, as it was started with the trace on: none is left
+    // writing queries to its log once the bench is done.
+    await bench.stopAll().catch(() => {});
     log.kill('SIGTERM');
     dropLog();
     dropStop();
