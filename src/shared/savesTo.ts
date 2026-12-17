@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The short line by a Run button that says where its results will be saved,
+// before the run. The core decides where each input's results go, by the
+// same code its runs use (`tools.saveTargets`); this only words its answer,
+// and the channel the main window's page asks it on.
+//
+// No Electron, Node or React here: main, the preload, the page and the unit
+// tests load it.
+import { SAVE_FOLDER_NAME } from 'offlane-core/shared/saveFolder';
+import type {
+  SaveTargets,
+  SaveTo,
+  SaveWhy,
+} from 'offlane-core/shared/saveTargets';
+
+export const SAVES_TO_IPC = {
+  /** Where a tool's run on the inputs given would save its results. */
+  tools: 'saves-to:tools',
+} as const;
+
+/** An earlier result a later step runs on, as the page names it. */
+export type SavesToOutput = {
+  source: 'tool' | 'download';
+  jobId: string;
+  index: number;
+};
+
+/** What the page asks about: a tool's inputs, as a run would name them. */
+export type SavesToAsk<F> = {
+  files: readonly F[];
+  links: readonly string[];
+  outputs?: readonly SavesToOutput[];
+};
+
+/** The core's answer as the page is given it: where each input's results
+ *  go and why, in order, without the inputs, which for a file dropped or
+ *  picked is where it is. */
+export type PageSaveTargets = {
+  items: { to: SaveTo; why?: SaveWhy }[];
+  summary: SaveTargets<unknown>['summary'];
+};
+
+/** The API the preload exposes as `window.savesTo`. */
+export type SavesToApi = {
+  /** Where a run of `toolId` on these inputs would save its results; with
+   *  no tool, where any tool's would. Never a folder. */
+  tools(
+    toolId: string | null,
+    ask: SavesToAsk<File | { token: string }>,
+  ): Promise<PageSaveTargets>;
+};
+
+/** The most inputs one question names, as one run may. */
+export const MAX_ASKED = 1000;
+
+const isString = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= max;
+
+/** A list from the page, refused if it isn't one or is too long. */
+function listOf(value: unknown): unknown[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_ASKED) {
+    throw new Error('Invalid request');
+  }
+  return value;
+}
+
+/**
+ * The page's question as `tools.saveTargets` takes it, checked as untrusted:
+ * a file as the preload names it, a path only it can see for one dropped or
+ * picked, or a saved file's token; links; and earlier results. The core
+ * checks each again, as a run's are.
+ */
+export function savesToParams(toolId: unknown, ask: unknown): unknown {
+  if (toolId !== null && !isString(toolId, 200)) {
+    throw new Error('Invalid request');
+  }
+  if (typeof ask !== 'object' || ask === null || Array.isArray(ask)) {
+    throw new Error('Invalid request');
+  }
+  const { files, links, outputs } = ask as Record<string, unknown>;
+  const asked = {
+    files: listOf(files).map((file) => {
+      if (isString(file, 4096)) return { picked: file };
+      const token = (file as { token?: unknown } | null)?.token;
+      if (isString(token, 200)) return { token };
+      throw new Error('Invalid request');
+    }),
+    links: listOf(links).map((link) => {
+      if (!isString(link, 4096)) throw new Error('Invalid request');
+      return link;
+    }),
+    outputs: listOf(outputs).map((output) => {
+      const { source, jobId, index } = (output ?? {}) as Record<
+        string,
+        unknown
+      >;
+      if (
+        (source !== 'tool' && source !== 'download') ||
+        !isString(jobId, 200) ||
+        !Number.isSafeInteger(index) ||
+        (index as number) < 0
+      ) {
+        throw new Error('Invalid request');
+      }
+      return { source, jobId, index };
+    }),
+  };
+  if (asked.files.length + asked.links.length + asked.outputs.length === 0) {
+    throw new Error('Invalid request');
+  }
+  return toolId === null ? asked : { toolId, ...asked };
+}
+
+/** The core's answer for the page: where each goes and why, and no more. */
+export function savesToAnswer(answer: unknown): PageSaveTargets {
+  const { items, summary } = answer as SaveTargets<unknown>;
+  return {
+    items: items.map(({ to, why }) =>
+      why === undefined ? { to } : { to, why },
+    ),
+    summary,
+  };
+}
+
+/** How a place is said after the first part of a mixed line. */
+const placeWords: Record<SaveTo, string> = {
+  beside: 'beside the originals',
+  'download-folder': `to the ${SAVE_FOLDER_NAME}`,
+  'recipe-folder': 'to the recipe’s folder',
+};
+
+/** The inputs a reason names, one and several; none for a reason that says
+ *  nothing of what the input is. */
+const whoWords: Partial<Record<SaveWhy, readonly [string, string]>> = {
+  link: ['the link', 'links'],
+  download: ['the download', 'downloads'],
+  pasted: ['the pasted file', 'pasted files'],
+  capture: ['the capture', 'captures'],
+  recording: ['the recording', 'recordings'],
+  unwritable: ['the file in a read-only folder', 'files in read-only folders'],
+};
+
+/**
+ * Who goes to a place, by why: "captures", "the link and recordings". Two
+ * kinds at most are named; with more, or a reason that names nothing,
+ * "the rest".
+ */
+function whoOf(whys: readonly (SaveWhy | undefined)[]): string {
+  const counts = new Map<SaveWhy | undefined, number>();
+  for (const why of whys) counts.set(why, (counts.get(why) ?? 0) + 1);
+  if (counts.size > 2) return 'the rest';
+  const words: string[] = [];
+  for (const [why, count] of counts) {
+    const who = why === undefined ? undefined : whoWords[why];
+    if (!who) return 'the rest';
+    words.push(count === 1 ? who[0] : who[1]);
+  }
+  return words.join(' and ');
+}
+
+/**
+ * The line by a Run button, from the core's answer: "Saves to: Download
+ * Folder", "Saves beside the original", or, for inputs that go both ways,
+ * which go where, briefly: "Beside the originals; captures to the Download
+ * Folder". Null when there is nothing to say: no inputs, or a tool that
+ * changes its files where they are rather than saving new ones.
+ */
+export function savesToLine(targets: PageSaveTargets): string | null {
+  const { items, summary } = targets;
+  if (items.length === 0) return null;
+  if (items.every(({ why }) => why === 'in-place')) return null;
+  const several = items.length > 1;
+  switch (summary) {
+    case 'download-folder':
+      return `Saves to: ${SAVE_FOLDER_NAME}`;
+    case 'recipe-folder':
+      return 'Saves to the recipe’s folder';
+    case 'beside':
+      return `Saves beside the ${several ? 'originals' : 'original'}`;
+    case 'mixed':
+      break;
+  }
+  // Mixed: beside first, as that is what most go to, then each place the
+  // rest go to, saying which those are.
+  const order: SaveTo[] = ['beside', 'recipe-folder', 'download-folder'];
+  const groups = order
+    .map((to) => items.filter((item) => item.to === to))
+    .filter((group) => group.length > 0);
+  const parts = groups.map((group, at) => {
+    const to = group[0].to;
+    if (at === 0) {
+      const place =
+        to === 'beside'
+          ? `beside the ${group.length > 1 ? 'originals' : 'original'}`
+          : placeWords[to];
+      return place.charAt(0).toUpperCase() + place.slice(1);
+    }
+    return `${whoOf(group.map(({ why }) => why))} ${placeWords[to]}`;
+  });
+  return parts.join('; ');
+}

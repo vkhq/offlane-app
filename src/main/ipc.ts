@@ -36,6 +36,7 @@ import type {
 import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads.js';
 import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
 import { SILENCES_IPC } from '../shared/silences';
+import { SAVES_TO_IPC, savesToAnswer, savesToParams } from '../shared/savesTo';
 import { historyList } from './ipc/historyList';
 import { registerResults } from './results';
 import { registerReadAloud } from './readAloudIpc';
@@ -250,6 +251,16 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     };
   });
   ipcHandle(IPC.toolsList, 'jobs.list');
+  // Where a run on the page's inputs would save its results, said by its
+  // Run button before it runs: the core decides, as its runs do. Its answer
+  // names each input again, a path for one dropped or picked, so the page
+  // is given only where each goes and why.
+  ipcHandle(
+    SAVES_TO_IPC.tools,
+    'tools.saveTargets',
+    savesToParams,
+    savesToAnswer,
+  );
 
   // Batch Rename's list: what is known of the page's files and the names
   // in their folders, by keys in place of paths (see tools/renameInfo.ts).

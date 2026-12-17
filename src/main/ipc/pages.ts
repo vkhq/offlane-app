@@ -51,6 +51,7 @@ import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
 import { RECORDINGS_IPC } from '../../shared/recordings';
 import { SILENCES_IPC } from '../../shared/silences';
+import { SAVES_TO_IPC } from '../../shared/savesTo';
 import { CUT_WORDS_IPC } from '../../shared/cutWords';
 import { RECORD_SCREEN_IPC } from '../../shared/recordScreen';
 import { RECIPES_IPC } from '../../shared/recipes/ipc';
@@ -159,6 +160,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [IPC.toolsConnected]: main('catalog.list'),
     [IPC.toolsRun]: main('tools.run'),
     [IPC.toolsRenameInfo]: main('tools.renameInfo'),
+    [SAVES_TO_IPC.tools]: main('tools.saveTargets'),
     [IPC.toolsList]: main('jobs.list'),
     [IPC.toolsCancel]: main('jobs.cancel'),
     [IPC.toolsRemove]: main('jobs.remove'),

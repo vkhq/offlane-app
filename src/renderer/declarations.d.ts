@@ -49,6 +49,9 @@ interface Window {
   media: import('offlane-core/shared/types').MediaApi;
   /** Cut Silences: what would be cut of the file its page shows. */
   silences: import('../shared/silences').SilencesApi;
+  /** Every tool's page: where its results will be saved, said by its Run
+   *  button before it runs. */
+  savesTo: import('../shared/savesTo').SavesToApi;
   /** Cut by Words: the words of the file its page shows. */
   cutWords: import('../shared/cutWords').CutWordsApi;
   /** Files a tool page is given that main reads for it: a paste's, a

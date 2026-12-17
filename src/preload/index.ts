@@ -42,6 +42,7 @@ import { usage } from './usage';
 import { account } from './account';
 import { toolSettings } from './toolSettings';
 import { silences } from './silences';
+import { savesTo } from './savesTo';
 import { cutWords } from './cutWords';
 import { mac } from './mac';
 import { engineDownloads, engines } from './engines';
@@ -404,6 +405,8 @@ contextBridge.exposeInMainWorld('storage', storage);
 contextBridge.exposeInMainWorld('toolSettings', toolSettings);
 // Cut Silences: what would be cut of the file its page shows.
 contextBridge.exposeInMainWorld('silences', silences);
+// Every tool's page: where its results will be saved, said by its Run button.
+contextBridge.exposeInMainWorld('savesTo', savesTo);
 // Cut by Words: the words of the file its page shows.
 contextBridge.exposeInMainWorld('cutWords', cutWords);
 contextBridge.exposeInMainWorld('signatures', signatures);
