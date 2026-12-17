@@ -35,11 +35,25 @@ export type SearchGroup = {
 export type SearchMatch = {
   found: boolean;
   section: string | null;
+  /** The group and the section, read out for the row and shown as its
+   *  tooltip. */
   label: string | null;
+  /** The section alone, drawn under the group's name, which the row
+   *  already shows. */
+  heading: string | null;
+  /** How closely it matched, for listing the closest first: 0 for the
+   *  group's name or a heading, 1 for other words. */
+  rank: number;
 };
 
 /** What a search finds nothing of. */
-export const missed: SearchMatch = { found: false, section: null, label: null };
+export const missed: SearchMatch = {
+  found: false,
+  section: null,
+  label: null,
+  heading: null,
+  rank: 1,
+};
 
 /** The line under a group found by one of its sections. It names the group
  *  too, as it is what the row is read out by. */
@@ -56,7 +70,25 @@ export const drawnSections = (
   sections.filter(({ needs }) => needs === undefined || has(needs));
 
 /** A group found at its top: named alone, as nothing in it is singled out. */
-const atTop: SearchMatch = { found: true, section: null, label: null };
+const atTop = (rank: number): SearchMatch => ({
+  found: true,
+  section: null,
+  label: null,
+  heading: null,
+  rank,
+});
+
+/** Lists the groups a search found closest first: those found by their
+ *  name or a heading before those found by other words, each kind in the
+ *  order Settings lists them. */
+export const byRank = <T>(
+  items: readonly T[],
+  match: (item: T) => SearchMatch,
+): T[] =>
+  items
+    .map((item, index) => ({ item, index, rank: match(item).rank }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ item }) => item);
 
 /**
  * What a search for `query` finds of `group`. A match on the group's own
@@ -64,25 +96,31 @@ const atTop: SearchMatch = { found: true, section: null, label: null };
  * matches is found before one found by its other words, so "clipboard"
  * opens Launcher at Clipboard History rather than at the first section
  * that mentions it, and last one found by its heading and words read
- * together, so "file search index" still finds File Search. A section
- * whose heading is the group's own name is its top: it opens there, named
- * alone, never as "Engines › Engines". An empty search finds every group,
- * at its top.
+ * together, so "file search index" still finds File Search. The first
+ * section drawn is the page's top: found there, the group opens at its top,
+ * named alone, never as "Engines › Engines" or "About Offlane › Offlane™".
+ * An empty search finds every group, at its top.
  */
 export function searchGroup(group: SearchGroup, query: string): SearchMatch {
   const needle = query.trim().toLowerCase();
   const has = (text: string) => text.toLowerCase().includes(needle);
-  if (has(`${group.name} ${group.words ?? ''}`)) return atTop;
+  if (has(group.name)) return atTop(0);
+  // Its own words, or its name read with them, as in "keys and names alias".
+  if (has(`${group.name} ${group.words ?? ''}`)) return atTop(1);
+  const byHeading = group.sections.find(({ name }) => has(name));
   const section =
-    group.sections.find(({ name }) => has(name)) ??
+    byHeading ??
     group.sections.find(({ words }) => has(words)) ??
     group.sections.find(({ name, words }) => has(`${name} ${words}`));
   if (!section) return missed;
-  if (section.name.toLowerCase() === group.name.toLowerCase()) return atTop;
+  const rank = byHeading ? 0 : 1;
+  if (section === group.sections[0]) return atTop(rank);
   return {
     found: true,
     section: section.id,
     label: sectionLabel(group.name, section.name),
+    heading: section.name,
+    rank,
   };
 }
 

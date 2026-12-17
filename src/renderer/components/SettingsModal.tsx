@@ -60,7 +60,12 @@ import {
   LAUNCHER_GROUP,
   LAUNCHER_SEARCH_GROUP,
 } from '../settings/launcher/group';
-import { missed, searchDrawn, type SearchGroup } from '../settings/search';
+import {
+  byRank,
+  missed,
+  searchDrawn,
+  type SearchGroup,
+} from '../settings/search';
 import {
   ABOUT,
   ABOUT_SEARCH,
@@ -259,8 +264,6 @@ const navSections: { title: string; groups: Group[] }[] = [
   },
 ];
 
-const groups = navSections.flatMap((section) => section.groups);
-
 /** App settings in a popup, shown while the settings store says so. */
 export function SettingsModal() {
   const { open, group: current } = useSettingsModal();
@@ -290,9 +293,14 @@ export function SettingsModal() {
       ? searchDrawn(group, query, hasPart)
       : missed;
   const matches = (group: Group) => found(group).found;
-  const shown = groups.filter(matches);
+  // Each part of the list's groups a search found, closest first, so
+  // "clipboard" lists Launcher, found by its Clipboard History heading,
+  // before Storage, found by an item's name.
+  const listedIn = (groupsOf: readonly Group[]) =>
+    byRank(groupsOf.filter(matches), found);
+  const shown = navSections.flatMap((part) => listedIn(part.groups));
   // While searching, show the chosen group if it matches, else the first
-  // group that does.
+  // group listed that does.
   const showing = groupToShow(
     current,
     shown.map(({ id }) => id),
@@ -370,7 +378,7 @@ export function SettingsModal() {
             </label>
 
             {navSections.map((section) => {
-              const listed = section.groups.filter(matches);
+              const listed = listedIn(section.groups);
               if (listed.length === 0) return null;
               return (
                 <div key={section.title} className="pt-6">
@@ -380,13 +388,14 @@ export function SettingsModal() {
                   <ul className="flex flex-col gap-px">
                     {listed.map((listedGroup) => {
                       const { id, name, icon } = listedGroup;
-                      const { section, label } = found(listedGroup);
+                      const { section, label, heading } = found(listedGroup);
                       return (
                         <li key={id}>
                           <GroupLink
                             name={name}
                             icon={icon}
                             label={label}
+                            heading={heading}
                             active={id === group?.id}
                             // Chosen while a search found it by a section,
                             // it opens there.

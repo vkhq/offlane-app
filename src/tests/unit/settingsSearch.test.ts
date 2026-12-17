@@ -1,8 +1,11 @@
 // Settings search: every group's words are given to the sections its page
 // draws, so a result found by them names that section under the group, as
-// "Launcher › Speak to Type", and choosing it opens the group there. Speak
-// to Type is also found by the words people use for talking instead of
-// typing. A group found by its own name opens at its top, named alone.
+// "Speak to Type" under "Launcher", read as "Launcher › Speak to Type", and
+// choosing it opens the group there. Speak to Type is also found by the
+// words people use for talking instead of typing. A group found by its own
+// name, or at its page's first heading, opens at its top, named alone, and
+// a group found by its name or a heading is listed before one found by
+// other words.
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 
@@ -10,6 +13,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { Search } from '../../renderer/components/icons';
+import { Section } from '../../renderer/components/settingsParts';
 import { GroupLink } from '../../renderer/settings/GroupLink';
 import {
   LAUNCHER_GROUP,
@@ -17,20 +21,25 @@ import {
   SPEAK_TO_TYPE_SECTION,
 } from '../../renderer/settings/launcher/group';
 import {
+  byRank,
   drawnSections,
   missed,
   searchDrawn,
   type SearchGroup,
   searchGroup,
+  type SearchMatch,
   sectionLabel,
 } from '../../renderer/settings/search';
 import {
+  ABOUT_SEARCH,
   ALL_SEARCH_GROUPS,
   BACKGROUND_SEARCH,
   CONNECTED_APPS_SEARCH,
   ENGINES_SEARCH,
   KEYS_SEARCH,
   PREFERENCES_SEARCH,
+  SHORTCUTS_SEARCH,
+  STORAGE_SEARCH,
   SUPPORT_SEARCH,
   TOOLKITS_SEARCH,
   TWEAKS_SEARCH,
@@ -52,6 +61,17 @@ const launcher = LAUNCHER_SEARCH_GROUP;
 const labelOf = (group: SearchGroup, query: string) =>
   searchGroup(group, query).label;
 
+/** Where a search opens a group and what it names, without its rank. */
+const opens = (match: SearchMatch) => ({
+  found: match.found,
+  section: match.section,
+  label: match.label,
+  heading: match.heading,
+});
+
+/** A group found at its top, named alone. */
+const atTop = { found: true, section: null, label: null, heading: null };
+
 const speakWords = [
   'speak',
   'speak to type',
@@ -71,11 +91,12 @@ const speakWords = [
 test('each of Speak to Type’s words finds Launcher, at Speak to Type', () => {
   for (const word of speakWords) {
     assert.deepEqual(
-      searchGroup(launcher, word),
+      opens(searchGroup(launcher, word)),
       {
         found: true,
         section: SPEAK_TO_TYPE_SECTION,
         label: 'Launcher › Speak to Type',
+        heading: 'Speak to Type',
       },
       word,
     );
@@ -84,11 +105,7 @@ test('each of Speak to Type’s words finds Launcher, at Speak to Type', () => {
 
 test('a group found by its own name opens at its top, named alone', () => {
   for (const word of ['Launcher', 'launch', '']) {
-    assert.deepEqual(
-      searchGroup(launcher, word),
-      { found: true, section: null, label: null },
-      word,
-    );
+    assert.deepEqual(opens(searchGroup(launcher, word)), atTop, word);
   }
   assert.deepEqual(searchGroup(launcher, 'nothing like this'), missed);
 });
@@ -105,22 +122,33 @@ test('a heading that matches is found before words that mention it', () => {
   assert.equal(label(PREFERENCES_SEARCH, 'proxy'), 'Preferences › Network');
 });
 
-test('a section headed with its group’s own name opens the group at its top', () => {
+test('a page’s first heading is its top: found there, it opens at the top', () => {
   // Engines, Toolkits, Connected Apps, Background and Launcher each start
-  // with a heading of their own name: found there, they are named alone.
+  // with a heading of their own name, and About Offlane with the product's:
+  // found there, they are named alone, never as "Engines › Engines".
   const cases: [SearchGroup, string][] = [
     [ENGINES_SEARCH, 'whisper'],
     [TOOLKITS_SEARCH, 'codecs'],
     [CONNECTED_APPS_SEARCH, 'mcp'],
     [BACKGROUND_SEARCH, 'restart'],
     [launcher, 'startup'],
+    [ABOUT_SEARCH, 'licence'],
+    [ABOUT_SEARCH, 'website'],
+    [ABOUT_SEARCH, 'Offlane'],
   ];
   for (const [group, word] of cases) {
     assert.deepEqual(
-      searchGroup(group, word),
-      { found: true, section: null, label: null },
+      opens(searchGroup(group, word)),
+      atTop,
       `${group.name}: ${word}`,
     );
+  }
+  // So it is for every group: its first section is never named.
+  for (const group of ALL_SEARCH_GROUPS) {
+    const [first] = group.sections;
+    if (!first) continue;
+    const match = searchGroup(group, `${first.name} ${first.words}`);
+    assert.deepEqual(opens(match), atTop, group.name);
   }
 });
 
@@ -134,26 +162,10 @@ test('what is drawn only for some people finds its group at the top', () => {
     'download video',
     'installed programs',
   ]) {
-    assert.deepEqual(
-      searchGroup(TOOLKITS_SEARCH, word),
-      {
-        found: true,
-        section: null,
-        label: null,
-      },
-      word,
-    );
+    assert.deepEqual(opens(searchGroup(TOOLKITS_SEARCH, word)), atTop, word);
   }
   for (const word of ['snippet', 'quicklink', 'alias', 'conflict']) {
-    assert.deepEqual(
-      searchGroup(KEYS_SEARCH, word),
-      {
-        found: true,
-        section: null,
-        label: null,
-      },
-      word,
-    );
+    assert.deepEqual(opens(searchGroup(KEYS_SEARCH, word)), atTop, word);
   }
 });
 
@@ -169,8 +181,8 @@ test('as Settings draws them, groups are still found by their own words', () => 
     [TOOLKITS_SEARCH, 'installed programs'],
   ] as const) {
     assert.deepEqual(
-      searchDrawn(group, word, drawnNowhere),
-      { found: true, section: null, label: null },
+      opens(searchDrawn(group, word, drawnNowhere)),
+      atTop,
       `${group.name}: ${word}`,
     );
   }
@@ -205,14 +217,43 @@ test('a search across a heading and its words still finds it', () => {
 
 test('a button’s own words find the section that draws it', () => {
   // Support's Diagnostics section draws a Send Diagnostics button and a
-  // Diagnostics File row, so either, searched for, opens there.
+  // Diagnostics File row, so either, searched for, finds Support. It is
+  // Support's first section, so Support opens at its top, where it is;
+  // Send Feedback, below it, is named.
   for (const words of ['Send Diagnostics', 'diagnostics file']) {
-    assert.equal(
-      labelOf(SUPPORT_SEARCH, words),
-      'Support › Diagnostics',
-      words,
-    );
+    assert.deepEqual(opens(searchGroup(SUPPORT_SEARCH, words)), atTop, words);
   }
+  assert.equal(
+    labelOf(SUPPORT_SEARCH, 'include diagnostics'),
+    'Support › Send Feedback',
+  );
+});
+
+test('a heading found ranks before other words, so it is listed first', () => {
+  // "clipboard" finds Launcher by its Clipboard History heading and Tweaks
+  // by its Clipboard heading, but Storage only by an item's name.
+  const clipboard = (group: SearchGroup) => searchGroup(group, 'clipboard');
+  assert.equal(clipboard(launcher).rank, 0);
+  assert.equal(clipboard(TWEAKS_SEARCH).rank, 0);
+  assert.equal(clipboard(STORAGE_SEARCH).rank, 1);
+  assert.equal(clipboard(STORAGE_SEARCH).heading, 'App Data');
+  // Settings lists Storage before Launcher and Tweaks; the closest first.
+  const listed = byRank([STORAGE_SEARCH, launcher, TWEAKS_SEARCH], clipboard);
+  assert.deepEqual(
+    listed.map(({ name }) => name),
+    ['Launcher', 'Tweaks', 'Storage'],
+  );
+  // The group's own name ranks first too; its other words don't.
+  assert.equal(searchGroup(launcher, 'launch').rank, 0);
+  assert.equal(searchGroup(KEYS_SEARCH, 'snippet').rank, 1);
+  // Matches of the same rank keep the order Settings lists them in.
+  const searchFor = (group: SearchGroup) => searchGroup(group, 'history');
+  assert.deepEqual(
+    byRank([STORAGE_SEARCH, SHORTCUTS_SEARCH], searchFor).map(
+      ({ name }) => name,
+    ),
+    ['Storage', 'Shortcuts'],
+  );
 });
 
 // Each group's words before they were given to its sections: every one
@@ -259,11 +300,8 @@ test('every group’s words, searched for, name the group and a section', () => 
     Object.keys(formerWords),
   );
   for (const group of ALL_SEARCH_GROUPS) {
-    const headings = new Set(
-      group.sections
-        .map(({ name }) => name)
-        .filter((name) => name !== group.name),
-    );
+    // The first heading is the page's top, never named.
+    const headings = new Set(group.sections.slice(1).map(({ name }) => name));
     for (const word of formerWords[group.name].split(' ')) {
       const { found, section, label } = searchGroup(group, word);
       assert.ok(found, `${group.name}: ${word}`);
@@ -292,7 +330,7 @@ test('each section is found by its own heading, and by each of its words', () =>
         .some(({ name }) =>
           name.toLowerCase().includes(section.name.toLowerCase()),
         );
-      if (section.name === group.name) {
+      if (index === 0) {
         assert.equal(searchGroup(group, section.name).label, null);
       } else if (
         !earlier &&
@@ -349,7 +387,7 @@ test('choosing what a search found asks for that section, for every section', ()
       const found = searchGroup(group, `${section.name} ${section.words}`);
       setSettingsGroup(group.name, found.section ?? undefined);
       assert.equal(settingsGroup(), group.name);
-      if (section.name === group.name) {
+      if (section === group.sections[0]) {
         // The group's top: nothing to bring into view.
         assert.equal(found.section, null);
         closeSettings();
@@ -401,36 +439,56 @@ test('choosing a group drops a section asked for before', () => {
   closeSettings();
 });
 
-/** A group's row in Settings' list, drawn to markup. */
-const row = (name: string, label: string | null, active = false) =>
-  renderToStaticMarkup(
+/** The row of `group` in Settings' list, as a search for `query` draws it. */
+const row = (group: SearchGroup, query: string, active = false) => {
+  const { label, heading } = searchGroup(group, query);
+  return renderToStaticMarkup(
     createElement(GroupLink, {
-      name,
+      name: group.name,
       icon: Search,
       label,
+      heading,
       active,
       onChoose: () => {},
     }),
   );
+};
 
-test('a group found by a section names it under the group, and is read by it', () => {
-  const markup = row('Launcher', labelOf(launcher, 'microphone'), true);
+test('a group found by a section names only the section under it', () => {
+  const markup = row(launcher, 'microphone', true);
   assert.match(markup, />Launcher<\/span>/);
-  assert.match(markup, />Launcher › Speak to Type<\/span>/);
-  // Read once, as the line says it: the group's name is in it.
+  // The line under the group doesn't say the group again, so the narrow
+  // list has room for the section's own name.
+  assert.match(markup, />Speak to Type<\/span>/);
+  assert.doesNotMatch(markup, />Launcher › /);
+  // Read, and shown as its tooltip, as the group, then the section.
   assert.match(markup, /aria-label="Launcher › Speak to Type"/);
+  assert.match(markup, /title="Launcher › Speak to Type"/);
   assert.match(markup, /aria-current="page"/);
+  assert.match(row(launcher, 'clipboard'), />Clipboard History<\/span>/);
 });
 
-test('a heading that is the group’s own name is read as the group alone', () => {
-  const markup = row('Engines', labelOf(ENGINES_SEARCH, 'whisper'), true);
-  assert.match(markup, />Engines<\/span>/);
-  assert.doesNotMatch(markup, /›/);
-  assert.doesNotMatch(markup, /aria-label/);
+test('a page’s first heading is read as the group alone', () => {
+  for (const [group, query] of [
+    [ENGINES_SEARCH, 'whisper'],
+    [ABOUT_SEARCH, 'licence'],
+  ] as const) {
+    const markup = row(group, query, true);
+    assert.match(markup, new RegExp(`>${group.name}</span>`));
+    assert.doesNotMatch(markup, /›|™/);
+    assert.doesNotMatch(markup, /aria-label|title=/);
+  }
+});
+
+test('a heading brought into view keeps a little room above it', () => {
+  const markup = renderToStaticMarkup(
+    createElement(Section, { title: 'Network', anchor: 'n', children: 'rows' }),
+  );
+  assert.match(markup, /<section[^>]* class="[^"]*\bscroll-mt-\d/);
 });
 
 test('a group found by its own name shows only its name, and is read by it', () => {
-  const markup = row('Launcher', labelOf(launcher, 'launcher'));
+  const markup = row(launcher, 'launcher');
   assert.match(markup, />Launcher<\/span>/);
   assert.doesNotMatch(markup, /›/);
   assert.doesNotMatch(markup, /aria-label/);

@@ -45,7 +45,9 @@ export function Section({
   }, [anchor, wanted]);
 
   return (
-    <section ref={here} className="flex flex-col gap-1.5">
+    // A little room is left above a heading brought into view, so it
+    // doesn't sit against the top of the page.
+    <section ref={here} className="flex scroll-mt-4 flex-col gap-1.5">
       <header className="flex h-7 items-center gap-2 pl-1">
         <h2 className="shrink-0 text-[12px] font-semibold text-ink-soft">
           {title}
