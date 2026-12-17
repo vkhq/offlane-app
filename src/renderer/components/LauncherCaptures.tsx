@@ -4,6 +4,7 @@ import type { CaptureOptions } from 'offlane-core/shared/capture/types';
 import { isCaptureDelay } from 'offlane-core/shared/capture/types';
 import { Select } from './LauncherSettings';
 import { Row, Section, Switch } from './settingsParts';
+import { LAUNCHER_CAPTURES } from '../settings/launcher/group';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -53,7 +54,8 @@ export function LauncherCaptures() {
 
   return (
     <Section
-      title="Captures"
+      title={LAUNCHER_CAPTURES.name}
+      anchor={LAUNCHER_CAPTURES.id}
       detail="For Capture Area, Window, Screen and the others, from the launcher or by hotkey"
     >
       <Row

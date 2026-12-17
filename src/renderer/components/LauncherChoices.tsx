@@ -9,6 +9,7 @@ import { SAVE_RESULTS_SECTION } from '../settings/launcher/group';
 import { settingsSection } from '../settingsModal';
 import { Select } from './LauncherSettings';
 import { Row, Section, Switch } from './settingsParts';
+import { LAUNCHER_FILES_RESULTS } from '../settings/launcher/group';
 
 /**
  * Settings › Launcher › Files and Results: what ↵ does on a file found,
@@ -34,7 +35,10 @@ export function LauncherChoices({
   }, []);
 
   return (
-    <Section title="Files and Results">
+    <Section
+      title={LAUNCHER_FILES_RESULTS.name}
+      anchor={LAUNCHER_FILES_RESULTS.id}
+    >
       <Row
         label="Return on a File"
         note="What ↵ does on a file the launcher finds. ⇥ always shows what can be done with it."

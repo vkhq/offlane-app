@@ -20,11 +20,7 @@ import {
   wordsText,
 } from '../../shared/launcher/speakHistory';
 import { speakDetail } from '../../shared/launcher/speakSettings';
-import {
-  SPEAK_TO_TYPE_SEARCH,
-  SPEAK_TO_TYPE_SECTION,
-} from '../settings/launcher/group';
-import { settingsSection, useSettingsModal } from '../settingsModal';
+import { SPEAK_TO_TYPE_SEARCH } from '../settings/launcher/group';
 import { useAreaOffers } from '../toolkit/engines';
 import { SpeakToTypeRows } from './LauncherSpeakSettings';
 import { SureButtons } from './LauncherWorkSessions';
@@ -140,17 +136,6 @@ export function LauncherSpeakHistory({
     // Turned back on, the history starts empty, so it is asked for again.
   }, [api, query, keeping]);
 
-  // Found by a search in Settings: it is far down Launcher, so it is
-  // brought into view, at once if it is drawn, else as soon as it is. The
-  // focus stays in the search field, where the person is typing.
-  const here = useRef<HTMLDivElement>(null);
-  const wanted = useSettingsModal().section;
-  useEffect(() => {
-    if (wanted === SPEAK_TO_TYPE_SECTION && settingsSection(wanted)) {
-      here.current?.scrollIntoView({ block: 'start' });
-    }
-  }, [wanted]);
-
   // Drawn before the words spoken are known, and if they can't be read:
   // the switch that turns Speak to Type on is here, and so is the error.
   if (!api) return null;
@@ -202,10 +187,12 @@ export function LauncherSpeakHistory({
   const first = stats?.days[0];
   const last = stats?.days.at(-1);
   return (
-    <div ref={here}>
-      {/* Its heading is the name a Settings search shows it by. */}
+    <div>
+      {/* Found by a search in Settings, it is brought into view: it is far
+          down Launcher. */}
       <Section
         title={SPEAK_TO_TYPE_SEARCH.name}
+        anchor={SPEAK_TO_TYPE_SEARCH.id}
         detail={speakDetail(
           state.speakToType,
           state.speakToTypeStatus,

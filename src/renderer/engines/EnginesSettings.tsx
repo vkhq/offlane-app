@@ -40,6 +40,7 @@ import {
   updateEngineFamily,
   useEngineDownloads,
 } from './downloads';
+import { ENGINES } from '../settings/searchGroups';
 
 // Settings › Engines: what each tool can run on, one row per engine:
 // macOS's own, each downloaded engine with what it holds, and the Media
@@ -61,7 +62,8 @@ export function EnginesSettings() {
   const media = <MediaRow />;
   return (
     <Section
-      title="Engines"
+      title={ENGINES.name}
+      anchor={ENGINES.id}
       intro={enginesIntro}
       footer={
         <p className="text-right text-[12px] text-ink-soft" data-engines-total>

@@ -55,10 +55,42 @@ import { KeysAndNames } from '../settings/keys/KeysAndNames';
 import { KEYS_GROUP } from '../settings/keys/group';
 import {
   LAUNCHER_GROUP,
-  LAUNCHER_KEYWORDS,
-  SPEAK_TO_TYPE_SEARCH,
+  LAUNCHER_SEARCH_GROUP,
 } from '../settings/launcher/group';
-import { missed, searchGroup, type SearchSection } from '../settings/search';
+import {
+  drawnSections,
+  missed,
+  searchGroup,
+  type SearchGroup,
+} from '../settings/search';
+import {
+  ABOUT,
+  ABOUT_SEARCH,
+  ACCOUNT_SEARCH,
+  BACKGROUND_SEARCH,
+  CHANGELOG_SEARCH,
+  CONNECTED_APPS_SEARCH,
+  DOWNLOADS,
+  ENGINES_SEARCH,
+  ERASE_ALL,
+  FOUND_PROGRAMS,
+  KEYS_SEARCH,
+  NETWORK,
+  NEWEST_RELEASE,
+  ON_THIS_COMPUTER,
+  PREFERENCES_SEARCH,
+  PRIVACY_SEARCH,
+  SHORTCUTS_SEARCH,
+  shortcutsAnchor,
+  STORAGE_SEARCH,
+  storageAnchor,
+  SUPPORT_SEARCH,
+  TOOLKITS,
+  TOOLKITS_SEARCH,
+  TWEAKS_SEARCH,
+  UPDATES_SEARCH,
+  VERSIONS,
+} from '../settings/searchGroups';
 import { GroupLink } from '../settings/GroupLink';
 import { Privacy } from '../settings/privacy/Privacy';
 import { Support } from '../settings/support/Support';
@@ -86,16 +118,17 @@ const dangerButton = goButton.replace('bg-ink', 'bg-brand');
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-type Group = {
+/** A group: its name and the sections a search finds it by (see
+ *  `settings/searchGroups`), and its page. */
+type Group = SearchGroup & {
   id: string;
-  name: string;
   icon: AppIcon;
-  /** What else a search finds the group by: the settings in it. */
-  keywords: string;
-  /** Sections a search can open the group at, found by their own words. */
-  sections?: readonly SearchSection[];
   content: () => ReactNode;
 };
+
+/** Whether this window has the part named, which draws a section only where
+ *  it exists. */
+const hasPart = (needs: string) => Boolean(window[needs as keyof Window]);
 
 const navSections: { title: string; groups: Group[] }[] = [
   {
@@ -103,35 +136,27 @@ const navSections: { title: string; groups: Group[] }[] = [
     groups: [
       {
         id: 'preferences',
-        name: 'Preferences',
+        ...PREFERENCES_SEARCH,
         icon: SlidersHorizontal,
-        keywords:
-          'downloads folder simultaneous compatible formats metadata proxy speed limit network sign in cookies browser instagram login',
         content: () => <Preferences />,
       },
       // Listed only where this build has sign-in: see `matches` below.
       {
         id: ACCOUNT_GROUP,
-        name: 'Account',
+        ...ACCOUNT_SEARCH,
         icon: User,
-        keywords:
-          'account offlane sign in sign up sign out log in create profile name email delete manage',
         content: () => <Account />,
       },
       {
         id: 'toolkits',
-        name: 'Toolkits',
+        ...TOOLKITS_SEARCH,
         icon: AudioWaveform,
-        keywords:
-          'toolkits install update remove media engine ffmpeg ffprobe codecs gpl lgpl x264 x265 pdf ocr ai found on this computer installed programs yt-dlp download video turn on enable',
         content: () => <Toolkits />,
       },
       {
         id: 'engines',
-        name: 'Engines',
+        ...ENGINES_SEARCH,
         icon: Gauge,
-        keywords:
-          'engines download models macos apple intelligence whisper transcribe tesseract text recognition birefnet background mozilla translation translate qwen llama summarize languages remove update licences make notes meeting notes recordings',
         content: () => (
           <>
             <EnginesSettings />
@@ -141,41 +166,32 @@ const navSections: { title: string; groups: Group[] }[] = [
       },
       {
         id: 'connected-apps',
-        name: 'Connected Apps',
+        ...CONNECTED_APPS_SEARCH,
         icon: Link2,
-        keywords:
-          'connected apps ai claude mcp agent assistant access key token grant revoke permissions folders activity',
         content: () => <ConnectedApps />,
       },
       {
         id: 'background',
-        name: 'Background',
+        ...BACKGROUND_SEARCH,
         icon: Power,
-        keywords:
-          'background core running jobs quit stop restart memory process downloads connected apps login keeps working',
         content: () => <Background />,
       },
       {
         id: 'storage',
-        name: 'Storage',
+        ...STORAGE_SEARCH,
         icon: Folder,
-        keywords:
-          'storage disk space data cache files delete clear erase reset privacy history downloads where saved size',
         content: () => <Storage />,
       },
       {
         id: 'privacy',
-        name: 'Privacy',
+        ...PRIVACY_SEARCH,
         icon: Lock,
-        keywords:
-          'privacy share anonymous usage data analytics statistics telemetry tracking events sent recent opt in out',
         content: () => <Privacy />,
       },
       {
         id: 'shortcuts',
-        name: 'Shortcuts',
+        ...SHORTCUTS_SEARCH,
         icon: LayoutGrid,
-        keywords: 'keyboard keys tabs back forward search home history sidebar',
         content: () => <Shortcuts />,
       },
       // The launcher is macOS only: its group shows where it exists.
@@ -183,22 +199,16 @@ const navSections: { title: string; groups: Group[] }[] = [
         ? [
             {
               id: LAUNCHER_GROUP,
-              name: 'Launcher',
+              ...LAUNCHER_SEARCH_GROUP,
               icon: Search,
-              keywords: LAUNCHER_KEYWORDS,
-              // Speak to Type is drawn only where it exists, so only there
-              // is it found.
-              sections: window.speakHistory ? [SPEAK_TO_TYPE_SEARCH] : [],
               content: () => <LauncherSettings />,
             },
           ]
         : []),
       {
         id: 'tweaks',
-        name: 'Tweaks',
+        ...TWEAKS_SEARCH,
         icon: WandSparkles,
-        keywords:
-          'tweaks switches mac behaviour permissions accessibility input monitoring screen recording bluetooth camera full disk access system settings clipboard keyboard mouse windows displays sound finder quit scroll keys links sleep',
         content: () => <Tweaks />,
       },
       // The launcher's short names and hotkeys, where there is a launcher.
@@ -206,10 +216,8 @@ const navSections: { title: string; groups: Group[] }[] = [
         ? [
             {
               id: KEYS_GROUP,
-              name: 'Keys and Names',
+              ...KEYS_SEARCH,
               icon: Tag,
-              keywords:
-                'keys names launcher hotkey hotkeys shortcut shortcuts alias aliases short name keyword snippet quicklink conflict clash taken macos suggested remove',
               content: () => <KeysAndNames />,
             },
           ]
@@ -221,32 +229,26 @@ const navSections: { title: string; groups: Group[] }[] = [
     groups: [
       {
         id: 'about',
-        name: 'About Offlane',
+        ...ABOUT_SEARCH,
         icon: Info,
-        keywords:
-          'version website support email contact licence license gpl trademark source code',
         content: () => <AboutOfflane />,
       },
       {
         id: 'support',
-        name: 'Support',
+        ...SUPPORT_SEARCH,
         icon: MessageSquareText,
-        keywords:
-          'support help feedback send diagnostics logs report problem bug contact email zip',
         content: () => <Support />,
       },
       {
         id: 'updates',
-        name: 'Updates',
+        ...UPDATES_SEARCH,
         icon: RefreshCw,
-        keywords: 'version yt-dlp ffmpeg toolkits',
         content: () => <Updates />,
       },
       {
         id: 'changelog',
-        name: 'Changelog',
+        ...CHANGELOG_SEARCH,
         icon: FileText,
-        keywords: 'release notes what’s new version',
         content: () => <Changelog />,
       },
     ],
@@ -281,7 +283,13 @@ export function SettingsModal() {
 
   const found = (group: Group) =>
     group.id !== ACCOUNT_GROUP || hasAccount
-      ? searchGroup(group, query)
+      ? searchGroup(
+          {
+            name: group.name,
+            sections: drawnSections(group.sections, hasPart),
+          },
+          query,
+        )
       : missed;
   const matches = (group: Group) => found(group).found;
   const shown = groups.filter(matches);
@@ -555,7 +563,7 @@ function Preferences() {
 
   return (
     <>
-      <Section title="Downloads">
+      <Section title={DOWNLOADS.name} anchor={DOWNLOADS.id}>
         <Row label="Download Folder" note={settings.downloadDir}>
           <button type="button" onClick={chooseFolder} className={softButton}>
             Change…
@@ -610,7 +618,8 @@ function Preferences() {
         </Row>
       </Section>
       <Section
-        title="Network"
+        title={NETWORK.name}
+        anchor={NETWORK.id}
         footer={
           error && (
             <p role="status" className="text-xs text-brand">
@@ -656,7 +665,8 @@ function Toolkits() {
   return (
     <>
       <Section
-        title="Toolkits"
+        title={TOOLKITS.name}
+        anchor={TOOLKITS.id}
         detail="Installed for every tool that uses them"
         intro={toolkitIntro}
       >
@@ -691,7 +701,8 @@ function FoundPrograms() {
 
   return (
     <Section
-      title="Found on This Computer"
+      title={FOUND_PROGRAMS.name}
+      anchor={FOUND_PROGRAMS.id}
       detail="Programs you installed yourself"
       intro={externalIntro}
       footer={
@@ -823,7 +834,8 @@ function Storage() {
   return (
     <>
       <Section
-        title="On This Computer"
+        title={ON_THIS_COMPUTER.name}
+        anchor={ON_THIS_COMPUTER.id}
         detail={`The app’s own data is in ${report.dataFolder}`}
       >
         <div className="flex flex-col gap-3">
@@ -881,7 +893,7 @@ function Storage() {
 
       {storageGroups.map((group) =>
         byGroup(group).length === 0 ? null : (
-          <Section key={group} title={group}>
+          <Section key={group} title={group} anchor={storageAnchor(group)}>
             {byGroup(group).map((item) => (
               <StorageRow
                 key={item.id}
@@ -898,7 +910,8 @@ function Storage() {
       )}
 
       <Section
-        title="Erase All App Data"
+        title={ERASE_ALL.name}
+        anchor={ERASE_ALL.id}
         footer={
           confirming === 'all' && (
             <Confirm
@@ -1047,7 +1060,7 @@ function Shortcuts() {
   return (
     <>
       {shortcutGroups.map(({ title, keys }) => (
-        <Section key={title} title={title}>
+        <Section key={title} title={title} anchor={shortcutsAnchor(title)}>
           {keys.map(([action, combo]) => (
             <Row key={action} label={action}>
               <kbd className="flex shrink-0 gap-1 font-sans">
@@ -1092,7 +1105,8 @@ function AboutOfflane() {
 
   return (
     <Section
-      title={`${brand.productName}™${officialBuild ? '' : ' (unofficial build)'}`}
+      title={ABOUT.name}
+      anchor={ABOUT.id}
       footer={
         <Footnote>
           {brand.productName} is free software under the GPL-3.0-or-later. The{' '}
@@ -1146,7 +1160,8 @@ function Updates() {
 
   return (
     <Section
-      title="Versions"
+      title={VERSIONS.name}
+      anchor={VERSIONS.id}
       footer={
         <Footnote>
           Toolkits update on their own schedule, separately from the app. Add,
@@ -1180,10 +1195,12 @@ function Updates() {
 function Changelog() {
   return (
     <>
-      {changelog.map((release) => (
+      {changelog.map((release, index) => (
         <Section
           key={release.version}
           title={`Version ${release.version}`}
+          // A search for what's new opens at the newest release.
+          anchor={index === 0 ? NEWEST_RELEASE.id : undefined}
           footer={
             <Footnote>
               Released{' '}

@@ -17,6 +17,7 @@ import {
   Switch,
 } from '../../components/settingsParts';
 import { goButton } from '../../toolkit/styles';
+import { DIAGNOSTICS, SEND_FEEDBACK } from '../searchGroups';
 
 // Settings › Support: Send Diagnostics, which makes a file of Offlane's
 // logs with anything that names the person or their files taken out, and
@@ -66,7 +67,8 @@ function Diagnostics() {
 
   return (
     <Section
-      title="Diagnostics"
+      title={DIAGNOSTICS.name}
+      anchor={DIAGNOSTICS.id}
       detail="A file to send when something goes wrong"
       footer={said && <Status said={said} />}
     >
@@ -128,7 +130,8 @@ function FeedbackForm() {
   return (
     <form onSubmit={submit}>
       <Section
-        title="Send Feedback"
+        title={SEND_FEEDBACK.name}
+        anchor={SEND_FEEDBACK.id}
         detail="What works, what doesn’t, what’s missing"
         footer={
           <div className="flex items-center gap-2">

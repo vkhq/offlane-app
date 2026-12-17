@@ -19,6 +19,7 @@ import {
   whenWords,
 } from './choices';
 import { KeySheet } from './KeySheet';
+import { CONNECTED_APPS, RECENT_ACTIVITY } from '../searchGroups';
 
 // Settings › Connected Apps: the AI apps the person lets use Offlane, each
 // with what it may do and a way to cut it off, a way to add one, and what
@@ -215,7 +216,8 @@ export function ConnectedApps() {
   return (
     <>
       <Section
-        title="Connected Apps"
+        title={CONNECTED_APPS.name}
+        anchor={CONNECTED_APPS.id}
         detail="AI apps that can use Offlane’s tools"
         intro="An AI app you connect can run the tools you chose, on files in the folders you chose, even while Offlane’s window is closed. It never sees your History, your settings or the launcher."
         footer={
@@ -247,7 +249,11 @@ export function ConnectedApps() {
         )}
       </Section>
 
-      <Section title="Recent Activity" detail="What AI apps did lately">
+      <Section
+        title={RECENT_ACTIVITY.name}
+        anchor={RECENT_ACTIVITY.id}
+        detail="What AI apps did lately"
+      >
         {activity.length === 0 ? (
           <Row label="Nothing Yet" />
         ) : (

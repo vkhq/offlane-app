@@ -11,6 +11,7 @@ import {
   SHARING_NOTE,
   waitingWords,
 } from './words';
+import { RECENT_EVENTS, USAGE_DATA } from '../searchGroups';
 
 // Settings › Privacy: whether anonymous usage data is shared, in one
 // switch, and the events last sent, exactly as they went, so the person can
@@ -46,7 +47,7 @@ export function Privacy() {
 
   return (
     <>
-      <Section title="Usage Data">
+      <Section title={USAGE_DATA.name} anchor={USAGE_DATA.id}>
         <Row
           label="Share Anonymous Usage Data"
           note={
@@ -72,7 +73,11 @@ export function Privacy() {
         </Row>
       </Section>
 
-      <Section title="Recent Events" detail={waitingWords(state)}>
+      <Section
+        title={RECENT_EVENTS.name}
+        anchor={RECENT_EVENTS.id}
+        detail={waitingWords(state)}
+      >
         {events.length === 0 ? (
           <p className="text-xs text-ink-soft">{emptyWords(state)}</p>
         ) : (

@@ -10,6 +10,7 @@ import {
   fullDiskLine,
 } from '../../shared/launcher/fileSearch';
 import { Row, Section, softButton } from './settingsParts';
+import { LAUNCHER_FILE_SEARCH } from '../settings/launcher/group';
 
 /**
  * Settings › Launcher › File Search: how Offlane's own file index stands,
@@ -45,7 +46,8 @@ export function LauncherFileSearch({
 
   return (
     <Section
-      title="File Search"
+      title={LAUNCHER_FILE_SEARCH.name}
+      anchor={LAUNCHER_FILE_SEARCH.id}
       detail="Offlane’s own list of your files’ names, on this Mac only, which Search in Files looks through."
     >
       <Row label="File Index" note={fileIndexLine(status)}>

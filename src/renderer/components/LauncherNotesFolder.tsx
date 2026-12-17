@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import { NOTES_LIMITS } from 'offlane-core/shared/notes/notes';
 import { type NotesFolderView, patternExample } from '../../shared/notesFolder';
 import { Row, Section, softButton } from './settingsParts';
+import { LAUNCHER_NOTES } from '../settings/launcher/group';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -83,7 +84,8 @@ export function LauncherNotesFolder() {
 
   return (
     <Section
-      title="Notes Folder"
+      title={LAUNCHER_NOTES.name}
+      anchor={LAUNCHER_NOTES.id}
       detail="Where Add to Today’s Note puts what you add"
     >
       <Row

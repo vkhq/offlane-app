@@ -33,6 +33,7 @@ import {
   softButton,
   Switch,
 } from '../../components/settingsParts';
+import { tweaksAnchor } from '../searchGroups';
 
 // Settings › Tweaks: the switches that change how the whole Mac behaves,
 // each off until the person turns it on, grouped as the core groups them.
@@ -122,7 +123,11 @@ export function Tweaks() {
       {rows === null
         ? !error && <p className="text-xs text-ink-faint">Loading…</p>
         : tweakSections(rows).map((section) => (
-            <Section key={section.group} title={section.title}>
+            <Section
+              key={section.group}
+              title={section.title}
+              anchor={tweaksAnchor(section.group)}
+            >
               {section.rows.map((row) => (
                 <TweakRowView
                   key={row.id}
