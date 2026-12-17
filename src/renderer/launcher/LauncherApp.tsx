@@ -1716,9 +1716,15 @@ export function LauncherApp() {
         clearViews();
       });
       // Shown by main to show one thing in it: typed in once the field was
-      // cleared.
+      // cleared, in the launcher's own list. A place kept since the panel
+      // hid is let go of, as the thing is searched for among all items,
+      // not inside the view the person left it in.
       const wanted = searchOnShow.shown(Date.now());
-      if (wanted !== null) setQuery(wanted);
+      if (wanted !== null) {
+        setSelectedId(null);
+        clearViews();
+        setQuery(wanted);
+      }
       // Showing: the cursor goes to the search box. Main keeps the panel
       // transparent until this show's rows are drawn, then reveals it.
       // What was typed before is selected, so typing starts afresh.
@@ -1732,14 +1738,18 @@ export function LauncherApp() {
     });
   }, [clearViews, paints]);
   // Main asks for something to be typed in as it shows the panel: kept
-  // for the show, or typed in at once where the panel shows already.
+  // for the show, or typed in at once where the panel shows already, in
+  // the launcher's own list rather than any view open in it.
   useEffect(
     () =>
       window.launcher.onSearchFor((said) => {
         const now = searchOnShow.heard(said, Date.now());
-        if (now !== null) setQuery(now);
+        if (now === null) return;
+        setSelectedId(null);
+        clearViews();
+        setQuery(now);
       }),
-    [],
+    [clearViews],
   );
 
   // The show's state and rows are in and rendered: once they are drawn,
