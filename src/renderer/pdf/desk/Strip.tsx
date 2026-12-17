@@ -82,8 +82,8 @@ export function Strip({
   // What a screen reader is told, in a line that is always there: words
   // put into a live region as it first appears may never be read, so the
   // region waits, empty, for the run to say something.
-  // Why what was made isn't beside its original is heard with it.
   const showing = run.shown && Boolean(said || run.error);
+  // Why what was made isn't beside its original is heard with it.
   const savedWhy =
     !run.error && said && said.state !== 'working' ? (said.saved ?? '') : '';
   const heard = (
