@@ -652,8 +652,7 @@ export function Password({
   const [forgot, setForgot] = useState(false);
   const setting = view.private === 'no-password';
   const typing = view.private === 'locked';
-  // Only a folder whose key this Mac keeps has a password to change here; a
-  // poll that finds it otherwise puts the form away.
+  // Only a folder whose key this Mac keeps has a password to change here.
   const changing = changeAsked && view.private === 'saved';
   const newOne = setting || changing;
 
@@ -665,6 +664,10 @@ export function Password({
     setCurrent('');
     setError('');
   };
+  // A poll that finds the folder otherwise puts the form away, and what was
+  // typed in it goes too, so none of it turns up in another form, such as
+  // the one that unlocks the folder, or when the form is opened again.
+  if (changeAsked && view.private !== 'saved') closeChange();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

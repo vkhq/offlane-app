@@ -2,7 +2,9 @@
 // Where the focus starts on the folder's first screen, drawn as the window
 // draws it, with its effects run, once main has answered with the folder
 // it suggests: Cancel from Settings or Home, Change… on a first start, and
-// never Use This Folder, which one stray Return would press.
+// never Use This Folder, which one stray Return would press. Also, the
+// folder's Change Password… form, which forgets what was typed in it once
+// a poll puts it away.
 //
 // There is no browser here, so the screen is drawn into a small fake page
 // with only the parts React and the screen use.
@@ -343,5 +345,68 @@ describe('the focus after the folder’s first screen is left', () => {
     await screen.close();
     assert.equal(page.activeElement, opener);
     page.body.removeChild(opener);
+  });
+});
+
+describe('Change Password… when the folder changes under it', () => {
+  /** The input whose label is `label`, under `node`. */
+  function field(node: FakeNode, label: string): FakeElement | undefined {
+    for (const child of node.childNodes) {
+      const found = field(child, label);
+      if (found) return found;
+    }
+    return node instanceof FakeElement &&
+      node.nodeName === 'INPUT' &&
+      node.getAttribute('aria-label') === label
+      ? node
+      : undefined;
+  }
+  /** Types into an input as a person would, through what React gave it. */
+  async function type(input: FakeElement, text: string) {
+    const props = Object.entries(input).find(([name]) =>
+      name.startsWith('__reactProps$'),
+    )?.[1] as { onChange?: (event: unknown) => void } | undefined;
+    assert.ok(props?.onChange, 'the field can be typed in');
+    await act(async () => props.onChange?.({ target: { value: text } }));
+  }
+
+  test('forgets what was typed once a poll puts the form away', async () => {
+    const { createRoot } = await import('react-dom/client');
+    const { Password } =
+      await import('../../renderer/settings/folder/OfflaneFolder');
+    const box = page.createElement('div');
+    page.body.appendChild(box);
+    const root = createRoot(box as never);
+    const draw = (privateState: string) =>
+      act(async () =>
+        root.render(
+          createElement(Password, {
+            view: { private: privateState, privateWords: 'Words.' } as never,
+            busy: false,
+            disabled: false,
+            onBusy: () => {},
+            onDone: () => {},
+          }),
+        ),
+      );
+    await draw('saved');
+    await press(findAll(box, 'Change Password…')[0]);
+    await type(field(box, 'Current password')!, 'the old password');
+    await type(field(box, 'New password')!, 'a long new password');
+    // This Mac loses the folder's key: the form goes, and the one to
+    // unlock the folder takes its place, with nothing typed in it.
+    await draw('locked');
+    assert.equal(field(box, 'Current password'), undefined);
+    assert.equal(
+      (field(box, 'Password') as unknown as { value?: string }).value ?? '',
+      '',
+    );
+    // The key is back: Change Password… is offered again, not the form
+    // with the passwords typed before.
+    await draw('saved');
+    assert.equal(findAll(box, 'Change Password…').length > 0, true);
+    assert.equal(field(box, 'Current password'), undefined);
+    await act(async () => root.unmount());
+    box.parentNode?.removeChild(box);
   });
 });
