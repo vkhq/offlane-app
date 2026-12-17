@@ -129,6 +129,26 @@ describe('the ⌘K menu’s list', () => {
     assert.deepEqual(titles(listed(OPEN_WITH)), titles(FLAT.slice(2, 5)));
   });
 
+  test('what its own words find comes before what its sub-menu’s name finds', () => {
+    // A file's tools, folded into Open With by their own titles: "op"
+    // matches Open With, which must not put every tool above Copy Path.
+    const folded = foldActions([
+      { id: 'open', title: 'Open', group: 'main' },
+      tool('rotate-images', 'Rotate Images'),
+      tool('shrink-images', 'Shrink Images'),
+      { id: 'copy-path', title: 'Copy Path', group: 'file' },
+    ]);
+    const found = titles(
+      panelList(folded, 'op').sections.flatMap(({ actions }) => actions),
+    );
+    assert.deepEqual(found, [
+      'Open',
+      'Copy Path',
+      'Rotate Images',
+      'Shrink Images',
+    ]);
+  });
+
   test('what can’t be undone is still last, however well it matches', () => {
     const found = titles(listed('t'));
     assert.equal(found.at(-1), 'Move to Trash');

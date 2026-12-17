@@ -72,15 +72,22 @@ export function panelList(
     return { sections, more };
   }
   // An action inside a sub-menu is found by the sub-menu's own name too:
-  // "Run Recipe" finds every recipe it holds.
+  // "Run Recipe" finds every recipe it holds. Those found by that alone
+  // come after those found by their own words, so that a short word which
+  // happens to match Open With doesn't put every tool above what it
+  // meant.
   const found = actions
     .flatMap((action) => {
-      if (!action.submenu) return [{ action, match: matchOf(filter, action) }];
+      if (!action.submenu) {
+        return [{ action, match: matchOf(filter, action), own: true }];
+      }
       const holder = matchOf(filter, action);
-      return action.submenu.map((inner) => ({
-        action: inner,
-        match: Math.max(holder, matchOf(filter, inner)),
-      }));
+      return action.submenu.map((inner) => {
+        const match = matchOf(filter, inner);
+        return match >= MIN_MATCH
+          ? { action: inner, match, own: true }
+          : { action: inner, match: holder, own: false };
+      });
     })
     .map((one, place) => ({ ...one, place }))
     .filter(({ match }) => match >= MIN_MATCH)
@@ -88,6 +95,7 @@ export function panelList(
       (a, b) =>
         Number(a.action.group === 'danger') -
           Number(b.action.group === 'danger') ||
+        Number(b.own) - Number(a.own) ||
         b.match - a.match ||
         a.place - b.place,
     )
