@@ -42,6 +42,8 @@ import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
 import { reusesHoldingTab } from './tabWork';
 import { ToolkitGate, ToolkitSplash } from './Toolkits';
+import { FolderSteps, useFolderKnown } from '../settings/folder/FolderSteps';
+import { firstStep } from '../settings/folder/steps';
 import { ExternalGate } from './ExternalTools';
 import { UnknownTool } from './UnknownTool';
 import { isToolOn, useExternalTools } from '../externalTools';
@@ -238,10 +240,16 @@ function ToolRoute() {
   );
 }
 
-/** Whether to show the first-launch toolkit screen: until it is closed. */
+/** Which first-launch screen to show: the Offlane folder's, then the
+ *  toolkits', until it is closed. */
 function useToolkitSplash() {
   const toolkits = useToolkits();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  // A new install is asked for its folder first. Once those screens are
+  // over, chosen or left for later, the toolkits follow.
+  const [folder] = useFolderKnown();
+  const [folderAsked, setFolderAsked] = useState(false);
+  const step = folderAsked ? 'toolkits' : firstStep(onboarded, folder);
   useEffect(() => {
     void window.downloader
       .getSettings()
@@ -261,7 +269,12 @@ function useToolkitSplash() {
   // erases everything), whether or not anything is left to download: a
   // development checkout's vendor/ toolkits, say, already count as there.
   // Waits for the toolkits' state, so it never opens empty.
-  return { show: onboarded === false && toolkits !== null, done };
+  return {
+    folder: step === 'folder',
+    folderDone: () => setFolderAsked(true),
+    show: onboarded === false && step === 'toolkits' && toolkits !== null,
+    done,
+  };
 }
 
 export function AppShell() {
@@ -611,6 +624,9 @@ export function AppShell() {
       <LanguageSheetHost />
       <DownloadSheetHost />
 
+      {splash.folder && (
+        <FolderSteps keepsResults={false} onDone={splash.folderDone} />
+      )}
       {splash.show && <ToolkitSplash onDone={splash.done} />}
       <AskStep />
 

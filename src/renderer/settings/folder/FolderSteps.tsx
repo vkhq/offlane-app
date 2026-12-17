@@ -1,0 +1,555 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+
+import {
+  type FolderPageView,
+  type FolderPickView,
+  newPasswordProblem,
+} from '../../../shared/offlaneFolder';
+import { CircleAlert, Folder, Info } from '../../components/icons';
+import { askPlace } from '../privacy/sharing';
+import { useSharing } from '../privacy/useSharing';
+import {
+  createCardAnswer,
+  folderCardShows,
+  type FolderKnown,
+  passwordStep,
+} from './steps';
+
+// The Offlane folder, asked for in the window: two short screens, the
+// folder and then its password, before a new install's toolkits; and a
+// card on Home for an install set up before. The folder is the core's;
+// main shows the dialog and keeps the folder shown, so this page holds
+// only words.
+
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * How the folder stands, asked of main once: null until it answers, and
+ * `unknown` when it can't (the core away, or no bridge outside the app).
+ */
+export function useFolderKnown() {
+  const [known, setKnown] = useState<FolderKnown>(null);
+  useEffect(() => {
+    let live = true;
+    const bridge = window.offlaneFolder;
+    if (!bridge) {
+      setKnown('unknown');
+      return;
+    }
+    bridge
+      .state()
+      .then((view) => live && setKnown(view.state))
+      .catch((error: unknown) => {
+        console.warn('How the Offlane folder stands was not read:', error);
+        if (live) setKnown('unknown');
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return [known, setKnown] as const;
+}
+
+const primaryButton =
+  'h-7.5 shrink-0 rounded-lg bg-ink px-3.5 font-semibold text-canvas disabled:opacity-50';
+const quietButton =
+  'h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium disabled:opacity-50';
+const linkButton =
+  'shrink-0 text-[13px] font-medium text-accent hover:underline disabled:opacity-50';
+const field =
+  'h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent';
+
+/** The window a step is drawn in, as the toolkits' first screen is. */
+function StepDialog({
+  title,
+  text,
+  children,
+  footer,
+  onSubmit,
+}: {
+  title: string;
+  text: string;
+  children?: ReactNode;
+  footer: ReactNode;
+  onSubmit?: (event: FormEvent) => void;
+}) {
+  const id = useId();
+  const Body = onSubmit ? 'form' : 'div';
+  return (
+    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-12 py-12">
+      <Body
+        role="dialog"
+        aria-modal
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-text`}
+        onSubmit={onSubmit}
+        className="flex max-h-full w-full max-w-128 flex-col overflow-hidden rounded-2xl bg-canvas/95 shadow-popup backdrop-blur-2xl"
+      >
+        <div className="flex flex-col gap-2 overflow-y-auto px-7 pt-7 pb-5">
+          <h1
+            id={`${id}-title`}
+            className="font-serif text-[24px] leading-tight font-bold"
+          >
+            {title}
+          </h1>
+          <p id={`${id}-text`} className="text-[13px] text-ink-soft">
+            {text}
+          </p>
+          {children}
+        </div>
+        <div className="flex items-center gap-3 border-t border-rule px-7 py-4">
+          {footer}
+        </div>
+      </Body>
+    </div>
+  );
+}
+
+/** What went wrong, said where the person is looking. */
+function Problem({ text }: { text: string }) {
+  if (!text) return null;
+  return (
+    <p role="alert" className="flex gap-1.5 text-xs text-brand">
+      <CircleAlert size={13} className="mt-px shrink-0" />
+      {text}
+    </p>
+  );
+}
+
+/** What else is said of the folder shown: what Offlane does with it, then
+ *  where it is (a cloud folder, another disk, a place macOS asks about). */
+function pickLines(pick: FolderPickView): string[] {
+  const lines: string[] = [];
+  if (pick.use === 'open') {
+    lines.push('This is an Offlane folder already. Offlane uses what’s in it.');
+  } else if (pick.use === 'inside') {
+    lines.push(
+      pick.found
+        ? `The folder you chose has other things in it, so Offlane makes its own folder inside. To use the Offlane folder at ${pick.found}, choose I Already Have an Offlane Folder.`
+        : 'The folder you chose has other things in it, so Offlane makes its own folder inside.',
+    );
+  }
+  return [...lines, ...pick.notes];
+}
+
+/** The first screen: the folder Offlane suggests, Change…, and a folder
+ *  made before. */
+function FolderScreen({
+  keepsResults,
+  cancellable,
+  onUsed,
+  onLater,
+}: {
+  keepsResults: boolean;
+  /** Opened from Home, so it can be closed at any time. On a first start
+   *  it can be left only once something fails, so nobody is held there. */
+  cancellable: boolean;
+  onUsed: (view: FolderPageView) => void;
+  onLater: () => void;
+}) {
+  const [pick, setPick] = useState<FolderPickView | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [problem, setProblem] = useState('');
+  const [failed, setFailed] = useState(false);
+  const useButton = useRef<HTMLButtonElement>(null);
+  const bridge = window.offlaneFolder;
+
+  /** Runs one of main's steps, saying why if it fails. */
+  const step = async <T,>(work: () => Promise<T>): Promise<T | null> => {
+    setBusy(true);
+    setProblem('');
+    try {
+      return await work();
+    } catch (error) {
+      setProblem(errorText(error));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!bridge) return;
+    void step(() => bridge.suggest()).then((shown) => {
+      if (shown) setPick(shown);
+      else setFailed(true);
+    });
+    // Asked once, as the screen opens.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Use This Folder waits for a folder to show, then takes ↵.
+  useEffect(() => {
+    if (pick) useButton.current?.focus();
+  }, [pick]);
+
+  if (!bridge) return null;
+
+  /** A folder from the dialog; a closed dialog keeps the one shown. */
+  const choose = async (open: boolean) => {
+    const shown = await step(() => (open ? bridge.open() : bridge.change()));
+    if (shown) setPick(shown);
+  };
+  const use = async () => {
+    const view = await step(() => bridge.use());
+    if (view) onUsed(view);
+    else setFailed(true);
+  };
+
+  const lines = pick ? pickLines(pick) : [];
+  return (
+    <StepDialog
+      title="Choose a Folder for Offlane"
+      text="Your results, settings and everything you make are saved here. To move to another Mac, copy this folder to it."
+      footer={
+        <>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void choose(true)}
+            className={`${linkButton} mr-auto`}
+          >
+            I Already Have an Offlane Folder…
+          </button>
+          {(cancellable || failed) && (
+            <button
+              type="button"
+              disabled={busy && !cancellable}
+              onClick={onLater}
+              className={quietButton}
+            >
+              {cancellable ? 'Cancel' : 'Choose Later'}
+            </button>
+          )}
+          <button
+            ref={useButton}
+            type="button"
+            disabled={busy || pick === null}
+            onClick={() => void use()}
+            className={primaryButton}
+          >
+            Use This Folder
+          </button>
+        </>
+      }
+    >
+      <div className="mt-3 flex items-center gap-3 rounded-xl bg-group/70 px-3.5 py-3">
+        <Folder size={18} className="shrink-0 text-ink-soft" />
+        <p className="min-w-0 flex-1 text-[13px] font-medium wrap-break-word">
+          {pick?.where ?? '\u00a0'}
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void choose(false)}
+          className={quietButton}
+        >
+          Change…
+        </button>
+      </div>
+      {lines.map((line) => (
+        <p key={line} className="flex gap-1.5 text-xs text-ink-soft">
+          <Info size={13} className="mt-px shrink-0" />
+          {line}
+        </p>
+      ))}
+      {keepsResults && (
+        <p className="text-xs text-ink-faint">
+          Results are still saved where they are now. You can change that in
+          Settings.
+        </p>
+      )}
+      <Problem text={problem} />
+    </StepDialog>
+  );
+}
+
+/** The second screen: a password that locks what's private in the folder. */
+function PasswordScreen({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const id = useId();
+  const bridge = window.offlaneFolder;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!bridge || busy) return;
+    const wrong = newPasswordProblem(password, again);
+    if (wrong) {
+      setProblem(wrong);
+      return;
+    }
+    setBusy(true);
+    setProblem('');
+    try {
+      await bridge.setPassword(password);
+      setPassword('');
+      setAgain('');
+      onDone();
+    } catch (error) {
+      setProblem(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <StepDialog
+      title="Protect What’s Private"
+      text="A password locks your snippets, notes, recipes, signatures and history in this folder. You’ll type it once on a new Mac. If you forget it, nobody can open them, us included."
+      onSubmit={(event) => void submit(event)}
+      footer={
+        <>
+          <span className="flex-1" />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onDone}
+            className={quietButton}
+          >
+            Not Now
+          </button>
+          <button type="submit" disabled={busy} className={primaryButton}>
+            Set Password
+          </button>
+        </>
+      }
+    >
+      <div className="mt-3 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-[13px]">
+        <label htmlFor={`${id}-password`}>Password</label>
+        <input
+          id={`${id}-password`}
+          type="password"
+          autoFocus
+          autoComplete="new-password"
+          spellCheck={false}
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setProblem('');
+          }}
+          className={field}
+        />
+        <label htmlFor={`${id}-again`}>Type It Again</label>
+        <input
+          id={`${id}-again`}
+          type="password"
+          autoComplete="new-password"
+          spellCheck={false}
+          value={again}
+          onChange={(event) => {
+            setAgain(event.target.value);
+            setProblem('');
+          }}
+          className={field}
+        />
+      </div>
+      <p className="text-xs text-ink-faint">
+        Until a password is set, these stay on this Mac only.
+      </p>
+      <Problem text={problem} />
+    </StepDialog>
+  );
+}
+
+/** For a folder made before that has a password: type it on this Mac. */
+function UnlockScreen({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const id = useId();
+  const bridge = window.offlaneFolder;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!bridge || busy || password === '') return;
+    setBusy(true);
+    setProblem('');
+    try {
+      const view = await bridge.unlock(password);
+      setPassword('');
+      if (view.private !== 'locked') onDone();
+      else setProblem(view.privateWords);
+    } catch (error) {
+      setProblem(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <StepDialog
+      title="Type the Folder’s Password"
+      text="Your snippets, notes, recipes, signatures and history in this folder are locked. Type its password to use them on this Mac."
+      onSubmit={(event) => void submit(event)}
+      footer={
+        <>
+          <span className="flex-1" />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onDone}
+            className={quietButton}
+          >
+            Not Now
+          </button>
+          <button
+            type="submit"
+            disabled={busy || password === ''}
+            className={primaryButton}
+          >
+            Unlock
+          </button>
+        </>
+      }
+    >
+      <div className="mt-3 grid grid-cols-[auto_1fr] items-center gap-x-3 text-[13px]">
+        <label htmlFor={`${id}-password`}>Password</label>
+        <input
+          id={`${id}-password`}
+          type="password"
+          autoFocus
+          autoComplete="off"
+          spellCheck={false}
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setProblem('');
+          }}
+          className={field}
+        />
+      </div>
+      <Problem text={problem} />
+    </StepDialog>
+  );
+}
+
+/**
+ * The folder's screens, one after the other: the folder, then its
+ * password. `onDone` is told the folder's state once they are over, or
+ * null when the person chose to do it later.
+ */
+export function FolderSteps({
+  keepsResults,
+  onDone,
+}: {
+  /** Opened from Home, for an install set up before: it keeps its save
+   *  folder, which the screen says, and can be closed at any time. */
+  keepsResults: boolean;
+  onDone: (state: FolderKnown) => void;
+}) {
+  const [screen, setScreen] = useState<'folder' | 'password' | 'unlock'>(
+    'folder',
+  );
+  const [used, setUsed] = useState<FolderPageView | null>(null);
+  const finish = () => onDone(used?.state ?? null);
+
+  if (screen === 'password') return <PasswordScreen onDone={finish} />;
+  if (screen === 'unlock') return <UnlockScreen onDone={finish} />;
+  return (
+    <FolderScreen
+      keepsResults={keepsResults}
+      cancellable={keepsResults}
+      onLater={() => onDone(null)}
+      onUsed={(view) => {
+        setUsed(view);
+        const next = passwordStep(view);
+        if (next) setScreen(next);
+        else onDone(view.state);
+      }}
+    />
+  );
+}
+
+/** One copy for the page: every Home tab closes with the same answer. */
+const card = createCardAnswer(() => localStorage);
+
+/**
+ * The card on Home for an install set up before: put once, and nothing
+ * moves until the person chooses. Choose Folder… opens the same screens a
+ * new install sees; Not Now only closes it.
+ */
+export function FolderCard() {
+  const [known, setKnown] = useFolderKnown();
+  // One question on Home at a time: the one about usage data goes first.
+  const sharing = useSharing();
+  const asking = askPlace(sharing.state, sharing.stage) === 'home';
+  const answered = useSyncExternalStore(card.subscribe, card.get);
+  const [choosing, setChoosing] = useState(false);
+  // Read once, as Home first shows: the card is for an install past its
+  // first start, which has chosen its toolkits.
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    window.downloader
+      .getSettings()
+      .then((settings) => live && setOnboarded(settings.toolkitsOnboarded))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const shows = folderCardShows({
+    onboarded,
+    folder: known,
+    answered,
+    asking,
+  });
+  if (!shows && !choosing) return null;
+
+  return (
+    <>
+      {shows && (
+        <section
+          aria-label="Choose a folder for Offlane"
+          className="mx-auto mb-6 flex w-full max-w-208 px-10"
+        >
+          <div className="flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-2.5 rounded-2xl bg-canvas px-5 py-3.5 shadow-float">
+            <p className="min-w-60 flex-1 text-[13px] text-ink">
+              Offlane can now save your settings and everything you make to one
+              folder, so you can copy it to another Mac.
+            </p>
+            <button
+              type="button"
+              onClick={() => card.answer()}
+              className="h-7.5 shrink-0 rounded-lg bg-group px-3.5 font-medium"
+            >
+              Not Now
+            </button>
+            <button
+              type="button"
+              onClick={() => setChoosing(true)}
+              className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas"
+            >
+              Choose Folder…
+            </button>
+          </div>
+        </section>
+      )}
+      {choosing && (
+        <FolderSteps
+          keepsResults
+          onDone={(state) => {
+            setChoosing(false);
+            if (state !== null) {
+              setKnown(state);
+              card.answer();
+            }
+          }}
+        />
+      )}
+    </>
+  );
+}

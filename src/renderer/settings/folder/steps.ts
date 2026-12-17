@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Asking for the Offlane folder: which screen the window shows as it first
+// starts, and whether Home asks instead. A new install is asked before it
+// chooses its toolkits; an install set up before is asked once, by a card
+// on Home, and nothing moves until the person chooses.
+//
+// The launcher never asks: it works whether or not a folder is chosen, and
+// the window asks when it is first opened.
+//
+// No React and no `window` here, so it is tested without a page: where the
+// card's answer is kept is passed in.
+import type { FolderState } from 'offlane-core/shared/folder/saving';
+import type { FolderPageView } from '../../../shared/offlaneFolder';
+
+/**
+ * How the folder stands as the page knows it: null until main has
+ * answered, or `unknown` when main couldn't say (the core away, or a page
+ * without the bridge). Not knowing never asks for a folder: one may be
+ * chosen already.
+ */
+export type FolderKnown = FolderState | 'unknown' | null;
+
+/**
+ * Where a new install is with its first steps: waiting to know, choosing
+ * the folder, its password (set, or typed for a folder that has one),
+ * choosing toolkits, or done.
+ */
+export type FirstStep =
+  | 'wait'
+  | 'folder'
+  | 'password'
+  | 'unlock'
+  | 'toolkits'
+  | 'done';
+
+/**
+ * The step a launch begins on. `onboarded` is whether the toolkits were
+ * chosen before, null until known: an install that has is past its first
+ * start, and is asked on Home instead. A new install with no folder is
+ * asked for one first; with one already (chosen, then quit before the
+ * toolkits) or when it can't be known, it goes on to the toolkits.
+ */
+export function firstStep(
+  onboarded: boolean | null,
+  folder: FolderKnown,
+): FirstStep {
+  if (onboarded === null) return 'wait';
+  if (onboarded) return 'done';
+  if (folder === null) return 'wait';
+  return folder === 'none' ? 'folder' : 'toolkits';
+}
+
+/**
+ * The password step after a folder is used, or null when there is none:
+ * a new folder asks for a password; one made before that has a password
+ * asks for it on this Mac; one whose key this Mac has already needs
+ * neither.
+ */
+export function passwordStep(
+  view: Pick<FolderPageView, 'private'>,
+): 'password' | 'unlock' | null {
+  if (view.private === 'no-password') return 'password';
+  if (view.private === 'locked') return 'unlock';
+  return null;
+}
+
+/** What decides whether Home asks for the folder. */
+export type CardFacts = {
+  /** Whether the toolkits were chosen before, null until known. */
+  onboarded: boolean | null;
+  folder: FolderKnown;
+  /** Whether the card was answered before. */
+  answered: boolean;
+  /** Whether another question is on Home now: one is put at a time. */
+  asking: boolean;
+};
+
+/**
+ * Whether Home asks for the folder: only an install past its first start,
+ * with no folder, that hasn't answered before. Never while it isn't known
+ * how the folder stands, and never beside another question.
+ */
+export const folderCardShows = ({
+  onboarded,
+  folder,
+  answered,
+  asking,
+}: CardFacts): boolean =>
+  onboarded === true && folder === 'none' && !answered && !asking;
+
+/** Where the card's answer is kept, in this browser profile only. It says
+ *  that the card was answered and nothing else. */
+export const CARD_KEY = 'folder-card';
+const ANSWERED = 'answered';
+
+/** The part of the page's storage this uses. */
+export type CardStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** Whether the card was answered, remembered across launches. */
+export function createCardAnswer(storage: () => CardStorage) {
+  const read = (): boolean => {
+    try {
+      return storage().getItem(CARD_KEY) === ANSWERED;
+    } catch {
+      // Storage is unavailable: the card may show again, never less.
+      return false;
+    }
+  };
+
+  let answered = read();
+  const listeners = new Set<() => void>();
+
+  return {
+    get: (): boolean => answered,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    /** Not Now, or a folder chosen: the card is never put again. */
+    answer(): void {
+      if (answered) return;
+      answered = true;
+      try {
+        storage().setItem(CARD_KEY, ANSWERED);
+      } catch {
+        // Storage is full or unavailable; it still holds for this session.
+      }
+      listeners.forEach((listener) => listener());
+    },
+  };
+}

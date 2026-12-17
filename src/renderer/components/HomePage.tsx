@@ -30,6 +30,7 @@ import {
 import { ToolkitBadge } from './Toolkits';
 import { AskCard } from '../usage/AskCard';
 import { AccountCard } from '../settings/account/HomeCard';
+import { FolderCard } from '../settings/folder/FolderSteps';
 
 /**
  * How a group's tools are laid out: one scrolling row of cards, wrapping rows
@@ -153,6 +154,7 @@ export function HomePage() {
         </div>
 
         <AskCard />
+        <FolderCard />
         <AccountCard />
 
         {/* The column every row sits in, centred. For cards it is sized so
