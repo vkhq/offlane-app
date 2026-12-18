@@ -25,9 +25,12 @@ import { ActionButton, Note, keysOf, menuAct } from './captureParts';
 
 function Card({
   card,
+  windowKeys,
   cardRef,
 }: {
   card: CardView;
+  /** Whether the cards' window has the keys. */
+  windowKeys: boolean;
   /** Given the card's element, and null as it goes. */
   cardRef: (element: HTMLDivElement | null) => void;
 }) {
@@ -43,9 +46,16 @@ function Card({
       aria-label={cardName(card)}
       aria-current={card.keys || undefined}
       // VoiceOver can move the focus onto a card, or into it, as it reads:
-      // while the focus is there, the card stays, as for the pointer.
+      // while the focus is there, the card stays, as for the pointer. But
+      // while the window has the keys, only the card they are on is held by
+      // the focus: the core keeps the keys where Tab put them, so a card
+      // clicked then would be held by a focus the keys never reach, for as
+      // long as the window has them. The pointer's hold covers the click.
       tabIndex={-1}
-      onFocus={() => act({ do: 'hold', id: card.id, on: true, by: 'focus' })}
+      onFocus={() => {
+        if (windowKeys && !card.keys) return;
+        act({ do: 'hold', id: card.id, on: true, by: 'focus' });
+      }}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         act({ do: 'hold', id: card.id, on: false, by: 'focus' });
@@ -184,7 +194,11 @@ export function CaptureCardsView() {
       <div role="list" aria-label="Captures" className="contents">
         {view.cards.map((card) => (
           <div key={card.id} role="listitem" className="contents">
-            <Card card={card} cardRef={cardRef(card.id)} />
+            <Card
+              card={card}
+              windowKeys={view.focused}
+              cardRef={cardRef(card.id)}
+            />
           </div>
         ))}
       </div>

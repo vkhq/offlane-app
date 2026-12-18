@@ -196,4 +196,17 @@ describe('the focus on the capture cards', () => {
     assert.equal(focusOn(), cardOf(B).getAttribute('aria-label'));
     assert.equal(held.get(B), true);
   });
+
+  test('after Tab, a click on another card: that card lets go once the pointer leaves', async () => {
+    await windowKeys(true, A);
+    await press('Tab');
+    heard({ do: 'hold', id: A, on: true, by: 'pointer' });
+    cardOf(A).focus();
+    await draw();
+    heard({ do: 'hold', id: A, on: false, by: 'pointer' });
+    await draw();
+    assert.equal(keysOn, B);
+    assert.equal(held.get(A), false);
+    assert.equal(held.get(B), true);
+  });
 });
