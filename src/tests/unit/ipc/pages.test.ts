@@ -62,6 +62,7 @@ import { ACTIVITY_METHODS } from '../../../main/launcher/activityIpc';
 import { TIDY_IPC } from '../../../shared/launcher/diskTidy';
 import { FILE_ACCESS_IPC } from '../../../shared/launcher/filesView';
 import { PREPARING_IPC } from '../../../shared/launcher/preparing';
+import { UNDO_NEXT_IPC } from '../../../shared/launcher/undoNext';
 import { TIDY_METHODS } from '../../../main/launcher/tidyIpc';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { GRID_IPC } from '../../../shared/launcher/gridView';
@@ -159,6 +160,7 @@ const TABLES: Record<string, Record<string, string>> = {
   PAD_IPC,
   FILE_ACCESS_IPC,
   PREPARING_IPC,
+  UNDO_NEXT_IPC,
   NOTES_FOLDER_IPC,
   OFFLANE_FOLDER_IPC,
   FOLDER_TRACE_IPC,

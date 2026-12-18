@@ -46,6 +46,7 @@ import {
 import { OVERLAY_REQUESTS } from '../../../shared/launcher/overlay';
 import { FILE_SEARCH_IPC } from '../../../shared/launcher/fileSearch';
 import { PREPARING_IPC } from '../../../shared/launcher/preparing';
+import { UNDO_NEXT_IPC } from '../../../shared/launcher/undoNext';
 import { builtCore, builtCoreDir, fakeElectron, oneTool } from '../builtCore';
 
 /** The description of the API of the core the app ships. */
@@ -423,6 +424,14 @@ describe('what the core tells the screen', () => {
       panelTopics.map((topic) => [topic, { from: topic }]),
     );
     assert.ok(panelTopics.includes(LAUNCHER_IPC.results as Topic));
+  });
+
+  test('what ⌘Z would undo now goes to its page as it comes', async () => {
+    assert.ok(panelTopics.includes(UNDO_NEXT_IPC.changed as Topic));
+    const { client, did } = await joined();
+    const next = { what: 'run', runId: 'r1', until: 1_800_000_000_000 };
+    client.event(UNDO_NEXT_IPC.changed, next);
+    assert.deepEqual(did('publish'), [[UNDO_NEXT_IPC.changed, next]]);
   });
 
   test('what is meant for main never reaches the page', async () => {
