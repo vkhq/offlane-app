@@ -147,11 +147,11 @@ import {
   waitKeptOpen,
 } from '../../shared/launcher/filesView';
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
+import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import {
   undoableRun,
   notUndone,
   undoneAfter,
-  whoseUndo,
   withUndone,
 } from '../../shared/launcher/undoneRun';
 import {
@@ -394,12 +394,6 @@ export function LauncherApp() {
   /** When a row was last hidden or disabled from the ⌘K menu this show:
    *  ⌘Z just after brings it back, whatever is typed. */
   const lastHide = useRef<number | null>(null);
-  /** The same two times, drawn: a run's card says ⌘Z undoes it only while
-   *  nothing was typed or hidden after it ended. */
-  const [undoTimes, setUndoTimes] = useState<{
-    editedAt: number;
-    hiddenAt: number | null;
-  }>({ editedAt: 0, hiddenAt: null });
   /** A key was pressed this show: a run's row that comes after that
    *  doesn't take the selection from under it. */
   const pressed = useRef(false);
@@ -1130,7 +1124,6 @@ export function LauncherApp() {
     queryNow.current = text;
     setChoosing(null);
     lastEdit.current = Date.now();
-    setUndoTimes((times) => ({ ...times, editedAt: lastEdit.current }));
     recall.current = null;
     setQuery(text);
     setSelectedId(null);
@@ -1298,7 +1291,6 @@ export function LauncherApp() {
         // though what found the row is still typed.
         if (chosen === 'hide-item' && result.kind === 'done' && result.toast) {
           lastHide.current = Date.now();
-          setUndoTimes((times) => ({ ...times, hiddenAt: lastHide.current }));
         }
         // Re-ranked with the panel open: the list stays where it is.
         if (!view && holdsPlace(chosen, result)) holdPlace();
@@ -1364,7 +1356,6 @@ export function LauncherApp() {
    *  that just ended is undone, and what was done is said. */
   const undoLatest = () => {
     lastHide.current = null;
-    setUndoTimes((times) => ({ ...times, hiddenAt: null }));
     // The run it would undo, as the core picks it, to keep its card.
     const run = undoableRun(notUndone(coreJobs, undoneIds), Date.now())?.job;
     // Whether the panel is still the one ⌘Z was pressed in when Undo answers.
@@ -2079,7 +2070,6 @@ export function LauncherApp() {
           pressed.current = false;
           lastEdit.current = 0;
           lastHide.current = null;
-          setUndoTimes({ editedAt: 0, hiddenAt: null });
           setTypedAnswer(null);
           waitingReturn.cancel();
           setToast(null);
@@ -2502,21 +2492,18 @@ export function LauncherApp() {
                   if (!event.repeat) window.launcher.keepOpen(!keptOpen);
                 } else if (
                   isKey(event, 'undo') &&
-                  whoseUndo(
-                    notUndone(coreJobs, undoneIds),
-                    {
-                      typed: query !== '',
-                      editedAt: lastEdit.current,
-                      hiddenAt: lastHide.current,
-                    },
-                    Date.now(),
-                  ).is !== 'field'
+                  undoKeyIsLaunchers({
+                    typed: query !== '',
+                    sinceEditMs: Date.now() - lastEdit.current,
+                    sinceHideMs:
+                      lastHide.current === null
+                        ? null
+                        : Date.now() - lastHide.current,
+                  })
                 ) {
-                  // ⌘Z undoes what happened last: the run that ended after
-                  // the last keystroke and the last row hidden; just after
-                  // hiding or disabling a row, brings it back; with nothing
-                  // typed, lately or now, the core says what it can undo.
-                  // Otherwise it is the field's own.
+                  // ⌘Z with nothing typed: undoes the run that just ended;
+                  // and just after hiding or disabling a row, brings it
+                  // back. With text otherwise, it is the field's own.
                   event.preventDefault();
                   if (!event.repeat) undoLatest();
                 } else if (isKey(event, 'cancel')) {
@@ -2663,8 +2650,6 @@ export function LauncherApp() {
             inputRef={inputRef}
             onAction={(id, action) => void jobAction(id, action)}
             onUndo={undoLatest}
-            undone={undoneIds}
-            undoMarks={{ typed: query !== '', ...undoTimes }}
           />
           {walkthrough && walkAt === 'card' && (
             <WalkCard

@@ -6,18 +6,12 @@
 // saying what Undo did in the words a capture's card uses for the same
 // thing ("Undone: moved to the Trash"), until it is dismissed or the panel
 // hides. A few are kept, so a second ⌘Z doesn't take the first one's card
-// away. Before that, the card of the run ⌘Z would undo says so, exactly
-// while it would: one function (whoseUndo) decides both what ⌘Z does and
-// whether the card says so.
+// away.
 //
 // Pure: no Electron, Node or React here.
 import { CARD_WORDS } from 'offlane-core/shared/capture/card';
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
 import { UNDO_KEY_MS } from 'offlane-core/shared/launcher/undo';
-import { undoKeyIsLaunchers } from './undoKey';
-
-/** What the card of the run ⌘Z undoes says, while it does. */
-export const UNDO_HINT = '⌘Z to undo';
 
 /** The run ⌘Z undoes at `now`, as the core picks it: the one that ended
  *  last, while it ended no more than UNDO_KEY_MS before. Null where that
@@ -35,76 +29,6 @@ export function undoableRun(
   if (newest.state !== 'done' || newest.made === 0) return null;
   const until = newest.endedAt + UNDO_KEY_MS;
   return now <= until ? { job: newest, until } : null;
-}
-
-/** What the launcher knows of what came lately, besides the runs: what is
- *  typed, and when it was typed or a row was hidden. */
-export interface UndoMarks {
-  /** Whether anything is typed in the search field. */
-  typed: boolean;
-  /** When the field's text was last changed by typing; 0 for never. */
-  editedAt: number;
-  /** When a row was last hidden or disabled from the ⌘K menu this show,
-   *  or null for never. */
-  hiddenAt: number | null;
-}
-
-/** Nothing typed and nothing hidden. */
-export const NO_UNDO_MARKS: UndoMarks = {
-  typed: false,
-  editedAt: 0,
-  hiddenAt: null,
-};
-
-/** Whose ⌘Z it is at `now`: the run's, which it undoes; else the
- *  launcher's (a row hidden is brought back, or the core says there is
- *  nothing to undo); else the search field's. And when that may next
- *  change as time passes alone, or null if it won't. */
-export type WhoseUndo = {
-  is: 'run' | 'launcher' | 'field';
-  /** The run ⌘Z undoes, where it is the run's. */
-  job: QuickJob | null;
-  changesAt: number | null;
-};
-
-/**
- * ⌘Z undoes whatever happened last. A run that ended after the last
- * keystroke and after the last row hidden is undone by it, for its
- * UNDO_KEY_MS; typing or a hide after the run ended takes ⌘Z, as before
- * (undoKeyIsLaunchers). But the core brings back a row hidden before it
- * looks at runs, while that hide is still in its UNDO_KEY_MS: so long, a
- * run that ended after it isn't what ⌘Z undoes, and its card doesn't say
- * so. `jobs` are the core's cards, less those already undone.
- */
-export function whoseUndo(
-  jobs: readonly QuickJob[],
-  { typed, editedAt, hiddenAt }: UndoMarks,
-  now: number,
-): WhoseUndo {
-  const run = undoableRun(jobs, now);
-  const hideUntil = hiddenAt === null ? null : hiddenAt + UNDO_KEY_MS;
-  const hidePending = hideUntil !== null && now <= hideUntil;
-  // A hide still the core's to bring back takes ⌘Z, whether it came
-  // before the run ended or after; one gone by can't have come after a
-  // run still in its time.
-  const runs =
-    run !== null && (run.job.endedAt ?? 0) > editedAt && !hidePending;
-  // The moments the answer may turn, by time alone.
-  const after = [
-    run?.until,
-    hidePending ? hideUntil : undefined,
-    editedAt + UNDO_KEY_MS,
-  ]
-    .filter((at): at is number => at !== undefined && at >= now)
-    .map((at) => at + 1);
-  const changesAt = after.length > 0 ? Math.min(...after) : null;
-  if (runs) return { is: 'run', job: run.job, changesAt };
-  const launchers = undoKeyIsLaunchers({
-    typed,
-    sinceEditMs: now - editedAt,
-    sinceHideMs: hiddenAt === null ? null : now - hiddenAt,
-  });
-  return { is: launchers ? 'launcher' : 'field', job: null, changesAt };
 }
 
 /** The core's own words for what Undo did to a run: "Moved 2 files to the
