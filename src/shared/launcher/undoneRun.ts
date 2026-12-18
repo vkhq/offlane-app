@@ -5,7 +5,8 @@
 // and an older one show in its place. So the page keeps the run's card,
 // saying what Undo did in the words a capture's card uses for the same
 // thing ("Undone: moved to the Trash"), until it is dismissed or the panel
-// hides. Before that, the card of the run ⌘Z would undo says so, while it
+// hides. A few are kept, so a second ⌘Z doesn't take the first one's card
+// away. Before that, the card of the run ⌘Z would undo says so, while it
 // would.
 //
 // Pure: no Electron, Node or React here.
@@ -68,12 +69,42 @@ export function undoneCard(job: QuickJob, line: string): QuickJob {
   };
 }
 
-/** The cards to draw: the core's, with an undone run's on top in place of
- *  any card of the core's for the same run. */
+/** How many undone runs' cards are kept: enough to see what a few ⌘Z in
+ *  a row did, few enough not to push the runs under way out of sight. */
+export const UNDONE_KEPT = 3;
+
+/** The undone runs' cards once another is undone: it first, any older card
+ *  of the same run's gone, and the oldest past UNDONE_KEPT let go. */
+export function keptUndone(
+  undone: readonly QuickJob[],
+  card: QuickJob,
+): QuickJob[] {
+  return [card, ...undone.filter(({ id }) => id !== card.id)].slice(
+    0,
+    UNDONE_KEPT,
+  );
+}
+
+/** The core's cards without those of runs already undone, which the page
+ *  draws itself: ⌘Z then undoes the run before them, as the core does. */
+export function notUndone(
+  jobs: readonly QuickJob[],
+  undone: readonly string[],
+): QuickJob[] {
+  return jobs.filter(({ id }) => !undone.includes(id));
+}
+
+/** The cards to draw: the core's, with the undone runs' on top, newest
+ *  first, in place of any card of the core's for the same runs. */
 export function withUndone(
   jobs: readonly QuickJob[],
-  undone: QuickJob | null,
+  undone: readonly QuickJob[],
 ): QuickJob[] {
-  if (!undone) return [...jobs];
-  return [undone, ...jobs.filter(({ id }) => id !== undone.id)];
+  return [
+    ...undone,
+    ...notUndone(
+      jobs,
+      undone.map(({ id }) => id),
+    ),
+  ];
 }

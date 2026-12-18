@@ -14,7 +14,11 @@ import {
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
 import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
-import { UNDO_HINT, undoableRun } from '../../shared/launcher/undoneRun';
+import {
+  notUndone,
+  UNDO_HINT,
+  undoableRun,
+} from '../../shared/launcher/undoneRun';
 import {
   type StackEdges,
   stackEdges,
@@ -29,9 +33,9 @@ type JobCardsProps = {
   onAction: (id: string, action: QuickJobAction) => void;
   /** ⌘Z: undoes the run that just ended. */
   onUndo: () => void;
-  /** The run ⌘Z has undone, whose card the page keeps: the core has
-   *  dropped it, so ⌘Z now undoes the run before it, if any. */
-  undone?: string | null;
+  /** The runs ⌘Z has undone, whose cards the page keeps: the core has
+   *  dropped them, so ⌘Z now undoes the run before them, if any. */
+  undone?: readonly string[];
 };
 
 export const JOB_CARDS_ID = 'launcher-jobs';
@@ -78,12 +82,16 @@ export function focusedJob(): string | null {
 /** The quick conversions under way, and those just ended, under the search
  *  field. ←/→ go between a card's buttons, ↑/↓ between cards and on to the
  *  results; typing goes on in the search field. */
+/** No run undone: one list for every draw, so the hint isn't looked for
+ *  again on each. */
+const NONE_UNDONE: readonly string[] = [];
+
 export function JobCards({
   jobs,
   inputRef,
   onAction,
   onUndo,
-  undone = null,
+  undone = NONE_UNDONE,
 }: JobCardsProps) {
   // Said once as each starts and ends, never each step of its progress.
   const [told] = useState(() => new Map<string, QuickJob['state']>());
@@ -94,11 +102,7 @@ export function JobCards({
   }, [jobs, told]);
   // The run ⌘Z undoes says so on its card, while it does. The card of a
   // run already undone is the page's: the core undoes the one before it.
-  const undoable = () =>
-    undoableRun(
-      jobs.filter(({ id }) => id !== undone),
-      Date.now(),
-    );
+  const undoable = () => undoableRun(notUndone(jobs, undone), Date.now());
   const [hinted, setHinted] = useState(() => undoable()?.job.id ?? null);
   useEffect(() => {
     const found = undoable();

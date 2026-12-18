@@ -150,6 +150,8 @@ import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import {
   undoableRun,
+  keptUndone,
+  notUndone,
   undoneCard,
   undoneLine,
   withUndone,
@@ -421,9 +423,11 @@ export function LauncherApp() {
   const [refused, setRefused] = useState<string | null>(null);
   /** Quick conversions, and the one just started, which takes the keys. */
   const [coreJobs, setJobs] = useState<QuickJob[]>([]);
-  /** The run ⌘Z just undid, whose card the core has dropped: kept, saying
-   *  what Undo did, until it is dismissed or the panel hides. */
-  const [undone, setUndone] = useState<QuickJob | null>(null);
+  /** The runs ⌘Z just undid, newest first, whose cards the core has
+   *  dropped: kept, saying what Undo did, until each is dismissed or the
+   *  panel hides. A few, so a second ⌘Z doesn't take the first's card. */
+  const [undone, setUndone] = useState<readonly QuickJob[]>([]);
+  const undoneIds = useMemo(() => undone.map(({ id }) => id), [undone]);
   const jobs = useMemo(() => withUndone(coreJobs, undone), [coreJobs, undone]);
   /** Runs that ended lately, their cards gone: rows for a while. */
   const [finished, setFinished] = useState<LauncherItem[]>([]);
@@ -1327,8 +1331,9 @@ export function LauncherApp() {
    *  title. One that has run a while asks again first. */
   const jobAction = (id: string, action: QuickJobAction) => {
     // The card of a run undone is the page's own: the core has none.
-    if (id === undone?.id) {
-      if (action === 'dismiss') setUndone(null);
+    if (undoneIds.includes(id)) {
+      if (action === 'dismiss')
+        setUndone((now) => now.filter((card) => card.id !== id));
       return Promise.resolve();
     }
     return (
@@ -1351,17 +1356,15 @@ export function LauncherApp() {
   const undoLatest = () => {
     lastHide.current = null;
     // The run it would undo, as the core picks it, to keep its card.
-    const run = undoableRun(
-      coreJobs.filter(({ id }) => id !== undone?.id),
-      Date.now(),
-    )?.job;
+    const run = undoableRun(notUndone(coreJobs, undoneIds), Date.now())?.job;
     void window.launcher
       .undo()
       .then((said) => {
         setToast(said);
         // A run undone keeps its card, saying so, as a capture's does.
         const line = run ? undoneLine(said) : null;
-        if (run && line) setUndone(undoneCard(run, line));
+        if (run && line)
+          setUndone((now) => keptUndone(now, undoneCard(run, line)));
         // What came back is listed again, with the list where it is.
         if (!view) holdPlace();
         void refreshState();
@@ -2069,7 +2072,7 @@ export function LauncherApp() {
           setToast(null);
           setRefused(null);
           setJobs([]);
-          setUndone(null);
+          setUndone([]);
           setFinished([]);
           if (!keep) clearViews();
         });
@@ -2644,7 +2647,7 @@ export function LauncherApp() {
             inputRef={inputRef}
             onAction={(id, action) => void jobAction(id, action)}
             onUndo={undoLatest}
-            undone={undone?.id ?? null}
+            undone={undoneIds}
           />
           {walkthrough && walkAt === 'card' && (
             <WalkCard
