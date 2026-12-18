@@ -583,9 +583,11 @@ export function OfflaneFolder() {
                     // the card's answer, written when a folder was chosen
                     // from it, would otherwise keep it away for good.
                     if (none) showFolderCardAgain();
-                  }).then(() =>
-                    setStops(({ count }) => ({ count: count + 1, none })),
-                  );
+                  })
+                    .then(() =>
+                      setStops(({ count }) => ({ count: count + 1, none })),
+                    )
+                    .catch((failure: unknown) => setError(errorText(failure)));
                 }}
                 onCancel={() => setStopping(false)}
               >
