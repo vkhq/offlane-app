@@ -11,7 +11,7 @@ export const UNDO_NEXT_IPC = {
   changed: 'launcher:undo-next' satisfies LauncherTopic,
 } as const;
 
-/** ⌘Z would undo nothing: as the page starts, and after each hide. */
+/** ⌘Z would undo nothing: as the page starts, until the core says. */
 export const NOTHING_TO_UNDO: UndoNext = Object.freeze({
   what: null,
   until: null,

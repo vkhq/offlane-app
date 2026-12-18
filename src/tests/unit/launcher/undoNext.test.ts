@@ -2,6 +2,8 @@
 // What ⌘Z would undo now, as the core tells the panel: the page keeps only
 // the core's answers, and nothing to undo for anything else.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { sameUndoNext, type UndoNext } from 'offlane-core/shared/launcher/undo';
@@ -13,6 +15,11 @@ import {
 } from '../../../shared/launcher/undoNext';
 
 const UNTIL = 1_766_000_010_000;
+
+const app = readFileSync(
+  path.join(import.meta.dirname, '../../../renderer/launcher/LauncherApp.tsx'),
+  'utf8',
+);
 
 describe('what ⌘Z would undo now', () => {
   test('is heard by the launcher’s page alone', () => {
@@ -68,6 +75,18 @@ describe('what ⌘Z would undo now', () => {
     ]) {
       assert.deepEqual(undoNextOf(data), NOTHING_TO_UNDO, JSON.stringify(data));
     }
+  });
+
+  test('outlasts a hide, as the core tells it only when it changes', () => {
+    // A Quick Add can still be undone after the panel hides and shows
+    // again, and the core doesn't tell the same answer twice, so the page
+    // would think there is nothing to undo if it forgot on hiding.
+    const told = [...app.matchAll(/undoNext\.current\s*=\s*(\w+)/g)];
+    assert.deepEqual(
+      told.map(([, value]) => value),
+      ['next'],
+      'only what the core says is kept',
+    );
   });
 
   test('nothing to undo can’t be changed by whoever holds it', () => {

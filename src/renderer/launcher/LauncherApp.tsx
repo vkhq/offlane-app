@@ -2138,8 +2138,9 @@ export function LauncherApp() {
           setUndone([]);
           setCardsRowAt(null);
           setFinished([]);
-          // Told again as the panel next shows.
-          undoNext.current = NOTHING_TO_UNDO;
+          // What ⌘Z would undo is kept: the core tells it only when it
+          // changes, so a Quick Add that can still be undone after the
+          // panel hides and shows again is never told again.
           if (!keep) clearViews();
         });
         afterPaint(() => window.launcher.ready());
