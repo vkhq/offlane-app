@@ -11,9 +11,10 @@
 // Pure: no Electron, Node or React here.
 import { CARD_WORDS } from 'offlane-core/shared/capture/card';
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
-import { UNDO_KEY_MS } from 'offlane-core/shared/launcher/undo';
+import { UNDO_KEY_MS, type UndoNext } from 'offlane-core/shared/launcher/undo';
 import { savedName } from './cardDetail';
 import type { FooterNote } from './footerNote';
+import { NOTHING_TO_UNDO } from './undoNext';
 
 /** A run's card as the launcher draws it: the core's, or the one the page
  *  keeps for a run ⌘Z undid, which says so (`undone`). */
@@ -149,7 +150,14 @@ export function runToUndo(
   jobs: readonly QuickJob[],
   pressedFor: readonly string[],
   now: number,
+  next: UndoNext = NOTHING_TO_UNDO,
 ): QuickJob | undefined {
+  // The core takes back a hide or a Quick Add before any run, so a press
+  // while it says one of those is for that, not for the run: taken for the
+  // run, the run would no longer be offered once the core names it.
+  if (next.what !== null && next.what !== 'run' && now <= next.until) {
+    return undefined;
+  }
   return undoableRun(notUndone(jobs, pressedFor), now)?.job;
 }
 

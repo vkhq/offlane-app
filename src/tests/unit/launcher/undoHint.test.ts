@@ -15,6 +15,7 @@ import {
   type UndoHintFacts,
 } from '../../../shared/launcher/undoHint';
 import { NOTHING_TO_UNDO } from '../../../shared/launcher/undoNext';
+import { runToUndo } from '../../../shared/launcher/undoneRun';
 import { JobCards } from '../../../renderer/launcher/JobCards';
 
 const T = 1_766_000_000_000;
@@ -158,6 +159,35 @@ describe('the card that says ⌘Z to Undo', () => {
     // Undone, or its time up: the core names the run, and its card says so.
     const next = runEnded('run-1', T + 1000);
     assert.equal(undoHint(facts({ next, now: T + 3000 })).runId, 'run-1');
+  });
+
+  test('Quick Add then a run: ⌘Z for the Quick Add leaves the run’s card to say it', () => {
+    // A run ends just after a Quick Add. ⌘Z takes back the Quick Add first,
+    // as the core says it would, so the press isn't for the run: once the
+    // core names the run, ⌘Z would undo it, and its card says so.
+    const ended = { ...card('run-1'), endedAt: T + 1000 };
+    const quickAdd: UndoNext = { what: 'quickAdd', until: T + UNDO_KEY_MS };
+    const run = runToUndo([ended], [], T + 2000, quickAdd);
+    const pressed = run ? [run.id] : [];
+    const next = runEnded('run-1', T + 1000);
+    assert.equal(
+      undoHint(facts({ next, now: T + 3000, pressed })).runId,
+      'run-1',
+    );
+    // Its time up, the next ⌘Z is for the run again.
+    assert.equal(
+      runToUndo([ended], [], T + UNDO_KEY_MS + 1, quickAdd)?.id,
+      'run-1',
+    );
+    // Likewise just after Hide from Launcher.
+    const hidden: UndoNext = { what: 'hide', until: T + UNDO_KEY_MS };
+    assert.equal(runToUndo([ended], [], T + 2000, hidden), undefined);
+    // And while the core names the run, or nothing, the press is for it.
+    assert.equal(runToUndo([ended], [], T + 2000, next)?.id, 'run-1');
+    assert.equal(
+      runToUndo([ended], [], T + 2000, NOTHING_TO_UNDO)?.id,
+      'run-1',
+    );
   });
 
   test('Hide from Launcher then a run across a re-show', () => {

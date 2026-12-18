@@ -1417,6 +1417,7 @@ export function LauncherApp() {
       coreJobs,
       [...undoneIds, ...pressedFor.current],
       Date.now(),
+      undoNext,
     );
     if (run) pressedFor.current.push(run.id);
     // Its card no longer says ⌘Z undoes it, though Undo hasn't answered.
