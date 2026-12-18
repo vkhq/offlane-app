@@ -30,6 +30,7 @@ import {
   cardsBounds,
   NOTE_MS,
   type PinView,
+  takenTime,
 } from '../../../shared/capture/cardScreen';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -255,7 +256,10 @@ describe('the cards', () => {
     assert.equal(window.shown, true);
     // Clicks go through but on a card.
     assert.equal(window.clickThrough, true);
-    assert.equal(window.view?.cards[0].label, 'Capture of Safari, 1600 × 1000');
+    assert.equal(
+      window.view?.cards[0].label,
+      `Capture of Safari, ${takenTime(1_765_000_000_000)}, 1600 × 1000`,
+    );
     // Its picture is read from where the core keeps it, and only main
     // knows where that is.
     assert.match(window.view?.cards[0].picture ?? '', /^data:image\/png/);
@@ -747,7 +751,10 @@ describe('pinned pictures', () => {
     // A larger picture than a card's.
     await settle();
     assert.match(pin.views.at(-1)?.picture ?? '', /x1600x1000$/);
-    assert.equal(pin.views.at(-1)?.label, 'Capture of Safari, 1600 × 1000');
+    assert.equal(
+      pin.views.at(-1)?.label,
+      `Capture of Safari, ${takenTime(1_765_000_000_000)}, 1600 × 1000`,
+    );
   });
 
   test('take keys and actions only from their own window', async () => {
