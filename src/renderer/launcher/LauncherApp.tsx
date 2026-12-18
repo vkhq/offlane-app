@@ -150,10 +150,8 @@ import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import {
   undoableRun,
-  keptUndone,
   notUndone,
-  undoneCard,
-  undoneLine,
+  undoneAfter,
   withUndone,
 } from '../../shared/launcher/undoneRun';
 import {
@@ -427,6 +425,9 @@ export function LauncherApp() {
    *  dropped: kept, saying what Undo did, until each is dismissed or the
    *  panel hides. A few, so a second ⌘Z doesn't take the first's card. */
   const [undone, setUndone] = useState<readonly QuickJob[]>([]);
+  /** How often the panel has hidden: an Undo that answers after a hide
+   *  adds no card to a panel that has forgotten its cards. */
+  const hides = useRef(0);
   const undoneIds = useMemo(() => undone.map(({ id }) => id), [undone]);
   const jobs = useMemo(() => withUndone(coreJobs, undone), [coreJobs, undone]);
   /** Runs that ended lately, their cards gone: rows for a while. */
@@ -1357,14 +1358,15 @@ export function LauncherApp() {
     lastHide.current = null;
     // The run it would undo, as the core picks it, to keep its card.
     const run = undoableRun(notUndone(coreJobs, undoneIds), Date.now())?.job;
+    // Whether the panel is still the one ⌘Z was pressed in when Undo answers.
+    const hidesBefore = hides.current;
     void window.launcher
       .undo()
       .then((said) => {
         setToast(said);
         // A run undone keeps its card, saying so, as a capture's does.
-        const line = run ? undoneLine(said) : null;
-        if (run && line)
-          setUndone((now) => keptUndone(now, undoneCard(run, line)));
+        const sameShow = hides.current === hidesBefore;
+        setUndone((now) => undoneAfter(now, run, said, sameShow));
         // What came back is listed again, with the list where it is.
         if (!view) holdPlace();
         void refreshState();
@@ -2041,6 +2043,7 @@ export function LauncherApp() {
   useEffect(
     () =>
       window.launcher.onWillHide((keep) => {
+        hides.current += 1;
         window.launcher.cancel();
         hideLater.cancel();
         commandHold.stop();

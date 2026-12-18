@@ -19,6 +19,7 @@ import {
   UNDO_HINT,
   UNDONE_KEPT,
   undoableRun,
+  undoneAfter,
   undoneCard,
   undoneLine,
   withUndone,
@@ -198,5 +199,22 @@ describe('a run undone', () => {
     assert.match(markup, new RegExp(CARD_WORDS.undone(1, 0)));
     assert.match(markup, new RegExp(CARD_WORDS.undone(2, 0)));
     assert.equal(markup.split(UNDO_HINT).length - 1, 0);
+  });
+
+  test('an Undo that answers after the panel hid adds no card', () => {
+    const run = job('a');
+    const said = undoNote(1, 0);
+    // Answered while the panel still shows: the run keeps its card.
+    assert.deepEqual(
+      undoneAfter([], run, said, true).map(({ id, detail }) => [id, detail]),
+      [['a', CARD_WORDS.undone(1, 0)]],
+    );
+    // The panel hid meanwhile and forgot its cards: none comes back with
+    // the next show.
+    assert.deepEqual(undoneAfter([], run, said, false), []);
+    // Nothing undone, or no run it was pressed for: nothing changes.
+    const kept = [undoneCard(job('b'), CARD_WORDS.undone(1, 0))];
+    assert.equal(undoneAfter(kept, run, undoNote(0, 0), true), kept);
+    assert.equal(undoneAfter(kept, undefined, said, true), kept);
   });
 });
