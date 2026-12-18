@@ -333,16 +333,26 @@ describe('two passwords that differ', () => {
     await send(one);
     const said = page.body.textContent;
     const focused = page.activeElement;
+    // What the second field is read with: why it is wrong.
+    const describedBy = two.getAttribute('aria-describedby');
+    const why = (page.body.querySelectorAll('p') as FakeElement[]).find(
+      (one) => one.getAttribute('id') === describedBy,
+    );
+    const tied = {
+      invalid: two.getAttribute('aria-invalid'),
+      why: describedBy === null ? null : (why?.textContent ?? null),
+      role: why?.getAttribute('role') ?? null,
+    };
     await act(async () => root.unmount());
     box.parentNode?.removeChild(box);
-    return { two, said, focused };
+    return { two, said, focused, tied };
   }
 
   test('go to the second field on the step that sets one', async () => {
     const { PasswordScreen } =
       await import('../../renderer/settings/folder/FolderSteps');
     const { PASSWORDS_DIFFER } = await import('../../shared/offlaneFolder');
-    const { two, said, focused } = await differ(
+    const { two, said, focused, tied } = await differ(
       createElement(PasswordScreen, { onDone: () => {} }),
       'Password',
       'Type It Again',
@@ -350,13 +360,19 @@ describe('two passwords that differ', () => {
     assert.ok(said.includes(PASSWORDS_DIFFER));
     assert.equal(focused, two);
     assert.equal(two.selected, true);
+    // Read there with why, so VoiceOver says it on the field.
+    assert.deepEqual(tied, {
+      invalid: 'true',
+      why: PASSWORDS_DIFFER,
+      role: 'alert',
+    });
   });
 
   test('go to the second field in Settings', async () => {
     const { Password } =
       await import('../../renderer/settings/folder/OfflaneFolder');
     const { PASSWORDS_DIFFER } = await import('../../shared/offlaneFolder');
-    const { two, said, focused } = await differ(
+    const { two, said, focused, tied } = await differ(
       createElement(Password, {
         view: { private: 'no-password', privateWords: 'Words.' } as never,
         busy: false,
@@ -370,6 +386,12 @@ describe('two passwords that differ', () => {
     assert.ok(said.includes(PASSWORDS_DIFFER));
     assert.equal(focused, two);
     assert.equal(two.selected, true);
+    // Read there with why, so VoiceOver says it on the field.
+    assert.deepEqual(tied, {
+      invalid: 'true',
+      why: PASSWORDS_DIFFER,
+      role: 'alert',
+    });
   });
 
   test('leave the focus where it is for any other problem', async () => {
@@ -391,6 +413,47 @@ describe('two passwords that differ', () => {
     await send(one);
     assert.equal(page.activeElement, one);
     assert.equal(two.selected, false);
+    // Nor is it marked wrong, or read with the problem.
+    assert.equal(two.getAttribute('aria-invalid'), null);
+    assert.equal(two.getAttribute('aria-describedby'), null);
+    await act(async () => root.unmount());
+    box.parentNode?.removeChild(box);
+  });
+});
+
+describe('Cancel on the question before the Trash', () => {
+  test('gives the focus back to Move to Trash…', async () => {
+    const { createRoot } = await import('react-dom/client');
+    const { OldCopy } =
+      await import('../../renderer/settings/folder/OfflaneFolder');
+    const box = page.createElement('div');
+    page.body.appendChild(box);
+    const root = createRoot(box as never);
+    const draw = (cancelled: number) =>
+      act(async () =>
+        root.render(
+          createElement(OldCopy, {
+            old: '~/Old/Offlane',
+            disabled: false,
+            trashing: false,
+            cancelled,
+            onKeep: () => {},
+            onTrash: () => {},
+          }),
+        ),
+      );
+    // Drawn, it takes no focus of its own.
+    page.activeElement = page.body;
+    await draw(0);
+    assert.equal(page.activeElement, page.body);
+    // The question is cancelled: its Cancel goes with it.
+    await draw(1);
+    const [button] = findAll(box, 'Move to Trash…');
+    assert.equal(page.activeElement, button);
+    // Drawn again for anything else, it leaves the focus where it is.
+    page.activeElement = page.body;
+    await draw(1);
+    assert.equal(page.activeElement, page.body);
     await act(async () => root.unmount());
     box.parentNode?.removeChild(box);
   });

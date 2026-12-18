@@ -230,10 +230,10 @@ export function StepDialog({
 }
 
 /** What went wrong, said where the person is looking. */
-export function Problem({ text }: { text: string }) {
+export function Problem({ text, id }: { text: string; id?: string }) {
   if (!text) return null;
   return (
-    <p role="alert" className="flex gap-1.5 text-xs text-brand">
+    <p id={id} role="alert" className="flex gap-1.5 text-xs text-brand">
       <CircleAlert size={13} className="mt-px shrink-0" />
       {text}
     </p>

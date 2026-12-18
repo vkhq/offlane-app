@@ -378,6 +378,12 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
           id={`${id}-again`}
           ref={againField}
           type="password"
+          // The passwords typed differ: this field is the one wrong, and
+          // is read with why.
+          aria-invalid={problem === PASSWORDS_DIFFER || undefined}
+          aria-describedby={
+            problem === PASSWORDS_DIFFER ? `${id}-problem` : undefined
+          }
           autoComplete="new-password"
           spellCheck={false}
           value={again}
@@ -396,7 +402,7 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
       <p className="text-xs text-ink-faint">
         Until a password is set, these stay on this Mac only.
       </p>
-      <Problem text={problem} />
+      <Problem id={`${id}-problem`} text={problem} />
     </StepDialog>
   );
 }

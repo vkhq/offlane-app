@@ -113,10 +113,19 @@ export function Confirm({
 }
 
 /** What is said under a section: what went wrong, or what was done. */
-function Said({ error, said }: { error: string; said: string }) {
+function Said({
+  error,
+  said,
+  id,
+}: {
+  error: string;
+  said: string;
+  /** The error's id, so the field it is about can point at it. */
+  id?: string;
+}) {
   if (error) {
     return (
-      <p role="alert" className="text-xs text-brand">
+      <p id={id} role="alert" className="text-xs text-brand">
         {error}
       </p>
     );
@@ -167,6 +176,9 @@ export function OfflaneFolder() {
   const [stopping, setStopping] = useState(false);
   /** Whether the question before the old copy goes in the Trash is open. */
   const [trashing, setTrashing] = useState(false);
+  /** How many times that question was cancelled, each sending the focus
+   *  back to the button that asked it. */
+  const [trashKept, setTrashKept] = useState(0);
   /** Asks for the folder to be measured again, after a choice or a move. */
   const [measures, setMeasures] = useState(0);
   const measure = () => setMeasures((count) => count + 1);
@@ -280,7 +292,10 @@ export function OfflaneFolder() {
         // anything the page names.
         void act('trash', api.trashOld, tookDone);
       }}
-      onCancel={() => setTrashing(false)}
+      onCancel={() => {
+        setTrashing(false);
+        setTrashKept((count) => count + 1);
+      }}
     >
       <p>{OLD_COPY_WORDS.ask}</p>
     </Confirm>
@@ -420,6 +435,7 @@ export function OfflaneFolder() {
               // The core says no to either while the folder moves.
               disabled={disabled || moving !== null}
               trashing={busy === 'trash'}
+              cancelled={trashKept}
               onKeep={() => {
                 setTrashing(false);
                 void act('keep', api.keepOld, tookDone);
@@ -565,6 +581,7 @@ export function OldCopy({
   old,
   disabled,
   trashing,
+  cancelled = 0,
   onKeep,
   onTrash,
 }: {
@@ -573,9 +590,20 @@ export function OldCopy({
   disabled: boolean;
   /** Whether it is being put in the Trash now. */
   trashing: boolean;
+  /** How many times the question Move to Trash… asks was cancelled. */
+  cancelled?: number;
   onKeep: () => void;
   onTrash: () => void;
 }) {
+  // The question goes as it is cancelled, and with it the button that had
+  // the focus: the focus comes back to the button that asked it.
+  const trashButton = useRef<HTMLButtonElement>(null);
+  const seenCancel = useRef(cancelled);
+  useEffect(() => {
+    if (seenCancel.current === cancelled) return;
+    seenCancel.current = cancelled;
+    trashButton.current?.focus();
+  }, [cancelled]);
   return (
     <Row label={`Old copy at ${old}`} note={OLD_COPY_WORDS.note}>
       <span className="flex shrink-0 items-center gap-1">
@@ -588,6 +616,7 @@ export function OldCopy({
           Keep It
         </button>
         <button
+          ref={trashButton}
           type="button"
           disabled={disabled}
           onClick={onTrash}
@@ -685,6 +714,10 @@ export function Password({
   const waits = passwordWaits(password, newOne ? again : null);
   const waitsId = useId();
   const againField = useRef<HTMLInputElement>(null);
+  const errorId = useId();
+  /** The passwords typed differ: the second field is the one wrong, and
+   *  is read with why. */
+  const againWrong = error === PASSWORDS_DIFFER;
 
   const closeChange = () => {
     setChangeAsked(false);
@@ -749,7 +782,10 @@ export function Password({
   };
 
   return (
-    <Section title="Password" footer={<Said error={error} said="" />}>
+    <Section
+      title="Password"
+      footer={<Said id={errorId} error={error} said="" />}
+    >
       <Row
         label={
           view.private === 'saved'
@@ -811,6 +847,8 @@ export function Password({
                 ref={againField}
                 type="password"
                 aria-label="New password again"
+                aria-invalid={againWrong || undefined}
+                aria-describedby={againWrong ? errorId : undefined}
                 placeholder="Again"
                 autoComplete="new-password"
                 value={again}
