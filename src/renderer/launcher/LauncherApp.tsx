@@ -2000,6 +2000,7 @@ export function LauncherApp() {
           press={
             pressOnShow?.viewId === view.viewId ? pressOnShow.press : undefined
           }
+          onPressed={() => setPressOnShow(null)}
           onTool={async (tool) => {
             try {
               const result = await window.launcher.formTool(view.viewId, tool);

@@ -41,6 +41,8 @@ type FormViewProps = {
   /** A button to press as the form first shows, as main asked: a file to
    *  choose for its link at once. */
   press?: string;
+  /** The press was made: it isn't made again. */
+  onPressed?: () => void;
   /** Sends what is filled in; answers with what is wrong, by field, and
    *  whether main asks for it again first. */
   onSubmit: (values: FormValues) => Promise<FormAnswer>;
@@ -64,6 +66,7 @@ export function FormView({
   toast,
   onKeep,
   press,
+  onPressed,
   onSubmit,
   onTool,
   onBack,
@@ -90,14 +93,24 @@ export function FormView({
     formRef.current?.querySelector<HTMLElement>('[data-field]')?.focus();
   }, []);
 
+  const change = (id: string, value: string | boolean) => {
+    setValues((current) => ({ ...current, [id]: value }));
+    setErrors(({ [id]: _fixed, ...rest }) => rest);
+    // What was asked about isn't what is filled in now.
+    setAsked(false);
+  };
+
   // The file button pressed as the form shows, where main asked: once, as
   // the form is made for its view, and the file chosen goes in its field
   // as a press by hand puts it there. Cancelled, the form is as it was.
+  // The press is used up, so the form shown again from under another
+  // screen doesn't press it again.
   const pressed = useRef(false);
   useEffect(() => {
     const id = fileFieldPressed(view.fields, press);
     if (id === null || pressed.current) return;
     pressed.current = true;
+    onPressed?.();
     void onTool('file').then((result) => {
       if (result?.kind !== 'text') return;
       change(id, result.text);
@@ -106,13 +119,6 @@ export function FormView({
     // Only as the form first shows: not as its buttons are made again.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const change = (id: string, value: string | boolean) => {
-    setValues((current) => ({ ...current, [id]: value }));
-    setErrors(({ [id]: _fixed, ...rest }) => rest);
-    // What was asked about isn't what is filled in now.
-    setAsked(false);
-  };
 
   // The question stands only as long as main waits for the answer.
   useEffect(() => {
