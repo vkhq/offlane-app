@@ -24,6 +24,7 @@ import {
   passwordChangeOf,
   PRIVACY_WORDS,
   READABLE_PARTS,
+  passwordWaits,
 } from '../../shared/offlaneFolder';
 
 type ConfirmProps = ComponentProps<
@@ -216,6 +217,32 @@ describe('the folder’s password', () => {
         onDone: () => {},
       }),
     );
+
+  test('Set Password, while it waits for a password, says why beside it', () => {
+    const html = markup('no-password');
+    const button = /<button type="submit"[^>]*>Set Password<\/button>/.exec(
+      html,
+    )?.[0];
+    assert.ok(button, 'Set Password is drawn');
+    assert.match(button, / disabled=""/);
+    // The reason is drawn, and read with the button.
+    const said = /aria-describedby="([^"]+)"/.exec(button)?.[1];
+    assert.ok(said, 'the button names its reason');
+    assert.match(
+      html,
+      new RegExp(`id="${said}"[^>]*>Type the password twice to set it\\.<`),
+    );
+  });
+
+  test('Unlock, while it waits for the folder’s password, says why beside it', () => {
+    assert.match(markup('locked'), /Type the folder’s password to unlock it\./);
+  });
+
+  test('the reason goes once a password is typed', () => {
+    assert.equal(passwordWaits('', true), 'Type the password twice to set it.');
+    assert.equal(passwordWaits('something', true), null);
+    assert.equal(passwordWaits('something', false), null);
+  });
 
   test('a password set offers a new one, and asks for nothing until pressed', () => {
     const html = markup('saved');

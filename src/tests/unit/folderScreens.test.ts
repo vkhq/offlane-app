@@ -83,14 +83,14 @@ describe('the folder’s first screen', () => {
   test('from Home it can be closed, and results stay where they are', () => {
     const page = render(true);
     assert.match(page, />Cancel<\/button>/);
-    assert.match(page, /Results are still saved where they are now/);
+    assert.match(page, /Results keep their current place, outside this folder/);
   });
 
   test('from Settings or Home it says results once, with the page that holds them', () => {
     const page = render(true);
     assert.match(page, /Your settings and everything you make are saved here/);
     assert.doesNotMatch(page, /Your results/);
-    assert.match(page, /change that in Settings › Offlane Folder › Results\./);
+    assert.match(page, /change it in Settings › Offlane Folder › Results\./);
   });
 
   test('nothing starts focused by the page itself, Use This Folder least', () => {
@@ -127,7 +127,9 @@ describe('the folder’s first screen', () => {
 
   test('the line about results is dark enough to read', () => {
     const page = render(true);
-    const line = /<p class="([^"]*)">Results are still saved/.exec(page)?.[1];
+    const line = /<p class="([^"]*)">Results keep their current place/.exec(
+      page,
+    )?.[1];
     assert.ok(line);
     assert.match(line, /\btext-ink-soft\b/);
     assert.doesNotMatch(line, /text-ink-faint/);

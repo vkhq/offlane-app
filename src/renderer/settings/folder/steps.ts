@@ -105,9 +105,11 @@ export const folderIntro = (keepsResults: boolean): string =>
     : 'Your results, settings and everything you make are saved here. To move to another Mac, copy this folder to it.';
 
 /** Where results stay, naming the place in Settings that holds where
- *  they are kept: `place` is its path, as "Offlane Folder › Results". */
+ *  they are kept: `place` is its path, as "Offlane Folder › Results". Said
+ *  as the Results setting says it, outside this folder, so it agrees with
+ *  the screen's first line, which leaves results out. */
 export const resultsStay = (place: string): string =>
-  `Results are still saved where they are now. You can change that in Settings › ${place}.`;
+  `Results keep their current place, outside this folder, until you change it in Settings › ${place}.`;
 
 /**
  * Which button the first screen's focus starts on: Cancel where there is

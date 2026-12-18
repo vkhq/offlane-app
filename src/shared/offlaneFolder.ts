@@ -755,6 +755,21 @@ export const missingWords = (parts: readonly string[]): string =>
     ? ''
     : `Missing from the folder: ${parts.join(', ')}. Offlane writes them again from this Mac.`;
 
+/**
+ * Why Set Password or Unlock can't be pressed yet, said beside it, or null
+ * when it can: nothing is typed. `newOne` is for a password being set,
+ * which is typed twice.
+ */
+export const passwordWaits = (
+  password: string,
+  newOne: boolean,
+): string | null =>
+  password !== ''
+    ? null
+    : newOne
+      ? 'Type the password twice to set it.'
+      : 'Type the folder’s password to unlock it.';
+
 /** What Settings says while no folder is in use: nothing is saved to one
  *  yet, and results go where they always have. */
 export const NO_FOLDER_WORDS = {

@@ -253,7 +253,7 @@ describe('the folder screen from Settings or Home', () => {
   test('names the Settings page that holds where results are kept', () => {
     assert.equal(
       resultsStay(`${FOLDER_SEARCH.name} › ${FOLDER_RESULTS.name}`),
-      'Results are still saved where they are now. You can change that in Settings › Offlane Folder › Results.',
+      'Results keep their current place, outside this folder, until you change it in Settings › Offlane Folder › Results.',
     );
   });
 
