@@ -29,6 +29,7 @@ import {
   type CardsView,
   cardsBounds,
   NOTE_MS,
+  type PagePoint,
   type PinView,
   takenTime,
 } from '../../../shared/capture/cardScreen';
@@ -77,6 +78,8 @@ class FakeCards implements CardsWindow {
   destroyed = false;
   dragged: string[] = [];
   menus: CardMenuItem[][] = [];
+  /** Where each menu was asked to show; undefined for at the pointer. */
+  menuAt: (PagePoint | undefined)[] = [];
   closeMenu: (() => void) | null = null;
   constructor(readonly keys: (on: boolean) => void) {}
   get view() {
@@ -100,8 +103,9 @@ class FakeCards implements CardsWindow {
   dragOut(file: string) {
     this.dragged.push(file);
   }
-  menu(items: CardMenuItem[], closed: () => void) {
+  menu(items: CardMenuItem[], closed: () => void, at?: PagePoint) {
     this.menus.push(items);
+    this.menuAt.push(at);
     this.closeMenu = closed;
   }
   destroy() {
@@ -435,6 +439,34 @@ describe('what a card’s page may ask', () => {
       id: A,
       action: 'recipe',
       recipe: 'r1',
+    });
+  });
+
+  test('a menu VoiceOver asks for shows at its button, on a card sent on too', async () => {
+    await settle();
+    cards.fromPage(windows[0].pageId, { do: 'menu', id: A });
+    await settle();
+    // A click's menu shows at the pointer.
+    assert.deepEqual(windows[0].menuAt, [undefined]);
+    windows[0].closeMenu?.();
+    await tell(stackOf([{ ...card(A), until: null, sent: { to: 'tool' } }]));
+    cards.fromPage(windows[0].pageId, {
+      do: 'menu',
+      id: A,
+      at: { x: 180, y: 130 },
+    });
+    await settle();
+    assert.equal(windows[0].menus.length, 2);
+    assert.deepEqual(windows[0].menuAt[1], { x: 180, y: 130 });
+    assert.deepEqual(
+      windows[0].menus[1].map(({ label }) => label),
+      ['Copy Text', 'Send to a Tool', 'Run Recipe', 'Delete'],
+    );
+    windows[0].menus[1][3].pick?.();
+    await settle();
+    assert.deepEqual(core.of('capture.card.act').at(-1), {
+      id: A,
+      action: 'delete',
     });
   });
 

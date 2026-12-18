@@ -2,11 +2,12 @@
 // What a capture's card and a pinned picture both draw: a button for an
 // action, with its name and key for VoiceOver and the pointer alike, and a
 // note of what was just done.
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 import type { CardAction } from 'offlane-core/shared/capture/card';
 import type {
   PageAction,
+  ScreenAct,
   ScreenNote,
 } from '../../../shared/capture/cardScreen';
 import {
@@ -60,6 +61,22 @@ const ariaKeys = (key: string) =>
         )
         .join('+');
 
+/** A card's or a pin's menu, asked for by its More button: under the
+ *  button where the press came from other than the pointer (VoiceOver, or
+ *  a key), which clicks with no count; at the pointer for a click. */
+export function menuAct(
+  id: string,
+  event: MouseEvent<HTMLElement>,
+): Extract<ScreenAct, { do: 'menu' }> {
+  if (event.detail !== 0) return { do: 'menu', id };
+  const box = event.currentTarget.getBoundingClientRect();
+  return {
+    do: 'menu',
+    id,
+    at: { x: Math.max(0, box.left), y: Math.max(0, box.bottom) },
+  };
+}
+
 /**
  * A button on a card or a pin. It isn't reached with Tab, which moves
  * between cards: the keys reach each action by its own key, and VoiceOver
@@ -78,7 +95,7 @@ export function ActionButton({
   label: string;
   keys?: string;
   action?: PageAction;
-  onPress: () => void;
+  onPress: (event: MouseEvent<HTMLButtonElement>) => void;
   className?: string;
   children?: ReactNode;
 }) {

@@ -106,14 +106,22 @@ export interface PreviewView {
 
 // ---- What the pages send
 
+/** A point in a page, in points from its top left. */
+export interface PagePoint {
+  x: number;
+  y: number;
+}
+
 /** What a card's or a pin's page asks of main: an action by its name; a
- *  drag of its file into another app; its menu; a key pressed, as the core
- *  names keys; Tab or ⇧Tab; the pointer on a card or off it; and the
- *  pointer over any card at all, so that clicks between them go through. */
+ *  drag of its file into another app; its menu, at the point in the page
+ *  where it was asked for when that wasn't by the pointer (VoiceOver
+ *  pressed its button, say); a key pressed, as the core names keys; Tab or
+ *  ⇧Tab; the pointer on a card or off it; and the pointer over any card at
+ *  all, so that clicks between them go through. */
 export type ScreenAct =
   | { do: 'act'; id: string; action: PageAction }
   | { do: 'drag'; id: string }
-  | { do: 'menu'; id: string }
+  | { do: 'menu'; id: string; at?: PagePoint }
   | { do: 'key'; id: string; key: string }
   | { do: 'tab'; back: boolean }
   | { do: 'hold'; id: string; on: boolean }
@@ -125,6 +133,24 @@ export type PageAction = Exclude<CardAction, 'drag' | 'recipe'>;
 
 /** The longest key name taken from a page: "⌃⌥⇧⌘⌫" and a little more. */
 const MAX_KEY = 12;
+
+/** The farthest a point in a page may be from its top left: far more
+ *  than any card's or pin's window is wide or tall. */
+const MAX_POINT = 20_000;
+
+/** A point in a page, checked and made whole; null for anything else. */
+function pagePointOf(raw: unknown): PagePoint | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+  const { x, y } = raw as Record<string, unknown>;
+  const fits = (value: unknown): value is number =>
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= MAX_POINT;
+  return fits(x) && fits(y) ? { x: Math.round(x), y: Math.round(y) } : null;
+}
 
 /** A page's message, checked; null for anything else. */
 export function screenActOf(raw: unknown): ScreenAct | null {
@@ -141,8 +167,13 @@ export function screenActOf(raw: unknown): ScreenAct | null {
         ? { do: 'act', id: act.id, action: act.action }
         : null;
     case 'drag':
-    case 'menu':
-      return isCaptureId(act.id) ? { do: act.do, id: act.id } : null;
+      return isCaptureId(act.id) ? { do: 'drag', id: act.id } : null;
+    case 'menu': {
+      if (!isCaptureId(act.id)) return null;
+      if (act.at === undefined) return { do: 'menu', id: act.id };
+      const at = pagePointOf(act.at);
+      return at ? { do: 'menu', id: act.id, at } : null;
+    }
     case 'key':
       return isCaptureId(act.id) &&
         typeof act.key === 'string' &&
