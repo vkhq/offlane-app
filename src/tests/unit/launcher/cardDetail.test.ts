@@ -304,7 +304,7 @@ describe('a long stack of run cards', () => {
     // The stack scrolls past its height rather than squeezing them.
     assert.match(
       markup,
-      /<div id="launcher-jobs" role="region" aria-label="Jobs" class="[^"]*\bmax-h-44\b[^"]*\boverflow-y-auto\b/,
+      /<div id="launcher-jobs" role="region" aria-label="Jobs" class="[^"]*\bmax-h-launcher-jobs\b[^"]*\boverflow-y-auto\b/,
     );
   });
 });

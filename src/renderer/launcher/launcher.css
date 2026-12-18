@@ -226,8 +226,11 @@
   /* A choice's menu: each row, and its filter field. */
   --spacing-launcher-dropdown-row: 36px;
   --spacing-launcher-dropdown-filter: 40px;
-  /* A run's card: its buttons. */
+  /* A run's card: its buttons. And the most the stack of run cards under
+     the search field grows to before it scrolls inside itself: two cards
+     and the top of a third, so it is plain that there are more. */
   --spacing-launcher-card-button: 28px;
+  --spacing-launcher-jobs: 176px;
   /* A capture's card in the corner of the screen: how wide and how tall,
      the gap between cards, the space round them that holds their shadows,
      and the note under them. The same as CARD_WIDTH, CARD_HEIGHT,

@@ -69,74 +69,80 @@ export function JobCards({
   return (
     <>
       {live}
-      <div
-        id={JOB_CARDS_ID}
-        role="region"
-        aria-label="Jobs"
-        className="flex max-h-44 shrink-0 flex-col gap-1.5 overflow-y-auto overscroll-none px-2 pb-1.5"
-        onKeyDown={(event) => {
-          const { key, metaKey, ctrlKey, altKey } = event;
-          const all = [
-            ...event.currentTarget.querySelectorAll<HTMLElement>('button'),
-          ];
-          const toInput = () => inputRef.current?.focus();
-          // ⌘Z: undoes the run that just ended, as in the search field.
-          if (isKey(event, 'undo')) {
-            event.preventDefault();
-            if (!event.repeat) onUndo();
-            return;
-          }
-          // ⌘.: cancels the run whose card has the keys, if it is under way.
-          if (isKey(event, 'cancel')) {
-            event.preventDefault();
-            const card = (
-              document.activeElement as HTMLElement | null
-            )?.closest<HTMLElement>('[data-job]');
-            const job = jobs.find(({ id }) => id === card?.dataset.job);
-            if (job?.state === 'running' && !event.repeat) {
-              onAction(job.id, 'cancel');
+      {/* The stack never grows past its own height, whatever the cards in
+      it: it scrolls inside itself, and pushes the list down by that much
+      at most. The space under it is outside what scrolls, so a card cut
+      off at the stack's foot never runs up to the list's first heading. */}
+      <div className="shrink-0 px-2 pb-1.5">
+        <div
+          id={JOB_CARDS_ID}
+          role="region"
+          aria-label="Jobs"
+          className="flex max-h-launcher-jobs flex-col gap-1.5 overflow-y-auto overscroll-none"
+          onKeyDown={(event) => {
+            const { key, metaKey, ctrlKey, altKey } = event;
+            const all = [
+              ...event.currentTarget.querySelectorAll<HTMLElement>('button'),
+            ];
+            const toInput = () => inputRef.current?.focus();
+            // ⌘Z: undoes the run that just ended, as in the search field.
+            if (isKey(event, 'undo')) {
+              event.preventDefault();
+              if (!event.repeat) onUndo();
+              return;
             }
-            return;
-          }
-          const cards = [...event.currentTarget.children];
-          const here = all.indexOf(document.activeElement as HTMLElement);
-          const card = cards.findIndex((one) =>
-            one.contains(document.activeElement),
-          );
-          if (key === 'ArrowRight' || key === 'ArrowLeft') {
-            event.preventDefault();
-            const next = all[here + (key === 'ArrowRight' ? 1 : -1)];
-            if (next && cards[card]?.contains(next)) next.focus();
-          } else if (key === 'ArrowDown' || key === 'ArrowUp') {
-            event.preventDefault();
-            const next = cards[card + (key === 'ArrowDown' ? 1 : -1)];
-            const button = next?.querySelector<HTMLElement>(BUTTONS);
-            if (button) button.focus();
-            else toInput();
-          } else if (key === 'Escape') {
-            event.preventDefault();
-            toInput();
-          } else if (
-            key !== ' ' &&
-            (key.length === 1 || key === 'Backspace') &&
-            !metaKey &&
-            !ctrlKey &&
-            !altKey
-          ) {
-            // The key lands where the cursor now is.
-            toInput();
-          }
-        }}
-      >
-        {jobs.map((job) => (
-          <JobCard
-            key={job.id}
-            job={job}
-            takesKeys={job.id === focusId}
-            inputRef={inputRef}
-            onAction={(action) => onAction(job.id, action)}
-          />
-        ))}
+            // ⌘.: cancels the run whose card has the keys, if it is under way.
+            if (isKey(event, 'cancel')) {
+              event.preventDefault();
+              const card = (
+                document.activeElement as HTMLElement | null
+              )?.closest<HTMLElement>('[data-job]');
+              const job = jobs.find(({ id }) => id === card?.dataset.job);
+              if (job?.state === 'running' && !event.repeat) {
+                onAction(job.id, 'cancel');
+              }
+              return;
+            }
+            const cards = [...event.currentTarget.children];
+            const here = all.indexOf(document.activeElement as HTMLElement);
+            const card = cards.findIndex((one) =>
+              one.contains(document.activeElement),
+            );
+            if (key === 'ArrowRight' || key === 'ArrowLeft') {
+              event.preventDefault();
+              const next = all[here + (key === 'ArrowRight' ? 1 : -1)];
+              if (next && cards[card]?.contains(next)) next.focus();
+            } else if (key === 'ArrowDown' || key === 'ArrowUp') {
+              event.preventDefault();
+              const next = cards[card + (key === 'ArrowDown' ? 1 : -1)];
+              const button = next?.querySelector<HTMLElement>(BUTTONS);
+              if (button) button.focus();
+              else toInput();
+            } else if (key === 'Escape') {
+              event.preventDefault();
+              toInput();
+            } else if (
+              key !== ' ' &&
+              (key.length === 1 || key === 'Backspace') &&
+              !metaKey &&
+              !ctrlKey &&
+              !altKey
+            ) {
+              // The key lands where the cursor now is.
+              toInput();
+            }
+          }}
+        >
+          {jobs.map((job) => (
+            <JobCard
+              key={job.id}
+              job={job}
+              takesKeys={job.id === focusId}
+              inputRef={inputRef}
+              onAction={(action) => onAction(job.id, action)}
+            />
+          ))}
+        </div>
       </div>
     </>
   );

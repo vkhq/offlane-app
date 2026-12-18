@@ -770,7 +770,13 @@ export function ResultList({
                         : `flex ${answer ? 'h-launcher-answer' : 'h-launcher-row'} items-center gap-3 rounded-launcher-row-css squircle px-2 text-launcher-body font-medium ${
                             active ? 'bg-launcher-active' : HOVER_TINT
                           }`
-                  } ${item.dimmed ? 'opacity-40' : ''}`}
+                  } ${item.dimmed ? 'opacity-40' : ''} ${
+                    // The first row of a section is brought into view with
+                    // its heading, so the heading is never left half cut
+                    // off at the top of the list, as when the run cards
+                    // above make the list shorter.
+                    offset === 0 ? 'scroll-mt-launcher-heading' : ''
+                  }`}
                 >
                   {card ? (
                     <CalcCardView card={card} />

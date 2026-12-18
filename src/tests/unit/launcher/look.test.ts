@@ -130,7 +130,7 @@ describe('the launcher’s parts', () => {
         ['color'],
       ],
       [
-        /^(?:h|w|size|min-h|max-h|min-w|max-w|bottom|top|left|right|gap(?:-[xy])?|p[xytblr]?)-/,
+        /^(?:h|w|size|min-h|max-h|min-w|max-w|bottom|top|left|right|gap(?:-[xy])?|p[xytblr]?|scroll-[mp][xytblr]?)-/,
         ['spacing'],
       ],
       [/^shadow-/, ['shadow']],
