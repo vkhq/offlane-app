@@ -637,19 +637,6 @@ const subtitleOf = (item: LauncherItem): string | undefined =>
     ? item.subtitle
     : undefined;
 
-/**
- * What names a row: its own name (its label, or else what it shows), and
- * before that its section's heading where the row starts one. The heading
- * is part of the name, as VoiceOver on macOS said a row's name but not its
- * description, so the section was never heard; and it is with the first row
- * only, so it is said once, as moving into a group would say it. The button
- * inside the row is not part of it: it says what a press does.
- */
-const namedBy = (index: number, startsSection: number | null) =>
-  startsSection === null
-    ? resultNameId(index)
-    : `${headingId(startsSection)} ${resultNameId(index)}`;
-
 /** A group of rows under a heading; one with no rows isn't shown. */
 export interface ResultSection {
   heading: string;
@@ -748,14 +735,13 @@ export function ResultList({
         return (
           // Not a group: on macOS the list says which of its own children
           // are selected, so every row must be one of them, or the selected
-          // row is found only while the search field has the keys. The
-          // heading is read in the name of the section's first row instead.
+          // row is found only while the search field has the keys.
           <div key={heading} role="none">
             <p
               // By this id the list is placed so the heading is never cut.
               id={headingId(place)}
-              // Read in the name of the first row below, which points at it
-              // by its id; on its own it isn't a row to choose, nor a stop.
+              // Not a row to choose, nor a stop, nor part of the first row's
+              // name: a name that began with it read as one long title.
               aria-hidden
               className="flex h-launcher-heading items-end px-2 pb-1.5 text-launcher-caption font-medium text-launcher-soft"
             >
@@ -845,10 +831,10 @@ export function ResultList({
                     else if (press === 'run') onRun(item);
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
-                  // Named by its own name, and the first row of a section
-                  // by its heading before that; never by the button inside
-                  // it, which says what a press does.
-                  aria-labelledby={namedBy(index, offset === 0 ? place : null)}
+                  // Named by its own name alone (its label, or else what it
+                  // shows), the first row of a section too; never by the
+                  // button inside it, which says what a press does.
+                  aria-labelledby={resultNameId(index)}
                   aria-description={
                     item.dimmed ??
                     (card && item.actions.includes('copy-result')

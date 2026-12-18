@@ -92,12 +92,9 @@ describe('a phrase’s rows in the list', () => {
   test('a dial is read as one: its stop, where it is, and how to move it', () => {
     const markup = draw();
     const [dial, plain] = options(markup);
-    // Named by its section's heading, as it starts the section, and by its
-    // own spoken name, which is never read on its own.
-    assert.match(
-      dial,
-      /aria-labelledby="launcher-results-heading-0 launcher-result-0-name"/,
-    );
+    // Named by its own spoken name alone, which is never read on its own,
+    // though it starts the section: not by the section's heading.
+    assert.match(dial, /aria-labelledby="launcher-result-0-name"/);
     assert.match(
       markup,
       /<span id="launcher-result-0-name" hidden="">For 2 Hours, Until 13:35, 3 of 4<\/span>/,

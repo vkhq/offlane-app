@@ -103,8 +103,7 @@ function layOut(sections: { heading: string; items: LauncherItem[] }[]) {
     assert.ok(size, `a height of its own: ${tag}`);
     const span = { top: y, bottom: y + pixels(`spacing-launcher-${size}`) };
     y = span.bottom;
-    // By its id: a section's first row also names the heading, by its id,
-    // in its aria-labelledby.
+    // By its id, which marks it as a heading and not a row.
     if (tag.startsWith('<p id="launcher-results-heading-')) {
       heading = span;
       headings.push(span);

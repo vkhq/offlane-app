@@ -342,39 +342,39 @@ describe('the result list', () => {
     }
   });
 
-  test('reads a section’s heading in its first row’s name, not as a row', () => {
-    // The heading on its own is no row and no stop: it reaches
-    // accessibility only through the row that names it.
+  test('leaves a section’s heading out of its rows’ names, and out of the list', () => {
+    // The heading on its own is no row and no stop.
     const headings = tags.filter(({ name }) => name === 'p');
     assert.equal(headings.length, 2);
     for (const heading of headings) {
       assert.equal(heading.props['aria-hidden'], 'true');
       assert.equal(heading.props.role, undefined);
     }
+    // Each row is named by its own name alone, the first of a section too:
+    // "Alpha Snippet", not "Suggestions Alpha Snippet".
     const options = withRole(tags, 'option');
     assert.deepEqual(
       options.map((option) => nameOf(html, option)),
-      ['Suggestions Alpha Snippet', 'Commands Beta Snippet', 'Gamma Snippet'],
+      ['Alpha Snippet', 'Beta Snippet', 'Gamma Snippet'],
     );
-    // Said once, in the name, and not again in a description.
     assert.deepEqual(
       options.map(({ props }) => props['aria-description']),
       [undefined, undefined, undefined],
     );
   });
 
-  test('names each heading by its own id, first, in its first row’s name', () => {
+  test('names each row by its own id only', () => {
     assert.deepEqual(
       withRole(tags, 'option').map(({ props }) => props['aria-labelledby']),
       [
-        'launcher-results-heading-0 launcher-result-0-name',
-        'launcher-results-heading-1 launcher-result-1-name',
+        'launcher-result-0-name',
+        'launcher-result-1-name',
         'launcher-result-2-name',
       ],
     );
   });
 
-  test('says each heading once however the selection moves', () => {
+  test('says no heading in any row’s name however the selection moves', () => {
     for (const selected of [-1, 0, 1, 2]) {
       const markup = draw(selected);
       const names = withRole(tagsOf(markup), 'option').map((option) =>
@@ -383,16 +383,16 @@ describe('the result list', () => {
       for (const heading of ['Suggestions', 'Commands']) {
         assert.equal(
           names.filter((name) => name.includes(heading)).length,
-          1,
+          0,
           heading,
         );
       }
     }
   });
 
-  test('reads the heading of a section after one that shows nothing', () => {
-    // A section with no rows draws nothing, and the next one's heading is
-    // still found by the id its first row names.
+  test('names the first row of a section after one that shows nothing by itself', () => {
+    // A section with no rows draws nothing, and the next one's first row
+    // is still named by its own name only.
     const markup = renderToStaticMarkup(
       createElement(ResultList, {
         sections: [
@@ -405,7 +405,7 @@ describe('the result list', () => {
       }),
     );
     const [option] = withRole(tagsOf(markup), 'option');
-    assert.equal(nameOf(markup, option), 'Results Delta Snippet');
+    assert.equal(nameOf(markup, option), 'Delta Snippet');
     assert.doesNotMatch(markup, /Just Finished/);
   });
 
@@ -518,20 +518,20 @@ describe('pressing a row of the result list through accessibility', () => {
   });
 
   test('the row names itself once; its button says what a press does', () => {
-    // A row read from what it shows: the option is named by it, after its
-    // section's heading, and the button around it is called by what a
-    // press does, not by the row.
+    // A row read from what it shows: the option is named by it alone, not
+    // by its section's heading, and the button around it is called by what
+    // a press does, not by the row.
     const plain = draw([row('Extract Text', { subtitle: 'PDF' })]);
     const tags = tagsOf(plain);
     const [option] = withRole(tags, 'option');
     const [button] = tags.filter(({ name }) => name === 'button');
-    const [heading, own] = option.props['aria-labelledby'].split(' ');
-    assert.equal(heading, 'launcher-results-heading-0');
+    const own = option.props['aria-labelledby'];
+    assert.equal(own, 'launcher-result-0-name');
     const shown = tags.find(({ props }) => props.id === own);
     assert.ok(shown);
     assert.equal(shown.name, 'span');
     assert.equal(option.props['aria-label'], undefined);
-    assert.equal(nameOf(plain, option), 'Results Extract Text PDF Snippet');
+    assert.equal(nameOf(plain, option), 'Extract Text PDF Snippet');
     assert.ok(button.props['aria-label']);
     assert.doesNotMatch(button.props['aria-label'], /Extract Text|PDF/);
     assert.equal(button.props.id, undefined);
@@ -545,13 +545,13 @@ describe('pressing a row of the result list through accessibility', () => {
     const [runOption] = withRole(ranTags, 'option');
     const [runButton] = ranTags.filter(({ name }) => name === 'button');
     assert.equal(runOption.props['aria-label'], undefined);
-    const [runHeading, runOwn] = runOption.props['aria-labelledby'].split(' ');
-    assert.equal(runHeading, 'launcher-results-heading-0');
+    const runOwn = runOption.props['aria-labelledby'];
+    assert.equal(runOwn, 'launcher-result-0-name');
     const spoken = ranTags.find(({ props }) => props.id === runOwn);
     assert.ok(spoken);
     assert.equal(spoken.props.hidden, '');
     const name = nameOf(ran, runOption);
-    assert.match(name, /^Results .*Compress PDF/);
+    assert.match(name, /^Compress PDF/);
     assert.ok(runButton.props['aria-label']);
     assert.doesNotMatch(runButton.props['aria-label'], /Compress PDF/);
     assert.ok(!name.includes(runButton.props['aria-label']));
@@ -617,10 +617,7 @@ describe('pressing a row of the result list through accessibility', () => {
     // The title is drawn inside the button, and is no name of the row's on
     // its own: the row is still named as before.
     const [command] = withRole(tagsOf(html), 'option');
-    assert.equal(
-      nameOf(html, command),
-      'Results Capture Window Offlane Command',
-    );
+    assert.equal(nameOf(html, command), 'Capture Window Offlane Command');
   });
 
   test('a dial’s button is described by what the row says of it', () => {

@@ -72,12 +72,13 @@ describe('a script’s row in the launcher', () => {
     assert.equal(times(draw('script'), 'Script'), 1);
   });
 
-  test('is named by its section’s heading, and says its kind once', () => {
-    // The first row of a section is named by the heading and what the row
-    // shows, which is inside the button it holds: "Script" once there too.
+  test('is named by what it shows, not its heading, and says its kind once', () => {
+    // The first row of a section is named by what the row shows alone,
+    // which is inside the button it holds: "Script" once there too. The
+    // heading is drawn above it, outside its name.
     const html = draw('Script');
     const named = /role="option"[^>]*aria-labelledby="([^"]+)"/.exec(html)?.[1];
-    assert.equal(named, `${headingId(0)} ${resultNameId(0)}`);
+    assert.equal(named, resultNameId(0));
     assert.match(html, new RegExp(`id="${headingId(0)}"[^>]*>Results<`));
     const shown = new RegExp(
       `<button[^>]*><span id="${resultNameId(0)}"[^>]*>([\\s\\S]*?)</button>`,

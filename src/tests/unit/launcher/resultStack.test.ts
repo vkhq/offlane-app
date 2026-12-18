@@ -248,9 +248,7 @@ describe('a Just Finished row’s note', () => {
     // In the row's name, which the row takes from an element that is never
     // read on its own.
     const names = (markup: string, spoken: string) =>
-      markup.includes(
-        'aria-labelledby="launcher-results-heading-0 launcher-result-0-name"',
-      ) &&
+      markup.includes('aria-labelledby="launcher-result-0-name"') &&
       markup.includes(
         `<span id="launcher-result-0-name" hidden="">${spoken}</span>`,
       );

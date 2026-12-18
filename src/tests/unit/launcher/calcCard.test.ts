@@ -234,11 +234,11 @@ function drawn(item: LauncherItem, selected = 0) {
   const tags = tagsOf(html);
   const row = tags.find(({ props }) => props.role === 'option');
   assert.ok(row);
-  // The row is named by its section's heading, as it is the section's first
-  // row, and then by its own name, never by the button inside it, which
-  // says what a press does.
-  const [heading, own] = row.props['aria-labelledby'].split(' ');
-  assert.equal(heading, 'launcher-results-heading-0');
+  // The row is named by its own name alone, not by its section's heading
+  // though it is the section's first row, and never by the button inside
+  // it, which says what a press does.
+  const own = row.props['aria-labelledby'];
+  assert.equal(own, 'launcher-result-0-name');
   const namer = tags.find(({ props }) => props.id === own);
   assert.ok(namer);
   // A spoken name of its own is kept in an element never read on its own;
@@ -256,7 +256,7 @@ describe('the card in the list', () => {
     assert.equal(row.props.id, 'launcher-result-0');
     assert.equal(row.props['aria-selected'], 'true');
     assert.equal(name, '6 Feet to meter equals 1.8288 Meters');
-    // What ↵ does with it; the heading is in its name.
+    // What ↵ does with it.
     assert.equal(row.props['aria-description'], 'Copy Answer');
     assert.match(row.props.class, /\bh-launcher-calc-card\b/);
     assert.match(row.props.class, /\brounded-launcher-card-css squircle\b/);
