@@ -39,6 +39,7 @@ import { Row, Section, softButton } from '../../components/settingsParts';
 import { goButton } from '../../toolkit/styles';
 import { FOLDER_PLACE, FOLDER_SAVED } from '../searchGroups';
 import { startFolderChoosing, useFolderChoosing } from './choosing';
+import { showFolderCardAgain } from './FolderSteps';
 import { StillNeededRow } from './StillNeeded';
 
 // Settings › Offlane Folder: the folder Offlane saves everything to, so it
@@ -520,7 +521,13 @@ export function OfflaneFolder() {
                 disabled={disabled}
                 onConfirm={() => {
                   setStopping(false);
-                  void act('stop', api.stop, tookDone);
+                  void act('stop', api.stop, (done) => {
+                    tookDone(done);
+                    // With no folder now, Home asks for one again, once:
+                    // the card's answer, written when a folder was chosen
+                    // from it, would otherwise keep it away for good.
+                    if (done.view.state === 'none') showFolderCardAgain();
+                  });
                 }}
                 onCancel={() => setStopping(false)}
               >

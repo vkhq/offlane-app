@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Home's Offlane folder card after Stop Using in Settings › Offlane Folder,
+// drawn as the window draws them, Home behind Settings. Choosing a folder
+// from the card answers it, so without more the card would never come back
+// once the folder is no longer used. Stop Using drops that answer: back on
+// Home the card asks again, once, and its Not Now closes it for good as
+// before. A Stop Using that fails leaves the answer as it was.
+import assert from 'node:assert/strict';
+import { before, beforeEach, describe, test } from 'node:test';
+
+import { act, createElement, Fragment } from 'react';
+import {
+  folderDetailsView,
+  type FolderDone,
+  type OfflaneFolderApi,
+} from '../../shared/offlaneFolder';
+import { CARD_KEY } from '../../renderer/settings/folder/steps';
+import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
+
+const HOME = '/Users/someone';
+const FOLDER = `${HOME}/Offlane`;
+
+/** How the core answers `folder.state`, with the folder in use or none. */
+const coreState = (inUse: boolean) => ({
+  path: inUse ? FOLDER : null,
+  state: inUse ? 'ready' : 'none',
+  words: inUse ? 'Saved to your Offlane folder.' : 'No Offlane folder yet.',
+  private: 'no-password',
+  privateWords: 'Not saved to the folder until you set a password.',
+  savedAt: inUse ? 1_700_000_000_000 : null,
+  waiting: 0,
+  newer: 0,
+  damaged: 0,
+  newerIn: [],
+  damagedIn: [],
+  missingIn: [],
+  notes: [],
+  moving: null,
+});
+
+const details = (inUse: boolean) =>
+  folderDetailsView(coreState(inUse), {
+    home: HOME,
+    suggested: FOLDER,
+    saveFolder: `${HOME}/Downloads`,
+  });
+
+let page: FakeDocument;
+/** Whether main has a folder in use, as its next answer says. */
+let inUse = true;
+/** Whether main refuses Stop Using, as when the core is away. */
+let stopFails = false;
+/** What the page keeps in its storage. */
+const kept = new Map<string, string>();
+/** What the window tells the page, by event. */
+const listeners = new Map<string, Set<() => void>>();
+
+/** The elements under `node` whose text is `text`, innermost first. */
+function findAll(node: FakeNode, text: string): FakeElement[] {
+  const inner = node.childNodes.flatMap((child) => findAll(child, text));
+  return node instanceof FakeElement && node.textContent === text
+    ? [...inner, node]
+    : inner;
+}
+
+/** Waits for what the page asked main, and what it then drew. */
+const settle = async () => {
+  for (let at = 0; at < 3; at += 1) {
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+  }
+};
+
+/** Presses a button as a click would, through what React gave it. */
+async function press(button: FakeElement | undefined) {
+  assert.ok(button, 'the button is there');
+  const props = Object.entries(button).find(([name]) =>
+    name.startsWith('__reactProps$'),
+  )?.[1] as { onClick?: () => void } | undefined;
+  assert.ok(props?.onClick, 'the button can be pressed');
+  await act(async () => props.onClick?.());
+  await settle();
+}
+
+/** The person comes back to Home, as the window takes the focus again. */
+async function backToHome() {
+  await act(async () => {
+    for (const listener of listeners.get('focus') ?? []) listener();
+  });
+  await settle();
+}
+
+/** Home's card, by its words. */
+const card = () =>
+  findAll(
+    page.body,
+    'Offlane can now save your settings and everything you make to one folder, so you can copy it to another Mac.',
+  );
+
+let draw: () => Promise<() => Promise<void>>;
+
+before(async () => {
+  page = new FakeDocument();
+  const never = () => new Promise<never>(() => {});
+  const offlaneFolder: OfflaneFolderApi = {
+    state: async () => details(inUse),
+    suggest: never,
+    change: never,
+    open: never,
+    use: never,
+    setPassword: never,
+    unlock: never,
+    details: async () => details(inUse),
+    size: async () => null,
+    move: never,
+    confirmMove: never,
+    useHere: never,
+    check: never,
+    stop: async (): Promise<FolderDone> => {
+      if (stopFails) throw new Error('Offlane couldn’t reach its core.');
+      inUse = false;
+      return { view: details(false), said: null };
+    },
+    reveal: never,
+    resultsHere: never,
+    changePassword: never,
+    trashOld: never,
+    keepOld: never,
+  };
+  const view = {
+    document: page,
+    offlaneFolder,
+    downloader: { getSettings: async () => ({ toolkitsOnboarded: true }) },
+    // Sharing usage data was answered already, so Home asks nothing else.
+    usage: {
+      onState: () => () => {},
+      state: async () => ({ available: false, asked: true, on: false }),
+    },
+    HTMLElement: FakeElement,
+    HTMLIFrameElement: class {},
+    addEventListener(name: string, listener: () => void) {
+      if (!listeners.has(name)) listeners.set(name, new Set());
+      listeners.get(name)?.add(listener);
+    },
+    removeEventListener(name: string, listener: () => void) {
+      listeners.get(name)?.delete(listener);
+    },
+  };
+  page.defaultView = view;
+  // The page's copies are made from `window` and `localStorage` as their
+  // modules load, so the fakes are in place first: a Mac whose folder was
+  // chosen from the card, which answered it.
+  kept.set(CARD_KEY, 'answered');
+  Object.assign(globalThis, {
+    window: view,
+    document: page,
+    HTMLElement: FakeElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    localStorage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    },
+  });
+  const { createRoot } = await import('react-dom/client');
+  const { FolderCard } =
+    await import('../../renderer/settings/folder/FolderSteps');
+  const { OfflaneFolder } =
+    await import('../../renderer/settings/folder/OfflaneFolder');
+  draw = async () => {
+    const box = page.createElement('div');
+    page.body.appendChild(box);
+    const root = createRoot(box as never);
+    await act(async () =>
+      root.render(
+        createElement(
+          Fragment,
+          null,
+          createElement(FolderCard),
+          createElement(OfflaneFolder),
+        ),
+      ),
+    );
+    await settle();
+    return async () => {
+      await act(async () => root.unmount());
+      box.parentNode?.removeChild(box);
+    };
+  };
+});
+
+/** Stop Using…, then Stop Using under its question. */
+async function stopUsing() {
+  await press(findAll(page.body, 'Stop Using…')[0]);
+  await press(findAll(page.body, 'Stop Using').at(-1));
+}
+
+describe('Home’s folder card after Stop Using', () => {
+  beforeEach(() => {
+    inUse = true;
+    stopFails = false;
+  });
+
+  test('a Stop Using that fails keeps the card’s answer', async () => {
+    const close = await draw();
+    try {
+      assert.deepEqual(card(), [], 'a folder is in use');
+      stopFails = true;
+      await stopUsing();
+      assert.match(page.body.textContent, /couldn’t reach its core/);
+      assert.equal(kept.get(CARD_KEY), 'answered');
+      await backToHome();
+      assert.deepEqual(card(), []);
+    } finally {
+      await close();
+    }
+  });
+
+  test('asks again on Home, once, and Not Now closes it for good', async () => {
+    const close = await draw();
+    try {
+      assert.deepEqual(card(), [], 'a folder is in use');
+      assert.equal(kept.get(CARD_KEY), 'answered');
+
+      await stopUsing();
+      assert.equal(kept.has(CARD_KEY), false, 'the answer is dropped');
+      await backToHome();
+      assert.equal(card().length, 1, 'Home asks for a folder again');
+
+      await press(findAll(page.body, 'Not Now')[0]);
+      assert.deepEqual(card(), []);
+      assert.equal(kept.get(CARD_KEY), 'answered');
+      await backToHome();
+      assert.deepEqual(card(), [], 'and it stays closed');
+    } finally {
+      await close();
+    }
+  });
+});

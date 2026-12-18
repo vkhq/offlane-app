@@ -358,8 +358,9 @@ export function createCardAnswer(storage: () => CardStorage) {
       }
       listeners.forEach((listener) => listener());
     },
-    /** Settings › Support's Show the Offlane Folder Card Again: the answer
-     *  is dropped, so Home puts the card again while no folder is chosen. */
+    /** Settings › Support's Show the Offlane Folder Card Again, and Stop
+     *  Using in Settings › Offlane Folder: the answer is dropped, so Home
+     *  puts the card again while no folder is chosen. */
     forget(): void {
       try {
         storage().removeItem(CARD_KEY);

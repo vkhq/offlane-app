@@ -627,7 +627,7 @@ export const useFolderCardAnswered = () =>
   useSyncExternalStore(card.subscribe, card.get, card.get);
 
 /** Drops the card's answer, so Home puts it again while no folder is
- *  chosen. */
+ *  chosen: from Settings › Support, and once a folder is no longer used. */
 export const showFolderCardAgain = () => card.forget();
 
 /** Opens Settings › Offlane Folder, where a folder can be chosen at any
