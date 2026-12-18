@@ -93,6 +93,9 @@ import { quicklinkIcons } from './views/form/parts';
 /** The id of a result's row, for the input's aria-activedescendant. */
 export const resultId = (index: number) => `launcher-result-${index}`;
 
+/** The id of the button that names a row, and that accessibility presses. */
+export const resultNameId = (index: number) => `launcher-result-${index}-name`;
+
 export const RESULTS_ID = 'launcher-results';
 
 /** The id of a section's heading, by the section's place in the list. */
@@ -794,7 +797,8 @@ export function ResultList({
                     else if (press === 'run') onRun(item);
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
-                  aria-label={label}
+                  // Named by its button, so the name is said once.
+                  aria-labelledby={resultNameId(index)}
                   // The first row of a section also says the section's
                   // heading, as moving into a group would.
                   aria-description={described(
@@ -832,13 +836,14 @@ export function ResultList({
                 >
                   {/* What accessibility presses. On macOS a list's option
                   is read as plain text, which offers no press, so the row
-                  holds a button with the row's name; pressed (by VoiceOver
-                  or another app), its click comes to the row, which runs
-                  it, as no pointer made it. It draws nothing of its own:
-                  the row is laid out as if it weren't there, and the keys
+                  holds a button that names it; pressed (by VoiceOver or
+                  another app), its click comes to the row, which runs it,
+                  as no pointer made it. It draws nothing of its own: the
+                  row is laid out as if it weren't there, and the keys
                   never stop on it. */}
                   <button
                     type="button"
+                    id={resultNameId(index)}
                     tabIndex={-1}
                     aria-label={label}
                     onFocus={(event) => {
