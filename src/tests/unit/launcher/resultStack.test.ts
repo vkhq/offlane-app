@@ -144,7 +144,7 @@ describe('six run cards above the list', () => {
     // In the panel's column, one after the other: the stack, then the
     // list, which takes what is left and scrolls under its own top edge.
     const cards = app.indexOf('<JobCards');
-    const list = app.indexOf('ref={listRef}');
+    const list = app.indexOf('ref={listRefSet}');
     assert.ok(cards > 0 && list > cards);
     assert.match(app, /className="relative flex h-full flex-col"/);
     const between = app.slice(cards, list);
@@ -195,7 +195,7 @@ describe('the first section heading under the cards', () => {
 
 describe('the list’s end, above the footer', () => {
   test('fades out over a fixed length just above the footer', () => {
-    const list = /ref=\{listRef\}[\s\S]*?className=\{`([^`]*)`\}/.exec(app);
+    const list = /ref=\{listRefSet\}[\s\S]*?className=\{`([^`]*)`\}/.exec(app);
     assert.ok(list);
     const [, classes = ''] = list;
     assert.match(classes, /\blauncher-list-fade\b/);

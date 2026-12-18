@@ -286,7 +286,7 @@ describe('the lines above the files view', () => {
     );
     const field = page.indexOf('ref={inputRef}');
     const notes = page.indexOf('<ListNotes');
-    const list = page.indexOf('ref={listRef}');
+    const list = page.indexOf('ref={listRefSet}');
     assert.ok(field >= 0 && notes >= 0 && list >= 0);
     assert.ok(field < notes && notes < list);
     // Drawn once, and no longer after the list.
