@@ -242,7 +242,9 @@ describe('a folder whose script stays off on this Mac', () => {
 
     const api = callerApi(stillNeeded, 'screen');
     const first = await loadStillNeeded(api, 0);
-    let done = 0;
+    /** Whether the person stayed on the page, each time the list closed:
+     *  only then does the focus go back to Show List…. */
+    const stayed: boolean[] = [];
     const box = document.createElement('div');
     document.body.appendChild(box);
     const root = createRoot(box as never);
@@ -254,8 +256,8 @@ describe('a folder whose script stays off on this Mac', () => {
           createElement(StillNeededDialog, {
             first,
             api,
-            onDone: () => {
-              done += 1;
+            onDone: (stays) => {
+              stayed.push(stays);
             },
           }),
         ),
@@ -271,7 +273,8 @@ describe('a folder whose script stays off on this Mac', () => {
       await act(async () =>
         props.onClick?.({ currentTarget: button, preventDefault() {} }),
       );
-      assert.equal(done, 1, 'the list closes');
+      // It closes, and leaves the focus to Settings › Launcher.
+      assert.deepEqual(stayed, [false], 'the list closes, going elsewhere');
       assert.equal(settingsGroup(), LAUNCHER_GROUP);
       assert.equal(settingsSection(LAUNCHER_SCRIPTS.id), true);
     } finally {
