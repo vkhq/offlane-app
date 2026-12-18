@@ -193,7 +193,10 @@ function JobCard({
           held.current = event.currentTarget.contains(event.relatedTarget);
         }
       }}
-      className="relative overflow-hidden rounded-launcher-card-css squircle border border-launcher-line bg-launcher-active px-3 py-2"
+      // Its own height, whatever the stack: a card that may shrink (as its
+      // overflow is hidden) is squeezed below its lines once the stack runs
+      // past its height, clipped top and bottom, rather than scrolled to.
+      className="relative shrink-0 overflow-hidden rounded-launcher-card-css squircle border border-launcher-line bg-launcher-active px-3 py-2"
     >
       <div className="flex items-center gap-3">
         {state === 'running' ? (

@@ -275,3 +275,36 @@ describe('a Markdown result’s card', () => {
     }
   });
 });
+
+describe('a long stack of run cards', () => {
+  test('keeps each card its own height, and scrolls', () => {
+    const jobs = Array.from({ length: 7 }, (_, index) => ({
+      ...jobOf(noteOf(`notes-${index}.pdf`, true)),
+      id: `job-${index}`,
+    }));
+    const markup = renderToStaticMarkup(
+      createElement(JobCards, {
+        jobs,
+        focusId: null,
+        inputRef: createRef<HTMLInputElement>(),
+        onAction: () => {},
+        onUndo: () => {},
+      }),
+    );
+    const cards = [
+      ...markup.matchAll(/<div data-job="[^"]+" class="([^"]*)"/g),
+    ];
+    assert.equal(cards.length, 7);
+    // A card whose overflow is hidden may shrink in the stack, below its
+    // lines, unless it is told not to.
+    for (const [, classes = ''] of cards) {
+      assert.match(classes, /\bshrink-0\b/);
+      assert.match(classes, /\boverflow-hidden\b/);
+    }
+    // The stack scrolls past its height rather than squeezing them.
+    assert.match(
+      markup,
+      /<div id="launcher-jobs" role="region" aria-label="Jobs" class="[^"]*\bmax-h-44\b[^"]*\boverflow-y-auto\b/,
+    );
+  });
+});
