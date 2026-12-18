@@ -326,7 +326,9 @@ export function StillNeededScreen({
 /**
  * The screen in the main window, where it takes the person to the Recipes
  * page, to Settings › Keys and Names, or to Script Commands in Settings ›
- * Launcher, and closes as it goes.
+ * Launcher, and closes as it goes. `onDone` is told whether the person
+ * stays on the page that opened it, as after Done and Escape, rather than
+ * going on to the place a button named.
  */
 export function StillNeededDialog({
   first = null,
@@ -335,11 +337,11 @@ export function StillNeededDialog({
 }: {
   first?: StillNeededList | null;
   api?: CallerApi | null;
-  onDone: () => void;
+  onDone: (stays: boolean) => void;
 }) {
   const navigate = useNavigate();
   const go = (place: StillNeededPlace, item?: string) => {
-    onDone();
+    onDone(false);
     if (place === 'keys') {
       // At the item's row, where main named one.
       askKeysRow(item);
@@ -350,7 +352,7 @@ export function StillNeededDialog({
     navigate('/recipes');
   };
   const scripts = () => {
-    onDone();
+    onDone(false);
     openSettings(LAUNCHER_GROUP, LAUNCHER_SCRIPTS.id);
   };
   return (
@@ -359,7 +361,7 @@ export function StillNeededDialog({
       api={api}
       onGo={go}
       onScripts={scripts}
-      onDone={onDone}
+      onDone={() => onDone(true)}
     />
   );
 }
@@ -384,6 +386,19 @@ export function StillNeededRow({
   const [list, setList] = useState<StillNeededList | null>(null);
   const [showing, setShowing] = useState(false);
   const [reads, setReads] = useState(0);
+  /** How many times the screen was closed with the person staying here. */
+  const [closed, setClosed] = useState(0);
+  const showButton = useRef<HTMLButtonElement>(null);
+
+  // The screen goes as Done closes it, and the focus with it: it comes back
+  // to Show List…, which opened it, rather than dropping to the page. One
+  // that took the person elsewhere leaves the focus to that place.
+  const seenClosed = useRef(closed);
+  useEffect(() => {
+    if (seenClosed.current === closed) return;
+    seenClosed.current = closed;
+    showButton.current?.focus();
+  }, [closed]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -412,6 +427,7 @@ export function StillNeededRow({
         note={stillNeededWords(list.total, scriptsOffCount(list))}
       >
         <button
+          ref={showButton}
           type="button"
           disabled={disabled || !anythingListed(list)}
           onClick={() => setShowing(true)}
@@ -422,9 +438,10 @@ export function StillNeededRow({
       </Row>
       {showing && (
         <StillNeededDialog
-          onDone={() => {
+          onDone={(stays) => {
             setShowing(false);
             setReads((count) => count + 1);
+            if (stays) setClosed((count) => count + 1);
           }}
         />
       )}

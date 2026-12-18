@@ -4,17 +4,22 @@
 // once it is on again, Keep It gives it to the folder's first button as the
 // old copy's row goes, the Stop Using question's Cancel gives it back to
 // Stop Using…, and a folder opened on the screens for choosing one gives it
-// to the folder's first button. Check Folder's answer is said right under
-// its own row. With no folder in use, where results go is said once. What
-// this Mac still needs is asked again as how the folder stands changes.
+// to the folder's first button. Move Here gives it to Keep It, or to Move…
+// where the move failed, and Done on what this Mac still needs gives it
+// back to Show List…. A button whose action takes a while shows it is the
+// one at work. Check Folder's answer is said right under its own row. With
+// no folder in use, where results go is said once. What this Mac still
+// needs is asked again as how the folder stands changes.
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, test } from 'node:test';
 
 import { act, createElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { DEFAULT_CLASH } from 'offlane-core/shared/folder/opening';
 import {
   folderDetailsView,
   type FolderDone,
+  type FolderPickView,
   folderStandsKey,
   NO_FOLDER_RESULTS,
   NO_FOLDER_WORDS,
@@ -37,6 +42,18 @@ const core = {
   old: null as string | null,
   /** The parts still to be taken in, while a folder is. */
   left: null as string[] | null,
+  /** Whether this Mac still needs anything. */
+  needs: false,
+  /** Whether a move to the place chosen fails. */
+  moveFails: false,
+};
+
+/** Where the folder dialog behind Move… says to move to. */
+const PICK: FolderPickView = {
+  use: 'make',
+  where: '~/Elsewhere/Offlane',
+  found: null,
+  notes: [],
 };
 
 const details = () =>
@@ -69,6 +86,10 @@ const details = () =>
 let page: FakeDocument;
 /** Check Folder's answer, held until the test lets it go. */
 let checking: { answer: () => void } | null = null;
+/** Move…'s answer, held until the test lets it go: the place chosen, or
+ *  null for a dialog closed with none. */
+let choosingPlace: { answer: (pick: FolderPickView | null) => void } | null =
+  null;
 /** What Stop Using says once done. */
 let stopSaid: string | null = null;
 /** How many times what this Mac still needs was asked for. */
@@ -127,8 +148,15 @@ before(async () => {
     unlock: never,
     details: async () => details(),
     size: async () => null,
-    move: never,
-    confirmMove: never,
+    move: () =>
+      new Promise<FolderPickView | null>((resolve) => {
+        choosingPlace = { answer: resolve };
+      }),
+    confirmMove: async (): Promise<FolderDone> => {
+      if (core.moveFails) throw new Error('The folder couldn’t be moved.');
+      core.old = `${HOME}/Documents/Offlane`;
+      return { view: details(), said: 'Moved.' };
+    },
     useHere: never,
     check: () =>
       new Promise<FolderDone>((resolve) => {
@@ -152,7 +180,23 @@ before(async () => {
   const stillNeeded: StillNeededApi = {
     list: async () => {
       needsAsked += 1;
-      return { items: [], total: 0, next: null };
+      return core.needs
+        ? {
+            items: [
+              {
+                key: 'toolkit:media',
+                kind: 'toolkit',
+                title: 'Media Toolkit',
+                detail: 'Tools your recipes use need it on this Mac.',
+                label: 'Download',
+                size: null,
+                busy: false,
+              },
+            ],
+            total: 1,
+            next: null,
+          }
+        : { items: [], total: 0, next: null };
     },
     press: never,
   };
@@ -186,7 +230,12 @@ before(async () => {
     const box = page.createElement('div');
     page.body.appendChild(box);
     const root = createRoot(box as never);
-    await act(async () => root.render(createElement(OfflaneFolder)));
+    // Inside a router, as Settings is, for the screen Show List… opens.
+    await act(async () =>
+      root.render(
+        createElement(MemoryRouter, null, createElement(OfflaneFolder)),
+      ),
+    );
     await settle();
     return async () => {
       await act(async () => root.unmount());
@@ -200,7 +249,10 @@ beforeEach(() => {
   core.inUse = true;
   core.old = null;
   core.left = null;
+  core.needs = false;
+  core.moveFails = false;
   checking = null;
+  choosingPlace = null;
   stopSaid = null;
   needsAsked = 0;
 });
@@ -299,6 +351,105 @@ describe('the focus, as buttons are turned off or go', () => {
       await act(async () => choosing.endFolderChoosing());
       await settle();
       assert.ok(focused(button('Choose Folder…')));
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe('the focus, after a move and the list of what this Mac needs', () => {
+  /** Chooses a place with Move…, then presses Move Here. */
+  async function moveHere() {
+    await press(button('Move…'));
+    await act(async () => choosingPlace?.answer(PICK));
+    await settle();
+    const confirm = button('Move Here');
+    assert.ok(confirm, 'the question is asked');
+    await press(confirm);
+    assert.equal(button('Move Here'), undefined, 'the question is gone');
+  }
+
+  test('goes to Keep It once Move Here has moved the folder', async () => {
+    const close = await draw();
+    try {
+      await moveHere();
+      assert.ok(button('Keep It'), 'the old copy is offered');
+      assert.ok(focused(button('Keep It')), 'not left on the page');
+    } finally {
+      await close();
+    }
+  });
+
+  test('goes to Move… where Move Here failed', async () => {
+    core.moveFails = true;
+    const close = await draw();
+    try {
+      await moveHere();
+      assert.equal(button('Keep It'), undefined);
+      assert.match(page.body.textContent, /couldn’t be moved/);
+      assert.ok(focused(button('Move…')), 'not left on the page');
+    } finally {
+      await close();
+    }
+  });
+
+  test('goes back to Show List… as Done closes its screen', async () => {
+    core.needs = true;
+    const close = await draw();
+    try {
+      await press(button('Show List…'));
+      const done = button('Done');
+      assert.ok(done, 'the screen is open');
+      await press(done);
+      assert.equal(button('Done'), undefined, 'the screen is gone');
+      assert.ok(focused(button('Show List…')), 'not left on the page');
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe('a button whose action takes a while', () => {
+  /** Whether `element` is drawn as busy: said so to VoiceOver, with its
+   *  turning sign, and not greyed out as a button that is only off. */
+  const looksBusy = (element: FakeElement | undefined) =>
+    element !== undefined &&
+    element.getAttribute('aria-busy') === 'true' &&
+    element.children.some((child) => child.tagName === 'SVG') &&
+    !(element.getAttribute('class') ?? '').includes('disabled:text-ink-faint');
+
+  test('shows Move… as busy while it runs, and only it', async () => {
+    const close = await draw();
+    try {
+      await press(button('Move…'));
+      const moving = button('Moving…');
+      assert.ok(moving?.disabled, 'it is off while it runs');
+      assert.ok(looksBusy(moving), 'and shows it is at work');
+      // The others are only off meanwhile.
+      const check = button('Check Folder');
+      assert.ok(check?.disabled);
+      assert.equal(looksBusy(check), false);
+      assert.equal(check?.getAttribute('aria-busy'), null);
+      // Closed with no place chosen, it is itself again.
+      await act(async () => choosingPlace?.answer(null));
+      await settle();
+      const move = button('Move…');
+      assert.ok(move && !move.disabled);
+      assert.equal(move.getAttribute('aria-busy'), null);
+      assert.equal(looksBusy(move), false);
+    } finally {
+      await close();
+    }
+  });
+
+  test('shows Check Folder as busy while it checks', async () => {
+    const close = await draw();
+    try {
+      await press(button('Check Folder'));
+      assert.ok(looksBusy(button('Checking…')));
+      await act(async () => checking?.answer());
+      await settle();
+      assert.equal(button('Check Folder')?.getAttribute('aria-busy'), null);
     } finally {
       await close();
     }

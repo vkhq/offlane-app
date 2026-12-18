@@ -218,11 +218,15 @@ describe('the old copy of a moved folder', () => {
         onTrash: () => {},
       }),
     );
-  /** The buttons as drawn, by their words, and whether each is off. */
+  /** The buttons as drawn, by their words, and whether each is off. A
+   *  busy button's turning sign is drawn inside it, and has no words. */
   const buttons = (html: string) =>
     Object.fromEntries(
-      [...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(
-        ([, attributes, words]) => [words, / disabled=""/.test(attributes)],
+      [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(
+        ([, attributes, inside]) => [
+          inside.replaceAll(/<[^>]*>/g, ''),
+          / disabled=""/.test(attributes),
+        ],
       ),
     );
 
@@ -237,10 +241,14 @@ describe('the old copy of a moved folder', () => {
   });
 
   test('can’t be dealt with while something else is under way', () => {
-    assert.deepEqual(buttons(markup(true, true)), {
+    const html = markup(true, true);
+    assert.deepEqual(buttons(html), {
       'Keep It': true,
       'Moving to Trash…': true,
     });
+    // Only the button at work says it is busy.
+    assert.match(html, /<button[^>]*aria-busy="true"[^>]*><svg/);
+    assert.equal((html.match(/aria-busy/g) ?? []).length, 1);
   });
 
   test('the question before the Trash says it can come back, not the place again', () => {

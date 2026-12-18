@@ -39,6 +39,7 @@ import {
   waitingWords,
 } from '../../../shared/offlaneFolder';
 import { formatBytes } from '../../downloads';
+import { LoaderCircle } from '../../components/icons';
 import { Row, Section, softButton } from '../../components/settingsParts';
 import { brandGoButton, goButton } from '../../toolkit/styles';
 import { FOLDER_PLACE, FOLDER_SAVED } from '../searchGroups';
@@ -90,6 +91,56 @@ const focusLost = () => {
 
 /** An action that ended, and what had the focus as it started. */
 type Ended = { which: string; from: Element | null };
+
+/** A button's look while its own action runs: not greyed out as the other
+ *  buttons are meanwhile, as it is at work, not unavailable. */
+const busyLook = (look: string) =>
+  look
+    .split(' ')
+    .filter((name) => !name.startsWith('disabled:'))
+    .join(' ');
+
+/**
+ * A button on the page whose action can take a while. While it runs, the
+ * button is off, as everything else on the page is, but shows that it is
+ * the one at work: a turning sign, its busy words where it has them, and
+ * `aria-busy` for VoiceOver.
+ */
+function ActionButton({
+  busy,
+  busyWords,
+  disabled,
+  look,
+  onClick,
+  buttonRef,
+  children,
+}: {
+  /** Whether its own action is running now. */
+  busy: boolean;
+  /** What it says while it runs, where that differs from its name. */
+  busyWords?: string;
+  disabled: boolean;
+  look: string;
+  onClick: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      onClick={onClick}
+      className={busy ? busyLook(look) : look}
+    >
+      {busy && (
+        <LoaderCircle size={12} className="shrink-0 motion-safe:animate-spin" />
+      )}
+      {busy ? (busyWords ?? children) : children}
+    </button>
+  );
+}
 
 /** A question asked before a step, under the rows. Its step can't be
  *  started while anything else on the page is under way. The words and the
@@ -249,6 +300,8 @@ export function OfflaneFolder() {
   const noFolderStatus = useRef<HTMLSpanElement>(null);
   const stopButton = useRef<HTMLButtonElement>(null);
   const revealButton = useRef<HTMLButtonElement>(null);
+  const moveButton = useRef<HTMLButtonElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
   const usedBefore = useFolderUsedBefore();
   /** The action that ended last, for the focus to go back where it was. */
   const [ended, setEnded] = useState<Ended | null>(null);
@@ -324,7 +377,11 @@ export function OfflaneFolder() {
   // and from the person using the keys: once the action is over, the focus
   // goes back to it, where nothing else took it meanwhile. Keep It goes
   // with the old copy's row, so the focus goes to the folder's first
-  // button instead. Stop Using sends it on by itself, below.
+  // button instead. Move Here goes with its question as it is answered:
+  // the focus goes to Keep It, the old copy's first button, as what to
+  // do with the old copy is the next thing to decide; to Move… where no
+  // old copy is offered, as after a move that failed. Stop Using sends it
+  // on by itself, below.
   useEffect(() => {
     if (ended === null || !focusLost()) return;
     const { which, from } = ended;
@@ -332,7 +389,16 @@ export function OfflaneFolder() {
       from.focus();
       if (!focusLost()) return;
     }
-    if (which === 'keep') revealButton.current?.focus();
+    const next =
+      which === 'keep'
+        ? [revealButton]
+        : which === 'moveHere'
+          ? [keepButton, moveButton, revealButton]
+          : [];
+    for (const button of next) {
+      button.current?.focus();
+      if (!focusLost()) return;
+    }
   }, [ended]);
 
   // Measured once there is a folder, and again when asked, not on every
@@ -448,7 +514,7 @@ export function OfflaneFolder() {
         // twice; main moves the folder to the place it kept, not to
         // anything the page sends.
         setAsking(null);
-        void act('move', api.confirmMove, (answer) => {
+        void act('moveHere', api.confirmMove, (answer) => {
           tookDone(answer);
           measure();
         });
@@ -526,27 +592,31 @@ export function OfflaneFolder() {
             }
           >
             <span className="flex shrink-0 items-center gap-1">
-              <button
-                ref={revealButton}
-                type="button"
+              <ActionButton
+                buttonRef={revealButton}
+                busy={busy === 'reveal'}
                 disabled={disabled}
                 onClick={() => void act('reveal', api.reveal, () => {})}
-                className={softButton}
+                look={softButton}
               >
                 Show in Finder
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                buttonRef={moveButton}
+                // Busy while the place is chosen and judged, and while the
+                // folder moves there after Move Here.
+                busy={busy === 'move' || busy === 'moveHere'}
+                busyWords="Moving…"
                 disabled={disabled || moving !== null}
                 onClick={() => {
                   setAsking(null);
                   setTrashing(false);
                   void act('move', api.move, setAsking);
                 }}
-                className={softButton}
+                look={softButton}
               >
-                {busy === 'move' ? 'Moving…' : 'Move…'}
-              </button>
+                Move…
+              </ActionButton>
             </span>
           </Row>
           <Row
@@ -565,14 +635,14 @@ export function OfflaneFolder() {
             }
           >
             {view.state === 'elsewhere' && (
-              <button
-                type="button"
+              <ActionButton
+                busy={busy === 'here'}
                 disabled={disabled}
                 onClick={() => void act('here', api.useHere, tookDone)}
-                className={goButton}
+                look={goButton}
               >
                 Use It on This Mac
-              </button>
+              </ActionButton>
             )}
           </Row>
           {old !== null && (
@@ -581,6 +651,8 @@ export function OfflaneFolder() {
               // The core says no to either while the folder moves.
               disabled={disabled || moving !== null}
               trashing={busy === 'trash'}
+              keeping={busy === 'keep'}
+              keepRef={keepButton}
               cancelled={trashKept}
               onKeep={() => {
                 setTrashing(false);
@@ -627,8 +699,8 @@ export function OfflaneFolder() {
               }
             >
               {view.results.inFolder ? (
-                <button
-                  type="button"
+                <ActionButton
+                  busy={busy === 'results'}
                   disabled={disabled}
                   onClick={() =>
                     void act(
@@ -637,19 +709,19 @@ export function OfflaneFolder() {
                       reload,
                     )
                   }
-                  className={softButton}
+                  look={softButton}
                 >
                   Keep Results Somewhere Else…
-                </button>
+                </ActionButton>
               ) : (
-                <button
-                  type="button"
+                <ActionButton
+                  busy={busy === 'results'}
                   disabled={disabled || resultsRefusal !== null}
                   onClick={() => void act('results', api.resultsHere, tookDone)}
-                  className={softButton}
+                  look={softButton}
                 >
                   Save in Offlane Folder
-                </button>
+                </ActionButton>
               )}
             </Row>
           </Section>
@@ -712,14 +784,15 @@ export function OfflaneFolder() {
               label="Folder Health"
               note="Compares this Mac, the folder and the launcher’s lists, and puts right what it can."
             >
-              <button
-                type="button"
+              <ActionButton
+                busy={busy === 'check'}
+                busyWords="Checking…"
                 disabled={disabled || moving !== null}
                 onClick={() => void act('check', api.check, tookDone)}
-                className={softButton}
+                look={softButton}
               >
-                {busy === 'check' ? 'Checking…' : 'Check Folder'}
-              </button>
+                Check Folder
+              </ActionButton>
             </Row>
             {saidBy === 'check' && (error !== '' || said !== '') && (
               <SaidHere error={error} said={said} />
@@ -729,15 +802,16 @@ export function OfflaneFolder() {
             label="Stop Using This Folder"
             note="Offlane carries on with what this Mac has, and saves to no folder."
           >
-            <button
-              ref={stopButton}
-              type="button"
+            <ActionButton
+              buttonRef={stopButton}
+              busy={busy === 'stop'}
+              busyWords="Stopping…"
               disabled={disabled || moving !== null}
               onClick={() => setStopping(true)}
-              className={`${softButton} text-brand-text`}
+              look={`${softButton} text-brand-text`}
             >
-              {busy === 'stop' ? 'Stopping…' : 'Stop Using…'}
-            </button>
+              Stop Using…
+            </ActionButton>
           </Row>
         </Section>
       </>
@@ -758,6 +832,8 @@ export function OldCopy({
   old,
   disabled,
   trashing,
+  keeping = false,
+  keepRef,
   cancelled = 0,
   onKeep,
   onTrash,
@@ -767,6 +843,10 @@ export function OldCopy({
   disabled: boolean;
   /** Whether it is being put in the Trash now. */
   trashing: boolean;
+  /** Whether Keep It's answer is awaited now. */
+  keeping?: boolean;
+  /** Keep It, for the page to send the focus to. */
+  keepRef?: Ref<HTMLButtonElement>;
   /** How many times the question Move to Trash… asks was cancelled. */
   cancelled?: number;
   onKeep: () => void;
@@ -784,23 +864,25 @@ export function OldCopy({
   return (
     <Row label={`Old copy at ${old}`} note={OLD_COPY_WORDS.note}>
       <span className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
+        <ActionButton
+          buttonRef={keepRef}
+          busy={keeping}
           disabled={disabled}
           onClick={onKeep}
-          className={softButton}
+          look={softButton}
         >
           Keep It
-        </button>
-        <button
-          ref={trashButton}
-          type="button"
+        </ActionButton>
+        <ActionButton
+          buttonRef={trashButton}
+          busy={trashing}
+          busyWords="Moving to Trash…"
           disabled={disabled}
           onClick={onTrash}
-          className={`${softButton} text-brand-text`}
+          look={`${softButton} text-brand-text`}
         >
-          {trashing ? 'Moving to Trash…' : 'Move to Trash…'}
-        </button>
+          Move to Trash…
+        </ActionButton>
       </span>
     </Row>
   );
