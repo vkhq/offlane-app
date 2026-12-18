@@ -268,6 +268,7 @@ import { DetailView } from './views/DetailView';
 import { FormView } from './views/FormView';
 import { GridView } from './views/GridView';
 import { ListView } from './views/ListView';
+import { fieldTakesKeysBack } from './undoFocus';
 import { useViewStack } from './views/useViewStack';
 import { focusWalkCard, WalkCard, WalkPage } from './Walkthrough';
 
@@ -504,6 +505,28 @@ export function LauncherApp() {
   // back to the field.
   const { cardButton, keysInSearch } = useKeysPlace(inputRef);
   const listRef = useRef<HTMLDivElement>(null);
+  /** Where the keys were as ⌘Z was pressed, and in which show, while its
+   *  answer is still to be drawn; and how many answers there have been. */
+  const keysBack = useRef<{ from: Element | null; hides: number } | null>(null);
+  const [undoAnswers, setUndoAnswers] = useState(0);
+  // Once what Undo changed is drawn, cards and list, the search field has
+  // the keys again, with its caret, for what is typed next: not if the
+  // person took them elsewhere meanwhile, nor in a later show.
+  useEffect(() => {
+    const back = keysBack.current;
+    if (back === null) return;
+    keysBack.current = null;
+    if (
+      fieldTakesKeysBack({
+        sameShow: hides.current === back.hides,
+        from: back.from,
+        now: document.activeElement,
+        body: document.body,
+      })
+    ) {
+      inputRef.current?.focus();
+    }
+  }, [undoAnswers]);
   /** The row the person last moved the selection to, until the list is
    *  placed for it (see useListPlace). */
   const movedTo = useRef<string | null | undefined>(undefined);
@@ -1421,6 +1444,8 @@ export function LauncherApp() {
     setUndoClock((count) => count + 1);
     // Whether the panel is still the one ⌘Z was pressed in when Undo answers.
     const hidesBefore = hides.current;
+    // Where the keys were, the search field, to have them back after.
+    const keysFrom = document.activeElement;
     void window.launcher
       .undo()
       .then((said) => {
@@ -1432,6 +1457,9 @@ export function LauncherApp() {
         // What came back is listed again, with the list where it is.
         if (!view) holdPlace();
         void refreshState();
+        // The field has the keys back once what Undo changed is drawn.
+        keysBack.current = { from: keysFrom, hides: hidesBefore };
+        setUndoAnswers((count) => count + 1);
       })
       .catch((error) => {
         console.error('[launcher] undo failed:', error);
