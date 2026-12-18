@@ -172,3 +172,30 @@ export const anyBusy = (list: StillNeededList | null): boolean =>
 /** What is said where a button's work is under way, in place of it. */
 export const busyWords = (kind: StillNeededKind): string =>
   kind === 'toolkit' ? 'Downloading…' : 'Under way…';
+
+/**
+ * `read`, asked as often as there is reason to, but never more than once
+ * at a time: asked while it reads, it reads once more when that ends, for
+ * what changed meanwhile, however many times it was asked. The core's word
+ * that the launcher's settings changed can come many times a second while
+ * the file index looks, and each reading has the core work the list out.
+ */
+export function oneAtATime(read: () => Promise<unknown>): () => void {
+  let reading = false;
+  let again = false;
+  const run = () => {
+    reading = true;
+    again = false;
+    read()
+      .catch(() => {})
+      .finally(() => {
+        reading = false;
+        if (again) run();
+      })
+      .catch(() => {});
+  };
+  return () => {
+    if (reading) again = true;
+    else run();
+  };
+}

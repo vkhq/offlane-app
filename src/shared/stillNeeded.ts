@@ -428,6 +428,73 @@ export function keyParam(raw: unknown): string {
   return raw;
 }
 
+/** The longest a file's name is shown beside a button, in characters:
+ *  longer, it is cut in its middle (see middleEllipsis). */
+export const MOST_NAME_SHOWN = 40;
+
+/**
+ * `text` no longer than `most` characters, cut in its middle with "…" where
+ * it is longer, as Finder cuts a file's name: its start and its ending, as
+ * ".sh", both stay in sight. Counted by characters as a person sees them,
+ * so none is split.
+ */
+export function middleEllipsis(text: string, most = MOST_NAME_SHOWN): string {
+  const characters = Array.from(text);
+  if (characters.length <= most) return text;
+  const kept = Math.max(0, most - 1);
+  const end = Math.floor(kept / 2);
+  const start = kept - end;
+  return `${characters.slice(0, start).join('')}…${end > 0 ? characters.slice(-end).join('') : ''}`;
+}
+
+/**
+ * What the screen says of the scripts that stay off on this Mac, in parts:
+ * the words, and each script's file name apart, so the page keeps a name
+ * whole on one line rather than breaking it at a hyphen. Joined, the parts
+ * are `scriptsOffWords`. None when no script stays off.
+ */
+export function scriptsOffParts(
+  names: readonly string[],
+): (string | { name: string })[] {
+  const unique = [...new Set(names)];
+  if (unique.length === 0) return [];
+  const named = (name: string) => ({ name });
+  let list: (string | { name: string })[];
+  if (unique.length <= 3) {
+    list = unique.flatMap((name, at) =>
+      at === 0
+        ? [named(name)]
+        : [at === unique.length - 1 ? ' and ' : ', ', named(name)],
+    );
+  } else {
+    const rest = unique.length - 2;
+    list = [
+      named(unique[0]),
+      ', ',
+      named(unique[1]),
+      ` and ${rest.toLocaleString('en-GB')} more`,
+    ];
+  }
+  return [
+    'Script Commands are off on this Mac, so ',
+    ...list,
+    ` ${unique.length === 1 ? 'stays' : 'stay'} off.`,
+  ];
+}
+
+/** What the screen says first, before the list: the first sentence only
+ *  until the list is counted, as the count then says the same. */
+export const STILL_NEEDED_INTRO = {
+  first: 'Some things can’t come in a folder.',
+  rest: 'Nothing here is done until you press its button, and what’s done drops off the list.',
+} as const;
+
+/** The screen's words before the list, with its count shown or not. */
+export const stillNeededIntro = (counted: boolean): string =>
+  counted
+    ? STILL_NEEDED_INTRO.rest
+    : `${STILL_NEEDED_INTRO.first} ${STILL_NEEDED_INTRO.rest}`;
+
 /** What the screen says of the scripts that stay off on this Mac: empty
  *  when none do. Its button opens the setting that turns them on. */
 export function scriptsOffWords(names: readonly string[]): string {

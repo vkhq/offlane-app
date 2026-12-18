@@ -6,7 +6,12 @@ import type {
   StillNeededPlace,
   StillNeededView,
 } from '../../../shared/stillNeeded';
-import { scriptsOffWords, stillNeededWords } from '../../../shared/stillNeeded';
+import {
+  middleEllipsis,
+  scriptsOffParts,
+  stillNeededIntro,
+  stillNeededWords,
+} from '../../../shared/stillNeeded';
 import { Row, softButton } from '../../components/settingsParts';
 import { closeSettings, openSettings } from '../../settingsModal';
 import { askKeysRow } from '../keys/askedRow';
@@ -22,6 +27,7 @@ import {
   inTurn,
   loadMore,
   loadStillNeeded,
+  oneAtATime,
   scriptsOffCount,
   STILL_NEEDED_POLL_MS,
   type StillNeededList,
@@ -47,6 +53,41 @@ import {
 const bridgeFor = (name: string): CallerApi | null =>
   window.stillNeeded ? callerApi(window.stillNeeded, name) : null;
 
+/**
+ * Calls `read` each time there may be more to list: as the window comes
+ * back to the front, as the page is shown again, and as the core says the
+ * launcher's settings changed, which count the scripts in the scripts
+ * folder, so a script added while the list shows is seen without leaving.
+ * Returns what stops it.
+ */
+function askAgainOn(read: () => void): () => void {
+  const shown = () => {
+    if (document.visibilityState === 'visible') read();
+  };
+  window.addEventListener('focus', read);
+  document.addEventListener('visibilitychange', shown);
+  const stopChanged = window.fileSearch?.onChanged(read);
+  return () => {
+    window.removeEventListener('focus', read);
+    document.removeEventListener('visibilitychange', shown);
+    stopChanged?.();
+  };
+}
+
+/** A file's name beside a button: kept on one line, never broken at a
+ *  hyphen, and cut in its middle where it is long, as Finder cuts one. It
+ *  is read whole, and shown whole under the pointer. */
+function WholeName({ name }: { name: string }) {
+  const shown = middleEllipsis(name);
+  if (shown === name) return <span className="whitespace-nowrap">{name}</span>;
+  return (
+    <span title={name} className="whitespace-nowrap">
+      <span aria-hidden="true">{shown}</span>
+      <span className="sr-only">{name}</span>
+    </span>
+  );
+}
+
 /** One thing, its words and its button, or what is under way; and why its
  *  button couldn't do what it says, where it couldn't. */
 function Thing({
@@ -66,9 +107,14 @@ function Thing({
       <span className="min-w-0 flex-1">
         <span
           id={`${id}-title`}
-          className="block text-[13px] font-medium wrap-break-word"
+          className={`block text-[13px] font-medium ${item.kind === 'script' ? 'truncate' : 'wrap-break-word'}`}
         >
-          {item.title}
+          {/* A script is named by its file, as often as not: kept whole. */}
+          {item.kind === 'script' ? (
+            <WholeName name={item.title} />
+          ) : (
+            item.title
+          )}
         </span>
         <span className="block text-xs text-ink-soft">
           {item.detail}
@@ -154,7 +200,13 @@ export function NeedsList({
               id={`${id}-scripts-off-words`}
               className="min-w-0 flex-1 text-xs text-ink-soft wrap-break-word"
             >
-              {scriptsOffWords(list.scriptsOff)}
+              {scriptsOffParts(list.scriptsOff).map((part, at) =>
+                typeof part === 'string' ? (
+                  part
+                ) : (
+                  <WholeName key={at} name={part.name} />
+                ),
+              )}
             </p>
             <button
               type="button"
@@ -220,9 +272,7 @@ export function StillNeededScreen({
 
   useEffect(() => {
     if (first === null) void refresh.current();
-    const again = () => void refresh.current();
-    window.addEventListener('focus', again);
-    return () => window.removeEventListener('focus', again);
+    return askAgainOn(oneAtATime(() => refresh.current()));
     // Asked as the screen opens; `first` is only where it starts.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -279,7 +329,9 @@ export function StillNeededScreen({
   return (
     <StepDialog
       title="What This Mac Still Needs"
-      text="Some things can’t come in a folder. Nothing here is done until you press its button, and what’s done drops off the list."
+      // Once the list is counted, its count says what can't come in a
+      // folder: the first sentence would say it twice.
+      text={stillNeededIntro(list !== null)}
       onEscape={onDone}
       footer={
         <>
@@ -368,19 +420,24 @@ export function StillNeededDialog({
 
 /**
  * Settings › Offlane Folder's row for the list: how many things this Mac
- * still needs, asked as the page shows, as the window comes back, and as
- * how the folder stands changes (`folder`), as while a folder just opened
- * is still being taken in; and Show List…, which opens the screen. Nothing
- * where the list can't be had.
+ * still needs, asked as the page shows, as the window comes back, as how
+ * the folder stands changes (`folder`), as while a folder just opened is
+ * still being taken in, and as Check Folder ends (`checked`), which may
+ * have taken something back; and Show List…, which opens the screen.
+ * Nothing where the list can't be had.
  */
 export function StillNeededRow({
   disabled,
   folder = '',
+  checked = 0,
 }: {
   disabled: boolean;
   /** How the folder stands, in short (`folderStandsKey`): the list is
    *  asked for again each time it changes. */
   folder?: string;
+  /** How many times Check Folder has ended: the list is asked for again
+   *  each time. */
+  checked?: number;
 }) {
   const [bridge] = useState(() => bridgeFor('row'));
   const [list, setList] = useState<StillNeededList | null>(null);
@@ -428,14 +485,14 @@ export function StillNeededRow({
         () => {},
       );
     void read();
-    window.addEventListener('focus', read);
+    const stop = askAgainOn(oneAtATime(read));
     return () => {
       live = false;
-      window.removeEventListener('focus', read);
+      stop();
     };
-    // `folder` is only a reason to ask again: the core works the list out
-    // from the folder itself.
-  }, [bridge, reads, folder]);
+    // `folder` and `checked` are only reasons to ask again: the core works
+    // the list out from the folder itself.
+  }, [bridge, reads, folder, checked]);
 
   if (!bridge || list === null) return null;
   return (

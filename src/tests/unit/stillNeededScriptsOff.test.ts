@@ -200,7 +200,10 @@ describe('a folder whose script stays off on this Mac', () => {
     );
     assert.doesNotMatch(page, /has everything it needs/);
     assert.match(page, />Scripts That Stay Off<\/h2>/);
-    assert.match(page, /tidy\.sh stays off\./);
+    assert.match(
+      page,
+      /<span class="whitespace-nowrap">tidy\.sh<\/span> stays off\./,
+    );
     const words = /id="([^"]+)"[^>]*>Script Commands are off/.exec(page)?.[1];
     assert.ok(words);
     assert.match(

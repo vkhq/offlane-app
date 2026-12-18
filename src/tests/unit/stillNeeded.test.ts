@@ -41,7 +41,12 @@ import {
   STILL_NEEDED_IPC,
   type StillNeededApi,
   type StillNeededPageView,
+  middleEllipsis,
+  MOST_NAME_SHOWN,
+  scriptsOffParts,
   scriptsOffWords,
+  STILL_NEEDED_INTRO,
+  stillNeededIntro,
   stillNeededPageOf,
   stillNeededWords,
 } from '../../shared/stillNeeded';
@@ -56,6 +61,7 @@ import {
   KIND_HEADINGS,
   loadMore,
   loadStillNeeded,
+  oneAtATime,
 } from '../../renderer/settings/folder/stillNeededTurns';
 
 /** One of each kind, as the parts that own them would say. */
@@ -1135,7 +1141,13 @@ describe('the scripts that stay off on this Mac', () => {
       }),
     );
     assert.match(page, />Scripts That Stay Off</);
-    assert.ok(page.includes(scriptsOffWords(['tidy.sh'])));
+    // Its words, each file's name kept whole on one line.
+    assert.ok(
+      page
+        .replace(/<span class="whitespace-nowrap">([^<]*)<\/span>/g, '$1')
+        .includes(scriptsOffWords(['tidy.sh'])),
+    );
+    assert.match(page, /<span class="whitespace-nowrap">tidy\.sh<\/span>/);
     assert.match(page, /<button[^>]*>Turn On Script Commands<\/button>/);
     assert.equal((page.match(/<button/g) ?? []).length, 1);
     // The status line fits a list of nothing but such scripts.
@@ -1171,5 +1183,176 @@ describe('the scripts that stay off on this Mac', () => {
     );
     assert.ok(page.includes(stillNeededWords(1, 2)));
     assert.match(page, /<button[^>]*disabled=""[^>]*>Turn On Script Commands/);
+  });
+});
+
+/** Markup as it is read: the words of every element, but those hidden from
+ *  VoiceOver. */
+const readText = (markup: string) =>
+  markup
+    .replace(/<span aria-hidden="true">[^<]*<\/span>/g, '')
+    .replace(/<[^>]*>/g, '');
+
+describe('a script’s file name beside its button', () => {
+  test('is cut in its middle only where it is long, keeping its ending', () => {
+    assert.equal(middleEllipsis('say-hello.sh'), 'say-hello.sh');
+    const long = `${'tidy-the-downloads-folder-'.repeat(3)}every-morning.sh`;
+    const cut = middleEllipsis(long);
+    assert.equal(Array.from(cut).length, MOST_NAME_SHOWN);
+    assert.ok(cut.startsWith('tidy-the-downloads'), cut);
+    assert.ok(cut.endsWith('every-morning.sh'), cut);
+    assert.equal((cut.match(/…/g) ?? []).length, 1);
+    // By characters as a person sees them: none is split.
+    const wide = `${'🎬'.repeat(30)}.sh`;
+    assert.ok(!middleEllipsis(wide, 10).includes('\uFFFD'));
+    assert.equal(Array.from(middleEllipsis(wide, 10)).length, 10);
+    assert.equal(middleEllipsis('abcdef', 1), '…');
+  });
+
+  test('says the same, in parts, as the words for scripts that stay off', () => {
+    for (const names of [
+      ['say-hello.sh'],
+      ['a-b.sh', 'c-d.sh'],
+      ['a.sh', 'b.sh', 'c.sh'],
+      ['a.sh', 'b.sh', 'c.sh', 'd.sh', 'e.sh'],
+      ['same.sh', 'same.sh'],
+    ]) {
+      const joined = scriptsOffParts(names)
+        .map((part) => (typeof part === 'string' ? part : part.name))
+        .join('');
+      assert.equal(joined, scriptsOffWords(names), names.join(' '));
+    }
+    assert.deepEqual(scriptsOffParts([]), []);
+    assert.equal(scriptsOffWords([]), '');
+  });
+
+  test('is never broken at a hyphen, and is read whole where it is cut', async () => {
+    Object.assign(globalThis, { window: { usage: {} } });
+    const { NeedsList } =
+      await import('../../renderer/settings/folder/StillNeeded');
+    const long = `${'tidy-the-downloads-folder-'.repeat(3)}every-morning.sh`;
+    const page = renderToStaticMarkup(
+      createElement(NeedsList, {
+        list: {
+          items: [
+            {
+              key: 'script:say-hello',
+              kind: 'script',
+              title: 'say-hello.sh',
+              detail: 'It runs on this Mac once you run it.',
+              label: 'Show in Launcher',
+              size: null,
+              busy: false,
+            },
+          ],
+          total: 1,
+          next: null,
+          scriptsOff: [long],
+        },
+        disabled: false,
+        onPress: () => {},
+        onScripts: () => {},
+      }),
+    );
+    // The script to approve, on one line.
+    assert.match(
+      page,
+      /class="block text-\[13px\] font-medium truncate"><span class="whitespace-nowrap">say-hello\.sh<\/span>/,
+    );
+    // The one that stays off, cut in its middle, its whole name under the
+    // pointer and read by VoiceOver.
+    const cut = middleEllipsis(long);
+    assert.ok(
+      page.includes(
+        `<span title="${long}" class="whitespace-nowrap"><span aria-hidden="true">${cut}</span><span class="sr-only">${long}</span></span>`,
+      ),
+    );
+    assert.ok(readText(page).includes(scriptsOffWords([long])));
+    assert.ok(!readText(page).includes(cut));
+  });
+
+  test('a thing of another kind wraps as its words do', async () => {
+    Object.assign(globalThis, { window: { usage: {} } });
+    const { NeedsList } =
+      await import('../../renderer/settings/folder/StillNeeded');
+    const page = renderToStaticMarkup(
+      createElement(NeedsList, {
+        list: {
+          items: [
+            {
+              key: 'app:com.example.mail',
+              kind: 'app',
+              title: 'Mail',
+              detail: 'You pinned it.',
+              label: 'Find App',
+              size: null,
+              busy: false,
+            },
+          ],
+          total: 1,
+          next: null,
+        },
+        disabled: false,
+        onPress: () => {},
+        onScripts: () => {},
+      }),
+    );
+    assert.match(page, /font-medium wrap-break-word">Mail<\/span>/);
+  });
+});
+
+describe('the screen’s first words', () => {
+  test('say what can’t come in a folder only until the count says it', () => {
+    assert.equal(
+      stillNeededIntro(false),
+      `${STILL_NEEDED_INTRO.first} ${STILL_NEEDED_INTRO.rest}`,
+    );
+    assert.equal(stillNeededIntro(true), STILL_NEEDED_INTRO.rest);
+    assert.doesNotMatch(stillNeededIntro(true), /come in a folder/);
+    // The count says it, whatever is left.
+    assert.match(stillNeededWords(1), /can’t come in a folder/);
+    assert.match(stillNeededWords(3), /can’t come in a folder/);
+  });
+});
+
+describe('asking for the list again', () => {
+  test('reads once at a time, and once more for what was asked meanwhile', async () => {
+    let reads = 0;
+    let finish: (() => void) | null = null;
+    const ask = oneAtATime(
+      () =>
+        new Promise<void>((resolve) => {
+          reads += 1;
+          finish = resolve;
+        }),
+    );
+    ask();
+    assert.equal(reads, 1);
+    // Asked many times while it reads: no more reads yet.
+    ask();
+    ask();
+    ask();
+    assert.equal(reads, 1);
+    (finish as (() => void) | null)?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(reads, 2, 'once more, for all that was asked');
+    (finish as (() => void) | null)?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(reads, 2, 'and no more');
+    ask();
+    assert.equal(reads, 3);
+  });
+
+  test('goes on after a reading that failed', async () => {
+    let reads = 0;
+    const ask = oneAtATime(async () => {
+      reads += 1;
+      throw new Error('The core is away.');
+    });
+    ask();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    ask();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(reads, 2);
   });
 });
