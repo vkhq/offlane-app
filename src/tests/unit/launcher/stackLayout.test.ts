@@ -453,10 +453,8 @@ describe('a file handed over while a card shows', () => {
   });
 
   test('no card takes them back as its run goes on', () => {
-    assert.match(
-      cardsSource,
-      /if \(held\.current && keysFree\(ref\.current\)\) \{\s*focusMain\(ref\.current, ring\.current\);/,
-    );
+    // As the cards are drawn with their effects run, see cardKeys.test.ts.
+    assert.doesNotMatch(cardsSource, /focusMain|keysFree/);
   });
 });
 
@@ -848,13 +846,9 @@ describe('after Try Again', () => {
       /\.then\(\(\{ ask \}\) => \{\s*if \(ask\) setToast\(ask\);\s*\}\)/,
     );
     assert.doesNotMatch(body, /focus|job\)/);
-    // No card takes the keys as it is drawn; one that had them keeps them
-    // as its run ends, and only then.
-    assert.doesNotMatch(cardsSource, /takesKeys|focusId/);
-    assert.match(
-      cardsSource,
-      /if \(held\.current && keysFree\(ref\.current\)\) \{\s*focusMain\(ref\.current, ring\.current\);/,
-    );
+    // No card takes the keys as it is drawn, or as its run ends: drawn
+    // with their effects run, in cardKeys.test.ts.
+    assert.doesNotMatch(cardsSource, /takesKeys|focusId|focusMain/);
     // The card's buttons are drawn with none of them focused.
     const markup = renderToStaticMarkup(
       createElement(JobCards, {

@@ -35,20 +35,6 @@ export const JOB_CARDS_ID = 'launcher-jobs';
 /** A card's buttons that do something to it, not its title. */
 const BUTTONS = 'button:not([data-title])';
 
-/** Gives a card's main button the keys, as its buttons change while it
- *  has them. Its ring shows only when asked: as it was on the button
- *  before, so keys that came from the keyboard keep it. */
-export function focusMain(card: ParentNode | null, ring: boolean): void {
-  card?.querySelector<HTMLElement>(BUTTONS)?.focus({ focusVisible: ring });
-}
-
-/** Whether the keys are with nothing but `card`: on it, or on no element,
- *  as when its button with them has just gone. */
-const keysFree = (card: HTMLElement | null): boolean => {
-  const now = document.activeElement;
-  return !now || now === document.body || !!card?.contains(now);
-};
-
 /** Whether a card that had the keys (`held`) has lost them to nothing, as
  *  its button with them was taken away: no element has them now. */
 export const keysLost = (
@@ -243,30 +229,17 @@ function JobCard({
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (action: QuickJobAction) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
   const actions = quickJobActions(job);
   const main = actions[0];
   /** Whether the keys were here, as they are lost with a button that goes. */
   const held = useRef(false);
 
-  /** Whether the button with the keys shows its ring, as they came to it
-   *  from the keyboard. */
-  const ring = useRef(false);
-
-  // A new card, a run's or one tried again, never takes the keys by
-  // itself: they come only as the person moves into the cards.
-  // Its buttons change as it ends: the keys stay, on the new main one, with
-  // its ring as it was. Only while nothing else has them: keys moved to
-  // the search field since, as when a file is handed over, stay there.
-  useEffect(() => {
-    if (held.current && keysFree(ref.current)) {
-      focusMain(ref.current, ring.current);
-    }
-  }, [main]);
-  // Its button with the keys taken away while its main one stays, as Try
-  // Again goes once pressed on a run that partly worked: the keys go to
-  // the search field, not to nothing, where ↵ and typing would do nothing
-  // and the footer would still name the button gone.
+  // A card, a run's or one tried again, never takes the keys by itself:
+  // they come only as the person moves into the cards. Its button with them
+  // taken away, as Try Again goes once pressed or its run starts over or
+  // ends, the keys go to the search field: not to nothing, where ↵ and
+  // typing would do nothing, nor on to its new main button, where one ↵
+  // after a run would press Copy.
   const buttons = actions.join(' ');
   useEffect(() => {
     if (keysLost(held.current, document.activeElement, document.body)) {
@@ -285,11 +258,9 @@ function JobCard({
   const { state, title, detail, progress } = job;
   return (
     <div
-      ref={ref}
       data-job={job.id}
-      onFocus={(event) => {
+      onFocus={() => {
         held.current = true;
-        ring.current = event.target.matches(':focus-visible');
       }}
       onBlur={(event) => {
         // Not when its button is taken away: there is nowhere it went.
