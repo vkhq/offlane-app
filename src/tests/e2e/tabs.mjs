@@ -88,7 +88,7 @@ const state = () =>
     pages: document.querySelectorAll('main').length,
     title: document.querySelector('main h1')?.textContent ?? '',
     tabs: [...document.querySelectorAll('[data-tab-id]')].map((tab) => tab.dataset.tabId),
-    active: document.querySelector('[data-tab-id][aria-selected="true"]')?.dataset.tabId ?? 'home',
+    active: document.querySelector('[data-tab-id]:has([aria-selected="true"])')?.dataset.tabId ?? 'home',
   })`);
 
 const field = `main input:not([type="file"])`;

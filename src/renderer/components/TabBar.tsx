@@ -319,8 +319,10 @@ export function TabBar({
   // Keep the selected tab in view when another one is selected. New tabs,
   // shown or opened in the background, scroll themselves into view.
   useEffect(() => {
+    // The whole of its slot, the room around it with it.
     list.current
       ?.querySelector('[aria-selected="true"]')
+      ?.closest('[data-tab-id]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeId]);
 
@@ -519,6 +521,13 @@ function TabItem({
   const ended = dot === 'failed' ? 'Failed' : dot === 'done' ? 'Finished' : '';
   // Pinned tabs, Home among them, are just their icon: no name or close button.
   const pinned = isPinned(tab);
+  const tip = dragged
+    ? undefined
+    : work
+      ? `${fullName} — ${work.label}`
+      : ended
+        ? `${fullName} — ${ended}`
+        : fullName;
 
   // While the tab is narrower than its contents, they keep their width and
   // are clipped, rather than the name being cut short.
@@ -566,20 +575,9 @@ function TabItem({
     <div
       ref={element}
       // A closing tab is only a picture of one: it cannot be used or read out.
-      role={leaving ? undefined : 'tab'}
       aria-hidden={leaving || undefined}
-      aria-selected={leaving ? undefined : active}
-      tabIndex={leaving ? -1 : 0}
       data-tab-id={leaving ? undefined : tab.id}
-      title={
-        dragged
-          ? undefined
-          : work
-            ? `${fullName} — ${work.label}`
-            : ended
-              ? `${fullName} — ${ended}`
-              : fullName
-      }
+      title={tip}
       // Follows the pointer while dragged; no transition, so it keeps up.
       style={
         dragged
@@ -598,10 +596,9 @@ function TabItem({
         event.preventDefault();
         onMenu(tab.id);
       }}
-      onKeyDown={(event) => event.key === 'Enter' && onSelect(tab.id)}
       // The tab's slot in the strip: room around it, above and below
       // it and between it and its neighbours.
-      className={`group app-no-drag relative flex shrink-0 overflow-hidden px-1 py-1.5 whitespace-nowrap outline-none ${
+      className={`group app-no-drag relative flex shrink-0 overflow-hidden px-1 py-1.5 whitespace-nowrap ${
         // As wide as its name, up to a limit past which the name is cut.
         pinned ? '' : 'max-w-56'
       } ${leaving ? 'pointer-events-none' : ''} ${active ? 'z-10' : ''} ${
@@ -634,38 +631,50 @@ function TabItem({
             pinned ? 'px-2.5' : 'pr-1 pl-3'
           }`}
         >
-          {work ? (
-            <WorkIcon icon={Icon} work={work} />
-          ) : (
-            // The dot sits on the icon's corner, so nothing moves for it.
-            <span className="relative flex shrink-0">
-              <Icon size={15} className="shrink-0" />
-              {dot && (
-                <span
-                  role="img"
-                  aria-label={ended}
-                  className={`absolute -top-0.5 -right-0.5 size-1.5 rounded-full ${
-                    dot === 'failed' ? 'bg-brand' : 'bg-flow'
-                  }`}
-                />
-              )}
-            </span>
-          )}
+          {/* The tab as accessibility knows it: its icon and name. The
+              close button is beside it, not inside it: a tab's children
+              are only a picture of it, and VoiceOver lost the button inside
+              with one tab open. Beside it, the button stays one to press
+              however many tabs are open. */}
+          <div
+            role={leaving ? undefined : 'tab'}
+            aria-selected={leaving ? undefined : active}
+            tabIndex={leaving ? -1 : 0}
+            title={tip}
+            onKeyDown={(event) => event.key === 'Enter' && onSelect(tab.id)}
+            className="flex min-w-0 flex-1 items-center gap-2 outline-none"
+          >
+            {work ? (
+              <WorkIcon icon={Icon} work={work} />
+            ) : (
+              // The dot sits on the icon's corner, so nothing moves for it.
+              <span className="relative flex shrink-0">
+                <Icon size={15} className="shrink-0" />
+                {dot && (
+                  <span
+                    role="img"
+                    aria-label={ended}
+                    className={`absolute -top-0.5 -right-0.5 size-1.5 rounded-full ${
+                      dot === 'failed' ? 'bg-brand' : 'bg-flow'
+                    }`}
+                  />
+                )}
+              </span>
+            )}
+            {!pinned && <span className="min-w-0 flex-1 truncate">{name}</span>}
+          </div>
           {!pinned && (
-            <>
-              <span className="min-w-0 flex-1 truncate">{name}</span>
-              <button
-                type="button"
-                aria-label={`Close ${name}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onClose(tab.id);
-                }}
-                className="grid size-5 shrink-0 place-items-center rounded-md hover:bg-black/10"
-              >
-                <X size={12} />
-              </button>
-            </>
+            <button
+              type="button"
+              aria-label={`Close ${name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onClose(tab.id);
+              }}
+              className="grid size-5 shrink-0 place-items-center rounded-md hover:bg-black/10"
+            >
+              <X size={12} />
+            </button>
           )}
         </div>
       </div>
