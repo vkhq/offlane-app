@@ -231,9 +231,10 @@ function JobCard({
             </p>
           )}
           {/* Each line the core broke it into on its own: where and why it
-          was saved, then what. Each may take two lines, so a note is read
-          whole; a long name with no spaces breaks too, so its end is cut with
-          "…" rather than clipped where the card ends. */}
+          was saved, then what, with the tool's own note (what a conversion
+          couldn't keep). Each wraps onto as many lines as it needs and is
+          never cut, as its end is often the point; a long name with no
+          spaces breaks rather than running off the card. */}
           {detailLines(detail).map((line, index) => {
             // A long saved name is cut in the middle, so its size stays in
             // view; VoiceOver reads it whole.
@@ -241,7 +242,7 @@ function JobCard({
             return (
               <p
                 key={index}
-                className={`line-clamp-2 break-words text-launcher-small ${state === 'failed' ? 'text-launcher-error-soft' : 'text-launcher-soft'}`}
+                className={`break-words text-launcher-small ${state === 'failed' ? 'text-launcher-error-soft' : 'text-launcher-soft'}`}
               >
                 {shown === line ? (
                   line

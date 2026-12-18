@@ -112,7 +112,7 @@ describe('a run’s note on its Just Finished row', () => {
 });
 
 describe('a run’s note on its card', () => {
-  test('the note may take two lines, and is there whole', () => {
+  test('the note wraps onto as many lines as it needs, and is there whole', () => {
     const job: QuickJob = {
       id: 'job-1',
       toolId: 'make-gif',
@@ -137,10 +137,9 @@ describe('a run’s note on its card', () => {
       ([, , inner]) => inner === NOTE,
     )?.[1];
     assert.ok(line, 'the whole note is drawn');
-    assert.match(line, /\bline-clamp-2\b/);
-    assert.doesNotMatch(line, /\btruncate\b/);
+    assert.doesNotMatch(line, /\bline-clamp-\d\b|\btruncate\b/);
     // A word wider than the card, as a file's name can be, breaks onto the
-    // second line, where "…" ends it, rather than running off the card.
+    // next line rather than running off the card.
     assert.match(line, /\bbreak-words\b/);
   });
 

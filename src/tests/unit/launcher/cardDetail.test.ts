@@ -69,9 +69,11 @@ const draw = (job: QuickJob) =>
 
 /** Each of the card's note lines: its classes and what is drawn in it. */
 const linesOf = (markup: string) =>
-  [...markup.matchAll(/<p class="([^"]*line-clamp-2[^"]*)">(.*?)<\/p>/g)].map(
-    ([, classes = '', inner = '']) => ({ classes, inner }),
-  );
+  [
+    ...markup.matchAll(
+      /<p class="([^"]*\btext-launcher-small\b[^"]*)">(.*?)<\/p>/g,
+    ),
+  ].map(([, classes = '', inner = '']) => ({ classes, inner }));
 
 describe('a run’s note in lines', () => {
   test('the core’s wording is what is checked here', () => {
@@ -192,7 +194,8 @@ describe('the lines on a run’s card', () => {
       ],
     );
     for (const { classes } of lines) {
-      assert.match(classes, /\bline-clamp-2\b/);
+      // Wrapped whole, never cut short.
+      assert.doesNotMatch(classes, /\bline-clamp-\d\b|\btruncate\b/);
       assert.match(classes, /\bbreak-words\b/);
       assert.match(classes, /\btext-launcher-soft\b/);
     }
@@ -244,5 +247,31 @@ describe('the lines on a run’s card', () => {
       lines.map(({ inner }) => inner),
       ['40%', 'This can take a few minutes.'],
     );
+  });
+});
+
+describe('a Markdown result’s card', () => {
+  // As the core says it of a document made into Markdown in the Download
+  // Folder: where it was saved, then what the conversion couldn't keep.
+  const saved = 'Saved as look-big (2).md (81 bytes) in the Download Folder.';
+  const lost =
+    'Page design isn’t kept: headers, footers, columns and exact fonts are left out. Its pictures are in the folder “look-big (2)_files” beside it.';
+  const job: QuickJob = {
+    ...jobOf(`${saved}\n${lost}`),
+    toolId: 'convert-document',
+    label: 'look-big.docx',
+    title: 'Converted look-big.docx',
+  };
+
+  test('shows both lines of its note whole', () => {
+    const lines = linesOf(draw(job));
+    assert.deepEqual(
+      lines.map(({ inner }) => inner),
+      [saved, lost],
+    );
+    for (const { classes } of lines) {
+      assert.doesNotMatch(classes, /\bline-clamp-\d\b|\btruncate\b/);
+      assert.match(classes, /\bbreak-words\b/);
+    }
   });
 });
