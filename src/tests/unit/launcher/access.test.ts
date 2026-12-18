@@ -2,6 +2,7 @@
 // forms, and what the menu's keys do. The parts are drawn to markup, as the
 // page would draw them before any effect runs.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
 
@@ -774,6 +775,78 @@ describe('a form', () => {
     for (const { props } of controls) {
       assert.ok(!props.tabindex || Number(props.tabindex) === 0);
     }
+  });
+});
+
+describe('the core’s quicklink form, as the core it ships sends it', () => {
+  // Taken from the released core's own record of a launcher's session, so
+  // a field the core adds, drops or changes is drawn here as it would be
+  // in the panel.
+  const recorded = JSON.parse(
+    readFileSync(
+      require
+        .resolve('offlane-core/package.json')
+        .replace(/package\.json$/, 'tests/fixtures/launcher/messages.json'),
+      'utf8',
+    ),
+  ) as unknown;
+  type Sent = { fields: { id: string; kind: string }[] };
+  /** The first form of that title anywhere in what was recorded. */
+  const formIn = (value: unknown): Sent | null => {
+    if (typeof value !== 'object' || value === null) return null;
+    const one = value as Record<string, unknown>;
+    if (one.type === 'form' && one.title === 'Create Quicklink') {
+      return one as Sent;
+    }
+    for (const inside of Object.values(one)) {
+      const form = formIn(inside);
+      if (form) return form;
+    }
+    return null;
+  };
+  const view = formIn(recorded);
+  assert.ok(view, 'the recorded session opens Create Quicklink');
+  const html = renderToStaticMarkup(
+    createElement(FormView, {
+      viewId: 'view',
+      view: view as never,
+      kept: undefined,
+      combo: null,
+      toast: null,
+      onKeep: () => {},
+      onSubmit: async () => ({ errors: {} }),
+      onTool: async () => null,
+      onBack: () => {},
+    }),
+  );
+  const tags = tagsOf(html);
+  const control = (field: string) =>
+    tags.find(({ props }) => props['data-field'] === field);
+
+  test('draws every field it sends, in its order', () => {
+    assert.deepEqual(
+      tags
+        .filter(({ props }) => props['data-field'])
+        .map(({ props }) => props['data-field']),
+      view.fields.map(({ id }) => id),
+    );
+  });
+
+  test('the name and the alias are apart, and neither is required', () => {
+    for (const field of ['name', 'alias']) {
+      assert.equal(control(field)?.name, 'input', field);
+      assert.equal(control(field)?.props['aria-required'], undefined, field);
+    }
+    assert.equal(control('template')?.props['aria-required'], 'true');
+  });
+
+  test('the icon is picked at the end of the alias’s box', () => {
+    const alias = html.indexOf('data-field="alias"');
+    const icon = html.indexOf('data-field="icon"');
+    const name = html.indexOf('data-field="name"');
+    assert.ok(name < alias && alias < icon);
+    // Nothing else is drawn between them: the picker is in the same box.
+    assert.doesNotMatch(html.slice(alias, icon), /<label/);
   });
 });
 
