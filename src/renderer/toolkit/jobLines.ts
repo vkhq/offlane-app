@@ -71,11 +71,12 @@ export const cardWords = (
 /**
  * What a run's card says across its whole width, a paragraph a line: its
  * note (see cardNote), in the lines its tool puts it in once done; or,
- * while it runs, what its tool says of a run that takes a while. None
- * when there is nothing to say.
+ * while it runs, what the core says it is doing while its progress can't
+ * move ("Getting text recognition ready…"), in place of what its tool
+ * says of a run that takes a while. None when there is nothing to say.
  */
 export function cardLines(
-  job: Pick<ToolJob, 'status' | 'note' | 'error' | 'input'>,
+  job: Pick<ToolJob, 'status' | 'note' | 'error' | 'input' | 'step'>,
   words: CardWords = {},
 ): string[] {
   const note = cardNote(job);
@@ -89,6 +90,9 @@ export function cardLines(
     return lines.length > 0 ? lines : [note];
   }
   if (job.status !== 'running') return [];
+  // The core's words, as it sends them, for as long as the step lasts.
+  const step = typeof job.step === 'string' ? job.step.trim() : '';
+  if (step !== '') return [step];
   const said = words.running?.(job.input);
   return said ? [said] : [];
 }

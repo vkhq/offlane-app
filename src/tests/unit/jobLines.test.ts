@@ -149,6 +149,59 @@ describe('what a tool adds to its runs’ cards', () => {
   });
 });
 
+describe('a run waiting on a step it can’t count', () => {
+  // As the core words Extract Text's wait for macOS to get its text
+  // recognition ready, the first time in a while.
+  const GETTING_READY = 'Getting text recognition ready…';
+  const mac = { kind: 'macos' } as EngineOffer;
+  const words = cardWords({ runningNote }, mac);
+
+  test('says what the core says it is doing, in place of how long it takes', () => {
+    for (const input of ['scan.pdf', 'photo.heic']) {
+      assert.deepEqual(
+        cardLines({ status: 'running', input, step: GETTING_READY }, words),
+        ['Getting text recognition ready…'],
+        input,
+      );
+    }
+    // Without a tool's words of its own, as on any card.
+    assert.deepEqual(
+      cardLines({ status: 'running', input: 'a.png', step: GETTING_READY }),
+      [GETTING_READY],
+    );
+  });
+
+  test('says what it did before once the step has passed', () => {
+    const running = { status: 'running' as const, input: 'scan.pdf' };
+    assert.deepEqual(cardLines(running, words), [TAKES_A_WHILE]);
+    for (const step of ['', '  ', undefined]) {
+      assert.deepEqual(cardLines({ ...running, step }, words), [TAKES_A_WHILE]);
+    }
+  });
+
+  test('is never said once the run has ended', () => {
+    for (const status of ['queued', 'done', 'cancelled'] as const) {
+      assert.deepEqual(
+        cardLines({ status, input: 'scan.pdf', step: GETTING_READY }, words),
+        [],
+        status,
+      );
+    }
+    assert.deepEqual(
+      cardLines(
+        {
+          status: 'failed',
+          input: 'scan.pdf',
+          error: 'It couldn’t be read.',
+          step: GETTING_READY,
+        },
+        words,
+      ),
+      ['It couldn’t be read.'],
+    );
+  });
+});
+
 describe('a result card, as VoiceOver reads it', () => {
   const markup = (progress?: number) =>
     renderToStaticMarkup(
