@@ -57,24 +57,25 @@ const startOf = (state: HeldState): HeldRow | undefined =>
  * row the core starts them at, or else what was done last, ready for ↵.
  * The core may name its start only once it has looked at the files, after
  * the rows are shown: the same rows pushed again with a new start move the
- * selection there, unless the person has moved it from where the rows
- * started, or is typing. Undefined leaves the selection as it is.
+ * selection there, and with the start taken away, back to what was done
+ * last, or to the first row (null). Not if the person has moved it from
+ * where the rows started, or is typing. Undefined leaves the selection as
+ * it is.
  */
 export function heldStart(
   before: HeldState | null,
   incoming: HeldState | null,
   selected: string | null,
   typing = false,
-): string | undefined {
+): string | null | undefined {
   if (!incoming) return undefined;
   if (!before || before.id !== incoming.id) return startOf(incoming)?.id;
   if (typing || incoming.startAt === before.startAt) return undefined;
-  const to = startAtRow(incoming);
-  if (!to) return undefined;
   // Where the rows started: their start, or the first of them shown.
   const started =
     startOf(before)?.id ?? before.rows.find((row) => !row.typed)?.id ?? null;
-  return selected === null || selected === started ? to.id : undefined;
+  if (selected !== null && selected !== started) return undefined;
+  return startOf(incoming)?.id ?? null;
 }
 
 /**

@@ -287,7 +287,34 @@ describe('where the selection starts among held rows', () => {
     assert.equal(heldStart(shown, later, row('rotate-pdf', '').id), undefined);
     assert.equal(heldStart(shown, later, pdfA.id, true), undefined);
     assert.equal(heldStart(later, later, pdfA.id), undefined);
-    assert.equal(heldStart(later, shown, extract.id), undefined);
+    assert.equal(heldStart(later, shown, pdfA.id), undefined);
+    assert.equal(heldStart(later, shown, extract.id, true), undefined);
+  });
+
+  test('a start taken away hands the selection back to what was done last, or the first row', () => {
+    const shown = state([extract, word, done]);
+    const later = { ...shown, startAt: extract.id };
+    assert.equal(heldStart(later, shown, extract.id), pdfA.id);
+    // With nothing done last, null: the list's first row.
+    const plain = state([pdfA, extract]);
+    const plainLater = { ...plain, startAt: extract.id };
+    assert.equal(heldStart(plainLater, plain, extract.id), null);
+    assert.equal(heldStart(plainLater, plain, null), null);
+  });
+
+  test('a start that moves, or names a row no longer offered, is followed the same way', () => {
+    const shown = state([extract, word, done, row('rotate-pdf', 'Rotate')]);
+    const first = { ...shown, startAt: extract.id };
+    const moved = { ...shown, startAt: row('rotate-pdf', '').id };
+    assert.equal(heldStart(first, moved, extract.id), row('rotate-pdf', '').id);
+    const gone = { ...shown, startAt: 'held:h1:gone' };
+    assert.equal(heldStart(first, gone, extract.id), pdfA.id);
+  });
+
+  test('a start taken away leaves a row the person moved to', () => {
+    const shown = state([extract, word, done, row('rotate-pdf', 'Rotate')]);
+    const later = { ...shown, startAt: extract.id };
+    assert.equal(heldStart(later, shown, row('rotate-pdf', '').id), undefined);
   });
 });
 

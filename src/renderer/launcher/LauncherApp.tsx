@@ -1974,7 +1974,8 @@ export function LauncherApp() {
           // Held anew: the row the core starts the files at, or else what
           // was done last to a file of this kind, is selected, ready for
           // ↵. A start the core names later, once it has looked at the
-          // files, takes the selection if the person hasn't moved it.
+          // files, takes the selection if the person hasn't moved it, and
+          // one taken away gives it back to what was done last.
           const start = heldStart(
             heldRef.current,
             incoming,
