@@ -17,7 +17,8 @@ const delayLabel = (seconds: number) =>
 /**
  * Settings › Launcher › Captures: how long to wait before a capture taken
  * from the launcher or by hotkey, and whether a window keeps its shadow,
- * which the core keeps; and the key that reaches the capture cards. Shown only where `window.captureOptions` exists.
+ * which the core keeps; and the key that reaches the capture cards. Shown
+ * only where `window.captureOptions` exists.
  */
 export function LauncherCaptures() {
   const api = window.captureOptions;
