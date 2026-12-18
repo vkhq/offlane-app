@@ -46,6 +46,8 @@ const core = {
   needs: false,
   /** Whether a move to the place chosen fails. */
   moveFails: false,
+  /** Whether Move Here's answer is held until the test lets it go. */
+  moveHeld: false,
 };
 
 /** Where the folder dialog behind Move… says to move to. */
@@ -90,10 +92,14 @@ let checking: { answer: () => void } | null = null;
  *  null for a dialog closed with none. */
 let choosingPlace: { answer: (pick: FolderPickView | null) => void } | null =
   null;
+/** Move Here's answer, held while `core.moveHeld`. */
+let movingNow: { answer: () => void } | null = null;
 /** What Stop Using says once done. */
 let stopSaid: string | null = null;
 /** How many times what this Mac still needs was asked for. */
 let needsAsked = 0;
+/** Those told when the core says the launcher's settings changed. */
+const settingsListeners = new Set<() => void>();
 
 /** The elements under `node` whose text is `text`, innermost first. */
 function findAll(node: FakeNode, text: string): FakeElement[] {
@@ -153,6 +159,11 @@ before(async () => {
         choosingPlace = { answer: resolve };
       }),
     confirmMove: async (): Promise<FolderDone> => {
+      if (core.moveHeld) {
+        await new Promise<void>((resolve) => {
+          movingNow = { answer: resolve };
+        });
+      }
       if (core.moveFails) throw new Error('The folder couldn’t be moved.');
       core.old = `${HOME}/Documents/Offlane`;
       return { view: details(), said: 'Moved.' };
@@ -204,6 +215,12 @@ before(async () => {
     document: page,
     offlaneFolder,
     stillNeeded,
+    fileSearch: {
+      onChanged: (listener: () => void) => {
+        settingsListeners.add(listener);
+        return () => settingsListeners.delete(listener);
+      },
+    },
     HTMLElement: FakeElement,
     HTMLIFrameElement: class {},
     addEventListener() {},
@@ -251,6 +268,8 @@ beforeEach(() => {
   core.left = null;
   core.needs = false;
   core.moveFails = false;
+  core.moveHeld = false;
+  movingNow = null;
   checking = null;
   choosingPlace = null;
   stopSaid = null;
@@ -380,6 +399,27 @@ describe('the focus, after a move and the list of what this Mac needs', () => {
     }
   });
 
+  test('waits on Moving… while the folder moves, then goes to Keep It', async () => {
+    core.moveHeld = true;
+    const close = await draw();
+    try {
+      await moveHere();
+      const moving = button('Moving…');
+      assert.ok(moving, 'Move… says the folder moves');
+      assert.equal(moving.getAttribute('aria-busy'), 'true');
+      // Said to be off, and does nothing, but keeps the focus rather than
+      // dropping it to the page.
+      assert.equal(moving.disabled, false);
+      assert.equal(moving.getAttribute('aria-disabled'), 'true');
+      assert.ok(focused(moving), 'not left on the page while it moves');
+      await act(async () => movingNow?.answer());
+      await settle();
+      assert.ok(focused(button('Keep It')), 'on to the old copy’s Keep It');
+    } finally {
+      await close();
+    }
+  });
+
   test('goes to Move… where Move Here failed', async () => {
     core.moveFails = true;
     const close = await draw();
@@ -456,9 +496,14 @@ describe('a button whose action takes a while', () => {
     const close = await draw();
     try {
       await press(button('Move…'));
-      const moving = button('Moving…');
-      assert.ok(moving?.disabled, 'it is off while it runs');
+      // While macOS's dialog is open, it says a place is being chosen:
+      // nothing moves yet.
+      assert.equal(button('Moving…'), undefined);
+      const moving = button('Choosing…');
+      assert.ok(moving, 'it says a place is being chosen');
+      assert.equal(moving.getAttribute('aria-disabled'), 'true');
       assert.ok(looksBusy(moving), 'and shows it is at work');
+      assert.ok(focused(moving), 'and keeps the focus');
       // The others are only off meanwhile.
       const check = button('Check Folder');
       assert.ok(check?.disabled);
@@ -470,6 +515,7 @@ describe('a button whose action takes a while', () => {
       const move = button('Move…');
       assert.ok(move && !move.disabled);
       assert.equal(move.getAttribute('aria-busy'), null);
+      assert.equal(move.getAttribute('aria-disabled'), null);
       assert.equal(looksBusy(move), false);
     } finally {
       await close();
@@ -574,18 +620,55 @@ describe('what this Mac still needs', () => {
     try {
       const first = needsAsked;
       assert.ok(first >= 1, 'asked as the page shows');
-      // Asked again as the page reads the folder unchanged, after Check
-      // Folder: nothing new to ask for.
-      await press(button('Check Folder'));
-      await act(async () => checking?.answer());
       await settle();
-      assert.equal(needsAsked, first);
-      // The folder's quicklinks are taken in.
+      assert.equal(needsAsked, first, 'not again while nothing changes');
+      // The folder's quicklinks are taken in, as Check Folder finds: asked
+      // again once.
       core.left = null;
       await press(button('Check Folder'));
       await act(async () => checking?.answer());
       await settle();
       assert.equal(needsAsked, first + 1);
+    } finally {
+      await close();
+    }
+  });
+
+  test('is asked again as the core says the launcher’s settings changed, as a script is added', async () => {
+    const close = await draw();
+    try {
+      assert.match(page.body.textContent, /This Mac has everything it needs\./);
+      const first = needsAsked;
+      // A script added to the folder while the page shows.
+      core.needs = true;
+      await act(async () => {
+        for (const listener of settingsListeners) listener();
+      });
+      await settle();
+      assert.equal(needsAsked, first + 1);
+      assert.match(page.body.textContent, /1 thing can’t come in a folder\./);
+      assert.ok(button('Show List…') && !button('Show List…')?.disabled);
+    } finally {
+      await close();
+    }
+    assert.equal(settingsListeners.size, 0, 'no longer told once gone');
+  });
+
+  test('is asked again once Check Folder ends, which may have taken something back', async () => {
+    core.needs = true;
+    const close = await draw();
+    try {
+      assert.ok(button('Show List…') && !button('Show List…')?.disabled);
+      // Check Folder takes back what this Mac needed: the row says so, and
+      // Show List… turns off, without leaving the page.
+      core.needs = false;
+      const first = needsAsked;
+      await press(button('Check Folder'));
+      await act(async () => checking?.answer());
+      await settle();
+      assert.equal(needsAsked, first + 1);
+      assert.match(page.body.textContent, /This Mac has everything it needs\./);
+      assert.ok(button('Show List…')?.disabled);
     } finally {
       await close();
     }

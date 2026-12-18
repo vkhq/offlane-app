@@ -2,6 +2,7 @@ import {
   type FormEvent,
   type ReactNode,
   type Ref,
+  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -90,6 +91,10 @@ const focusLost = () => {
   return at === null || at === document.body || !at.isConnected;
 };
 
+/** Whether `button` has the focus. */
+const focusedOn = (button: RefObject<HTMLElement | null>) =>
+  button.current !== null && document.activeElement === button.current;
+
 /** An action that ended, what had the focus as it started, and whether
  *  it failed. */
 type Ended = { which: string; from: Element | null; failed: boolean };
@@ -106,12 +111,16 @@ const busyLook = (look: string) =>
  * A button on the page whose action can take a while. While it runs, the
  * button is off, as everything else on the page is, but shows that it is
  * the one at work: a turning sign, its busy words where it has them, and
- * `aria-busy` for VoiceOver.
+ * `aria-busy` for VoiceOver. One that `holdsFocus` is only said to be off
+ * while it runs, and does nothing when pressed, so it keeps the focus the
+ * person gave it, as a button turned off can't, rather than dropping it to
+ * the page.
  */
 function ActionButton({
   busy,
   busyWords,
   disabled,
+  holdsFocus = false,
   look,
   onClick,
   buttonRef,
@@ -122,18 +131,22 @@ function ActionButton({
   /** What it says while it runs, where that differs from its name. */
   busyWords?: string;
   disabled: boolean;
+  /** Whether it keeps the focus while it runs. */
+  holdsFocus?: boolean;
   look: string;
   onClick: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }) {
+  const holding = busy && holdsFocus;
   return (
     <button
       ref={buttonRef}
       type="button"
-      disabled={disabled || busy}
+      disabled={!holding && (disabled || busy)}
+      aria-disabled={holding || undefined}
       aria-busy={busy || undefined}
-      onClick={onClick}
+      onClick={holding ? undefined : onClick}
       className={busy ? busyLook(look) : look}
     >
       {busy && (
@@ -291,6 +304,9 @@ export function OfflaneFolder() {
   /** How many times that question was cancelled, each sending the focus
    *  back to the button that asked it. */
   const [trashKept, setTrashKept] = useState(0);
+  /** How many times Check Folder has ended: what this Mac still needs is
+   *  asked for again each time, as it may have taken something back. */
+  const [checks, setChecks] = useState(0);
   /** Asks for the folder to be measured again, after a choice or a move. */
   const [measures, setMeasures] = useState(0);
   const measure = () => setMeasures((count) => count + 1);
@@ -305,6 +321,9 @@ export function OfflaneFolder() {
   const moveButton = useRef<HTMLButtonElement>(null);
   const keepButton = useRef<HTMLButtonElement>(null);
   const usedBefore = useFolderUsedBefore();
+  /** Whether the focus waits on Moving… for the old copy's Keep It, from
+   *  Move Here until the move is over. */
+  const waitingOnMove = useRef(false);
   /** The action that ended last, for the focus to go back where it was. */
   const [ended, setEnded] = useState<Ended | null>(null);
   /** How many times the screens for choosing a folder ended and the page
@@ -380,14 +399,20 @@ export function OfflaneFolder() {
   // goes back to it, where nothing else took it meanwhile. Keep It goes
   // with the old copy's row, so the focus goes to the folder's first
   // button instead. Move Here goes with its question as it is answered:
-  // the focus goes to Keep It, the old copy's first button, as what to
-  // do with the old copy is the next thing to decide. A move that failed
-  // sends it to Move…, to try again, even where an earlier move's old copy
-  // is still offered. Stop Using sends it on by itself, below.
+  // the focus waits on Moving… while the folder moves, then goes to Keep
+  // It, the old copy's first button, as what to do with the old copy is
+  // the next thing to decide. A move that failed sends it to Move…, to try
+  // again, even where an earlier move's old copy is still offered. Stop
+  // Using sends it on by itself, below.
   useEffect(() => {
-    if (ended === null || !focusLost()) return;
+    if (ended === null) return;
     const { which, from, failed } = ended;
-    if (from instanceof HTMLElement && from.isConnected) {
+    const waitedOnMove =
+      which === 'moveHere' &&
+      moveButton.current !== null &&
+      document.activeElement === moveButton.current;
+    if (!focusLost() && !waitedOnMove) return;
+    if (!waitedOnMove && from instanceof HTMLElement && from.isConnected) {
       from.focus();
       if (!focusLost()) return;
     }
@@ -401,9 +426,28 @@ export function OfflaneFolder() {
           : [];
     for (const button of next) {
       button.current?.focus();
-      if (!focusLost()) return;
+      if (!focusLost()) break;
+    }
+    // Keep It had it, or the move failed: nothing more to wait for. A move
+    // that goes on still has it on Moving…, below.
+    if (which === 'moveHere' && (failed || focusedOn(keepButton))) {
+      waitingOnMove.current = false;
     }
   }, [ended]);
+
+  // A move that goes on after Move Here was answered is seen on a later
+  // reading, with the old copy's Keep It: the focus goes there from
+  // Moving…, where it waited. A move over with no old copy leaves it on
+  // Move…, itself again.
+  const oldCopy = view?.old ?? null;
+  const moveOn = view?.moving != null;
+  useEffect(() => {
+    if (!waitingOnMove.current || moveOn) return;
+    waitingOnMove.current = false;
+    if (oldCopy !== null && (focusLost() || focusedOn(moveButton))) {
+      keepButton.current?.focus();
+    }
+  }, [oldCopy, moveOn]);
 
   // Measured once there is a folder, and again when asked, not on every
   // poll, as measuring reads the whole disk's use.
@@ -518,7 +562,10 @@ export function OfflaneFolder() {
       onConfirm={() => {
         // The question goes as it is answered, so it can't be answered
         // twice; main moves the folder to the place it kept, not to
-        // anything the page sends.
+        // anything the page sends. The focus goes with it to Move…, which
+        // says Moving… and keeps it while the folder moves.
+        moveButton.current?.focus();
+        waitingOnMove.current = true;
         setAsking(null);
         void act('moveHere', api.confirmMove, (answer) => {
           tookDone(answer);
@@ -609,10 +656,12 @@ export function OfflaneFolder() {
               </ActionButton>
               <ActionButton
                 buttonRef={moveButton}
-                // Busy while the place is chosen and judged, and while the
-                // folder moves there after Move Here.
-                busy={busy === 'move' || busy === 'moveHere'}
-                busyWords="Moving…"
+                // Busy while the place is chosen in macOS's dialog and
+                // judged, and while the folder moves there after Move Here,
+                // only then saying it moves. It keeps the focus meanwhile.
+                busy={busy === 'move' || busy === 'moveHere' || moving !== null}
+                busyWords={busy === 'move' ? 'Choosing…' : 'Moving…'}
+                holdsFocus
                 disabled={disabled || moving !== null}
                 onClick={() => {
                   setAsking(null);
@@ -786,7 +835,11 @@ export function OfflaneFolder() {
             )
           }
         >
-          <StillNeededRow disabled={disabled} folder={folderStandsKey(view)} />
+          <StillNeededRow
+            disabled={disabled}
+            folder={folderStandsKey(view)}
+            checked={checks}
+          />
           {/* The row is named for what it looks after, as its button already
               says Check Folder. Its answer is said right under it, within
               the row, so it reads as Check Folder's. */}
@@ -799,7 +852,13 @@ export function OfflaneFolder() {
                 busy={busy === 'check'}
                 busyWords="Checking…"
                 disabled={disabled || moving !== null}
-                onClick={() => void act('check', api.check, tookDone)}
+                onClick={() =>
+                  // What this Mac still needs is asked for again however
+                  // the check ended.
+                  void act('check', api.check, tookDone)
+                    .then(() => setChecks((count) => count + 1))
+                    .catch((failure: unknown) => setError(errorText(failure)))
+                }
                 look={softButton}
               >
                 Check Folder
