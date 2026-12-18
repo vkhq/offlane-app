@@ -13,6 +13,7 @@
 //
 // No Electron, Node or React here: main, the preload, the page and the
 // unit tests load it.
+import type { FolderTraceEntry } from './folderTrace';
 import {
   FOLDER_REFUSALS,
   type FolderInside,
@@ -210,6 +211,10 @@ export interface OfflaneFolderApi {
   changePassword(change: FolderPasswordChange): Promise<FolderPasswordView>;
   trashOld(): Promise<FolderDone>;
   keepOld(): Promise<FolderDone>;
+  /** Reports a moment of the folder's screens for main to write: there
+   *  only while the app was started with OFFLANE_TRACE=folder (see
+   *  folderTrace.ts). */
+  trace?: (entry: FolderTraceEntry) => void;
 }
 
 /** A new password for a folder that has one, as the page sends it. */

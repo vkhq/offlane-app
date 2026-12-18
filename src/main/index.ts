@@ -249,6 +249,11 @@ import { startRecordScreen } from './recordScreen';
 import { jobRoute, showJobArg, showJobEvent } from './showJob';
 import { startTrace } from './launcher/startTrace';
 import { traceOn } from '../shared/launcher/trace';
+import {
+  FOLDER_TRACE_IPC,
+  folderTraceLine,
+  folderTraceOn,
+} from '../shared/folderTrace';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -1181,6 +1186,16 @@ function allowSystemAudioOnly() {
     } catch {
       // The frame went (the window closed) while it asked: nothing to give.
     }
+  });
+}
+
+// The folder's screens' moments, written only when the app was started with
+// OFFLANE_TRACE=folder. Otherwise the page has no way to send them and none
+// is listened for.
+if (folderTraceOn(process.env)) {
+  pageIpc.on(FOLDER_TRACE_IPC.report, (_event, entry: unknown) => {
+    const line = folderTraceLine(entry, Date.now());
+    if (line !== null) console.log(line);
   });
 }
 

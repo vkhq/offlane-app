@@ -43,6 +43,7 @@ import { TabBar } from './TabBar';
 import { reusesHoldingTab } from './tabWork';
 import { ToolkitGate, ToolkitSplash } from './Toolkits';
 import { FolderSteps, useFolderKnown } from '../settings/folder/FolderSteps';
+import { SettingsFolderSteps } from '../settings/folder/SettingsSteps';
 import { firstStep } from '../settings/folder/steps';
 import { ExternalGate } from './ExternalTools';
 import { UnknownTool } from './UnknownTool';
@@ -620,6 +621,9 @@ export function AppShell() {
       )}
 
       <SettingsModal />
+      {/* Settings › Offlane Folder's screens, held by the window so that
+          Settings drawing its page afresh never takes them away. */}
+      <SettingsFolderSteps />
       {/* Over a tool's page or Settings, before any engine downloads. */}
       <LanguageSheetHost />
       <DownloadSheetHost />

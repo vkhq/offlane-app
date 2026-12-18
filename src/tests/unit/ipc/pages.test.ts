@@ -88,6 +88,7 @@ import { RULES_IPC } from '../../../shared/rules/ipc';
 import { MEETING_IPC } from '../../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../../shared/notesFolder';
 import { OFFLANE_FOLDER_IPC } from '../../../shared/offlaneFolder';
+import { FOLDER_TRACE_IPC } from '../../../shared/folderTrace';
 import { STILL_NEEDED_IPC } from '../../../shared/stillNeeded';
 import { AGENDA_IPC } from '../../../shared/agenda';
 import { TODAY_IPC } from '../../../shared/today';
@@ -158,6 +159,7 @@ const TABLES: Record<string, Record<string, string>> = {
   PREPARING_IPC,
   NOTES_FOLDER_IPC,
   OFFLANE_FOLDER_IPC,
+  FOLDER_TRACE_IPC,
   STILL_NEEDED_IPC,
   BREAKS_IPC,
   AGENDA_IPC,
@@ -486,6 +488,9 @@ describe('the table of channels', () => {
         TRACE_IPC.report,
         TRACE_IPC.show,
         TRACE_IPC.frames,
+        // A moment of the Offlane folder's screens, which main writes when
+        // its trace is on.
+        FOLDER_TRACE_IPC.report,
         // A press on an overlay, checked by the screen that shows it, and
         // a key or a drag on a grid.
         OVERLAY_IPC.press,

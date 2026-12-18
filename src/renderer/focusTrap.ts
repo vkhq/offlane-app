@@ -5,8 +5,11 @@
 // it, as it does when the control that had it goes away, comes back in at
 // the first control Tab reaches, or the last for Shift-Tab.
 //
-// A dialog opened inside another, such as the Offlane folder's screens
-// inside Settings, holds the keyboard while it is open.
+// A modal dialog drawn inside another, such as Add an AI App inside
+// Settings, holds the keyboard while it is open. The Offlane folder's
+// screens are drawn outside Settings, over the whole window: they hold Tab
+// themselves, and stop the press there, so Settings' own hold never hears
+// it (see settings/folder/steps.ts).
 //
 // No React here, and only the parts of the page it uses, so it is tested
 // without one.

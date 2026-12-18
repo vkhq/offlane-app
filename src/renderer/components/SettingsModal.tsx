@@ -53,6 +53,7 @@ import { ACCOUNT_GROUP, hasAccountEntry } from '../settings/account/view';
 import { Background } from '../settings/background/Background';
 import { FOLDER_GROUP } from '../settings/folder/group';
 import { OfflaneFolder } from '../settings/folder/OfflaneFolder';
+import { folderTrace } from '../settings/folder/trace';
 import { ConnectedApps } from '../settings/connectedApps/ConnectedApps';
 import { KeysAndNames } from '../settings/keys/KeysAndNames';
 import { KEYS_GROUP } from '../settings/keys/group';
@@ -333,6 +334,19 @@ export function SettingsModal() {
     });
     // Each key the person types starts the wait again.
   }, [open, showing, foundSection, query]);
+
+  // Noted for the Offlane folder's trace, which is off unless asked for:
+  // Settings opening and closing, and each group it shows, so a folder
+  // screen that goes can be lined up with what Settings did then.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open === wasOpen.current) return;
+    wasOpen.current = open;
+    folderTrace(open ? 'settings.open' : 'settings.close');
+  }, [open]);
+  useEffect(() => {
+    if (open && showing !== null) folderTrace('settings.group', showing);
+  }, [open, showing]);
 
   if (!open) return null;
 

@@ -30,7 +30,9 @@ import {
   Problem,
   quietButton,
   StepDialog,
+  usePresses,
 } from './StepDialog';
+import { folderTrace } from './trace';
 
 // An Offlane folder that is in use already, perhaps copied from another Mac:
 // which Mac used it, what each part holds, its password, what is done where
@@ -97,10 +99,16 @@ export function OpenScreen({
   const [problem, setProblem] = useState('');
   const id = useId();
   const bridge = window.offlaneFolder;
+  const { press } = usePresses();
+  const back = (how: 'button' | 'escape') => {
+    folderTrace('open.back', how);
+    onBack();
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!bridge || busy) return;
+    folderTrace('open.submit');
     setBusy(true);
     setProblem('');
     try {
@@ -125,18 +133,25 @@ export function OpenScreen({
       title="Open Your Offlane Folder"
       text="Offlane takes in what’s in this folder, and saves to it from now on."
       onSubmit={(event) => void submit(event)}
-      onEscape={busy ? undefined : onBack}
+      onEscape={busy ? undefined : () => back('escape')}
       footer={
         <>
           <button
             type="button"
             disabled={busy}
-            onClick={onBack}
+            {...press(() => back('button'))}
             className={`${quietButton} mr-auto`}
           >
             Back
           </button>
-          <button type="submit" disabled={busy} className={primaryButton}>
+          {/* Return in the password sends the form through this button,
+              as a click from the keyboard, which counts. */}
+          <button
+            type="submit"
+            disabled={busy}
+            {...press(() => {})}
+            className={primaryButton}
+          >
             {busy ? 'Opening…' : 'Open Folder'}
           </button>
         </>

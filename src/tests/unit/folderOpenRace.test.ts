@@ -61,14 +61,29 @@ function dialogs(node: FakeNode): FakeElement[] {
     : inner;
 }
 
-/** Presses a button as a click would, through what React gave it. */
+/** Presses a button with the mouse, through what React gave it: the
+ *  press begins on it, then the click. */
 async function press(button: FakeElement | undefined) {
   assert.ok(button, 'the button is there');
   const props = Object.entries(button).find(([name]) =>
     name.startsWith('__reactProps$'),
-  )?.[1] as { onClick?: () => void } | undefined;
+  )?.[1] as
+    | {
+        onPointerDown?: (event: unknown) => void;
+        onClick?: (event: unknown) => void;
+      }
+    | undefined;
   assert.ok(props?.onClick, 'the button can be pressed');
-  await act(async () => props.onClick?.());
+  const event = {
+    currentTarget: button,
+    detail: 1,
+    nativeEvent: { pointerType: 'mouse' },
+    preventDefault() {},
+  };
+  await act(async () => {
+    props.onPointerDown?.(event);
+    props.onClick?.(event);
+  });
   await act(async () => {});
 }
 

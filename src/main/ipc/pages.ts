@@ -46,6 +46,7 @@ import { FILE_ACCESS_IPC } from '../../shared/launcher/filesView';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
+import { FOLDER_TRACE_IPC } from '../../shared/folderTrace';
 import { TRACE_IPC } from '../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
 import { LAUNCHER_KIND_IPC } from '../../shared/launcherKind';
@@ -481,6 +482,9 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [OFFLANE_FOLDER_IPC.changePassword]: main('folder.setPassword'),
     [OFFLANE_FOLDER_IPC.trashOld]: main('folder.trashOld'),
     [OFFLANE_FOLDER_IPC.keepOld]: main('folder.keepOld'),
+    // A moment of the folder's screens, when the trace is on, for main to
+    // write.
+    [FOLDER_TRACE_IPC.report]: main(null),
     // What this Mac still needs once a folder is opened, and each thing's
     // button: a download asks the core for it; the rest is main's own.
     [STILL_NEEDED_IPC.list]: main('folder.stillNeeded'),

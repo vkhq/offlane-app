@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {
   type FormEvent,
+  type MouseEvent,
+  type PointerEvent,
   type ReactNode,
   useEffect,
   useId,
@@ -10,7 +12,14 @@ import {
 import { createPortal } from 'react-dom';
 
 import { CircleAlert } from '../../components/icons';
-import { bringFocusIn, dialogKeys, moreBelow } from './steps';
+import {
+  bringFocusIn,
+  clickFromPointer,
+  dialogKeys,
+  moreBelow,
+  pressGuard,
+} from './steps';
+import { folderTrace } from './trace';
 
 // The window each of the Offlane folder's screens is drawn in, and what they
 // share: their buttons, their fields, and how they say what went wrong.
@@ -47,6 +56,38 @@ function useDialogKeys(
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [dialog]);
+}
+
+/**
+ * A screen's guard on its buttons (see `pressGuard`): `press(action)` gives
+ * a button what makes a press of it count, and `guard` lets the screen say
+ * when it is covered by macOS's folder dialog. A click refused is stopped,
+ * so a submit button sends nothing either.
+ */
+export function usePresses() {
+  const [guard] = useState(pressGuard);
+  useEffect(() => {
+    guard.shown();
+    return () => guard.hidden();
+  }, [guard]);
+  const press = (action: () => void) => ({
+    onPointerDown: (event: PointerEvent<HTMLElement>) =>
+      guard.down(event.currentTarget),
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      const native = event.nativeEvent as { pointerType?: unknown };
+      const fromPointer = clickFromPointer({
+        detail: event.detail,
+        pointerType: native.pointerType,
+      });
+      if (guard.counts(event.currentTarget, fromPointer)) {
+        action();
+        return;
+      }
+      event.preventDefault();
+      folderTrace('press.ignored');
+    },
+  });
+  return { guard, press };
 }
 
 /**

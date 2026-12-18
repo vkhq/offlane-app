@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 
-import { act, createElement } from 'react';
+import { act, createElement, Fragment } from 'react';
 import {
   folderDetailsView,
   type FolderPageView,
@@ -168,11 +168,23 @@ before(async () => {
   const { createRoot } = await import('react-dom/client');
   const { OfflaneFolder } =
     await import('../../renderer/settings/folder/OfflaneFolder');
+  const { SettingsFolderSteps } =
+    await import('../../renderer/settings/folder/SettingsSteps');
   draw = async () => {
     const box = page.createElement('div');
     page.body.appendChild(box);
     const root = createRoot(box as never);
-    await act(async () => root.render(createElement(OfflaneFolder)));
+    // The page, and the folder's screens, which the window draws.
+    await act(async () =>
+      root.render(
+        createElement(
+          Fragment,
+          null,
+          createElement(OfflaneFolder),
+          createElement(SettingsFolderSteps),
+        ),
+      ),
+    );
     await act(async () => {});
     return {
       box,

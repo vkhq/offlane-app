@@ -35,6 +35,11 @@ import { recordings } from './recordings';
 import { recordScreen } from './recordScreen';
 import { recipes } from './recipes';
 import { rules } from './rules';
+import {
+  FOLDER_TRACE_IPC,
+  type FolderTraceEntry,
+  folderTraceOn,
+} from '../shared/folderTrace';
 import { TWEAKS_IPC, type TweaksApi } from '../shared/tweaks';
 import { meetings } from './meetings';
 import type { PageRequest } from '../shared/usage';
@@ -566,6 +571,11 @@ if (process.platform === 'darwin') {
     changePassword: (change) => call(OFFLANE_FOLDER_IPC.changePassword, change),
     trashOld: () => call(OFFLANE_FOLDER_IPC.trashOld),
     keepOld: () => call(OFFLANE_FOLDER_IPC.keepOld),
+    // Only while the trace is on: otherwise the page has nothing to send.
+    ...(folderTraceOn(process.env) && {
+      trace: (entry: FolderTraceEntry) =>
+        ipcRenderer.send(FOLDER_TRACE_IPC.report, entry),
+    }),
   };
   contextBridge.exposeInMainWorld('offlaneFolder', offlaneFolder);
   // What this Mac still needs once a folder is opened: the page names each

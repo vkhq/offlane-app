@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
 
@@ -36,7 +37,7 @@ import { formatBytes } from '../../downloads';
 import { Row, Section, softButton } from '../../components/settingsParts';
 import { goButton } from '../../toolkit/styles';
 import { FOLDER_PLACE, FOLDER_SAVED } from '../searchGroups';
-import { FolderSteps } from './FolderSteps';
+import { startFolderChoosing, useFolderChoosing } from './SettingsSteps';
 import { StillNeededRow } from './StillNeeded';
 
 // Settings › Offlane Folder: the folder Offlane saves everything to, so it
@@ -159,8 +160,9 @@ export function OfflaneFolder() {
   const [said, setSaid] = useState('');
   /** Where the folder would move to, kept by main until Move Here. */
   const [asking, setAsking] = useState<FolderPickView | null>(null);
-  /** Whether the screens that choose a folder are open. */
-  const [choosing, setChoosing] = useState(false);
+  /** Whether the screens that choose a folder are open, which the window
+   *  holds (see SettingsSteps.tsx), and how many times they have ended. */
+  const { open: choosing, ended } = useFolderChoosing();
   const [stopping, setStopping] = useState(false);
   /** Whether the question before the old copy goes in the Trash is open. */
   const [trashing, setTrashing] = useState(false);
@@ -189,6 +191,23 @@ export function OfflaneFolder() {
       window.removeEventListener('focus', load);
     };
   }, [api]);
+
+  // Once the screens end, how the folder stands now, and its size. A page
+  // drawn after they ended reads both as it first draws.
+  const seenEnd = useRef(ended);
+  useEffect(() => {
+    if (!api || seenEnd.current === ended) return;
+    seenEnd.current = ended;
+    let live = true;
+    api.details().then(
+      (now) => live && setView(now),
+      (failure: unknown) => live && setError(errorText(failure)),
+    );
+    setMeasures((count) => count + 1);
+    return () => {
+      live = false;
+    };
+  }, [api, ended]);
 
   // Measured once there is a folder, and again when asked, not on every
   // poll, as measuring reads the whole disk's use.
@@ -290,23 +309,6 @@ export function OfflaneFolder() {
     </Confirm>
   );
 
-  // The same screens a first start shows: the folder, then its password.
-  // Results stay where they are, as for any install set up before. They
-  // stay open once the folder is in use, which the page shows behind them,
-  // until the person is done with its password: they are drawn in the one
-  // place below whatever the page shows, so the page changing from no
-  // folder to one never draws them afresh, back at their first screen.
-  const steps = choosing && (
-    <FolderSteps
-      keepsResults
-      onDone={() => {
-        setChoosing(false);
-        reload();
-        measure();
-      }}
-    />
-  );
-
   /** The page behind the screens: no folder yet, or the one in use. */
   const page = (): ReactNode => {
     if (view.where === null) {
@@ -315,7 +317,7 @@ export function OfflaneFolder() {
           <NoFolder
             suggested={view.suggested}
             disabled={disabled || choosing}
-            onChoose={() => setChoosing(true)}
+            onChoose={startFolderChoosing}
             footer={<Said error={error} said={said} />}
           />
           <WhatIsSaved view={view} size={undefined} />
@@ -548,12 +550,10 @@ export function OfflaneFolder() {
     );
   };
 
-  return (
-    <>
-      {page()}
-      {steps}
-    </>
-  );
+  // The screens a first start shows, the folder then its password, are
+  // drawn by the window, not here (see SettingsSteps.tsx), so this page
+  // drawn afresh never takes them away.
+  return page();
 }
 
 /**

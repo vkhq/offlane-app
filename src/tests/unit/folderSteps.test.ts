@@ -19,6 +19,9 @@ import {
   passwordStep,
   changeLabel,
   bringFocusIn,
+  clickFromPointer,
+  heldKey,
+  pressGuard,
   dialogKeys,
   FIRST_FOCUS,
   firstFocus,
@@ -237,6 +240,14 @@ describe('the first screen’s way out', () => {
     assert.equal(close({ cancellable: true, busy: true }), 'on');
   });
 
+  test('never while macOS’s folder dialog is over the window', () => {
+    // A press or an Escape meant for the dialog as it closes would close
+    // the screens, and the folder picked would open nothing.
+    assert.equal(close({ cancellable: true, busy: true, asking: true }), 'off');
+    assert.equal(close({ failed: true, asking: true }), 'off');
+    assert.equal(close({ asking: true }), 'none');
+  });
+
   test('never while Use This Folder is under way', () => {
     // Closed then, the folder would be in use a moment later with its
     // password skipped, and Home would still ask for one.
@@ -372,6 +383,24 @@ describe('keys in the folder dialog', () => {
     assert.equal(round.done.stopped, true);
   });
 
+  test('Return held down presses nothing, nor reaches the window', () => {
+    const { root, list, focused } = dialog();
+    const { event, done } = key('Enter');
+    dialogKeys({ ...event, repeat: true }, root, list[1], undefined);
+    assert.deepEqual(done, { prevented: true, stopped: true });
+    assert.deepEqual(focused, []);
+    // Pressed once, it is the person's.
+    const once = key('Enter');
+    assert.equal(heldKey({ ...once.event, repeat: false }), false);
+    assert.deepEqual(once.done, { prevented: false, stopped: false });
+    // Space held types in a field, and other keys held are left alone.
+    for (const name of [' ', 'a']) {
+      const other = key(name);
+      assert.equal(heldKey({ ...other.event, repeat: true }), false, name);
+      assert.deepEqual(other.done, { prevented: false, stopped: false });
+    }
+  });
+
   test('other keys are left alone', () => {
     const { root, list, focused } = dialog();
     const { event, done } = key('Enter');
@@ -457,5 +486,56 @@ describe('the edge of a folder dialog’s scrolling part', () => {
       moreBelow({ scrollTop: 39.5, clientHeight: 300, scrollHeight: 340 }),
       false,
     );
+  });
+});
+
+describe('which clicks a folder screen’s buttons take', () => {
+  const back = { name: 'Back' };
+  const open = { name: 'Open Folder' };
+
+  test('a pointer’s, only where its press began on that button', () => {
+    const guard = pressGuard();
+    guard.shown();
+    guard.down(back);
+    assert.equal(guard.counts(back, true), true);
+    // Each press counts once.
+    assert.equal(guard.counts(back, true), false);
+    guard.down(open);
+    assert.equal(guard.counts(back, true), false);
+  });
+
+  test('none begun before the screen was shown, or while it was covered', () => {
+    const guard = pressGuard();
+    guard.down(back);
+    guard.shown();
+    assert.equal(guard.counts(back, true), false);
+    guard.down(back);
+    guard.hidden();
+    guard.shown();
+    assert.equal(guard.counts(back, true), false);
+    guard.hidden();
+    guard.down(back);
+    guard.shown();
+    assert.equal(guard.counts(back, true), false);
+  });
+
+  test('the keyboard’s and VoiceOver’s while shown, never while covered', () => {
+    const guard = pressGuard();
+    assert.equal(guard.counts(back, false), false);
+    guard.shown();
+    assert.equal(guard.counts(back, false), true);
+    guard.hidden();
+    assert.equal(guard.counts(back, false), false);
+  });
+
+  test('a click names its pointer, or none for the keyboard', () => {
+    assert.equal(clickFromPointer({ detail: 1, pointerType: 'mouse' }), true);
+    assert.equal(clickFromPointer({ detail: 1, pointerType: 'pen' }), true);
+    // VoiceOver's click counts one, but names no pointer.
+    assert.equal(clickFromPointer({ detail: 1, pointerType: '' }), false);
+    assert.equal(clickFromPointer({ detail: 0, pointerType: '' }), false);
+    // Where no pointer is named, the keyboard's counts no clicks.
+    assert.equal(clickFromPointer({ detail: 0 }), false);
+    assert.equal(clickFromPointer({ detail: 2 }), true);
   });
 });

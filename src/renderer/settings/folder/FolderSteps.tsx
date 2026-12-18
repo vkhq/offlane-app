@@ -48,7 +48,9 @@ import {
   Problem,
   quietButton,
   StepDialog,
+  usePresses,
 } from './StepDialog';
+import { folderTrace } from './trace';
 
 // The Offlane folder, asked for in the window: two short screens, the
 // folder and then its password, before a new install's toolkits; and a
@@ -124,6 +126,9 @@ function FolderScreen({
   const [problem, setProblem] = useState('');
   const [failed, setFailed] = useState(false);
   const [using, setUsing] = useState(false);
+  /** Whether macOS's folder dialog is over the window. */
+  const [asking, setAsking] = useState(false);
+  const { guard, press } = usePresses();
   const cancelButton = useRef<HTMLButtonElement>(null);
   const changeButton = useRef<HTMLButtonElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
@@ -178,7 +183,13 @@ function FolderScreen({
   /** A folder from the dialog; a closed dialog keeps the one shown. One
    *  asked for as made before goes straight to what it holds. */
   const choose = async (open: boolean) => {
+    // Nothing pressed while the dialog is over the window, or as it closes,
+    // is taken as a press of this screen.
+    setAsking(true);
+    guard.hidden();
     const shown = await step(() => (open ? bridge.open() : bridge.change()));
+    guard.shown();
+    setAsking(false);
     if (shown && open && shown.use === 'open') {
       onExisting(shown);
       return;
@@ -199,7 +210,7 @@ function FolderScreen({
   };
 
   const lines = pick ? pickLines(pick) : [];
-  const close = closeButton({ cancellable, failed, busy, using });
+  const close = closeButton({ cancellable, failed, busy, using, asking });
   return (
     <StepDialog
       title="Choose a Folder for Offlane"
@@ -233,7 +244,7 @@ function FolderScreen({
               data-first-focus={cancellable ? '' : undefined}
               type="button"
               disabled={close === 'off'}
-              onClick={onLater}
+              {...press(onLater)}
               className={quietButton}
             >
               {cancellable ? 'Cancel' : 'Choose Later'}
@@ -474,6 +485,18 @@ export function FolderSteps({
   const [screen, setScreen] = useState<
     'folder' | 'open' | 'opening' | 'password' | 'unlock' | 'needs'
   >('folder');
+  /** Tells whoever opened the screens that they are over. */
+  const told = (state: FolderKnown) => {
+    folderTrace('steps.done', state ?? undefined);
+    onDone(state);
+  };
+  // Noted for the trace, which is off unless asked for: when the screens
+  // are drawn and taken away, and each screen shown between.
+  useEffect(() => {
+    folderTrace('steps.mount');
+    return () => folderTrace('steps.unmount');
+  }, []);
+  useEffect(() => folderTrace('steps.screen', screen), [screen]);
   const [used, setUsed] = useState<FolderPageView | null>(null);
   /** The Offlane folder already shown on the screen that opens it. */
   const [existing, setExisting] = useState<FolderPickView | null>(null);
@@ -491,7 +514,7 @@ export function FolderSteps({
   const end = (state: FolderKnown) => {
     const bridge = window.stillNeeded;
     if (!opened.current || !bridge) {
-      onDone(state);
+      told(state);
       return;
     }
     opened.current = false;
@@ -500,13 +523,13 @@ export function FolderSteps({
     loadStillNeeded(api, 0).then(
       (list) => {
         if (list.total === 0) {
-          onDone(state);
+          told(state);
           return;
         }
         setNeeds({ list, api });
         setScreen('needs');
       },
-      () => onDone(state),
+      () => told(state),
     );
   };
   const finish = () => end(used?.state ?? null);
@@ -535,7 +558,7 @@ export function FolderSteps({
       <StillNeededDialog
         first={needs?.list ?? null}
         api={needs?.api ?? null}
-        onDone={() => onDone(used?.state ?? null)}
+        onDone={() => told(used?.state ?? null)}
       />
     );
   }
@@ -565,7 +588,10 @@ export function FolderSteps({
     <FolderScreen
       keepsResults={keepsResults}
       cancellable={keepsResults}
-      onLater={() => onDone(null)}
+      onLater={() => {
+        folderTrace('steps.later');
+        onDone(null);
+      }}
       onUsed={afterUse}
       onExisting={(pick) => {
         setExisting(pick);

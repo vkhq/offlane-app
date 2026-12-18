@@ -80,6 +80,8 @@ export type CloseFacts = {
   busy: boolean;
   /** Use This Folder is under way. */
   using: boolean;
+  /** macOS's folder dialog is open over the window, or closing. */
+  asking?: boolean;
 };
 
 /**
@@ -87,16 +89,20 @@ export type CloseFacts = {
  * From Home it can be closed while a folder is judged, so a slow disk holds
  * nobody there. Never while Use This Folder is under way: the folder may be
  * in use a moment later, and a screen closed by then would skip its
- * password and leave Home asking for a folder the core already has.
+ * password and leave Home asking for a folder the core already has. Nor
+ * while macOS's folder dialog is over the window: a press or an Escape
+ * meant for that dialog, as it closes, would close the screens instead,
+ * and the folder picked would open nothing.
  */
 export function closeButton({
   cancellable,
   failed,
   busy,
   using,
+  asking = false,
 }: CloseFacts): 'none' | 'on' | 'off' {
   if (!cancellable && !failed) return 'none';
-  if (using) return 'off';
+  if (using || asking) return 'off';
   return busy && !cancellable ? 'off' : 'on';
 }
 
@@ -131,6 +137,8 @@ export const changeLabel = (where: string | null): string =>
 /** A key pressed while a dialog is open, as `dialogEscape` reads it. */
 export type DialogKeyEvent = {
   key: string;
+  /** Set for the presses a held key makes by itself. */
+  repeat?: boolean;
   preventDefault(): void;
   stopImmediatePropagation(): void;
 };
@@ -165,10 +173,80 @@ export function dialogKeys(
   onEscape: (() => void) | undefined,
 ): void {
   if (dialogEscape(event, onEscape)) return;
+  if (heldKey(event)) return;
   if (event.key !== 'Tab') return;
   holdTab(event, dialog, active);
   event.stopImmediatePropagation();
 }
+
+/**
+ * Return held down, which a dialog never takes as a press: it may have
+ * been pressed in macOS's folder dialog, and held as it closed, so its
+ * repeats would press Open Folder or a button in a screen the person
+ * hasn't seen yet. Space is left alone: a button takes it only as it is
+ * let go, and held in a field it types. Answers whether it was stopped.
+ */
+export function heldKey(event: DialogKeyEvent): boolean {
+  if (event.repeat !== true || event.key !== 'Enter') return false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  return true;
+}
+
+/**
+ * Which presses a screen's buttons take: any click not made with a pointer
+ * (the keyboard, VoiceOver), and a pointer's click only where its press
+ * began on that same button while the screen was shown. A click whose
+ * press began anywhere else, before the screen was drawn or while macOS's
+ * folder dialog was over it, is one the person never aimed at it: that
+ * dialog's own buttons were where Cancel, Back and Open Folder are.
+ */
+export type PressGuard = {
+  /** The screen is shown, and can be pressed from now. */
+  shown(): void;
+  /** The screen is covered, or gone: nothing begun now counts. */
+  hidden(): void;
+  /** A pointer's press began on `target`. */
+  down(target: unknown): void;
+  /** Whether a click on `target` is taken. */
+  counts(target: unknown, fromPointer: boolean): boolean;
+};
+
+export function pressGuard(): PressGuard {
+  let showing = false;
+  let downOn: unknown = null;
+  return {
+    shown() {
+      showing = true;
+      downOn = null;
+    },
+    hidden() {
+      showing = false;
+      downOn = null;
+    },
+    down(target) {
+      downOn = showing ? target : null;
+    },
+    counts(target, fromPointer) {
+      if (!showing) return false;
+      if (!fromPointer) return true;
+      const began = downOn === target;
+      downOn = null;
+      return began;
+    },
+  };
+}
+
+/** What of a click says whether a pointer made it. */
+export type ClickFacts = { detail: number; pointerType?: unknown };
+
+/**
+ * Whether a click was made with a pointer. The browser names the pointer
+ * of a click; one made from the keyboard or by VoiceOver names none. Where
+ * no pointer is named at all, a click from the keyboard counts no clicks.
+ */
+export const clickFromPointer = ({ detail, pointerType }: ClickFacts) =>
+  typeof pointerType === 'string' ? pointerType !== '' : detail !== 0;
 
 /** The control a dialog's focus starts on, where it names one. */
 export const FIRST_FOCUS = '[data-first-focus]:not([disabled])';
