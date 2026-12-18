@@ -10,7 +10,10 @@ import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { finishedItem } from 'offlane-core/shared/launcher/finished';
-import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
+import {
+  type QuickJob,
+  quickJobTitles,
+} from 'offlane-core/shared/launcher/quickJobs';
 import type { LauncherSettingsState } from 'offlane-core/shared/launcher/types';
 
 const require = createRequire(import.meta.filename);
@@ -170,6 +173,13 @@ describe('a run’s note on its card', () => {
       /<button[^>]*data-title="true"[^>]*aria-label="Converted notes.pdf: Open in Offlane"/,
     );
     assert.doesNotMatch(markup, /History/);
+    // Named as the core names the button that opens a run's tab, so the two
+    // can't drift apart.
+    assert.ok(
+      markup.includes(
+        `aria-label="Converted notes.pdf: ${quickJobTitles.session}"`,
+      ),
+    );
   });
 });
 
