@@ -123,7 +123,7 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
-import { atListTop } from '../../shared/launcher/screenRows';
+import { atListTop, startingRows } from '../../shared/launcher/screenRows';
 import { firstSelected } from 'offlane-core/shared/launcher/finished';
 import {
   accessKeyChoice,
@@ -920,9 +920,10 @@ export function LauncherApp() {
   // the selection to another item.
   // With none chosen, the core's choice (firstSelected), as the native
   // launcher makes it: a run that ended a while ago, already seen, doesn't
-  // take it, nor, with nothing typed and nothing held, any row the core
-  // doesn't mark as one that opens or shows something, so a stray ↵ never
-  // runs one. When there is no such row, none is selected.
+  // take it, nor one that failed (startingRows), nor, with nothing typed
+  // and nothing held, any row the core doesn't mark as one that opens or
+  // shows something, so a stray ↵ never runs one. When there is no such
+  // row, none is selected.
   // After a re-rank in place, by place instead: the row now where the
   // selected one was, so nothing the person was looking at moves. With
   // nothing typed no place is kept, and the starting row is chosen again.
@@ -933,11 +934,7 @@ export function LauncherApp() {
       ? firstChoice(rows, choosing)
       : rows.findIndex((item) => item.id === selectedId);
   const start = firstSelected(
-    pressed.current
-      ? rows.map((item) =>
-          item.source === 'run' ? { ...item, fresh: undefined } : item,
-        )
-      : rows,
+    startingRows(rows, pressed.current),
     query,
     attached !== null,
   );

@@ -12,7 +12,7 @@ import type { LauncherItem, Source } from 'offlane-core/shared/launcher/types';
 import { WINDOW_COMMANDS } from 'offlane-core/shared/windows/commands';
 import { CAPTURES_COMMAND } from '../../shared/capture/keptList';
 import { holdAfterRerank, rerankPlace } from '../../shared/launcher/rerankHold';
-import { atListTop } from '../../shared/launcher/screenRows';
+import { atListTop, startingRows } from '../../shared/launcher/screenRows';
 
 const item = (source: Source, name: string): LauncherItem => ({
   id: `${source}:${name}`,
@@ -96,7 +96,10 @@ describe("the row selected to begin with, by the core's mark", () => {
     // is treated as one that acts, as a command made later would be.
     assert.equal(opensOrShows(CAPTURES_COMMAND.id), false);
     assert.equal(firstSelected([command('captures'), app('Safari')], ''), 1);
-    assert.equal(firstSelected([command('something-new')], ''), -1);
+    assert.equal(
+      firstSelected([command('something-new')], ''),
+      NOTHING_SELECTED,
+    );
   });
 
   test('an empty search whose top row is safe selects it, as before', () => {
@@ -119,6 +122,35 @@ describe("the row selected to begin with, by the core's mark", () => {
   test('a run just ended, not yet seen, keeps the selection', () => {
     const rows = [run('run-1', true), captureLast, app('Safari')];
     assert.equal(firstSelected(rows, ''), 0);
+  });
+
+  test('a run just ended that failed does not take it', () => {
+    const failed: LauncherItem = {
+      ...run('run-1', true),
+      actions: ['try-again', 'change-settings', 'dismiss'],
+    };
+    const rows = startingRows([failed, app('Safari')], false);
+    assert.equal(firstSelected(rows, ''), 1);
+    const empty = {
+      ...failed,
+      actions: ['try-again' as const, 'dismiss' as const],
+    };
+    assert.equal(
+      firstSelected(startingRows([empty], false), ''),
+      NOTHING_SELECTED,
+    );
+  });
+
+  test('a run just ended that made files still takes it', () => {
+    const shows = { ...run('run-2', true), actions: ['reveal' as const] };
+    const rows = startingRows([run('run-1', true), shows], false);
+    assert.equal(firstSelected(rows, ''), 0);
+    assert.equal(firstSelected(rows.slice(1), ''), 0);
+  });
+
+  test('after a key is pressed, a run just ended counts as seen', () => {
+    const rows = startingRows([run('run-1', true), app('Safari')], true);
+    assert.equal(firstSelected(rows, ''), 1);
   });
 
   test('only a seen run beside captures: nothing is selected', () => {
