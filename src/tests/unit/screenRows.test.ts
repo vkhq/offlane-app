@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import { RECORD_COMMANDS } from 'offlane-core/shared/capture/recording';
 import { CAPTURE_COMMANDS } from 'offlane-core/shared/capture/types';
 import { APP_COMMANDS } from 'offlane-core/shared/launcher/commands';
+import { firstSelected } from 'offlane-core/shared/launcher/finished';
 import type { LauncherItem, Source } from 'offlane-core/shared/launcher/types';
 import { CAPTURES_COMMAND } from '../../shared/capture/keptList';
 import { holdAfterRerank, rerankPlace } from '../../shared/launcher/rerankHold';
@@ -132,15 +133,15 @@ describe('which commands only open or show something', () => {
 describe('the row selected to begin with', () => {
   test('an empty search whose top suggestion is a capture selects the next', () => {
     const rows = [captureLast, app('Safari'), tool('compress-video')];
-    assert.equal(startingRow(rows, false), 1);
+    assert.equal(startingRow(rows, ''), 1);
   });
 
   test('a window command on top: the app under it', () => {
-    assert.equal(startingRow([leftHalf, app('Safari')], false), 1);
+    assert.equal(startingRow([leftHalf, app('Safari')], ''), 1);
   });
 
   test('Show Desktop on top: the app under it', () => {
-    assert.equal(startingRow([showDesktop, app('Safari')], false), 1);
+    assert.equal(startingRow([showDesktop, app('Safari')], ''), 1);
   });
 
   test('every command that acts on top is passed over', () => {
@@ -151,28 +152,28 @@ describe('the row selected to begin with', () => {
       command('mute-microphones'),
       command('settings'),
     ];
-    assert.equal(startingRow(rows, false), 4);
+    assert.equal(startingRow(rows, ''), 4);
   });
 
   test('an empty search whose top row is safe selects it, as before', () => {
-    assert.equal(startingRow([app('Safari'), captureLast], false), 0);
+    assert.equal(startingRow([app('Safari'), captureLast], ''), 0);
   });
 
   test('after a run, its row seen, a capture under it is not selected', () => {
     // A run that ended and has been seen gives up the selection: what
     // follows it is a capture suggested first, then an app.
     const rows = [run('run-1'), captureLast, app('Safari')];
-    assert.equal(startingRow(rows, false), 2);
+    assert.equal(startingRow(rows, ''), 2);
   });
 
   test('after a run, a Mac command under it is not selected either', () => {
     const rows = [run('run-1'), showDesktop, leftHalf, tool('trim-video')];
-    assert.equal(startingRow(rows, false), 3);
+    assert.equal(startingRow(rows, ''), 3);
   });
 
   test('a run just ended, not yet seen, keeps the selection', () => {
     const rows = [run('run-1', true), captureLast, app('Safari')];
-    assert.equal(startingRow(rows, false), 0);
+    assert.equal(startingRow(rows, ''), 0);
   });
 
   test('a run just ended that failed does not take it', () => {
@@ -180,30 +181,40 @@ describe('the row selected to begin with', () => {
       ...run('run-1', true),
       actions: ['try-again' as const, 'dismiss' as const],
     };
-    assert.equal(startingRow([failed, app('Safari')], false), 1);
+    assert.equal(startingRow([failed, app('Safari')], ''), 1);
   });
 
   test('only a seen run beside captures: the run is selected', () => {
     const rows = [captureLast, run('run-1'), command('capture-area')];
-    assert.equal(startingRow(rows, false), 1);
+    assert.equal(startingRow(rows, ''), 1);
   });
 
   test('no row that only opens or shows: nothing is selected', () => {
     const rows = [captureLast, leftHalf, showDesktop];
-    assert.equal(startingRow(rows, false), -1);
+    assert.equal(startingRow(rows, ''), -1);
   });
 
   test('no rows: nothing is selected', () => {
-    assert.equal(startingRow([], false), -1);
+    assert.equal(startingRow([], ''), -1);
+  });
+
+  test('only spaces typed is nothing typed', () => {
+    const rows = [captureLast, app('Safari')];
+    assert.equal(startingRow(rows, '  '), 1);
   });
 
   test('typed for, a capture is selected first like any other row', () => {
     const rows = [captureLast, command('capture-area'), app('Safari')];
-    assert.equal(startingRow(rows, true), 0);
+    assert.equal(startingRow(rows, 'capture'), 0);
+    // The core picks it, given what was typed: with nothing, it wouldn't.
+    assert.equal(firstSelected(rows, 'capture'), 0);
+    assert.equal(firstSelected(rows), 2);
   });
 
   test('typed, a seen run still gives up the selection, as the core has it', () => {
-    assert.equal(startingRow([run('run-1'), captureLast], true), 1);
+    const rows = [run('run-1'), captureLast];
+    assert.equal(startingRow(rows, 'run'), 1);
+    assert.equal(firstSelected(rows, 'run'), 1);
   });
 });
 
@@ -214,7 +225,7 @@ describe('after a re-rank in place', () => {
     // Pinning moved Capture Last Area Again to the top, where the app was:
     // the starting row is the app again, not whatever is at place 0.
     const rows = [captureLast, app('Safari'), app('Mail')];
-    assert.equal(startingRow(rows, false), 1);
+    assert.equal(startingRow(rows, ''), 1);
     assert.equal(holdAfterRerank(0, rows), 0);
   });
 
@@ -245,7 +256,7 @@ describe('↑ from the top of the list', () => {
     // top, an app under it. The list is put back at its top, with the
     // capture and its heading in sight, as it is at the first row.
     const rows = [captureLast, app('Safari')];
-    const start = startingRow(rows, false);
+    const start = startingRow(rows, '');
     assert.equal(start, 1);
     assert.equal(atListTop(start, start, false), true);
   });

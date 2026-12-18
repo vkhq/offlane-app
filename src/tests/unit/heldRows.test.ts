@@ -8,6 +8,7 @@ import { checkRunRequest } from 'offlane-core/shared/launcher/commands';
 import {
   heldChoiceOf,
   heldFilesOf,
+  heldItem,
   heldKindOf,
   selectionLabel,
   type HeldFacts,
@@ -331,6 +332,39 @@ describe('what would change nothing', () => {
     );
   });
 
+  test('a scan shows all of a tool’s choices, refused ones saying why', () => {
+    const rows = rowsFor(['pdf']);
+    const later = dimRows(
+      rows,
+      [{ ...namedFacts('scan.pdf', 'pdf'), scanned: true }],
+      (id) => launches.get(id),
+    );
+    assert.deepEqual(
+      later.map(({ id }) => id),
+      rows.map(({ id }) => id),
+    );
+    const convert = later.filter(
+      ({ toolId, choice }) => toolId === 'convert-pdf' && choice,
+    );
+    assert.ok(convert.length > 2);
+    for (const row of convert) {
+      assert.equal(row.typed, undefined, row.title);
+      if (row.choice === 'pdf-a') {
+        assert.equal(row.blocked, undefined);
+        continue;
+      }
+      assert.match(row.blocked?.reason ?? '', /is a scan/, row.title);
+      assert.equal(row.blocked?.fix, undefined, row.title);
+      assert.deepEqual(heldItem(row).actions, ['do'], row.title);
+      assert.equal(heldStep(row, 'adjust').step, 'say', row.title);
+    }
+    // Rows of other tools that wait for typing still do.
+    assert.equal(
+      later.find(({ title }) => title === 'Batch Rename')?.typed,
+      true,
+    );
+  });
+
   test('a portrait video is measured on its long side', () => {
     const later = dimRows(
       rowsFor(['video']),
@@ -520,17 +554,16 @@ describe('what ↵ does on a held row', () => {
     does: 'open' as const,
   };
 
-  test('a dimmed one says why; ⌘↵ still opens it', () => {
+  test('a dimmed one says why, by ⌘↵ too, as it has nothing to adjust', () => {
     const dimmed = { ...row, blocked: { reason: 'Already MP3' } };
-    assert.deepEqual(heldStep(dimmed, 'do'), {
-      step: 'say',
-      note: 'Already MP3',
-    });
-    assert.deepEqual(heldStep(dimmed, 'quick-run'), {
-      step: 'say',
-      note: 'Already MP3',
-    });
-    assert.deepEqual(heldStep(dimmed, 'adjust'), { step: 'open' });
+    for (const action of ['do', 'adjust', 'quick-run'] as const) {
+      assert.deepEqual(
+        heldStep(dimmed, action),
+        { step: 'say', note: 'Already MP3' },
+        action,
+      );
+    }
+    assert.deepEqual(heldItem(dimmed).actions, ['do']);
   });
 
   test('one needing a toolkit opens, where it is installed', () => {

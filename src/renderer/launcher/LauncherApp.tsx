@@ -943,7 +943,7 @@ export function LauncherApp() {
           item.source === 'run' ? { ...item, fresh: undefined } : item,
         )
       : rows,
-    searching,
+    query,
   );
   const selected = chosenRow === -1 ? start : chosenRow;
   const select = (index: number) => {

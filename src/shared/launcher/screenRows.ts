@@ -156,17 +156,17 @@ export function onlyOpens(item: LauncherItem): boolean {
 
 /**
  * The row selected when none has been chosen, by its place in `items`, or
- * -1 for none. With something typed, the core's choice (firstSelected): what
- * was typed for comes first. With nothing typed, the first row that only
- * opens or shows something, an ended run already seen passed over as
- * there; failing that, such a run; failing that, none, so ↵ does nothing
- * until a row is chosen.
+ * -1 for none. With something typed (`query`), the core's choice
+ * (firstSelected), which is given the text so that what was typed for
+ * comes first. With nothing typed, the first row that only opens or shows
+ * something, an ended run already seen passed over as there; failing that,
+ * such a run; failing that, none, so ↵ does nothing until a row is chosen.
  */
 export function startingRow(
   items: readonly LauncherItem[],
-  typed: boolean,
+  query: string,
 ): number {
-  if (typed) return firstSelected(items);
+  if (query.trim() !== '') return firstSelected(items, query);
   const first = items.findIndex(
     (item) => (item.source !== 'run' || item.fresh) && onlyOpens(item),
   );

@@ -73,10 +73,8 @@ describe('a held row refused for the files', () => {
   });
 
   test('⌘↵ runs nothing, and no run is said to save anywhere', () => {
-    const second = secondaryOf(item);
-    // A refused choice may only open its tool, where its other choices are.
-    assert.ok(second === null || second === 'adjust');
-    if (second) assert.deepEqual(heldStep(word, second), { step: 'open' });
+    // A refused choice has nothing to adjust: ⌘↵ only says why too.
+    assert.equal(secondaryOf(item), null);
     assert.equal(heldSavesAsk(item, false), null);
     assert.equal(heldSavesAsk(item, true), null);
   });
@@ -123,11 +121,11 @@ describe('a held row refused for the files', () => {
 });
 
 describe('what a refused held row offers', () => {
-  // The core offers a refused choice ⌘↵ to open its tool; the list doesn't.
   const refused = heldItem(word);
 
-  test('the core’s item for a refused choice still has Adjust', () => {
-    assert.deepEqual(refused.actions, ['do', 'adjust']);
+  test('the core’s item for a refused choice has no Adjust', () => {
+    assert.deepEqual(refused.actions, ['do']);
+    assert.deepEqual(heldStep(word, 'adjust'), { step: 'say', note: SCAN });
   });
 
   test('as listed, only ↵, so the footer and ⌘↵ offer nothing more', () => {
