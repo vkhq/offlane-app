@@ -74,6 +74,11 @@ const dangerButton = brandGoButton;
 const fieldClass =
   'h-7 w-52 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
 
+/** The actions whose answer is said under the section their button is
+ *  in, rather than under the folder's own section at the top, which may be
+ *  scrolled out of view. */
+const SAID_BY_BUTTON: ReadonlySet<string> = new Set(['check', 'stop']);
+
 /** A question asked before a step, under the rows. Its step can't be
  *  started while anything else on the page is under way. The words and the
  *  buttons share one row while they fit, so a one-line question leaves no
@@ -127,6 +132,25 @@ export function Confirm({
           {action}
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * What is said under a section further down the page, by the button that
+ * asked for it: brought into view as it is said, so it is seen where the
+ * button is. Its own role says it to VoiceOver, and the focus stays on the
+ * button.
+ */
+function SaidHere({ error, said }: { error: string; said: string }) {
+  const here = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error === '' && said === '') return;
+    here.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error, said]);
+  return (
+    <div ref={here}>
+      <Said error={error} said={said} />
     </div>
   );
 }
@@ -187,6 +211,9 @@ export function OfflaneFolder() {
    *  been once: a later poll that fails keeps what was shown. */
   const [loadError, setLoadError] = useState('');
   const [said, setSaid] = useState('');
+  /** Whether what is said now answers a button further down the page
+   *  (`SAID_BY_BUTTON`), and is said there. */
+  const [saidByButton, setSaidByButton] = useState(false);
   /** Where the folder would move to, kept by main until Move Here. */
   const [asking, setAsking] = useState<FolderPickView | null>(null);
   /** Whether the screens that choose a folder are open, which the window
@@ -305,6 +332,7 @@ export function OfflaneFolder() {
   ) => {
     setError('');
     setSaid('');
+    setSaidByButton(SAID_BY_BUTTON.has(which));
     setBusy(which);
     try {
       take(await action());
@@ -415,7 +443,7 @@ export function OfflaneFolder() {
             <>
               {question}
               {trashQuestion}
-              <Said error={error} said={said} />
+              {!saidByButton && <Said error={error} said={said} />}
             </>
           }
         >
@@ -507,6 +535,7 @@ export function OfflaneFolder() {
           disabled={disabled}
           onBusy={(on) => setBusy(on ? 'password' : null)}
           onDone={(words) => {
+            setSaidByButton(false);
             setSaid(words);
             reload();
           }}
@@ -566,33 +595,40 @@ export function OfflaneFolder() {
         <Section
           title="Folder"
           footer={
-            stopping && (
-              <Confirm
-                action="Stop Using"
-                danger
-                disabled={disabled}
-                onConfirm={() => {
-                  setStopping(false);
-                  let none = false;
-                  // `act` takes in any failure itself, so this runs once
-                  // the page is no longer busy, whatever the answer.
-                  void act('stop', api.stop, (done) => {
-                    tookDone(done);
-                    none = done.view.state === 'none';
-                    // With no folder now, Home asks for one again, once:
-                    // the card's answer, written when a folder was chosen
-                    // from it, would otherwise keep it away for good.
-                    if (none) showFolderCardAgain();
-                  })
-                    .then(() =>
-                      setStops(({ count }) => ({ count: count + 1, none })),
-                    )
-                    .catch((failure: unknown) => setError(errorText(failure)));
-                }}
-                onCancel={() => setStopping(false)}
-              >
-                <p>{STOP_WORDS}</p>
-              </Confirm>
+            (stopping || (saidByButton && (error !== '' || said !== ''))) && (
+              <>
+                {stopping && (
+                  <Confirm
+                    action="Stop Using"
+                    danger
+                    disabled={disabled}
+                    onConfirm={() => {
+                      setStopping(false);
+                      let none = false;
+                      // `act` takes in any failure itself, so this runs once
+                      // the page is no longer busy, whatever the answer.
+                      void act('stop', api.stop, (done) => {
+                        tookDone(done);
+                        none = done.view.state === 'none';
+                        // With no folder now, Home asks for one again, once:
+                        // the card's answer, written when a folder was chosen
+                        // from it, would otherwise keep it away for good.
+                        if (none) showFolderCardAgain();
+                      })
+                        .then(() =>
+                          setStops(({ count }) => ({ count: count + 1, none })),
+                        )
+                        .catch((failure: unknown) =>
+                          setError(errorText(failure)),
+                        );
+                    }}
+                    onCancel={() => setStopping(false)}
+                  >
+                    <p>{STOP_WORDS}</p>
+                  </Confirm>
+                )}
+                {saidByButton && <SaidHere error={error} said={said} />}
+              </>
             )
           }
         >
