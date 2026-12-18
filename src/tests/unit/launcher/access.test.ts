@@ -368,23 +368,40 @@ describe('pressing a row of the result list through accessibility', () => {
     );
   });
 
-  test('the button is named as its row is', () => {
-    // A row read from what it shows: the button holds all of it, so both
-    // are named by it, and nothing is read twice.
+  test('the row is named once, by its button', () => {
+    // A row read from what it shows: the button holds all of it and is
+    // named by it; the option takes its name from the button, so the name
+    // is written in one place only.
     const plain = draw([row('Extract Text', { subtitle: 'PDF' })]);
     const [option] = withRole(tagsOf(plain), 'option');
     const [button] = tagsOf(plain).filter(({ name }) => name === 'button');
     assert.equal(option.props['aria-label'], undefined);
     assert.equal(button.props['aria-label'], undefined);
+    assert.ok(button.props.id);
+    assert.equal(option.props['aria-labelledby'], button.props.id);
     assert.match(plain, /<button[^>]*>.*Extract Text.*PDF.*<\/button>/s);
-    // A row with a name of its own: the button has the same.
+    // A row with a name of its own: only the button has it.
     const ran = draw([
       row('run:1', { source: 'run', title: 'Compress PDF', actions: ['open'] }),
     ]);
     const [runOption] = withRole(tagsOf(ran), 'option');
     const [runButton] = tagsOf(ran).filter(({ name }) => name === 'button');
-    assert.ok(runOption.props['aria-label']);
-    assert.equal(runButton.props['aria-label'], runOption.props['aria-label']);
+    assert.ok(runButton.props['aria-label']);
+    assert.equal(runOption.props['aria-label'], undefined);
+    assert.equal(runOption.props['aria-labelledby'], runButton.props.id);
+  });
+
+  test('each row is named by its own button', () => {
+    const html = draw([row('a'), row('b'), row('c')]);
+    const options = withRole(tagsOf(html), 'option');
+    const ids = tagsOf(html)
+      .filter(({ name }) => name === 'button')
+      .map(({ props }) => props.id);
+    assert.deepEqual(
+      options.map(({ props }) => props['aria-labelledby']),
+      ids,
+    );
+    assert.equal(new Set(ids).size, 3);
   });
 });
 

@@ -234,18 +234,20 @@ function drawn(item: LauncherItem, selected = 0) {
   const tags = tagsOf(html);
   const row = tags.find(({ props }) => props.role === 'option');
   assert.ok(row);
-  return { html, tags, row };
+  // The row is named by the button inside it, which accessibility presses.
+  const namer = tags.find(
+    ({ props }) => props.id === row.props['aria-labelledby'],
+  );
+  assert.ok(namer);
+  return { html, tags, row, name: namer.props['aria-label'] };
 }
 
 describe('the card in the list', () => {
   test('is the whole row, one option read by its label', () => {
-    const { row, html } = drawn(rowOf('6ft'));
+    const { row, html, name } = drawn(rowOf('6ft'));
     assert.equal(row.props.id, 'launcher-result-0');
     assert.equal(row.props['aria-selected'], 'true');
-    assert.equal(
-      row.props['aria-label'],
-      '6 Feet to meter equals 1.8288 Meters',
-    );
+    assert.equal(name, '6 Feet to meter equals 1.8288 Meters');
     // Its section's heading first, as it is the section's first row.
     assert.equal(row.props['aria-description'], 'Calculator. Copy Answer');
     assert.match(row.props.class, /\bh-launcher-calc-card\b/);
@@ -302,8 +304,8 @@ describe('the card in the list', () => {
   });
 
   test('has no pills for a plain sum', () => {
-    const { html, row } = drawn(rowOf('2+2'));
-    assert.equal(row.props['aria-label'], '2 + 2 equals 4');
+    const { html, name } = drawn(rowOf('2+2'));
+    assert.equal(name, '2 + 2 equals 4');
     assert.doesNotMatch(html, /h-launcher-calc-name/);
     // Operators keep their colour in a card.
     assert.match(html, /<span class="text-launcher-calc-operator">\+<\/span>/);
@@ -338,8 +340,8 @@ describe('the card in the list', () => {
   });
 
   test('leaves a colour as its row, with its swatch', () => {
-    const { html, row } = drawn(rowOf('#ff0000'));
-    assert.equal(row.props['aria-label'], undefined);
+    const { html, row, name } = drawn(rowOf('#ff0000'));
+    assert.equal(name, undefined);
     // Only its section's heading: no card, so nothing to copy is said.
     assert.equal(row.props['aria-description'], 'Calculator');
     assert.match(row.props.class, /\bh-launcher-answer\b/);
