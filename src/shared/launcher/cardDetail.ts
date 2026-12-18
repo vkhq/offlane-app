@@ -32,8 +32,8 @@ export function detailLines(detail: string): string[] {
 
 /**
  * A name cut in the middle to `most` letters, as the held file's chip cuts
- * one: "Quarterly report for…l-v3.pdf". Its extension and the few letters
- * before it stay, as they tell one version from another.
+ * one: "Quarterly report for the board…s-v3.pdf". Its extension and the few
+ * letters before it stay, as they tell one version from another.
  */
 export function middleCut(name: string, most = CARD_NAME_LETTERS): string {
   const letters = Array.from(name);
