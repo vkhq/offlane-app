@@ -216,27 +216,21 @@ for (const cards of [1, 2, 3, 6]) {
       const list = afterRun(passedOver);
       const start = passedOver;
       for (const height of heights) {
-        test(`${passedOver} runs passed over, the list ${height} high: at its top if the starting row is in sight there, no heading cut`, () => {
+        test(`${passedOver} finished rows, the list ${height} high: at its top, Just Finished whole, the starting row still selected`, () => {
           for (const before of [0, 37, 78, 89, 184, 300]) {
             const at = place(list, start, height, before, true);
-            const row = list.rows[start]!;
-            if (row.top < height - LIST_END) assert.equal(at, 0);
-            const seen = atTopEdge(list, at);
-            assert.equal(seen.headingCut, false, `from ${before}: ${at}`);
-            assert.ok(
-              !seen.rowCut || at === Math.max(0, list.content - height),
-              `from ${before}: ${at}`,
-            );
-            assert.ok(row.top >= at, `from ${before}: the row's top`);
-            assert.ok(
-              row.top < at + height - LIST_END ||
-                at === Math.max(0, list.content - height),
-              `from ${before}: the row in sight`,
-            );
-            // From wherever it was, the same place: nothing from before
-            // is kept.
-            assert.equal(at, place(list, start, height, 0, true));
+            assert.equal(at, 0, `from ${before}`);
+            assert.equal(atTopEdge(list, at).headingCut, false);
+            // The first heading is Just Finished's, whole at the top.
+            assert.equal(list.headings[0]!.top, 0);
           }
+          // Moved from there, ↓ to the row after it: in sight, clear of
+          // the footer, with no heading cut.
+          const moved = place(list, start + 1, height, 0, false);
+          const row = list.rows[start + 1]!;
+          assert.ok(row.top >= moved);
+          assert.ok(row.bottom + LIST_END <= moved + height);
+          assert.equal(atTopEdge(list, moved).headingCut, false);
         });
       }
     }
@@ -334,9 +328,12 @@ describe('the list, at every height', () => {
               false,
               `${height} high, row ${row}, from ${before}`,
             );
-            // The selected row is in sight.
-            assert.ok(list.rows[row]!.top >= at);
-            assert.ok(list.rows[row]!.bottom <= at + height);
+            // From its top, at its top; else the selected row in sight.
+            if (fromTop) assert.equal(at, 0);
+            else {
+              assert.ok(list.rows[row]!.top >= at);
+              assert.ok(list.rows[row]!.bottom <= at + height);
+            }
           }
         }
       }

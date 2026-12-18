@@ -37,40 +37,26 @@ export interface ListPlace {
 }
 
 /**
- * Where the list is scrolled to. From its top, at its top whenever the
- * selected row's top is in sight there. Else the least scroll, from its
- * top or from where it is, that shows the selected row clear of the
- * footer, and its heading too when it is a section's first. Placed from the top with a row
- * that only fits further down, as a starting row under runs passed over,
- * the list starts at that row's own heading rather than partway through
- * the rows above it. And it never stops with a heading cut at its top:
- * the heading is shown whole, or scrolled past.
+ * Where the list is scrolled to. From its top, as after a run, on
+ * reopening or with the field cleared: at its top, its first heading
+ * whole, however many cards and rows there are; the selected row stays
+ * selected, even below what is seen or under the fade above the footer,
+ * and comes into view as the person moves the selection or types. Else
+ * the least scroll from where it is that shows the selected row clear of
+ * the footer, and its heading too when it is a section's first. And it
+ * never stops with a heading cut at its top: the heading is shown whole,
+ * or scrolled past.
  */
 export function placeList(list: ListPlace): number {
   const { height, max, below, headings, row, heading, first, fromTop } = list;
   if (height <= 0) return list.top;
-  const base = fromTop ? 0 : list.top;
-  if (!row) return base;
-  // From the top, the list starts at its top, its first heading whole,
-  // whenever the row's top is in sight above the list's end: the rest of
-  // the row may then sit under the fade above the footer, still selected.
-  // Only a row whose top would be under the fade or the footer moves it.
-  if (fromTop && row.top < height - below) return 0;
+  if (fromTop) return 0;
+  if (!row) return list.top;
   // The least scroll that shows the row clear of the footer, and the most
   // that keeps its top (and its heading, for a section's first) in sight.
   const least = Math.max(0, row.bottom + below - height);
   const most = Math.max(0, first && heading ? heading.top : row.top);
-  let at = Math.min(Math.max(base, least), most);
-  if (
-    fromTop &&
-    at > 0 &&
-    heading &&
-    heading.top >= at &&
-    heading.top <= most
-  ) {
-    at = heading.top;
-  }
-  at = Math.max(0, Math.min(at, max));
+  let at = Math.max(0, Math.min(Math.max(list.top, least), most, max));
   // A heading cut at the top is shown whole, or scrolled past where the
   // list reaches that far; else shown whole, the row then nearer the foot.
   const cut = headings.find((one) => one.top < at && at < one.bottom);
