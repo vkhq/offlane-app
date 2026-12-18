@@ -50,7 +50,11 @@ import {
   tickable,
   type Ticks,
 } from '../../shared/launcher/multiSelect';
-import { keepsKeysOnPress, rowPress } from '../../shared/launcher/rowPress';
+import {
+  byPointer,
+  keepsKeysOnPress,
+  rowPress,
+} from '../../shared/launcher/rowPress';
 import { type Swatch, swatchOf } from '../../shared/launcher/swatch';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { COPIED_LINK_ID } from 'offlane-core/shared/launcher/urls';
@@ -727,6 +731,16 @@ export function ResultList({
               const swatch = swatchOf(item);
               const card = cardOf(item);
               const dial = card ? null : (dialOf?.(item) ?? null);
+              // A card is read as one: what was worked out, its answer, and
+              // what ↵ does with it. So is a dial: its stop, and how to
+              // move it; and a capture kept, what it is, when it was taken
+              // and how large it is. Other rows are read from what they
+              // show.
+              const label = card
+                ? cardLabel(card)
+                : dial
+                  ? dialLabel(dial)
+                  : (keptRowSpoken(item) ?? runRowSpoken(item));
               return (
                 <div
                   key={item.id}
@@ -758,9 +772,21 @@ export function ResultList({
                     giveKeysBack(hadKeys);
                     // ⌘-click chooses a file, to hold several together; a
                     // click selects, and a double click runs, once; a press
-                    // through accessibility runs the row pressed.
+                    // through accessibility, which no pointer made, runs
+                    // the row pressed.
                     const press = rowPress(
-                      { count: event.detail, command: event.metaKey },
+                      {
+                        count: event.detail,
+                        command: event.metaKey,
+                        pointer: byPointer({
+                          detail: event.detail,
+                          pointerType: (
+                            event.nativeEvent as
+                              | Partial<PointerEvent>
+                              | undefined
+                          )?.pointerType,
+                        }),
+                      },
                       Boolean(onToggle) && tickable(item),
                     );
                     if (press === 'tick') onToggle?.(item);
@@ -768,17 +794,7 @@ export function ResultList({
                     else if (press === 'run') onRun(item);
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
-                  // A card is read as one: what was worked out, its answer,
-                  // and what ↵ does with it. So is a dial: its stop, and
-                  // how to move it; and a capture kept, what it is, when it
-                  // was taken and how large it is.
-                  aria-label={
-                    card
-                      ? cardLabel(card)
-                      : dial
-                        ? dialLabel(dial)
-                        : (keptRowSpoken(item) ?? runRowSpoken(item))
-                  }
+                  aria-label={label}
                   // The first row of a section also says the section's
                   // heading, as moving into a group would.
                   aria-description={described(
@@ -814,97 +830,121 @@ export function ResultList({
                     offset === 0 ? 'scroll-mt-launcher-heading' : ''
                   }`}
                 >
-                  {card ? (
-                    <CalcCardView card={card} />
-                  ) : dial ? (
-                    <DialCard
-                      face={dial}
-                      onStop={(at) => onDial?.(item, index, at)}
-                    />
-                  ) : (
-                    <>
-                      {item.icon ? (
-                        // An app's own icon, drawn as it is (it has its own shape);
-                        // an empty square of the same size until it comes. Bigger
-                        // than a tile, as app icons have a clear margin all round.
-                        <span className="-m-0.5 size-launcher-app-icon shrink-0">
-                          {image && (
-                            <img
-                              src={image}
-                              alt=""
-                              draggable={false}
-                              // A capture's picture is square, with a
-                              // tile's corners, as it has no shape of its
-                              // own.
-                              className={
-                                item.source === 'capture'
-                                  ? 'size-full rounded-launcher-tile-css squircle'
-                                  : 'size-full'
-                              }
-                            />
-                          )}
-                        </span>
-                      ) : item.detail?.image || item.detail?.colour ? (
-                        <ClipSample
-                          item={item}
-                          className="size-launcher-tile shrink-0 overflow-hidden rounded-launcher-tile-css squircle border border-launcher-line"
-                        />
-                      ) : swatch ? (
-                        <CalcSwatch swatch={swatch} />
-                      ) : ticked ? (
-                        // A file chosen with others.
-                        <span className="flex size-launcher-tile shrink-0 items-center justify-center rounded-launcher-tile-css squircle bg-brand">
-                          <Check size={14} className="text-launcher-ink" />
-                        </span>
-                      ) : 'marks' in look ? (
-                        <RowIcon art={look} />
-                      ) : (
-                        <LineIcon {...look} />
-                      )}
-                      <span
-                        className={`truncate text-launcher-ink ${answer ? 'text-launcher-answer' : ''} ${keepsTitle(item) ? 'max-w-[70%] shrink-0' : ''}`}
-                      >
-                        <CalcLine line={item.title} parts={item.calc?.title} />
-                      </span>
-                      {item.subtitle && (
+                  {/* What accessibility presses. On macOS a list's option
+                  is read as plain text, which offers no press, so the row
+                  holds a button with the row's name; pressed (by VoiceOver
+                  or another app), its click comes to the row, which runs
+                  it, as no pointer made it. It draws nothing of its own:
+                  the row is laid out as if it weren't there, and the keys
+                  never stop on it. */}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={label}
+                    onFocus={(event) => {
+                      // Pressed through accessibility, it takes the keys:
+                      // they go back to where they were once it is done.
+                      if (event.relatedTarget instanceof HTMLElement) {
+                        hadKeys.current ??= event.relatedTarget;
+                      }
+                    }}
+                    className="contents text-start"
+                  >
+                    {card ? (
+                      <CalcCardView card={card} />
+                    ) : dial ? (
+                      <DialCard
+                        face={dial}
+                        onStop={(at) => onDial?.(item, index, at)}
+                      />
+                    ) : (
+                      <>
+                        {item.icon ? (
+                          // An app's own icon, drawn as it is (it has its own shape);
+                          // an empty square of the same size until it comes. Bigger
+                          // than a tile, as app icons have a clear margin all round.
+                          <span className="-m-0.5 size-launcher-app-icon shrink-0">
+                            {image && (
+                              <img
+                                src={image}
+                                alt=""
+                                draggable={false}
+                                // A capture's picture is square, with a
+                                // tile's corners, as it has no shape of its
+                                // own.
+                                className={
+                                  item.source === 'capture'
+                                    ? 'size-full rounded-launcher-tile-css squircle'
+                                    : 'size-full'
+                                }
+                              />
+                            )}
+                          </span>
+                        ) : item.detail?.image || item.detail?.colour ? (
+                          <ClipSample
+                            item={item}
+                            className="size-launcher-tile shrink-0 overflow-hidden rounded-launcher-tile-css squircle border border-launcher-line"
+                          />
+                        ) : swatch ? (
+                          <CalcSwatch swatch={swatch} />
+                        ) : ticked ? (
+                          // A file chosen with others.
+                          <span className="flex size-launcher-tile shrink-0 items-center justify-center rounded-launcher-tile-css squircle bg-brand">
+                            <Check size={14} className="text-launcher-ink" />
+                          </span>
+                        ) : 'marks' in look ? (
+                          <RowIcon art={look} />
+                        ) : (
+                          <LineIcon {...look} />
+                        )}
                         <span
-                          // What is cut here is there whole under the
-                          // pointer.
-                          title={keepsTitle(item) ? item.subtitle : undefined}
-                          className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
+                          className={`truncate text-launcher-ink ${answer ? 'text-launcher-answer' : ''} ${keepsTitle(item) ? 'max-w-[70%] shrink-0' : ''}`}
                         >
                           <CalcLine
-                            line={item.subtitle}
-                            parts={item.calc?.subtitle}
+                            line={item.title}
+                            parts={item.calc?.title}
                           />
                         </span>
-                      )}
-                      {aliasOf(item, aliases) &&
-                        aliasOf(item, aliases) !== item.title && (
-                          <span className="shrink-0 rounded-launcher-keycap-css squircle border border-launcher-line px-1.5 text-launcher-caption text-launcher-soft">
-                            {aliasOf(item, aliases)}
+                        {item.subtitle && (
+                          <span
+                            // What is cut here is there whole under the
+                            // pointer.
+                            title={keepsTitle(item) ? item.subtitle : undefined}
+                            className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
+                          >
+                            <CalcLine
+                              line={item.subtitle}
+                              parts={item.calc?.subtitle}
+                            />
                           </span>
                         )}
-                      {/* The kind, or with ⌘ held its key, in one cell, as wide as
+                        {aliasOf(item, aliases) &&
+                          aliasOf(item, aliases) !== item.title && (
+                            <span className="shrink-0 rounded-launcher-keycap-css squircle border border-launcher-line px-1.5 text-launcher-caption text-launcher-soft">
+                              {aliasOf(item, aliases)}
+                            </span>
+                          )}
+                        {/* The kind, or with ⌘ held its key, in one cell, as wide as
                       the wider, so the row never moves. */}
-                      <span className="ml-auto grid shrink-0 pl-3 text-launcher-soft">
-                        <span
-                          aria-hidden={kindUnread(item) || undefined}
-                          className={`col-start-1 row-start-1 ${numbers && shortcut ? 'invisible' : ''}`}
-                        >
-                          {labelOf(item)}
-                        </span>
-                        {numbers && shortcut && (
-                          <kbd
-                            aria-hidden
-                            className="col-start-1 row-start-1 text-right font-sans"
+                        <span className="ml-auto grid shrink-0 pl-3 text-launcher-soft">
+                          <span
+                            aria-hidden={kindUnread(item) || undefined}
+                            className={`col-start-1 row-start-1 ${numbers && shortcut ? 'invisible' : ''}`}
                           >
-                            {shortcut}
-                          </kbd>
-                        )}
-                      </span>
-                    </>
-                  )}
+                            {labelOf(item)}
+                          </span>
+                          {numbers && shortcut && (
+                            <kbd
+                              aria-hidden
+                              className="col-start-1 row-start-1 text-right font-sans"
+                            >
+                              {shortcut}
+                            </kbd>
+                          )}
+                        </span>
+                      </>
+                    )}
+                  </button>
                 </div>
               );
             })}
