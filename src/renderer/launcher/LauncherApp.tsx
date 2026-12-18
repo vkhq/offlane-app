@@ -130,7 +130,12 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
-import { scrollForHeight } from '../../shared/launcher/resultStack';
+import {
+  heldAnew,
+  scrollForHeight,
+  shownSelected,
+  upToCards,
+} from '../../shared/launcher/resultStack';
 import { atListTop, startingRows } from '../../shared/launcher/screenRows';
 import { firstSelected } from 'offlane-core/shared/launcher/finished';
 import {
@@ -402,6 +407,9 @@ export function LauncherApp() {
   /** Runs that ended lately, their cards gone: rows for a while. */
   const [finished, setFinished] = useState<LauncherItem[]>([]);
   const [focusJob, setFocusJob] = useState<string | null>(null);
+  // Whether the keys are in a run's card, so the list shows no row as
+  // having them too.
+  const [keysInCards, setKeysInCards] = useState(false);
   /** The destructive action awaiting its second ↵ in the ⌘K panel. */
   const [confirming, setConfirming] = useState<ActionId | null>(null);
   /** The action selected in the ⌘K panel, while it is open. */
@@ -1009,6 +1017,14 @@ export function LauncherApp() {
         panelChoice === 'save-elsewhere',
     ),
   );
+
+  // Wherever the keys go, whether a card has them: by the element that
+  // has them, as a card that goes with them fires nothing as they leave.
+  useEffect(() => {
+    const onFocusIn = () => setKeysInCards(focusedJob() !== null);
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
 
   // As the list's height changes, with run cards coming above it or the
   // panel growing from slim, it is scrolled afresh: back to its top, its
@@ -1870,6 +1886,14 @@ export function LauncherApp() {
             setSelectedId(moved);
           }
           if (incoming?.id !== heldRef.current?.id) setChoosing(null);
+          // Handed over anew, as with Open With: the keys go to the search
+          // field, wherever they were, so one ↵ runs the row selected for
+          // it rather than pressing a card's button. No card takes them
+          // back as its run goes on.
+          if (heldAnew(heldRef.current?.id, incoming)) {
+            setFocusJob(null);
+            inputRef.current?.focus();
+          }
           setHeld(incoming);
           // Holding something ends choosing a file for a tool.
           if (incoming) setToolFirst(null);
@@ -2268,7 +2292,9 @@ export function LauncherApp() {
                   step < 0 &&
                   atTop &&
                   ((walkAt === 'card' && focusWalkCard()) ||
-                    (jobs.length > 0 && focusJobs()))
+                    // Only from the first row: from a starting row further
+                    // down, ↑ moves up the list.
+                    (jobs.length > 0 && upToCards(selected) && focusJobs()))
                 ) {
                   // Up from the first row: to the walkthrough's buttons, or
                   // the jobs'.
@@ -2628,7 +2654,7 @@ export function LauncherApp() {
               selected={
                 dropItems.length > 0
                   ? dropItems.findIndex(({ id }) => id === dragging?.itemId)
-                  : selected
+                  : shownSelected(selected, keysInCards && jobs.length > 0)
               }
               numbered
               numbers={numbers && !actionPanel}

@@ -49,7 +49,7 @@ describe('a run card’s main button taking the keys', () => {
     assert.match(source, /if \(takesKeys\) focusMain\(ref\.current, false\);/);
     assert.match(
       source,
-      /if \(held\.current\) focusMain\(ref\.current, ring\.current\);/,
+      /if \(held\.current && keysFree\(ref\.current\)\) \{\s*focusMain\(ref\.current, ring\.current\);/,
     );
     assert.match(
       source,

@@ -1,8 +1,8 @@
 // The run cards above the launcher's list, and the list under them: where
 // the list is scrolled to as the cards or the panel change its height,
-// and which edges of the cards' stack fade as more cards lie past them. No
-// Electron, Node or React imports, so the launcher page and the unit tests
-// load it.
+// which edges of the cards' stack fade as more cards lie past them, and
+// where the keys go between the two. No Electron, Node or React imports, so
+// the launcher page and the unit tests load it.
 
 /** A row of the list, measured from the top of what the list scrolls. */
 export interface RowSpan {
@@ -60,3 +60,21 @@ export function stackEdges(
     below: scrollHeight - scrollTop - clientHeight > 1,
   };
 }
+
+/** Whether ↑ in the search field goes to the run cards: only from the
+ *  list's first row, or with no row selected. From any other row it moves
+ *  up the list, rows passed over above a starting row included. */
+export const upToCards = (selected: number): boolean => selected <= 0;
+
+/** The row the list shows as selected: none while the keys are in a card,
+ *  so only one thing is ever shown as having them. */
+export const shownSelected = (selected: number, keysInCards: boolean) =>
+  keysInCards ? -1 : selected;
+
+/** Whether what main now holds was handed over anew, which takes the keys
+ *  to the search field wherever they were, a card's button included, so
+ *  one ↵ runs the selected row for it. */
+export const heldAnew = (
+  before: string | null | undefined,
+  incoming: { id: string } | null,
+): boolean => incoming !== null && incoming.id !== before;
