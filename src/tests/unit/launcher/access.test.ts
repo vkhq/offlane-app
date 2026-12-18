@@ -304,6 +304,44 @@ describe('the result list', () => {
     }
   });
 
+  test('holds only options, each a real one with its state and place', () => {
+    // Each element accessibility is shown, by its role, with the roles of
+    // those it is inside: the list, its options, and in each the button
+    // accessibility presses. Elements with no role, or role none, are left
+    // out, as Chromium leaves them out; a heading hidden from it is too.
+    const shown: string[] = [];
+    const open: (string | null)[] = [];
+    for (const [, close, name, rest, selfClosed] of html.matchAll(
+      /<(\/?)([a-z]+)((?:\s[^>]*?)?)(\/?)>/g,
+    )) {
+      if (close) {
+        open.pop();
+        continue;
+      }
+      const hidden =
+        /\saria-hidden="true"/.test(rest) || open.includes('hidden');
+      const explicit = /\srole="([^"]*)"/.exec(rest)?.[1];
+      const role = hidden
+        ? 'hidden'
+        : (explicit ?? (name === 'button' ? 'button' : null));
+      if (role && role !== 'none' && role !== 'hidden') {
+        const inside = open.filter(
+          (other): other is string => !!other && other !== 'none',
+        );
+        shown.push([...inside, role].join(' > '));
+      }
+      if (!selfClosed && !VOID.has(name)) open.push(role);
+    }
+    const row = ['listbox > option', 'listbox > option > button'];
+    assert.deepEqual(shown, ['listbox', ...row, ...row, ...row]);
+    // Every option says whether it is selected and where it is, as numbers.
+    for (const { props } of withRole(tags, 'option')) {
+      assert.match(props['aria-selected'], /^(true|false)$/);
+      assert.match(props['aria-posinset'], /^[1-9]\d*$/);
+      assert.equal(props['aria-setsize'], '3');
+    }
+  });
+
   test('reads a section’s heading in its first row’s name, not as a row', () => {
     // The heading on its own is no row and no stop: it reaches
     // accessibility only through the row that names it.
