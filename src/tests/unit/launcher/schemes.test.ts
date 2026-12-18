@@ -21,6 +21,7 @@ import {
   schemeFileText,
   schemeFromLink,
   schemeLink,
+  withAlpha,
 } from 'offlane-core/shared/launcher/scheme';
 import {
   BUILT_IN_SCHEMES,
@@ -44,6 +45,7 @@ import {
   addSchemeFromLink,
   registerSchemesIpc,
 } from '../../../main/launcher/screen/schemesIpc';
+import { LIGHT_DESK_TINT } from '../../../shared/launcher/darkGlass';
 import { FIRST_VIEW, SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
@@ -337,28 +339,43 @@ describe('main’s way to the schemes', () => {
     assert.equal(schemes.view().chosen, 'sand');
   });
 
-  test('macOS changing is told only while the launcher follows it', async () => {
+  test('macOS changing is told unless the launcher is set to Light', async () => {
     const { schemes, system } = await started();
     let told = 0;
     schemes.onChange(() => (told += 1));
+    await schemes.setAppearance('light');
     system.dark = true;
     schemes.systemChanged();
-    assert.equal(told, 0);
+    assert.equal(told, 1);
     await schemes.setAppearance('system');
     assert.equal(schemes.mode(), 'dark');
     system.dark = false;
     schemes.systemChanged();
-    assert.equal(told, 2);
+    assert.equal(told, 3);
     assert.deepEqual(schemes.inUse(), { mode: 'light', colours: own.light });
+    // Set to Dark, its tint follows macOS.
+    await schemes.setAppearance('dark');
+    system.dark = true;
+    schemes.systemChanged();
+    assert.equal(told, 5);
+    assert.deepEqual(schemes.inUse(), { mode: 'dark', colours: null });
   });
 
-  test('a launcher set to Dark is dark while macOS is light', async () => {
+  test('a launcher set to Dark is dark while macOS is light, its tint stronger', async () => {
     // The launcher's windows are made in this mode, so their glass is dark
-    // whatever macOS's appearance is.
+    // whatever macOS's appearance is; lighter, though, with light windows
+    // behind it, so the tint is made stronger.
     const { schemes, system } = await started();
     system.dark = false;
     await schemes.setAppearance('dark');
     assert.equal(schemes.mode(), 'dark');
+    assert.deepEqual(schemes.inUse(), {
+      mode: 'dark',
+      colours: { ...own.dark, tint: withAlpha(own.dark.tint, LIGHT_DESK_TINT) },
+    });
+    // With macOS dark, the launcher's own colours, as its CSS has them.
+    system.dark = true;
+    assert.deepEqual(schemes.inUse(), { mode: 'dark', colours: null });
   });
 });
 
@@ -492,7 +509,8 @@ describe('what the pages may ask', () => {
   const elsewhere = from('https://example.com/');
 
   async function registered() {
-    const { schemes, kept, direct } = await started();
+    // macOS dark, so the launcher is drawn by its own colours.
+    const { schemes, kept, direct } = await started({ dark: true });
     const handlers = new Map<string, Handler>();
     const files = new Map<string, string>();
     const screen = {
