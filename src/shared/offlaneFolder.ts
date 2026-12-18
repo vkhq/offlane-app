@@ -263,22 +263,40 @@ const NONE: FolderPageView = {
 export const folderPathOf = (answer: unknown): string | null =>
   isRecord(answer) ? pathOf(answer.path) : null;
 
+/** What is said of a folder in use that the core hasn't read yet. */
+export const FOLDER_OPENING_WORDS = 'Opening your Offlane folder…';
+
+/**
+ * The state the page is told of a folder in use: the core's, where it is
+ * one this app knows and the folder is there. The core answers a folder
+ * it has only just been given to use, before it has read it, as `none`
+ * with its path, and a state this app doesn't know yet may be anything:
+ * neither is told as none, as the folder is there, and the page mustn't
+ * ask for another. One not read yet is told as being made ready, which
+ * writes nothing yet; one not known, as one that needs checking.
+ */
+function stateOf(path: string | null, raw: unknown): FolderState {
+  if (path === null) return 'none';
+  if (!FOLDER_STATES.includes(raw as FolderState)) return 'damaged';
+  return raw === 'none' ? 'migrating' : (raw as FolderState);
+}
+
 /**
  * What the page is told of `folder.state`: the folder as words from the
- * home folder, never where it is. A state this app doesn't know yet is
- * told as it is not ready, never as none: the folder is there, and the
- * page mustn't ask for another.
+ * home folder, never where it is, and a folder in use never as none (see
+ * `stateOf`).
  */
 export function folderPageView(answer: unknown, home: string): FolderPageView {
   if (!isRecord(answer)) return NONE;
   const path = pathOf(answer.path);
-  const known = FOLDER_STATES.includes(answer.state as FolderState);
-  const state: FolderState =
-    path === null ? 'none' : known ? (answer.state as FolderState) : 'damaged';
+  const state = stateOf(path, answer.state);
+  // The core's words for none would say there is no folder.
+  const notRead = path !== null && answer.state === 'none';
   return {
     state,
-    words:
-      typeof answer.words === 'string' && answer.words !== ''
+    words: notRead
+      ? FOLDER_OPENING_WORDS
+      : typeof answer.words === 'string' && answer.words !== ''
         ? answer.words
         : path === null
           ? NONE.words

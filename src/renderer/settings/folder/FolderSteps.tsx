@@ -30,6 +30,7 @@ import {
   passwordStep,
   resultsStay,
 } from './steps';
+import { useFolderChoosing } from './choosing';
 import { FOLDER_GROUP } from './group';
 import { stillOpening } from './opening';
 import { OpeningScreen, OpenScreen } from './OpenFolder';
@@ -696,17 +697,23 @@ export function FolderCard() {
   }, []);
 
   // A folder chosen in Settings, which the card's last line opens, takes
-  // the card away as the person comes back from it.
-  useEffect(
-    () =>
-      onBack(() => {
-        window.offlaneFolder
-          ?.state()
-          .then((view) => setKnown(view.state))
-          .catch(() => {});
-      }),
-    [setKnown],
-  );
+  // the card away as the person comes back from it, and as Settings'
+  // screens for it end: Home is drawn behind Settings, and its card
+  // mustn't still ask for a folder that is in use.
+  const look = useRef(() => {
+    window.offlaneFolder
+      ?.state()
+      .then((view) => setKnown(view.state))
+      .catch(() => {});
+  });
+  useEffect(() => onBack(() => look.current()), []);
+  const { ended } = useFolderChoosing();
+  const seenEnd = useRef(ended);
+  useEffect(() => {
+    if (seenEnd.current === ended) return;
+    seenEnd.current = ended;
+    look.current();
+  }, [ended]);
 
   const shows = folderCardShows({
     onboarded,

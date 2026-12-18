@@ -41,6 +41,7 @@ import {
   checkedWords,
   damagedWords,
   folderDetailsView,
+  FOLDER_OPENING_WORDS,
   folderPageView,
   LOCKED_PARTS,
   listWords,
@@ -130,6 +131,18 @@ describe('what the page is told', () => {
   test('a state this app doesn’t know is never taken for none', () => {
     const view = folderPageView(inUse(SUGGESTED, { state: 'later' }), HOME);
     assert.notEqual(view.state, 'none');
+    assert.equal(view.where, '~/Offlane');
+  });
+
+  test('a folder the core hasn’t read yet is in use, and being opened', () => {
+    // As the core answers a folder it was only just given: its path, and
+    // none, with words that say there is no folder.
+    const view = folderPageView(
+      inUse(SUGGESTED, { state: 'none', words: NO_FOLDER.words }),
+      HOME,
+    );
+    assert.equal(view.state, 'migrating');
+    assert.equal(view.words, FOLDER_OPENING_WORDS);
     assert.equal(view.where, '~/Offlane');
   });
 

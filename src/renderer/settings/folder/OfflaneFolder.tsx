@@ -37,7 +37,7 @@ import { formatBytes } from '../../downloads';
 import { Row, Section, softButton } from '../../components/settingsParts';
 import { goButton } from '../../toolkit/styles';
 import { FOLDER_PLACE, FOLDER_SAVED } from '../searchGroups';
-import { startFolderChoosing, useFolderChoosing } from './SettingsSteps';
+import { startFolderChoosing, useFolderChoosing } from './choosing';
 import { StillNeededRow } from './StillNeeded';
 
 // Settings › Offlane Folder: the folder Offlane saves everything to, so it
