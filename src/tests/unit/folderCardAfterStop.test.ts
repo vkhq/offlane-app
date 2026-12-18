@@ -265,7 +265,11 @@ describe('Home’s folder card after Stop Using', () => {
     try {
       await press(findAll(page.body, 'Stop Using…')[0]);
       assert.equal(findAll(page.body, STOP_WORDS)[0]?.tagName, 'P');
-      assert.match(STOP_WORDS, /Home then offers to choose a folder again\.$/);
+      // In the order it happens: the scripts come back first.
+      assert.equal(
+        STOP_WORDS,
+        'Your scripts are copied back to this Mac, then Offlane stops saving to this folder. The folder stays as it is, and this Mac keeps everything it has. Home then offers to choose a folder again.',
+      );
     } finally {
       await close();
     }

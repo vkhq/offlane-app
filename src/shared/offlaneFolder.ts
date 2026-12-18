@@ -847,10 +847,11 @@ export const NO_FOLDER_WORDS = {
 export const noFolderIntro = (usedBefore: boolean): string =>
   usedBefore ? NO_FOLDER_WORDS.usedIntro : NO_FOLDER_WORDS.intro;
 
-/** The question before Stop Using: what stops, what stays, and that Home
- *  offers a folder again, as it does once none is in use. */
+/** The question before Stop Using, in the order things happen: the
+ *  scripts come back to this Mac, then saving stops; what stays; and that
+ *  Home offers a folder again, as it does once none is in use. */
 export const STOP_WORDS =
-  'Offlane stops saving to this folder. Your scripts are copied back out of it first. The folder stays as it is, and this Mac keeps everything it has. Home then offers to choose a folder again.';
+  'Your scripts are copied back to this Mac, then Offlane stops saving to this folder. The folder stays as it is, and this Mac keeps everything it has. Home then offers to choose a folder again.';
 
 /** What the page says of what is in the folder, who can read it, and what
  *  never goes in: the same as the folder's README says. */
