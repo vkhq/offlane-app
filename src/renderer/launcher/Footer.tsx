@@ -3,6 +3,7 @@ import { Fragment, useId } from 'react';
 import { secondaryOf } from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
 import { rowActionTitle } from '../../shared/launcher/rowAction';
+import { savesToShort } from '../../shared/savesTo';
 import { heldToolOf } from 'offlane-core/shared/launcher/held';
 import type {
   ActionId,
@@ -69,21 +70,35 @@ function Said({
   whole = false,
   command,
   savesTo,
+  savesToShown = savesTo,
   savesToId,
+  noteFirst = false,
 }: {
   text: string | undefined;
   whole?: boolean;
   command?: string;
   savesTo?: string | null;
+  /** Where a run will save, as the bar shows it: shorter than `savesTo`
+   *  where the note comes first, which is read whole all the same. */
+  savesToShown?: string | null;
   savesToId?: string;
+  /** Whether the note keeps its width before where a run will save, as
+   *  for ⌘R's hint, whose tool must be read to know what repeats. */
+  noteFirst?: boolean;
 }) {
+  const shortened =
+    savesTo && savesToShown && savesToShown !== savesTo ? savesToShown : null;
   return (
     <span className="flex min-w-0 items-end text-launcher-small text-launcher-soft">
       {/* The note gives way first: where a run will save keeps its whole
           width, and is cut only when the bar's left part can't hold it.
           Then the note has no room at all, and what is left of its pill is
-          hidden, not drawn under the line's. */}
-      <span role="status" className="flex min-w-0 overflow-hidden">
+          hidden, not drawn under the line's. Where the note comes first,
+          it is the other way about. */}
+      <span
+        role="status"
+        className={`flex min-w-0 overflow-hidden ${noteFirst ? 'max-w-full shrink-0' : ''}`}
+      >
         {text &&
           (whole ? (
             // Why something can't be done: its end matters as much as its
@@ -100,15 +115,31 @@ function Said({
       </span>
       {savesTo && (
         <span
-          className={`flex h-launcher-bar max-w-full shrink-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5 ${text ? 'ml-1.5' : ''}`}
+          className={`flex h-launcher-bar items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5 ${noteFirst ? 'min-w-0 overflow-hidden' : 'max-w-full shrink-0'} ${text ? 'ml-1.5' : ''}`}
         >
-          <span
-            id={savesToId}
-            title={savesTo}
-            className="truncate launcher-saves-to"
-          >
-            {savesTo}
-          </span>
+          {shortened ? (
+            // Shown by its place alone, and read whole with ↵'s action.
+            <>
+              <span id={savesToId} className="sr-only">
+                {savesTo}
+              </span>
+              <span
+                aria-hidden="true"
+                title={savesTo}
+                className="truncate launcher-saves-to"
+              >
+                {shortened}
+              </span>
+            </>
+          ) : (
+            <span
+              id={savesToId}
+              title={savesTo}
+              className="truncate launcher-saves-to"
+            >
+              {savesTo}
+            </span>
+          )}
         </span>
       )}
       {!text && !savesTo && command && (
@@ -125,6 +156,16 @@ function Said({
     </span>
   );
 }
+
+/**
+ * Where the bar is drawn: over the list's end, which keeps clear the bar's
+ * own height. A note drawn whole is taller than that, and would cover the
+ * list's last rows: the bar then takes its place in the panel's column, as
+ * far up over the list's end as before, so the list ends that much higher
+ * and its selected row is placed above the card.
+ */
+export const barPlace = (whole: boolean): string =>
+  `${whole ? 'relative -mt-launcher-footer shrink-0' : 'absolute inset-x-0 bottom-0'} flex items-end justify-between gap-3 px-2 pb-2`;
 
 /** The bar over the end of a list: a note of what an action did, at the
  *  left; what ↵ and ⌘↵ do with the selected item, and the ⌘K panel, at the
@@ -159,10 +200,13 @@ export function Footer({
   // Only with the action it describes, and while no note is drawn whole:
   // the line keeps its width, and would leave the note none.
   const line = item && action && !wholeNote ? savesTo : null;
+  // ⌘R's hint names the tool that repeats: it keeps its width, and where a
+  // run will save gives way, said by its place alone.
+  const repeatFirst = toast === null && !!repeat && !!line;
   if (card) {
     // The keys are on a card's button: ↵ presses it, not the row's action.
     return (
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
+      <div className={barPlace(wholeNote)}>
         <Said text={said} whole={wholeNote} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1 max-w-60 truncate">{card}</span>
@@ -175,7 +219,7 @@ export function Footer({
   if (ticked > 1) {
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
     return (
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
+      <div className={barPlace(wholeNote)}>
         <Said text={said} whole={wholeNote} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1">{ticked} files</span>
@@ -195,13 +239,15 @@ export function Footer({
     );
   }
   return (
-    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
+    <div className={barPlace(wholeNote)}>
       <Said
         text={said}
         whole={wholeNote}
         command={command}
         savesTo={line}
+        savesToShown={line && repeatFirst ? savesToShort(line) : line}
         savesToId={savesToId}
+        noteFirst={repeatFirst}
       />
       {item && action && forTool && holdsFile(item) ? (
         // A file for a tool picked first: ↵ does the tool, ⌘↵ adjusts.

@@ -223,7 +223,14 @@ describe('the list’s end, above the footer', () => {
         /className="absolute inset-x-0 bottom-0 flex [^"]*\bpb-2\b[^"]*"/g,
       ),
     ];
-    assert.ok(bars.length >= 2);
+    assert.ok(bars.length >= 1);
+    // So does a list's whose note is drawn whole: in the panel's column,
+    // over the list's foot by as much, and lifting it by what is taller.
+    const placed = /export const barPlace = [\s\S]*?`([^`]*)`;/.exec(footer);
+    assert.ok(placed);
+    assert.match(placed[1], /'relative -mt-launcher-footer shrink-0'/);
+    assert.match(placed[1], /'absolute inset-x-0 bottom-0'/);
+    assert.match(placed[1], /\bpb-2\b/);
     assert.match(footer, /flex h-launcher-bar shrink-0 items-center/);
     // pb-2 is 8px.
     assert.equal(

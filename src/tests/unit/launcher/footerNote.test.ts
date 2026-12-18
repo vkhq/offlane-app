@@ -122,10 +122,32 @@ describe('the footer’s note', () => {
 
   test('what ↵ does stays on the bar’s line beside a taller note', () => {
     const markup = footer({ toast: reason, whole: true });
-    assert.match(
-      markup,
-      /^<div class="absolute inset-x-0 bottom-0 flex items-end /,
-    );
+    assert.match(markup, /^<div class="[^"]*\bflex items-end /);
+  });
+
+  test('a note drawn whole lifts the list’s end rather than cover its last row', () => {
+    // In the panel's column, over the list's end by the bar's own height
+    // as before: what is taller than that pushes the list's end up.
+    for (const markup of [
+      footer({ toast: reason, whole: true }),
+      footer({ toast: reason, whole: true, card: 'Stop' }),
+      footer({ toast: reason, whole: true, ticked: 3 }),
+    ]) {
+      const classes = /^<div class="([^"]*)"/.exec(markup)?.[1].split(' ');
+      assert.ok(classes, markup);
+      assert.ok(classes.includes('relative'), classes.join(' '));
+      assert.ok(classes.includes('-mt-launcher-footer'), classes.join(' '));
+      assert.ok(classes.includes('shrink-0'), classes.join(' '));
+      assert.ok(!classes.includes('absolute'), classes.join(' '));
+    }
+    // A plain note stays over the list's end, as the list keeps clear.
+    for (const markup of [
+      footer({ toast: 'Copied' }),
+      footer({ toast: reason, whole: false }),
+      footer({ whole: true, details: '1 file · 2 MB' }),
+    ]) {
+      assert.match(markup, /^<div class="absolute inset-x-0 bottom-0 flex /);
+    }
   });
 
   test('where a run would save gives way while the reason is shown whole', () => {

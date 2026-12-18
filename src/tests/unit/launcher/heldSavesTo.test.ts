@@ -237,7 +237,6 @@ describe('the footer’s line', () => {
     const markup = footer({
       savesTo: 'Saves to: Download Folder',
       details: '1 page · 706 bytes',
-      repeat: 'Repeat: Compress PDF',
     });
     /** The classes of the element that opens just before `inner`. */
     const classesBefore = (inner: RegExp) => {
@@ -260,5 +259,53 @@ describe('the footer’s line', () => {
     // A line too long for the bar leaves the note no room: its pill's own
     // padding mustn't then be drawn under the line's pill.
     assert.ok(status?.split(' ').includes('overflow-hidden'), status ?? '');
+  });
+
+  test('⌘R’s hint keeps its width, and the line gives way, said by its place', () => {
+    const whole = 'Saves to: Download Folder';
+    const markup = footer({
+      savesTo: whole,
+      details: '1 page · 706 bytes',
+      repeat: 'Repeat: Compress PDF',
+    });
+    // The note, which names the tool ⌘R repeats, doesn't shrink; it is
+    // only ever as wide as the bar's left part.
+    const status = /<span role="status" class="([^"]*)"/
+      .exec(markup)?.[1]
+      ?.split(' ');
+    assert.ok(status?.includes('shrink-0'), status?.join(' ') ?? 'no status');
+    assert.ok(status?.includes('max-w-full'), status?.join(' ') ?? 'no status');
+    // The line's pill shrinks first, and shows the folder alone.
+    const linePill = /<span class="([^"]*)"><span id="[^"]+" class="sr-only">/
+      .exec(markup)?.[1]
+      ?.split(' ');
+    assert.ok(linePill?.includes('min-w-0'), linePill?.join(' ') ?? 'no pill');
+    assert.ok(
+      !linePill?.includes('shrink-0'),
+      linePill?.join(' ') ?? 'no pill',
+    );
+    assert.match(
+      markup,
+      /<span aria-hidden="true" title="Saves to: Download Folder" class="truncate launcher-saves-to">Download Folder<\/span>/,
+    );
+    // ↵'s action is read with the whole line all the same.
+    assert.equal(describedBy(markup, pill), whole);
+  });
+
+  test('without ⌘R’s hint, or with a note in its place, the line is whole', () => {
+    for (const markup of [
+      footer({ savesTo: 'Saves to: Download Folder', details: '1 page' }),
+      footer({
+        savesTo: 'Saves to: Download Folder',
+        toast: 'Copied',
+        repeat: 'Repeat: Compress PDF',
+      }),
+    ]) {
+      assert.match(
+        markup,
+        /<span id="[^"]+" title="Saves to: Download Folder" class="truncate launcher-saves-to">Saves to: Download Folder<\/span>/,
+      );
+      assert.doesNotMatch(markup, /sr-only/);
+    }
   });
 });

@@ -239,6 +239,21 @@ export function savesToLine(targets: PageSaveTargets): string | null {
 }
 
 /**
+ * The line by a Run button cut down to the place alone, for where room is
+ * short and something else must be read first: "Saves to: Download Folder"
+ * is "Download Folder", "Saves beside the original" is "Beside the
+ * original". A mixed line already starts with its place, and is kept.
+ */
+export function savesToShort(line: string): string {
+  const to = 'Saves to: ';
+  if (line.startsWith(to)) return line.slice(to.length);
+  const saves = /^Saves (?:to )?/.exec(line);
+  if (saves === null) return line;
+  const rest = line.slice(saves[0].length);
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/**
  * The line under a finished result saved away from its original, naming the
  * folder and why: "Saved in your Download Folder: the original is in a
  * temporary folder." Worded by the core, by the same reasons it gave before
