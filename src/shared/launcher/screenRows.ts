@@ -68,3 +68,12 @@ export function atListTop(
   if (selected === 0) return true;
   return !typed && (selected === -1 || selected === start);
 }
+
+/**
+ * Whether ↑ in the empty search field may bring back the last search from
+ * `selected`: only from the first row, or with no row selected at all.
+ * From a starting row further down it moves up the list instead, so the
+ * rows passed over above it, a run just finished among them, are reached
+ * by the keys too; ↑ from the first row then brings the search back.
+ */
+export const recallsFrom = (selected: number): boolean => selected <= 0;

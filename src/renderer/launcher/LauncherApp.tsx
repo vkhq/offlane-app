@@ -130,7 +130,11 @@ import {
   shownSelected,
   upToCards,
 } from '../../shared/launcher/resultStack';
-import { atListTop, selectedRow } from '../../shared/launcher/screenRows';
+import {
+  atListTop,
+  recallsFrom,
+  selectedRow,
+} from '../../shared/launcher/screenRows';
 import { WaitingReturn } from '../../shared/launcher/waitingReturn';
 import {
   accessKeyChoice,
@@ -2283,7 +2287,9 @@ export function LauncherApp() {
                     (step < 0 &&
                       startsRecall({
                         query,
-                        selected: atTop ? 0 : selected,
+                        // Only from the first row: from a starting row
+                        // further down, ↑ moves up to the rows above it.
+                        selected: recallsFrom(selected) ? 0 : selected,
                         cards: jobs.length > 0 || walkAt === 'card',
                         busy: !!attached || !!toolFirst || !!view,
                       })))

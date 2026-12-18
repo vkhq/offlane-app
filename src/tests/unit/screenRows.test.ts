@@ -16,8 +16,10 @@ import { commandItems } from '../../renderer/launcher/providers/commands';
 import { orderResults } from '../../renderer/launcher/useSearch';
 import { CAPTURES_COMMAND } from '../../shared/capture/keptList';
 import { holdAfterRerank, rerankPlace } from '../../shared/launcher/rerankHold';
+import { startsRecall } from 'offlane-core/shared/launcher/pastSearches';
 import {
   atListTop,
+  recallsFrom,
   selectedRow,
   startingRows,
 } from '../../shared/launcher/screenRows';
@@ -271,6 +273,51 @@ describe('↑ from the top of the list', () => {
   test('typed, only from the first row', () => {
     assert.equal(atListTop(2, 2, true), false);
     assert.equal(atListTop(-1, -1, true), false);
+  });
+});
+
+describe('↑ in the empty search field and the last search', () => {
+  /** What ↑ does with nothing typed, from `selected`, as the search field
+   *  asks it: bring the last search back, or move up the list. */
+  const up = (selected: number) =>
+    startsRecall({
+      query: '',
+      selected: recallsFrom(selected) ? 0 : selected,
+      cards: false,
+      busy: false,
+    })
+      ? 'recall'
+      : selected - 1;
+
+  test('brings it back from the first row, or with no row selected', () => {
+    assert.equal(recallsFrom(0), true);
+    assert.equal(recallsFrom(-1), true);
+    assert.equal(up(0), 'recall');
+  });
+
+  test('from a row further down, moves up the list instead', () => {
+    assert.equal(recallsFrom(1), false);
+    assert.equal(recallsFrom(4), false);
+  });
+
+  test('reaches a finished run above the starting row before the search', () => {
+    // A run already seen above the apps: the launcher starts on the first
+    // app, the person moves down a row and back up, and then up again.
+    const rows = [run('Compressed a.pdf'), app('Safari'), app('Mail')];
+    const start = firstSelected(rows, '');
+    assert.equal(start, 1);
+    let at = start + 1;
+    const moved: (number | 'recall')[] = [];
+    for (let presses = 0; presses < 3; presses += 1) {
+      const next = up(at);
+      moved.push(next);
+      if (next === 'recall') break;
+      at = next;
+    }
+    assert.deepEqual(moved, [1, 0, 'recall']);
+    // The starting row itself is still the top for the cards above the
+    // list: only the search waits for the first row.
+    assert.equal(atListTop(start, start, false), true);
   });
 });
 
