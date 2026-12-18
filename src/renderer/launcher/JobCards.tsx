@@ -138,8 +138,9 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
       it: it scrolls inside itself, and pushes the list down by that much
       at most. The space under it is outside what scrolls, so a card cut
       off at the stack's foot never runs up to the list's first heading.
-      The space at its right is inside what scrolls, so its scroll bar is
-      drawn there, beside the cards rather than over their edge. */}
+      The space at its right is inside what scrolls, as wide as the scroll
+      bar at its widest, so the bar is drawn there, beside the cards rather
+      than over their edge. */}
       <div className="shrink-0 pb-1.5 pl-2">
         {/* A card cut off at an edge of the stack, with more past it, fades
         out there rather than ending mid-line at a hard edge. */}
@@ -151,7 +152,7 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
           data-above={edges.above || undefined}
           data-below={edges.below || undefined}
           onScroll={measure}
-          className="flex max-h-launcher-jobs flex-col gap-1.5 overflow-y-auto overscroll-none pr-2 launcher-stack-fade"
+          className="flex max-h-launcher-jobs flex-col gap-1.5 overflow-y-auto overscroll-none pr-launcher-scroll-gutter launcher-stack-fade"
           onKeyDown={(event) => {
             const { key, metaKey, ctrlKey, altKey } = event;
             const all = [

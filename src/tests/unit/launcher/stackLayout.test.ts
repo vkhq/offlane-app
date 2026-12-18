@@ -603,11 +603,85 @@ describe('the cards’ stack, scrolled', () => {
       markup,
     )?.[1];
     assert.ok(frame && region);
-    // The space at the right, as wide as at the left, is what scrolls.
+    // The space at the right is what scrolls, where the bar is drawn.
     assert.match(frame, /\bpl-2\b/);
     assert.doesNotMatch(frame, /\b(?:px|pr)-/);
-    assert.match(region, /\bpr-2\b/);
+    assert.match(region, /\bpr-launcher-scroll-gutter\b/);
     assert.match(region, /\boverflow-y-auto\b/);
+  });
+});
+
+describe('the scroll bars of the cards and the list, at their widest', () => {
+  /** How wide macOS draws an overlay scroll bar's track as the pointer is
+   *  over it, at the right edge of what scrolls; narrower otherwise. */
+  const WIDEST_BAR = 16;
+  const NARROW_BAR = 11;
+  /** Tailwind's spacing step, which px-2 and pl-2 are two of. */
+  const STEP = 4;
+  /** The panel's width, as wide as it is drawn at any size. */
+  const PANEL = 750;
+  const gutter = pixels('spacing-launcher-scroll-gutter');
+
+  /** A length the CSS gives as a calc of that gutter and steps. */
+  const listGutter = () => {
+    const calc =
+      /--spacing-launcher-list-gutter:\s*calc\(\s*var\(--spacing-launcher-scroll-gutter\)\s*-\s*var\(--spacing\)\s*\*\s*(\d+)\s*\)/.exec(
+        css,
+      );
+    assert.ok(calc, 'the list gutter is the scroll gutter less px-2');
+    return gutter - STEP * Number(calc[1]);
+  };
+
+  test('the cards’ right edge stays clear of the bar, narrow or wide', () => {
+    const markup = renderToStaticMarkup(
+      createElement(JobCards, {
+        jobs: Array.from({ length: 6 }, (_, index) => job(index)),
+        inputRef: createRef<HTMLInputElement>(),
+        onAction: () => {},
+        onUndo: () => {},
+      }),
+    );
+    const region = /<div id="launcher-jobs"[^>]*class="([^"]*)"/.exec(
+      markup,
+    )?.[1];
+    assert.ok(region);
+    // What scrolls runs to the panel's right edge, where the bar is drawn;
+    // the cards in it end the gutter short of that edge.
+    assert.match(region, /\bpr-launcher-scroll-gutter\b/);
+    const cardRight = PANEL - gutter;
+    for (const bar of [NARROW_BAR, WIDEST_BAR]) {
+      assert.ok(cardRight <= PANEL - bar, `a ${bar}-wide bar`);
+    }
+    // The cards fill what is left, so none runs into the gutter.
+    for (const [, classes = ''] of markup.matchAll(
+      /<div data-job="[^"]*"[^>]*class="([^"]*)"/g,
+    )) {
+      assert.doesNotMatch(classes, /\b(?:-?m[rx]-|w-|translate-x)/);
+    }
+  });
+
+  test('so do the list’s rows, which end where the cards do', () => {
+    const list =
+      /<div\s+ref=\{listRefSet\}[\s\S]*?className=\{`([^`]*)`\}/.exec(app)?.[1];
+    assert.ok(list);
+    assert.match(list, /\boverflow-y-auto\b/);
+    assert.match(list, /\bpr-launcher-list-gutter\b/);
+    // The rows' own px-2 inside it.
+    const rows = renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [{ heading: 'Suggestions', items: [appRow('Safari')] }],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+      }),
+    );
+    assert.match(
+      /<div id="launcher-results"[^>]*class="([^"]*)"/.exec(rows)?.[1] ?? '',
+      /\bpx-2\b/,
+    );
+    const rowRight = PANEL - listGutter() - 2 * STEP;
+    assert.equal(rowRight, PANEL - gutter);
+    assert.ok(rowRight <= PANEL - WIDEST_BAR);
   });
 });
 

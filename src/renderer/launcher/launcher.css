@@ -242,6 +242,14 @@
   /* How far a card cut off at an edge of that stack fades out, where more
      cards lie past the edge. */
   --spacing-launcher-stack-fade: 16px;
+  /* The space at the right of what scrolls, where macOS draws its overlay
+     scroll bar: as wide as the bar at its widest, as the pointer is over
+     it, so the bar never lies over a card's or a row's right edge. The
+     list's own rows are inset by px-2 already, so it adds what is left. */
+  --spacing-launcher-scroll-gutter: 16px;
+  --spacing-launcher-list-gutter: calc(
+    var(--spacing-launcher-scroll-gutter) - var(--spacing) * 2
+  );
   /* A capture's card in the corner of the screen: how wide and how tall,
      the gap between cards, the space round them that holds their shadows,
      and the note under them. The same as CARD_WIDTH, CARD_HEIGHT,
