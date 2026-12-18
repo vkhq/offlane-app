@@ -203,6 +203,23 @@ describe('a double click on the ⌘K menu’s question', () => {
     await menu.done();
   });
 
+  test('on the row that asks, leaves the question to be answered', async () => {
+    const menu = await asked();
+    // The first click asked; the second lands on the question's buttons,
+    // which didn't get the first press.
+    await click(menu.button('Delete'), 2);
+    await click(menu.button('Cancel'), 2);
+    assert.ok(menu.dialog(), 'the question is still asked');
+    assert.equal(menu.runs.length, 0);
+    // Pressed by keys, or clicked once, they still answer it.
+    await click(menu.button('Delete'), 0);
+    assert.deepEqual(
+      menu.runs.map(({ action, asked: yes }) => [action.id, yes]),
+      [['delete', true]],
+    );
+    await menu.done();
+  });
+
   test('a row clicked on itself still runs, and so does VoiceOver’s press', async () => {
     const menu = await asked();
     await click(menu.button('Cancel'), 1);

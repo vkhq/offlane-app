@@ -1,4 +1,5 @@
-import { type KeyboardEvent, useId, useRef } from 'react';
+import { type KeyboardEvent, type MouseEvent, useId, useRef } from 'react';
+import { ownsClick } from './pressStart';
 
 type ConfirmDialogProps = {
   /** What is asked: "Delete this capture? It can’t be undone." */
@@ -30,6 +31,12 @@ export function ConfirmDialog({
   const questionId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+
+  // A button answers only a click of its own: not the second click of a
+  // double click whose first, on the row beneath, is what asked.
+  const answer = (then: () => void) => (event: MouseEvent<HTMLElement>) => {
+    if (ownsClick(event.currentTarget, event.detail)) then();
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     // Kept here: not the view's Esc, which would go back from it.
@@ -76,7 +83,7 @@ export function ConfirmDialog({
             ref={cancelRef}
             type="button"
             autoFocus
-            onClick={onCancel}
+            onClick={answer(onCancel)}
             className={`${BUTTON} text-launcher-ink`}
           >
             Cancel
@@ -84,7 +91,7 @@ export function ConfirmDialog({
           <button
             ref={confirmRef}
             type="button"
-            onClick={onConfirm}
+            onClick={answer(onConfirm)}
             className={`${BUTTON} text-launcher-danger`}
           >
             {confirm}
