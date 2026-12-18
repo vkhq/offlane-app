@@ -29,6 +29,7 @@ import {
   shownSelected,
   type Span,
   stackEdges,
+  stackToTop,
   upToCards,
 } from '../../../shared/launcher/resultStack';
 
@@ -560,5 +561,57 @@ describe('moving the keys into the cards', () => {
       app,
       /card=\{\s*cardButton !== null && jobs\.length > 0 \? cardButton : undefined\s*\}/,
     );
+  });
+});
+
+describe('the cards’ stack, scrolled', () => {
+  test('goes back to its top as a new card comes, unless the keys are in it', () => {
+    const before = new Set(['a', 'b']);
+    assert.equal(stackToTop(before, ['c', 'a', 'b'], false), true);
+    assert.equal(stackToTop(new Set(), ['a'], false), true);
+    // The button with the keys stays in sight.
+    assert.equal(stackToTop(before, ['c', 'a', 'b'], true), false);
+    // Cards that only change, or go, leave it where it is.
+    assert.equal(stackToTop(before, ['a', 'b'], false), false);
+    assert.equal(stackToTop(before, ['a'], false), false);
+    assert.match(
+      cardsSource,
+      /if \(region && stackToTop\(shown\.current, ids, keysIn\)\) region\.scrollTop = 0;/,
+    );
+  });
+
+  test('goes back to its top as the keys leave it', () => {
+    assert.match(
+      cardsSource,
+      /if \(region && !region\.contains\(event\.target as Node\)\) \{\s*region\.scrollTop = 0;/,
+    );
+    assert.match(
+      cardsSource,
+      /document\.addEventListener\('focusin', onFocusIn\);\s*return \(\) => document\.removeEventListener\('focusin', onFocusIn\);/,
+    );
+  });
+
+  test('draws its scroll bar beside the cards, not over their edge', () => {
+    const markup = renderToStaticMarkup(
+      createElement(JobCards, {
+        jobs: [job(0)],
+        focusId: null,
+        inputRef: createRef<HTMLInputElement>(),
+        onAction: () => {},
+        onUndo: () => {},
+      }),
+    );
+    const frame = /<div class="([^"]*)"><div id="launcher-jobs"/.exec(
+      markup,
+    )?.[1];
+    const region = /<div id="launcher-jobs"[^>]*class="([^"]*)"/.exec(
+      markup,
+    )?.[1];
+    assert.ok(frame && region);
+    // The space at the right, as wide as at the left, is what scrolls.
+    assert.match(frame, /\bpl-2\b/);
+    assert.doesNotMatch(frame, /\b(?:px|pr)-/);
+    assert.match(region, /\bpr-2\b/);
+    assert.match(region, /\boverflow-y-auto\b/);
   });
 });

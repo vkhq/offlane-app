@@ -131,6 +131,15 @@ export function stackEdges(
   };
 }
 
+/** Whether the cards' stack goes back to its top as its cards change from
+ *  `before` to `now`: as a new card comes, unless the keys are in the
+ *  stack, so the button with them stays in sight. */
+export const stackToTop = (
+  before: ReadonlySet<string>,
+  now: readonly string[],
+  keysIn: boolean,
+): boolean => !keysIn && now.some((id) => !before.has(id));
+
 /** Whether ↑ in the search field goes to the run cards: only from the
  *  list's first row, or with no row selected. From any other row it moves
  *  up the list, rows passed over above a starting row included. */

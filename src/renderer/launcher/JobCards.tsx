@@ -14,7 +14,11 @@ import {
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
 import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
-import { type StackEdges, stackEdges } from '../../shared/launcher/resultStack';
+import {
+  type StackEdges,
+  stackEdges,
+  stackToTop,
+} from '../../shared/launcher/resultStack';
 import { Check, CircleAlert, LoaderCircle } from '../components/icons';
 import { isKey } from './keys';
 
@@ -115,8 +119,31 @@ export function JobCards({
       was.above === now.above && was.below === now.below ? was : now,
     );
   };
-  // As cards come, go and change, before the stack is seen.
-  useLayoutEffect(measure, [jobs]);
+  // The cards shown before, to tell a new one.
+  const shown = useRef<ReadonlySet<string>>(new Set());
+  // As cards come, go and change, before the stack is seen. A new card
+  // brings the stack back to its top, where the newest is, unless the
+  // keys are in it: the button with them stays in sight.
+  useLayoutEffect(() => {
+    const region = stack.current;
+    const ids = jobs.map(({ id }) => id);
+    const keysIn = !!region?.contains(document.activeElement);
+    if (region && stackToTop(shown.current, ids, keysIn)) region.scrollTop = 0;
+    shown.current = new Set(ids);
+    measure();
+  }, [jobs]);
+  // As the keys leave the stack, it goes back to its top: it isn't left
+  // scrolled to wherever ↓ took them.
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const region = stack.current;
+      if (region && !region.contains(event.target as Node)) {
+        region.scrollTop = 0;
+      }
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
   if (jobs.length === 0) return live;
   return (
     <>
@@ -124,8 +151,10 @@ export function JobCards({
       {/* The stack never grows past its own height, whatever the cards in
       it: it scrolls inside itself, and pushes the list down by that much
       at most. The space under it is outside what scrolls, so a card cut
-      off at the stack's foot never runs up to the list's first heading. */}
-      <div className="shrink-0 px-2 pb-1.5">
+      off at the stack's foot never runs up to the list's first heading.
+      The space at its right is inside what scrolls, so its scroll bar is
+      drawn there, beside the cards rather than over their edge. */}
+      <div className="shrink-0 pb-1.5 pl-2">
         {/* A card cut off at an edge of the stack, with more past it, fades
         out there rather than ending mid-line at a hard edge. */}
         <div
@@ -136,7 +165,7 @@ export function JobCards({
           data-above={edges.above || undefined}
           data-below={edges.below || undefined}
           onScroll={measure}
-          className="flex max-h-launcher-jobs flex-col gap-1.5 overflow-y-auto overscroll-none launcher-stack-fade"
+          className="flex max-h-launcher-jobs flex-col gap-1.5 overflow-y-auto overscroll-none pr-2 launcher-stack-fade"
           onKeyDown={(event) => {
             const { key, metaKey, ctrlKey, altKey } = event;
             const all = [
