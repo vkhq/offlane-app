@@ -92,16 +92,18 @@ describe('a phrase’s rows in the list', () => {
   test('a dial is read as one: its stop, where it is, and how to move it', () => {
     const markup = draw();
     const [dial, plain] = options(markup);
-    // Named by its section's heading, as it starts the section, and by the
-    // button inside it, which says the dial.
+    // Named by its section's heading, as it starts the section, and by its
+    // own spoken name, which is never read on its own.
     assert.match(
       dial,
       /aria-labelledby="launcher-results-heading-0 launcher-result-0-name"/,
     );
     assert.match(
       markup,
-      /<button[^>]*id="launcher-result-0-name"[^>]*aria-label="For 2 Hours, Until 13:35, 3 of 4"/,
+      /<span id="launcher-result-0-name" hidden="">For 2 Hours, Until 13:35, 3 of 4<\/span>/,
     );
+    // Said once: the button inside it says only what a press does.
+    assert.doesNotMatch(markup, /<button[^>]*aria-label="For 2 Hours/);
     // How to move it; the phrase's title is in its name.
     assert.match(dial, /aria-description="← and → change it"/);
     assert.match(dial, /h-launcher-dial\b/);

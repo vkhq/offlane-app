@@ -73,18 +73,18 @@ describe('a script’s row in the launcher', () => {
   });
 
   test('is named by its section’s heading, and says its kind once', () => {
-    // The first row of a section is named by the heading and its button,
-    // and the button holds what the row shows: "Script" once there too.
+    // The first row of a section is named by the heading and what the row
+    // shows, which is inside the button it holds: "Script" once there too.
     const html = draw('Script');
     const named = /role="option"[^>]*aria-labelledby="([^"]+)"/.exec(html)?.[1];
     assert.equal(named, `${headingId(0)} ${resultNameId(0)}`);
     assert.match(html, new RegExp(`id="${headingId(0)}"[^>]*>Results<`));
-    const button = new RegExp(
-      `<button[^>]*id="${resultNameId(0)}"[^>]*>([\\s\\S]*?)</button>`,
+    const shown = new RegExp(
+      `<button[^>]*><span id="${resultNameId(0)}"[^>]*>([\\s\\S]*?)</button>`,
     ).exec(html)?.[1];
-    assert.ok(button);
-    assert.equal(times(button, 'Script'), 1);
-    assert.match(wordsOf(button), /Tidy Downloads/);
+    assert.ok(shown);
+    assert.equal(times(shown, 'Script'), 1);
+    assert.match(wordsOf(shown), /Tidy Downloads/);
   });
 
   test('still shows a note that says more than its kind', () => {

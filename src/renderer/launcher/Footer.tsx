@@ -12,8 +12,10 @@ import type { GridKey } from 'offlane-core/shared/launcher/views';
 import { toolLaunches } from './providers/tools';
 
 /** What an action is called in the footer: a held row that runs says its
- *  tool's word ("Compress ↵  Adjust ⌘↵"), one that opens says so. */
-function footerTitle(action: ActionId, item: LauncherItem): string {
+ *  tool's word ("Compress ↵  Adjust ⌘↵"), one that opens says so. A row's
+ *  button, which accessibility presses, says its first action the same
+ *  way. */
+export function footerTitle(action: ActionId, item: LauncherItem): string {
   if (item.source === 'held' && action === 'do' && item.does === 'run') {
     return toolLaunches.get(heldToolOf(item.id) ?? '')?.action ?? 'Run';
   }

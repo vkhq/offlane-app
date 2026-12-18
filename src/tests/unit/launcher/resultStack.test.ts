@@ -245,15 +245,25 @@ describe('a Just Finished row’s note', () => {
     );
 
   test('is read whole, though cut on screen', () => {
+    // In the row's name, which the row takes from an element that is never
+    // read on its own.
+    const names = (markup: string, spoken: string) =>
+      markup.includes(
+        'aria-labelledby="launcher-results-heading-0 launcher-result-0-name"',
+      ) &&
+      markup.includes(
+        `<span id="launcher-result-0-name" hidden="">${spoken}</span>`,
+      );
     const markup = draw(finished('done'));
     assert.ok(
-      markup.includes(`aria-label="Converted look-three-test (0).md, ${NOTE}"`),
+      names(markup, `Converted look-three-test (0).md, ${NOTE}`),
       markup,
     );
     // A run that failed still says so.
     assert.ok(
-      draw(finished('failed')).includes(
-        `aria-label="Converted look-three-test (0).md, ${NOTE}, Failed"`,
+      names(
+        draw(finished('failed')),
+        `Converted look-three-test (0).md, ${NOTE}, Failed`,
       ),
     );
   });

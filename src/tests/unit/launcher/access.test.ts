@@ -28,6 +28,8 @@ const { ActionPanel } =
   require('../../../renderer/launcher/ActionPanel') as typeof import('../../../renderer/launcher/ActionPanel');
 const { ResultList } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
+const { footerTitle } =
+  require('../../../renderer/launcher/Footer') as typeof import('../../../renderer/launcher/Footer');
 const { FormView } =
   require('../../../renderer/launcher/views/FormView') as typeof import('../../../renderer/launcher/views/FormView');
 
@@ -460,52 +462,79 @@ describe('pressing a row of the result list through accessibility', () => {
     );
   });
 
-  test('the row is named once, by its button', () => {
-    // A row read from what it shows: the button holds all of it and is
-    // named by it; the option takes its name from the button, so the name
-    // is written in one place only.
+  test('the row names itself once; its button says what a press does', () => {
+    // A row read from what it shows: the option is named by it, after its
+    // section's heading, and the button around it is called by what a
+    // press does, not by the row.
     const plain = draw([row('Extract Text', { subtitle: 'PDF' })]);
-    const [option] = withRole(tagsOf(plain), 'option');
-    const [button] = tagsOf(plain).filter(({ name }) => name === 'button');
+    const tags = tagsOf(plain);
+    const [option] = withRole(tags, 'option');
+    const [button] = tags.filter(({ name }) => name === 'button');
+    const [heading, own] = option.props['aria-labelledby'].split(' ');
+    assert.equal(heading, 'launcher-results-heading-0');
+    const shown = tags.find(({ props }) => props.id === own);
+    assert.ok(shown);
+    assert.equal(shown.name, 'span');
     assert.equal(option.props['aria-label'], undefined);
-    assert.equal(button.props['aria-label'], undefined);
-    assert.ok(button.props.id);
-    // After its section's heading, as it is the section's first row.
-    assert.deepEqual(option.props['aria-labelledby'].split(' '), [
-      'launcher-results-heading-0',
-      button.props.id,
-    ]);
-    assert.match(plain, /<button[^>]*>.*Extract Text.*PDF.*<\/button>/s);
     assert.equal(nameOf(plain, option), 'Results Extract Text PDF Snippet');
-    // A row with a name of its own: only the button has it.
+    assert.ok(button.props['aria-label']);
+    assert.doesNotMatch(button.props['aria-label'], /Extract Text|PDF/);
+    assert.equal(button.props.id, undefined);
+    assert.equal(button.props['aria-labelledby'], undefined);
+    // A row with a spoken name of its own: only the row is named by it,
+    // through an element that is never read on its own.
     const ran = draw([
       row('run:1', { source: 'run', title: 'Compress PDF', actions: ['open'] }),
     ]);
-    const [runOption] = withRole(tagsOf(ran), 'option');
-    const [runButton] = tagsOf(ran).filter(({ name }) => name === 'button');
-    assert.ok(runButton.props['aria-label']);
+    const ranTags = tagsOf(ran);
+    const [runOption] = withRole(ranTags, 'option');
+    const [runButton] = ranTags.filter(({ name }) => name === 'button');
     assert.equal(runOption.props['aria-label'], undefined);
-    assert.equal(
-      runOption.props['aria-labelledby'],
-      `launcher-results-heading-0 ${runButton.props.id}`,
-    );
-    assert.equal(
-      nameOf(ran, runOption),
-      `Results ${runButton.props['aria-label']}`,
-    );
+    const [runHeading, runOwn] = runOption.props['aria-labelledby'].split(' ');
+    assert.equal(runHeading, 'launcher-results-heading-0');
+    const spoken = ranTags.find(({ props }) => props.id === runOwn);
+    assert.ok(spoken);
+    assert.equal(spoken.props.hidden, '');
+    const name = nameOf(ran, runOption);
+    assert.match(name, /^Results .*Compress PDF/);
+    assert.ok(runButton.props['aria-label']);
+    assert.doesNotMatch(runButton.props['aria-label'], /Compress PDF/);
+    assert.ok(!name.includes(runButton.props['aria-label']));
   });
 
-  test('each row is named by its own button', () => {
-    const html = draw([row('a'), row('b'), row('c')]);
-    const options = withRole(tagsOf(html), 'option');
-    const ids = tagsOf(html)
+  test('a row’s button says what ↵ does with it, as the footer does', () => {
+    const html = draw([
+      row('command:capture-window', {
+        source: 'command',
+        title: 'Capture Window',
+        actions: ['run'],
+      }),
+      row('file:a', { source: 'file', kind: 'file', actions: ['open'] }),
+    ]);
+    const labels = tagsOf(html)
       .filter(({ name }) => name === 'button')
-      .map(({ props }) => props.id);
-    assert.deepEqual(
-      options.map(({ props }) => props['aria-labelledby'].split(' ').at(-1)),
-      ids,
+      .map(({ props }) => props['aria-label']);
+    assert.deepEqual(labels, [
+      footerTitle('run', {
+        id: 'command:capture-window',
+        source: 'command',
+        actions: ['run'],
+      } as never),
+      footerTitle('open', {
+        id: 'file:a',
+        source: 'file',
+        actions: ['open'],
+      } as never),
+    ]);
+  });
+
+  test('each row is named by what it shows, not another row', () => {
+    const html = draw([row('a'), row('b'), row('c')]);
+    const ids = withRole(tagsOf(html), 'option').map(({ props }) =>
+      props['aria-labelledby'].split(' ').at(-1),
     );
     assert.equal(new Set(ids).size, 3);
+    for (const id of ids) assert.match(html, new RegExp(`<span id="${id}"`));
   });
 });
 

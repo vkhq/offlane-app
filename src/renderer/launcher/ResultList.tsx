@@ -88,14 +88,20 @@ import {
 import { keptArt } from './captureArt';
 import { LineIcon, RowIcon } from './RowIcon';
 import { focusedElement, giveKeysBack, keysOwner, passKey } from './rowKeys';
+import { footerTitle } from './Footer';
 import { useIcons } from './useIcons';
 import { quicklinkIcons } from './views/form/parts';
 
 /** The id of a result's row, for the input's aria-activedescendant. */
 export const resultId = (index: number) => `launcher-result-${index}`;
 
-/** The id of the button that names a row, and that accessibility presses. */
+/** The id of what names a row: its label, or else what it shows. */
 export const resultNameId = (index: number) => `launcher-result-${index}-name`;
+
+/** What a row's button is called: what pressing it does, as the footer
+ *  says ↵ does, so the row's own name is said once, by the row. */
+export const pressTitle = (item: LauncherItem): string =>
+  item.actions[0] ? footerTitle(item.actions[0], item) : 'Choose';
 
 export const RESULTS_ID = 'launcher-results';
 
@@ -617,11 +623,12 @@ const subtitleOf = (item: LauncherItem): string | undefined =>
     : undefined;
 
 /**
- * What names a row: the button inside it, and before that its section's
- * heading where the row starts one. The heading is part of the name, as
- * VoiceOver on macOS said a row's name but not its description, so the
- * section was never heard; and it is with the first row only, so it is said
- * once, as moving into a group would say it.
+ * What names a row: its own name (its label, or else what it shows), and
+ * before that its section's heading where the row starts one. The heading
+ * is part of the name, as VoiceOver on macOS said a row's name but not its
+ * description, so the section was never heard; and it is with the first row
+ * only, so it is said once, as moving into a group would say it. The button
+ * inside the row is not part of it: it says what a press does.
  */
 const namedBy = (index: number, startsSection: number | null) =>
   startsSection === null
@@ -818,8 +825,9 @@ export function ResultList({
                     else if (press === 'run') onRun(item);
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
-                  // Named by its button, so the name is said once; the
-                  // first row of a section is named by its heading too.
+                  // Named by its own name, and the first row of a section
+                  // by its heading before that; never by the button inside
+                  // it, which says what a press does.
                   aria-labelledby={namedBy(index, offset === 0 ? place : null)}
                   aria-description={
                     item.dimmed ??
@@ -853,18 +861,24 @@ export function ResultList({
                     offset === 0 ? 'scroll-mt-launcher-heading' : ''
                   }`}
                 >
+                  {label && (
+                    // The row's spoken name, where it has one: read as the
+                    // row's name only, never on its own.
+                    <span id={resultNameId(index)} hidden>
+                      {label}
+                    </span>
+                  )}
                   {/* What accessibility presses. On macOS a list's option
                   is read as plain text, which offers no press, so the row
-                  holds a button that names it; pressed (by VoiceOver or
-                  another app), its click comes to the row, which runs it,
-                  as no pointer made it. It draws nothing of its own: the
-                  row is laid out as if it weren't there, and Tab never
-                  stops on it. */}
+                  holds a button, called by what a press does ("Open
+                  Tool"); pressed (by VoiceOver or another app), its click
+                  comes to the row, which runs it. It draws nothing of its
+                  own: the row is laid out as if it weren't there, and Tab
+                  never stops on it. */}
                   <button
                     type="button"
-                    id={resultNameId(index)}
                     tabIndex={-1}
-                    aria-label={label}
+                    aria-label={pressTitle(item)}
                     onFocus={(event) => {
                       // Given the keys through accessibility, it gives them
                       // back to where they were at the next key.
@@ -891,100 +905,108 @@ export function ResultList({
                     }}
                     className="contents text-start"
                   >
-                    {card ? (
-                      <CalcCardView card={card} />
-                    ) : dial ? (
-                      <DialCard
-                        face={dial}
-                        onStop={(at) => onDial?.(item, index, at)}
-                      />
-                    ) : (
-                      <>
-                        {item.icon ? (
-                          // An app's own icon, drawn as it is (it has its own shape);
-                          // an empty square of the same size until it comes. Bigger
-                          // than a tile, as app icons have a clear margin all round.
-                          <span className="-m-0.5 size-launcher-app-icon shrink-0">
-                            {image && (
-                              <img
-                                src={image}
-                                alt=""
-                                draggable={false}
-                                // A capture's picture is square, with a
-                                // tile's corners, as it has no shape of its
-                                // own.
-                                className={
-                                  item.source === 'capture'
-                                    ? 'size-full rounded-launcher-tile-css squircle'
-                                    : 'size-full'
-                                }
-                              />
-                            )}
-                          </span>
-                        ) : item.detail?.image || item.detail?.colour ? (
-                          <ClipSample
-                            item={item}
-                            className="size-launcher-tile shrink-0 overflow-hidden rounded-launcher-tile-css squircle border border-launcher-line"
-                          />
-                        ) : swatch ? (
-                          <CalcSwatch swatch={swatch} />
-                        ) : ticked ? (
-                          // A file chosen with others.
-                          <span className="flex size-launcher-tile shrink-0 items-center justify-center rounded-launcher-tile-css squircle bg-brand">
-                            <Check size={14} className="text-launcher-ink" />
-                          </span>
-                        ) : 'marks' in look ? (
-                          <RowIcon art={look} />
-                        ) : (
-                          <LineIcon {...look} />
-                        )}
-                        <span
-                          className={`truncate text-launcher-ink ${answer ? 'text-launcher-answer' : ''} ${keepsTitle(item) ? 'max-w-[70%] shrink-0' : ''}`}
-                        >
-                          <CalcLine
-                            line={item.title}
-                            parts={item.calc?.title}
-                          />
-                        </span>
-                        {subtitleOf(item) && (
+                    {/* What the row shows, which names it where it has no label of its own. */}
+                    <span
+                      id={label ? undefined : resultNameId(index)}
+                      className="contents"
+                    >
+                      {card ? (
+                        <CalcCardView card={card} />
+                      ) : dial ? (
+                        <DialCard
+                          face={dial}
+                          onStop={(at) => onDial?.(item, index, at)}
+                        />
+                      ) : (
+                        <>
+                          {item.icon ? (
+                            // An app's own icon, drawn as it is (it has its own shape);
+                            // an empty square of the same size until it comes. Bigger
+                            // than a tile, as app icons have a clear margin all round.
+                            <span className="-m-0.5 size-launcher-app-icon shrink-0">
+                              {image && (
+                                <img
+                                  src={image}
+                                  alt=""
+                                  draggable={false}
+                                  // A capture's picture is square, with a
+                                  // tile's corners, as it has no shape of its
+                                  // own.
+                                  className={
+                                    item.source === 'capture'
+                                      ? 'size-full rounded-launcher-tile-css squircle'
+                                      : 'size-full'
+                                  }
+                                />
+                              )}
+                            </span>
+                          ) : item.detail?.image || item.detail?.colour ? (
+                            <ClipSample
+                              item={item}
+                              className="size-launcher-tile shrink-0 overflow-hidden rounded-launcher-tile-css squircle border border-launcher-line"
+                            />
+                          ) : swatch ? (
+                            <CalcSwatch swatch={swatch} />
+                          ) : ticked ? (
+                            // A file chosen with others.
+                            <span className="flex size-launcher-tile shrink-0 items-center justify-center rounded-launcher-tile-css squircle bg-brand">
+                              <Check size={14} className="text-launcher-ink" />
+                            </span>
+                          ) : 'marks' in look ? (
+                            <RowIcon art={look} />
+                          ) : (
+                            <LineIcon {...look} />
+                          )}
                           <span
-                            // What is cut here is there whole under the
-                            // pointer.
-                            title={keepsTitle(item) ? item.subtitle : undefined}
-                            className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
+                            className={`truncate text-launcher-ink ${answer ? 'text-launcher-answer' : ''} ${keepsTitle(item) ? 'max-w-[70%] shrink-0' : ''}`}
                           >
                             <CalcLine
-                              line={item.subtitle!}
-                              parts={item.calc?.subtitle}
+                              line={item.title}
+                              parts={item.calc?.title}
                             />
                           </span>
-                        )}
-                        {aliasOf(item, aliases) &&
-                          aliasOf(item, aliases) !== item.title && (
-                            <span className="shrink-0 rounded-launcher-keycap-css squircle border border-launcher-line px-1.5 text-launcher-caption text-launcher-soft">
-                              {aliasOf(item, aliases)}
+                          {subtitleOf(item) && (
+                            <span
+                              // What is cut here is there whole under the
+                              // pointer.
+                              title={
+                                keepsTitle(item) ? item.subtitle : undefined
+                              }
+                              className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
+                            >
+                              <CalcLine
+                                line={item.subtitle!}
+                                parts={item.calc?.subtitle}
+                              />
                             </span>
                           )}
-                        {/* The kind, or with ⌘ held its key, in one cell, as wide as
+                          {aliasOf(item, aliases) &&
+                            aliasOf(item, aliases) !== item.title && (
+                              <span className="shrink-0 rounded-launcher-keycap-css squircle border border-launcher-line px-1.5 text-launcher-caption text-launcher-soft">
+                                {aliasOf(item, aliases)}
+                              </span>
+                            )}
+                          {/* The kind, or with ⌘ held its key, in one cell, as wide as
                       the wider, so the row never moves. */}
-                        <span className="ml-auto grid shrink-0 pl-3 text-launcher-soft">
-                          <span
-                            aria-hidden={kindUnread(item) || undefined}
-                            className={`col-start-1 row-start-1 ${numbers && shortcut ? 'invisible' : ''}`}
-                          >
-                            {labelOf(item)}
-                          </span>
-                          {numbers && shortcut && (
-                            <kbd
-                              aria-hidden
-                              className="col-start-1 row-start-1 text-right font-sans"
+                          <span className="ml-auto grid shrink-0 pl-3 text-launcher-soft">
+                            <span
+                              aria-hidden={kindUnread(item) || undefined}
+                              className={`col-start-1 row-start-1 ${numbers && shortcut ? 'invisible' : ''}`}
                             >
-                              {shortcut}
-                            </kbd>
-                          )}
-                        </span>
-                      </>
-                    )}
+                              {labelOf(item)}
+                            </span>
+                            {numbers && shortcut && (
+                              <kbd
+                                aria-hidden
+                                className="col-start-1 row-start-1 text-right font-sans"
+                              >
+                                {shortcut}
+                              </kbd>
+                            )}
+                          </span>
+                        </>
+                      )}
+                    </span>
                   </button>
                 </div>
               );

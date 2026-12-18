@@ -235,12 +235,19 @@ function drawn(item: LauncherItem, selected = 0) {
   const row = tags.find(({ props }) => props.role === 'option');
   assert.ok(row);
   // The row is named by its section's heading, as it is the section's first
-  // row, and then by the button inside it, which accessibility presses.
-  const [heading, button] = row.props['aria-labelledby'].split(' ');
+  // row, and then by its own name, never by the button inside it, which
+  // says what a press does.
+  const [heading, own] = row.props['aria-labelledby'].split(' ');
   assert.equal(heading, 'launcher-results-heading-0');
-  const namer = tags.find(({ props }) => props.id === button);
+  const namer = tags.find(({ props }) => props.id === own);
   assert.ok(namer);
-  return { html, tags, row, name: namer.props['aria-label'] };
+  // A spoken name of its own is kept in an element never read on its own;
+  // a row with none is named by what it shows.
+  const name =
+    namer.props.hidden === ''
+      ? new RegExp(`<span id="${own}" hidden="">([^<]*)</span>`).exec(html)?.[1]
+      : undefined;
+  return { html, tags, row, name };
 }
 
 describe('the card in the list', () => {
