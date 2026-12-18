@@ -12,7 +12,14 @@
 // The folder suggested is always a temporary one: the tests give it, as
 // main has no default.
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -35,6 +42,7 @@ import {
   folderDialogOptions,
   type FolderDialogPlace,
   registerOfflaneFolderIpc,
+  subfoldersOf,
   suggestedFolder,
 } from '../../main/offlaneFolder';
 import {
@@ -49,7 +57,7 @@ import {
   movedWords,
   NEVER_SAVED,
   newerWords,
-  NOT_AN_OFFLANE_FOLDER,
+  notAnOfflaneFolder,
   NOT_SAVED_UNLESS_ON,
   NOTHING_TO_MOVE,
   NOTHING_TO_USE,
@@ -66,6 +74,7 @@ import {
   RESULTS_WHILE_MOVING,
   resultsHereRefusal,
   savedWords,
+  severalOfflaneFolders,
   waitingWords,
   WHEN_TURNED_ON,
 } from '../../shared/offlaneFolder';
@@ -237,6 +246,7 @@ describe('the page’s messages to main', () => {
     state = NO_FOLDER as Record<string, unknown>,
     using = null as Answer | null,
     saveFolder = null as Answer | null,
+    subfolders = {} as Record<string, string[]>,
   } = {}) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: unknown }[] = [];
@@ -310,6 +320,7 @@ describe('the page’s messages to main', () => {
         return dialog.shift() ?? null;
       },
       reveal: async () => '',
+      subfolders: async (folder) => subfolders[folder] ?? [],
       log: (line) => logged.push(line),
     });
     const invoke = (
@@ -636,7 +647,8 @@ describe('the page’s messages to main', () => {
     });
     const answer = await fromPage(OFFLANE_FOLDER_IPC.open);
     assert.deepEqual(dialogs, ['existing']);
-    assert.equal(answer.error?.message, NOT_AN_OFFLANE_FOLDER);
+    // Named as the person knows it, so they can tell which they chose.
+    assert.equal(answer.error?.message, notAnOfflaneFolder('~/Empty'));
     assert.equal(
       (await fromPage(OFFLANE_FOLDER_IPC.use)).error?.message,
       NOTHING_TO_USE,
@@ -660,6 +672,7 @@ describe('the page’s messages to main', () => {
       found: null,
       notes: [PICK_NOTES.cloud],
       inside: null,
+      chosen: '~/Copied',
     });
     // Opened as Keep Both where the page chose nothing, so nothing is lost.
     await fromPage(OFFLANE_FOLDER_IPC.use);
@@ -670,6 +683,99 @@ describe('the page’s messages to main', () => {
           JSON.stringify({ path: found, use: 'open', clash: 'both' }),
       ),
     );
+  });
+
+  test('a folder that holds one Offlane folder by another name stands for it', async () => {
+    // The person chose the folder they copied theirs into, and the copy
+    // is no longer called Offlane, so the core finds nothing by its name.
+    const disk = path.join(HOME, 'Copied');
+    const copy = path.join(disk, 'Offlane from Studio');
+    const { fromPage, asked } = wired({
+      judged: {
+        [disk]: { use: 'inside', path: path.join(disk, 'Offlane'), notes: [] },
+        [path.join(disk, 'Photos')]: {
+          use: 'inside',
+          path: path.join(disk, 'Photos', 'Offlane'),
+          notes: [],
+        },
+        [copy]: { use: 'open', path: copy, notes: [] },
+        [path.join(disk, 'System Bits')]: 'That folder belongs to macOS.',
+      },
+      subfolders: { [disk]: ['Offlane from Studio', 'Photos', 'System Bits'] },
+      dialog: [disk],
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.open);
+    assert.equal(answer.error?.message, undefined);
+    assert.deepEqual(answer.value, {
+      use: 'open',
+      where: '~/Copied/Offlane from Studio',
+      found: null,
+      notes: [],
+      inside: null,
+      chosen: '~/Copied',
+    });
+    // The one found is the one used, never the folder chosen.
+    await fromPage(OFFLANE_FOLDER_IPC.use);
+    const used = asked.filter(
+      ({ method, params }) =>
+        method === 'folder.choose' &&
+        (params as { use?: string }).use !== undefined,
+    );
+    assert.deepEqual(used, [
+      {
+        method: 'folder.choose',
+        params: { path: copy, use: 'open', clash: 'both' },
+      },
+    ]);
+  });
+
+  test('a folder that holds several Offlane folders asks for the one to open', async () => {
+    const disk = path.join(HOME, 'Copied');
+    const one = path.join(disk, 'Studio');
+    const two = path.join(disk, 'Laptop');
+    const { fromPage } = wired({
+      judged: {
+        [disk]: { use: 'inside', path: path.join(disk, 'Offlane'), notes: [] },
+        [one]: { use: 'open', path: one, notes: [] },
+        [two]: { use: 'open', path: two, notes: [] },
+      },
+      subfolders: { [disk]: ['Laptop', 'Studio'] },
+      dialog: [disk],
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.open);
+    assert.equal(answer.error?.message, severalOfflaneFolders('~/Copied'));
+    assert.equal(
+      (await fromPage(OFFLANE_FOLDER_IPC.use)).error?.message,
+      NOTHING_TO_USE,
+    );
+  });
+
+  test('a folder with none inside it says so, by its name', async () => {
+    const disk = path.join(HOME, 'Projects');
+    const { fromPage } = wired({
+      judged: {
+        [disk]: { use: 'inside', path: path.join(disk, 'Offlane'), notes: [] },
+        [path.join(disk, 'Site')]: {
+          use: 'inside',
+          path: path.join(disk, 'Site', 'Offlane'),
+          notes: [],
+        },
+      },
+      subfolders: { [disk]: ['Site'] },
+      dialog: [disk],
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.open);
+    assert.equal(answer.error?.message, notAnOfflaneFolder('~/Projects'));
+  });
+
+  test('only the folders the Finder shows are looked in, links never', async () => {
+    const disk = path.join(root, 'looked-in');
+    mkdirSync(path.join(disk, 'Shown'), { recursive: true });
+    mkdirSync(path.join(disk, '.Hidden'));
+    writeFileSync(path.join(disk, 'a file'), '');
+    symlinkSync(path.join(disk, 'Shown'), path.join(disk, 'Link'));
+    assert.deepEqual(await subfoldersOf(disk), ['Shown']);
+    await assert.rejects(subfoldersOf(path.join(disk, 'not there')));
   });
 
   test('a password is sent only when it is text the core takes', async () => {

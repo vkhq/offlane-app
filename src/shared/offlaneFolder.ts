@@ -120,6 +120,9 @@ export interface FolderPickView {
   where: string;
   /** An Offlane folder already inside the one picked, as words, if any. */
   found: string | null;
+  /** For an Offlane folder found inside the folder the person chose to
+   *  open, the folder they chose, as words; null otherwise. */
+  chosen?: string | null;
   /** What the person should know of where it is, as sentences: a cloud
    *  folder, another disk, or a place macOS asks about. */
   notes: string[];
@@ -356,8 +359,13 @@ export function pickOf(answer: unknown): FolderPick | null {
     : { use: 'make', path, notes: kept };
 }
 
-/** What the page is told of a pick: words, never where it is. */
-export const pickView = (pick: FolderPick, home: string): FolderPickView => ({
+/** What the page is told of a pick: words, never where it is. `chosen` is
+ *  the folder the person chose, where the pick was found inside it. */
+export const pickView = (
+  pick: FolderPick,
+  home: string,
+  chosen?: string,
+): FolderPickView => ({
   use: pick.use,
   where: folderWords(pick.path, home),
   found:
@@ -366,6 +374,7 @@ export const pickView = (pick: FolderPick, home: string): FolderPickView => ({
       : null,
   notes: noteWords(pick.notes),
   ...(pick.use === 'open' && { inside: insideView(pick.inside) }),
+  ...(chosen !== undefined && { chosen: folderWords(chosen, home) }),
 });
 
 /** The view in the core's answer to `folder.choose` once it was done. */
@@ -439,9 +448,21 @@ export function passwordChangeOf(fields: {
   return { change: { password: fields.password, current: fields.current } };
 }
 
-/** Said when the folder picked to open isn't an Offlane folder. */
-export const NOT_AN_OFFLANE_FOLDER =
-  'That isn’t an Offlane folder. Choose the folder you copied, or use a new one.';
+/** Said when the folder picked to open, named as words, isn't an Offlane
+ *  folder and holds none. */
+export const notAnOfflaneFolder = (where: string): string =>
+  `${where} isn’t an Offlane folder. Choose the folder you copied, or use a new one.`;
+
+/** Said when the folder picked to open, named as words, isn't an Offlane
+ *  folder but holds more than one, so which to open is the person's to
+ *  say. */
+export const severalOfflaneFolders = (where: string): string =>
+  `${where} holds more than one Offlane folder. Choose the one to open.`;
+
+/** Said of an Offlane folder found inside the one the person chose, named
+ *  as words, as the screen that opens it shows it. */
+export const foundInsideWords = (chosen: string): string =>
+  `Found inside ${chosen}, the folder you chose.`;
 
 /** Said when Use This Folder comes with no folder shown to use. */
 export const NOTHING_TO_USE = 'Choose a folder first.';

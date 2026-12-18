@@ -9,9 +9,10 @@ import {
   type FolderInsideView,
   LAST_USED_ON,
 } from '../../../shared/folderOpening';
-import type {
-  FolderPageView,
-  FolderPickView,
+import {
+  type FolderPageView,
+  type FolderPickView,
+  foundInsideWords,
 } from '../../../shared/offlaneFolder';
 import { Folder, Info } from '../../components/icons';
 import { ProgressBar } from '../../components/ProgressBar';
@@ -163,6 +164,9 @@ export function OpenScreen({
           {pick.where}
         </p>
       </div>
+      {/* Where it was found inside the folder the person chose, so the
+          folder shown isn't taken for another. */}
+      {pick.chosen && <Note text={foundInsideWords(pick.chosen)} />}
       <UsedBy inside={inside} />
       {pick.notes.map((note) => (
         <Note key={note} text={note} />
