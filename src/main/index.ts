@@ -1764,7 +1764,6 @@ const offlaneFolderIpc = registerOfflaneFolderIpc({
   registry,
   appOrigin: pageOrigin,
   home: app.getPath('home'),
-  downloads: app.getPath('downloads'),
   suggested: suggestedFolder(
     app.getPath('home'),
     devUserData(app.isPackaged, process.env, app.getPath('appData')) !== null,

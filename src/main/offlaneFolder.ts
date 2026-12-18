@@ -122,10 +122,6 @@ export type OfflaneFolderIpcDeps = {
   appOrigin: string;
   /** The person's home folder, which a folder is shown from as "~". */
   home: string;
-  /** The Download Folder Offlane starts with, macOS's Downloads, where
-   *  results go back to once the folder they were saved in is no longer
-   *  used. Its place in the home folder where not given. */
-  downloads?: string;
   /** The folder Offlane suggests. Always given: tests give a temporary
    *  folder, so none can reach a real one. */
   suggested: string;
@@ -506,10 +502,11 @@ export function registerOfflaneFolderIpc(
   });
   // Results saved inside the folder would go on being saved there once it
   // is no longer used, which the person would expect to stop with it. The
-  // core keeps the save folder as it is, and doesn't know where results
-  // went before the folder was used, so they go back to the Download Folder
-  // Offlane starts with, and Settings says so. Results saved anywhere else
-  // stay where they are.
+  // core gives them their place back as it lets the folder go: where they
+  // were saved before the folder was used, or else the Download Folder
+  // Offlane starts with. Main changes nothing of it, so the core alone
+  // decides where results go, and only says where that is now. Results
+  // saved anywhere else stay where they are.
   handleFrom(OFFLANE_FOLDER_IPC.stop, async (page) => {
     shown.delete(page.id);
     // A folder whose state can't be read is still let go of: only where
@@ -522,14 +519,15 @@ export function registerOfflaneFolderIpc(
     if (folder === null || saved === null || !within(saved, folder)) {
       return done(page, answer);
     }
-    const downloads = deps.downloads ?? path.join(home, 'Downloads');
-    try {
-      await call(page, 'settings.update', { downloadDir: downloads });
-    } catch {
+    // Where they go now can't be read: nothing is said, rather than a
+    // place that may be wrong.
+    const now = await saveFolder(page);
+    if (now === null) return done(page, answer);
+    if (within(now, folder)) {
       log('Results still go to the stopped folder’s save folder.');
-      return done(page, answer, resultsNotBackWords(folderWords(saved, home)));
+      return done(page, answer, resultsNotBackWords(folderWords(now, home)));
     }
-    return done(page, answer, resultsBackWords(folderWords(downloads, home)));
+    return done(page, answer, resultsBackWords(folderWords(now, home)));
   });
 
   // Shown as the launcher's Show Offlane Folder shows it: refused, in its

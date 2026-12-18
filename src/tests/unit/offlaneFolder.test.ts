@@ -1219,7 +1219,9 @@ describe('Settings’ messages to main', () => {
     }),
     refuse = {} as Record<string, string>,
     saveDir = path.join(HOME, 'Downloads'),
-    downloads = undefined as string | undefined,
+    // Where the core puts results back as it lets the folder go, as
+    // offlane-core does from 1.62.0; left where they were when not given.
+    givenBack = undefined as string | undefined,
   } = {}) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: unknown }[] = [];
@@ -1262,7 +1264,10 @@ describe('Settings’ messages to main', () => {
         takenIn: 1,
         listsPutRight: 0,
       }),
-      'folder.stop': () => NONE,
+      'folder.stop': () => {
+        if (givenBack !== undefined) saveDir = givenBack;
+        return NONE;
+      },
       'settings.get': () => ({
         downloadDir: saveDir,
         toolkitsOnboarded: true,
@@ -1299,7 +1304,6 @@ describe('Settings’ messages to main', () => {
       ...deps,
       ipcHandle: ipcAdapter(deps),
       home: HOME,
-      ...(downloads !== undefined && { downloads }),
       suggested: SUGGESTED,
       chooseFolder: async (_page, kind, { from }) => {
         dialogs.push({ kind, from });
@@ -1521,38 +1525,36 @@ describe('Settings’ messages to main', () => {
     assert.equal((answer.value as { said: unknown }).said, null);
   });
 
-  test('Stop Using puts results saved in the folder back in the Download Folder', async () => {
+  test('Stop Using says where the core put results saved in the folder back', async () => {
     const downloads = path.join(HOME, 'Downloads');
-    const { fromPage, asked } = wired({
+    const { fromPage, methods } = wired({
       saveDir: path.join(FOLDER, 'data'),
-      downloads,
+      givenBack: downloads,
     });
     const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
     assert.equal(answer.ok, true);
-    const update = asked.filter(({ method }) => method === 'settings.update');
-    assert.deepEqual(update, [
-      { method: 'settings.update', params: { downloadDir: downloads } },
+    // The core alone sets where results go: main only reads it, before
+    // the folder is let go of and after.
+    assert.deepEqual(methods(), [
+      'folder.state',
+      'settings.get',
+      'folder.stop',
+      'settings.get',
     ]);
-    // After the folder is let go of, never before.
-    const order = asked.map(({ method }) => method);
-    assert.ok(order.indexOf('folder.stop') < order.indexOf('settings.update'));
     const done = answer.value as { said: string; view: { where: unknown } };
     assert.equal(done.view.where, null);
     assert.equal(done.said, resultsBackWords('~/Downloads'));
     assert.doesNotMatch(done.said, new RegExp(HOME));
   });
 
-  test('a Download Folder given elsewhere is the one results go back to', async () => {
-    const downloads = path.join(HOME, 'Elsewhere', 'Downloads');
-    const { fromPage, asked } = wired({ saveDir: FOLDER, downloads });
+  test('where results were saved before the folder is the place said, not the Download Folder', async () => {
+    const before = path.join(HOME, 'Pictures', 'Results');
+    const { fromPage, methods } = wired({ saveDir: FOLDER, givenBack: before });
     const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
-    assert.deepEqual(
-      asked.find(({ method }) => method === 'settings.update')?.params,
-      { downloadDir: downloads },
-    );
+    assert.ok(!methods().includes('settings.update'));
     assert.equal(
       (answer.value as { said: string }).said,
-      resultsBackWords('~/Elsewhere/Downloads'),
+      resultsBackWords('~/Pictures/Results'),
     );
   });
 
@@ -1565,14 +1567,14 @@ describe('Settings’ messages to main', () => {
     assert.ok(!methods().includes('settings.update'));
   });
 
-  test('results that can’t be put back are said, with where they still go', async () => {
-    const { fromPage } = wired({
+  test('results the core couldn’t put back are said, with where they still go', async () => {
+    const { fromPage, methods } = wired({
       saveDir: path.join(FOLDER, 'data'),
-      refuse: { 'settings.update': 'That folder no longer exists.' },
     });
     const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
     // The folder is no longer used all the same.
     assert.equal(answer.ok, true);
+    assert.ok(!methods().includes('settings.update'));
     assert.equal(
       (answer.value as { said: string }).said,
       resultsNotBackWords('~/Offlane/data'),
