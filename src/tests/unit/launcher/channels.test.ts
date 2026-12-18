@@ -25,7 +25,10 @@ import {
   registerLauncherSettingsIpc,
 } from '../../../main/launcher/ipc';
 import type { PanelHandle } from '../../../main/launcher/screen/window';
-import { launcherTopicNames } from 'offlane-core/shared/core/launcherApi';
+import {
+  launcherTopicNames,
+  SUPERSEDED_ID,
+} from 'offlane-core/shared/core/launcherApi';
 import type { Effect } from 'offlane-core/shared/launcher/effects';
 import {
   LAUNCHER_IPC,
@@ -115,10 +118,27 @@ function standIn(service: object, calls: Calls): void {
   const state = { enabled: true };
   Object.assign(service, {
     state: answer('state', { ready: ['compress-video'] }),
+    // Answered as the core answers a search that finds nothing: with
+    // `outputs`, empty, beside `items`.
     search: answer('search', (request: { requestId: number }) => ({
       requestId: request.requestId,
       items: [],
+      outputs: [],
     })),
+    // The search the launcher's method makes, which gives way to a later
+    // one of the same connection. Here it is answered at once, as the last
+    // search is, unless the query is `given way`: then it gave way, and
+    // the method answers for it.
+    searchLatest: answer(
+      'searchLatest',
+      async (
+        request: { requestId: number; query: string },
+        reply: (found: unknown) => unknown,
+      ) =>
+        request.query === 'given way'
+          ? null
+          : reply({ requestId: request.requestId, items: [], outputs: [] }),
+    ),
     cancelSearch: answer('cancelSearch'),
     searched: answer('searched'),
     viewSearch: answer('viewSearch', async () => []),
@@ -546,7 +566,41 @@ describe('the launcher’s channels', () => {
       requestId: 3,
       query: 'comp',
     });
-    assert.deepEqual(answer, { ok: true, value: { requestId: 3, items: [] } });
+    assert.deepEqual(answer, {
+      ok: true,
+      value: { requestId: 3, items: [], outputs: [] },
+    });
+    // The search the core's method makes, with what the page asked.
+    assert.deepEqual(
+      w.calls.map(({ name }) => name),
+      ['searchLatest'],
+    );
+    assert.deepEqual(w.calls[0].args[0], { requestId: 3, query: 'comp' });
+  });
+
+  test('a search a later one took the place of reaches the page as the core answers it, for the page to drop', async () => {
+    const answer = await w.invoke(LAUNCHER_IPC.search, launcherOrigin, {
+      requestId: 6,
+      query: 'given way',
+      traceId: '0a1b2c3e',
+    });
+    // Below any id the page counts up from, so the page never takes it
+    // for the answer it waits for.
+    assert.deepEqual(answer, {
+      ok: true,
+      value: { requestId: SUPERSEDED_ID, items: [], superseded: true },
+    });
+    // Its trace has no answer from the core: the line, once the page
+    // reports, has the time it was sent on and nothing more of main's.
+    w.send(TRACE_IPC.report, launcherOrigin, {
+      id: '0a1b2c3e',
+      q: 'given way',
+      at: 990,
+      ms: { toMain: 2 },
+    });
+    assert.equal(w.lines.length, 1);
+    const line = JSON.parse(w.lines[0].slice('launcher-trace '.length));
+    assert.deepEqual(Object.keys(line.ms), ['toMain', 'toCore']);
   });
 
   test('a traced search is answered as before, and its line written once the page reports', async () => {
@@ -555,7 +609,10 @@ describe('the launcher’s channels', () => {
       query: 'comp',
       traceId: '0a1b2c3d',
     });
-    assert.deepEqual(answer, { ok: true, value: { requestId: 4, items: [] } });
+    assert.deepEqual(answer, {
+      ok: true,
+      value: { requestId: 4, items: [], outputs: [] },
+    });
     assert.equal(w.lines.length, 0);
     const report = {
       id: '0a1b2c3d',

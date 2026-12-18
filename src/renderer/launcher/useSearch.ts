@@ -199,7 +199,10 @@ export function useMainResults(
       })
       .then((response) => {
         run?.answered();
-        if (response.requestId !== latest.current) {
+        // An answer to an older request is dropped, and so is one a later
+        // search took the place of in the core (`superseded`): its id is
+        // below any this counts up from, so it is never the latest.
+        if (response.superseded || response.requestId !== latest.current) {
           run?.dropped();
           return;
         }
