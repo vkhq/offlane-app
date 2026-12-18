@@ -132,3 +132,16 @@ export function fileFieldPressed(
   const field = fields.find((one) => one.kind === 'text' && one.link);
   return field?.id ?? null;
 }
+
+/** Why the folder chooser opens by itself over a quicklink's form: the
+ *  folder it names isn't on this Mac, and is to be found again. */
+export const FOLDER_ELSEWHERE_WORDS =
+  'This quicklink’s folder isn’t on this Mac. Choose where it is here.';
+
+/** What a form says at its top as it shows: why its file button was
+ *  pressed for the person, where main asked for that; else nothing. */
+export const pressedWords = (
+  fields: readonly FormField[],
+  press: string | undefined,
+): string | null =>
+  fileFieldPressed(fields, press) === null ? null : FOLDER_ELSEWHERE_WORDS;

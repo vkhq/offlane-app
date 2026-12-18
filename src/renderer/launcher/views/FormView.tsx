@@ -12,6 +12,7 @@ import type {
 import type { ComboShown } from 'offlane-core/shared/tweaks/comboKey';
 import {
   fileFieldPressed,
+  pressedWords,
   type FormAnswer,
   isTickList,
   listedTicksFrom,
@@ -83,6 +84,10 @@ export function FormView({
   /** Choices main has put in place of those it gave, by field. */
   const [resolved, setResolved] = useState<Record<string, FormOption>>({});
   const formRef = useRef<HTMLFormElement>(null);
+  // Said for as long as the form is open, so it is still there to read
+  // once the chooser that opened over it is closed.
+  const [why] = useState(() => pressedWords(view.fields, press));
+  const whyId = useId();
 
   const focusField = (id: string) =>
     formRef.current
@@ -205,6 +210,7 @@ export function FormView({
       <form
         ref={formRef}
         aria-label={view.title}
+        aria-describedby={why ? whyId : undefined}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -229,6 +235,14 @@ export function FormView({
         }}
         className="min-h-0 flex-1 overflow-y-auto overscroll-none pt-1.5 pb-12"
       >
+        {why && (
+          <p
+            id={whyId}
+            className="px-4 pb-2 text-launcher-small text-launcher-soft"
+          >
+            {why}
+          </p>
+        )}
         {isTickList(view.fields) ? (
           <div className="px-4">{view.fields.map(tick)}</div>
         ) : (
