@@ -98,6 +98,19 @@ export const resultId = (index: number) => `launcher-result-${index}`;
 /** The id of what names a row: its label, or else what it shows. */
 export const resultNameId = (index: number) => `launcher-result-${index}-name`;
 
+/** The id of a row's title as drawn, which its button is described by. */
+export const resultTitleId = (index: number) =>
+  `launcher-result-${index}-title`;
+
+/**
+ * What a row's button is described by: the row's title, so VoiceOver says
+ * "Run Command, Capture Window" on the button, which is named only by what
+ * a press does. A card or a dial draws no title of its own, so it is
+ * described by what names the row instead.
+ */
+export const pressDescribedBy = (index: number, drawnTitle: boolean) =>
+  drawnTitle ? resultTitleId(index) : resultNameId(index);
+
 /** What a row's button is called: what pressing it does, as the footer
  *  says ↵ does, so the row's own name is said once, by the row. */
 export const pressTitle = (item: LauncherItem): string =>
@@ -777,6 +790,11 @@ export function ResultList({
                   aria-selected={
                     ticks ? ariaSelected(item, active, ticks) : active
                   }
+                  // Where the row is among all of them, across the sections,
+                  // given outright: VoiceOver read a row with a button in it
+                  // as text, saying neither "selected" nor "3 of 12".
+                  aria-setsize={all.length}
+                  aria-posinset={index + 1}
                   aria-keyshortcuts={
                     shortcut ? `Meta+${shortcut.slice(1)}` : undefined
                   }
@@ -871,14 +889,16 @@ export function ResultList({
                   {/* What accessibility presses. On macOS a list's option
                   is read as plain text, which offers no press, so the row
                   holds a button, called by what a press does ("Open
-                  Tool"); pressed (by VoiceOver or another app), its click
-                  comes to the row, which runs it. It draws nothing of its
-                  own: the row is laid out as if it weren't there, and Tab
-                  never stops on it. */}
+                  Tool") and described by the row's title, so the title is
+                  said after it once, never in its name too; pressed (by
+                  VoiceOver or another app), its click comes to the row,
+                  which runs it. It draws nothing of its own: the row is laid
+                  out as if it weren't there, and Tab never stops on it. */}
                   <button
                     type="button"
                     tabIndex={-1}
                     aria-label={pressTitle(item)}
+                    aria-describedby={pressDescribedBy(index, !card && !dial)}
                     onFocus={(event) => {
                       // Given the keys through accessibility, it gives them
                       // back to where they were at the next key.
@@ -958,6 +978,7 @@ export function ResultList({
                             <LineIcon {...look} />
                           )}
                           <span
+                            id={resultTitleId(index)}
                             className={`truncate text-launcher-ink ${answer ? 'text-launcher-answer' : ''} ${keepsTitle(item) ? 'max-w-[70%] shrink-0' : ''}`}
                           >
                             <CalcLine

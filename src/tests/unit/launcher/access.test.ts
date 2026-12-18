@@ -385,6 +385,23 @@ describe('the result list', () => {
     }
   });
 
+  test('says where each row is among all of them, across the sections', () => {
+    const options = withRole(tags, 'option');
+    assert.deepEqual(
+      options.map(({ props }) => [
+        props['aria-posinset'],
+        props['aria-setsize'],
+      ]),
+      [
+        ['1', '3'],
+        ['2', '3'],
+        ['3', '3'],
+      ],
+    );
+    // A row with a button inside still says whether it is selected.
+    assert.ok(options.every(({ props }) => props['aria-selected']));
+  });
+
   test('says the selected row wherever the selection moves', () => {
     assert.deepEqual(said(draw(0)), ['true', 'false', 'false']);
     assert.deepEqual(said(draw(2)), ['false', 'false', 'true']);
@@ -526,6 +543,71 @@ describe('pressing a row of the result list through accessibility', () => {
         actions: ['open'],
       } as never),
     ]);
+  });
+
+  test('a row’s button is described by the row’s title, never named by it', () => {
+    // VoiceOver says "Run Command, Capture Window" on the button: its name
+    // is what a press does, and the title follows once, as its description.
+    const html = draw([
+      row('command:capture-window', {
+        source: 'command',
+        title: 'Capture Window',
+        subtitle: 'Offlane',
+        actions: ['run'],
+      }),
+      row('run:1', {
+        source: 'run',
+        title: 'Compress PDF',
+        subtitle: 'Saved as a.pdf',
+        actions: ['open'],
+      }),
+    ]);
+    const buttons = tagsOf(html).filter(({ name }) => name === 'button');
+    assert.equal(buttons.length, 2);
+    assert.deepEqual(
+      buttons.map(({ props }) => props['aria-describedby']),
+      ['launcher-result-0-title', 'launcher-result-1-title'],
+    );
+    assert.deepEqual(
+      buttons.map(({ props }) => textOf(html, props['aria-describedby'])),
+      ['Capture Window', 'Compress PDF'],
+    );
+    for (const { props } of buttons) {
+      assert.doesNotMatch(props['aria-label'], /Capture Window|Compress PDF/);
+      assert.equal(props['aria-labelledby'], undefined);
+    }
+    // The title is drawn inside the button, and is no name of the row's on
+    // its own: the row is still named as before.
+    const [command] = withRole(tagsOf(html), 'option');
+    assert.equal(
+      nameOf(html, command),
+      'Results Capture Window Offlane Command',
+    );
+  });
+
+  test('a dial’s button is described by what the row says of it', () => {
+    // A dial draws no title of its own: what names the row describes it.
+    const stop = { label: '1h', title: 'For 1 Hour', note: 'Until 12:35' };
+    const html = renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [
+          {
+            heading: 'Don’t Sleep',
+            items: [row('phrase:1', { source: 'phrase' })] as never,
+          },
+        ],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+        dialOf: () => ({ stop, at: 0, stops: [stop], share: 0 }),
+      }),
+    );
+    const [button] = tagsOf(html).filter(({ name }) => name === 'button');
+    assert.equal(button.props['aria-describedby'], 'launcher-result-0-name');
+    assert.equal(
+      textOf(html, 'launcher-result-0-name'),
+      'For 1 Hour, Until 12:35, 1 of 1',
+    );
   });
 
   test('each row is named by what it shows, not another row', () => {
