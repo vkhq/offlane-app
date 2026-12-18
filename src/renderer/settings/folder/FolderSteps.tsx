@@ -30,6 +30,7 @@ import {
   folderCardShows,
   folderIntro,
   type FolderKnown,
+  type OpenedLock,
   passwordStep,
   resultsStay,
 } from './steps';
@@ -524,6 +525,9 @@ export function FolderSteps({
   /** Whether an Offlane folder already was opened, so what this Mac still
    *  needs is shown last. */
   const opened = useRef(false);
+  /** What the screen that opened it knew of its password, kept for the
+   *  password's step, which may come only once it is taken in. */
+  const lock = useRef<OpenedLock | null>(null);
   /** What this Mac still needs, once asked for. */
   const [needs, setNeeds] = useState<{
     list: StillNeededList;
@@ -557,7 +561,7 @@ export function FolderSteps({
   /** The password's screen once a folder is in use, or the end. */
   const afterUse = (view: FolderPageView) => {
     setUsed(view);
-    const next = passwordStep(view);
+    const next = passwordStep(view, lock.current);
     if (next) setScreen(next);
     else end(view.state);
   };
@@ -595,8 +599,9 @@ export function FolderSteps({
         // The first screen suggests a folder again, and that is the one
         // main keeps to be used from then on.
         onBack={() => setScreen('folder')}
-        onOpened={(view) => {
+        onOpened={(view, known) => {
           opened.current = true;
+          lock.current = known;
           if (stillOpening(view.opening)) {
             setUsed(view);
             setScreen('opening');

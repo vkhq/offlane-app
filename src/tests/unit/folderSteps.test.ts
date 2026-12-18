@@ -22,6 +22,7 @@ import {
   createCardAnswer,
   firstStep,
   folderCardShows,
+  openedLock,
   passwordStep,
   changeLabel,
   bringFocusIn,
@@ -86,6 +87,42 @@ describe('the password step', () => {
 
   test('a folder whose key this Mac has asks nothing', () => {
     assert.equal(passwordStep({ private: 'saved' }), null);
+  });
+
+  test('a folder opened with its password typed asks nothing more', () => {
+    // The core answers a folder it was only just given before it has read
+    // it, as having no password: it has one all the same.
+    const typed = openedLock(true, true);
+    assert.deepEqual(typed, { hasPassword: true, typed: true });
+    assert.equal(passwordStep({ private: 'no-password' }, typed), null);
+    assert.equal(passwordStep({ private: 'saved' }, typed), null);
+    // Read, and still locked: the password is asked for again.
+    assert.equal(passwordStep({ private: 'locked' }, typed), 'unlock');
+  });
+
+  test('a folder opened with a password, but not typed, asks for it', () => {
+    const later = openedLock(true, false);
+    assert.equal(passwordStep({ private: 'no-password' }, later), 'unlock');
+    assert.equal(passwordStep({ private: 'locked' }, later), 'unlock');
+    // This Mac keeps its key already.
+    assert.equal(passwordStep({ private: 'saved' }, later), null);
+  });
+
+  test('what a folder holds that couldn’t be read: a password typed says it has one', () => {
+    assert.deepEqual(openedLock(undefined, true), {
+      hasPassword: true,
+      typed: true,
+    });
+    // Nothing typed: not known, so the folder says.
+    assert.equal(openedLock(undefined, false), null);
+  });
+
+  test('a folder opened without a password is offered one, as a new one is', () => {
+    assert.equal(openedLock(false, false), null);
+    assert.equal(
+      passwordStep({ private: 'no-password' }, openedLock(false, false)),
+      'password',
+    );
   });
 });
 

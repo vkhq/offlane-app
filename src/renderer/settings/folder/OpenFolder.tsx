@@ -34,6 +34,7 @@ import {
   StepDialog,
   usePresses,
 } from './StepDialog';
+import { openedLock, type OpenedLock } from './steps';
 import { folderTrace } from './trace';
 
 // An Offlane folder that is in use already, perhaps copied from another Mac:
@@ -89,7 +90,8 @@ function UsedBy({ inside }: { inside: FolderInsideView | null }) {
 /**
  * What an Offlane folder already holds, and how it is opened here. Back
  * goes to the first screen; Open Folder opens it as chosen, and is told the
- * folder as it then stands.
+ * folder as it then stands, with what is known of its password (see
+ * `openedLock`).
  */
 export function OpenScreen({
   pick,
@@ -98,7 +100,7 @@ export function OpenScreen({
 }: {
   pick: FolderPickView;
   onBack: () => void;
-  onOpened: (view: FolderPageView) => void;
+  onOpened: (view: FolderPageView, lock: OpenedLock | null) => void;
 }) {
   const inside = pick.inside ?? null;
   const [clash, setClash] = useState<ClashChoice>(DEFAULT_CLASH);
@@ -120,14 +122,17 @@ export function OpenScreen({
     folderTrace('open.submit');
     setBusy(true);
     setProblem('');
+    // Whether a password went with it: only where the folder may have one,
+    // as main sends it only then.
+    const typed = inside?.locked !== false && password !== '';
     try {
       const view = await bridge.use({
         clash,
         ...(setUpLike && { setUpLike: true }),
-        ...(inside?.locked !== false && password !== '' && { password }),
+        ...(typed && { password }),
       });
       setPassword('');
-      onOpened(view);
+      onOpened(view, openedLock(inside?.locked, typed));
     } catch (error) {
       // A password the folder doesn't take is said so, and stays to be put
       // right; main still keeps the folder shown, to try again.
