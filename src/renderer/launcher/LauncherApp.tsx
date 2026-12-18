@@ -179,7 +179,11 @@ import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
 import { useHeldSavesTo } from './useHeldSavesTo';
 import { withCommandSubtitles } from '../../shared/launcher/commandSubtitles';
-import { heldReselect } from '../../shared/launcher/heldRefusal';
+import {
+  heldOffered,
+  heldPanelActions,
+  heldReselect,
+} from '../../shared/launcher/heldRefusal';
 import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
 import {
@@ -704,10 +708,14 @@ export function LauncherApp() {
         : [{ heading: 'Recent Outputs', items: outputs }];
     }
     if (attached) {
+      // A row refused for the files offers nothing but why, and ⌘K.
       return withTyped(
         heldSections(attached, query, toolWords),
         typedNow?.rows ?? [],
-      );
+      ).map((section) => ({
+        ...section,
+        items: section.items.map(heldOffered),
+      }));
     }
     // For a tool picked first: what Offlane made lately, then files found,
     // only those it takes.
@@ -1568,8 +1576,11 @@ export function LauncherApp() {
       .actions(item.id)
       .then((all) => {
         // In a list of them to change, only what it offers.
-        const actions =
-          view && item.source === 'quicklink' ? offered(item, all) : all;
+        // A held row refused for the files: nothing to adjust either.
+        const actions = heldPanelActions(
+          item,
+          view && item.source === 'quicklink' ? offered(item, all) : all,
+        );
         // For an answer, the tool that does something about it.
         const follow =
           item.id === CALC_ANSWER_ID && calc?.tool
