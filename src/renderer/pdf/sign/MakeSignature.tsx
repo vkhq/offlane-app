@@ -22,6 +22,7 @@ import {
   type InkColour,
   type InkState,
   MAX_TYPED,
+  SWATCH_EDGE,
   cleanTyped,
   emptyInk,
   hasInk,
@@ -304,7 +305,7 @@ export function MakeSignature({
                   aria-label={swatch[one].name}
                   title={swatch[one].name}
                   onClick={() => setColour(one)}
-                  className={`size-5 rounded-full outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-3 focus-visible:ring-accent ${swatch[one].className} ${
+                  className={`size-5 rounded-full outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-3 focus-visible:ring-accent ${SWATCH_EDGE} ${swatch[one].className} ${
                     chosen ? 'ring-2 ring-ink-soft' : ''
                   }`}
                 />
@@ -399,7 +400,7 @@ export function MakeSignature({
           <button
             type="submit"
             disabled={!ready || saving}
-            className="h-8 shrink-0 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-accent disabled:opacity-40"
+            className="h-8 shrink-0 rounded-lg bg-brand-strong px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-accent disabled:opacity-40"
           >
             {saving ? 'Adding…' : `Add ${Title}`}
           </button>

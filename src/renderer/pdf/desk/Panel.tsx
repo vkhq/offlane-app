@@ -182,7 +182,7 @@ export function MainButton({
           .join(' ') || undefined
       }
       onClick={() => void press()}
-      className={`h-9 shrink-0 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white aria-disabled:bg-field aria-disabled:text-ink-soft ${
+      className={`h-9 shrink-0 rounded-lg bg-brand-strong px-4 text-[13px] font-semibold text-white aria-disabled:bg-field aria-disabled:text-ink-soft ${
         drawer ? 'min-w-40' : 'w-full'
       }`}
     >

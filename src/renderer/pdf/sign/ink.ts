@@ -36,6 +36,11 @@ export const INK: Record<
   blue: { css: '#193cb8', rgb: [0x19, 0x3c, 0xb8] },
 };
 
+/** The edge round an ink colour's swatch, chosen or not: black or a deep
+ *  blue hardly shows on a dark surface by itself. The soft ink keeps 3:1
+ *  against every surface a swatch sits on, in both looks. */
+export const SWATCH_EDGE = 'border border-ink-soft';
+
 /** How thick a line is drawn, in CSS pixels of the pad: thinnest when the
  *  hand moves fast, thickest when it lingers. */
 export interface Nib {

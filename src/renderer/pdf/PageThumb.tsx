@@ -184,7 +184,7 @@ export function PageFrame({
           </span>
         )}
         {kept && (
-          <span className="absolute top-1 left-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-semibold text-white tabular-nums">
+          <span className="absolute top-1 left-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand-strong px-1 text-[11px] font-semibold text-white tabular-nums">
             {mark}
           </span>
         )}

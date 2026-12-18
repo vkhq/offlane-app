@@ -777,9 +777,9 @@ const Page = memo(function Page({
           {...quiet(() => handlers.onToggle(key))}
           className={`grid place-items-center rounded-full ${
             numbered
-              ? 'h-5 min-w-5 bg-brand px-1 text-[11px] font-semibold text-white tabular-nums shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
+              ? 'h-5 min-w-5 bg-brand-strong px-1 text-[11px] font-semibold text-white tabular-nums shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
               : selected
-                ? 'size-4.5 bg-brand text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
+                ? 'size-4.5 bg-brand-strong text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)]'
                 : 'size-4.5 bg-black/30 ring-[1.5px] ring-white/90 ring-inset backdrop-blur-sm'
           }`}
         >
@@ -845,7 +845,7 @@ const hoverButton =
 
 /** The scissors on a page a part starts at. */
 const cutOnButton =
-  'grid size-4.5 place-items-center rounded-full bg-brand text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)]';
+  'grid size-4.5 place-items-center rounded-full bg-brand-strong text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)]';
 
 /** Where the size pages are drawn at is kept on this Mac, for every PDF
  *  tool. */

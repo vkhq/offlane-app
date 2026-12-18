@@ -482,7 +482,7 @@ export function Closer({
             aria-hidden
             className={`grid size-3.5 place-items-center rounded-full ${
               selected
-                ? 'bg-brand text-white'
+                ? 'bg-brand-strong text-white'
                 : 'ring-[1.5px] ring-ink-faint ring-inset'
             }`}
           >
@@ -655,7 +655,7 @@ function PageView({
         </span>
       )}
       {kept && (
-        <span className="absolute top-2 left-2 grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-[12px] font-semibold text-white tabular-nums">
+        <span className="absolute top-2 left-2 grid h-6 min-w-6 place-items-center rounded-full bg-brand-strong px-1.5 text-[12px] font-semibold text-white tabular-nums">
           {mark}
         </span>
       )}

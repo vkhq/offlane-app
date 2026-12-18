@@ -664,7 +664,7 @@ export function FolderCardView({
         <button
           type="button"
           onClick={onChoose}
-          className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-white"
+          className="h-7.5 shrink-0 rounded-lg bg-brand-strong px-3.5 font-semibold text-white"
         >
           Choose Folder…
         </button>

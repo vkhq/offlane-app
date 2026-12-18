@@ -179,6 +179,30 @@ describe('words in Dark Mode', () => {
   });
 });
 
+describe('white words on the brand’s red', () => {
+  /** White against a token's colour in one look. */
+  const onWhite = (set: Map<string, string>, back: string) => {
+    const colour = channels(set.get(`--color-${back}`));
+    assert.ok(colour, `${back} is a plain colour`);
+    return 1.05 / (luminance(colour) + 0.05);
+  };
+
+  test('read at 4.5:1 on the strong red, in both looks', () => {
+    for (const [name, set] of [
+      ['light', light],
+      ['dark', dark],
+    ] as const) {
+      const ratio = onWhite(set, 'brand-strong');
+      assert.ok(ratio >= 4.5, `${name}: ${ratio.toFixed(2)}`);
+    }
+    // The brand's own red stays where no words sit on it.
+    assert.equal(light.get('--color-brand'), '#e5432a');
+    assert.equal(dark.get('--color-brand'), '#e5432a');
+    assert.equal(light.get('--color-brand-strong'), '#d63c24');
+    assert.equal(dark.get('--color-brand-strong'), '#d63c24');
+  });
+});
+
 describe('words in light, as before', () => {
   test('ink and ink-soft read on the greys text sits on', () => {
     for (const back of ['canvas', 'panel', 'group', 'card', 'well']) {
@@ -216,6 +240,74 @@ describe('the main window’s parts', () => {
           ].map(([utility]) => `${file}: ${utility}`),
     );
     assert.deepEqual(found, []);
+  });
+
+  test('put white words only on the strong red, never the brand’s own', () => {
+    // White icons alone, with no words, stay on the brand's own red: a
+    // trim handle's chevron and a page gap's scissors.
+    const iconsOnly: [string, string][] = [
+      [
+        'renderer/toolkit/TrimEditor.tsx',
+        '-inset-y-0.5 grid place-items-center bg-brand text-white',
+      ],
+      ['renderer/pdf/board/Gap.tsx', 'group-hover/gap:bg-brand'],
+    ];
+    const found = parts.flatMap((file) =>
+      [
+        ...readFileSync(path.join(srcDir, file), 'utf8').matchAll(
+          /(["'`])((?:(?!\1)[^\\]|\\.)*)\1/g,
+        ),
+      ]
+        .map(([, , body]) => body)
+        .filter(
+          // A class list, not a stretch of markup between two quotes.
+          (body) =>
+            !/[<>]/.test(body) &&
+            /\bbg-brand(?![-\w/])/.test(body) &&
+            /\btext-white\b/.test(body) &&
+            !iconsOnly.some(
+              ([where, mark]) => file === where && body.includes(mark),
+            ),
+        )
+        .map((body) => `${file}: ${body}`),
+    );
+    assert.deepEqual(found, []);
+  });
+
+  test('edge every ink swatch, so black and blue show on any surface', () => {
+    const edge = /export const SWATCH_EDGE = 'border border-([a-z-]+)';/.exec(
+      readFileSync(path.join(srcDir, 'renderer/pdf/sign/ink.ts'), 'utf8'),
+    )?.[1];
+    assert.ok(edge, 'the edge is one token');
+    for (const [name, set] of [
+      ['light', light],
+      ['dark', dark],
+    ] as const) {
+      for (const back of [
+        'canvas',
+        'inspector',
+        'panel',
+        'group',
+        'card',
+        'popup',
+        'wash',
+      ]) {
+        const ratio = contrast(set, edge, back);
+        assert.ok(ratio >= 3, `${name}, on ${back}: ${ratio.toFixed(2)}`);
+      }
+    }
+    for (const file of [
+      'renderer/pdf/sign/MakeSignature.tsx',
+      'renderer/pdf/sign/TextThing.tsx',
+    ]) {
+      const swatches = [
+        ...readFileSync(path.join(srcDir, file), 'utf8').matchAll(
+          /className=\{`size-5 rounded-full[^`]*`\}/g,
+        ),
+      ].map(([one]) => one);
+      assert.equal(swatches.length, 1, file);
+      assert.match(swatches[0], /\$\{SWATCH_EDGE\}/, file);
+    }
   });
 
   test('put no ink-coloured words on a fixed white', () => {

@@ -1084,7 +1084,7 @@ export function TrimEditor({
                 {/* The moment the handle held is at, over the ruler. */}
                 {dragging && (
                   <span
-                    className="absolute -top-6 h-5 -translate-x-1/2 rounded-md bg-brand px-1.5 text-[11px] leading-5 font-semibold text-white tabular-nums shadow-sm"
+                    className="absolute -top-6 h-5 -translate-x-1/2 rounded-md bg-brand-strong px-1.5 text-[11px] leading-5 font-semibold text-white tabular-nums shadow-sm"
                     style={{
                       left: clamp(
                         x(dragging === 'start' ? start : end),

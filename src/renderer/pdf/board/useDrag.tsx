@@ -615,7 +615,7 @@ export function CarriedStack({
             />
           </div>
         )}
-        <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center gap-px rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white tabular-nums shadow-float">
+        <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center gap-px rounded-full bg-brand-strong px-1.5 text-[11px] font-semibold text-white tabular-nums shadow-float">
           {carrying.copy && <Plus size={10} strokeWidth={3} />}
           {carrying.count}
         </span>

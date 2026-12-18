@@ -162,7 +162,7 @@ export function MoveTo({
           <button
             type="submit"
             aria-describedby={problemId}
-            className="inline-flex h-7 items-center rounded-lg bg-brand px-3 text-[12px] font-semibold text-white"
+            className="inline-flex h-7 items-center rounded-lg bg-brand-strong px-3 text-[12px] font-semibold text-white"
           >
             {title}
           </button>

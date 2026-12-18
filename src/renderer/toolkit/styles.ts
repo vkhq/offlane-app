@@ -16,9 +16,10 @@ export const softButton = smallButton;
 export const goButton =
   'inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 text-[12px] font-semibold text-canvas disabled:bg-transparent disabled:text-ink-faint';
 /** The main button in the brand's red, for what can't be undone or the
- *  account's own step: white words, as the red stays red in Dark Mode. */
+ *  account's own step: white words, on the red deep enough for them, in
+ *  both looks. */
 export const brandGoButton = goButton
-  .replace('bg-ink', 'bg-brand')
+  .replace('bg-ink', 'bg-brand-strong')
   .replace('text-canvas', 'text-white');
 /** A button for another way on, beside the main one: filled, so it reads
  *  as a button, but quieter than the main one (Make Searchable PDF). */

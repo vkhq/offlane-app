@@ -55,6 +55,9 @@
      70% over a blur so what lies behind tints it, as macOS menus do. */
   --color-menu: #ece9e4;
   --color-brand: #e5432a;
+  /* The brand's red under white words, as a main button or a count: a
+     little deeper, so they keep 4.5:1. */
+  --color-brand-strong: #d63c24;
   /* A word or an icon in the brand colour, which must read as text. */
   --color-brand-text: var(--color-brand);
   --color-brand-soft: #fdebe7;
@@ -196,6 +199,7 @@
   --color-popup: #303032;
   --color-menu: #2e2e2e;
   --color-brand: #e5432a;
+  --color-brand-strong: #d63c24;
   --color-brand-text: #ff7a63;
   --color-brand-soft: #43241f;
   --color-flow: #6f5fe8;

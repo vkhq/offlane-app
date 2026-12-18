@@ -28,7 +28,7 @@ type Editing = { recipe: PageRecipe; kept: PageRecipe | null };
 
 /** The button that deletes, in the brand's red, as Close Tabs is. */
 const dangerButton =
-  'h-8 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-brand/25';
+  'h-8 rounded-lg bg-brand-strong px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-brand/25';
 
 /** How many runs' latest word is kept: more than are tried at once. */
 const LATELY = 8;

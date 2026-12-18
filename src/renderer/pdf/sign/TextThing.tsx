@@ -26,6 +26,7 @@ import {
   textWidth,
 } from 'offlane-core/shared/pdf/typing';
 import { SelectMenu } from '../../toolkit/SelectMenu';
+import { SWATCH_EDGE } from './ink';
 import { PanelSection } from '../desk/Panel';
 import type { Placing } from '../viewer/Things';
 
@@ -388,7 +389,7 @@ export function TextSettings({
                 aria-label={TEXT_COLOURS[one].name}
                 title={TEXT_COLOURS[one].name}
                 onClick={() => setColour(one)}
-                className={`size-5 rounded-full ring-offset-2 ring-offset-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent ${TEXT_COLOURS[one].swatch} ${
+                className={`size-5 rounded-full ring-offset-2 ring-offset-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent ${SWATCH_EDGE} ${TEXT_COLOURS[one].swatch} ${
                   on ? 'ring-2 ring-ink-soft' : ''
                 }`}
               />
