@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ActivityBoard } from './activity/ActivityBoard';
 import { DiskTidy } from './tidy/DiskTidy';
 import { App } from './app/App';
+import { followLook } from './appLook';
 import { basename } from './app/basename';
 // Noto Sans, bundled with the app (Fontsource, SIL Open Font License).
 import '@fontsource-variable/inter';
@@ -32,6 +33,13 @@ if (location.pathname === `${basename}${ACTIVITY_ROUTE}`) {
   if (window.app?.vibrancy) {
     document.documentElement.classList.add('vibrant');
   }
+  // The main window follows macOS's appearance, light or dark, as it
+  // changes. The other windows this page draws stay light for now.
+  followLook(
+    document.documentElement,
+    window.app,
+    window.matchMedia?.('(prefers-color-scheme: dark)'),
+  );
   // What each tool was last run with, read before any tool's page shows.
   loadRememberedSettings();
   root.render(<App />);

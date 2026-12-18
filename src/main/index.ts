@@ -86,6 +86,7 @@ import {
 } from './core/lifecycle';
 import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
+import { APP_LOOK_IPC, appLookArg } from '../shared/appLook';
 import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
@@ -238,6 +239,7 @@ import {
   URL_SCHEME,
 } from './deepLink';
 import { DockProgress, underWay } from './dockProgress';
+import { AppLookKeeper } from './appLook';
 import {
   commandQ,
   QUIT_NOTICE_FILE,
@@ -443,9 +445,12 @@ let launcherInUse: LauncherKind = 'classic';
 let launcherMaterial: SchemeMode | undefined;
 // The launcher's colour schemes, which the core keeps; those the app kept
 // in a file of its own, before the core did, are moved into it once. The
-// app itself is always light, so whether macOS is dark is read from the
-// person's own setting, which macOS keeps up as it changes by the hour.
+// app's native look is always light, so whether macOS is dark is read from
+// the person's own setting, which macOS keeps up as it changes by the hour.
 const oldSchemesFile = path.join(userData, SCHEMES_FILE);
+const systemDark = (): boolean =>
+  process.platform === 'darwin' &&
+  systemPreferences.getUserDefault('AppleInterfaceStyle', 'string') === 'Dark';
 const schemes = new Schemes({
   // Only called once the core has been started or reached.
   call: (method, params) => work.asApp(method, params),
@@ -453,11 +458,18 @@ const schemes = new Schemes({
     read: () => readOldSchemes(oldSchemesFile),
     forget: () => forgetOldSchemes(oldSchemesFile),
   },
-  systemDark: () =>
-    process.platform === 'darwin' &&
-    systemPreferences.getUserDefault('AppleInterfaceStyle', 'string') ===
-      'Dark',
+  systemDark,
   material: () => launcherMaterial,
+});
+
+// The main window's colours, which follow macOS's appearance whatever the
+// launcher's colour scheme is.
+const appLook = new AppLookKeeper({
+  systemDark,
+  tell: (look) => {
+    const contents = mainWindow?.webContents;
+    if (contents && !contents.isDestroyed()) contents.send(APP_LOOK_IPC, look);
+  },
 });
 
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
@@ -1121,8 +1133,10 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
-// The app is light only, so the window's material, its native menus and its
-// controls stay light even when macOS is in Dark Mode.
+// The app's native look is light only, so the windows' material, native
+// menus and controls stay light even when macOS is in Dark Mode: the
+// launcher's light colour scheme is drawn on that light material. The main
+// window's page follows macOS's appearance itself (see appLook.ts).
 nativeTheme.themeSource = 'light';
 
 /**
@@ -1407,6 +1421,8 @@ const createWindow = (): void => {
       nodeIntegration: false,
       // Hidden, it keeps its timers and animation frames running.
       ...(hidden && { backgroundThrottling: false }),
+      // The look macOS is in, so the page's first frame is drawn in it.
+      additionalArguments: [appLookArg(appLook.now())],
     },
     frame: false,
     ...(hidden && { show: false, paintWhenInitiallyHidden: true }),
@@ -1439,6 +1455,8 @@ const createWindow = (): void => {
   window.webContents.on('did-start-loading', () => {
     canvasShown = false;
   });
+  // A page loaded again has forgotten the look it was told.
+  window.webContents.on('did-finish-load', () => appLook.pageLoaded());
   window.webContents.on('before-input-event', (_event, input) => {
     const modifier = process.platform === 'darwin' ? input.meta : input.control;
     const zoomKey =
@@ -2358,6 +2376,13 @@ const appReady = app.whenReady().then(async () => {
     work.windowFocused();
     launcher?.refresh();
   });
+  // macOS going dark or light: the main window's page follows it at once.
+  if (process.platform === 'darwin') {
+    systemPreferences.subscribeNotification(
+      'AppleInterfaceThemeChangedNotification',
+      () => appLook.systemChanged(),
+    );
+  }
   if (hidden) app.dock?.hide();
   else if (devIcon && process.platform === 'darwin') app.dock?.setIcon(devIcon);
   protocol.handle('app', serveRenderer);

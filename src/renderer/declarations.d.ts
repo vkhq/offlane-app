@@ -31,6 +31,9 @@ interface Window {
     onOpen: (
       cb: (request: import('../shared/usage').PageRequest) => void,
     ) => () => void;
+    /** The look macOS is in, now and on every change. Returns an
+     *  unsubscribe. */
+    onLook: import('../shared/appLook').AppLookApi['onLook'];
   };
   /** Whether Offlane's core is away; the main window's page only. */
   coreState?: {

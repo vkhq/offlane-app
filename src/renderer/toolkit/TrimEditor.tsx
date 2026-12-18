@@ -12,6 +12,7 @@ import {
 import { maxWaveformPeaks } from 'offlane-core/shared/ipc';
 import { clock } from 'offlane-core/shared/tools';
 import type { MediaRef } from 'offlane-core/shared/types';
+import { useAppLook } from '../appLook';
 import { useTabView } from '../tabState';
 import {
   ChevronLeft,
@@ -1222,6 +1223,9 @@ export function WaveTrack({
   viewWidth: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  // The bars take their colour from the page's, so they are drawn again
+  // when macOS goes dark or light.
+  const look = useAppLook();
 
   useLayoutEffect(() => {
     const element = canvas.current;
@@ -1265,7 +1269,7 @@ export function WaveTrack({
       );
       context.fill();
     }
-  }, [peaks, duration, width, scrollLeft, viewWidth]);
+  }, [peaks, duration, width, scrollLeft, viewWidth, look]);
 
   return (
     <canvas
