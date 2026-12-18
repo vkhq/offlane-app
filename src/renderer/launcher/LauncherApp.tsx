@@ -123,7 +123,8 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
-import { atListTop, startingRow } from '../../shared/launcher/screenRows';
+import { atListTop } from '../../shared/launcher/screenRows';
+import { firstSelected } from 'offlane-core/shared/launcher/finished';
 import {
   accessKeyChoice,
   afterFileAccess,
@@ -917,9 +918,11 @@ export function LauncherApp() {
   );
   // By item, not by place: rows that arrive late (apps, files) never move
   // the selection to another item.
-  // With none chosen, the first; but a run that ended a while ago, already
-  // seen, doesn't take it, nor, with nothing typed, any row that does more
-  // than open or show something, so a stray ↵ never runs one (startingRow).
+  // With none chosen, the core's choice (firstSelected), as the native
+  // launcher makes it: a run that ended a while ago, already seen, doesn't
+  // take it, nor, with nothing typed and nothing held, any row the core
+  // doesn't mark as one that opens or shows something, so a stray ↵ never
+  // runs one. When there is no such row, none is selected.
   // After a re-rank in place, by place instead: the row now where the
   // selected one was, so nothing the person was looking at moves. With
   // nothing typed no place is kept, and the starting row is chosen again.
@@ -929,13 +932,14 @@ export function LauncherApp() {
     : choosing && selectedId === null
       ? firstChoice(rows, choosing)
       : rows.findIndex((item) => item.id === selectedId);
-  const start = startingRow(
+  const start = firstSelected(
     pressed.current
       ? rows.map((item) =>
           item.source === 'run' ? { ...item, fresh: undefined } : item,
         )
       : rows,
     query,
+    attached !== null,
   );
   const selected = chosenRow === -1 ? start : chosenRow;
   const select = (index: number) => {

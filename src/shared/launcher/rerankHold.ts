@@ -35,7 +35,7 @@ export const holdsPlace = (action: ActionId, result: RunResult): boolean =>
 
 /** The place kept for a re-rank asked for with `index` selected and
  *  `query` typed. Null with nothing typed: the selection is then chosen
- *  afresh, as when the panel shows (startingRow in screenRows.ts), so a
+ *  afresh, as when the panel shows (the core's firstSelected), so a
  *  command that acts at once never comes to sit where a safe row was. */
 export const rerankPlace = (index: number, query: string): HeldPlace | null =>
   query.trim() === '' ? null : { index, query };
