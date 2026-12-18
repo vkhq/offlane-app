@@ -36,7 +36,8 @@ const runsAsIs = (row: HeldRow) =>
 /**
  * Where the selection goes when what is held is pushed again, with the same
  * rows, and the row selected has become refused for the files since: to
- * what was done last to a file of this kind, or else the first row that
+ * what was done last to a file of this kind, as when it is held anew and
+ * if it is offered as it was, or else the first row that
  * runs as it is (null when there is none, so the list's first is). A row
  * the person moved to while it was already refused keeps the selection:
  * undefined leaves it as it is.
@@ -52,8 +53,10 @@ export function heldReselect(
   const now = incoming.rows.find(({ id }) => id === selected);
   const was = before.rows.find(({ id }) => id === selected);
   if (!now || !was || !heldRefused(now) || heldRefused(was)) return undefined;
+  // What was done last is taken as it is when held anew, one that opens
+  // its tool too, so it is here, if it is offered as it was.
   const to =
-    incoming.rows.find((row) => row.last && runsAsIs(row)) ??
+    incoming.rows.find((row) => row.last && !row.blocked && !row.typed) ??
     incoming.rows.find(runsAsIs);
   return to?.id ?? null;
 }

@@ -130,6 +130,28 @@ describe('the selection when held rows are pushed again', () => {
     assert.equal(heldReselect(before, lastAfter, word.id), pdfA.id);
   });
 
+  test('moves to what was done last even when it opens its tool', () => {
+    const opens = row('edit-pdf', 'Edit PDF', { does: 'open', last: true });
+    const lastOpens = state([extract, word, opens, pdfA]);
+    assert.equal(heldReselect(before, lastOpens, word.id), opens.id);
+  });
+
+  test('passes over what was done last when it is not offered as it was', () => {
+    const waits = row('compress-pdf', 'Compress PDF', {
+      last: true,
+      blocked: { reason: 'Needs the toolkit', fix: 'install-toolkit' },
+    });
+    assert.equal(
+      heldReselect(before, state([word, waits, pdfA]), word.id),
+      pdfA.id,
+    );
+    const typedOnly = { ...pdfA, last: true as const, typed: true as const };
+    assert.equal(
+      heldReselect(before, state([word, typedOnly, extract]), word.id),
+      extract.id,
+    );
+  });
+
   test('skips rows that only show when typed, file rows and blocked ones', () => {
     const others = state([
       { ...extract, typed: true },
