@@ -1005,10 +1005,19 @@ export function LauncherApp() {
     ),
   );
 
-  // At the first row, the list shows its heading too.
+  // At the first row, the list shows its heading too. So it does at the
+  // starting row with nothing typed, or with no row selected: the rows
+  // passed over above it are shown, not scrolled out of sight, and the
+  // starting row is then brought into view if it lies below them.
   // Not while the list keeps its place after a re-rank.
   useEffect(() => {
-    if (selected === 0 && !holding) listRef.current?.scrollTo({ top: 0 });
+    if (!atListTop(selected, start, searching) || holding) return;
+    listRef.current?.scrollTo({ top: 0 });
+    if (selected > 0) {
+      document
+        .getElementById(resultId(selected))
+        ?.scrollIntoView({ block: 'nearest' });
+    }
     // Only as the selection or the text changes, as before.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, query]);

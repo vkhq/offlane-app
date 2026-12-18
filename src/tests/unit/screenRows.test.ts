@@ -240,6 +240,16 @@ describe('↑ from the top of the list', () => {
     assert.equal(atListTop(-1, -1, false), true);
   });
 
+  test('the list shows from its top at a starting row below rows passed over', () => {
+    // The panel shows again after the list was scrolled down: a capture on
+    // top, an app under it. The list is put back at its top, with the
+    // capture and its heading in sight, as it is at the first row.
+    const rows = [captureLast, app('Safari')];
+    const start = startingRow(rows, false);
+    assert.equal(start, 1);
+    assert.equal(atListTop(start, start, false), true);
+  });
+
   test('typed, only from the first row', () => {
     assert.equal(atListTop(2, 2, true), false);
     assert.equal(atListTop(-1, -1, true), false);
