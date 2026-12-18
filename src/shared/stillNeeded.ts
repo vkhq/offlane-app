@@ -22,6 +22,7 @@ import {
   type StillNeededKind,
   type StillNeededPress,
 } from 'offlane-core/shared/folder/stillNeeded';
+import { SCRIPTS } from 'offlane-core/shared/folder/layout';
 import { quicklinkItemId } from 'offlane-core/shared/launcher/quicklinks';
 import { isToolkitId } from 'offlane-core/shared/toolkits';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
@@ -64,6 +65,10 @@ export interface StillNeededPageView {
   total: number;
   /** Given for the next page, while there is one. */
   next: string | null;
+  /** How many scripts the folder in use holds that stay off, as script
+   *  commands are off on this Mac: the core lists none of them, so they
+   *  are said apart. Told with the first page; 0 on the rest. */
+  scriptsOff: number;
 }
 
 /** What a press answers: where the page takes the person, if anywhere.
@@ -72,6 +77,9 @@ export interface StillNeededPageView {
 export interface StillNeededPressed {
   /** `launcher` once the app's own launcher shows the thing. */
   go: StillNeededPlace | 'launcher' | null;
+  /** For Settings › Keys and Names, the launcher item whose row to show,
+   *  with its hotkey's button ready to press. */
+  item?: string;
 }
 
 /** What the main window's preload exposes as `window.stillNeeded`. */
@@ -162,6 +170,25 @@ export function sizeWords(bytes: number): string {
 
 /** A bundle id as macOS names apps: letters, digits, dots and dashes. */
 const BUNDLE_ID = /^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$/;
+
+/**
+ * An app's name as a person reads it, from its bundle id, for an app that
+ * nothing kept here names: the id's last part, its words in Title Case
+ * ("com.example.photo-tidy" is "Photo Tidy"). A word with capitals of its
+ * own keeps them, as the app's maker wrote it ("iTerm2").
+ */
+export function appNameOf(bundleId: string): string {
+  const last = bundleId.split('.').filter(Boolean).at(-1) ?? '';
+  const words = last
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) =>
+      word === word.toLowerCase()
+        ? word.charAt(0).toUpperCase() + word.slice(1)
+        : word,
+    );
+  return words.length > 0 ? words.join(' ') : bundleId;
+}
 
 /**
  * What a thing's button does, from the core's answer, checked as main
@@ -284,8 +311,13 @@ function thingOf(raw: unknown, launcher: boolean): CheckedThing | null {
   }
   // A key names its own kind, so one kind's can't stand for another's.
   if (!raw.key.startsWith(`${raw.kind}:`)) return null;
-  const title = oneLine(raw.title, MAX_TITLE);
-  if (title === null) return null;
+  const given = oneLine(raw.title, MAX_TITLE);
+  if (given === null) return null;
+  // An app the folder keeps no name for is titled by its bundle id, which
+  // the core gives as it is: it is named as a person reads it instead.
+  const bundleId = raw.key.slice(raw.key.indexOf(':') + 1);
+  const title =
+    raw.kind === 'app' && given === bundleId ? appNameOf(bundleId) : given;
   const known = pressOf(raw.press);
   // A button that would show the app's own launcher does nothing while
   // the native launcher is in use, so none is offered.
@@ -328,7 +360,12 @@ export function stillNeededPageOf(
   page: StillNeededPageView;
   presses: Map<string, StillNeededPress>;
 } {
-  const page: StillNeededPageView = { items: [], total: 0, next: null };
+  const page: StillNeededPageView = {
+    items: [],
+    total: 0,
+    next: null,
+    scriptsOff: 0,
+  };
   const presses = new Map<string, StillNeededPress>();
   if (!isRecord(answer) || !Array.isArray(answer.items)) {
     return { page, presses };
@@ -383,8 +420,47 @@ export function keyParam(raw: unknown): string {
   return raw;
 }
 
-/** What the screen says of how many things are left: empty when none. */
-export function stillNeededWords(total: number): string {
-  if (total <= 0) return 'This Mac has everything it needs.';
+/** The most scripts said to stay off: far more than a folder holds. */
+const MOST_SCRIPTS = 1_000_000;
+
+/**
+ * How many scripts a folder holds, from the `inside` of the core's pick of
+ * it, read as untrusted: the count of its scripts part, or 0.
+ */
+export function scriptsHeldOf(inside: unknown): number {
+  if (!isRecord(inside) || !Array.isArray(inside.holds)) return 0;
+  for (const each of inside.holds.slice(0, 256)) {
+    if (!isRecord(each) || each.name !== SCRIPTS) continue;
+    const { count } = each;
+    return typeof count === 'number' &&
+      Number.isSafeInteger(count) &&
+      count > 0 &&
+      count <= MOST_SCRIPTS
+      ? count
+      : 0;
+  }
+  return 0;
+}
+
+/** What the screen says of how many things are left. `scriptsOff` are the
+ *  folder's scripts that stay off, said apart (`scriptsOffWords`), so this
+ *  Mac isn't said to have everything while they wait. */
+export function stillNeededWords(total: number, scriptsOff = 0): string {
+  if (total <= 0) {
+    return scriptsOff > 0
+      ? 'Everything else this Mac needs came in the folder.'
+      : 'This Mac has everything it needs.';
+  }
   return `${total.toLocaleString('en-GB')} ${total === 1 ? 'thing' : 'things'} can’t come in a folder. Each waits for you to press its button.`;
 }
+
+/** What is said of the folder's scripts while script commands are off. */
+export const scriptsOffWords = (count: number): string =>
+  `Your folder holds ${count.toLocaleString('en-GB')} ${count === 1 ? 'script' : 'scripts'}. ${count === 1 ? 'It stays' : 'They stay'} off on this Mac until you turn on Script Commands.`;
+
+/** Whether there is anything to show on the list at all: a thing, or
+ *  scripts that stay off. */
+export const anythingNeeded = (list: {
+  total: number;
+  scriptsOff: number;
+}): boolean => list.total > 0 || list.scriptsOff > 0;

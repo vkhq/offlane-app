@@ -70,11 +70,13 @@ export function byKind(
   });
 }
 
-/** The list as the screen holds it: every page asked for so far, joined. */
+/** The list as the screen holds it: every page asked for so far, joined,
+ *  and the folder's scripts that stay off, as its first page said. */
 export interface StillNeededList {
   items: StillNeededView[];
   total: number;
   next: string | null;
+  scriptsOff: number;
 }
 
 /**
@@ -89,6 +91,7 @@ export async function loadStillNeeded(
   const items: StillNeededView[] = [];
   const seen = new Set<string>();
   let page: StillNeededPageView = await api.list();
+  const { scriptsOff } = page;
   for (let asked = 1; ; asked += 1) {
     for (const item of page.items) {
       if (seen.has(item.key)) continue;
@@ -100,7 +103,7 @@ export async function loadStillNeeded(
     }
     page = await api.list(page.next);
   }
-  return { items, total: page.total, next: page.next };
+  return { items, total: page.total, next: page.next, scriptsOff };
 }
 
 /**
@@ -139,6 +142,7 @@ export async function loadMore(
     items: [...list.items, ...page.items.filter(({ key }) => !seen.has(key))],
     total: page.total,
     next: page.next,
+    scriptsOff: list.scriptsOff,
   };
 }
 

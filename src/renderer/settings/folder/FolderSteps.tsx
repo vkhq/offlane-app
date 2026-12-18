@@ -14,6 +14,7 @@ import {
   newPasswordProblem,
   passwordWaits,
 } from '../../../shared/offlaneFolder';
+import { anythingNeeded } from '../../../shared/stillNeeded';
 import { Folder, Info } from '../../components/icons';
 import { onBack, openSettings } from '../../settingsModal';
 import { FOLDER_RESULTS, FOLDER_SEARCH } from '../searchGroups';
@@ -523,7 +524,7 @@ export function FolderSteps({
     const api = callerApi(bridge, 'screen');
     loadStillNeeded(api, 0).then(
       (list) => {
-        if (list.total === 0) {
+        if (!anythingNeeded(list)) {
           told(state);
           return;
         }
