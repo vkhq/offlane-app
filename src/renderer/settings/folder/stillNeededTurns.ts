@@ -79,10 +79,19 @@ export interface StillNeededList {
   scriptsOff?: string[];
 }
 
+/** How many scripts stay off, each counted once. */
+export const scriptsOffCount = (list: StillNeededList): number =>
+  new Set(list.scriptsOff ?? []).size;
+
+/** How many things the list counts: those to do and the scripts that stay
+ *  off, which wait for Script Commands. */
+export const listedCount = (list: StillNeededList): number =>
+  Math.max(0, list.total) + scriptsOffCount(list);
+
 /** Whether the list has anything to show: a thing to do, or a script
  *  that stays off. */
 export const anythingListed = (list: StillNeededList): boolean =>
-  list.total > 0 || (list.scriptsOff?.length ?? 0) > 0;
+  listedCount(list) > 0;
 
 /** The scripts that stay off, from a page, where it names any. */
 const scriptsOffOf = (page: StillNeededPageView) =>

@@ -110,6 +110,7 @@ describe('an empty list', () => {
         list: { items: [], total: 0, next: null },
         disabled: false,
         onPress: () => {},
+        onScripts: () => {},
       }),
     );
     assert.ok(page.includes(stillNeededWords(0)));

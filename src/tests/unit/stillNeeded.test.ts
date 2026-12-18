@@ -48,6 +48,7 @@ import {
 import {
   anyBusy,
   anythingListed,
+  listedCount,
   busyWords,
   byKind,
   callerApi,
@@ -920,6 +921,7 @@ describe('the screen', () => {
         list: listOf(),
         disabled: false,
         onPress: () => {},
+        onScripts: () => {},
       }),
     );
     assert.match(page, />Toolkits to Download<\/h2>/);
@@ -949,6 +951,7 @@ describe('the screen', () => {
         disabled: false,
         problems: { 'script:script:support/hello.sh': LAUNCHER_NOT_SHOWN },
         onPress: () => {},
+        onScripts: () => {},
       }),
     );
     const row = /<li[^>]*>(?:(?!<\/li>).)*>Hello<(?:(?!<\/li>).)*<\/li>/.exec(
@@ -966,6 +969,7 @@ describe('the screen', () => {
       createElement(StillNeededScreen, {
         first,
         onGo: () => {},
+        onScripts: () => {},
         onDone: () => {},
       }),
     );
@@ -980,6 +984,7 @@ describe('the screen', () => {
       createElement(StillNeededScreen, {
         first: listOf(),
         onGo: () => {},
+        onScripts: () => {},
         onDone: () => {},
       }),
     );
@@ -988,7 +993,11 @@ describe('the screen', () => {
 
   test('says it is looking before the list comes', () => {
     const page = renderToStaticMarkup(
-      createElement(StillNeededScreen, { onGo: () => {}, onDone: () => {} }),
+      createElement(StillNeededScreen, {
+        onGo: () => {},
+        onScripts: () => {},
+        onDone: () => {},
+      }),
     );
     assert.match(page, />Looking…</);
   });
@@ -1042,11 +1051,11 @@ describe('the scripts that stay off on this Mac', () => {
     assert.ok((page.scriptsOff?.length ?? 0) <= 500);
   });
 
-  test('are said with where to turn them on, and nothing when there are none', () => {
+  test('are said by name, and nothing when there are none', () => {
     assert.equal(scriptsOffWords([]), '');
     assert.equal(
       scriptsOffWords(['tidy.sh']),
-      'Script Commands are off on this Mac, so tidy.sh stays off. Settings › Launcher turns them on.',
+      'Script Commands are off on this Mac, so tidy.sh stays off.',
     );
     assert.match(
       scriptsOffWords(['a.sh', 'b.sh', 'c.sh', 'd.sh']),
@@ -1074,7 +1083,39 @@ describe('the scripts that stay off on this Mac', () => {
     assert.equal(anythingListed({ items: [], total: 0, next: null }), false);
   });
 
-  test('are listed under their own heading, with no button', async () => {
+  test('are counted with the rest, each once', () => {
+    const list = { items: [], total: 0, next: null };
+    assert.equal(listedCount(list), 0);
+    assert.equal(
+      listedCount({ ...list, scriptsOff: ['a.sh', 'b.sh', 'a.sh'] }),
+      2,
+    );
+    assert.equal(listedCount({ ...list, total: 3, scriptsOff: ['a.sh'] }), 4);
+  });
+
+  test('are counted in what the list says, which never says nothing is needed', () => {
+    assert.equal(stillNeededWords(0, 0), 'This Mac has everything it needs.');
+    assert.equal(
+      stillNeededWords(0, 1),
+      'Nothing else is needed. 1 script stays off.',
+    );
+    assert.equal(
+      stillNeededWords(0, 1200),
+      'Nothing else is needed. 1,200 scripts stay off.',
+    );
+    assert.equal(
+      stillNeededWords(2, 1),
+      '3 things can’t come in a folder, 1 of them a script that stays off. Each waits for you to press its button.',
+    );
+    assert.match(
+      stillNeededWords(1, 3),
+      /^4 things can’t come in a folder, 3 of them scripts that stay off\./,
+    );
+    assert.equal(stillNeededWords(2), stillNeededWords(2, 0));
+    assert.equal(stillNeededWords(-1, -1), stillNeededWords(0));
+  });
+
+  test('are listed under their own heading, with a button to turn them on', async () => {
     Object.assign(globalThis, { window: { usage: {} } });
     const { NeedsList } =
       await import('../../renderer/settings/folder/StillNeeded');
@@ -1083,10 +1124,45 @@ describe('the scripts that stay off on this Mac', () => {
         list: { items: [], total: 0, next: null, scriptsOff: ['tidy.sh'] },
         disabled: false,
         onPress: () => {},
+        onScripts: () => {},
       }),
     );
-    assert.match(page, />Scripts Left Off</);
+    assert.match(page, />Scripts That Stay Off</);
     assert.ok(page.includes(scriptsOffWords(['tidy.sh'])));
-    assert.doesNotMatch(page, /<button/);
+    assert.match(page, /<button[^>]*>Turn On Script Commands<\/button>/);
+    assert.equal((page.match(/<button/g) ?? []).length, 1);
+    // The status line fits a list of nothing but such scripts.
+    assert.match(page, /role="status"[^>]*>Nothing else is needed\./);
+    assert.doesNotMatch(page, /has everything it needs/);
+  });
+
+  test('beside other things, are counted in the status line, and their button is off while one is pressed', async () => {
+    Object.assign(globalThis, { window: { usage: {} } });
+    const { NeedsList } =
+      await import('../../renderer/settings/folder/StillNeeded');
+    const item = {
+      key: 'app:com.example.mail',
+      kind: 'app' as const,
+      title: 'Mail',
+      detail: 'You pinned it.',
+      label: 'Find App',
+      size: null,
+      busy: false,
+    };
+    const page = renderToStaticMarkup(
+      createElement(NeedsList, {
+        list: {
+          items: [item],
+          total: 1,
+          next: null,
+          scriptsOff: ['a.sh', 'b.sh'],
+        },
+        disabled: true,
+        onPress: () => {},
+        onScripts: () => {},
+      }),
+    );
+    assert.ok(page.includes(stillNeededWords(1, 2)));
+    assert.match(page, /<button[^>]*disabled=""[^>]*>Turn On Script Commands/);
   });
 });

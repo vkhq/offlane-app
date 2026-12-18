@@ -70,7 +70,8 @@ export interface StillNeededPageView {
   /** The scripts in the folder that stay off on this Mac, as Script
    *  Commands are off here: by their files' names, sorted, the same on
    *  every page. Absent where there are none. Turning Script Commands on
-   *  is the person's own choice, so none has a button. */
+   *  is the person's own choice, so none has a button of its own: the
+   *  list's one button opens the setting. */
   scriptsOff?: string[];
 }
 
@@ -428,15 +429,31 @@ export function keyParam(raw: unknown): string {
 }
 
 /** What the screen says of the scripts that stay off on this Mac: empty
- *  when none do. */
+ *  when none do. Its button opens the setting that turns them on. */
 export function scriptsOffWords(names: readonly string[]): string {
   const count = new Set(names).size;
   if (count === 0) return '';
-  return `Script Commands are off on this Mac, so ${namesWords(names)} ${count === 1 ? 'stays' : 'stay'} off. Settings › Launcher turns them on.`;
+  return `Script Commands are off on this Mac, so ${namesWords(names)} ${count === 1 ? 'stays' : 'stay'} off.`;
 }
 
-/** What the screen says of how many things are left: empty when none. */
-export function stillNeededWords(total: number): string {
-  if (total <= 0) return 'This Mac has everything it needs.';
-  return `${total.toLocaleString('en-GB')} ${total === 1 ? 'thing' : 'things'} can’t come in a folder. Each waits for you to press its button.`;
+/**
+ * What the screen says of how many things are left, counting the scripts
+ * that stay off (`scriptsOff`) with the rest. Where those scripts are all
+ * there is, it says so, and never that this Mac has everything it needs.
+ */
+export function stillNeededWords(total: number, scriptsOff = 0): string {
+  const things = Math.max(0, total);
+  const scripts = Math.max(0, scriptsOff);
+  if (things === 0 && scripts === 0) return 'This Mac has everything it needs.';
+  if (things === 0) {
+    return `Nothing else is needed. ${scripts === 1 ? '1 script stays' : `${scripts.toLocaleString('en-GB')} scripts stay`} off.`;
+  }
+  const all = things + scripts;
+  const ofThem =
+    scripts === 0
+      ? ''
+      : scripts === 1
+        ? ', 1 of them a script that stays off'
+        : `, ${scripts.toLocaleString('en-GB')} of them scripts that stay off`;
+  return `${all.toLocaleString('en-GB')} ${all === 1 ? 'thing' : 'things'} can’t come in a folder${ofThem}. Each waits for you to press its button.`;
 }

@@ -11,6 +11,7 @@ import { Row, softButton } from '../../components/settingsParts';
 import { closeSettings, openSettings } from '../../settingsModal';
 import { askKeysRow } from '../keys/askedRow';
 import { KEYS_GROUP } from '../keys/group';
+import { LAUNCHER_GROUP, LAUNCHER_SCRIPTS } from '../launcher/group';
 import {
   anyBusy,
   anythingListed,
@@ -21,6 +22,7 @@ import {
   inTurn,
   loadMore,
   loadStillNeeded,
+  scriptsOffCount,
   STILL_NEEDED_POLL_MS,
   type StillNeededList,
 } from './stillNeededTurns';
@@ -104,18 +106,21 @@ export function NeedsList({
   disabled,
   problems = {},
   onPress,
+  onScripts,
 }: {
   list: StillNeededList;
   disabled: boolean;
   /** Why a thing's button couldn't do what it says, by its key. */
   problems?: Readonly<Record<string, string>>;
   onPress: (key: string) => void;
+  /** Takes the person to where Script Commands are turned on. */
+  onScripts: () => void;
 }) {
   const id = useId();
   return (
     <>
       <p role="status" className="text-xs text-ink-soft">
-        {stillNeededWords(list.total)}
+        {stillNeededWords(list.total, scriptsOffCount(list))}
       </p>
       {byKind(list.items).map(({ kind, heading, items }) => (
         <section key={kind} aria-labelledby={`${id}-${kind}`} className="mt-1">
@@ -138,15 +143,29 @@ export function NeedsList({
         </section>
       ))}
       {list.scriptsOff && list.scriptsOff.length > 0 && (
-        // Said, with no button: turning Script Commands on is the
-        // person's own choice, made in Settings.
+        // Its button only takes the person to the setting: turning Script
+        // Commands on is their own choice, made in Settings › Launcher.
         <section aria-labelledby={`${id}-scripts-off`} className="mt-1">
           <h2 id={`${id}-scripts-off`} className="text-[13px] font-semibold">
-            Scripts Left Off
+            Scripts That Stay Off
           </h2>
-          <p className="py-1.5 text-xs text-ink-soft wrap-break-word">
-            {scriptsOffWords(list.scriptsOff)}
-          </p>
+          <div className="flex items-center gap-3 py-1.5">
+            <p
+              id={`${id}-scripts-off-words`}
+              className="min-w-0 flex-1 text-xs text-ink-soft wrap-break-word"
+            >
+              {scriptsOffWords(list.scriptsOff)}
+            </p>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-describedby={`${id}-scripts-off-words`}
+              onClick={onScripts}
+              className={quietButton}
+            >
+              Turn On Script Commands
+            </button>
+          </div>
         </section>
       )}
     </>
@@ -158,19 +177,22 @@ export function NeedsList({
  * the front and after each press, and every little while while something
  * on it is under way. `first` is the list where it was already asked for,
  * with `api`, the bridge it was asked with. `onGo` takes the person to the
- * page's own place a button names; `onDone` closes the screen, as Done and
- * Escape do. A thing shown in the launcher leaves the screen as it is.
+ * page's own place a button names, and `onScripts` to where Script
+ * Commands are turned on; `onDone` closes the screen, as Done and Escape
+ * do. A thing shown in the launcher leaves the screen as it is.
  */
 export function StillNeededScreen({
   first = null,
   api = null,
   onGo,
+  onScripts,
   onDone,
 }: {
   first?: StillNeededList | null;
   api?: CallerApi | null;
   /** `item` is the launcher item a button names, for Keys and Names. */
   onGo: (place: StillNeededPlace, item?: string) => void;
+  onScripts: () => void;
   onDone: () => void;
 }) {
   const [list, setList] = useState<StillNeededList | null>(first);
@@ -293,6 +315,7 @@ export function StillNeededScreen({
           disabled={busy}
           problems={problems}
           onPress={(key) => void press(key)}
+          onScripts={onScripts}
         />
       )}
       <Problem text={problem} />
@@ -302,7 +325,8 @@ export function StillNeededScreen({
 
 /**
  * The screen in the main window, where it takes the person to the Recipes
- * page, or to Settings › Keys and Names, and closes as it goes.
+ * page, to Settings › Keys and Names, or to Script Commands in Settings ›
+ * Launcher, and closes as it goes.
  */
 export function StillNeededDialog({
   first = null,
@@ -325,8 +349,18 @@ export function StillNeededDialog({
     closeSettings();
     navigate('/recipes');
   };
+  const scripts = () => {
+    onDone();
+    openSettings(LAUNCHER_GROUP, LAUNCHER_SCRIPTS.id);
+  };
   return (
-    <StillNeededScreen first={first} api={api} onGo={go} onDone={onDone} />
+    <StillNeededScreen
+      first={first}
+      api={api}
+      onGo={go}
+      onScripts={scripts}
+      onDone={onDone}
+    />
   );
 }
 
@@ -375,7 +409,7 @@ export function StillNeededRow({
     <>
       <Row
         label="What This Mac Still Needs"
-        note={stillNeededWords(list.total)}
+        note={stillNeededWords(list.total, scriptsOffCount(list))}
       >
         <button
           type="button"
