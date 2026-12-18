@@ -64,30 +64,42 @@ export function placeList(list: ListPlace): number {
   return at;
 }
 
-/** What the list is placed for: what it shows, what is typed, which show
- *  of the panel it is, and its selection. */
+/** What the list is placed for: the cards and the held file above its
+ *  rows, its rows, what is typed, which show of the panel it is, and its
+ *  selection. */
 export interface PlaceWhy {
+  /** The run cards and what is held (listShownKey). */
   shown: string;
+  /** Its rows, in short (listRowsKey). */
+  rows: string;
   query: string;
   /** Counts the panel's shows: a new one is a reopen. */
   opened: number;
   selected: number;
   selectedId: string | undefined;
+  /** Whether no row is chosen, so the selection is the starting row. */
+  free: boolean;
 }
 
 /**
  * Whether the list is placed from its top, by why it is placed, never by
- * which row is selected. From its top as it first draws, as what it shows
- * changes (a run, a card, a held file), as it is reopened, as what is typed
- * changes, and as its selection is set afresh for any of these. Not when the
- * person moved the selection to the row it is now on, by a key or a click,
- * onto the starting row too: that is placed like any other move. `movedTo`
- * is the row the person last moved it to, if they have since it was placed.
+ * which row is selected. Only as it first draws, as a run's card comes or
+ * goes or the held file changes, as the panel is reopened, and as the field
+ * is cleared, its selection left to the starting row. And after one of
+ * these, as long as only its rows change under the same starting row, as a
+ * run's rows come after its card. Anything else is placed as a move, the
+ * selected row scrolled just far enough to be seen: text typed, Back from a
+ * tool picked first, a row the app moved the selection to (as for a held
+ * file's rows offered again, or as a refused row is left), and a move of
+ * the person's, by a key or a click, onto the starting row too. `movedTo`
+ * is the row the person last moved the selection to, if they have since it
+ * was placed; `wasFromTop`, whether it was last placed from its top.
  */
 export function placedFromTop(
   before: PlaceWhy | null,
   now: PlaceWhy,
   movedTo: string | null | undefined,
+  wasFromTop: boolean,
 ): boolean {
   const selection =
     !before ||
@@ -100,12 +112,15 @@ export function placedFromTop(
   ) {
     return false;
   }
+  if (!before || before.shown !== now.shown || before.opened !== now.opened) {
+    return true;
+  }
+  if (before.query !== now.query) return now.query === '' && now.free;
   return (
-    !before ||
-    selection ||
-    before.shown !== now.shown ||
-    before.query !== now.query ||
-    before.opened !== now.opened
+    wasFromTop &&
+    now.free &&
+    before.free &&
+    before.selectedId === now.selectedId
   );
 }
 
@@ -123,25 +138,27 @@ export const scrolledSincePlaced = (
   Math.abs(top - placed) > 1 &&
   !(placed > max + 1 && Math.abs(top - max) <= 1);
 
-/** What the list shows, in short, for placing it again as it changes: how
- *  many run cards are above it, what is held, and each section's heading,
- *  its number of rows and its first. */
+/** What is above the list's rows, in short, for placing it from its top
+ *  as it changes: how many run cards there are, and what is held. */
 export const listShownKey = (
   cards: number,
   held: string | null | undefined,
+): string => `${cards}|${held ?? ''}`;
+
+/** The list's rows, in short, for placing it again as they change: each
+ *  section's heading, its number of rows and its first. */
+export const listRowsKey = (
   sections: readonly {
     heading: string;
     items: readonly { id: string }[];
   }[],
 ): string =>
-  [
-    cards,
-    held ?? '',
-    ...sections.map(
+  sections
+    .map(
       ({ heading, items }) =>
         `${heading}:${items.length}:${items[0]?.id ?? ''}`,
-    ),
-  ].join('|');
+    )
+    .join('|');
 
 /** Which edges of the cards' stack fade: where more cards lie past them,
  *  so a card is never seen cut off at a hard edge. */

@@ -31,8 +31,10 @@ export function useListPlace({
   selectedId,
   query,
   shown,
+  rows,
   opened,
   movedTo,
+  free,
   holding,
 }: {
   listRef: RefObject<HTMLDivElement | null>;
@@ -40,17 +42,30 @@ export function useListPlace({
   /** The selected row's item, as rows can move under the selection. */
   selectedId: string | undefined;
   query: string;
-  /** What the list shows, in short: a new value places it again. */
+  /** The cards and the held file above the rows, in short: a new value
+   *  places it from its top. */
   shown: string;
+  /** Its rows, in short: a new value places it again. */
+  rows: string;
   /** The panel's shows, counted: a new one is a reopen. */
   opened: number;
   /** The row the person last moved the selection to, by a key or a click,
    *  if they have since the list was placed; set by the page, and let go of
    *  here as the list is placed. */
   movedTo: RefObject<string | null | undefined>;
+  /** Whether no row is chosen, so the selection is the starting row. */
+  free: boolean;
   holding: boolean;
 }): (list: HTMLDivElement | null) => void {
-  const why: PlaceWhy = { shown, query, opened, selected, selectedId };
+  const why: PlaceWhy = {
+    shown,
+    rows,
+    query,
+    opened,
+    selected,
+    selectedId,
+    free,
+  };
   const now = useRef({ why, holding });
   now.current = { why, holding };
   /** What the list was last placed for, and whether from its top: a change
@@ -65,7 +80,12 @@ export function useListPlace({
     // Only for something changed: a change of height alone, or a drawing
     // that changed nothing it is placed for, places it as it was placed.
     if (!samePlace(placedFor.current, at)) {
-      fromTop.current = placedFromTop(placedFor.current, at, movedTo.current);
+      fromTop.current = placedFromTop(
+        placedFor.current,
+        at,
+        movedTo.current,
+        fromTop.current,
+      );
       placedFor.current = at;
       movedTo.current = undefined;
     }
@@ -81,7 +101,16 @@ export function useListPlace({
     placedAt.current = list.scrollTop;
   }, [listRef, movedTo]);
 
-  useLayoutEffect(place, [place, selected, selectedId, query, shown, opened]);
+  useLayoutEffect(place, [
+    place,
+    selected,
+    selectedId,
+    query,
+    shown,
+    rows,
+    opened,
+    free,
+  ]);
 
   // The list as it is drawn: it is drawn anew as views open and close.
   const [list, setList] = useState<HTMLDivElement | null>(null);
@@ -113,6 +142,8 @@ export function useListPlace({
 const samePlace = (before: PlaceWhy | null, now: PlaceWhy): boolean =>
   before !== null &&
   before.shown === now.shown &&
+  before.rows === now.rows &&
+  before.free === now.free &&
   before.query === now.query &&
   before.opened === now.opened &&
   before.selected === now.selected &&

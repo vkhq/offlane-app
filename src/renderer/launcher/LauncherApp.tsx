@@ -125,6 +125,7 @@ import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import {
   heldAnew,
+  listRowsKey,
   listShownKey,
   shownSelected,
   upToCards,
@@ -1046,9 +1047,11 @@ export function LauncherApp() {
     selected,
     selectedId: rows[selected]?.id,
     query,
-    shown: listShownKey(jobs.length, attached?.id, sections),
+    shown: listShownKey(jobs.length, attached?.id),
+    rows: listRowsKey(sections),
     opened: showSeq,
     movedTo,
+    free: chosenRow < 0,
     holding: holding !== null,
   });
 

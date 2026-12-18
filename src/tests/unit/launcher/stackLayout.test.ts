@@ -23,6 +23,7 @@ import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   heldAnew,
   type ListPlace,
+  listRowsKey,
   listShownKey,
   placedFromTop,
   placeList,
@@ -240,33 +241,31 @@ for (const cards of [1, 2, 3, 6]) {
 }
 
 describe('six conversions in a row', () => {
-  test('each run places the list again, its height the same or not', () => {
+  test('each run places the list again from its top, its height the same or not', () => {
     // A card more each run; the stack is full from the third on, so the
-    // list's height stays the same, but what it shows changes.
-    const sections = [
-      { heading: 'Just Finished', items: [run(1)] },
-      { heading: 'Suggestions', items: SUGGESTIONS.map(appRow) },
-    ];
-    const held = [
-      { heading: 'Do Now', items: [appRow('Convert')] },
-      { heading: 'Suggestions', items: SUGGESTIONS.map(appRow) },
-    ];
+    // list's height stays the same, but what is above its rows changes.
     const keys = new Set<string>();
     for (let cards = 1; cards <= 6; cards += 1) {
-      const handed = listShownKey(cards - 1, 'held-file', held);
-      const ran = listShownKey(cards, null, sections);
+      const handed = listShownKey(cards - 1, 'held-file');
+      const ran = listShownKey(cards, null);
       assert.notEqual(handed, ran);
       keys.add(handed);
       keys.add(ran);
     }
     assert.equal(keys.size, 12);
+    // Its rows on their own are another key, which places it as a move.
+    assert.notEqual(
+      listRowsKey([{ heading: 'Suggestions', items: [appRow('Safari')] }]),
+      listRowsKey([{ heading: 'Suggestions', items: [appRow('Notes')] }]),
+    );
   });
 
-  test('the page places the list by that key', () => {
+  test('the page places the list by those keys', () => {
     assert.match(
       app,
-      /shown: listShownKey\(jobs\.length, attached\?\.id, sections\)/,
+      /shown: listShownKey\(jobs\.length, attached\?\.id\),\s*rows: listRowsKey\(sections\),/,
     );
+    assert.match(app, /free: chosenRow < 0,/);
   });
 });
 
@@ -614,84 +613,196 @@ describe('the cards’ stack, scrolled', () => {
 
 describe('why the list is placed, not which row is selected', () => {
   const why = (over: Partial<PlaceWhy> = {}): PlaceWhy => ({
-    shown: 'cards:1',
+    shown: '1|',
+    rows: 'rows',
     query: '',
     opened: 1,
     selected: 5,
     selectedId: 'start',
+    free: true,
     ...over,
   });
 
-  test('from its top after a run, a reopen, or the field cleared', () => {
-    assert.equal(placedFromTop(null, why(), undefined), true);
+  test('from its top after a run, a card or held file, a reopen, or the field cleared', () => {
+    assert.equal(placedFromTop(null, why(), undefined, false), true);
     // A run: a card more, and the selection set afresh to the starting row.
     assert.equal(
       placedFromTop(
-        why({ selected: 6, selectedId: 'next' }),
-        why({ shown: 'cards:2' }),
+        why({ selected: 6, selectedId: 'next', free: false }),
+        why({ shown: '2|', rows: 'more' }),
         undefined,
+        false,
       ),
       true,
     );
-    // The selection set afresh on its own, after the cards changed.
+    // A held file handed over, or let go.
     assert.equal(
-      placedFromTop(why({ selected: 2, selectedId: 'x' }), why(), undefined),
+      placedFromTop(why(), why({ shown: '1|held' }), undefined, false),
       true,
     );
     assert.equal(
-      placedFromTop(why({ opened: 1 }), why({ opened: 2 }), undefined),
+      placedFromTop(why({ opened: 1 }), why({ opened: 2 }), undefined, false),
       true,
     );
     assert.equal(
-      placedFromTop(why({ query: 'sa' }), why({ query: '' }), undefined),
+      placedFromTop(why({ query: 'sa' }), why({ query: '' }), undefined, false),
       true,
+    );
+    // A run's rows come after its card, the starting row the same.
+    assert.equal(
+      placedFromTop(
+        why(),
+        why({ rows: 'with the run', selected: 6 }),
+        undefined,
+        true,
+      ),
+      true,
+    );
+  });
+
+  test('as a move for anything else', () => {
+    // Text typed.
+    assert.equal(
+      placedFromTop(why(), why({ query: 's', selected: 0 }), undefined, true),
+      false,
+    );
+    // Back from a tool picked first: the text before, its row chosen.
+    assert.equal(
+      placedFromTop(
+        why({ query: 'mov' }),
+        why({ query: '', selected: 9, selectedId: 'tool', free: false }),
+        undefined,
+        true,
+      ),
+      false,
+    );
+    // The held file's rows offered again, its row chosen where it now is.
+    assert.equal(
+      placedFromTop(
+        why({ selected: 2, selectedId: 'row', free: false }),
+        why({ rows: 'again', selected: 7, selectedId: 'row', free: false }),
+        undefined,
+        true,
+      ),
+      false,
+    );
+    // A refused row left: the selection goes to another starting row.
+    assert.equal(
+      placedFromTop(
+        why({ selected: 0, selectedId: 'refused' }),
+        why({ rows: 'without it', selected: 4, selectedId: 'start' }),
+        undefined,
+        true,
+      ),
+      false,
+    );
+    // Its rows changed, placed before as a move.
+    assert.equal(
+      placedFromTop(why(), why({ rows: 'more' }), undefined, false),
+      false,
     );
   });
 
   test('not for a move of the person’s, onto the starting row too', () => {
     assert.equal(
-      placedFromTop(why({ selected: 6, selectedId: 'next' }), why(), 'start'),
+      placedFromTop(
+        why({ selected: 6, selectedId: 'next' }),
+        why(),
+        'start',
+        true,
+      ),
       false,
-    );
-    // A move left over from before, to another row, doesn't count.
-    assert.equal(
-      placedFromTop(why({ selected: 6, selectedId: 'next' }), why(), 'other'),
-      true,
     );
   });
 
   /** The list after a run with five runs passed over, placed as the page
-   *  places it: each step's why, and the person's move if there was one. */
-  const walk = (height: number, steps: { row: number; movedTo?: string }[]) => {
+   *  places it, step by step: what each step changed, and the person's
+   *  move if there was one. */
+  const walk = (
+    height: number,
+    steps: { change: Partial<PlaceWhy>; movedTo?: string }[],
+  ) => {
     const list = afterRun(5);
     let before: PlaceWhy | null = null;
+    let fromTop = false;
     let top = 0;
     const tops: number[] = [];
-    for (const { row, movedTo } of steps) {
-      const now = why({ selected: row, selectedId: `row-${row}` });
-      const fromTop = placedFromTop(before, now, movedTo);
-      top = place(list, row, height, top, fromTop);
+    for (const { change, movedTo } of steps) {
+      const now: PlaceWhy = { ...(before ?? why()), ...change };
+      fromTop = placedFromTop(before, now, movedTo, fromTop);
+      top = place(list, now.selected, height, top, fromTop);
       before = now;
       tops.push(top);
     }
     return { list, tops };
   };
 
+  /** Whether row `row` is seen, clear of the footer, with no heading cut. */
+  const inView = (
+    list: ReturnType<typeof afterRun>,
+    row: number,
+    at: number,
+    height: number,
+  ) => {
+    const span = list.rows[row]!;
+    assert.ok(span.top >= at, `${at}`);
+    assert.ok(span.bottom + LIST_END <= at + height, `${at}`);
+    assert.equal(atTopEdge(list, at).headingCut, false);
+  };
+
+  const start = 5;
+  /** After a run: at its top, the starting row selected. */
+  const ran = { change: { selected: start, selectedId: `row-${start}` } };
+
   for (const height of [...MEASURED[2]!, ...MEASURED[6]!]) {
     test(`↓ then ↑ back onto the starting row, the list ${height} high: the row is in view`, () => {
-      const start = 5;
       const { list, tops } = walk(height, [
-        { row: start },
-        { row: start + 1, movedTo: `row-${start + 1}` },
-        { row: start, movedTo: `row-${start}` },
+        ran,
+        {
+          change: {
+            selected: start + 1,
+            selectedId: `row-${start + 1}`,
+            free: false,
+          },
+          movedTo: `row-${start + 1}`,
+        },
+        {
+          change: { selected: start, selectedId: `row-${start}`, free: false },
+          movedTo: `row-${start}`,
+        },
       ]);
-      // After the run, at its top.
       assert.equal(tops[0], 0);
-      const at = tops[2]!;
-      const row = list.rows[start]!;
-      assert.ok(row.top >= at, `${at}`);
-      assert.ok(row.bottom + LIST_END <= at + height, `${at}`);
-      assert.equal(atTopEdge(list, at).headingCut, false);
+      inView(list, start, tops[2]!, height);
+    });
+
+    test(`Back from a tool picked first, the list ${height} high: row 9 is in view`, () => {
+      const { list, tops } = walk(height, [
+        ran,
+        // The tool picked first: its files listed for what is typed.
+        { change: { query: 'mov', selected: 0, selectedId: 'file' } },
+        // Back: the text before it, and the tool's row, 9, chosen again.
+        {
+          change: { query: '', selected: 9, selectedId: 'row-9', free: false },
+        },
+      ]);
+      inView(list, 9, tops[2]!, height);
+    });
+
+    test(`the app moving the selection to a held file's row, the list ${height} high: the row is in view`, () => {
+      const { list, tops } = walk(height, [
+        { change: { shown: '1|held', selected: 0, selectedId: 'row-0' } },
+        // Offered again: the row it was on, now further down (heldReselect).
+        {
+          change: {
+            rows: 'again',
+            selected: 8,
+            selectedId: 'row-0',
+            free: false,
+          },
+        },
+      ]);
+      assert.equal(tops[0], 0);
+      inView(list, 8, tops[1]!, height);
     });
 
     test(`a click on a row, the list ${height} high: it is in view, the list moved no further than it must`, () => {
@@ -706,12 +817,12 @@ describe('why the list is placed, not which row is selected', () => {
         }
         const fromTop = placedFromTop(
           why({ selected: 5, selectedId: 'row-5' }),
-          why({ selected: row, selectedId: `row-${row}` }),
+          why({ selected: row, selectedId: `row-${row}`, free: false }),
           `row-${row}`,
+          true,
         );
         assert.equal(fromTop, false);
-        const at = place(list, row, height, scrolled, fromTop);
-        assert.equal(at, scrolled, `row ${row}`);
+        assert.equal(place(list, row, height, scrolled, fromTop), scrolled);
       }
     });
   }
