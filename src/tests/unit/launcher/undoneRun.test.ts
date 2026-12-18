@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A run undone with ⌘Z keeps its card, saying what Undo did as a capture's
-// card says it, and the card of the run ⌘Z would undo says so first.
+// card says it; a few are kept, newest first.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -16,14 +16,11 @@ import { UNDO_KEY_MS, undoNote } from 'offlane-core/shared/launcher/undo';
 import {
   keptUndone,
   notUndone,
-  UNDO_HINT,
   UNDONE_KEPT,
   undoableRun,
   undoneAfter,
   undoneCard,
   undoneLine,
-  type UndoMarks,
-  whoseUndo,
   withUndone,
 } from '../../../shared/launcher/undoneRun';
 import { JobCards } from '../../../renderer/launcher/JobCards';
@@ -45,19 +42,13 @@ const job = (id: string, extra: Partial<QuickJob> = {}): QuickJob => ({
   ...extra,
 });
 
-const draw = (
-  jobs: QuickJob[],
-  undone: readonly string[] = [],
-  undoMarks?: UndoMarks,
-) =>
+const draw = (jobs: QuickJob[]) =>
   renderToStaticMarkup(
     createElement(JobCards, {
       jobs,
       inputRef: createRef<HTMLInputElement>(),
       onAction: () => {},
       onUndo: () => {},
-      undone,
-      ...(undoMarks && { undoMarks }),
     }),
   );
 
@@ -86,21 +77,14 @@ describe('the run ⌘Z undoes', () => {
     );
   });
 
-  test('its card says ⌘Z undoes it, and no other card does', () => {
-    // Drawn by the clock, as the page is.
+  test('no card says ⌘Z undoes it: ⌘Z is the field’s or the launcher’s as before', () => {
+    // Drawn by the clock, as the page is, with a run ⌘Z would undo.
     const now = Date.now();
     const markup = draw([
       job('b', { endedAt: now - 1_000 }),
       job('a', { endedAt: now - 5_000 }),
     ]);
-    assert.equal(markup.split(UNDO_HINT).length - 1, 1);
-    const card = markup.slice(markup.indexOf('data-job="b"'));
-    assert.ok(card.indexOf(UNDO_HINT) < card.indexOf('data-job="a"'));
-    // Long ended: nothing is said.
-    assert.doesNotMatch(
-      draw([job('b', { endedAt: Date.now() - UNDO_KEY_MS - 1_000 })]),
-      new RegExp(UNDO_HINT),
-    );
+    assert.doesNotMatch(markup, /⌘Z/);
   });
 });
 
@@ -139,19 +123,20 @@ describe('a run undone', () => {
     assert.deepEqual(withUndone([older], []), [older]);
   });
 
-  test('its card says so, and asks ⌘Z of the run before it', () => {
+  test('its card says so, and ⌘Z undoes the run before it next', () => {
     const card = undoneCard(job('b'), 'Undone: moved to the Trash');
     const older = job('a', {
       endedAt: Date.now() - 3_000,
       detail: 'Saved as older.mov (1 MB).',
     });
-    const markup = draw(withUndone([older], [card]), [card.id]);
+    const markup = draw(withUndone([older], [card]));
     assert.match(markup, /Undone: moved to the Trash/);
     assert.doesNotMatch(markup, /Saved as clip muted/);
     // The core now undoes the one before it, still in its time.
-    const before = markup.slice(markup.indexOf('data-job="a"'));
-    assert.match(before, new RegExp(UNDO_HINT));
-    assert.equal(markup.split(UNDO_HINT).length - 1, 1);
+    assert.equal(
+      undoableRun(notUndone([older], [card.id]), Date.now())?.job.id,
+      'a',
+    );
   });
 
   test('a second ⌘Z keeps the first one’s card, under its own', () => {
@@ -199,13 +184,12 @@ describe('a run undone', () => {
     );
   });
 
-  test('drawn together, each undone card says so and none asks ⌘Z', () => {
+  test('drawn together, each undone card says so', () => {
     const first = undoneCard(job('c'), CARD_WORDS.undone(1, 0));
     const second = undoneCard(job('b'), CARD_WORDS.undone(2, 0));
-    const markup = draw(withUndone([], [second, first]), ['b', 'c']);
+    const markup = draw(withUndone([], [second, first]));
     assert.match(markup, new RegExp(CARD_WORDS.undone(1, 0)));
     assert.match(markup, new RegExp(CARD_WORDS.undone(2, 0)));
-    assert.equal(markup.split(UNDO_HINT).length - 1, 0);
   });
 
   test('an Undo that answers after the panel hid adds no card', () => {
@@ -223,104 +207,5 @@ describe('a run undone', () => {
     const kept = [undoneCard(job('b'), CARD_WORDS.undone(1, 0))];
     assert.equal(undoneAfter(kept, run, undoNote(0, 0), true), kept);
     assert.equal(undoneAfter(kept, undefined, said, true), kept);
-  });
-});
-
-describe('whose ⌘Z it is, and the card saying so', () => {
-  const marks = (over: Partial<UndoMarks> = {}): UndoMarks => ({
-    typed: false,
-    editedAt: 0,
-    hiddenAt: null,
-    ...over,
-  });
-
-  test('a run that ended after the last keystroke: ⌘Z undoes it, and its card says so', () => {
-    // "mp3" typed, ↵, and the run ended 2 s later.
-    const typedAt = 1_000_000;
-    const now = typedAt + 4_000;
-    const run = job('r1', { endedAt: typedAt + 2_000 });
-    const facts = marks({ editedAt: typedAt });
-    const whose = whoseUndo([run], facts, now);
-    assert.equal(whose.is, 'run');
-    assert.equal(whose.job?.id, 'r1');
-    // The hint and the key agree, as one function decides both.
-    assert.equal(undoableRun([run], now) !== null, whose.is === 'run');
-    // So with the text still in the field.
-    assert.equal(whoseUndo([run], { ...facts, typed: true }, now).is, 'run');
-  });
-
-  test('typing after the run ended: ⌘Z is the field’s, and the card says nothing', () => {
-    const run = job('r1', { endedAt: NOW - 3_000 });
-    const typed = marks({ typed: true, editedAt: NOW - 1_000 });
-    assert.equal(whoseUndo([run], typed, NOW).is, 'field');
-    // The field emptied again: still the field's, for its time.
-    assert.equal(whoseUndo([run], { ...typed, typed: false }, NOW).is, 'field');
-    const at = Date.now();
-    const markup = draw(
-      [job('r1', { endedAt: at - 3_000 })],
-      [],
-      marks({ typed: true, editedAt: at - 1_000 }),
-    );
-    assert.doesNotMatch(markup, new RegExp(UNDO_HINT));
-  });
-
-  test('a row hidden after the run ended: ⌘Z brings the row back, and the card says nothing', () => {
-    const run = job('r1', { endedAt: NOW - 3_000 });
-    const hidden = marks({
-      typed: true,
-      editedAt: NOW - 5_000,
-      hiddenAt: NOW - 1_000,
-    });
-    const whose = whoseUndo([run], hidden, NOW);
-    assert.equal(whose.is, 'launcher');
-    assert.equal(whose.job, null);
-    const at = Date.now();
-    const markup = draw(
-      [job('r1', { endedAt: at - 3_000 })],
-      [],
-      marks({ typed: true, editedAt: at - 5_000, hiddenAt: at - 1_000 }),
-    );
-    assert.doesNotMatch(markup, new RegExp(UNDO_HINT));
-  });
-
-  test('a run that ended after a row hidden: the core brings the row back first, while it can', () => {
-    const hiddenAt = NOW - 2_000;
-    const run = job('r1', { endedAt: NOW - 1_000 });
-    const facts = marks({ editedAt: NOW - 20_000, hiddenAt });
-    const whose = whoseUndo([run], facts, NOW);
-    assert.equal(whose.is, 'launcher');
-    // Then the hide's time is up, and the run's isn't: ⌘Z undoes the run.
-    assert.equal(whose.changesAt, hiddenAt + UNDO_KEY_MS + 1);
-    const later = whoseUndo([run], facts, hiddenAt + UNDO_KEY_MS + 1);
-    assert.equal(later.is, 'run');
-    assert.equal(later.changesAt, NOW - 1_000 + UNDO_KEY_MS + 1);
-    // Or ⌘Z brought the row back: the hide is gone, and the run is next.
-    assert.equal(whoseUndo([run], { ...facts, hiddenAt: null }, NOW).is, 'run');
-  });
-
-  test('says when it next changes: as the run’s time runs out', () => {
-    const run = job('r1', { endedAt: NOW - 2_000 });
-    const whose = whoseUndo([run], marks(), NOW);
-    assert.equal(whose.is, 'run');
-    assert.equal(whose.changesAt, NOW - 2_000 + UNDO_KEY_MS + 1);
-    const after = whoseUndo([run], marks(), NOW - 2_000 + UNDO_KEY_MS + 1);
-    assert.equal(after.is, 'launcher');
-    assert.equal(after.changesAt, null);
-  });
-
-  test('the card says ⌘Z undoes it exactly when the key would', () => {
-    const at = Date.now();
-    const cases: UndoMarks[] = [
-      marks(),
-      marks({ typed: true, editedAt: at - 4_000 }),
-      marks({ typed: true, editedAt: at - 500 }),
-      marks({ hiddenAt: at - 500 }),
-      marks({ hiddenAt: at - 2_500 }),
-    ];
-    const jobs = [job('r1', { endedAt: at - 2_000 })];
-    for (const facts of cases) {
-      const hinted = new RegExp(UNDO_HINT).test(draw(jobs, [], facts));
-      assert.equal(hinted, whoseUndo(jobs, facts, Date.now()).is === 'run');
-    }
   });
 });

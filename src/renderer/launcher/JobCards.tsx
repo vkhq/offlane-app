@@ -15,13 +15,6 @@ import {
 } from 'offlane-core/shared/launcher/quickJobs';
 import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
 import {
-  NO_UNDO_MARKS,
-  notUndone,
-  UNDO_HINT,
-  type UndoMarks,
-  whoseUndo,
-} from '../../shared/launcher/undoneRun';
-import {
   type StackEdges,
   stackEdges,
   stackToTop,
@@ -35,12 +28,6 @@ type JobCardsProps = {
   onAction: (id: string, action: QuickJobAction) => void;
   /** ⌘Z: undoes the run that just ended. */
   onUndo: () => void;
-  /** The runs ⌘Z has undone, whose cards the page keeps: the core has
-   *  dropped them, so ⌘Z now undoes the run before them, if any. */
-  undone?: readonly string[];
-  /** What is typed, and when it was typed or a row hidden: with these the
-   *  card of a run says ⌘Z undoes it exactly while ⌘Z would. */
-  undoMarks?: UndoMarks;
 };
 
 export const JOB_CARDS_ID = 'launcher-jobs';
@@ -87,18 +74,7 @@ export function focusedJob(): string | null {
 /** The quick conversions under way, and those just ended, under the search
  *  field. ←/→ go between a card's buttons, ↑/↓ between cards and on to the
  *  results; typing goes on in the search field. */
-/** No run undone: one list for every draw, so the hint isn't looked for
- *  again on each. */
-const NONE_UNDONE: readonly string[] = [];
-
-export function JobCards({
-  jobs,
-  inputRef,
-  onAction,
-  onUndo,
-  undone = NONE_UNDONE,
-  undoMarks = NO_UNDO_MARKS,
-}: JobCardsProps) {
+export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
   // Said once as each starts and ends, never each step of its progress.
   const [told] = useState(() => new Map<string, QuickJob['state']>());
   const [said, setSaid] = useState('');
@@ -106,22 +82,6 @@ export function JobCards({
     const now = jobAnnouncement(told, jobs);
     if (now) setSaid(now);
   }, [jobs, told]);
-  // The run ⌘Z undoes says so on its card, exactly while it does, as the
-  // key decides it: drawn again as that may change with time alone. The
-  // card of a run already undone is the page's: the core undoes the one
-  // before it.
-  const [ticks, setTicks] = useState(0);
-  const whose = whoseUndo(notUndone(jobs, undone), undoMarks, Date.now());
-  const hinted = whose.is === 'run' ? (whose.job?.id ?? null) : null;
-  useEffect(() => {
-    const at = whose.changesAt;
-    if (at === null) return;
-    const timer = setTimeout(
-      () => setTicks((count) => count + 1),
-      Math.max(0, at - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [whose.changesAt, ticks]);
   const live = (
     <p aria-live="polite" className="sr-only">
       {said}
@@ -251,7 +211,6 @@ export function JobCards({
             <JobCard
               key={job.id}
               job={job}
-              undoable={job.id === hinted}
               inputRef={inputRef}
               onAction={(action) => onAction(job.id, action)}
             />
@@ -264,13 +223,10 @@ export function JobCards({
 
 function JobCard({
   job,
-  undoable,
   inputRef,
   onAction,
 }: {
   job: QuickJob;
-  /** ⌘Z undoes its run now. */
-  undoable: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (action: QuickJobAction) => void;
 }) {
@@ -381,11 +337,6 @@ function JobCard({
               </p>
             );
           })}
-          {undoable && (
-            <p className="text-launcher-small text-launcher-soft">
-              {UNDO_HINT}
-            </p>
-          )}
         </div>
         <div className="flex shrink-0 gap-1.5">
           {actions.map((action) => (
