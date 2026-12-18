@@ -23,6 +23,7 @@ import {
   passwordWaits,
   newerWords,
   newPasswordProblem,
+  PASSWORDS_DIFFER,
   NOT_SAVED_UNLESS_ON,
   OLD_COPY_WORDS,
   PART_WORDS,
@@ -281,7 +282,7 @@ export function OfflaneFolder() {
       }}
       onCancel={() => setTrashing(false)}
     >
-      <p>{OLD_COPY_WORDS.ask(old)}</p>
+      <p>{OLD_COPY_WORDS.ask}</p>
     </Confirm>
   );
   const question = asking && (
@@ -683,6 +684,7 @@ export function Password({
    *  no reason, it reads as broken. */
   const waits = passwordWaits(password, newOne ? again : null);
   const waitsId = useId();
+  const againField = useRef<HTMLInputElement>(null);
 
   const closeChange = () => {
     setChangeAsked(false);
@@ -713,6 +715,12 @@ export function Password({
           : null;
     if (wrong) {
       setError(wrong);
+      // Typed differently, the second is the one to type again: it is
+      // there to check the first, so what is in it is chosen to type over.
+      if (wrong === PASSWORDS_DIFFER) {
+        againField.current?.focus();
+        againField.current?.select();
+      }
       return;
     }
     onBusy(true);
@@ -800,6 +808,7 @@ export function Password({
             />
             {newOne && (
               <input
+                ref={againField}
                 type="password"
                 aria-label="New password again"
                 placeholder="Again"

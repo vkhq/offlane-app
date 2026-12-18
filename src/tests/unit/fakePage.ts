@@ -155,6 +155,11 @@ export class FakeElement extends FakeNode {
       this.ownerDocument.activeElement = this.ownerDocument.body;
     }
   }
+  /** Whether a field's text was chosen, to be typed over. */
+  selected = false;
+  select() {
+    this.selected = true;
+  }
 }
 
 /** The fake page itself. */

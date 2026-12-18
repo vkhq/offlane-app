@@ -12,6 +12,7 @@ import {
   type FolderPageView,
   type FolderPickView,
   newPasswordProblem,
+  PASSWORDS_DIFFER,
   passwordWaits,
 } from '../../../shared/offlaneFolder';
 import { anythingNeeded } from '../../../shared/stillNeeded';
@@ -295,6 +296,7 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const id = useId();
+  const againField = useRef<HTMLInputElement>(null);
   const bridge = window.offlaneFolder;
   /** Why Set Password can't be pressed yet, said under the fields, as
    *  Settings says it: off and grey with no reason, it reads as broken. */
@@ -306,6 +308,12 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
     const wrong = newPasswordProblem(password, again);
     if (wrong) {
       setProblem(wrong);
+      // Typed differently, the second is the one to type again: it is
+      // there to check the first, so what is in it is chosen to type over.
+      if (wrong === PASSWORDS_DIFFER) {
+        againField.current?.focus();
+        againField.current?.select();
+      }
       return;
     }
     setBusy(true);
@@ -369,6 +377,7 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
         <label htmlFor={`${id}-again`}>Type It Again</label>
         <input
           id={`${id}-again`}
+          ref={againField}
           type="password"
           autoComplete="new-password"
           spellCheck={false}
