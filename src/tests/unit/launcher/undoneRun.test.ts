@@ -14,7 +14,10 @@ import {
 } from 'offlane-core/shared/launcher/quickJobs';
 import { UNDO_KEY_MS, undoNote } from 'offlane-core/shared/launcher/undo';
 import {
+  keptUndone,
+  notUndone,
   UNDO_HINT,
+  UNDONE_KEPT,
   undoableRun,
   undoneCard,
   undoneLine,
@@ -39,7 +42,7 @@ const job = (id: string, extra: Partial<QuickJob> = {}): QuickJob => ({
   ...extra,
 });
 
-const draw = (jobs: QuickJob[], undone: string | null = null) =>
+const draw = (jobs: QuickJob[], undone: readonly string[] = []) =>
   renderToStaticMarkup(
     createElement(JobCards, {
       jobs,
@@ -122,10 +125,10 @@ describe('a run undone', () => {
     assert.equal(card.opens, undefined);
     // The core has dropped it; an older card stays under it.
     const older = job('a', { endedAt: NOW - 5_000 });
-    assert.deepEqual(withUndone([older], card), [card, older]);
+    assert.deepEqual(withUndone([older], [card]), [card, older]);
     // Drawn once, should the core still list it.
-    assert.deepEqual(withUndone([was, older], card), [card, older]);
-    assert.deepEqual(withUndone([older], null), [older]);
+    assert.deepEqual(withUndone([was, older], [card]), [card, older]);
+    assert.deepEqual(withUndone([older], []), [older]);
   });
 
   test('its card says so, and asks ⌘Z of the run before it', () => {
@@ -134,12 +137,66 @@ describe('a run undone', () => {
       endedAt: Date.now() - 3_000,
       detail: 'Saved as older.mov (1 MB).',
     });
-    const markup = draw(withUndone([older], card), card.id);
+    const markup = draw(withUndone([older], [card]), [card.id]);
     assert.match(markup, /Undone: moved to the Trash/);
     assert.doesNotMatch(markup, /Saved as clip muted/);
     // The core now undoes the one before it, still in its time.
     const before = markup.slice(markup.indexOf('data-job="a"'));
     assert.match(before, new RegExp(UNDO_HINT));
     assert.equal(markup.split(UNDO_HINT).length - 1, 1);
+  });
+
+  test('a second ⌘Z keeps the first one’s card, under its own', () => {
+    const first = job('c', { endedAt: NOW - 1_000 });
+    const second = job('b', { endedAt: NOW - 2_000 });
+    const third = job('a', { endedAt: NOW - 3_000 });
+    const core = [first, second, third];
+    // ⌘Z undoes the newest; the core drops its card.
+    let undone = keptUndone([], undoneCard(first, CARD_WORDS.undone(1, 0)));
+    let ids = undone.map(({ id }) => id);
+    assert.equal(undoableRun(notUndone(core, ids), NOW)?.job.id, 'b');
+    // Again: the run before it, and both cards stay, newest on top.
+    undone = keptUndone(undone, undoneCard(second, CARD_WORDS.undone(2, 0)));
+    ids = undone.map(({ id }) => id);
+    assert.deepEqual(ids, ['b', 'c']);
+    assert.deepEqual(
+      withUndone([third], undone).map(({ id, detail }) => [id, detail]),
+      [
+        ['b', CARD_WORDS.undone(2, 0)],
+        ['c', CARD_WORDS.undone(1, 0)],
+        ['a', third.detail],
+      ],
+    );
+    assert.equal(undoableRun(notUndone(core, ids), NOW)?.job.id, 'a');
+  });
+
+  test('only the last few are kept, and a run undone twice shows once', () => {
+    let undone: QuickJob[] = [];
+    for (const id of ['a', 'b', 'c', 'd', 'e']) {
+      undone = keptUndone(undone, undoneCard(job(id), 'Undone'));
+    }
+    assert.equal(UNDONE_KEPT, 3);
+    assert.deepEqual(
+      undone.map(({ id }) => id),
+      ['e', 'd', 'c'],
+    );
+    undone = keptUndone(undone, undoneCard(job('c'), 'Undone again'));
+    assert.deepEqual(
+      undone.map(({ id, detail }) => [id, detail]),
+      [
+        ['c', 'Undone again'],
+        ['e', 'Undone'],
+        ['d', 'Undone'],
+      ],
+    );
+  });
+
+  test('drawn together, each undone card says so and none asks ⌘Z', () => {
+    const first = undoneCard(job('c'), CARD_WORDS.undone(1, 0));
+    const second = undoneCard(job('b'), CARD_WORDS.undone(2, 0));
+    const markup = draw(withUndone([], [second, first]), ['b', 'c']);
+    assert.match(markup, new RegExp(CARD_WORDS.undone(1, 0)));
+    assert.match(markup, new RegExp(CARD_WORDS.undone(2, 0)));
+    assert.equal(markup.split(UNDO_HINT).length - 1, 0);
   });
 });
