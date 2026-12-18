@@ -113,8 +113,15 @@ export function shortNames(line: string, most = CARD_NAME_LETTERS): string {
 }
 
 /** The words by which a tool's note says part of what was asked wasn't
- *  done: pictures left out of a document, pages skipped. */
-const WARNS = /\b(?:left out|skipped)\b/i;
+ *  done: pictures left out of a document, pages skipped, a page's picture
+ *  that couldn't be kept, so only its text is there. */
+const WARNS = /\b(?:left out|skipped)\b|\bcouldn[’']t be kept\b/i;
+
+/** What a tool's note says of a format the person chose, which keeps only
+ *  part of a document by its nature: what they asked for, not a warning. */
+const CHOSEN: readonly string[] = [
+  'Saved as plain text: formatting and pictures are left out.',
+];
 
 /** A line without the names in it, so a file called "skipped.mov" never
  *  reads as a warning: the names in "Saved as … (61 MB)" before their size,
@@ -135,7 +142,9 @@ function withoutNames(line: string): string {
  * plain tick. Only the note's own words count, never a name it says.
  */
 export function noteWarns(detail: string): boolean {
-  return detailLines(detail).some((line) => WARNS.test(withoutNames(line)));
+  return detailLines(detail).some(
+    (line) => !CHOSEN.includes(line) && WARNS.test(withoutNames(line)),
+  );
 }
 
 /**

@@ -59,6 +59,9 @@ describe('a run’s note that warns', () => {
       'Saved as photos.zip (12 MB). 2 files were skipped, as they couldn’t be read.',
       `${REASON}\nSaved as report.pdf (2 MB). Some pictures were left out to keep the file small.`,
       'Nothing needed saving. 3 pages were skipped.',
+      // Convert PDF's words for pictures it couldn't keep.
+      'Saved as report.docx (2 MB). The pictures of 3 pages couldn’t be kept, so only their text is there.',
+      'Saved as report.docx (2 MB). The picture of 1 page couldn’t be kept, so only its text is there.',
     ]) {
       assert.equal(noteWarns(note), true, note);
     }
@@ -75,6 +78,12 @@ describe('a run’s note that warns', () => {
       'Its pictures are in the folder “skipped_files” beside it.',
       `${REASON}\nSaved as report.pdf (2 MB).`,
       'All saved: 3 files, 1 MB.',
+      // Plain text is what the person chose: what it leaves out is no
+      // warning, wherever its note is said.
+      'Saved as notes.txt (4 KB). Saved as plain text: formatting and pictures are left out.',
+      'Saved as plain text: formatting and pictures are left out.',
+      `${REASON}\nSaved as notes.txt (4 KB). Saved as plain text: formatting and pictures are left out.`,
+      'Saved as couldn’t be kept.txt (4 KB).',
       '',
     ]) {
       assert.equal(noteWarns(note), false, note);
