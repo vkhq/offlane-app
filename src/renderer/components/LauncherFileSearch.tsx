@@ -173,7 +173,7 @@ function DeleteIndexDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-6"
+      className="fixed inset-0 z-40 grid place-items-center bg-scrim px-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}

@@ -352,7 +352,7 @@ export function SettingsModal() {
 
   return (
     <div
-      className="fixed inset-0 z-30 grid place-items-center bg-ink/15 px-12 pt-16 pb-12"
+      className="fixed inset-0 z-30 grid place-items-center bg-scrim px-12 pt-16 pb-12"
       // Only a press outside the popup closes it, as with Quick Search.
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closeSettings();

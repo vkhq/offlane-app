@@ -98,7 +98,7 @@ export function Switcher({
 
   return (
     <div
-      className="absolute inset-0 z-10 flex items-start justify-center bg-ink/10 px-3 pt-12 pb-3"
+      className="absolute inset-0 z-10 flex items-start justify-center bg-scrim px-3 pt-12 pb-3"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

@@ -57,7 +57,7 @@ export function Sheet({
 
   return (
     <div
-      className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-8 py-10"
+      className="fixed inset-0 z-40 grid place-items-center bg-scrim px-8 py-10"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !held) onClose();
       }}

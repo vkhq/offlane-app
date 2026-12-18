@@ -221,7 +221,7 @@ export function MakeSignature({
 
   return (
     <div
-      className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-6 py-4"
+      className="fixed inset-0 z-40 grid place-items-center bg-scrim px-6 py-4"
       // Files dropped on the sheet go nowhere but to its picture's place,
       // which takes them first: never to the page behind it.
       onDragOver={(event) => {

@@ -955,7 +955,7 @@ export function RepeatOnPages({
 
   return (
     <div
-      className="pointer-events-auto fixed inset-0 z-30 grid cursor-default place-items-center bg-ink/15 px-6"
+      className="pointer-events-auto fixed inset-0 z-30 grid cursor-default place-items-center bg-scrim px-6"
       // Only a press outside the dialog closes it.
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();

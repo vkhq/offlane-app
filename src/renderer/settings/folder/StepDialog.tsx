@@ -180,7 +180,7 @@ export function StepDialog({
   const more = useMoreBelow(scroller);
   const Body = onSubmit ? 'form' : 'div';
   const layer = (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-12 py-12">
+    <div className="fixed inset-0 z-40 grid place-items-center bg-scrim px-12 py-12">
       <Body
         ref={(node: HTMLElement | null) => {
           box.current = node;

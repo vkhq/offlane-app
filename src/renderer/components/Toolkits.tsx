@@ -462,7 +462,7 @@ export function ToolkitSplash({ onDone }: { onDone: () => void }) {
   const planned = (toolkits ?? []).filter((toolkit) => toolkit.planned);
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-12 py-12">
+    <div className="fixed inset-0 z-40 grid place-items-center bg-scrim px-12 py-12">
       <div
         role="dialog"
         aria-modal

@@ -206,6 +206,69 @@ describe('white words on the brand’s red', () => {
   });
 });
 
+describe('the shade behind a dialog', () => {
+  /** A colour written as rgb(r g b / a), as its channels 0 to 255 and its
+   *  alpha. */
+  function rgba(value: string | undefined): number[] {
+    const found = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(value ?? '');
+    assert.ok(found, `${value} is written as rgb() with an alpha`);
+    return found.slice(1).map(Number);
+  }
+
+  test('dims with ink in light, and darkens with black in Dark Mode', () => {
+    const ink = channels(light.get('--color-ink'))?.map((c) =>
+      Math.round(c * 255),
+    );
+    assert.deepEqual(rgba(light.get('--color-scrim')), [...(ink ?? []), 0.15]);
+    const [r, g, b, a] = rgba(dark.get('--color-scrim'));
+    assert.deepEqual([r, g, b], [0, 0, 0]);
+    assert.ok(a >= 0.4 && a <= 0.5, `${a} is between 40% and 50%`);
+  });
+
+  test('every overlay dims with the scrim, never with ink, which lightens in Dark Mode', () => {
+    const files = readdirSync(rendererDir, {
+      recursive: true,
+      encoding: 'utf8',
+    }).filter((file) => file.endsWith('.tsx'));
+    // A backdrop's classes are on one line, with the inset that stretches
+    // it over the window.
+    const backdrops = files.flatMap((file) =>
+      readFileSync(path.join(rendererDir, file), 'utf8')
+        .split('\n')
+        .filter((line) => /\binset-0\b/.test(line))
+        .map((body) => ({ file, body })),
+    );
+    assert.deepEqual(
+      backdrops
+        .filter(({ body }) => /\bbg-ink\/\d+/.test(body))
+        .map(({ file, body }) => `${file}: ${body}`),
+      [],
+    );
+    // The dialogs and sheets known to have a backdrop all use the scrim.
+    for (const file of [
+      'pdf/sign/MakeSignature.tsx',
+      'components/SettingsModal.tsx',
+      'engines/Sheet.tsx',
+      'components/StopRunsDialog.tsx',
+      'pdf/board/MoveTo.tsx',
+      'pdf/viewer/Things.tsx',
+      'recipes/SaveRecipeSheet.tsx',
+      'settings/folder/StepDialog.tsx',
+      'components/Toolkits.tsx',
+      'components/LauncherFileSearch.tsx',
+      'usage/AskCard.tsx',
+      'pad/Switcher.tsx',
+    ]) {
+      assert.ok(
+        backdrops.some(
+          (found) => found.file === file && /\bbg-scrim\b/.test(found.body),
+        ),
+        `${file} dims with the scrim`,
+      );
+    }
+  });
+});
+
 describe('words in light, as before', () => {
   test('ink and ink-soft read on the greys text sits on', () => {
     for (const back of ['canvas', 'panel', 'group', 'card', 'well']) {
