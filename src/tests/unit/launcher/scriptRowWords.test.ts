@@ -27,7 +27,7 @@ noTools.loaded = true;
 noTools.exports = { toolEntries: new Map(), toolLaunches: new Map() };
 require.cache[toolsPath] = noTools;
 
-const { ResultList } =
+const { headingId, ResultList, resultNameId } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 const { FormView } =
   require('../../../renderer/launcher/views/FormView') as typeof import('../../../renderer/launcher/views/FormView');
@@ -70,6 +70,21 @@ describe('a script’s row in the launcher', () => {
   test('says “Script” once, not as its note and its kind', () => {
     assert.equal(times(draw('Script'), 'Script'), 1);
     assert.equal(times(draw('script'), 'Script'), 1);
+  });
+
+  test('is named by its section’s heading, and says its kind once', () => {
+    // The first row of a section is named by the heading and its button,
+    // and the button holds what the row shows: "Script" once there too.
+    const html = draw('Script');
+    const named = /role="option"[^>]*aria-labelledby="([^"]+)"/.exec(html)?.[1];
+    assert.equal(named, `${headingId(0)} ${resultNameId(0)}`);
+    assert.match(html, new RegExp(`id="${headingId(0)}"[^>]*>Results<`));
+    const button = new RegExp(
+      `<button[^>]*id="${resultNameId(0)}"[^>]*>([\\s\\S]*?)</button>`,
+    ).exec(html)?.[1];
+    assert.ok(button);
+    assert.equal(times(button, 'Script'), 1);
+    assert.match(wordsOf(button), /Tidy Downloads/);
   });
 
   test('still shows a note that says more than its kind', () => {
