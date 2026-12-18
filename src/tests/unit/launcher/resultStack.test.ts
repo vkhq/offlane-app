@@ -233,3 +233,46 @@ describe('the list’s end, above the footer', () => {
     );
   });
 });
+
+describe('a Just Finished row’s note', () => {
+  const draw = (item: LauncherItem) =>
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [{ heading: 'Just Finished', items: [item] }],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+      }),
+    );
+
+  test('is read whole, though cut on screen', () => {
+    const markup = draw(finished('done'));
+    assert.ok(
+      markup.includes(`aria-label="Converted look-three-test (0).md, ${NOTE}"`),
+      markup,
+    );
+    // A run that failed still says so.
+    assert.ok(
+      draw(finished('failed')).includes(
+        `aria-label="Converted look-three-test (0).md, ${NOTE}, Failed"`,
+      ),
+    );
+  });
+
+  test('is there whole under the pointer', () => {
+    const markup = draw(finished('done'));
+    assert.match(
+      markup,
+      new RegExp(
+        `<span title="${NOTE.replace(/[()]/g, '\\$&')}" class="[^"]*\\btruncate\\b`,
+      ),
+    );
+  });
+
+  test('other rows are read from what they show', () => {
+    assert.doesNotMatch(
+      draw(appRow('Safari')),
+      /role="option"[^>]*aria-label=/,
+    );
+  });
+});

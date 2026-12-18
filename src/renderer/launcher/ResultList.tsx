@@ -121,6 +121,16 @@ const keepsTitle = (item: LauncherItem) =>
 const kindUnread = (item: LauncherItem) =>
   item.source === 'run' && item.actions.includes('reveal');
 
+/** What a run's row is read as: its title, its note whole, however much of
+ *  it is cut on screen, and its kind where that is read. Other rows are
+ *  read from what they show. */
+const runRowSpoken = (item: LauncherItem): string | undefined =>
+  item.source === 'run'
+    ? [item.title, item.subtitle, kindUnread(item) ? undefined : labelOf(item)]
+        .filter(Boolean)
+        .join(', ')
+    : undefined;
+
 /** The picture of a row, or the line icon the person chose for it. */
 type Look = RowArt | { Icon: AppIcon; tile: TileName };
 
@@ -744,7 +754,7 @@ export function ResultList({
                       ? cardLabel(card)
                       : dial
                         ? dialLabel(dial)
-                        : keptRowSpoken(item)
+                        : (keptRowSpoken(item) ?? runRowSpoken(item))
                   }
                   aria-description={
                     item.dimmed ??
@@ -832,6 +842,9 @@ export function ResultList({
                       </span>
                       {item.subtitle && (
                         <span
+                          // What is cut here is there whole under the
+                          // pointer.
+                          title={keepsTitle(item) ? item.subtitle : undefined}
                           className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
                         >
                           <CalcLine
