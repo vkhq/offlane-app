@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 
 import type { FileKind } from 'offlane-core/shared/fileKinds';
 import type {
@@ -621,8 +621,9 @@ type ResultListProps = {
   ticks?: Ticks;
   /** ⌘-click on a row: chooses it, or no longer. */
   onToggle?: (item: LauncherItem) => void;
-  /** Whether the selected row is scrolled into view: not while the list
-   *  keeps its place after a re-rank. */
+  /** Whether the selected row is scrolled into view as the selection
+   *  changes: not while the list keeps its place after a re-rank, nor where
+   *  the page places the list itself. */
   follow?: boolean;
   /** How a row with a dial shows it now; null draws it as a plain row. */
   dialOf?: (item: LauncherItem) => DialFace | null;
@@ -660,6 +661,17 @@ export function ResultList({
   );
   const icons = useIcons(all);
   const pointer = usePointerTint();
+  // The selection is kept in view as it moves, by place or to another
+  // item, and only then: brought into view again on every drawing, the
+  // list was scrolled as anything above it changed its height, leaving a
+  // heading cut off at its top.
+  const selectedItem = all[selected]?.id;
+  useLayoutEffect(() => {
+    if (!follow || selected < 0) return;
+    document
+      .getElementById(resultId(selected))
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [follow, selected, selectedItem]);
 
   if (all.length === 0) return null;
   let first = 0;
@@ -711,12 +723,6 @@ export function ResultList({
                   }
                   aria-keyshortcuts={
                     shortcut ? `Meta+${shortcut.slice(1)}` : undefined
-                  }
-                  // Keeps the arrow-key selection on screen.
-                  ref={
-                    active && follow
-                      ? (row) => row?.scrollIntoView({ block: 'nearest' })
-                      : undefined
                   }
                   draggable={dragsOut(item) || undefined}
                   onDragStart={(event) => {

@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { ExternalToolId } from 'offlane-core/shared/externalTools';
@@ -132,7 +125,7 @@ import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
 import {
   heldAnew,
-  scrollForHeight,
+  listShownKey,
   shownSelected,
   upToCards,
 } from '../../shared/launcher/resultStack';
@@ -220,6 +213,7 @@ import {
   toolWords,
 } from './providers/tools';
 import { ResultList, RESULTS_ID, resultId } from './ResultList';
+import { useListPlace } from './useListPlace';
 import {
   type Learnt,
   MAX_RESULTS,
@@ -1040,62 +1034,17 @@ export function LauncherApp() {
     return () => document.removeEventListener('focusin', onFocusIn);
   }, []);
 
-  // As the list's height changes, with run cards coming above it or the
-  // panel growing from slim, it is scrolled afresh: back to its top, its
-  // first heading whole, while the selected row is in sight from there. A
-  // scroll kept from a shorter list would leave a heading cut off under the
-  // cards. Not while the list keeps its place after a re-rank.
-  const holdingNow = useRef(false);
-  holdingNow.current = holding !== null;
-  // The list as it is drawn: it is drawn anew as views open and close.
-  const [listShown, setListShown] = useState<HTMLDivElement | null>(null);
-  const listRefSet = useCallback((list: HTMLDivElement | null) => {
-    listRef.current = list;
-    setListShown(list);
-  }, []);
-  useEffect(() => {
-    const list = listShown;
-    if (!list) return;
-    let height = list.clientHeight;
-    const observer = new ResizeObserver(() => {
-      if (list.clientHeight === height) return;
-      height = list.clientHeight;
-      if (holdingNow.current || height === 0) return;
-      // Measured in the page's own lengths, as the list scrolls in them,
-      // not in the zoomed ones of the Interface Size.
-      const row = document.getElementById(resultId(selectedPlace.current));
-      const top = row ? offsetIn(row, list) : 0;
-      list.scrollTop = scrollForHeight({
-        top: list.scrollTop,
-        height,
-        row: row ? { top, bottom: top + row.offsetHeight } : null,
-        above: row
-          ? Number.parseFloat(getComputedStyle(row).scrollMarginTop) || 0
-          : 0,
-        below:
-          Number.parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0,
-      });
-    });
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [listShown]);
-
-  // At the first row, the list shows its heading too. So it does at the
-  // starting row with nothing typed, or with no row selected: the rows
-  // passed over above it are shown, not scrolled out of sight, and the
-  // starting row is then brought into view if it lies below them.
-  // Not while the list keeps its place after a re-rank.
-  useEffect(() => {
-    if (!atListTop(selected, start, searching) || holding) return;
-    listRef.current?.scrollTo({ top: 0 });
-    if (selected > 0) {
-      document
-        .getElementById(resultId(selected))
-        ?.scrollIntoView({ block: 'nearest' });
-    }
-    // Only as the selection or the text changes, as before.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, query]);
+  // The list's scroll has one owner: placed as its selection moves, as
+  // what it shows changes and as its height changes (see useListPlace).
+  const listRefSet = useListPlace({
+    listRef,
+    selected,
+    selectedId: rows[selected]?.id,
+    query,
+    shown: listShownKey(jobs.length, attached?.id, sections),
+    atTop: atListTop(selected, start, searching),
+    holding: holding !== null,
+  });
 
   /** What comes of something done: a view, or a note of it. */
   const settle = (result: RunResult) => {
@@ -2719,7 +2668,8 @@ export function LauncherApp() {
               onSelect={select}
               onToggle={(item) => setTicks((now) => toggleTick(now, item))}
               onRun={(item) => run(item)}
-              follow={!holding}
+              // The list is placed here, not by the list itself.
+              follow={false}
               dialOf={(item) => dialFace(item, dialHold, query)}
               onDial={(item, index, at) => {
                 select(index);
@@ -2831,18 +2781,6 @@ export function LauncherApp() {
       )}
     </div>
   );
-}
-
-/** How far down `element` is in what `list` scrolls, whatever its
- *  scroll: offsets never count it. */
-function offsetIn(element: HTMLElement, list: HTMLElement): number {
-  let top = 0;
-  let at: Element | null = element;
-  while (at instanceof HTMLElement && at !== list.offsetParent) {
-    top += at.offsetTop;
-    at = at.offsetParent;
-  }
-  return top - list.offsetTop;
 }
 
 /** Actions asked for twice from the ⌘K panel, which stays open for that. */
