@@ -171,6 +171,10 @@ export interface FolderDetailsView extends FolderPageView {
   /** Where the folder was before its last move, left whole there, as
    *  words; null when there is none to offer for the Trash. */
   old: string | null;
+  /** Where results go if the folder stops being used now, as words, for
+   *  Stop Using to say before it is pressed; null when they stay where they
+   *  are, or the core can't tell yet. */
+  resultsGoBackTo: string | null;
 }
 
 /** What an action in Settings answers: the folder as it now stands, and
@@ -639,7 +643,30 @@ export function folderDetailsView(
         : null,
     results: resultsPlace(options.saveFolder, folder, home),
     old: oldWords(folder, view.old, home),
+    resultsGoBackTo: goBackWords(folder, view.resultsGoBackTo, home),
   };
+}
+
+/** The places the core says results go back to once the folder is
+ *  stopped: where they were saved before, or the Download Folder. */
+const GO_BACK_KINDS: readonly unknown[] = ['before', 'downloads'];
+
+/**
+ * Where results go once the folder is stopped, as the core says it, as
+ * words: only while a folder is in use, and only a place the core names
+ * as one it gives back. Null otherwise, as results then stay where they
+ * are, or it can't be told yet.
+ */
+function goBackWords(
+  folder: string | null,
+  raw: unknown,
+  home: string,
+): string | null {
+  if (folder === null || !isRecord(raw) || !GO_BACK_KINDS.includes(raw.kind)) {
+    return null;
+  }
+  const place = pathOf(raw.path);
+  return place === null ? null : folderWords(place, home);
 }
 
 /**
@@ -884,6 +911,12 @@ export function noFolderIntro(usedBefore: boolean, resultsSaid = false) {
  *  Home offers a folder again, as it does once none is in use. */
 export const STOP_WORDS =
   'Your scripts are copied back to this Mac, then Offlane stops saving to this folder. The folder stays as it is, and this Mac keeps everything it has. Home then offers to choose a folder again.';
+
+/** Said under the question before Stop Using where results saved inside
+ *  the folder go elsewhere once it stops, named as words, as the core
+ *  gives the place. */
+export const stopResultsWords = (where: string): string =>
+  `Results go back to ${where}.`;
 
 /** What the page says of what is in the folder, who can read it, and what
  *  never goes in: the same as the folder's README says. */

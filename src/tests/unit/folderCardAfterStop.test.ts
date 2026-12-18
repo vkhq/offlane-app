@@ -18,6 +18,7 @@ import {
   NO_FOLDER_WORDS,
   type OfflaneFolderApi,
   STOP_WORDS,
+  stopResultsWords,
 } from '../../shared/offlaneFolder';
 import {
   CARD_KEY,
@@ -28,6 +29,9 @@ import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
 
 const HOME = '/Users/someone';
 const FOLDER = `${HOME}/Offlane`;
+
+/** Where the core says results go once the folder is stopped. */
+let goBack: { path: string; kind: string } | null = null;
 
 /** How the core answers `folder.state`, with the folder in use or none. */
 const coreState = (inUse: boolean) => ({
@@ -45,6 +49,7 @@ const coreState = (inUse: boolean) => ({
   missingIn: [],
   notes: [],
   moving: null,
+  ...(inUse && { resultsGoBackTo: goBack }),
 });
 
 const details = (inUse: boolean) =>
@@ -210,6 +215,7 @@ describe('Home’s folder card after Stop Using', () => {
   beforeEach(() => {
     inUse = true;
     stopFails = false;
+    goBack = null;
     // Each test starts on a Mac whose folder was chosen from the card.
     kept.set(CARD_KEY, 'answered');
   });
@@ -270,6 +276,34 @@ describe('Home’s folder card after Stop Using', () => {
         STOP_WORDS,
         'Your scripts are copied back to this Mac, then Offlane stops saving to this folder. The folder stays as it is, and this Mac keeps everything it has. Home then offers to choose a folder again.',
       );
+    } finally {
+      await close();
+    }
+  });
+
+  test('its question says where results go back to, as the core says', async () => {
+    goBack = { path: `${HOME}/Downloads`, kind: 'downloads' };
+    const close = await draw();
+    try {
+      await press(findAll(page.body, 'Stop Using…')[0]);
+      const said = findAll(page.body, 'Results go back to ~/Downloads.');
+      assert.equal(said[0]?.tagName, 'P');
+      assert.equal(stopResultsWords('~/Downloads'), said[0]?.textContent);
+      // Said after the question's own words, never in place of them.
+      const text = page.body.textContent;
+      assert.ok(text.indexOf(STOP_WORDS) < text.indexOf('Results go back'));
+    } finally {
+      await close();
+    }
+  });
+
+  test('its question says nothing of results that stay where they are', async () => {
+    // The core says none: results aren't saved inside the folder.
+    const close = await draw();
+    try {
+      await press(findAll(page.body, 'Stop Using…')[0]);
+      assert.ok(findAll(page.body, STOP_WORDS).length > 0);
+      assert.doesNotMatch(page.body.textContent, /Results go back/);
     } finally {
       await close();
     }

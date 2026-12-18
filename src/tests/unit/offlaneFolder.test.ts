@@ -960,6 +960,53 @@ describe('what Settings is told of the folder', () => {
     }
   });
 
+  test('where results go once it stops, as words, only as the core gives it', () => {
+    for (const kind of ['before', 'downloads']) {
+      assert.equal(
+        folderDetailsView(
+          coreView({
+            resultsGoBackTo: { path: path.join(HOME, 'Downloads'), kind },
+          }),
+          options(),
+        ).resultsGoBackTo,
+        '~/Downloads',
+        kind,
+      );
+    }
+    // Outside the home folder, the place is said whole.
+    assert.equal(
+      folderDetailsView(
+        coreView({
+          resultsGoBackTo: { path: '/Volumes/Work', kind: 'before' },
+        }),
+        options(),
+      ).resultsGoBackTo,
+      '/Volumes/Work',
+    );
+    for (const over of [
+      // Results stay where they are, an older core, or nothing it can say.
+      {},
+      { resultsGoBackTo: null },
+      { resultsGoBackTo: 'downloads' },
+      { resultsGoBackTo: { path: path.join(HOME, 'Downloads') } },
+      { resultsGoBackTo: { path: path.join(HOME, 'Downloads'), kind: 'x' } },
+      { resultsGoBackTo: { path: 'Downloads', kind: 'downloads' } },
+      { resultsGoBackTo: { path: 7, kind: 'downloads' } },
+      { resultsGoBackTo: { path: `${HOME}/../x`, kind: 'before' } },
+      // With no folder in use, there is nothing to stop.
+      {
+        path: null,
+        resultsGoBackTo: { path: path.join(HOME, 'Downloads'), kind: 'before' },
+      },
+    ]) {
+      assert.equal(
+        folderDetailsView(coreView(over), options()).resultsGoBackTo,
+        null,
+        JSON.stringify(over),
+      );
+    }
+  });
+
   test('results outside the folder are said to be', () => {
     const view = folderDetailsView(
       coreView(),

@@ -36,6 +36,7 @@ import {
   resultsHereRefusal,
   savedWords,
   STOP_WORDS,
+  stopResultsWords,
   waitingWords,
 } from '../../../shared/offlaneFolder';
 import { formatBytes } from '../../downloads';
@@ -773,6 +774,11 @@ export function OfflaneFolder() {
                     }}
                   >
                     <p>{STOP_WORDS}</p>
+                    {view.resultsGoBackTo !== null && (
+                      <p className="mt-1">
+                        {stopResultsWords(view.resultsGoBackTo)}
+                      </p>
+                    )}
                   </Confirm>
                 )}
                 {saidBy === 'stop' && <SaidHere error={error} said={said} />}
