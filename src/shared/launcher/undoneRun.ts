@@ -42,17 +42,23 @@ export function undoableRun(
 const MOVED =
   /^Moved (\d+) files? to the Trash(?:\. Left (\d+) files? changed since)?$/;
 
+/** The core's own words for Undo refusing a run: nothing to undo, or
+ *  every file left as it changed since or wasn't the run's. */
+const REFUSED = /^(?:Nothing to undo|Left \d+ files?: .+)$/;
+
 /**
- * The footer's note of what ⌘Z answered. Where Undo didn't do all it was
- * asked, as "Nothing to undo" or "Left 1 file: changed since, or not the
- * run’s", the note says why, and takes reading: the core answers ⌘Z with
+ * The footer's note of what ⌘Z answered. Where Undo refused, or didn't do
+ * all it was asked, as "Nothing to undo", "Left 1 file: changed since, or
+ * not the run’s" or "Moved 1 file to the Trash. Left 1 file changed
+ * since", the note says why, and takes reading: the core answers ⌘Z with
  * words alone, so the page marks it so, and it stays as long as See Why's
- * reason. Files all moved to the Trash are a short note.
+ * reason. Anything done whole is a short note: files moved to the Trash,
+ * a row brought back ("Shown again"), or what Quick Add added taken back.
  */
 export function undoNoteOf(said: string): FooterNote {
-  const found = MOVED.exec(said.trim());
-  const whole = found !== null && found[2] === undefined;
-  return whole ? { text: said } : { text: said, slow: true };
+  const text = said.trim();
+  const refused = REFUSED.test(text) || MOVED.exec(text)?.[2] !== undefined;
+  return refused ? { text: said, slow: true } : { text: said };
 }
 
 /**

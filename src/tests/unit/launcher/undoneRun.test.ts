@@ -14,6 +14,7 @@ import {
   type QuickJob,
   quickJobActions,
 } from 'offlane-core/shared/launcher/quickJobs';
+import { undoneNote } from 'offlane-core/shared/launcher/quickAdd';
 import { UNDO_KEY_MS, undoNote } from 'offlane-core/shared/launcher/undo';
 import {
   keptUndone,
@@ -325,9 +326,9 @@ describe('the footer’s note of what ⌘Z did', () => {
   test('where Undo refused, in the core’s own words, it takes reading', () => {
     for (const said of [
       undoNote(0, 0),
+      undoNote(0, 1),
       undoNote(0, 2),
       undoNote(1, 1),
-      'Something went wrong.',
     ]) {
       const note = undoNoteOf(said);
       assert.deepEqual(note, { text: said, slow: true }, said);
@@ -335,8 +336,17 @@ describe('the footer’s note of what ⌘Z did', () => {
     }
   });
 
-  test('files all moved to the Trash are a short note', () => {
-    for (const said of [undoNote(1, 0), undoNote(3, 0)]) {
+  test('anything done whole is a short note: files moved, a row brought back', () => {
+    for (const said of [
+      undoNote(1, 0),
+      undoNote(3, 0),
+      // A hidden row shown again, or a command enabled again, as the core
+      // answers ⌘Z for them; and what Quick Add added taken back.
+      'Shown again',
+      'Enabled again',
+      undoneNote('reminder'),
+      undoneNote('note'),
+    ]) {
       assert.deepEqual(undoNoteOf(said), { text: said }, said);
     }
   });
