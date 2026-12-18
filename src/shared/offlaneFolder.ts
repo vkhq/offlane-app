@@ -179,6 +179,22 @@ export interface FolderDone {
   said: string | null;
 }
 
+/**
+ * How the folder stands, in short, for what is worked out from it and must
+ * be asked for again as it changes, such as what this Mac still needs:
+ * which folder, its state, whether what is private in it can be read, and
+ * how much of it is still to be taken in. A poll that finds the folder as
+ * it was gives the same, so nothing is asked again for it.
+ */
+export const folderStandsKey = (view: FolderPageView): string =>
+  JSON.stringify([
+    view.where,
+    view.state,
+    view.private,
+    view.opening?.leftCount ?? null,
+    view.opening?.waitsForPassword ?? null,
+  ]);
+
 /** How much the folder holds on the disk. */
 export interface FolderSize {
   bytes: number;
@@ -843,9 +859,19 @@ export const NO_FOLDER_WORDS = {
     'No folder in use. Choose one to keep your settings and everything you make in one place you can copy to another Mac. Results keep saving to your Download Folder.',
 } as const;
 
-/** What Settings says with no folder in use, whether one was used before. */
-export const noFolderIntro = (usedBefore: boolean): string =>
-  usedBefore ? NO_FOLDER_WORDS.usedIntro : NO_FOLDER_WORDS.intro;
+/** The intro's last sentence, of where results go. */
+export const NO_FOLDER_RESULTS = 'Results keep saving to your Download Folder.';
+
+/** What Settings says with no folder in use, whether one was used before.
+ *  Where the page already says under it where results go now, as it does
+ *  once Stop Using is done, the intro leaves its own sentence of that out,
+ *  so it is said once, and never two ways. */
+export function noFolderIntro(usedBefore: boolean, resultsSaid = false) {
+  const intro = usedBefore ? NO_FOLDER_WORDS.usedIntro : NO_FOLDER_WORDS.intro;
+  return resultsSaid && intro.endsWith(` ${NO_FOLDER_RESULTS}`)
+    ? intro.slice(0, -NO_FOLDER_RESULTS.length - 1)
+    : intro;
+}
 
 /** The question before Stop Using, in the order things happen: the
  *  scripts come back to this Mac, then saving stops; what stays; and that

@@ -319,10 +319,20 @@ export function StillNeededDialog({
 
 /**
  * Settings › Offlane Folder's row for the list: how many things this Mac
- * still needs, asked as the page shows and as the window comes back, and
- * Show List…, which opens the screen. Nothing where the list can't be had.
+ * still needs, asked as the page shows, as the window comes back, and as
+ * how the folder stands changes (`folder`), as while a folder just opened
+ * is still being taken in; and Show List…, which opens the screen. Nothing
+ * where the list can't be had.
  */
-export function StillNeededRow({ disabled }: { disabled: boolean }) {
+export function StillNeededRow({
+  disabled,
+  folder = '',
+}: {
+  disabled: boolean;
+  /** How the folder stands, in short (`folderStandsKey`): the list is
+   *  asked for again each time it changes. */
+  folder?: string;
+}) {
   const [bridge] = useState(() => bridgeFor('row'));
   const [list, setList] = useState<StillNeededList | null>(null);
   const [showing, setShowing] = useState(false);
@@ -343,7 +353,9 @@ export function StillNeededRow({ disabled }: { disabled: boolean }) {
       live = false;
       window.removeEventListener('focus', read);
     };
-  }, [bridge, reads]);
+    // `folder` is only a reason to ask again: the core works the list out
+    // from the folder itself.
+  }, [bridge, reads, folder]);
 
   if (!bridge || list === null) return null;
   return (

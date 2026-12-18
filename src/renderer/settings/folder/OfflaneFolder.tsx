@@ -15,6 +15,7 @@ import {
   type FolderDone,
   type FolderPickView,
   type FolderSize,
+  folderStandsKey,
   FORGOT_WORDS,
   LOCKED_PARTS,
   listSentence,
@@ -74,10 +75,21 @@ const dangerButton = brandGoButton;
 const fieldClass =
   'h-7 w-52 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
 
-/** The actions whose answer is said under the section their button is
- *  in, rather than under the folder's own section at the top, which may be
- *  scrolled out of view. */
+/** The actions whose answer is said by their button, rather than under
+ *  the folder's own section at the top, which may be scrolled out of view:
+ *  Check Folder's under its row, Stop Using's under the section. */
 const SAID_BY_BUTTON: ReadonlySet<string> = new Set(['check', 'stop']);
+
+/** Whether the focus was lost: on the page itself, or on something that
+ *  has gone from it, as when the button that had it was turned off while
+ *  its action ran, or taken away with its row. */
+const focusLost = () => {
+  const at = document.activeElement;
+  return at === null || at === document.body || !at.isConnected;
+};
+
+/** An action that ended, and what had the focus as it started. */
+type Ended = { which: string; from: Element | null };
 
 /** A question asked before a step, under the rows. Its step can't be
  *  started while anything else on the page is under way. The words and the
@@ -211,14 +223,15 @@ export function OfflaneFolder() {
    *  been once: a later poll that fails keeps what was shown. */
   const [loadError, setLoadError] = useState('');
   const [said, setSaid] = useState('');
-  /** Whether what is said now answers a button further down the page
-   *  (`SAID_BY_BUTTON`), and is said there. */
-  const [saidByButton, setSaidByButton] = useState(false);
+  /** The button further down the page whose answer is said now
+   *  (`SAID_BY_BUTTON`), and is said by it; null when it is said at the
+   *  top. */
+  const [saidBy, setSaidBy] = useState<string | null>(null);
   /** Where the folder would move to, kept by main until Move Here. */
   const [asking, setAsking] = useState<FolderPickView | null>(null);
   /** Whether the screens that choose a folder are open, which the window
    *  holds (see SettingsSteps.tsx), and how many times they have ended. */
-  const { open: choosing, ended } = useFolderChoosing();
+  const { open: choosing, ended: screensEnded } = useFolderChoosing();
   const [stopping, setStopping] = useState(false);
   /** Whether the question before the old copy goes in the Trash is open. */
   const [trashing, setTrashing] = useState(false);
@@ -235,7 +248,14 @@ export function OfflaneFolder() {
   const chooseButton = useRef<HTMLButtonElement>(null);
   const noFolderStatus = useRef<HTMLSpanElement>(null);
   const stopButton = useRef<HTMLButtonElement>(null);
+  const revealButton = useRef<HTMLButtonElement>(null);
   const usedBefore = useFolderUsedBefore();
+  /** The action that ended last, for the focus to go back where it was. */
+  const [ended, setEnded] = useState<Ended | null>(null);
+  /** How many times the screens for choosing a folder ended and the page
+   *  then read how the folder stands, each a reason to look for the
+   *  focus. */
+  const [readAfterScreens, setReadAfterScreens] = useState(0);
 
   useEffect(() => {
     if (!api) return;
@@ -261,20 +281,59 @@ export function OfflaneFolder() {
 
   // Once the screens end, how the folder stands now, and its size. A page
   // drawn after they ended reads both as it first draws.
-  const seenEnd = useRef(ended);
+  const seenEnd = useRef(screensEnded);
   useEffect(() => {
-    if (!api || seenEnd.current === ended) return;
-    seenEnd.current = ended;
+    if (!api || seenEnd.current === screensEnded) return;
+    seenEnd.current = screensEnded;
     let live = true;
     api.details().then(
-      (now) => live && setView(now),
+      (now) => {
+        if (!live) return;
+        setView(now);
+        setReadAfterScreens((count) => count + 1);
+      },
       (failure: unknown) => live && setError(errorText(failure)),
     );
     setMeasures((count) => count + 1);
     return () => {
       live = false;
     };
-  }, [api, ended]);
+  }, [api, screensEnded]);
+
+  // The screens give the focus back to Choose Folder…, which opened them,
+  // but a folder opened on them takes that button away with the part of
+  // the page that had it: the focus then goes to the folder's first
+  // button, Show in Finder, rather than dropping to the page. Where no
+  // folder is in use still, it goes to Choose Folder…, or to the line
+  // saying none is in use where that can't be pressed.
+  const seenRead = useRef(readAfterScreens);
+  useEffect(() => {
+    if (seenRead.current === readAfterScreens) return;
+    seenRead.current = readAfterScreens;
+    if (!focusLost()) return;
+    if (revealButton.current) {
+      revealButton.current.focus();
+      return;
+    }
+    const button = chooseButton.current;
+    if (button && !button.disabled) button.focus();
+    else noFolderStatus.current?.focus();
+  }, [readAfterScreens]);
+
+  // A button is off while its action runs, which takes the focus from it,
+  // and from the person using the keys: once the action is over, the focus
+  // goes back to it, where nothing else took it meanwhile. Keep It goes
+  // with the old copy's row, so the focus goes to the folder's first
+  // button instead. Stop Using sends it on by itself, below.
+  useEffect(() => {
+    if (ended === null || !focusLost()) return;
+    const { which, from } = ended;
+    if (from instanceof HTMLElement && from.isConnected) {
+      from.focus();
+      if (!focusLost()) return;
+    }
+    if (which === 'keep') revealButton.current?.focus();
+  }, [ended]);
 
   // Measured once there is a folder, and again when asked, not on every
   // poll, as measuring reads the whole disk's use.
@@ -332,7 +391,8 @@ export function OfflaneFolder() {
   ) => {
     setError('');
     setSaid('');
-    setSaidByButton(SAID_BY_BUTTON.has(which));
+    setSaidBy(SAID_BY_BUTTON.has(which) ? which : null);
+    const start: Ended = { which, from: document.activeElement };
     setBusy(which);
     try {
       take(await action());
@@ -340,6 +400,7 @@ export function OfflaneFolder() {
       setError(errorText(failure));
     } finally {
       setBusy(null);
+      setEnded(start);
     }
   };
 
@@ -413,6 +474,9 @@ export function OfflaneFolder() {
             usedBefore={usedBefore}
             chooseRef={chooseButton}
             statusRef={noFolderStatus}
+            // With no folder in use, only Stop Using's answer is said here,
+            // and it says where results go now.
+            resultsSaid={said !== '' && saidBy === 'stop'}
             disabled={disabled || choosing}
             onChoose={startFolderChoosing}
             footer={<Said error={error} said={said} />}
@@ -443,7 +507,7 @@ export function OfflaneFolder() {
             <>
               {question}
               {trashQuestion}
-              {!saidByButton && <Said error={error} said={said} />}
+              {saidBy === null && <Said error={error} said={said} />}
             </>
           }
         >
@@ -463,6 +527,7 @@ export function OfflaneFolder() {
           >
             <span className="flex shrink-0 items-center gap-1">
               <button
+                ref={revealButton}
                 type="button"
                 disabled={disabled}
                 onClick={() => void act('reveal', api.reveal, () => {})}
@@ -535,7 +600,7 @@ export function OfflaneFolder() {
           disabled={disabled}
           onBusy={(on) => setBusy(on ? 'password' : null)}
           onDone={(words) => {
-            setSaidByButton(false);
+            setSaidBy(null);
             setSaid(words);
             reload();
           }}
@@ -595,7 +660,8 @@ export function OfflaneFolder() {
         <Section
           title="Folder"
           footer={
-            (stopping || (saidByButton && (error !== '' || said !== ''))) && (
+            (stopping ||
+              (saidBy === 'stop' && (error !== '' || said !== ''))) && (
               <>
                 {stopping && (
                   <Confirm
@@ -622,32 +688,43 @@ export function OfflaneFolder() {
                           setError(errorText(failure)),
                         );
                     }}
-                    onCancel={() => setStopping(false)}
+                    // The question goes, and with it the button that had
+                    // the focus: it goes back to the button that asked it.
+                    onCancel={() => {
+                      setStopping(false);
+                      stopButton.current?.focus();
+                    }}
                   >
                     <p>{STOP_WORDS}</p>
                   </Confirm>
                 )}
-                {saidByButton && <SaidHere error={error} said={said} />}
+                {saidBy === 'stop' && <SaidHere error={error} said={said} />}
               </>
             )
           }
         >
-          <StillNeededRow disabled={disabled} />
+          <StillNeededRow disabled={disabled} folder={folderStandsKey(view)} />
           {/* The row is named for what it looks after, as its button already
-              says Check Folder. */}
-          <Row
-            label="Folder Health"
-            note="Compares this Mac, the folder and the launcher’s lists, and puts right what it can."
-          >
-            <button
-              type="button"
-              disabled={disabled || moving !== null}
-              onClick={() => void act('check', api.check, tookDone)}
-              className={softButton}
+              says Check Folder. Its answer is said right under it, within
+              the row, so it reads as Check Folder's. */}
+          <div className="flex flex-col gap-2">
+            <Row
+              label="Folder Health"
+              note="Compares this Mac, the folder and the launcher’s lists, and puts right what it can."
             >
-              {busy === 'check' ? 'Checking…' : 'Check Folder'}
-            </button>
-          </Row>
+              <button
+                type="button"
+                disabled={disabled || moving !== null}
+                onClick={() => void act('check', api.check, tookDone)}
+                className={softButton}
+              >
+                {busy === 'check' ? 'Checking…' : 'Check Folder'}
+              </button>
+            </Row>
+            {saidBy === 'check' && (error !== '' || said !== '') && (
+              <SaidHere error={error} said={said} />
+            )}
+          </div>
           <Row
             label="Stop Using This Folder"
             note="Offlane carries on with what this Mac has, and saves to no folder."
@@ -731,11 +808,13 @@ export function OldCopy({
 
 /**
  * The page while no folder is in use: it says so, and that results still
- * go to the Download Folder, then offers the folder Offlane suggests.
+ * go to the Download Folder, where nothing under it says where they go
+ * already, then offers the folder Offlane suggests.
  */
 export function NoFolder({
   suggested,
   usedBefore = false,
+  resultsSaid = false,
   chooseRef,
   statusRef,
   disabled,
@@ -746,6 +825,8 @@ export function NoFolder({
   suggested: string;
   /** Whether a folder was in use on this Mac before. */
   usedBefore?: boolean;
+  /** Whether what is said under the section says where results go now. */
+  resultsSaid?: boolean;
   /** Choose Folder… and the line saying none is in use, for the page to
    *  send the focus to. */
   chooseRef?: Ref<HTMLButtonElement>;
@@ -758,7 +839,7 @@ export function NoFolder({
     <Section
       title={FOLDER_PLACE.name}
       anchor={FOLDER_PLACE.id}
-      intro={noFolderIntro(usedBefore)}
+      intro={noFolderIntro(usedBefore, resultsSaid)}
       footer={footer}
     >
       <Row

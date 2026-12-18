@@ -1,0 +1,429 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Settings › Offlane Folder keeps the focus where the person is, as its
+// buttons are turned off while they work, or go: Check Folder has it back
+// once it is on again, Keep It gives it to the folder's first button as the
+// old copy's row goes, the Stop Using question's Cancel gives it back to
+// Stop Using…, and a folder opened on the screens for choosing one gives it
+// to the folder's first button. Check Folder's answer is said right under
+// its own row. With no folder in use, where results go is said once. What
+// this Mac still needs is asked again as how the folder stands changes.
+import assert from 'node:assert/strict';
+import { before, beforeEach, describe, test } from 'node:test';
+
+import { act, createElement } from 'react';
+import { DEFAULT_CLASH } from 'offlane-core/shared/folder/opening';
+import {
+  folderDetailsView,
+  type FolderDone,
+  folderStandsKey,
+  NO_FOLDER_RESULTS,
+  NO_FOLDER_WORDS,
+  noFolderIntro,
+  type OfflaneFolderApi,
+  resultsBackWords,
+  resultsNotBackWords,
+} from '../../shared/offlaneFolder';
+import type { StillNeededApi } from '../../shared/stillNeeded';
+import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
+
+const HOME = '/Users/someone';
+const FOLDER = `${HOME}/Offlane`;
+const MATCHED = 'Everything matched. Nothing needed putting right.';
+
+/** How the core answers, as the test sets it. */
+const core = {
+  inUse: true,
+  /** Where the folder was before it moved, while it is offered. */
+  old: null as string | null,
+  /** The parts still to be taken in, while a folder is. */
+  left: null as string[] | null,
+};
+
+const details = () =>
+  folderDetailsView(
+    {
+      path: core.inUse ? FOLDER : null,
+      state: core.inUse ? 'ready' : 'none',
+      words: 'Saved to your Offlane folder.',
+      private: 'saved',
+      privateWords: 'What’s private is locked with your password.',
+      savedAt: 1_700_000_000_000,
+      waiting: 0,
+      newer: 0,
+      damaged: 0,
+      newerIn: [],
+      damagedIn: [],
+      missingIn: [],
+      notes: [],
+      moving: null,
+      old: core.old,
+      ...(core.left && { opening: { clash: DEFAULT_CLASH, left: core.left } }),
+    },
+    {
+      home: HOME,
+      suggested: FOLDER,
+      saveFolder: core.inUse ? `${FOLDER}/data` : null,
+    },
+  );
+
+let page: FakeDocument;
+/** Check Folder's answer, held until the test lets it go. */
+let checking: { answer: () => void } | null = null;
+/** What Stop Using says once done. */
+let stopSaid: string | null = null;
+/** How many times what this Mac still needs was asked for. */
+let needsAsked = 0;
+
+/** The elements under `node` whose text is `text`, innermost first. */
+function findAll(node: FakeNode, text: string): FakeElement[] {
+  const inner = node.childNodes.flatMap((child) => findAll(child, text));
+  return node instanceof FakeElement && node.textContent === text
+    ? [...inner, node]
+    : inner;
+}
+
+/** The button whose words are `text`. */
+const button = (text: string) =>
+  findAll(page.body, text).find((element) => element.tagName === 'BUTTON');
+
+/** Waits for what the page asked main, and what it then drew. */
+const settle = async () => {
+  for (let at = 0; at < 3; at += 1) {
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+  }
+};
+
+/** Presses a button as a click from the keys would: it has the focus, and
+ *  is pressed through what React gave it. */
+async function press(target: FakeElement | undefined) {
+  assert.ok(target, 'the button is there');
+  target.focus();
+  const props = Object.entries(target).find(([name]) =>
+    name.startsWith('__reactProps$'),
+  )?.[1] as { onClick?: () => void } | undefined;
+  assert.ok(props?.onClick, 'the button can be pressed');
+  await act(async () => props.onClick?.());
+  await settle();
+}
+
+/** Whether `element` has the focus, compared by identity: a failing deep
+ *  comparison of two elements would print the whole page. */
+const focused = (element: FakeElement | undefined) =>
+  element !== undefined && page.activeElement === element;
+
+let draw: () => Promise<() => Promise<void>>;
+let choosing: typeof import('../../renderer/settings/folder/choosing');
+
+before(async () => {
+  page = new FakeDocument();
+  const never = () => new Promise<never>(() => {});
+  const offlaneFolder: OfflaneFolderApi = {
+    state: async () => details(),
+    suggest: never,
+    change: never,
+    open: never,
+    use: never,
+    setPassword: never,
+    unlock: never,
+    details: async () => details(),
+    size: async () => null,
+    move: never,
+    confirmMove: never,
+    useHere: never,
+    check: () =>
+      new Promise<FolderDone>((resolve) => {
+        checking = {
+          answer: () => resolve({ view: details(), said: MATCHED }),
+        };
+      }),
+    stop: async (): Promise<FolderDone> => {
+      core.inUse = false;
+      return { view: details(), said: stopSaid };
+    },
+    reveal: never,
+    resultsHere: never,
+    changePassword: never,
+    trashOld: never,
+    keepOld: async (): Promise<FolderDone> => {
+      core.old = null;
+      return { view: details(), said: null };
+    },
+  };
+  const stillNeeded: StillNeededApi = {
+    list: async () => {
+      needsAsked += 1;
+      return { items: [], total: 0, next: null };
+    },
+    press: never,
+  };
+  const view = {
+    document: page,
+    offlaneFolder,
+    stillNeeded,
+    HTMLElement: FakeElement,
+    HTMLIFrameElement: class {},
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  page.defaultView = view;
+  Object.assign(globalThis, {
+    window: view,
+    document: page,
+    HTMLElement: FakeElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    localStorage: {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    },
+  });
+  Object.assign(FakeElement.prototype, { scrollIntoView() {} });
+  const { createRoot } = await import('react-dom/client');
+  const { OfflaneFolder } =
+    await import('../../renderer/settings/folder/OfflaneFolder');
+  choosing = await import('../../renderer/settings/folder/choosing');
+  draw = async () => {
+    const box = page.createElement('div');
+    page.body.appendChild(box);
+    const root = createRoot(box as never);
+    await act(async () => root.render(createElement(OfflaneFolder)));
+    await settle();
+    return async () => {
+      await act(async () => root.unmount());
+      box.parentNode?.removeChild(box);
+      page.activeElement = page.body;
+    };
+  };
+});
+
+beforeEach(() => {
+  core.inUse = true;
+  core.old = null;
+  core.left = null;
+  checking = null;
+  stopSaid = null;
+  needsAsked = 0;
+});
+
+describe('the focus, as buttons are turned off or go', () => {
+  test('goes back to Check Folder once it is on again', async () => {
+    const close = await draw();
+    try {
+      const check = button('Check Folder');
+      await press(check);
+      const busy = button('Checking…');
+      assert.ok(busy?.disabled, 'it is off while it checks');
+      // A browser takes the focus from a control turned off, to the page.
+      page.activeElement = page.body;
+      await act(async () => checking?.answer());
+      await settle();
+      assert.ok(focused(button('Check Folder')), 'not left on the page');
+    } finally {
+      await close();
+    }
+  });
+
+  test('is left where the person took it meanwhile', async () => {
+    const close = await draw();
+    try {
+      await press(button('Check Folder'));
+      // Moved on by the person while it checks, here to the Password's
+      // Change Password…, which stays on.
+      const elsewhere = button('Change Password…');
+      assert.ok(elsewhere);
+      page.activeElement = elsewhere;
+      await act(async () => checking?.answer());
+      await settle();
+      assert.ok(focused(elsewhere));
+    } finally {
+      await close();
+    }
+  });
+
+  test('goes to Show in Finder as Keep It goes with the old copy', async () => {
+    core.old = `${HOME}/Documents/Offlane`;
+    const close = await draw();
+    try {
+      await press(button('Keep It'));
+      assert.equal(
+        button('Keep It'),
+        undefined,
+        'the old copy is no longer offered',
+      );
+      assert.ok(focused(button('Show in Finder')), 'not left on the page');
+    } finally {
+      await close();
+    }
+  });
+
+  test('goes back to Stop Using… as its question is cancelled', async () => {
+    const close = await draw();
+    try {
+      await press(button('Stop Using…'));
+      const cancel = button('Cancel');
+      assert.ok(cancel, 'the question is asked');
+      await press(cancel);
+      assert.equal(button('Cancel'), undefined, 'the question is gone');
+      assert.ok(focused(button('Stop Using…')));
+    } finally {
+      await close();
+    }
+  });
+
+  test('goes to Show in Finder once a folder is opened on the screens', async () => {
+    core.inUse = false;
+    const close = await draw();
+    try {
+      const choose = button('Choose Folder…');
+      await press(choose);
+      // The screens give the focus back to Choose Folder… as they close,
+      // and the folder is in use by then.
+      core.inUse = true;
+      choose?.focus();
+      await act(async () => choosing.endFolderChoosing());
+      await settle();
+      assert.equal(button('Choose Folder…'), undefined);
+      assert.ok(focused(button('Show in Finder')), 'not left on the page');
+    } finally {
+      await close();
+    }
+  });
+
+  test('stays on Choose Folder… where the screens were closed with none chosen', async () => {
+    core.inUse = false;
+    const close = await draw();
+    try {
+      const choose = button('Choose Folder…');
+      await press(choose);
+      choose?.focus();
+      await act(async () => choosing.endFolderChoosing());
+      await settle();
+      assert.ok(focused(button('Choose Folder…')));
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe('Check Folder’s answer', () => {
+  test('is said right under the Folder Health row, before Stop Using’s', async () => {
+    const close = await draw();
+    try {
+      await press(button('Check Folder'));
+      await act(async () => checking?.answer());
+      await settle();
+      const said = findAll(page.body, MATCHED).filter((element) =>
+        element.hasAttribute('role'),
+      );
+      assert.equal(said.length, 1, 'said once');
+      // The row that holds Folder Health holds the answer too, and not
+      // Stop Using's row.
+      let row: FakeNode | null = said[0];
+      while (row && !findAll(row, 'Folder Health').length) row = row.parentNode;
+      assert.ok(row instanceof FakeElement, 'within the Folder Health row');
+      assert.equal(findAll(row, 'Stop Using…').length, 0);
+      const text = page.body.textContent;
+      assert.ok(text.indexOf('Folder Health') < text.indexOf(MATCHED));
+      assert.ok(text.indexOf(MATCHED) < text.indexOf('Stop Using This Folder'));
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe('where results go, with no folder in use', () => {
+  test('is said once after Stop Using', async () => {
+    stopSaid = resultsBackWords('~/Downloads');
+    const close = await draw();
+    try {
+      await press(button('Stop Using…'));
+      await press(findAll(page.body, 'Stop Using').at(-1));
+      assert.match(page.body.textContent, /Not in use/);
+      const said = page.body.textContent.match(/Download Folder/g) ?? [];
+      assert.equal(said.length, 1, page.body.textContent);
+      assert.ok(page.body.textContent.includes(stopSaid));
+      assert.ok(!page.body.textContent.includes(NO_FOLDER_RESULTS));
+    } finally {
+      await close();
+    }
+  });
+
+  test('is said by the intro where nothing else says it', async () => {
+    const close = await draw();
+    try {
+      await press(button('Stop Using…'));
+      await press(findAll(page.body, 'Stop Using').at(-1));
+      assert.equal(
+        (page.body.textContent.match(/Download Folder/g) ?? []).length,
+        1,
+      );
+      assert.ok(page.body.textContent.includes(NO_FOLDER_RESULTS));
+    } finally {
+      await close();
+    }
+  });
+
+  test('the intro leaves out its sentence of it only where asked', () => {
+    for (const used of [false, true]) {
+      const whole = noFolderIntro(used);
+      assert.equal(
+        whole,
+        used ? NO_FOLDER_WORDS.usedIntro : NO_FOLDER_WORDS.intro,
+      );
+      assert.ok(whole.endsWith(` ${NO_FOLDER_RESULTS}`));
+      const short = noFolderIntro(used, true);
+      assert.equal(`${short} ${NO_FOLDER_RESULTS}`, whole);
+      assert.doesNotMatch(short, /Download Folder/);
+      assert.match(short, /another Mac\.$/);
+    }
+    // Nor does the intro say the opposite of results that couldn't be
+    // put back.
+    assert.match(resultsNotBackWords('~/Offlane/data'), /^Results still save/);
+  });
+});
+
+describe('what this Mac still needs', () => {
+  test('is asked again as how the folder stands changes, not on every poll', async () => {
+    core.left = ['quicklink'];
+    const close = await draw();
+    try {
+      const first = needsAsked;
+      assert.ok(first >= 1, 'asked as the page shows');
+      // Asked again as the page reads the folder unchanged, after Check
+      // Folder: nothing new to ask for.
+      await press(button('Check Folder'));
+      await act(async () => checking?.answer());
+      await settle();
+      assert.equal(needsAsked, first);
+      // The folder's quicklinks are taken in.
+      core.left = null;
+      await press(button('Check Folder'));
+      await act(async () => checking?.answer());
+      await settle();
+      assert.equal(needsAsked, first + 1);
+    } finally {
+      await close();
+    }
+  });
+
+  test('the folder’s state in short changes only with what the list follows', () => {
+    core.left = ['quicklink', 'settings'];
+    const taking = details();
+    core.left = ['quicklink'];
+    const later = details();
+    core.left = null;
+    const done = details();
+    const keys = new Set([taking, later, done].map(folderStandsKey));
+    assert.equal(keys.size, 3);
+    assert.equal(
+      folderStandsKey({ ...done, words: 'Other words.', notes: ['A note.'] }),
+      folderStandsKey(done),
+    );
+    assert.notEqual(
+      folderStandsKey({ ...done, private: 'locked' }),
+      folderStandsKey(done),
+    );
+    core.inUse = false;
+    assert.notEqual(folderStandsKey(details()), folderStandsKey(done));
+  });
+});
