@@ -610,7 +610,8 @@ type ResultListProps = {
   onSelect: (index: number) => void;
   /** The short names the person gave items, by id. */
   aliases?: Readonly<Record<string, string>>;
-  /** Runs a row's item: a double click on it, as ↵ does. */
+  /** Runs a row's item: a double click on it, or a press through
+   *  accessibility, as ↵ does. */
   onRun: (item: LauncherItem) => void;
   /** ⌘1…⌘9 run the first nine rows here. */
   numbered?: boolean;
@@ -735,7 +736,8 @@ export function ResultList({
                   onClick={(event) => {
                     giveKeysBack(hadKeys);
                     // ⌘-click chooses a file, to hold several together; a
-                    // click selects, and a double click runs, once.
+                    // click selects, and a double click runs, once; a press
+                    // through accessibility runs the row pressed.
                     const press = rowPress(
                       { count: event.detail, command: event.metaKey },
                       Boolean(onToggle) && tickable(item),

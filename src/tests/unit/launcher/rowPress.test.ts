@@ -1,8 +1,8 @@
 // Clicking the launcher's rows and cells: resting the pointer on one does
 // nothing, a click selects it as the arrow keys would, and a double click
-// does what ↵ does, once. ⌘-click still ticks a file. The rows are drawn
-// as the page draws them, and their own handlers are called with the
-// events a browser would send.
+// does what ↵ does, once, as does a press through accessibility. ⌘-click
+// still ticks a file. The rows are drawn as the page draws them, and their
+// own handlers are called with the events a browser would send.
 import assert from 'node:assert/strict';
 import Module, { createRequire } from 'node:module';
 import { after, before, describe, test } from 'node:test';
@@ -40,9 +40,13 @@ describe('what a click does', () => {
     assert.equal(rowPress(click(4), false), 'none');
   });
 
-  test('a press the browser counts as none does nothing', () => {
-    assert.equal(rowPress(click(0), false), 'none');
+  test('a press no pointer made runs the row, as ↵ on it would', () => {
+    // Pressed through accessibility, the browser counts no click.
+    assert.equal(rowPress(click(0), false), 'run');
+    assert.equal(rowPress(click(0), true), 'run');
+    // With ⌘, it is neither a tick nor a run.
     assert.equal(rowPress(click(0, true), true), 'none');
+    assert.equal(rowPress(click(0, true), false), 'none');
   });
 
   test('⌘-click ticks a file, and ⌘ with a double click adds nothing', () => {
@@ -193,6 +197,28 @@ describe('the result list', () => {
     assert.deepEqual(done, ['select 1', 'run b']);
   });
 
+  test('a press through accessibility runs the row pressed, not the one selected', () => {
+    // The empty launcher selects a row that only opens something; a
+    // capture above it, pressed with VoiceOver, is what runs.
+    const capture = row('command:capture-window', {
+      source: 'command',
+      actions: ['run'],
+    });
+    const { rows, done } = list(
+      [capture, row('command:offlane-folder-settings')],
+      1,
+    );
+    rows[0].onMouseDown?.(mouse(0));
+    rows[0].onClick?.(mouse(0));
+    assert.deepEqual(done, ['run command:capture-window']);
+  });
+
+  test('a press through accessibility runs a file, and never ticks it', () => {
+    const { rows, done } = list([fileRow('file:a')]);
+    rows[0].onClick?.(mouse(0));
+    assert.deepEqual(done, ['run file:a']);
+  });
+
   test('a row that asks before running asks once on a double click', () => {
     const { rows, done } = list([row('a', { confirm: true })]);
     doubleClick(rows[0]);
@@ -292,6 +318,12 @@ describe('the grid', () => {
     cells[1].onClick?.(mouse(3));
     assert.deepEqual(done, ['select b', 'select b', 'run b']);
     assert.deepEqual(cancelled, [true, true]);
+  });
+
+  test('a press through accessibility runs the cell pressed, once', () => {
+    const { cells, done } = grid([cell('a'), cell('b')]);
+    cells[1].onClick?.(mouse(0));
+    assert.deepEqual(done, ['run b']);
   });
 
   test('⌘ with a click selects a cell and never runs it', () => {

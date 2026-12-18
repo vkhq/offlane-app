@@ -428,7 +428,7 @@ export function Cells({
       onClick: (event: PressEvent) => {
         giveKeysBack(hadKeys);
         // A click selects, and a double click runs, once: it doesn't paste
-        // a second time.
+        // a second time. A press through accessibility runs it.
         const press = rowPress(
           { count: event.detail, command: event.metaKey },
           false,
