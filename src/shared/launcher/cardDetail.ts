@@ -12,22 +12,53 @@ export const CARD_NAME_LETTERS = 40;
 /** The most letters of a note drawn at all: far more than the card shows. */
 const MOST_LETTERS = 2000;
 
-/** The most lines drawn: a note has two, a reason and what was saved. */
-const MOST_LINES = 4;
+/** The most lines drawn: a note has a few, a reason, what was saved and
+ *  the tool's own note, each a sentence. */
+const MOST_LINES = 6;
 
 /**
- * A run's note in its lines, as the core broke it: where and why its
- * results were saved on a line of its own, then "Saved as …"; or how far it
- * is, then that it can take a few minutes. Blank lines and the spaces about
- * each are left out.
+ * A run's note in its lines, as the core broke it, and each of its
+ * sentences on a line of its own: where and why its results were saved,
+ * then "Saved as …", then the tool's own note; or how far it is, then that
+ * it can take a few minutes. A line is never broken in the middle of a
+ * sentence as it wraps. Blank lines and the spaces about each are left out.
  */
 export function detailLines(detail: string): string[] {
   return detail
     .slice(0, MOST_LETTERS)
     .split(/\r?\n/)
+    .flatMap(sentences)
     .map((line) => line.trim())
     .filter((line) => line !== '')
     .slice(0, MOST_LINES);
+}
+
+/** Where a sentence ends and the next, begun with a capital, starts. */
+const SENTENCE_END = /(?<=[.!?])\s+(?=\p{Lu})/u;
+
+/**
+ * A line in its sentences. The names in "Saved as … (61 MB)" are never
+ * broken, whatever is in them: a name such as "Dr. Who.mov" isn't taken to
+ * end a sentence, as the size after the names says where they end.
+ */
+function sentences(line: string): string[] {
+  const out: string[] = [];
+  let rest = line.trim();
+  while (rest !== '') {
+    // Past the names and their size, in a line that says what was saved.
+    const sizes = rest.startsWith(SAVED_AS)
+      ? SIZES.exec(rest.slice(SAVED_AS.length))
+      : null;
+    const from = sizes ? SAVED_AS.length + sizes.index + sizes[0].length : 0;
+    const end = SENTENCE_END.exec(rest.slice(from));
+    if (!end) {
+      out.push(rest);
+      break;
+    }
+    out.push(rest.slice(0, from + end.index));
+    rest = rest.slice(from + end.index + end[0].length);
+  }
+  return out;
 }
 
 /**

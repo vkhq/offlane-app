@@ -103,9 +103,37 @@ describe('a run’s note in lines', () => {
     assert.deepEqual(detailLines('\n \n'), []);
   });
 
+  test('each sentence on a line of its own, never wrapped mid-sentence', () => {
+    // Two sentences the core put on one line: each its own line, as the
+    // reason and what was saved are.
+    assert.deepEqual(
+      detailLines(
+        'Saved as look-three-test.txt (110 bytes) in the Download Folder. Saved as plain text, as Markdown has no other kind.',
+      ),
+      [
+        'Saved as look-three-test.txt (110 bytes) in the Download Folder.',
+        'Saved as plain text, as Markdown has no other kind.',
+      ],
+    );
+    assert.deepEqual(detailLines(`${REASON} Saved as ${SHORT} (${SIZES}).`), [
+      REASON,
+      `Saved as ${SHORT} (${SIZES}).`,
+    ]);
+    // A name with a sentence's end in it stays whole, up to its size.
+    assert.deepEqual(
+      detailLines('Saved as Dr. Who. Part 2.mov (61 MB). It took a while.'),
+      ['Saved as Dr. Who. Part 2.mov (61 MB).', 'It took a while.'],
+    );
+    // No capital after the stop: one sentence, as in "1.2 GB" or "v2. b".
+    assert.deepEqual(detailLines('Saved as a.b (1.2 GB) in e.g. here.'), [
+      'Saved as a.b (1.2 GB) in e.g. here.',
+    ]);
+  });
+
   test('a note far too long for the card is drawn only in part', () => {
     const lines = detailLines('line\n'.repeat(50));
-    assert.equal(lines.length, 4);
+    assert.equal(lines.length, 6);
+    assert.equal(detailLines('One. '.repeat(50)).length, 6);
     const [only] = detailLines('x'.repeat(100_000));
     assert.equal(only?.length, 2000);
   });
@@ -254,8 +282,11 @@ describe('a Markdown result’s card', () => {
   // As the core says it of a document made into Markdown in the Download
   // Folder: where it was saved, then what the conversion couldn't keep.
   const saved = 'Saved as look-big (2).md (81 bytes) in the Download Folder.';
-  const lost =
-    'Page design isn’t kept: headers, footers, columns and exact fonts are left out. Its pictures are in the folder “look-big (2)_files” beside it.';
+  const design =
+    'Page design isn’t kept: headers, footers, columns and exact fonts are left out.';
+  const pictures =
+    'Its pictures are in the folder “look-big (2)_files” beside it.';
+  const lost = `${design} ${pictures}`;
   const job: QuickJob = {
     ...jobOf(`${saved}\n${lost}`),
     toolId: 'convert-document',
@@ -263,11 +294,11 @@ describe('a Markdown result’s card', () => {
     title: 'Converted look-big.docx',
   };
 
-  test('shows both lines of its note whole', () => {
+  test('shows its note whole, each sentence on a line of its own', () => {
     const lines = linesOf(draw(job));
     assert.deepEqual(
       lines.map(({ inner }) => inner),
-      [saved, lost],
+      [saved, design, pictures],
     );
     for (const { classes } of lines) {
       assert.doesNotMatch(classes, /\bline-clamp-\d\b|\btruncate\b/);
