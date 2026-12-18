@@ -123,10 +123,7 @@ describe('a build under a licence', () => {
     const unshown = said(
       licenceWords({ name: 'Media', offers: [standard, other] }, other, false),
     );
-    assert.match(
-      unshown,
-      /It’s about 80 MB, from downloads\.example\.org\./,
-    );
+    assert.match(unshown, /It’s about 80 MB, from downloads\.example\.org\./);
   });
 
   test('one of several builds is named', () => {

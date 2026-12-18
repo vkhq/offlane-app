@@ -149,6 +149,12 @@ import {
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import {
+  undoableRun,
+  undoneCard,
+  undoneLine,
+  withUndone,
+} from '../../shared/launcher/undoneRun';
+import {
   firstChoice,
   type ToolFirst,
   toolFirstStep,
@@ -408,7 +414,11 @@ export function LauncherApp() {
    *  can be changed. */
   const [refused, setRefused] = useState<string | null>(null);
   /** Quick conversions, and the one just started, which takes the keys. */
-  const [jobs, setJobs] = useState<QuickJob[]>([]);
+  const [coreJobs, setJobs] = useState<QuickJob[]>([]);
+  /** The run ⌘Z just undid, whose card the core has dropped: kept, saying
+   *  what Undo did, until it is dismissed or the panel hides. */
+  const [undone, setUndone] = useState<QuickJob | null>(null);
+  const jobs = useMemo(() => withUndone(coreJobs, undone), [coreJobs, undone]);
   /** Runs that ended lately, their cards gone: rows for a while. */
   const [finished, setFinished] = useState<LauncherItem[]>([]);
   // What the card's button with the keys does, if a card's button has
@@ -1309,27 +1319,43 @@ export function LauncherApp() {
 
   /** Does what was asked of a run: a button of its card, ⌘. or ↵ on its
    *  title. One that has run a while asks again first. */
-  const jobAction = (id: string, action: QuickJobAction) =>
-    window.launcher
-      .jobAction(id, action)
-      // Tried again, its new card takes no keys either: they stay where
-      // they were, so one ↵ after it never presses the card's button.
-      .then(({ ask }) => {
-        if (ask) setToast(ask);
-      })
-      .catch((error) => {
-        console.error('[launcher] job action failed:', error);
-        setToast(error instanceof Error ? error.message : String(error));
-      });
+  const jobAction = (id: string, action: QuickJobAction) => {
+    // The card of a run undone is the page's own: the core has none.
+    if (id === undone?.id) {
+      if (action === 'dismiss') setUndone(null);
+      return Promise.resolve();
+    }
+    return (
+      window.launcher
+        .jobAction(id, action)
+        // Tried again, its new card takes no keys either: they stay where
+        // they were, so one ↵ after it never presses the card's button.
+        .then(({ ask }) => {
+          if (ask) setToast(ask);
+        })
+        .catch((error) => {
+          console.error('[launcher] job action failed:', error);
+          setToast(error instanceof Error ? error.message : String(error));
+        })
+    );
+  };
 
   /** ⌘Z: what was just hidden or disabled is brought back, or else the run
    *  that just ended is undone, and what was done is said. */
   const undoLatest = () => {
     lastHide.current = null;
+    // The run it would undo, as the core picks it, to keep its card.
+    const run = undoableRun(
+      coreJobs.filter(({ id }) => id !== undone?.id),
+      Date.now(),
+    )?.job;
     void window.launcher
       .undo()
       .then((said) => {
         setToast(said);
+        // A run undone keeps its card, saying so, as a capture's does.
+        const line = run ? undoneLine(said) : null;
+        if (run && line) setUndone(undoneCard(run, line));
         // What came back is listed again, with the list where it is.
         if (!view) holdPlace();
         void refreshState();
@@ -2037,6 +2063,7 @@ export function LauncherApp() {
           setToast(null);
           setRefused(null);
           setJobs([]);
+          setUndone(null);
           setFinished([]);
           if (!keep) clearViews();
         });
@@ -2611,6 +2638,7 @@ export function LauncherApp() {
             inputRef={inputRef}
             onAction={(id, action) => void jobAction(id, action)}
             onUndo={undoLatest}
+            undone={undone?.id ?? null}
           />
           {walkthrough && walkAt === 'card' && (
             <WalkCard

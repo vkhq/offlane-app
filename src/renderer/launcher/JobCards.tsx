@@ -14,6 +14,7 @@ import {
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
 import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
+import { UNDO_HINT, undoableRun } from '../../shared/launcher/undoneRun';
 import {
   type StackEdges,
   stackEdges,
@@ -28,6 +29,9 @@ type JobCardsProps = {
   onAction: (id: string, action: QuickJobAction) => void;
   /** ⌘Z: undoes the run that just ended. */
   onUndo: () => void;
+  /** The run ⌘Z has undone, whose card the page keeps: the core has
+   *  dropped it, so ⌘Z now undoes the run before it, if any. */
+  undone?: string | null;
 };
 
 export const JOB_CARDS_ID = 'launcher-jobs';
@@ -74,7 +78,13 @@ export function focusedJob(): string | null {
 /** The quick conversions under way, and those just ended, under the search
  *  field. ←/→ go between a card's buttons, ↑/↓ between cards and on to the
  *  results; typing goes on in the search field. */
-export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
+export function JobCards({
+  jobs,
+  inputRef,
+  onAction,
+  onUndo,
+  undone = null,
+}: JobCardsProps) {
   // Said once as each starts and ends, never each step of its progress.
   const [told] = useState(() => new Map<string, QuickJob['state']>());
   const [said, setSaid] = useState('');
@@ -82,6 +92,24 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
     const now = jobAnnouncement(told, jobs);
     if (now) setSaid(now);
   }, [jobs, told]);
+  // The run ⌘Z undoes says so on its card, while it does. The card of a
+  // run already undone is the page's: the core undoes the one before it.
+  const undoable = () =>
+    undoableRun(
+      jobs.filter(({ id }) => id !== undone),
+      Date.now(),
+    );
+  const [hinted, setHinted] = useState(() => undoable()?.job.id ?? null);
+  useEffect(() => {
+    const found = undoable();
+    setHinted(found?.job.id ?? null);
+    if (!found) return;
+    const timer = setTimeout(
+      () => setHinted(null),
+      Math.max(0, found.until - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [jobs, undone]);
   const live = (
     <p aria-live="polite" className="sr-only">
       {said}
@@ -211,6 +239,7 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
             <JobCard
               key={job.id}
               job={job}
+              undoable={job.id === hinted}
               inputRef={inputRef}
               onAction={(action) => onAction(job.id, action)}
             />
@@ -223,10 +252,13 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
 
 function JobCard({
   job,
+  undoable,
   inputRef,
   onAction,
 }: {
   job: QuickJob;
+  /** ⌘Z undoes its run now. */
+  undoable: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (action: QuickJobAction) => void;
 }) {
@@ -337,6 +369,11 @@ function JobCard({
               </p>
             );
           })}
+          {undoable && (
+            <p className="text-launcher-small text-launcher-soft">
+              {UNDO_HINT}
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 gap-1.5">
           {actions.map((action) => (
