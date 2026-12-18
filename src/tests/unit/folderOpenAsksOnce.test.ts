@@ -81,22 +81,30 @@ describe('whether Open Folder asks for the password on its own screen', () => {
     assert.equal(opensAskingPassword(open, '', false), false);
   });
 
-  test('a folder opened without it, once asked, asks nothing more at once', () => {
-    const later = openedLock(true, false, true);
-    assert.deepEqual(later, { hasPassword: true, typed: false, later: true });
+  test('a folder opened with its field left empty asks nothing more at once', () => {
+    const later = openedLock(true, false);
+    assert.deepEqual(later, { hasPassword: true, typed: false });
     assert.equal(passwordStep({ private: 'unknown' }, later), null);
     assert.equal(passwordStep({ private: 'locked' }, later), null);
     assert.equal(passwordStep({ private: 'no-password' }, later), null);
-    // Typed after all: as before.
-    assert.deepEqual(openedLock(true, true, true), {
-      hasPassword: true,
-      typed: true,
-    });
-    // Not asked: the password's own screen, as before.
+    // Typed, and the folder still locked: asked again, as before.
     assert.equal(
-      passwordStep({ private: 'locked' }, openedLock(true, false)),
+      passwordStep({ private: 'locked' }, openedLock(true, true)),
       'unlock',
     );
+  });
+
+  test('a locked folder this Mac used, its key not kept here, is asked for once', () => {
+    // Not asked in the dialog, as this Mac may keep its key...
+    const kept = opensAskingPassword(
+      { locked: true, usedBy: 'this' },
+      '',
+      false,
+    );
+    // ...and, opened locked all the same, not on a screen of its own.
+    const next = passwordStep({ private: 'locked' }, openedLock(true, false));
+    assert.ok(kept || next === null);
+    assert.equal(next, null);
   });
 });
 
@@ -154,6 +162,8 @@ describe('a folder with a password opened with its field empty', () => {
   const used: unknown[] = [];
   let ended: unknown[] = [];
   let pick: FolderPickView = pickOf('other');
+  /** How the folder stands once Open Folder has opened it. */
+  let answer: FolderPageView = IN_USE;
   let draw: () => Promise<() => Promise<void>>;
 
   before(async () => {
@@ -169,7 +179,7 @@ describe('a folder with a password opened with its field empty', () => {
       open: async () => pick,
       use: async (request: unknown) => {
         used.push(request);
-        return IN_USE;
+        return answer;
       },
       unlock: async () => IN_USE,
       trace: () => {},
@@ -293,6 +303,24 @@ describe('a folder with a password opened with its field empty', () => {
       assert.equal(used.length, 1);
       assert.equal(text().includes(PASSWORD_NEEDED), false);
     } finally {
+      await close();
+    }
+  });
+
+  test('a folder this Mac used that opens locked, its key not kept here, is asked for once', async () => {
+    used.length = 0;
+    ended = [];
+    pick = pickOf('this');
+    answer = { ...IN_USE, private: 'locked' };
+    const close = await draw();
+    try {
+      await submit();
+      assert.equal(used.length, 1);
+      // No screen of its own asks for it again: Settings shows it locked.
+      assert.doesNotMatch(text(), /Type the Folder’s Password/);
+      assert.equal(ended.length, 1, 'the screens end');
+    } finally {
+      answer = IN_USE;
       await close();
     }
   });

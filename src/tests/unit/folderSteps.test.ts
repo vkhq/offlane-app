@@ -100,11 +100,11 @@ describe('the password step', () => {
     assert.equal(passwordStep({ private: 'locked' }, typed), 'unlock');
   });
 
-  test('a folder opened with a password, but not typed, asks for it', () => {
+  test('a folder opened with a password, its field left empty, isn’t asked for it again at once', () => {
+    // Settings › Offlane Folder shows it locked, with its Unlock button.
     const later = openedLock(true, false);
-    assert.equal(passwordStep({ private: 'no-password' }, later), 'unlock');
-    assert.equal(passwordStep({ private: 'locked' }, later), 'unlock');
-    // This Mac keeps its key already.
+    assert.equal(passwordStep({ private: 'no-password' }, later), null);
+    assert.equal(passwordStep({ private: 'locked' }, later), null);
     assert.equal(passwordStep({ private: 'saved' }, later), null);
   });
 
@@ -116,10 +116,10 @@ describe('the password step', () => {
       passwordStep({ private: 'unknown' }, openedLock(true, true)),
       null,
     );
-    // Known to have one that wasn't typed: it is asked for.
+    // Known to have one that wasn't typed: not asked for again at once.
     assert.equal(
       passwordStep({ private: 'unknown' }, openedLock(true, false)),
-      'unlock',
+      null,
     );
   });
 
@@ -128,8 +128,15 @@ describe('the password step', () => {
       hasPassword: true,
       typed: true,
     });
-    // Nothing typed: not known, so the folder says.
-    assert.equal(openedLock(undefined, false), null);
+    // Nothing typed: not known, so the folder says; but the field was
+    // offered and left empty, so a folder that turns out locked isn't
+    // asked for again at once.
+    const empty = openedLock(undefined, false);
+    assert.deepEqual(empty, { hasPassword: false, typed: false });
+    assert.equal(passwordStep({ private: 'locked' }, empty), null);
+    assert.equal(passwordStep({ private: 'unknown' }, empty), 'password');
+    assert.equal(passwordStep({ private: 'no-password' }, empty), 'password');
+    assert.equal(passwordStep({ private: 'saved' }, empty), null);
   });
 
   test('a folder opened without a password is offered one, as a new one is', () => {

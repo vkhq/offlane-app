@@ -149,7 +149,7 @@ export function OpenScreen({
         ...(typed && { password }),
       });
       setPassword('');
-      onOpened(view, openedLock(inside?.locked, typed, asked));
+      onOpened(view, openedLock(inside?.locked, typed));
     } catch (error) {
       // A password the folder doesn't take is said so, and stays to be put
       // right; main still keeps the folder shown, to try again.

@@ -57,27 +57,24 @@ export function firstStep(
 }
 
 /** What is known of an Offlane folder already, from the screen that opened
- *  it: whether it has a password, whether that was typed there, and
- *  whether the person, told there that it was needed, chose to open the
- *  folder without it (`later`). */
-export type OpenedLock = { hasPassword: boolean; typed: boolean; later?: true };
+ *  it, which offered a Password field: whether the folder has a password,
+ *  and whether one was typed there. */
+export type OpenedLock = { hasPassword: boolean; typed: boolean };
 
 /**
  * What the screen that opens an Offlane folder already knows of its
  * password: the folder has one where what it holds says so, or, where that
- * couldn't be read, where one was typed and the folder took it. Null where
- * it isn't known. `later` is whether it was asked for there and left empty
- * all the same.
+ * couldn't be read, where one was typed and the folder took it. Where that
+ * couldn't be read and nothing was typed, it isn't known, but the field was
+ * offered and left empty. Null where the folder is known to have none, so
+ * no field was offered.
  */
 export function openedLock(
   locked: boolean | undefined,
   typed: boolean,
-  later = false,
 ): OpenedLock | null {
-  if (locked === true) {
-    return { hasPassword: true, typed, ...(later && !typed && { later }) };
-  }
-  if (locked === undefined && typed) return { hasPassword: true, typed };
+  if (locked === true) return { hasPassword: true, typed };
+  if (locked === undefined) return { hasPassword: typed, typed };
   return null;
 }
 
@@ -115,20 +112,23 @@ export const opensAskingPassword = (
  * of its password. The core answers a folder it was only just given before
  * it has read it as not known (an older core, as having no password), so
  * a folder known to have one is never asked to have one set: where its
- * password was typed as it opened, nothing more is asked; where it wasn't,
- * it is asked for, unless this Mac keeps the folder's key already or the
- * person was asked for it there and chose to type it later.
+ * password was typed as it opened, nothing more is asked, unless the folder
+ * is still locked. Where the Password field was left empty, the password
+ * isn't asked for again at once on a screen of its own, which would ask
+ * the person twice: a folder that is locked is shown so in Settings ›
+ * Offlane Folder, with its Unlock button there.
  */
 export function passwordStep(
   view: Pick<FolderPageView, 'private'>,
   opened: OpenedLock | null = null,
 ): 'password' | 'unlock' | null {
   if (opened?.hasPassword) {
-    // Asked for on the screen that opened it, and left for later there:
-    // not asked again at once.
-    if (view.private === 'saved' || opened.later) return null;
-    return opened.typed && view.private !== 'locked' ? null : 'unlock';
+    if (view.private === 'saved' || !opened.typed) return null;
+    return view.private === 'locked' ? 'unlock' : null;
   }
+  // The field was offered, and left empty, for a folder not known to have
+  // a password: one that turns out locked isn't asked for again either.
+  if (opened && !opened.typed && view.private === 'locked') return null;
   // Not read yet is how the core answers a folder just given to it, as an
   // older core answered with no password: with nothing known of one, a
   // password is offered, as it always was.
