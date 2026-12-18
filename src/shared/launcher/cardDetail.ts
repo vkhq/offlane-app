@@ -112,6 +112,32 @@ export function shortNames(line: string, most = CARD_NAME_LETTERS): string {
   return `${SAVED_AS}${middleCut(names, most)}${rest.slice(sizes.index)}`;
 }
 
+/** The words by which a tool's note says part of what was asked wasn't
+ *  done: pictures left out of a document, pages skipped. */
+const WARNS = /\b(?:left out|skipped)\b/i;
+
+/** A line without the names in it, so a file called "skipped.mov" never
+ *  reads as a warning: the names in "Saved as … (61 MB)" before their size,
+ *  and any name in quotes. A "Saved as" line with no size after its names
+ *  is all names, as nothing marks where they end. */
+function withoutNames(line: string): string {
+  const unquoted = line.replace(/“[^”]*”/g, '');
+  if (!unquoted.startsWith(SAVED_AS)) return unquoted;
+  const rest = unquoted.slice(SAVED_AS.length);
+  const sizes = SIZES.exec(rest);
+  return sizes ? rest.slice(sizes.index + sizes[0].length) : '';
+}
+
+/**
+ * Whether a run's note warns that part of what was asked was left out or
+ * skipped, as "Some pictures were left out to keep the file small." The
+ * run still ended well, so its card says so with a warning rather than a
+ * plain tick. Only the note's own words count, never a name it says.
+ */
+export function noteWarns(detail: string): boolean {
+  return detailLines(detail).some((line) => WARNS.test(withoutNames(line)));
+}
+
 /**
  * The one name a run's note says it saved, from its "Saved as … (61 MB)":
  * "clip muted.mov". Null where it saved several, where no size follows the

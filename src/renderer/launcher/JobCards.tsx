@@ -13,7 +13,11 @@ import {
   quickJobActions,
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
-import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
+import {
+  detailLines,
+  noteWarns,
+  shortNames,
+} from '../../shared/launcher/cardDetail';
 import type { RunCard } from '../../shared/launcher/undoneRun';
 import {
   type StackEdges,
@@ -285,6 +289,10 @@ function JobCard({
           // Undone, not finished: a plain undo arrow, not the green tick
           // of a run that ended well.
           <Undo2 size={18} className="shrink-0 text-launcher-soft" />
+        ) : state === 'done' && noteWarns(detail) ? (
+          // Ended well, but its note says something was left out or
+          // skipped: not the plain tick, nor the red of a failure.
+          <CircleAlert size={18} className="shrink-0 text-launcher-warning" />
         ) : state === 'done' ? (
           <Check size={18} className="shrink-0 text-launcher-done" />
         ) : (

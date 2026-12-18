@@ -70,6 +70,10 @@
   --color-launcher-state-private: var(--color-launcher-done);
   --color-launcher-state-network: var(--color-launcher-calc-operator);
   --color-launcher-state-system: var(--color-launcher-faint);
+  /* A run that ended well but whose note says part of it was left out or
+     skipped: the amber of a calculation's operators, so a Colour Scheme
+     sets it through that one. */
+  --color-launcher-warning: var(--color-launcher-calc-operator);
   /* A cell or row asked for once already: the second press ends it. */
   --color-launcher-asks: color-mix(
     in srgb,
