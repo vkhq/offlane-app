@@ -389,6 +389,9 @@ export function StillNeededRow({
   /** How many times the screen was closed with the person staying here. */
   const [closed, setClosed] = useState(0);
   const showButton = useRef<HTMLButtonElement>(null);
+  const rowLine = useRef<HTMLSpanElement>(null);
+  /** Whether the list read as the screen closed is still to come. */
+  const closing = useRef(false);
 
   // The screen goes as Done closes it, and the focus with it: it comes back
   // to Show List…, which opened it, rather than dropping to the page. One
@@ -397,8 +400,23 @@ export function StillNeededRow({
   useEffect(() => {
     if (seenClosed.current === closed) return;
     seenClosed.current = closed;
+    closing.current = true;
     showButton.current?.focus();
   }, [closed]);
+
+  // What was done on the screen may leave nothing to show, which turns
+  // Show List… off as the list is read again and takes the focus from it:
+  // it goes to the row's line then, which says so, rather than to the page.
+  useEffect(() => {
+    if (!closing.current || list === null) return;
+    closing.current = false;
+    const button = showButton.current;
+    if (button === null || !button.disabled) return;
+    const at = document.activeElement;
+    if (at === button || at === null || at === document.body) {
+      rowLine.current?.focus();
+    }
+  }, [list]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -424,7 +442,11 @@ export function StillNeededRow({
     <>
       <Row
         label="What This Mac Still Needs"
-        note={stillNeededWords(list.total, scriptsOffCount(list))}
+        note={
+          <span ref={rowLine} tabIndex={-1} className="outline-none">
+            {stillNeededWords(list.total, scriptsOffCount(list))}
+          </span>
+        }
       >
         <button
           ref={showButton}

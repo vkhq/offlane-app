@@ -422,6 +422,25 @@ describe('the focus, after a move and the list of what this Mac needs', () => {
       await close();
     }
   });
+
+  test('goes to the row’s line where nothing is left to show after Done', async () => {
+    core.needs = true;
+    const close = await draw();
+    try {
+      await press(button('Show List…'));
+      // Everything was done on the screen, so the list is read as empty
+      // as it closes, and Show List… turns off.
+      core.needs = false;
+      await press(button('Done'));
+      assert.ok(button('Show List…')?.disabled, 'nothing is left to show');
+      const line = findAll(page.body, 'This Mac has everything it needs.').find(
+        (element) => element.tagName === 'SPAN',
+      );
+      assert.ok(focused(line), 'not on a button that is off, nor the page');
+    } finally {
+      await close();
+    }
+  });
 });
 
 describe('a button whose action takes a while', () => {
