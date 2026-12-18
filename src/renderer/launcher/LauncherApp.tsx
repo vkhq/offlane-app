@@ -178,6 +178,7 @@ import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
 import { useHeldSavesTo } from './useHeldSavesTo';
 import { withCommandSubtitles } from '../../shared/launcher/commandSubtitles';
+import { heldReselect } from '../../shared/launcher/heldRefusal';
 import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
 import {
@@ -1816,6 +1817,18 @@ export function LauncherApp() {
               ? incoming.rows.find((row) => row.last && !row.typed)
               : undefined;
           if (last) setSelectedId(last.id);
+          // The same rows again, the one selected now refused for the
+          // files (found to be a scan): ↵ would only say why, so the
+          // selection moves to what can be run.
+          const moved = heldReselect(
+            heldRef.current,
+            incoming,
+            selectedItem.current,
+          );
+          if (moved !== undefined) {
+            setPlace(null);
+            setSelectedId(moved);
+          }
           if (incoming?.id !== heldRef.current?.id) setChoosing(null);
           setHeld(incoming);
           // Holding something ends choosing a file for a tool.
