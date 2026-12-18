@@ -39,22 +39,25 @@ export function undoableRun(
 }
 
 /** The core's own words for what Undo did to a run: "Moved 2 files to the
- *  Trash", with "Left 1 file changed since" where some were kept. */
+ *  Trash", and, where some were kept, what was left and why: "1 file has
+ *  changed since the run, so it was left.", or the file by its name where
+ *  only one was ("“a.mov” has changed since the run, so it was left."). */
 const MOVED =
-  /^Moved (\d+) files? to the Trash(?:\. Left (\d+) files? changed since)?$/;
+  /^Moved (\d+) files? to the Trash(\. (?:(\d+) files?|“.+”) (?:has|have) changed since the run, so (?:it was|they were) left\.)?$/;
 
 /** The core's own words for Undo refusing a run: nothing to undo, or
- *  every file left as it changed since or wasn't the run's. */
-const REFUSED = /^(?:Nothing to undo|Left \d+ files?: .+)$/;
+ *  nothing undone as what it made has changed since ("Didn’t undo: …"). */
+const REFUSED = /^(?:Nothing to undo|Didn’t undo: .+)$/;
 
 /**
  * The footer's note of what ⌘Z answered. Where Undo refused, or didn't do
- * all it was asked, as "Nothing to undo", "Left 1 file: changed since, or
- * not the run’s" or "Moved 1 file to the Trash. Left 1 file changed
- * since", the note says why, and takes reading: the core answers ⌘Z with
- * words alone, so the page marks it so, and it stays as long as See Why's
- * reason. Anything done whole is a short note: files moved to the Trash,
- * a row brought back ("Shown again"), or what Quick Add added taken back.
+ * all it was asked, as "Nothing to undo", "Didn’t undo: 2 files have
+ * changed since the run." or "Moved 1 file to the Trash. 1 file has
+ * changed since the run, so it was left.", the note says why, and takes
+ * reading: the core answers ⌘Z with words alone, so the page marks it so,
+ * and it stays as long as See Why's reason. Anything done whole is a short
+ * note: files moved to the Trash, a row brought back ("Shown again"), or
+ * what Quick Add added taken back.
  */
 export function undoNoteOf(said: string): FooterNote {
   const text = said.trim();
@@ -67,19 +70,24 @@ export function undoNoteOf(said: string): FooterNote {
  * with: "Undone: moved to the Trash", as a capture's card says it. Where
  * the run saved one file and its note names it, the name is said too, as
  * several cards of one tool's runs would otherwise read alike: "Undone:
- * clip muted.mov moved to the Trash". Null for any other answer: nothing
+ * clip muted.mov moved to the Trash". Where some were left, the core's own
+ * words of what was left and why follow, as a capture's card has them,
+ * and are never said another way here. Null for any other answer: nothing
  * undone, a row brought back, or something else Undo did.
  */
 export function undoneLine(said: string, run?: QuickJob): string | null {
-  const found = MOVED.exec(said.trim());
+  const text = said.trim();
+  const found = MOVED.exec(text);
   if (!found) return null;
   const moved = Number(found[1]);
-  const left = found[2] === undefined ? 0 : Number(found[2]);
   if (moved === 0) return null;
-  const name =
-    moved === 1 && left === 0 && run?.made === 1 ? savedName(run.detail) : null;
+  // Some were left: the core's line, as a capture's card says it.
+  if (found[2] !== undefined) {
+    return `Undone: ${text.replace(/^Moved/, 'moved')}`;
+  }
+  const name = moved === 1 && run?.made === 1 ? savedName(run.detail) : null;
   return name === null
-    ? CARD_WORDS.undone(moved, left)
+    ? CARD_WORDS.undone(moved, 0)
     : `Undone: ${name} moved to the Trash`;
 }
 

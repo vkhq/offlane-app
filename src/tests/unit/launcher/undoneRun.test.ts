@@ -105,14 +105,38 @@ describe('a run undone', () => {
     assert.equal(undoneLine(undoNote(3, 0)), CARD_WORDS.undone(3, 0));
     assert.equal(
       undoneLine(undoNote(2, 1)),
-      'Undone: moved 2 files to the Trash. Left 1 file changed since',
+      'Undone: moved 2 files to the Trash. 1 file has changed since the run, so it was left.',
     );
     assert.equal(undoneLine(undoNote(2, 1)), CARD_WORDS.undone(2, 1));
+    assert.equal(
+      undoneLine(undoNote(1, 2)),
+      'Undone: moved 1 file to the Trash. 2 files have changed since the run, so they were left.',
+    );
+  });
+
+  test('says what was left in the core’s own words, its name too', () => {
+    // The one file left is named as the core names it, never said again
+    // another way here.
+    const said = undoNote(2, 1, 'clip muted.mov');
+    assert.equal(
+      said,
+      'Moved 2 files to the Trash. “clip muted.mov” has changed since the run, so it was left.',
+    );
+    assert.equal(
+      undoneLine(said, job('a', { made: 3 })),
+      'Undone: moved 2 files to the Trash. “clip muted.mov” has changed since the run, so it was left.',
+    );
+    // A name with a stop or quotes in it is still the core's line.
+    assert.equal(
+      undoneLine(undoNote(1, 1, 'Dr. “Who”.mov')),
+      'Undone: moved 1 file to the Trash. “Dr. “Who”.mov” has changed since the run, so it was left.',
+    );
   });
 
   test('is not said where Undo did something else, or nothing', () => {
     assert.equal(undoneLine(undoNote(0, 0)), null);
     assert.equal(undoneLine(undoNote(0, 2)), null);
+    assert.equal(undoneLine(undoNote(0, 1, 'clip.mov')), null);
     // Pad's and the calendar's own undo, and a row brought back.
     assert.equal(undoneLine('Moved to Pad’s Bin'), null);
     assert.equal(undoneLine('Removed from Calendar'), null);
@@ -328,7 +352,10 @@ describe('the footer’s note of what ⌘Z did', () => {
       undoNote(0, 0),
       undoNote(0, 1),
       undoNote(0, 2),
+      undoNote(0, 1, 'clip muted.mov'),
       undoNote(1, 1),
+      undoNote(2, 3),
+      undoNote(1, 1, 'clip muted.mov'),
     ]) {
       const note = undoNoteOf(said);
       assert.deepEqual(note, { text: said, slow: true }, said);
