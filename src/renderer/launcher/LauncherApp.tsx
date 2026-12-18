@@ -35,7 +35,6 @@ import {
   orderActions,
   secondaryOf,
 } from 'offlane-core/shared/launcher/commands';
-import { firstSelected } from 'offlane-core/shared/launcher/finished';
 import {
   confirmTime,
   setConfirmTime,
@@ -123,6 +122,7 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
+import { startingRow } from '../../shared/launcher/screenRows';
 import {
   accessKeyChoice,
   afterFileAccess,
@@ -917,7 +917,8 @@ export function LauncherApp() {
   // By item, not by place: rows that arrive late (apps, files) never move
   // the selection to another item.
   // With none chosen, the first; but a run that ended a while ago, already
-  // seen, doesn't take it.
+  // seen, doesn't take it, nor, with nothing typed, a command that captures
+  // or acts on the screen, so a stray ↵ never runs one (startingRow).
   // After a re-rank in place, by place instead: the row now where the
   // selected one was, so nothing the person was looking at moves.
   const holding = place && !view && place.query === query ? place : null;
@@ -928,12 +929,13 @@ export function LauncherApp() {
       : rows.findIndex((item) => item.id === selectedId);
   const selected =
     chosenRow === -1
-      ? firstSelected(
+      ? startingRow(
           pressed.current
             ? rows.map((item) =>
                 item.source === 'run' ? { ...item, fresh: undefined } : item,
               )
             : rows,
+          searching,
         )
       : chosenRow;
   const select = (index: number) => {
@@ -2103,7 +2105,9 @@ export function LauncherApp() {
               aria-expanded={rows.length > 0}
               aria-controls={RESULTS_ID}
               aria-activedescendant={
-                rows.length > 0 ? resultId(selected) : undefined
+                selected >= 0 && selected < rows.length
+                  ? resultId(selected)
+                  : undefined
               }
               placeholder={
                 adding
@@ -2226,7 +2230,10 @@ export function LauncherApp() {
                 } else if (step !== 0) {
                   event.preventDefault();
                   const count = rows.length;
-                  if (count > 0) select((selected + step + count) % count);
+                  // With no row selected, ↓ goes to the first and ↑ to the
+                  // last.
+                  const from = selected < 0 && step < 0 ? count : selected;
+                  if (count > 0) select((from + step + count) % count);
                 } else if (move) {
                   // The page keys: a page of rows, stopping at the ends.
                   event.preventDefault();
