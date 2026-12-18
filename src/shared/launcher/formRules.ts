@@ -153,8 +153,8 @@ export const folderChosenWords = (submit: string): string =>
 const plainPath = (link: string): boolean => /^\s*[/~]/.test(link);
 
 /**
- * The link a chosen file or folder goes in the field as: the main process
- * answers with a `file://` URL, which is kept where the link was a URL or
+ * The link a chosen file or folder goes in the field as: the core answers
+ * with a `file://` URL, which is kept where the link was a URL or
  * empty, and written back as the plain path it names where the link was a
  * plain path, so the person's way of writing it stays. A path with a brace
  * in it stays a URL, where the brace is written as a code: plain, it would
