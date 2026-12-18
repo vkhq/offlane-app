@@ -11,7 +11,12 @@
 // card's answer is kept is passed in.
 import type { FolderState } from 'offlane-core/shared/folder/saving';
 import type { FolderPageView } from '../../../shared/offlaneFolder';
-import { type FocusRoot, holdTab, type TabPress } from '../../focusTrap';
+import {
+  type FocusRoot,
+  holdTab,
+  TABBABLE,
+  type TabPress,
+} from '../../focusTrap';
 
 /**
  * How the folder stands as the page knows it: null until main has
@@ -149,7 +154,9 @@ export function dialogEscape(
 /**
  * A key pressed while a dialog is open: Escape as `dialogEscape` says, and
  * Tab and Shift-Tab kept going round the dialog's own controls, never out
- * to the window behind it.
+ * to the window behind it. Tab is the dialog's alone, as Escape is: the
+ * dialog is drawn over the whole window, outside Settings, so Settings'
+ * own hold on Tab would otherwise take the focus back to its controls.
  */
 export function dialogKeys(
   event: DialogKeyEvent & TabPress,
@@ -158,8 +165,53 @@ export function dialogKeys(
   onEscape: (() => void) | undefined,
 ): void {
   if (dialogEscape(event, onEscape)) return;
+  if (event.key !== 'Tab') return;
   holdTab(event, dialog, active);
+  event.stopImmediatePropagation();
 }
+
+/** The control a dialog's focus starts on, where it names one. */
+export const FIRST_FOCUS = '[data-first-focus]:not([disabled])';
+
+/** A dialog the focus is brought into. */
+export type FocusBox = FocusRoot & { contains(node: unknown): boolean };
+
+/**
+ * Brings the focus into `dialog` where it is anywhere else: on the control
+ * the dialog names to start on, else the first Tab reaches. A screen drawn
+ * while the window isn't the one in front, as the folder dialog closes,
+ * has its own first focus ignored by macOS, and the window comes back with
+ * the focus on nothing, or on the control that opened the folder dialog,
+ * which has gone. Answers whether it moved the focus.
+ */
+export function bringFocusIn(dialog: FocusBox, active: unknown): boolean {
+  if (active !== null && active !== undefined && dialog.contains(active)) {
+    return false;
+  }
+  const drawn = (selector: string) =>
+    Array.from(dialog.querySelectorAll(selector)).filter(
+      (item) => item.getClientRects().length > 0,
+    );
+  const target = drawn(FIRST_FOCUS)[0] ?? drawn(TABBABLE)[0];
+  if (!target) return false;
+  target.focus();
+  return true;
+}
+
+/** How far a scrolling part is scrolled, and how much it holds. */
+export type ScrollPlace = {
+  scrollTop: number;
+  clientHeight: number;
+  scrollHeight: number;
+};
+
+/** Whether more is below what a scrolling part shows, so its edge says
+ *  so. A pixel's rounding is no more. */
+export const moreBelow = ({
+  scrollTop,
+  clientHeight,
+  scrollHeight,
+}: ScrollPlace): boolean => scrollTop + clientHeight < scrollHeight - 1;
 
 /** What decides whether Home asks for the folder. */
 export type CardFacts = {

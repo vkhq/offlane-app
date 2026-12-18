@@ -230,6 +230,7 @@ function FolderScreen({
           {close !== 'none' && (
             <button
               ref={cancelButton}
+              data-first-focus={cancellable ? '' : undefined}
               type="button"
               disabled={close === 'off'}
               onClick={onLater}
@@ -248,6 +249,7 @@ function FolderScreen({
         </p>
         <button
           ref={changeButton}
+          data-first-focus={cancellable ? undefined : ''}
           type="button"
           disabled={busy}
           aria-label={changeLabel(pick?.where ?? null)}
@@ -341,6 +343,7 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
           id={`${id}-password`}
           type="password"
           autoFocus
+          data-first-focus=""
           autoComplete="new-password"
           spellCheck={false}
           value={password}
@@ -435,6 +438,7 @@ function UnlockScreen({ onDone }: { onDone: () => void }) {
           id={`${id}-password`}
           type="password"
           autoFocus
+          data-first-focus=""
           autoComplete="off"
           spellCheck={false}
           value={password}

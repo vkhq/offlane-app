@@ -107,38 +107,29 @@ export const USED_BY_WORDS: Readonly<Record<UsedBy, string>> = {
   unknown: 'Offlane can’t tell which Mac used it last.',
 };
 
-/** The most characters of a Mac's name the screen shows: a longer one
- *  is cut short, with an ellipsis, so it can't push the screen apart. */
-export const MAC_NAME_SHOWN = 32;
-
 /**
  * The name of the Mac that used the folder, as the screen shows it, from
  * the core's `macName`, read as untrusted: cleaned as the core cleans it
- * (no control characters, nor marks that turn text around), and cut short
- * with an ellipsis where it is longer than `MAC_NAME_SHOWN` characters,
- * never inside one. Null where there is no name.
+ * (no control characters, nor marks that turn text around, and no longer
+ * than the core keeps a name). It is given whole: the screen cuts it where
+ * its line runs out, and nowhere else. Null where there is no name.
  */
-export function shownMacName(value: unknown): string | null {
-  const name = cleanMacName(value);
-  if (name === null) return null;
-  // Counted as the person sees characters, so an emoji or an accented
-  // letter made of several code points is never cut in two.
-  const characters = Array.from(
-    new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(name),
-    ({ segment }) => segment,
-  );
-  if (characters.length <= MAC_NAME_SHOWN) return name;
-  return `${characters
-    .slice(0, MAC_NAME_SHOWN - 1)
-    .join('')
-    .trimEnd()}…`;
-}
+export const shownMacName = (value: unknown): string | null =>
+  cleanMacName(value);
+
+/** The words around the other Mac's name, where it is known. The name
+ *  and its full stop go between them, so a screen can cut the two short
+ *  together, and never leave a full stop after an ellipsis. */
+export const LAST_USED_ON = {
+  before: 'Last used on ',
+  after: ' Once it’s open here, that Mac stops saving to it.',
+} as const;
 
 /** What is said of which Mac used the folder, naming the other Mac where
  *  its name is known; otherwise the words of `USED_BY_WORDS`. */
 export function usedByWords(usedBy: UsedBy, macName: string | null): string {
   return usedBy === 'other' && macName !== null
-    ? `Last used on ${macName}. Once it’s open here, that Mac stops saving to it.`
+    ? `${LAST_USED_ON.before}${macName}.${LAST_USED_ON.after}`
     : USED_BY_WORDS[usedBy];
 }
 

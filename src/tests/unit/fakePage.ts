@@ -60,6 +60,34 @@ export class FakeNode {
   removeEventListener() {}
 }
 
+/** One attribute test of a selector: `[name]` or `[name="value"]`. */
+function hasAttribute(element: FakeElement, test: string): boolean {
+  const [, name, value] = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(test) ?? [];
+  if (name === undefined)
+    throw new Error(`Not a selector the fake knows: ${test}`);
+  // A control's `disabled` is a property as well as an attribute.
+  if (name === 'disabled' && element.disabled) return true;
+  const given = element.getAttribute(name);
+  return given !== null && (value === undefined || given === value);
+}
+
+/** Whether `element` matches one of a list of simple selectors. */
+function matches(element: FakeElement, selector: string): boolean {
+  return selector.split(',').some((one) => {
+    const [, tag, rest] = /^\s*([a-z]*)(.*?)\s*$/.exec(one) ?? [];
+    if (tag && element.tagName !== tag.toUpperCase()) return false;
+    const tests = rest.match(/:not\(\[[^\]]+\]\)|\[[^\]]+\]/g) ?? [];
+    if (tests.join('') !== rest) {
+      throw new Error(`Not a selector the fake knows: ${one}`);
+    }
+    return tests.every((test) =>
+      test.startsWith(':not(')
+        ? !hasAttribute(element, test.slice(5, -1))
+        : hasAttribute(element, test),
+    );
+  });
+}
+
 /** An element of the fake page, which can take the focus. */
 export class FakeElement extends FakeNode {
   attributes = new Map<string, string>();
@@ -87,7 +115,39 @@ export class FakeElement extends FakeNode {
   hasAttribute(name: string) {
     return this.attributes.has(name);
   }
+  /** The elements under this one, in the page's order. */
+  get children(): FakeElement[] {
+    return this.childNodes.filter(
+      (node): node is FakeElement => node instanceof FakeElement,
+    );
+  }
+  contains(node: unknown): boolean {
+    for (let at = node as FakeNode | null; at; at = at.parentNode) {
+      if (at === this) return true;
+    }
+    return false;
+  }
+  /** Every element under this one that `selector` matches: a list of
+   *  simple selectors of a tag, attributes and `:not` of an attribute,
+   *  which is all the screens ask for. */
+  querySelectorAll(selector: string): FakeElement[] {
+    const found: FakeElement[] = [];
+    const visit = (node: FakeElement) => {
+      for (const child of node.children) {
+        if (matches(child, selector)) found.push(child);
+        visit(child);
+      }
+    };
+    visit(this);
+    return found;
+  }
+  /** Every element is drawn. */
+  getClientRects() {
+    return { length: 1 };
+  }
   focus() {
+    // A window that isn't in front ignores the focus it is given.
+    if (this.ownerDocument.ignoresFocus) return;
     this.ownerDocument.activeElement = this;
   }
   blur() {
@@ -103,6 +163,9 @@ export class FakeDocument extends FakeNode {
   body: FakeElement;
   activeElement: FakeElement;
   defaultView: unknown = null;
+  /** Set while the window isn't in front, as while macOS's folder dialog
+   *  closes over it: focus given then is lost. */
+  ignoresFocus = false;
   constructor() {
     super(9, '#document', undefined as never);
     (this as { ownerDocument: FakeDocument }).ownerDocument = this;

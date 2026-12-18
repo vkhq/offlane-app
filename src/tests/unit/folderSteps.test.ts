@@ -18,8 +18,11 @@ import {
   folderCardShows,
   passwordStep,
   changeLabel,
+  bringFocusIn,
   dialogKeys,
+  FIRST_FOCUS,
   firstFocus,
+  moreBelow,
   folderIntro,
   resultsStay,
 } from '../../renderer/settings/folder/steps';
@@ -359,11 +362,100 @@ describe('keys in the folder dialog', () => {
     assert.equal(done.stopped, true);
   });
 
+  test('Tab is the dialog’s alone: the window behind never hears it', () => {
+    const { root, list } = dialog();
+    const { event, done } = key('Tab');
+    dialogKeys(event, root, list[1], undefined);
+    assert.equal(done.stopped, true);
+    const round = key('Tab');
+    dialogKeys(round.event, root, list[2], undefined);
+    assert.equal(round.done.stopped, true);
+  });
+
   test('other keys are left alone', () => {
     const { root, list, focused } = dialog();
     const { event, done } = key('Enter');
     dialogKeys(event, root, list[1], undefined);
     assert.deepEqual(focused, []);
     assert.deepEqual(done, { prevented: false, stopped: false });
+  });
+});
+
+/** A dialog with a named first control and three others, some hidden. */
+function box(first: boolean, drawn = [true, true, true]) {
+  const focused: string[] = [];
+  const control = (name: string, shown: boolean) => ({
+    name,
+    focus: () => void focused.push(name),
+    getClientRects: () => ({ length: shown ? 1 : 0 }),
+  });
+  const list = drawn.map((shown, at) => control(`control ${at}`, shown));
+  const named = control('password', true);
+  const inside = new Set<unknown>([...list, named]);
+  const root = {
+    contains: (node: unknown) => inside.has(node),
+    querySelectorAll: (selector: string) => {
+      if (selector === FIRST_FOCUS) return first ? [named] : [];
+      assert.equal(selector, TABBABLE);
+      return first ? [...list, named] : list;
+    },
+  };
+  return { root, list, named, focused };
+}
+
+describe('focus brought into a folder dialog', () => {
+  test('starts on the control the dialog names', () => {
+    const { root, focused } = box(true);
+    assert.equal(bringFocusIn(root, null), true);
+    assert.deepEqual(focused, ['password']);
+  });
+
+  test('else on the first drawn control Tab reaches', () => {
+    const { root, focused } = box(false, [false, true, true]);
+    assert.equal(bringFocusIn(root, { outside: true }), true);
+    assert.deepEqual(focused, ['control 1']);
+  });
+
+  test('is left where it is when it is in the dialog already', () => {
+    const { root, list, focused } = box(true);
+    assert.equal(bringFocusIn(root, list[2]), false);
+    assert.deepEqual(focused, []);
+  });
+
+  test('a dialog with nothing to focus moves nothing', () => {
+    const { root, focused } = box(false, [false, false, false]);
+    assert.equal(bringFocusIn(root, undefined), false);
+    assert.deepEqual(focused, []);
+  });
+});
+
+describe('the edge of a folder dialog’s scrolling part', () => {
+  test('shows while more is below', () => {
+    assert.equal(
+      moreBelow({ scrollTop: 0, clientHeight: 300, scrollHeight: 340 }),
+      true,
+    );
+    assert.equal(
+      moreBelow({ scrollTop: 30, clientHeight: 300, scrollHeight: 340 }),
+      true,
+    );
+  });
+
+  test('goes at the end, or when all of it fits', () => {
+    assert.equal(
+      moreBelow({ scrollTop: 40, clientHeight: 300, scrollHeight: 340 }),
+      false,
+    );
+    assert.equal(
+      moreBelow({ scrollTop: 0, clientHeight: 300, scrollHeight: 280 }),
+      false,
+    );
+  });
+
+  test('a pixel’s rounding is no more', () => {
+    assert.equal(
+      moreBelow({ scrollTop: 39.5, clientHeight: 300, scrollHeight: 340 }),
+      false,
+    );
   });
 });

@@ -28,7 +28,6 @@ import { ipcAdapter } from '../../main/ipc/adapter';
 import { registerOfflaneFolderIpc } from '../../main/offlaneFolder';
 import {
   insideView,
-  MAC_NAME_SHOWN,
   newerOfflaneWords,
   openChoiceParam,
   openingView,
@@ -225,33 +224,19 @@ describe('what the page is told of what a folder holds', () => {
     }
   });
 
-  test('a long name is cut short with an ellipsis, never inside a character', () => {
-    const long = 'A'.repeat(MAC_NAME_SHOWN + 20);
+  test('a long name is given whole, for the screen to cut where its line runs out', () => {
+    // The core keeps a name to 64 characters; all of them are shown.
+    const long = `Re${'a'.repeat(60)}ch`;
     const view = insideView({ ...INSIDE, macName: long });
-    const shown = `${'A'.repeat(MAC_NAME_SHOWN - 1)}…`;
-    assert.equal(view?.macName, shown);
-    assert.equal(view?.setUpLabel, `Set Up Like ${shown}`);
-    assert.ok(view?.from.startsWith(`Last used on ${shown}. `));
-    // A name just long enough is shown whole.
-    const fits = 'B'.repeat(MAC_NAME_SHOWN);
-    assert.equal(shownMacName(fits), fits);
-    // Characters made of several code points count as one, and stay whole.
-    // The core already keeps a name to 64 code points, so the letter made
-    // of two sits just before the cut, where a count of code points would
-    // split it.
-    const before = 'D'.repeat(MAC_NAME_SHOWN - 2);
-    const accented = 'e\u0301';
-    assert.equal(
-      shownMacName(`${before}${accented}EF`),
-      `${before}${accented}…`,
-    );
-    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
-    assert.equal(shownMacName(family.repeat(3)), family.repeat(3));
-    // No space is left before the ellipsis.
-    assert.equal(
-      shownMacName(`${'C'.repeat(MAC_NAME_SHOWN - 2)} and more`),
-      `${'C'.repeat(MAC_NAME_SHOWN - 2)}…`,
-    );
+    assert.equal(view?.macName, long);
+    assert.equal(view?.setUpLabel, `Set Up Like ${long}`);
+    assert.ok(view?.from.startsWith(`Last used on ${long}. `));
+    // No ellipsis is put in by the words, so none is ever before a full
+    // stop.
+    assert.ok(!JSON.stringify(view).includes('…'));
+    // Longer than the core keeps is cut to that, with no ellipsis either.
+    const longer = shownMacName('M'.repeat(200));
+    assert.equal(longer, 'M'.repeat(64));
   });
 
   test('a name is cleaned of what could make it read as something else', () => {
@@ -739,21 +724,31 @@ describe('the screens as they render', () => {
 
   test('names the other Mac as plain text, never as markup', () => {
     const page = open({ ...INSIDE, macName: '<b>Studio</b> & Mac' });
-    assert.ok(
-      page.includes(
-        'Last used on &lt;b&gt;Studio&lt;/b&gt; &amp; Mac. Once it’s open here',
-      ),
+    assert.match(
+      page,
+      /Last used on <span[^>]*>&lt;b&gt;Studio&lt;\/b&gt; &amp; Mac\.<\/span> Once it’s open here/,
     );
     assert.match(page, />Set Up Like &lt;b&gt;Studio&lt;\/b&gt; &amp; Mac</);
     assert.doesNotMatch(page, /<b>/);
   });
 
-  test('names a long Mac name cut short, and the other Mac without one', () => {
-    const page = open({ ...INSIDE, macName: 'M'.repeat(100) });
-    const shown = `${'M'.repeat(MAC_NAME_SHOWN - 1)}…`;
-    assert.ok(page.includes(`Last used on ${shown}.`));
-    assert.ok(page.includes(`>Set Up Like ${shown}<`));
-    assert.ok(!page.includes('M'.repeat(MAC_NAME_SHOWN)));
+  test('names a long Mac name whole, cut only where its line runs out', () => {
+    const long = `Re${'a'.repeat(60)}ch`;
+    const page = open({ ...INSIDE, macName: long });
+    // The name and its full stop are one part, cut together where the line
+    // runs out, so an ellipsis never has a full stop after it.
+    assert.match(
+      page,
+      new RegExp(
+        `Last used on <span class="[^"]*\\btruncate\\b[^"]*">${long}\\.</span> Once it’s open here`,
+      ),
+    );
+    // The choice's label is cut where its line runs out, too.
+    assert.match(
+      page,
+      new RegExp(`<span class="[^"]*\\btruncate\\b[^"]*">Set Up Like ${long}<`),
+    );
+    assert.ok(!page.includes('…'));
     assert.match(open(INSIDE), />Set Up Like the Other Mac</);
     assert.ok(open(INSIDE).includes(USED_BY_WORDS.other));
   });

@@ -5,10 +5,12 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { CircleAlert } from '../../components/icons';
-import { dialogKeys } from './steps';
+import { bringFocusIn, dialogKeys, moreBelow } from './steps';
 
 // The window each of the Offlane folder's screens is drawn in, and what they
 // share: their buttons, their fields, and how they say what went wrong.
@@ -47,7 +49,72 @@ function useDialogKeys(
   }, [dialog]);
 }
 
-/** The window a step is drawn in, as the toolkits' first screen is. */
+/**
+ * Keeps the focus inside the dialog: as it is first drawn, where its own
+ * first focus didn't land, and each time the window comes back to the
+ * front. A screen drawn as macOS's folder dialog closes is drawn while the
+ * window isn't in front, so the focus it is given is lost, and Tab would
+ * otherwise start from the page behind it.
+ */
+function useFocusInside(dialog: { current: HTMLElement | null }) {
+  useEffect(() => {
+    const bring = () => {
+      const box = dialog.current;
+      if (box) bringFocusIn(box, document.activeElement);
+    };
+    // Once now, and once more after the window has put back the focus it
+    // had, which may be on a control that has gone.
+    bring();
+    let later: ReturnType<typeof setTimeout> | undefined;
+    const onFront = () => {
+      bring();
+      clearTimeout(later);
+      later = setTimeout(bring, 0);
+    };
+    window.addEventListener('focus', onFront);
+    return () => {
+      window.removeEventListener('focus', onFront);
+      clearTimeout(later);
+    };
+  }, [dialog]);
+}
+
+/**
+ * Whether more is below what the dialog's scrolling part shows, so its
+ * edge can say so: macOS hides scroll bars until something scrolls.
+ * Measured as it scrolls, as it changes size, and as its content changes.
+ */
+function useMoreBelow(part: { current: HTMLElement | null }) {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const node = part.current;
+    if (!node) return;
+    const measure = () => setMore(moreBelow(node));
+    measure();
+    node.addEventListener('scroll', measure);
+    const watch =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(measure);
+    watch?.observe(node);
+    for (const child of Array.from(node.children ?? [])) {
+      watch?.observe(child);
+    }
+    return () => {
+      node.removeEventListener('scroll', measure);
+      watch?.disconnect();
+    };
+  });
+  return more;
+}
+
+/**
+ * The window a step is drawn in, as the toolkits' first screen is. It is
+ * drawn over the whole window, at the top of the page, never inside the
+ * page that opened it: inside Settings, Settings' blurred panel would hold
+ * a fixed layer to its own bounds and draw it beneath its own blur, where
+ * it could be in the page and not be seen at all.
+ */
 export function StepDialog({
   title,
   text,
@@ -66,9 +133,12 @@ export function StepDialog({
 }) {
   const id = useId();
   const box = useRef<HTMLElement | null>(null);
+  const scroller = useRef<HTMLDivElement | null>(null);
   useDialogKeys(box, onEscape);
+  useFocusInside(box);
+  const more = useMoreBelow(scroller);
   const Body = onSubmit ? 'form' : 'div';
-  return (
+  const layer = (
     <div className="fixed inset-0 z-40 grid place-items-center bg-ink/15 px-12 py-12">
       <Body
         ref={(node: HTMLElement | null) => {
@@ -81,17 +151,30 @@ export function StepDialog({
         onSubmit={onSubmit}
         className="flex max-h-full w-full max-w-128 flex-col overflow-hidden rounded-2xl bg-canvas/95 shadow-popup backdrop-blur-2xl"
       >
-        <div className="flex flex-col gap-2 overflow-y-auto px-7 pt-7 pb-5">
-          <h1
-            id={`${id}-title`}
-            className="font-serif text-[24px] leading-tight font-bold"
+        <div className="relative flex min-h-0 flex-col">
+          <div
+            ref={scroller}
+            className="flex min-h-0 flex-col gap-2 overflow-y-auto px-7 pt-7 pb-5"
           >
-            {title}
-          </h1>
-          <p id={`${id}-text`} className="text-[13px] text-ink-soft">
-            {text}
-          </p>
-          {children}
+            <h1
+              id={`${id}-title`}
+              className="font-serif text-[24px] leading-tight font-bold"
+            >
+              {title}
+            </h1>
+            <p id={`${id}-text`} className="text-[13px] text-ink-soft">
+              {text}
+            </p>
+            {children}
+          </div>
+          {/* The scroll edge: more is below, and the part scrolls. */}
+          {more && (
+            <div
+              aria-hidden
+              data-scroll-edge
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-canvas"
+            />
+          )}
         </div>
         <div className="flex items-center gap-3 border-t border-rule px-7 py-4">
           {footer}
@@ -99,6 +182,10 @@ export function StepDialog({
       </Body>
     </div>
   );
+  // Drawn as markup alone where there is no page, as tests draw it.
+  return typeof document === 'undefined'
+    ? layer
+    : createPortal(layer, document.body);
 }
 
 /** What went wrong, said where the person is looking. */

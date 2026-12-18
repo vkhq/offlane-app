@@ -186,50 +186,50 @@ before(async () => {
 
 describe('choosing the folder from Settings', () => {
   test('nothing opens by itself, and the password’s screen opens once, after the folder is used, until it is answered', async () => {
-    const { box, close } = await draw();
+    const { close } = await draw();
     // Closed whatever is found, so the page's refresh stops with it.
     try {
-      assert.ok(findAll(box, 'Not in use').length > 0, 'no folder yet');
-      assert.deepEqual(dialogs(box), []);
+      assert.ok(findAll(page.body, 'Not in use').length > 0, 'no folder yet');
+      assert.deepEqual(dialogs(page.body), []);
 
-      await press(findAll(box, 'Choose Folder…')[0]);
+      await press(findAll(page.body, 'Choose Folder…')[0]);
       // The folder's screen, with the folder suggested, and nothing more:
       // no password is asked for while a folder is chosen.
-      assert.equal(dialogs(box).length, 1);
-      assert.match(box.textContent, /Choose a Folder for Offlane/);
-      assert.doesNotMatch(box.textContent, /Protect What’s Private/);
+      assert.equal(dialogs(page.body).length, 1);
+      assert.match(page.body.textContent, /Choose a Folder for Offlane/);
+      assert.doesNotMatch(page.body.textContent, /Protect What’s Private/);
       // A refresh while the folder is chosen opens nothing either.
       await refresh();
-      assert.equal(dialogs(box).length, 1);
-      assert.doesNotMatch(box.textContent, /Protect What’s Private/);
+      assert.equal(dialogs(page.body).length, 1);
+      assert.doesNotMatch(page.body.textContent, /Protect What’s Private/);
 
-      await press(findAll(box, 'Use This Folder').at(-1));
+      await press(findAll(page.body, 'Use This Folder').at(-1));
       // The folder's screen has closed, and the password's is the one open.
-      assert.equal(dialogs(box).length, 1);
-      assert.doesNotMatch(box.textContent, /Choose a Folder for Offlane/);
-      assert.match(box.textContent, /Protect What’s Private/);
+      assert.equal(dialogs(page.body).length, 1);
+      assert.doesNotMatch(page.body.textContent, /Choose a Folder for Offlane/);
+      assert.match(page.body.textContent, /Protect What’s Private/);
 
       // The page's refresh shows the folder in use behind it: the password's
       // screen stays as it was, and the folder's isn't shown again, nor is
       // the folder suggested again, which the core would refuse now.
       await refresh();
       await refresh();
-      assert.equal(dialogs(box).length, 1);
-      assert.match(box.textContent, /Protect What’s Private/);
-      assert.doesNotMatch(box.textContent, /Choose a Folder for Offlane/);
-      assert.doesNotMatch(box.textContent, /already uses a folder/);
+      assert.equal(dialogs(page.body).length, 1);
+      assert.match(page.body.textContent, /Protect What’s Private/);
+      assert.doesNotMatch(page.body.textContent, /Choose a Folder for Offlane/);
+      assert.doesNotMatch(page.body.textContent, /already uses a folder/);
       assert.deepEqual(
         asked.filter((method) => method === 'suggest' || method === 'use'),
         ['suggest', 'use'],
       );
 
       // Answered: no screen is left, and Settings shows the folder in use.
-      await press(findAll(box, 'Not Now')[0]);
-      assert.deepEqual(dialogs(box), []);
-      assert.match(box.textContent, /~\/Offlane/);
-      assert.match(box.textContent, /Saved to your Offlane folder\./);
-      assert.equal(findAll(box, 'Not in use').length, 0);
-      assert.equal(findAll(box, 'Choose Folder…').length, 0);
+      await press(findAll(page.body, 'Not Now')[0]);
+      assert.deepEqual(dialogs(page.body), []);
+      assert.match(page.body.textContent, /~\/Offlane/);
+      assert.match(page.body.textContent, /Saved to your Offlane folder\./);
+      assert.equal(findAll(page.body, 'Not in use').length, 0);
+      assert.equal(findAll(page.body, 'Choose Folder…').length, 0);
     } finally {
       await close();
     }

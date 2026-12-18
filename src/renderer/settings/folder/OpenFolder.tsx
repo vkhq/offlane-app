@@ -5,6 +5,10 @@ import {
   type ClashChoice,
   DEFAULT_CLASH,
 } from 'offlane-core/shared/folder/opening';
+import {
+  type FolderInsideView,
+  LAST_USED_ON,
+} from '../../../shared/folderOpening';
 import type {
   FolderPageView,
   FolderPickView,
@@ -40,6 +44,33 @@ function Note({ text }: { text: string }) {
     <p className="flex gap-1.5 text-xs text-ink-soft">
       <Info size={13} className="mt-px shrink-0" />
       {text}
+    </p>
+  );
+}
+
+/**
+ * Which Mac used the folder. The other Mac's name, with its full stop, is
+ * cut only where the line runs out: it moves to a line of its own where it
+ * doesn't fit beside the words before it, and is cut with an ellipsis only
+ * where it is longer than that whole line, its full stop going with it.
+ */
+function UsedBy({ inside }: { inside: FolderInsideView | null }) {
+  if (inside === null) {
+    return <Note text="What’s in this folder couldn’t be read." />;
+  }
+  if (inside.usedBy !== 'other' || inside.macName === null) {
+    return <Note text={inside.from} />;
+  }
+  return (
+    <p className="flex gap-1.5 text-xs text-ink-soft">
+      <Info size={13} className="mt-px shrink-0" />
+      <span className="min-w-0 flex-1">
+        {LAST_USED_ON.before}
+        <span className="inline-block max-w-full truncate align-bottom">
+          {inside.macName}.
+        </span>
+        {LAST_USED_ON.after}
+      </span>
     </p>
   );
 }
@@ -117,7 +148,7 @@ export function OpenScreen({
           {pick.where}
         </p>
       </div>
-      <Note text={inside?.from ?? 'What’s in this folder couldn’t be read.'} />
+      <UsedBy inside={inside} />
       {pick.notes.map((note) => (
         <Note key={note} text={note} />
       ))}
@@ -159,6 +190,11 @@ export function OpenScreen({
               // the folder has one: never on Open Folder, which a stray ↵
               // would press.
               autoFocus={inside?.locked === false && choice === DEFAULT_CLASH}
+              data-first-focus={
+                inside?.locked === false && choice === DEFAULT_CLASH
+                  ? ''
+                  : undefined
+              }
               disabled={busy}
               onChange={() => setClash(choice)}
               aria-describedby={`${id}-${choice}`}
@@ -188,7 +224,7 @@ export function OpenScreen({
             className="mt-0.5 accent-accent"
           />
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-medium">
+            <span className="block truncate text-[13px] font-medium">
               {inside.setUpLabel}
             </span>
             <span id={`${id}-setup`} className="block text-xs text-ink-soft">
@@ -207,6 +243,7 @@ export function OpenScreen({
               id={`${id}-password`}
               type="password"
               autoFocus
+              data-first-focus=""
               autoComplete="off"
               spellCheck={false}
               value={password}
@@ -296,6 +333,7 @@ export function OpeningScreen({
           <span className="flex-1" />
           <button
             type="button"
+            data-first-focus=""
             onClick={() => finish(view)}
             className={quietButton}
           >
