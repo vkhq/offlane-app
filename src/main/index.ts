@@ -152,7 +152,11 @@ import {
 import { CARDS_TOPIC } from 'offlane-core/shared/capture/card';
 import { SCROLL_TOPIC } from 'offlane-core/shared/capture/scroll';
 import { CAPTURE_TOPIC } from 'offlane-core/shared/capture/types';
-import { registerCaptureOptionsIpc, startCaptureScreen } from './capture';
+import {
+  type CaptureScreen,
+  registerCaptureOptionsIpc,
+  startCaptureScreen,
+} from './capture';
 import {
   apiOf,
   callForPage,
@@ -2607,6 +2611,12 @@ const appReady = app.whenReady().then(async () => {
         captureCall: (method, params) => work.asApp(method, params),
         agendaAlerts: () => work.asApp('agenda.alerts'),
         closeProject: (id) => work.asApp('projects.close', { id }),
+        // Go to Capture Cards, in the panel and the menu bar's menu, while
+        // cards are on screen.
+        captureCards: {
+          shown: () => captureScreen?.cardsShown() ?? false,
+          goTo: () => captureScreen?.goToCards() ?? false,
+        },
         // Window › Show Launcher says whether there is a panel to show,
         // and its hotkey.
         changed: updateAppMenu,
@@ -2633,7 +2643,8 @@ const appReady = app.whenReady().then(async () => {
   // Captures: a card in the corner after each, and pictures pinned over
   // other windows, drawn by the app whichever launcher is in use.
   if (launcher && !hidden) {
-    startCaptureScreen({
+    const panel = launcher;
+    captureScreen = startCaptureScreen({
       ipcMain: pageIpc,
       call: (method, params) => work.asApp(method, params),
       onCapture: (listener) => work.onCapture(listener),
@@ -2641,6 +2652,7 @@ const appReady = app.whenReady().then(async () => {
       onRecipeRun: (listener) => work.onRecipeRun(listener),
       carryOut: launcher.carryOut,
       dark: launcherMaterial !== 'light',
+      cardsShown: (on) => panel.cardsShown(on),
     });
   }
   // A recording may be under way already, started before the app was: its
@@ -2728,6 +2740,9 @@ appReady.catch((error: unknown) => {
 
 /** The launcher, once started (null off macOS and in hidden test runs). */
 let launcher: Launcher | null = null;
+
+/** The capture cards, once started with the launcher. */
+let captureScreen: CaptureScreen | null = null;
 
 /** The longest a quit may take, a SIGTERM's included: over the socket the
  *  app only lets go of the core, whatever the core does; in this process

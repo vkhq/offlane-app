@@ -15,7 +15,6 @@ import { CARD_KEYS } from 'offlane-core/shared/capture/card';
 import {
   ACTION_TITLES,
   CARD_BUTTONS,
-  CARDS_KEY,
   type CardView,
   type CardsView,
   cardName,
@@ -142,12 +141,7 @@ export function CaptureCardsView() {
   if (!view) return null;
   return (
     <div className="flex h-full flex-col items-center justify-end gap-launcher-capture-gap p-launcher-capture-pad">
-      <div
-        role="list"
-        aria-label="Captures"
-        aria-description={`${CARDS_KEY.shown} reaches them from any app`}
-        className="contents"
-      >
+      <div role="list" aria-label="Captures" className="contents">
         {view.cards.map((card) => (
           <div key={card.id} role="listitem" className="contents">
             <Card card={card} />

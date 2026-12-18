@@ -16,6 +16,7 @@ import {
   type ReadingCommand,
 } from '../../../shared/launcher/reading';
 import type { RulesMenu } from '../../../shared/rules/sentence';
+import { GO_TO_CARDS } from '../../../shared/capture/cardScreen';
 import {
   endsEarly,
   sessionCountdown,
@@ -63,6 +64,8 @@ export interface TrayActions {
   /** Quit Offlane: the core, the app and the launcher, asked first while
    *  work is under way. */
   quit(): void;
+  /** Go to Capture Cards: the cards on screen take the keys. */
+  goToCaptureCards(): void;
 }
 
 /** Red, then back to the menu bar's own colour: the menu bar's title takes
@@ -199,6 +202,8 @@ export function trayMenu(
   actions: TrayActions,
   /** The folder rules at work, or paused; null for none. */
   rules: RulesMenu | null = null,
+  /** Capture cards are on screen, so Go to Capture Cards is offered. */
+  captureCards = false,
 ): MenuItemConstructorOptions[] {
   const running = downloads.filter(({ status }) =>
     RUNNING.includes(status),
@@ -210,6 +215,16 @@ export function trayMenu(
       // Only shown: the hotkey is held elsewhere.
       ...(hotkey && { accelerator: hotkey, registerAccelerator: false }),
     },
+    // While capture cards are on screen: the way to give them the keys
+    // without the pointer, as the launcher's command of the same name.
+    ...(captureCards
+      ? [
+          {
+            label: GO_TO_CARDS.title,
+            click: () => actions.goToCaptureCards(),
+          },
+        ]
+      : []),
     { type: 'separator' },
     ...(timers.length === 0
       ? []

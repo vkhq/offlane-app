@@ -680,6 +680,9 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [CAPTURE_SCREEN_IPC.cards]: 'launcher',
   [CAPTURE_SCREEN_IPC.pin]: 'launcher',
   [CAPTURE_SCREEN_IPC.preview]: 'launcher',
+  // Whether capture cards are on screen, to the panel, which lists Go to
+  // Capture Cards only while they are.
+  [CAPTURE_SCREEN_IPC.shown]: 'launcher',
   // The colour schemes changed, and so may what the launcher is drawn by.
   [SCHEMES_IPC.changed]: 'main',
   [SCHEMES_IPC.inUseChanged]: 'launcher',

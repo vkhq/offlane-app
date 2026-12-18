@@ -536,6 +536,13 @@ const launcher = {
   /** Something done to the tray's rows, by their ids. */
   edgeTrayAct: (act: EdgeTrayAct): void =>
     ipcRenderer.send(EDGE_TRAY_IPC.act, act),
+  /** For the panel: whether capture cards are on screen, so Go to Capture
+   *  Cards is listed only while there are cards to go to. */
+  onCaptureCardsShown: (cb: (on: boolean) => void): (() => void) => {
+    const listener = (_event: unknown, on: unknown) => cb(on === true);
+    ipcRenderer.on(CAPTURE_SCREEN_IPC.shown, listener);
+    return () => ipcRenderer.removeListener(CAPTURE_SCREEN_IPC.shown, listener);
+  },
   /** For the capture cards' own window: what it shows, or null for
    *  nothing. */
   onCaptureCards: (cb: (view: CardsView | null) => void): (() => void) => {

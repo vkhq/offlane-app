@@ -184,13 +184,8 @@ let carried: Effect[][];
 let logged: string[];
 /** How often the Download Folder was asked for. */
 let asked: number;
-/** The key that gives the cards the keys, as main holds it. */
-let cardsKey: {
-  free: boolean;
-  held: boolean;
-  taken: number;
-  press: (() => void) | null;
-};
+/** Each time the cards said whether any card is on screen. */
+let shown: boolean[];
 let cards: CaptureCards;
 
 const run = (ms: number) => {
@@ -216,7 +211,7 @@ beforeEach(() => {
   carried = [];
   logged = [];
   asked = 0;
-  cardsKey = { free: true, held: false, taken: 0, press: null };
+  shown = [];
   cards = new CaptureCards({
     call: core.call,
     makeCards: (keys) => {
@@ -243,21 +238,7 @@ beforeEach(() => {
       return DOWNLOADS;
     },
     log: (line) => logged.push(line),
-    cardsKey: {
-      take: (press) => {
-        assert.equal(cardsKey.held, false, 'never taken twice');
-        cardsKey.taken += 1;
-        if (!cardsKey.free) return false;
-        cardsKey.held = true;
-        cardsKey.press = press;
-        return true;
-      },
-      letGo: () => {
-        assert.equal(cardsKey.held, true, 'never let go of unless held');
-        cardsKey.held = false;
-        cardsKey.press = null;
-      },
-    },
+    onShown: (on) => shown.push(on),
     later: (fn, ms) => {
       const timer = { fn, ms, stopped: false };
       timers.push(timer);
@@ -782,25 +763,26 @@ describe('the keyboard', () => {
   });
 });
 
-describe('the key that reaches the cards', () => {
-  test('is held while a card shows, and let go as the last goes', async () => {
-    assert.equal(cardsKey.held, false);
+describe('going to the cards', () => {
+  test('says when cards come on screen and when the last goes', async () => {
+    assert.equal(cards.cardsShown(), false);
     await tell(stackOf([card(A)]));
-    assert.equal(cardsKey.held, true);
+    assert.equal(cards.cardsShown(), true);
     await tell(stackOf([card(B), card(A)]));
-    assert.equal(cardsKey.taken, 1);
-    // Only pins: no card to reach.
+    // Only pins: no card to go to.
     await tell(stackOf([], [capture(C)]));
-    assert.equal(cardsKey.held, false);
+    assert.equal(cards.cardsShown(), false);
     await tell(stackOf([card(A)]));
-    assert.equal(cardsKey.held, true);
     cards.stop();
-    assert.equal(cardsKey.held, false);
+    assert.equal(cards.cardsShown(), false);
+    assert.deepEqual(shown, [true, false, true, false]);
   });
 
   test('gives the cards the keys, and the card they reach stays', async () => {
+    assert.equal(cards.reach(), false);
+    assert.equal(windows.length, 0);
     await tell(stackOf([card(A)]));
-    cardsKey.press?.();
+    assert.equal(cards.reach(), true);
     assert.equal(windows[0].focused, 1);
     // The window has the keys, as it tells.
     windows[0].keys(true);
@@ -809,12 +791,14 @@ describe('the key that reaches the cards', () => {
     assert.equal(windows[0].view?.focused, true);
   });
 
-  test('held by another app, is let be', async () => {
-    cardsKey.free = false;
+  test('is refused once the cards are gone', async () => {
     await tell(stackOf([card(A)]));
-    assert.equal(cardsKey.held, false);
     await tell(stackOf([]));
-    assert.equal(cardsKey.held, false);
+    assert.equal(cards.reach(), false);
+    assert.equal(windows[0].focused, 0);
+    await tell(stackOf([card(A)]));
+    cards.stop();
+    assert.equal(cards.reach(), false);
   });
 
   test('the focus on a card holds it, past the pointer leaving it', async () => {
