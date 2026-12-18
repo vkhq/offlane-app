@@ -180,31 +180,55 @@ const atTopEdge = (list: ReturnType<typeof layOut>, at: number) => ({
   rowCut: list.rows.some((one) => one.top < at && at < one.bottom),
 });
 
-for (const cards of [1, 2, 6]) {
+/** The list with nothing run before: the suggestions only, whose fourth
+ *  is the starting row, as the core's mark of a safe first row puts it. */
+const suggestionsOnly = () =>
+  layOut([
+    {
+      heading: 'Suggestions',
+      items: ['Safari', 'Notes', 'Mail', 'Download Video', 'Maps'].map(appRow),
+    },
+  ]);
+
+for (const cards of [1, 2, 3, 6]) {
+  // Three cards fill the stack to its height, as six do.
+  const heights = MEASURED[cards === 3 ? 6 : cards]!;
   describe(`${cards} run card${cards > 1 ? 's' : ''} above the list, after a run`, () => {
+    for (const height of heights) {
+      test(`the list ${height} high, the starting row its fourth: at its top, the first heading whole`, () => {
+        const list = suggestionsOnly();
+        const start = 3;
+        // Scrolled before, as the held file's rows were, or not at all.
+        for (const before of [0, 19, 32, 78, 89, 184]) {
+          const at = place(list, start, height, before, true);
+          assert.equal(at, 0, `from ${before}`);
+          assert.equal(atTopEdge(list, at).headingCut, false);
+          // The starting row stays in sight, if under the footer's fade.
+          assert.ok(list.rows[start]!.top < at + height - LIST_END);
+        }
+      });
+    }
+
     for (const passedOver of [4, 5]) {
       const list = afterRun(passedOver);
       const start = passedOver;
-      for (const height of MEASURED[cards]!) {
-        test(`${passedOver} runs passed over, the list ${height} high: no heading cut, the starting row clear of the footer`, () => {
-          // Scrolled before, as the held file's rows were, or not at all;
-          // the list's height the same as before the run, or not.
+      for (const height of heights) {
+        test(`${passedOver} runs passed over, the list ${height} high: at its top if the starting row is in sight there, no heading cut`, () => {
           for (const before of [0, 37, 78, 89, 184, 300]) {
             const at = place(list, start, height, before, true);
+            const row = list.rows[start]!;
+            if (row.top < height - LIST_END) assert.equal(at, 0);
             const seen = atTopEdge(list, at);
             assert.equal(seen.headingCut, false, `from ${before}: ${at}`);
-            // A row is cut at the top only where the list's end is
-            // reached, as when it is scrolled as far as it goes.
             assert.ok(
               !seen.rowCut || at === Math.max(0, list.content - height),
               `from ${before}: ${at}`,
             );
-            const row = list.rows[start]!;
             assert.ok(row.top >= at, `from ${before}: the row's top`);
             assert.ok(
-              row.bottom + LIST_END <= at + height ||
+              row.top < at + height - LIST_END ||
                 at === Math.max(0, list.content - height),
-              `from ${before}: the row clear of the footer`,
+              `from ${before}: the row in sight`,
             );
             // From wherever it was, the same place: nothing from before
             // is kept.
@@ -213,15 +237,6 @@ for (const cards of [1, 2, 6]) {
         });
       }
     }
-
-    test('with all of Just Finished in sight, its heading is at the top', () => {
-      const list = afterRun(2);
-      for (const height of MEASURED[cards]!) {
-        const at = place(list, 2, height, 89, true);
-        if (list.rows[2]!.bottom + LIST_END <= height) assert.equal(at, 0);
-        else assert.equal(at, list.rows[2]!.heading.top);
-      }
-    });
   });
 }
 

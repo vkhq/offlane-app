@@ -37,9 +37,10 @@ export interface ListPlace {
 }
 
 /**
- * Where the list is scrolled to: the least scroll, from its top or from
- * where it is, that shows the selected row clear of the footer, and its
- * heading too when it is a section's first. Placed from the top with a row
+ * Where the list is scrolled to. From its top, at its top whenever the
+ * selected row's top is in sight there. Else the least scroll, from its
+ * top or from where it is, that shows the selected row clear of the
+ * footer, and its heading too when it is a section's first. Placed from the top with a row
  * that only fits further down, as a starting row under runs passed over,
  * the list starts at that row's own heading rather than partway through
  * the rows above it. And it never stops with a heading cut at its top:
@@ -50,6 +51,11 @@ export function placeList(list: ListPlace): number {
   if (height <= 0) return list.top;
   const base = fromTop ? 0 : list.top;
   if (!row) return base;
+  // From the top, the list starts at its top, its first heading whole,
+  // whenever the row's top is in sight above the list's end: the rest of
+  // the row may then sit under the fade above the footer, still selected.
+  // Only a row whose top would be under the fade or the footer moves it.
+  if (fromTop && row.top < height - below) return 0;
   // The least scroll that shows the row clear of the footer, and the most
   // that keeps its top (and its heading, for a section's first) in sight.
   const least = Math.max(0, row.bottom + below - height);
