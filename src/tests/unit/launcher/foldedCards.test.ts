@@ -137,12 +137,12 @@ describe('three result cards on the page', () => {
     assert.deepEqual(drawn(), ['c']);
     assert.equal(line()?.textContent, '2 more');
     assert.equal(line()?.getAttribute('aria-expanded'), 'false');
-    // Drawn as a card of the stack, so ↑/↓ reach it, and none takes the keys.
-    assert.equal(
-      line()?.parentNode?.parentNode,
-      page.querySelector('#launcher-jobs'),
+    // Drawn as a card of the stack, so ↑/↓ reach it, and none takes the
+    // keys. Compared as they are: a diff of two elements draws the page.
+    assert.ok(
+      line()?.parentNode?.parentNode === page.querySelector('#launcher-jobs'),
     );
-    assert.equal(page.activeElement, field);
+    assert.ok(page.activeElement === field);
   });
 
   test('↵ on the line opens the rest, the keys on the first it opened', async () => {
