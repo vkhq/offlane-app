@@ -988,18 +988,17 @@ describe('the words Settings shows', () => {
   });
 
   test('what a move says of the old folder and of results, never more', () => {
-    const said = movedWords(
-      {
-        done: true,
-        old: path.join(HOME, 'Old'),
-        results: { path: '/x', moved: true, note: 'Results moved.' },
-      },
-      HOME,
-    );
-    assert.match(said ?? '', /still at ~\/Old, until you choose/);
+    const said = movedWords({
+      done: true,
+      old: path.join(HOME, 'Old'),
+      results: { path: '/x', moved: true, note: 'Results moved.' },
+    });
+    assert.match(said ?? '', /old copy stays where it was until you choose/);
     assert.match(said ?? '', /Results moved\.$/);
+    // Where the old copy is, the row offering it says: it isn't said twice.
     assert.doesNotMatch(said ?? '', new RegExp(HOME));
-    assert.equal(movedWords({ done: true }, HOME), null);
+    assert.doesNotMatch(said ?? '', /~\/Old/);
+    assert.equal(movedWords({ done: true }), null);
   });
 
   test('what is said of the old copy is a known note, never a place', () => {
@@ -1249,7 +1248,7 @@ describe('Settings’ messages to main', () => {
     );
     const value = done.value as { view: { where: string }; said: string };
     assert.equal(value.view.where, '~/Work');
-    assert.match(value.said, /still at ~\/Offlane, .*Results moved\.$/);
+    assert.match(value.said, /old copy stays where it was.*Results moved\.$/);
     assert.doesNotMatch(JSON.stringify([answer, done]), new RegExp(HOME));
     // Once only.
     const again = await fromPage(OFFLANE_FOLDER_IPC.confirmMove);

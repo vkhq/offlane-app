@@ -433,7 +433,7 @@ export function registerOfflaneFolderIpc(
       use: place.pick.use,
     });
     shown.delete(page.id);
-    return done(page, answer, movedWords(answer, home));
+    return done(page, answer, movedWords(answer));
   });
 
   handleFrom(OFFLANE_FOLDER_IPC.useHere, async (page) =>

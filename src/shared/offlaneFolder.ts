@@ -594,14 +594,14 @@ export const viewIn = (answer: unknown): unknown =>
   isRecord(answer) && isRecord(answer.view) ? answer.view : answer;
 
 /** What a move says of where results now go, and of the old folder,
- *  which Settings then offers to put in the Trash. */
-export function movedWords(answer: unknown, home: string): string | null {
+ *  which Settings then offers to put in the Trash. Where the old copy is
+ *  isn't said here: the row that offers it says so, just above. */
+export function movedWords(answer: unknown): string | null {
   if (!isRecord(answer)) return null;
   const said: string[] = [];
-  const old = pathOf(answer.old);
-  if (old !== null) {
+  if (pathOf(answer.old) !== null) {
     said.push(
-      `Your folder was copied and checked. The old copy is still at ${folderWords(old, home)}, until you choose what to do with it.`,
+      'Your folder was copied and checked. Its old copy stays where it was until you choose what to do with it.',
     );
   }
   if (isRecord(answer.results) && typeof answer.results.note === 'string') {
