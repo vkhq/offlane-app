@@ -10,10 +10,7 @@ import {
   type HeldRow,
   type HeldState,
 } from 'offlane-core/shared/launcher/held';
-import type {
-  ActionDescriptor,
-  LauncherItem,
-} from 'offlane-core/shared/launcher/types';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 
 /**
  * What a held row of a tool, a recipe or two runs done again says at its
@@ -28,31 +25,6 @@ export function heldRowLabel(
   if (item.does) return item.does === 'run' ? 'Run' : 'Opens';
   if (heldRefusedItem(item)) return '';
   return undefined;
-}
-
-/**
- * A held row as the list offers it: one refused for the files, with no fix,
- * offers only ↵, which says why, and the ⌘K panel. Opening its tool to
- * adjust it (⌘↵) would only lead to the same refusal there, so it isn't
- * offered, in the footer or by the key. Any other row is as it was.
- */
-export function heldOffered(item: LauncherItem): LauncherItem {
-  if (!heldRefusedItem(item) || !item.actions.includes('adjust')) return item;
-  return {
-    ...item,
-    actions: item.actions.filter((action) => action !== 'adjust'),
-  };
-}
-
-/** The ⌘K panel's actions for a row: a held row refused for the files
- *  offers no Adjust there either (see heldOffered). */
-export function heldPanelActions<T extends Pick<ActionDescriptor, 'id'>>(
-  item: Pick<LauncherItem, 'source' | 'dimmed' | 'does'>,
-  actions: readonly T[],
-): T[] {
-  return heldRefusedItem(item)
-    ? actions.filter(({ id }) => id !== 'adjust')
-    : [...actions];
 }
 
 /** A row ↵ runs as it is: one that runs rather than opens its tool, not

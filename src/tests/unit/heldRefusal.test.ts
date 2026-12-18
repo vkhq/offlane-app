@@ -12,12 +12,7 @@ import {
   SEE_WHY,
 } from 'offlane-core/shared/launcher/held';
 import { heldStep } from 'offlane-core/shared/launcher/heldRows';
-import {
-  heldOffered,
-  heldPanelActions,
-  heldReselect,
-  heldRowLabel,
-} from '../../shared/launcher/heldRefusal';
+import { heldReselect, heldRowLabel } from '../../shared/launcher/heldRefusal';
 import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
 import { rowActionTitle } from '../../shared/launcher/rowAction';
 
@@ -125,68 +120,36 @@ describe('what a refused held row offers', () => {
 
   test('the core’s item for a refused choice has no Adjust', () => {
     assert.deepEqual(refused.actions, ['do']);
+    assert.equal(secondaryOf(refused), null);
+    assert.equal(rowActionTitle('do', refused), SEE_WHY);
     assert.deepEqual(heldStep(word, 'adjust'), { step: 'say', note: SCAN });
   });
 
-  test('as listed, only ↵, so the footer and ⌘↵ offer nothing more', () => {
-    const offered = heldOffered(refused);
-    assert.deepEqual(offered.actions, ['do']);
-    assert.equal(secondaryOf(offered), null);
-    assert.equal(rowActionTitle('do', offered), SEE_WHY);
-    assert.equal(offered.subtitle, SCAN);
-    assert.equal(offered.dimmed, SCAN);
-  });
-
-  test('a row that runs, or waits for its toolkit, keeps Adjust', () => {
+  test('a row that runs keeps Adjust; one waiting for its toolkit opens', () => {
     const runs = heldItem(pdfA);
-    assert.equal(heldOffered(runs), runs);
-    assert.equal(secondaryOf(heldOffered(runs)), 'adjust');
-    const waits = heldItem(
-      row('convert-video:mov', 'Convert to MOV', {
-        blocked: { reason: 'Needs the Media toolkit', fix: 'install-toolkit' },
-      }),
-    );
-    assert.equal(heldOffered(waits), waits);
-  });
-
-  test('a row that is not held is as it was', () => {
-    const tool = {
-      id: 'tool:convert-pdf',
-      source: 'tool' as const,
-      title: 'Convert PDF',
-      dimmed: 'Not now',
-      actions: ['open' as const, 'adjust' as const],
-    };
-    assert.equal(heldOffered(tool), tool);
-  });
-
-  test('the ⌘K panel lists See Why, Pin and Hide, but no Adjust', () => {
-    const all = [
-      { id: 'do', title: SEE_WHY },
-      { id: 'adjust', title: 'Adjust' },
-      { id: 'pin', title: 'Pin' },
-      { id: 'hide-item', title: 'Hide from Launcher' },
-    ] as const;
-    assert.deepEqual(
-      heldPanelActions(refused, all).map(({ id }) => id),
-      ['do', 'pin', 'hide-item'],
-    );
-    assert.deepEqual(
-      heldPanelActions(heldItem(pdfA), all).map(({ id }) => id),
-      ['do', 'adjust', 'pin', 'hide-item'],
-    );
+    assert.deepEqual(runs.actions, ['do', 'adjust']);
+    assert.equal(secondaryOf(runs), 'adjust');
+    const toolkit = row('convert-video:mov', 'Convert to MOV', {
+      blocked: { reason: 'Needs the Media toolkit', fix: 'install-toolkit' },
+    });
+    assert.deepEqual(heldStep(toolkit, 'adjust'), { step: 'open' });
   });
 
   test('every row of a scan is listed, refused ones included', () => {
     const excel = row('convert-pdf:xlsx', 'Convert PDF to Excel', {
       blocked: { reason: SCAN },
     });
-    const listed = heldSections(state([extract, pdfA, word, excel]), '')
-      .flatMap(({ items }) => items)
-      .map(heldOffered);
+    const listed = heldSections(
+      state([extract, pdfA, word, excel]),
+      '',
+    ).flatMap(({ items }) => items);
     assert.deepEqual(
       listed.map(({ id }) => id),
       [extract.id, pdfA.id, word.id, excel.id],
+    );
+    assert.deepEqual(
+      listed.map(({ actions }) => actions),
+      [['do', 'adjust'], ['do', 'adjust'], ['do'], ['do']],
     );
   });
 });
