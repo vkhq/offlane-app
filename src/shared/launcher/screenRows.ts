@@ -77,3 +77,28 @@ export function atListTop(
  * by the keys too; ↑ from the first row then brings the search back.
  */
 export const recallsFrom = (selected: number): boolean => selected <= 0;
+
+/**
+ * The row ↑ or ↓ (`step`: -1 or 1) selects among `count` rows, or null where
+ * the selection stays as it is. A row at a time goes round from one end to
+ * the other, and with no row selected ↓ goes to the first and ↑ to the last.
+ * But ↑ on the first row where it would bring back the last search
+ * (`recalls`), when there is none, stays there: ↑ there is for the searches,
+ * and sent round it would leave the person at the bottom of a long list.
+ */
+export function lineMoved({
+  selected,
+  step,
+  count,
+  recalls,
+}: {
+  selected: number;
+  step: number;
+  count: number;
+  recalls: boolean;
+}): number | null {
+  if (count <= 0 || step === 0) return null;
+  if (step < 0 && selected === 0 && recalls) return null;
+  const from = selected < 0 && step < 0 ? count : selected;
+  return (from + step + count) % count;
+}

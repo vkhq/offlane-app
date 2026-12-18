@@ -19,6 +19,7 @@ import { holdAfterRerank, rerankPlace } from '../../shared/launcher/rerankHold';
 import { startsRecall } from 'offlane-core/shared/launcher/pastSearches';
 import {
   atListTop,
+  lineMoved,
   recallsFrom,
   selectedRow,
   startingRows,
@@ -318,6 +319,53 @@ describe('↑ in the empty search field and the last search', () => {
     // The starting row itself is still the top for the cards above the
     // list: only the search waits for the first row.
     assert.equal(atListTop(start, start, false), true);
+  });
+});
+
+describe('↑ and ↓ a row at a time', () => {
+  /** Where ↑ (-1) or ↓ (1) goes from `selected` among `count` rows, with
+   *  nothing typed and nothing over the list, as the search field asks. */
+  const moved = (selected: number, step: number, count = 4) =>
+    lineMoved({
+      selected,
+      step,
+      count,
+      recalls:
+        step < 0 &&
+        startsRecall({
+          query: '',
+          selected: recallsFrom(selected) ? 0 : selected,
+          cards: false,
+          busy: false,
+        }),
+    });
+
+  test('↑ on the first row with no search to bring back stays there', () => {
+    assert.equal(moved(0, -1), null);
+    assert.equal(moved(0, -1, 232), null);
+  });
+
+  test('goes round from one end to the other elsewhere', () => {
+    assert.equal(moved(3, 1), 0);
+    assert.equal(moved(2, -1), 1);
+    assert.equal(moved(0, 1), 1);
+    // Typed, or with a card or something held over the list, ↑ is not for
+    // the searches, and the first row goes round to the last as before.
+    assert.equal(
+      lineMoved({ selected: 0, step: -1, count: 4, recalls: false }),
+      3,
+    );
+  });
+
+  test('with no row selected, ↓ to the first and ↑ to the last', () => {
+    assert.equal(moved(-1, 1), 0);
+    assert.equal(moved(-1, -1), 3);
+  });
+
+  test('with no rows, or no step, stays', () => {
+    assert.equal(moved(0, 1, 0), null);
+    assert.equal(moved(-1, -1, 0), null);
+    assert.equal(moved(1, 0), null);
   });
 });
 

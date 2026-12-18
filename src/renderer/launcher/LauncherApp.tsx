@@ -132,6 +132,7 @@ import {
 } from '../../shared/launcher/resultStack';
 import {
   atListTop,
+  lineMoved,
   recallsFrom,
   selectedRow,
 } from '../../shared/launcher/screenRows';
@@ -2328,18 +2329,19 @@ export function LauncherApp() {
                 // ↑ from the top of the list: from the first row, or with
                 // nothing typed, from the starting row or no row.
                 const atTop = atListTop(selected, start, searching);
+                // Whether ↑ here is for bringing back the last search.
+                const recalls =
+                  step < 0 &&
+                  startsRecall({
+                    query,
+                    // Only from the first row: from a starting row further
+                    // down, ↑ moves up to the rows above it.
+                    selected: recallsFrom(selected) ? 0 : selected,
+                    cards: jobs.length > 0 || walkAt === 'card',
+                    busy: !!attached || !!toolFirst || !!view,
+                  });
                 const recalled =
-                  step !== 0 &&
-                  (recall.current !== null ||
-                    (step < 0 &&
-                      startsRecall({
-                        query,
-                        // Only from the first row: from a starting row
-                        // further down, ↑ moves up to the rows above it.
-                        selected: recallsFrom(selected) ? 0 : selected,
-                        cards: jobs.length > 0 || walkAt === 'card',
-                        busy: !!attached || !!toolFirst || !!view,
-                      })))
+                  step !== 0 && (recall.current !== null || recalls)
                     ? recallStep(past, recall.current, step < 0 ? -1 : 1)
                     : null;
                 const item = rows[selected];
@@ -2387,11 +2389,15 @@ export function LauncherApp() {
                   setSelectedId(null);
                 } else if (step !== 0) {
                   event.preventDefault();
-                  const count = rows.length;
-                  // With no row selected, ↓ goes to the first and ↑ to the
-                  // last.
-                  const from = selected < 0 && step < 0 ? count : selected;
-                  if (count > 0) select((from + step + count) % count);
+                  // Round from one end to the other, but ↑ on the first row
+                  // with no search to bring back stays there.
+                  const next = lineMoved({
+                    selected,
+                    step,
+                    count: rows.length,
+                    recalls,
+                  });
+                  if (next !== null) select(next);
                 } else if (move) {
                   // The page keys: a page of rows, stopping at the ends.
                   event.preventDefault();
