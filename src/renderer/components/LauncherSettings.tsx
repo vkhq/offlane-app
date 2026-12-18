@@ -20,6 +20,7 @@ import type {
   LauncherSettingsState,
 } from 'offlane-core/shared/launcher/types';
 import type { LauncherKind, LauncherKindView } from '../../shared/launcherKind';
+import { scriptsSuggestedWords } from '../../shared/launcher/scriptsFolder';
 import {
   launcherKindChange,
   launcherSettingChanges,
@@ -69,6 +70,9 @@ const errorText = (error: unknown) =>
 export function LauncherSettings() {
   const api = window.launcherSettings;
   const [state, setState] = useState<LauncherSettingsState | null>(null);
+  /** The Offlane folder in use, as words from the home folder, for the
+   *  scripts folder Offlane suggests in it; null where none is. */
+  const [folderWhere, setFolderWhere] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -77,8 +81,14 @@ export function LauncherSettings() {
   const recordingRef = useRef(false);
 
   useEffect(() => {
-    const load = () =>
+    const load = () => {
       void api?.get().then(setState, (failure) => setError(errorText(failure)));
+      // Not knowing it, nothing is suggested.
+      void window.offlaneFolder?.state().then(
+        (folder) => setFolderWhere(folder.where),
+        () => setFolderWhere(null),
+      );
+    };
     load();
     // Back from System Settings, where Login Items may have changed.
     window.addEventListener('focus', load);
@@ -446,15 +456,19 @@ export function LauncherSettings() {
       <Section title={LAUNCHER_SCRIPTS.name} anchor={LAUNCHER_SCRIPTS.id}>
         <Row
           label="Scripts Folder"
-          note={
+          note={[
             state.scriptsFolder === null
               ? 'Off. Your own scripts in one folder become launcher commands. Open Folder makes one in Offlane’s own folder; or choose one.'
               : `${state.scriptsFolder}: ${
                   state.scripts.count === 1
                     ? '1 script'
                     : `${state.scripts.count} scripts`
-                } listed. Only files in the folder itself are listed: executable, yours, and changeable by you alone. Each is asked about before it first runs, and again when it changes. Turning this off forgets which you approved.`
-          }
+                } listed. Only files in the folder itself are listed: executable, yours, and changeable by you alone. Each is asked about before it first runs, and again when it changes. Turning this off forgets which you approved.`,
+            // Where Choose… opens, with an Offlane folder in use.
+            scriptsSuggestedWords(folderWhere, state.scriptsFolder),
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           <button
             type="button"

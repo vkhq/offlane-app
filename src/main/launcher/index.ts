@@ -118,6 +118,9 @@ export interface LauncherDeps {
   getMainWindow: () => BrowserWindow | null;
   /** Opens the main window again after it was closed. */
   createMainWindow: () => void;
+  /** The folder the scripts folder's dialog opens at (see
+   *  scriptsChooserStart); none for macOS to choose. Never rejects. */
+  scriptsFolderStart?: () => Promise<string | undefined>;
   /** What the panel for a file or folder says, where it opens for a
    *  quicklink whose folder the person was sent to find: taken once. */
   folderAsked?: () => Pick<
@@ -583,7 +586,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     const { over, options: always } = DIALOGS[choice];
     // A quicklink's form opened to find its folder says so in the panel
     // too, which covers the form while it is open.
-    const options = panelOptions(choice, always, deps.folderAsked);
+    const asked = panelOptions(choice, always, deps.folderAsked);
+    // The scripts folder's opens where Offlane suggests one.
+    const start =
+      choice === 'scripts-folder'
+        ? await deps.scriptsFolderStart?.().catch(() => undefined)
+        : undefined;
+    const options = start ? { ...asked, defaultPath: start } : asked;
     if (over === 'window') {
       const window = deps.getMainWindow();
       const { filePaths } = window

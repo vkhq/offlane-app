@@ -101,6 +101,8 @@ import {
   folderAsked,
   quicklinkFolderPanel,
 } from '../shared/launcher/folderAsked';
+import { scriptsChooserStart } from '../shared/launcher/scriptsFolder';
+import { folderPathOf } from '../shared/offlaneFolder';
 import { registerBreakNudgesIpc } from './breakNudges';
 import { registerAgendaIpc } from './agenda';
 import { registerTodayIpc } from './today';
@@ -2592,6 +2594,22 @@ const appReady = app.whenReady().then(async () => {
             : quicklinkFolderPanel(name, app.getPath('home'));
         },
         formTool: quicklinkFolder,
+        // Settings › Launcher's Choose… for the scripts folder opens at the
+        // Offlane folder's own, where one is in use, else the one in use.
+        scriptsFolderStart: async () => {
+          try {
+            const [state, settings] = await Promise.all([
+              work.asApp('folder.state'),
+              work.asApp('launcher.settings.get'),
+            ]);
+            return scriptsChooserStart(
+              folderPathOf(state),
+              (settings as { scriptsFolder?: unknown } | null)?.scriptsFolder,
+            );
+          } catch {
+            return undefined;
+          }
+        },
         outputsOf: (jobId) => work.outputsOf(jobId),
         // Record This Meeting opens the recorder, which waits for the
         // person to start it.
