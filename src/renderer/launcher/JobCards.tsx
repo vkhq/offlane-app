@@ -7,6 +7,7 @@ import {
   quickJobActions,
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
+import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
 import { Check, CircleAlert, LoaderCircle } from '../components/icons';
 import { isKey } from './keys';
 
@@ -229,14 +230,30 @@ function JobCard({
               {title}
             </p>
           )}
-          {/* Two lines, so a note on where it was saved is read whole. A
-          long name with no spaces breaks too, so its end is cut with "…" as
-          before, rather than clipped where the card ends. */}
-          <p
-            className={`line-clamp-2 break-words text-launcher-small ${state === 'failed' ? 'text-launcher-error-soft' : 'text-launcher-soft'}`}
-          >
-            {detail}
-          </p>
+          {/* Each line the core broke it into on its own: where and why it
+          was saved, then what. Each may take two lines, so a note is read
+          whole; a long name with no spaces breaks too, so its end is cut with
+          "…" rather than clipped where the card ends. */}
+          {detailLines(detail).map((line, index) => {
+            // A long saved name is cut in the middle, so its size stays in
+            // view; VoiceOver reads it whole.
+            const shown = shortNames(line);
+            return (
+              <p
+                key={index}
+                className={`line-clamp-2 break-words text-launcher-small ${state === 'failed' ? 'text-launcher-error-soft' : 'text-launcher-soft'}`}
+              >
+                {shown === line ? (
+                  line
+                ) : (
+                  <>
+                    <span aria-hidden>{shown}</span>
+                    <span className="sr-only">{line}</span>
+                  </>
+                )}
+              </p>
+            );
+          })}
         </div>
         <div className="flex shrink-0 gap-1.5">
           {actions.map((action) => (

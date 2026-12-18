@@ -1,11 +1,19 @@
 // The lines under a run's title on its launcher card: each line the core
 // broke its note into on its own, and a long saved name cut in the middle
-// so the size after it stays in view.
+// so the size after it stays in view. Drawn to markup, as the page would
+// draw the card before any effect runs.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { sizesSaid } from 'offlane-core/shared/launcher/quickJobs';
+import { createElement, createRef } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import {
+  type QuickJob,
+  sizesSaid,
+} from 'offlane-core/shared/launcher/quickJobs';
 import { savedAwayLine } from 'offlane-core/shared/saveTargets';
+import { JobCards } from '../../../renderer/launcher/JobCards';
 import {
   CARD_NAME_LETTERS,
   detailLines,
@@ -34,6 +42,36 @@ const noteOf = (name: string, unwritable: boolean) => {
   const saved = `Saved as ${name} (${SIZES}).`;
   return unwritable ? `${REASON}\n${saved}` : saved;
 };
+
+const jobOf = (detail: string, state: QuickJob['state'] = 'done') =>
+  ({
+    id: 'job-1',
+    toolId: 'compress-pdf',
+    label: 'report.pdf',
+    title: 'Compressed report.pdf',
+    detail,
+    state,
+    progress: state === 'running' ? 40 : null,
+    made: state === 'done' ? 1 : 0,
+    endedAt: 0,
+  }) satisfies QuickJob;
+
+const draw = (job: QuickJob) =>
+  renderToStaticMarkup(
+    createElement(JobCards, {
+      jobs: [job],
+      focusId: null,
+      inputRef: createRef<HTMLInputElement>(),
+      onAction: () => {},
+      onUndo: () => {},
+    }),
+  );
+
+/** Each of the card's note lines: its classes and what is drawn in it. */
+const linesOf = (markup: string) =>
+  [...markup.matchAll(/<p class="([^"]*line-clamp-2[^"]*)">(.*?)<\/p>/g)].map(
+    ([, classes = '', inner = '']) => ({ classes, inner }),
+  );
 
 describe('a run’s note in lines', () => {
   test('the core’s wording is what is checked here', () => {
@@ -125,5 +163,71 @@ describe('a long saved name, cut in the middle', () => {
         sizes,
       );
     }
+  });
+});
+
+describe('the lines on a run’s card', () => {
+  test('folder read-only: the reason on its own line, then “Saved as …”', () => {
+    const lines = linesOf(draw(jobOf(noteOf(SHORT, true))));
+    assert.deepEqual(
+      lines.map(({ inner }) => inner),
+      [
+        'Saved in your Download Folder: Offlane can’t save in that folder.',
+        'Saved as notes.pdf (61 MB, 75% smaller).',
+      ],
+    );
+    for (const { classes } of lines) {
+      assert.match(classes, /\bline-clamp-2\b/);
+      assert.match(classes, /\bbreak-words\b/);
+      assert.match(classes, /\btext-launcher-soft\b/);
+    }
+  });
+
+  test('folder writable: a short name is one line, whole', () => {
+    const lines = linesOf(draw(jobOf(noteOf(SHORT, false))));
+    assert.deepEqual(
+      lines.map(({ inner }) => inner),
+      ['Saved as notes.pdf (61 MB, 75% smaller).'],
+    );
+  });
+
+  for (const unwritable of [false, true]) {
+    test(`a very long name is cut, and its size shown (folder ${unwritable ? 'read-only' : 'writable'})`, () => {
+      const markup = draw(jobOf(noteOf(LONG, unwritable)));
+      const lines = linesOf(markup);
+      assert.equal(lines.length, unwritable ? 2 : 1);
+      const saved = lines.at(-1)?.inner ?? '';
+      // Shown cut, but read whole.
+      assert.ok(
+        saved.includes(
+          `<span aria-hidden="true">Saved as ${middleCut(LONG)} (61 MB, 75% smaller).</span>`,
+        ),
+        saved,
+      );
+      assert.ok(
+        saved.includes(
+          `<span class="sr-only">Saved as ${LONG} (61 MB, 75% smaller).</span>`,
+        ),
+        saved,
+      );
+      // Hovering the note shows it whole too.
+      assert.ok(markup.includes(`title="${noteOf(LONG, unwritable)}"`));
+    });
+  }
+
+  test('a failed run’s lines are in its colour', () => {
+    const lines = linesOf(draw(jobOf('report.pdf: It is damaged.', 'failed')));
+    assert.equal(lines.length, 1);
+    assert.match(lines[0]?.classes ?? '', /\btext-launcher-error-soft\b/);
+  });
+
+  test('a run under way says how far it is, and that it can take a while, on lines of their own', () => {
+    const lines = linesOf(
+      draw(jobOf('40%\nThis can take a few minutes.', 'running')),
+    );
+    assert.deepEqual(
+      lines.map(({ inner }) => inner),
+      ['40%', 'This can take a few minutes.'],
+    );
   });
 });
