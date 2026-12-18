@@ -38,6 +38,7 @@ import { keptName } from '../../../shared/capture/keptList';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
+const C = '33333333-3333-4333-8333-333333333333';
 
 const capture = (id: string, extra: object = {}) => ({
   id,
@@ -109,11 +110,21 @@ describe('what a card’s page may send', () => {
       do: 'tab',
       back: true,
     });
+    // The pointer, where a page doesn't say.
     assert.deepEqual(screenActOf({ do: 'hold', id: A, on: false }), {
       do: 'hold',
       id: A,
       on: false,
+      by: 'pointer',
     });
+    assert.deepEqual(
+      screenActOf({ do: 'hold', id: A, on: true, by: 'focus' }),
+      { do: 'hold', id: A, on: true, by: 'focus' },
+    );
+    assert.equal(
+      screenActOf({ do: 'hold', id: A, on: true, by: 'keys' }),
+      null,
+    );
     assert.deepEqual(screenActOf({ do: 'over', on: true }), {
       do: 'over',
       on: true,
@@ -385,12 +396,27 @@ describe('who holds a card', () => {
     assert.deepEqual(holds.pointerOn(B, false), []);
   });
 
+  test('the focus, as VoiceOver moves it, holds a card as the pointer does', () => {
+    const holds = new CardHolds();
+    assert.deepEqual(holds.pointerOn(A, true, 'focus'), [{ id: A, on: true }]);
+    // The pointer passing over and off it doesn't let it go.
+    assert.deepEqual(holds.pointerOn(A, true), []);
+    assert.deepEqual(holds.pointerOn(A, false), []);
+    assert.deepEqual(holds.keysOn(A), []);
+    assert.deepEqual(holds.keysOn(null), []);
+    assert.deepEqual(holds.pointerOn(A, false, 'focus'), [
+      { id: A, on: false },
+    ]);
+  });
+
   test('forgets cards that have gone, telling nothing of them', () => {
     const holds = new CardHolds();
     holds.pointerOn(A, true);
+    holds.pointerOn(C, true, 'focus');
     holds.keysOn(B);
     holds.keep(new Set());
     assert.deepEqual(holds.pointerOn(A, false), []);
+    assert.deepEqual(holds.pointerOn(C, false, 'focus'), []);
     assert.deepEqual(holds.keysOn(null), []);
   });
 });

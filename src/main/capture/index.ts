@@ -5,16 +5,18 @@
 // capture choices in Settings › Launcher. What the core tells of captures
 // comes on the app's own connection; what the cards' pages send comes on
 // the launcher page's channels, checked against the windows that sent it.
-import { app, screen } from 'electron';
+import { app, globalShortcut, screen } from 'electron';
 
 import type { Effect } from 'offlane-core/shared/launcher/effects';
 import {
   CAPTURE_OPTIONS_IPC,
   CAPTURE_SCREEN_IPC,
+  CARDS_KEY,
   captureOptionsPatchOf,
 } from '../../shared/capture/cardScreen';
 import type { ipcAdapter } from '../ipc/adapter';
 import { type ChannelIpc, fromOrigin } from '../launcher/ipc';
+import { registerHotkey, unregisterHotkey } from '../launcher/screen/hotkey';
 import { launcherOrigin } from '../launcher/screen/window';
 import { CaptureCards } from './cards';
 import { recipesForCapture } from './recipes';
@@ -71,6 +73,14 @@ export function startCaptureScreen(deps: CaptureScreenDeps): {
       return folder;
     },
     log,
+    cardsKey: {
+      // Never one the app holds already, as a launcher item's hotkey: it
+      // would be let go of with the cards.
+      take: (onPress) =>
+        !globalShortcut.isRegistered(CARDS_KEY.accelerator) &&
+        registerHotkey(CARDS_KEY.accelerator, onPress).ok,
+      letGo: () => unregisterHotkey(CARDS_KEY.accelerator),
+    },
   });
   const preview = new ScrollPreview({
     call: deps.call,

@@ -124,8 +124,12 @@ export type ScreenAct =
   | { do: 'menu'; id: string; at?: PagePoint }
   | { do: 'key'; id: string; key: string }
   | { do: 'tab'; back: boolean }
-  | { do: 'hold'; id: string; on: boolean }
+  | { do: 'hold'; id: string; on: boolean; by: HoldBy }
   | { do: 'over'; on: boolean };
+
+/** What is on a card: the pointer, or the focus, which VoiceOver moves
+ *  as it reads, as well as the keys. */
+export type HoldBy = 'pointer' | 'focus';
 
 /** The actions a page names itself. A drag goes by its own message, and a
  *  recipe is picked from a card's menu, which only main shows. */
@@ -185,10 +189,15 @@ export function screenActOf(raw: unknown): ScreenAct | null {
       return typeof act.back === 'boolean'
         ? { do: 'tab', back: act.back }
         : null;
-    case 'hold':
-      return isCaptureId(act.id) && typeof act.on === 'boolean'
-        ? { do: 'hold', id: act.id, on: act.on }
+    case 'hold': {
+      // The pointer, where a page doesn't say.
+      const by = act.by ?? 'pointer';
+      return isCaptureId(act.id) &&
+        typeof act.on === 'boolean' &&
+        (by === 'pointer' || by === 'focus')
+        ? { do: 'hold', id: act.id, on: act.on, by }
         : null;
+    }
     case 'over':
       return typeof act.on === 'boolean' ? { do: 'over', on: act.on } : null;
     default:
@@ -536,6 +545,17 @@ export function menuActions(place: 'card' | 'pin'): CardAction[] {
   return order.filter((action) => offeredOn(action, place));
 }
 
+/** The key that gives the capture cards the keys, while they show, from
+ *  whatever app is in front: then Tab moves between them, each card's own
+ *  keys work, and the card the keys are on stays until they leave it. A
+ *  card goes by itself after a few seconds, too soon for many who don't
+ *  use the pointer. Held only while a card shows, and let go as the last
+ *  goes, so it is taken from no other app for longer. */
+export const CARDS_KEY = {
+  accelerator: 'Control+Alt+Command+C',
+  shown: '⌃⌥⌘C',
+} as const;
+
 /** How long a note stays. */
 export const NOTE_MS = 2_400;
 
@@ -667,23 +687,31 @@ export function previewBounds(
 // ---- Who holds a card
 
 /**
- * Whether the pointer or the keyboard is on each card, as the core is to be
- * told: the core keeps one mark for both, so a card is held while either is
- * on it, and let go only once both have left. Answers the changes to tell.
+ * Whether the pointer, the focus or the keyboard is on each card, as the
+ * core is to be told: the core keeps one mark for them all, so a card is
+ * held while any is on it, and let go only once all have left. Answers the
+ * changes to tell.
  */
 export class CardHolds {
   private readonly pointer = new Set<string>();
+  private readonly focus = new Set<string>();
   private keys: string | null = null;
 
   private on(id: string): boolean {
-    return this.pointer.has(id) || this.keys === id;
+    return this.pointer.has(id) || this.focus.has(id) || this.keys === id;
   }
 
-  /** The pointer came onto a card, or left it. */
-  pointerOn(id: string, on: boolean): { id: string; on: boolean }[] {
+  /** The pointer came onto a card, or left it; or (`by` focus) the focus
+   *  did. */
+  pointerOn(
+    id: string,
+    on: boolean,
+    by: HoldBy = 'pointer',
+  ): { id: string; on: boolean }[] {
+    const marks = by === 'focus' ? this.focus : this.pointer;
     const before = this.on(id);
-    if (on) this.pointer.add(id);
-    else this.pointer.delete(id);
+    if (on) marks.add(id);
+    else marks.delete(id);
     return before === this.on(id) ? [] : [{ id, on: this.on(id) }];
   }
 
@@ -702,6 +730,7 @@ export class CardHolds {
   /** Cards that have gone are forgotten; nothing is told of them. */
   keep(ids: ReadonlySet<string>): void {
     for (const id of this.pointer) if (!ids.has(id)) this.pointer.delete(id);
+    for (const id of this.focus) if (!ids.has(id)) this.focus.delete(id);
     if (this.keys !== null && !ids.has(this.keys)) this.keys = null;
   }
 }

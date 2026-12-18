@@ -55,7 +55,7 @@ export const LAUNCHER_FILES_RESULTS = section(
 export const LAUNCHER_CAPTURES = section(
   'captures',
   'Captures',
-  'capture area window screen screenshot wait before capturing window shadow',
+  'capture area window screen screenshot wait before capturing window shadow capture cards reach',
   'captureOptions',
 );
 export const LAUNCHER_KEYS = section('keys', 'Keys', 'move every key');

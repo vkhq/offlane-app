@@ -15,6 +15,7 @@ import { CARD_KEYS } from 'offlane-core/shared/capture/card';
 import {
   ACTION_TITLES,
   CARD_BUTTONS,
+  CARDS_KEY,
   type CardView,
   type CardsView,
   cardName,
@@ -27,13 +28,21 @@ function Card({ card }: { card: CardView }) {
   const act = window.launcher.captureAct;
   const pointer = (on: boolean) => {
     act({ do: 'over', on });
-    act({ do: 'hold', id: card.id, on });
+    act({ do: 'hold', id: card.id, on, by: 'pointer' });
   };
   return (
     <div
       role="group"
       aria-label={cardName(card)}
       aria-current={card.keys || undefined}
+      // VoiceOver can move the focus onto a card, or into it, as it reads:
+      // while the focus is there, the card stays, as for the pointer.
+      tabIndex={-1}
+      onFocus={() => act({ do: 'hold', id: card.id, on: true, by: 'focus' })}
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        act({ do: 'hold', id: card.id, on: false, by: 'focus' });
+      }}
       draggable
       onDragStart={(event) => {
         // A drag of the file itself, which main begins.
@@ -46,7 +55,7 @@ function Card({ card }: { card: CardView }) {
         event.preventDefault();
         act({ do: 'menu', id: card.id });
       }}
-      className={`group relative h-launcher-capture-card-tall w-launcher-capture-card shrink-0 overflow-hidden rounded-launcher-capture-css squircle bg-launcher-tint shadow-launcher-capture motion-safe:animate-fade-in ${card.keys ? 'ring-2 ring-launcher-focus' : ''}`}
+      className={`group relative outline-none h-launcher-capture-card-tall w-launcher-capture-card shrink-0 overflow-hidden rounded-launcher-capture-css squircle bg-launcher-tint shadow-launcher-capture motion-safe:animate-fade-in ${card.keys ? 'ring-2 ring-launcher-focus' : ''}`}
     >
       {card.picture && (
         <img
@@ -133,7 +142,12 @@ export function CaptureCardsView() {
   if (!view) return null;
   return (
     <div className="flex h-full flex-col items-center justify-end gap-launcher-capture-gap p-launcher-capture-pad">
-      <div role="list" aria-label="Captures" className="contents">
+      <div
+        role="list"
+        aria-label="Captures"
+        aria-description={`${CARDS_KEY.shown} reaches them from any app`}
+        className="contents"
+      >
         {view.cards.map((card) => (
           <div key={card.id} role="listitem" className="contents">
             <Card card={card} />
