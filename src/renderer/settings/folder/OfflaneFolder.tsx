@@ -1,4 +1,10 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useState,
+} from 'react';
 
 import { FORGOTTEN_PASSWORD_NOTE } from 'offlane-core/shared/folder/password';
 import {
@@ -13,6 +19,7 @@ import {
   missingWords,
   NEVER_SAVED,
   NO_FOLDER_WORDS,
+  passwordWaits,
   newerWords,
   newPasswordProblem,
   NOT_SAVED_UNLESS_ON,
@@ -283,7 +290,9 @@ export function OfflaneFolder() {
   // The same screens a first start shows: the folder, then its password.
   // Results stay where they are, as for any install set up before. They
   // stay open once the folder is in use, which the page shows behind them,
-  // until the person is done with its password.
+  // until the person is done with its password: they are drawn in the one
+  // place below whatever the page shows, so the page changing from no
+  // folder to one never draws them afresh, back at their first screen.
   const steps = choosing && (
     <FolderSteps
       keepsResults
@@ -295,240 +304,248 @@ export function OfflaneFolder() {
     />
   );
 
-  if (view.where === null) {
+  /** The page behind the screens: no folder yet, or the one in use. */
+  const page = (): ReactNode => {
+    if (view.where === null) {
+      return (
+        <>
+          <NoFolder
+            suggested={view.suggested}
+            disabled={disabled || choosing}
+            onChoose={() => setChoosing(true)}
+            footer={<Said error={error} said={said} />}
+          />
+          <WhatIsSaved view={view} size={undefined} />
+        </>
+      );
+    }
+
+    const moving = view.moving;
+    // A folder in a state this app doesn't know is shown as one that needs
+    // checking, which refuses as any state that writes nothing does.
+    const resultsRefusal = resultsHereRefusal(view.state, moving !== null);
+    const notes = [
+      waitingWords(view.waiting),
+      newerWords(view.newer, view.newerIn),
+      damagedWords(view.damaged, view.damagedIn),
+      missingWords(view.missingIn),
+    ].filter(Boolean);
+
     return (
       <>
-        <NoFolder
-          suggested={view.suggested}
-          disabled={disabled || choosing}
-          onChoose={() => setChoosing(true)}
-          footer={<Said error={error} said={said} />}
-        />
-        <WhatIsSaved view={view} size={undefined} />
-        {steps}
-      </>
-    );
-  }
-
-  const moving = view.moving;
-  // A folder in a state this app doesn't know is shown as one that needs
-  // checking, which refuses as any state that writes nothing does.
-  const resultsRefusal = resultsHereRefusal(view.state, moving !== null);
-  const notes = [
-    waitingWords(view.waiting),
-    newerWords(view.newer, view.newerIn),
-    damagedWords(view.damaged, view.damagedIn),
-    missingWords(view.missingIn),
-  ].filter(Boolean);
-
-  return (
-    <>
-      <Section
-        title={FOLDER_PLACE.name}
-        anchor={FOLDER_PLACE.id}
-        detail="Copy this folder to another Mac to have everything there"
-        footer={
-          <>
-            {question}
-            {trashQuestion}
-            <Said error={error} said={said} />
-          </>
-        }
-      >
-        <Row
-          label={view.where}
-          note={
-            view.notes.length > 0 ? (
+        <Section
+          title={FOLDER_PLACE.name}
+          anchor={FOLDER_PLACE.id}
+          detail="Copy this folder to another Mac to have everything there"
+          footer={
+            <>
+              {question}
+              {trashQuestion}
+              <Said error={error} said={said} />
+            </>
+          }
+        >
+          <Row
+            label={view.where}
+            note={
+              view.notes.length > 0 ? (
+                <>
+                  {view.notes.map((note) => (
+                    <span key={note} className="block">
+                      {note}
+                    </span>
+                  ))}
+                </>
+              ) : undefined
+            }
+          >
+            <span className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => void act('reveal', api.reveal, () => {})}
+                className={softButton}
+              >
+                Show in Finder
+              </button>
+              <button
+                type="button"
+                disabled={disabled || moving !== null}
+                onClick={() => {
+                  setAsking(null);
+                  setTrashing(false);
+                  void act('move', api.move, setAsking);
+                }}
+                className={softButton}
+              >
+                {busy === 'move' ? 'Moving…' : 'Move…'}
+              </button>
+            </span>
+          </Row>
+          <Row
+            label={moving ? `Moving to ${moving.to}…` : view.words}
+            note={
               <>
-                {view.notes.map((note) => (
+                <span className="block">
+                  {savedWords(view.savedAt, Date.now())}
+                </span>
+                {notes.map((note) => (
                   <span key={note} className="block">
                     {note}
                   </span>
                 ))}
               </>
-            ) : undefined
-          }
-        >
-          <span className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => void act('reveal', api.reveal, () => {})}
-              className={softButton}
-            >
-              Show in Finder
-            </button>
-            <button
-              type="button"
-              disabled={disabled || moving !== null}
-              onClick={() => {
-                setAsking(null);
-                setTrashing(false);
-                void act('move', api.move, setAsking);
-              }}
-              className={softButton}
-            >
-              {busy === 'move' ? 'Moving…' : 'Move…'}
-            </button>
-          </span>
-        </Row>
-        <Row
-          label={moving ? `Moving to ${moving.to}…` : view.words}
-          note={
-            <>
-              <span className="block">
-                {savedWords(view.savedAt, Date.now())}
-              </span>
-              {notes.map((note) => (
-                <span key={note} className="block">
-                  {note}
-                </span>
-              ))}
-            </>
-          }
-        >
-          {view.state === 'elsewhere' && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => void act('here', api.useHere, tookDone)}
-              className={goButton}
-            >
-              Use It on This Mac
-            </button>
-          )}
-        </Row>
-        {old !== null && (
-          <OldCopy
-            old={old}
-            // The core says no to either while the folder moves.
-            disabled={disabled || moving !== null}
-            trashing={busy === 'trash'}
-            onKeep={() => {
-              setTrashing(false);
-              void act('keep', api.keepOld, tookDone);
-            }}
-            onTrash={() => {
-              setAsking(null);
-              setTrashing(true);
-            }}
-          />
-        )}
-      </Section>
-
-      <Password
-        view={view}
-        busy={busy === 'password'}
-        disabled={disabled}
-        onBusy={(on) => setBusy(on ? 'password' : null)}
-        onDone={(words) => {
-          setSaid(words);
-          reload();
-        }}
-      />
-
-      {view.results && (
-        <Section title="Results">
-          <Row
-            label={view.results.place}
-            note={
-              view.results.inFolder ? (
-                'Results are saved in your Offlane folder, so they come along when you copy it.'
-              ) : (
-                <>
-                  <span className="block">
-                    Results are saved outside your Offlane folder, so they don’t
-                    come along when you copy it.
-                  </span>
-                  {resultsRefusal && (
-                    <span className="block">{resultsRefusal}</span>
-                  )}
-                </>
-              )
             }
           >
-            {view.results.inFolder ? (
+            {view.state === 'elsewhere' && (
               <button
                 type="button"
                 disabled={disabled}
-                onClick={() =>
-                  void act(
-                    'results',
-                    () => window.downloader.chooseDownloadDir(),
-                    reload,
-                  )
-                }
-                className={softButton}
+                onClick={() => void act('here', api.useHere, tookDone)}
+                className={goButton}
               >
-                Keep Results Somewhere Else…
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={disabled || resultsRefusal !== null}
-                onClick={() => void act('results', api.resultsHere, tookDone)}
-                className={softButton}
-              >
-                Save in Offlane Folder
+                Use It on This Mac
               </button>
             )}
           </Row>
-        </Section>
-      )}
-
-      <WhatIsSaved view={view} size={size} />
-
-      <Section
-        title="Folder"
-        footer={
-          stopping && (
-            <Confirm
-              action="Stop Using"
-              danger
-              disabled={disabled}
-              onConfirm={() => {
-                setStopping(false);
-                void act('stop', api.stop, tookDone);
+          {old !== null && (
+            <OldCopy
+              old={old}
+              // The core says no to either while the folder moves.
+              disabled={disabled || moving !== null}
+              trashing={busy === 'trash'}
+              onKeep={() => {
+                setTrashing(false);
+                void act('keep', api.keepOld, tookDone);
               }}
-              onCancel={() => setStopping(false)}
+              onTrash={() => {
+                setAsking(null);
+                setTrashing(true);
+              }}
+            />
+          )}
+        </Section>
+
+        <Password
+          view={view}
+          busy={busy === 'password'}
+          disabled={disabled}
+          onBusy={(on) => setBusy(on ? 'password' : null)}
+          onDone={(words) => {
+            setSaid(words);
+            reload();
+          }}
+        />
+
+        {view.results && (
+          <Section title="Results">
+            <Row
+              label={view.results.place}
+              note={
+                view.results.inFolder ? (
+                  'Results are saved in your Offlane folder, so they come along when you copy it.'
+                ) : (
+                  <>
+                    <span className="block">
+                      Results are saved outside your Offlane folder, so they
+                      don’t come along when you copy it.
+                    </span>
+                    {resultsRefusal && (
+                      <span className="block">{resultsRefusal}</span>
+                    )}
+                  </>
+                )
+              }
             >
-              <p>
-                Offlane stops saving to this folder. Your scripts are copied
-                back out of it first. The folder stays as it is, and this Mac
-                keeps everything it has.
-              </p>
-            </Confirm>
-          )
-        }
-      >
-        <StillNeededRow disabled={disabled} />
-        <Row
-          label="Check Folder"
-          note="Compares this Mac, the folder and the launcher’s lists, and puts right what it can."
+              {view.results.inFolder ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() =>
+                    void act(
+                      'results',
+                      () => window.downloader.chooseDownloadDir(),
+                      reload,
+                    )
+                  }
+                  className={softButton}
+                >
+                  Keep Results Somewhere Else…
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={disabled || resultsRefusal !== null}
+                  onClick={() => void act('results', api.resultsHere, tookDone)}
+                  className={softButton}
+                >
+                  Save in Offlane Folder
+                </button>
+              )}
+            </Row>
+          </Section>
+        )}
+
+        <WhatIsSaved view={view} size={size} />
+
+        <Section
+          title="Folder"
+          footer={
+            stopping && (
+              <Confirm
+                action="Stop Using"
+                danger
+                disabled={disabled}
+                onConfirm={() => {
+                  setStopping(false);
+                  void act('stop', api.stop, tookDone);
+                }}
+                onCancel={() => setStopping(false)}
+              >
+                <p>
+                  Offlane stops saving to this folder. Your scripts are copied
+                  back out of it first. The folder stays as it is, and this Mac
+                  keeps everything it has.
+                </p>
+              </Confirm>
+            )
+          }
         >
-          <button
-            type="button"
-            disabled={disabled || moving !== null}
-            onClick={() => void act('check', api.check, tookDone)}
-            className={softButton}
+          <StillNeededRow disabled={disabled} />
+          <Row
+            label="Check Folder"
+            note="Compares this Mac, the folder and the launcher’s lists, and puts right what it can."
           >
-            {busy === 'check' ? 'Checking…' : 'Check Folder'}
-          </button>
-        </Row>
-        <Row
-          label="Stop Using This Folder"
-          note="Offlane carries on with what this Mac has, and saves to no folder."
-        >
-          <button
-            type="button"
-            disabled={disabled || moving !== null}
-            onClick={() => setStopping(true)}
-            className={`${softButton} text-brand`}
+            <button
+              type="button"
+              disabled={disabled || moving !== null}
+              onClick={() => void act('check', api.check, tookDone)}
+              className={softButton}
+            >
+              {busy === 'check' ? 'Checking…' : 'Check Folder'}
+            </button>
+          </Row>
+          <Row
+            label="Stop Using This Folder"
+            note="Offlane carries on with what this Mac has, and saves to no folder."
           >
-            {busy === 'stop' ? 'Stopping…' : 'Stop Using…'}
-          </button>
-        </Row>
-      </Section>
+            <button
+              type="button"
+              disabled={disabled || moving !== null}
+              onClick={() => setStopping(true)}
+              className={`${softButton} text-brand`}
+            >
+              {busy === 'stop' ? 'Stopping…' : 'Stop Using…'}
+            </button>
+          </Row>
+        </Section>
+      </>
+    );
+  };
+
+  return (
+    <>
+      {page()}
       {steps}
     </>
   );
@@ -657,6 +674,10 @@ export function Password({
   // Only a folder whose key this Mac keeps has a password to change here.
   const changing = changeAsked && view.private === 'saved';
   const newOne = setting || changing;
+  /** Why the button can't be pressed yet, said under it: off and grey with
+   *  no reason, it reads as broken. */
+  const waits = passwordWaits(password, newOne);
+  const waitsId = useId();
 
   const closeChange = () => {
     setChangeAsked(false);
@@ -785,7 +806,8 @@ export function Password({
             )}
             <button
               type="submit"
-              disabled={disabled || password === ''}
+              disabled={disabled || waits !== null}
+              aria-describedby={waits === null ? undefined : waitsId}
               className={goButton}
             >
               {busy
@@ -797,6 +819,11 @@ export function Password({
                   : 'Unlock'}
             </button>
           </div>
+          {waits !== null && (
+            <p id={waitsId} className="text-right text-xs text-ink-soft">
+              {waits}
+            </p>
+          )}
           {changing && (
             <div className="flex justify-end gap-1">
               <button
