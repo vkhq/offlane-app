@@ -10,12 +10,27 @@
 export type RowPress = 'tick' | 'select' | 'run' | 'none';
 
 /** A click as the page sees it: which click of a run of them it is (the
- *  event's `detail`, which is 0 for a press no pointer made), and whether
- *  ⌘ was held. */
+ *  event's `detail`, which is 0 for a press no pointer made), whether ⌘
+ *  was held, and whether a pointer made it, where that is known. */
 export interface Press {
   count: number;
   command: boolean;
+  /** False for a press no pointer made, whatever it counts: through
+   *  accessibility, or a key on the row's button. Left out, a press that
+   *  counts no click is taken as one no pointer made. */
+  pointer?: boolean;
 }
+
+/** Whether a click was made with a pointer, from the event: a click names
+ *  the kind of pointer that made it (mouse, pen, touch), and a press made
+ *  without one (through accessibility, or with a key) names none. Where the
+ *  event doesn't say, by its count, as a press no pointer made counts no
+ *  click. */
+export const byPointer = (click: {
+  detail: number;
+  pointerType?: string;
+}): boolean =>
+  click.pointerType === undefined ? click.detail > 0 : click.pointerType !== '';
 
 /**
  * What a click on a row does. The first click of a double click selects and
@@ -24,18 +39,20 @@ export interface Press {
  * that starts a tool, still runs only once. A press counted as no click at
  * all was made through accessibility (pressing the row, or its text, with
  * VoiceOver or from another app), which has no double press: it runs the
- * row pressed, whatever the row does, as ↵ on it would. ⌘-click ticks a
+ * row pressed, whatever the row does, as ↵ on it would; so does a press
+ * that a pointer didn't make, whatever it counts. ⌘-click ticks a
  * file to hold several together, and ⌘ with a double click, or with a
  * press that is no click, adds nothing to that.
  */
 export function rowPress(
-  { count, command }: Press,
+  { count, command, pointer = count > 0 }: Press,
   tickable: boolean,
 ): RowPress {
   if (command) {
     if (count !== 1) return 'none';
     return tickable ? 'tick' : 'select';
   }
+  if (!pointer) return 'run';
   if (count === 1) return 'select';
   if (count === 0 || count === 2) return 'run';
   return 'none';

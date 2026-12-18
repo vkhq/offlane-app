@@ -12,7 +12,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import type { GridCell } from 'offlane-core/shared/launcher/views';
-import { keepsKeysOnPress, rowPress } from '../../../shared/launcher/rowPress';
+import {
+  byPointer,
+  keepsKeysOnPress,
+  rowPress,
+} from '../../../shared/launcher/rowPress';
 
 const require = createRequire(import.meta.filename);
 
@@ -38,6 +42,43 @@ describe('what a click does', () => {
     assert.equal(rowPress(click(2), false), 'run');
     assert.equal(rowPress(click(3), false), 'none');
     assert.equal(rowPress(click(4), false), 'none');
+  });
+
+  test('a press a pointer didn’t make runs the row, whatever it counts', () => {
+    // A press through accessibility counted as a click still runs.
+    assert.equal(
+      rowPress({ count: 1, command: false, pointer: false }, false),
+      'run',
+    );
+    assert.equal(
+      rowPress({ count: 0, command: false, pointer: false }, false),
+      'run',
+    );
+    // A pointer's clicks are as before.
+    assert.equal(
+      rowPress({ count: 1, command: false, pointer: true }, false),
+      'select',
+    );
+    assert.equal(
+      rowPress({ count: 2, command: false, pointer: true }, false),
+      'run',
+    );
+    // With ⌘, still never a run.
+    assert.equal(
+      rowPress({ count: 1, command: true, pointer: false }, false),
+      'select',
+    );
+  });
+
+  test('a click says whether a pointer made it', () => {
+    assert.equal(byPointer({ detail: 1, pointerType: 'mouse' }), true);
+    assert.equal(byPointer({ detail: 1, pointerType: 'pen' }), true);
+    // Pressed through accessibility, or with a key: no pointer named.
+    assert.equal(byPointer({ detail: 0, pointerType: '' }), false);
+    assert.equal(byPointer({ detail: 1, pointerType: '' }), false);
+    // Not said: by its count.
+    assert.equal(byPointer({ detail: 0 }), false);
+    assert.equal(byPointer({ detail: 1 }), true);
   });
 
   test('a press no pointer made runs the row, as ↵ on it would', () => {
@@ -195,6 +236,18 @@ describe('the result list', () => {
     const { rows, done } = list([row('a'), row('b')]);
     doubleClick(rows[1]);
     assert.deepEqual(done, ['select 1', 'run b']);
+  });
+
+  test('a press on the row’s button that names no pointer runs the row, even counted as a click', () => {
+    const { rows, done } = list([row('a'), row('b')]);
+    rows[1].onClick?.({ ...mouse(1), nativeEvent: { pointerType: '' } });
+    assert.deepEqual(done, ['run b']);
+  });
+
+  test('a mouse click names its pointer and only selects', () => {
+    const { rows, done } = list([row('a'), row('b')]);
+    rows[1].onClick?.({ ...mouse(1), nativeEvent: { pointerType: 'mouse' } });
+    assert.deepEqual(done, ['select 1']);
   });
 
   test('a press through accessibility runs the row pressed, not the one selected', () => {

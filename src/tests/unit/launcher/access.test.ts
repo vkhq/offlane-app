@@ -310,6 +310,84 @@ describe('the result list', () => {
   });
 });
 
+/** For each element with `role`, the opening tags inside it. */
+function insideEach(html: string, role: string): Tag[][] {
+  const open: { role: string; inside: Tag[] | null }[] = [];
+  const found: Tag[][] = [];
+  for (const [, close, name, rest, selfClosed] of html.matchAll(
+    /<(\/?)([a-z]+)((?:\s[^>]*?)?)(\/?)>/g,
+  )) {
+    if (close) {
+      open.pop();
+      continue;
+    }
+    const [tag] = tagsOf(`<${name}${rest}>`);
+    for (const { inside } of open) inside?.push(tag);
+    const inside = tag.props.role === role ? [] : null;
+    if (inside) found.push(inside);
+    if (!selfClosed && !VOID.has(name))
+      open.push({ role: tag.props.role, inside });
+  }
+  return found;
+}
+
+describe('pressing a row of the result list through accessibility', () => {
+  const row = (id: string, more: object = {}) => ({
+    id,
+    title: id,
+    source: 'snippet',
+    actions: ['do'],
+    ...more,
+  });
+  const draw = (items: object[]) =>
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [{ heading: 'Results', items: items as never }],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+      }),
+    );
+
+  test('every row holds one button, which VoiceOver can press', () => {
+    // On macOS an option is read as plain text, which offers no press.
+    const html = draw([row('Extract Text'), row('Capture Window')]);
+    const rows = insideEach(html, 'option');
+    assert.equal(rows.length, 2);
+    for (const inside of rows) {
+      const buttons = inside.filter(({ name }) => name === 'button');
+      assert.equal(buttons.length, 1);
+      assert.equal(buttons[0].props.type, 'button');
+      // Never where ⇥ or the arrows would stop: the keys stay in the field.
+      assert.equal(buttons[0].props.tabindex, '-1');
+    }
+    // None but the rows'.
+    assert.equal(
+      tagsOf(html).filter(({ name }) => name === 'button').length,
+      2,
+    );
+  });
+
+  test('the button is named as its row is', () => {
+    // A row read from what it shows: the button holds all of it, so both
+    // are named by it, and nothing is read twice.
+    const plain = draw([row('Extract Text', { subtitle: 'PDF' })]);
+    const [option] = withRole(tagsOf(plain), 'option');
+    const [button] = tagsOf(plain).filter(({ name }) => name === 'button');
+    assert.equal(option.props['aria-label'], undefined);
+    assert.equal(button.props['aria-label'], undefined);
+    assert.match(plain, /<button[^>]*>.*Extract Text.*PDF.*<\/button>/s);
+    // A row with a name of its own: the button has the same.
+    const ran = draw([
+      row('run:1', { source: 'run', title: 'Compress PDF', actions: ['open'] }),
+    ]);
+    const [runOption] = withRole(tagsOf(ran), 'option');
+    const [runButton] = tagsOf(ran).filter(({ name }) => name === 'button');
+    assert.ok(runOption.props['aria-label']);
+    assert.equal(runButton.props['aria-label'], runOption.props['aria-label']);
+  });
+});
+
 describe('a form', () => {
   const html = renderToStaticMarkup(
     createElement(FormView, {
