@@ -9,7 +9,7 @@
 // only shows the cards and says what was done to them. A card sent to a
 // tool or a recipe stays, and says where it went in place of its buttons
 // while nothing is on it.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { CARD_KEYS } from 'offlane-core/shared/capture/card';
 import {
@@ -23,7 +23,14 @@ import {
 import { Ellipsis, X } from '../../components/icons';
 import { ActionButton, Note, keysOf, menuAct } from './captureParts';
 
-function Card({ card }: { card: CardView }) {
+function Card({
+  card,
+  cardRef,
+}: {
+  card: CardView;
+  /** Given the card's element, and null as it goes. */
+  cardRef: (element: HTMLDivElement | null) => void;
+}) {
   const act = window.launcher.captureAct;
   const pointer = (on: boolean) => {
     act({ do: 'over', on });
@@ -31,6 +38,7 @@ function Card({ card }: { card: CardView }) {
   };
   return (
     <div
+      ref={cardRef}
       role="group"
       aria-label={cardName(card)}
       aria-current={card.keys || undefined}
@@ -138,13 +146,45 @@ export function CaptureCardsView() {
     return () => window.removeEventListener('keydown', onKey);
   }, [view?.focused, keysCard]);
 
+  // The focus follows the keys from card to card, as Tab, ⇧Tab and the
+  // arrows move them, so the focus's hold is always on the card the keys
+  // are on: left where a click put it, it would hold that card for good.
+  // As the keys leave the cards, the card with the focus lets go of it,
+  // and its hold ends.
+  const elements = useRef(new Map<string, HTMLDivElement>());
+  const hadKeys = useRef(false);
+  const focused = view?.focused === true;
+  const keysId = keysCard?.id ?? null;
+  useEffect(() => {
+    const had = hadKeys.current;
+    hadKeys.current = focused;
+    const active = document.activeElement;
+    const holding = [...elements.current.values()].find((element) =>
+      element.contains(active),
+    );
+    if (focused && keysId !== null) {
+      const element = elements.current.get(keysId);
+      // Already in it, on one of its buttons: left there.
+      if (element && element !== holding)
+        element.focus({ preventScroll: true });
+      return;
+    }
+    if (had && !focused && holding && active instanceof HTMLElement) {
+      active.blur();
+    }
+  }, [focused, keysId]);
+  const cardRef = (id: string) => (element: HTMLDivElement | null) => {
+    if (element) elements.current.set(id, element);
+    else elements.current.delete(id);
+  };
+
   if (!view) return null;
   return (
     <div className="flex h-full flex-col items-center justify-end gap-launcher-capture-gap p-launcher-capture-pad">
       <div role="list" aria-label="Captures" className="contents">
         {view.cards.map((card) => (
           <div key={card.id} role="listitem" className="contents">
-            <Card card={card} />
+            <Card card={card} cardRef={cardRef(card.id)} />
           </div>
         ))}
       </div>
