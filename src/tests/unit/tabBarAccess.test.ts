@@ -40,13 +40,17 @@ const tab = (id: string, path = '/history') => ({
   index: 0,
 });
 
-const draw = (tabs: ReturnType<typeof tab>[], activeId: string) =>
+const draw = (
+  tabs: ReturnType<typeof tab>[],
+  activeId: string,
+  names: ReadonlyMap<string, { label: string; title: string }> = new Map(),
+) =>
   renderToStaticMarkup(
     createElement(TabBar, {
       tabs: [tab('home', '/'), ...tabs],
       activeId,
       busy: new Map(),
-      names: new Map(),
+      names,
       dots: new Map(),
       onSelect: () => {},
       onClose: () => {},
@@ -122,6 +126,27 @@ describe('the tab strip', () => {
     const inside = first.slice(0, first.indexOf('</div>'));
     assert.match(inside, /History/);
     assert.doesNotMatch(inside, /Close/);
+  });
+
+  test('names each close button from the tab’s full name, as its help is', () => {
+    const html = draw(
+      [tab('a')],
+      'a',
+      new Map([
+        [
+          'a',
+          {
+            label: 'look-pic.png · Rotate',
+            title: 'look-pic.png · Rotate Images',
+          },
+        ],
+      ]),
+    );
+    const button = /<button[^>]*aria-label="(Close [^"]*)"/.exec(html)?.[1];
+    assert.equal(button, 'Close look-pic.png · Rotate Images');
+    // The tab still shows the shortened name, and its help the full one.
+    assert.match(html, />look-pic.png · Rotate</);
+    assert.match(html, /title="look-pic.png · Rotate Images"/);
   });
 
   test('keeps each tab’s id on the slot the strip measures and drags', () => {

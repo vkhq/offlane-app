@@ -666,7 +666,9 @@ function TabItem({
           {!pinned && (
             <button
               type="button"
-              aria-label={`Close ${name}`}
+              // Named from the tab's full name, as its help is, not the
+              // shortened one on screen.
+              aria-label={`Close ${fullName}`}
               onClick={(event) => {
                 event.stopPropagation();
                 onClose(tab.id);
