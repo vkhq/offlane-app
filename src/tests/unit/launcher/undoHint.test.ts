@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Which run's card says "⌘Z to Undo": the one the core says ⌘Z would undo,
+// only while the search field wouldn't take ⌘Z for itself.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import { UNDO_KEY_MS, type UndoNext } from 'offlane-core/shared/launcher/undo';
+import {
+  UNDO_HINT,
+  undoHint,
+  type UndoHintFacts,
+} from '../../../shared/launcher/undoHint';
+import { NOTHING_TO_UNDO } from '../../../shared/launcher/undoNext';
+
+const T = 1_766_000_000_000;
+
+/** The core's answer for a run that ended at `ended`. */
+const runEnded = (runId: string, ended: number): UndoNext => ({
+  what: 'run',
+  runId,
+  until: ended + UNDO_KEY_MS,
+});
+
+/** A panel shown a while, nothing typed in it this show. */
+const facts = (more: Partial<UndoHintFacts>): UndoHintFacts => ({
+  next: NOTHING_TO_UNDO,
+  now: T,
+  typed: false,
+  lastEdit: 0,
+  lastHide: null,
+  keysInCards: false,
+  pressed: [],
+  shown: ['run-1'],
+  ...more,
+});
+
+describe('the card that says ⌘Z to Undo', () => {
+  test('says it in the core’s words for the command', () => {
+    assert.equal(UNDO_HINT, '⌘Z to Undo');
+  });
+
+  test('is the run the core names, until its time is up', () => {
+    const next = runEnded('run-1', T);
+    assert.deepEqual(undoHint(facts({ next })), {
+      runId: 'run-1',
+      recheckAt: T + UNDO_KEY_MS + 1,
+    });
+    assert.equal(
+      undoHint(facts({ next, now: T + UNDO_KEY_MS })).runId,
+      'run-1',
+    );
+    assert.deepEqual(undoHint(facts({ next, now: T + UNDO_KEY_MS + 1 })), {
+      runId: null,
+      recheckAt: null,
+    });
+  });
+
+  test('is none while the core says ⌘Z would undo nothing, or no run', () => {
+    for (const next of [
+      NOTHING_TO_UNDO,
+      { what: 'hide', until: T + 5000 },
+      { what: 'quickAdd', until: T + 5000 },
+    ] satisfies UndoNext[]) {
+      assert.deepEqual(undoHint(facts({ next })), {
+        runId: null,
+        recheckAt: null,
+      });
+    }
+  });
+
+  test('is none where the run’s card isn’t drawn', () => {
+    const next = runEnded('run-2', T);
+    assert.equal(undoHint(facts({ next })).runId, null);
+  });
+
+  test('is none once ⌘Z was pressed for the run', () => {
+    const next = runEnded('run-1', T);
+    assert.equal(undoHint(facts({ next, pressed: ['run-1'] })).runId, null);
+  });
+
+  test('typing then a run: the field keeps ⌘Z for ten seconds after', () => {
+    // Typed, then ↵ ran what was held and the field was emptied: ⌘Z would
+    // bring the text back, so the card says nothing yet.
+    const typedAt = T - 3000;
+    const next = runEnded('run-1', T);
+    const now = facts({ next, lastEdit: typedAt });
+    assert.deepEqual(undoHint(now), {
+      runId: null,
+      recheckAt: typedAt + UNDO_KEY_MS + 1,
+    });
+    // The field lets go, and the core still names the run.
+    assert.equal(
+      undoHint({ ...now, now: typedAt + UNDO_KEY_MS + 1 }).runId,
+      'run-1',
+    );
+    // With something still typed, the field never lets go of ⌘Z.
+    const typed = { ...now, typed: true };
+    assert.equal(
+      undoHint({ ...typed, now: typedAt + UNDO_KEY_MS + 1 }).runId,
+      null,
+    );
+  });
+
+  test('a run then typing: the card stops saying it as typing starts', () => {
+    const next = runEnded('run-1', T);
+    assert.equal(undoHint(facts({ next, now: T + 1000 })).runId, 'run-1');
+    const typing = facts({
+      next,
+      now: T + 2000,
+      typed: true,
+      lastEdit: T + 2000,
+    });
+    assert.deepEqual(undoHint(typing), {
+      runId: null,
+      recheckAt: T + UNDO_KEY_MS + 1,
+    });
+    // Typed away again: ⌘Z would bring the text back, so still nothing.
+    assert.equal(
+      undoHint({ ...typing, now: T + 3000, typed: false }).runId,
+      null,
+    );
+  });
+
+  test('a run then typing: a card with the keys still says it', () => {
+    // ⌘Z in the cards is the launcher’s, whatever is typed.
+    const next = runEnded('run-1', T);
+    const typing = facts({
+      next,
+      now: T + 2000,
+      typed: true,
+      lastEdit: T + 2000,
+      keysInCards: true,
+    });
+    assert.equal(undoHint(typing).runId, 'run-1');
+  });
+
+  test('Quick Add then a run: only once the core names the run', () => {
+    // Quick Add's is undone first, as the core takes it: the run's card
+    // says nothing while the core says so.
+    const quickAdd: UndoNext = { what: 'quickAdd', until: T + UNDO_KEY_MS };
+    assert.equal(
+      undoHint(facts({ next: quickAdd, now: T + 2000 })).runId,
+      null,
+    );
+    // Undone, or its time up: the core names the run, and its card says so.
+    const next = runEnded('run-1', T + 1000);
+    assert.equal(undoHint(facts({ next, now: T + 3000 })).runId, 'run-1');
+  });
+
+  test('Hide from Launcher then a run across a re-show', () => {
+    // Hidden with text still typed: ⌘Z is the launcher’s, and the core
+    // names the hidden row, so no card says it.
+    const hidden: UndoNext = { what: 'hide', until: T + UNDO_KEY_MS };
+    const before = facts({
+      next: hidden,
+      typed: true,
+      lastEdit: T - 2000,
+      lastHide: T,
+    });
+    assert.equal(undoHint(before).runId, null);
+    // The panel hides and shows again: nothing typed, nothing hidden this
+    // show, and the core names the run that ended since.
+    const next = runEnded('run-1', T + 20_000);
+    const shown = facts({ next, now: T + 21_000 });
+    assert.deepEqual(undoHint(shown), {
+      runId: 'run-1',
+      recheckAt: T + 20_000 + UNDO_KEY_MS + 1,
+    });
+  });
+
+  test('a run kept across a re-show still says it while its time lasts', () => {
+    // The page keeps what the core last said as it hides, and the core
+    // tells it again only as that changes.
+    const next = runEnded('run-1', T);
+    assert.equal(undoHint(facts({ next, now: T + 4000 })).runId, 'run-1');
+    assert.equal(
+      undoHint(facts({ next, now: T + UNDO_KEY_MS + 5 })).runId,
+      null,
+    );
+  });
+
+  test('looks again as soon as a hidden row’s time runs out', () => {
+    const next = runEnded('run-1', T + 5000);
+    const hint = undoHint(facts({ next, now: T + 6000, lastHide: T }));
+    assert.equal(hint.recheckAt, T + UNDO_KEY_MS + 1);
+  });
+});
