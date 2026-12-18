@@ -76,7 +76,7 @@ export function LauncherFileSearch({
             label="Full Disk Access"
             note={
               access.wrong ? (
-                <span className="text-red-600">{access.text}</span>
+                <span className="text-danger">{access.text}</span>
               ) : (
                 access.text
               )

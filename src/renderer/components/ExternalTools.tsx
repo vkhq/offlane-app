@@ -85,7 +85,10 @@ export function ExternalGate({
             </button>
           </div>
           {error && (
-            <p role="alert" className="w-full text-left text-xs text-brand">
+            <p
+              role="alert"
+              className="w-full text-left text-xs text-brand-text"
+            >
               {error}
             </p>
           )}

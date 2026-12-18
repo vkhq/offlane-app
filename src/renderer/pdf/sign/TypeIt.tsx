@@ -186,7 +186,7 @@ export function TypeIt({
                 )
                   element.focus();
               }}
-              className={`flex h-12 min-w-0 items-center rounded-lg bg-white px-3 leading-none outline-none ${
+              className={`flex h-12 min-w-0 items-center rounded-lg bg-paper px-3 leading-none outline-none ${
                 chosen
                   ? 'ring-2 ring-brand'
                   : 'ring-1 ring-line hover:ring-field-strong'
@@ -196,7 +196,7 @@ export function TypeIt({
                   padding gives the clipping box room for them, and the
                   margins take it back out of the row. */}
               <span
-                className={`-mx-2 -my-4 block min-w-0 truncate px-2 py-4 ${one.className} ${long ? one.small : one.big} ${shown ? inkText[colour] : 'text-ink-soft'}`}
+                className={`-mx-2 -my-4 block min-w-0 truncate px-2 py-4 ${one.className} ${long ? one.small : one.big} ${shown ? inkText[colour] : 'text-paper-ink/65'}`}
               >
                 {shown || sample(label)}
               </span>

@@ -279,7 +279,7 @@ export function MakeSignature({
                   tabIndex={chosen ? 0 : -1}
                   onClick={() => setWay(one.id)}
                   className={`h-6.5 rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
-                    chosen ? 'bg-canvas text-ink shadow-float' : 'text-ink-soft'
+                    chosen ? 'bg-raised text-ink shadow-float' : 'text-ink-soft'
                   }`}
                 >
                   {one.name}
@@ -384,7 +384,7 @@ export function MakeSignature({
         <div className="flex items-center gap-2 pt-1">
           <p
             role="alert"
-            className="min-w-0 flex-1 text-[12px] leading-snug text-red-600"
+            className="min-w-0 flex-1 text-[12px] leading-snug text-danger"
           >
             {problem}
           </p>

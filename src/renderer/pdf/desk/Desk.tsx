@@ -809,7 +809,7 @@ function NoticeRow({
     >
       <Icon
         size={15}
-        className={`shrink-0 ${quiet ? 'text-ink-soft' : 'text-brand'}`}
+        className={`shrink-0 ${quiet ? 'text-ink-soft' : 'text-brand-text'}`}
       />
       <p className="min-w-0 flex-1 text-[12px] text-ink">{words}</p>
       {action && (

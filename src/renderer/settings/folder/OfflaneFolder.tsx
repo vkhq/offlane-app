@@ -36,7 +36,7 @@ import {
 } from '../../../shared/offlaneFolder';
 import { formatBytes } from '../../downloads';
 import { Row, Section, softButton } from '../../components/settingsParts';
-import { goButton } from '../../toolkit/styles';
+import { brandGoButton, goButton } from '../../toolkit/styles';
 import { FOLDER_PLACE, FOLDER_SAVED } from '../searchGroups';
 import { startFolderChoosing, useFolderChoosing } from './choosing';
 import { showFolderCardAgain } from './FolderSteps';
@@ -61,7 +61,7 @@ const errorText = (error: unknown) =>
 const REFRESH_MS = 3000;
 
 /** A destructive action's final button. */
-const dangerButton = goButton.replace('bg-ink', 'bg-brand');
+const dangerButton = brandGoButton;
 
 /** A password field, as the other Settings fields are drawn. */
 const fieldClass =
@@ -137,7 +137,7 @@ function Said({
 }) {
   if (error) {
     return (
-      <p id={id} role="alert" className="text-xs text-brand">
+      <p id={id} role="alert" className="text-xs text-brand-text">
         {error}
       </p>
     );
@@ -253,7 +253,7 @@ export function OfflaneFolder() {
   if (!api) return null;
   if (!view) {
     return loadError ? (
-      <p role="alert" className="px-1 text-[13px] text-brand">
+      <p role="alert" className="px-1 text-[13px] text-brand-text">
         {loadError}
       </p>
     ) : null;
@@ -575,7 +575,7 @@ export function OfflaneFolder() {
               type="button"
               disabled={disabled || moving !== null}
               onClick={() => setStopping(true)}
-              className={`${softButton} text-brand`}
+              className={`${softButton} text-brand-text`}
             >
               {busy === 'stop' ? 'Stopping…' : 'Stop Using…'}
             </button>
@@ -638,7 +638,7 @@ export function OldCopy({
           type="button"
           disabled={disabled}
           onClick={onTrash}
-          className={`${softButton} text-brand`}
+          className={`${softButton} text-brand-text`}
         >
           {trashing ? 'Moving to Trash…' : 'Move to Trash…'}
         </button>

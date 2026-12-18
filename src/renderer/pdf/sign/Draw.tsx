@@ -267,11 +267,11 @@ export function Draw({
     <div className="flex flex-col gap-2">
       <div
         ref={box}
-        className="relative h-44 w-full cursor-crosshair overflow-hidden rounded-xl bg-white ring-1 ring-line"
+        className="relative h-44 w-full cursor-crosshair overflow-hidden rounded-xl bg-paper ring-1 ring-line"
       >
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-6 bottom-11 flex items-end gap-1.5 border-b border-line text-[13px] text-ink-soft"
+          className="pointer-events-none absolute inset-x-6 bottom-11 flex items-end gap-1.5 border-b border-paper-ink/15 text-[13px] text-paper-ink/65"
         >
           <span className="pb-0.5">✕</span>
           {empty && (

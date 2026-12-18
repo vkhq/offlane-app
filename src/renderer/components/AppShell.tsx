@@ -567,7 +567,7 @@ export function AppShell() {
             card: it runs to the window's edges, clear, on the same wash and
             veil as the sidebar, so the sidebar's and the tab bar's colours
             flow on across it. */}
-        <div className="absolute top-10 right-0 bottom-0 left-0 flex overflow-hidden bg-white/20">
+        <div className="absolute top-10 right-0 bottom-0 left-0 flex overflow-hidden bg-veil">
           {/* Only the active tab's page is mounted; what the others were
               showing waits in the tab store (see `useTabState`). The page is
               the active tab's, which the router's location follows. */}

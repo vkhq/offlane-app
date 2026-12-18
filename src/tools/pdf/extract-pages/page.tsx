@@ -316,7 +316,7 @@ function Choices<T extends string>({
           onClick={() => onChoose(option.id)}
           className={`h-6.5 flex-1 rounded-md text-[12px] font-medium ${
             value === option.id
-              ? 'bg-white text-ink shadow-float'
+              ? 'bg-raised text-ink shadow-float'
               : 'text-ink-soft'
           }`}
         >

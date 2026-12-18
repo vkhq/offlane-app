@@ -652,7 +652,7 @@ function DuplicateRows({
           />
         ))}
       </ul>
-      {refusal && <p className="py-1 text-[12px] text-brand">{refusal}</p>}
+      {refusal && <p className="py-1 text-[12px] text-brand-text">{refusal}</p>}
     </li>
   );
 }
@@ -881,7 +881,7 @@ function PartFrame({
           {said && <p>{said}</p>}
         </div>
         {error && (
-          <p role="alert" className="text-[13px] text-red-600">
+          <p role="alert" className="text-[13px] text-danger">
             {error}
           </p>
         )}
@@ -1136,7 +1136,7 @@ function Sure({
           setAsking(false);
           onYes();
         }}
-        className={`${softButton} text-red-600`}
+        className={`${softButton} text-danger`}
       >
         {action}
       </button>

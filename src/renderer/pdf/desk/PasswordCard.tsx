@@ -314,7 +314,7 @@ export function NewPasswordCard({
         <p
           id={repeatId}
           aria-live="polite"
-          className="min-h-4 text-[12px] text-red-600"
+          className="min-h-4 text-[12px] text-danger"
         >
           {mismatch}
         </p>

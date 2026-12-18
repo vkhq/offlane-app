@@ -248,7 +248,7 @@ export function ColourSchemes() {
           </p>
         )}
         {error && (
-          <p role="alert" className="px-1 text-xs text-red-600">
+          <p role="alert" className="px-1 text-xs text-danger">
             {error}
           </p>
         )}
@@ -299,7 +299,7 @@ function Segments<T extends string>({
           onClick={() => onChange(option.value)}
           className={`h-7 rounded-md px-2.5 text-[12px] font-medium ${
             value === option.value
-              ? 'bg-canvas text-ink shadow-float'
+              ? 'bg-raised text-ink shadow-float'
               : 'text-ink-soft'
           }`}
         >
@@ -431,7 +431,7 @@ function SchemeEditor({
               {problems.slice(0, 4).map((problem) => (
                 <li
                   key={`${problem.mode}-${problem.token}-${problem.message}`}
-                  className="text-xs text-red-600"
+                  className="text-xs text-danger"
                 >
                   {problem.message}
                 </li>

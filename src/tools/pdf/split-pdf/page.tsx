@@ -593,7 +593,7 @@ function SplitBy({
               onClick={() => onChoose({ level })}
               className={`h-6.5 flex-1 rounded-md text-[12px] font-medium ${
                 choice.level === level
-                  ? 'bg-white text-ink shadow-float'
+                  ? 'bg-raised text-ink shadow-float'
                   : 'text-ink-soft'
               }`}
             >

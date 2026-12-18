@@ -129,7 +129,7 @@ export function AddAppSheet({
         <>
           <p
             role="status"
-            className="min-w-0 flex-1 truncate text-xs text-brand"
+            className="min-w-0 flex-1 truncate text-xs text-brand-text"
           >
             {error}
           </p>

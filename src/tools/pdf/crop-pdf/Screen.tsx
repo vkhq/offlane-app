@@ -427,7 +427,7 @@ function Choices<T extends string>({
           tabIndex={index === at ? 0 : -1}
           onClick={() => onChoose(option.id)}
           className={`h-6.5 flex-1 rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
-            index === at ? 'bg-white text-ink shadow-float' : 'text-ink-soft'
+            index === at ? 'bg-raised text-ink shadow-float' : 'text-ink-soft'
           }`}
         >
           {option.label}
@@ -460,7 +460,7 @@ function PagesField({
         className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent"
       />
       {problem && (
-        <p role="status" className="text-[12px] text-red-600">
+        <p role="status" className="text-[12px] text-danger">
           {problem}
         </p>
       )}

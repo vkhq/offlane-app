@@ -199,7 +199,7 @@ export function RuleRows({
                     </span>
                     {view.note && (
                       <span
-                        className={`block pt-0.5 text-[12px] ${troubled ? 'text-brand' : 'text-ink-soft'}`}
+                        className={`block pt-0.5 text-[12px] ${troubled ? 'text-brand-text' : 'text-ink-soft'}`}
                       >
                         {view.note}
                       </span>
@@ -285,7 +285,7 @@ export function DryRunList({
   }
   if (!dry.ok) {
     return (
-      <p role="alert" className="pt-6 text-[13px] text-brand">
+      <p role="alert" className="pt-6 text-[13px] text-brand-text">
         {dry.problem}
       </p>
     );
@@ -575,12 +575,12 @@ export function RuleEditor({
         {sentenceOf(draft, recipes)}
       </p>
       {sizeProblem && (
-        <p role="alert" className="pt-1 text-[12px] text-brand">
+        <p role="alert" className="pt-1 text-[12px] text-brand-text">
           {sizeProblem}
         </p>
       )}
       {problem && (
-        <p role="alert" className="pt-1 text-[12px] text-brand">
+        <p role="alert" className="pt-1 text-[12px] text-brand-text">
           {problem}
         </p>
       )}
@@ -734,7 +734,7 @@ export function RuleLog({
                 </span>
                 {action.error && (
                   <span
-                    className={`block text-[12px] ${action.outcome === 'failed' ? 'text-brand' : 'text-ink-soft'}`}
+                    className={`block text-[12px] ${action.outcome === 'failed' ? 'text-brand-text' : 'text-ink-soft'}`}
                   >
                     {action.error}
                   </span>
@@ -1103,7 +1103,7 @@ function DeleteRule({
             onClose();
             window.rules.remove(view.rule.id).then(onDeleted).catch(onFailed);
           }}
-          className="h-8 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
+          className="h-8 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
         >
           Delete
         </button>

@@ -140,9 +140,13 @@ export function PageFrame({
     >
       <div
         className={`relative shrink-0 overflow-hidden rounded-[3px] shadow-float ${
-          // A page that couldn't be drawn is white too, so its words and
+          // A page that couldn't be drawn is on the canvas, so its words and
           // Try Again read clearly on it.
-          showing || picture.state === 'failed' ? 'bg-white' : 'bg-field'
+          showing
+            ? 'bg-paper'
+            : picture.state === 'failed'
+              ? 'bg-canvas'
+              : 'bg-field'
         } ${
           goes
             ? 'ring-2 ring-red-600'
@@ -188,7 +192,7 @@ export function PageFrame({
       <span
         className={`h-5 max-w-full truncate px-1 text-[11px] leading-5 tabular-nums ${
           goes
-            ? 'text-red-700 line-through'
+            ? 'text-danger-strong line-through'
             : selected
               ? 'font-medium text-ink'
               : 'text-ink-soft'
@@ -238,7 +242,7 @@ function Picture({
 function Struck() {
   return (
     <svg
-      className="pointer-events-none absolute inset-0 size-full text-red-600"
+      className="pointer-events-none absolute inset-0 size-full text-danger"
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
       aria-hidden

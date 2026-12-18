@@ -188,7 +188,7 @@ function NameField({
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
       onBlur={() => finish(value.trim())}
-      className="absolute z-20 h-6 -translate-y-0.75 rounded-md border border-brand bg-white px-1.5 text-[12px] text-ink shadow-float outline-none"
+      className="absolute z-20 h-6 -translate-y-0.75 rounded-md border border-brand bg-canvas px-1.5 text-[12px] text-ink shadow-float outline-none"
       // Placed where the name was, from the pages' shapes.
       style={{ ...place, width: EDIT_WIDTH }}
     />

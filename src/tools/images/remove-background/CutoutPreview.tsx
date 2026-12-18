@@ -10,7 +10,7 @@ const tallest = 448;
 
 /** What is behind the cut-out where it is see-through: a checkerboard. */
 const checkerboard =
-  'bg-[conic-gradient(var(--color-field)_25%,white_0_50%,var(--color-field)_0_75%,white_0)] bg-size-[16px_16px]';
+  'bg-[conic-gradient(var(--color-field)_25%,var(--color-paper)_0_50%,var(--color-field)_0_75%,var(--color-paper)_0)] bg-size-[16px_16px]';
 
 /** The preview's two pictures, as the page draws them. */
 type Pair = { before: string; after: string; width: number; height: number };

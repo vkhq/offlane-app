@@ -108,7 +108,7 @@ export function RecipeList({
                       ` · Run ${recipe.used === 1 ? 'once' : `${recipe.used} times`}`}
                   </span>
                   {recipe.problem && (
-                    <span className="block pt-0.5 text-[12px] text-brand">
+                    <span className="block pt-0.5 text-[12px] text-brand-text">
                       Can’t run now. {recipe.problem.message}.
                     </span>
                   )}

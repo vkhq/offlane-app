@@ -476,7 +476,7 @@ function Control({
       onClick={onClick}
       className={`grid size-7 shrink-0 place-items-center rounded-full disabled:opacity-40 ${
         pressed
-          ? 'bg-brand/10 text-brand'
+          ? 'bg-brand/10 text-brand-text'
           : 'text-ink-soft enabled:hover:bg-well enabled:hover:text-ink'
       }`}
     >

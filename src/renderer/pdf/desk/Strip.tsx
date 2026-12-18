@@ -173,9 +173,13 @@ export function Strip({
         {busy ? (
           <span aria-hidden className="size-4 shrink-0" />
         ) : failed ? (
-          <CircleAlert size={16} className="shrink-0 text-red-600" />
+          <CircleAlert size={16} className="shrink-0 text-danger" />
         ) : made.length > 0 ? (
-          <Check size={16} strokeWidth={2.5} className="shrink-0 text-flow" />
+          <Check
+            size={16}
+            strokeWidth={2.5}
+            className="shrink-0 text-flow-text"
+          />
         ) : (
           <Info size={16} className="shrink-0 text-ink-soft" />
         )}

@@ -196,7 +196,7 @@ export function LauncherWorkSessions() {
         </>
       )}
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}
@@ -225,7 +225,7 @@ export function SureButtons({
         type="button"
         onClick={onYes}
         aria-label={what}
-        className={`${softButton} text-red-600`}
+        className={`${softButton} text-danger`}
       >
         {action}
       </button>

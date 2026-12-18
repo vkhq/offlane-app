@@ -7,7 +7,7 @@ import type {
   ConnectedApp,
 } from '../../../shared/connectedApps';
 import { Row, Section, softButton } from '../../components/settingsParts';
-import { goButton } from '../../toolkit/styles';
+import { brandGoButton, goButton } from '../../toolkit/styles';
 import { AddAppSheet } from './AddAppSheet';
 import {
   activityWords,
@@ -35,7 +35,7 @@ const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** A destructive action's final button. */
-const dangerButton = goButton.replace('bg-ink', 'bg-brand');
+const dangerButton = brandGoButton;
 
 /** A question asked before a step that can't be undone, under its row. */
 function Confirm({
@@ -145,7 +145,7 @@ function AppRow({
         </Confirm>
       )}
       {error && (
-        <p role="alert" className="text-xs text-brand">
+        <p role="alert" className="text-xs text-brand-text">
           {error}
         </p>
       )}
@@ -168,7 +168,7 @@ function ActivityRow({
       label={`${appName}: ${activityWords(entry, toolName)}`}
       note={files || undefined}
     >
-      {outcome && <span className="text-xs text-brand">{outcome}</span>}
+      {outcome && <span className="text-xs text-brand-text">{outcome}</span>}
       <span className="shrink-0 text-xs text-ink-soft">
         {whenWords(entry.at)}
       </span>
@@ -204,7 +204,7 @@ export function ConnectedApps() {
 
   if (!apps) {
     return error ? (
-      <p role="alert" className="text-[13px] text-brand">
+      <p role="alert" className="text-[13px] text-brand-text">
         {error}
       </p>
     ) : null;
@@ -222,7 +222,7 @@ export function ConnectedApps() {
         intro="An AI app you connect can run the tools you chose, on files in the folders you chose, even while Offlane’s window is closed. It never sees your History, your settings or the launcher."
         footer={
           <div className="flex items-center gap-2">
-            <p role="status" className="flex-1 text-xs text-brand">
+            <p role="status" className="flex-1 text-xs text-brand-text">
               {error}
             </p>
             <button

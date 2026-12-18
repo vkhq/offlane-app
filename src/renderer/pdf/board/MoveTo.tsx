@@ -151,7 +151,7 @@ export function MoveTo({
           id={problemId}
           role="status"
           aria-live="polite"
-          className="-mt-2 min-h-4 text-[12px] leading-4 text-red-600"
+          className="-mt-2 min-h-4 text-[12px] leading-4 text-danger"
         >
           {problem}
         </p>

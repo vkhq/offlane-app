@@ -522,7 +522,7 @@ function LockedFile({
         <p
           id={`${id}-said`}
           role="alert"
-          className="min-h-4 min-w-0 text-[12px] text-red-600"
+          className="min-h-4 min-w-0 text-[12px] text-danger"
         >
           {said}
         </p>

@@ -233,7 +233,7 @@ function StepEditor({
         <p
           id={problemId}
           role="alert"
-          className="px-1 pt-2 text-[12px] text-brand"
+          className="px-1 pt-2 text-[12px] text-brand-text"
         >
           {problem}
         </p>
@@ -277,7 +277,7 @@ function FinderMenu({ finder }: { finder: FinderSwitch | null }) {
         />
       </Row>
       {finder?.note && (
-        <p role="alert" className="pt-2 text-[12px] text-brand">
+        <p role="alert" className="pt-2 text-[12px] text-brand-text">
           {finder.note}
         </p>
       )}
@@ -388,7 +388,7 @@ export function RecipeEditor({
         Steps
       </h2>
       {shown?.step === null && (
-        <p role="alert" className="pb-2 text-[12px] text-brand">
+        <p role="alert" className="pb-2 text-[12px] text-brand-text">
           {shown.message}
         </p>
       )}

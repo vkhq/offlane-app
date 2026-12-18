@@ -317,7 +317,7 @@ export function AddWatermark({
                         onClick={() => choose({ mode })}
                         className={`h-6 flex-1 rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
                           on
-                            ? 'bg-canvas text-ink shadow-float'
+                            ? 'bg-raised text-ink shadow-float'
                             : 'text-ink-soft'
                         }`}
                       >

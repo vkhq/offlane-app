@@ -235,11 +235,11 @@ function shapeFromRuns(session: SessionSummary, shapes: Map<string, number>) {
  */
 const statusLooks: Record<SessionState, { dot: string; text: string }> = {
   draft: { dot: 'bg-ink-faint', text: 'text-feed-meta' },
-  running: { dot: 'bg-flow animate-pulse', text: 'text-flow' },
+  running: { dot: 'bg-flow animate-pulse', text: 'text-flow-text' },
   paused: { dot: 'bg-ink-faint', text: 'text-feed-meta' },
-  done: { dot: 'bg-green-600', text: 'text-green-900' },
-  partial: { dot: 'bg-amber-500', text: 'text-amber-800' },
-  failed: { dot: 'bg-brand', text: 'text-brand' },
+  done: { dot: 'bg-green-600', text: 'text-success' },
+  partial: { dot: 'bg-amber-500', text: 'text-warning' },
+  failed: { dot: 'bg-brand', text: 'text-brand-text' },
   cancelled: { dot: 'bg-ink-faint', text: 'text-feed-meta' },
 };
 
@@ -318,7 +318,7 @@ function SessionRow({
           {thumbnail ? (
             <span
               style={{ '--ratio': whole ? aspect : 16 / 9 } as CSSProperties}
-              className="relative aspect-(--ratio) h-full overflow-hidden rounded-[14px] bg-group ring-1 ring-black/5"
+              className="relative aspect-(--ratio) h-full overflow-hidden rounded-[14px] bg-group ring-1 ring-ink/5"
             >
               <img
                 src={thumbnail}
@@ -337,7 +337,7 @@ function SessionRow({
           ) : (
             // No picture: a sound shows the sound mark; anything else (a
             // PDF, text) its tool's icon. Ink on the usual grey.
-            <span className="relative grid size-full place-items-center rounded-2xl bg-group text-ink ring-1 ring-black/5">
+            <span className="relative grid size-full place-items-center rounded-2xl bg-group text-ink ring-1 ring-ink/5">
               {tool.group === 'audio' ? <SoundMark /> : <Icon size={22} />}
               {playlist ? <PlaylistBadge count={playlist} /> : null}
             </span>

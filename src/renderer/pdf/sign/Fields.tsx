@@ -277,11 +277,11 @@ export function Fields({
   );
 }
 
-/** What every control shares: white, so what the page drew for the field
- *  doesn't show through, with a ring for focus, and a red one while a
+/** What every control shares: white paper, so what the page drew for the
+ *  field doesn't show through, with a ring for focus, and a red one while a
  *  needed field is empty. */
 const base = (missing: boolean) =>
-  `size-full rounded-[2px] bg-white text-ink outline-none focus:ring-2 focus:ring-accent ${
+  `size-full rounded-[2px] bg-paper text-paper-ink outline-none focus:ring-2 focus:ring-accent ${
     missing ? 'ring-2 ring-red-600/70' : 'ring-1 ring-accent/40'
   }`;
 
@@ -389,7 +389,7 @@ function Control({
           }}
           className={`${base(missing)} grid place-items-center rounded-full`}
         >
-          {on && <span className="size-1/2 rounded-full bg-ink" />}
+          {on && <span className="size-1/2 rounded-full bg-paper-ink" />}
         </button>
       );
     }
@@ -521,7 +521,7 @@ export function FormPanel({ filling }: { filling: FormFilling }) {
       </p>
       {empty.length > 0 && (
         <div className="flex flex-col items-start gap-1">
-          <p className="text-[12px] text-red-600">
+          <p className="text-[12px] text-danger">
             {empty.length === 1
               ? '1 needed field is empty.'
               : `${empty.length} needed fields are empty.`}

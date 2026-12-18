@@ -108,7 +108,7 @@ export function LauncherNotesFolder() {
       {view.problem !== null && (
         <Row
           label={
-            <span className="text-red-600">The notes folder can’t be used</span>
+            <span className="text-danger">The notes folder can’t be used</span>
           }
           note={view.problem}
         >
@@ -122,7 +122,7 @@ export function LauncherNotesFolder() {
         note={
           <span id={exampleId} aria-live="polite">
             {example.problem !== null ? (
-              <span className="text-red-600">{example.problem}</span>
+              <span className="text-danger">{example.problem}</span>
             ) : (
               `Today’s is ${example.name}. YYYY, YY, MM and DD stand for the day.`
             )}
@@ -153,7 +153,7 @@ export function LauncherNotesFolder() {
         />
       </Row>
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}

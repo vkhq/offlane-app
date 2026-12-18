@@ -73,7 +73,7 @@ function EditButton({
       onMouseDown={(event) => event.preventDefault()}
       disabled={disabled}
       onClick={onClick}
-      className={`grid size-10 place-items-center rounded-full transition-colors disabled:text-ink-faint ${pressed ? 'bg-canvas text-brand shadow-sm' : 'text-ink hover:bg-canvas/60 disabled:hover:bg-transparent'}`}
+      className={`grid size-10 place-items-center rounded-full transition-colors disabled:text-ink-faint ${pressed ? 'bg-raised text-brand-text shadow-sm' : 'text-ink hover:bg-canvas/60 disabled:hover:bg-transparent'}`}
     >
       {children}
     </button>

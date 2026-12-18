@@ -126,7 +126,7 @@ describe('Speak to Type’s switch', () => {
   test('on, what stands in its way is said, and Engines offered for an engine', () => {
     assert.match(
       draw({ speakToType: true }, { missing: ['microphone'] }),
-      /text-red-600">Allow Offlane in System Settings › Privacy &amp; Security › Microphone\./,
+      /text-danger">Allow Offlane in System Settings › Privacy &amp; Security › Microphone\./,
     );
     const none = draw({ speakToType: true }, { engine: null });
     assert.match(none, /No speech engine\./);
@@ -174,8 +174,8 @@ describe('Speak to Type’s switch', () => {
   test('on with the launcher off, it says to turn the launcher on, and offers no engine', () => {
     const html = draw({ speakToType: true, enabled: false }, { engine: null });
     // In the warning amber, not the error red: nothing is broken.
-    assert.match(html, /text-amber-700">Turn on the launcher to use it\.</);
-    assert.doesNotMatch(html, /text-red-600/);
+    assert.match(html, /text-warning">Turn on the launcher to use it\.</);
+    assert.doesNotMatch(html, /text-danger/);
     assert.doesNotMatch(html, /Words are written by/);
     assert.doesNotMatch(html, /Open Engines/);
     // Its key, microphone and engine can still be set meanwhile.

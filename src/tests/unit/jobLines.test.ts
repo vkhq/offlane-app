@@ -82,7 +82,7 @@ describe('a run’s card', () => {
     const tag = markup.slice(markup.lastIndexOf('<', at), at);
     assert.match(tag, /^<p /);
     assert.doesNotMatch(tag, /truncate/);
-    assert.match(markup, /truncate text-\[12px\] text-brand">Failed</);
+    assert.match(markup, /truncate text-\[12px\] text-brand-text">Failed</);
   });
 });
 

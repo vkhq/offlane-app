@@ -336,7 +336,7 @@ export function AspectEditor({
         />
         <span className="justify-self-end text-right">
           {tooBig || tooSmall ? (
-            <span className="font-medium text-brand">
+            <span className="font-medium text-brand-text">
               {tooBig
                 ? `At most ${maxSide} px a side`
                 : `At least ${minSide} px a side`}
@@ -346,7 +346,7 @@ export function AspectEditor({
           ) : plan && original ? (
             <>
               <span
-                className={`font-medium ${plan.upscale ? 'text-amber-700' : 'text-ink'}`}
+                className={`font-medium ${plan.upscale ? 'text-warning' : 'text-ink'}`}
               >
                 {sizeLabel(plan.output)}
               </span>
@@ -361,7 +361,7 @@ export function AspectEditor({
                 )
               </span>
               {plan.upscale && (
-                <span className="block text-amber-700">
+                <span className="block text-warning">
                   Upscaling: lower quality
                 </span>
               )}

@@ -94,14 +94,14 @@ export function UnlockCard({
           <p
             id={saidId}
             role="alert"
-            className="min-h-4 text-[12px] text-red-600"
+            className="min-h-4 text-[12px] text-danger"
           >
             {said}
           </p>
         </div>
       )}
       {!view.field && said && (
-        <p role="alert" className="text-[12px] text-red-600">
+        <p role="alert" className="text-[12px] text-danger">
           {said}
         </p>
       )}

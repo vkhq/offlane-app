@@ -189,7 +189,7 @@ export function SignInPrompt({
               {busy && <LoaderCircle size={13} className="animate-spin" />}
               {blocked && chosen === current ? 'Retry' : 'Allow & Retry'}
             </button>
-            {error && <p className="text-[12px] text-brand">{error}</p>}
+            {error && <p className="text-[12px] text-brand-text">{error}</p>}
           </div>
         </div>
       )}

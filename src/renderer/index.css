@@ -21,10 +21,10 @@
 }
 
 /* What lies behind the sidebar where the window has no material of its own
-   (see html.vibrant below): a flat grey standing in for macOS's light
-   sidebar material, so the sidebar looks the same either way. */
+   (see html.vibrant below): a flat grey standing in for macOS's sidebar
+   material, so the sidebar looks the same either way. */
 @utility sidebar-gradient {
-  background-color: #e3e4e2;
+  background-color: var(--color-wash);
 }
 
 /* The tab bar's colours glowing through the top of the sidebar, across its
@@ -47,25 +47,25 @@
    light veil, and a soft shade along the window's left edge that eases out over
    the first 150px, as the reference's does. */
 @utility sidebar-glass {
-  background-color: rgb(255 255 255 / 0.2);
+  background-color: var(--color-veil);
   background-image: linear-gradient(
     to right,
-    rgb(110 110 90 / 0.18) 0,
-    rgb(110 110 90 / 0.11) 12px,
-    rgb(110 110 90 / 0.07) 30px,
-    rgb(110 110 90 / 0.045) 45px,
-    rgb(110 110 90 / 0.026) 70px,
-    rgb(110 110 90 / 0.017) 100px,
-    rgb(110 110 90 / 0.008) 150px,
+    color-mix(in srgb, var(--color-shade) 18%, transparent) 0,
+    color-mix(in srgb, var(--color-shade) 11%, transparent) 12px,
+    color-mix(in srgb, var(--color-shade) 7%, transparent) 30px,
+    color-mix(in srgb, var(--color-shade) 4.5%, transparent) 45px,
+    color-mix(in srgb, var(--color-shade) 2.6%, transparent) 70px,
+    color-mix(in srgb, var(--color-shade) 1.7%, transparent) 100px,
+    color-mix(in srgb, var(--color-shade) 0.8%, transparent) 150px,
     transparent 250px
   );
 }
 
-/* A tab while it is dragged: white, lifted by a shadow, with a dashed
-   black edge. The edge is an outline, so the tab keeps its size. */
+/* A tab while it is dragged: the canvas, lifted by a shadow, with a dashed
+   edge in the ink. The edge is an outline, so the tab keeps its size. */
 @utility tab-dragging {
   background-color: var(--color-canvas);
-  outline: 1px dashed rgb(0 0 0 / 0.45);
+  outline: 1px dashed color-mix(in srgb, var(--color-ink) 45%, transparent);
   outline-offset: -1px;
 }
 
@@ -86,7 +86,7 @@
 /* A tool page's canvas: a fine dot grid, as in a workflow editor, over the
    window's wash (see AppShell's page area). It scrolls with the steps. */
 @utility flow-canvas {
-  background-image: radial-gradient(#d6d6e0 1.1px, transparent 1.1px);
+  background-image: radial-gradient(var(--color-dot) 1.1px, transparent 1.1px);
   background-size: 20px 20px;
   background-position: 10px 10px;
 }
@@ -142,18 +142,20 @@ html,
 body,
 #root {
   height: 100%;
-  background-color: #fff;
+  background-color: var(--color-canvas);
 }
 
 /* In the desktop app on macOS, the window's sidebar material, translucent
    and blurring the desktop behind it, takes the place of the painted wash.
-   The page is clear down to it there; everything else stays opaque. */
-html.vibrant,
-html.vibrant body {
+   The page is clear down to it there; everything else stays opaque. The
+   material is always light (see appLook.ts), so in Dark Mode the page
+   paints its own dark wash over it instead. */
+html.vibrant:not(.dark),
+html.vibrant:not(.dark) body {
   background-color: transparent;
 }
 
-html.vibrant .sidebar-gradient {
+html.vibrant:not(.dark) .sidebar-gradient {
   background: none;
 }
 

@@ -241,7 +241,7 @@ export function SaveRecipeSheet({
             </p>
           </div>
           {problem && (
-            <p role="alert" className="px-5 pt-3 text-[12px] text-brand">
+            <p role="alert" className="px-5 pt-3 text-[12px] text-brand-text">
               {problem}
             </p>
           )}

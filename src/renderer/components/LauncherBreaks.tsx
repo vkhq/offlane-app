@@ -98,7 +98,7 @@ export function LauncherBreaks() {
         />
       </Row>
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}

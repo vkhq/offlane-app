@@ -110,7 +110,7 @@ function SwitchRow({
       label={title}
       note={
         note.wrong ? (
-          <span className="text-red-600">{note.text}</span>
+          <span className="text-danger">{note.text}</span>
         ) : (
           note.text
         )

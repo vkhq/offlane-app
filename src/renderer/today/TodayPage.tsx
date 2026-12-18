@@ -249,7 +249,7 @@ export function TodayPage() {
             )}
           </div>
           {error && (
-            <p role="alert" className="pb-2 text-[13px] text-red-600">
+            <p role="alert" className="pb-2 text-[13px] text-danger">
               {error}
             </p>
           )}
@@ -326,7 +326,7 @@ function TodayRowView({
             {item.title}
           </span>
           {item.label && (
-            <span className="shrink-0 text-[12px] font-medium text-brand">
+            <span className="shrink-0 text-[12px] font-medium text-brand-text">
               {item.label}
             </span>
           )}

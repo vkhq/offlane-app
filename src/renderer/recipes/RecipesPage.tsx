@@ -28,7 +28,7 @@ type Editing = { recipe: PageRecipe; kept: PageRecipe | null };
 
 /** The button that deletes, in the brand's red, as Close Tabs is. */
 const dangerButton =
-  'h-8 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-canvas outline-none focus-visible:ring-3 focus-visible:ring-brand/25';
+  'h-8 rounded-lg bg-brand px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-brand/25';
 
 /** How many runs' latest word is kept: more than are tried at once. */
 const LATELY = 8;
@@ -84,7 +84,7 @@ function PageTabs({
           tabIndex={tab === one ? 0 : -1}
           onClick={() => onTab(one)}
           className={`h-7 rounded-md px-3 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent/50 ${
-            tab === one ? 'bg-canvas text-ink shadow-float' : 'text-ink-soft'
+            tab === one ? 'bg-raised text-ink shadow-float' : 'text-ink-soft'
           }`}
         >
           {words}

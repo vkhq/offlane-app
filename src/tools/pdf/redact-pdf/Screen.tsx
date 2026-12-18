@@ -644,7 +644,7 @@ function MarkList({
                           aria-label={`Remove ${said} on Page ${labels[page] ?? page + 1}`}
                           title="Remove"
                           onClick={() => onRemove([thing.id])}
-                          className="grid size-5 shrink-0 place-items-center rounded text-ink-soft outline-none hover:text-red-600 focus-visible:ring-2 focus-visible:ring-accent"
+                          className="grid size-5 shrink-0 place-items-center rounded text-ink-soft outline-none hover:text-danger focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           <Trash size={12} />
                         </button>

@@ -52,7 +52,7 @@ export function Privacy() {
           label="Share Anonymous Usage Data"
           note={
             error ? (
-              <span role="alert" className="text-brand">
+              <span role="alert" className="text-brand-text">
                 {error}
               </span>
             ) : state.available ? (

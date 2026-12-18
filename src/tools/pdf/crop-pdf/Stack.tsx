@@ -178,7 +178,7 @@ export function Stack({
           {sheetsOf(pages, sizes).map((page) => (
             <div
               key={`sheet-${page}`}
-              className="absolute top-0 left-0 bg-white shadow-float ring-1 ring-black/10"
+              className="absolute top-0 left-0 bg-paper shadow-float ring-1 ring-black/10"
               style={{
                 width: (sizes[page]?.[0] ?? pw) * scale,
                 height: (sizes[page]?.[1] ?? ph) * scale,

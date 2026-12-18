@@ -168,7 +168,7 @@ export function LanguageSheet({
       )}
       {loaded.state === 'failed' && (
         <p role="alert" className="flex gap-1.5 text-[13px] text-ink">
-          <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand" />
+          <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand-text" />
           {loaded.message}
         </p>
       )}
@@ -204,7 +204,7 @@ export function LanguageSheet({
                 </span>
                 {row.downloaded ? (
                   <span className="flex shrink-0 items-center gap-1 text-[12px] text-ink-soft">
-                    <Check size={13} className="text-brand" />
+                    <Check size={13} className="text-brand-text" />
                     On this Mac
                   </span>
                 ) : (

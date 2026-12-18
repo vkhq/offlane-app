@@ -1,6 +1,8 @@
 /* The app's design tokens: fonts, colours, radii and shadows, as Tailwind
    theme variables. Shared by the main window (index.css) and the launcher
-   (launcher/launcher.css), so both draw from one set. */
+   (launcher/launcher.css), so both draw from one set. Every colour here has
+   a dark value too, below, which the main window takes while macOS is in
+   Dark Mode. */
 
 @theme {
   /* Noto Sans, from @fontsource-variable/noto-sans (imported in
@@ -40,7 +42,12 @@
   --color-feed-line: #e9e9e9;
   --color-feed-ring: #e5e5e5;
   --color-accent: #007aff;
+  /* What words sit on in the accent colour, as a chosen menu row, and the
+     words themselves. */
+  --color-accent-fill: var(--color-accent);
   --color-accent-ink: #ffffff;
+  /* A link or a word in the accent colour, which must read as text. */
+  --color-accent-text: var(--color-accent);
   --color-dash: #c5cee6;
   --color-tabbar: #dfe2ea;
   --color-popup: #eeedeb;
@@ -48,16 +55,52 @@
      70% over a blur so what lies behind tints it, as macOS menus do. */
   --color-menu: #ece9e4;
   --color-brand: #e5432a;
+  /* A word or an icon in the brand colour, which must read as text. */
+  --color-brand-text: var(--color-brand);
   --color-brand-soft: #fdebe7;
   /* A tool page's workflow: the status pills on the links between its
      steps, and the links themselves, the dark green of a success pill's
      text. */
   --color-flow: #6f5fe8;
   --color-flow-soft: #efedfd;
+  /* A busy status pill's words, on flow-soft. */
+  --color-flow-ink: var(--color-indigo-700);
+  /* A word or an icon in the flow's colour, which must read as text. */
+  --color-flow-text: var(--color-flow);
   --color-link: var(--color-green-900);
   /* A tool page's field at rest and its options bar: an opaque grey, so
      the canvas's dots don't show through. */
   --color-well: #eeeef2;
+
+  /* The window's wash behind the sidebar, the tab bar and the pages, where
+     the window has no material of its own (see index.css), and the light
+     veil over it. */
+  --color-wash: #e3e4e2;
+  --color-veil: rgb(255 255 255 / 0.2);
+  /* The soft shade along the window's left edge, over the sidebar. */
+  --color-shade: rgb(110 110 90);
+  /* The dots of a tool page's canvas. */
+  --color-dot: #d6d6e0;
+  /* The chosen part of a segmented control, raised off its track. */
+  --color-raised: #ffffff;
+  /* A sheet of paper, as a PDF's page or a signature is drawn on, and the
+     ink on it: white and black in both appearances, as paper is. */
+  --color-paper: #ffffff;
+  --color-paper-ink: #1d1d1f;
+  /* What went wrong or is about to go: on the canvas, and stronger on a
+     tinted pill. */
+  --color-danger: var(--color-red-600);
+  --color-danger-strong: var(--color-red-700);
+  /* A warning: on the canvas, and on its own tinted pill. */
+  --color-warning: var(--color-amber-700);
+  --color-warning-strong: var(--color-amber-900);
+  --color-warning-soft: var(--color-amber-100);
+  /* Done, and its pill. */
+  --color-success: var(--color-green-900);
+  --color-success-soft: var(--color-green-100);
+  /* Something to know, and its pill. */
+  --color-info: var(--color-blue-900);
+  --color-info-soft: var(--color-blue-100);
 
   /* Corners: the window frame (tab bar, sidebar) is flat and square. Content
      uses three radii by size: rounded-lg (8px) for controls up to 32px tall,
@@ -114,4 +157,83 @@
       height: 0;
     }
   }
+}
+
+/* The main window in Dark Mode (see appLook.ts), from the launcher's dark
+   palette: near-black greys, lighter as a surface rises off the window, and
+   white ink in three strengths. Text keeps 4.5:1 on every surface it sits
+   on, as in light. The brand's own colour, the flow's and paper stay as
+   they are. The launcher and Pad never set the class. */
+:root.dark {
+  color-scheme: dark;
+
+  --color-canvas: #2b2b2d;
+  --color-panel: #333336;
+  --color-inspector: #2e2e30;
+  --color-group: #363638;
+  --color-card: #323234;
+  --color-hairline: #3d3d40;
+  --color-rule: #3a3a3d;
+  --color-field: #3a3a3c;
+  --color-field-strong: #48484b;
+  --color-line: #48484c;
+  --color-ink: #f2f2f4;
+  --color-ink-soft: #a8a8ad;
+  --color-ink-faint: #6c6c71;
+  --color-feed-ink: #f0f0f0;
+  --color-feed-meta: #98989d;
+  --color-feed-heading: #8aa6f2;
+  --color-feed-line: #38383b;
+  --color-feed-ring: #3e3e41;
+  /* macOS's own dark blues: the bright one for rings and marks, and a
+     deeper one under white words, as its chosen rows are. */
+  --color-accent: #0a84ff;
+  --color-accent-fill: #0058d0;
+  --color-accent-ink: #ffffff;
+  --color-accent-text: #4aa3ff;
+  --color-dash: #4a5068;
+  --color-tabbar: #2b2d33;
+  --color-popup: #303032;
+  --color-menu: #2e2e2e;
+  --color-brand: #e5432a;
+  --color-brand-text: #ff7a63;
+  --color-brand-soft: #43241f;
+  --color-flow: #6f5fe8;
+  --color-flow-soft: #2d2a45;
+  --color-flow-ink: #b8b0ff;
+  --color-flow-text: #a89ff7;
+  --color-link: #5ee08f;
+  --color-well: #313134;
+  --color-wash: #1f1f21;
+  --color-veil: rgb(255 255 255 / 0.03);
+  --color-shade: rgb(0 0 0);
+  --color-dot: #3a3a40;
+  --color-raised: #5a5a5e;
+  --color-paper: #ffffff;
+  --color-paper-ink: #1d1d1f;
+  --color-danger: #ff8a80;
+  --color-danger-strong: #ff8a80;
+  --color-warning: #f5c26b;
+  --color-warning-strong: #f5c26b;
+  --color-warning-soft: #3d3220;
+  --color-success: #7ee2a0;
+  --color-success-soft: #1f3a2a;
+  --color-info: #9cc2ff;
+  --color-info-soft: #1e2c45;
+
+  /* Shadows need a light hairline to show an edge on a dark window, as
+     macOS draws round its dark menus and sheets. */
+  --shadow-float:
+    0 0 0 0.5px rgb(255 255 255 / 0.1), 0 2px 10px rgb(0 0 0 / 0.4);
+  --shadow-popup:
+    0 0 0 0.5px rgb(255 255 255 / 0.14), 0 18px 50px rgb(0 0 0 / 0.5);
+  --shadow-menu:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.5),
+    0 10px 30px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.2);
+  --shadow-card:
+    0 0 0 0.5px rgb(255 255 255 / 0.08), 0 8px 24px rgb(0 0 0 / 0.3);
+  --shadow-lift: 0 10px 28px rgb(0 0 0 / 0.4), 0 2px 5px rgb(0 0 0 / 0.25);
+  --shadow-node:
+    0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.2),
+    0 6px 16px rgb(0 0 0 / 0.2);
 }

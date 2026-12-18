@@ -256,7 +256,7 @@ const Page = memo(function Page({
     <div
       role="group"
       aria-label={heard}
-      className="absolute overflow-hidden bg-white shadow-float"
+      className="absolute overflow-hidden bg-paper shadow-float"
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
     >
       {picture.standIn && (

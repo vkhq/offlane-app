@@ -41,7 +41,7 @@ import {
   WandSparkles,
   X,
 } from './icons';
-import { goButton } from '../toolkit/styles';
+import { brandGoButton, goButton } from '../toolkit/styles';
 import { Row, Section, softButton, Switch } from './settingsParts';
 import { isMac } from './keys';
 import { LauncherSettings } from './LauncherSettings';
@@ -118,7 +118,7 @@ import {
 // The tool pages' buttons: a quiet text one, and the one that moves on.
 const strongButton = goButton;
 /** A destructive action's final button. */
-const dangerButton = goButton.replace('bg-ink', 'bg-brand');
+const dangerButton = brandGoButton;
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -661,7 +661,7 @@ function Preferences() {
         anchor={NETWORK.id}
         footer={
           error && (
-            <p role="status" className="text-xs text-brand">
+            <p role="status" className="text-xs text-brand-text">
               {error}
             </p>
           )
@@ -745,7 +745,7 @@ function FoundPrograms() {
       intro={externalIntro}
       footer={
         error ? (
-          <p role="alert" className="text-xs text-brand">
+          <p role="alert" className="text-xs text-brand-text">
             {error}
           </p>
         ) : null
@@ -756,7 +756,7 @@ function FoundPrograms() {
         note={
           <>
             <span className="break-all">{programLine(found)}</span>
-            {stale && <span className="block text-brand">{stale}</span>}
+            {stale && <span className="block text-brand-text">{stale}</span>}
           </>
         }
       >
@@ -922,7 +922,7 @@ function Storage() {
             ))}
           </ul>
           {error && (
-            <p role="status" className="text-xs text-brand">
+            <p role="status" className="text-xs text-brand-text">
               {error}
             </p>
           )}
@@ -973,7 +973,7 @@ function Storage() {
             type="button"
             onClick={() => setConfirming('all')}
             disabled={busy !== null}
-            className={`${softButton} text-brand`}
+            className={`${softButton} text-brand-text`}
           >
             {busy === 'all' ? 'Erasing…' : 'Erase…'}
           </button>

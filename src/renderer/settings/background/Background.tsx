@@ -13,7 +13,7 @@ import {
   softButton,
   Switch,
 } from '../../components/settingsParts';
-import { goButton } from '../../toolkit/styles';
+import { brandGoButton } from '../../toolkit/styles';
 import {
   appsLine,
   downloadsLine,
@@ -41,7 +41,7 @@ const errorText = (error: unknown) =>
 const REFRESH_MS = 5000;
 
 /** A destructive action's final button. */
-const dangerButton = goButton.replace('bg-ink', 'bg-brand');
+const dangerButton = brandGoButton;
 
 /** A question asked before a step that stops work, under the rows. */
 function Confirm({
@@ -102,7 +102,7 @@ function StartAtLogin() {
 
   if (state === undefined) {
     return error ? (
-      <p role="alert" className="text-[13px] text-brand">
+      <p role="alert" className="text-[13px] text-brand-text">
         {error}
       </p>
     ) : null;
@@ -125,13 +125,13 @@ function StartAtLogin() {
         label="Start at Login"
         note={
           error ? (
-            <span role="alert" className="text-brand">
+            <span role="alert" className="text-brand-text">
               {error}
             </span>
           ) : state === null ? (
             'Only in the installed app, not in development.'
           ) : state === 'needs-approval' ? (
-            <span className="text-red-600">
+            <span className="text-danger">
               macOS has it turned off. Turn Offlane on in System Settings ›
               General › Login Items.
             </span>
@@ -230,7 +230,7 @@ function BackgroundPart() {
 
   if (!view) {
     return error ? (
-      <p role="alert" className="text-[13px] text-brand">
+      <p role="alert" className="text-[13px] text-brand-text">
         {error}
       </p>
     ) : null;
@@ -294,7 +294,7 @@ function BackgroundPart() {
             </Confirm>
           )}
           <div className="flex items-center gap-2">
-            <p role="status" className="flex-1 text-xs text-brand">
+            <p role="status" className="flex-1 text-xs text-brand-text">
               {error}
             </p>
             <button

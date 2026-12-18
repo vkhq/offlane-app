@@ -219,7 +219,7 @@ export function FromPicture({
         <div
           {...drops}
           className={`flex h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 text-center ${
-            over ? 'border-brand bg-brand-soft' : 'border-line bg-white'
+            over ? 'border-brand bg-brand-soft' : 'border-line bg-canvas'
           }`}
         >
           <p className="text-[13px] font-medium">
@@ -239,7 +239,7 @@ export function FromPicture({
           </button>
           {input}
         </div>
-        <p role="alert" className="min-h-6.5 text-[12px] text-red-600">
+        <p role="alert" className="min-h-6.5 text-[12px] text-danger">
           {problem}
         </p>
       </div>
@@ -250,7 +250,7 @@ export function FromPicture({
     <div className="flex flex-col gap-2">
       <div
         {...drops}
-        className={`grid h-44 place-items-center overflow-hidden rounded-xl bg-[conic-gradient(var(--color-field)_25%,white_0_50%,var(--color-field)_0_75%,white_0)] bg-size-[16px_16px] p-3 ring-1 ${
+        className={`grid h-44 place-items-center overflow-hidden rounded-xl bg-[conic-gradient(var(--color-field)_25%,var(--color-paper)_0_50%,var(--color-field)_0_75%,var(--color-paper)_0)] bg-size-[16px_16px] p-3 ring-1 ${
           over ? 'ring-brand' : 'ring-line'
         }`}
       >
@@ -291,7 +291,7 @@ export function FromPicture({
         {input}
       </div>
       {problem && (
-        <p role="alert" className="text-[12px] text-red-600">
+        <p role="alert" className="text-[12px] text-danger">
           {problem}
         </p>
       )}

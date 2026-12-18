@@ -27,8 +27,8 @@ import { Row, softButton, Switch } from './settingsParts';
  *  note, the app's warning amber for a state that is fine but waiting, and
  *  red only for what needs mending. */
 const NOTE_COLOURS: Record<Exclude<SpeakNoteTone, 'note'>, string> = {
-  warning: 'text-amber-700',
-  error: 'text-red-600',
+  warning: 'text-warning',
+  error: 'text-danger',
 };
 
 /**
@@ -182,7 +182,7 @@ export function SpeakToTypeRows({
             label="Key"
             note={
               keyLine.warning ? (
-                <span role="alert" className="text-red-600">
+                <span role="alert" className="text-danger">
                   {keyLine.text}
                 </span>
               ) : (

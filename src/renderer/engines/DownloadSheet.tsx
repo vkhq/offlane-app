@@ -185,7 +185,7 @@ export function DownloadSheet({
       )}
       {loaded.state === 'failed' && (
         <p role="alert" className="flex gap-1.5 text-[13px] text-ink">
-          <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand" />
+          <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand-text" />
           {loaded.message}
         </p>
       )}
@@ -213,13 +213,19 @@ export function DownloadSheet({
               className="flex gap-1.5 text-[13px] text-ink"
               data-no-room
             >
-              <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand" />
+              <CircleAlert
+                size={14}
+                className="mt-0.5 shrink-0 text-brand-text"
+              />
               {spaceWords(sheet.space)}
             </p>
           )}
           {error && (
             <p role="alert" className="flex gap-1.5 text-[13px] text-ink">
-              <CircleAlert size={14} className="mt-0.5 shrink-0 text-brand" />
+              <CircleAlert
+                size={14}
+                className="mt-0.5 shrink-0 text-brand-text"
+              />
               {error}
             </p>
           )}

@@ -1116,7 +1116,7 @@ export function TrimEditor({
                   aria-valuetext={clock(time)}
                   // Its keys are the editor's (see onKey).
                   onPointerDown={(event) => follow(event, seek)}
-                  className={`pointer-events-auto absolute top-0 grid h-5 cursor-ew-resize place-items-center rounded-md bg-accent text-[11px] font-semibold text-accent-ink tabular-nums shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                  className={`pointer-events-auto absolute top-0 grid h-5 cursor-ew-resize place-items-center rounded-md bg-accent-fill text-[11px] font-semibold text-accent-ink tabular-nums shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                     dragging ? 'opacity-0' : ''
                   }`}
                   style={{ left: tagLeft, width: tagWidth }}
@@ -1271,7 +1271,7 @@ export function WaveTrack({
     <canvas
       ref={canvas}
       aria-hidden
-      className={`absolute inset-y-0 h-full text-brand ${
+      className={`absolute inset-y-0 h-full text-brand-text ${
         peaks === undefined
           ? 'animate-pulse opacity-40 motion-reduce:animate-none'
           : ''

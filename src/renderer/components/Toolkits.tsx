@@ -226,7 +226,7 @@ export function ToolkitCard({
                 href={licence.url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-accent hover:underline"
+                className="text-accent-text hover:underline"
               >
                 {licence.name}
               </a>
@@ -321,7 +321,7 @@ export function ToolkitCard({
               href={confirming.license?.url}
               target="_blank"
               rel="noreferrer"
-              className="text-accent hover:underline"
+              className="text-accent-text hover:underline"
             >
               {confirming.license?.name}
             </a>
@@ -349,7 +349,7 @@ export function ToolkitCard({
         </div>
       )}
       {shownError && !busy && (
-        <p role="status" className="flex gap-1.5 text-xs text-brand">
+        <p role="status" className="flex gap-1.5 text-xs text-brand-text">
           <CircleAlert size={13} className="mt-px shrink-0" />
           {shownError}
         </p>

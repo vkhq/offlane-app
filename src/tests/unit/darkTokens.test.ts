@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The main window's colours in Dark Mode: every colour token has a dark
+// value, words keep 4.5:1 on what they sit on in both looks, and the main
+// window's parts draw with tokens rather than a colour fixed in one look.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, test } from 'node:test';
+
+const rendererDir = path.join(import.meta.dirname, '../../renderer');
+const theme = readFileSync(path.join(rendererDir, 'theme.css'), 'utf8');
+const indexCss = readFileSync(path.join(rendererDir, 'index.css'), 'utf8');
+
+/** The tokens a block of CSS sets, by name, as written. */
+function tokensIn(block: string): Map<string, string> {
+  return new Map(
+    [...block.matchAll(/^\s*(--[a-z0-9-]+):\s*([^;]+);/gm)].map(
+      ([, name, value]) => [name, value.replace(/\s+/g, ' ').trim()],
+    ),
+  );
+}
+
+/** The block a selector or at-rule opens, braces matched. */
+function blockAfter(css: string, opener: string): string {
+  const start = css.indexOf(`${opener} {`);
+  assert.ok(start >= 0, `${opener} is there`);
+  let depth = 0;
+  for (let at = css.indexOf('{', start); at < css.length; at++) {
+    if (css[at] === '{') depth++;
+    if (css[at] === '}' && --depth === 0) {
+      return css.slice(css.indexOf('{', start) + 1, at);
+    }
+  }
+  throw new Error(`${opener} isn't closed`);
+}
+
+const light = tokensIn(blockAfter(theme, '@theme'));
+const dark = tokensIn(blockAfter(theme, ':root.dark'));
+const colourNames = [...light.keys()].filter((name) =>
+  name.startsWith('--color-'),
+);
+
+/** A colour written as #rgb or #rrggbb, as sRGB channels 0 to 1; null for
+ *  anything else (a mix, a palette colour, a see-through one). */
+function channels(value: string | undefined): number[] | null {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value ?? '')?.[1];
+  if (!hex) return null;
+  const full =
+    hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex;
+  return [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16) / 255);
+}
+
+/** WCAG's relative luminance. */
+function luminance([r, g, b]: number[]): number {
+  const linear = (c: number) =>
+    c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+/** The contrast between two tokens in one look's set. */
+function contrast(
+  set: Map<string, string>,
+  front: string,
+  back: string,
+): number {
+  const a = channels(set.get(`--color-${front}`));
+  const b = channels(set.get(`--color-${back}`));
+  assert.ok(a && b, `${front} and ${back} are plain colours`);
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe('the theme’s colours', () => {
+  test('every colour token has a dark value', () => {
+    assert.ok(colourNames.length >= 40);
+    const missing = colourNames.filter((name) => !dark.has(name));
+    assert.deepEqual(missing, []);
+  });
+
+  test('the dark set names no token the light one hasn’t', () => {
+    const strays = [...dark.keys()].filter(
+      (name) => name.startsWith('--color-') && !light.has(name),
+    );
+    assert.deepEqual(strays, []);
+  });
+
+  test('every dark colour is written out, not borrowed from the palette', () => {
+    // A palette colour no light utility uses isn't written into the page,
+    // so a dark value naming one would be nothing.
+    for (const name of colourNames) {
+      assert.doesNotMatch(dark.get(name) ?? '', /var\(/, name);
+    }
+  });
+
+  test('shadows have dark values too, and the page’s scrollbars and controls are dark', () => {
+    for (const name of [...light.keys()].filter((one) =>
+      one.startsWith('--shadow-'),
+    )) {
+      assert.ok(dark.has(name), `${name} has a dark value`);
+    }
+    assert.match(blockAfter(theme, ':root.dark'), /color-scheme: dark;/);
+  });
+
+  test('paper stays white, with black ink, in both looks', () => {
+    for (const set of [light, dark]) {
+      assert.equal(set.get('--color-paper'), '#ffffff');
+      assert.equal(set.get('--color-paper-ink'), '#1d1d1f');
+    }
+  });
+
+  test('the window’s own wash and veil come from tokens', () => {
+    for (const utility of [
+      'sidebar-gradient',
+      'sidebar-glass',
+      'flow-canvas',
+    ]) {
+      const body = blockAfter(indexCss, `@utility ${utility}`);
+      assert.doesNotMatch(body, /#[0-9a-f]{3,6}\b|rgb\(/i, utility);
+    }
+    // The light material can't be left to show through a dark page.
+    assert.match(indexCss, /html\.vibrant:not\(\.dark\) \.sidebar-gradient/);
+  });
+});
+
+describe('words in Dark Mode', () => {
+  const surfaces = [
+    'canvas',
+    'panel',
+    'inspector',
+    'group',
+    'card',
+    'field',
+    'well',
+    'popup',
+    'menu',
+    'wash',
+  ];
+  /** What must read at 4.5:1, on what. */
+  const pairs: [string, string[]][] = [
+    ['ink', [...surfaces, 'raised', 'brand-soft', 'flow-soft']],
+    ['ink-soft', [...surfaces, 'brand-soft']],
+    ['brand-text', ['canvas', 'wash', 'group', 'brand-soft']],
+    ['accent-text', ['canvas', 'wash', 'group']],
+    ['flow-text', ['canvas', 'wash', 'group']],
+    ['flow-ink', ['flow-soft']],
+    ['danger', ['canvas', 'wash', 'group', 'card', 'brand-soft']],
+    ['danger-strong', ['brand-soft']],
+    ['warning', ['canvas', 'wash', 'group', 'card']],
+    ['warning-strong', ['warning-soft']],
+    ['success', ['canvas', 'wash', 'success-soft']],
+    ['info', ['info-soft']],
+    ['link', ['canvas', 'wash']],
+    ['feed-ink', ['canvas', 'wash']],
+    ['feed-meta', ['canvas', 'wash']],
+    ['feed-heading', ['canvas', 'wash']],
+    ['accent-ink', ['accent-fill']],
+    ['canvas', ['ink']],
+    ['paper-ink', ['paper']],
+  ];
+  for (const [front, backs] of pairs) {
+    test(`${front} reads on ${backs.join(', ')}`, () => {
+      for (const back of backs) {
+        const ratio = contrast(dark, front, back);
+        assert.ok(ratio >= 4.5, `${front} on ${back}: ${ratio.toFixed(2)}`);
+      }
+    });
+  }
+
+  test('a focus ring in the accent stands out at 3:1', () => {
+    for (const back of ['canvas', 'wash', 'group', 'field']) {
+      const ratio = contrast(dark, 'accent', back);
+      assert.ok(ratio >= 3, `accent on ${back}: ${ratio.toFixed(2)}`);
+    }
+  });
+});
+
+describe('words in light, as before', () => {
+  test('ink and ink-soft read on the greys text sits on', () => {
+    for (const back of ['canvas', 'panel', 'group', 'card', 'well']) {
+      for (const front of ['ink', 'ink-soft']) {
+        const ratio = contrast(light, front, back);
+        assert.ok(ratio >= 4.5, `${front} on ${back}: ${ratio.toFixed(2)}`);
+      }
+    }
+    assert.ok(contrast(light, 'ink-soft', 'brand-soft') >= 4.5);
+  });
+});
+
+describe('the main window’s parts', () => {
+  // The windows the main window's page draws alone stay light for now, and
+  // the launcher and Pad have their own looks.
+  const skipped = /^renderer\/(?:launcher|pad|activity|tidy|meetings)\//;
+  // Ink as a signature or a PDF's text is written: on paper, in both looks.
+  const paperInk = /^renderer\/pdf\/sign\/(?:TextThing|TypeIt)\.tsx$/;
+  const srcDir = path.join(import.meta.dirname, '../..');
+  const parts = ['renderer', 'tools'].flatMap((dir) =>
+    readdirSync(path.join(srcDir, dir), { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file))
+      .map((file) => `${dir}/${file}`)
+      .filter((file) => !skipped.test(file)),
+  );
+
+  test('draw no words in a deep shade, or a pale fill, that is fixed in one look', () => {
+    const found = parts.flatMap((file) =>
+      paperInk.test(file)
+        ? []
+        : [
+            ...readFileSync(path.join(srcDir, file), 'utf8').matchAll(
+              /\b(?:text-[a-z]+-(?:[6-9]00|950)|bg-[a-z]+-(?:50|100|200))\b/g,
+            ),
+          ].map(([utility]) => `${file}: ${utility}`),
+    );
+    assert.deepEqual(found, []);
+  });
+
+  test('put no ink-coloured words on a fixed white', () => {
+    const found = parts.flatMap((file) =>
+      [
+        ...readFileSync(path.join(srcDir, file), 'utf8').matchAll(
+          /(["'`])((?:(?!\1)[^\\]|\\.)*)\1/g,
+        ),
+      ]
+        .map(([, , body]) => body)
+        .filter(
+          (body) =>
+            /\bbg-white\b(?!\/)/.test(body) && /\btext-ink\b/.test(body),
+        )
+        .map((body) => `${file}: ${body}`),
+    );
+    assert.deepEqual(found, []);
+  });
+});

@@ -80,10 +80,10 @@ describe('a results link with a warning', () => {
         createElement(FlowLink, { label: 'Done, with a Warning', tone }),
       );
     const warning = pill('warning');
-    assert.match(warning, /bg-amber-100 text-amber-900/);
-    assert.doesNotMatch(warning, /green/);
+    assert.match(warning, /bg-warning-soft text-warning-strong/);
+    assert.doesNotMatch(warning, /success/);
     assert.match(warning, /<svg/);
-    assert.match(pill('done'), /bg-green-100/);
+    assert.match(pill('done'), /bg-success-soft/);
   });
 });
 

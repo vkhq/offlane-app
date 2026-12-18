@@ -29,7 +29,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { Section } from '../components/settingsParts';
 import { installedLine } from '../components/Toolkits';
 import { setSettingsGroup } from '../settingsModal';
-import { goButton, smallButton } from '../toolkit/styles';
+import { brandGoButton, goButton, smallButton } from '../toolkit/styles';
 import { useToolkit } from '../toolkits';
 import {
   cancelEngineDownload,
@@ -50,7 +50,7 @@ import { ENGINES } from '../settings/searchGroups';
 // an update is offered, never made by itself.
 
 /** A destructive action's final button. */
-const dangerButton = goButton.replace('bg-ink', 'bg-brand');
+const dangerButton = brandGoButton;
 
 /** Why engines exist, said above them. */
 const enginesIntro =
@@ -311,7 +311,7 @@ function FamilyRow({
       )}
       {failed && !going && (
         <p role="status" className="flex gap-1.5 pl-9 text-xs text-ink">
-          <CircleAlert size={13} className="mt-px shrink-0 text-brand" />
+          <CircleAlert size={13} className="mt-px shrink-0 text-brand-text" />
           {failed}
         </p>
       )}

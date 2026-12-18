@@ -193,7 +193,7 @@ export function LauncherSettings() {
         {blocked && (
           <Row
             label={
-              <span className="text-red-600">
+              <span className="text-danger">
                 {hotkey} is in use by another app
               </span>
             }
@@ -253,7 +253,7 @@ export function LauncherSettings() {
             state.openAtLogin === null ? (
               'Only in the installed app, not in development.'
             ) : state.openAtLogin === 'needs-approval' ? (
-              <span className="text-red-600">
+              <span className="text-danger">
                 macOS has it turned off. Turn Offlane on in System Settings ›
                 General › Login Items.
               </span>
@@ -494,9 +494,7 @@ export function LauncherSettings() {
         </Row>
         {state.scripts.problem && (
           <Row
-            label={
-              <span className="text-red-600">Scripts can’t be listed</span>
-            }
+            label={<span className="text-danger">Scripts can’t be listed</span>}
             note={state.scripts.problem}
           />
         )}
@@ -505,7 +503,7 @@ export function LauncherSettings() {
         <Section title="Encrypted Data">
           <Row
             label={
-              <span className="text-red-600">
+              <span className="text-danger">
                 {state.databaseProblem.resets === 'all'
                   ? 'The launcher’s encrypted data can’t be read'
                   : 'Clipboard history can’t be read'}
@@ -542,7 +540,7 @@ export function LauncherSettings() {
             note={PERMISSION_TEXT[name].note}
           >
             <span
-              className={`shrink-0 text-xs ${allowed === 'denied' ? 'text-red-600' : 'text-ink-soft'}`}
+              className={`shrink-0 text-xs ${allowed === 'denied' ? 'text-danger' : 'text-ink-soft'}`}
             >
               {permissionLabel[allowed]}
             </span>
@@ -588,7 +586,7 @@ export function LauncherSettings() {
         </Row>
       </Section>
       {error && (
-        <p role="alert" className="px-1 text-xs text-red-600">
+        <p role="alert" className="px-1 text-xs text-danger">
           {error}
         </p>
       )}
@@ -650,7 +648,7 @@ function LauncherKindRow() {
         />
       </Row>
       {error && (
-        <p role="alert" className="px-1 text-xs text-red-600">
+        <p role="alert" className="px-1 text-xs text-danger">
           {error}
         </p>
       )}

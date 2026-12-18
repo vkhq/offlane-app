@@ -281,7 +281,7 @@ function Choice({
               aria-checked={on}
               onClick={() => onChange(choice)}
               className={`h-6.5 flex-1 rounded-md text-[12px] font-medium ${
-                on ? 'bg-canvas text-ink shadow-float' : 'text-ink-soft'
+                on ? 'bg-raised text-ink shadow-float' : 'text-ink-soft'
               }`}
             >
               {choice}

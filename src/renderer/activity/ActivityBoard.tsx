@@ -408,7 +408,9 @@ function BatteryHealth({ live }: { live: BoardLive }) {
             <dt className="py-1 text-ink-soft">{label}</dt>
             <dd
               className={`py-1 tabular-nums ${
-                label === 'Condition' && live.battery?.worn ? 'text-brand' : ''
+                label === 'Condition' && live.battery?.worn
+                  ? 'text-brand-text'
+                  : ''
               }`}
             >
               {value}

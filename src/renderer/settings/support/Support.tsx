@@ -46,7 +46,7 @@ function Status({ said }: { said: Said | null }) {
   return (
     <p
       role={said?.error ? 'alert' : 'status'}
-      className={`flex-1 text-xs ${said?.error ? 'text-brand' : 'text-ink-soft'}`}
+      className={`flex-1 text-xs ${said?.error ? 'text-brand-text' : 'text-ink-soft'}`}
     >
       {said?.words}
     </p>
@@ -168,7 +168,7 @@ function FeedbackForm() {
           />
           <p
             id="feedback-room"
-            className={`text-right text-xs tabular-nums ${tooLong ? 'text-brand' : 'text-ink-faint'}`}
+            className={`text-right text-xs tabular-nums ${tooLong ? 'text-brand-text' : 'text-ink-faint'}`}
           >
             {room}
           </p>

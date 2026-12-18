@@ -265,7 +265,7 @@ export function SignPanel({
                           : 'ring-1 ring-ink/10'
                       }`}
                     >
-                      <span className="grid h-10 place-items-center rounded-md bg-white">
+                      <span className="grid h-10 place-items-center rounded-md bg-paper">
                         {signatures.pictures.get(info.id) ? (
                           <img
                             src={signatures.pictures.get(info.id)}
@@ -326,7 +326,7 @@ export function SignPanel({
           </p>
         )}
         {signatures.problem && (
-          <p role="alert" className="text-[12px] text-red-600">
+          <p role="alert" className="text-[12px] text-danger">
             {signatures.problem}
           </p>
         )}

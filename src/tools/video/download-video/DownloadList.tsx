@@ -40,7 +40,7 @@ export function FfmpegRow() {
       {media.installed ? (
         'Standard codecs'
       ) : (
-        <span className="text-brand">Media toolkit not installed</span>
+        <span className="text-brand-text">Media toolkit not installed</span>
       )}
       {(gplOffered || !media.installed) && (
         <>
@@ -213,7 +213,7 @@ function PlaylistControls({ jobs }: { jobs: Job[] }) {
               await api.cancel(job.id);
             }
           }}
-          className={`${pill} text-brand`}
+          className={`${pill} text-brand-text`}
         >
           Cancel All
         </button>

@@ -361,7 +361,7 @@ export function ResizeEditor({
         />
         <span className="justify-self-end text-right">
           {tooBig || tooSmall ? (
-            <span className="font-medium text-brand">
+            <span className="font-medium text-brand-text">
               {tooBig
                 ? `At most ${maxSide} px a side`
                 : `At least ${minSide} px a side`}
@@ -369,7 +369,7 @@ export function ResizeEditor({
           ) : output && original ? (
             <>
               <span
-                className={`font-medium ${upscale ? 'text-amber-700' : 'text-ink'}`}
+                className={`font-medium ${upscale ? 'text-warning' : 'text-ink'}`}
               >
                 {sizeLabel(output)}
               </span>
@@ -378,7 +378,7 @@ export function ResizeEditor({
                 ({percent}% of {sizeLabel(original)})
               </span>
               {upscale && (
-                <span className="block text-amber-700">
+                <span className="block text-warning">
                   Upscaling: lower quality
                 </span>
               )}

@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { Row, Section, softButton } from '../../components/settingsParts';
 import { BusyRing } from '../../components/sidebarRow';
-import { goButton } from '../../toolkit/styles';
+import { brandGoButton } from '../../toolkit/styles';
 import { account, useAccount } from './useAccount';
 import {
   accountView,
@@ -23,7 +23,7 @@ import { OFFLANE_ACCOUNT } from '../searchGroups';
 // the session; the page is only told who is signed in.
 
 /** The one button that moves on. */
-const brandButton = goButton.replace('bg-ink', 'bg-brand');
+const brandButton = brandGoButton;
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -41,7 +41,7 @@ function Footer({
   return (
     <div className="flex items-center gap-2">
       {error ? (
-        <p role="alert" className="flex-1 text-xs text-brand">
+        <p role="alert" className="flex-1 text-xs text-brand-text">
           {error}
         </p>
       ) : (
@@ -184,7 +184,7 @@ export function Account() {
           <>
             {view.checked}
             {view.problem && (
-              <span className="block text-brand">{view.problem}</span>
+              <span className="block text-brand-text">{view.problem}</span>
             )}
           </>
         }

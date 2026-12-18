@@ -996,7 +996,7 @@ export function RepeatOnPages({
           role="status"
           aria-live="polite"
           className={`-mt-2 min-h-4 text-[12px] leading-4 ${
-            problem ? 'text-red-600' : 'text-ink-soft'
+            problem ? 'text-danger' : 'text-ink-soft'
           }`}
         >
           {problem || 'In the same place on each, from the nearer edges.'}

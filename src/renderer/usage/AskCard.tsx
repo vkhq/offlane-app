@@ -33,7 +33,7 @@ function Answers({ notNowFirst = false }: { notNowFirst?: boolean }) {
   return (
     <>
       {error && (
-        <p role="alert" className="min-w-0 flex-1 text-xs text-brand">
+        <p role="alert" className="min-w-0 flex-1 text-xs text-brand-text">
           {error}
         </p>
       )}
@@ -52,7 +52,7 @@ function Answers({ notNowFirst = false }: { notNowFirst?: boolean }) {
         type="button"
         disabled={busy}
         onClick={() => void answer(true)}
-        className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas"
+        className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-white"
       >
         Share Usage Data
       </button>

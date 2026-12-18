@@ -67,7 +67,7 @@ const row =
 const link = ({ isActive }: { isActive: boolean }) =>
   `${row} ${
     isActive
-      ? 'bg-brand-soft font-semibold text-brand'
+      ? 'bg-brand-soft font-semibold text-brand-text'
       : 'font-medium text-ink/75 hover:bg-ink/5 hover:text-ink'
   }`;
 

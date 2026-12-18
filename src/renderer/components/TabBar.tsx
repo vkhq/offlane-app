@@ -339,7 +339,7 @@ export function TabBar({
       // With the sidebar shown, the traffic lights and its toggle sit in the
       // sidebar's own top row; hidden, the bar clears the lights and takes the
       // toggle.
-      className={`app-drag absolute inset-x-0 top-0 z-20 flex h-10 items-stretch bg-white/20 text-[13px] text-ink transition-[padding] duration-300 ease-out motion-reduce:transition-none ${
+      className={`app-drag absolute inset-x-0 top-0 z-20 flex h-10 items-stretch bg-veil text-[13px] text-ink transition-[padding] duration-300 ease-out motion-reduce:transition-none ${
         sidebarShown ? 'pl-0' : 'pl-22'
       }`}
     >
@@ -352,7 +352,7 @@ export function TabBar({
             aria-pressed={sidebarShown}
             title={`${sidebarShown ? 'Hide' : 'Show'} sidebar (⌘\\)`}
             onClick={onToggleSidebar}
-            className="app-no-drag grid w-10 place-items-center hover:bg-black/5"
+            className="app-no-drag grid w-10 place-items-center hover:bg-ink/5"
           >
             <PanelLeft size={16} />
           </button>
@@ -379,7 +379,7 @@ export function TabBar({
             style={{ left: drag.space.left, width: drag.space.width }}
             className="pointer-events-none absolute inset-y-0 flex px-1 py-1.5 transition-[left] duration-180 ease-[cubic-bezier(0.2,0,0,1)]"
           >
-            <span className="flex-1 rounded-lg bg-black/5" />
+            <span className="flex-1 rounded-lg bg-ink/5" />
           </span>
         )}
         {/* Home has no tab of its own here; the sidebar's Home link and
@@ -416,7 +416,7 @@ export function TabBar({
           aria-label="New tab"
           title="New tab"
           onClick={onNew}
-          className="app-no-drag grid w-8 place-items-center rounded-lg hover:bg-black/8"
+          className="app-no-drag grid w-8 place-items-center rounded-lg hover:bg-ink/8"
         >
           <Plus size={16} />
         </button>
@@ -621,8 +621,8 @@ function TabItem({
           dragged
             ? 'tab-dragging shadow-float'
             : active
-              ? 'bg-black/10'
-              : 'group-hover:bg-black/8'
+              ? 'bg-ink/10'
+              : 'group-hover:bg-ink/8'
         }`}
       >
         <div
@@ -671,7 +671,7 @@ function TabItem({
                 event.stopPropagation();
                 onClose(tab.id);
               }}
-              className="grid size-5 shrink-0 place-items-center rounded-md hover:bg-black/10"
+              className="grid size-5 shrink-0 place-items-center rounded-md hover:bg-ink/10"
             >
               <X size={12} />
             </button>
@@ -697,7 +697,7 @@ function WorkIcon({ icon: Icon, work }: { icon: AppIcon; work: TabWork }) {
     <span
       role="img"
       aria-label={work.label}
-      className="relative grid size-[18px] shrink-0 place-items-center text-flow"
+      className="relative grid size-[18px] shrink-0 place-items-center text-flow-text"
     >
       <svg
         viewBox="0 0 20 20"

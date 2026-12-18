@@ -227,7 +227,10 @@ export function TryRecipe({
             </p>
           )}
           {run.failed.length > 0 && (
-            <ul aria-label="Failed" className="pt-2 text-[12px] text-brand">
+            <ul
+              aria-label="Failed"
+              className="pt-2 text-[12px] text-brand-text"
+            >
               {run.failed.map((one, at) => (
                 <li key={`${at}:${one.file}`}>
                   {one.file}, at step {one.step}: {one.error}

@@ -596,10 +596,10 @@ export function CarriedStack({
     >
       <div className="relative translate-x-3 translate-y-3 -rotate-2 opacity-95">
         {behind >= 2 && (
-          <div className="absolute inset-1.5 translate-x-2 translate-y-2 rotate-6 rounded-[3px] bg-white shadow-float" />
+          <div className="absolute inset-1.5 translate-x-2 translate-y-2 rotate-6 rounded-[3px] bg-paper shadow-float" />
         )}
         {behind >= 1 && (
-          <div className="absolute inset-1.5 translate-x-1 translate-y-1 rotate-3 rounded-[3px] bg-white shadow-float" />
+          <div className="absolute inset-1.5 translate-x-1 translate-y-1 rotate-3 rounded-[3px] bg-paper shadow-float" />
         )}
         {page && (
           <div className="relative drop-shadow-card-hover">

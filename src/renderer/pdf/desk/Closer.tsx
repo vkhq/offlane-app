@@ -426,7 +426,7 @@ export function Closer({
               onClick={() => zoomTo(each)}
               className={`h-6 rounded-[5px] px-2 text-[12px] font-medium tabular-nums ${
                 zoom === each
-                  ? 'bg-canvas text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]'
+                  ? 'bg-raised text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)]'
                   : 'text-ink-soft'
               }`}
             >
@@ -611,7 +611,7 @@ function PageView({
       // A double click goes back, as one on the Board came here.
       onDoubleClick={onBack}
       className={`relative shrink-0 overflow-hidden rounded-[3px] shadow-float ${
-        showing ? 'bg-white' : 'bg-field'
+        showing ? 'bg-paper' : 'bg-field'
       } ${
         goes
           ? 'ring-2 ring-red-600'

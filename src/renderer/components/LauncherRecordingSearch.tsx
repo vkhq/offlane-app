@@ -110,7 +110,7 @@ export function LauncherRecordingSearch() {
       {state.problem !== null && (
         <Row
           label={
-            <span className="text-red-600">Recordings can’t be searched</span>
+            <span className="text-danger">Recordings can’t be searched</span>
           }
           note={state.problem}
         />
@@ -136,7 +136,7 @@ export function LauncherRecordingSearch() {
         </Row>
       ))}
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}

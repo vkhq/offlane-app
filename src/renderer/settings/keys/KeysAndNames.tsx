@@ -90,7 +90,7 @@ export function KeysAndNames() {
 
   if (!api || !page) {
     return error ? (
-      <p role="alert" className="px-1 text-xs text-red-600">
+      <p role="alert" className="px-1 text-xs text-danger">
         {error}
       </p>
     ) : null;
@@ -191,7 +191,7 @@ export function KeysAndNames() {
           ' The shortcuts macOS keeps for itself couldn’t be read, so hotkeys aren’t checked against them.'}
       </p>
       {(error || unplaced) && (
-        <p role="alert" className="px-1 text-xs text-red-600">
+        <p role="alert" className="px-1 text-xs text-danger">
           {error || unplaced}
         </p>
       )}
@@ -236,7 +236,7 @@ function KeysRowLine({
         ) : wrong.length > 0 || off ? (
           <>
             {wrong.length > 0 && (
-              <span role="alert" className="block text-red-600">
+              <span role="alert" className="block text-danger">
                 {wrong.join(' ')}
               </span>
             )}

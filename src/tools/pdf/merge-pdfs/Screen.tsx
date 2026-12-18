@@ -459,7 +459,7 @@ function ShownChoice({
               else onPagesChosen();
             }}
             className={`h-6.5 flex-1 rounded-md text-[12px] font-medium disabled:text-ink-faint ${
-              on ? 'bg-canvas text-ink shadow-sm' : 'text-ink-soft'
+              on ? 'bg-raised text-ink shadow-sm' : 'text-ink-soft'
             }`}
           >
             {label}
@@ -513,7 +513,7 @@ function RangeField({
       </div>
       <p
         id={`${id}-said`}
-        className={`min-h-4 text-[11px] ${problem ? 'text-red-600' : 'text-ink-soft'}`}
+        className={`min-h-4 text-[11px] ${problem ? 'text-danger' : 'text-ink-soft'}`}
       >
         {problem ??
           (value.trim() === '' ? '' : `${chosen} of ${counted(count, 'page')}`)}

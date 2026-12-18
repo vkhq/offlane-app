@@ -313,7 +313,7 @@ export function MenuChoice({
       onPointerMove={onPointerMove}
       onClick={onClick}
       className={`flex h-[26px] shrink-0 cursor-default items-center gap-1.5 rounded-[8px] pr-4 pl-1.5 whitespace-nowrap ${
-        lit ? 'bg-accent text-accent-ink' : ''
+        lit ? 'bg-accent-fill text-accent-ink' : ''
       } ${(readOnly && !chosen) || greyed ? 'text-ink-faint' : ''} ${
         active && greyed && !readOnly ? 'bg-ink/[0.06]' : ''
       }`}

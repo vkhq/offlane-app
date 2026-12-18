@@ -664,7 +664,7 @@ export function FolderCardView({
         <button
           type="button"
           onClick={onChoose}
-          className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-canvas"
+          className="h-7.5 shrink-0 rounded-lg bg-brand px-3.5 font-semibold text-white"
         >
           Choose Folder…
         </button>
@@ -673,7 +673,7 @@ export function FolderCardView({
           <button
             type="button"
             onClick={openFolderSettings}
-            className="font-medium text-accent hover:underline"
+            className="font-medium text-accent-text hover:underline"
           >
             Settings › Offlane Folder
           </button>

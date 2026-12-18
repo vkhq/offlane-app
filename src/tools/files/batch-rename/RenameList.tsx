@@ -440,7 +440,7 @@ function Segmented({
           disabled={disabled && index !== at}
           onClick={() => onChange(choice)}
           className={`h-6 rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-            index === at ? 'bg-canvas text-ink shadow-float' : 'text-ink-soft'
+            index === at ? 'bg-raised text-ink shadow-float' : 'text-ink-soft'
           }`}
         >
           {choice}
@@ -753,7 +753,7 @@ function RowLine({ row }: { row: RenameRow }) {
         {row.newName}
       </span>
       {row.status === 'problem' && row.problem ? (
-        <span className="flex min-w-0 items-center gap-1 justify-self-end text-[12px] font-medium text-red-700">
+        <span className="flex min-w-0 items-center gap-1 justify-self-end text-[12px] font-medium text-danger-strong">
           <CircleAlert size={13} className="shrink-0" />
           <span className="truncate" title={problemWords(row.problem)}>
             {problemWords(row.problem)}

@@ -84,14 +84,14 @@ export type FlowTone =
 // behind the pill.
 // Each pill's words in a deep shade of its own colour, to read at 4.5:1.
 const tones: Record<FlowTone, string> = {
-  plain: 'bg-well text-neutral-700',
-  info: 'bg-blue-100 text-blue-900',
-  busy: 'bg-flow-soft text-indigo-700',
-  done: 'bg-green-100 text-green-900',
-  success: 'bg-green-100 text-green-900',
+  plain: 'bg-well text-ink/80',
+  info: 'bg-info-soft text-info',
+  busy: 'bg-flow-soft text-flow-ink',
+  done: 'bg-success-soft text-success',
+  success: 'bg-success-soft text-success',
   // The amber the app draws its warnings in, never a success's green.
-  warning: 'bg-amber-100 text-amber-900',
-  failed: 'bg-brand-soft text-red-700',
+  warning: 'bg-warning-soft text-warning-strong',
+  failed: 'bg-brand-soft text-danger-strong',
 };
 
 // What is under way, went well or went wrong carries an icon.

@@ -305,7 +305,7 @@ export function FindBar({ finder }: { finder: Finder }) {
         role="status"
         aria-live="polite"
         className={`min-w-16 shrink-0 px-1 text-right text-[12px] tabular-nums ${
-          failed || (searched && count === 0) ? 'text-red-600' : 'text-ink-soft'
+          failed || (searched && count === 0) ? 'text-danger' : 'text-ink-soft'
         }`}
       >
         {busy ? 'Finding…' : words}

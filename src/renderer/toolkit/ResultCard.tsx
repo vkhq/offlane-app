@@ -164,7 +164,7 @@ export function ResultCard({
             <ProgressBar value={progress} label={title} />
           )}
           <span
-            className={`truncate text-[12px] ${failed ? 'text-brand' : 'text-ink-soft'}`}
+            className={`truncate text-[12px] ${failed ? 'text-brand-text' : 'text-ink-soft'}`}
           >
             {details}
           </span>
@@ -190,7 +190,7 @@ export function ResultCard({
                 aria-describedby={describedBy}
                 onClick={action.run}
                 className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold ${
-                  action.danger ? 'text-brand' : 'bg-well text-ink'
+                  action.danger ? 'text-brand-text' : 'bg-well text-ink'
                 }`}
               >
                 {action.label}

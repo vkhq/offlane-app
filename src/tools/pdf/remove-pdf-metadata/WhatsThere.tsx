@@ -92,7 +92,7 @@ export function WhatsThere({
             className="flex items-center justify-between gap-3 text-[12px]"
           >
             <span
-              className={`min-w-0 truncate ${one.failed ? 'text-red-600' : 'text-ink-soft'}`}
+              className={`min-w-0 truncate ${one.failed ? 'text-danger' : 'text-ink-soft'}`}
               title={one.name}
             >
               {one.failed

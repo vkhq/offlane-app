@@ -116,7 +116,7 @@ export function Tweaks() {
         turn it on, and macOS is asked for what one needs only then.
       </p>
       {error && (
-        <p role="alert" className="text-xs text-brand">
+        <p role="alert" className="text-xs text-brand-text">
           {error}
         </p>
       )}
@@ -175,7 +175,7 @@ function TweakRowView({
             {status && (
               <span
                 role={status.wrong ? 'alert' : undefined}
-                className={`block ${status.wrong ? 'text-red-600' : ''}`}
+                className={`block ${status.wrong ? 'text-danger' : ''}`}
               >
                 {status.text}
               </span>
@@ -275,7 +275,7 @@ function OptionView({
         )}
       </Row>
       {problem && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-danger">
           {problem}
         </p>
       )}

@@ -86,7 +86,7 @@ export function LockedCard({
     <p
       id={`${id}-said`}
       role="alert"
-      className="min-h-4 text-[12px] text-red-600"
+      className="min-h-4 text-[12px] text-danger"
     >
       {said}
     </p>

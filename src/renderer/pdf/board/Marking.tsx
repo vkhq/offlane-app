@@ -175,7 +175,7 @@ export function MarkedField({
         <p
           id={saidId}
           aria-live="polite"
-          className={`text-[12px] tabular-nums ${problem ? 'text-red-600' : 'text-ink-soft'}`}
+          className={`text-[12px] tabular-nums ${problem ? 'text-danger' : 'text-ink-soft'}`}
         >
           {problem || said}
         </p>

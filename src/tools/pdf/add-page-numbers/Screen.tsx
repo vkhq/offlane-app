@@ -273,7 +273,7 @@ function SpotGrid({
       role="radiogroup"
       aria-label="Position"
       onKeyDown={onKeyDown}
-      className="grid w-24 grid-cols-3 gap-1 self-start rounded-lg bg-white p-1.5 shadow-float ring-1 ring-ink/10"
+      className="grid w-24 grid-cols-3 gap-1 self-start rounded-lg bg-paper p-1.5 shadow-float ring-1 ring-ink/10"
     >
       {SPOTS.map((one, i) => {
         const on = one === spot;
@@ -294,7 +294,7 @@ function SpotGrid({
           >
             <span
               className={`block h-1.5 w-4 rounded-full ${
-                on ? 'bg-brand' : 'bg-ink/15'
+                on ? 'bg-brand' : 'bg-paper-ink/15'
               }`}
             />
           </button>

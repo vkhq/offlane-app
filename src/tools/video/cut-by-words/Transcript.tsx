@@ -165,7 +165,7 @@ export function Transcript({
                     'rounded px-0.5 leading-6',
                     tint,
                     struck && 'text-ink-soft line-through decoration-ink-soft',
-                    fixed && !struck && 'text-accent',
+                    fixed && !struck && 'text-accent-text',
                     saying === index &&
                       'underline decoration-flow decoration-2 underline-offset-4',
                     focus === index && 'ring-1 ring-accent/60',

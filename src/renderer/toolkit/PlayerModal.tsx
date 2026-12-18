@@ -944,7 +944,7 @@ function Failed({
         <button
           type="button"
           onClick={onOpen}
-          className="inline-flex h-8 items-center rounded-full bg-white px-3.5 text-[13px] font-semibold text-ink"
+          className="inline-flex h-8 items-center rounded-full bg-paper px-3.5 text-[13px] font-semibold text-paper-ink"
         >
           Open in Default App
         </button>
