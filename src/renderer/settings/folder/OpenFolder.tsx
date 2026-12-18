@@ -34,7 +34,12 @@ import {
   StepDialog,
   usePresses,
 } from './StepDialog';
-import { openedLock, type OpenedLock } from './steps';
+import {
+  openedLock,
+  type OpenedLock,
+  opensAskingPassword,
+  PASSWORD_NEEDED,
+} from './steps';
 import { folderTrace } from './trace';
 
 // An Offlane folder that is in use already, perhaps copied from another Mac:
@@ -106,6 +111,10 @@ export function OpenScreen({
   const [clash, setClash] = useState<ClashChoice>(DEFAULT_CLASH);
   const [setUpLike, setSetUpLike] = useState(false);
   const [password, setPassword] = useState('');
+  /** Whether Open Folder was pressed with the password needed and not
+   *  typed, and was told so: pressed again, it opens the folder without. */
+  const [asked, setAsked] = useState(false);
+  const passwordField = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const id = useId();
@@ -119,6 +128,14 @@ export function OpenScreen({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!bridge || busy) return;
+    // The password is asked for here, once, rather than on a screen of its
+    // own straight after this one.
+    if (opensAskingPassword(inside, password, asked)) {
+      setAsked(true);
+      setProblem(PASSWORD_NEEDED);
+      passwordField.current?.focus();
+      return;
+    }
     folderTrace('open.submit');
     setBusy(true);
     setProblem('');
@@ -132,7 +149,7 @@ export function OpenScreen({
         ...(typed && { password }),
       });
       setPassword('');
-      onOpened(view, openedLock(inside?.locked, typed));
+      onOpened(view, openedLock(inside?.locked, typed, asked));
     } catch (error) {
       // A password the folder doesn't take is said so, and stays to be put
       // right; main still keeps the folder shown, to try again.
@@ -272,6 +289,7 @@ export function OpenScreen({
           <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 text-[13px]">
             <label htmlFor={`${id}-password`}>Password</label>
             <input
+              ref={passwordField}
               id={`${id}-password`}
               type="password"
               autoFocus

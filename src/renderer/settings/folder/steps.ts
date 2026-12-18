@@ -57,23 +57,53 @@ export function firstStep(
 }
 
 /** What is known of an Offlane folder already, from the screen that opened
- *  it: whether it has a password, and whether that was typed there. */
-export type OpenedLock = { hasPassword: boolean; typed: boolean };
+ *  it: whether it has a password, whether that was typed there, and
+ *  whether the person, told there that it was needed, chose to open the
+ *  folder without it (`later`). */
+export type OpenedLock = { hasPassword: boolean; typed: boolean; later?: true };
 
 /**
  * What the screen that opens an Offlane folder already knows of its
  * password: the folder has one where what it holds says so, or, where that
  * couldn't be read, where one was typed and the folder took it. Null where
- * it isn't known.
+ * it isn't known. `later` is whether it was asked for there and left empty
+ * all the same.
  */
 export function openedLock(
   locked: boolean | undefined,
   typed: boolean,
+  later = false,
 ): OpenedLock | null {
-  if (locked === true) return { hasPassword: true, typed };
+  if (locked === true) {
+    return { hasPassword: true, typed, ...(later && !typed && { later }) };
+  }
   if (locked === undefined && typed) return { hasPassword: true, typed };
   return null;
 }
+
+/** Said on the screen that opens an Offlane folder with a password, as Open
+ *  Folder is pressed with its Password field empty. */
+export const PASSWORD_NEEDED =
+  'Type the folder’s password to open what’s locked in it, or press Open Folder again to type it later.';
+
+/**
+ * Whether Open Folder, pressed on the screen that opens an Offlane folder,
+ * keeps the screen and asks for the folder's password there, rather than
+ * opening the folder and asking for it on a screen of its own, which would
+ * ask the person twice. Only for a folder known to have a password, last
+ * used on another Mac or on one not known, as this Mac may keep the key of
+ * a folder it used; only while the field is empty; and only once (`asked`),
+ * so a second press opens it without, the password then typed later.
+ */
+export const opensAskingPassword = (
+  inside: { locked: boolean; usedBy: string } | null,
+  password: string,
+  asked: boolean,
+): boolean =>
+  inside?.locked === true &&
+  inside.usedBy !== 'this' &&
+  password === '' &&
+  !asked;
 
 /**
  * The password step after a folder is used, or null when there is none:
@@ -86,14 +116,17 @@ export function openedLock(
  * it has read it as not known (an older core, as having no password), so
  * a folder known to have one is never asked to have one set: where its
  * password was typed as it opened, nothing more is asked; where it wasn't,
- * it is asked for, unless this Mac keeps the folder's key already.
+ * it is asked for, unless this Mac keeps the folder's key already or the
+ * person was asked for it there and chose to type it later.
  */
 export function passwordStep(
   view: Pick<FolderPageView, 'private'>,
   opened: OpenedLock | null = null,
 ): 'password' | 'unlock' | null {
   if (opened?.hasPassword) {
-    if (view.private === 'saved') return null;
+    // Asked for on the screen that opened it, and left for later there:
+    // not asked again at once.
+    if (view.private === 'saved' || opened.later) return null;
     return opened.typed && view.private !== 'locked' ? null : 'unlock';
   }
   // Not read yet is how the core answers a folder just given to it, as an
