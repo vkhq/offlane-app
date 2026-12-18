@@ -139,9 +139,45 @@ export const FOLDER_ELSEWHERE_WORDS =
   'This quicklink’s folder isn’t on this Mac. Choose where it is here.';
 
 /** What the form says once that chooser is closed with nothing chosen:
- *  the way to it again, by the button that opens it. */
+ *  the way to it again, by the button's spoken name. */
 export const FOLDER_BUTTON_WORDS =
-  'This quicklink’s folder isn’t on this Mac. Choose where it is with the folder button beside the link.';
+  'This quicklink’s folder isn’t on this Mac. Choose where it is with Choose File or Folder beside the link.';
+
+/** What the form says once a folder is chosen for it: what it is no longer
+ *  missing, and the button that keeps it, by its name (`submit`). */
+export const folderChosenWords = (submit: string): string =>
+  `Folder chosen. ${submit} keeps it.`;
+
+/** Whether a link is a plain path, written as a person writes one in
+ *  Terminal, rather than a URL. */
+const plainPath = (link: string): boolean => /^\s*[/~]/.test(link);
+
+/**
+ * The link a chosen file or folder goes in the field as: the main process
+ * answers with a `file://` URL, which is kept where the link was a URL or
+ * empty, and written back as the plain path it names where the link was a
+ * plain path, so the person's way of writing it stays. A path with a brace
+ * in it stays a URL, where the brace is written as a code: plain, it would
+ * be read as a placeholder. Anything that isn't a file URL of this Mac is
+ * kept as it came.
+ */
+export function chosenLink(before: string, chosen: string): string {
+  if (!plainPath(before) || !chosen.startsWith('file://')) return chosen;
+  try {
+    const url = new URL(chosen);
+    if (
+      url.protocol !== 'file:' ||
+      (url.host !== '' && url.host !== 'localhost')
+    ) {
+      return chosen;
+    }
+    const path = decodeURIComponent(url.pathname);
+    return path.startsWith('/') && !/[{}\0]/.test(path) ? path : chosen;
+  } catch {
+    // A code that doesn't stand for a character.
+    return chosen;
+  }
+}
 
 /** What a form says at its top as it shows: why its file button was
  *  pressed for the person, where main asked for that; else nothing. */

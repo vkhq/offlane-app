@@ -12,7 +12,9 @@ import type {
 import type { ComboShown } from 'offlane-core/shared/tweaks/comboKey';
 import {
   FOLDER_BUTTON_WORDS,
+  chosenLink,
   fileFieldPressed,
+  folderChosenWords,
   pressedWords,
   type FormAnswer,
   isTickList,
@@ -87,7 +89,8 @@ export function FormView({
   const formRef = useRef<HTMLFormElement>(null);
   // Said for as long as the form is open, so it is still there to read
   // once the chooser that opened over it is closed; closed with nothing
-  // chosen, it names the button that opens the chooser again.
+  // chosen, it names the button that opens the chooser again, and once a
+  // folder is chosen, it says so, and which button keeps it.
   const [why, setWhy] = useState(() => pressedWords(view.fields, press));
   const whyId = useId();
 
@@ -118,12 +121,14 @@ export function FormView({
     if (id === null || pressed.current) return;
     pressed.current = true;
     onPressed?.();
+    const before = String(values[id] ?? '');
     void onTool('file').then((result) => {
       if (result?.kind !== 'text') {
         setWhy(FOLDER_BUTTON_WORDS);
         return;
       }
-      change(id, result.text);
+      change(id, chosenLink(before, result.text));
+      setWhy(folderChosenWords(view.submit));
       focusField(id);
     });
     // Only as the form first shows: not as its buttons are made again.
@@ -270,8 +275,15 @@ export function FormView({
                 combo={combo}
                 trailing={iconAfter(view.fields[index + 1], values, change)}
                 onChooseFile={async () => {
+                  const before = String(values[field.id] ?? '');
                   const result = await onTool('file');
-                  return result?.kind === 'text' ? result.text : null;
+                  if (result?.kind !== 'text') return null;
+                  // Where the form says the folder is missing, it now says
+                  // one is chosen; a form that said nothing still doesn't.
+                  setWhy((said) =>
+                    said === null ? null : folderChosenWords(view.submit),
+                  );
+                  return chosenLink(before, result.text);
                 }}
                 onChange={(value) => change(field.id, value)}
               />

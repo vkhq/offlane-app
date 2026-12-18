@@ -1,6 +1,8 @@
 // A quicklink's form opened to find its folder, once the chooser that
-// opened over it by itself is closed with nothing chosen: its line names
-// the button that opens the chooser again, and is read as it changes.
+// opened over it by itself is closed: with nothing chosen, its line names
+// the button that opens the chooser again, by its spoken name; with a
+// folder chosen, it says so, and which button keeps it. Its line is read
+// as it changes, and a link written as a plain path stays one.
 //
 // There is no browser here, so the form is drawn into a small fake page
 // with only the parts React and the form use, its effects run.
@@ -13,6 +15,7 @@ import { act, createElement } from 'react';
 import {
   FOLDER_BUTTON_WORDS,
   FOLDER_ELSEWHERE_WORDS,
+  folderChosenWords,
 } from '../../../shared/launcher/formRules';
 import { FakeDocument, FakeElement } from '../fakePage';
 
@@ -49,14 +52,15 @@ before(() => {
   });
 });
 
-describe('the folder chooser closed with nothing chosen', () => {
-  /** Draws the form as the list shows it, the chooser answering `chosen`;
-   *  gives the form's line before and after the chooser closes. */
-  async function shown(chosen: string | null) {
+describe('the folder chooser over a quicklink’s form', () => {
+  /** Draws the form as the list shows it, its link `link`; each chooser
+   *  that opens over it waits to be answered. */
+  async function shown(link = '') {
     const { createRoot } = await import('react-dom/client');
     const { FormView } =
       require('../../../renderer/launcher/views/FormView') as typeof import('../../../renderer/launcher/views/FormView');
-    let close: (answer: unknown) => void = () => {};
+    const choosers: ((answer: unknown) => void)[] = [];
+    let kept: Record<string, unknown> = {};
     const box = page.createElement('div');
     page.body.appendChild(box);
     const root = createRoot(box as never);
@@ -74,7 +78,7 @@ describe('the folder chooser closed with nothing chosen', () => {
                 kind: 'text',
                 id: 'link',
                 label: 'Link',
-                value: '',
+                value: link,
                 link: true,
               },
             ],
@@ -83,47 +87,109 @@ describe('the folder chooser closed with nothing chosen', () => {
           combo: null,
           toast: null,
           press: 'file',
-          onKeep: () => {},
+          onKeep: (values) => {
+            kept = values;
+          },
           onSubmit: async () => ({ errors: {} }),
-          onTool: (() =>
-            new Promise((resolve) => {
-              close = resolve;
-            })) as never,
+          onTool: ((tool: string) => {
+            assert.equal(tool, 'file');
+            return new Promise((resolve) => void choosers.push(resolve));
+          }) as never,
           onBack: () => {},
         }),
       ),
     );
     const line = () => box.querySelector('p[aria-live]');
-    const before = line()?.textContent;
-    await act(async () =>
-      close(chosen === null ? null : { kind: 'text', text: chosen }),
-    );
-    const after = line();
-    const form = box.querySelector('form');
-    const result = {
-      before,
-      after: after?.textContent,
-      live: after?.getAttribute('aria-live'),
-      describes:
-        after !== null &&
-        form?.getAttribute('aria-describedby') === after.getAttribute('id'),
+    return {
+      line: () => line()?.textContent,
+      /** Whether the form is read with its line, which is read as it
+       *  changes. */
+      read: () => {
+        const said = line();
+        return (
+          said !== null &&
+          said.getAttribute('aria-live') === 'polite' &&
+          box.querySelector('form')?.getAttribute('aria-describedby') ===
+            said.getAttribute('id')
+        );
+      },
+      link: () => kept.link,
+      choosers,
+      /** Closes the chooser open now: with `chosen`, or nothing. */
+      close: async (chosen: string | null) =>
+        act(async () =>
+          choosers.at(-1)?.(
+            chosen === null ? null : { kind: 'text', text: chosen },
+          ),
+        ),
+      /** Presses the folder button beside the link by hand. */
+      pressButton: async () => {
+        const button = box
+          .querySelectorAll('button')
+          .find(
+            (one: FakeElement) =>
+              one.getAttribute('aria-label') === 'Choose File or Folder',
+          );
+        const props = Object.entries(button ?? {}).find(([name]) =>
+          name.startsWith('__reactProps$'),
+        )?.[1] as { onClick?: (event: unknown) => void } | undefined;
+        assert.ok(props?.onClick, 'the folder button can be pressed');
+        await act(async () => props.onClick?.({ currentTarget: button }));
+      },
+      done: async () => {
+        await act(async () => root.unmount());
+        box.parentNode?.removeChild(box);
+      },
     };
-    await act(async () => root.unmount());
-    box.parentNode?.removeChild(box);
-    return result;
   }
 
-  test('names the button beside the link that opens it again', async () => {
-    const { before, after, live, describes } = await shown(null);
-    assert.equal(before, FOLDER_ELSEWHERE_WORDS);
-    assert.equal(after, FOLDER_BUTTON_WORDS);
-    assert.match(after ?? '', /folder button beside the link/);
-    assert.equal(live, 'polite');
-    assert.equal(describes, true);
+  test('closed with nothing chosen, names the button beside the link by its name', async () => {
+    const form = await shown();
+    assert.equal(form.line(), FOLDER_ELSEWHERE_WORDS);
+    await form.close(null);
+    assert.equal(form.line(), FOLDER_BUTTON_WORDS);
+    assert.match(
+      form.line() ?? '',
+      /with Choose File or Folder beside the link\.$/,
+    );
+    assert.equal(form.read(), true);
+    await form.done();
   });
 
-  test('says what it said where a folder was chosen', async () => {
-    const { after } = await shown('/Users/someone/Projects');
-    assert.equal(after, FOLDER_ELSEWHERE_WORDS);
+  test('with a folder chosen, says so, and that Save Quicklink keeps it', async () => {
+    const form = await shown();
+    await form.close('file:///Users/someone/Projects/');
+    assert.equal(form.line(), 'Folder chosen. Save Quicklink keeps it.');
+    assert.equal(form.line(), folderChosenWords('Save Quicklink'));
+    assert.doesNotMatch(form.line() ?? '', /isn’t on this Mac/);
+    assert.equal(form.read(), true);
+    // A link that was empty takes the link as it came.
+    assert.equal(form.link(), 'file:///Users/someone/Projects/');
+    await form.done();
+  });
+
+  test('a folder chosen by hand, after nothing was, says so too', async () => {
+    const form = await shown();
+    await form.close(null);
+    await form.pressButton();
+    assert.equal(form.choosers.length, 2);
+    await form.close('file:///Users/someone/Projects/');
+    assert.equal(form.line(), folderChosenWords('Save Quicklink'));
+    // Closed again with nothing chosen, the folder chosen still stands.
+    await form.pressButton();
+    await form.close(null);
+    assert.equal(form.line(), folderChosenWords('Save Quicklink'));
+    await form.done();
+  });
+
+  test('a link written as a plain path stays a plain path', async () => {
+    const form = await shown('/Users/other/Old Projects');
+    await form.close('file:///Users/someone/My%20Projects');
+    assert.equal(form.link(), '/Users/someone/My Projects');
+    // And as the folder button beside it chooses again.
+    await form.pressButton();
+    await form.close('file:///Users/someone/x%20y');
+    assert.equal(form.link(), '/Users/someone/x y');
+    await form.done();
   });
 });

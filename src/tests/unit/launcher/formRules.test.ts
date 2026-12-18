@@ -8,6 +8,7 @@ import type { KeyPress } from 'offlane-core/shared/launcher/moveKeys';
 import { clearOutQuestion } from 'offlane-core/shared/launcher/screenshotFinder';
 import type { FormField } from 'offlane-core/shared/launcher/views';
 import {
+  chosenLink,
   fileFieldPressed,
   isTickList,
   MAX_PRESS,
@@ -215,6 +216,50 @@ describe('a button pressed as a form shows', () => {
     assert.equal(pressOnShow('file'), 'file');
     for (const raw of [undefined, null, 7, {}, '', 'x'.repeat(MAX_PRESS + 1)]) {
       assert.equal(pressOnShow(raw), undefined, JSON.stringify(raw));
+    }
+  });
+});
+
+describe('the link a chosen file or folder goes in as', () => {
+  const chosen = 'file:///Users/someone/x%20y';
+
+  test('a plain path stays a plain path, its codes written out', () => {
+    assert.equal(chosenLink('/Users/other/x y', chosen), '/Users/someone/x y');
+    assert.equal(chosenLink('~/Projects', chosen), '/Users/someone/x y');
+    assert.equal(
+      chosenLink('/Old', 'file:///Users/someone/Caf%C3%A9%20%23%201'),
+      '/Users/someone/Café # 1',
+    );
+    assert.equal(
+      chosenLink('/Old', 'file://localhost/Users/someone/x'),
+      '/Users/someone/x',
+    );
+  });
+
+  test('a URL, or nothing, takes the URL as it came', () => {
+    for (const before of [
+      '',
+      '   ',
+      'file:///Users/other/x%20y',
+      'https://a.example/{query}',
+    ]) {
+      assert.equal(chosenLink(before, chosen), chosen, before);
+    }
+  });
+
+  test('a path a plain path can’t say stays a URL', () => {
+    for (const odd of [
+      // Braces would be read as a placeholder.
+      'file:///Users/someone/%7Bnot%20a%20placeholder%7D',
+      // Another computer's file.
+      'file://server/share/x',
+      // A code that is no character, and a nul.
+      'file:///Users/someone/%E0%A4%A',
+      'file:///Users/someone/a%00b',
+      // Not a file at all.
+      'https://a.example/x',
+    ]) {
+      assert.equal(chosenLink('/Old', odd), odd, odd);
     }
   });
 });
