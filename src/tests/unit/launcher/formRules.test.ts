@@ -9,6 +9,7 @@ import { clearOutQuestion } from 'offlane-core/shared/launcher/screenshotFinder'
 import type { FormField } from 'offlane-core/shared/launcher/views';
 import {
   chosenLink,
+  defaultChangedWords,
   fileFieldPressed,
   isTickList,
   MAX_PRESS,
@@ -266,5 +267,29 @@ describe('the link a chosen file or folder goes in as', () => {
     ]) {
       assert.equal(chosenLink('/Old', odd), odd, odd);
     }
+  });
+});
+
+describe('Open With, as a quicklink’s link changes', () => {
+  const finder = { value: '', label: 'Finder', note: 'Default' };
+  const safari = { value: '', label: 'Safari' };
+
+  test('a web link that opens in the browser says so under the field', () => {
+    assert.equal(
+      defaultChangedWords(finder, safari, ''),
+      'Opens in Safari, the default for this link.',
+    );
+  });
+
+  test('says nothing while the default is as given, or another is chosen', () => {
+    assert.equal(
+      defaultChangedWords(finder, { value: '', label: 'Finder' }, ''),
+      null,
+    );
+    assert.equal(
+      defaultChangedWords(finder, safari, 'com.google.Chrome'),
+      null,
+    );
+    assert.equal(defaultChangedWords(undefined, safari, ''), null);
   });
 });

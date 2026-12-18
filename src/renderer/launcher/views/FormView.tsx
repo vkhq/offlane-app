@@ -13,6 +13,7 @@ import type { ComboShown } from 'offlane-core/shared/tweaks/comboKey';
 import {
   FOLDER_BUTTON_WORDS,
   chosenLink,
+  defaultChangedWords,
   fileFieldPressed,
   folderChosenWords,
   pressedWords,
@@ -278,7 +279,11 @@ export function FormView({
                 key={field.id}
                 field={
                   field.kind === 'dropdown' && Object.hasOwn(resolved, field.id)
-                    ? withOption(field, resolved[field.id])
+                    ? withOption(
+                        field,
+                        resolved[field.id],
+                        String(values[field.id]),
+                      )
                     : field
                 }
                 value={values[field.id]}
@@ -332,15 +337,27 @@ export function FormView({
   );
 }
 
+/** A choice with the option main has put in place of the one it gave,
+ *  and a line under it where that changed what its default opens in:
+ *  `chosen` is what is chosen now. */
 const withOption = (
   field: Extract<FormField, { kind: 'dropdown' }>,
   option: FormOption,
-) => ({
-  ...field,
-  options: field.options.map((one) =>
-    one.value === option.value ? { ...one, ...option } : one,
-  ),
-});
+  chosen: string,
+) => {
+  const changed = defaultChangedWords(
+    field.options.find((one) => one.value === option.value),
+    option,
+    chosen,
+  );
+  return {
+    ...field,
+    options: field.options.map((one) =>
+      one.value === option.value ? { ...one, ...option } : one,
+    ),
+    ...(changed && { hint: changed }),
+  };
+};
 
 /** The icon's picker, if an icon is the next field. */
 function iconAfter(

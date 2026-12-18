@@ -3,7 +3,11 @@
 // again when main asks for that. No Electron, Node or React imports, so the
 // launcher page and the unit tests load it.
 import type { KeyPress } from 'offlane-core/shared/launcher/moveKeys';
-import type { FormField, FormValues } from 'offlane-core/shared/launcher/views';
+import type {
+  FormField,
+  FormOption,
+  FormValues,
+} from 'offlane-core/shared/launcher/views';
 
 /** What sending a form came to: what is wrong with it, by field, and
  *  whether main asks for it to be sent again before it does it. */
@@ -191,3 +195,19 @@ export const pressedWords = (
   press: string | undefined,
 ): string | null =>
   fileFieldPressed(fields, press) === null ? null : FOLDER_ELSEWHERE_WORDS;
+
+/**
+ * What a choice says under it once main has changed what its default is,
+ * as the field it follows from changed: a web link's Open With, which then
+ * opens in the browser, says so ("Opens in Safari, the default for this
+ * link."). Nothing while the default is still the one first given, or
+ * another choice is made.
+ */
+export function defaultChangedWords(
+  given: FormOption | undefined,
+  now: FormOption,
+  chosen: string,
+): string | null {
+  if (!given || chosen !== now.value || given.label === now.label) return null;
+  return `Opens in ${now.label}, the default for this link.`;
+}
