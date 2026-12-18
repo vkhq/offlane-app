@@ -149,8 +149,7 @@ import {
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import {
-  undoableRun,
-  notUndone,
+  runToUndo,
   undoneAfter,
   withUndone,
 } from '../../shared/launcher/undoneRun';
@@ -428,6 +427,9 @@ export function LauncherApp() {
   /** How often the panel has hidden: an Undo that answers after a hide
    *  adds no card to a panel that has forgotten its cards. */
   const hides = useRef(0);
+  /** The runs ⌘Z was pressed for while the panel showed, so another ⌘Z
+   *  before Undo answers isn't taken for the same run. */
+  const pressedFor = useRef<string[]>([]);
   const undoneIds = useMemo(() => undone.map(({ id }) => id), [undone]);
   const jobs = useMemo(() => withUndone(coreJobs, undone), [coreJobs, undone]);
   /** Runs that ended lately, their cards gone: rows for a while. */
@@ -1357,7 +1359,12 @@ export function LauncherApp() {
   const undoLatest = () => {
     lastHide.current = null;
     // The run it would undo, as the core picks it, to keep its card.
-    const run = undoableRun(notUndone(coreJobs, undoneIds), Date.now())?.job;
+    const run = runToUndo(
+      coreJobs,
+      [...undoneIds, ...pressedFor.current],
+      Date.now(),
+    );
+    if (run) pressedFor.current.push(run.id);
     // Whether the panel is still the one ⌘Z was pressed in when Undo answers.
     const hidesBefore = hides.current;
     void window.launcher
@@ -2044,6 +2051,7 @@ export function LauncherApp() {
     () =>
       window.launcher.onWillHide((keep) => {
         hides.current += 1;
+        pressedFor.current = [];
         window.launcher.cancel();
         hideLater.cancel();
         commandHold.stop();

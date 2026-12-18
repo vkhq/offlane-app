@@ -16,6 +16,7 @@ import { UNDO_KEY_MS, undoNote } from 'offlane-core/shared/launcher/undo';
 import {
   keptUndone,
   notUndone,
+  runToUndo,
   UNDONE_KEPT,
   undoableRun,
   undoneAfter,
@@ -207,5 +208,20 @@ describe('a run undone', () => {
     const kept = [undoneCard(job('b'), CARD_WORDS.undone(1, 0))];
     assert.equal(undoneAfter(kept, run, undoNote(0, 0), true), kept);
     assert.equal(undoneAfter(kept, undefined, said, true), kept);
+  });
+
+  test('a second ⌘Z before the page hears of the first is for the run before', () => {
+    const newer = job('b', { endedAt: NOW - 1_000 });
+    const older = job('a', { endedAt: NOW - 3_000 });
+    // ⌘Z for the newer run; the core undoes it and drops its card, but the
+    // page still lists it when ⌘Z is pressed again.
+    const pressedFor: string[] = [];
+    const first = runToUndo([newer, older], pressedFor, NOW);
+    assert.equal(first?.id, 'b');
+    pressedFor.push('b');
+    // The core now takes the older run: so does the page, so that the card
+    // saying "Undone" is the one of the run the core moved to the Trash.
+    assert.equal(runToUndo([newer, older], pressedFor, NOW)?.id, 'a');
+    assert.equal(runToUndo([older], pressedFor, NOW)?.id, 'a');
   });
 });
