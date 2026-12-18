@@ -446,7 +446,7 @@ let launcherInUse: LauncherKind = 'classic';
 let launcherMaterial: SchemeMode | undefined;
 // The launcher's colour schemes, which the core keeps; those the app kept
 // in a file of its own, before the core did, are moved into it once. The
-// app's native look is always light, so whether macOS is dark is read from
+// app's native look may be held light, so whether macOS is dark is read from
 // the person's own setting, which macOS keeps up as it changes by the hour.
 const oldSchemesFile = path.join(userData, SCHEMES_FILE);
 const systemDark = (): boolean =>
@@ -1146,10 +1146,11 @@ const nativeFollowsMac = canSetAppearance();
 nativeTheme.themeSource = nativeFollowsMac ? 'system' : 'light';
 
 // The look macOS is in, asked by the main window's page as it loads, before
-// it draws. Answered at once, as the page waits for it; a page that isn't
-// the app's own is answered with nothing.
+// it draws. It is not checked by the page guard, which drops what it
+// refuses and would leave the page waiting; so it checks the sender the same
+// way itself, and answers a page that isn't the main window with nothing.
 ipcMain.on(APP_LOOK_IPC.now, (event) => {
-  event.returnValue = (event.senderFrame?.url ?? '').startsWith(pageOrigin)
+  event.returnValue = isUnder(event.senderFrame?.url ?? '', pageOrigin)
     ? appLook.now()
     : null;
 });

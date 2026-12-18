@@ -81,6 +81,11 @@ describe('the app’s native look', () => {
     );
     // The main window's page is told whether its material follows.
     assert.match(index, /materialArg\(nativeFollowsMac\)/);
+    // The look asked for at load is told only to the main window's own page.
+    assert.match(
+      index,
+      /ipcMain\.on\(APP_LOOK_IPC\.now, \(event\) => \{\s*event\.returnValue = isUnder\(event\.senderFrame\?\.url \?\? '', pageOrigin\)/,
+    );
   });
 
   test('every launcher window, and every light-only one, is given its look', () => {
