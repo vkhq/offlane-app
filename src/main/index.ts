@@ -1753,7 +1753,8 @@ const stillNeededIpc = registerStillNeededIpc({
     !quitting &&
     launcherInUse !== 'native' &&
     (launcher?.showable() ?? false),
-  quicklinkFolderAsked: (name) => quicklinkFolder.ask(name),
+  quicklinkFolderAsked: (name) =>
+    name === null ? void quicklinkFolder.take() : quicklinkFolder.ask(name),
 });
 
 // Recipes: the core's, asked as the page. The dialogs are shown here, and

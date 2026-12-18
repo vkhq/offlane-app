@@ -52,8 +52,9 @@ export type StillNeededIpcDeps = {
    *  it is on, and not stood down for the native one. */
   launcherShowable: () => boolean;
   /** Told the name of a quicklink whose form is shown to find its
-   *  folder, so the file panel it opens can say what it is for. */
-  quicklinkFolderAsked?: (name: string) => void;
+   *  folder, so the file panel it opens can say what it is for; told null
+   *  where that form wasn't shown after all, so no other panel says it. */
+  quicklinkFolderAsked?: (name: string | null) => void;
 };
 
 export interface StillNeededIpc {
@@ -155,13 +156,20 @@ export function registerStillNeededIpc(
         // The form opens the file panel as it shows: the panel names the
         // quicklink it is for.
         if (asked.chooseFolder) deps.quicklinkFolderAsked?.(title);
-        const answer = await callForPage<{ shown?: unknown } | null>(
-          registry,
-          page,
-          'launcher.showItem',
-          asked,
-        );
-        if (answer?.shown !== true) throw new Error(LAUNCHER_NOT_SHOWN);
+        try {
+          const answer = await callForPage<{ shown?: unknown } | null>(
+            registry,
+            page,
+            'launcher.showItem',
+            asked,
+          );
+          if (answer?.shown !== true) throw new Error(LAUNCHER_NOT_SHOWN);
+        } catch (error) {
+          // No form opened a panel: the next one, opened by hand, isn't
+          // for this quicklink.
+          if (asked.chooseFolder) deps.quicklinkFolderAsked?.(null);
+          throw error;
+        }
         return { go: 'launcher' };
       }
       // Keys and Names is shown at the item's own row.

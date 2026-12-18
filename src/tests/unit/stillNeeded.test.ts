@@ -23,6 +23,7 @@ import {
 } from 'offlane-core/shared/folder/stillNeeded';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
 import { registerStillNeededIpc } from '../../main/stillNeeded';
+import { folderAsked } from '../../shared/launcher/folderAsked';
 import { PAGE_CHANNELS } from '../../main/ipc/pages';
 import {
   appStoreSearch,
@@ -337,6 +338,8 @@ describe('main, the list and its buttons', () => {
     /** The quicklinks main said a panel is about to be for, and when, as
      *  the launcher was asked to show things. */
     const folderNamed: { name: string; shownBefore: number }[] = [];
+    /** The name main keeps for the next file panel, as main keeps it. */
+    const panelName = folderAsked();
     const registry = {
       has: () => true,
       call: async (method: string, _ctx: unknown, raw: unknown) => {
@@ -366,8 +369,14 @@ describe('main, the list and its buttons', () => {
       openExternal: async (url) => void opened.push(url),
       nativeLauncher: () => launcher.native,
       launcherShowable: () => !launcher.native && launcher.on,
-      quicklinkFolderAsked: (name) =>
-        void folderNamed.push({ name, shownBefore: shownItems.length }),
+      quicklinkFolderAsked: (name) => {
+        if (name === null) {
+          panelName.take();
+          return;
+        }
+        folderNamed.push({ name, shownBefore: shownItems.length });
+        panelName.ask(name);
+      },
     });
     const fromPage = (
       channel: string,
@@ -392,6 +401,7 @@ describe('main, the list and its buttons', () => {
       opened,
       shownItems,
       folderNamed,
+      panelName,
       launcher,
       list,
       press,
@@ -599,6 +609,23 @@ describe('main, the list and its buttons', () => {
     }
     // The rest still do what they do.
     assert.equal((await main.press('app:com.example.paint')).ok, true);
+  });
+
+  test('a quicklink’s form that wasn’t shown leaves no name for the next panel', async () => {
+    for (const launcher of [
+      { native: false, on: true, screen: false },
+      { native: false, on: true, gone: new Set(['quicklink:ql-1']) },
+    ]) {
+      const main = wired(ALL, undefined, launcher);
+      await main.list();
+      const answer = await main.press('folder:quicklink:ql-1');
+      assert.equal(answer.ok, false);
+      assert.deepEqual(main.folderNamed, [
+        { name: 'Projects', shownBefore: 0 },
+      ]);
+      // A panel opened by hand next isn't said to be for that quicklink.
+      assert.equal(main.panelName.take(), null);
+    }
   });
 
   test('with the native launcher, nothing is offered that would show the launcher', async () => {
