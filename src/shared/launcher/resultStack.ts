@@ -1,46 +1,104 @@
 // The run cards above the launcher's list, and the list under them: where
-// the list is scrolled to as the cards or the panel change its height,
-// which edges of the cards' stack fade as more cards lie past them, and
+// the list is scrolled to as its selection, what it shows or its height
+// change, which edges of the cards' stack fade as more cards lie past them, and
 // where the keys go between the two. No Electron, Node or React imports, so
 // the launcher page and the unit tests load it.
 
-/** A row of the list, measured from the top of what the list scrolls. */
-export interface RowSpan {
+/** A row or a heading of the list, measured from the top of what the
+ *  list scrolls. */
+export interface Span {
   top: number;
   bottom: number;
 }
 
-/** The list, as it is when its height has just changed. */
-export interface ListSpan {
-  /** How far it is scrolled. */
+/** The list, as it is when it is to be placed. */
+export interface ListPlace {
+  /** How far it is scrolled now. */
   top: number;
   /** How tall it is shown. */
   height: number;
-  /** The selected row, if one is. */
-  row: RowSpan | null;
-  /** What is kept clear above the selected row as it is scrolled to: its
-   *  section's heading, when it is the first row there. */
-  above: number;
-  /** What is kept clear below it: the list's end above the footer. */
+  /** The furthest it scrolls. */
+  max: number;
+  /** What is kept clear below the selected row: the list's end above the
+   *  footer. */
   below: number;
+  /** Every section's heading. */
+  headings: readonly Span[];
+  /** The selected row, if one is. */
+  row: Span | null;
+  /** The heading of the selected row's section. */
+  heading: Span | null;
+  /** Whether the selected row is its section's first, so its heading is
+   *  kept in sight with it. */
+  first: boolean;
+  /** Placed from the list's top, as at its first row or its starting row,
+   *  rather than from where it is scrolled now. */
+  fromTop: boolean;
 }
 
 /**
- * Where the list is scrolled to once its height changes, as when run cards
- * come above it or the panel grows from slim to whole. The list's top, with
- * its first heading whole, whenever the selected row is in sight from
- * there; otherwise the least scroll that brings that row, and the heading
- * above it when it is a section's first, into sight. A scroll kept from a
- * shorter list would otherwise leave a heading half cut off at the top.
+ * Where the list is scrolled to: the least scroll, from its top or from
+ * where it is, that shows the selected row clear of the footer, and its
+ * heading too when it is a section's first. Placed from the top with a row
+ * that only fits further down, as a starting row under runs passed over,
+ * the list starts at that row's own heading rather than partway through
+ * the rows above it. And it never stops with a heading cut at its top:
+ * the heading is shown whole, or scrolled past.
  */
-export function scrollForHeight(list: ListSpan): number {
-  const { top, height, row, above, below } = list;
-  if (height <= 0) return top;
-  if (!row || row.bottom + below <= height) return 0;
-  if (row.top - above < top) return Math.max(0, row.top - above);
-  if (row.bottom + below > top + height) return row.bottom + below - height;
-  return top;
+export function placeList(list: ListPlace): number {
+  const { height, max, below, headings, row, heading, first, fromTop } = list;
+  if (height <= 0) return list.top;
+  const base = fromTop ? 0 : list.top;
+  if (!row) return base;
+  // The least scroll that shows the row clear of the footer, and the most
+  // that keeps its top (and its heading, for a section's first) in sight.
+  const least = Math.max(0, row.bottom + below - height);
+  const most = Math.max(0, first && heading ? heading.top : row.top);
+  let at = Math.min(Math.max(base, least), most);
+  if (
+    fromTop &&
+    at > 0 &&
+    heading &&
+    heading.top >= at &&
+    heading.top <= most
+  ) {
+    at = heading.top;
+  }
+  at = Math.max(0, Math.min(at, max));
+  // A heading cut at the top is shown whole, or scrolled past where the
+  // list reaches that far; else shown whole, the row then nearer the foot.
+  const cut = headings.find((one) => one.top < at && at < one.bottom);
+  if (cut) at = cut.top >= least || cut.bottom > max ? cut.top : cut.bottom;
+  return at;
 }
+
+/** Whether the person has scrolled the list since it was last placed at
+ *  `placed`: a list they scrolled is left where they put it as its height
+ *  changes. A pixel's leeway, as a zoomed page scrolls by fractions. */
+export const scrolledSincePlaced = (
+  placed: number | null,
+  top: number,
+): boolean => placed !== null && Math.abs(top - placed) > 1;
+
+/** What the list shows, in short, for placing it again as it changes: how
+ *  many run cards are above it, what is held, and each section's heading,
+ *  its number of rows and its first. */
+export const listShownKey = (
+  cards: number,
+  held: string | null | undefined,
+  sections: readonly {
+    heading: string;
+    items: readonly { id: string }[];
+  }[],
+): string =>
+  [
+    cards,
+    held ?? '',
+    ...sections.map(
+      ({ heading, items }) =>
+        `${heading}:${items.length}:${items[0]?.id ?? ''}`,
+    ),
+  ].join('|');
 
 /** Which edges of the cards' stack fade: where more cards lie past them,
  *  so a card is never seen cut off at a hard edge. */

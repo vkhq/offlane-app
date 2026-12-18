@@ -4,7 +4,9 @@
 // drawn as the page draws them, to see that the selected row no longer
 // scrolls itself into view while the place is kept.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { createElement, isValidElement, type ReactNode } from 'react';
@@ -153,15 +155,20 @@ function drawn(follow?: boolean) {
 }
 
 describe('scrolling to the selected row', () => {
-  test('happens as the selection moves, as before', () => {
-    const rows = drawn();
-    assert.equal(typeof rows[1].ref, 'function');
-    assert.equal(rows[0].ref, undefined);
-    let scrolled = 0;
-    (rows[1].ref as (row: object) => void)({
-      scrollIntoView: () => scrolled++,
-    });
-    assert.equal(scrolled, 1);
+  // The list's own source, where it follows its selection.
+  const source = readFileSync(
+    path.join(import.meta.dirname, '../../../renderer/launcher/ResultList.tsx'),
+    'utf8',
+  );
+
+  test('happens as the selection moves, not on every drawing', () => {
+    // No row scrolls itself into view as it is drawn: that scrolled the
+    // list again whenever anything above it changed its height.
+    for (const row of drawn()) assert.equal(row.ref, undefined);
+    assert.match(
+      source,
+      /useLayoutEffect\(\(\) => \{\s*if \(!follow \|\| selected < 0\) return;\s*document\s*\.getElementById\(resultId\(selected\)\)\s*\?\.scrollIntoView\(\{ block: 'nearest' \}\);\s*\}, \[follow, selected, selectedItem\]\);/,
+    );
   });
 
   test('is skipped while the list keeps its place', () => {

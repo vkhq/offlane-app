@@ -1,12 +1,13 @@
-// One, two and six run cards above the launcher's list: the list's first
-// heading is whole below the cards once the list's height has changed, the
-// cards' stack fades where a card is cut off at its edge, and the keys go
-// where one ↵ does what is shown: to the search field when a file is handed
-// over, up the list rather than into the cards from a row below its first,
-// and never shown on a row while a card has them.
+// One, two and six run cards above the launcher's list, and conversions
+// one after another: the list is placed so that no heading is ever cut off
+// at its top under the cards, whatever it was scrolled to before; the
+// cards' stack fades where a card is cut off at its edge; and the keys go
+// where one ↵ does what is shown.
 //
-// There is no layout here, so the panel is laid out from the launcher's own
-// tokens, with a card as tall as Chromium draws one with a two-line note.
+// The list is laid out from what ResultList itself draws: its headings and
+// rows, in its order, each as tall as its own class's launcher token. The
+// list's height under the cards is as Chromium lays out the panel with
+// them, measured; and every height besides is tried too.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
@@ -16,15 +17,20 @@ import { describe, test } from 'node:test';
 import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { finishedItem } from 'offlane-core/shared/launcher/finished';
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   heldAnew,
-  scrollForHeight,
+  type ListPlace,
+  listShownKey,
+  placeList,
+  scrolledSincePlaced,
   shownSelected,
+  type Span,
   stackEdges,
   upToCards,
 } from '../../../shared/launcher/resultStack';
-import { PANEL_HEIGHT } from '../../../shared/launcher/size';
 
 const require = createRequire(import.meta.filename);
 
@@ -38,6 +44,8 @@ require.cache[toolsPath] = noTools;
 
 const { JobCards } =
   require('../../../renderer/launcher/JobCards') as typeof import('../../../renderer/launcher/JobCards');
+const { ResultList } =
+  require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 
 const launcherDir = path.join(
   import.meta.dirname,
@@ -57,28 +65,266 @@ const pixels = (name: string) => {
   return Number(value);
 };
 
-const HEADER = pixels('spacing-launcher-header');
-const HEADING = pixels('spacing-launcher-heading');
-const ROW = pixels('spacing-launcher-row');
-const STACK = pixels('spacing-launcher-jobs');
+/** What is kept clear under the selected row, and under the list's last:
+ *  the footer and the fade above it. */
 const LIST_END =
   pixels('spacing-launcher-footer') + pixels('spacing-launcher-list-fade');
-/** A card with a two-line note, as Chromium draws it; the gap between
- *  cards (gap-1.5) and the space under the stack (pb-1.5). */
-const CARD = 74;
-const GAP = 6;
-const UNDER = 6;
 
-/** The stack's height and the list's, with `cards` cards. */
-const laidOut = (cards: number) => {
-  const content = cards * CARD + (cards - 1) * GAP;
-  const stack = Math.min(content, STACK);
-  return {
-    content,
-    stack,
-    list: PANEL_HEIGHT - HEADER - stack - UNDER,
-  };
+/** The list, as ResultList draws it: each heading and row in its order,
+ *  as tall as the launcher token its class names. */
+function layOut(sections: { heading: string; items: LauncherItem[] }[]) {
+  const markup = renderToStaticMarkup(
+    createElement(ResultList, {
+      sections,
+      selected: 0,
+      onSelect: () => {},
+      onRun: () => {},
+    }),
+  );
+  const root = /<div id="launcher-results"[^>]*class="([^"]*)"/.exec(markup);
+  assert.ok(root);
+  // Its own space under the last row: pb-1.
+  assert.match(root[1]!, /\bpb-1\b/);
+  const headings: Span[] = [];
+  const rows: (Span & { heading: Span; first: boolean })[] = [];
+  let y = 0;
+  let heading: Span | null = null;
+  const parts = markup.matchAll(
+    /<(?:p|div) id="launcher-result(?:s-heading-\d+|-\d+)"[^>]*?class="([^"]*)"/g,
+  );
+  for (const [tag, classes = ''] of parts) {
+    const size = /\bh-launcher-([a-z-]+)\b/.exec(classes)?.[1];
+    assert.ok(size, `a height of its own: ${tag}`);
+    const span = { top: y, bottom: y + pixels(`spacing-launcher-${size}`) };
+    y = span.bottom;
+    if (tag.includes('-heading-')) {
+      heading = span;
+      headings.push(span);
+    } else {
+      assert.ok(heading);
+      rows.push({ ...span, heading, first: rows.at(-1)?.heading !== heading });
+    }
+  }
+  return { headings, rows, content: y + 4 + LIST_END };
+}
+
+const run = (index: number) =>
+  finishedItem({
+    id: `0b6f3c56-1f3e-4c8e-9d2a-5e7f8a9b0c${String(index).padStart(2, '0')}`,
+    title: `Converted look-three-test (${index}).md`,
+    detail: 'Saved as look-three-test.txt (110 bytes) in the Download Folder.',
+    state: 'done',
+    made: 1,
+    endedAt: 0,
+    carded: false,
+    seen: true,
+    retry: false,
+  });
+
+const appRow = (title: string): LauncherItem => ({
+  id: `app:${title}`,
+  source: 'app',
+  title,
+  actions: ['open'],
+});
+
+const SUGGESTIONS = ['Safari', 'Notes', 'Mail', 'Music', 'Maps', 'Photos'];
+
+/** The list after a run: the runs passed over under Just Finished, then
+ *  the suggestions, whose first is the starting row. */
+const afterRun = (passedOver: number) =>
+  layOut([
+    {
+      heading: 'Just Finished',
+      items: Array.from({ length: passedOver }, (_, index) => run(index)),
+    },
+    { heading: 'Suggestions', items: SUGGESTIONS.map(appRow) },
+  ]);
+
+/** The list's height under the cards, as Chromium lays out the 475-high
+ *  panel with them: while the newest card's run is under way, and once it
+ *  has ended (its progress bar gone, its note's lines come). Six fill the
+ *  stack to its height either way. */
+const MEASURED: Record<number, readonly number[]> = {
+  1: [320, 332],
+  2: [240, 252],
+  6: [229, 229],
 };
+
+/** The list placed for `row`, from `top`, at `height`. */
+const place = (
+  list: ReturnType<typeof layOut>,
+  row: number,
+  height: number,
+  top: number,
+  fromTop: boolean,
+) => {
+  const at = list.rows[row]!;
+  const place: ListPlace = {
+    top,
+    height,
+    max: Math.max(0, list.content - height),
+    below: LIST_END,
+    headings: list.headings,
+    row: at,
+    heading: at.heading,
+    first: at.first,
+    fromTop,
+  };
+  return placeList(place);
+};
+
+/** What is seen at the list's top edge, scrolled to `at`. */
+const atTopEdge = (list: ReturnType<typeof layOut>, at: number) => ({
+  headingCut: list.headings.some((one) => one.top < at && at < one.bottom),
+  rowCut: list.rows.some((one) => one.top < at && at < one.bottom),
+});
+
+for (const cards of [1, 2, 6]) {
+  describe(`${cards} run card${cards > 1 ? 's' : ''} above the list, after a run`, () => {
+    for (const passedOver of [4, 5]) {
+      const list = afterRun(passedOver);
+      const start = passedOver;
+      for (const height of MEASURED[cards]!) {
+        test(`${passedOver} runs passed over, the list ${height} high: no heading cut, the starting row clear of the footer`, () => {
+          // Scrolled before, as the held file's rows were, or not at all;
+          // the list's height the same as before the run, or not.
+          for (const before of [0, 37, 78, 89, 184, 300]) {
+            const at = place(list, start, height, before, true);
+            const seen = atTopEdge(list, at);
+            assert.equal(seen.headingCut, false, `from ${before}: ${at}`);
+            // A row is cut at the top only where the list's end is
+            // reached, as when it is scrolled as far as it goes.
+            assert.ok(
+              !seen.rowCut || at === Math.max(0, list.content - height),
+              `from ${before}: ${at}`,
+            );
+            const row = list.rows[start]!;
+            assert.ok(row.top >= at, `from ${before}: the row's top`);
+            assert.ok(
+              row.bottom + LIST_END <= at + height ||
+                at === Math.max(0, list.content - height),
+              `from ${before}: the row clear of the footer`,
+            );
+            // From wherever it was, the same place: nothing from before
+            // is kept.
+            assert.equal(at, place(list, start, height, 0, true));
+          }
+        });
+      }
+    }
+
+    test('with all of Just Finished in sight, its heading is at the top', () => {
+      const list = afterRun(2);
+      for (const height of MEASURED[cards]!) {
+        const at = place(list, 2, height, 89, true);
+        if (list.rows[2]!.bottom + LIST_END <= height) assert.equal(at, 0);
+        else assert.equal(at, list.rows[2]!.heading.top);
+      }
+    });
+  });
+}
+
+describe('six conversions in a row', () => {
+  test('each run places the list again, its height the same or not', () => {
+    // A card more each run; the stack is full from the third on, so the
+    // list's height stays the same, but what it shows changes.
+    const sections = [
+      { heading: 'Just Finished', items: [run(1)] },
+      { heading: 'Suggestions', items: SUGGESTIONS.map(appRow) },
+    ];
+    const held = [
+      { heading: 'Do Now', items: [appRow('Convert')] },
+      { heading: 'Suggestions', items: SUGGESTIONS.map(appRow) },
+    ];
+    const keys = new Set<string>();
+    for (let cards = 1; cards <= 6; cards += 1) {
+      const handed = listShownKey(cards - 1, 'held-file', held);
+      const ran = listShownKey(cards, null, sections);
+      assert.notEqual(handed, ran);
+      keys.add(handed);
+      keys.add(ran);
+    }
+    assert.equal(keys.size, 12);
+  });
+
+  test('the page places the list by that key', () => {
+    assert.match(
+      app,
+      /shown: listShownKey\(jobs\.length, attached\?\.id, sections\)/,
+    );
+  });
+});
+
+describe('a list the person has scrolled', () => {
+  test('is left where they put it as a card changes height', () => {
+    assert.equal(scrolledSincePlaced(0, 100), true);
+    assert.equal(scrolledSincePlaced(184, 184.4), false);
+    assert.equal(scrolledSincePlaced(null, 100), false);
+  });
+
+  test('moving the selection from there scrolls only as far as it must', () => {
+    const list = afterRun(5);
+    // Scrolled to 100 by the person, ↓ to the row after the starting row.
+    const at = place(list, 6, 332, 100, false);
+    const row = list.rows[6]!;
+    assert.ok(row.bottom + LIST_END <= at + 332);
+    assert.ok(at >= 100);
+    assert.equal(atTopEdge(list, at).headingCut, false);
+  });
+});
+
+describe('the list, at every height', () => {
+  test('never stops with a heading cut at its top', () => {
+    const list = afterRun(5);
+    for (let height = 100; height <= 411; height += 1) {
+      for (let row = 0; row < list.rows.length; row += 1) {
+        for (const fromTop of [true, false]) {
+          for (const before of [0, 50, 150]) {
+            const at = place(list, row, height, before, fromTop);
+            assert.equal(
+              atTopEdge(list, at).headingCut,
+              false,
+              `${height} high, row ${row}, from ${before}`,
+            );
+            // The selected row is in sight.
+            assert.ok(list.rows[row]!.top >= at);
+            assert.ok(list.rows[row]!.bottom <= at + height);
+          }
+        }
+      }
+    }
+  });
+
+  test('a hidden list is left as it is; no row, at its top', () => {
+    const base = {
+      top: 50,
+      max: 500,
+      below: LIST_END,
+      headings: [],
+      heading: null,
+      first: false,
+    };
+    assert.equal(
+      placeList({ ...base, height: 0, row: null, fromTop: true }),
+      50,
+    );
+    assert.equal(
+      placeList({ ...base, height: 200, row: null, fromTop: true }),
+      0,
+    );
+  });
+});
+
+describe('the list follows its selection only as it moves', () => {
+  test('not on every drawing', () => {
+    const list = readFileSync(path.join(launcherDir, 'ResultList.tsx'), 'utf8');
+    assert.doesNotMatch(list, /ref=\{\s*active && follow/);
+    assert.match(list, /\[follow, selected, selectedItem\]/);
+    // The launcher's own list is placed by the page alone.
+    assert.match(app, /follow=\{false\}/);
+  });
+});
 
 const job = (index: number): QuickJob => ({
   id: `job-${index}`,
@@ -92,60 +338,30 @@ const job = (index: number): QuickJob => ({
   endedAt: 0,
 });
 
-for (const cards of [1, 2, 6]) {
-  describe(`${cards} run card${cards > 1 ? 's' : ''} above the list`, () => {
-    const { content, stack, list } = laidOut(cards);
-
-    test('the first heading is whole below them, however the list was scrolled', () => {
-      // Scrolled while the list was shorter: the panel growing from slim,
-      // or the cards coming in above it.
-      for (const before of [0, 20, HEADING, 120]) {
-        const top = scrollForHeight({
-          top: before,
-          height: list,
-          // The first row of the first section, under its heading.
-          row: { top: HEADING, bottom: HEADING + ROW },
-          above: HEADING,
-          below: LIST_END,
-        });
-        assert.equal(top, 0, `from ${before}`);
-      }
+describe('the cards’ stack', () => {
+  test('fades only at an edge with more cards past it', () => {
+    // Six cards' content in the stack's height, scrolled to its top, its
+    // middle and its end.
+    const stack = pixels('spacing-launcher-jobs');
+    const content = 6 * 74 + 5 * 6;
+    assert.deepEqual(stackEdges(0, content, stack), {
+      above: false,
+      below: true,
     });
-
-    test('a row further down is brought into view with its heading', () => {
-      // Suggestions' first row, under a Just Finished of six rows.
-      const rowTop = HEADING + 6 * ROW + HEADING;
-      const top = scrollForHeight({
-        top: 0,
-        height: list,
-        row: { top: rowTop, bottom: rowTop + ROW },
-        above: HEADING,
-        below: LIST_END,
-      });
-      if (rowTop + ROW + LIST_END <= list) {
-        assert.equal(top, 0);
-      } else {
-        // The row clear of the footer, and its heading whole above it.
-        assert.equal(top + list, rowTop + ROW + LIST_END);
-        assert.ok(rowTop - HEADING >= top);
-      }
+    assert.deepEqual(stackEdges(40, content, stack), {
+      above: true,
+      below: true,
     });
-
-    test('the stack ends on a clean edge: a fade wherever a card is cut', () => {
-      assert.ok(stack <= STACK);
-      const edges = stackEdges(0, content, stack);
-      assert.equal(edges.above, false);
-      // Only six are more than the stack holds, and fade at its foot.
-      assert.equal(edges.below, cards === 6);
-      if (cards === 6) {
-        const end = stackEdges(content - stack, content, stack);
-        assert.deepEqual(end, { above: true, below: false });
-        const middle = stackEdges(40, content, stack);
-        assert.deepEqual(middle, { above: true, below: true });
-      }
+    assert.deepEqual(stackEdges(content - stack, content, stack), {
+      above: true,
+      below: false,
     });
+    // One or two that fit: no fade.
+    assert.deepEqual(stackEdges(0, 74, 74), { above: false, below: false });
+  });
 
-    test('every card is in the stack that scrolls and fades', () => {
+  test('is drawn with every card in what scrolls and fades', () => {
+    for (const cards of [1, 2, 6]) {
       const markup = renderToStaticMarkup(
         createElement(JobCards, {
           jobs: Array.from({ length: cards }, (_, index) => job(index)),
@@ -164,13 +380,7 @@ for (const cards of [1, 2, 6]) {
       assert.match(region, /\boverflow-y-auto\b/);
       assert.match(region, /\blauncher-stack-fade\b/);
       assert.equal([...markup.matchAll(/data-job=/g)].length, cards);
-    });
-  });
-}
-
-describe('the fade at the stack’s edges', () => {
-  test('is a launcher token, set on the edge the page marks', () => {
-    assert.ok(pixels('spacing-launcher-stack-fade') > 0);
+    }
     const fade = /@utility launcher-stack-fade \{([\s\S]*?)\n\}/.exec(css)?.[1];
     assert.ok(fade);
     assert.match(
@@ -181,22 +391,6 @@ describe('the fade at the stack’s edges', () => {
       fade,
       /&\[data-below\] \{\s*--launcher-stack-below: var\(--spacing-launcher-stack-fade\);/,
     );
-    assert.match(cardsSource, /data-above=\{edges\.above \|\| undefined\}/);
-    assert.match(cardsSource, /data-below=\{edges\.below \|\| undefined\}/);
-  });
-});
-
-describe('the list as its height changes', () => {
-  test('is scrolled afresh, unless it keeps its place after a re-rank', () => {
-    assert.match(app, /new ResizeObserver\(/);
-    assert.match(app, /if \(holdingNow\.current \|\| height === 0\) return;/);
-    assert.match(app, /list\.scrollTop = scrollForHeight\(/);
-  });
-
-  test('a hidden list, or no selected row, is left as it is or put at its top', () => {
-    const base = { top: 50, above: 0, below: LIST_END };
-    assert.equal(scrollForHeight({ ...base, height: 0, row: null }), 50);
-    assert.equal(scrollForHeight({ ...base, height: 200, row: null }), 0);
   });
 });
 
@@ -207,7 +401,6 @@ describe('a file handed over while a card shows', () => {
     // The same file again, or nothing held, leaves the keys where they are.
     assert.equal(heldAnew('held-1', { id: 'held-1' }), false);
     assert.equal(heldAnew('held-1', null), false);
-    // As main's word comes, and before any card can take them back.
     const onHeld = app.slice(app.indexOf('window.launcher.onHeld('));
     assert.match(
       onHeld,
@@ -216,8 +409,6 @@ describe('a file handed over while a card shows', () => {
   });
 
   test('no card takes them back as its run goes on', () => {
-    // A card whose buttons change keeps the keys only while nothing else
-    // has them since.
     assert.match(
       cardsSource,
       /if \(held\.current && keysFree\(ref\.current\)\) \{\s*focusMain\(ref\.current, ring\.current\);/,
@@ -229,7 +420,6 @@ describe('↑ in the search field with cards above', () => {
   test('goes to the cards only from the first row, or no row', () => {
     assert.equal(upToCards(0), true);
     assert.equal(upToCards(-1), true);
-    // A starting row further down moves up the list.
     assert.equal(upToCards(2), false);
     assert.match(
       app,
@@ -246,8 +436,6 @@ describe('one highlight at a time', () => {
       app,
       /shownSelected\(selected, keysInCards && jobs\.length > 0\)/,
     );
-    // Followed wherever the keys go, as a card that goes with them fires
-    // nothing as they leave.
     assert.match(app, /addEventListener\('focusin', onFocusIn\)/);
   });
 });
