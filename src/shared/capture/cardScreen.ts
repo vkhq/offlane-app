@@ -40,6 +40,21 @@ export const CAPTURE_SCREEN_IPC = {
   /** page → main, one way: something done to a card or a pin (ScreenAct),
    *  checked by main against the windows it made. */
   act: 'capture:screen-act',
+  /** main → the launcher's panel: whether capture cards are on screen, so
+   *  it lists Go to Capture Cards only then. Sent as that changes, and
+   *  each time the panel shows. */
+  shown: 'capture:cards-shown',
+} as const;
+
+/** The launcher's command that gives the capture cards the keys, listed
+ *  while cards are on screen: the way in for those who don't use the
+ *  pointer, with no key taken from other apps. The app's own, not the
+ *  core's, so only the panel lists it, and main answers it. The menu bar
+ *  icon's menu offers the same while cards show. */
+export const GO_TO_CARDS = {
+  id: 'command:capture-cards',
+  title: 'Go to Capture Cards',
+  keywords: ['capture cards', 'screenshot', 'keyboard', 'focus'],
 } as const;
 
 /** Settings › Launcher › Captures: the choices for captures taken from the
@@ -544,17 +559,6 @@ export function menuActions(place: 'card' | 'pin'): CardAction[] {
   const order: CardAction[] = ['text', 'tool', 'recipe', 'delete'];
   return order.filter((action) => offeredOn(action, place));
 }
-
-/** The key that gives the capture cards the keys, while they show, from
- *  whatever app is in front: then Tab moves between them, each card's own
- *  keys work, and the card the keys are on stays until they leave it. A
- *  card goes by itself after a few seconds, too soon for many who don't
- *  use the pointer. Held only while a card shows, and let go as the last
- *  goes, so it is taken from no other app for longer. */
-export const CARDS_KEY = {
-  accelerator: 'Control+Alt+Command+C',
-  shown: '⌃⌥⌘C',
-} as const;
 
 /** How long a note stays. */
 export const NOTE_MS = 2_400;

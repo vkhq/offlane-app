@@ -53,6 +53,13 @@ import {
 import { padIdFromRoute } from '../../shared/pad/window';
 import { isKeptItem, keptPictureOf } from '../../shared/capture/keptList';
 import { KeptList } from '../capture/keptList';
+import {
+  asksGoToCards,
+  goToCardsActions,
+  isGoToCards,
+  runGoToCards,
+} from '../capture/goToCards';
+import { CAPTURE_SCREEN_IPC } from '../../shared/capture/cardScreen';
 import { squarePictureOf } from '../capture/windows';
 import { mainTrace, traceOn } from '../../shared/launcher/trace';
 import {
@@ -170,6 +177,13 @@ export interface LauncherDeps {
   /** The core's `projects.close`, for Close Project in the menu bar:
    *  rejects with the core's words. */
   closeProject?: (id: string) => Promise<unknown>;
+  /** The capture cards, for Go to Capture Cards in the panel and the menu
+   *  bar icon's menu: whether any are on screen, and giving them the keys,
+   *  which answers whether there were any. */
+  captureCards?: {
+    shown(): boolean;
+    goTo(): boolean;
+  };
   /** Told when whether the panel can be shown, or the hotkey that shows
    *  it, may have changed: the app's own menu says both. */
   changed?: () => void;
@@ -214,6 +228,9 @@ export interface Launcher {
   /** Settles once the service has had its first say: until then, over the
    *  core's socket, the panel may not have been made yet. */
   joined: Promise<void>;
+  /** Whether capture cards are on screen changed: the panel lists Go to
+   *  Capture Cards only while they are. */
+  cardsShown: (on: boolean) => void;
   /** Lets go of the panel, its menu bar icon and every hotkey, and stops
    *  being the launcher's screen: the native launcher is to be used. */
   standDown: () => void;
@@ -374,6 +391,8 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     if (!panel || panel.window.isDestroyed()) return;
     panel.window.webContents.send(channel, data);
   };
+  /** Whether capture cards are on screen, for Go to Capture Cards. */
+  const cardsOnScreen = () => deps.captureCards?.shown() ?? false;
   // The list of captures, which main answers itself: the core keeps them.
   const kept = new KeptList({
     call: deps.captureCall,
@@ -697,12 +716,19 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         );
       },
       quit: () => deps.quitOfflane(),
+      goToCaptureCards: () => {
+        deps.captureCards?.goTo();
+      },
     };
     const made = tray === null;
     tray ??= createTray(() => {
       const menu = link.menu(held?.ok ? held.accelerator : null);
       const rules = deps.folderRules?.menu();
-      if (!(menu instanceof Promise) && !rules) return trayMenu(menu, actions);
+      // Go to Capture Cards, while there are cards, read as the menu opens.
+      const cards = cardsOnScreen();
+      if (!(menu instanceof Promise) && !rules) {
+        return trayMenu(menu, actions, null, cards);
+      }
       // The rules are asked for as the menu opens; a core that can't say
       // leaves them out.
       return Promise.all([
@@ -711,7 +737,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
           console.warn('[launcher] The folder rules couldn’t be read:', error);
           return null;
         }),
-      ]).then(([state, now]) => trayMenu(state, actions, now));
+      ]).then(([state, now]) => trayMenu(state, actions, now, cards));
     });
     trayClock.update();
     // A new icon goes to the left of the gauges; they are made again, to
@@ -778,6 +804,9 @@ export function startLauncher(deps: LauncherDeps): Launcher {
         () => {
           deps.startTrace?.mark('shown');
           shows.shown();
+          // Whether there are capture cards to go to, told afresh as the
+          // page forgets what it was told while hidden.
+          publish(CAPTURE_SCREEN_IPC.shown, cardsOnScreen());
           return link.shown();
         },
         showAt,
@@ -885,9 +914,17 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       log: traceLog,
     }),
     own: {
-      owns: isKeptItem,
-      run: (request) => kept.run(request),
-      actions: (request) => kept.actions(request),
+      owns: (itemId) => isKeptItem(itemId) || isGoToCards(itemId),
+      run: (request) =>
+        asksGoToCards(request)
+          ? runGoToCards(request, {
+              shown: cardsOnScreen,
+              goTo: () => deps.captureCards?.goTo() ?? false,
+              hide: () => current.hide(),
+            })
+          : kept.run(request),
+      actions: async (request) =>
+        asksGoToCards(request) ? goToCardsActions() : kept.actions(request),
       ownsPicture: (key) => keptPictureOf(key) !== null,
       pictures: (keys) => kept.pictures(keys),
     },
@@ -941,6 +978,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     carryOut,
     agendaChanged: (answer) => agendaLine.heard(answer),
     reachable: () => panel !== null && held?.ok === true,
+    cardsShown: (on) => publish(CAPTURE_SCREEN_IPC.shown, on),
     dismiss: () => {
       const showing = current.isVisible();
       if (showing) void current.hide();

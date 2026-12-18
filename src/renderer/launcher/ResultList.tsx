@@ -26,6 +26,7 @@ import {
   dialLabel,
 } from '../../shared/launcher/dialRow';
 import type { CommandId } from 'offlane-core/shared/launcher/commands';
+import { GO_TO_CARDS } from '../../shared/capture/cardScreen';
 import {
   CAPTURES_COMMAND,
   keptRowOf,
@@ -173,10 +174,11 @@ const chosen = (symbol: string | undefined, art: RowArt): Look =>
 function lookOf(item: LauncherItem): Look {
   switch (item.source) {
     case 'command':
-      // The list of captures is the app's own command, not the core's.
-      return item.id === CAPTURES_COMMAND.id
-        ? keptArt.list
-        : commandArt[item.id as CommandId];
+      // The list of captures and Go to Capture Cards are the app's own
+      // commands, not the core's.
+      if (item.id === CAPTURES_COMMAND.id) return keptArt.list;
+      if (item.id === GO_TO_CARDS.id) return keptArt.cards;
+      return commandArt[item.id as CommandId];
     case 'quicklink':
       return chosen(item.symbol, otherArt.quicklink);
     case 'library':

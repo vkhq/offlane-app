@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 
 import type { CaptureOptions } from 'offlane-core/shared/capture/types';
 import { isCaptureDelay } from 'offlane-core/shared/capture/types';
-import { CARDS_KEY } from '../../shared/capture/cardScreen';
 import { Select } from './LauncherSettings';
 import { Row, Section, Switch } from './settingsParts';
 import { LAUNCHER_CAPTURES } from '../settings/launcher/group';
@@ -16,9 +15,8 @@ const delayLabel = (seconds: number) =>
 
 /**
  * Settings › Launcher › Captures: how long to wait before a capture taken
- * from the launcher or by hotkey, and whether a window keeps its shadow,
- * which the core keeps; and the key that reaches the capture cards. Shown
- * only where `window.captureOptions` exists.
+ * from the launcher or by hotkey, and whether a window keeps its shadow.
+ * The core keeps both. Shown only where `window.captureOptions` exists.
  */
 export function LauncherCaptures() {
   const api = window.captureOptions;
@@ -86,21 +84,6 @@ export function LauncherCaptures() {
           checked={options.shadow}
           onChange={(shadow) => save({ shadow })}
         />
-      </Row>
-      <Row
-        label="Reach the Capture Cards"
-        note="Gives the cards the keys from any app while they show. The card the keys are on stays until they leave it, and Tab moves between cards."
-      >
-        <kbd className="flex shrink-0 gap-1 font-sans">
-          {[...CARDS_KEY.shown].map((key) => (
-            <span
-              key={key}
-              className="grid h-5.5 min-w-5.5 place-items-center rounded-md bg-group px-1.5 text-[11px] font-medium text-ink-soft"
-            >
-              {key}
-            </span>
-          ))}
-        </kbd>
       </Row>
       {error && (
         <p role="alert" className="text-xs text-danger">

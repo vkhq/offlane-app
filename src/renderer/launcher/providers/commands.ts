@@ -4,6 +4,7 @@ import {
 } from 'offlane-core/shared/launcher/commands';
 import { isSystemCommand } from 'offlane-core/shared/launcher/systemCommands';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
+import { GO_TO_CARDS } from '../../../shared/capture/cardScreen';
 import { CAPTURES_COMMAND } from '../../../shared/capture/keptList';
 
 // Offlane's app commands, as launcher items. The list itself is shared
@@ -29,6 +30,14 @@ const appCommandItems: LauncherItem[] = [
     keywords: [...CAPTURES_COMMAND.keywords],
     actions: ['run'],
   },
+  {
+    id: GO_TO_CARDS.id,
+    source: 'command',
+    title: GO_TO_CARDS.title,
+    subtitle: 'Offlane',
+    keywords: [...GO_TO_CARDS.keywords],
+    actions: ['run'],
+  },
 ];
 
 /** The app commands, ranked alongside the tools. */
@@ -46,3 +55,15 @@ export const commandItems: LauncherItem[] = [
   ),
   ...appCommandItems,
 ];
+
+/** The commands listed now: Clipboard History only while the clipboard is
+ *  kept, and Go to Capture Cards only while there are cards to go to. */
+export const listedCommands = (
+  items: readonly LauncherItem[],
+  now: { clipboard: boolean; captureCards: boolean },
+): LauncherItem[] =>
+  items.filter(
+    ({ id }) =>
+      (now.clipboard || id !== 'command:clipboard-history') &&
+      (now.captureCards || id !== GO_TO_CARDS.id),
+  );

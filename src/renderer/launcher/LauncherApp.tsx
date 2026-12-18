@@ -211,7 +211,11 @@ import {
   reloads,
 } from './keys';
 import { answerItem, useCalculator } from './providers/calculator';
-import { commandItems, launcherSettingsItem } from './providers/commands';
+import {
+  commandItems,
+  launcherSettingsItem,
+  listedCommands,
+} from './providers/commands';
 import {
   type CantRunTools,
   featuredToolItems,
@@ -332,15 +336,17 @@ export function LauncherApp() {
   const [commandSubtitles, setCommandSubtitles] = useState<
     Record<string, string> | undefined
   >();
+  /** Whether capture cards are on screen, as main says on every change
+   *  and every show. */
+  const [captureCards, setCaptureCards] = useState(false);
+  useEffect(() => window.launcher.onCaptureCardsShown(setCaptureCards), []);
   const commands = useMemo(
     () =>
       withCommandSubtitles(
-        clipboardOn
-          ? commandItems
-          : commandItems.filter(({ id }) => id !== 'command:clipboard-history'),
+        listedCommands(commandItems, { clipboard: clipboardOn, captureCards }),
         commandSubtitles,
       ),
-    [clipboardOn, commandSubtitles],
+    [clipboardOn, captureCards, commandSubtitles],
   );
   /** The site of a web link on the clipboard, noticed as it showed. */
   const [copiedHost, setCopiedHost] = useState<string | null>(null);

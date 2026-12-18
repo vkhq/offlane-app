@@ -5,18 +5,16 @@
 // capture choices in Settings › Launcher. What the core tells of captures
 // comes on the app's own connection; what the cards' pages send comes on
 // the launcher page's channels, checked against the windows that sent it.
-import { app, globalShortcut, screen } from 'electron';
+import { app, screen } from 'electron';
 
 import type { Effect } from 'offlane-core/shared/launcher/effects';
 import {
   CAPTURE_OPTIONS_IPC,
   CAPTURE_SCREEN_IPC,
-  CARDS_KEY,
   captureOptionsPatchOf,
 } from '../../shared/capture/cardScreen';
 import type { ipcAdapter } from '../ipc/adapter';
 import { type ChannelIpc, fromOrigin } from '../launcher/ipc';
-import { registerHotkey, unregisterHotkey } from '../launcher/screen/hotkey';
 import { launcherOrigin } from '../launcher/screen/window';
 import { CaptureCards } from './cards';
 import { recipesForCapture } from './recipes';
@@ -43,14 +41,23 @@ export interface CaptureScreenDeps {
   carryOut: (effects: Effect[]) => Promise<boolean>;
   /** Whether the windows are made in macOS's dark appearance. */
   dark: boolean;
+  /** Told whether capture cards are on screen, as that changes. */
+  cardsShown?: (on: boolean) => void;
+}
+
+/** The capture cards, running: how to stop them, whether any are on
+ *  screen, and Go to Capture Cards, which answers whether there were any
+ *  to go to. */
+export interface CaptureScreen {
+  stop: () => void;
+  cardsShown: () => boolean;
+  goToCards: () => boolean;
 }
 
 const log = (line: string) => console.warn(`[capture] ${line}`);
 
-/** Starts drawing the capture cards. Answers how to stop. */
-export function startCaptureScreen(deps: CaptureScreenDeps): {
-  stop: () => void;
-} {
+/** Starts drawing the capture cards. */
+export function startCaptureScreen(deps: CaptureScreenDeps): CaptureScreen {
   const workArea = () =>
     screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const cards = new CaptureCards({
@@ -73,14 +80,7 @@ export function startCaptureScreen(deps: CaptureScreenDeps): {
       return folder;
     },
     log,
-    cardsKey: {
-      // Never one the app holds already, as a launcher item's hotkey: it
-      // would be let go of with the cards.
-      take: (onPress) =>
-        !globalShortcut.isRegistered(CARDS_KEY.accelerator) &&
-        registerHotkey(CARDS_KEY.accelerator, onPress).ok,
-      letGo: () => unregisterHotkey(CARDS_KEY.accelerator),
-    },
+    onShown: (on) => deps.cardsShown?.(on),
   });
   const preview = new ScrollPreview({
     call: deps.call,
@@ -107,7 +107,11 @@ export function startCaptureScreen(deps: CaptureScreenDeps): {
     preview.stop();
   };
   app.once('before-quit', stop);
-  return { stop };
+  return {
+    stop,
+    cardsShown: () => cards.cardsShown(),
+    goToCards: () => cards.reach(),
+  };
 }
 
 /** Settings › Launcher › Captures: the choices, and a change to them,

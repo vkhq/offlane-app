@@ -42,6 +42,7 @@ const actions = {
   pauseRules: (paused: boolean) =>
     void calls.push(paused ? 'pause rules' : 'resume rules'),
   closeProject: (id: string) => void calls.push(`close project ${id}`),
+  goToCaptureCards: () => void calls.push('go to capture cards'),
   quit: () => void calls.push('quit'),
 };
 const menu = (state: Partial<TrayState> = {}) =>
@@ -467,5 +468,29 @@ describe('menuName', () => {
 
   test('an & is shown as one', () => {
     assert.equal(menuName('A & B.mp4'), 'A && B.mp4');
+  });
+});
+
+describe('Go to Capture Cards in the menu', () => {
+  const state: TrayState = {
+    hotkey: null,
+    downloads: [],
+    timers: [],
+    clipboard: 'off',
+  };
+
+  test('is there only while capture cards are on screen', () => {
+    assert.ok(
+      !trayMenu(state, actions).some(
+        ({ label }) => label === 'Go to Capture Cards',
+      ),
+    );
+    const all = trayMenu(state, actions, null, true);
+    const at = all.findIndex(({ label }) => label === 'Go to Capture Cards');
+    assert.ok(at > 0);
+    assert.match(all[at - 1].label ?? '', /^Open Launcher/);
+    calls.length = 0;
+    all[at].click?.({} as never, undefined, {} as never);
+    assert.deepEqual(calls, ['go to capture cards']);
   });
 });
