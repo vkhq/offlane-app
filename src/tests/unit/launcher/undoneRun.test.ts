@@ -16,6 +16,7 @@ import { UNDO_KEY_MS, undoNote } from 'offlane-core/shared/launcher/undo';
 import {
   keptUndone,
   notUndone,
+  type RunCard,
   runToUndo,
   UNDONE_KEPT,
   undoableRun,
@@ -25,6 +26,7 @@ import {
   withUndone,
 } from '../../../shared/launcher/undoneRun';
 import { JobCards } from '../../../renderer/launcher/JobCards';
+import { Check, Undo2 } from '../../../renderer/components/icons';
 
 const NOW = 1_766_000_000_000;
 
@@ -43,7 +45,7 @@ const job = (id: string, extra: Partial<QuickJob> = {}): QuickJob => ({
   ...extra,
 });
 
-const draw = (jobs: QuickJob[]) =>
+const draw = (jobs: RunCard[]) =>
   renderToStaticMarkup(
     createElement(JobCards, {
       jobs,
@@ -196,10 +198,11 @@ describe('a run undone', () => {
   test('an Undo that answers after the panel hid adds no card', () => {
     const run = job('a');
     const said = undoNote(1, 0);
-    // Answered while the panel still shows: the run keeps its card.
+    // Answered while the panel still shows: the run keeps its card, which
+    // names the file it saved.
     assert.deepEqual(
       undoneAfter([], run, said, true).map(({ id, detail }) => [id, detail]),
-      [['a', CARD_WORDS.undone(1, 0)]],
+      [['a', 'Undone: clip muted.mov moved to the Trash']],
     );
     // The panel hid meanwhile and forgot its cards: none comes back with
     // the next show.
@@ -223,5 +226,90 @@ describe('a run undone', () => {
     // saying "Undone" is the one of the run the core moved to the Trash.
     assert.equal(runToUndo([newer, older], pressedFor, NOW)?.id, 'a');
     assert.equal(runToUndo([older], pressedFor, NOW)?.id, 'a');
+  });
+
+  test('says which file went to the Trash, where the run saved one', () => {
+    // Three runs of one tool on one picture, each card titled alike.
+    const runs = [1, 2, 3].map((copy) =>
+      job(`r${copy}`, {
+        toolId: 'rotate-images',
+        label: 'look-pic.png',
+        title: 'Rotated look-pic.png',
+        detail: `Saved as look-pic-rotated (${copy}).png (4.2 MB).`,
+      }),
+    );
+    let undone: RunCard[] = [];
+    for (const run of runs) {
+      undone = [...undoneAfter(undone, run, undoNote(1, 0), true)];
+    }
+    assert.deepEqual(
+      undone.map(({ detail }) => detail),
+      [
+        'Undone: look-pic-rotated (3).png moved to the Trash',
+        'Undone: look-pic-rotated (2).png moved to the Trash',
+        'Undone: look-pic-rotated (1).png moved to the Trash',
+      ],
+    );
+  });
+
+  test('says how many where it saved several, kept some, or names none', () => {
+    const named = job('a', { detail: 'Saved as clip muted.mov (4.2 MB).' });
+    // Several saved; one kept as it was changed since.
+    assert.equal(
+      undoneLine(
+        undoNote(2, 0),
+        job('b', { made: 2, detail: 'Saved as a.mov, b.mov (2 files, 1 MB).' }),
+      ),
+      CARD_WORDS.undone(2, 0),
+    );
+    assert.equal(
+      undoneLine(undoNote(1, 1), { ...named, made: 2 }),
+      CARD_WORDS.undone(1, 1),
+    );
+    // A note with no size marks no end to the name; and no run at all.
+    assert.equal(
+      undoneLine(undoNote(1, 0), job('c', { detail: 'Saved as clip.mov.' })),
+      CARD_WORDS.undone(1, 0),
+    );
+    assert.equal(undoneLine(undoNote(1, 0)), CARD_WORDS.undone(1, 0));
+    assert.equal(
+      undoneLine(undoNote(1, 0), named),
+      'Undone: clip muted.mov moved to the Trash',
+    );
+  });
+
+  test('draws its line whole, never broken at a stop in the name', () => {
+    const card = undoneCard(
+      job('a'),
+      undoneLine(
+        undoNote(1, 0),
+        job('a', { detail: 'Saved as Dr. Who.mov (61 MB).' }),
+      )!,
+    );
+    const markup = draw([card]);
+    assert.match(
+      markup,
+      /<p class="[^"]*">Undone: Dr\. Who\.mov moved to the Trash<\/p>/,
+    );
+  });
+
+  test('shows a plain undo arrow, not the tick of a run that ended well', () => {
+    const path = (icon: typeof Check) =>
+      /<path d="([^"]+)"/.exec(
+        renderToStaticMarkup(createElement(icon, {})),
+      )![1];
+    const glyph = (markup: string) =>
+      /<svg [^>]*class="([^"]*)"[^>]*>\s*<path d="([^"]+)"/.exec(markup)!;
+    const [, doneClass, donePath] = glyph(draw([job('b')]));
+    assert.equal(donePath, path(Check));
+    assert.match(doneClass, /\btext-launcher-done\b/);
+    const card = undoneCard(job('b'), CARD_WORDS.undone(1, 0));
+    assert.equal(card.undone, true);
+    const [, undoneClass, undonePath] = glyph(draw([card]));
+    assert.equal(undonePath, path(Undo2));
+    assert.match(undoneClass, /\btext-launcher-soft\b/);
+    assert.doesNotMatch(undoneClass, /\btext-launcher-done\b/);
+    // The core's own cards are never drawn as undone.
+    assert.equal(withUndone([job('a')], [card])[1].undone, undefined);
   });
 });

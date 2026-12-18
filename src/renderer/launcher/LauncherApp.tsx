@@ -150,6 +150,7 @@ import {
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import {
+  type RunCard,
   runToUndo,
   undoneAfter,
   withUndone,
@@ -424,7 +425,7 @@ export function LauncherApp() {
   /** The runs ⌘Z just undid, newest first, whose cards the core has
    *  dropped: kept, saying what Undo did, until each is dismissed or the
    *  panel hides. A few, so a second ⌘Z doesn't take the first's card. */
-  const [undone, setUndone] = useState<readonly QuickJob[]>([]);
+  const [undone, setUndone] = useState<readonly RunCard[]>([]);
   /** How often the panel has hidden: an Undo that answers after a hide
    *  adds no card to a panel that has forgotten its cards. */
   const hides = useRef(0);

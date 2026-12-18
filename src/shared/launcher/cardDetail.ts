@@ -111,3 +111,20 @@ export function shortNames(line: string, most = CARD_NAME_LETTERS): string {
   const names = rest.slice(0, sizes.index);
   return `${SAVED_AS}${middleCut(names, most)}${rest.slice(sizes.index)}`;
 }
+
+/**
+ * The one name a run's note says it saved, from its "Saved as … (61 MB)":
+ * "clip muted.mov". Null where it saved several, where no size follows the
+ * names, as nothing then marks where a name ends, or where it saved none.
+ */
+export function savedName(detail: string): string | null {
+  const line = detailLines(detail).find((one) => one.startsWith(SAVED_AS));
+  if (line === undefined) return null;
+  const rest = line.slice(SAVED_AS.length);
+  const sizes = SIZES.exec(rest);
+  // "(2 files, 1.2 GB)": names of several, joined by commas that a name
+  // can have too.
+  if (!sizes || /^ \(\d+ files, /.test(sizes[0])) return null;
+  const name = rest.slice(0, sizes.index).trim();
+  return name === '' ? null : name;
+}

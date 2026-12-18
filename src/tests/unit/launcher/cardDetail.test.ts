@@ -18,6 +18,7 @@ import {
   CARD_NAME_LETTERS,
   detailLines,
   middleCut,
+  savedName,
   shortNames,
 } from '../../../shared/launcher/cardDetail';
 
@@ -347,5 +348,34 @@ describe('a long stack of run cards', () => {
       markup,
       /<div id="launcher-jobs" role="region" aria-label="Jobs" class="[^"]*\bmax-h-launcher-jobs\b[^"]*\boverflow-y-auto\b/,
     );
+  });
+});
+
+describe('the one name a run saved', () => {
+  test('is read from its note, whatever is in the name', () => {
+    assert.equal(
+      savedName('Saved as look-pic-rotated (3).png (4.2 MB).'),
+      'look-pic-rotated (3).png',
+    );
+    assert.equal(savedName('Saved as Dr. Who.mov (61 MB).'), 'Dr. Who.mov');
+    assert.equal(
+      savedName('Saved as clip.mov (61 MB, 75% smaller).'),
+      'clip.mov',
+    );
+    // With where and why on a line before it, and after its size.
+    assert.equal(savedName(`${REASON}\nSaved as ${SHORT} (2 MB).`), SHORT);
+    assert.equal(
+      savedName(
+        'Saved as clip.mov (18 KB) in the Download Folder, so it isn’t deleted with the original.',
+      ),
+      'clip.mov',
+    );
+  });
+
+  test('is none where the note names several, no size, or nothing saved', () => {
+    assert.equal(savedName('Saved as a.png, b.png (2 files, 1 MB).'), null);
+    assert.equal(savedName('Saved as clip.mov.'), null);
+    assert.equal(savedName('All saved: 3 files, 1 MB.'), null);
+    assert.equal(savedName(''), null);
   });
 });

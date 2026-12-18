@@ -14,16 +14,17 @@ import {
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
 import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
+import type { RunCard } from '../../shared/launcher/undoneRun';
 import {
   type StackEdges,
   stackEdges,
   stackToTop,
 } from '../../shared/launcher/resultStack';
-import { Check, CircleAlert, LoaderCircle } from '../components/icons';
+import { Check, CircleAlert, LoaderCircle, Undo2 } from '../components/icons';
 import { isKey } from './keys';
 
 type JobCardsProps = {
-  jobs: readonly QuickJob[];
+  jobs: readonly RunCard[];
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (id: string, action: QuickJobAction) => void;
   /** ⌘Z: undoes the run that just ended. */
@@ -226,7 +227,7 @@ function JobCard({
   inputRef,
   onAction,
 }: {
-  job: QuickJob;
+  job: RunCard;
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (action: QuickJobAction) => void;
 }) {
@@ -280,6 +281,10 @@ function JobCard({
             size={18}
             className="shrink-0 animate-spin text-launcher-soft motion-reduce:animate-none"
           />
+        ) : job.undone ? (
+          // Undone, not finished: a plain undo arrow, not the green tick
+          // of a run that ended well.
+          <Undo2 size={18} className="shrink-0 text-launcher-soft" />
         ) : state === 'done' ? (
           <Check size={18} className="shrink-0 text-launcher-done" />
         ) : (
@@ -316,8 +321,9 @@ function JobCard({
           was saved, then what, with the tool's own note (what a conversion
           couldn't keep). Each wraps onto as many lines as it needs and is
           never cut, as its end is often the point; a long name with no
-          spaces breaks rather than running off the card. */}
-          {detailLines(detail).map((line, index) => {
+          spaces breaks rather than running off the card. What Undo did is
+          one line, never broken at a stop in the name it says. */}
+          {(job.undone ? [detail] : detailLines(detail)).map((line, index) => {
             // A long saved name is cut in the middle, so its size stays in
             // view; VoiceOver reads it whole.
             const shown = shortNames(line);
