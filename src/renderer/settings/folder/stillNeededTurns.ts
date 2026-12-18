@@ -43,6 +43,11 @@ export function callerApi(api: StillNeededApi, name: string): CallerApi {
  *  way, so a finished download drops off by itself. */
 export const STILL_NEEDED_POLL_MS = 2000;
 
+/** How often the list is asked for again while it shows, with nothing on
+ *  it under way: nothing tells the page when a script is put in the
+ *  scripts folder, so it is looked for this often. */
+export const STILL_NEEDED_LOOK_MS = 5000;
+
 /** The most pages asked for at once: far more than the list can hold. */
 const MOST_PAGES = 100;
 
@@ -176,9 +181,9 @@ export const busyWords = (kind: StillNeededKind): string =>
 /**
  * `read`, asked as often as there is reason to, but never more than once
  * at a time: asked while it reads, it reads once more when that ends, for
- * what changed meanwhile, however many times it was asked. The core's word
- * that the launcher's settings changed can come many times a second while
- * the file index looks, and each reading has the core work the list out.
+ * what changed meanwhile, however many times it was asked. Each reading
+ * has the core work the list out, and one that is slow mustn't pile up
+ * behind the timer and the window's focus.
  */
 export function oneAtATime(read: () => Promise<unknown>): () => void {
   let reading = false;

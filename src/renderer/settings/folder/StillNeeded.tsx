@@ -29,6 +29,7 @@ import {
   loadStillNeeded,
   oneAtATime,
   scriptsOffCount,
+  STILL_NEEDED_LOOK_MS,
   STILL_NEEDED_POLL_MS,
   type StillNeededList,
 } from './stillNeededTurns';
@@ -54,23 +55,36 @@ const bridgeFor = (name: string): CallerApi | null =>
   window.stillNeeded ? callerApi(window.stillNeeded, name) : null;
 
 /**
- * Calls `read` each time there may be more to list: as the window comes
- * back to the front, as the page is shown again, and as the core says the
- * launcher's settings changed, which count the scripts in the scripts
- * folder, so a script added while the list shows is seen without leaving.
- * Returns what stops it.
+ * Calls `read` each time there may be more to list: every little while
+ * (STILL_NEEDED_LOOK_MS) while the page is shown, as nothing tells it when
+ * a script is put in the scripts folder, and at once as the window comes
+ * back to the front or the page is shown again. The timer stops while the
+ * page is hidden, and for good once stopped. Returns what stops it.
  */
 function askAgainOn(read: () => void): () => void {
-  const shown = () => {
-    if (document.visibilityState === 'visible') read();
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const look = () => {
+    timer ??= setInterval(read, STILL_NEEDED_LOOK_MS);
   };
+  const rest = () => {
+    if (timer !== null) clearInterval(timer);
+    timer = null;
+  };
+  const shown = () => {
+    if (document.visibilityState === 'hidden') {
+      rest();
+      return;
+    }
+    look();
+    read();
+  };
+  if (document.visibilityState !== 'hidden') look();
   window.addEventListener('focus', read);
   document.addEventListener('visibilitychange', shown);
-  const stopChanged = window.fileSearch?.onChanged(read);
   return () => {
+    rest();
     window.removeEventListener('focus', read);
     document.removeEventListener('visibilitychange', shown);
-    stopChanged?.();
   };
 }
 
@@ -226,8 +240,8 @@ export function NeedsList({
 
 /**
  * The screen: the list, asked for as it opens, as the window comes back to
- * the front and after each press, and every little while while something
- * on it is under way. `first` is the list where it was already asked for,
+ * the front and after each press, every little while as it stays shown,
+ * and more often while something on it is under way. `first` is the list where it was already asked for,
  * with `api`, the bridge it was asked with. `onGo` takes the person to the
  * page's own place a button names, and `onScripts` to where Script
  * Commands are turned on; `onDone` closes the screen, as Done and Escape
@@ -420,7 +434,8 @@ export function StillNeededDialog({
 
 /**
  * Settings › Offlane Folder's row for the list: how many things this Mac
- * still needs, asked as the page shows, as the window comes back, as how
+ * still needs, asked as the page shows, every little while as it stays
+ * shown, as the window comes back, as how
  * the folder stands changes (`folder`), as while a folder just opened is
  * still being taken in, and as Check Folder ends (`checked`), which may
  * have taken something back; and Show List…, which opens the screen.

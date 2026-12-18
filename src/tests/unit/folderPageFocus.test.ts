@@ -11,7 +11,7 @@
 // no folder in use, where results go is said once. What this Mac still
 // needs is asked again as how the folder stands changes.
 import assert from 'node:assert/strict';
-import { before, beforeEach, describe, test } from 'node:test';
+import { before, beforeEach, describe, mock, test } from 'node:test';
 
 import { act, createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -29,6 +29,7 @@ import {
   resultsNotBackWords,
 } from '../../shared/offlaneFolder';
 import type { StillNeededApi } from '../../shared/stillNeeded';
+import { STILL_NEEDED_LOOK_MS } from '../../renderer/settings/folder/stillNeededTurns';
 import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
 
 const HOME = '/Users/someone';
@@ -98,8 +99,6 @@ let movingNow: { answer: () => void } | null = null;
 let stopSaid: string | null = null;
 /** How many times what this Mac still needs was asked for. */
 let needsAsked = 0;
-/** Those told when the core says the launcher's settings changed. */
-const settingsListeners = new Set<() => void>();
 
 /** The elements under `node` whose text is `text`, innermost first. */
 function findAll(node: FakeNode, text: string): FakeElement[] {
@@ -215,12 +214,6 @@ before(async () => {
     document: page,
     offlaneFolder,
     stillNeeded,
-    fileSearch: {
-      onChanged: (listener: () => void) => {
-        settingsListeners.add(listener);
-        return () => settingsListeners.delete(listener);
-      },
-    },
     HTMLElement: FakeElement,
     HTMLIFrameElement: class {},
     addEventListener() {},
@@ -634,24 +627,38 @@ describe('what this Mac still needs', () => {
     }
   });
 
-  test('is asked again as the core says the launcher’s settings changed, as a script is added', async () => {
-    const close = await draw();
+  test('is asked again every little while as the page shows, as a script is added', async () => {
+    mock.timers.enable({ apis: ['setInterval'] });
     try {
-      assert.match(page.body.textContent, /This Mac has everything it needs\./);
-      const first = needsAsked;
-      // A script added to the folder while the page shows.
-      core.needs = true;
-      await act(async () => {
-        for (const listener of settingsListeners) listener();
-      });
+      const close = await draw();
+      try {
+        assert.match(
+          page.body.textContent,
+          /This Mac has everything it needs\./,
+        );
+        const first = needsAsked;
+        // A script added to the folder while the page shows: nothing says
+        // so, until the list is next looked at.
+        core.needs = true;
+        await act(async () => mock.timers.tick(STILL_NEEDED_LOOK_MS - 1));
+        await settle();
+        assert.equal(needsAsked, first, 'not before its time');
+        await act(async () => mock.timers.tick(1));
+        await settle();
+        assert.equal(needsAsked, first + 1, 'once in one look');
+        assert.match(page.body.textContent, /1 thing can’t come in a folder\./);
+        assert.ok(button('Show List…') && !button('Show List…')?.disabled);
+      } finally {
+        await close();
+      }
+      // Gone with the page: no more looks.
+      const after = needsAsked;
+      await act(async () => mock.timers.tick(STILL_NEEDED_LOOK_MS * 3));
       await settle();
-      assert.equal(needsAsked, first + 1);
-      assert.match(page.body.textContent, /1 thing can’t come in a folder\./);
-      assert.ok(button('Show List…') && !button('Show List…')?.disabled);
+      assert.equal(needsAsked, after);
     } finally {
-      await close();
+      mock.timers.reset();
     }
-    assert.equal(settingsListeners.size, 0, 'no longer told once gone');
   });
 
   test('is asked again once Check Folder ends, which may have taken something back', async () => {

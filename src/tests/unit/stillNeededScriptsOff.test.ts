@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { after, before, describe, test } from 'node:test';
+import { after, before, describe, mock, test } from 'node:test';
 
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -213,6 +213,72 @@ describe('a folder whose script stays off on this Mac', () => {
       ),
     );
     assert.equal((page.match(/<button/g) ?? []).length, 1);
+  });
+
+  test('a script added while the list shows is on it within one look', async () => {
+    const { callerApi, loadStillNeeded, STILL_NEEDED_LOOK_MS } =
+      await import('../../renderer/settings/folder/stillNeededTurns');
+    const { StillNeededScreen } =
+      await import('../../renderer/settings/folder/StillNeeded');
+    const { createRoot } = await import('react-dom/client');
+
+    const document = new FakeDocument();
+    const view = {
+      document,
+      stillNeeded,
+      HTMLElement: FakeElement,
+      HTMLIFrameElement: class {},
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    document.defaultView = view;
+    Object.assign(globalThis, {
+      window: view,
+      document,
+      HTMLElement: FakeElement,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    });
+
+    const api = callerApi(stillNeeded, 'screen');
+    const first = await loadStillNeeded(api, 0);
+    assert.deepEqual(first.scriptsOff, ['tidy.sh']);
+    const script = path.join(FOLDER, 'support', 'scripts', 'say-hello.sh');
+    // Only the screen's look is a fake clock's: the core's work is real.
+    mock.timers.enable({ apis: ['setInterval'] });
+    const box = document.createElement('div');
+    document.body.appendChild(box);
+    const root = createRoot(box as never);
+    try {
+      await act(async () =>
+        root.render(
+          createElement(StillNeededScreen, {
+            first,
+            api,
+            onGo: () => {},
+            onScripts: () => {},
+            onDone: () => {},
+          }),
+        ),
+      );
+      assert.doesNotMatch(document.body.textContent, /say-hello\.sh/);
+      // Put in the folder's scripts folder, as Finder would, with nothing
+      // telling the page. Its header says it is a script.
+      writeFileSync(
+        script,
+        '#!/bin/sh\n# @offlane.title Say Hello\necho hello\n',
+      );
+      chmodSync(script, 0o755);
+      await act(async () => mock.timers.tick(STILL_NEEDED_LOOK_MS));
+      await until(async () => {
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+        return /say-hello\.sh/.test(document.body.textContent);
+      }, 'the added script is listed');
+      assert.match(document.body.textContent, /2 scripts stay off\./);
+    } finally {
+      await act(async () => root.unmount());
+      mock.timers.reset();
+      rmSync(script, { force: true });
+    }
   });
 
   test('its button closes the list and opens Settings › Launcher at Script Commands', async () => {
