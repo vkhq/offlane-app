@@ -96,6 +96,10 @@ import {
   suggestedFolder,
 } from './offlaneFolder';
 import { registerStillNeededIpc } from './stillNeeded';
+import {
+  folderAsked,
+  quicklinkFolderPanel,
+} from '../shared/launcher/folderAsked';
 import { registerBreakNudgesIpc } from './breakNudges';
 import { registerAgendaIpc } from './agenda';
 import { registerTodayIpc } from './today';
@@ -1733,6 +1737,9 @@ const offlaneFolderIpc = registerOfflaneFolderIpc({
   reveal: (folder) => shell.openPath(folder),
   log: (line) => console.warn(line),
 });
+// The quicklink whose folder the list sent the person to find, kept here
+// alone between the press that shows its form and the panel it opens.
+const quicklinkFolder = folderAsked();
 // What this Mac still needs once a folder from another Mac is opened: the
 // core's list, and each thing's button, done only when it is pressed.
 const stillNeededIpc = registerStillNeededIpc({
@@ -1746,6 +1753,7 @@ const stillNeededIpc = registerStillNeededIpc({
     !quitting &&
     launcherInUse !== 'native' &&
     (launcher?.showable() ?? false),
+  quicklinkFolderAsked: (name) => quicklinkFolder.ask(name),
 });
 
 // Recipes: the core's, asked as the page. The dialogs are shown here, and
@@ -2526,6 +2534,12 @@ const appReady = app.whenReady().then(async () => {
         isQuitting: () => quitting,
         getMainWindow: () => mainWindow,
         createMainWindow: createWindow,
+        folderAsked: () => {
+          const name = quicklinkFolder.take();
+          return name === null
+            ? null
+            : quicklinkFolderPanel(name, app.getPath('home'));
+        },
         outputsOf: (jobId) => work.outputsOf(jobId),
         // Record This Meeting opens the recorder, which waits for the
         // person to start it.

@@ -11,6 +11,7 @@ import type {
 } from 'offlane-core/shared/launcher/views';
 import type { ComboShown } from 'offlane-core/shared/tweaks/comboKey';
 import {
+  FOLDER_BUTTON_WORDS,
   fileFieldPressed,
   pressedWords,
   type FormAnswer,
@@ -85,8 +86,9 @@ export function FormView({
   const [resolved, setResolved] = useState<Record<string, FormOption>>({});
   const formRef = useRef<HTMLFormElement>(null);
   // Said for as long as the form is open, so it is still there to read
-  // once the chooser that opened over it is closed.
-  const [why] = useState(() => pressedWords(view.fields, press));
+  // once the chooser that opened over it is closed; closed with nothing
+  // chosen, it names the button that opens the chooser again.
+  const [why, setWhy] = useState(() => pressedWords(view.fields, press));
   const whyId = useId();
 
   const focusField = (id: string) =>
@@ -117,7 +119,10 @@ export function FormView({
     pressed.current = true;
     onPressed?.();
     void onTool('file').then((result) => {
-      if (result?.kind !== 'text') return;
+      if (result?.kind !== 'text') {
+        setWhy(FOLDER_BUTTON_WORDS);
+        return;
+      }
       change(id, result.text);
       focusField(id);
     });
@@ -238,6 +243,8 @@ export function FormView({
         {why && (
           <p
             id={whyId}
+            // Said again as it changes, once the chooser is closed.
+            aria-live="polite"
             className="px-4 pb-2 text-launcher-small text-launcher-soft"
           >
             {why}

@@ -138,6 +138,11 @@ export function fileFieldPressed(
 export const FOLDER_ELSEWHERE_WORDS =
   'This quicklink’s folder isn’t on this Mac. Choose where it is here.';
 
+/** What the form says once that chooser is closed with nothing chosen:
+ *  the way to it again, by the button that opens it. */
+export const FOLDER_BUTTON_WORDS =
+  'This quicklink’s folder isn’t on this Mac. Choose where it is with the folder button beside the link.';
+
 /** What a form says at its top as it shows: why its file button was
  *  pressed for the person, where main asked for that; else nothing. */
 export const pressedWords = (

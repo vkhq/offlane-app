@@ -55,6 +55,7 @@ import { isKeptItem, keptPictureOf } from '../../shared/capture/keptList';
 import { KeptList } from '../capture/keptList';
 import { squarePictureOf } from '../capture/windows';
 import { mainTrace, traceOn } from '../../shared/launcher/trace';
+import { panelOptions } from '../../shared/launcher/folderAsked';
 import { mainFrameTrace } from '../../shared/launcher/frameTrace';
 import { showTrace } from './showTrace';
 import { createExecutor } from './screen/executor';
@@ -107,6 +108,12 @@ export interface LauncherDeps {
   getMainWindow: () => BrowserWindow | null;
   /** Opens the main window again after it was closed. */
   createMainWindow: () => void;
+  /** What the panel for a file or folder says, where it opens for a
+   *  quicklink whose folder the person was sent to find: taken once. */
+  folderAsked?: () => Pick<
+    OpenDialogOptions,
+    'message' | 'buttonLabel' | 'defaultPath'
+  > | null;
   /** Told when the launcher opened the main window or brought it forward:
    *  from a row, or from the menu bar's menu. */
   windowShown?: (via: 'launcher' | 'menu_bar') => void;
@@ -544,7 +551,10 @@ export function startLauncher(deps: LauncherDeps): Launcher {
    *  it is open, or over the main window. */
   let choosing = false;
   const choose = async (choice: Choice): Promise<string[]> => {
-    const { over, options } = DIALOGS[choice];
+    const { over, options: always } = DIALOGS[choice];
+    // A quicklink's form opened to find its folder says so in the panel
+    // too, which covers the form while it is open.
+    const options = panelOptions(choice, always, deps.folderAsked);
     if (over === 'window') {
       const window = deps.getMainWindow();
       const { filePaths } = window

@@ -141,6 +141,10 @@ export class FakeElement extends FakeNode {
     visit(this);
     return found;
   }
+  /** The first element under this one that `selector` matches, or null. */
+  querySelector(selector: string): FakeElement | null {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
   /** Every element is drawn. */
   getClientRects() {
     return { length: 1 };

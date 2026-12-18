@@ -51,6 +51,9 @@ export type StillNeededIpcDeps = {
   /** Whether the app's own launcher has a panel to show things in now:
    *  it is on, and not stood down for the native one. */
   launcherShowable: () => boolean;
+  /** Told the name of a quicklink whose form is shown to find its
+   *  folder, so the file panel it opens can say what it is for. */
+  quicklinkFolderAsked?: (name: string) => void;
 };
 
 export interface StillNeededIpc {
@@ -136,7 +139,7 @@ export function registerStillNeededIpc(
       const key = keyParam(raw);
       const kept = shown.get(page.id)?.get(caller)?.get(key);
       if (kept === undefined) throw new Error(NOTHING_TO_PRESS);
-      const { press } = kept;
+      const { press, title } = kept;
       const place = pressPlace(press);
       if (place === 'launcher') {
         // Shown by the thing's id, which the core turns into the view its
@@ -149,6 +152,9 @@ export function registerStillNeededIpc(
         if (deps.nativeLauncher() || !deps.launcherShowable()) {
           throw new Error(LAUNCHER_NOT_SHOWN);
         }
+        // The form opens the file panel as it shows: the panel names the
+        // quicklink it is for.
+        if (asked.chooseFolder) deps.quicklinkFolderAsked?.(title);
         const answer = await callForPage<{ shown?: unknown } | null>(
           registry,
           page,

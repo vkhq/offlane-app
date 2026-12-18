@@ -334,6 +334,9 @@ describe('main, the list and its buttons', () => {
     const opened: string[] = [];
     /** What the core was asked to show in the launcher, each time. */
     const shownItems: Record<string, unknown>[] = [];
+    /** The quicklinks main said a panel is about to be for, and when, as
+     *  the launcher was asked to show things. */
+    const folderNamed: { name: string; shownBefore: number }[] = [];
     const registry = {
       has: () => true,
       call: async (method: string, _ctx: unknown, raw: unknown) => {
@@ -363,6 +366,8 @@ describe('main, the list and its buttons', () => {
       openExternal: async (url) => void opened.push(url),
       nativeLauncher: () => launcher.native,
       launcherShowable: () => !launcher.native && launcher.on,
+      quicklinkFolderAsked: (name) =>
+        void folderNamed.push({ name, shownBefore: shownItems.length }),
     });
     const fromPage = (
       channel: string,
@@ -386,6 +391,7 @@ describe('main, the list and its buttons', () => {
       asked,
       opened,
       shownItems,
+      folderNamed,
       launcher,
       list,
       press,
@@ -544,6 +550,9 @@ describe('main, the list and its buttons', () => {
       { itemId: 'quicklink:ql-1', chooseFolder: true },
     ]);
     assert.deepEqual(main.opened, []);
+    // The quicklink's name, for the file panel its form opens, is kept
+    // before its form is shown; a script's row opens no panel.
+    assert.deepEqual(main.folderNamed, [{ name: 'Projects', shownBefore: 1 }]);
   });
 
   test('a launcher that couldn’t be shown is said, not answered as shown', async () => {
