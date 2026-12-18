@@ -8,6 +8,7 @@ import {
 import {
   type FolderInsideView,
   LAST_USED_ON,
+  usedByWords,
 } from '../../../shared/folderOpening';
 import {
   type FolderPageView,
@@ -56,7 +57,8 @@ function Note({ text }: { text: string }) {
  * with its full stop, are kept together on one line, so "on" is never left
  * at the end of a line without the name; the name is cut with an ellipsis
  * only where they are longer than the whole line, its full stop going with
- * it.
+ * it. However much of the name is drawn, the line is read whole, with the
+ * full name in it, and the name shows whole as the pointer rests on it.
  */
 function UsedBy({ inside }: { inside: FolderInsideView | null }) {
   if (inside === null) {
@@ -68,10 +70,15 @@ function UsedBy({ inside }: { inside: FolderInsideView | null }) {
   return (
     <p className="flex gap-1.5 text-xs text-ink-soft">
       <Info size={13} className="mt-px shrink-0" />
-      <span className="min-w-0 flex-1">
+      <span className="sr-only">{usedByWords('other', inside.macName)}</span>
+      {/* Drawn in parts, which VoiceOver would read as parts: the line is
+          read from the words above instead. */}
+      <span aria-hidden="true" className="min-w-0 flex-1">
         <span className="inline-flex max-w-full align-bottom">
           <span className="shrink-0 whitespace-pre">{LAST_USED_ON.before}</span>
-          <span className="min-w-0 truncate">{inside.macName}.</span>
+          <span className="min-w-0 truncate" title={inside.macName}>
+            {inside.macName}.
+          </span>
         </span>
         {LAST_USED_ON.after}
       </span>

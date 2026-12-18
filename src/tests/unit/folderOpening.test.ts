@@ -34,6 +34,7 @@ import {
   PART_NAMES,
   shownMacName,
   USED_BY_WORDS,
+  usedByWords,
 } from '../../shared/folderOpening';
 import {
   folderPageView,
@@ -758,7 +759,7 @@ describe('the screens as they render', () => {
     assert.match(
       page,
       new RegExp(
-        `Last used on </span><span class="[^"]*\\btruncate\\b[^"]*">${long}\\.</span></span> Once it’s open here`,
+        `Last used on </span><span class="[^"]*\\btruncate\\b[^"]*"[^>]*>${long}\\.</span></span> Once it’s open here`,
       ),
     );
     // "Last used on" and the name are one part, which moves to a line of
@@ -767,7 +768,7 @@ describe('the screens as they render', () => {
     assert.match(
       page,
       new RegExp(
-        `<span class="inline-flex max-w-full[^"]*"><span class="shrink-0 whitespace-pre">Last used on </span><span class="min-w-0 truncate">${long}\\.</span></span>`,
+        `<span class="inline-flex max-w-full[^"]*"><span class="shrink-0 whitespace-pre">Last used on </span><span class="min-w-0 truncate" title="${long}">${long}\\.</span></span>`,
       ),
     );
     // The choice's label is cut where its line runs out, too.
@@ -778,6 +779,42 @@ describe('the screens as they render', () => {
     assert.ok(!page.includes('…'));
     assert.match(open(INSIDE), />Set Up Like the Other Mac</);
     assert.ok(open(INSIDE).includes(USED_BY_WORDS.other));
+  });
+
+  test('gives the cut Mac name whole, read and on hover', () => {
+    const long = `Re${'a'.repeat(60)}ch`;
+    const page = open({ ...INSIDE, macName: long });
+    // Read as one sentence, with the whole name in it.
+    assert.ok(
+      page.includes(
+        `<span class="sr-only">${usedByWords('other', long)}</span>`,
+      ),
+    );
+    // The line drawn in parts, its name cut, isn't read as well.
+    assert.match(
+      page,
+      /<span aria-hidden="true" class="min-w-0 flex-1"><span class="inline-flex max-w-full/,
+    );
+    // The name shows whole as the pointer rests on it.
+    assert.match(
+      page,
+      new RegExp(
+        `<span class="[^"]*\\btruncate\\b[^"]*" title="${long}">${long}\\.<`,
+      ),
+    );
+    // A name that is markup stays text there too.
+    const marked = open({ ...INSIDE, macName: '<b>Studio</b> & Mac' });
+    assert.ok(
+      marked.includes(
+        'Last used on &lt;b&gt;Studio&lt;/b&gt; &amp; Mac. Once it’s open here',
+      ),
+    );
+    assert.ok(marked.includes('title="&lt;b&gt;Studio&lt;/b&gt; &amp; Mac"'));
+    // No name: one line, read as it is drawn.
+    assert.doesNotMatch(
+      open(INSIDE),
+      /sr-only|aria-hidden="true" class="min-w-0/,
+    );
   });
 
   test('says when what it holds couldn’t be read, and still opens it', () => {
