@@ -42,8 +42,10 @@ noTools.loaded = true;
 noTools.exports = { toolEntries: new Map(), toolLaunches: new Map() };
 require.cache[toolsPath] = noTools;
 
-const { JobCards } =
+const { focusJobs, JobCards } =
   require('../../../renderer/launcher/JobCards') as typeof import('../../../renderer/launcher/JobCards');
+const { Footer } =
+  require('../../../renderer/launcher/Footer') as typeof import('../../../renderer/launcher/Footer');
 const { ResultList } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 
@@ -478,8 +480,85 @@ describe('one highlight at a time', () => {
     assert.equal(shownSelected(3, false), 3);
     assert.match(
       app,
-      /shownSelected\(selected, keysInCards && jobs\.length > 0\)/,
+      /shownSelected\(\s*selected,\s*cardButton !== null && jobs\.length > 0,?\s*\)/,
     );
     assert.match(app, /addEventListener\('focusin', onFocusIn\)/);
+  });
+});
+
+describe('after a run starts', () => {
+  test('the keys stay in the search field: no card takes them', () => {
+    // What comes of a run: the search field has the keys, whatever it
+    // started, and the run's card is never handed them.
+    const settle = app.slice(app.indexOf('const settle = '));
+    const body = settle.slice(0, settle.indexOf('\n  };\n'));
+    assert.match(
+      body,
+      /inputRef\.current\?\.focus\(\);\s*if \(result\.job\) return;/,
+    );
+    assert.doesNotMatch(body, /setFocusJob\(result\.job\)/);
+  });
+
+  test('so one ↵ never presses a card’s button: the footer names the row’s action', () => {
+    const row = appRow('Download Video');
+    const markup = renderToStaticMarkup(
+      createElement(Footer, { item: row, toast: null }),
+    );
+    assert.match(markup, />Open Application</);
+    assert.doesNotMatch(markup, /Copy/);
+  });
+});
+
+describe('moving the keys into the cards', () => {
+  test('gives the first card’s main button the keys, with its ring', () => {
+    const calls: (FocusOptions | undefined)[] = [];
+    const selectors: string[] = [];
+    const was = globalThis.document;
+    globalThis.document = {
+      querySelector: (selector: string) => {
+        selectors.push(selector);
+        return { focus: (options?: FocusOptions) => calls.push(options) };
+      },
+    } as unknown as Document;
+    try {
+      assert.equal(focusJobs(), true);
+    } finally {
+      globalThis.document = was;
+    }
+    assert.deepEqual(calls, [{ focusVisible: true }]);
+    assert.ok(selectors[0]?.startsWith('#launcher-jobs '));
+  });
+
+  test('the footer then names that button, not the row', () => {
+    const markup = renderToStaticMarkup(
+      createElement(Footer, {
+        item: appRow('Download Video'),
+        toast: null,
+        card: 'Copy',
+      }),
+    );
+    assert.match(markup, />Copy<\/span><kbd[^>]*>↵</);
+    assert.doesNotMatch(markup, /Open Application/);
+    // Each of a card's buttons says what it does, for the footer.
+    const markupCards = renderToStaticMarkup(
+      createElement(JobCards, {
+        jobs: [{ ...job(0), opens: true }],
+        focusId: null,
+        inputRef: createRef<HTMLInputElement>(),
+        onAction: () => {},
+        onUndo: () => {},
+      }),
+    );
+    const buttons = [...markupCards.matchAll(/<button[^>]*>/g)];
+    assert.ok(buttons.length > 1);
+    for (const [button] of buttons) assert.match(button, /data-says="[^"]+"/);
+    assert.match(
+      app,
+      /const onFocusIn = \(\) => setCardButton\(focusedCardButton\(\)\);/,
+    );
+    assert.match(
+      app,
+      /card=\{\s*cardButton !== null && jobs\.length > 0 \? cardButton : undefined\s*\}/,
+    );
   });
 });

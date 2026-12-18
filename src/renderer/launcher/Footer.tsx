@@ -46,6 +46,9 @@ type FooterProps = {
    *  answered ("Saves to: Download Folder"); none while it isn't known, or
    *  for a row that saves nothing. */
   savesTo?: string | null;
+  /** What ↵ does with the run card's button that has the keys, if one
+   *  has them: said in place of the selected row's actions. */
+  card?: string;
 };
 
 /** What is said at the left, over the list's end: on the bar's own ground,
@@ -120,6 +123,7 @@ export function Footer({
   enterTitle,
   command,
   savesTo,
+  card,
 }: FooterProps) {
   const savesToId = useId();
   // Said at the left, after what is known of what is held.
@@ -134,6 +138,18 @@ export function Footer({
   const dial = (item?.dial?.stops.length ?? 0) > 0;
   // Only with the action it describes.
   const line = item && action ? savesTo : null;
+  if (card) {
+    // The keys are on a card's button: ↵ presses it, not the row's action.
+    return (
+      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
+        <Said text={said} />
+        <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
+          <span className="mr-1 max-w-60 truncate">{card}</span>
+          <Kbd>↵</Kbd>
+        </div>
+      </div>
+    );
+  }
   if (!action && !said) return null;
   if (ticked > 1) {
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.

@@ -188,7 +188,7 @@ import { useHeldSavesTo } from './useHeldSavesTo';
 import { withCommandSubtitles } from '../../shared/launcher/commandSubtitles';
 import { heldReselect } from '../../shared/launcher/heldRefusal';
 import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
-import { focusedJob, focusJobs, JobCards } from './JobCards';
+import { focusedCardButton, focusedJob, focusJobs, JobCards } from './JobCards';
 import {
   KEYS_VIEW_ID,
   keyedAction,
@@ -407,9 +407,9 @@ export function LauncherApp() {
   /** Runs that ended lately, their cards gone: rows for a while. */
   const [finished, setFinished] = useState<LauncherItem[]>([]);
   const [focusJob, setFocusJob] = useState<string | null>(null);
-  // Whether the keys are in a run's card, so the list shows no row as
-  // having them too.
-  const [keysInCards, setKeysInCards] = useState(false);
+  // What the card's button with the keys does, if a card's button has
+  // them: the footer names it, and the list shows no row as having them.
+  const [cardButton, setCardButton] = useState<string | null>(null);
   /** The destructive action awaiting its second ↵ in the ⌘K panel. */
   const [confirming, setConfirming] = useState<ActionId | null>(null);
   /** The action selected in the ⌘K panel, while it is open. */
@@ -1029,7 +1029,7 @@ export function LauncherApp() {
   // Wherever the keys go, whether a card has them: by the element that
   // has them, as a card that goes with them fires nothing as they leave.
   useEffect(() => {
-    const onFocusIn = () => setKeysInCards(focusedJob() !== null);
+    const onFocusIn = () => setCardButton(focusedCardButton());
     document.addEventListener('focusin', onFocusIn);
     return () => document.removeEventListener('focusin', onFocusIn);
   }, []);
@@ -1069,11 +1069,11 @@ export function LauncherApp() {
     }
     if (result.pop) views.pop();
     setActionPanel(null);
-    if (result.job) {
-      setFocusJob(result.job);
-      return;
-    }
+    // A run just started leaves the keys in the search field, its card
+    // taking none: one ↵ there runs the selected row, never presses the
+    // card's button. They go to the cards only as the person moves there.
     inputRef.current?.focus();
+    if (result.job) return;
     if (!result.toast) return;
     setToast(result.toast);
     void refreshState();
@@ -2659,7 +2659,10 @@ export function LauncherApp() {
               selected={
                 dropItems.length > 0
                   ? dropItems.findIndex(({ id }) => id === dragging?.itemId)
-                  : shownSelected(selected, keysInCards && jobs.length > 0)
+                  : shownSelected(
+                      selected,
+                      cardButton !== null && jobs.length > 0,
+                    )
               }
               numbered
               numbers={numbers && !actionPanel}
@@ -2700,6 +2703,9 @@ export function LauncherApp() {
           {!dragging && !slim && (
             <Footer
               item={rows[selected]}
+              card={
+                cardButton !== null && jobs.length > 0 ? cardButton : undefined
+              }
               command={footerCommand(rows[selected], dialHold, query)}
               toast={coreAway ?? toast}
               frontApp={frontApp}

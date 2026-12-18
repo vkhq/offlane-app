@@ -47,13 +47,24 @@ const keysFree = (card: HTMLElement | null): boolean => {
   return !now || now === document.body || !!card?.contains(now);
 };
 
-/** Moves the keys to the first job's main button, if there is one. */
+/** Moves the keys to the first job's main button, if there is one, with
+ *  its ring: the person moved them there, as with ↑ from the first row. */
 export function focusJobs(): boolean {
   const button = document.querySelector<HTMLElement>(
     `#${JOB_CARDS_ID} ${BUTTONS}`,
   );
-  button?.focus();
+  button?.focus({ focusVisible: true });
   return button !== null;
+}
+
+/** What ↵ does with the card's button that has the keys, by its title, for
+ *  the footer to name it; null while no card's button has them. */
+export function focusedCardButton(): string | null {
+  const now = document.activeElement;
+  if (!(now instanceof HTMLElement) || !now.closest(`#${JOB_CARDS_ID}`)) {
+    return null;
+  }
+  return now.dataset.says ?? null;
 }
 
 /** The run whose card has the keys, if one has. */
@@ -274,6 +285,7 @@ function JobCard({
             <button
               type="button"
               data-title
+              data-says={quickJobTitles.session}
               // It opens the run's own tab in the main window, so it is
               // named as the core names that button.
               aria-label={`${title}: ${quickJobTitles.session}`}
@@ -325,6 +337,7 @@ function JobCard({
             <button
               key={action}
               type="button"
+              data-says={quickJobTitles[action]}
               onClick={(event) => {
                 // A double click, or ↵ held down, isn't meant for what its
                 // buttons have become.
