@@ -108,6 +108,21 @@ describe('the password step', () => {
     assert.equal(passwordStep({ private: 'saved' }, later), null);
   });
 
+  test('a folder whose password isn’t checked yet is offered one, unless it is known to have one', () => {
+    // As the core answers a folder it was only just given.
+    assert.equal(passwordStep({ private: 'unknown' }), 'password');
+    // Opened with its password typed: nothing more.
+    assert.equal(
+      passwordStep({ private: 'unknown' }, openedLock(true, true)),
+      null,
+    );
+    // Known to have one that wasn't typed: it is asked for.
+    assert.equal(
+      passwordStep({ private: 'unknown' }, openedLock(true, false)),
+      'unlock',
+    );
+  });
+
   test('what a folder holds that couldn’t be read: a password typed says it has one', () => {
     assert.deepEqual(openedLock(undefined, true), {
       hasPassword: true,

@@ -83,10 +83,10 @@ export function openedLock(
  *
  * `opened` is what the screen that opened an Offlane folder already knew
  * of its password. The core answers a folder it was only just given before
- * it has read it, as having no password, so a folder known to have one is
- * never asked to have one set: where its password was typed as it opened,
- * nothing more is asked; where it wasn't, it is asked for, unless this Mac
- * keeps the folder's key already.
+ * it has read it as not known (an older core, as having no password), so
+ * a folder known to have one is never asked to have one set: where its
+ * password was typed as it opened, nothing more is asked; where it wasn't,
+ * it is asked for, unless this Mac keeps the folder's key already.
  */
 export function passwordStep(
   view: Pick<FolderPageView, 'private'>,
@@ -96,7 +96,12 @@ export function passwordStep(
     if (view.private === 'saved') return null;
     return opened.typed && view.private !== 'locked' ? null : 'unlock';
   }
-  if (view.private === 'no-password') return 'password';
+  // Not read yet is how the core answers a folder just given to it, as an
+  // older core answered with no password: with nothing known of one, a
+  // password is offered, as it always was.
+  if (view.private === 'no-password' || view.private === 'unknown') {
+    return 'password';
+  }
   if (view.private === 'locked') return 'unlock';
   return null;
 }

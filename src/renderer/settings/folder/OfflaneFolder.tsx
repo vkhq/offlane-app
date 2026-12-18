@@ -991,7 +991,11 @@ export function Password({
             ? 'Password Set'
             : setting
               ? 'Set a Password'
-              : 'Type Password'
+              : typing
+                ? 'Type Password'
+                : // Not read yet: the core's words say so, and no form
+                  // is offered until it is known which one is needed.
+                  'Password Not Checked Yet'
         }
         note={
           <>

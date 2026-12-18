@@ -157,6 +157,29 @@ describe('what the page is told', () => {
     assert.equal(view.where, '~/Offlane');
   });
 
+  test('a folder whose password the core hasn’t checked yet is told so, with its words', () => {
+    const words =
+      'Offlane hasn’t checked yet whether your Offlane folder has a password.';
+    const view = folderPageView(
+      inUse(SUGGESTED, { private: 'unknown', privateWords: words }),
+      HOME,
+    );
+    assert.equal(view.private, 'unknown');
+    assert.equal(view.privateWords, words);
+  });
+
+  test('a password state this app doesn’t know is never taken for none set', () => {
+    for (const raw of ['later', 7, null, undefined]) {
+      const view = folderPageView(inUse(SUGGESTED, { private: raw }), HOME);
+      assert.equal(view.private, 'unknown', String(raw));
+    }
+    // With no folder, there is nothing to check.
+    assert.equal(
+      folderPageView({ ...NO_FOLDER, private: 'later' }, HOME).private,
+      'no-password',
+    );
+  });
+
   test('a note this app doesn’t know is left out', () => {
     assert.deepEqual(noteWords(['other-disk', 'synced', 3]), [
       PICK_NOTES['other-disk'],
@@ -994,7 +1017,8 @@ describe('what Settings is told of the folder', () => {
     assert.equal(view.where, '~/Offlane');
     assert.notEqual(view.state, 'none');
     assert.doesNotMatch(view.words, /No Offlane folder/);
-    assert.equal(view.private, 'no-password');
+    // Not known, rather than taken for no password, which would ask for one.
+    assert.equal(view.private, 'unknown');
     assert.equal(view.savedAt, null);
     assert.deepEqual([view.waiting, view.newer, view.damaged], [0, 0, 0]);
     assert.deepEqual(view.newerIn, ['snippets']);

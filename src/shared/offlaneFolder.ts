@@ -99,7 +99,8 @@ export interface FolderPageView {
   state: FolderState;
   /** What to say of `state`, in the core's words. */
   words: string;
-  /** Whether what is private is saved to the folder. */
+  /** Whether what is private is saved to the folder: `unknown` until the
+   *  core has read the folder's own file, as just after it is chosen. */
   private: PrivateState;
   /** What to say of `private`, in the core's words. */
   privateWords: string;
@@ -251,6 +252,7 @@ const PRIVATE_STATES: readonly PrivateState[] = [
   'saved',
   'no-password',
   'locked',
+  'unknown',
 ];
 
 /** A real, absolute path, or null: the core answers with nothing else. */
@@ -320,9 +322,13 @@ export function folderPageView(answer: unknown, home: string): FolderPageView {
         : path === null
           ? NONE.words
           : FOLDER_STATE_WORDS[state],
+    // One this app doesn't know is told as not known yet, never as having
+    // no password, which would ask for one to be set.
     private: PRIVATE_STATES.includes(answer.private as PrivateState)
       ? (answer.private as PrivateState)
-      : 'no-password',
+      : path === null
+        ? NONE.private
+        : 'unknown',
     privateWords:
       typeof answer.privateWords === 'string' ? answer.privateWords : '',
     where: path === null ? null : folderWords(path, home),
