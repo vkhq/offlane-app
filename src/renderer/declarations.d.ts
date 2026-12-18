@@ -18,6 +18,9 @@ interface Window {
   app: {
     /** Whether macOS's translucent sidebar material is behind the window. */
     vibrancy: boolean;
+    /** Whether that material follows macOS's appearance, dark in Dark
+     *  Mode, rather than staying light. */
+    materialFollowsLook: boolean;
     quit: () => void;
     /** This app's version, from package.json. */
     version: () => Promise<string>;

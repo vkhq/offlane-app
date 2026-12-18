@@ -53,6 +53,7 @@ import { ACCOUNT_IPC } from '../../../shared/account';
 import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
+import { APP_LOOK_IPC } from '../../../shared/appLook';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
 import { FILE_SEARCH_IPC } from '../../../shared/launcher/fileSearch';
@@ -134,6 +135,7 @@ const TABLES: Record<string, Record<string, string>> = {
   MEETING_IPC,
   APP_IPC,
   CORE_STATE_IPC,
+  APP_LOOK_IPC,
   USAGE_IPC,
   ACCOUNT_IPC,
   WALKTHROUGH_IPC,
@@ -412,6 +414,7 @@ describe('the table of channels', () => {
         APP_IPC.canvasShown,
         APP_IPC.version,
         APP_IPC.contextMenu,
+        APP_LOOK_IPC.now,
         IPC.cancelPlayback,
         IPC.toolsCancelPlayback,
         IPC.toolsCancelSource,

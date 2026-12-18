@@ -32,6 +32,11 @@ if (location.pathname === `${basename}${ACTIVITY_ROUTE}`) {
   // window has no such material.
   if (window.app?.vibrancy) {
     document.documentElement.classList.add('vibrant');
+    // The material goes dark with macOS, so the page stays clear in Dark
+    // Mode too.
+    if (window.app.materialFollowsLook) {
+      document.documentElement.classList.add('material-follows');
+    }
   }
   // The main window follows macOS's appearance, light or dark, as it
   // changes. The other windows this page draws stay light for now.

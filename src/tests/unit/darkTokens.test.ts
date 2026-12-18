@@ -118,7 +118,10 @@ describe('the theme’s colours', () => {
       assert.doesNotMatch(body, /#[0-9a-f]{3,6}\b|rgb\(/i, utility);
     }
     // The light material can't be left to show through a dark page.
-    assert.match(indexCss, /html\.vibrant:not\(\.dark\) \.sidebar-gradient/);
+    assert.match(
+      indexCss,
+      /html\.vibrant:is\(\.material-follows, :not\(\.dark\)\) \.sidebar-gradient \{\s*background: none;/,
+    );
   });
 });
 

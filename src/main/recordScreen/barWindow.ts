@@ -18,7 +18,10 @@ import {
   type Rect,
   stillOnScreen,
 } from '../../shared/recordScreen';
-import { setDarkAppearance, keepInactive } from '../launcher/screen/appearance';
+import {
+  setWindowAppearance,
+  keepInactive,
+} from '../launcher/screen/appearance';
 import { pageUrl } from '../launcher/screen/window';
 import type { BarWindow } from './follow';
 
@@ -65,7 +68,7 @@ export function makeBarWindow(
       spellcheck: false,
     },
   });
-  if (dark) setDarkAppearance(window);
+  setWindowAppearance(window, dark ? 'dark' : 'light');
   // Left out of every picture and recording of the screen.
   window.setContentProtection(true);
   window.setAlwaysOnTop(true, 'pop-up-menu');

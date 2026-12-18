@@ -4,6 +4,10 @@ import type { BrowserWindow } from 'electron';
 export interface WindowAppearance {
   /** Takes a window's native handle; whether it was made dark. */
   setDark(handle: Buffer): boolean;
+  /** Takes a window's native handle and its look, or `system` to follow
+   *  the app's again; whether the window took it. A build from before this
+   *  was added doesn't have it. */
+  setAppearance?(handle: Buffer, look: WindowLook): boolean;
   /** Takes a window's native handle and a radius in points; whether its
    *  material was clipped to a continuous corner of that radius. A build
    *  from before this was added doesn't have it. */
@@ -17,6 +21,9 @@ export interface WindowAppearance {
    *  before this was added doesn't have it. */
   labelStatusItem?(guid: string, label: string): boolean;
 }
+
+/** A window's own appearance: light, dark, or the app's (`system`). */
+export type WindowLook = 'light' | 'dark' | 'system';
 
 let loaded: WindowAppearance | null | undefined;
 
@@ -37,19 +44,47 @@ function windowAppearance(): WindowAppearance | null {
 }
 
 /**
- * Gives one window macOS's dark appearance, so its material, edge and shadow
- * are dark though the app is light only. Should the native part not load,
- * the window stays light, still readable under the page's dark tint.
+ * Whether each window can be given an appearance of its own, light as well
+ * as dark. Only then can the app's own appearance follow macOS: a launcher
+ * window drawn in a light colour scheme is kept light by it. A build of the
+ * native part from before this was added can only make a window dark, so
+ * the app then stays light, as it was.
  */
-export function setDarkAppearance(window: BrowserWindow): void {
-  const native = windowAppearance();
-  if (!native) return;
+export function canSetAppearance(
+  native: WindowAppearance | null = windowAppearance(),
+): boolean {
+  return typeof native?.setAppearance === 'function';
+}
+
+/**
+ * Gives one window an appearance of its own, so its material, edge and
+ * shadow are light or dark whatever macOS's is: the launcher's windows
+ * follow the launcher's Appearance choice, not macOS. Where the native part
+ * can only make a window dark, a light window is left to the app, which
+ * then stays light (see canSetAppearance). Should the native part not load,
+ * the window stays as the app is, still readable under the page's tint.
+ */
+export function setWindowAppearance(
+  window: Pick<BrowserWindow, 'getNativeWindowHandle'>,
+  look: Exclude<WindowLook, 'system'>,
+  native: WindowAppearance | null = windowAppearance(),
+): boolean {
+  if (!native) return false;
   try {
-    if (native.setDark(window.getNativeWindowHandle())) return;
-    console.warn('[launcher] The panel could not be made dark.');
+    if (canSetAppearance(native)) {
+      if (native.setAppearance!(window.getNativeWindowHandle(), look)) {
+        return true;
+      }
+    } else if (look === 'light') {
+      return false;
+    } else if (native.setDark(window.getNativeWindowHandle())) {
+      return true;
+    }
+    console.warn(`[launcher] A window could not be made ${look}.`);
   } catch (error) {
-    console.warn('[launcher] The panel could not be made dark:', error);
+    console.warn(`[launcher] A window could not be made ${look}:`, error);
   }
+  return false;
 }
 
 /**

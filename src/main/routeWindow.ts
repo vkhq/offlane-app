@@ -6,6 +6,7 @@
 // of its own.
 import { app, BrowserWindow, shell } from 'electron';
 
+import { setWindowAppearance } from './launcher/screen/appearance';
 import { recoverPage } from './pageRecovery';
 
 export interface RouteWindowDeps {
@@ -61,6 +62,9 @@ export function routeWindow(deps: RouteWindowDeps) {
       },
     });
     window = made;
+    // Its page is light only for now, so its window is too, whatever
+    // macOS's appearance is.
+    setWindowAppearance(made, 'light');
     // Kept now: the page's number can't be read once the window is gone.
     const page = made.webContents.id;
     recoverPage(made, { label: deps.label, gone: () => deps.gone?.(page) });

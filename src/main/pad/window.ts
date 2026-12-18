@@ -13,6 +13,7 @@ import {
   type PadOpen,
   placePad,
 } from '../../shared/pad/window';
+import { setWindowAppearance } from '../launcher/screen/appearance';
 import { recoverPage } from '../pageRecovery';
 import { logWindowLife } from '../windowLog';
 import { readPlaceFile, writePlaceFile } from './placeFile';
@@ -98,6 +99,9 @@ export function createPadWindow(deps: {
       },
     });
     logWindowLife(made, 'pad');
+    // Pad's page is light only for now, so its window is too, whatever
+    // macOS's appearance is.
+    setWindowAppearance(made, 'light');
     recoverPage(made, { label: 'pad' });
     // Above other apps' windows, as a floating palette is, while it shows.
     made.setAlwaysOnTop(true, 'floating');

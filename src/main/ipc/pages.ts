@@ -71,6 +71,7 @@ import { SUPPORT_IPC } from '../../shared/support';
 import { TWEAKS_IPC } from '../../shared/tweaks';
 import { USAGE_IPC } from '../../shared/usage';
 import { PAD_IPC } from '../../shared/pad/window';
+import { APP_LOOK_IPC } from '../../shared/appLook';
 
 /** The app's pages: the main window's, the launcher's panel (and the pill
  *  it shows, which is the same page), and Pad's window. */
@@ -115,6 +116,8 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [APP_IPC.canvasShown]: main(null),
     [APP_IPC.version]: main(null),
     [APP_IPC.contextMenu]: main(null),
+    // The look macOS is in, asked as the page loads.
+    [APP_LOOK_IPC.now]: main(null),
 
     // Downloads.
     [IPC.probe]: main('dl.probe'),
@@ -733,6 +736,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [RULES_IPC.changed]: 'main',
   // Whether the core is away (see core/lifecycle.ts).
   [CORE_STATE_IPC.main]: 'main',
+  // The look macOS went to (see appLook.ts).
+  [APP_LOOK_IPC.changed]: 'main',
   [CORE_STATE_IPC.launcher]: 'launcher',
   // Which page Pad's window is to show.
   [PAD_IPC.open]: 'pad',

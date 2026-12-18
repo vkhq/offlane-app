@@ -25,7 +25,10 @@ import {
   type PinView,
   type PreviewView,
 } from '../../shared/capture/cardScreen';
-import { setDarkAppearance, keepInactive } from '../launcher/screen/appearance';
+import {
+  setWindowAppearance,
+  keepInactive,
+} from '../launcher/screen/appearance';
 import { pageUrl } from '../launcher/screen/window';
 import type { CardMenuItem, CardsWindow, PinWindow } from './cards';
 import type { Square } from './keptList';
@@ -155,7 +158,7 @@ export function makeCardsWindow(
     hasShadow: false,
     transparent: true,
   });
-  if (dark) setDarkAppearance(window);
+  setWindowAppearance(window, dark ? 'dark' : 'light');
   onTop(window, 'pop-up-menu');
   let wanted = false;
   const page = sender<CardsView>(window, CAPTURE_SCREEN_IPC.cards, () => {
@@ -210,7 +213,7 @@ export function makePinWindow(
     minWidth: MIN_PIN,
     minHeight: MIN_PIN,
   });
-  if (dark) setDarkAppearance(window);
+  setWindowAppearance(window, dark ? 'dark' : 'light');
   onTop(window, 'floating');
   window.setAspectRatio(capture.width / capture.height);
   let destroying = false;
@@ -251,7 +254,7 @@ export function makePreviewWindow(dark: boolean): PreviewWindow {
     vibrancy: 'hud',
     visualEffectState: 'active',
   });
-  if (dark) setDarkAppearance(window);
+  setWindowAppearance(window, dark ? 'dark' : 'light');
   onTop(window, 'pop-up-menu');
   window.setIgnoreMouseEvents(true);
   window.setContentProtection(true);

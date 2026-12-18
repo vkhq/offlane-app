@@ -125,9 +125,10 @@ import {
 } from '../shared/launcherKind';
 import {
   APP_LOOK_IPC,
-  appLookFromArgs,
-  appLookOf,
   type AppLook,
+  lookAtLoad,
+  lookRelay,
+  materialFollowsFromArgs,
 } from '../shared/appLook';
 
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
@@ -161,28 +162,25 @@ contextBridge.exposeInMainWorld('coreState', {
   },
 });
 
-// The look macOS is in, which the page is drawn in: first as the window
-// was made, then as main last said, as it may say so before the page
+// The look macOS is in, which the page is drawn in: asked of main as the
+// page loads, so a page loaded again doesn't show the look its window was
+// made in first, then as main last said, as it may say so before the page
 // listens.
-let look: AppLook = appLookFromArgs(process.argv) ?? 'light';
-const lookListeners = new Set<(look: AppLook) => void>();
-ipcRenderer.on(APP_LOOK_IPC, (_event, raw: unknown) => {
-  const next = appLookOf(raw);
-  if (next === null || next === look) return;
-  look = next;
-  for (const listener of lookListeners) listener(look);
-});
+const look = lookRelay(
+  lookAtLoad(() => ipcRenderer.sendSync(APP_LOOK_IPC.now), process.argv),
+  (error) => console.error('[look] a listener failed:', error),
+);
+ipcRenderer.on(APP_LOOK_IPC.changed, (_event, raw: unknown) => look.set(raw));
 
 contextBridge.exposeInMainWorld('app', {
   // The window has macOS's sidebar material behind it (see the main process).
   vibrancy: process.platform === 'darwin',
+  // That material follows macOS's appearance too, dark in Dark Mode; else
+  // it is always light, and the page paints over it in Dark Mode.
+  materialFollowsLook: materialFollowsFromArgs(process.argv),
   /** Calls `cb` with the look macOS is in now, and on every change.
    *  Returns an unsubscribe. */
-  onLook: (cb: (look: AppLook) => void): (() => void) => {
-    lookListeners.add(cb);
-    cb(look);
-    return () => lookListeners.delete(cb);
-  },
+  onLook: (cb: (look: AppLook) => void): (() => void) => look.subscribe(cb),
   quit: () => ipcRenderer.send('quit'),
   setCanvasShown: (shown: boolean) => ipcRenderer.send('canvas-shown', shown),
   version: (): Promise<string> => ipcRenderer.invoke('app-version'),

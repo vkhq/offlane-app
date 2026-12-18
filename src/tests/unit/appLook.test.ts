@@ -16,6 +16,10 @@ import {
   appLookFromArgs,
   appLookOf,
   type AppLook,
+  lookAtLoad,
+  lookRelay,
+  materialArg,
+  materialFollowsFromArgs,
 } from '../../shared/appLook';
 import type { OfflaneFolderApi } from '../../shared/offlaneFolder';
 import { FakeDocument, FakeElement } from './fakePage';
@@ -48,6 +52,71 @@ describe('the look as main and the page pass it', () => {
     );
     assert.equal(appLookFromArgs(['electron', '--offlane-look=sepia']), null);
     assert.equal(appLookFromArgs(['electron']), null);
+  });
+});
+
+describe('the look as the preload keeps it', () => {
+  test('a page loaded again is drawn in the look now, not the one its window was made in', () => {
+    const made = ['electron', appLookArg('light')];
+    assert.equal(
+      lookAtLoad(() => 'dark', made),
+      'dark',
+    );
+    // Main not answering, or answering nothing it knows: the window's own.
+    assert.equal(
+      lookAtLoad(() => {
+        throw new Error('no answer');
+      }, made),
+      'light',
+    );
+    assert.equal(
+      lookAtLoad(() => null, ['electron', appLookArg('dark')]),
+      'dark',
+    );
+    assert.equal(
+      lookAtLoad(() => undefined, ['electron']),
+      'light',
+    );
+  });
+
+  test('every listener is told, even when one before it throws', () => {
+    const reported: unknown[] = [];
+    const relay = lookRelay('light', (error) => reported.push(error));
+    const told: string[] = [];
+    relay.subscribe((look) => told.push(`a:${look}`));
+    relay.subscribe((look) => {
+      if (look === 'dark') throw new Error('broken listener');
+    });
+    const stop = relay.subscribe((look) => told.push(`c:${look}`));
+    relay.set('dark');
+    assert.deepEqual(told, ['a:light', 'c:light', 'a:dark', 'c:dark']);
+    assert.equal(reported.length, 1);
+    // Nothing that isn't a look, and no look that is the same, is told.
+    relay.set('sepia');
+    relay.set('dark');
+    assert.equal(told.length, 4);
+    stop();
+    relay.set('light');
+    assert.deepEqual(told.slice(4), ['a:light']);
+  });
+
+  test('a listener that throws as it starts listening is reported, and still listens', () => {
+    const reported: unknown[] = [];
+    const relay = lookRelay('dark', (error) => reported.push(error));
+    let calls = 0;
+    relay.subscribe(() => {
+      calls++;
+      throw new Error('broken');
+    });
+    relay.set('light');
+    assert.equal(calls, 2);
+    assert.equal(reported.length, 2);
+  });
+
+  test('says whether the window’s material follows macOS', () => {
+    assert.equal(materialFollowsFromArgs(['x', materialArg(true)]), true);
+    assert.equal(materialFollowsFromArgs(['x', materialArg(false)]), false);
+    assert.equal(materialFollowsFromArgs(['x']), false);
   });
 });
 

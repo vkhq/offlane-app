@@ -20,7 +20,7 @@ import {
   type EdgeTrayView,
 } from '../../../shared/launcher/edgeTray';
 import { recoverPage } from '../../pageRecovery';
-import { setDarkAppearance, keepInactive } from './appearance';
+import { setWindowAppearance, keepInactive } from './appearance';
 import type { EdgeTrayWindow } from './edgeTray';
 import { pageUrl } from './window';
 
@@ -82,7 +82,7 @@ export function makeEdgeTrayWindow(
       spellcheck: false,
     },
   });
-  if (dark) setDarkAppearance(window);
+  setWindowAppearance(window, dark ? 'dark' : 'light');
   window.setAlwaysOnTop(true, 'pop-up-menu');
   window.setVisibleOnAllWorkspaces(true, {
     visibleOnFullScreen: true,

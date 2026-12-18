@@ -13,7 +13,7 @@ import {
   type OverlayKind,
   type OverlayView,
 } from '../../../shared/launcher/overlay';
-import { setDarkAppearance, keepInactive } from './appearance';
+import { setWindowAppearance, keepInactive } from './appearance';
 import type { OverlayWindow } from './overlay';
 import { pageUrl } from './window';
 
@@ -70,7 +70,7 @@ export function makeOverlayWindow(
       spellcheck: false,
     },
   });
-  if (material && dark) setDarkAppearance(window);
+  setWindowAppearance(window, material && dark ? 'dark' : 'light');
   // A lock is above the menu bar and the Dock too, as it covers them.
   window.setAlwaysOnTop(true, lock ? 'screen-saver' : 'pop-up-menu');
   window.setVisibleOnAllWorkspaces(true, {

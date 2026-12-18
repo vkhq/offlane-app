@@ -1,5 +1,6 @@
-// Gives one window macOS's dark appearance while the rest of the app stays
-// light. Electron can only set that for the whole app (nativeTheme).
+// Gives one window an appearance of its own, light or dark, whatever the
+// rest of the app's is, or lets it follow the app's again. Electron can only
+// set that for the whole app (nativeTheme).
 // It also rounds a window's corners as continuous curves, which Electron
 // can't: its own rounded corners are the system's, of a fixed radius.
 // And it gives the menu bar items a name VoiceOver reads, which Electron's
@@ -104,6 +105,30 @@ static NSString *StringOf(napi_env env, napi_value value, char *buffer, size_t s
   if (napi_get_value_string_utf8(env, value, buffer, size, &length) != napi_ok) return nil;
   return [NSString stringWithUTF8String:buffer];
 }
+// Takes a window's native handle and "light", "dark" or "system"; whether
+// the window now has that appearance. "system" clears the window's own, so
+// it follows the app's, which follows macOS where nativeTheme lets it.
+static napi_value SetAppearance(napi_env env, napi_callback_info info) {
+  size_t argc = 2; napi_value argv[2];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  napi_value done; napi_get_boolean(env, false, &done);
+  if (argc < 2) return done;
+  char lookBuffer[16];
+  NSString *look = StringOf(env, argv[1], lookBuffer, sizeof lookBuffer);
+  if (!look) return done;
+  NSAppearance *appearance = nil;
+  if ([look isEqualToString:@"light"]) {
+    appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+  } else if ([look isEqualToString:@"dark"]) {
+    appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+  } else if (![look isEqualToString:@"system"]) {
+    return done;
+  }
+  NSWindow *window = WindowOf(env, argv[0]);
+  if (!window || !NSThread.isMainThread) return done;
+  window.appearance = appearance;
+  napi_get_boolean(env, true, &done); return done;
+}
 // Takes the name a menu bar item was saved under (the Tray's GUID, which
 // Electron gives it as its autosave name) and the label VoiceOver is to
 // read; whether such an item was found and labelled. The name is matched
@@ -137,6 +162,7 @@ static napi_value LabelStatusItem(napi_env env, napi_callback_info info) {
 NAPI_MODULE_INIT() {
   napi_value fn;
   napi_create_function(env, "setDark", NAPI_AUTO_LENGTH, SetDark, nullptr, &fn); napi_set_named_property(env, exports, "setDark", fn);
+  napi_create_function(env, "setAppearance", NAPI_AUTO_LENGTH, SetAppearance, nullptr, &fn); napi_set_named_property(env, exports, "setAppearance", fn);
   napi_create_function(env, "setCorner", NAPI_AUTO_LENGTH, SetCorner, nullptr, &fn); napi_set_named_property(env, exports, "setCorner", fn);
   napi_create_function(env, "keepInactive", NAPI_AUTO_LENGTH, KeepInactive, nullptr, &fn); napi_set_named_property(env, exports, "keepInactive", fn);
   napi_create_function(env, "labelStatusItem", NAPI_AUTO_LENGTH, LabelStatusItem, nullptr, &fn); napi_set_named_property(env, exports, "labelStatusItem", fn);

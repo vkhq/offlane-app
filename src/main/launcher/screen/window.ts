@@ -33,7 +33,7 @@ import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import {
   canRoundCorners,
   setContinuousCorners,
-  setDarkAppearance,
+  setWindowAppearance,
   keepInactive,
 } from './appearance';
 import { experimentOn } from '../../experiments';
@@ -207,9 +207,8 @@ export function createPanel(
     },
   });
   logWindowLife(window, 'launcher');
-  // Dark even while the rest of the app is light; left light, as the app
-  // is, only for a light set of colours.
-  if (dark) setDarkAppearance(window);
+  // In the launcher's own appearance, light or dark, whatever macOS's is.
+  setWindowAppearance(window, dark ? 'dark' : 'light');
   // The panel's corner, as the native launcher's: its material and the page
   // are clipped to it, and its shadow follows.
   if (continuous) setContinuousCorners(window, PANEL_RADIUS);
@@ -291,7 +290,7 @@ export function createPanel(
     const before = menu;
     menu = child;
     before?.destroy();
-    if (dark) setDarkAppearance(child);
+    setWindowAppearance(child, dark ? 'dark' : 'light');
     child.setAlwaysOnTop(true, 'pop-up-menu');
     child.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,

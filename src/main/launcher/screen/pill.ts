@@ -18,7 +18,7 @@ import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import { experimentOn } from '../../experiments';
 import { recoverPage } from '../../pageRecovery';
 import { logWindowLife } from '../../windowLog';
-import { setDarkAppearance, keepInactive } from './appearance';
+import { setWindowAppearance, keepInactive } from './appearance';
 import { hiddenSaving, idleRelease, type HiddenSaving } from './hiddenSaving';
 import { pageUrl } from './window';
 
@@ -182,7 +182,7 @@ export class Pill {
         if (!window.isDestroyed()) window.setVibrancy(on ? 'hud' : null);
       },
     });
-    if (this.dark) setDarkAppearance(window);
+    setWindowAppearance(window, this.dark ? 'dark' : 'light');
     // Clicks and the pointer go through it, to what is under it.
     window.setIgnoreMouseEvents(true);
     window.setAlwaysOnTop(true, 'pop-up-menu');

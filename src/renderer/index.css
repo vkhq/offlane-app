@@ -148,14 +148,15 @@ body,
 /* In the desktop app on macOS, the window's sidebar material, translucent
    and blurring the desktop behind it, takes the place of the painted wash.
    The page is clear down to it there; everything else stays opaque. The
-   material is always light (see appLook.ts), so in Dark Mode the page
-   paints its own dark wash over it instead. */
-html.vibrant:not(.dark),
-html.vibrant:not(.dark) body {
+   material follows macOS's appearance where the app's native look can
+   (material-follows); where it can't, it stays light, so in Dark Mode the
+   page paints its own dark wash over it instead. */
+html.vibrant:is(.material-follows, :not(.dark)),
+html.vibrant:is(.material-follows, :not(.dark)) body {
   background-color: transparent;
 }
 
-html.vibrant:not(.dark) .sidebar-gradient {
+html.vibrant:is(.material-follows, :not(.dark)) .sidebar-gradient {
   background: none;
 }
 

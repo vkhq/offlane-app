@@ -86,7 +86,7 @@ import {
 } from './core/lifecycle';
 import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
-import { APP_LOOK_IPC, appLookArg } from '../shared/appLook';
+import { APP_LOOK_IPC, appLookArg, materialArg } from '../shared/appLook';
 import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
@@ -240,6 +240,7 @@ import {
 } from './deepLink';
 import { DockProgress, underWay } from './dockProgress';
 import { AppLookKeeper } from './appLook';
+import { canSetAppearance } from './launcher/screen/appearance';
 import {
   commandQ,
   QUIT_NOTICE_FILE,
@@ -468,7 +469,8 @@ const appLook = new AppLookKeeper({
   systemDark,
   tell: (look) => {
     const contents = mainWindow?.webContents;
-    if (contents && !contents.isDestroyed()) contents.send(APP_LOOK_IPC, look);
+    if (contents && !contents.isDestroyed())
+      contents.send(APP_LOOK_IPC.changed, look);
   },
 });
 
@@ -1133,11 +1135,24 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
-// The app's native look is light only, so the windows' material, native
-// menus and controls stay light even when macOS is in Dark Mode: the
-// launcher's light colour scheme is drawn on that light material. The main
-// window's page follows macOS's appearance itself (see appLook.ts).
-nativeTheme.themeSource = 'light';
+// The app's native look follows macOS: the main window's menus, message
+// boxes, open and save panels and its sidebar material are dark in Dark
+// Mode. The launcher's windows, and the windows that are light only, are
+// each given an appearance of their own (see setWindowAppearance). A build
+// of the native part that can't do that keeps the app light, as it was, so
+// a launcher in a light colour scheme stays light; the main window's page
+// then follows macOS by itself, over a material that stays light.
+const nativeFollowsMac = canSetAppearance();
+nativeTheme.themeSource = nativeFollowsMac ? 'system' : 'light';
+
+// The look macOS is in, asked by the main window's page as it loads, before
+// it draws. Answered at once, as the page waits for it; a page that isn't
+// the app's own is answered with nothing.
+ipcMain.on(APP_LOOK_IPC.now, (event) => {
+  event.returnValue = (event.senderFrame?.url ?? '').startsWith(pageOrigin)
+    ? appLook.now()
+    : null;
+});
 
 /**
  * Tests can run the app out of sight: no window on screen and no Dock
@@ -1422,7 +1437,11 @@ const createWindow = (): void => {
       // Hidden, it keeps its timers and animation frames running.
       ...(hidden && { backgroundThrottling: false }),
       // The look macOS is in, so the page's first frame is drawn in it.
-      additionalArguments: [appLookArg(appLook.now())],
+      // And whether the window's material follows it too.
+      additionalArguments: [
+        appLookArg(appLook.now()),
+        materialArg(nativeFollowsMac),
+      ],
     },
     frame: false,
     ...(hidden && { show: false, paintWhenInitiallyHidden: true }),
