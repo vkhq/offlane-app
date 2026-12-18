@@ -51,6 +51,43 @@ function tagsOf(html: string): Tag[] {
   );
 }
 
+/** The text inside the element with this id, as a name taken from it reads
+ *  it: whole, even where it is hidden, each element's text apart. */
+function textOf(html: string, id: string): string {
+  const at = html.indexOf(` id="${id}"`);
+  assert.ok(at >= 0, `an element with the id ${id}`);
+  const start = html.indexOf('>', at) + 1;
+  let depth = 1;
+  for (const found of html
+    .slice(start)
+    .matchAll(/<(\/?)([a-z]+)[^>]*?(\/?)>/g)) {
+    const [, close, name, selfClosed] = found;
+    if (selfClosed || VOID.has(name)) continue;
+    depth += close ? -1 : 1;
+    if (depth === 0) {
+      // Each part of a row is a node of its own, read apart from the next.
+      return html
+        .slice(start, start + found.index)
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+  }
+  assert.fail(`the element with the id ${id} is never closed`);
+}
+
+/** A row's name, as accessibility puts it together from the elements its
+ *  aria-labelledby names, in their order: each by its own aria-label, or
+ *  else by the text inside it. */
+const nameOf = (html: string, tag: Tag) =>
+  tag.props['aria-labelledby']
+    .split(' ')
+    .map((id) => {
+      const named = tagsOf(html).find(({ props }) => props.id === id);
+      return named?.props['aria-label'] ?? textOf(html, id);
+    })
+    .join(' ');
+
 const withRole = (tags: Tag[], role: string) =>
   tags.filter(({ props }) => props.role === role);
 const ids = (tags: Tag[]) => new Set(tags.map(({ props }) => props.id));
@@ -265,16 +302,71 @@ describe('the result list', () => {
     }
   });
 
-  test('reads a section’s heading with its first row, not as a row', () => {
+  test('reads a section’s heading in its first row’s name, not as a row', () => {
+    // The heading on its own is no row and no stop: it reaches
+    // accessibility only through the row that names it.
     const headings = tags.filter(({ name }) => name === 'p');
     assert.equal(headings.length, 2);
     for (const heading of headings) {
       assert.equal(heading.props['aria-hidden'], 'true');
+      assert.equal(heading.props.role, undefined);
     }
+    const options = withRole(tags, 'option');
     assert.deepEqual(
-      withRole(tags, 'option').map(({ props }) => props['aria-description']),
-      ['Suggestions', 'Commands', undefined],
+      options.map((option) => nameOf(html, option)),
+      ['Suggestions Alpha Snippet', 'Commands Beta Snippet', 'Gamma Snippet'],
     );
+    // Said once, in the name, and not again in a description.
+    assert.deepEqual(
+      options.map(({ props }) => props['aria-description']),
+      [undefined, undefined, undefined],
+    );
+  });
+
+  test('names each heading by its own id, first, in its first row’s name', () => {
+    assert.deepEqual(
+      withRole(tags, 'option').map(({ props }) => props['aria-labelledby']),
+      [
+        'launcher-results-heading-0 launcher-result-0-name',
+        'launcher-results-heading-1 launcher-result-1-name',
+        'launcher-result-2-name',
+      ],
+    );
+  });
+
+  test('says each heading once however the selection moves', () => {
+    for (const selected of [-1, 0, 1, 2]) {
+      const markup = draw(selected);
+      const names = withRole(tagsOf(markup), 'option').map((option) =>
+        nameOf(markup, option),
+      );
+      for (const heading of ['Suggestions', 'Commands']) {
+        assert.equal(
+          names.filter((name) => name.includes(heading)).length,
+          1,
+          heading,
+        );
+      }
+    }
+  });
+
+  test('reads the heading of a section after one that shows nothing', () => {
+    // A section with no rows draws nothing, and the next one's heading is
+    // still found by the id its first row names.
+    const markup = renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [
+          { heading: 'Just Finished', items: [] },
+          { heading: 'Results', items: [item('d', 'Delta') as never] },
+        ],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+      }),
+    );
+    const [option] = withRole(tagsOf(markup), 'option');
+    assert.equal(nameOf(markup, option), 'Results Delta Snippet');
+    assert.doesNotMatch(markup, /Just Finished/);
   });
 
   test('keeps each heading by its id beside its section’s rows', () => {
@@ -378,8 +470,13 @@ describe('pressing a row of the result list through accessibility', () => {
     assert.equal(option.props['aria-label'], undefined);
     assert.equal(button.props['aria-label'], undefined);
     assert.ok(button.props.id);
-    assert.equal(option.props['aria-labelledby'], button.props.id);
+    // After its section's heading, as it is the section's first row.
+    assert.deepEqual(option.props['aria-labelledby'].split(' '), [
+      'launcher-results-heading-0',
+      button.props.id,
+    ]);
     assert.match(plain, /<button[^>]*>.*Extract Text.*PDF.*<\/button>/s);
+    assert.equal(nameOf(plain, option), 'Results Extract Text PDF Snippet');
     // A row with a name of its own: only the button has it.
     const ran = draw([
       row('run:1', { source: 'run', title: 'Compress PDF', actions: ['open'] }),
@@ -388,7 +485,14 @@ describe('pressing a row of the result list through accessibility', () => {
     const [runButton] = tagsOf(ran).filter(({ name }) => name === 'button');
     assert.ok(runButton.props['aria-label']);
     assert.equal(runOption.props['aria-label'], undefined);
-    assert.equal(runOption.props['aria-labelledby'], runButton.props.id);
+    assert.equal(
+      runOption.props['aria-labelledby'],
+      `launcher-results-heading-0 ${runButton.props.id}`,
+    );
+    assert.equal(
+      nameOf(ran, runOption),
+      `Results ${runButton.props['aria-label']}`,
+    );
   });
 
   test('each row is named by its own button', () => {
@@ -398,7 +502,7 @@ describe('pressing a row of the result list through accessibility', () => {
       .filter(({ name }) => name === 'button')
       .map(({ props }) => props.id);
     assert.deepEqual(
-      options.map(({ props }) => props['aria-labelledby']),
+      options.map(({ props }) => props['aria-labelledby'].split(' ').at(-1)),
       ids,
     );
     assert.equal(new Set(ids).size, 3);

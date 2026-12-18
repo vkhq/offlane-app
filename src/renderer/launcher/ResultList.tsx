@@ -608,13 +608,17 @@ function labelOf(item: LauncherItem): string {
   return kindLabel[item.source];
 }
 
-/** What a row's description reads: its section's heading, where it starts
- *  one, then its own note; nothing when it has neither. */
-const described = (
-  heading: string | undefined,
-  note: string | undefined,
-): string | undefined =>
-  [heading, note].filter(Boolean).join('. ') || undefined;
+/**
+ * What names a row: the button inside it, and before that its section's
+ * heading where the row starts one. The heading is part of the name, as
+ * VoiceOver on macOS said a row's name but not its description, so the
+ * section was never heard; and it is with the first row only, so it is said
+ * once, as moving into a group would say it.
+ */
+const namedBy = (index: number, startsSection: number | null) =>
+  startsSection === null
+    ? resultNameId(index)
+    : `${headingId(startsSection)} ${resultNameId(index)}`;
 
 /** A group of rows under a heading; one with no rows isn't shown. */
 export interface ResultSection {
@@ -712,12 +716,13 @@ export function ResultList({
           // Not a group: on macOS the list says which of its own children
           // are selected, so every row must be one of them, or the selected
           // row is found only while the search field has the keys. The
-          // heading is read with the section's first row instead.
+          // heading is read in the name of the section's first row instead.
           <div key={heading} role="none">
             <p
               // By this id the list is placed so the heading is never cut.
               id={headingId(place)}
-              // Read with the first row below; it isn't a row to choose.
+              // Read in the name of the first row below, which points at it
+              // by its id; on its own it isn't a row to choose, nor a stop.
               aria-hidden
               className="flex h-launcher-heading items-end px-2 pb-1.5 text-launcher-caption font-medium text-launcher-soft"
             >
@@ -798,19 +803,17 @@ export function ResultList({
                     else if (press === 'run') onRun(item);
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
-                  // Named by its button, so the name is said once.
-                  aria-labelledby={resultNameId(index)}
-                  // The first row of a section also says the section's
-                  // heading, as moving into a group would.
-                  aria-description={described(
-                    offset === 0 ? heading : undefined,
+                  // Named by its button, so the name is said once; the
+                  // first row of a section is named by its heading too.
+                  aria-labelledby={namedBy(index, offset === 0 ? place : null)}
+                  aria-description={
                     item.dimmed ??
-                      (card && item.actions.includes('copy-result')
-                        ? 'Copy Answer'
-                        : dial
-                          ? DIAL_HINT
-                          : undefined),
-                  )}
+                    (card && item.actions.includes('copy-result')
+                      ? 'Copy Answer'
+                      : dial
+                        ? DIAL_HINT
+                        : undefined)
+                  }
                   className={`${
                     dial
                       ? `flex h-launcher-dial flex-col justify-center rounded-launcher-card-css squircle px-4 ${

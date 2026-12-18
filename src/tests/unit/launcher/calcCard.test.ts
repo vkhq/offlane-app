@@ -234,10 +234,11 @@ function drawn(item: LauncherItem, selected = 0) {
   const tags = tagsOf(html);
   const row = tags.find(({ props }) => props.role === 'option');
   assert.ok(row);
-  // The row is named by the button inside it, which accessibility presses.
-  const namer = tags.find(
-    ({ props }) => props.id === row.props['aria-labelledby'],
-  );
+  // The row is named by its section's heading, as it is the section's first
+  // row, and then by the button inside it, which accessibility presses.
+  const [heading, button] = row.props['aria-labelledby'].split(' ');
+  assert.equal(heading, 'launcher-results-heading-0');
+  const namer = tags.find(({ props }) => props.id === button);
   assert.ok(namer);
   return { html, tags, row, name: namer.props['aria-label'] };
 }
@@ -248,8 +249,8 @@ describe('the card in the list', () => {
     assert.equal(row.props.id, 'launcher-result-0');
     assert.equal(row.props['aria-selected'], 'true');
     assert.equal(name, '6 Feet to meter equals 1.8288 Meters');
-    // Its section's heading first, as it is the section's first row.
-    assert.equal(row.props['aria-description'], 'Calculator. Copy Answer');
+    // What ↵ does with it; the heading is in its name.
+    assert.equal(row.props['aria-description'], 'Copy Answer');
     assert.match(row.props.class, /\bh-launcher-calc-card\b/);
     assert.match(row.props.class, /\brounded-launcher-card-css squircle\b/);
     // Selected, it has the selected row's fill.
@@ -342,8 +343,8 @@ describe('the card in the list', () => {
   test('leaves a colour as its row, with its swatch', () => {
     const { html, row, name } = drawn(rowOf('#ff0000'));
     assert.equal(name, undefined);
-    // Only its section's heading: no card, so nothing to copy is said.
-    assert.equal(row.props['aria-description'], 'Calculator');
+    // No card, so nothing to copy is said.
+    assert.equal(row.props['aria-description'], undefined);
     assert.match(row.props.class, /\bh-launcher-answer\b/);
     assert.doesNotMatch(html, /h-launcher-calc-card/);
     assert.match(html, /<rect[^>]*fill="#ff0000"/);
