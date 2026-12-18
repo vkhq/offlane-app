@@ -74,11 +74,17 @@ export function placeList(list: ListPlace): number {
 
 /** Whether the person has scrolled the list since it was last placed at
  *  `placed`: a list they scrolled is left where they put it as its height
- *  changes. A pixel's leeway, as a zoomed page scrolls by fractions. */
+ *  changes. Not when it was placed past `max`, the furthest it scrolls now,
+ *  and is at `max`: the browser moved it there as the list grew, and it is
+ *  placed again. A pixel's leeway, as a zoomed page scrolls by fractions. */
 export const scrolledSincePlaced = (
   placed: number | null,
   top: number,
-): boolean => placed !== null && Math.abs(top - placed) > 1;
+  max: number = Number.POSITIVE_INFINITY,
+): boolean =>
+  placed !== null &&
+  Math.abs(top - placed) > 1 &&
+  !(placed > max + 1 && Math.abs(top - max) <= 1);
 
 /** What the list shows, in short, for placing it again as it changes: how
  *  many run cards are above it, what is held, and each section's heading,

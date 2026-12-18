@@ -80,7 +80,8 @@ export function useListPlace({
       if (list.clientHeight === height) return;
       height = list.clientHeight;
       // A list the person has scrolled is left where they put it.
-      if (scrolledSincePlaced(placedAt.current, list.scrollTop)) return;
+      const max = list.scrollHeight - list.clientHeight;
+      if (scrolledSincePlaced(placedAt.current, list.scrollTop, max)) return;
       place();
     });
     observer.observe(list);

@@ -263,6 +263,35 @@ describe('a list the person has scrolled', () => {
     assert.equal(scrolledSincePlaced(null, 100), false);
   });
 
+  test('is placed again when the browser, not the person, moved it', () => {
+    // At its last row the list is scrolled as far as it goes. A running
+    // card that ends grows the list, and the browser pulls its scroll back
+    // to the new end: that is no scroll of the person's, and the list is
+    // placed again, or a heading can be left cut at its top.
+    const list = afterRun(5);
+    const last = list.rows.length - 1;
+    let clamped = 0;
+    for (const [running, ended] of [MEASURED[1]!, MEASURED[2]!]) {
+      for (let height = running; height <= 400; height += 1) {
+        const grown = height + (ended - running);
+        const at = place(list, last, height, 0, false);
+        const max = Math.max(0, list.content - grown);
+        if (at <= max) continue;
+        clamped += 1;
+        assert.equal(scrolledSincePlaced(at, max, max), false);
+        assert.equal(
+          atTopEdge(list, place(list, last, grown, max, false)).headingCut,
+          false,
+          `${height} high, grown to ${grown}`,
+        );
+      }
+    }
+    assert.ok(clamped > 0);
+    // Scrolled by the person short of the end, it is still theirs.
+    assert.equal(scrolledSincePlaced(300, 250, 288), true);
+    assert.equal(scrolledSincePlaced(200, 288, 288), true);
+  });
+
   test('moving the selection from there scrolls only as far as it must', () => {
     const list = afterRun(5);
     // Scrolled to 100 by the person, ↓ to the row after the starting row.
