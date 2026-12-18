@@ -5,6 +5,8 @@
 // as it changes, and a link written as a plain path stays one. Closed with
 // nothing chosen, the focus goes back to that button, never into the link;
 // the button, only an icon, has its name as its tooltip and for VoiceOver.
+// Tab reaches it from the link, and while it has the focus the link's box
+// shows no ring of its own beside the button's.
 //
 // There is no browser here, so the form is drawn into a small fake page
 // with only the parts React and the form use, its effects run.
@@ -135,6 +137,14 @@ describe('the folder chooser over a quicklink’s form', () => {
       button: () => folderButton(),
       /** The link's own field. */
       field: () => box.querySelector('[data-field="link"]'),
+      /** The insert button beside the folder button. */
+      insertButton: () =>
+        box
+          .querySelectorAll('button')
+          .find(
+            (one: FakeElement) =>
+              one.getAttribute('aria-label') === 'Insert Placeholder',
+          ),
       /** Presses the folder button beside the link by hand. */
       pressButton: async () => {
         const button = folderButton();
@@ -223,6 +233,42 @@ describe('the folder chooser over a quicklink’s form', () => {
     await form.pressButton();
     await form.close('file:///Users/someone/Projects/');
     assert.ok(page.activeElement === form.field());
+    await form.done();
+  });
+
+  test('Tab reaches the folder button from the link', async () => {
+    const form = await shown();
+    const button = form.button();
+    assert.ok(button, 'the button is there');
+    // In the page's order right after the link, with no tab index keeping
+    // Tab away from it.
+    assert.equal(button.getAttribute('tabindex'), null);
+    const box = form.field()?.parentNode;
+    assert.ok(box instanceof FakeElement);
+    assert.ok(box.contains(button), 'in the link’s own box, after it');
+    // The insert button beside it is left as it was: Tab passes it.
+    assert.equal(form.insertButton()?.getAttribute('tabindex'), '-1');
+    await form.done();
+  });
+
+  test('the link’s box shows its ring only while the link has the focus', async () => {
+    const form = await shown();
+    const box = form.field()?.parentNode;
+    assert.ok(box instanceof FakeElement);
+    const classes = (box.getAttribute('class') ?? '').split(/\s+/);
+    // Not while anything in it has the focus, as the folder button does.
+    assert.deepEqual(
+      classes.filter((name) => name.startsWith('focus-within:')),
+      [],
+    );
+    assert.ok(classes.includes('has-[textarea:focus]:ring-1'));
+    assert.ok(classes.includes('has-[textarea:focus]:ring-launcher-focus'));
+    // The button shows its own ring as it has the focus.
+    assert.ok(
+      (form.button()?.getAttribute('class') ?? '')
+        .split(/\s+/)
+        .includes('focus-visible:ring-1'),
+    );
     await form.done();
   });
 

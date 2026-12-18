@@ -89,7 +89,9 @@ export function TextField({
   };
 
   return (
-    <div className={`${boxClass(invalid)} relative h-launcher-field-tall`}>
+    <div
+      className={`${boxClass(invalid, true)} relative h-launcher-field-tall`}
+    >
       <textarea
         ref={ref}
         id={id}
@@ -133,6 +135,9 @@ export function TextField({
           <BoxButton
             label="Choose File or Folder"
             choosesFor={field.id}
+            // The form's line names it as the way to choose, so Tab reaches
+            // it from the link.
+            tabbable
             onClick={(button) => {
               // With something chosen, the focus goes to the link it went
               // in; with nothing, back to this button, which the form's
