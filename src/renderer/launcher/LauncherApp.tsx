@@ -202,6 +202,7 @@ import { isProcessItemId } from 'offlane-core/shared/launcher/processRows';
 import { ActionPanel } from './ActionPanel';
 import { ConfirmDialog } from './ConfirmDialog';
 import { menuAsk, runAsked } from '../../shared/launcher/menuAsk';
+import { listenForPresses } from './pressStart';
 import {
   DELETE_ALL_ID,
   keptRowOf,
@@ -2200,6 +2201,10 @@ export function LauncherApp() {
       }),
     [clearViews],
   );
+
+  // Where each run of clicks begins, so a row under a dialog that the
+  // first click of a double click closed doesn't take the second.
+  useEffect(() => listenForPresses(window), []);
 
   // ⌘ held alone, anywhere in the panel; put away by any other key,
   // letting go, or the panel losing the keys.

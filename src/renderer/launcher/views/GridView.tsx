@@ -50,6 +50,7 @@ import {
 import { ChevronDown } from '../../components/icons';
 import { GridFooter } from '../Footer';
 import { isKey } from '../keys';
+import { ownsClick } from '../pressStart';
 import { focusedElement, giveKeysBack } from '../rowKeys';
 import { useIconKeys } from '../useIcons';
 import { HOVER_TINT, usePointerTint } from '../usePointerTint';
@@ -437,6 +438,9 @@ export function Cells({
         giveKeysBack(hadKeys);
         const down = pressed.current;
         pressed.current = null;
+        // The second click of a double click begun elsewhere, on a
+        // dialog's button that the first click closed.
+        if (!ownsClick(event.currentTarget, event.detail)) return;
         // A click selects, and a double click runs, once: it doesn't paste
         // a second time. A press through accessibility runs it, though it
         // is sent as a mouse's click: only its press counts no click.

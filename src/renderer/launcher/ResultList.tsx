@@ -88,6 +88,7 @@ import {
 } from './rowArt';
 import { keptArt } from './captureArt';
 import { LineIcon, RowIcon } from './RowIcon';
+import { ownsClick } from './pressStart';
 import { focusedElement, giveKeysBack, keysOwner, passKey } from './rowKeys';
 import { footerTitle } from './Footer';
 import { useIcons } from './useIcons';
@@ -806,6 +807,9 @@ export function ResultList({
                     giveKeysBack(hadKeys);
                     const down = pressed.current;
                     pressed.current = null;
+                    // The second click of a double click begun elsewhere,
+                    // on a dialog's button that the first click closed.
+                    if (!ownsClick(event.currentTarget, event.detail)) return;
                     // ⌘-click chooses a file, to hold several together; a
                     // click selects, and a double click runs, once; a press
                     // through accessibility, which no pointer made, runs

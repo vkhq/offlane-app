@@ -34,6 +34,8 @@ const { ResultList } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 const { Cells } =
   require('../../../renderer/launcher/views/GridView') as typeof import('../../../renderer/launcher/views/GridView');
+const { pressStart } =
+  require('../../../renderer/launcher/pressStart') as typeof import('../../../renderer/launcher/pressStart');
 
 describe('what a click does', () => {
   const click = (count: number, command = false) => ({ count, command });
@@ -190,12 +192,17 @@ function drawnBy<P extends object>(draw: (props: P) => ReactNode, props: P) {
   return tree as ReactNode;
 }
 
+/** The row or cell pressed, as a click names it: each press here is on
+ *  the one clicked. */
+const PRESSED = { contains: (node: unknown) => node === PRESSED };
+
 /** A click as the browser sends it: the count of clicks in a run, ⌘, and
  *  whether the press was cancelled. */
 function mouse(detail: number, metaKey = false) {
   const event = {
     detail,
     metaKey,
+    currentTarget: PRESSED,
     cancelled: false,
     preventDefault() {
       event.cancelled = true;
@@ -237,6 +244,8 @@ function doubleClick(handlers: Handlers, metaKey = false) {
   const cancelled: boolean[] = [];
   for (const detail of [1, 2]) {
     const press = mouse(detail, metaKey);
+    // Heard by the page's window first, as where the run of clicks began.
+    pressStart.down(PRESSED, detail);
     handlers.onMouseDown?.(press);
     cancelled.push(press.cancelled);
     handlers.onClick?.(mouse(detail, metaKey));

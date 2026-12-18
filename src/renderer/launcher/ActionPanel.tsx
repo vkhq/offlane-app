@@ -16,6 +16,7 @@ import type {
 import { ActionGlyph } from './ActionGlyph';
 import { ConfirmDialog } from './ConfirmDialog';
 import { isKey } from './keys';
+import { ownsClick } from './pressStart';
 import { toolEntries } from './providers/tools';
 import { toolIcon } from './ResultList';
 
@@ -202,7 +203,13 @@ export function ActionPanel({
                       setMenu({ selected, open: true, sub: index });
                     }
                   }}
-                  onClick={() => choose(action)}
+                  onClick={(event) => {
+                    // Not the second click of a double click begun on the
+                    // dialog's button, which the first click closed.
+                    if (ownsClick(event.currentTarget, event.detail)) {
+                      choose(action);
+                    }
+                  }}
                   className={`${MENU_ROW} text-launcher-ink ${
                     index === sub ? 'bg-launcher-active' : ''
                   }`}
@@ -287,6 +294,12 @@ export function ActionPanel({
                           }
                         }}
                         onClick={(event) => {
+                          // Not the second click of a double click begun on
+                          // the dialog's button, which the first click
+                          // closed.
+                          if (!ownsClick(event.currentTarget, event.detail)) {
+                            return;
+                          }
                           if (holds) {
                             // Opens, or closes again if it was this one's.
                             setMenu({
