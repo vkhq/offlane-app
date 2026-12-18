@@ -158,8 +158,9 @@ const plainPath = (link: string): boolean => /^\s*[/~]/.test(link);
  * empty, and written back as the plain path it names where the link was a
  * plain path, so the person's way of writing it stays. A path with a brace
  * in it stays a URL, where the brace is written as a code: plain, it would
- * be read as a placeholder. Anything that isn't a file URL of this Mac is
- * kept as it came.
+ * be read as a placeholder. So does one that ends in a space or a line
+ * break: a link is saved trimmed, so plain, it would name another folder.
+ * Anything that isn't a file URL of this Mac is kept as it came.
  */
 export function chosenLink(before: string, chosen: string): string {
   if (!plainPath(before) || !chosen.startsWith('file://')) return chosen;
@@ -172,7 +173,11 @@ export function chosenLink(before: string, chosen: string): string {
       return chosen;
     }
     const path = decodeURIComponent(url.pathname);
-    return path.startsWith('/') && !/[{}\0]/.test(path) ? path : chosen;
+    return path.startsWith('/') &&
+      !/[{}\0]/.test(path) &&
+      path.trimEnd() === path
+      ? path
+      : chosen;
   } catch {
     // A code that doesn't stand for a character.
     return chosen;

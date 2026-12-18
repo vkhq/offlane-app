@@ -256,6 +256,11 @@ describe('the link a chosen file or folder goes in as', () => {
       // A code that is no character, and a nul.
       'file:///Users/someone/%E0%A4%A',
       'file:///Users/someone/a%00b',
+      // A link is saved trimmed: a folder whose name ends in a space or a
+      // line break would be saved as another folder.
+      'file:///Users/someone/Projects%20',
+      'file:///Users/someone/Projects%0A',
+      'file:///Users/someone/Projects%C2%A0',
       // Not a file at all.
       'https://a.example/x',
     ]) {
