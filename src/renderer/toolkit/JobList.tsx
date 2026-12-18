@@ -298,11 +298,10 @@ function JobCard({
         .filter(Boolean)
         .join(' · ')
     : statusLine(job);
-  // What the core noted of it, or why it failed: on a line of its own on
+  // What the core noted of it, or why it failed: a paragraph a line across
   // the card, as it is a sentence or two (in its tool's lines, see
-  // cardLines); after the details where they are shown otherwise.
-  const note = cardNote(job);
-  const detailsWithNote = [details, note].filter(Boolean).join(' · ');
+  // cardLines), on a text's card as on any other.
+  const noteLines = cardLines(job, words);
 
   // A finished sound is its own player, in place of the card; a run that
   // made several (Extract Audio's tracks) is a player for each, with What's
@@ -349,7 +348,8 @@ function JobCard({
       <div className="flex flex-col gap-2">
         <RunTextResult
           job={job}
-          details={detailsWithNote}
+          details={details}
+          note={noteLines}
           onMenu={() => void jobMenu(job, false, () => {})}
           next={next}
         />
@@ -370,7 +370,7 @@ function JobCard({
       duration={preview?.duration}
       title={name}
       details={details}
-      note={cardLines(job, words)}
+      note={noteLines}
       saved={savedCardLine(job)}
       help={isActive(job) ? undefined : help}
       failed={job.status === 'failed'}

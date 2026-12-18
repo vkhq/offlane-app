@@ -23,6 +23,7 @@ import { ResultCard } from '../../renderer/toolkit/ResultCard';
 import { File as FileIcon } from '../../renderer/components/icons';
 import { describedBy } from './describedBy';
 import { TextResult } from '../../renderer/toolkit/TextResult';
+import { documentNoteLines } from '../../tools/documents/convert-document/fit';
 import { AudioPlayer } from '../../renderer/toolkit/AudioPlayer';
 import type { PlayerFile } from '../../renderer/toolkit/PlayerModal';
 
@@ -375,16 +376,16 @@ describe('a run whose note already says where it was saved', () => {
   test('the text card: said in full, never cut short, and heard', () => {
     for (const { savedWhy, note, kept } of cases) {
       const job = { ...recording, savedWhy, note };
-      // Its details and note as the run's card gives them (see JobCard).
-      const details = ['TXT', '4 KB', cardNote(job)]
-        .filter(Boolean)
-        .join(' · ');
+      // Its details and note as the run's card gives them (see JobCard):
+      // the note in lines of its own, not on the line under its name.
+      const details = 'TXT · 4 KB';
       const markup = renderToStaticMarkup(
         createElement(TextResult, {
           title: 'Recording.txt',
           details,
           text: { kind: 'plain', text: 'Hello.' },
           saved: savedCardLine(job),
+          note: cardLines(job),
         }),
       );
       // Some element not cut short holds where it went.
@@ -401,7 +402,9 @@ describe('a run whose note already says where it was saved', () => {
         describedBy(markup, /<div role="group"[^>]*>/) ?? '',
         /Download Folder/,
       );
-      assert.equal(details.includes(rest), kept !== undefined, note);
+      // The rest of its note is said once, whole, at the card's foot.
+      assert.equal(markup.includes(rest), kept !== undefined, note);
+      assert.deepEqual(cutShort(markup, new RegExp(escape(rest))), [], note);
     }
   });
 
@@ -543,6 +546,61 @@ describe('every button of a result saved away is described by why', () => {
       }),
     );
     assert.doesNotMatch(markup, /aria-describedby/);
+  });
+});
+
+describe('a text result’s note', () => {
+  // Convert Document's note on a Markdown file made from a Word document
+  // with a picture: two sentences on different things.
+  const design =
+    'Page design isn’t kept: headers, footers, columns and exact fonts are left out.';
+  const pictures = 'Its pictures are in the folder “lookpic_files” beside it.';
+  const job = {
+    status: 'done' as const,
+    input: 'lookpic.docx',
+    note: `${design} ${pictures}`,
+  };
+  const words = cardWords({ noteLines: documentNoteLines }, null);
+  const markup = renderToStaticMarkup(
+    createElement(TextResult, {
+      title: 'lookpic.md',
+      details: 'MD · 486 B',
+      text: { kind: 'markdown', text: '# Look' },
+      note: cardLines(job, words),
+    }),
+  );
+  /** The elements of `markup` that hold exactly `line`. */
+  const holding = (line: string) =>
+    [...markup.matchAll(/<(p|span)([^>]*)>([^<]*)</g)].filter(
+      ([, , , text]) => text === line,
+    );
+
+  test('shows each sentence whole, a paragraph of its own', () => {
+    for (const line of [design, pictures]) {
+      const found = holding(line);
+      assert.equal(found.length, 1, line);
+      assert.equal(found[0][1], 'p', line);
+      assert.doesNotMatch(found[0][2], /truncate/, line);
+    }
+    // In the order the core said them.
+    assert.ok(markup.indexOf(design) < markup.indexOf(pictures));
+  });
+
+  test('leaves the line under its name to what the file is', () => {
+    assert.ok(markup.includes('>MD · 486 B<'));
+    assert.doesNotMatch(markup, /486 B · /);
+  });
+
+  test('says nothing more without one', () => {
+    const plain = renderToStaticMarkup(
+      createElement(TextResult, {
+        title: 'lookpic.md',
+        details: 'MD · 486 B',
+        text: { kind: 'markdown', text: '# Look' },
+        note: [],
+      }),
+    );
+    assert.doesNotMatch(plain, /Page design|pictures are/);
   });
 });
 

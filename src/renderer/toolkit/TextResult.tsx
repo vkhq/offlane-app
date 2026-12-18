@@ -60,6 +60,7 @@ export function TextResult({
   problem,
   made,
   saved,
+  note,
   player,
   onSeek,
   heard,
@@ -71,7 +72,7 @@ export function TextResult({
   result,
 }: {
   title: string;
-  /** What it is: SRT · 12 KB · the tool's note. */
+  /** What it is: SRT · 12 KB. */
   details: string;
   /** Its text; null while it is read. */
   text: OutputText | null;
@@ -84,6 +85,10 @@ export function TextResult({
   /** Why it was saved where it was, when not beside its original (see
    *  savedLine): at the foot of the card, and said with it and its Copy. */
   saved?: string | null;
+  /** What the tool noted of it, or why it failed, in lines (see cardLines):
+   *  at the foot of the card, each a paragraph in full, as a sentence cut
+   *  short in the line under its name says only half of it. */
+  note?: readonly string[];
   /** The source's player, for a transcript: above the text. */
   player?: ReactNode;
   /** Plays the source from `seconds` in, from a transcript's times. */
@@ -249,6 +254,14 @@ export function TextResult({
           {saved}
         </p>
       )}
+      {note
+        ?.filter((line) => line.trim() !== '')
+        .map((line, at) => (
+          // A line's place is its key: the same words can come twice.
+          <p key={at} className="text-[12px] leading-4 text-ink-soft">
+            {line}
+          </p>
+        ))}
     </div>
   );
 }
@@ -546,11 +559,14 @@ function useOriginalText(job: ToolJob) {
 export function RunTextResult({
   job,
   details,
+  note,
   onMenu,
   next,
 }: {
   job: ToolJob;
   details: string;
+  /** Its note in lines (see TextResult's `note`). */
+  note?: readonly string[];
   onMenu: () => void;
   next: ReactNode;
 }) {
@@ -580,6 +596,7 @@ export function RunTextResult({
       problem={problem}
       made={madeOnThisMac(job.toolId)}
       saved={savedLine(job)}
+      {...(note && { note })}
       {...(plays && {
         player: (
           <SourcePlayer file={file} request={request} onTime={setHeard} />
