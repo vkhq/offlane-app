@@ -1872,12 +1872,19 @@ export function LauncherApp() {
   useEffect(() => window.launcher.onFinished(setFinished), []);
   useEffect(() => window.launcher.onKeptOpen(setKeptOpen), []);
 
-  // An item's hotkey has something to show.
+  // An item's hotkey has something to show, or main shows one by its id.
+  // A button main asks to have pressed goes with that view alone, so the
+  // form presses it once, as it first shows.
   const { push: pushView } = views;
+  const [pressOnShow, setPressOnShow] = useState<{
+    viewId: string;
+    press: string;
+  } | null>(null);
   useEffect(
     () =>
-      window.launcher.onPushView(({ viewId, view: pushed }) => {
+      window.launcher.onPushView(({ viewId, view: pushed, press }) => {
         setActionPanel(null);
+        setPressOnShow(press === undefined ? null : { viewId, press });
         pushView(viewId, pushed);
       }),
     [pushView],
@@ -2018,6 +2025,9 @@ export function LauncherApp() {
           combo={comboKey}
           toast={toast}
           onKeep={views.keep}
+          press={
+            pressOnShow?.viewId === view.viewId ? pressOnShow.press : undefined
+          }
           onTool={async (tool) => {
             try {
               const result = await window.launcher.formTool(view.viewId, tool);

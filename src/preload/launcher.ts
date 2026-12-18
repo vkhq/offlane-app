@@ -204,13 +204,18 @@ const launcher = {
     ipcRenderer.on(LAUNCHER_IPC.viewPatch, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.viewPatch, listener);
   },
-  /** A view to show at once, for an item whose hotkey was pressed. */
+  /** A view to show at once, for an item whose hotkey was pressed or one
+   *  shown by its id; with `press`, a form's button to press as it shows. */
   onPushView: (
-    cb: (pushed: { viewId: string; view: LauncherView }) => void,
+    cb: (pushed: {
+      viewId: string;
+      view: LauncherView;
+      press?: string;
+    }) => void,
   ): (() => void) => {
     const listener = (
       _event: unknown,
-      pushed: { viewId: string; view: LauncherView },
+      pushed: { viewId: string; view: LauncherView; press?: string },
     ) => cb(pushed);
     ipcRenderer.on(LAUNCHER_IPC.pushView, listener);
     return () => ipcRenderer.removeListener(LAUNCHER_IPC.pushView, listener);

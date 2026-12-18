@@ -105,3 +105,30 @@ export function ruledAfter(
 /** How many rules a menu of these choices has, for its height. */
 export const ruleCount = (options: readonly { note?: string }[]): number =>
   options.filter((_option, index) => ruledAfter(options, index)).length;
+
+/** The longest name of a button main may ask to have pressed as a form
+ *  shows: far longer than any the core names. */
+export const MAX_PRESS = 40;
+
+/** A button main asked to have pressed as a view shows, as it came from
+ *  over the core's connection: a short name, or nothing. */
+export const pressOnShow = (raw: unknown): string | undefined =>
+  typeof raw === 'string' && raw.length > 0 && raw.length <= MAX_PRESS
+    ? raw
+    : undefined;
+
+/**
+ * The field a form's file button fills in when `press` names that button
+ * as the form shows (the core asks for it to have a folder chosen for a
+ * quicklink at once): the first link field, which is where the button is
+ * drawn. Null when `press` names any other button, or the form has no
+ * such field: the form is then shown as it is.
+ */
+export function fileFieldPressed(
+  fields: readonly FormField[],
+  press: string | undefined,
+): string | null {
+  if (press !== 'file') return null;
+  const field = fields.find((one) => one.kind === 'text' && one.link);
+  return field?.id ?? null;
+}

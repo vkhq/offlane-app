@@ -11,6 +11,7 @@ import type {
 } from 'offlane-core/shared/launcher/views';
 import type { ComboShown } from 'offlane-core/shared/tweaks/comboKey';
 import {
+  fileFieldPressed,
   type FormAnswer,
   isTickList,
   listedTicksFrom,
@@ -37,6 +38,9 @@ type FormViewProps = {
   /** A note of what went wrong. */
   toast: string | null;
   onKeep: (values: FormValues) => void;
+  /** A button to press as the form first shows, as main asked: a file to
+   *  choose for its link at once. */
+  press?: string;
   /** Sends what is filled in; answers with what is wrong, by field, and
    *  whether main asks for it again first. */
   onSubmit: (values: FormValues) => Promise<FormAnswer>;
@@ -59,6 +63,7 @@ export function FormView({
   combo,
   toast,
   onKeep,
+  press,
   onSubmit,
   onTool,
   onBack,
@@ -83,6 +88,23 @@ export function FormView({
 
   useEffect(() => {
     formRef.current?.querySelector<HTMLElement>('[data-field]')?.focus();
+  }, []);
+
+  // The file button pressed as the form shows, where main asked: once, as
+  // the form is made for its view, and the file chosen goes in its field
+  // as a press by hand puts it there. Cancelled, the form is as it was.
+  const pressed = useRef(false);
+  useEffect(() => {
+    const id = fileFieldPressed(view.fields, press);
+    if (id === null || pressed.current) return;
+    pressed.current = true;
+    void onTool('file').then((result) => {
+      if (result?.kind !== 'text') return;
+      change(id, result.text);
+      focusField(id);
+    });
+    // Only as the form first shows: not as its buttons are made again.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const change = (id: string, value: string | boolean) => {

@@ -13,6 +13,7 @@ import {
   LAUNCHER_IPC,
   type OpenRequest,
 } from 'offlane-core/shared/launcher/types';
+import { pressOnShow } from '../../../shared/launcher/formRules';
 
 /** The panel, as the executor uses it. */
 export interface ExecutorPanel {
@@ -95,13 +96,18 @@ async function carryOutOne(
         deps.publish(LAUNCHER_IPC.context, { note: effect.text });
       }
       return true;
-    case 'pushView':
+    case 'pushView': {
       if (!deps.panel.isVisible()) deps.panel.show();
+      // A button to press as it shows goes with it, where it is a short
+      // name: the page presses only one it knows, as the person would.
+      const press = pressOnShow(effect.press);
       deps.publish(LAUNCHER_IPC.pushView, {
         viewId: effect.viewId,
         view: effect.view,
+        ...(press !== undefined && { press }),
       });
       return true;
+    }
     case 'open': {
       const target = 'url' in effect ? effect.url : effect.path;
       if (effect.app) await deps.openIn(effect.app, target);

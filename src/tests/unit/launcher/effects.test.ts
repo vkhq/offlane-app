@@ -179,6 +179,25 @@ describe('the screen carrying effects out', () => {
     assert.equal(done[2], 'keepOpen true');
   });
 
+  test('a view pushed with a button to press says which, and nothing else', async () => {
+    const view = { type: 'detail', title: 'T', markdown: '' } as const;
+    const { done, carryOut } = screen();
+    await carryOut([{ kind: 'pushView', viewId: 'v1', view, press: 'file' }]);
+    assert.equal(
+      done[1],
+      `publish ${LAUNCHER_IPC.pushView} ${JSON.stringify({ viewId: 'v1', view, press: 'file' })}`,
+    );
+    // One that isn't a short name is left out: the view shows as it is.
+    const odd = screen();
+    await odd.carryOut([
+      { kind: 'pushView', viewId: 'v2', view, press: 7 as never },
+    ]);
+    assert.equal(
+      odd.done[1],
+      `publish ${LAUNCHER_IPC.pushView} ${JSON.stringify({ viewId: 'v2', view })}`,
+    );
+  });
+
   test('a paste answers whether it was made', async () => {
     const { carryOut } = screen({ paste: async () => false });
     assert.equal(

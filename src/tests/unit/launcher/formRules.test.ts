@@ -1,6 +1,6 @@
 // What a form keeps while another screen is over it, whether it is drawn as
-// a list of ticks, where a menu of choices is ruled, and the ↵ that sends it
-// again when main asks for that.
+// a list of ticks, where a menu of choices is ruled, the ↵ that sends it
+// again when main asks for that, and the button pressed as it shows.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -8,7 +8,10 @@ import type { KeyPress } from 'offlane-core/shared/launcher/moveKeys';
 import { clearOutQuestion } from 'offlane-core/shared/launcher/screenshotFinder';
 import type { FormField } from 'offlane-core/shared/launcher/views';
 import {
+  fileFieldPressed,
   isTickList,
+  MAX_PRESS,
+  pressOnShow,
   ruleCount,
   ruledAfter,
   sendsAgain,
@@ -184,6 +187,34 @@ describe('sending a form again, when main asks', () => {
     }
     for (const key of [' ', 'Tab', 'Escape', 'ArrowDown', 'y']) {
       assert.equal(sendsAgain(press(key), true), false, key);
+    }
+  });
+});
+
+describe('a button pressed as a form shows', () => {
+  const fields: FormField[] = [
+    { id: 'name', kind: 'text', label: 'Name', value: '' },
+    { id: 'link', kind: 'text', label: 'Link', value: '', link: true },
+  ];
+
+  test('the file button fills in the link field', () => {
+    assert.equal(fileFieldPressed(fields, 'file'), 'link');
+  });
+
+  test('any other button, or none, presses nothing', () => {
+    for (const press of [undefined, 'aside', 'File', '']) {
+      assert.equal(fileFieldPressed(fields, press), null, String(press));
+    }
+  });
+
+  test('a form with no link field shows as it is', () => {
+    assert.equal(fileFieldPressed([fields[0]], 'file'), null);
+  });
+
+  test('only a short name from over the connection is taken', () => {
+    assert.equal(pressOnShow('file'), 'file');
+    for (const raw of [undefined, null, 7, {}, '', 'x'.repeat(MAX_PRESS + 1)]) {
+      assert.equal(pressOnShow(raw), undefined, JSON.stringify(raw));
     }
   });
 });
