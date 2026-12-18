@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Older ended run cards are folded behind a line that says how many there
-// are, so the list under them keeps most of the panel: the newest card is
-// drawn, with every run still under way, and the line opens the rest.
+// Run cards never drawn since the panel showed are folded behind a line
+// that says how many there are, so the list under them keeps most of the
+// panel: the newest card is drawn, with every run still under way and
+// every card drawn already, and the line opens the rest. A card once drawn
+// stays drawn until the panel hides.
 //
 // There is no browser here, so the cards are drawn into a small fake page
 // with only the parts React and the cards use, as the card keys' tests do.
@@ -11,7 +13,7 @@ import { before, describe, test } from 'node:test';
 import { act, createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
-import { foldedCards } from '../../../shared/launcher/resultStack';
+import { drawnSince, foldedCards } from '../../../shared/launcher/resultStack';
 import {
   FakeDocument,
   FakeElement,
@@ -35,10 +37,12 @@ const card = (id: string, over: Partial<QuickJob> = {}): QuickJob => ({
 
 const ids = (cards: readonly QuickJob[]) => cards.map(({ id }) => id);
 
+const NONE: ReadonlySet<string> = new Set();
+
 describe('the cards drawn above the list', () => {
-  test('folded: the newest, and the older ended ones counted', () => {
+  test('as the panel shows: the newest, and the older ended ones counted', () => {
     const three = [card('c'), card('b'), card('a')];
-    const { shown, more } = foldedCards(three, false);
+    const { shown, more } = foldedCards(three, NONE);
     assert.deepEqual(ids(shown), ['c']);
     assert.equal(more, 2);
   });
@@ -47,20 +51,39 @@ describe('the cards drawn above the list', () => {
     const running = card('b', { state: 'running', progress: 40 });
     const { shown, more } = foldedCards(
       [card('d'), running, card('a'), card('z')],
-      false,
+      NONE,
     );
     assert.deepEqual(ids(shown), ['d', 'b']);
     assert.equal(more, 2);
   });
 
-  test('open, or with nothing to fold, every card', () => {
-    const three = [card('c'), card('b'), card('a')];
-    assert.deepEqual(foldedCards(three, true), { shown: three, more: 0 });
-    assert.deepEqual(foldedCards([card('a')], false), {
-      shown: [card('a')],
-      more: 0,
-    });
-    assert.deepEqual(foldedCards([], false), { shown: [], more: 0 });
+  test('a run that ends after a newer one stays drawn, as it was drawn under way', () => {
+    // A started first and ran longer: the core lists B, started later,
+    // first. A was drawn while it ran, so it stays as it ends.
+    const b = card('b', { endedAt: 100 });
+    const a = card('a', { endedAt: 200 });
+    const drawn = drawnSince(NONE, ['b', 'a'], 2);
+    assert.deepEqual(ids(foldedCards([b, a], drawn).shown), ['b', 'a']);
+  });
+
+  test('every card drawn already stays, and only one never drawn folds', () => {
+    const drawn = new Set(['c', 'b', 'a']);
+    const four = [card('d'), card('c'), card('b'), card('a')];
+    assert.deepEqual(foldedCards(four, drawn), { shown: four, more: 0 });
+    const { shown, more } = foldedCards([card('e'), card('x'), ...four], drawn);
+    assert.deepEqual(ids(shown), ['e', 'c', 'b', 'a']);
+    assert.equal(more, 2);
+    assert.deepEqual(foldedCards([], drawn), { shown: [], more: 0 });
+  });
+
+  test('what was drawn is kept until there are no cards, then starts afresh', () => {
+    const one = drawnSince(NONE, ['c'], 3);
+    assert.deepEqual([...one], ['c']);
+    // Nothing new: the same set, so nothing is drawn again for it.
+    assert.equal(drawnSince(one, ['c'], 3), one);
+    assert.deepEqual([...drawnSince(one, ['d', 'c'], 4)], ['c', 'd']);
+    assert.equal(drawnSince(one, [], 0).size, 0);
+    assert.equal(drawnSince(NONE, [], 0), NONE);
   });
 });
 
@@ -156,10 +179,28 @@ describe('three result cards on the page', () => {
     assert.equal(keys.ring, true);
   });
 
-  test('stays open as a card is dismissed, and folds once none is left to fold', async () => {
+  test('cards opened stay drawn as one is dismissed and a new one comes', async () => {
     await draw([card('c'), card('b')]);
     assert.deepEqual(drawn(), ['c', 'b']);
-    await draw([card('c')]);
+    await draw([card('d'), card('c'), card('b')]);
+    assert.deepEqual(drawn(), ['d', 'c', 'b']);
+    assert.equal(line(), null);
+  });
+
+  test('a run that ends after a newer one stays in sight', async () => {
+    await draw([]);
+    const running = { state: 'running', progress: 40 } as const;
+    await draw([card('a', running)]);
+    await draw([card('b', running), card('a', running)]);
+    // B ends first, then A, which the core still lists after B.
+    await draw([card('b', { endedAt: 100 }), card('a', running)]);
+    await draw([card('b', { endedAt: 100 }), card('a', { endedAt: 200 })]);
+    assert.deepEqual(drawn(), ['b', 'a']);
+    assert.equal(line(), null);
+  });
+
+  test('the panel hides and shows again: folding starts afresh', async () => {
+    await draw([]);
     await draw([card('d'), card('c'), card('b')]);
     assert.deepEqual(drawn(), ['d']);
     assert.equal(line()?.textContent, '2 more');

@@ -206,26 +206,41 @@ export const heldAnew = (
   incoming: { id: string } | null,
 ): boolean => incoming !== null && incoming.id !== before;
 
-/** The run cards drawn, and how many older ones are folded away behind a
- *  line that opens them. */
+/** The run cards drawn, and how many are folded away behind a line that
+ *  opens them. */
 export interface FoldedCards<Card> {
   shown: Card[];
   more: number;
 }
 
 /**
- * The run cards drawn above the list, newest first as given. Folded, only
- * the newest is drawn, with every run still under way, so its progress and
- * Cancel stay in sight; the older ended ones wait behind a line that says
- * how many there are, and the list keeps most of the panel. Open, or with
- * nothing to fold, every card is drawn.
+ * The run cards drawn above the list, newest first as given: the newest,
+ * every run still under way, so its progress and Cancel stay in sight, and
+ * every card drawn already since the panel showed (`drawn`, by id), so a
+ * run watched under way never folds away as it ends, nor a card opened
+ * from the line. Only cards never drawn wait behind a line that says how
+ * many there are, so the list keeps most of the panel.
  */
-export function foldedCards<Card extends { state: string }>(
+export function foldedCards<Card extends { id: string; state: string }>(
   cards: readonly Card[],
-  open: boolean,
+  drawn: ReadonlySet<string>,
 ): FoldedCards<Card> {
-  const shown = open
-    ? [...cards]
-    : cards.filter((card, index) => index === 0 || card.state === 'running');
+  const shown = cards.filter(
+    (card, index) =>
+      index === 0 || card.state === 'running' || drawn.has(card.id),
+  );
   return { shown, more: cards.length - shown.length };
+}
+
+/** The cards drawn since the panel showed, once `ids` are drawn too: the
+ *  same set where none of them is new, so nothing is drawn again for it.
+ *  With no cards at all, as when the panel hides and forgets them, none:
+ *  the next show folds afresh. */
+export function drawnSince(
+  drawn: ReadonlySet<string>,
+  ids: readonly string[],
+  cards: number,
+): ReadonlySet<string> {
+  if (cards === 0) return drawn.size === 0 ? drawn : new Set();
+  return ids.every((id) => drawn.has(id)) ? drawn : new Set([...drawn, ...ids]);
 }

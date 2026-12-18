@@ -21,6 +21,7 @@ import {
 } from '../../shared/launcher/cardDetail';
 import type { RunCard } from '../../shared/launcher/undoneRun';
 import {
+  drawnSince,
   foldedCards,
   type StackEdges,
   stackEdges,
@@ -116,18 +117,14 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
       was.above === now.above && was.below === now.below ? was : now,
     );
   };
-  // Older ended cards are folded behind a line until it is pressed, so the
-  // list keeps most of the panel. They fold again once there are none left
-  // to fold, as when the panel hides and its cards are forgotten.
-  const [open, setOpen] = useState(false);
+  // Cards never drawn since the panel showed, older ended ones, are folded
+  // behind a line until it is pressed, so the list keeps most of the panel.
+  // A card once drawn stays drawn until the panel hides and forgets them.
+  const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set());
   const { shown: cards, more } = useMemo(
-    () => foldedCards(jobs, open),
-    [jobs, open],
+    () => foldedCards(jobs, drawn),
+    [jobs, drawn],
   );
-  const foldable = foldedCards(jobs, false).more > 0;
-  useEffect(() => {
-    if (!foldable) setOpen(false);
-  }, [foldable]);
   // The first card the line opened, whose main button takes the keys from
   // the line as it goes, rather than leaving them on nothing; with its ring
   // where the line was pressed from the keyboard.
@@ -147,6 +144,7 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
     const keysIn = !!region?.contains(document.activeElement) || !!first;
     if (region && stackToTop(shown.current, ids, keysIn)) region.scrollTop = 0;
     shown.current = new Set(ids);
+    setDrawn((was) => drawnSince(was, ids, jobs.length));
     if (first && region) {
       [...region.querySelectorAll<HTMLElement>('[data-job]')]
         .find((card) => card.dataset.job === first.id)
@@ -154,7 +152,7 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
         ?.focus({ focusVisible: first.ring });
     }
     measure();
-  }, [cards]);
+  }, [cards, jobs.length]);
   // As the keys leave the stack, it goes back to its top: it isn't left
   // scrolled to wherever ↓ took them.
   useEffect(() => {
@@ -267,7 +265,13 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
                   opened.current = first
                     ? { id: first.id, ring: event.detail === 0 }
                     : null;
-                  setOpen(true);
+                  setDrawn((was) =>
+                    drawnSince(
+                      was,
+                      jobs.map(({ id }) => id),
+                      jobs.length,
+                    ),
+                  );
                 }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && event.repeat) {
