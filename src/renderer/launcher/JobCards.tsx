@@ -20,6 +20,7 @@ import {
   shortNames,
 } from '../../shared/launcher/cardDetail';
 import type { RunCard } from '../../shared/launcher/undoneRun';
+import { UNDO_HINT } from '../../shared/launcher/undoHint';
 import {
   drawnSince,
   foldedCards,
@@ -36,6 +37,9 @@ type JobCardsProps = {
   onAction: (id: string, action: QuickJobAction) => void;
   /** ⌘Z: undoes the run that just ended. */
   onUndo: () => void;
+  /** The run whose card says "⌘Z to Undo", as ⌘Z would undo it now;
+   *  none if left out. */
+  undoHint?: string | null;
 };
 
 export const JOB_CARDS_ID = 'launcher-jobs';
@@ -86,7 +90,13 @@ export function focusedJob(): string | null {
 /** The quick conversions under way, and those just ended, under the search
  *  field. ←/→ go between a card's buttons, ↑/↓ between cards and on to the
  *  results; typing goes on in the search field. */
-export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
+export function JobCards({
+  jobs,
+  inputRef,
+  onAction,
+  onUndo,
+  undoHint = null,
+}: JobCardsProps) {
   // Said once as each starts and ends, never each step of its progress.
   const [told] = useState(() => new Map<string, QuickJob['state']>());
   const [said, setSaid] = useState('');
@@ -248,6 +258,7 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
               job={job}
               inputRef={inputRef}
               onAction={(action) => onAction(job.id, action)}
+              undoable={job.id === undoHint}
             />
           ))}
           {more > 0 && (
@@ -294,10 +305,13 @@ function JobCard({
   job,
   inputRef,
   onAction,
+  undoable,
 }: {
   job: RunCard;
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (action: QuickJobAction) => void;
+  /** ⌘Z would undo this run now, so the card says so. */
+  undoable: boolean;
 }) {
   const actions = quickJobActions(job);
   const main = actions[0];
@@ -416,7 +430,14 @@ function JobCard({
             );
           })}
         </div>
-        <div className="flex shrink-0 gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Beside the buttons, not under the note, so the card keeps its
+          height as it comes and goes. VoiceOver reads it with the card. */}
+          {undoable && (
+            <p className="whitespace-nowrap pr-1 text-launcher-small text-launcher-soft">
+              {UNDO_HINT}
+            </p>
+          )}
           {actions.map((action) => (
             <button
               key={action}

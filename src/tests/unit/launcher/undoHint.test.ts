@@ -4,6 +4,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { createElement, createRef } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
 import { UNDO_KEY_MS, type UndoNext } from 'offlane-core/shared/launcher/undo';
 import {
   UNDO_HINT,
@@ -11,6 +15,7 @@ import {
   type UndoHintFacts,
 } from '../../../shared/launcher/undoHint';
 import { NOTHING_TO_UNDO } from '../../../shared/launcher/undoNext';
+import { JobCards } from '../../../renderer/launcher/JobCards';
 
 const T = 1_766_000_000_000;
 
@@ -183,5 +188,53 @@ describe('the card that says ⌘Z to Undo', () => {
     const next = runEnded('run-1', T + 5000);
     const hint = undoHint(facts({ next, now: T + 6000, lastHide: T }));
     assert.equal(hint.recheckAt, T + UNDO_KEY_MS + 1);
+  });
+});
+
+const card = (id: string): QuickJob => ({
+  id,
+  toolId: 'mute-video',
+  label: 'clip.mov',
+  title: `Muted ${id}.mov`,
+  detail: `Saved as ${id} muted.mov (4.2 MB).`,
+  state: 'done',
+  progress: null,
+  made: 1,
+  endedAt: T,
+});
+
+const draw = (undoHint?: string | null) =>
+  renderToStaticMarkup(
+    createElement(JobCards, {
+      // Both drawn: the newest, and one under way. Older ended cards never
+      // drawn this show are folded away, but the core names only a run
+      // that ended while the panel showed, whose card was drawn while it
+      // ran and so stays drawn.
+      jobs: [card('run-1'), { ...card('run-2'), state: 'running' }],
+      inputRef: createRef<HTMLInputElement>(),
+      onAction: () => {},
+      onUndo: () => {},
+      ...(undoHint !== undefined && { undoHint }),
+    }),
+  );
+
+/** How many times the cards say it, and which card says it. */
+const said = (html: string) => {
+  const cards = html.split('data-job="').slice(1);
+  return cards
+    .filter((one) => one.includes(UNDO_HINT))
+    .map((one) => one.slice(0, one.indexOf('"')));
+};
+
+describe('the cards drawn', () => {
+  test('say ⌘Z to Undo on the run named, and on no other', () => {
+    assert.deepEqual(said(draw('run-1')), ['run-1']);
+    assert.deepEqual(said(draw('run-2')), ['run-2']);
+  });
+
+  test('say it nowhere while no run is named, or none drawn is', () => {
+    assert.deepEqual(said(draw()), []);
+    assert.deepEqual(said(draw(null)), []);
+    assert.deepEqual(said(draw('run-3')), []);
   });
 });

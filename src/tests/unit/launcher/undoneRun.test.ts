@@ -88,7 +88,7 @@ describe('the run ⌘Z undoes', () => {
     );
   });
 
-  test('no card says ⌘Z undoes it: ⌘Z is the field’s or the launcher’s as before', () => {
+  test('no card says ⌘Z undoes it by the page’s own clock: only as the core names the run', () => {
     // Drawn by the clock, as the page is, with a run ⌘Z would undo.
     const now = Date.now();
     const markup = draw([

@@ -163,6 +163,7 @@ import {
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import { NOTHING_TO_UNDO } from '../../shared/launcher/undoNext';
+import { undoHint } from '../../shared/launcher/undoHint';
 import {
   type RunCard,
   runToUndo,
@@ -463,10 +464,12 @@ export function LauncherApp() {
   const jobs = useMemo(() => withUndone(coreJobs, undone), [coreJobs, undone]);
   /** Runs that ended lately, their cards gone: rows for a while. */
   const [finished, setFinished] = useState<LauncherItem[]>([]);
-  /** What ⌘Z with nothing typed would undo now, as the core last said it,
-   *  for a note that ⌘Z undoes it. Nothing draws from it yet, so it is
-   *  kept without drawing the page again each time it changes. */
-  const undoNext = useRef<UndoNext>(NOTHING_TO_UNDO);
+  /** What ⌘Z with nothing typed would undo now, as the core last said it:
+   *  the run it names says so on its card. */
+  const [undoNext, setUndoNext] = useState<UndoNext>(NOTHING_TO_UNDO);
+  /** Bumped to draw the page again when which card says ⌘Z undoes it may
+   *  change by time alone, as the field lets go of ⌘Z after typing. */
+  const [, setUndoClock] = useState(0);
   // What the card's button with the keys does, if a card's button has
   // them: the footer names it, and the list shows no row as having them.
   const [cardButton, setCardButton] = useState<string | null>(null);
@@ -1406,6 +1409,8 @@ export function LauncherApp() {
       Date.now(),
     );
     if (run) pressedFor.current.push(run.id);
+    // Its card no longer says ⌘Z undoes it, though Undo hasn't answered.
+    setUndoClock((count) => count + 1);
     // Whether the panel is still the one ⌘Z was pressed in when Undo answers.
     const hidesBefore = hides.current;
     void window.launcher
@@ -2046,13 +2051,30 @@ export function LauncherApp() {
 
   useEffect(() => window.launcher.onJobs(setJobs), []);
   useEffect(() => window.launcher.onFinished(setFinished), []);
-  useEffect(
-    () =>
-      window.launcher.onUndoNext((next) => {
-        undoNext.current = next;
-      }),
-    [],
-  );
+  useEffect(() => window.launcher.onUndoNext(setUndoNext), []);
+
+  // The run whose card says "⌘Z to Undo": the one the core names, while
+  // ⌘Z here would reach the core rather than take back what was typed.
+  const hint = undoHint({
+    next: undoNext,
+    now: Date.now(),
+    typed: query !== '',
+    lastEdit: lastEdit.current,
+    lastHide: lastHide.current,
+    keysInCards: cardButton !== null && jobs.length > 0,
+    pressed: [...undoneIds, ...pressedFor.current],
+    shown: jobs.map(({ id }) => id),
+  });
+  // Looked at again when that may change with nothing said or done: the
+  // field letting go of ⌘Z after typing, or the run's time running out.
+  useEffect(() => {
+    if (hint.recheckAt === null) return;
+    const timer = setTimeout(
+      () => setUndoClock((count) => count + 1),
+      Math.max(0, hint.recheckAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [hint.recheckAt]);
   useEffect(() => window.launcher.onKeptOpen(setKeptOpen), []);
 
   // An item's hotkey has something to show, or main shows one by its id.
@@ -2724,6 +2746,7 @@ export function LauncherApp() {
             inputRef={inputRef}
             onAction={(id, action) => void jobAction(id, action)}
             onUndo={undoLatest}
+            undoHint={hint.runId}
           />
           {walkthrough && walkAt === 'card' && (
             <WalkCard

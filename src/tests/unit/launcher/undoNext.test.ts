@@ -81,12 +81,11 @@ describe('what ⌘Z would undo now', () => {
     // A Quick Add can still be undone after the panel hides and shows
     // again, and the core doesn't tell the same answer twice, so the page
     // would think there is nothing to undo if it forgot on hiding.
-    const told = [...app.matchAll(/undoNext\.current\s*=\s*(\w+)/g)];
-    assert.deepEqual(
-      told.map(([, value]) => value),
-      ['next'],
-      'only what the core says is kept',
-    );
+    // Set only as the core says, and never cleared as the panel hides.
+    const uses = app.match(/\bsetUndoNext\b/g) ?? [];
+    assert.equal(uses.length, 2, 'only what the core says is kept');
+    assert.match(app, /\[undoNext, setUndoNext\] = useState/);
+    assert.match(app, /onUndoNext\(setUndoNext\)/);
   });
 
   test('nothing to undo can’t be changed by whoever holds it', () => {
