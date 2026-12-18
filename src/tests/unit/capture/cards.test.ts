@@ -100,6 +100,10 @@ class FakeCards implements CardsWindow {
   setClickThrough(on: boolean) {
     this.clickThrough = on;
   }
+  focused = 0;
+  focus() {
+    this.focused += 1;
+  }
   dragOut(file: string) {
     this.dragged.push(file);
   }
@@ -180,6 +184,13 @@ let carried: Effect[][];
 let logged: string[];
 /** How often the Download Folder was asked for. */
 let asked: number;
+/** The key that gives the cards the keys, as main holds it. */
+let cardsKey: {
+  free: boolean;
+  held: boolean;
+  taken: number;
+  press: (() => void) | null;
+};
 let cards: CaptureCards;
 
 const run = (ms: number) => {
@@ -205,6 +216,7 @@ beforeEach(() => {
   carried = [];
   logged = [];
   asked = 0;
+  cardsKey = { free: true, held: false, taken: 0, press: null };
   cards = new CaptureCards({
     call: core.call,
     makeCards: (keys) => {
@@ -231,6 +243,21 @@ beforeEach(() => {
       return DOWNLOADS;
     },
     log: (line) => logged.push(line),
+    cardsKey: {
+      take: (press) => {
+        assert.equal(cardsKey.held, false, 'never taken twice');
+        cardsKey.taken += 1;
+        if (!cardsKey.free) return false;
+        cardsKey.held = true;
+        cardsKey.press = press;
+        return true;
+      },
+      letGo: () => {
+        assert.equal(cardsKey.held, true, 'never let go of unless held');
+        cardsKey.held = false;
+        cardsKey.press = null;
+      },
+    },
     later: (fn, ms) => {
       const timer = { fn, ms, stopped: false };
       timers.push(timer);
@@ -752,6 +779,58 @@ describe('the keyboard', () => {
     windows[0].keys(false);
     await settle();
     assert.deepEqual(core.of('capture.card.hold'), [{ id: A, on: true }]);
+  });
+});
+
+describe('the key that reaches the cards', () => {
+  test('is held while a card shows, and let go as the last goes', async () => {
+    assert.equal(cardsKey.held, false);
+    await tell(stackOf([card(A)]));
+    assert.equal(cardsKey.held, true);
+    await tell(stackOf([card(B), card(A)]));
+    assert.equal(cardsKey.taken, 1);
+    // Only pins: no card to reach.
+    await tell(stackOf([], [capture(C)]));
+    assert.equal(cardsKey.held, false);
+    await tell(stackOf([card(A)]));
+    assert.equal(cardsKey.held, true);
+    cards.stop();
+    assert.equal(cardsKey.held, false);
+  });
+
+  test('gives the cards the keys, and the card they reach stays', async () => {
+    await tell(stackOf([card(A)]));
+    cardsKey.press?.();
+    assert.equal(windows[0].focused, 1);
+    // The window has the keys, as it tells.
+    windows[0].keys(true);
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold'), [{ id: A, on: true }]);
+    assert.equal(windows[0].view?.focused, true);
+  });
+
+  test('held by another app, is let be', async () => {
+    cardsKey.free = false;
+    await tell(stackOf([card(A)]));
+    assert.equal(cardsKey.held, false);
+    await tell(stackOf([]));
+    assert.equal(cardsKey.held, false);
+  });
+
+  test('the focus on a card holds it, past the pointer leaving it', async () => {
+    await tell(stackOf([card(A)]));
+    const page = windows[0].pageId;
+    cards.fromPage(page, { do: 'hold', id: A, on: true, by: 'focus' });
+    cards.fromPage(page, { do: 'hold', id: A, on: true, by: 'pointer' });
+    cards.fromPage(page, { do: 'hold', id: A, on: false, by: 'pointer' });
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold'), [{ id: A, on: true }]);
+    cards.fromPage(page, { do: 'hold', id: A, on: false, by: 'focus' });
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold').at(-1), {
+      id: A,
+      on: false,
+    });
   });
 });
 

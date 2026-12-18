@@ -83,6 +83,9 @@ export interface CardsWindow extends CaptureWindow {
   hide(): void;
   /** Clicks go through it to what is behind, or are its own. */
   setClickThrough(on: boolean): void;
+  /** Takes the keys, as a click on it does, without bringing Offlane to
+   *  the front. */
+  focus(): void;
 }
 
 /** A pinned picture's window. */
@@ -114,6 +117,13 @@ export interface CaptureCardsDeps {
   log(line: string): void;
   /** Calls back after a time; what it answers stops it. */
   later?: (fn: () => void, ms: number) => () => void;
+  /** The key that gives the cards the keys (CARDS_KEY): `take` holds it
+   *  system-wide, answering whether it could be had; `letGo` lets go of
+   *  it. Asked to hold it only while a card shows. */
+  cardsKey?: {
+    take(onPress: () => void): boolean;
+    letGo(): void;
+  };
 }
 
 const clockLater = (fn: () => void, ms: number) => {
@@ -233,6 +243,8 @@ export class CaptureCards {
   private readonly runs = new Map<string, KnownRun>();
   /** Menus open now: while one is, the window stays. */
   private menus = 0;
+  /** The key that gives the cards the keys is held. */
+  private keyHeld = false;
   private stopped = false;
   private readonly later: NonNullable<CaptureCardsDeps['later']>;
 
@@ -327,6 +339,7 @@ export class CaptureCards {
   /** Every window goes, for good: the app is quitting. */
   stop(): void {
     this.stopped = true;
+    this.letGoKey();
     this.stopIdle?.();
     for (const stop of this.noteTimers.values()) stop();
     this.noteTimers.clear();
@@ -501,7 +514,7 @@ export class CaptureCards {
         return;
       case 'hold':
         if (place !== 'card') return;
-        for (const change of this.holds.pointerOn(act.id, act.on)) {
+        for (const change of this.holds.pointerOn(act.id, act.on, act.by)) {
           this.call('capture.card.hold', change);
         }
         return;
@@ -596,6 +609,27 @@ export class CaptureCards {
 
   // ---- The keyboard
 
+  /** Holds the key that gives the cards the keys, if it isn't held and can
+   *  be had: another app may hold it. */
+  private takeKey(): void {
+    if (this.keyHeld || !this.deps.cardsKey) return;
+    this.keyHeld = this.deps.cardsKey.take(() => this.reach());
+  }
+
+  /** Lets go of that key, if this holds it; never one this didn't take. */
+  private letGoKey(): void {
+    if (!this.keyHeld) return;
+    this.keyHeld = false;
+    this.deps.cardsKey?.letGo();
+  }
+
+  /** The key was pressed: the cards' window takes the keys, and with them
+   *  the card they reach stays. */
+  private reach(): void {
+    if (this.stopped || !this.shown || this.stack.cards.length === 0) return;
+    this.cards?.focus();
+  }
+
   /** The cards' window took the keyboard, or lost it. */
   private keys(on: boolean): void {
     this.focused = on;
@@ -656,6 +690,9 @@ export class CaptureCards {
       (cards[0] && this.known.get(cards[0].id)?.workArea) ??
       this.deps.workArea();
     const bounds = cardsBounds(area, cards.length, gone !== null);
+    // The key is held while a card shows, and only then.
+    if (cards.length > 0) this.takeKey();
+    else this.letGoKey();
     if (!bounds) {
       if (this.menus === 0) this.hide();
       return;
@@ -695,6 +732,7 @@ export class CaptureCards {
   }
 
   private hide(): void {
+    this.letGoKey();
     if (!this.shown || !this.cards) return;
     this.shown = false;
     this.focused = false;

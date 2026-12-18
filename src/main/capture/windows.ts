@@ -199,6 +199,10 @@ export function makeCardsWindow(
       // Still told where the pointer is, so a card can say it is under it.
       if (alive()) window.setIgnoreMouseEvents(on, { forward: true });
     },
+    focus: () => {
+      // A panel takes the keys without Offlane coming to the front.
+      if (alive() && window.isVisible()) window.focus();
+    },
   };
 }
 
