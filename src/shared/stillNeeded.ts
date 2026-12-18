@@ -455,5 +455,9 @@ export function stillNeededWords(total: number, scriptsOff = 0): string {
       : scripts === 1
         ? ', 1 of them a script that stays off'
         : `, ${scripts.toLocaleString('en-GB')} of them scripts that stay off`;
-  return `${all.toLocaleString('en-GB')} ${all === 1 ? 'thing' : 'things'} can’t come in a folder${ofThem}. Each waits for you to press its button.`;
+  // One thing waits by itself: "each" is said only of more than one.
+  if (all === 1) {
+    return '1 thing can’t come in a folder. It waits for you to press its button.';
+  }
+  return `${all.toLocaleString('en-GB')} things can’t come in a folder${ofThem}. Each waits for you to press its button.`;
 }

@@ -308,7 +308,14 @@ describe('what the page is told of the list', () => {
     assert.equal(sizeWords(259_000), '259 KB');
     assert.equal(sizeWords(2e9), '2.0 GB');
     assert.equal(stillNeededWords(0), 'This Mac has everything it needs.');
-    assert.match(stillNeededWords(1), /^1 thing can’t come in a folder\./);
+    assert.equal(
+      stillNeededWords(1),
+      '1 thing can’t come in a folder. It waits for you to press its button.',
+    );
+    assert.equal(
+      stillNeededWords(2),
+      '2 things can’t come in a folder. Each waits for you to press its button.',
+    );
     assert.match(stillNeededWords(1200), /^1,200 things can’t/);
   });
 });
