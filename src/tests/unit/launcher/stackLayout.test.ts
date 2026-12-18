@@ -24,9 +24,11 @@ import {
   heldAnew,
   type ListPlace,
   listShownKey,
+  placedFromTop,
   placeList,
   scrolledSincePlaced,
   shownSelected,
+  type PlaceWhy,
   type Span,
   stackEdges,
   stackToTop,
@@ -610,5 +612,119 @@ describe('the cards’ stack, scrolled', () => {
     assert.doesNotMatch(frame, /\b(?:px|pr)-/);
     assert.match(region, /\bpr-2\b/);
     assert.match(region, /\boverflow-y-auto\b/);
+  });
+});
+
+describe('why the list is placed, not which row is selected', () => {
+  const why = (over: Partial<PlaceWhy> = {}): PlaceWhy => ({
+    shown: 'cards:1',
+    query: '',
+    opened: 1,
+    selected: 5,
+    selectedId: 'start',
+    ...over,
+  });
+
+  test('from its top after a run, a reopen, or the field cleared', () => {
+    assert.equal(placedFromTop(null, why(), undefined), true);
+    // A run: a card more, and the selection set afresh to the starting row.
+    assert.equal(
+      placedFromTop(
+        why({ selected: 6, selectedId: 'next' }),
+        why({ shown: 'cards:2' }),
+        undefined,
+      ),
+      true,
+    );
+    // The selection set afresh on its own, after the cards changed.
+    assert.equal(
+      placedFromTop(why({ selected: 2, selectedId: 'x' }), why(), undefined),
+      true,
+    );
+    assert.equal(
+      placedFromTop(why({ opened: 1 }), why({ opened: 2 }), undefined),
+      true,
+    );
+    assert.equal(
+      placedFromTop(why({ query: 'sa' }), why({ query: '' }), undefined),
+      true,
+    );
+  });
+
+  test('not for a move of the person’s, onto the starting row too', () => {
+    assert.equal(
+      placedFromTop(why({ selected: 6, selectedId: 'next' }), why(), 'start'),
+      false,
+    );
+    // A move left over from before, to another row, doesn't count.
+    assert.equal(
+      placedFromTop(why({ selected: 6, selectedId: 'next' }), why(), 'other'),
+      true,
+    );
+  });
+
+  /** The list after a run with five runs passed over, placed as the page
+   *  places it: each step's why, and the person's move if there was one. */
+  const walk = (height: number, steps: { row: number; movedTo?: string }[]) => {
+    const list = afterRun(5);
+    let before: PlaceWhy | null = null;
+    let top = 0;
+    const tops: number[] = [];
+    for (const { row, movedTo } of steps) {
+      const now = why({ selected: row, selectedId: `row-${row}` });
+      const fromTop = placedFromTop(before, now, movedTo);
+      top = place(list, row, height, top, fromTop);
+      before = now;
+      tops.push(top);
+    }
+    return { list, tops };
+  };
+
+  for (const height of [...MEASURED[2]!, ...MEASURED[6]!]) {
+    test(`↓ then ↑ back onto the starting row, the list ${height} high: the row is in view`, () => {
+      const start = 5;
+      const { list, tops } = walk(height, [
+        { row: start },
+        { row: start + 1, movedTo: `row-${start + 1}` },
+        { row: start, movedTo: `row-${start}` },
+      ]);
+      // After the run, at its top.
+      assert.equal(tops[0], 0);
+      const at = tops[2]!;
+      const row = list.rows[start]!;
+      assert.ok(row.top >= at, `${at}`);
+      assert.ok(row.bottom + LIST_END <= at + height, `${at}`);
+      assert.equal(atTopEdge(list, at).headingCut, false);
+    });
+
+    test(`a click on a row, the list ${height} high: it is in view, the list moved no further than it must`, () => {
+      // Scrolled by the person to see the rows, then a row there clicked.
+      const list = afterRun(5);
+      const scrolled = 120;
+      for (let row = 0; row < list.rows.length; row += 1) {
+        const span = list.rows[row]!;
+        // Only rows the person can see to click.
+        if (span.top < scrolled || span.bottom + LIST_END > scrolled + height) {
+          continue;
+        }
+        const fromTop = placedFromTop(
+          why({ selected: 5, selectedId: 'row-5' }),
+          why({ selected: row, selectedId: `row-${row}` }),
+          `row-${row}`,
+        );
+        assert.equal(fromTop, false);
+        const at = place(list, row, height, scrolled, fromTop);
+        assert.equal(at, scrolled, `row ${row}`);
+      }
+    });
+  }
+
+  test('the page marks the person’s moves and the panel’s shows', () => {
+    assert.match(
+      app,
+      /const select = \(index: number\) => \{[\s\S]*?movedTo\.current = rows\[index\]\?\.id \?\? null;/,
+    );
+    assert.match(app, /opened: showSeq,\s*movedTo,/);
+    assert.match(app, /onSelect=\{select\}/);
   });
 });

@@ -8,6 +8,8 @@ import {
 } from 'react';
 
 import {
+  type PlaceWhy,
+  placedFromTop,
   placeList,
   scrolledSincePlaced,
 } from '../../shared/launcher/resultStack';
@@ -16,11 +18,11 @@ import { RESULTS_ID, resultId } from './ResultList';
 /**
  * The one owner of the launcher list's scroll. The list is placed as its
  * selection moves, as what it shows changes (a run's card comes or goes, a
- * file is held or let go, its sections change), and as its height changes
- * while the person hasn't scrolled it since it was last placed. At its top
- * (its first row, its starting row, or no row) it is placed from there, so
- * a scroll from before never leaves a heading cut off under the cards;
- * elsewhere, from where it is. Not while it keeps its place after a
+ * file is held or let go, its sections change), as the panel is reopened,
+ * and as its height changes while the person hasn't scrolled it since it
+ * was last placed. Why it is placed says how (placedFromTop): at its top
+ * for all but a move of the person's, which scrolls from where it is just
+ * far enough to show the row. Not while it keeps its place after a
  * re-rank. Gives the ref to draw the list with.
  */
 export function useListPlace({
@@ -29,7 +31,8 @@ export function useListPlace({
   selectedId,
   query,
   shown,
-  atTop,
+  opened,
+  movedTo,
   holding,
 }: {
   listRef: RefObject<HTMLDivElement | null>;
@@ -39,30 +42,46 @@ export function useListPlace({
   query: string;
   /** What the list shows, in short: a new value places it again. */
   shown: string;
-  /** Whether the selection is at the list's top (atListTop). */
-  atTop: boolean;
+  /** The panel's shows, counted: a new one is a reopen. */
+  opened: number;
+  /** The row the person last moved the selection to, by a key or a click,
+   *  if they have since the list was placed; set by the page, and let go of
+   *  here as the list is placed. */
+  movedTo: RefObject<string | null | undefined>;
   holding: boolean;
 }): (list: HTMLDivElement | null) => void {
-  const now = useRef({ selected, atTop, holding });
-  now.current = { selected, atTop, holding };
+  const why: PlaceWhy = { shown, query, opened, selected, selectedId };
+  const now = useRef({ why, holding });
+  now.current = { why, holding };
+  /** What the list was last placed for, and whether from its top: a change
+   *  of height places it again as it was placed. */
+  const placedFor = useRef<PlaceWhy | null>(null);
+  const fromTop = useRef(true);
   /** Where the list was last placed; a scroll since is the person's. */
   const placedAt = useRef<number | null>(null);
   const place = useCallback(() => {
     const list = listRef.current;
-    const { selected: at, atTop: fromTop, holding: kept } = now.current;
+    const { why: at, holding: kept } = now.current;
+    // Only for something changed: a change of height alone, or a drawing
+    // that changed nothing it is placed for, places it as it was placed.
+    if (!samePlace(placedFor.current, at)) {
+      fromTop.current = placedFromTop(placedFor.current, at, movedTo.current);
+      placedFor.current = at;
+      movedTo.current = undefined;
+    }
     if (!list || kept || list.clientHeight === 0) return;
     list.scrollTop = placeList({
-      ...listSpans(list, at),
+      ...listSpans(list, at.selected),
       top: list.scrollTop,
       height: list.clientHeight,
       max: list.scrollHeight - list.clientHeight,
       below: Number.parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0,
-      fromTop,
+      fromTop: fromTop.current,
     });
     placedAt.current = list.scrollTop;
-  }, [listRef]);
+  }, [listRef, movedTo]);
 
-  useLayoutEffect(place, [place, selected, selectedId, query, shown]);
+  useLayoutEffect(place, [place, selected, selectedId, query, shown, opened]);
 
   // The list as it is drawn: it is drawn anew as views open and close.
   const [list, setList] = useState<HTMLDivElement | null>(null);
@@ -89,6 +108,15 @@ export function useListPlace({
   }, [list, place]);
   return listRefSet;
 }
+
+/** Whether the list is placed for the same as before. */
+const samePlace = (before: PlaceWhy | null, now: PlaceWhy): boolean =>
+  before !== null &&
+  before.shown === now.shown &&
+  before.query === now.query &&
+  before.opened === now.opened &&
+  before.selected === now.selected &&
+  before.selectedId === now.selectedId;
 
 /** The list's headings, its row at `selected` and that row's heading, as
  *  far down as they are in what the list scrolls. Measured in the page's

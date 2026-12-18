@@ -427,6 +427,9 @@ export function LauncherApp() {
   const [dialHold, setDialHold] = useState<DialHold | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  /** The row the person last moved the selection to, until the list is
+   *  placed for it (see useListPlace). */
+  const movedTo = useRef<string | null | undefined>(undefined);
   /** After Reset Ranking, Pin, Unpin or Hide: the place the selection keeps
    *  in the re-ranked list, until the next key or click. */
   const [place, setPlace] = useState<HeldPlace | null>(null);
@@ -962,6 +965,9 @@ export function LauncherApp() {
   });
   const select = (index: number) => {
     setPlace(null);
+    // Moved by the person, by a key or a click: the list is scrolled just
+    // far enough to show the row, wherever it is, never placed from its top.
+    movedTo.current = rows[index]?.id ?? null;
     setSelectedId(rows[index]?.id ?? null);
   };
   selectedItem.current = rows[selected]?.id ?? null;
@@ -1042,7 +1048,8 @@ export function LauncherApp() {
     selectedId: rows[selected]?.id,
     query,
     shown: listShownKey(jobs.length, attached?.id, sections),
-    atTop: atListTop(selected, start, searching),
+    opened: showSeq,
+    movedTo,
     holding: holding !== null,
   });
 

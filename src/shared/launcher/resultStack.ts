@@ -64,6 +64,51 @@ export function placeList(list: ListPlace): number {
   return at;
 }
 
+/** What the list is placed for: what it shows, what is typed, which show
+ *  of the panel it is, and its selection. */
+export interface PlaceWhy {
+  shown: string;
+  query: string;
+  /** Counts the panel's shows: a new one is a reopen. */
+  opened: number;
+  selected: number;
+  selectedId: string | undefined;
+}
+
+/**
+ * Whether the list is placed from its top, by why it is placed, never by
+ * which row is selected. From its top as it first draws, as what it shows
+ * changes (a run, a card, a held file), as it is reopened, as what is typed
+ * changes, and as its selection is set afresh for any of these. Not when the
+ * person moved the selection to the row it is now on, by a key or a click,
+ * onto the starting row too: that is placed like any other move. `movedTo`
+ * is the row the person last moved it to, if they have since it was placed.
+ */
+export function placedFromTop(
+  before: PlaceWhy | null,
+  now: PlaceWhy,
+  movedTo: string | null | undefined,
+): boolean {
+  const selection =
+    !before ||
+    before.selected !== now.selected ||
+    before.selectedId !== now.selectedId;
+  if (
+    selection &&
+    movedTo !== undefined &&
+    movedTo === (now.selectedId ?? null)
+  ) {
+    return false;
+  }
+  return (
+    !before ||
+    selection ||
+    before.shown !== now.shown ||
+    before.query !== now.query ||
+    before.opened !== now.opened
+  );
+}
+
 /** Whether the person has scrolled the list since it was last placed at
  *  `placed`: a list they scrolled is left where they put it as its height
  *  changes. Not when it was placed past `max`, the furthest it scrolls now,
