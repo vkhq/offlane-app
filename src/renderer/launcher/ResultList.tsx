@@ -733,16 +733,15 @@ export function ResultList({
         const start = first;
         first += items.length;
         return (
-          // Not a group: on macOS the list says which of its own children
-          // are selected, so every row must be one of them, or the selected
-          // row is found only while the search field has the keys.
-          <div key={heading} role="none">
+          // A group named by its heading, so moving into a section says
+          // which it is, once, as the group's label: never in a row's own
+          // name, where it read as one long title. Each row still says
+          // whether it is selected, and where it is among all the rows.
+          <div key={heading} role="group" aria-labelledby={headingId(place)}>
             <p
-              // By this id the list is placed so the heading is never cut.
+              // By this id the list is placed so the heading is never cut,
+              // and its group is named.
               id={headingId(place)}
-              // Not a row to choose, nor a stop, nor part of the first row's
-              // name: a name that began with it read as one long title.
-              aria-hidden
               className="flex h-launcher-heading items-end px-2 pb-1.5 text-launcher-caption font-medium text-launcher-soft"
             >
               {heading}
@@ -832,8 +831,9 @@ export function ResultList({
                   }}
                   aria-disabled={item.dimmed ? true : undefined}
                   // Named by its own name alone (its label, or else what it
-                  // shows), the first row of a section too; never by the
-                  // button inside it, which says what a press does.
+                  // shows), the first row of a section too, whose heading
+                  // names the group; never by the button inside it, which
+                  // says what a press does.
                   aria-labelledby={resultNameId(index)}
                   aria-description={
                     item.dimmed ??

@@ -293,22 +293,31 @@ describe('the result list', () => {
     );
   });
 
-  test('has every row as one of its own children, so it can say which is selected', () => {
-    // On macOS the list's selected children are found among its own
-    // children only: a group around a section's rows would hide them.
-    assert.equal(withRole(tags, 'group').length, 0);
+  test('puts each section’s rows in a group named by its heading', () => {
+    const groups = withRole(tags, 'group');
+    assert.equal(groups.length, 2);
+    assert.deepEqual(
+      groups.map((group) => nameOf(html, group)),
+      ['Suggestions', 'Commands'],
+    );
+    assert.deepEqual(
+      groups.map(({ props }) => props['aria-labelledby']),
+      ['launcher-results-heading-0', 'launcher-results-heading-1'],
+    );
+    // Each row is in its section's group, and that group in the list.
     const rows = rolesBetween(html, 'listbox', 'option');
     assert.equal(rows.length, 3);
     for (const between of rows) {
-      assert.deepEqual(between, ['none']);
+      assert.deepEqual(between, ['group']);
     }
   });
 
-  test('holds only options, each a real one with its state and place', () => {
+  test('holds only its sections’ groups and their options, each a real one with its state and place', () => {
     // Each element accessibility is shown, by its role, with the roles of
-    // those it is inside: the list, its options, and in each the button
-    // accessibility presses. Elements with no role, or role none, are left
-    // out, as Chromium leaves them out; a heading hidden from it is too.
+    // those it is inside: the list, its sections' groups, their options,
+    // and in each the button accessibility presses. Elements with no role,
+    // or role none, are left out, as Chromium leaves them out: a heading is
+    // the text its group is named by.
     const shown: string[] = [];
     const open: (string | null)[] = [];
     for (const [, close, name, rest, selfClosed] of html.matchAll(
@@ -332,8 +341,18 @@ describe('the result list', () => {
       }
       if (!selfClosed && !VOID.has(name)) open.push(role);
     }
-    const row = ['listbox > option', 'listbox > option > button'];
-    assert.deepEqual(shown, ['listbox', ...row, ...row, ...row]);
+    const row = [
+      'listbox > group > option',
+      'listbox > group > option > button',
+    ];
+    assert.deepEqual(shown, [
+      'listbox',
+      'listbox > group',
+      ...row,
+      'listbox > group',
+      ...row,
+      ...row,
+    ]);
     // Every option says whether it is selected and where it is, as numbers.
     for (const { props } of withRole(tags, 'option')) {
       assert.match(props['aria-selected'], /^(true|false)$/);
@@ -342,13 +361,14 @@ describe('the result list', () => {
     }
   });
 
-  test('leaves a section’s heading out of its rows’ names, and out of the list', () => {
-    // The heading on its own is no row and no stop.
+  test('shows a section’s heading as its group’s name, and leaves it out of its rows’ names', () => {
+    // The heading is no row and no stop: plain text, which names its group.
     const headings = tags.filter(({ name }) => name === 'p');
     assert.equal(headings.length, 2);
     for (const heading of headings) {
-      assert.equal(heading.props['aria-hidden'], 'true');
+      assert.equal(heading.props['aria-hidden'], undefined);
       assert.equal(heading.props.role, undefined);
+      assert.equal(heading.props.tabindex, undefined);
     }
     // Each row is named by its own name alone, the first of a section too:
     // "Alpha Snippet", not "Suggestions Alpha Snippet".
