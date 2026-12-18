@@ -2596,19 +2596,16 @@ const appReady = app.whenReady().then(async () => {
         formTool: quicklinkFolder,
         // Settings › Launcher's Choose… for the scripts folder opens at the
         // Offlane folder's own, where one is in use, else the one in use.
+        // Each is asked on its own: one that can't be had leaves the other.
         scriptsFolderStart: async () => {
-          try {
-            const [state, settings] = await Promise.all([
-              work.asApp('folder.state'),
-              work.asApp('launcher.settings.get'),
-            ]);
-            return scriptsChooserStart(
-              folderPathOf(state),
-              (settings as { scriptsFolder?: unknown } | null)?.scriptsFolder,
-            );
-          } catch {
-            return undefined;
-          }
+          const [state, settings] = await Promise.all([
+            work.asApp('folder.state').catch(() => null),
+            work.asApp('launcher.settings.get').catch(() => null),
+          ]);
+          return scriptsChooserStart(
+            folderPathOf(state),
+            (settings as { scriptsFolder?: unknown } | null)?.scriptsFolder,
+          );
         },
         outputsOf: (jobId) => work.outputsOf(jobId),
         // Record This Meeting opens the recorder, which waits for the
