@@ -96,7 +96,7 @@ describe('the rows', () => {
   test('a picture’s row: what it is of, when, its size and its picture', () => {
     const row = keptRow(picture(A), NOW);
     assert.equal(row.id, keptRowId(A));
-    assert.equal(row.title, 'Picture of Safari, 14:04');
+    assert.equal(row.title, 'Capture of Safari, 14:04');
     assert.equal(row.subtitle, 'Today');
     assert.equal(row.label, '2880 × 1800');
     assert.deepEqual(row.icon, { type: 'cached', key: keptPictureKey(A) });
@@ -126,7 +126,7 @@ describe('the rows', () => {
     );
     assert.equal(
       keptRowSpoken(keptRow(picture(A), NOW, 2_412_345)),
-      'Picture of Safari, 14:04, Today, 2880 by 1800, 2.4 MB',
+      'Capture of Safari, 14:04, Today, 2880 by 1800, 2.4 MB',
     );
     const view = keptView(
       [picture(A), recording(B)],
@@ -145,7 +145,7 @@ describe('the rows', () => {
       .flatMap(({ items }) => items)
       .map((item) => [item.title, rowActionTitle(item.actions[0], item)]);
     assert.deepEqual(said, [
-      ['Picture of Safari, 14:04', 'Open'],
+      ['Capture of Safari, 14:04', 'Open'],
       ['Recording, 09:12', 'Open'],
       ['Delete All Captures…', 'Delete All Captures…'],
     ]);
@@ -165,7 +165,7 @@ describe('the rows', () => {
     assert.equal(takenDay(at, NOW), 'Thu 10 Dec');
     assert.equal(
       keptRow(picture(A, at), NOW).title,
-      'Picture of Safari, 08:30',
+      'Capture of Safari, 08:30',
     );
     // One in the future, from a clock put back, counts as today's.
     assert.equal(takenDay(NOW + 3_600_000, NOW), 'Today');
@@ -174,12 +174,12 @@ describe('the rows', () => {
   test('a name says the time, so two of one app are told apart', () => {
     const one = picture(A, new Date(2026, 11, 16, 14, 7).getTime());
     const two = picture(B, new Date(2026, 11, 16, 14, 9).getTime());
-    assert.equal(keptName(one), 'Picture of Safari, 14:07');
+    assert.equal(keptName(one), 'Capture of Safari, 14:07');
     assert.notEqual(keptName(one), keptName(two));
     // The ⌘K panel is named by the row's title.
     assert.equal(
       `Actions for ${keptRow({ ...one, app: 'TextEdit' }, NOW).title}`,
-      'Actions for Picture of TextEdit, 14:07',
+      'Actions for Capture of TextEdit, 14:07',
     );
   });
 
@@ -193,7 +193,7 @@ describe('the rows', () => {
   test('each row is read as one, with × read as “by”', () => {
     assert.equal(
       keptRowSpoken(keptRow(picture(A), NOW)),
-      'Picture of Safari, 14:04, Today, 2880 by 1800',
+      'Capture of Safari, 14:04, Today, 2880 by 1800',
     );
     assert.equal(
       keptRowSpoken({ id: DELETE_ALL_ID, title: 'Delete All Captures…' }),

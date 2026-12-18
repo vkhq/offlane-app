@@ -343,12 +343,26 @@ export function cardStackOf(raw: unknown): CardStack | null {
 
 // ---- Words
 
-/** What VoiceOver reads for a capture: what it is, of which app, and how
- *  large. */
-export function captureLabel(capture: Capture): string {
+/** What a capture is of: "Capture of Safari", or "Recording" where the app
+ *  isn't known. The same word on a card, a pin and the list of captures. */
+export function captureTitle(capture: Pick<Capture, 'kind' | 'app'>): string {
   const what = capture.kind === 'recording' ? 'Recording' : 'Capture';
-  const of = capture.app ? ` of ${capture.app}` : '';
-  return `${what}${of}, ${capture.width} × ${capture.height}`;
+  return capture.app ? `${what} of ${capture.app}` : what;
+}
+
+/** The time a capture was taken, by this Mac's clock: "14:05". */
+export const takenTime = (at: number) =>
+  new Date(at).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+/** What VoiceOver reads for a capture: what it is, of which app, when it
+ *  was taken, and how large: "Capture of TextEdit, 18:46, 1536 × 1067".
+ *  The time tells two of the same app apart, as the list of captures
+ *  does. */
+export function captureLabel(capture: Capture): string {
+  return `${captureTitle(capture)}, ${takenTime(capture.at)}, ${capture.width} × ${capture.height}`;
 }
 
 /** A recipe's run, as far as a card sent to it says: how it stands, and

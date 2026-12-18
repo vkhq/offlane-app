@@ -20,6 +20,7 @@ import {
   CORNER_MARGIN,
   captureLabel,
   captureOptionsPatchOf,
+  captureTitle,
   cardName,
   cardSentOf,
   cardStackOf,
@@ -31,7 +32,9 @@ import {
   pinBounds,
   screenActOf,
   sentLines,
+  takenTime,
 } from '../../../shared/capture/cardScreen';
+import { keptName } from '../../../shared/capture/keptList';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -360,15 +363,33 @@ describe('who holds a card', () => {
 });
 
 describe('words and menus', () => {
-  test('a capture says what it is, of which app and how large', () => {
+  test('a capture says what it is, of which app, when and how large', () => {
+    const at = new Date(2026, 11, 18, 18, 46).getTime();
     assert.equal(
-      captureLabel({ ...capture(A), kind: 'picture', app: 'Safari' }),
-      'Capture of Safari, 2880 × 1800',
+      captureLabel({ ...capture(A), kind: 'picture', app: 'Safari', at }),
+      'Capture of Safari, 18:46, 2880 × 1800',
     );
     assert.equal(
-      captureLabel({ ...capture(A), kind: 'picture' }),
-      'Capture, 2880 × 1800',
+      captureLabel({ ...capture(A), kind: 'picture', at }),
+      'Capture, 18:46, 2880 × 1800',
     );
+    assert.equal(
+      captureLabel({ ...capture(A), kind: 'recording', app: 'Keynote', at }),
+      'Recording of Keynote, 18:46, 2880 × 1800',
+    );
+  });
+
+  test('a card and the list of captures use one word and one time', () => {
+    const one = {
+      ...capture(A),
+      kind: 'picture' as const,
+      app: 'TextEdit',
+      at: new Date(2026, 11, 18, 9, 5).getTime(),
+    };
+    assert.equal(captureTitle(one), 'Capture of TextEdit');
+    assert.equal(keptName(one), 'Capture of TextEdit, 09:05');
+    assert.ok(captureLabel(one).startsWith(`${keptName(one)}, `));
+    assert.equal(takenTime(one.at), '09:05');
   });
 
   test('a card sent to a tool names it, then where its run saved', () => {

@@ -22,7 +22,7 @@ import { sizeText } from 'offlane-core/shared/launcher/held';
 import type { ListView } from 'offlane-core/shared/launcher/views';
 
 import { recipeChoice, type TrayRecipe } from '../launcher/edgeTray';
-import { captureOfWire } from './cardScreen';
+import { captureOfWire, captureTitle, takenTime } from './cardScreen';
 
 /** The launcher's command that opens the list. It is the app's own, not
  *  the core's, so only the panel lists it, and main answers it. */
@@ -118,11 +118,7 @@ const dayStart = (time: number) => {
   return new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
 };
 
-const clock = (time: number) =>
-  new Date(time).toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+const clock = takenTime;
 
 /** The day a capture was taken, by this Mac's clock: "Today",
  *  "Yesterday", or "Mon 7 Dec". One taken in the future (a clock put back)
@@ -153,15 +149,12 @@ export function lastsFor(seconds: number): string {
     : `${minutes}:${two(rest)}`;
 }
 
-/** What a capture is of: "Picture of Safari", or "Recording" where the app
- *  isn't known. */
-export const keptTitle = (capture: Capture) =>
-  `${capture.kind === 'recording' ? 'Recording' : 'Picture'}${
-    capture.app ? ` of ${capture.app}` : ''
-  }`;
+/** What a capture is of: "Capture of Safari", or "Recording" where the app
+ *  isn't known, as its card says it. */
+export const keptTitle = (capture: Capture) => captureTitle(capture);
 
 /** A capture's name, as its row and its ⌘K panel say it: what it is of and
- *  the time it was taken, "Picture of Safari, 14:05", so that VoiceOver
+ *  the time it was taken, "Capture of Safari, 14:05", so that VoiceOver
  *  tells two of the same app apart. The row says the day under it. */
 export const keptName = (capture: Capture) =>
   `${keptTitle(capture)}, ${clock(capture.at)}`;
