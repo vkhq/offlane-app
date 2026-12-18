@@ -5,13 +5,17 @@
 // nothing of its own to change. A menu's window copies the page's
 // stylesheets as it opens, this one among them.
 import { schemeCss } from 'offlane-core/shared/launcher/scheme';
-import type { SchemeInUse } from 'offlane-core/shared/launcher/schemeList';
+import type { DrawnScheme } from '../../shared/launcher/darkGlass';
 
 /** The stylesheet's element, made the first time there is a set to draw by. */
 let sheet: HTMLStyleElement | null = null;
 
 /** Draws the page by `scheme`; with no colours, by the launcher's own. */
-function draw(scheme: SchemeInUse): void {
+function draw(scheme: DrawnScheme): void {
+  // A dark set while macOS is light: the CSS draws its tint stronger. Said
+  // whatever the colours, the launcher's own among them.
+  if (scheme.lightDesk) document.documentElement.dataset.launcherLightDesk = '';
+  else delete document.documentElement.dataset.launcherLightDesk;
   let css = '';
   try {
     if (scheme.colours) css = schemeCss(scheme.colours, scheme.mode);

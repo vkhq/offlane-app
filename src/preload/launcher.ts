@@ -56,7 +56,7 @@ import type {
   WalkStep,
   Walkthrough,
 } from 'offlane-core/shared/launcher/walkthrough';
-import type { SchemeInUse } from 'offlane-core/shared/launcher/schemeList';
+import type { DrawnScheme } from '../shared/launcher/darkGlass';
 import { SCHEMES_IPC } from '../shared/launcher/schemeList';
 import { GRID_IPC } from '../shared/launcher/gridView';
 import {
@@ -587,17 +587,17 @@ const launcher = {
     return () => coreAwayListeners.delete(cb);
   },
   /** The colours the page is drawn by, as they stand now. */
-  scheme: async (): Promise<SchemeInUse> => {
+  scheme: async (): Promise<DrawnScheme> => {
     const answer = (await ipcRenderer.invoke(
       SCHEMES_IPC.inUse,
-    )) as IpcResult<SchemeInUse>;
+    )) as IpcResult<DrawnScheme>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },
   /** Those colours, whenever they change; returns a function that stops
    *  listening. */
-  onScheme: (cb: (scheme: SchemeInUse) => void): (() => void) => {
-    const listener = (_event: unknown, scheme: SchemeInUse) => cb(scheme);
+  onScheme: (cb: (scheme: DrawnScheme) => void): (() => void) => {
+    const listener = (_event: unknown, scheme: DrawnScheme) => cb(scheme);
     ipcRenderer.on(SCHEMES_IPC.inUseChanged, listener);
     return () => ipcRenderer.removeListener(SCHEMES_IPC.inUseChanged, listener);
   },

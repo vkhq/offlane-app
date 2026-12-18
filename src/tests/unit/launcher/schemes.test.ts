@@ -21,7 +21,6 @@ import {
   schemeFileText,
   schemeFromLink,
   schemeLink,
-  withAlpha,
 } from 'offlane-core/shared/launcher/scheme';
 import {
   BUILT_IN_SCHEMES,
@@ -45,7 +44,6 @@ import {
   addSchemeFromLink,
   registerSchemesIpc,
 } from '../../../main/launcher/screen/schemesIpc';
-import { LIGHT_DESK_TINT } from '../../../shared/launcher/darkGlass';
 import { FIRST_VIEW, SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { builtCore, fakeElectron, oneTool } from '../builtCore';
 
@@ -361,17 +359,18 @@ describe('main’s way to the schemes', () => {
     assert.deepEqual(schemes.inUse(), { mode: 'dark', colours: null });
   });
 
-  test('a launcher set to Dark is dark while macOS is light, its tint stronger', async () => {
+  test('a launcher set to Dark is dark while macOS is light, and says so', async () => {
     // The launcher's windows are made in this mode, so their glass is dark
     // whatever macOS's appearance is; lighter, though, with light windows
-    // behind it, so the tint is made stronger.
+    // behind it, which the page is told, to draw its tint stronger.
     const { schemes, system } = await started();
     system.dark = false;
     await schemes.setAppearance('dark');
     assert.equal(schemes.mode(), 'dark');
     assert.deepEqual(schemes.inUse(), {
       mode: 'dark',
-      colours: { ...own.dark, tint: withAlpha(own.dark.tint, LIGHT_DESK_TINT) },
+      colours: null,
+      lightDesk: true,
     });
     // With macOS dark, the launcher's own colours, as its CSS has them.
     system.dark = true;

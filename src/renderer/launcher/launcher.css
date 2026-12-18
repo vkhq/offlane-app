@@ -8,6 +8,13 @@
 @theme {
   /* The panel's own colours: white over the dark tint, in four strengths. */
   --color-launcher-tint: rgb(12 12 12 / 0.6);
+  /* How much of the panel's glass a dark set's tint covers, at least, while
+     macOS is light. The dark glass then lets the light windows behind it
+     through and comes out much lighter (measured #5c5c5b, against #3c3c3a
+     with macOS dark), so grey text on it fell to 3.6:1; at this strength,
+     as Increase Contrast's, it has 6.2:1 on the panel, 5:1 on the selected
+     row and 4.6:1 on the footer's bar. */
+  --launcher-light-desk-tint: 0.85;
   /* Names, what is typed, and icons drawn in white. */
   --color-launcher-ink: #ffffff;
   /* Subtitles, kinds, headings and keys. */
@@ -521,6 +528,17 @@ html {
    shows through it, untinted. */
 :root[data-launcher-clear] {
   background-color: transparent;
+}
+
+/* A dark set while macOS is light, as main says (data-launcher-light-desk):
+   the panel's tint at least --launcher-light-desk-tint strong, whatever the
+   set's own tint, so grey text on the lighter glass can still be read. A
+   tint already stronger, as under Increase Contrast, is kept. */
+:root[data-launcher-light-desk]:not([data-launcher-clear]) {
+  background-color: rgb(
+    from var(--color-launcher-tint) r g b /
+      max(alpha, var(--launcher-light-desk-tint))
+  );
 }
 
 body,

@@ -25,13 +25,15 @@ import {
 } from 'offlane-core/shared/launcher/scheme';
 import {
   modeOf,
-  type SchemeInUse,
   schemeInUse,
   schemeStateOf,
   schemeWithId,
   type SchemesView,
 } from 'offlane-core/shared/launcher/schemeList';
-import { overLightDesk } from '../../shared/launcher/darkGlass';
+import {
+  type DrawnScheme,
+  overLightDesk,
+} from '../../shared/launcher/darkGlass';
 import {
   FIRST_VIEW,
   schemeSavedOf,
@@ -166,14 +168,17 @@ export class Schemes {
     );
   }
 
-  /** What the launcher is drawn by now: a dark set's tint stronger while
-   *  macOS is light, as its glass is lighter then (see overLightDesk). */
-  inUse(): SchemeInUse {
-    const state = stateOfView(this.current);
+  /** What the launcher is drawn by now, and whether it is a dark set while
+   *  macOS is light, which the page draws with a stronger tint as its glass
+   *  is lighter then (see overLightDesk). */
+  inUse(): DrawnScheme {
     const systemDark = this.deps.systemDark();
     return overLightDesk(
-      schemeInUse(state, systemDark, this.deps.material?.()),
-      state,
+      schemeInUse(
+        stateOfView(this.current),
+        systemDark,
+        this.deps.material?.(),
+      ),
       systemDark,
     );
   }
