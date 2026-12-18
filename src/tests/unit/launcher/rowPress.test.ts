@@ -13,6 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import type { GridCell } from 'offlane-core/shared/launcher/views';
 import {
+  buttonKey,
   byPointer,
   keepsKeysOnPress,
   rowPress,
@@ -105,6 +106,27 @@ describe('what a click does', () => {
     assert.equal(keepsKeysOnPress(false), true);
     assert.equal(keepsKeysOnPress(true), false);
   });
+
+  test('on a row’s button, ↵ or Space alone runs it, and any other key is the field’s', () => {
+    const key = (name: string, held: Partial<Record<string, boolean>> = {}) =>
+      buttonKey({
+        key: name,
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        shiftKey: false,
+        ...held,
+      });
+    assert.equal(key('Enter'), 'run');
+    assert.equal(key(' '), 'run');
+    for (const name of ['c', 'ArrowDown', 'ArrowUp', 'Tab', 'Escape']) {
+      assert.equal(key(name), 'field', name);
+    }
+    assert.equal(key('1', { metaKey: true }), 'field');
+    assert.equal(key('Enter', { metaKey: true }), 'field');
+    assert.equal(key('Enter', { shiftKey: true }), 'field');
+    assert.equal(key(' ', { altKey: true }), 'field');
+  });
 });
 
 /** The handlers a row was drawn with. */
@@ -117,6 +139,17 @@ function withRole(node: ReactNode, role: string, found: Handlers[] = []) {
   } else if (isValidElement<Record<string, unknown>>(node)) {
     if (node.props.role === role) found.push(node.props as Handlers);
     withRole(node.props.children as ReactNode, role, found);
+  }
+  return found;
+}
+
+/** Every button in a tree, by its props. */
+function buttons(node: ReactNode, found: Handlers[] = []) {
+  if (Array.isArray(node)) {
+    for (const one of node) buttons(one, found);
+  } else if (isValidElement<Record<string, unknown>>(node)) {
+    if (node.type === 'button') found.push(node.props as Handlers);
+    buttons(node.props.children as ReactNode, found);
   }
   return found;
 }
@@ -169,8 +202,9 @@ function list(items: LauncherItem[], selected = 0) {
     onRun: (item: LauncherItem) => done.push(`run ${item.id}`),
     onToggle: (item: LauncherItem) => done.push(`tick ${item.id}`),
   };
-  const rows = withRole(drawnBy(ResultList, props), 'option');
-  return { rows, done };
+  const tree = drawnBy(ResultList, props);
+  const rows = withRole(tree, 'option');
+  return { rows, done, buttons: buttons(tree) };
 }
 
 /** The clicks of a double click, as the browser sends them: a press and a
@@ -187,13 +221,56 @@ function doubleClick(handlers: Handlers, metaKey = false) {
 }
 
 /** The page's search field, and which element has the keys: a file row
- *  that drags out asks, and gives them back to the field. */
+ *  that drags out asks, and gives them back to the field. The keys sent to
+ *  it are kept, and those it handles are given here. */
 class FakeElement {
   given = 0;
   isConnected = true;
+  keys: string[] = [];
+  handles = new Set<string>();
   focus() {
     this.given++;
     page.focused = this;
+  }
+  dispatchEvent(event: { type: string; key: string }) {
+    this.keys.push(`${event.type} ${event.key}`);
+    return !this.handles.has(event.key);
+  }
+}
+
+/** A key pressed on a row's button, as the browser sends it. */
+function keyDown(key: string, more: { repeat?: boolean } = {}) {
+  const event = {
+    key,
+    code: '',
+    location: 0,
+    repeat: more.repeat ?? false,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    cancelled: false,
+    stopped: false,
+    preventDefault() {
+      event.cancelled = true;
+    },
+    stopPropagation() {
+      event.stopped = true;
+    },
+    nativeEvent: undefined as unknown,
+  };
+  event.nativeEvent = event;
+  return event;
+}
+
+/** The browser's key event, as much of it as a key passed on needs. */
+class FakeKeyboardEvent {
+  constructor(
+    readonly type: string,
+    readonly init: { key: string },
+  ) {}
+  get key() {
+    return this.init.key;
   }
 }
 const page = { field: new FakeElement(), focused: null as FakeElement | null };
@@ -203,14 +280,19 @@ describe('the result list', () => {
   before(() => {
     page.focused = page.field;
     globals.HTMLElement = FakeElement;
+    globals.KeyboardEvent = FakeKeyboardEvent;
     globals.document = {
       get activeElement() {
         return page.focused;
       },
+      // The search field, found as what drives the list.
+      querySelector: (selector: string) =>
+        selector === '[aria-controls="launcher-results"]' ? page.field : null,
     };
   });
   after(() => {
     delete globals.HTMLElement;
+    delete globals.KeyboardEvent;
     delete globals.document;
   });
 
@@ -320,6 +402,69 @@ describe('the result list', () => {
     rows[0].onClick?.(mouse(1));
     assert.equal(page.field.given, 1);
     assert.equal(page.focused, page.field);
+  });
+
+  test('the keys given to a row’s button go back to the field at the next key', () => {
+    const {
+      buttons: [, second],
+      done,
+    } = list([row('a'), row('b')]);
+    const field = new FakeElement();
+    field.handles.add('ArrowDown');
+    // VoiceOver moved the keys from the field to the button.
+    second.onFocus?.({ relatedTarget: field });
+    page.focused = null;
+    // A letter: the field has the keys again, and is sent the letter; it
+    // leaves it alone, so the browser types it there.
+    const letter = keyDown('c');
+    second.onKeyDown?.(letter);
+    assert.equal(page.focused, field);
+    assert.deepEqual(field.keys, ['keydown c']);
+    assert.equal(letter.cancelled, false);
+    assert.equal(letter.stopped, true);
+    // ↓, from the button again: the field moves the selection, and the key
+    // does nothing more.
+    second.onFocus?.({ relatedTarget: field });
+    page.focused = null;
+    const down = keyDown('ArrowDown');
+    second.onKeyDown?.(down);
+    assert.equal(page.focused, field);
+    assert.deepEqual(field.keys, ['keydown c', 'keydown ArrowDown']);
+    assert.equal(down.cancelled, true);
+    assert.deepEqual(done, []);
+  });
+
+  test('with nothing kept, a key on a row’s button goes to the search field', () => {
+    const {
+      buttons: [first],
+    } = list([row('a')]);
+    page.field.keys = [];
+    page.focused = null;
+    first.onKeyDown?.(keyDown('Tab'));
+    assert.equal(page.focused, page.field);
+    assert.deepEqual(page.field.keys, ['keydown Tab']);
+  });
+
+  test('↵ or Space on a row’s button runs that row, once, and gives the keys back', () => {
+    const {
+      buttons: [, second],
+      done,
+    } = list([row('a'), row('b')]);
+    const field = new FakeElement();
+    second.onFocus?.({ relatedTarget: field });
+    page.focused = null;
+    const enter = keyDown('Enter');
+    second.onKeyDown?.(enter);
+    // Not run again by the click the button would make of the key.
+    assert.equal(enter.cancelled, true);
+    assert.deepEqual(done, ['run b']);
+    assert.equal(page.focused, field);
+    assert.deepEqual(field.keys, []);
+    // Held down, it doesn't run again.
+    second.onKeyDown?.(keyDown('Enter', { repeat: true }));
+    assert.deepEqual(done, ['run b']);
+    second.onKeyDown?.(keyDown(' '));
+    assert.deepEqual(done, ['run b', 'run b']);
   });
 
   test('a click on a row that kept the keys gives nothing back', () => {

@@ -51,6 +51,7 @@ import {
   type Ticks,
 } from '../../shared/launcher/multiSelect';
 import {
+  buttonKey,
   byPointer,
   keepsKeysOnPress,
   rowPress,
@@ -86,7 +87,7 @@ import {
 } from './rowArt';
 import { keptArt } from './captureArt';
 import { LineIcon, RowIcon } from './RowIcon';
-import { focusedElement, giveKeysBack } from './rowKeys';
+import { focusedElement, giveKeysBack, keysOwner, passKey } from './rowKeys';
 import { useIcons } from './useIcons';
 import { quicklinkIcons } from './views/form/parts';
 
@@ -839,19 +840,36 @@ export function ResultList({
                   holds a button that names it; pressed (by VoiceOver or
                   another app), its click comes to the row, which runs it,
                   as no pointer made it. It draws nothing of its own: the
-                  row is laid out as if it weren't there, and the keys
-                  never stop on it. */}
+                  row is laid out as if it weren't there, and Tab never
+                  stops on it. */}
                   <button
                     type="button"
                     id={resultNameId(index)}
                     tabIndex={-1}
                     aria-label={label}
                     onFocus={(event) => {
-                      // Pressed through accessibility, it takes the keys:
-                      // they go back to where they were once it is done.
+                      // Given the keys through accessibility, it gives them
+                      // back to where they were at the next key.
                       if (event.relatedTarget instanceof HTMLElement) {
                         hadKeys.current ??= event.relatedTarget;
                       }
+                    }}
+                    onKeyDown={(event) => {
+                      // Seen here only, never also by the page as a whole,
+                      // which hears the key again from the field if it is
+                      // the field's.
+                      event.stopPropagation();
+                      if (buttonKey(event) === 'run') {
+                        // Run here, and not again by the click the button
+                        // would make of it.
+                        event.preventDefault();
+                        if (event.repeat) return;
+                        keysOwner(hadKeys, RESULTS_ID)?.focus();
+                        onRun(item);
+                        return;
+                      }
+                      const field = keysOwner(hadKeys, RESULTS_ID);
+                      if (field) passKey(event.nativeEvent, field);
                     }}
                     className="contents text-start"
                   >

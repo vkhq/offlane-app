@@ -65,3 +65,30 @@ export function rowPress(
  * starting; it gives the keys back after the click instead.
  */
 export const keepsKeysOnPress = (dragsOut: boolean) => !dragsOut;
+
+/** A key as the page sees it: which key, and the keys held with it. */
+export interface Key {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}
+
+/**
+ * What a key pressed on a row's button does. The button has the keys only
+ * once accessibility has moved them there (VoiceOver reading through the
+ * rows), so ↵ or Space alone runs the row the person chose that way. Any
+ * other key is the search field's, as it would be had the keys never left
+ * it: typing goes on, and ↑, ↓, ⇥ and ⌘-numbers do what they do there.
+ */
+export function buttonKey({
+  key,
+  metaKey,
+  ctrlKey,
+  altKey,
+  shiftKey,
+}: Key): 'run' | 'field' {
+  const alone = !metaKey && !ctrlKey && !altKey && !shiftKey;
+  return alone && (key === 'Enter' || key === ' ') ? 'run' : 'field';
+}
