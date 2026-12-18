@@ -154,13 +154,16 @@ export function Footer({
   const second = item ? secondaryOf(item) : null;
   // A dial's row: ← and → move it.
   const dial = (item?.dial?.stops.length ?? 0) > 0;
-  // Only with the action it describes.
-  const line = item && action ? savesTo : null;
+  // A note drawn whole: it must never be cut, so nothing shares its side.
+  const wholeNote = whole && toast !== null;
+  // Only with the action it describes, and while no note is drawn whole:
+  // the line keeps its width, and would leave the note none.
+  const line = item && action && !wholeNote ? savesTo : null;
   if (card) {
     // The keys are on a card's button: ↵ presses it, not the row's action.
     return (
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
-        <Said text={said} whole={whole && toast !== null} />
+        <Said text={said} whole={wholeNote} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1 max-w-60 truncate">{card}</span>
           <Kbd>↵</Kbd>
@@ -173,7 +176,7 @@ export function Footer({
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
     return (
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
-        <Said text={said} whole={whole && toast !== null} />
+        <Said text={said} whole={wholeNote} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1">{ticked} files</span>
           {forTool ? (
@@ -195,7 +198,7 @@ export function Footer({
     <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
       <Said
         text={said}
-        whole={whole && toast !== null}
+        whole={wholeNote}
         command={command}
         savesTo={line}
         savesToId={savesToId}

@@ -124,6 +124,19 @@ describe('the footer’s note', () => {
     );
   });
 
+  test('where a run would save gives way while the reason is shown whole', () => {
+    const line = 'Saves beside the original';
+    assert.doesNotMatch(
+      footer({ toast: reason, whole: true, savesTo: line }),
+      /launcher-saves-to/,
+    );
+    // A plain note keeps it beside.
+    assert.match(
+      footer({ toast: 'Copied', savesTo: line }),
+      /launcher-saves-to/,
+    );
+  });
+
   test('with no note, what is known of what is held is never drawn as a card', () => {
     const markup = footer({ whole: true, details: '1 file · 2 MB' });
     assert.doesNotMatch(markup, /rounded-launcher-card-css/);
