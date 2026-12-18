@@ -37,6 +37,19 @@ export interface UndoHintFacts {
   shown: readonly string[];
 }
 
+/** Where the keys are, for whose ⌘Z it is: a card while a card's button
+ *  has them, the search field while it has them, or else another field. */
+export const keysAt = (
+  cardButton: string | null,
+  keysInSearch: boolean,
+  cardsShown: boolean,
+): UndoHintFacts['keys'] =>
+  cardButton !== null && cardsShown
+    ? 'cards'
+    : keysInSearch
+      ? 'search'
+      : 'elsewhere';
+
 /** Which card says "⌘Z to Undo", and when that may next change by time
  *  alone, so the page looks again then. */
 export interface UndoHint {

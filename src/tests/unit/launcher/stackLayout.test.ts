@@ -59,6 +59,10 @@ const launcherDir = path.join(
 );
 const css = readFileSync(path.join(launcherDir, 'launcher.css'), 'utf8');
 const app = readFileSync(path.join(launcherDir, 'LauncherApp.tsx'), 'utf8');
+const keysPlace = readFileSync(
+  path.join(launcherDir, 'useKeysPlace.ts'),
+  'utf8',
+);
 const cardsSource = readFileSync(
   path.join(launcherDir, 'JobCards.tsx'),
   'utf8',
@@ -484,7 +488,7 @@ describe('one highlight at a time', () => {
       app,
       /shownSelected\(\s*selected,\s*cardButton !== null && jobs\.length > 0,?\s*\)/,
     );
-    assert.match(app, /addEventListener\('focusin', onFocusIn\)/);
+    assert.match(keysPlace, /addEventListener\('focusin', onFocusIn\)/);
   });
 });
 
@@ -554,9 +558,10 @@ describe('moving the keys into the cards', () => {
     assert.ok(buttons.length > 1);
     for (const [button] of buttons) assert.match(button, /data-says="[^"]+"/);
     assert.match(
-      app,
+      keysPlace,
       /const onFocusIn = \(\) => setCardButton\(focusedCardButton\(\)\);/,
     );
+    assert.match(app, /const \{ cardButton, keysInSearch \} = useKeysPlace\(/);
     assert.match(
       app,
       /card=\{\s*cardButton !== null && jobs\.length > 0 \? cardButton : undefined\s*\}/,

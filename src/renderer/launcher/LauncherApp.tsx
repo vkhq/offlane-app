@@ -163,7 +163,7 @@ import {
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import { NOTHING_TO_UNDO } from '../../shared/launcher/undoNext';
-import { undoHint } from '../../shared/launcher/undoHint';
+import { keysAt, undoHint } from '../../shared/launcher/undoHint';
 import {
   type RunCard,
   runToUndo,
@@ -216,7 +216,8 @@ import { useHeldSavesTo } from './useHeldSavesTo';
 import { withCommandSubtitles } from '../../shared/launcher/commandSubtitles';
 import { heldReselect, heldStart } from '../../shared/launcher/heldRefusal';
 import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
-import { focusedCardButton, focusedJob, focusJobs, JobCards } from './JobCards';
+import { focusedJob, focusJobs, JobCards } from './JobCards';
+import { useKeysPlace } from './useKeysPlace';
 import {
   KEYS_VIEW_ID,
   keyedAction,
@@ -470,12 +471,6 @@ export function LauncherApp() {
   /** Bumped to draw the page again when which card says ⌘Z undoes it may
    *  change by time alone, as the field lets go of ⌘Z after typing. */
   const [undoClock, setUndoClock] = useState(0);
-  // What the card's button with the keys does, if a card's button has
-  // them: the footer names it, and the list shows no row as having them.
-  const [cardButton, setCardButton] = useState<string | null>(null);
-  /** Whether the search field has the keys, as it does as the page starts:
-   *  ⌘Z elsewhere but in the cards is another field's own. */
-  const [keysInSearch, setKeysInSearch] = useState(true);
   /** The destructive action awaiting its second ↵ in the ⌘K panel. */
   const [confirming, setConfirming] = useState<ActionId | null>(null);
   /** The action selected in the ⌘K panel, while it is open. */
@@ -499,6 +494,12 @@ export function LauncherApp() {
   // The stop a row's dial was moved to, kept while the same text is typed.
   const [dialHold, setDialHold] = useState<DialHold | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Where the keys are. What the card's button with them does, if a card's
+  // button has them: the footer names it, and the list shows no row as
+  // having them. Whether the search field has them: ⌘Z elsewhere but in
+  // the cards is another field's own. Left on nothing by a click, they go
+  // back to the field.
+  const { cardButton, keysInSearch } = useKeysPlace(inputRef);
   const listRef = useRef<HTMLDivElement>(null);
   /** The row the person last moved the selection to, until the list is
    *  placed for it (see useListPlace). */
@@ -1104,21 +1105,6 @@ export function LauncherApp() {
         panelChoice === 'save-elsewhere',
     ),
   );
-
-  // Wherever the keys go, whether a card has them: by the element that
-  // has them, as a card that goes with them fires nothing as they leave.
-  useEffect(() => {
-    const onFocusIn = () => setCardButton(focusedCardButton());
-    document.addEventListener('focusin', onFocusIn);
-    return () => document.removeEventListener('focusin', onFocusIn);
-  }, []);
-  // Likewise whether the search field has them, for whose ⌘Z it is.
-  useEffect(() => {
-    const onFocusIn = () =>
-      setKeysInSearch(document.activeElement === inputRef.current);
-    document.addEventListener('focusin', onFocusIn);
-    return () => document.removeEventListener('focusin', onFocusIn);
-  }, []);
 
   // The list's scroll has one owner: placed as its selection moves, as
   // what it shows changes and as its height changes (see useListPlace).
@@ -2072,12 +2058,7 @@ export function LauncherApp() {
     typed: query !== '',
     lastEdit: lastEdit.current,
     lastHide: lastHide.current,
-    keys:
-      cardButton !== null && jobs.length > 0
-        ? 'cards'
-        : keysInSearch
-          ? 'search'
-          : 'elsewhere',
+    keys: keysAt(cardButton, keysInSearch, jobs.length > 0),
     pressed: [...undoneIds, ...pressedFor.current],
     shown: jobs.map(({ id }) => id),
   });
