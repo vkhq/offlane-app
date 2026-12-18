@@ -7,6 +7,7 @@ import { describe, test } from 'node:test';
 import {
   SCRIPTS_IN_FOLDER,
   scriptsChooserStart,
+  scriptsInFolder,
   scriptsSuggestedWords,
 } from '../../../shared/launcher/scriptsFolder';
 
@@ -53,24 +54,62 @@ describe('the folder the row says Offlane suggests', () => {
       'Offlane suggests ~/Offlane/support/scripts, in your Offlane folder, so your scripts come along when you copy it.',
     );
     assert.match(
-      scriptsSuggestedWords('~/Offlane', CHOSEN),
-      /suggests ~\/Offlane\/support\/scripts/,
+      scriptsSuggestedWords('/Volumes/Work/Offlane', false),
+      /suggests \/Volumes\/Work\/Offlane\/support\/scripts/,
     );
   });
 
   test('is not said with no Offlane folder, or where it is the one in use', () => {
     assert.equal(scriptsSuggestedWords(null), '');
     assert.equal(scriptsSuggestedWords(''), '');
+    assert.equal(scriptsSuggestedWords('~/Offlane', true), '');
+  });
+});
+
+describe('whether the scripts folder in use is the Offlane folder’s own', () => {
+  test('is so only where the two paths are the same, whole', () => {
+    assert.equal(scriptsInFolder(FOLDER, `${FOLDER}/support/scripts`), true);
     assert.equal(
-      scriptsSuggestedWords('~/Offlane', `${FOLDER}/support/scripts`),
-      '',
+      scriptsInFolder(`${FOLDER}/`, `${FOLDER}/support/scripts/`),
+      true,
     );
+  });
+
+  test('a folder of the same names on another disk is not it', () => {
+    // The folder in use is at home; the scripts are in an old copy of it
+    // on another disk, whose path ends the same way.
     assert.equal(
-      scriptsSuggestedWords(
-        '/Volumes/Work/Offlane',
-        '/Volumes/Work/Offlane/support/scripts/',
+      scriptsInFolder(
+        FOLDER,
+        '/Volumes/Work/Users/someone/Offlane/support/scripts',
       ),
-      '',
+      false,
     );
+    assert.equal(
+      scriptsInFolder(FOLDER, '/Volumes/Work/Offlane/support/scripts'),
+      false,
+    );
+    assert.equal(
+      scriptsInFolder('/Volumes/Work/Offlane', `${FOLDER}/support/scripts`),
+      false,
+    );
+    // Nor anything inside it, or a folder whose name only starts the same.
+    assert.equal(
+      scriptsInFolder(FOLDER, `${FOLDER}/support/scripts/old`),
+      false,
+    );
+    assert.equal(scriptsInFolder(FOLDER, `${FOLDER}/support/scripts2`), false);
+  });
+
+  test('is not, where either isn’t known as a whole path', () => {
+    for (const [folder, scripts] of [
+      [null, `${FOLDER}/support/scripts`],
+      [FOLDER, null],
+      [FOLDER, '~/Offlane/support/scripts'],
+      ['~/Offlane', '~/Offlane/support/scripts'],
+      [FOLDER, 7],
+    ] as [unknown, unknown][]) {
+      assert.equal(scriptsInFolder(folder, scripts), false, String(scripts));
+    }
   });
 });

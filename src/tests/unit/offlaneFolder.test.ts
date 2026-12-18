@@ -272,6 +272,7 @@ describe('the page’s messages to main', () => {
     using = null as Answer | null,
     saveFolder = null as Answer | null,
     subfolders = {} as Record<string, string[]>,
+    scriptsFolder = undefined as string | null | undefined,
   } = {}) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: unknown }[] = [];
@@ -286,6 +287,11 @@ describe('the page’s messages to main', () => {
           return { result: state };
         case 'settings.get':
           return { result: { toolkitsOnboarded: onboarded } };
+        case 'launcher.settings.get':
+          // Where the launcher isn't there, as with none of its settings.
+          return scriptsFolder === undefined
+            ? { error: { code: -32601, message: 'No such method' } }
+            : { result: { scriptsFolder } };
         case 'settings.update':
           return saveFolder ?? { result: {} };
         case 'folder.choose': {
@@ -322,7 +328,8 @@ describe('the page’s messages to main', () => {
       }
     };
     const registry = {
-      has: (name: string) => name.startsWith('folder.'),
+      has: (name: string) =>
+        name.startsWith('folder.') || name === 'launcher.settings.get',
       call: (method: string, _ctx: unknown, params: unknown) =>
         call(method, params),
     };
@@ -825,6 +832,33 @@ describe('the page’s messages to main', () => {
     );
     const unlocked = await fromPage(OFFLANE_FOLDER_IPC.unlock, 'long enough');
     assert.equal((unlocked.value as { private: string }).private, 'saved');
+  });
+
+  test('the folder’s state says whether the scripts folder is its own, compared whole', async () => {
+    const own = path.join(SUGGESTED, 'support', 'scripts');
+    const said = async (scriptsFolder: string | null | undefined) => {
+      const { fromPage } = wired({ state: inUse(SUGGESTED), scriptsFolder });
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.state);
+      assert.equal(answer.ok, true);
+      return (answer.value as { scriptsInFolder?: unknown }).scriptsInFolder;
+    };
+    assert.equal(await said(own), true);
+    // Another disk's folder of the same names is not it.
+    assert.equal(await said(path.join('/Volumes/Work', own)), undefined);
+    assert.equal(
+      await said('/Volumes/Work/Offlane/support/scripts'),
+      undefined,
+    );
+    assert.equal(await said(null), undefined);
+    // Not knowing the launcher's settings is no.
+    assert.equal(await said(undefined), undefined);
+    // With no folder in use, there is nothing to compare.
+    const { fromPage } = wired({ scriptsFolder: own });
+    const none = await fromPage(OFFLANE_FOLDER_IPC.state);
+    assert.equal(
+      (none.value as { scriptsInFolder?: unknown }).scriptsInFolder,
+      undefined,
+    );
   });
 
   test('no answer to the page holds where a folder is', async () => {

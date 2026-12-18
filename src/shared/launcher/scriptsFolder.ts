@@ -37,19 +37,33 @@ export function scriptsChooserStart(
 }
 
 /**
+ * Whether the scripts folder in use (`scriptsFolder`) is the Offlane
+ * folder's own (`offlaneFolder`'s support/scripts), both as whole paths,
+ * compared whole: a folder of the same names on another disk, or anywhere
+ * else, is not it. For main, which has both paths.
+ */
+export function scriptsInFolder(
+  offlaneFolder: unknown,
+  scriptsFolder: unknown,
+): boolean {
+  const own = scriptsChooserStart(offlaneFolder, null);
+  return (
+    own !== undefined &&
+    isWhole(scriptsFolder) &&
+    scriptsFolder.replace(/\/+$/, '') === own
+  );
+}
+
+/**
  * What the Scripts Folder row says of the folder Offlane suggests, from
  * the Offlane folder in use as words from the home folder ("~/Offlane"):
- * empty where none is in use, or where the scripts folder in use
- * (`scriptsFolder`, its path) is that one already.
+ * empty where none is in use, or where its own scripts folder is the one
+ * in use already (`inFolder`, as main says: see scriptsInFolder).
  */
 export function scriptsSuggestedWords(
   where: string | null,
-  scriptsFolder: string | null = null,
+  inFolder = false,
 ): string {
-  if (where === null || where === '') return '';
-  const suggested = `${where.replace(/\/+$/, '')}/${SCRIPTS_IN_FOLDER}`;
-  // "~/Offlane/support/scripts" is "/Users/someone/Offlane/support/scripts".
-  const tail = suggested.startsWith('~/') ? suggested.slice(1) : suggested;
-  if (scriptsFolder?.replace(/\/+$/, '').endsWith(tail)) return '';
-  return `Offlane suggests ${suggested}, in your Offlane folder, so your scripts come along when you copy it.`;
+  if (where === null || where === '' || inFolder) return '';
+  return `Offlane suggests ${where.replace(/\/+$/, '')}/${SCRIPTS_IN_FOLDER}, in your Offlane folder, so your scripts come along when you copy it.`;
 }

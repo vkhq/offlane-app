@@ -111,6 +111,10 @@ export interface FolderPageView {
   notes: string[];
   /** Set while a folder that was in use already is being taken in. */
   opening?: FolderOpeningView;
+  /** Set where the launcher's scripts folder in use is this folder's own
+   *  (support/scripts), as main finds comparing the two paths whole: the
+   *  page, which has neither, then suggests no other. */
+  scriptsInFolder?: true;
 }
 
 /** A folder the page may use, as the page is told. */

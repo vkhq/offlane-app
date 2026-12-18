@@ -71,8 +71,12 @@ export function LauncherSettings() {
   const api = window.launcherSettings;
   const [state, setState] = useState<LauncherSettingsState | null>(null);
   /** The Offlane folder in use, as words from the home folder, for the
-   *  scripts folder Offlane suggests in it; null where none is. */
-  const [folderWhere, setFolderWhere] = useState<string | null>(null);
+   *  scripts folder Offlane suggests in it, and whether that is the one in
+   *  use already; null where none is. */
+  const [folder, setFolder] = useState<{
+    where: string | null;
+    scriptsInFolder: boolean;
+  } | null>(null);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -85,8 +89,12 @@ export function LauncherSettings() {
       void api?.get().then(setState, (failure) => setError(errorText(failure)));
       // Not knowing it, nothing is suggested.
       void window.offlaneFolder?.state().then(
-        (folder) => setFolderWhere(folder.where),
-        () => setFolderWhere(null),
+        (now) =>
+          setFolder({
+            where: now.where,
+            scriptsInFolder: now.scriptsInFolder === true,
+          }),
+        () => setFolder(null),
       );
     };
     load();
@@ -465,7 +473,10 @@ export function LauncherSettings() {
                     : `${state.scripts.count} scripts`
                 } listed. Only files in the folder itself are listed: executable, yours, and changeable by you alone. Each is asked about before it first runs, and again when it changes. Turning this off forgets which you approved.`,
             // Where Choose… opens, with an Offlane folder in use.
-            scriptsSuggestedWords(folderWhere, state.scriptsFolder),
+            scriptsSuggestedWords(
+              folder?.where ?? null,
+              folder?.scriptsInFolder,
+            ),
           ]
             .filter(Boolean)
             .join(' ')}

@@ -52,6 +52,7 @@ import {
 } from '../shared/offlaneFolder';
 import { openChoiceParam } from '../shared/folderOpening';
 import { folderWords } from '../shared/recordings';
+import { scriptsInFolder } from '../shared/launcher/scriptsFolder';
 import { DEV_DATA_NAME } from './core';
 import {
   callForPage,
@@ -246,7 +247,24 @@ export function registerOfflaneFolderIpc(
     }
   };
 
-  ipcHandle(OFFLANE_FOLDER_IPC.state, 'folder.state', () => ({}), view);
+  // With whether the launcher's scripts folder is the folder's own, for
+  // Settings › Launcher, which is told neither path. Not knowing is no.
+  ipcHandle(
+    OFFLANE_FOLDER_IPC.state,
+    'folder.state',
+    () => ({}),
+    async (answer, more) => {
+      const page = view(answer);
+      const folder = folderPathOf(answer);
+      if (folder === null) return page;
+      const settings = (await more('launcher.settings.get').catch(
+        () => null,
+      )) as { scriptsFolder?: unknown } | null;
+      return scriptsInFolder(folder, settings?.scriptsFolder)
+        ? { ...page, scriptsInFolder: true as const }
+        : page;
+    },
+  );
 
   handleFrom(OFFLANE_FOLDER_IPC.suggest, async (page) =>
     keep(page, await judge(page, deps.suggested), 'use', deps.suggested),
