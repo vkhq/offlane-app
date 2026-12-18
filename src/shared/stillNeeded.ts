@@ -17,7 +17,9 @@
 import {
   MAX_OF_A_KIND,
   MAX_STILL_NEEDED_PAGE,
+  namesWords,
   readStillNeededCursor,
+  scriptsOffNames,
   STILL_NEEDED_KINDS,
   type StillNeededKind,
   type StillNeededPress,
@@ -65,6 +67,11 @@ export interface StillNeededPageView {
   total: number;
   /** Given for the next page, while there is one. */
   next: string | null;
+  /** The scripts in the folder that stay off on this Mac, as Script
+   *  Commands are off here: by their files' names, sorted, the same on
+   *  every page. Absent where there are none. Turning Script Commands on
+   *  is the person's own choice, so none has a button. */
+  scriptsOff?: string[];
 }
 
 /** What a press answers: where the page takes the person, if anywhere.
@@ -385,6 +392,11 @@ export function stillNeededPageOf(
   ) {
     page.next = answer.next;
   }
+  // Each as one line, each once, no more than the core sends.
+  const scriptsOff = Array.isArray(answer.scriptsOff)
+    ? scriptsOffNames(answer.scriptsOff.slice(0, MAX_OF_A_KIND))
+    : null;
+  if (scriptsOff !== null) page.scriptsOff = scriptsOff;
   return { page, presses };
 }
 
@@ -413,6 +425,14 @@ export function callerParam(raw: unknown): string {
 export function keyParam(raw: unknown): string {
   if (!isStillNeededKey(raw)) throw new Error('Invalid request');
   return raw;
+}
+
+/** What the screen says of the scripts that stay off on this Mac: empty
+ *  when none do. */
+export function scriptsOffWords(names: readonly string[]): string {
+  const count = new Set(names).size;
+  if (count === 0) return '';
+  return `Script Commands are off on this Mac, so ${namesWords(names)} ${count === 1 ? 'stays' : 'stay'} off. Settings › Launcher turns them on.`;
 }
 
 /** What the screen says of how many things are left: empty when none. */

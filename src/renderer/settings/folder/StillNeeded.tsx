@@ -6,13 +6,14 @@ import type {
   StillNeededPlace,
   StillNeededView,
 } from '../../../shared/stillNeeded';
-import { stillNeededWords } from '../../../shared/stillNeeded';
+import { scriptsOffWords, stillNeededWords } from '../../../shared/stillNeeded';
 import { Row, softButton } from '../../components/settingsParts';
 import { closeSettings, openSettings } from '../../settingsModal';
 import { askKeysRow } from '../keys/askedRow';
 import { KEYS_GROUP } from '../keys/group';
 import {
   anyBusy,
+  anythingListed,
   busyWords,
   byKind,
   type CallerApi,
@@ -136,6 +137,18 @@ export function NeedsList({
           </ul>
         </section>
       ))}
+      {list.scriptsOff && list.scriptsOff.length > 0 && (
+        // Said, with no button: turning Script Commands on is the
+        // person's own choice, made in Settings.
+        <section aria-labelledby={`${id}-scripts-off`} className="mt-1">
+          <h2 id={`${id}-scripts-off`} className="text-[13px] font-semibold">
+            Scripts Left Off
+          </h2>
+          <p className="py-1.5 text-xs text-ink-soft wrap-break-word">
+            {scriptsOffWords(list.scriptsOff)}
+          </p>
+        </section>
+      )}
     </>
   );
 }
@@ -366,7 +379,7 @@ export function StillNeededRow({
       >
         <button
           type="button"
-          disabled={disabled || list.total === 0}
+          disabled={disabled || !anythingListed(list)}
           onClick={() => setShowing(true)}
           className={softButton}
         >

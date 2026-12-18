@@ -75,7 +75,20 @@ export interface StillNeededList {
   items: StillNeededView[];
   total: number;
   next: string | null;
+  /** As the last page asked for says (StillNeededPageView.scriptsOff). */
+  scriptsOff?: string[];
 }
+
+/** Whether the list has anything to show: a thing to do, or a script
+ *  that stays off. */
+export const anythingListed = (list: StillNeededList): boolean =>
+  list.total > 0 || (list.scriptsOff?.length ?? 0) > 0;
+
+/** The scripts that stay off, from a page, where it names any. */
+const scriptsOffOf = (page: StillNeededPageView) =>
+  page.scriptsOff && page.scriptsOff.length > 0
+    ? { scriptsOff: page.scriptsOff }
+    : {};
 
 /**
  * The list from its start, at least `atLeast` things long where it is that
@@ -100,7 +113,7 @@ export async function loadStillNeeded(
     }
     page = await api.list(page.next);
   }
-  return { items, total: page.total, next: page.next };
+  return { items, total: page.total, next: page.next, ...scriptsOffOf(page) };
 }
 
 /**
@@ -139,6 +152,7 @@ export async function loadMore(
     items: [...list.items, ...page.items.filter(({ key }) => !seen.has(key))],
     total: page.total,
     next: page.next,
+    ...scriptsOffOf(page),
   };
 }
 

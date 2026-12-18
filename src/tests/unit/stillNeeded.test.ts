@@ -41,11 +41,13 @@ import {
   STILL_NEEDED_IPC,
   type StillNeededApi,
   type StillNeededPageView,
+  scriptsOffWords,
   stillNeededPageOf,
   stillNeededWords,
 } from '../../shared/stillNeeded';
 import {
   anyBusy,
+  anythingListed,
   busyWords,
   byKind,
   callerApi,
@@ -1014,5 +1016,77 @@ describe('each part of the page asks as itself', () => {
     assert.notEqual(asked[0], asked[1]);
     assert.match(asked[0], /^screen-\d+$/);
     assert.match(asked[1], /^row-\d+$/);
+  });
+});
+
+describe('the scripts that stay off on this Mac', () => {
+  test('are taken from the core’s answer as plain names, each once, sorted', () => {
+    const { page } = stillNeededPageOf({
+      items: [],
+      total: 0,
+      scriptsOff: ['tidy.sh', 'Backup.py', 'tidy.sh', 'two\nlines.js', 7, ''],
+    });
+    assert.deepEqual(page.scriptsOff, ['Backup.py', 'tidy.sh', 'two lines.js']);
+  });
+
+  test('are left out where there are none, or the answer’s aren’t a list', () => {
+    for (const scriptsOff of [undefined, [], [7, ''], 'tidy.sh', { a: 1 }]) {
+      const { page } = stillNeededPageOf({ items: [], total: 0, scriptsOff });
+      assert.equal('scriptsOff' in page, false, JSON.stringify(scriptsOff));
+    }
+  });
+
+  test('are no more than the core lists of a kind', () => {
+    const many = Array.from({ length: 2000 }, (_, i) => `script-${i}.sh`);
+    const { page } = stillNeededPageOf({ items: [], scriptsOff: many });
+    assert.ok((page.scriptsOff?.length ?? 0) <= 500);
+  });
+
+  test('are said with where to turn them on, and nothing when there are none', () => {
+    assert.equal(scriptsOffWords([]), '');
+    assert.equal(
+      scriptsOffWords(['tidy.sh']),
+      'Script Commands are off on this Mac, so tidy.sh stays off. Settings › Launcher turns them on.',
+    );
+    assert.match(
+      scriptsOffWords(['a.sh', 'b.sh', 'c.sh', 'd.sh']),
+      /so a\.sh, b\.sh and 2 more stay off\./,
+    );
+  });
+
+  test('are kept as the pages are read, and make a list worth showing', async () => {
+    const pages: Record<string, StillNeededPageView> = {
+      first: { items: [], total: 0, next: '50', scriptsOff: ['tidy.sh'] },
+      '50': { items: [], total: 0, next: null, scriptsOff: ['tidy.sh'] },
+    };
+    const api = {
+      list: async (cursor?: string) => pages[cursor ?? 'first'],
+    };
+    const list = await loadStillNeeded(api, 100);
+    assert.deepEqual(list.scriptsOff, ['tidy.sh']);
+    assert.equal(anythingListed(list), true);
+    const more = await loadMore(api, { ...list, next: '50' });
+    assert.deepEqual(more.scriptsOff, ['tidy.sh']);
+    assert.equal(
+      anythingListed({ items: [], total: 0, next: null, scriptsOff: [] }),
+      false,
+    );
+    assert.equal(anythingListed({ items: [], total: 0, next: null }), false);
+  });
+
+  test('are listed under their own heading, with no button', async () => {
+    Object.assign(globalThis, { window: { usage: {} } });
+    const { NeedsList } =
+      await import('../../renderer/settings/folder/StillNeeded');
+    const page = renderToStaticMarkup(
+      createElement(NeedsList, {
+        list: { items: [], total: 0, next: null, scriptsOff: ['tidy.sh'] },
+        disabled: false,
+        onPress: () => {},
+      }),
+    );
+    assert.match(page, />Scripts Left Off</);
+    assert.ok(page.includes(scriptsOffWords(['tidy.sh'])));
+    assert.doesNotMatch(page, /<button/);
   });
 });

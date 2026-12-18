@@ -41,6 +41,7 @@ import { OpeningScreen, OpenScreen } from './OpenFolder';
 import { StillNeededDialog } from './StillNeeded';
 import {
   type CallerApi,
+  anythingListed,
   callerApi,
   loadStillNeeded,
   type StillNeededList,
@@ -547,7 +548,7 @@ export function FolderSteps({
     const api = callerApi(bridge, 'screen');
     loadStillNeeded(api, 0).then(
       (list) => {
-        if (list.total === 0) {
+        if (!anythingListed(list)) {
           told(state);
           return;
         }
