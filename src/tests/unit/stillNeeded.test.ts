@@ -261,7 +261,6 @@ describe('what the page is told of the list', () => {
         items: [],
         total: 0,
         next: null,
-        scriptsOff: 0,
       });
     }
   });
@@ -310,8 +309,6 @@ describe('what the page is told of the list', () => {
 
 describe('main, the list and its buttons', () => {
   const appOrigin = 'app://bundle/main_window';
-  /** The folder in use, as the core gives it to main alone. */
-  const FOLDER_IN_USE = '/Users/someone/Offlane';
   type Listener = (event: unknown, ...args: unknown[]) => Promise<unknown>;
   type Result = { ok: boolean; value?: unknown; error?: { message: string } };
 
@@ -331,8 +328,6 @@ describe('main, the list and its buttons', () => {
       screen?: boolean;
       gone?: Set<string>;
     } = { native: false, on: true },
-    /** Script commands on this Mac, and the scripts the folder holds. */
-    scripts: { on: boolean; held: number } = { on: true, held: 0 },
   ) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: Record<string, unknown> }[] = [];
@@ -348,27 +343,6 @@ describe('main, the list and its buttons', () => {
           return { result: answerOf(items, params.cursor, params.limit) };
         }
         if (method === 'toolkits.install') return install();
-        if (method === 'launcher.settings.get') {
-          return {
-            result: { scriptsFolder: scripts.on ? '/Users/someone/S' : null },
-          };
-        }
-        if (method === 'folder.state') {
-          return { result: { path: FOLDER_IN_USE, state: 'ready' } };
-        }
-        if (method === 'folder.choose' && params.use === undefined) {
-          return {
-            result: {
-              done: false,
-              pick: {
-                use: 'open',
-                path: params.path,
-                notes: [],
-                inside: { holds: [{ name: 'scripts', count: scripts.held }] },
-              },
-            },
-          };
-        }
         if (method === 'launcher.showItem') {
           shownItems.push(params);
           if (launcher.gone?.has(String(params.itemId))) {
@@ -432,36 +406,11 @@ describe('main, the list and its buttons', () => {
     assert.equal(answer.ok, true);
     const view = answer.value as StillNeededPageView;
     assert.equal(view.items.length, ALL.length);
-    // Only read: the list, and whether script commands are on.
     assert.deepEqual(main.asked, [
       { method: 'folder.stillNeeded', params: { limit: 50 } },
-      { method: 'launcher.settings.get', params: {} },
     ]);
-    assert.equal(view.scriptsOff, 0);
     assert.deepEqual(main.opened, []);
     assert.equal(main.launcherShown(), 0);
-  });
-
-  test('the folder’s scripts are counted while script commands are off', async () => {
-    const off = wired(ALL, undefined, undefined, { on: false, held: 3 });
-    const first = (await off.list()).value as StillNeededPageView;
-    assert.equal(first.scriptsOff, 3);
-    // Counted as the core judges the folder in use, which changes nothing:
-    // it is never asked to use it.
-    assert.deepEqual(
-      off.asked.filter(({ method }) => method === 'folder.choose'),
-      [{ method: 'folder.choose', params: { path: FOLDER_IN_USE } }],
-    );
-    // Told with the first page alone.
-    const later = (await off.list('1')).value as StillNeededPageView;
-    assert.equal(later.scriptsOff, 0);
-    // With script commands on, the core lists those to approve itself.
-    const on = wired(ALL, undefined, undefined, { on: true, held: 3 });
-    assert.equal(
-      ((await on.list()).value as StillNeededPageView).scriptsOff,
-      0,
-    );
-    assert.ok(!on.asked.some(({ method }) => method === 'folder.choose'));
   });
 
   test('a cursor that isn’t one is refused before the core is asked', async () => {
@@ -748,10 +697,7 @@ describe('main, the list and its buttons', () => {
     assert.deepEqual(main.opened, []);
     assert.equal(main.launcherShown(), 0);
     assert.equal(
-      main.asked.filter(
-        ({ method }) =>
-          method !== 'folder.stillNeeded' && method !== 'launcher.settings.get',
-      ).length,
+      main.asked.filter(({ method }) => method !== 'folder.stillNeeded').length,
       0,
     );
   });
@@ -920,12 +866,7 @@ describe('the screen', () => {
 
   const listOf = () => {
     const { page } = stillNeededPageOf(answerOf());
-    return {
-      items: page.items,
-      total: page.total,
-      next: page.next,
-      scriptsOff: 0,
-    };
+    return { items: page.items, total: page.total, next: page.next };
   };
 
   test('lists each thing with its button, named by the thing', () => {
@@ -1014,7 +955,7 @@ describe('each part of the page asks as itself', () => {
     const api = {
       list: async (caller: string) => {
         asked.push(caller);
-        return { items: [], total: 0, next: null, scriptsOff: 0 };
+        return { items: [], total: 0, next: null };
       },
       press: async (caller: string) => {
         asked.push(caller);

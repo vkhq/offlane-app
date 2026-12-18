@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What this Mac still needs, as the page shows three of its things: an app
-// that nothing kept here names, by a name a person reads; a hotkey another
-// app holds, whose Change Hotkey shows Settings › Keys and Names at that
-// item's own row, its hotkey's button in focus; and the folder's scripts,
-// while script commands are off, which the core lists none of.
+// What this Mac still needs, as the page shows two of its things: an app
+// that nothing kept here names, by a name a person reads; and a hotkey
+// another app holds, whose Change Hotkey shows Settings › Keys and Names at
+// that item's own row, its hotkey's button in focus.
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 
@@ -12,10 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { KeysPage, KeysRow } from 'offlane-core/shared/launcher/keysPage';
 import {
-  anythingNeeded,
   appNameOf,
-  scriptsHeldOf,
-  scriptsOffWords,
   stillNeededPageOf,
   stillNeededWords,
 } from '../../shared/stillNeeded';
@@ -102,65 +98,23 @@ describe('the row Keys and Names is opened at', () => {
   });
 });
 
-describe('the folder’s scripts while script commands are off', () => {
-  test('are counted from what the core says the folder holds', () => {
-    assert.equal(scriptsHeldOf({ holds: [{ name: 'scripts', count: 4 }] }), 4);
-    for (const inside of [
-      null,
-      {},
-      { holds: 'scripts' },
-      { holds: [{ name: 'snippets', count: 4 }] },
-      { holds: [{ name: 'scripts', count: -1 }] },
-      { holds: [{ name: 'scripts', count: 1.5 }] },
-      { holds: [{ name: 'scripts', count: '4' }] },
-      { holds: [{ name: 'scripts', count: 2 ** 60 }] },
-    ]) {
-      assert.equal(scriptsHeldOf(inside), 0, JSON.stringify(inside));
-    }
-  });
-
-  test('are said, and the Mac isn’t said to have everything', () => {
-    assert.equal(
-      scriptsOffWords(1),
-      'Your folder holds 1 script. It stays off on this Mac until you turn on Script Commands.',
-    );
-    assert.match(scriptsOffWords(3), /holds 3 scripts\. They stay off/);
-    assert.equal(stillNeededWords(0), 'This Mac has everything it needs.');
-    assert.doesNotMatch(stillNeededWords(0, 3), /everything it needs/);
-    assert.equal(anythingNeeded({ total: 0, scriptsOff: 0 }), false);
-    assert.equal(anythingNeeded({ total: 0, scriptsOff: 2 }), true);
-  });
-
-  test('are listed with the way to Script Commands', async () => {
+describe('an empty list', () => {
+  test('says this Mac has everything, with nothing of scripts left off', async () => {
+    // Scripts left off are the core's to list; the page says nothing of
+    // them by itself.
     Object.assign(globalThis, { window: { usage: {} } });
     const { NeedsList } =
       await import('../../renderer/settings/folder/StillNeeded');
     const page = renderToStaticMarkup(
       createElement(NeedsList, {
-        list: { items: [], total: 0, next: null, scriptsOff: 2 },
+        list: { items: [], total: 0, next: null },
         disabled: false,
         onPress: () => {},
       }),
     );
-    assert.match(page, />Scripts That Stay Off<\/h2>/);
-    assert.ok(page.includes(scriptsOffWords(2)));
-    const words = /id="([^"]+)"[^>]*>Your folder holds/.exec(page)?.[1];
-    assert.ok(words);
-    assert.match(
-      page,
-      new RegExp(
-        `<button[^>]*aria-describedby="${words}"[^>]*>Show Script Commands</button>`,
-      ),
-    );
-    // Nothing of it while there are none.
-    const none = renderToStaticMarkup(
-      createElement(NeedsList, {
-        list: { items: [], total: 0, next: null, scriptsOff: 0 },
-        disabled: false,
-        onPress: () => {},
-      }),
-    );
-    assert.doesNotMatch(none, /Stay Off/);
+    assert.ok(page.includes(stillNeededWords(0)));
+    assert.equal(stillNeededWords(0), 'This Mac has everything it needs.');
+    assert.doesNotMatch(page, /Stay Off|Script Commands/);
   });
 });
 

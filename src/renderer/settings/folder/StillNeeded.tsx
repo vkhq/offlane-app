@@ -2,18 +2,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import {
-  anythingNeeded,
-  scriptsOffWords,
-  type StillNeededPlace,
-  type StillNeededView,
-  stillNeededWords,
+import type {
+  StillNeededPlace,
+  StillNeededView,
 } from '../../../shared/stillNeeded';
+import { stillNeededWords } from '../../../shared/stillNeeded';
 import { Row, softButton } from '../../components/settingsParts';
 import { closeSettings, openSettings } from '../../settingsModal';
 import { askKeysRow } from '../keys/askedRow';
 import { KEYS_GROUP } from '../keys/group';
-import { LAUNCHER_GROUP, LAUNCHER_SCRIPTS } from '../launcher/group';
 import {
   anyBusy,
   busyWords,
@@ -98,38 +95,6 @@ function Thing({
 }
 
 /**
- * The folder's scripts, while script commands are off on this Mac: none of
- * them is listed to approve, so how many there are is said here, with the
- * way to Settings › Launcher's Script Commands, where they are turned on.
- */
-function ScriptsOff({ count }: { count: number }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={`${id}-heading`} className="mt-1">
-      <h2 id={`${id}-heading`} className="text-[13px] font-semibold">
-        Scripts That Stay Off
-      </h2>
-      <p className="flex items-center gap-3 py-1.5">
-        <span
-          id={`${id}-words`}
-          className="min-w-0 flex-1 text-xs text-ink-soft"
-        >
-          {scriptsOffWords(count)}
-        </span>
-        <button
-          type="button"
-          aria-describedby={`${id}-words`}
-          onClick={() => openSettings(LAUNCHER_GROUP, LAUNCHER_SCRIPTS.id)}
-          className={quietButton}
-        >
-          Show Script Commands
-        </button>
-      </p>
-    </section>
-  );
-}
-
-/**
  * The list itself, as `list` holds it: each kind under its heading, and
  * how many there are. Drawn alone, so it can be tested without a window.
  */
@@ -149,9 +114,8 @@ export function NeedsList({
   return (
     <>
       <p role="status" className="text-xs text-ink-soft">
-        {stillNeededWords(list.total, list.scriptsOff)}
+        {stillNeededWords(list.total)}
       </p>
-      {list.scriptsOff > 0 && <ScriptsOff count={list.scriptsOff} />}
       {byKind(list.items).map(({ kind, heading, items }) => (
         <section key={kind} aria-labelledby={`${id}-${kind}`} className="mt-1">
           <h2 id={`${id}-${kind}`} className="text-[13px] font-semibold">
@@ -386,11 +350,11 @@ export function StillNeededRow({ disabled }: { disabled: boolean }) {
     <>
       <Row
         label="What This Mac Still Needs"
-        note={stillNeededWords(list.total, list.scriptsOff)}
+        note={stillNeededWords(list.total)}
       >
         <button
           type="button"
-          disabled={disabled || !anythingNeeded(list)}
+          disabled={disabled || list.total === 0}
           onClick={() => setShowing(true)}
           className={softButton}
         >
