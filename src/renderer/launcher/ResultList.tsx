@@ -686,6 +686,9 @@ export function ResultList({
   // What had the keys when a row that drags out was pressed: such a press
   // can't be cancelled, so the keys are given back after the click.
   const hadKeys = useRef<HTMLElement | null>(null);
+  // The count of the press a click ends: none for a press accessibility
+  // sent, which is how its click is told from a mouse's.
+  const pressed = useRef<number | null>(null);
   const all = useMemo(
     () => sections.flatMap((section) => section.items),
     [sections],
@@ -778,6 +781,7 @@ export function ResultList({
                     window.launcher.dragOut(item.id);
                   }}
                   onMouseDown={(event) => {
+                    pressed.current = event.detail;
                     // Typing goes on in the search field after a click.
                     if (keepsKeysOnPress(dragsOut(item))) {
                       event.preventDefault();
@@ -787,6 +791,8 @@ export function ResultList({
                   }}
                   onClick={(event) => {
                     giveKeysBack(hadKeys);
+                    const down = pressed.current;
+                    pressed.current = null;
                     // ⌘-click chooses a file, to hold several together; a
                     // click selects, and a double click runs, once; a press
                     // through accessibility, which no pointer made, runs
@@ -802,6 +808,7 @@ export function ResultList({
                               | Partial<PointerEvent>
                               | undefined
                           )?.pointerType,
+                          pressed: down,
                         }),
                       },
                       Boolean(onToggle) && tickable(item),

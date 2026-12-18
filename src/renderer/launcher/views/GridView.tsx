@@ -42,7 +42,11 @@ import {
   selectedCell,
 } from '../../../shared/launcher/gridView';
 import { asksMain } from '../../../shared/launcher/listField';
-import { keepsKeysOnPress, rowPress } from '../../../shared/launcher/rowPress';
+import {
+  byPointer,
+  keepsKeysOnPress,
+  rowPress,
+} from '../../../shared/launcher/rowPress';
 import { ChevronDown } from '../../components/icons';
 import { GridFooter } from '../Footer';
 import { isKey } from '../keys';
@@ -379,6 +383,9 @@ export function Cells({
   // What had the keys when a cell that drags out was pressed: such a press
   // can't be cancelled, so the keys are given back after the click.
   const hadKeys = useRef<HTMLElement | null>(null);
+  // The count of the press a click ends: none for a press accessibility
+  // sent, which is how its click is told from a mouse's.
+  const pressed = useRef<number | null>(null);
   // Pictures main keeps are asked for once their cells are here; a grid of
   // them is given a page at a time.
   const keys = useMemo(
@@ -421,16 +428,24 @@ export function Cells({
         window.launcher.dragOut(cell.id);
       },
       onMouseDown: (event: PressEvent) => {
+        pressed.current = event.detail;
         // Typing goes on in the search field after a click.
         if (keepsKeysOnPress(drags)) event.preventDefault();
         else hadKeys.current = focusedElement();
       },
       onClick: (event: PressEvent) => {
         giveKeysBack(hadKeys);
+        const down = pressed.current;
+        pressed.current = null;
         // A click selects, and a double click runs, once: it doesn't paste
-        // a second time. A press through accessibility runs it.
+        // a second time. A press through accessibility runs it, though it
+        // is sent as a mouse's click: only its press counts no click.
         const press = rowPress(
-          { count: event.detail, command: event.metaKey },
+          {
+            count: event.detail,
+            command: event.metaKey,
+            pointer: byPointer({ detail: event.detail, pressed: down }),
+          },
           false,
         );
         if (press === 'select') onSelect(cell.id);

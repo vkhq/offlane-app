@@ -21,16 +21,26 @@ export interface Press {
   pointer?: boolean;
 }
 
-/** Whether a click was made with a pointer, from the event: a click names
- *  the kind of pointer that made it (mouse, pen, touch), and a press made
- *  without one (through accessibility, or with a key) names none. Where the
- *  event doesn't say, by its count, as a press no pointer made counts no
- *  click. */
+/** Whether a click was made with a pointer, from the event and the press
+ *  before it. A press through accessibility (VoiceOver's, or another app's)
+ *  is sent as a whole mouse click: a press, a release and a click that
+ *  names the mouse and counts one click, just as a real one does. Only its
+ *  press tells it apart: a real press counts its click, as the click after
+ *  it does, and one sent by accessibility counts none. A click with no
+ *  press seen before it names the kind of pointer that made it, or none for
+ *  one made without (with a key, or by the page); where it doesn't say, it
+ *  is taken by its count, as a press no pointer made counts no click. */
 export const byPointer = (click: {
   detail: number;
   pointerType?: string;
-}): boolean =>
-  click.pointerType === undefined ? click.detail > 0 : click.pointerType !== '';
+  /** The count of the press this click ends, where one was seen. */
+  pressed?: number | null;
+}): boolean => {
+  if (click.pressed === 0) return false;
+  return click.pointerType === undefined
+    ? click.detail > 0
+    : click.pointerType !== '';
+};
 
 /**
  * What a click on a row does. The first click of a double click selects and

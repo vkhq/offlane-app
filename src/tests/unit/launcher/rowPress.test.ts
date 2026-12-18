@@ -71,6 +71,30 @@ describe('what a click does', () => {
     );
   });
 
+  test('a click whose press counted no click came from accessibility', () => {
+    // Sent as a mouse's click: only the press before it tells it apart.
+    assert.equal(
+      byPointer({ detail: 1, pointerType: 'mouse', pressed: 0 }),
+      false,
+    );
+    assert.equal(byPointer({ detail: 1, pressed: 0 }), false);
+    // A mouse's press counts its click.
+    assert.equal(
+      byPointer({ detail: 1, pointerType: 'mouse', pressed: 1 }),
+      true,
+    );
+    assert.equal(
+      byPointer({ detail: 2, pointerType: 'mouse', pressed: 2 }),
+      true,
+    );
+    // With no press seen, as before.
+    assert.equal(
+      byPointer({ detail: 1, pointerType: 'mouse', pressed: null }),
+      true,
+    );
+    assert.equal(byPointer({ detail: 0 }), false);
+  });
+
   test('a click says whether a pointer made it', () => {
     assert.equal(byPointer({ detail: 1, pointerType: 'mouse' }), true);
     assert.equal(byPointer({ detail: 1, pointerType: 'pen' }), true);
@@ -220,6 +244,20 @@ function doubleClick(handlers: Handlers, metaKey = false) {
   return cancelled;
 }
 
+/** A press through accessibility, as Chromium sends it (seen with a real
+ *  accessibility press): a press and a release that count no click, then
+ *  a click that names the mouse and counts one, as a mouse's would. */
+function accessibilityPress(handlers: Handlers) {
+  handlers.onMouseDown?.(mouse(0));
+  handlers.onClick?.({ ...mouse(1), nativeEvent: { pointerType: 'mouse' } });
+}
+
+/** A mouse's single click: its press counts its click, as the click does. */
+function mouseClick(handlers: Handlers) {
+  handlers.onMouseDown?.(mouse(1));
+  handlers.onClick?.({ ...mouse(1), nativeEvent: { pointerType: 'mouse' } });
+}
+
 /** The page's search field, and which element has the keys: a file row
  *  that drags out asks, and gives them back to the field. The keys sent to
  *  it are kept, and those it handles are given here. */
@@ -324,6 +362,30 @@ describe('the result list', () => {
     const { rows, done } = list([row('a'), row('b')]);
     rows[1].onClick?.({ ...mouse(1), nativeEvent: { pointerType: '' } });
     assert.deepEqual(done, ['run b']);
+  });
+
+  test('a press through accessibility, sent as a mouse’s click, runs the row pressed', () => {
+    const capture = row('command:capture-window', {
+      source: 'command',
+      actions: ['run'],
+    });
+    const { rows, done } = list(
+      [capture, row('command:offlane-folder-settings')],
+      1,
+    );
+    accessibilityPress(rows[0]);
+    assert.deepEqual(done, ['run command:capture-window']);
+    // A held file's tool row too.
+    const held = list([row('held:a', { source: 'held', does: 'run' })]);
+    accessibilityPress(held.rows[0]);
+    assert.deepEqual(held.done, ['run held:a']);
+  });
+
+  test('a mouse’s click after a press through accessibility only selects', () => {
+    const { rows, done } = list([row('a'), row('b')]);
+    accessibilityPress(rows[0]);
+    mouseClick(rows[1]);
+    assert.deepEqual(done, ['run a', 'select 1']);
   });
 
   test('a mouse click names its pointer and only selects', () => {
@@ -522,6 +584,14 @@ describe('the grid', () => {
     const { cells, done } = grid([cell('a'), cell('b')]);
     cells[1].onClick?.(mouse(0));
     assert.deepEqual(done, ['run b']);
+  });
+
+  test('a press through accessibility, sent as a mouse’s click, runs the cell', () => {
+    const { cells, done } = grid([cell('a'), cell('b')]);
+    accessibilityPress(cells[1]);
+    assert.deepEqual(done, ['run b']);
+    mouseClick(cells[0]);
+    assert.deepEqual(done, ['run b', 'select a']);
   });
 
   test('⌘ with a click selects a cell and never runs it', () => {
