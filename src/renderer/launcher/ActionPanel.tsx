@@ -422,6 +422,9 @@ export function ActionPanel({
           confirm={asking.ask.confirm}
           onConfirm={() => {
             setAsking(null);
+            // The keys go back to the menu, for one that stays open while
+            // what came of it is known.
+            inputRef.current?.focus();
             onRun(asking.action, true);
           }}
           onCancel={() => {

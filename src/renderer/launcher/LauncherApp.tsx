@@ -1357,7 +1357,9 @@ export function LauncherApp() {
           setAsking({ item, action: chosen, question: result.toast ?? '' });
           return;
         }
-        if (result.kind === 'done' && result.confirm) {
+        // Asked again: ↵ again answers it. Not where the ⌘K panel has
+        // already asked and closed: what main says then is only said.
+        if (result.kind === 'done' && result.confirm && !asked) {
           setConfirming(chosen);
           // From its row: said in the footer.
           if (result.toast) setToast(result.toast);

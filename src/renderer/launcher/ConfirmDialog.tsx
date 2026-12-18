@@ -16,8 +16,9 @@ const BUTTON =
 /**
  * A question asked once before something that can't be undone, over the
  * panel: what is asked, Cancel and the button that does it. Cancel has the
- * keys as it opens, so ↵ pressed out of habit does nothing; Esc cancels,
- * and Tab moves between the two buttons only. VoiceOver reads it as an
+ * keys as it opens, so ↵ pressed out of habit does nothing, and ↵ held
+ * down from what opened it presses neither button; Esc cancels, and Tab
+ * moves between the two buttons only. VoiceOver reads it as an
  * alert, the question with it.
  */
 export function ConfirmDialog({
@@ -33,6 +34,11 @@ export function ConfirmDialog({
   const onKeyDown = (event: KeyboardEvent) => {
     // Kept here: not the view's Esc, which would go back from it.
     event.stopPropagation();
+    // A repeat of the ↵ that asked: not an answer.
+    if (event.key === 'Enter' && event.repeat) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       onCancel();

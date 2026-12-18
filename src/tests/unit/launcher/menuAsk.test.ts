@@ -145,8 +145,8 @@ async function shown() {
     key: async (key: string, more?: Record<string, unknown>) =>
       act(async () => handlers(field()).onKeyDown?.(press(key, more))),
     /** A key pressed in the dialog, where the focus is. */
-    dialogKey: async (key: string) =>
-      act(async () => handlers(dialog()).onKeyDown?.(press(key))),
+    dialogKey: async (key: string, more?: Record<string, unknown>) =>
+      act(async () => handlers(dialog()).onKeyDown?.(press(key, more))),
     /** The focused button pressed, as ↵ or Space presses a button. */
     pressFocused: async () => {
       const focused = page.activeElement;
@@ -186,6 +186,8 @@ describe('Delete Quicklink in the ⌘K menu', () => {
     assert.equal(page.activeElement, menu.button('Delete'));
     await menu.pressFocused();
     assert.equal(menu.dialog(), null);
+    // The keys are back in the menu, where it stays open.
+    assert.equal(page.activeElement, menu.field());
     assert.equal(menu.runs.length, 1);
     assert.equal(menu.runs[0].action.id, 'delete');
     assert.equal(menu.runs[0].asked, true);
@@ -236,6 +238,25 @@ describe('Delete Quicklink in the ⌘K menu', () => {
     await menu.key('ArrowDown');
     await menu.key('Enter', { repeat: true });
     assert.equal(menu.dialog(), null);
+    assert.equal(menu.runs.length, 0);
+    await menu.done();
+  });
+
+  test('↵ held down from the menu answers neither button', async () => {
+    const menu = await shown();
+    await menu.key('ArrowDown');
+    await menu.key('ArrowDown');
+    await menu.key('Enter');
+    let kept = false;
+    await menu.dialogKey('Enter', {
+      repeat: true,
+      preventDefault: () => {
+        kept = true;
+      },
+    });
+    // Its button isn't pressed by it: the question stands.
+    assert.equal(kept, true);
+    assert.ok(menu.dialog());
     assert.equal(menu.runs.length, 0);
     await menu.done();
   });
