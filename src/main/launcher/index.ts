@@ -55,7 +55,10 @@ import { isKeptItem, keptPictureOf } from '../../shared/capture/keptList';
 import { KeptList } from '../capture/keptList';
 import { squarePictureOf } from '../capture/windows';
 import { mainTrace, traceOn } from '../../shared/launcher/trace';
-import { panelOptions } from '../../shared/launcher/folderAsked';
+import {
+  type FolderAsked,
+  panelOptions,
+} from '../../shared/launcher/folderAsked';
 import { mainFrameTrace } from '../../shared/launcher/frameTrace';
 import { showTrace } from './showTrace';
 import { createExecutor } from './screen/executor';
@@ -114,6 +117,10 @@ export interface LauncherDeps {
     OpenDialogOptions,
     'message' | 'buttonLabel' | 'defaultPath'
   > | null;
+  /** Told of each press of a form's button, as the page names it, and of
+   *  its answer, so the panels a quicklink's form opens are known as its;
+   *  and told when the panel has hidden, which takes the forms with it. */
+  formTool?: Pick<FolderAsked, 'pressed' | 'answered' | 'hidden'>;
   /** Told when the launcher opened the main window or brought it forward:
    *  from a row, or from the menu bar's menu. */
   windowShown?: (via: 'launcher' | 'menu_bar') => void;
@@ -330,6 +337,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       if (current.isVisible()) return;
       link.hidden();
       kept.hidden();
+      deps.formTool?.hidden();
       // Left in the middle of pressing one.
       if (recordingTimer) stopRecording();
     },
@@ -850,6 +858,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     panel: current,
     carryOut,
     launcherOrigin: launcherOrigin(),
+    formTool: deps.formTool,
     recordHotkey: (recording) =>
       recording ? startRecording() : stopRecording(),
     overlayPressed: (page, itemId) => {

@@ -122,6 +122,12 @@ function standIn(service: object, calls: Calls): void {
     cancelSearch: answer('cancelSearch'),
     searched: answer('searched'),
     viewSearch: answer('viewSearch', async () => []),
+    // A form's file button answers with the link chosen; any other button
+    // is refused, as the service refuses one the form doesn't have.
+    formTool: answer('formTool', async (_viewId: string, tool: string) => {
+      if (tool !== 'file') throw new Error('Not one of its buttons');
+      return { kind: 'text', text: 'file:///Users/someone/Projects' };
+    }),
     gridSearch: answer('gridSearch', async () => [
       { cells: [{ id: 'character:👍', title: 'thumbs up', glyph: '👍' }] },
     ]),
@@ -324,6 +330,12 @@ function wired() {
     trace,
     showTrace: shows,
     frameTrace: frames,
+    // Told of a form's button pressed, and of its answer.
+    formTool: {
+      pressed: (viewId, tool) =>
+        void calls.push({ name: 'pressed', args: [viewId, tool] }),
+      answered: () => void calls.push({ name: 'answered', args: [] }),
+    },
     // Main's own items: the launcher's list of captures.
     own: {
       owns: (itemId) =>
@@ -751,6 +763,47 @@ describe('the launcher’s channels', () => {
       { name: 'viewSearch', args: ['v1', 'abc', undefined] },
       { name: 'viewSearch', args: ['v1', 'abc', 'f'] },
     ]);
+  });
+
+  test('a form’s button is told to main before the service, and its answer after', async () => {
+    const answer = await w.invoke(
+      LAUNCHER_IPC.formTool,
+      launcherOrigin,
+      'v1',
+      'file',
+    );
+    assert.deepEqual(answer, {
+      ok: true,
+      value: { kind: 'text', text: 'file:///Users/someone/Projects' },
+    });
+    assert.deepEqual(w.calls, [
+      { name: 'pressed', args: ['v1', 'file'] },
+      { name: 'formTool', args: ['v1', 'file'] },
+      { name: 'answered', args: [] },
+    ]);
+  });
+
+  test('a form’s button refused is answered too, and another page’s reaches nothing', async () => {
+    const refused = await w.invoke(
+      LAUNCHER_IPC.formTool,
+      launcherOrigin,
+      'v1',
+      'nope',
+    );
+    assert.equal((refused as { ok: boolean }).ok, false);
+    assert.deepEqual(
+      w.calls.map(({ name }) => name),
+      ['pressed', 'formTool', 'answered'],
+    );
+    w.calls.length = 0;
+    const forbidden = await w.invoke(
+      LAUNCHER_IPC.formTool,
+      appOrigin,
+      'v1',
+      'file',
+    );
+    assert.equal((forbidden as { ok: boolean }).ok, false);
+    assert.deepEqual(w.calls, []);
   });
 
   test('a grid is searched with what the page sent, and its cells answered', async () => {

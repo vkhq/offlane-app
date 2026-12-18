@@ -1738,7 +1738,8 @@ const offlaneFolderIpc = registerOfflaneFolderIpc({
   log: (line) => console.warn(line),
 });
 // The quicklink whose folder the list sent the person to find, kept here
-// alone between the press that shows its form and the panel it opens.
+// alone from the press that shows its form for as long as the form is
+// shown, for each panel its file button opens.
 const quicklinkFolder = folderAsked();
 // What this Mac still needs once a folder from another Mac is opened: the
 // core's list, and each thing's button, done only when it is pressed.
@@ -1754,7 +1755,7 @@ const stillNeededIpc = registerStillNeededIpc({
     launcherInUse !== 'native' &&
     (launcher?.showable() ?? false),
   quicklinkFolderAsked: (name) =>
-    name === null ? void quicklinkFolder.take() : quicklinkFolder.ask(name),
+    name === null ? quicklinkFolder.forget() : quicklinkFolder.ask(name),
 });
 
 // Recipes: the core's, asked as the page. The dialogs are shown here, and
@@ -2541,6 +2542,7 @@ const appReady = app.whenReady().then(async () => {
             ? null
             : quicklinkFolderPanel(name, app.getPath('home'));
         },
+        formTool: quicklinkFolder,
         outputsOf: (jobId) => work.outputsOf(jobId),
         // Record This Meeting opens the recorder, which waits for the
         // person to start it.

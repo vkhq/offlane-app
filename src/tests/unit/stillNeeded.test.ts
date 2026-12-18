@@ -371,7 +371,7 @@ describe('main, the list and its buttons', () => {
       launcherShowable: () => !launcher.native && launcher.on,
       quicklinkFolderAsked: (name) => {
         if (name === null) {
-          panelName.take();
+          panelName.forget();
           return;
         }
         folderNamed.push({ name, shownBefore: shownItems.length });
@@ -563,6 +563,9 @@ describe('main, the list and its buttons', () => {
     // The quicklink's name, for the file panel its form opens, is kept
     // before its form is shown; a script's row opens no panel.
     assert.deepEqual(main.folderNamed, [{ name: 'Projects', shownBefore: 1 }]);
+    // Kept for the panels its form's folder button opens.
+    main.panelName.pressed('view-1', 'file');
+    assert.equal(main.panelName.take(), 'Projects');
   });
 
   test('a launcher that couldn’t be shown is said, not answered as shown', async () => {
@@ -623,7 +626,9 @@ describe('main, the list and its buttons', () => {
       assert.deepEqual(main.folderNamed, [
         { name: 'Projects', shownBefore: 0 },
       ]);
-      // A panel opened by hand next isn't said to be for that quicklink.
+      // A panel a form's folder button opens next isn't said to be for
+      // that quicklink.
+      main.panelName.pressed('view-1', 'file');
       assert.equal(main.panelName.take(), null);
     }
   });

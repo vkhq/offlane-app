@@ -371,6 +371,12 @@ export interface LauncherIpcDeps {
   frameTrace: (report: unknown) => void;
   /** The items main answers itself. */
   own: OwnItems;
+  /** Told of each press of a form's button before the core is asked, as
+   *  the page names it (untrusted), and once the core has answered. */
+  formTool?: {
+    pressed: (viewId: unknown, tool: unknown) => void;
+    answered: () => void;
+  };
 }
 
 /** The launcher page's messages to main; only the launcher page may send
@@ -392,6 +398,7 @@ export function registerLauncherIpc({
   showTrace,
   frameTrace,
   own,
+  formTool,
 }: LauncherIpcDeps): void {
   const ipcHandle = ipcAdapter({
     ipcMain,
@@ -493,11 +500,20 @@ export function registerLauncherIpc({
     methods[LAUNCHER_IPC.formResolve],
     (viewId, text) => ({ viewId, text }),
   );
-  ipcHandle(
-    LAUNCHER_IPC.formTool,
-    methods[LAUNCHER_IPC.formTool],
-    (viewId, tool) => ({ viewId, tool }),
-  );
+  // A form's button; main is told of the press first, as a panel the
+  // core opens for it is asked for before the core answers, and of the
+  // answer, which ends what the press opened.
+  handleFrom(LAUNCHER_IPC.formTool, async (page, viewId, tool) => {
+    formTool?.pressed(viewId, tool);
+    try {
+      return await call(page, methods[LAUNCHER_IPC.formTool], {
+        viewId,
+        tool,
+      });
+    } finally {
+      formTool?.answered();
+    }
+  });
   // What is typed while files are held, read as settings.
   ipcHandle(LAUNCHER_IPC.typed, methods[LAUNCHER_IPC.typed], given);
   // ⌘Z with nothing typed: the newest run, if it has just ended.
