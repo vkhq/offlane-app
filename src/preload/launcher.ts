@@ -43,6 +43,8 @@ import type {
 } from 'offlane-core/shared/launcher/fileAccess';
 import { FILE_ACCESS_IPC } from '../shared/launcher/filesView';
 import { PREPARING_IPC } from '../shared/launcher/preparing';
+import type { UndoNext } from 'offlane-core/shared/launcher/undo';
+import { UNDO_NEXT_IPC, undoNextOf } from '../shared/launcher/undoNext';
 import { type PageSaveTargets, SAVES_TO_IPC } from '../shared/savesTo';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 import {
@@ -251,6 +253,13 @@ const launcher = {
     )) as IpcResult<string>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
+  },
+  /** What ⌘Z with nothing typed would undo now, and until when, each time
+   *  that changes; returns a function that stops listening. */
+  onUndoNext: (cb: (next: UndoNext) => void): (() => void) => {
+    const listener = (_event: unknown, next: unknown) => cb(undoNextOf(next));
+    ipcRenderer.on(UNDO_NEXT_IPC.changed, listener);
+    return () => ipcRenderer.removeListener(UNDO_NEXT_IPC.changed, listener);
   },
   /** The rows of runs that ended lately; returns a function that stops
    *  listening. */

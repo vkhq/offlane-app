@@ -97,6 +97,7 @@ import {
   type QuickJobAction,
   runningSummary,
 } from 'offlane-core/shared/launcher/quickJobs';
+import type { UndoNext } from 'offlane-core/shared/launcher/undo';
 import { CommandHold, rowOfKey } from '../../shared/launcher/commandHold';
 import { hideDelay, LaterHide } from '../../shared/launcher/laterHide';
 import {
@@ -161,6 +162,7 @@ import {
 } from '../../shared/launcher/filesView';
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
+import { NOTHING_TO_UNDO } from '../../shared/launcher/undoNext';
 import {
   type RunCard,
   runToUndo,
@@ -448,6 +450,10 @@ export function LauncherApp() {
   const jobs = useMemo(() => withUndone(coreJobs, undone), [coreJobs, undone]);
   /** Runs that ended lately, their cards gone: rows for a while. */
   const [finished, setFinished] = useState<LauncherItem[]>([]);
+  /** What ⌘Z with nothing typed would undo now, as the core last said it,
+   *  for a note that ⌘Z undoes it. Nothing draws from it yet, so it is
+   *  kept without drawing the page again each time it changes. */
+  const undoNext = useRef<UndoNext>(NOTHING_TO_UNDO);
   // What the card's button with the keys does, if a card's button has
   // them: the footer names it, and the list shows no row as having them.
   const [cardButton, setCardButton] = useState<string | null>(null);
@@ -2023,6 +2029,13 @@ export function LauncherApp() {
 
   useEffect(() => window.launcher.onJobs(setJobs), []);
   useEffect(() => window.launcher.onFinished(setFinished), []);
+  useEffect(
+    () =>
+      window.launcher.onUndoNext((next) => {
+        undoNext.current = next;
+      }),
+    [],
+  );
   useEffect(() => window.launcher.onKeptOpen(setKeptOpen), []);
 
   // An item's hotkey has something to show, or main shows one by its id.
@@ -2112,6 +2125,8 @@ export function LauncherApp() {
           setJobs([]);
           setUndone([]);
           setFinished([]);
+          // Told again as the panel next shows.
+          undoNext.current = NOTHING_TO_UNDO;
           if (!keep) clearViews();
         });
         afterPaint(() => window.launcher.ready());

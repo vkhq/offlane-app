@@ -46,6 +46,7 @@ import { FILE_ACCESS_IPC } from '../../shared/launcher/filesView';
 import { GRID_IPC } from '../../shared/launcher/gridView';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
+import { UNDO_NEXT_IPC } from '../../shared/launcher/undoNext';
 import { FOLDER_TRACE_IPC } from '../../shared/folderTrace';
 import { TRACE_IPC } from '../../shared/launcher/trace';
 import { WALKTHROUGH_IPC } from '../../shared/launcher/walkthrough';
@@ -729,6 +730,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [RECORD_SCREEN_IPC.changed]: 'main',
   // The wait for Full Disk Access ended by itself.
   [FILE_ACCESS_IPC.answer]: 'launcher',
+  // What ⌘Z would undo now, each time that changes.
+  [UNDO_NEXT_IPC.changed]: 'launcher',
   // The launcher's settings changed, the file index's progress among them,
   // so the main results are searched again for "Preparing Offlane…".
   [PREPARING_IPC.changed]: 'launcher',
