@@ -1,6 +1,9 @@
 // One, two and six run cards above the launcher's list: the list's first
-// heading is whole below the cards once the list's height has changed, and
-// the cards' stack fades where a card is cut off at its edge.
+// heading is whole below the cards once the list's height has changed, the
+// cards' stack fades where a card is cut off at its edge, and the keys go
+// where one ↵ does what is shown: to the search field when a file is handed
+// over, up the list rather than into the cards from a row below its first,
+// and never shown on a row while a card has them.
 //
 // There is no layout here, so the panel is laid out from the launcher's own
 // tokens, with a card as tall as Chromium draws one with a two-line note.
@@ -15,8 +18,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
 import {
+  heldAnew,
   scrollForHeight,
+  shownSelected,
   stackEdges,
+  upToCards,
 } from '../../../shared/launcher/resultStack';
 import { PANEL_HEIGHT } from '../../../shared/launcher/size';
 
@@ -191,5 +197,57 @@ describe('the list as its height changes', () => {
     const base = { top: 50, above: 0, below: LIST_END };
     assert.equal(scrollForHeight({ ...base, height: 0, row: null }), 50);
     assert.equal(scrollForHeight({ ...base, height: 200, row: null }), 0);
+  });
+});
+
+describe('a file handed over while a card shows', () => {
+  test('takes the keys to the search field', () => {
+    assert.equal(heldAnew(null, { id: 'held-1' }), true);
+    assert.equal(heldAnew('held-1', { id: 'held-2' }), true);
+    // The same file again, or nothing held, leaves the keys where they are.
+    assert.equal(heldAnew('held-1', { id: 'held-1' }), false);
+    assert.equal(heldAnew('held-1', null), false);
+    // As main's word comes, and before any card can take them back.
+    const onHeld = app.slice(app.indexOf('window.launcher.onHeld('));
+    assert.match(
+      onHeld,
+      /if \(heldAnew\(heldRef\.current\?\.id, incoming\)\) \{\s*setFocusJob\(null\);\s*inputRef\.current\?\.focus\(\);\s*\}/,
+    );
+  });
+
+  test('no card takes them back as its run goes on', () => {
+    // A card whose buttons change keeps the keys only while nothing else
+    // has them since.
+    assert.match(
+      cardsSource,
+      /if \(held\.current && keysFree\(ref\.current\)\) \{\s*focusMain\(ref\.current, ring\.current\);/,
+    );
+  });
+});
+
+describe('↑ in the search field with cards above', () => {
+  test('goes to the cards only from the first row, or no row', () => {
+    assert.equal(upToCards(0), true);
+    assert.equal(upToCards(-1), true);
+    // A starting row further down moves up the list.
+    assert.equal(upToCards(2), false);
+    assert.match(
+      app,
+      /jobs\.length > 0 && upToCards\(selected\) && focusJobs\(\)/,
+    );
+  });
+});
+
+describe('one highlight at a time', () => {
+  test('no list row is shown selected while a card has the keys', () => {
+    assert.equal(shownSelected(3, true), -1);
+    assert.equal(shownSelected(3, false), 3);
+    assert.match(
+      app,
+      /shownSelected\(selected, keysInCards && jobs\.length > 0\)/,
+    );
+    // Followed wherever the keys go, as a card that goes with them fires
+    // nothing as they leave.
+    assert.match(app, /addEventListener\('focusin', onFocusIn\)/);
   });
 });

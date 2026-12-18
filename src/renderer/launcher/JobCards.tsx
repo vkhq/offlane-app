@@ -40,6 +40,13 @@ export function focusMain(card: ParentNode | null, ring: boolean): void {
   card?.querySelector<HTMLElement>(BUTTONS)?.focus({ focusVisible: ring });
 }
 
+/** Whether the keys are with nothing but `card`: on it, or on no element,
+ *  as when its button with them has just gone. */
+const keysFree = (card: HTMLElement | null): boolean => {
+  const now = document.activeElement;
+  return !now || now === document.body || !!card?.contains(now);
+};
+
 /** Moves the keys to the first job's main button, if there is one. */
 export function focusJobs(): boolean {
   const button = document.querySelector<HTMLElement>(
@@ -215,9 +222,12 @@ function JobCard({
     if (takesKeys) focusMain(ref.current, false);
   }, [takesKeys]);
   // Its buttons change as it ends: the keys stay, on the new main one, with
-  // its ring as it was.
+  // its ring as it was. Only while nothing else has them: keys moved to
+  // the search field since, as when a file is handed over, stay there.
   useEffect(() => {
-    if (held.current) focusMain(ref.current, ring.current);
+    if (held.current && keysFree(ref.current)) {
+      focusMain(ref.current, ring.current);
+    }
   }, [main]);
   useEffect(
     () => () => {
