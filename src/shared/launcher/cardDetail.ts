@@ -34,12 +34,25 @@ export function detailLines(detail: string): string[] {
 }
 
 /** Where a sentence ends and the next, begun with a capital, starts. */
-const SENTENCE_END = /(?<=[.!?])\s+(?=\p{Lu})/u;
+const SENTENCE_END = /(?<=[.!?])\s+(?=\p{Lu})/gu;
+
+/** Where the first sentence of `text` ends, outside any name in quotes,
+ *  as “Dr. Who_files”: a stop in a name ends no sentence. */
+function sentenceEnd(text: string): RegExpExecArray | null {
+  SENTENCE_END.lastIndex = 0;
+  for (let end = SENTENCE_END.exec(text); end; end = SENTENCE_END.exec(text)) {
+    const before = text.slice(0, end.index);
+    const opened = before.split('“').length - before.split('”').length;
+    if (opened <= 0) return end;
+  }
+  return null;
+}
 
 /**
  * A line in its sentences. The names in "Saved as … (61 MB)" are never
  * broken, whatever is in them: a name such as "Dr. Who.mov" isn't taken to
- * end a sentence, as the size after the names says where they end.
+ * end a sentence, as the size after the names says where they end. Nor is
+ * a name in quotes, which is whole between them.
  */
 function sentences(line: string): string[] {
   const out: string[] = [];
@@ -50,7 +63,7 @@ function sentences(line: string): string[] {
       ? SIZES.exec(rest.slice(SAVED_AS.length))
       : null;
     const from = sizes ? SAVED_AS.length + sizes.index + sizes[0].length : 0;
-    const end = SENTENCE_END.exec(rest.slice(from));
+    const end = sentenceEnd(rest.slice(from));
     if (!end) {
       out.push(rest);
       break;

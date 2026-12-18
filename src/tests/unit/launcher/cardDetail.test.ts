@@ -124,6 +124,18 @@ describe('a run’s note in lines', () => {
       detailLines('Saved as Dr. Who. Part 2.mov (61 MB). It took a while.'),
       ['Saved as Dr. Who. Part 2.mov (61 MB).', 'It took a while.'],
     );
+    // A name in quotes, as the folder beside a Markdown result, stays
+    // whole whatever stops are in it.
+    assert.deepEqual(
+      detailLines(
+        'Saved as Dr. Who.md (81 bytes). Its pictures are in the folder “Dr. Who_files” beside it. Its pictures are kept.',
+      ),
+      [
+        'Saved as Dr. Who.md (81 bytes).',
+        'Its pictures are in the folder “Dr. Who_files” beside it.',
+        'Its pictures are kept.',
+      ],
+    );
     // No capital after the stop: one sentence, as in "1.2 GB" or "v2. b".
     assert.deepEqual(detailLines('Saved as a.b (1.2 GB) in e.g. here.'), [
       'Saved as a.b (1.2 GB) in e.g. here.',
