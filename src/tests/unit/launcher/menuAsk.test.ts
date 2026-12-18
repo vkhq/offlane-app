@@ -310,6 +310,16 @@ describe('what the ⌘K menu asks', () => {
     assert.equal(long.length, ASKED_NAME_MAX);
     assert.ok(long.endsWith('…'));
   });
+
+  test('a name is never cut through a character, such as an emoji', () => {
+    const cut = askedName(
+      `${'a'.repeat(ASKED_NAME_MAX - 2)}😀${'b'.repeat(9)}`,
+    );
+    assert.ok(cut.isWellFormed(), 'no half of a character is left');
+    assert.equal(cut, `${'a'.repeat(ASKED_NAME_MAX - 2)}😀…`);
+    // An emoji that fits is kept whole.
+    assert.equal(askedName('😀'.repeat(3)), '😀😀😀');
+  });
 });
 
 describe('main’s second ask, once the menu has asked', () => {

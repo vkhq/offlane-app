@@ -14,12 +14,16 @@ export interface MenuAsk {
 /** The longest name a question quotes: a copy's text can be a page long. */
 export const ASKED_NAME_MAX = 60;
 
-/** A name as a question quotes it: on one line, and cut where it is long. */
+/** A name as a question quotes it: on one line, and cut where it is long.
+ *  It is counted and cut by character, so an emoji is never cut in half. */
 export function askedName(title: string): string {
-  const line = title.replace(/\s+/g, ' ').trim();
+  const line = [...title.replace(/\s+/g, ' ').trim()];
   return line.length > ASKED_NAME_MAX
-    ? `${line.slice(0, ASKED_NAME_MAX - 1).trimEnd()}…`
-    : line;
+    ? `${line
+        .slice(0, ASKED_NAME_MAX - 1)
+        .join('')
+        .trimEnd()}…`
+    : line.join('');
 }
 
 /**
