@@ -205,3 +205,27 @@ export const heldAnew = (
   before: string | null | undefined,
   incoming: { id: string } | null,
 ): boolean => incoming !== null && incoming.id !== before;
+
+/** The run cards drawn, and how many older ones are folded away behind a
+ *  line that opens them. */
+export interface FoldedCards<Card> {
+  shown: Card[];
+  more: number;
+}
+
+/**
+ * The run cards drawn above the list, newest first as given. Folded, only
+ * the newest is drawn, with every run still under way, so its progress and
+ * Cancel stay in sight; the older ended ones wait behind a line that says
+ * how many there are, and the list keeps most of the panel. Open, or with
+ * nothing to fold, every card is drawn.
+ */
+export function foldedCards<Card extends { state: string }>(
+  cards: readonly Card[],
+  open: boolean,
+): FoldedCards<Card> {
+  const shown = open
+    ? [...cards]
+    : cards.filter((card, index) => index === 0 || card.state === 'running');
+  return { shown, more: cards.length - shown.length };
+}

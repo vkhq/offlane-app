@@ -60,16 +60,16 @@ const pixels = (name: string) => {
 const NOTE =
   'Saved as look-three-test (3).txt (110 bytes) in the Download Folder, so it isn’t deleted with the original.';
 
+// Runs under way, as their cards are never folded away: all six are drawn.
 const jobs: QuickJob[] = Array.from({ length: 6 }, (_, index) => ({
   id: `job-${index}`,
   toolId: 'convert-document',
   label: `look-three-test (${index}).md`,
-  title: `Converted look-three-test (${index}).md`,
-  detail: NOTE,
-  state: 'done',
-  progress: null,
-  made: 1,
-  endedAt: 0,
+  title: `Converting look-three-test (${index}).md`,
+  detail: '40%\nThis can take a few minutes.',
+  state: 'running',
+  progress: 40,
+  made: 0,
   opens: true,
 }));
 

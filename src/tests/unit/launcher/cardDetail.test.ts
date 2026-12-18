@@ -321,8 +321,9 @@ describe('a Markdown result’s card', () => {
 
 describe('a long stack of run cards', () => {
   test('keeps each card its own height, and scrolls', () => {
+    // Runs under way, as their cards are never folded away.
     const jobs = Array.from({ length: 7 }, (_, index) => ({
-      ...jobOf(noteOf(`notes-${index}.pdf`, true)),
+      ...jobOf(`${index * 10}%\nThis can take a few minutes.`, 'running'),
       id: `job-${index}`,
     }));
     const markup = renderToStaticMarkup(

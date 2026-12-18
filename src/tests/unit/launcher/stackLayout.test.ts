@@ -407,10 +407,15 @@ describe('the cards’ stack', () => {
   });
 
   test('is drawn with every card in what scrolls and fades', () => {
+    // Runs under way, as their cards are never folded away.
     for (const cards of [1, 2, 6]) {
       const markup = renderToStaticMarkup(
         createElement(JobCards, {
-          jobs: Array.from({ length: cards }, (_, index) => job(index)),
+          jobs: Array.from({ length: cards }, (_, index) => ({
+            ...job(index),
+            state: 'running' as const,
+            progress: 40,
+          })),
           inputRef: createRef<HTMLInputElement>(),
           onAction: () => {},
           onUndo: () => {},

@@ -2,6 +2,7 @@ import {
   type RefObject,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -20,6 +21,7 @@ import {
 } from '../../shared/launcher/cardDetail';
 import type { RunCard } from '../../shared/launcher/undoneRun';
 import {
+  foldedCards,
   type StackEdges,
   stackEdges,
   stackToTop,
@@ -39,6 +41,10 @@ export const JOB_CARDS_ID = 'launcher-jobs';
 
 /** A card's buttons that do something to it, not its title. */
 const BUTTONS = 'button:not([data-title])';
+
+/** What ↵ does on the line that opens the folded cards, as the footer
+ *  names it. */
+export const SHOW_ALL = 'Show All';
 
 /** Whether a card that had the keys (`held`) has lost them to nothing, as
  *  its button with them was taken away: no element has them now. */
@@ -110,6 +116,22 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
       was.above === now.above && was.below === now.below ? was : now,
     );
   };
+  // Older ended cards are folded behind a line until it is pressed, so the
+  // list keeps most of the panel. They fold again once there are none left
+  // to fold, as when the panel hides and its cards are forgotten.
+  const [open, setOpen] = useState(false);
+  const { shown: cards, more } = useMemo(
+    () => foldedCards(jobs, open),
+    [jobs, open],
+  );
+  const foldable = foldedCards(jobs, false).more > 0;
+  useEffect(() => {
+    if (!foldable) setOpen(false);
+  }, [foldable]);
+  // The first card the line opened, whose main button takes the keys from
+  // the line as it goes, rather than leaving them on nothing; with its ring
+  // where the line was pressed from the keyboard.
+  const opened = useRef<{ id: string; ring: boolean } | null>(null);
   // The cards shown before, to tell a new one.
   const shown = useRef<ReadonlySet<string>>(new Set());
   // As cards come, go and change, before the stack is seen. A new card
@@ -117,12 +139,22 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
   // keys are in it: the button with them stays in sight.
   useLayoutEffect(() => {
     const region = stack.current;
-    const ids = jobs.map(({ id }) => id);
-    const keysIn = !!region?.contains(document.activeElement);
+    const ids = cards.map(({ id }) => id);
+    // Cards the line just opened are older ones, not new: the stack stays
+    // where it is, and the keys go to the first of them.
+    const first = opened.current;
+    opened.current = null;
+    const keysIn = !!region?.contains(document.activeElement) || !!first;
     if (region && stackToTop(shown.current, ids, keysIn)) region.scrollTop = 0;
     shown.current = new Set(ids);
+    if (first && region) {
+      [...region.querySelectorAll<HTMLElement>('[data-job]')]
+        .find((card) => card.dataset.job === first.id)
+        ?.querySelector<HTMLElement>(BUTTONS)
+        ?.focus({ focusVisible: first.ring });
+    }
     measure();
-  }, [jobs]);
+  }, [cards]);
   // As the keys leave the stack, it goes back to its top: it isn't left
   // scrolled to wherever ↓ took them.
   useEffect(() => {
@@ -212,7 +244,7 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
             }
           }}
         >
-          {jobs.map((job) => (
+          {cards.map((job) => (
             <JobCard
               key={job.id}
               job={job}
@@ -220,6 +252,34 @@ export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
               onAction={(action) => onAction(job.id, action)}
             />
           ))}
+          {more > 0 && (
+            // A row of its own in the stack, so ↑/↓ reach it as a card.
+            <div className="shrink-0">
+              <button
+                type="button"
+                data-says={SHOW_ALL}
+                aria-expanded={false}
+                onClick={(event) => {
+                  // A double click isn't meant for the card opened under it.
+                  if (event.detail > 1) return;
+                  const first = jobs.find((job) => !cards.includes(job));
+                  // From the keyboard (no click count), with its ring.
+                  opened.current = first
+                    ? { id: first.id, ring: event.detail === 0 }
+                    : null;
+                  setOpen(true);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && event.repeat) {
+                    event.preventDefault();
+                  }
+                }}
+                className="h-launcher-card-button rounded-launcher-card-button-css squircle px-3 text-launcher-small font-medium text-launcher-soft outline-none hover:text-launcher-ink focus-visible:bg-launcher-line focus-visible:text-launcher-ink"
+              >
+                {more} more
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </>
