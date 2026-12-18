@@ -52,10 +52,11 @@ function Note({ text }: { text: string }) {
 }
 
 /**
- * Which Mac used the folder. The other Mac's name, with its full stop, is
- * cut only where the line runs out: it moves to a line of its own where it
- * doesn't fit beside the words before it, and is cut with an ellipsis only
- * where it is longer than that whole line, its full stop going with it.
+ * Which Mac used the folder. "Last used on" and the other Mac's name,
+ * with its full stop, are kept together on one line, so "on" is never left
+ * at the end of a line without the name; the name is cut with an ellipsis
+ * only where they are longer than the whole line, its full stop going with
+ * it.
  */
 function UsedBy({ inside }: { inside: FolderInsideView | null }) {
   if (inside === null) {
@@ -68,9 +69,9 @@ function UsedBy({ inside }: { inside: FolderInsideView | null }) {
     <p className="flex gap-1.5 text-xs text-ink-soft">
       <Info size={13} className="mt-px shrink-0" />
       <span className="min-w-0 flex-1">
-        {LAST_USED_ON.before}
-        <span className="inline-block max-w-full truncate align-bottom">
-          {inside.macName}.
+        <span className="inline-flex max-w-full align-bottom">
+          <span className="shrink-0 whitespace-pre">{LAST_USED_ON.before}</span>
+          <span className="min-w-0 truncate">{inside.macName}.</span>
         </span>
         {LAST_USED_ON.after}
       </span>

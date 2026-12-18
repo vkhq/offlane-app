@@ -744,7 +744,7 @@ describe('the screens as they render', () => {
     const page = open({ ...INSIDE, macName: '<b>Studio</b> & Mac' });
     assert.match(
       page,
-      /Last used on <span[^>]*>&lt;b&gt;Studio&lt;\/b&gt; &amp; Mac\.<\/span> Once it’s open here/,
+      /Last used on <\/span><span[^>]*>&lt;b&gt;Studio&lt;\/b&gt; &amp; Mac\.<\/span><\/span> Once it’s open here/,
     );
     assert.match(page, />Set Up Like &lt;b&gt;Studio&lt;\/b&gt; &amp; Mac</);
     assert.doesNotMatch(page, /<b>/);
@@ -758,7 +758,16 @@ describe('the screens as they render', () => {
     assert.match(
       page,
       new RegExp(
-        `Last used on <span class="[^"]*\\btruncate\\b[^"]*">${long}\\.</span> Once it’s open here`,
+        `Last used on </span><span class="[^"]*\\btruncate\\b[^"]*">${long}\\.</span></span> Once it’s open here`,
+      ),
+    );
+    // "Last used on" and the name are one part, which moves to a line of
+    // its own whole: "on" is never left at the end of a line. Its words
+    // keep their space, and only the name is ever cut.
+    assert.match(
+      page,
+      new RegExp(
+        `<span class="inline-flex max-w-full[^"]*"><span class="shrink-0 whitespace-pre">Last used on </span><span class="min-w-0 truncate">${long}\\.</span></span>`,
       ),
     );
     // The choice's label is cut where its line runs out, too.
