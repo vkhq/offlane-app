@@ -63,7 +63,7 @@ const FACTS: StillNeededFacts = {
       name: 'Media',
       installed: false,
       installing: false,
-      size: 300 * 1024 * 1024,
+      size: 300_000_000,
     },
     {
       id: 'ocr',
@@ -135,7 +135,7 @@ describe('what the page is told of the list', () => {
       title: 'Media Toolkit',
       detail: 'Tools your recipes and settings use need it on this Mac.',
       label: 'Download',
-      size: '300.0 MB',
+      size: '300 MB',
       busy: false,
     });
     // Under way: shown without its button.
@@ -299,9 +299,11 @@ describe('what the page is told of the list', () => {
   });
 
   test('sizes and counts as words', () => {
-    assert.equal(sizeWords(512), '512 B');
-    assert.equal(sizeWords(1536), '1.5 KB');
-    assert.equal(sizeWords(2 * 1024 ** 3), '2.0 GB');
+    // By 1000 bytes to a kilobyte, as Finder and the launcher count them.
+    assert.equal(sizeWords(512), '512 bytes');
+    assert.equal(sizeWords(1500), '1.5 KB');
+    assert.equal(sizeWords(259_000), '259 KB');
+    assert.equal(sizeWords(2e9), '2.0 GB');
     assert.equal(stillNeededWords(0), 'This Mac has everything it needs.');
     assert.match(stillNeededWords(1), /^1 thing can’t come in a folder\./);
     assert.match(stillNeededWords(1200), /^1,200 things can’t/);
@@ -930,7 +932,7 @@ describe('the screen', () => {
     );
     assert.match(
       page,
-      />Tools your recipes and settings use need it on this Mac\. 300\.0 MB\./,
+      />Tools your recipes and settings use need it on this Mac\. 300 MB\./,
     );
     // Under way: words where its button would be.
     assert.match(page, />Downloading…</);

@@ -22,6 +22,7 @@ import {
   type StillNeededKind,
   type StillNeededPress,
 } from 'offlane-core/shared/folder/stillNeeded';
+import { sizeText } from 'offlane-core/shared/launcher/held';
 import { quicklinkItemId } from 'offlane-core/shared/launcher/quicklinks';
 import { isToolkitId } from 'offlane-core/shared/toolkits';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
@@ -151,16 +152,10 @@ export function isStillNeededKey(value: unknown): value is string {
   return colon > 0 && isKind(value.slice(0, colon)) && colon < value.length - 1;
 }
 
-/** Bytes as words, as the toolkits' own screens say them. */
+/** Bytes as words, as the toolkits' own screens say them: by 1000 bytes
+ *  to a kilobyte, as Finder and the rest of Offlane count them. */
 export function sizeWords(bytes: number): string {
-  const units = ['B', 'KB', 'MB', 'GB'];
-  let size = bytes;
-  let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit += 1;
-  }
-  return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+  return sizeText(bytes);
 }
 
 /** A bundle id as macOS names apps: letters, digits, dots and dashes. */

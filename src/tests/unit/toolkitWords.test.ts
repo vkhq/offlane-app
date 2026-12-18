@@ -19,7 +19,7 @@ const standard: ToolkitVariantOffer = {
   name: 'Standard',
   note: 'Word, Excel and PowerPoint files.',
   version: '1',
-  size: 300 * 1024 * 1024,
+  size: 300_000_000,
   host: 'example.com',
   license: { name: 'A Licence', url: 'https://example.com/licence' },
   default: true,
@@ -28,7 +28,7 @@ const other: ToolkitVariantOffer = {
   ...standard,
   id: 'other',
   name: 'All Codecs',
-  size: 80 * 1024 * 1024,
+  size: 80_000_000,
   host: 'downloads.example.org',
   default: false,
 };
@@ -48,12 +48,12 @@ describe('removing a toolkit', () => {
       installed: {
         variant: 'standard',
         version: '1',
-        size: 450 * 1024 * 1024,
+        size: 450_000_000,
         source: 'user',
       },
     });
     assert.equal(words.title, 'Remove the Documents Toolkit?');
-    assert.match(words.body, /^Removing it frees 450\.0 MB\. /);
+    assert.match(words.body, /^Removing it frees 450 MB\. /);
     assert.equal(words.confirm, 'Remove');
     assert.equal(words.keep, 'Cancel');
     // Return or Space, as it opens, keeps the toolkit.
@@ -75,7 +75,7 @@ describe('the dialog that asks', () => {
     renderToStaticMarkup(
       createElement(AskDialog, {
         title: 'Remove the Documents Toolkit?',
-        body: 'Removing it frees 450.0 MB.',
+        body: 'Removing it frees 450 MB.',
         confirm: 'Remove',
         keep: 'Cancel',
         focus,
@@ -125,7 +125,7 @@ describe('a build under a licence', () => {
     );
     assert.match(
       unshown,
-      /It’s about 80\.0 MB, from downloads\.example\.org\./,
+      /It’s about 80 MB, from downloads\.example\.org\./,
     );
   });
 
