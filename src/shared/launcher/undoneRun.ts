@@ -85,6 +85,21 @@ export function keptUndone(
   );
 }
 
+/** The undone runs' cards once ⌘Z has answered: the run it was pressed
+ *  for keeps its card where the answer says Undo moved what it saved. A
+ *  panel that hid while Undo was at work has forgotten its cards, so
+ *  nothing is added then: the card would otherwise wait, out of date, for
+ *  the next time the panel shows. */
+export function undoneAfter(
+  undone: readonly QuickJob[],
+  run: QuickJob | undefined,
+  said: string,
+  sameShow: boolean,
+): readonly QuickJob[] {
+  const line = run && sameShow ? undoneLine(said) : null;
+  return run && line ? keptUndone(undone, undoneCard(run, line)) : undone;
+}
+
 /** The core's cards without those of runs already undone, which the page
  *  draws itself: ⌘Z then undoes the run before them, as the core does. */
 export function notUndone(
