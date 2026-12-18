@@ -24,8 +24,6 @@ import { isKey } from './keys';
 
 type JobCardsProps = {
   jobs: readonly QuickJob[];
-  /** The one just started: it takes the keys. */
-  focusId: string | null;
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (id: string, action: QuickJobAction) => void;
   /** ⌘Z: undoes the run that just ended. */
@@ -37,9 +35,9 @@ export const JOB_CARDS_ID = 'launcher-jobs';
 /** A card's buttons that do something to it, not its title. */
 const BUTTONS = 'button:not([data-title])';
 
-/** Gives a card's main button the keys. Its ring shows only when asked:
- *  keys that come to a card by themselves, as a run starts, would
- *  otherwise show it after anything typed, and it reads as chosen. */
+/** Gives a card's main button the keys, as its buttons change while it
+ *  has them. Its ring shows only when asked: as it was on the button
+ *  before, so keys that came from the keyboard keep it. */
 export function focusMain(card: ParentNode | null, ring: boolean): void {
   card?.querySelector<HTMLElement>(BUTTONS)?.focus({ focusVisible: ring });
 }
@@ -82,13 +80,7 @@ export function focusedJob(): string | null {
 /** The quick conversions under way, and those just ended, under the search
  *  field. ←/→ go between a card's buttons, ↑/↓ between cards and on to the
  *  results; typing goes on in the search field. */
-export function JobCards({
-  jobs,
-  focusId,
-  inputRef,
-  onAction,
-  onUndo,
-}: JobCardsProps) {
+export function JobCards({ jobs, inputRef, onAction, onUndo }: JobCardsProps) {
   // Said once as each starts and ends, never each step of its progress.
   const [told] = useState(() => new Map<string, QuickJob['state']>());
   const [said, setSaid] = useState('');
@@ -224,7 +216,6 @@ export function JobCards({
             <JobCard
               key={job.id}
               job={job}
-              takesKeys={job.id === focusId}
               inputRef={inputRef}
               onAction={(action) => onAction(job.id, action)}
             />
@@ -237,12 +228,10 @@ export function JobCards({
 
 function JobCard({
   job,
-  takesKeys,
   inputRef,
   onAction,
 }: {
   job: QuickJob;
-  takesKeys: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (action: QuickJobAction) => void;
 }) {
@@ -256,11 +245,8 @@ function JobCard({
    *  from the keyboard. */
   const ring = useRef(false);
 
-  // A new card takes the keys without its ring, which shows once the
-  // person moves between buttons with the keys.
-  useEffect(() => {
-    if (takesKeys) focusMain(ref.current, false);
-  }, [takesKeys]);
+  // A new card, a run's or one tried again, never takes the keys by
+  // itself: they come only as the person moves into the cards.
   // Its buttons change as it ends: the keys stay, on the new main one, with
   // its ring as it was. Only while nothing else has them: keys moved to
   // the search field since, as when a file is handed over, stay there.

@@ -411,7 +411,6 @@ describe('the cards’ stack', () => {
       const markup = renderToStaticMarkup(
         createElement(JobCards, {
           jobs: Array.from({ length: cards }, (_, index) => job(index)),
-          focusId: null,
           inputRef: createRef<HTMLInputElement>(),
           onAction: () => {},
           onUndo: () => {},
@@ -450,7 +449,7 @@ describe('a file handed over while a card shows', () => {
     const onHeld = app.slice(app.indexOf('window.launcher.onHeld('));
     assert.match(
       onHeld,
-      /if \(heldAnew\(heldRef\.current\?\.id, incoming\)\) \{\s*setFocusJob\(null\);\s*inputRef\.current\?\.focus\(\);\s*\}/,
+      /if \(heldAnew\(heldRef\.current\?\.id, incoming\)\) \{\s*inputRef\.current\?\.focus\(\);\s*\}/,
     );
   });
 
@@ -496,7 +495,7 @@ describe('after a run starts', () => {
       body,
       /inputRef\.current\?\.focus\(\);\s*if \(result\.job\) return;/,
     );
-    assert.doesNotMatch(body, /setFocusJob\(result\.job\)/);
+    assert.doesNotMatch(app, /setFocusJob|focusId=/);
   });
 
   test('so one ↵ never presses a card’s button: the footer names the row’s action', () => {
@@ -543,7 +542,6 @@ describe('moving the keys into the cards', () => {
     const markupCards = renderToStaticMarkup(
       createElement(JobCards, {
         jobs: [{ ...job(0), opens: true }],
-        focusId: null,
         inputRef: createRef<HTMLInputElement>(),
         onAction: () => {},
         onUndo: () => {},
@@ -594,7 +592,6 @@ describe('the cards’ stack, scrolled', () => {
     const markup = renderToStaticMarkup(
       createElement(JobCards, {
         jobs: [job(0)],
-        focusId: null,
         inputRef: createRef<HTMLInputElement>(),
         onAction: () => {},
         onUndo: () => {},
@@ -726,5 +723,36 @@ describe('why the list is placed, not which row is selected', () => {
     );
     assert.match(app, /opened: showSeq,\s*movedTo,/);
     assert.match(app, /onSelect=\{select\}/);
+  });
+});
+
+describe('after Try Again', () => {
+  test('the new card takes no keys, so one ↵ after it never presses Copy', () => {
+    // What comes of a card's button: a note, if it asks; the keys are left
+    // where they were, as no card is ever handed them.
+    const action = app.slice(app.indexOf('const jobAction = '));
+    const body = action.slice(0, action.indexOf('\n  /**'));
+    assert.match(
+      body,
+      /\.then\(\(\{ ask \}\) => \{\s*if \(ask\) setToast\(ask\);\s*\}\)/,
+    );
+    assert.doesNotMatch(body, /focus|job\)/);
+    // No card takes the keys as it is drawn; one that had them keeps them
+    // as its run ends, and only then.
+    assert.doesNotMatch(cardsSource, /takesKeys|focusId/);
+    assert.match(
+      cardsSource,
+      /if \(held\.current && keysFree\(ref\.current\)\) \{\s*focusMain\(ref\.current, ring\.current\);/,
+    );
+    // The card's buttons are drawn with none of them focused.
+    const markup = renderToStaticMarkup(
+      createElement(JobCards, {
+        jobs: [{ ...job(0), retry: true } as QuickJob],
+        inputRef: createRef<HTMLInputElement>(),
+        onAction: () => {},
+        onUndo: () => {},
+      }),
+    );
+    assert.doesNotMatch(markup, /autofocus|autoFocus/i);
   });
 });

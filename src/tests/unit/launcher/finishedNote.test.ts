@@ -130,7 +130,6 @@ describe('a run’s note on its card', () => {
     const markup = renderToStaticMarkup(
       createElement(JobCards, {
         jobs: [job],
-        focusId: null,
         inputRef: createRef<HTMLInputElement>(),
         onAction: () => {},
         onUndo: () => {},
@@ -162,7 +161,6 @@ describe('a run’s note on its card', () => {
     const markup = renderToStaticMarkup(
       createElement(JobCards, {
         jobs: [job],
-        focusId: null,
         inputRef: createRef<HTMLInputElement>(),
         onAction: () => {},
         onUndo: () => {},

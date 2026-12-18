@@ -60,7 +60,6 @@ const draw = (job: QuickJob) =>
   renderToStaticMarkup(
     createElement(JobCards, {
       jobs: [job],
-      focusId: null,
       inputRef: createRef<HTMLInputElement>(),
       onAction: () => {},
       onUndo: () => {},
@@ -328,7 +327,6 @@ describe('a long stack of run cards', () => {
     const markup = renderToStaticMarkup(
       createElement(JobCards, {
         jobs,
-        focusId: null,
         inputRef: createRef<HTMLInputElement>(),
         onAction: () => {},
         onUndo: () => {},

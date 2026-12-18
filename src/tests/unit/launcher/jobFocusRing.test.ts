@@ -45,8 +45,8 @@ describe('a run card’s main button taking the keys', () => {
     assert.doesNotThrow(() => focusMain(null, false));
   });
 
-  test('a new card takes them without its ring, and keeps it as it was', () => {
-    assert.match(source, /if \(takesKeys\) focusMain\(ref\.current, false\);/);
+  test('a new card never takes them, and a card keeps its ring as it was', () => {
+    assert.doesNotMatch(source, /takesKeys|focusId/);
     assert.match(
       source,
       /if \(held\.current && keysFree\(ref\.current\)\) \{\s*focusMain\(ref\.current, ring\.current\);/,
@@ -78,7 +78,6 @@ describe('a run card’s main button taking the keys', () => {
     const markup = renderToStaticMarkup(
       createElement(JobCards, {
         jobs: [job],
-        focusId: job.id,
         inputRef: createRef<HTMLInputElement>(),
         onAction: () => {},
         onUndo: () => {},

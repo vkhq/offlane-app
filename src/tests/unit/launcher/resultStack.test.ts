@@ -97,7 +97,6 @@ describe('six run cards above the list', () => {
   const markup = renderToStaticMarkup(
     createElement(JobCards, {
       jobs,
-      focusId: null,
       inputRef: createRef<HTMLInputElement>(),
       onAction: () => {},
       onUndo: () => {},

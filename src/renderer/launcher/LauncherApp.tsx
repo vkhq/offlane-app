@@ -406,7 +406,6 @@ export function LauncherApp() {
   const [jobs, setJobs] = useState<QuickJob[]>([]);
   /** Runs that ended lately, their cards gone: rows for a while. */
   const [finished, setFinished] = useState<LauncherItem[]>([]);
-  const [focusJob, setFocusJob] = useState<string | null>(null);
   // What the card's button with the keys does, if a card's button has
   // them: the footer names it, and the list shows no row as having them.
   const [cardButton, setCardButton] = useState<string | null>(null);
@@ -1306,10 +1305,10 @@ export function LauncherApp() {
   const jobAction = (id: string, action: QuickJobAction) =>
     window.launcher
       .jobAction(id, action)
-      .then(({ ask, job }) => {
+      // Tried again, its new card takes no keys either: they stay where
+      // they were, so one ↵ after it never presses the card's button.
+      .then(({ ask }) => {
         if (ask) setToast(ask);
-        // Tried again: its new card takes the keys.
-        if (job) setFocusJob(job);
       })
       .catch((error) => {
         console.error('[launcher] job action failed:', error);
@@ -1924,7 +1923,6 @@ export function LauncherApp() {
           // it rather than pressing a card's button. No card takes them
           // back as its run goes on.
           if (heldAnew(heldRef.current?.id, incoming)) {
-            setFocusJob(null);
             inputRef.current?.focus();
           }
           setHeld(incoming);
@@ -2033,7 +2031,6 @@ export function LauncherApp() {
           setRefused(null);
           setJobs([]);
           setFinished([]);
-          setFocusJob(null);
           if (!keep) clearViews();
         });
         afterPaint(() => window.launcher.ready());
@@ -2602,7 +2599,6 @@ export function LauncherApp() {
           </label>
           <JobCards
             jobs={jobs}
-            focusId={focusJob}
             inputRef={inputRef}
             onAction={(id, action) => void jobAction(id, action)}
             onUndo={undoLatest}
