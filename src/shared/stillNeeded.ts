@@ -22,7 +22,6 @@ import {
   type StillNeededKind,
   type StillNeededPress,
 } from 'offlane-core/shared/folder/stillNeeded';
-import { SCRIPTS } from 'offlane-core/shared/folder/layout';
 import { quicklinkItemId } from 'offlane-core/shared/launcher/quicklinks';
 import { isToolkitId } from 'offlane-core/shared/toolkits';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
@@ -65,10 +64,6 @@ export interface StillNeededPageView {
   total: number;
   /** Given for the next page, while there is one. */
   next: string | null;
-  /** How many scripts the folder in use holds that stay off, as script
-   *  commands are off on this Mac: the core lists none of them, so they
-   *  are said apart. Told with the first page; 0 on the rest. */
-  scriptsOff: number;
 }
 
 /** What a press answers: where the page takes the person, if anywhere.
@@ -370,12 +365,7 @@ export function stillNeededPageOf(
   page: StillNeededPageView;
   presses: Map<string, StillNeededPress>;
 } {
-  const page: StillNeededPageView = {
-    items: [],
-    total: 0,
-    next: null,
-    scriptsOff: 0,
-  };
+  const page: StillNeededPageView = { items: [], total: 0, next: null };
   const presses = new Map<string, StillNeededPress>();
   if (!isRecord(answer) || !Array.isArray(answer.items)) {
     return { page, presses };
@@ -430,47 +420,8 @@ export function keyParam(raw: unknown): string {
   return raw;
 }
 
-/** The most scripts said to stay off: far more than a folder holds. */
-const MOST_SCRIPTS = 1_000_000;
-
-/**
- * How many scripts a folder holds, from the `inside` of the core's pick of
- * it, read as untrusted: the count of its scripts part, or 0.
- */
-export function scriptsHeldOf(inside: unknown): number {
-  if (!isRecord(inside) || !Array.isArray(inside.holds)) return 0;
-  for (const each of inside.holds.slice(0, 256)) {
-    if (!isRecord(each) || each.name !== SCRIPTS) continue;
-    const { count } = each;
-    return typeof count === 'number' &&
-      Number.isSafeInteger(count) &&
-      count > 0 &&
-      count <= MOST_SCRIPTS
-      ? count
-      : 0;
-  }
-  return 0;
-}
-
-/** What the screen says of how many things are left. `scriptsOff` are the
- *  folder's scripts that stay off, said apart (`scriptsOffWords`), so this
- *  Mac isn't said to have everything while they wait. */
-export function stillNeededWords(total: number, scriptsOff = 0): string {
-  if (total <= 0) {
-    return scriptsOff > 0
-      ? 'Everything else this Mac needs came in the folder.'
-      : 'This Mac has everything it needs.';
-  }
+/** What the screen says of how many things are left: empty when none. */
+export function stillNeededWords(total: number): string {
+  if (total <= 0) return 'This Mac has everything it needs.';
   return `${total.toLocaleString('en-GB')} ${total === 1 ? 'thing' : 'things'} can’t come in a folder. Each waits for you to press its button.`;
 }
-
-/** What is said of the folder's scripts while script commands are off. */
-export const scriptsOffWords = (count: number): string =>
-  `Your folder holds ${count.toLocaleString('en-GB')} ${count === 1 ? 'script' : 'scripts'}. ${count === 1 ? 'It stays' : 'They stay'} off on this Mac until you turn on Script Commands.`;
-
-/** Whether there is anything to show on the list at all: a thing, or
- *  scripts that stay off. */
-export const anythingNeeded = (list: {
-  total: number;
-  scriptsOff: number;
-}): boolean => list.total > 0 || list.scriptsOff > 0;

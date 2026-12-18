@@ -31,14 +31,12 @@ import {
   MAX_STILL_NEEDED,
   NOTHING_TO_PRESS,
   pressPlace,
-  scriptsHeldOf,
   STILL_NEEDED_IPC,
   STILL_NEEDED_PAGE_SIZE,
   type StillNeededPageView,
   type StillNeededPressed,
   stillNeededPageOf,
 } from '../shared/stillNeeded';
-import { folderPathOf, pickOf } from '../shared/offlaneFolder';
 import { callForPage, type MethodTable, screenHandlers } from './ipc/adapter';
 
 export type StillNeededIpcDeps = {
@@ -98,35 +96,6 @@ export function registerStillNeededIpc(
     return kept;
   };
 
-  /**
-   * How many scripts the folder in use holds while script commands are off
-   * on this Mac, which leaves them all off: the core lists only scripts
-   * that are on and wait to be approved. The folder's scripts are counted
-   * as the core judges the folder, which changes nothing. 0 where script
-   * commands are on, or anything couldn't be read.
-   */
-  const scriptsOff = async (page: WebContents): Promise<number> => {
-    try {
-      const settings = await callForPage<{ scriptsFolder?: unknown } | null>(
-        registry,
-        page,
-        'launcher.settings.get',
-      );
-      if (settings?.scriptsFolder !== null) return 0;
-      const folder = folderPathOf(
-        await callForPage(registry, page, 'folder.state'),
-      );
-      if (folder === null) return 0;
-      const answer = await callForPage(registry, page, 'folder.choose', {
-        path: folder,
-      });
-      const pick = pickOf(answer);
-      return pick?.use === 'open' ? scriptsHeldOf(pick.inside) : 0;
-    } catch {
-      return 0;
-    }
-  };
-
   handleFrom(
     STILL_NEEDED_IPC.list,
     async (
@@ -143,7 +112,6 @@ export function registerStillNeededIpc(
       const { page: view, presses } = stillNeededPageOf(answer, {
         launcher: !deps.nativeLauncher(),
       });
-      if (cursor === undefined) view.scriptsOff = await scriptsOff(page);
       // The first page starts this caller's list afresh: what was done
       // since has dropped off it, and its buttons with it. Other callers'
       // stay as they were.
