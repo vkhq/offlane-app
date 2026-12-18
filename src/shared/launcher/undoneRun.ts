@@ -105,6 +105,19 @@ export function notUndone(
   return jobs.filter(({ id }) => !undone.includes(id));
 }
 
+/** The run a press of ⌘Z is for, as the core will pick it, leaving out
+ *  the runs ⌘Z was pressed for already. The core drops an undone run's
+ *  card before Undo answers, and the page lists it until it hears so: a
+ *  second ⌘Z in between is for the run before it, as the core takes it,
+ *  and not for the one just undone. */
+export function runToUndo(
+  jobs: readonly QuickJob[],
+  pressedFor: readonly string[],
+  now: number,
+): QuickJob | undefined {
+  return undoableRun(notUndone(jobs, pressedFor), now)?.job;
+}
+
 /** The cards to draw: the core's, with the undone runs' on top, newest
  *  first, in place of any card of the core's for the same runs. */
 export function withUndone(
