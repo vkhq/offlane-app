@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import { ipcAdapter } from '../../../main/ipc/adapter';
+import { callForPage, ipcAdapter } from '../../../main/ipc/adapter';
+import { savesToAnswerHere } from '../../../main/savesToPlace';
 import {
   MAX_ASKED,
   SAVES_TO_IPC,
@@ -137,7 +144,7 @@ describe('asking where results will be saved: the core answers', () => {
       SAVES_TO_IPC.tools,
       'tools.saveTargets',
       savesToParams,
-      savesToAnswer,
+      savesToAnswerHere,
     );
     handle('test:set', 'launcher.settings.set', (patch) => patch);
     const call = (channel: string, ...args: unknown[]) =>
@@ -153,6 +160,8 @@ describe('asking where results will be saved: the core answers', () => {
     // the app is: never saved beside, whatever Save Results says.
     const file = path.join(root, 'take.mov');
     writeFileSync(file, 'x');
+    /** Where the Offlane folder is made, once it is. */
+    let kept: string | null = null;
     try {
       const asked = (await invoke('test-tool', {
         files: [file],
@@ -189,6 +198,46 @@ describe('asking where results will be saved: the core answers', () => {
         summary: 'download-folder',
       });
       assert.equal(savesToLine(beside.value), 'Saves to: Download Folder');
+      // With an Offlane folder in use and results saved in its `data`, the
+      // line names the Offlane folder, as that is where they go. The core
+      // refuses a folder in the system's temporary folder, as it would any
+      // of the system's, so this one is made beside the packages instead.
+      const cache = path.resolve(
+        import.meta.dirname,
+        '../../../../node_modules/.cache',
+      );
+      mkdirSync(cache, { recursive: true });
+      kept = realpathSync(mkdtempSync(path.join(cache, 'offlane-saves-to-')));
+      const folder = path.join(kept, 'Offlane');
+      const sender = { id: 1 } as never;
+      await callForPage(core.registry, sender, 'folder.choose', {
+        path: folder,
+        use: 'make',
+      });
+      mkdirSync(path.join(folder, 'data'), { recursive: true });
+      await callForPage(core.registry, sender, 'settings.update', {
+        downloadDir: path.join(folder, 'data'),
+      });
+      const inFolder = (await invoke('test-tool', {
+        files: [file],
+        links: ['https://example.com/v'],
+      })) as { ok: boolean; value: Parameters<typeof savesToLine>[0] };
+      assert.equal(inFolder.ok, true, JSON.stringify(inFolder));
+      assert.equal(inFolder.value.inOfflaneFolder, true);
+      assert.ok(!JSON.stringify(inFolder).includes(root));
+      assert.equal(savesToLine(inFolder.value), 'Saves to: Offlane Folder');
+      // Results saved somewhere else again: the Download Folder once more.
+      const elsewhere = path.join(kept, 'Elsewhere');
+      mkdirSync(elsewhere, { recursive: true });
+      await callForPage(core.registry, sender, 'settings.update', {
+        downloadDir: elsewhere,
+      });
+      const outside = (await invoke('test-tool', {
+        files: [file],
+        links: [],
+      })) as { ok: boolean; value: Parameters<typeof savesToLine>[0] };
+      assert.equal(outside.value.inOfflaneFolder, undefined);
+      assert.equal(savesToLine(outside.value), 'Saves to: Download Folder');
       // Refused before the core is asked.
       const refused = (await invoke(7, { files: [file], links: [] })) as {
         ok: boolean;
@@ -197,6 +246,7 @@ describe('asking where results will be saved: the core answers', () => {
     } finally {
       await core.shutdown();
       rmSync(root, { recursive: true, force: true });
+      if (kept !== null) rmSync(kept, { recursive: true, force: true });
     }
   });
 });

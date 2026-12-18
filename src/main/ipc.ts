@@ -36,7 +36,8 @@ import type {
 import type { DownloadFile } from 'offlane-core/dist/types/src/methods/downloads.js';
 import type { CatalogEntry } from 'offlane-core/dist/types/src/methods/tools.js';
 import { SILENCES_IPC } from '../shared/silences';
-import { SAVES_TO_IPC, savesToAnswer, savesToParams } from '../shared/savesTo';
+import { SAVES_TO_IPC, savesToParams } from '../shared/savesTo';
+import { savesToAnswerHere } from './savesToPlace';
 import { historyList } from './ipc/historyList';
 import { chooseDownloadDir } from './downloadDir';
 import { registerResults } from './results';
@@ -258,7 +259,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
     SAVES_TO_IPC.tools,
     'tools.saveTargets',
     savesToParams,
-    savesToAnswer,
+    savesToAnswerHere,
   );
 
   // Batch Rename's list: what is known of the page's files and the names

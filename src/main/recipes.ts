@@ -34,7 +34,7 @@ import {
   runForPage,
   runParams,
 } from '../shared/recipes/ipc';
-import { savesToAnswer } from '../shared/savesTo';
+import { savesToAnswerHere } from './savesToPlace';
 import { folderLabel } from './connectedApps';
 import {
   callForPage,
@@ -316,7 +316,7 @@ export function registerRecipesIpc(deps: RecipesIpcDeps) {
     RECIPES_IPC.saveTargets,
     'recipes.saveTargets',
     (id, files) => ({ ...idParams(id), files: runFiles(files) }),
-    savesToAnswer,
+    savesToAnswerHere,
   );
   handleFrom(RECIPES_IPC.runs, async (page) => {
     const { runs } = await call<{ runs: RecipeRunView[] }>(

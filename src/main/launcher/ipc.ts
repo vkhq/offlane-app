@@ -43,7 +43,8 @@ import { SPEAK_TO_TYPE_IPC } from '../../shared/launcher/speakSettings';
 import { OVERLAY_IPC } from '../../shared/launcher/overlay';
 import { PANEL_IPC } from '../../shared/launcher/size';
 import { heldSavesParams } from '../../shared/launcher/heldSavesTo';
-import { SAVES_TO_IPC, savesToAnswer } from '../../shared/savesTo';
+import { SAVES_TO_IPC } from '../../shared/savesTo';
+import { savesToAnswerHere } from '../savesToPlace';
 import { type MainTrace, TRACE_IPC } from '../../shared/launcher/trace';
 import type { ShowTrace } from './showTrace';
 import {
@@ -569,7 +570,7 @@ export function registerLauncherIpc({
     SAVES_TO_IPC.launcher,
     LAUNCHER_SAVES_TO_METHODS[SAVES_TO_IPC.launcher],
     heldSavesParams,
-    savesToAnswer,
+    savesToAnswerHere,
   );
   // Asked on every show.
   ipcHandle(LAUNCHER_IPC.state, methods[LAUNCHER_IPC.state]);

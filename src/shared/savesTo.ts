@@ -40,11 +40,18 @@ export type SavesToAsk<F> = {
 
 /** The core's answer as the page is given it: where each input's results
  *  go and why, in order, without the inputs, which for a file dropped or
- *  picked is where it is. */
+ *  picked is where it is. `inOfflaneFolder` is set where the save folder
+ *  is inside the Offlane folder, so the line names that folder, as results
+ *  saved "to the Download Folder" are then in it. */
 export type PageSaveTargets = {
   items: { to: SaveTo; why?: SaveWhy }[];
   summary: SaveTargets<unknown>['summary'];
+  inOfflaneFolder?: true;
 };
+
+/** The Offlane folder as Settings names it, said where the save folder is
+ *  inside it. */
+export const OFFLANE_FOLDER_NAME = 'Offlane Folder';
 
 /** The API the preload exposes as `window.savesTo`. */
 export type SavesToApi = {
@@ -118,23 +125,42 @@ export function savesToParams(toolId: unknown, ask: unknown): unknown {
   return toolId === null ? asked : { toolId, ...asked };
 }
 
-/** The core's answer for the page: where each goes and why, and no more. */
-export function savesToAnswer(answer: unknown): PageSaveTargets {
+/** The core's answer for the page: where each goes and why, and no more.
+ *  `inOfflaneFolder` is whether the save folder is inside the Offlane
+ *  folder, which main works out, as the core's answer doesn't say. */
+export function savesToAnswer(
+  answer: unknown,
+  inOfflaneFolder = false,
+): PageSaveTargets {
   const { items, summary } = answer as SaveTargets<unknown>;
   return {
     items: items.map(({ to, why }) =>
       why === undefined ? { to } : { to, why },
     ),
     summary,
+    ...(inOfflaneFolder && { inOfflaneFolder: true }),
   };
 }
 
-/** How a place is said after the first part of a mixed line. */
-const placeWords: Record<SaveTo, string> = {
-  beside: 'beside the originals',
-  'download-folder': `to the ${SAVE_FOLDER_NAME}`,
-  'recipe-folder': 'to the recipe’s folder',
+/** Whether any of the core's answer goes to the save folder, the one place
+ *  whose name depends on where that folder is. */
+export const savesToSaveFolder = (answer: unknown): boolean => {
+  const items = (answer as { items?: unknown } | null)?.items;
+  return (
+    Array.isArray(items) &&
+    items.some(
+      (item) => (item as { to?: unknown } | null)?.to === 'download-folder',
+    )
+  );
 };
+
+/** How a place is said after the first part of a mixed line, with the save
+ *  folder by the name it is said by. */
+const placeWords = (saveFolder: string): Record<SaveTo, string> => ({
+  beside: 'beside the originals',
+  'download-folder': `to the ${saveFolder}`,
+  'recipe-folder': 'to the recipe’s folder',
+});
 
 /** The inputs a reason names, one and several; none for a reason that says
  *  nothing of what the input is. */
@@ -169,17 +195,22 @@ function whoOf(whys: readonly (SaveWhy | undefined)[]): string {
  * The line by a Run button, from the core's answer: "Saves to: Download
  * Folder", "Saves beside the original", or, for inputs that go both ways,
  * which go where, briefly: "Beside the originals; captures to the Download
- * Folder". Null when there is nothing to say: no inputs, or a tool that
- * changes its files where they are rather than saving new ones.
+ * Folder". Where the save folder is inside the Offlane folder, that is the
+ * folder named: "Saves to: Offlane Folder". Null when there is nothing to
+ * say: no inputs, or a tool that changes its files where they are rather
+ * than saving new ones.
  */
 export function savesToLine(targets: PageSaveTargets): string | null {
   const { items, summary } = targets;
   if (items.length === 0) return null;
   if (items.every(({ why }) => why === 'in-place')) return null;
   const several = items.length > 1;
+  const saveFolder =
+    targets.inOfflaneFolder === true ? OFFLANE_FOLDER_NAME : SAVE_FOLDER_NAME;
+  const places = placeWords(saveFolder);
   switch (summary) {
     case 'download-folder':
-      return `Saves to: ${SAVE_FOLDER_NAME}`;
+      return `Saves to: ${saveFolder}`;
     case 'recipe-folder':
       return 'Saves to the recipe’s folder';
     case 'beside':
@@ -199,10 +230,10 @@ export function savesToLine(targets: PageSaveTargets): string | null {
       const place =
         to === 'beside'
           ? `beside the ${group.length > 1 ? 'originals' : 'original'}`
-          : placeWords[to];
+          : places[to];
       return place.charAt(0).toUpperCase() + place.slice(1);
     }
-    return `${whoOf(group.map(({ why }) => why))} ${placeWords[to]}`;
+    return `${whoOf(group.map(({ why }) => why))} ${places[to]}`;
   });
   return parts.join('; ');
 }

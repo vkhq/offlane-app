@@ -480,7 +480,13 @@ describe('where a recipe’s run would save, asked before it', () => {
       { token: 'tok' },
     ]);
     assert.ok(answer.ok, JSON.stringify(answer));
-    assert.deepEqual(asked.at(-1), {
+    // The core is asked where the run saves first; then, as a capture goes
+    // to the save folder, where that is and which folder is in use.
+    assert.deepEqual(
+      asked.slice(1).map(({ name }) => name),
+      ['settings.get', 'folder.state'],
+    );
+    assert.deepEqual(asked[0], {
       name: 'recipes.saveTargets',
       params: {
         id,

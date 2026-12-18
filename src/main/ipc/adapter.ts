@@ -218,13 +218,18 @@ export function ipcAdapter(deps: IpcAdapterDeps) {
    * sends its arguments one by one; `toParams` makes them the method's
    * params, which the method then checks as untrusted. With none, the method
    * gets no params. `toAnswer` shapes the result as the page has always had
-   * it, when that differs from the method's.
+   * it, when that differs from the method's; it is given a way to call
+   * other methods for the same page, where the answer needs more than the
+   * method says.
    */
   function ipcHandle(
     channel: string,
     method: string,
     toParams: (...args: unknown[]) => unknown = () => undefined,
-    toAnswer: (result: unknown) => unknown = (result) => result,
+    toAnswer: (
+      result: unknown,
+      call: (method: string) => Promise<unknown>,
+    ) => unknown = (result) => result,
   ): void {
     if (entryOf(channels, channel).method !== method) {
       throw new Error(`Channel ${channel} doesn’t answer with ${method}`);
@@ -251,9 +256,13 @@ export function ipcAdapter(deps: IpcAdapterDeps) {
         const outcome = bytes.answer(
           await deps.registry.call(method, ctx, params),
         );
-        return toIpcResult(
-          'result' in outcome ? { result: toAnswer(outcome.result) } : outcome,
-        );
+        if (!('result' in outcome)) return toIpcResult(outcome);
+        const page = event.sender;
+        return toIpcResult({
+          result: await toAnswer(outcome.result, (more) =>
+            callForPage(deps.registry, page, more),
+          ),
+        });
       },
     );
   }

@@ -14,9 +14,15 @@ import {
   savedLine,
   savedLines,
   noteWithoutFolder,
+  savesToAnswer,
   savesToLine,
+  savesToSaveFolder,
   saysWhere,
 } from '../../shared/savesTo';
+import {
+  saveFolderInOfflaneFolder,
+  savesToAnswerHere,
+} from '../../main/savesToPlace';
 
 const require = createRequire(import.meta.url);
 
@@ -142,6 +148,104 @@ describe('where results will be saved, said before the run', () => {
       ),
       'To the recipe’s folder; the capture to the Download Folder',
     );
+  });
+
+  test('the Offlane folder, where the save folder is inside it', () => {
+    /** The line for `places`, with the save folder in the Offlane folder. */
+    const inFolder = (...places: Omit<SaveTarget<string>, 'input'>[]) =>
+      savesToLine(
+        savesToAnswer(
+          saveTargets(
+            places.map((place, at) => ({ input: `in${at}`, ...place })),
+          ),
+          true,
+        ),
+      );
+    assert.equal(
+      inFolder({ to: 'download-folder', why: 'setting' }),
+      'Saves to: Offlane Folder',
+    );
+    assert.equal(
+      inFolder({ to: 'beside' }, { to: 'download-folder', why: 'capture' }),
+      'Beside the original; the capture to the Offlane Folder',
+    );
+    assert.equal(
+      inFolder({ to: 'recipe-folder' }, { to: 'download-folder', why: 'link' }),
+      'To the recipe’s folder; the link to the Offlane Folder',
+    );
+    // Nothing that goes to the save folder: said as it always was.
+    assert.equal(inFolder({ to: 'beside' }), 'Saves beside the original');
+    assert.equal(
+      inFolder({ to: 'recipe-folder' }),
+      'Saves to the recipe’s folder',
+    );
+  });
+
+  test('whether the save folder is inside the Offlane folder, as main asks', async () => {
+    /** The core, answering the save folder and the folder in use. */
+    const core =
+      (downloadDir: unknown, folder: unknown, asked: string[] = []) =>
+      async (method: string) => {
+        asked.push(method);
+        if (method === 'settings.get') return { downloadDir };
+        if (method === 'folder.state') return { path: folder, state: 'ready' };
+        throw new Error(`Not asked: ${method}`);
+      };
+    const yes = [
+      ['/Users/someone/Offlane/data', '/Users/someone/Offlane'],
+      ['/Users/someone/Offlane/data/more', '/Users/someone/Offlane'],
+      ['/Users/someone/Offlane', '/Users/someone/Offlane'],
+    ];
+    for (const [dir, folder] of yes) {
+      assert.equal(await saveFolderInOfflaneFolder(core(dir, folder)), true);
+    }
+    const no: [unknown, unknown][] = [
+      ['/Users/someone/Downloads', '/Users/someone/Offlane'],
+      ['/Users/someone/Offlane Old/data', '/Users/someone/Offlane'],
+      ['/Users/someone/Offlane/data', null],
+      [undefined, '/Users/someone/Offlane'],
+      ['data', '/Users/someone/Offlane'],
+    ];
+    for (const [dir, folder] of no) {
+      assert.equal(
+        await saveFolderInOfflaneFolder(core(dir, folder)),
+        false,
+        String(dir),
+      );
+    }
+    // Not known is no: the Download Folder, as it always was named.
+    assert.equal(
+      await saveFolderInOfflaneFolder(async () => {
+        throw new Error('The core is away.');
+      }),
+      false,
+    );
+
+    // Asked only where anything goes to the save folder.
+    const asked: string[] = [];
+    const beside = await savesToAnswerHere(
+      { items: [{ input: 'a', to: 'beside' }], summary: 'beside' },
+      core('/Users/someone/Offlane/data', '/Users/someone/Offlane', asked),
+    );
+    assert.deepEqual(asked, []);
+    assert.deepEqual(beside, { items: [{ to: 'beside' }], summary: 'beside' });
+    const saved = await savesToAnswerHere(
+      {
+        items: [{ input: '/Users/someone/a.mov', to: 'download-folder' }],
+        summary: 'download-folder',
+      },
+      core('/Users/someone/Offlane/data', '/Users/someone/Offlane', asked),
+    );
+    assert.deepEqual(asked.sort(), ['folder.state', 'settings.get']);
+    assert.deepEqual(saved, {
+      items: [{ to: 'download-folder' }],
+      summary: 'download-folder',
+      inOfflaneFolder: true,
+    });
+    // Never a path to the page.
+    assert.ok(!JSON.stringify(saved).includes('someone'));
+    assert.equal(savesToSaveFolder(null), false);
+    assert.equal(savesToSaveFolder({ items: 'x' }), false);
   });
 
   test('nothing to say: no inputs, or files changed where they are', () => {
