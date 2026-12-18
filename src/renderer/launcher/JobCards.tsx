@@ -15,9 +15,11 @@ import {
 } from 'offlane-core/shared/launcher/quickJobs';
 import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
 import {
+  NO_UNDO_MARKS,
   notUndone,
   UNDO_HINT,
-  undoableRun,
+  type UndoMarks,
+  whoseUndo,
 } from '../../shared/launcher/undoneRun';
 import {
   type StackEdges,
@@ -36,6 +38,9 @@ type JobCardsProps = {
   /** The runs ⌘Z has undone, whose cards the page keeps: the core has
    *  dropped them, so ⌘Z now undoes the run before them, if any. */
   undone?: readonly string[];
+  /** What is typed, and when it was typed or a row hidden: with these the
+   *  card of a run says ⌘Z undoes it exactly while ⌘Z would. */
+  undoMarks?: UndoMarks;
 };
 
 export const JOB_CARDS_ID = 'launcher-jobs';
@@ -92,6 +97,7 @@ export function JobCards({
   onAction,
   onUndo,
   undone = NONE_UNDONE,
+  undoMarks = NO_UNDO_MARKS,
 }: JobCardsProps) {
   // Said once as each starts and ends, never each step of its progress.
   const [told] = useState(() => new Map<string, QuickJob['state']>());
@@ -100,20 +106,22 @@ export function JobCards({
     const now = jobAnnouncement(told, jobs);
     if (now) setSaid(now);
   }, [jobs, told]);
-  // The run ⌘Z undoes says so on its card, while it does. The card of a
-  // run already undone is the page's: the core undoes the one before it.
-  const undoable = () => undoableRun(notUndone(jobs, undone), Date.now());
-  const [hinted, setHinted] = useState(() => undoable()?.job.id ?? null);
+  // The run ⌘Z undoes says so on its card, exactly while it does, as the
+  // key decides it: drawn again as that may change with time alone. The
+  // card of a run already undone is the page's: the core undoes the one
+  // before it.
+  const [ticks, setTicks] = useState(0);
+  const whose = whoseUndo(notUndone(jobs, undone), undoMarks, Date.now());
+  const hinted = whose.is === 'run' ? (whose.job?.id ?? null) : null;
   useEffect(() => {
-    const found = undoable();
-    setHinted(found?.job.id ?? null);
-    if (!found) return;
+    const at = whose.changesAt;
+    if (at === null) return;
     const timer = setTimeout(
-      () => setHinted(null),
-      Math.max(0, found.until - Date.now()),
+      () => setTicks((count) => count + 1),
+      Math.max(0, at - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [jobs, undone]);
+  }, [whose.changesAt, ticks]);
   const live = (
     <p aria-live="polite" className="sr-only">
       {said}

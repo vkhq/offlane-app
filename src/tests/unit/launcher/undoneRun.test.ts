@@ -22,6 +22,8 @@ import {
   undoneAfter,
   undoneCard,
   undoneLine,
+  type UndoMarks,
+  whoseUndo,
   withUndone,
 } from '../../../shared/launcher/undoneRun';
 import { JobCards } from '../../../renderer/launcher/JobCards';
@@ -43,7 +45,11 @@ const job = (id: string, extra: Partial<QuickJob> = {}): QuickJob => ({
   ...extra,
 });
 
-const draw = (jobs: QuickJob[], undone: readonly string[] = []) =>
+const draw = (
+  jobs: QuickJob[],
+  undone: readonly string[] = [],
+  undoMarks?: UndoMarks,
+) =>
   renderToStaticMarkup(
     createElement(JobCards, {
       jobs,
@@ -51,6 +57,7 @@ const draw = (jobs: QuickJob[], undone: readonly string[] = []) =>
       onAction: () => {},
       onUndo: () => {},
       undone,
+      ...(undoMarks && { undoMarks }),
     }),
   );
 
@@ -216,5 +223,104 @@ describe('a run undone', () => {
     const kept = [undoneCard(job('b'), CARD_WORDS.undone(1, 0))];
     assert.equal(undoneAfter(kept, run, undoNote(0, 0), true), kept);
     assert.equal(undoneAfter(kept, undefined, said, true), kept);
+  });
+});
+
+describe('whose ⌘Z it is, and the card saying so', () => {
+  const marks = (over: Partial<UndoMarks> = {}): UndoMarks => ({
+    typed: false,
+    editedAt: 0,
+    hiddenAt: null,
+    ...over,
+  });
+
+  test('a run that ended after the last keystroke: ⌘Z undoes it, and its card says so', () => {
+    // "mp3" typed, ↵, and the run ended 2 s later.
+    const typedAt = 1_000_000;
+    const now = typedAt + 4_000;
+    const run = job('r1', { endedAt: typedAt + 2_000 });
+    const facts = marks({ editedAt: typedAt });
+    const whose = whoseUndo([run], facts, now);
+    assert.equal(whose.is, 'run');
+    assert.equal(whose.job?.id, 'r1');
+    // The hint and the key agree, as one function decides both.
+    assert.equal(undoableRun([run], now) !== null, whose.is === 'run');
+    // So with the text still in the field.
+    assert.equal(whoseUndo([run], { ...facts, typed: true }, now).is, 'run');
+  });
+
+  test('typing after the run ended: ⌘Z is the field’s, and the card says nothing', () => {
+    const run = job('r1', { endedAt: NOW - 3_000 });
+    const typed = marks({ typed: true, editedAt: NOW - 1_000 });
+    assert.equal(whoseUndo([run], typed, NOW).is, 'field');
+    // The field emptied again: still the field's, for its time.
+    assert.equal(whoseUndo([run], { ...typed, typed: false }, NOW).is, 'field');
+    const at = Date.now();
+    const markup = draw(
+      [job('r1', { endedAt: at - 3_000 })],
+      [],
+      marks({ typed: true, editedAt: at - 1_000 }),
+    );
+    assert.doesNotMatch(markup, new RegExp(UNDO_HINT));
+  });
+
+  test('a row hidden after the run ended: ⌘Z brings the row back, and the card says nothing', () => {
+    const run = job('r1', { endedAt: NOW - 3_000 });
+    const hidden = marks({
+      typed: true,
+      editedAt: NOW - 5_000,
+      hiddenAt: NOW - 1_000,
+    });
+    const whose = whoseUndo([run], hidden, NOW);
+    assert.equal(whose.is, 'launcher');
+    assert.equal(whose.job, null);
+    const at = Date.now();
+    const markup = draw(
+      [job('r1', { endedAt: at - 3_000 })],
+      [],
+      marks({ typed: true, editedAt: at - 5_000, hiddenAt: at - 1_000 }),
+    );
+    assert.doesNotMatch(markup, new RegExp(UNDO_HINT));
+  });
+
+  test('a run that ended after a row hidden: the core brings the row back first, while it can', () => {
+    const hiddenAt = NOW - 2_000;
+    const run = job('r1', { endedAt: NOW - 1_000 });
+    const facts = marks({ editedAt: NOW - 20_000, hiddenAt });
+    const whose = whoseUndo([run], facts, NOW);
+    assert.equal(whose.is, 'launcher');
+    // Then the hide's time is up, and the run's isn't: ⌘Z undoes the run.
+    assert.equal(whose.changesAt, hiddenAt + UNDO_KEY_MS + 1);
+    const later = whoseUndo([run], facts, hiddenAt + UNDO_KEY_MS + 1);
+    assert.equal(later.is, 'run');
+    assert.equal(later.changesAt, NOW - 1_000 + UNDO_KEY_MS + 1);
+    // Or ⌘Z brought the row back: the hide is gone, and the run is next.
+    assert.equal(whoseUndo([run], { ...facts, hiddenAt: null }, NOW).is, 'run');
+  });
+
+  test('says when it next changes: as the run’s time runs out', () => {
+    const run = job('r1', { endedAt: NOW - 2_000 });
+    const whose = whoseUndo([run], marks(), NOW);
+    assert.equal(whose.is, 'run');
+    assert.equal(whose.changesAt, NOW - 2_000 + UNDO_KEY_MS + 1);
+    const after = whoseUndo([run], marks(), NOW - 2_000 + UNDO_KEY_MS + 1);
+    assert.equal(after.is, 'launcher');
+    assert.equal(after.changesAt, null);
+  });
+
+  test('the card says ⌘Z undoes it exactly when the key would', () => {
+    const at = Date.now();
+    const cases: UndoMarks[] = [
+      marks(),
+      marks({ typed: true, editedAt: at - 4_000 }),
+      marks({ typed: true, editedAt: at - 500 }),
+      marks({ hiddenAt: at - 500 }),
+      marks({ hiddenAt: at - 2_500 }),
+    ];
+    const jobs = [job('r1', { endedAt: at - 2_000 })];
+    for (const facts of cases) {
+      const hinted = new RegExp(UNDO_HINT).test(draw(jobs, [], facts));
+      assert.equal(hinted, whoseUndo(jobs, facts, Date.now()).is === 'run');
+    }
   });
 });
