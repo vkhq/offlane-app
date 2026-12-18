@@ -285,6 +285,31 @@ describe('Home’s folder card after Stop Using', () => {
     }
   });
 
+  test('the focus goes to the status while Choose Folder… can’t be pressed', async () => {
+    const { endFolderChoosing, startFolderChoosing } =
+      await import('../../renderer/settings/folder/choosing');
+    const close = await draw();
+    try {
+      // The screens for choosing are open already, from Home's card, so
+      // Settings' Choose Folder… is off as Stop Using ends.
+      await act(async () => startFolderChoosing());
+      await stopUsing();
+      const [choose] = findAll(page.body, 'Choose Folder…').filter(
+        (element) => element.tagName === 'BUTTON',
+      );
+      assert.ok(choose?.disabled, 'Choose Folder… is off');
+      // Compared by identity: a failed deep comparison of two elements
+      // walks the whole page.
+      assert.ok(
+        page.activeElement === findAll(page.body, NO_FOLDER_WORDS.status)[0],
+        'the focus goes to the line saying none is in use, not to the page',
+      );
+    } finally {
+      await act(async () => endFolderChoosing());
+      await close();
+    }
+  });
+
   test('says no folder is in use, and the card says what one is for', async () => {
     const close = await draw();
     try {

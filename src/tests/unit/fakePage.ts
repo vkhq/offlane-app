@@ -65,8 +65,6 @@ function hasAttribute(element: FakeElement, test: string): boolean {
   const [, name, value] = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(test) ?? [];
   if (name === undefined)
     throw new Error(`Not a selector the fake knows: ${test}`);
-  // A control's `disabled` is a property as well as an attribute.
-  if (name === 'disabled' && element.disabled) return true;
   const given = element.getAttribute(name);
   return given !== null && (value === undefined || given === value);
 }
@@ -92,7 +90,15 @@ function matches(element: FakeElement, selector: string): boolean {
 export class FakeElement extends FakeNode {
   attributes = new Map<string, string>();
   style: Record<string, string> = {};
-  disabled = false;
+  /** A control's `disabled`, as a property that follows the attribute, as
+   *  in a browser, whichever of the two React sets. */
+  get disabled() {
+    return this.attributes.has('disabled');
+  }
+  set disabled(value: boolean) {
+    if (value) this.attributes.set('disabled', '');
+    else this.attributes.delete('disabled');
+  }
   constructor(
     tag: string,
     owner: FakeDocument,
@@ -152,6 +158,8 @@ export class FakeElement extends FakeNode {
   focus() {
     // A window that isn't in front ignores the focus it is given.
     if (this.ownerDocument.ignoresFocus) return;
+    // Nor does a control that is off take it.
+    if (this.disabled) return;
     this.ownerDocument.activeElement = this;
   }
   blur() {
