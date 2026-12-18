@@ -97,6 +97,7 @@ import {
   holdAfterRerank,
   holdsPlace,
   keptScroll,
+  rerankPlace,
 } from '../../shared/launcher/rerankHold';
 import type { FormAnswer } from '../../shared/launcher/formRules';
 import {
@@ -122,7 +123,7 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
-import { startingRow } from '../../shared/launcher/screenRows';
+import { atListTop, startingRow } from '../../shared/launcher/screenRows';
 import {
   accessKeyChoice,
   afterFileAccess,
@@ -917,27 +918,26 @@ export function LauncherApp() {
   // By item, not by place: rows that arrive late (apps, files) never move
   // the selection to another item.
   // With none chosen, the first; but a run that ended a while ago, already
-  // seen, doesn't take it, nor, with nothing typed, a command that captures
-  // or acts on the screen, so a stray ↵ never runs one (startingRow).
+  // seen, doesn't take it, nor, with nothing typed, any row that does more
+  // than open or show something, so a stray ↵ never runs one (startingRow).
   // After a re-rank in place, by place instead: the row now where the
-  // selected one was, so nothing the person was looking at moves.
+  // selected one was, so nothing the person was looking at moves. With
+  // nothing typed no place is kept, and the starting row is chosen again.
   const holding = place && !view && place.query === query ? place : null;
   const chosenRow = holding
     ? holdAfterRerank(holding.index, rows)
     : choosing && selectedId === null
       ? firstChoice(rows, choosing)
       : rows.findIndex((item) => item.id === selectedId);
-  const selected =
-    chosenRow === -1
-      ? startingRow(
-          pressed.current
-            ? rows.map((item) =>
-                item.source === 'run' ? { ...item, fresh: undefined } : item,
-              )
-            : rows,
-          searching,
+  const start = startingRow(
+    pressed.current
+      ? rows.map((item) =>
+          item.source === 'run' ? { ...item, fresh: undefined } : item,
         )
-      : chosenRow;
+      : rows,
+    searching,
+  );
+  const selected = chosenRow === -1 ? start : chosenRow;
   const select = (index: number) => {
     setPlace(null);
     setSelectedId(rows[index]?.id ?? null);
@@ -953,10 +953,18 @@ export function LauncherApp() {
   };
   /** Keeps the list where it is while the re-ranked answer comes: where
    *  it is now, not where it was when the action was asked for. A place
-   *  kept for the text then lapses if something else has been typed. */
+   *  kept for the text then lapses if something else has been typed. With
+   *  nothing typed, the selection is let go of instead, for the starting
+   *  row of the re-ranked list. */
   const holdPlace = () => {
+    const kept = rerankPlace(selectedPlace.current, query);
+    if (!kept) {
+      setPlace(null);
+      setSelectedId(null);
+      return;
+    }
     heldTop.current = listRef.current?.scrollTop ?? 0;
-    setPlace({ index: selectedPlace.current, query });
+    setPlace(kept);
   };
 
   // While the list keeps its place, every new answer leaves the scroll as
@@ -2174,13 +2182,16 @@ export function LauncherApp() {
                 if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
                   recall.current = null;
                 }
+                // ↑ from the top of the list: from the first row, or with
+                // nothing typed, from the starting row or no row.
+                const atTop = atListTop(selected, start, searching);
                 const recalled =
                   step !== 0 &&
                   (recall.current !== null ||
                     (step < 0 &&
                       startsRecall({
                         query,
-                        selected,
+                        selected: atTop ? 0 : selected,
                         cards: jobs.length > 0 || walkAt === 'card',
                         busy: !!attached || !!toolFirst || !!view,
                       })))
@@ -2214,7 +2225,7 @@ export function LauncherApp() {
                     );
                 if (
                   step < 0 &&
-                  selected === 0 &&
+                  atTop &&
                   ((walkAt === 'card' && focusWalkCard()) ||
                     (jobs.length > 0 && focusJobs()))
                 ) {

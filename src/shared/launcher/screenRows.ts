@@ -172,3 +172,18 @@ export function startingRow(
   );
   return first !== -1 ? first : items.findIndex(onlyOpens);
 }
+
+/**
+ * Whether ↑ leaves the list from `selected`, for the search recalled or the
+ * cards above it: from the first row; and with nothing typed, also from the
+ * starting row (`start`) or from no row, as the rows above a starting row
+ * further down are ones the launcher passed over.
+ */
+export function atListTop(
+  selected: number,
+  start: number,
+  typed: boolean,
+): boolean {
+  if (selected === 0) return true;
+  return !typed && (selected === -1 || selected === start);
+}

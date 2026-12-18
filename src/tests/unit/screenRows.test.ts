@@ -6,8 +6,10 @@ import { CAPTURE_COMMANDS } from 'offlane-core/shared/capture/types';
 import { APP_COMMANDS } from 'offlane-core/shared/launcher/commands';
 import type { LauncherItem, Source } from 'offlane-core/shared/launcher/types';
 import { CAPTURES_COMMAND } from '../../shared/capture/keptList';
+import { holdAfterRerank, rerankPlace } from '../../shared/launcher/rerankHold';
 import {
   ACTS_COMMAND_IDS,
+  atListTop,
   OPENS_COMMAND_IDS,
   onlyOpens,
   startingRow,
@@ -202,5 +204,44 @@ describe('the row selected to begin with', () => {
 
   test('typed, a seen run still gives up the selection, as the core has it', () => {
     assert.equal(startingRow([run('run-1'), captureLast], true), 1);
+  });
+});
+
+describe('after a re-rank in place', () => {
+  test('with nothing typed, no place is kept: the starting row is asked again', () => {
+    assert.equal(rerankPlace(2, ''), null);
+    assert.equal(rerankPlace(2, '  '), null);
+    // Pinning moved Capture Last Area Again to the top, where the app was:
+    // the starting row is the app again, not whatever is at place 0.
+    const rows = [captureLast, app('Safari'), app('Mail')];
+    assert.equal(startingRow(rows, false), 1);
+    assert.equal(holdAfterRerank(0, rows), 0);
+  });
+
+  test('with something typed, the place is kept as before', () => {
+    assert.deepEqual(rerankPlace(2, 'saf'), { index: 2, query: 'saf' });
+  });
+});
+
+describe('↑ from the top of the list', () => {
+  test('from the first row, typed or not', () => {
+    assert.equal(atListTop(0, 0, false), true);
+    assert.equal(atListTop(0, 3, true), true);
+  });
+
+  test('with nothing typed, from the starting row further down', () => {
+    assert.equal(atListTop(2, 2, false), true);
+    assert.equal(atListTop(3, 2, false), false);
+    // The rows passed over above the starting row aren't the top.
+    assert.equal(atListTop(1, 2, false), false);
+  });
+
+  test('with nothing typed, from no row', () => {
+    assert.equal(atListTop(-1, -1, false), true);
+  });
+
+  test('typed, only from the first row', () => {
+    assert.equal(atListTop(2, 2, true), false);
+    assert.equal(atListTop(-1, -1, true), false);
   });
 });
