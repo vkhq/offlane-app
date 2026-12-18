@@ -139,6 +139,15 @@ describe('the page with no folder in use', () => {
       NO_FOLDER_WORDS.intro.replace(/^[^.]*\./, ''),
     );
   });
+
+  test('its status can take the focus from the page, but not by Tab', () => {
+    // Where Choose Folder… can't be pressed, the focus goes to the status
+    // after Stop Using, rather than dropping to the page.
+    assert.match(
+      page(),
+      /<span tabindex="-1" class="outline-none">Not in use<\/span>/,
+    );
+  });
 });
 
 describe('what is saved, as the page draws it', () => {

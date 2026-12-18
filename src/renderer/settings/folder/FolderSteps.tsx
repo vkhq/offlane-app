@@ -707,9 +707,10 @@ export function FolderCardView({
  * The card on Home for an install set up before: put once, and nothing
  * moves until the person chooses. Choose Folder… opens the same screens a
  * new install sees; Not Now only closes it, for good, so the line under
- * the buttons says where a folder can be chosen later.
+ * the buttons says where a folder can be chosen later. `afterNotNow` is
+ * where the focus goes then, as the button that had it goes with the card.
  */
-export function FolderCard() {
+export function FolderCard({ afterNotNow }: { afterNotNow?: () => void }) {
   const [known, setKnown] = useFolderKnown();
   // One question on Home at a time: the one about usage data goes first.
   const sharing = useSharing();
@@ -763,7 +764,10 @@ export function FolderCard() {
       {shows && (
         <FolderCardView
           usedBefore={usedBefore}
-          onNotNow={() => card.answer()}
+          onNotNow={() => {
+            card.answer();
+            afterNotNow?.();
+          }}
           onChoose={() => setChoosing(true)}
         />
       )}

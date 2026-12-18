@@ -6,7 +6,8 @@
 // Home the card asks again, once, and its Not Now closes it for good as
 // before. A Stop Using that fails leaves the answer as it was. Once a
 // folder was in use, both say so plainly: Settings that none is in use, not
-// that none was chosen yet, and the card what a folder is for.
+// that none was chosen yet, and the card what a folder is for. The focus
+// goes to what is there next, as each button that had it goes.
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, test } from 'node:test';
 
@@ -100,6 +101,9 @@ async function backToHome() {
 /** Home's card, by its words once a folder was in use. */
 const card = () => findAll(page.body, CARD_WORDS.usedBefore);
 
+/** Home's search field, where the focus goes as the card's Not Now goes. */
+let searchField: FakeElement;
+
 let draw: () => Promise<() => Promise<void>>;
 
 before(async () => {
@@ -165,6 +169,8 @@ before(async () => {
       removeItem: (key: string) => void kept.delete(key),
     },
   });
+  searchField = page.createElement('input');
+  page.body.appendChild(searchField);
   const { createRoot } = await import('react-dom/client');
   const { FolderCard } =
     await import('../../renderer/settings/folder/FolderSteps');
@@ -179,7 +185,9 @@ before(async () => {
         createElement(
           Fragment,
           null,
-          createElement(FolderCard),
+          createElement(FolderCard, {
+            afterNotNow: () => searchField.focus(),
+          }),
           createElement(OfflaneFolder),
         ),
       ),
@@ -213,6 +221,11 @@ describe('Home’s folder card after Stop Using', () => {
       stopFails = true;
       await stopUsing();
       assert.match(page.body.textContent, /couldn’t reach its core/);
+      assert.equal(
+        page.activeElement,
+        findAll(page.body, 'Stop Using…')[0],
+        'the focus goes back to Stop Using…, not to the page',
+      );
       assert.equal(kept.get(CARD_KEY), 'answered');
       await backToHome();
       assert.deepEqual(card(), []);
@@ -234,6 +247,11 @@ describe('Home’s folder card after Stop Using', () => {
 
       await press(findAll(page.body, 'Not Now')[0]);
       assert.deepEqual(card(), []);
+      assert.equal(
+        page.activeElement,
+        searchField,
+        'the focus goes to Home’s search field, not to the page',
+      );
       assert.equal(kept.get(CARD_KEY), 'answered');
       await backToHome();
       assert.deepEqual(card(), [], 'and it stays closed');
@@ -248,6 +266,20 @@ describe('Home’s folder card after Stop Using', () => {
       await press(findAll(page.body, 'Stop Using…')[0]);
       assert.equal(findAll(page.body, STOP_WORDS)[0]?.tagName, 'P');
       assert.match(STOP_WORDS, /Home then offers to choose a folder again\.$/);
+    } finally {
+      await close();
+    }
+  });
+
+  test('the focus goes to Choose Folder…, not to the page', async () => {
+    const close = await draw();
+    try {
+      await stopUsing();
+      const [choose] = findAll(page.body, 'Choose Folder…').filter(
+        (element) => element.tagName === 'BUTTON',
+      );
+      assert.ok(choose, 'Settings offers a folder again');
+      assert.equal(page.activeElement, choose);
     } finally {
       await close();
     }

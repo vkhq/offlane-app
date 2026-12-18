@@ -4,6 +4,8 @@
 // knowing how the folder stands never asks for one. Then the password
 // step, and the two typings of a new password.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { FOLDER_STATES } from 'offlane-core/shared/folder/saving';
@@ -229,6 +231,19 @@ describe('Home’s card', () => {
     );
     // Not as news, which it was only the first time.
     assert.doesNotMatch(cardWords(true), /can now/);
+  });
+
+  test('Not Now on Home sends the focus to the search field', () => {
+    // Home can't be drawn here (it bundles every tool), so its source is
+    // read: the card's Not Now hands the focus to the field.
+    const home = readFileSync(
+      path.join(import.meta.dirname, '../../renderer/components/HomePage.tsx'),
+      'utf8',
+    );
+    assert.match(
+      home,
+      /<FolderCard afterNotNow=\{\(\) => searchField\.current\?\.focus\(\)\} \/>/,
+    );
   });
 });
 

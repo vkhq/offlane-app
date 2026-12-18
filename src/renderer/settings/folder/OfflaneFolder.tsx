@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   type ReactNode,
+  type Ref,
   useEffect,
   useId,
   useRef,
@@ -200,6 +201,13 @@ export function OfflaneFolder() {
   /** Asks for the folder to be measured again, after a choice or a move. */
   const [measures, setMeasures] = useState(0);
   const measure = () => setMeasures((count) => count + 1);
+  /** How many times Stop Using ended, and whether the last left no folder
+   *  in use: each sends the focus to what the page then offers, as the
+   *  question and its buttons are gone. */
+  const [stops, setStops] = useState({ count: 0, none: false });
+  const chooseButton = useRef<HTMLButtonElement>(null);
+  const noFolderStatus = useRef<HTMLSpanElement>(null);
+  const stopButton = useRef<HTMLButtonElement>(null);
   const usedBefore = useFolderUsedBefore();
 
   useEffect(() => {
@@ -249,6 +257,23 @@ export function OfflaneFolder() {
   useEffect(() => {
     if (inUse) noteFolderUsed();
   }, [inUse]);
+
+  // Once Stop Using is done the page offers a folder again: the focus goes
+  // to Choose Folder…, or to the line saying none is in use where that
+  // button can't be pressed, rather than dropping to the page. One that
+  // failed sends it back to Stop Using…, under what went wrong.
+  const seenStop = useRef(stops.count);
+  useEffect(() => {
+    if (seenStop.current === stops.count) return;
+    seenStop.current = stops.count;
+    if (!stops.none) {
+      stopButton.current?.focus();
+      return;
+    }
+    const button = chooseButton.current;
+    if (button && !button.disabled) button.focus();
+    else noFolderStatus.current?.focus();
+  }, [stops]);
 
   useEffect(() => {
     if (!api || !inUse) return;
@@ -358,6 +383,8 @@ export function OfflaneFolder() {
           <NoFolder
             suggested={view.suggested}
             usedBefore={usedBefore}
+            chooseRef={chooseButton}
+            statusRef={noFolderStatus}
             disabled={disabled || choosing}
             onChoose={startFolderChoosing}
             footer={<Said error={error} said={said} />}
@@ -546,13 +573,19 @@ export function OfflaneFolder() {
                 disabled={disabled}
                 onConfirm={() => {
                   setStopping(false);
+                  let none = false;
+                  // `act` takes in any failure itself, so this runs once
+                  // the page is no longer busy, whatever the answer.
                   void act('stop', api.stop, (done) => {
                     tookDone(done);
+                    none = done.view.state === 'none';
                     // With no folder now, Home asks for one again, once:
                     // the card's answer, written when a folder was chosen
                     // from it, would otherwise keep it away for good.
-                    if (done.view.state === 'none') showFolderCardAgain();
-                  });
+                    if (none) showFolderCardAgain();
+                  }).then(() =>
+                    setStops(({ count }) => ({ count: count + 1, none })),
+                  );
                 }}
                 onCancel={() => setStopping(false)}
               >
@@ -582,6 +615,7 @@ export function OfflaneFolder() {
             note="Offlane carries on with what this Mac has, and saves to no folder."
           >
             <button
+              ref={stopButton}
               type="button"
               disabled={disabled || moving !== null}
               onClick={() => setStopping(true)}
@@ -664,6 +698,8 @@ export function OldCopy({
 export function NoFolder({
   suggested,
   usedBefore = false,
+  chooseRef,
+  statusRef,
   disabled,
   onChoose,
   footer,
@@ -672,6 +708,10 @@ export function NoFolder({
   suggested: string;
   /** Whether a folder was in use on this Mac before. */
   usedBefore?: boolean;
+  /** Choose Folder… and the line saying none is in use, for the page to
+   *  send the focus to. */
+  chooseRef?: Ref<HTMLButtonElement>;
+  statusRef?: Ref<HTMLSpanElement>;
   disabled: boolean;
   onChoose: () => void;
   footer?: ReactNode;
@@ -683,12 +723,21 @@ export function NoFolder({
       intro={noFolderIntro(usedBefore)}
       footer={footer}
     >
-      <Row label={NO_FOLDER_WORDS.status} />
+      <Row
+        label={
+          // Focusable only from the page, never by Tab, for when Choose
+          // Folder… can't take the focus.
+          <span ref={statusRef} tabIndex={-1} className="outline-none">
+            {NO_FOLDER_WORDS.status}
+          </span>
+        }
+      />
       <Row
         label={suggested}
         note="The folder Offlane suggests. You can choose another, or one you copied from another Mac."
       >
         <button
+          ref={chooseRef}
           type="button"
           disabled={disabled}
           onClick={onChoose}

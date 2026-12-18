@@ -154,7 +154,9 @@ export function HomePage() {
         </div>
 
         <AskCard />
-        <FolderCard />
+        {/* Not Now takes the card away with the button that had the
+            focus, so the focus goes back to the search field. */}
+        <FolderCard afterNotNow={() => searchField.current?.focus()} />
         <AccountCard />
 
         {/* The column every row sits in, centred. For cards it is sized so
