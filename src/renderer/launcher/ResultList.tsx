@@ -91,6 +91,9 @@ export const resultId = (index: number) => `launcher-result-${index}`;
 
 export const RESULTS_ID = 'launcher-results';
 
+/** The id of a section's heading, by the section's place in the list. */
+export const headingId = (place: number) => `${RESULTS_ID}-heading-${place}`;
+
 /** A file's icon, by its kind. */
 export const fileIcons: Record<FileKind, AppIcon> = {
   video: Film,
@@ -693,7 +696,7 @@ export function ResultList({
       {...pointer}
       className="group/rows px-2 pb-1"
     >
-      {sections.map(({ heading, items }) => {
+      {sections.map(({ heading, items }, place) => {
         if (items.length === 0) return null;
         const start = first;
         first += items.length;
@@ -704,6 +707,8 @@ export function ResultList({
           // heading is read with the section's first row instead.
           <div key={heading} role="none">
             <p
+              // By this id the list is placed so the heading is never cut.
+              id={headingId(place)}
               // Read with the first row below; it isn't a row to choose.
               aria-hidden
               className="flex h-launcher-heading items-end px-2 pb-1.5 text-launcher-caption font-medium text-launcher-soft"

@@ -103,10 +103,10 @@ function listSpans(list: HTMLElement, selected: number) {
   const headings = [...list.querySelectorAll<HTMLElement>(headingSelector)];
   const row = selected < 0 ? null : document.getElementById(resultId(selected));
   const inList = row !== null && list.contains(row);
+  // A section's rows and its heading share one parent, which is not a
+  // group: the list must have the rows as its own for accessibility.
   const heading = inList
-    ? row
-        .closest<HTMLElement>('[role="group"]')
-        ?.querySelector<HTMLElement>(headingSelector)
+    ? row.parentElement?.querySelector<HTMLElement>(headingSelector)
     : null;
   return {
     headings: headings.map(span),

@@ -277,6 +277,20 @@ describe('the result list', () => {
     );
   });
 
+  test('keeps each heading by its id beside its section’s rows', () => {
+    // The list is placed by these: a heading found by its id, and the
+    // selected row's heading as the one under the same parent.
+    for (const [place, first] of [
+      [0, 'launcher-result-0'],
+      [1, 'launcher-result-1'],
+    ] as const) {
+      const at = html.indexOf(`<p id="launcher-results-heading-${place}"`);
+      assert.ok(at >= 0, `heading ${place}`);
+      const after = html.slice(at);
+      assert.match(after, new RegExp(`^<p [^>]*>[^<]*</p><div id="${first}"`));
+    }
+  });
+
   test('says the selected row wherever the selection moves', () => {
     assert.deepEqual(said(draw(0)), ['true', 'false', 'false']);
     assert.deepEqual(said(draw(2)), ['false', 'false', 'true']);
