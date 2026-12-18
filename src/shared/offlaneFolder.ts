@@ -752,6 +752,16 @@ export const FORGOT_WORDS = {
     'Forgotten it? Set a new one on a Mac where it was typed before, then type that here.',
 } as const;
 
+/** Said once Stop Using has put results back in the Download Folder,
+ *  named as words, as they were saved inside the folder no longer used. */
+export const resultsBackWords = (where: string): string =>
+  `Results save to your Download Folder again, at ${where}.`;
+
+/** Said where they couldn't be put back, with where they still go, as
+ *  words, and where in Settings another place is chosen. */
+export const resultsNotBackWords = (where: string): string =>
+  `Results still save to ${where}. Choose where they go in Settings › Preferences › Downloads.`;
+
 /** Said when Move Here comes with no place kept to move to. */
 export const NOTHING_TO_MOVE = 'Choose where to move it first.';
 

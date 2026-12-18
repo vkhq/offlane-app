@@ -72,7 +72,9 @@ import {
   READABLE_PARTS,
   RESULTS_REFUSALS,
   RESULTS_WHILE_MOVING,
+  resultsBackWords,
   resultsHereRefusal,
+  resultsNotBackWords,
   savedWords,
   severalOfflaneFolders,
   waitingWords,
@@ -1192,6 +1194,8 @@ describe('Settings’ messages to main', () => {
       pick: { use: 'make', path: params.path, notes: [] },
     }),
     refuse = {} as Record<string, string>,
+    saveDir = path.join(HOME, 'Downloads'),
+    downloads = undefined as string | undefined,
   } = {}) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: unknown }[] = [];
@@ -1236,7 +1240,7 @@ describe('Settings’ messages to main', () => {
       }),
       'folder.stop': () => NONE,
       'settings.get': () => ({
-        downloadDir: path.join(HOME, 'Downloads'),
+        downloadDir: saveDir,
         toolkitsOnboarded: true,
       }),
       'settings.update': () => ({}),
@@ -1271,6 +1275,7 @@ describe('Settings’ messages to main', () => {
       ...deps,
       ipcHandle: ipcAdapter(deps),
       home: HOME,
+      ...(downloads !== undefined && { downloads }),
       suggested: SUGGESTED,
       chooseFolder: async (_page, kind, { from }) => {
         dialogs.push({ kind, from });
@@ -1481,7 +1486,93 @@ describe('Settings’ messages to main', () => {
       null,
     );
     assert.equal((await fromPage(OFFLANE_FOLDER_IPC.confirmMove)).ok, false);
-    assert.deepEqual(methods(), ['folder.state', 'folder.move', 'folder.stop']);
+    // Results are saved outside the folder, so they stay where they are.
+    assert.deepEqual(methods(), [
+      'folder.state',
+      'folder.move',
+      'folder.state',
+      'settings.get',
+      'folder.stop',
+    ]);
+    assert.equal((answer.value as { said: unknown }).said, null);
+  });
+
+  test('Stop Using puts results saved in the folder back in the Download Folder', async () => {
+    const downloads = path.join(HOME, 'Downloads');
+    const { fromPage, asked } = wired({
+      saveDir: path.join(FOLDER, 'data'),
+      downloads,
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.equal(answer.ok, true);
+    const update = asked.filter(({ method }) => method === 'settings.update');
+    assert.deepEqual(update, [
+      { method: 'settings.update', params: { downloadDir: downloads } },
+    ]);
+    // After the folder is let go of, never before.
+    const order = asked.map(({ method }) => method);
+    assert.ok(order.indexOf('folder.stop') < order.indexOf('settings.update'));
+    const done = answer.value as { said: string; view: { where: unknown } };
+    assert.equal(done.view.where, null);
+    assert.equal(done.said, resultsBackWords('~/Downloads'));
+    assert.doesNotMatch(done.said, new RegExp(HOME));
+  });
+
+  test('a Download Folder given elsewhere is the one results go back to', async () => {
+    const downloads = path.join(HOME, 'Elsewhere', 'Downloads');
+    const { fromPage, asked } = wired({ saveDir: FOLDER, downloads });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.deepEqual(
+      asked.find(({ method }) => method === 'settings.update')?.params,
+      { downloadDir: downloads },
+    );
+    assert.equal(
+      (answer.value as { said: string }).said,
+      resultsBackWords('~/Elsewhere/Downloads'),
+    );
+  });
+
+  test('a folder whose name only starts the same keeps its results', async () => {
+    const { fromPage, methods } = wired({
+      saveDir: `${FOLDER} Results`,
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.equal(answer.ok, true);
+    assert.ok(!methods().includes('settings.update'));
+  });
+
+  test('results that can’t be put back are said, with where they still go', async () => {
+    const { fromPage } = wired({
+      saveDir: path.join(FOLDER, 'data'),
+      refuse: { 'settings.update': 'That folder no longer exists.' },
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    // The folder is no longer used all the same.
+    assert.equal(answer.ok, true);
+    assert.equal(
+      (answer.value as { said: string }).said,
+      resultsNotBackWords('~/Offlane/data'),
+    );
+  });
+
+  test('a stop the core refuses leaves where results go as it was', async () => {
+    const { fromPage, methods } = wired({
+      saveDir: path.join(FOLDER, 'data'),
+      refuse: { 'folder.stop': FOLDER_REFUSALS.scriptsNotCopied },
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.equal(answer.ok, false);
+    assert.ok(!methods().includes('settings.update'));
+  });
+
+  test('with no folder in use, Stop Using changes nothing of where results go', async () => {
+    const { fromPage, methods } = wired({
+      view: NONE,
+      saveDir: path.join(FOLDER, 'data'),
+    });
+    await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.ok(!methods().includes('settings.get'));
+    assert.ok(!methods().includes('settings.update'));
   });
 
   test('a new password goes to the core with the current one, or without it where forgotten', async () => {

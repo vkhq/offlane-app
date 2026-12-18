@@ -23,6 +23,7 @@ import {
 import { showFolderStep } from 'offlane-core/shared/folder/launcherCommands';
 import { DEFAULT_CLASH } from 'offlane-core/shared/folder/opening';
 import { DATA, FOLDER_NAME } from 'offlane-core/shared/folder/layout';
+import { within } from 'offlane-core/shared/folder/pick';
 import type { StorageReport } from 'offlane-core/shared/storage';
 import {
   checkedWords,
@@ -43,7 +44,9 @@ import {
   passwordParam,
   pickOf,
   pickView,
+  resultsBackWords,
   resultsHereRefusal,
+  resultsNotBackWords,
   severalOfflaneFolders,
   viewIn,
 } from '../shared/offlaneFolder';
@@ -119,6 +122,10 @@ export type OfflaneFolderIpcDeps = {
   appOrigin: string;
   /** The person's home folder, which a folder is shown from as "~". */
   home: string;
+  /** The Download Folder Offlane starts with, macOS's Downloads, where
+   *  results go back to once the folder they were saved in is no longer
+   *  used. Its place in the home folder where not given. */
+  downloads?: string;
   /** The folder Offlane suggests. Always given: tests give a temporary
    *  folder, so none can reach a real one. */
   suggested: string;
@@ -497,9 +504,28 @@ export function registerOfflaneFolderIpc(
     const answer = await call(page, 'folder.check');
     return done(page, answer, checkedWords(answer));
   });
+  // Results saved inside the folder would go on being saved there once it
+  // is no longer used, which the person would expect to stop with it. The
+  // core keeps the save folder as it is, and doesn't know where results
+  // went before the folder was used, so they go back to the Download Folder
+  // Offlane starts with, and Settings says so. Results saved anywhere else
+  // stay where they are.
   handleFrom(OFFLANE_FOLDER_IPC.stop, async (page) => {
     shown.delete(page.id);
-    return done(page, await call(page, 'folder.stop'));
+    const folder = folderPathOf(await call(page, 'folder.state'));
+    const saved = folder === null ? null : await saveFolder(page);
+    const answer = await call(page, 'folder.stop');
+    if (folder === null || saved === null || !within(saved, folder)) {
+      return done(page, answer);
+    }
+    const downloads = deps.downloads ?? path.join(home, 'Downloads');
+    try {
+      await call(page, 'settings.update', { downloadDir: downloads });
+    } catch {
+      log('Results still go to the stopped folder’s save folder.');
+      return done(page, answer, resultsNotBackWords(folderWords(saved, home)));
+    }
+    return done(page, answer, resultsBackWords(folderWords(downloads, home)));
   });
 
   // Shown as the launcher's Show Offlane Folder shows it: refused, in its

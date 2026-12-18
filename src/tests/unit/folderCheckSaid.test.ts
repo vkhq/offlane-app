@@ -2,7 +2,8 @@
 // What Check Folder and Stop Using say, in Settings › Offlane Folder: under
 // the Folder section that holds their buttons, near the bottom of the page,
 // never under the folder's own section at the top, which is scrolled out
-// of view by then. It is brought into view as it is said.
+// of view by then. It is brought into view as it is said. Once Stop Using
+// is done, the page says where results are saved now.
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, test } from 'node:test';
 
@@ -11,6 +12,7 @@ import {
   folderDetailsView,
   type FolderDone,
   type OfflaneFolderApi,
+  resultsBackWords,
 } from '../../shared/offlaneFolder';
 import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
 
@@ -18,11 +20,14 @@ const HOME = '/Users/someone';
 const FOLDER = `${HOME}/Offlane`;
 const MATCHED = 'Everything matched. Nothing needed putting right.';
 
+/** Whether a folder is in use, as main's next answer says. */
+let inUse = true;
+
 const details = () =>
   folderDetailsView(
     {
-      path: FOLDER,
-      state: 'ready',
+      path: inUse ? FOLDER : null,
+      state: inUse ? 'ready' : 'none',
       words: 'Saved to your Offlane folder.',
       private: 'saved',
       privateWords: 'What’s private is locked with your password.',
@@ -36,13 +41,19 @@ const details = () =>
       notes: [],
       moving: null,
     },
-    { home: HOME, suggested: FOLDER, saveFolder: `${HOME}/Downloads` },
+    {
+      home: HOME,
+      suggested: FOLDER,
+      saveFolder: inUse ? `${FOLDER}/data` : null,
+    },
   );
 
 let page: FakeDocument;
 /** Whether main refuses Check Folder, and Stop Using, as when the core is
  *  away. */
 let fails = false;
+/** What Stop Using says once done, as main answers it. */
+const BACK = resultsBackWords('~/Downloads');
 /** The elements brought into view, in turn. */
 const scrolled: FakeElement[] = [];
 
@@ -110,7 +121,9 @@ before(async () => {
       return { view: details(), said: MATCHED };
     },
     stop: async (): Promise<FolderDone> => {
-      throw new Error('The folder couldn’t be let go of now.');
+      if (fails) throw new Error('The folder couldn’t be let go of now.');
+      inUse = false;
+      return { view: details(), said: BACK };
     },
     reveal: never,
     resultsHere: never,
@@ -157,6 +170,7 @@ before(async () => {
 
 describe('what Check Folder and Stop Using say, and where', () => {
   beforeEach(() => {
+    inUse = true;
     fails = false;
     scrolled.length = 0;
   });
@@ -205,6 +219,7 @@ describe('what Check Folder and Stop Using say, and where', () => {
   test('a Stop Using that fails says why under its button', async () => {
     const close = await draw();
     try {
+      fails = true;
       await press(findAll(page.body, 'Stop Using…')[0]);
       await press(findAll(page.body, 'Stop Using').at(-1));
       const said = saidWith('The folder couldn’t be let go of now.');
@@ -213,6 +228,20 @@ describe('what Check Folder and Stop Using say, and where', () => {
         sectionOf(said[0]) === sectionOf(findAll(page.body, 'Stop Using…')[0]),
         'under the Folder section',
       );
+    } finally {
+      await close();
+    }
+  });
+
+  test('once Stop Using is done, Settings says where results go now', async () => {
+    const close = await draw();
+    try {
+      assert.match(page.body.textContent, /~\/Offlane\/data/);
+      await press(findAll(page.body, 'Stop Using…')[0]);
+      await press(findAll(page.body, 'Stop Using').at(-1));
+      assert.equal(saidWith(BACK).length, 1, 'said once');
+      assert.match(page.body.textContent, /Not in use/);
+      assert.doesNotMatch(page.body.textContent, /~\/Offlane\/data/);
     } finally {
       await close();
     }
