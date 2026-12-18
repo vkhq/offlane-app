@@ -1,6 +1,7 @@
 // The lines under a run's title on its launcher card, as the card draws
 // them. No Electron, Node or React imports, so the page and the unit tests
 // load it.
+import { SHEET_WORDS } from 'offlane-core/shared/sheets/formats';
 
 /**
  * The most letters a saved file's name takes on a card. "Saved as", the
@@ -118,9 +119,16 @@ export function shortNames(line: string, most = CARD_NAME_LETTERS): string {
 const WARNS = /\b(?:left out|skipped)\b|\bcouldn[’']t be kept\b/i;
 
 /** What a tool's note says of a format the person chose, which keeps only
- *  part of a document by its nature: what they asked for, not a warning. */
+ *  part of a document by its nature: what they asked for, not a warning.
+ *  Each is said with every result made in that format, so a warning for it
+ *  would be drawn on every such card and tell the person nothing: a
+ *  document as plain text, a PDF's text alone, a spreadsheet's values
+ *  alone, and a laid-out document made into one whose words flow. */
 const CHOSEN: readonly string[] = [
   'Saved as plain text: formatting and pictures are left out.',
+  'Only the PDF’s text was kept: pictures, and where things sat on its pages, were left out.',
+  SHEET_WORDS.valuesOnly,
+  'Page design isn’t kept: headers, footers, columns and exact fonts are left out.',
 ];
 
 /** A line without the names in it, so a file called "skipped.mov" never

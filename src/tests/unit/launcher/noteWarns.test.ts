@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
 import { savedAwayLine } from 'offlane-core/shared/saveTargets';
+import { SHEET_WORDS } from 'offlane-core/shared/sheets/formats';
 import { JobCards } from '../../../renderer/launcher/JobCards';
 import { Check, CircleAlert } from '../../../renderer/components/icons';
 import { noteWarns } from '../../../shared/launcher/cardDetail';
@@ -62,6 +63,9 @@ describe('a run’s note that warns', () => {
       // Convert PDF's words for pictures it couldn't keep.
       'Saved as report.docx (2 MB). The pictures of 3 pages couldn’t be kept, so only their text is there.',
       'Saved as report.docx (2 MB). The picture of 1 page couldn’t be kept, so only its text is there.',
+      // A chosen format's own note doesn't hide a warning said beside it.
+      'Saved as report.md (4 KB). Page design isn’t kept: headers, footers, columns and exact fonts are left out. Some pictures were left out to keep the file small.',
+      `Saved as sales.csv (2 KB). ${SHEET_WORDS.valuesOnly} ${SHEET_WORDS.macros}`,
     ]) {
       assert.equal(noteWarns(note), true, note);
     }
@@ -83,6 +87,13 @@ describe('a run’s note that warns', () => {
       'Saved as notes.txt (4 KB). Saved as plain text: formatting and pictures are left out.',
       'Saved as plain text: formatting and pictures are left out.',
       `${REASON}\nSaved as notes.txt (4 KB). Saved as plain text: formatting and pictures are left out.`,
+      // The notes said with every result in a format the person chose:
+      // a PDF's text alone, a spreadsheet's values alone, and a laid-out
+      // document whose words now flow. Warning on each would mean every
+      // such card warned.
+      'Saved as report.md (4 KB). Only the PDF’s text was kept: pictures, and where things sat on its pages, were left out.',
+      `Saved as sales.csv (2 KB). ${SHEET_WORDS.valuesOnly}`,
+      'Saved as report.md (4 KB). Page design isn’t kept: headers, footers, columns and exact fonts are left out.',
       'Saved as couldn’t be kept.txt (4 KB).',
       '',
     ]) {
