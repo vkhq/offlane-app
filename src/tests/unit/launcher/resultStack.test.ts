@@ -188,7 +188,7 @@ describe('the first section heading under the cards', () => {
     }
     assert.match(
       markup,
-      /<p id="[^"]*-heading-0" role="presentation" class="[^"]*\bh-launcher-heading\b/,
+      /<p aria-hidden="true" class="[^"]*\bh-launcher-heading\b/,
     );
   });
 });

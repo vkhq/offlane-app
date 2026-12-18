@@ -246,7 +246,8 @@ describe('the card in the list', () => {
       row.props['aria-label'],
       '6 Feet to meter equals 1.8288 Meters',
     );
-    assert.equal(row.props['aria-description'], 'Copy Answer');
+    // Its section's heading first, as it is the section's first row.
+    assert.equal(row.props['aria-description'], 'Calculator. Copy Answer');
     assert.match(row.props.class, /\bh-launcher-calc-card\b/);
     assert.match(row.props.class, /\brounded-launcher-card-css squircle\b/);
     // Selected, it has the selected row's fill.
@@ -339,7 +340,8 @@ describe('the card in the list', () => {
   test('leaves a colour as its row, with its swatch', () => {
     const { html, row } = drawn(rowOf('#ff0000'));
     assert.equal(row.props['aria-label'], undefined);
-    assert.equal(row.props['aria-description'], undefined);
+    // Only its section's heading: no card, so nothing to copy is said.
+    assert.equal(row.props['aria-description'], 'Calculator');
     assert.match(row.props.class, /\bh-launcher-answer\b/);
     assert.doesNotMatch(html, /h-launcher-calc-card/);
     assert.match(html, /<rect[^>]*fill="#ff0000"/);

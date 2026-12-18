@@ -92,7 +92,8 @@ describe('a phrase’s rows in the list', () => {
   test('a dial is read as one: its stop, where it is, and how to move it', () => {
     const [dial, plain] = options(draw());
     assert.match(dial, /aria-label="For 2 Hours, Until 13:35, 3 of 4"/);
-    assert.match(dial, /aria-description="← and → change it"/);
+    // After the phrase's title, as the dial's row starts its section.
+    assert.match(dial, /aria-description="Don’t Sleep. ← and → change it"/);
     assert.match(dial, /h-launcher-dial\b/);
     // A row with no dial is a row as any other.
     assert.doesNotMatch(plain, /aria-label=/);

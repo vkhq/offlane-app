@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { menuKey, typeSelect } from '../../../shared/launcher/menuKeys';
 import { DEFAULT_MOVE_KEYS } from 'offlane-core/shared/launcher/moveKeys';
+import { NO_TICKS, type Ticks } from '../../../shared/launcher/multiSelect';
 import type { ActionDescriptor } from 'offlane-core/shared/launcher/types';
 
 const require = createRequire(import.meta.filename);
@@ -53,6 +54,35 @@ function tagsOf(html: string): Tag[] {
 const withRole = (tags: Tag[], role: string) =>
   tags.filter(({ props }) => props.role === role);
 const ids = (tags: Tag[]) => new Set(tags.map(({ props }) => props.id));
+
+/** Elements that are never closed. */
+const VOID = new Set(['img', 'input', 'br', 'hr', 'meta', 'link']);
+
+/**
+ * For each element with the inner role, the roles of the elements between it
+ * and the nearest element with the outer role around it ("" where one has
+ * none), from the outside in.
+ */
+function rolesBetween(html: string, outer: string, inner: string): string[][] {
+  const open: string[] = [];
+  const found: string[][] = [];
+  for (const [, close, name, rest, selfClosed] of html.matchAll(
+    /<(\/?)([a-z]+)((?:\s[^>]*?)?)(\/?)>/g,
+  )) {
+    if (close) {
+      open.pop();
+      continue;
+    }
+    const role = /\srole="([^"]*)"/.exec(rest)?.[1] ?? '';
+    if (role === inner) {
+      const from = open.lastIndexOf(outer);
+      assert.ok(from >= 0, `a ${inner} outside any ${outer}`);
+      found.push(open.slice(from + 1));
+    }
+    if (!selfClosed && !VOID.has(name)) open.push(role);
+  }
+  return found;
+}
 
 describe('the ⌘K menu', () => {
   const actions = [
@@ -186,32 +216,37 @@ describe('the result list', () => {
     source: 'snippet',
     actions: ['do'],
   });
-  const tags = tagsOf(
+  const sections = [
+    { heading: 'Suggestions', items: [item('a', 'Alpha') as never] },
+    {
+      heading: 'Commands',
+      items: [item('b', 'Beta'), item('c', 'Gamma')] as never,
+    },
+  ];
+  const draw = (selected: number, ticks?: Ticks) =>
     renderToStaticMarkup(
       createElement(ResultList, {
-        sections: [
-          { heading: 'Suggestions', items: [item('a', 'Alpha') as never] },
-          {
-            heading: 'Commands',
-            items: [item('b', 'Beta'), item('c', 'Gamma')] as never,
-          },
-        ],
-        selected: 1,
+        sections,
+        selected,
+        ticks,
         onSelect: () => {},
         onRun: () => {},
       }),
-    ),
-  );
+    );
+  const html = draw(1);
+  const tags = tagsOf(html);
+  /** Whether each row is said to be selected, in the list's order. */
+  const said = (markup: string) =>
+    withRole(tagsOf(markup), 'option').map(
+      ({ props }) => props['aria-selected'],
+    );
 
   test('is a listbox of options, the selected one said so', () => {
     const [list] = withRole(tags, 'listbox');
     assert.equal(list.props.id, 'launcher-results');
     const options = withRole(tags, 'option');
     assert.equal(options.length, 3);
-    assert.deepEqual(
-      options.map(({ props }) => props['aria-selected']),
-      ['false', 'true', 'false'],
-    );
+    assert.deepEqual(said(html), ['false', 'true', 'false']);
     // The search field points at them by these ids.
     assert.deepEqual(
       options.map(({ props }) => props.id),
@@ -219,17 +254,45 @@ describe('the result list', () => {
     );
   });
 
-  test('has each section as a group named by its heading', () => {
-    const groups = withRole(tags, 'group');
-    assert.equal(groups.length, 2);
-    const headings = groups.map(({ props }) =>
-      tags.find((tag) => tag.props.id === props['aria-labelledby']),
-    );
-    for (const heading of headings) {
-      assert.ok(heading);
-      // Not read as a row of its own.
-      assert.equal(heading.props.role, 'presentation');
+  test('has every row as one of its own children, so it can say which is selected', () => {
+    // On macOS the list's selected children are found among its own
+    // children only: a group around a section's rows would hide them.
+    assert.equal(withRole(tags, 'group').length, 0);
+    const rows = rolesBetween(html, 'listbox', 'option');
+    assert.equal(rows.length, 3);
+    for (const between of rows) {
+      assert.deepEqual(between, ['none']);
     }
+  });
+
+  test('reads a section’s heading with its first row, not as a row', () => {
+    const headings = tags.filter(({ name }) => name === 'p');
+    assert.equal(headings.length, 2);
+    for (const heading of headings) {
+      assert.equal(heading.props['aria-hidden'], 'true');
+    }
+    assert.deepEqual(
+      withRole(tags, 'option').map(({ props }) => props['aria-description']),
+      ['Suggestions', 'Commands', undefined],
+    );
+  });
+
+  test('says the selected row wherever the selection moves', () => {
+    assert.deepEqual(said(draw(0)), ['true', 'false', 'false']);
+    assert.deepEqual(said(draw(2)), ['false', 'false', 'true']);
+    // With no row selected, as on an empty launcher with no row to start
+    // on, none is said to be.
+    assert.deepEqual(said(draw(-1)), ['false', 'false', 'false']);
+  });
+
+  test('says the rows chosen together, while there are any', () => {
+    const ticks: Ticks = { ids: ['a', 'c'], anchor: 'a', base: [] };
+    const markup = draw(1, ticks);
+    assert.deepEqual(said(markup), ['true', 'false', 'true']);
+    const [list] = withRole(tagsOf(markup), 'listbox');
+    assert.equal(list.props['aria-multiselectable'], 'true');
+    // With none chosen, the selected row again.
+    assert.deepEqual(said(draw(1, NO_TICKS)), ['false', 'true', 'false']);
   });
 });
 

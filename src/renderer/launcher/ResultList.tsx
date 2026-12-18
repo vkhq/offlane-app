@@ -597,6 +597,14 @@ function labelOf(item: LauncherItem): string {
   return kindLabel[item.source];
 }
 
+/** What a row's description reads: its section's heading, where it starts
+ *  one, then its own note; nothing when it has neither. */
+const described = (
+  heading: string | undefined,
+  note: string | undefined,
+): string | undefined =>
+  [heading, note].filter(Boolean).join('. ') || undefined;
+
 /** A group of rows under a heading; one with no rows isn't shown. */
 export interface ResultSection {
   heading: string;
@@ -685,17 +693,19 @@ export function ResultList({
       {...pointer}
       className="group/rows px-2 pb-1"
     >
-      {sections.map(({ heading, items }, place) => {
+      {sections.map(({ heading, items }) => {
         if (items.length === 0) return null;
         const start = first;
         first += items.length;
-        const headingId = `${RESULTS_ID}-heading-${place}`;
         return (
-          <div key={heading} role="group" aria-labelledby={headingId}>
+          // Not a group: on macOS the list says which of its own children
+          // are selected, so every row must be one of them, or the selected
+          // row is found only while the search field has the keys. The
+          // heading is read with the section's first row instead.
+          <div key={heading} role="none">
             <p
-              id={headingId}
-              // It names its group; it isn't a row to choose.
-              role="presentation"
+              // Read with the first row below; it isn't a row to choose.
+              aria-hidden
               className="flex h-launcher-heading items-end px-2 pb-1.5 text-launcher-caption font-medium text-launcher-soft"
             >
               {heading}
@@ -764,14 +774,17 @@ export function ResultList({
                         ? dialLabel(dial)
                         : (keptRowSpoken(item) ?? runRowSpoken(item))
                   }
-                  aria-description={
+                  // The first row of a section also says the section's
+                  // heading, as moving into a group would.
+                  aria-description={described(
+                    offset === 0 ? heading : undefined,
                     item.dimmed ??
-                    (card && item.actions.includes('copy-result')
-                      ? 'Copy Answer'
-                      : dial
-                        ? DIAL_HINT
-                        : undefined)
-                  }
+                      (card && item.actions.includes('copy-result')
+                        ? 'Copy Answer'
+                        : dial
+                          ? DIAL_HINT
+                          : undefined),
+                  )}
                   className={`${
                     dial
                       ? `flex h-launcher-dial flex-col justify-center rounded-launcher-card-css squircle px-4 ${
