@@ -1,45 +1,166 @@
-// The rows the launcher never selects by itself with nothing typed: commands
-// that take a picture of the screen, record it, or act on it at once. ↵ runs
-// the selected row, so a stray ↵ on an empty launcher, or a second one after
-// a run ends, would otherwise make a capture nobody asked for. Typed for,
-// they are selected as any other row is. No Electron, Node or React
-// imports, so the launcher page and the unit tests load it.
+// The rows the launcher may select by itself with nothing typed, and after
+// a run: only those that open or show something. ↵ runs the selected row,
+// so a stray ↵ on an empty launcher, or a second one after a run ends,
+// must never take a capture, move a window, put the Mac to sleep or change
+// a setting nobody asked for. A row is let through only when it is known
+// to open or show something; anything else, a command added later among
+// them, is passed over until it is looked at. Typed for, every row is
+// selected as any other is. No Electron, Node or React imports, so the
+// launcher page and the unit tests load it.
 import { RECORD_COMMANDS } from 'offlane-core/shared/capture/recording';
 import { CAPTURE_COMMANDS } from 'offlane-core/shared/capture/types';
-import {
-  BRIGHTER_DISPLAY_COMMAND,
-  DIMMER_DISPLAY_COMMAND,
-} from 'offlane-core/shared/launcher/brightness';
-import { PICK_COLOUR_COMMAND } from 'offlane-core/shared/launcher/colourSampler';
 import { firstSelected } from 'offlane-core/shared/launcher/finished';
-import { SCREEN_TEXT_COMMAND } from 'offlane-core/shared/launcher/screenText';
+import { SYSTEM_COMMANDS } from 'offlane-core/shared/launcher/systemCommands';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
-import { WIPE_LOCK_COMMAND } from 'offlane-core/shared/launcher/wipeLock';
+import {
+  WINDOW_COMMANDS,
+  WINDOW_MORE_COMMANDS,
+} from 'offlane-core/shared/windows/commands';
+import { CAPTURES_COMMAND } from '../capture/keptList';
 
-/** The commands that capture, record or act on the screen, by id. */
-export const SCREEN_COMMAND_IDS: ReadonlySet<string> = new Set([
-  ...CAPTURE_COMMANDS.map(({ id }) => id),
-  ...RECORD_COMMANDS.map(({ id }) => id),
-  SCREEN_TEXT_COMMAND.id,
-  PICK_COLOUR_COMMAND.id,
-  WIPE_LOCK_COMMAND.id,
-  BRIGHTER_DISPLAY_COMMAND.id,
-  DIMMER_DISPLAY_COMMAND.id,
+/** The commands that only open or show something: a window of Offlane's,
+ *  a folder, or a view, list or form in the panel, where nothing is done
+ *  until the person does it there. */
+export const OPENS_COMMAND_IDS: ReadonlySet<string> = new Set([
+  'command:open-offlane',
+  'command:history',
+  'command:settings',
+  'command:launcher-settings',
+  'command:account',
+  'command:offlane-folder-settings',
+  'command:show-save-folder',
+  'command:show-offlane-folder',
+  'command:about-launcher',
+  'command:calc-history',
+  'command:create-quicklink',
+  'command:edit-quicklinks',
+  'command:quicklink-library',
+  'command:start-timer',
+  'command:timers',
+  'command:clipboard-history',
+  'command:translate',
+  'command:character-finder',
+  'command:screenshot-finder',
+  'command:search-menus',
+  'command:recent-colours',
+  'command:search-recordings',
+  'command:quick-add',
+  'command:agenda',
+  'command:today',
+  'command:idle-app-closer',
+  'command:work-session',
+  'command:shelf',
+  'command:projects',
+  'command:edge-tray',
+  'command:sound-outputs',
+  'command:search-windows',
+  'command:permission-check-results',
+  'command:search-snippets',
+  'command:create-snippet',
+  'command:automatic-backups',
+  'command:choose-file',
+  'command:search-file-contents',
+  'command:more-file-contents',
+  'command:system-activity-board',
+  'command:system-disk-tidy',
+  CAPTURES_COMMAND.id,
 ]);
 
-/** Whether ↵ on `item` would capture, record or act on the screen. */
-export function actsOnScreen(item: Pick<LauncherItem, 'id'>): boolean {
-  return SCREEN_COMMAND_IDS.has(item.id);
+/** The commands that do something as soon as ↵ runs them: to the screen,
+ *  a window, the Mac, a setting, the clipboard or Offlane's data. Never a
+ *  starting row. Listed, though anything not in OPENS_COMMAND_IDS is
+ *  treated so, so that a test can find a command in neither list. */
+export const ACTS_COMMAND_IDS: ReadonlySet<string> = new Set([
+  ...CAPTURE_COMMANDS.map(({ id }) => id),
+  ...RECORD_COMMANDS.map(({ id }) => id),
+  ...WINDOW_COMMANDS.map(({ id }) => id),
+  ...WINDOW_MORE_COMMANDS.map(({ id }) => id),
+  ...SYSTEM_COMMANDS.map(({ id }) => id).filter(
+    (id) => !OPENS_COMMAND_IDS.has(id),
+  ),
+  'command:copy-screen-text',
+  'command:pick-colour',
+  'command:wipe-down-lock',
+  'command:brighter-display',
+  'command:dimmer-display',
+  'command:show-qr-code',
+  'command:wifi-qr-code',
+  'command:reshape-text',
+  'command:paste-plain-text',
+  'command:paste-next-in-order',
+  'command:collect-copies',
+  'command:stop-paste-in-order',
+  'command:save-offlane-folder',
+  'command:pause-downloads',
+  'command:resume-downloads',
+  'command:create-quicklink-from-tab',
+  'command:export-quicklinks',
+  'command:import-quicklinks',
+  'command:pomodoro',
+  'command:clear-out-screenshots',
+  'command:save-display-arrangement',
+  'command:forget-display-arrangement',
+  'command:read-aloud',
+  'command:pause-reading',
+  'command:stop-reading',
+  'command:read-faster',
+  'command:read-slower',
+  'command:start-work-session',
+  'command:work-session-break',
+  'command:work-session-resume',
+  'command:end-work-session',
+  'command:new-work-list',
+  'command:clear-work-history',
+  'command:shelve-everything',
+  'command:restore-shelf',
+  'command:forget-shelf',
+  'command:save-as-project',
+  'command:new-project',
+  'command:close-project',
+  'command:clear-edge-tray',
+  'command:next-output',
+  'command:mute-microphones',
+  'command:unmute-microphones',
+  'command:dismiss-notifications',
+  'command:permission-check',
+  'command:new-script',
+  'command:import-snippets',
+  'command:export-snippets',
+  'command:export-everything',
+  'command:import-backup',
+  'command:restore-backup',
+  'command:keep-open',
+]);
+
+/** Whether ↵ on `item` only opens or shows something: an app, a file or a
+ *  folder, a recent output, a tool's page, a command that opens a view, or
+ *  an ended run that opens or shows what it made. */
+export function onlyOpens(item: LauncherItem): boolean {
+  switch (item.source) {
+    case 'app':
+    case 'file':
+    case 'output':
+      return true;
+    // A tool offered for held files runs at once with ↵.
+    case 'tool':
+      return item.does !== 'run';
+    case 'command':
+      return OPENS_COMMAND_IDS.has(item.id);
+    // A run that failed tries again with ↵.
+    case 'run':
+      return item.actions[0] === 'open' || item.actions[0] === 'reveal';
+    default:
+      return false;
+  }
 }
 
 /**
  * The row selected when none has been chosen, by its place in `items`, or
  * -1 for none. With something typed, the core's choice (firstSelected): what
- * was typed for comes first. With nothing typed, the same rows are passed
- * over as there (an ended run already seen), and so is every command that
- * acts on the screen: the first row left only opens or shows something.
- * Where every row is one of those commands, none is selected, so ↵ does
- * nothing until a row is chosen.
+ * was typed for comes first. With nothing typed, the first row that only
+ * opens or shows something, an ended run already seen passed over as
+ * there; failing that, such a run; failing that, none, so ↵ does nothing
+ * until a row is chosen.
  */
 export function startingRow(
   items: readonly LauncherItem[],
@@ -47,10 +168,7 @@ export function startingRow(
 ): number {
   if (typed) return firstSelected(items);
   const first = items.findIndex(
-    (item) => (item.source !== 'run' || item.fresh) && !actsOnScreen(item),
+    (item) => (item.source !== 'run' || item.fresh) && onlyOpens(item),
   );
-  if (first !== -1) return first;
-  // Only ended runs already seen, and commands on the screen: a run's row
-  // opens what it made, so it is the one selected, as the core would.
-  return items.findIndex((item) => !actsOnScreen(item));
+  return first !== -1 ? first : items.findIndex(onlyOpens);
 }

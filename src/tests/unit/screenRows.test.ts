@@ -3,8 +3,15 @@ import { describe, test } from 'node:test';
 
 import { RECORD_COMMANDS } from 'offlane-core/shared/capture/recording';
 import { CAPTURE_COMMANDS } from 'offlane-core/shared/capture/types';
+import { APP_COMMANDS } from 'offlane-core/shared/launcher/commands';
 import type { LauncherItem, Source } from 'offlane-core/shared/launcher/types';
-import { actsOnScreen, startingRow } from '../../shared/launcher/screenRows';
+import { CAPTURES_COMMAND } from '../../shared/capture/keptList';
+import {
+  ACTS_COMMAND_IDS,
+  OPENS_COMMAND_IDS,
+  onlyOpens,
+  startingRow,
+} from '../../shared/launcher/screenRows';
 
 const item = (source: Source, name: string): LauncherItem => ({
   id: `${source}:${name}`,
@@ -14,43 +21,108 @@ const item = (source: Source, name: string): LauncherItem => ({
 });
 const app = (name: string) => item('app', name);
 const tool = (name: string) => item('tool', name);
-const command = (name: string) => item('command', name);
+const command = (name: string): LauncherItem => ({
+  ...item('command', name),
+  actions: ['run'],
+});
 const run = (name: string, fresh = false): LauncherItem => ({
   ...item('run', name),
   ...(fresh && { fresh: true as const }),
 });
 
 const captureLast = command('capture-last-area');
+const leftHalf = command('window-left-half');
+const showDesktop = command('system-show-desktop');
 
-describe('commands that act on the screen', () => {
-  test('every capture and recording command is one', () => {
+describe('which commands only open or show something', () => {
+  test('every command is in one list or the other, never both', () => {
+    const ids = [...APP_COMMANDS.map(({ id }) => id), CAPTURES_COMMAND.id];
+    const neither = ids.filter(
+      (id) => !OPENS_COMMAND_IDS.has(id) && !ACTS_COMMAND_IDS.has(id),
+    );
+    assert.deepEqual(neither, [], 'commands not yet classified');
+    const both = ids.filter(
+      (id) => OPENS_COMMAND_IDS.has(id) && ACTS_COMMAND_IDS.has(id),
+    );
+    assert.deepEqual(both, []);
+    // Nothing listed that isn't a command any more.
+    const known = new Set<string>(ids);
+    for (const id of [...OPENS_COMMAND_IDS, ...ACTS_COMMAND_IDS]) {
+      assert.ok(known.has(id), id);
+    }
+  });
+
+  test('captures and recordings act', () => {
     for (const { id } of [...CAPTURE_COMMANDS, ...RECORD_COMMANDS]) {
-      assert.equal(actsOnScreen({ id }), true, id);
+      assert.equal(onlyOpens({ ...command('x'), id }), false, id);
     }
   });
 
-  test('reading or sampling the screen, and changing it, count too', () => {
-    for (const id of [
-      'command:copy-screen-text',
-      'command:pick-colour',
-      'command:wipe-down-lock',
-      'command:brighter-display',
-      'command:dimmer-display',
+  test('window, Mac and other commands that act at once are passed over', () => {
+    for (const name of [
+      'window-left-half',
+      'window-fill',
+      'system-show-desktop',
+      'system-hide-all',
+      'system-screen-saver',
+      'system-sleep-displays',
+      'system-dark-mode',
+      'system-sleep',
+      'system-lock',
+      'dismiss-notifications',
+      'mute-microphones',
+      'next-output',
+      'pick-colour',
+      'copy-screen-text',
+      'paste-plain-text',
     ]) {
-      assert.equal(actsOnScreen({ id }), true, id);
+      assert.equal(onlyOpens(command(name)), false, name);
     }
   });
 
-  test('what only opens or shows something is not one', () => {
-    for (const row of [
-      app('Safari'),
-      tool('compress-video'),
-      command('settings'),
-      command('clipboard-history'),
-      command('search-recordings'),
-      run('run-1'),
+  test('a command never looked at is passed over', () => {
+    assert.equal(onlyOpens(command('something-new')), false);
+  });
+
+  test('commands that open a view, a window or a folder are let through', () => {
+    for (const name of [
+      'settings',
+      'history',
+      'clipboard-history',
+      'show-save-folder',
+      'search-windows',
+      'sound-outputs',
+      'system-activity-board',
+      'captures',
     ]) {
-      assert.equal(actsOnScreen(row), false, row.id);
+      assert.equal(onlyOpens(command(name)), true, name);
+    }
+  });
+
+  test('apps, files, folders, outputs and tool pages are let through', () => {
+    assert.equal(onlyOpens(app('Safari')), true);
+    assert.equal(onlyOpens(item('file', 'a.mov')), true);
+    assert.equal(onlyOpens({ ...item('file', 'Work'), folder: true }), true);
+    assert.equal(onlyOpens(item('output', 'b.mp4')), true);
+    assert.equal(onlyOpens(tool('compress-video')), true);
+  });
+
+  test('a tool that runs at once on what is held is passed over', () => {
+    assert.equal(onlyOpens({ ...tool('compress-video'), does: 'run' }), false);
+    assert.equal(onlyOpens({ ...tool('compress-video'), does: 'open' }), true);
+  });
+
+  test('a run opens what it made, but one that failed would try again', () => {
+    assert.equal(onlyOpens(run('run-1')), true);
+    assert.equal(
+      onlyOpens({ ...run('run-2'), actions: ['try-again', 'dismiss'] }),
+      false,
+    );
+  });
+
+  test('other rows are passed over', () => {
+    for (const source of ['snippet', 'clip', 'hint', 'context'] as const) {
+      assert.equal(onlyOpens(item(source, 'x')), false, source);
     }
   });
 });
@@ -61,20 +133,27 @@ describe('the row selected to begin with', () => {
     assert.equal(startingRow(rows, false), 1);
   });
 
-  test('every command on the screen at the top is passed over', () => {
+  test('a window command on top: the app under it', () => {
+    assert.equal(startingRow([leftHalf, app('Safari')], false), 1);
+  });
+
+  test('Show Desktop on top: the app under it', () => {
+    assert.equal(startingRow([showDesktop, app('Safari')], false), 1);
+  });
+
+  test('every command that acts on top is passed over', () => {
     const rows = [
       captureLast,
-      command('capture-area'),
       command('record-screen'),
-      command('pick-colour'),
+      leftHalf,
+      command('mute-microphones'),
       command('settings'),
     ];
     assert.equal(startingRow(rows, false), 4);
   });
 
   test('an empty search whose top row is safe selects it, as before', () => {
-    const rows = [app('Safari'), captureLast];
-    assert.equal(startingRow(rows, false), 0);
+    assert.equal(startingRow([app('Safari'), captureLast], false), 0);
   });
 
   test('after a run, its row seen, a capture under it is not selected', () => {
@@ -84,9 +163,22 @@ describe('the row selected to begin with', () => {
     assert.equal(startingRow(rows, false), 2);
   });
 
+  test('after a run, a Mac command under it is not selected either', () => {
+    const rows = [run('run-1'), showDesktop, leftHalf, tool('trim-video')];
+    assert.equal(startingRow(rows, false), 3);
+  });
+
   test('a run just ended, not yet seen, keeps the selection', () => {
     const rows = [run('run-1', true), captureLast, app('Safari')];
     assert.equal(startingRow(rows, false), 0);
+  });
+
+  test('a run just ended that failed does not take it', () => {
+    const failed = {
+      ...run('run-1', true),
+      actions: ['try-again' as const, 'dismiss' as const],
+    };
+    assert.equal(startingRow([failed, app('Safari')], false), 1);
   });
 
   test('only a seen run beside captures: the run is selected', () => {
@@ -94,8 +186,8 @@ describe('the row selected to begin with', () => {
     assert.equal(startingRow(rows, false), 1);
   });
 
-  test('only commands on the screen: nothing is selected', () => {
-    const rows = [captureLast, command('capture-area')];
+  test('no row that only opens or shows: nothing is selected', () => {
+    const rows = [captureLast, leftHalf, showDesktop];
     assert.equal(startingRow(rows, false), -1);
   });
 
@@ -109,7 +201,6 @@ describe('the row selected to begin with', () => {
   });
 
   test('typed, a seen run still gives up the selection, as the core has it', () => {
-    const rows = [run('run-1'), captureLast];
-    assert.equal(startingRow(rows, true), 1);
+    assert.equal(startingRow([run('run-1'), captureLast], true), 1);
   });
 });
