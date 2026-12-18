@@ -146,8 +146,13 @@ export interface OfflaneFolderIpc {
   forgetPage(page: number): void;
 }
 
-/** A place kept for a page: a folder to use, or one to move the folder to. */
-type Kept = { for: 'use' | 'move'; pick: FolderPick };
+/**
+ * A place kept for a page: a folder to use, or one to move the folder to.
+ * `picked` is the folder the core judged, which is sent back with `use`:
+ * where it holds other things, `pick.path` is the folder the core will
+ * make inside it, which judged alone is somewhere else.
+ */
+type Kept = { for: 'use' | 'move'; pick: FolderPick; picked: string };
 
 export function registerOfflaneFolderIpc(
   deps: OfflaneFolderIpcDeps,
@@ -179,14 +184,19 @@ export function registerOfflaneFolderIpc(
     if (pick === null) throw new Error('That folder can’t be used.');
     return pick;
   };
-  const keep = (page: WebContents, pick: FolderPick, use: Kept['for']) => {
-    shown.set(page.id, { for: use, pick });
+  const keep = (
+    page: WebContents,
+    pick: FolderPick,
+    use: Kept['for'],
+    picked: string,
+  ) => {
+    shown.set(page.id, { for: use, pick, picked });
     return pickView(pick, home);
   };
   /** The place kept for this page for `use`, or null. */
   const kept = (page: WebContents, use: Kept['for']) => {
     const place = shown.get(page.id);
-    return place?.for === use ? place.pick : null;
+    return place?.for === use ? place : null;
   };
 
   /**
@@ -210,7 +220,7 @@ export function registerOfflaneFolderIpc(
   ipcHandle(OFFLANE_FOLDER_IPC.state, 'folder.state', () => ({}), view);
 
   handleFrom(OFFLANE_FOLDER_IPC.suggest, async (page) =>
-    keep(page, await judge(page, deps.suggested), 'use'),
+    keep(page, await judge(page, deps.suggested), 'use', deps.suggested),
   );
 
   // A closed dialog keeps the folder shown before, which the page still
@@ -221,7 +231,7 @@ export function registerOfflaneFolderIpc(
     const keepsResults = !(await firstStart(page));
     const folder = await deps.chooseFolder(page, 'new', { keepsResults });
     if (folder === null) return null;
-    return keep(page, await judge(page, folder), 'use');
+    return keep(page, await judge(page, folder), 'use', folder);
   });
 
   // A folder copied from another Mac. One picked that holds an Offlane
@@ -229,12 +239,14 @@ export function registerOfflaneFolderIpc(
   handleFrom(OFFLANE_FOLDER_IPC.open, async (page) => {
     const folder = await deps.chooseFolder(page, 'existing', {});
     if (folder === null) return null;
-    let pick = await judge(page, folder);
+    let picked = folder;
+    let pick = await judge(page, picked);
     if (pick.use === 'inside' && pick.found !== undefined) {
-      pick = await judge(page, pick.found);
+      picked = pick.found;
+      pick = await judge(page, picked);
     }
     if (pick.use !== 'open') throw new Error(NOT_AN_OFFLANE_FOLDER);
-    return keep(page, pick, 'use');
+    return keep(page, pick, 'use', picked);
   });
 
   // Uses the folder the page was shown, as it was judged: the core refuses
@@ -251,8 +263,9 @@ export function registerOfflaneFolderIpc(
   // never kept here or answered back.
   handleFrom(OFFLANE_FOLDER_IPC.use, async (page, raw: unknown) => {
     const choice = openChoiceParam(raw, passwordParam);
-    const pick = kept(page, 'use');
-    if (pick === null) throw new Error(NOTHING_TO_USE);
+    const place = kept(page, 'use');
+    if (place === null) throw new Error(NOTHING_TO_USE);
+    const { pick, picked } = place;
     if (choice !== null && pick.use !== 'open') {
       throw new Error(FOLDER_REFUSALS.notOpen);
     }
@@ -269,8 +282,10 @@ export function registerOfflaneFolderIpc(
         : {};
     const newInstall = await firstStart(page);
     const chosen = chosenViewOf(
+      // The folder picked, which the core judges again as it was: the
+      // core makes its own folder inside it where it holds other things.
       await callForPage(registry, page, 'folder.choose', {
-        path: pick.path,
+        path: picked,
         use: pick.use,
         ...opening,
       }),
@@ -404,18 +419,18 @@ export function registerOfflaneFolderIpc(
     if (picked === null) return null;
     const pick = pickOf(await call(page, 'folder.move', { path: picked }));
     if (pick === null) throw new Error('The folder can’t be moved there.');
-    return keep(page, pick, 'move');
+    return keep(page, pick, 'move', picked);
   });
 
   // Moves the folder to the place kept, as it was judged: the core refuses
   // it if it has changed since. It is kept until the move is done, so a
   // refusal that passes can be tried again.
   handleFrom(OFFLANE_FOLDER_IPC.confirmMove, async (page) => {
-    const pick = kept(page, 'move');
-    if (pick === null) throw new Error(NOTHING_TO_MOVE);
+    const place = kept(page, 'move');
+    if (place === null) throw new Error(NOTHING_TO_MOVE);
     const answer = await call(page, 'folder.move', {
-      path: pick.path,
-      use: pick.use,
+      path: place.picked,
+      use: place.pick.use,
     });
     shown.delete(page.id);
     return done(page, answer, movedWords(answer, home));

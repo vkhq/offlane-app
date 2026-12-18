@@ -545,14 +545,46 @@ describe('the page’s messages to main', () => {
       found: null,
       notes: [PICK_NOTES.asks],
     });
-    await fromPage(OFFLANE_FOLDER_IPC.use);
+    // Used as it was judged: the folder picked, which the core makes its
+    // own folder inside.
+    const used = await fromPage(OFFLANE_FOLDER_IPC.use);
+    assert.equal(used.ok, true);
     assert.ok(
       asked.some(
         ({ params }) =>
           JSON.stringify(params) ===
-          JSON.stringify({ path: inside, use: 'inside' }),
+          JSON.stringify({ path: picked, use: 'inside' }),
       ),
     );
+  });
+
+  test('a folder with other things in it is used on the first press', async () => {
+    // As the core judges: the folder picked holds other things, so its own
+    // folder goes inside, where nothing is yet, which judged alone is a
+    // folder to make. Asked to use either, it judges it again first.
+    const picked = path.join(HOME, 'Projects');
+    const inside = path.join(picked, 'Offlane');
+    const { fromPage, asked } = wired({
+      judged: {
+        [picked]: { use: 'inside', path: inside, notes: [] },
+        [inside]: { use: 'make', path: inside, notes: [] },
+      },
+      dialog: [picked],
+    });
+    await fromPage(OFFLANE_FOLDER_IPC.change);
+    const used = await fromPage(OFFLANE_FOLDER_IPC.use);
+    assert.equal(used.error?.message, undefined);
+    assert.equal(used.ok, true);
+    assert.equal((used.value as { where: string }).where, '~/Projects/Offlane');
+    // Once: nothing was refused as changed and asked again.
+    const uses = asked.filter(
+      ({ method, params }) =>
+        method === 'folder.choose' &&
+        (params as { use?: string }).use !== undefined,
+    );
+    assert.deepEqual(uses, [
+      { method: 'folder.choose', params: { path: picked, use: 'inside' } },
+    ]);
   });
 
   test('Change…’s dialog promises results to the folder only on a first start', async () => {
@@ -1055,15 +1087,21 @@ describe('Settings’ messages to main', () => {
               done: false,
               pick: { use: 'make', path: params.path, notes: [] },
             },
-      'folder.move': (params: { path: string; use?: string }) =>
-        params.use
-          ? {
-              done: true,
-              view: coreView({ path: params.path }),
-              old: FOLDER,
-              results: { path: '/x', moved: true, note: 'Results moved.' },
-            }
-          : judge(params),
+      // Asked to move, the core judges the place again, as it was judged
+      // before, and refuses one that has changed.
+      'folder.move': (params: { path: string; use?: string }) => {
+        const judged = judge(params);
+        if (!params.use) return judged;
+        if (judged.pick.use !== params.use) {
+          throw new Error(FOLDER_REFUSALS.changed);
+        }
+        return {
+          done: true,
+          view: coreView({ path: judged.pick.path }),
+          old: FOLDER,
+          results: { path: '/x', moved: true, note: 'Results moved.' },
+        };
+      },
       'folder.useHere': () => coreView(),
       'folder.setPassword': () => ({
         view: coreView({ private: 'saved' }),
@@ -1143,10 +1181,15 @@ describe('Settings’ messages to main', () => {
     return { ipc, asked, methods, dialogs, shown, invoke, fromPage, refuse };
   }
 
-  /** A core that says a place to move to holds other things. */
-  const crowded = () => ({
+  /** A core that says the Documents folder holds other things, so the
+   *  folder goes inside it, and that the place inside, where nothing is
+   *  yet, is one to make. */
+  const crowded = (params: { path: string }) => ({
     done: false,
-    pick: { use: 'inside', path: insideAt, notes: [] },
+    pick:
+      params.path === path.dirname(insideAt)
+        ? { use: 'inside', path: insideAt, notes: [] }
+        : { use: 'make', path: params.path, notes: [] },
   });
 
   test('how it stands, with where results go, and never a path', async () => {
@@ -1225,12 +1268,19 @@ describe('Settings’ messages to main', () => {
       found: null,
       notes: [],
     });
-    await fromPage(OFFLANE_FOLDER_IPC.confirmMove);
+    // Moved on the first press, to the folder picked, which the core
+    // judges again as it did.
+    const moved = await fromPage(OFFLANE_FOLDER_IPC.confirmMove);
+    assert.equal(moved.error?.message, undefined);
+    assert.equal(
+      (moved.value as { view: { where: string } }).view.where,
+      '~/Documents/Offlane',
+    );
     assert.deepEqual(
       asked.filter(({ method }) => method === 'folder.move')[1],
       {
         method: 'folder.move',
-        params: { path: insideAt, use: 'inside' },
+        params: { path: path.dirname(insideAt), use: 'inside' },
       },
     );
   });
