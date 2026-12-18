@@ -96,13 +96,17 @@ export function AppPicture({ url, plain }: { url?: string; plain?: boolean }) {
   );
 }
 
-/** A small button inside a field's box. */
+/** A small button inside a field's box. Its label is its name for
+ *  VoiceOver and its tooltip, as it shows only an icon. */
 export function BoxButton({
   label,
+  choosesFor,
   onClick,
   children,
 }: {
   label: string;
+  /** The field it chooses a file for, so the form can find it. */
+  choosesFor?: string;
   onClick: (button: HTMLButtonElement) => void;
   children: ReactNode;
 }) {
@@ -112,10 +116,13 @@ export function BoxButton({
       tabIndex={-1}
       aria-label={label}
       title={label}
+      data-chooses-for={choosesFor}
       // The field keeps its place for what is put in.
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => onClick(event.currentTarget)}
-      className="flex size-launcher-field-button items-center justify-center rounded-launcher-button-css squircle text-launcher-soft hover:bg-launcher-active hover:text-launcher-ink"
+      // Given the focus back once the panel it opened closes with nothing
+      // chosen, it shows the ring the fields show.
+      className="flex size-launcher-field-button items-center justify-center rounded-launcher-button-css squircle text-launcher-soft outline-none hover:bg-launcher-active hover:text-launcher-ink focus-visible:ring-1 focus-visible:ring-launcher-focus"
     >
       {children}
     </button>

@@ -132,11 +132,22 @@ export function TextField({
         {field.link && (
           <BoxButton
             label="Choose File or Folder"
-            onClick={() => {
-              void onChooseFile().then((link) => {
-                if (link) onChange(link);
-                ref.current?.focus();
-              });
+            choosesFor={field.id}
+            onClick={(button) => {
+              // With something chosen, the focus goes to the link it went
+              // in; with nothing, back to this button, which the form's
+              // line names to choose again with.
+              onChooseFile()
+                .then((link) => {
+                  if (link) {
+                    onChange(link);
+                    ref.current?.focus();
+                  } else button.focus();
+                })
+                .catch((error: unknown) => {
+                  console.error('[launcher] form failed:', error);
+                  button.focus();
+                });
             }}
           >
             <Folder size={16} />

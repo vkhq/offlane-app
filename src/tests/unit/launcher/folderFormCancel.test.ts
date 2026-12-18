@@ -2,7 +2,9 @@
 // opened over it by itself is closed: with nothing chosen, its line names
 // the button that opens the chooser again, by its spoken name; with a
 // folder chosen, it says so, and which button keeps it. Its line is read
-// as it changes, and a link written as a plain path stays one.
+// as it changes, and a link written as a plain path stays one. Closed with
+// nothing chosen, the focus goes back to that button, never into the link;
+// the button, only an icon, has its name as its tooltip and for VoiceOver.
 //
 // There is no browser here, so the form is drawn into a small fake page
 // with only the parts React and the form use, its effects run.
@@ -100,6 +102,13 @@ describe('the folder chooser over a quicklink’s form', () => {
       ),
     );
     const line = () => box.querySelector('p[aria-live]');
+    const folderButton = () =>
+      box
+        .querySelectorAll('button')
+        .find(
+          (one: FakeElement) =>
+            one.getAttribute('aria-label') === 'Choose File or Folder',
+        );
     return {
       line: () => line()?.textContent,
       /** Whether the form is read with its line, which is read as it
@@ -122,14 +131,13 @@ describe('the folder chooser over a quicklink’s form', () => {
             chosen === null ? null : { kind: 'text', text: chosen },
           ),
         ),
+      /** The folder button beside the link. */
+      button: () => folderButton(),
+      /** The link's own field. */
+      field: () => box.querySelector('[data-field="link"]'),
       /** Presses the folder button beside the link by hand. */
       pressButton: async () => {
-        const button = box
-          .querySelectorAll('button')
-          .find(
-            (one: FakeElement) =>
-              one.getAttribute('aria-label') === 'Choose File or Folder',
-          );
+        const button = folderButton();
         const props = Object.entries(button ?? {}).find(([name]) =>
           name.startsWith('__reactProps$'),
         )?.[1] as { onClick?: (event: unknown) => void } | undefined;
@@ -190,6 +198,39 @@ describe('the folder chooser over a quicklink’s form', () => {
     await form.pressButton();
     await form.close('file:///Users/someone/x%20y');
     assert.equal(form.link(), '/Users/someone/x y');
+    await form.done();
+  });
+
+  test('closed with nothing chosen, gives the focus to the folder button', async () => {
+    const form = await shown();
+    await form.close(null);
+    assert.ok(form.button(), 'the button is there');
+    assert.ok(
+      page.activeElement === form.button(),
+      'the focus is on the button the line names, not in the link',
+    );
+    // And as the button opens it again by hand.
+    form.field()?.focus();
+    await form.pressButton();
+    await form.close(null);
+    assert.ok(page.activeElement === form.button());
+    await form.done();
+  });
+
+  test('with a folder chosen by hand, gives the focus to the link', async () => {
+    const form = await shown();
+    await form.close(null);
+    await form.pressButton();
+    await form.close('file:///Users/someone/Projects/');
+    assert.ok(page.activeElement === form.field());
+    await form.done();
+  });
+
+  test('the folder button has its name as its tooltip and for VoiceOver', async () => {
+    const form = await shown();
+    const button = form.button();
+    assert.equal(button?.getAttribute('title'), 'Choose File or Folder');
+    assert.equal(button?.getAttribute('aria-label'), 'Choose File or Folder');
     await form.done();
   });
 });

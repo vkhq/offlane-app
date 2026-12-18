@@ -122,15 +122,26 @@ export function FormView({
     pressed.current = true;
     onPressed?.();
     const before = String(values[id] ?? '');
-    void onTool('file').then((result) => {
-      if (result?.kind !== 'text') {
-        setWhy(FOLDER_BUTTON_WORDS);
-        return;
-      }
-      change(id, chosenLink(before, result.text));
-      setWhy(folderChosenWords(view.submit));
-      focusField(id);
-    });
+    onTool('file')
+      .then((result) => {
+        if (result?.kind !== 'text') {
+          // Closed with nothing chosen: the line names the button beside
+          // the link to choose again with, and the focus goes to it.
+          setWhy(FOLDER_BUTTON_WORDS);
+          formRef.current
+            ?.querySelector<HTMLElement>(
+              `[data-chooses-for="${CSS.escape(id)}"]`,
+            )
+            ?.focus();
+          return;
+        }
+        change(id, chosenLink(before, result.text));
+        setWhy(folderChosenWords(view.submit));
+        focusField(id);
+      })
+      .catch((error: unknown) =>
+        console.error('[launcher] form failed:', error),
+      );
     // Only as the form first shows: not as its buttons are made again.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
