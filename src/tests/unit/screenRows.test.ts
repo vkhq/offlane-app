@@ -10,6 +10,7 @@ import {
 } from 'offlane-core/shared/launcher/finished';
 import type { LauncherItem, Source } from 'offlane-core/shared/launcher/types';
 import { WINDOW_COMMANDS } from 'offlane-core/shared/windows/commands';
+import { commandItems } from '../../renderer/launcher/providers/commands';
 import { CAPTURES_COMMAND } from '../../shared/capture/keptList';
 import { holdAfterRerank, rerankPlace } from '../../shared/launcher/rerankHold';
 import { atListTop, startingRows } from '../../shared/launcher/screenRows';
@@ -182,6 +183,38 @@ describe("the row selected to begin with, by the core's mark", () => {
     };
     assert.equal(firstSelected([held, app('Safari')], '', true), 0);
     assert.equal(firstSelected([held, app('Safari')], ''), 1);
+  });
+});
+
+describe('the launcher’s own command rows, as the page lists them', () => {
+  // The rows above are made here; these are the ones the page shows, so a
+  // row whose ↵ changed from running would be caught.
+  const rowOf = (id: string) => {
+    const row = commandItems.find((command) => command.id === id);
+    assert.ok(row, id);
+    return row;
+  };
+  const acting = [
+    rowOf('command:capture-last-area'),
+    rowOf('command:window-left-half'),
+    rowOf('command:save-offlane-folder'),
+  ];
+
+  test('a capture, a window command and Save to Offlane Folder Now are passed over', () => {
+    for (const row of acting) {
+      assert.equal(firstSelected([row, app('Safari')], ''), 1, row.id);
+    }
+    assert.equal(firstSelected(acting, ''), NOTHING_SELECTED);
+  });
+
+  test('each is a starting row only if the core marks it as showing', () => {
+    for (const row of commandItems) {
+      assert.equal(
+        firstSelected([row], ''),
+        opensOrShows(row.id) ? 0 : NOTHING_SELECTED,
+        row.id,
+      );
+    }
   });
 });
 
