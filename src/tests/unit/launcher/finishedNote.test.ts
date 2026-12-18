@@ -9,7 +9,11 @@ import { describe, test } from 'node:test';
 import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { finishedItem } from 'offlane-core/shared/launcher/finished';
+import {
+  FINISHED_LABELS,
+  type FinishedRun,
+  finishedItem,
+} from 'offlane-core/shared/launcher/finished';
 import {
   type QuickJob,
   quickJobTitles,
@@ -50,7 +54,7 @@ const { LauncherChoices } =
 const NOTE =
   'Saved in the Download Folder, so it isn’t deleted with the original.';
 
-const run = (state: 'done' | 'failed') =>
+const run = (state: 'done' | 'failed', over: Partial<FinishedRun> = {}) =>
   finishedItem({
     id: '0b6f3c56-1f3e-4c8e-9d2a-5e7f8a9b0c1d',
     title: 'Made GIF of Screen Recording 2026-12-05 at 10.41.09.mov',
@@ -61,6 +65,7 @@ const run = (state: 'done' | 'failed') =>
     carded: false,
     seen: false,
     retry: false,
+    ...over,
   });
 
 const drawRows = (items = [run('done')]) =>
@@ -102,6 +107,50 @@ describe('a run’s note on its Just Finished row', () => {
     const failed = spanOf(drawRows([run('failed')]), 'Failed');
     assert.ok(failed !== undefined, '“Failed” is shown');
     assert.doesNotMatch(failed, /aria-hidden/);
+  });
+
+  test('a run that saved nothing says so in the core’s word, never “Failed”', () => {
+    // Compress PDF on a file already as small as it gets: done, with
+    // nothing made.
+    const item = run('done', {
+      title: 'Compressed small.pdf',
+      detail: 'Already as small as it gets.',
+      made: 0,
+      nothing: true,
+    });
+    assert.equal(item.label, FINISHED_LABELS.nothing);
+    const markup = drawRows([item]);
+    assert.doesNotMatch(markup, /Failed/);
+    const label = spanOf(markup, FINISHED_LABELS.nothing);
+    assert.ok(label !== undefined, 'its word is shown');
+    // How it ended isn't plain from its place, so it is read too.
+    assert.doesNotMatch(label, /aria-hidden/);
+    assert.ok(
+      spanOf(
+        markup,
+        'Compressed small.pdf, Already as small as it gets., Nothing Saved',
+      ) !== undefined,
+      'its name, as read, says so',
+    );
+  });
+
+  test('a run with only some of its results left is a result, saying what is left', () => {
+    const item = run('done', {
+      title: 'Compressed 2 files',
+      detail: '1 of 2 files left',
+      made: 1,
+    });
+    const markup = drawRows([item]);
+    assert.ok(spanOf(markup, '1 of 2 files left') !== undefined);
+    assert.ok(spanOf(markup, 'Result') !== undefined);
+    assert.doesNotMatch(markup, /Failed/);
+  });
+
+  test('whatever the core calls a run’s end is what the row says', () => {
+    // A word this app doesn't know yet is drawn as the core sent it.
+    const markup = drawRows([{ ...run('done'), label: 'Stopped Early' }]);
+    assert.ok(spanOf(markup, 'Stopped Early') !== undefined);
+    assert.equal(spanOf(markup, 'Result'), undefined);
   });
 
   test('other rows keep their kind read aloud', () => {

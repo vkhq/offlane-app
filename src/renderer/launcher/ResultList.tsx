@@ -146,11 +146,12 @@ const keepsTitle = (item: LauncherItem) =>
   item.source === 'run' ||
   heldRefusedItem(item);
 
-/** Whether a row's kind is left out of what is read aloud: a run that worked
- *  is under Just Finished already, so "Result" says nothing more, while
- *  "Failed" is still read. */
+/** Whether a row's kind is left out of what is read aloud: a run that saved
+ *  what it made is under Just Finished already, so "Result" says nothing
+ *  more, while how any other ended, as the core words it ("Failed",
+ *  "Nothing Saved"), is still read. */
 const kindUnread = (item: LauncherItem) =>
-  item.source === 'run' && item.actions.includes('reveal');
+  item.source === 'run' && item.label === undefined;
 
 /** What a run's row is read as: its title, its note whole, however much of
  *  it is cut on screen, and its kind where that is read. Other rows are
@@ -622,10 +623,10 @@ function labelOf(item: LauncherItem): string {
     if (said !== undefined) return said;
   }
   if (item.id === PASTE_COPIED_ID) return 'Clipboard';
-  // In words, not colour alone: whether it worked.
-  if (item.source === 'run') {
-    return item.actions.includes('reveal') ? 'Result' : 'Failed';
-  }
+  // A run that failed, or saved nothing, says so in the core's word above:
+  // one without a word saved what it made, whatever is left of it now, so
+  // it is never said to have failed here.
+  if (item.source === 'run') return 'Result';
   return kindLabel[item.source];
 }
 
