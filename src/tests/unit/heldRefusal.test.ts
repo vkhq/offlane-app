@@ -149,6 +149,12 @@ describe('the selection when held rows are pushed again', () => {
     assert.equal(heldReselect(before, others, word.id), pdfA.id);
   });
 
+  test('skips a row whose ↵ opens its tool rather than runs', () => {
+    const opens = row('edit-pdf', 'Edit PDF', { does: 'open' });
+    const both = state([opens, word, pdfA]);
+    assert.equal(heldReselect(before, both, word.id), pdfA.id);
+  });
+
   test('falls back to the list’s first when nothing runs', () => {
     assert.equal(heldReselect(before, state([word]), word.id), null);
   });

@@ -573,9 +573,9 @@ function labelOf(item: LauncherItem): string {
     const file = heldFileOf(item.id);
     if (file) return file.endsWith('-link') ? 'Link' : 'File';
     if (heldInsideOf(item.id)) return 'Folder';
-    if (heldAgainOf(item.id)) return 'Run';
     // In words, not colour alone: what ↵ does with it. A refused row says
-    // nothing of running: its reason is in the row.
+    // nothing of running, whatever it is: its reason is in the row.
+    if (heldAgainOf(item.id) && item.does) return 'Run';
     const said = heldRowLabel(item);
     if (said !== undefined) return said;
   }

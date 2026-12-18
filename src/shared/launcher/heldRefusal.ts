@@ -27,10 +27,11 @@ export function heldRowLabel(
   return undefined;
 }
 
-/** A row ↵ runs as it is: not refused, not waiting for its toolkit or
- *  its page, not one of the File section's, and shown before anything is
- *  typed. */
-const runsAsIs = (row: HeldRow) => !row.blocked && !row.file && !row.typed;
+/** A row ↵ runs as it is: one that runs rather than opens its tool, not
+ *  refused, not waiting for its toolkit or its page, not one of the File
+ *  section's, and shown before anything is typed. */
+const runsAsIs = (row: HeldRow) =>
+  row.does === 'run' && !row.blocked && !row.file && !row.typed;
 
 /**
  * Where the selection goes when what is held is pushed again, with the same
