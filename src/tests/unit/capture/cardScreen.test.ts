@@ -58,6 +58,39 @@ const press = (key: string, code: string, mods: string[] = []) => ({
   ctrlKey: mods.includes('ctrl'),
 });
 
+describe('a menu asked for by other than the pointer', () => {
+  test('names where in the page it shows, made whole', () => {
+    assert.deepEqual(
+      screenActOf({ do: 'menu', id: A, at: { x: 120.4, y: 96.6 } }),
+      {
+        do: 'menu',
+        id: A,
+        at: { x: 120, y: 97 },
+      },
+    );
+  });
+
+  test('is refused at a point that isn’t one', () => {
+    for (const at of [
+      null,
+      [1, 2],
+      { x: 1 },
+      { x: -1, y: 4 },
+      { x: 4, y: Number.NaN },
+      { x: Infinity, y: 4 },
+      { x: 4, y: 1e9 },
+      { x: '4', y: 4 },
+    ]) {
+      assert.equal(screenActOf({ do: 'menu', id: A, at }), null);
+    }
+    // A drag takes no point: it is left out.
+    assert.deepEqual(screenActOf({ do: 'drag', id: A, at: { x: 1, y: 1 } }), {
+      do: 'drag',
+      id: A,
+    });
+  });
+});
+
 describe('what a card’s page may send', () => {
   test('each kind of message, as it is meant', () => {
     assert.deepEqual(screenActOf({ do: 'act', id: A, action: 'copy' }), {

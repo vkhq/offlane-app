@@ -15,7 +15,7 @@ import {
   type PinView,
 } from '../../../shared/capture/cardScreen';
 import { Ellipsis, File } from '../../components/icons';
-import { ActionButton, Note, keysOf } from './captureParts';
+import { ActionButton, Note, keysOf, menuAct } from './captureParts';
 
 export function CapturePinView() {
   const [view, setView] = useState<PinView | null>(null);
@@ -85,7 +85,7 @@ export function CapturePinView() {
         <ActionButton
           title="More"
           label={`More for ${view.label}`}
-          onPress={() => act({ do: 'menu', id: view.id })}
+          onPress={(event) => act(menuAct(view.id, event))}
           className="window-no-drag"
         >
           <Ellipsis aria-hidden size={14} />

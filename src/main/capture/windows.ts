@@ -22,6 +22,7 @@ import {
   CAPTURE_SCREEN_IPC,
   type CardsView,
   MIN_PIN,
+  type PagePoint,
   type PinView,
   type PreviewView,
 } from '../../shared/capture/cardScreen';
@@ -99,9 +100,18 @@ function dragAndMenu(window: BrowserWindow) {
           console.warn('[capture] A capture couldn’t be dragged:', error);
         });
     },
-    menu: (items: CardMenuItem[], closed: () => void) => {
+    menu: (items: CardMenuItem[], closed: () => void, at?: PagePoint) => {
       if (!alive()) return closed();
-      Menu.buildFromTemplate(menuOf(items)).popup({ window, callback: closed });
+      // Pressed by VoiceOver or a key rather than clicked: the window takes
+      // the keys, as a click on it gives them, so they move through the
+      // menu; and the menu shows at the button, its first item chosen,
+      // rather than wherever the pointer was left.
+      if (at) window.focus();
+      Menu.buildFromTemplate(menuOf(items)).popup({
+        window,
+        callback: closed,
+        ...(at && { x: at.x, y: at.y, positioningItem: 0 }),
+      });
     },
     destroy: () => {
       if (alive()) window.destroy();

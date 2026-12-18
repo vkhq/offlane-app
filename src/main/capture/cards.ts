@@ -43,6 +43,7 @@ import {
   captureOfWire,
   menuActions,
   NOTE_MS,
+  type PagePoint,
   type PinView,
   pinBounds,
   type ScreenAct,
@@ -67,8 +68,9 @@ interface CaptureWindow {
   readonly pageId: number;
   /** Drags a file out of it, into whichever app it is let go on. */
   dragOut(file: string): void;
-  /** A menu at the pointer; `closed` once it has gone. */
-  menu(items: CardMenuItem[], closed: () => void): void;
+  /** A menu at the pointer, or at a point in the page where it was asked
+   *  for by other than the pointer; `closed` once it has gone. */
+  menu(items: CardMenuItem[], closed: () => void, at?: PagePoint): void;
   destroy(): void;
 }
 
@@ -495,7 +497,7 @@ export class CaptureCards {
         this.drag(act.id, place);
         return;
       case 'menu':
-        this.openMenu(act.id, place);
+        this.openMenu(act.id, place, act.at);
         return;
       case 'hold':
         if (place !== 'card') return;
@@ -544,8 +546,11 @@ export class CaptureCards {
   }
 
   /** A card's or a pin's menu: what its buttons don't offer, with the
-   *  person's recipes that take a picture. */
-  private openMenu(id: string, place: 'card' | 'pin'): void {
+   *  person's recipes that take a picture. Asked for by other than the
+   *  pointer, it shows at the button that asked, wherever the pointer is:
+   *  at the pointer it could be on another screen, or far from what
+   *  VoiceOver is reading. */
+  private openMenu(id: string, place: 'card' | 'pin', at?: PagePoint): void {
     const window = place === 'card' ? this.cards : this.pins.get(id);
     if (!window) return;
     this.menus += 1;
@@ -585,7 +590,7 @@ export class CaptureCards {
           },
         ];
       });
-      window.menu(items, closed);
+      window.menu(items, closed, at);
     });
   }
 

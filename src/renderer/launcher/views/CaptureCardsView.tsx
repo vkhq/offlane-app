@@ -21,7 +21,7 @@ import {
   keyNameOf,
 } from '../../../shared/capture/cardScreen';
 import { Ellipsis, X } from '../../components/icons';
-import { ActionButton, Note, keysOf } from './captureParts';
+import { ActionButton, Note, keysOf, menuAct } from './captureParts';
 
 function Card({ card }: { card: CardView }) {
   const act = window.launcher.captureAct;
@@ -94,7 +94,7 @@ function Card({ card }: { card: CardView }) {
         <ActionButton
           title="More"
           label={`More for ${card.label}`}
-          onPress={() => act({ do: 'menu', id: card.id })}
+          onPress={(event) => act(menuAct(card.id, event))}
         >
           <Ellipsis aria-hidden size={14} />
         </ActionButton>
