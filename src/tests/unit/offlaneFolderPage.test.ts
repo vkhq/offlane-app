@@ -238,10 +238,20 @@ describe('the folder’s password', () => {
     assert.match(markup('locked'), /Type the folder’s password to unlock it\./);
   });
 
-  test('the reason goes once a password is typed', () => {
-    assert.equal(passwordWaits('', true), 'Type the password twice to set it.');
-    assert.equal(passwordWaits('something', true), null);
-    assert.equal(passwordWaits('something', false), null);
+  test('a new one waits until both fields are filled, then the reason goes', () => {
+    const twice = 'Type the password twice to set it.';
+    assert.equal(passwordWaits('', ''), twice);
+    assert.equal(passwordWaits('something', ''), twice);
+    assert.equal(passwordWaits('', 'something'), twice);
+    assert.equal(passwordWaits('something', 'something else'), null);
+  });
+
+  test('unlocking waits only for its one field', () => {
+    assert.equal(
+      passwordWaits('', null),
+      'Type the folder’s password to unlock it.',
+    );
+    assert.equal(passwordWaits('something', null), null);
   });
 
   test('a password set offers a new one, and asks for nothing until pressed', () => {

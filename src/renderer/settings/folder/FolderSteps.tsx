@@ -12,6 +12,7 @@ import {
   type FolderPageView,
   type FolderPickView,
   newPasswordProblem,
+  passwordWaits,
 } from '../../../shared/offlaneFolder';
 import { Folder, Info } from '../../components/icons';
 import { onBack, openSettings } from '../../settingsModal';
@@ -273,13 +274,16 @@ function FolderScreen({
 }
 
 /** The second screen: a password that locks what's private in the folder. */
-function PasswordScreen({ onDone }: { onDone: () => void }) {
+export function PasswordScreen({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const id = useId();
   const bridge = window.offlaneFolder;
+  /** Why Set Password can't be pressed yet, said under the fields, as
+   *  Settings says it: off and grey with no reason, it reads as broken. */
+  const waits = passwordWaits(password, again);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -320,7 +324,12 @@ function PasswordScreen({ onDone }: { onDone: () => void }) {
           >
             Not Now
           </button>
-          <button type="submit" disabled={busy} className={primaryButton}>
+          <button
+            type="submit"
+            disabled={busy || waits !== null}
+            aria-describedby={waits === null ? undefined : `${id}-waits`}
+            className={primaryButton}
+          >
             Set Password
           </button>
         </>
@@ -355,6 +364,11 @@ function PasswordScreen({ onDone }: { onDone: () => void }) {
           className={field}
         />
       </div>
+      {waits !== null && (
+        <p id={`${id}-waits`} className="text-xs text-ink-soft">
+          {waits}
+        </p>
+      )}
       <p className="text-xs text-ink-faint">
         Until a password is set, these stay on this Mac only.
       </p>

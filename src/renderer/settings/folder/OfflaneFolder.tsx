@@ -676,7 +676,7 @@ export function Password({
   const newOne = setting || changing;
   /** Why the button can't be pressed yet, said under it: off and grey with
    *  no reason, it reads as broken. */
-  const waits = passwordWaits(password, newOne);
+  const waits = passwordWaits(password, newOne ? again : null);
   const waitsId = useId();
 
   const closeChange = () => {

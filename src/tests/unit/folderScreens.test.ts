@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { OfflaneFolderApi } from '../../shared/offlaneFolder';
 
 let render: (keepsResults: boolean) => string = () => '';
+let renderPassword: () => string = () => '';
 
 before(async () => {
   const never = () => new Promise<never>(() => {});
@@ -40,12 +41,42 @@ before(async () => {
   Object.assign(globalThis, {
     window: { offlaneFolder, usage: {} },
   });
-  const { FolderSteps } =
+  const { FolderSteps, PasswordScreen } =
     await import('../../renderer/settings/folder/FolderSteps');
   render = (keepsResults) =>
     renderToStaticMarkup(
       createElement(FolderSteps, { keepsResults, onDone: () => {} }),
     );
+  renderPassword = () =>
+    renderToStaticMarkup(createElement(PasswordScreen, { onDone: () => {} }));
+});
+
+describe('the folder’s password screen', () => {
+  test('Set Password is off while the fields are empty, and says why beside it', () => {
+    const page = renderPassword();
+    assert.match(page, />Protect What’s Private</);
+    const button = /<button type="submit"[^>]*>Set Password<\/button>/.exec(
+      page,
+    )?.[0];
+    assert.ok(button, 'Set Password is drawn');
+    assert.match(button, / disabled=""/);
+    // The reason is drawn, in the words Settings uses, and read with the
+    // button.
+    const said = /aria-describedby="([^"]+)"/.exec(button)?.[1];
+    assert.ok(said, 'the button names its reason');
+    assert.match(
+      page,
+      new RegExp(`id="${said}"[^>]*>Type the password twice to set it\\.<`),
+    );
+  });
+
+  test('Not Now can always be pressed, so nobody is held there', () => {
+    const button = /<button type="button"[^>]*>Not Now<\/button>/.exec(
+      renderPassword(),
+    )?.[0];
+    assert.ok(button, 'Not Now is drawn');
+    assert.doesNotMatch(button, / disabled=""/);
+  });
 });
 
 describe('the folder’s first screen', () => {

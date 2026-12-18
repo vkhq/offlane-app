@@ -757,18 +757,21 @@ export const missingWords = (parts: readonly string[]): string =>
 
 /**
  * Why Set Password or Unlock can't be pressed yet, said beside it, or null
- * when it can: nothing is typed. `newOne` is for a password being set,
- * which is typed twice.
+ * when it can. `again` is the second typing of a password being set, which
+ * waits until both fields hold something; null where there is only one
+ * field, to unlock the folder, which waits only for that.
  */
 export const passwordWaits = (
   password: string,
-  newOne: boolean,
-): string | null =>
-  password !== ''
-    ? null
-    : newOne
-      ? 'Type the password twice to set it.'
-      : 'Type the folder’s password to unlock it.';
+  again: string | null,
+): string | null => {
+  if (again === null) {
+    return password === '' ? 'Type the folder’s password to unlock it.' : null;
+  }
+  return password === '' || again === ''
+    ? 'Type the password twice to set it.'
+    : null;
+};
 
 /** What Settings says while no folder is in use: nothing is saved to one
  *  yet, and results go where they always have. */
