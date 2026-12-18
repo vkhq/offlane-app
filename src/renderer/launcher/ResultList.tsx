@@ -608,6 +608,14 @@ function labelOf(item: LauncherItem): string {
   return kindLabel[item.source];
 }
 
+/** A row's note as shown: none where it only says the row's kind, which
+ *  the row says already (a script's "Script" beside its kind, "Script"). */
+const subtitleOf = (item: LauncherItem): string | undefined =>
+  item.subtitle &&
+  item.subtitle.trim().toLowerCase() !== labelOf(item).toLowerCase()
+    ? item.subtitle
+    : undefined;
+
 /**
  * What names a row: the button inside it, and before that its section's
  * heading where the row starts one. The heading is part of the name, as
@@ -931,7 +939,7 @@ export function ResultList({
                             parts={item.calc?.title}
                           />
                         </span>
-                        {item.subtitle && (
+                        {subtitleOf(item) && (
                           <span
                             // What is cut here is there whole under the
                             // pointer.
@@ -939,7 +947,7 @@ export function ResultList({
                             className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
                           >
                             <CalcLine
-                              line={item.subtitle}
+                              line={item.subtitle!}
                               parts={item.calc?.subtitle}
                             />
                           </span>

@@ -297,6 +297,10 @@ export function appStoreSearch(name: string): string {
   return `macappstore://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?mt=12&q=${encodeURIComponent(words)}`;
 }
 
+/** What a script's row says it waits for, in the app's own words. */
+export const SCRIPT_DETAIL =
+  'It runs on this Mac once you run it from the launcher and approve it.';
+
 /** One thing as the core listed it, checked: its key, view and press for
  *  main to keep. Null for anything that isn't one. */
 export interface CheckedThing {
@@ -335,7 +339,13 @@ function thingOf(raw: unknown, launcher: boolean): CheckedThing | null {
       key: raw.key,
       kind: raw.kind,
       title,
-      detail: oneLine(raw.detail, MAX_DETAIL) ?? '',
+      // A script's row is shown in the launcher, which runs it and asks for
+      // it to be approved; it doesn't show what the script holds, so its
+      // words don't promise a look.
+      detail:
+        raw.kind === 'script'
+          ? SCRIPT_DETAIL
+          : (oneLine(raw.detail, MAX_DETAIL) ?? ''),
       // Busy, or a button this app doesn't know: shown without one.
       label: press === null || busy ? '' : PRESS_LABELS[press.do],
       size: size >= 0 ? sizeWords(size) : null,
