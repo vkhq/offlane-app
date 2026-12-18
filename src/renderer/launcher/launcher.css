@@ -239,6 +239,9 @@
      and the top of a third, so it is plain that there are more. */
   --spacing-launcher-card-button: 28px;
   --spacing-launcher-jobs: 176px;
+  /* How far a card cut off at an edge of that stack fades out, where more
+     cards lie past the edge. */
+  --spacing-launcher-stack-fade: 16px;
   /* A capture's card in the corner of the screen: how wide and how tall,
      the gap between cards, the space round them that holds their shadows,
      and the note under them. The same as CARD_WIDTH, CARD_HEIGHT,
@@ -403,6 +406,29 @@
     black calc(100% - var(--spacing-launcher-list-end)),
     transparent calc(100% - var(--spacing-launcher-footer))
   );
+}
+
+/* The run cards' stack: an edge with more cards past it fades out, so a
+   card cut off there never ends mid-line at a hard edge. The page marks
+   such an edge with data-above or data-below as the stack is scrolled. */
+@utility launcher-stack-fade {
+  --launcher-stack-above: 0px;
+  --launcher-stack-below: 0px;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--launcher-stack-above),
+    black calc(100% - var(--launcher-stack-below)),
+    transparent
+  );
+
+  &[data-above] {
+    --launcher-stack-above: var(--spacing-launcher-stack-fade);
+  }
+
+  &[data-below] {
+    --launcher-stack-below: var(--spacing-launcher-stack-fade);
+  }
 }
 
 /* A pinned picture moves with its window as it is dragged; its buttons

@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import type { ExternalToolId } from 'offlane-core/shared/externalTools';
@@ -123,6 +130,7 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
+import { scrollForHeight } from '../../shared/launcher/resultStack';
 import { atListTop, selectedRow } from '../../shared/launcher/screenRows';
 import { WaitingReturn } from '../../shared/launcher/waitingReturn';
 import {
@@ -1015,6 +1023,46 @@ export function LauncherApp() {
         panelChoice === 'save-elsewhere',
     ),
   );
+
+  // As the list's height changes, with run cards coming above it or the
+  // panel growing from slim, it is scrolled afresh: back to its top, its
+  // first heading whole, while the selected row is in sight from there. A
+  // scroll kept from a shorter list would leave a heading cut off under the
+  // cards. Not while the list keeps its place after a re-rank.
+  const holdingNow = useRef(false);
+  holdingNow.current = holding !== null;
+  // The list as it is drawn: it is drawn anew as views open and close.
+  const [listShown, setListShown] = useState<HTMLDivElement | null>(null);
+  const listRefSet = useCallback((list: HTMLDivElement | null) => {
+    listRef.current = list;
+    setListShown(list);
+  }, []);
+  useEffect(() => {
+    const list = listShown;
+    if (!list) return;
+    let height = list.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (list.clientHeight === height) return;
+      height = list.clientHeight;
+      if (holdingNow.current || height === 0) return;
+      // Measured in the page's own lengths, as the list scrolls in them,
+      // not in the zoomed ones of the Interface Size.
+      const row = document.getElementById(resultId(selectedPlace.current));
+      const top = row ? offsetIn(row, list) : 0;
+      list.scrollTop = scrollForHeight({
+        top: list.scrollTop,
+        height,
+        row: row ? { top, bottom: top + row.offsetHeight } : null,
+        above: row
+          ? Number.parseFloat(getComputedStyle(row).scrollMarginTop) || 0
+          : 0,
+        below:
+          Number.parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0,
+      });
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [listShown]);
 
   // At the first row, the list shows its heading too. So it does at the
   // starting row with nothing typed, or with no row selected: the rows
@@ -2601,7 +2649,7 @@ export function LauncherApp() {
           much the run cards above take of the panel; a selected row always
           stops clear of the fade. Slim, there is neither list nor bar. */}
           <div
-            ref={listRef}
+            ref={listRefSet}
             hidden={slim}
             // While it keeps its place after a re-rank, where the person
             // scrolls it to is the place kept; and the browser mustn't
@@ -2757,6 +2805,18 @@ export function LauncherApp() {
       )}
     </div>
   );
+}
+
+/** How far down `element` is in what `list` scrolls, whatever its
+ *  scroll: offsets never count it. */
+function offsetIn(element: HTMLElement, list: HTMLElement): number {
+  let top = 0;
+  let at: Element | null = element;
+  while (at instanceof HTMLElement && at !== list.offsetParent) {
+    top += at.offsetTop;
+    at = at.offsetParent;
+  }
+  return top - list.offsetTop;
 }
 
 /** Actions asked for twice from the ⌘K panel, which stays open for that. */

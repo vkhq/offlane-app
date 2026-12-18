@@ -1,4 +1,10 @@
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   jobAnnouncement,
@@ -8,6 +14,7 @@ import {
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
 import { detailLines, shortNames } from '../../shared/launcher/cardDetail';
+import { type StackEdges, stackEdges } from '../../shared/launcher/resultStack';
 import { Check, CircleAlert, LoaderCircle } from '../components/icons';
 import { isKey } from './keys';
 
@@ -72,6 +79,26 @@ export function JobCards({
       {said}
     </p>
   );
+  // Which of the stack's edges have more cards past them, and so fade.
+  const stack = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState<StackEdges>({
+    above: false,
+    below: false,
+  });
+  const measure = () => {
+    const region = stack.current;
+    if (!region) return;
+    const now = stackEdges(
+      region.scrollTop,
+      region.scrollHeight,
+      region.clientHeight,
+    );
+    setEdges((was) =>
+      was.above === now.above && was.below === now.below ? was : now,
+    );
+  };
+  // As cards come, go and change, before the stack is seen.
+  useLayoutEffect(measure, [jobs]);
   if (jobs.length === 0) return live;
   return (
     <>
@@ -81,11 +108,17 @@ export function JobCards({
       at most. The space under it is outside what scrolls, so a card cut
       off at the stack's foot never runs up to the list's first heading. */}
       <div className="shrink-0 px-2 pb-1.5">
+        {/* A card cut off at an edge of the stack, with more past it, fades
+        out there rather than ending mid-line at a hard edge. */}
         <div
+          ref={stack}
           id={JOB_CARDS_ID}
           role="region"
           aria-label="Jobs"
-          className="flex max-h-launcher-jobs flex-col gap-1.5 overflow-y-auto overscroll-none"
+          data-above={edges.above || undefined}
+          data-below={edges.below || undefined}
+          onScroll={measure}
+          className="flex max-h-launcher-jobs flex-col gap-1.5 overflow-y-auto overscroll-none launcher-stack-fade"
           onKeyDown={(event) => {
             const { key, metaKey, ctrlKey, altKey } = event;
             const all = [
