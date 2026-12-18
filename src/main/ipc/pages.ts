@@ -60,7 +60,6 @@ import { MEETING_IPC } from '../../shared/meetings';
 import { NOTES_FOLDER_IPC } from '../../shared/notesFolder';
 import { OFFLANE_FOLDER_IPC } from '../../shared/offlaneFolder';
 import { STILL_NEEDED_IPC } from '../../shared/stillNeeded';
-import { SEARCH_ON_SHOW_IPC } from '../../shared/launcher/searchOnShow';
 import { BREAKS_IPC } from '../../shared/breakNudges';
 import { AGENDA_IPC } from '../../shared/agenda';
 import { TODAY_IPC } from '../../shared/today';
@@ -711,8 +710,6 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [LAUNCHER_IPC.jobs]: 'launcher',
   [LAUNCHER_IPC.finished]: 'launcher',
   [LAUNCHER_IPC.context]: 'launcher',
-  // What to type in the launcher's search as it shows, from main alone.
-  [SEARCH_ON_SHOW_IPC.searchFor]: 'launcher',
   [LAUNCHER_IPC.shown]: 'launcher',
   [LAUNCHER_IPC.willHide]: 'launcher',
   [LAUNCHER_IPC.keptOpen]: 'launcher',

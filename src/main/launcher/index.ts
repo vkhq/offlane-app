@@ -50,10 +50,6 @@ import {
   playSound,
   writeClipboardImage,
 } from './screen/electron';
-import {
-  SEARCH_ON_SHOW_IPC,
-  type SearchFor,
-} from '../../shared/launcher/searchOnShow';
 import { padIdFromRoute } from '../../shared/pad/window';
 import { isKeptItem, keptPictureOf } from '../../shared/capture/keptList';
 import { KeptList } from '../capture/keptList';
@@ -182,10 +178,6 @@ export interface Launcher {
    *  little while at most; asked while the panel's page is still loading,
    *  it waits for the page. */
   show: () => void;
-  /** Shows its panel with `text` typed in its search field, to show one
-   *  thing in it; whether it could be shown: not while it is off, or stood
-   *  down for the native launcher, which can't be told what to type. */
-  showSearching: (text: string) => boolean;
   /** Whether there is a panel to show now. */
   showable: () => boolean;
   /** The hotkey that shows the panel, while macOS gave it; null else. */
@@ -939,22 +931,6 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       deps.startTrace?.mark('asked');
       if (panel) showLoaded(panel);
       else pendingShow.ask();
-    },
-    // What to type is said just before the show, so the page has it as
-    // the show clears its field; said at once where the panel shows
-    // already, as no show will clear it.
-    showSearching: (text) => {
-      if (standing || panel === null) return false;
-      const made = panel;
-      if (made.window.isDestroyed()) return false;
-      deps.startTrace?.mark('asked');
-      loadedShow.show(made.window.webContents, () => {
-        if (panel !== made || made.window.isDestroyed()) return;
-        const said: SearchFor = { text, now: current.isVisible() };
-        publish(SEARCH_ON_SHOW_IPC.searchFor, said);
-        current.show();
-      });
-      return true;
     },
     showable: () => panel !== null,
     hotkey: () => (held?.ok ? held.accelerator : null),

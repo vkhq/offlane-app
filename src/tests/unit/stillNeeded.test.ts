@@ -23,7 +23,7 @@ import {
 } from 'offlane-core/shared/folder/stillNeeded';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
 import { registerStillNeededIpc } from '../../main/stillNeeded';
-import { PAGE_CHANNELS, PAGE_EVENTS } from '../../main/ipc/pages';
+import { PAGE_CHANNELS } from '../../main/ipc/pages';
 import {
   appStoreSearch,
   cursorParam,
@@ -43,12 +43,6 @@ import {
   stillNeededPageOf,
   stillNeededWords,
 } from '../../shared/stillNeeded';
-import {
-  MAX_SEARCH_FOR,
-  PendingSearch,
-  SEARCH_FOR_WAIT_MS,
-  SEARCH_ON_SHOW_IPC,
-} from '../../shared/launcher/searchOnShow';
 import {
   anyBusy,
   busyWords,
@@ -950,48 +944,6 @@ describe('the screen', () => {
       createElement(StillNeededScreen, { onGo: () => {}, onDone: () => {} }),
     );
     assert.match(page, />Looking…</);
-  });
-});
-
-describe('the launcher, shown searching for one thing', () => {
-  test('main alone tells the launcher’s page what to search for', () => {
-    assert.equal(PAGE_EVENTS[SEARCH_ON_SHOW_IPC.searchFor], 'launcher');
-  });
-
-  test('typed in at once where the panel shows already', () => {
-    const pending = new PendingSearch();
-    assert.equal(pending.heard({ text: 'Hello', now: true }, 0), 'Hello');
-    // Nothing waits for a show.
-    assert.equal(pending.shown(10), null);
-  });
-
-  test('typed in as the next show clears the field, once', () => {
-    const pending = new PendingSearch();
-    assert.equal(pending.heard({ text: 'Hello', now: false }, 1000), null);
-    assert.equal(pending.shown(1200), 'Hello');
-    // A later show by the hotkey starts empty.
-    assert.equal(pending.shown(1300), null);
-  });
-
-  test('a search with no show in time is dropped', () => {
-    const pending = new PendingSearch();
-    pending.heard({ text: 'Hello', now: false }, 0);
-    assert.equal(pending.shown(SEARCH_FOR_WAIT_MS + 1), null);
-  });
-
-  test('what main says is one line, cut to length, or nothing', () => {
-    const pending = new PendingSearch();
-    assert.equal(
-      pending.heard({ text: 'Two\nlines\u202e', now: true }, 0),
-      'Two lines',
-    );
-    assert.equal(
-      pending.heard({ text: 'x'.repeat(500), now: true }, 0)?.length,
-      MAX_SEARCH_FOR,
-    );
-    for (const raw of [null, 'Hello', { text: 7 }, { text: ' \u0007 ' }]) {
-      assert.equal(pending.heard(raw, 0), null, JSON.stringify(raw));
-    }
   });
 });
 

@@ -225,7 +225,6 @@ import { GridView } from './views/GridView';
 import { ListView } from './views/ListView';
 import { useViewStack } from './views/useViewStack';
 import { focusWalkCard, WalkCard, WalkPage } from './Walkthrough';
-import { PendingSearch } from '../../shared/launcher/searchOnShow';
 
 /** Whether some of the field's text is selected: ⌘C is then the field's. */
 const textSelected = ({
@@ -235,9 +234,6 @@ const textSelected = ({
 
 /** Nothing pinned or hidden, until main says. */
 const NO_PINS: PinState = { pinned: [], hidden: [] };
-
-/** What main asked to be typed in the search as the panel next shows. */
-const searchOnShow = new PendingSearch();
 
 /** Runs `fn` after the next two animation frames: by then what React last
  *  rendered has been drawn. */
@@ -1736,16 +1732,6 @@ export function LauncherApp() {
         setSelectedId(null);
         clearViews();
       });
-      // Shown by main to show one thing in it: typed in once the field was
-      // cleared, in the launcher's own list. A place kept since the panel
-      // hid is let go of, as the thing is searched for among all items,
-      // not inside the view the person left it in.
-      const wanted = searchOnShow.shown(Date.now());
-      if (wanted !== null) {
-        setSelectedId(null);
-        clearViews();
-        setQuery(wanted);
-      }
       // Showing: the cursor goes to the search box. Main keeps the panel
       // transparent until this show's rows are drawn, then reveals it.
       // What was typed before is selected, so typing starts afresh.
@@ -1758,20 +1744,6 @@ export function LauncherApp() {
         .catch((error) => console.error('[launcher] show failed:', error));
     });
   }, [clearViews, paints]);
-  // Main asks for something to be typed in as it shows the panel: kept
-  // for the show, or typed in at once where the panel shows already, in
-  // the launcher's own list rather than any view open in it.
-  useEffect(
-    () =>
-      window.launcher.onSearchFor((said) => {
-        const now = searchOnShow.heard(said, Date.now());
-        if (now === null) return;
-        setSelectedId(null);
-        clearViews();
-        setQuery(now);
-      }),
-    [clearViews],
-  );
 
   // The show's state and rows are in and rendered: once they are drawn,
   // main reveals the panel. A frame for a show that has since passed is
