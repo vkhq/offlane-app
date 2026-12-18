@@ -5,14 +5,18 @@ import { RECORD_COMMANDS } from 'offlane-core/shared/capture/recording';
 import { CAPTURE_COMMANDS } from 'offlane-core/shared/capture/types';
 import { APP_COMMANDS } from 'offlane-core/shared/launcher/commands';
 import { firstSelected } from 'offlane-core/shared/launcher/finished';
+import type { RankContext } from 'offlane-core/shared/launcher/rank';
 import type { LauncherItem, Source } from 'offlane-core/shared/launcher/types';
+import { orderResults } from '../../renderer/launcher/useSearch';
 import { CAPTURES_COMMAND } from '../../shared/capture/keptList';
 import { holdAfterRerank, rerankPlace } from '../../shared/launcher/rerankHold';
 import {
   ACTS_COMMAND_IDS,
   atListTop,
+  enterStep,
   OPENS_COMMAND_IDS,
   onlyOpens,
+  selectedRow,
   startingRow,
 } from '../../shared/launcher/screenRows';
 
@@ -264,5 +268,117 @@ describe('↑ from the top of the list', () => {
   test('typed, only from the first row', () => {
     assert.equal(atListTop(2, 2, true), false);
     assert.equal(atListTop(-1, -1, true), false);
+  });
+});
+
+describe('the row ↵ runs', () => {
+  // Every command, as the page lists them, used lately the way someone
+  // trying the captures would have: Capture Window on top of the empty
+  // launcher, Offlane Folder Settings below it.
+  const commands: LauncherItem[] = APP_COMMANDS.map(
+    ({ id, title, keywords }) => ({
+      id,
+      source: 'command',
+      title,
+      keywords: [...keywords],
+      actions: ['run'],
+    }),
+  );
+  const now = 1e12;
+  const learnt: RankContext = {
+    frecency: {
+      'command:capture-window': [9, now],
+      'command:capture-area': [8, now],
+      'command:record-screen': [7, now],
+      'command:offlane-folder-settings': [5, now],
+    },
+    affinity: {},
+    now,
+  };
+  /** The rows listed for `text`, ranked as the page ranks them. */
+  const listed = (text: string) =>
+    orderResults({ scope: null, text }, commands, learnt, []);
+  /** The id of the row ↵ runs. */
+  const runs = (
+    rows: readonly LauncherItem[],
+    query: string,
+    chosen = -1,
+    pressed = false,
+  ) => rows[selectedRow({ rows, query, chosen, pressed })]?.id;
+
+  const screen = new Set<string>(
+    [...CAPTURE_COMMANDS, ...RECORD_COMMANDS].map(({ id }) => id),
+  );
+  // Most used first, as the empty launcher's suggestions are.
+  const suggested = [
+    'command:capture-window',
+    'command:capture-area',
+    'command:record-screen',
+    'command:offlane-folder-settings',
+    'command:settings',
+  ].map((id) => commands.find((one) => one.id === id)!);
+
+  test('with nothing typed, ↵ never captures or records', () => {
+    assert.equal(runs(suggested, ''), 'command:offlane-folder-settings');
+    assert.equal(
+      runs(suggested, '', -1, true),
+      'command:offlane-folder-settings',
+    );
+    assert.equal(runs(suggested, '  '), 'command:offlane-folder-settings');
+    // Only screen commands listed: nothing is run until one is chosen.
+    const onlyScreen = suggested.filter(({ id }) => screen.has(id));
+    assert.equal(runs(onlyScreen, ''), undefined);
+  });
+
+  test('with "capture window" typed, ↵ starts Capture Window', () => {
+    const rows = listed('capture window');
+    assert.equal(rows[0]?.id, 'command:capture-window');
+    assert.equal(runs(rows, 'capture window'), 'command:capture-window');
+    // Whether or not a key was pressed before in this show.
+    assert.equal(
+      runs(rows, 'capture window', -1, true),
+      'command:capture-window',
+    );
+  });
+
+  test('typed, the screen command found first is the one ↵ runs', () => {
+    for (const { id, title } of [...CAPTURE_COMMANDS, ...RECORD_COMMANDS]) {
+      const text = title.toLowerCase();
+      const rows = listed(text);
+      assert.equal(runs(rows, text), rows[0]?.id, text);
+      assert.equal(rows[0]?.id, id, text);
+    }
+  });
+
+  test('a capture moved to with the arrows is what ↵ runs, typed or not', () => {
+    const at = suggested.findIndex(({ id }) => id === 'command:capture-area');
+    assert.equal(runs(suggested, '', at, true), 'command:capture-area');
+    const rows = listed('capture');
+    const found = rows.findIndex(({ id }) => id === 'command:capture-window');
+    assert.notEqual(found, -1);
+    assert.equal(runs(rows, 'capture', found, true), 'command:capture-window');
+  });
+
+  test('right after a run, ↵ opens what it made, until a key is pressed', () => {
+    const made = run('run-1', true);
+    const rows = [...suggested.slice(0, 2), made, ...suggested.slice(2)];
+    assert.equal(runs(rows, ''), made.id);
+    // A key pressed: the run is one already seen, and passed over.
+    assert.equal(runs(rows, '', -1, true), 'command:offlane-folder-settings');
+  });
+
+  test('↵ lists the rows for the text in the field first, when they differ', () => {
+    assert.equal(enterStep('capture window', 'capture window'), 'run');
+    assert.equal(enterStep('', ''), 'run');
+    // Text put in the field the page wasn't told of: on the rows drawn for
+    // nothing typed, ↵ would run Offlane Folder Settings.
+    assert.equal(enterStep('capture window', ''), 'list-first');
+    assert.equal(runs(suggested, ''), 'command:offlane-folder-settings');
+    assert.equal(
+      runs(listed('capture window'), 'capture window'),
+      'command:capture-window',
+    );
+    // And the other way: the field emptied, the starting row is safe again.
+    assert.equal(enterStep('', 'capture window'), 'list-first');
   });
 });

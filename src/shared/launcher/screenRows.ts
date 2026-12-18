@@ -174,6 +174,55 @@ export function startingRow(
 }
 
 /**
+ * The row selected now, and so the one ↵ runs, by its place in `rows`, or
+ * -1 for none. A row the person chose (`chosen`: with the arrows, a click,
+ * or a place kept after a re-rank) is run whatever it does, a capture as
+ * any other. With none chosen, the starting row for `query`: with
+ * something typed, the first row found for it, a capture as any other;
+ * with nothing typed, only a row that opens or shows something. Until a
+ * key is pressed in this show (`pressed`), an ended run not yet seen may
+ * be that row, so ↵ just after a run opens what it made; after a key, it
+ * is passed over as one already seen.
+ */
+export function selectedRow({
+  rows,
+  query,
+  chosen,
+  pressed,
+}: {
+  rows: readonly LauncherItem[];
+  query: string;
+  chosen: number;
+  pressed: boolean;
+}): number {
+  if (chosen !== -1) return chosen;
+  return startingRow(
+    pressed
+      ? rows.map((item) =>
+          item.source === 'run' ? { ...item, fresh: undefined } : item,
+        )
+      : rows,
+    query,
+  );
+}
+
+/** What ↵ in the search field does: runs the row selected for the text
+ *  the rows were drawn for, or first lists the rows for the text the field
+ *  holds, where that differs, and runs the row selected among them. */
+export type EnterStep = 'run' | 'list-first';
+
+/**
+ * What ↵ does, given the text in the search field as it is pressed
+ * (`field`) and the text the rows were drawn for (`listed`). They differ
+ * only where text reached the field without the page being told, as text
+ * put in through accessibility can be: ↵ on the rows drawn for an empty
+ * field would then run the empty launcher's starting row, not what the
+ * person typed for. So the rows for the field's text are listed first.
+ */
+export const enterStep = (field: string, listed: string): EnterStep =>
+  field === listed ? 'run' : 'list-first';
+
+/**
  * Whether ↑ leaves the list from `selected`, for the search recalled or the
  * cards above it: from the first row; and with nothing typed, also from the
  * starting row (`start`) or from no row, as the rows above a starting row

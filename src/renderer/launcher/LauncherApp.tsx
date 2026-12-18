@@ -123,7 +123,11 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
-import { atListTop, startingRow } from '../../shared/launcher/screenRows';
+import {
+  atListTop,
+  enterStep,
+  selectedRow,
+} from '../../shared/launcher/screenRows';
 import {
   accessKeyChoice,
   afterFileAccess,
@@ -919,9 +923,10 @@ export function LauncherApp() {
   // the selection to another item.
   // With none chosen, the first; but a run that ended a while ago, already
   // seen, doesn't take it, nor, with nothing typed, any row that does more
-  // than open or show something, so a stray ↵ never runs one (startingRow).
-  // After a re-rank in place, by place instead: the row now where the
-  // selected one was, so nothing the person was looking at moves. With
+  // than open or show something, so a stray ↵ never runs one (selectedRow).
+  // A row chosen, or the first found for what was typed, is run whatever
+  // it does. After a re-rank in place, by place instead: the row now where
+  // the selected one was, so nothing the person was looking at moves. With
   // nothing typed no place is kept, and the starting row is chosen again.
   const holding = place && !view && place.query === query ? place : null;
   const chosenRow = holding
@@ -929,15 +934,18 @@ export function LauncherApp() {
     : choosing && selectedId === null
       ? firstChoice(rows, choosing)
       : rows.findIndex((item) => item.id === selectedId);
-  const start = startingRow(
-    pressed.current
-      ? rows.map((item) =>
-          item.source === 'run' ? { ...item, fresh: undefined } : item,
-        )
-      : rows,
+  const start = selectedRow({
+    rows,
     query,
-  );
-  const selected = chosenRow === -1 ? start : chosenRow;
+    chosen: -1,
+    pressed: pressed.current,
+  });
+  const selected = selectedRow({
+    rows,
+    query,
+    chosen: chosenRow,
+    pressed: pressed.current,
+  });
   const select = (index: number) => {
     setPlace(null);
     setSelectedId(rows[index]?.id ?? null);
@@ -979,19 +987,19 @@ export function LauncherApp() {
     );
   }, [holding, rows]);
 
-  // ↵ pressed while what was typed was being read: done now, on what is
-  // selected, if the text is as it was.
+  // ↵ pressed before the rows for the text were in: while what was typed
+  // was being read as settings, or with text in the field the rows were
+  // not yet drawn for. Done now, on what is selected, if the text is as it
+  // was.
   useEffect(() => {
     const waiting = waitingEnter.current;
-    if (!waiting || !typedNow || typedNow.text !== waiting.query) return;
+    if (!waiting || waiting.query !== query || typedPending) return;
     waitingEnter.current = null;
-    const item = rows[selected];
-    if (!item) return;
-    const action = waiting.meta ? secondaryOf(item) : item.actions[0];
-    if (action) run(item, action);
-    // Only when the answer comes: what it runs is what is shown then.
+    pressReturn(rows[selected], waiting.meta);
+    // Only when the answer comes, or the rows for the text are drawn: what
+    // it runs is what is shown then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typedNow]);
+  }, [typedNow, query]);
 
   // Where the selected held row's run will save, said in the footer: as ↵
   // would run it, or as ⌘K's Run and Save Elsewhere would while that is
@@ -1053,6 +1061,37 @@ export function LauncherApp() {
     if (!result.toast) return;
     setToast(result.toast);
     void refreshState();
+  };
+
+  /** ↵, or ⌘↵ (`meta`), on the selected row, once the rows it is chosen
+   *  from are those for what is typed. */
+  const pressReturn = (item: LauncherItem | undefined, meta: boolean) => {
+    if (!item) return;
+    // Files for a tool picked first: held, and the tool done with them (↵)
+    // or opened to adjust (⌘↵).
+    if (toolFirst && holdsFile(item)) {
+      const ticked = tickedInOrder(ticks, rows);
+      pickForTool(ticked.length > 0 ? ticked : [item], meta ? 'adjust' : 'do');
+      return;
+    }
+    // What is typed is still being read as a setting: done once it is, so
+    // ↵ does what was typed.
+    if (typedPending) {
+      waitingEnter.current = { query, meta };
+      return;
+    }
+    // Several chosen: they are held with ⇥, not opened.
+    const chosen = tickedInOrder(ticks, rows).length;
+    if (chosen > 1) {
+      setToast(`Press ⇥ to hold the ${chosen} files`);
+      return;
+    }
+    if (!meta) enter(item);
+    else {
+      // ⌘↵: the item's secondary action, if it has one.
+      const secondary = secondaryOf(item);
+      if (secondary) run(item, secondary);
+    }
   };
 
   /** What ↵ does to a row: what it does first, or, on a file found, what
@@ -2423,35 +2462,22 @@ export function LauncherApp() {
                 } else if (event.key === 'Enter') {
                   event.preventDefault();
                   // Held down, ↵ repeats: not a second press.
-                  if (!item || event.repeat) return;
-                  // Files for a tool picked first: held, and the tool done
-                  // with them (↵) or opened to adjust (⌘↵).
-                  if (toolFirst && holdsFile(item)) {
-                    const ticked = tickedInOrder(ticks, rows);
-                    pickForTool(
-                      ticked.length > 0 ? ticked : [item],
-                      event.metaKey ? 'adjust' : 'do',
-                    );
+                  if (event.repeat) return;
+                  // Text in the field the rows weren't drawn for: those
+                  // rows first, and ↵ on the one selected among them, so
+                  // the empty launcher's starting row never runs in place
+                  // of what was typed for.
+                  const field = event.currentTarget.value;
+                  if (enterStep(field, query) === 'list-first') {
+                    waitingEnter.current = {
+                      query: field,
+                      meta: event.metaKey,
+                    };
+                    setQuery(field);
+                    setSelectedId(null);
                     return;
                   }
-                  // What is typed is still being read as a setting: done
-                  // once it is, so ↵ does what was typed.
-                  if (typedPending) {
-                    waitingEnter.current = { query, meta: event.metaKey };
-                    return;
-                  }
-                  // Several chosen: they are held with ⇥, not opened.
-                  const chosen = tickedInOrder(ticks, rows).length;
-                  if (chosen > 1) {
-                    setToast(`Press ⇥ to hold the ${chosen} files`);
-                    return;
-                  }
-                  if (!event.metaKey) enter(item);
-                  else {
-                    // ⌘↵: the item's secondary action, if it has one.
-                    const secondary = secondaryOf(item);
-                    if (secondary) run(item, secondary);
-                  }
+                  pressReturn(item, event.metaKey);
                 } else if (
                   event.key === 'Backspace' &&
                   toolFirst &&
