@@ -242,17 +242,19 @@ function Picture({
 function Struck() {
   return (
     <svg
-      className="pointer-events-none absolute inset-0 size-full text-danger"
+      className="pointer-events-none absolute inset-0 size-full"
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
       aria-hidden
     >
+      {/* On the page's white in both looks, so the same red as the ring
+          round it. */}
       <line
         x1="0"
         y1="100"
         x2="100"
         y2="0"
-        stroke="currentColor"
+        className="stroke-red-600"
         strokeWidth="2"
         vectorEffect="non-scaling-stroke"
       />

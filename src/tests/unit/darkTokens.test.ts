@@ -166,6 +166,11 @@ describe('words in Dark Mode', () => {
     });
   }
 
+  test('a pressed tool’s icon, in the brand’s colour, stands out at 3:1', () => {
+    const ratio = contrast(dark, 'brand-text', 'raised');
+    assert.ok(ratio >= 3, `brand-text on raised: ${ratio.toFixed(2)}`);
+  });
+
   test('a focus ring in the accent stands out at 3:1', () => {
     for (const back of ['canvas', 'wash', 'group', 'field']) {
       const ratio = contrast(dark, 'accent', back);
