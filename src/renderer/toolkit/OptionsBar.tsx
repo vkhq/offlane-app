@@ -275,6 +275,17 @@ function shownValue(setting: Setting, value: SettingValue) {
   }
 }
 
+/**
+ * How wide an option's value may widen it in the bar, as a width class:
+ * most are a word or two; a value with the editor's words after it may run
+ * longer, and so may an engine's name ("Document Converter"), which is
+ * shown whole rather than cut, as it is the one thing the option says.
+ */
+export function valueCap(kind: Setting['kind'], hinted: boolean): string {
+  if (hinted) return 'max-w-44';
+  return kind === 'engine' ? 'max-w-36' : 'max-w-27';
+}
+
 /** One option: its name in the bar, and the menu it opens. */
 function Title({
   setting: given,
@@ -348,8 +359,7 @@ function Title({
             narrowing to its name. */}
         <span
           aria-hidden
-          // A value with the editor's words after it may run longer.
-          className={`h-0 ${hinted ? 'max-w-44' : 'max-w-27'} overflow-hidden text-[12px] break-all whitespace-normal`}
+          className={`h-0 ${valueCap(setting.kind, !!hinted)} overflow-hidden text-[12px] break-all whitespace-normal`}
         >
           {shown}
         </span>
