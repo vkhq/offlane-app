@@ -473,6 +473,9 @@ export function LauncherApp() {
   // What the card's button with the keys does, if a card's button has
   // them: the footer names it, and the list shows no row as having them.
   const [cardButton, setCardButton] = useState<string | null>(null);
+  /** Whether the search field has the keys, as it does as the page starts:
+   *  ⌘Z elsewhere but in the cards is another field's own. */
+  const [keysInSearch, setKeysInSearch] = useState(true);
   /** The destructive action awaiting its second ↵ in the ⌘K panel. */
   const [confirming, setConfirming] = useState<ActionId | null>(null);
   /** The action selected in the ⌘K panel, while it is open. */
@@ -1106,6 +1109,13 @@ export function LauncherApp() {
   // has them, as a card that goes with them fires nothing as they leave.
   useEffect(() => {
     const onFocusIn = () => setCardButton(focusedCardButton());
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
+  // Likewise whether the search field has them, for whose ⌘Z it is.
+  useEffect(() => {
+    const onFocusIn = () =>
+      setKeysInSearch(document.activeElement === inputRef.current);
     document.addEventListener('focusin', onFocusIn);
     return () => document.removeEventListener('focusin', onFocusIn);
   }, []);
@@ -2061,7 +2071,12 @@ export function LauncherApp() {
     typed: query !== '',
     lastEdit: lastEdit.current,
     lastHide: lastHide.current,
-    keysInCards: cardButton !== null && jobs.length > 0,
+    keys:
+      cardButton !== null && jobs.length > 0
+        ? 'cards'
+        : keysInSearch
+          ? 'search'
+          : 'elsewhere',
     pressed: [...undoneIds, ...pressedFor.current],
     shown: jobs.map(({ id }) => id),
   });

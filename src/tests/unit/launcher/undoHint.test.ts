@@ -33,7 +33,7 @@ const facts = (more: Partial<UndoHintFacts>): UndoHintFacts => ({
   typed: false,
   lastEdit: 0,
   lastHide: null,
-  keysInCards: false,
+  keys: 'search',
   pressed: [],
   shown: ['run-1'],
   ...more,
@@ -134,9 +134,17 @@ describe('the card that says ⌘Z to Undo', () => {
       now: T + 2000,
       typed: true,
       lastEdit: T + 2000,
-      keysInCards: true,
+      keys: 'cards',
     });
     assert.equal(undoHint(typing).runId, 'run-1');
+  });
+
+  test('is none while another field has the keys, as the ⌘K menu’s', () => {
+    // ⌘Z there is that field’s own, and never reaches the core.
+    const next = runEnded('run-1', T);
+    assert.equal(undoHint(facts({ next, keys: 'elsewhere' })).runId, null);
+    // Back in the search field, the card says it again.
+    assert.equal(undoHint(facts({ next, keys: 'search' })).runId, 'run-1');
   });
 
   test('Quick Add then a run: only once the core names the run', () => {

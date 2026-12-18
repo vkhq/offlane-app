@@ -25,9 +25,11 @@ export interface UndoHintFacts {
   /** When a row was last hidden or disabled from the ⌘K menu this show,
    *  or null if none was. */
   lastHide: number | null;
-  /** Whether a card has the keys: ⌘Z there is the launcher's, whatever is
-   *  typed, as the cards hold no text of their own. */
-  keysInCards: boolean;
+  /** Where the keys are: the search field; a card, where ⌘Z is the
+   *  launcher's whatever is typed, as the cards hold no text of their own;
+   *  or elsewhere, such as the ⌘K menu's own field, where ⌘Z is that
+   *  field's and never reaches the core. */
+  keys: 'search' | 'cards' | 'elsewhere';
   /** Runs ⌘Z was pressed for already, whose Undo the page waits for or
    *  has heard: their cards never say it again. */
   pressed: readonly string[];
@@ -47,12 +49,13 @@ export interface UndoHint {
 
 /** Whether ⌘Z pressed now would reach the core rather than the field. */
 const keyIsLaunchers = (facts: UndoHintFacts): boolean =>
-  facts.keysInCards ||
-  undoKeyIsLaunchers({
-    typed: facts.typed,
-    sinceEditMs: facts.now - facts.lastEdit,
-    sinceHideMs: facts.lastHide === null ? null : facts.now - facts.lastHide,
-  });
+  facts.keys === 'cards' ||
+  (facts.keys === 'search' &&
+    undoKeyIsLaunchers({
+      typed: facts.typed,
+      sinceEditMs: facts.now - facts.lastEdit,
+      sinceHideMs: facts.lastHide === null ? null : facts.now - facts.lastHide,
+    }));
 
 /**
  * The card that says "⌘Z to Undo" now: the one of the run the core named,
