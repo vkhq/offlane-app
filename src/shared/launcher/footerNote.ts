@@ -18,6 +18,10 @@ export interface FooterNote {
 export const NOTE_MS = 2000;
 export const SLOW_NOTE_MS = 5000;
 
+/** The least time a note that takes reading is seen, however it goes: by
+ *  fading, or as the panel hides after it (laterHide.ts). */
+export const SLOW_NOTE_LEAST_MS = 4000;
+
 /** The note of an action's result, or null when it has nothing to say. */
 export function noteOf(result: RunDone): FooterNote | null {
   if (!result.toast) return null;

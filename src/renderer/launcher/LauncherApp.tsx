@@ -166,6 +166,7 @@ import { NOTHING_TO_UNDO } from '../../shared/launcher/undoNext';
 import {
   type RunCard,
   runToUndo,
+  undoNoteOf,
   undoneAfter,
   withUndone,
 } from '../../shared/launcher/undoneRun';
@@ -1410,7 +1411,8 @@ export function LauncherApp() {
     void window.launcher
       .undo()
       .then((said) => {
-        setToast(said);
+        // What it couldn't undo, and why, is given time to be read.
+        setNote(undoNoteOf(said));
         // A run undone keeps its card, saying so, as a capture's does.
         const sameShow = hides.current === hidesBefore;
         setUndone((now) => undoneAfter(now, run, said, sameShow));
@@ -1420,7 +1422,10 @@ export function LauncherApp() {
       })
       .catch((error) => {
         console.error('[launcher] undo failed:', error);
-        setToast(error instanceof Error ? error.message : String(error));
+        setNote({
+          text: error instanceof Error ? error.message : String(error),
+          slow: true,
+        });
       });
   };
 

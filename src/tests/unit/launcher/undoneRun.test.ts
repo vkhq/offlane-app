@@ -2,6 +2,8 @@
 // A run undone with ⌘Z keeps its card, saying what Undo did as a capture's
 // card says it; a few are kept, newest first.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { createElement, createRef } from 'react';
@@ -23,8 +25,13 @@ import {
   undoneAfter,
   undoneCard,
   undoneLine,
+  undoNoteOf,
   withUndone,
 } from '../../../shared/launcher/undoneRun';
+import {
+  noteTime,
+  SLOW_NOTE_LEAST_MS,
+} from '../../../shared/launcher/footerNote';
 import { JobCards } from '../../../renderer/launcher/JobCards';
 import { Check, Undo2 } from '../../../renderer/components/icons';
 
@@ -311,5 +318,43 @@ describe('a run undone', () => {
     assert.doesNotMatch(undoneClass, /\btext-launcher-done\b/);
     // The core's own cards are never drawn as undone.
     assert.equal(withUndone([job('a')], [card])[1].undone, undefined);
+  });
+});
+
+describe('the footer’s note of what ⌘Z did', () => {
+  test('where Undo refused, in the core’s own words, it takes reading', () => {
+    for (const said of [
+      undoNote(0, 0),
+      undoNote(0, 2),
+      undoNote(1, 1),
+      'Something went wrong.',
+    ]) {
+      const note = undoNoteOf(said);
+      assert.deepEqual(note, { text: said, slow: true }, said);
+      assert.ok(noteTime(note) >= SLOW_NOTE_LEAST_MS, said);
+    }
+  });
+
+  test('files all moved to the Trash are a short note', () => {
+    for (const said of [undoNote(1, 0), undoNote(3, 0)]) {
+      assert.deepEqual(undoNoteOf(said), { text: said }, said);
+    }
+  });
+
+  test('is what the page shows as ⌘Z answers, or fails', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    const undo = app.slice(
+      app.indexOf('const undoLatest = () =>'),
+      app.indexOf('const cancelRun = () =>'),
+    );
+    assert.match(undo, /setNote\(undoNoteOf\(said\)\)/);
+    assert.match(undo, /setNote\(\{[^}]*slow: true,?\s*\}\)/);
+    assert.doesNotMatch(undo, /setToast\(/);
   });
 });

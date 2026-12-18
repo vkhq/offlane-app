@@ -3,22 +3,25 @@
 // (RunDone.thenHide). No Electron, Node or React imports, so the launcher
 // page and the unit tests load it.
 import type { RunDone } from 'offlane-core/shared/launcher/types';
+import { SLOW_NOTE_LEAST_MS } from './footerNote';
 
 /** How long a note is seen before the panel hides: a short one, and one
- *  that takes reading (RunDone.slow). */
+ *  that takes reading (RunDone.slow), as long as such a note is ever seen,
+ *  so it is never gone before it can be read. */
 export const NOTE_THEN_HIDE_MS = 900;
-export const SLOW_NOTE_THEN_HIDE_MS = 1500;
+export const SLOW_NOTE_THEN_HIDE_MS = SLOW_NOTE_LEAST_MS;
 
 /** How far the pointer must go, in pixels, to count as moved: a panel that
  *  changes under a still pointer can report a move of none. */
 const MOVED_PX = 3;
 
 /** How long the note of a result is seen before the panel hides, or null if
- *  it doesn't hide by itself. */
+ *  it doesn't hide by itself. A reason drawn whole takes reading too, as it
+ *  does in the footer (noteTime). */
 export const hideDelay = (result: RunDone): number | null =>
   result.hide || !result.thenHide
     ? null
-    : result.slow
+    : result.slow || result.whole
       ? SLOW_NOTE_THEN_HIDE_MS
       : NOTE_THEN_HIDE_MS;
 

@@ -13,6 +13,7 @@ import { CARD_WORDS } from 'offlane-core/shared/capture/card';
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
 import { UNDO_KEY_MS } from 'offlane-core/shared/launcher/undo';
 import { savedName } from './cardDetail';
+import type { FooterNote } from './footerNote';
 
 /** A run's card as the launcher draws it: the core's, or the one the page
  *  keeps for a run ⌘Z undid, which says so (`undone`). */
@@ -40,6 +41,19 @@ export function undoableRun(
  *  Trash", with "Left 1 file changed since" where some were kept. */
 const MOVED =
   /^Moved (\d+) files? to the Trash(?:\. Left (\d+) files? changed since)?$/;
+
+/**
+ * The footer's note of what ⌘Z answered. Where Undo didn't do all it was
+ * asked, as "Nothing to undo" or "Left 1 file: changed since, or not the
+ * run’s", the note says why, and takes reading: the core answers ⌘Z with
+ * words alone, so the page marks it so, and it stays as long as See Why's
+ * reason. Files all moved to the Trash are a short note.
+ */
+export function undoNoteOf(said: string): FooterNote {
+  const found = MOVED.exec(said.trim());
+  const whole = found !== null && found[2] === undefined;
+  return whole ? { text: said } : { text: said, slow: true };
+}
 
 /**
  * What an undone run's card says, from the line the core answered ⌘Z

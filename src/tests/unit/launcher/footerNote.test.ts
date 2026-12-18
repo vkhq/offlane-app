@@ -14,6 +14,7 @@ import {
   NOTE_MS,
   noteOf,
   noteTime,
+  SLOW_NOTE_LEAST_MS,
   SLOW_NOTE_MS,
 } from '../../../shared/launcher/footerNote';
 
@@ -62,6 +63,9 @@ describe('the note of a result', () => {
     assert.equal(noteTime({ text: 'Moved', slow: true }), SLOW_NOTE_MS);
     assert.equal(noteTime({ text: reason, whole: true }), SLOW_NOTE_MS);
     assert.ok(SLOW_NOTE_MS > NOTE_MS);
+    // As long as See Why's reason, and never under about 4 s.
+    assert.ok(SLOW_NOTE_MS >= SLOW_NOTE_LEAST_MS);
+    assert.ok(SLOW_NOTE_LEAST_MS >= 4000);
   });
 });
 

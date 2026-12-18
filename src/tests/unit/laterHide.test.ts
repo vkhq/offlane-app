@@ -7,6 +7,7 @@ import {
   NOTE_THEN_HIDE_MS,
   SLOW_NOTE_THEN_HIDE_MS,
 } from '../../shared/launcher/laterHide';
+import { SLOW_NOTE_LEAST_MS } from '../../shared/launcher/footerNote';
 
 /** Timers run by hand: `fire()` runs the one due. */
 function setup() {
@@ -34,6 +35,16 @@ describe('how long a note is seen', () => {
     );
     assert.equal(hideDelay({ ...done, toast: 'Ranking reset' }), null);
     assert.equal(hideDelay({ ...done, hide: true, thenHide: true }), null);
+  });
+
+  test('one that takes reading, or a reason drawn whole, is never gone under 4 s', () => {
+    const done = { kind: 'done', hide: false, thenHide: true } as const;
+    assert.ok(SLOW_NOTE_THEN_HIDE_MS >= 4000);
+    assert.equal(SLOW_NOTE_THEN_HIDE_MS, SLOW_NOTE_LEAST_MS);
+    assert.equal(hideDelay({ ...done, slow: true }), SLOW_NOTE_THEN_HIDE_MS);
+    assert.equal(hideDelay({ ...done, whole: true }), SLOW_NOTE_THEN_HIDE_MS);
+    // A short one still goes quickly, as the panel is done with.
+    assert.ok(NOTE_THEN_HIDE_MS < 1000);
   });
 });
 
