@@ -1214,6 +1214,9 @@ export function Password({
             <button
               type="submit"
               disabled={disabled || waits !== null}
+              // Said to be at work while it says Setting… or Unlocking…,
+              // as the page's other busy buttons are.
+              aria-busy={busy || undefined}
               aria-describedby={waits === null ? undefined : waitsId}
               className={goButton}
             >

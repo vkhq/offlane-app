@@ -271,6 +271,26 @@ describe('the folder’s password', () => {
       }),
     );
 
+  test('its button says it is at work while it sets or unlocks, and only then', () => {
+    const drawn = (privateState: string, busy: boolean) =>
+      /<button type="submit"[^>]*>[^<]*<\/button>/.exec(
+        renderToStaticMarkup(
+          createElement(Password, {
+            view: { private: privateState, privateWords: 'Words.' } as never,
+            busy,
+            disabled: busy,
+            onBusy: () => {},
+            onDone: () => {},
+          }),
+        ),
+      )?.[0] ?? '';
+    assert.match(drawn('no-password', true), /aria-busy="true"[^>]*>Setting…</);
+    assert.match(drawn('locked', true), /aria-busy="true"[^>]*>Unlocking…</);
+    for (const state of ['no-password', 'locked']) {
+      assert.doesNotMatch(drawn(state, false), /aria-busy/);
+    }
+  });
+
   test('Set Password, while it waits for a password, says why beside it', () => {
     const html = markup('no-password');
     const button = /<button type="submit"[^>]*>Set Password<\/button>/.exec(
