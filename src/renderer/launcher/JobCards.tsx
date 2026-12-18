@@ -49,6 +49,14 @@ const keysFree = (card: HTMLElement | null): boolean => {
   return !now || now === document.body || !!card?.contains(now);
 };
 
+/** Whether a card that had the keys (`held`) has lost them to nothing, as
+ *  its button with them was taken away: no element has them now. */
+export const keysLost = (
+  held: boolean,
+  now: Element | null,
+  body: Element | null,
+): boolean => held && (!now || now === body);
+
 /** Moves the keys to the first job's main button, if there is one, with
  *  its ring: the person moved them there, as with ↑ from the first row. */
 export function focusJobs(): boolean {
@@ -255,6 +263,17 @@ function JobCard({
       focusMain(ref.current, ring.current);
     }
   }, [main]);
+  // Its button with the keys taken away while its main one stays, as Try
+  // Again goes once pressed on a run that partly worked: the keys go to
+  // the search field, not to nothing, where ↵ and typing would do nothing
+  // and the footer would still name the button gone.
+  const buttons = actions.join(' ');
+  useEffect(() => {
+    if (keysLost(held.current, document.activeElement, document.body)) {
+      held.current = false;
+      inputRef.current?.focus();
+    }
+  }, [buttons, inputRef]);
   useEffect(
     () => () => {
       // Gone: to the search field, if the keys were here.
