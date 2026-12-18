@@ -19,6 +19,7 @@ import {
   type ClipKind,
 } from 'offlane-core/shared/launcher/clipboard';
 import { rowShortcut } from '../../shared/launcher/commandHold';
+import { heldRowLabel } from '../../shared/launcher/heldRefusal';
 import {
   DIAL_HINT,
   type DialFace,
@@ -39,6 +40,7 @@ import {
   heldInsideOf,
   heldRecipeOf,
   heldToolOf,
+  heldRefusedItem,
 } from 'offlane-core/shared/launcher/held';
 import { PASTE_COPIED_ID } from 'offlane-core/shared/launcher/pasteRow';
 import { AUTOMATION_REFUSED_ID } from 'offlane-core/shared/launcher/systemCommands';
@@ -105,10 +107,13 @@ const isFile = (item: LauncherItem) =>
   item.source === 'file' || item.source === 'output';
 
 /** Whether a row's title stays in view and what follows it is cut instead:
- *  a file's name, a calculation, and a run that ended, whose note can be a
- *  whole sentence. */
+ *  a file's name, a calculation, and a run that ended or a held row
+ *  refused for the files, whose note can be a whole sentence. */
 const keepsTitle = (item: LauncherItem) =>
-  isFile(item) || item.source === 'calc' || item.source === 'run';
+  isFile(item) ||
+  item.source === 'calc' ||
+  item.source === 'run' ||
+  heldRefusedItem(item);
 
 /** Whether a row's kind is left out of what is read aloud: a run that worked
  *  is under Just Finished already, so "Result" says nothing more, while
@@ -569,8 +574,10 @@ function labelOf(item: LauncherItem): string {
     if (file) return file.endsWith('-link') ? 'Link' : 'File';
     if (heldInsideOf(item.id)) return 'Folder';
     if (heldAgainOf(item.id)) return 'Run';
-    // In words, not colour alone: what ↵ does with it.
-    if (item.does) return item.does === 'run' ? 'Run' : 'Opens';
+    // In words, not colour alone: what ↵ does with it. A refused row says
+    // nothing of running: its reason is in the row.
+    const said = heldRowLabel(item);
+    if (said !== undefined) return said;
   }
   if (item.id === PASTE_COPIED_ID) return 'Clipboard';
   // In words, not colour alone: whether it worked.
