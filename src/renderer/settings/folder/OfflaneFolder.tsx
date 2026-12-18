@@ -20,6 +20,7 @@ import {
   missingWords,
   NEVER_SAVED,
   NO_FOLDER_WORDS,
+  noFolderIntro,
   passwordWaits,
   newerWords,
   newPasswordProblem,
@@ -32,6 +33,7 @@ import {
   READABLE_PARTS,
   resultsHereRefusal,
   savedWords,
+  STOP_WORDS,
   waitingWords,
 } from '../../../shared/offlaneFolder';
 import { formatBytes } from '../../downloads';
@@ -39,7 +41,11 @@ import { Row, Section, softButton } from '../../components/settingsParts';
 import { brandGoButton, goButton } from '../../toolkit/styles';
 import { FOLDER_PLACE, FOLDER_SAVED } from '../searchGroups';
 import { startFolderChoosing, useFolderChoosing } from './choosing';
-import { showFolderCardAgain } from './FolderSteps';
+import {
+  noteFolderUsed,
+  showFolderCardAgain,
+  useFolderUsedBefore,
+} from './FolderSteps';
 import { StillNeededRow } from './StillNeeded';
 
 // Settings › Offlane Folder: the folder Offlane saves everything to, so it
@@ -194,6 +200,7 @@ export function OfflaneFolder() {
   /** Asks for the folder to be measured again, after a choice or a move. */
   const [measures, setMeasures] = useState(0);
   const measure = () => setMeasures((count) => count + 1);
+  const usedBefore = useFolderUsedBefore();
 
   useEffect(() => {
     if (!api) return;
@@ -237,6 +244,12 @@ export function OfflaneFolder() {
   // Measured once there is a folder, and again when asked, not on every
   // poll, as measuring reads the whole disk's use.
   const inUse = view?.where != null;
+  // A folder in use is noted, so that once it no longer is, the page says
+  // no folder is in use rather than that none was chosen yet.
+  useEffect(() => {
+    if (inUse) noteFolderUsed();
+  }, [inUse]);
+
   useEffect(() => {
     if (!api || !inUse) return;
     let live = true;
@@ -344,6 +357,7 @@ export function OfflaneFolder() {
         <>
           <NoFolder
             suggested={view.suggested}
+            usedBefore={usedBefore}
             disabled={disabled || choosing}
             onChoose={startFolderChoosing}
             footer={<Said error={error} said={said} />}
@@ -542,11 +556,7 @@ export function OfflaneFolder() {
                 }}
                 onCancel={() => setStopping(false)}
               >
-                <p>
-                  Offlane stops saving to this folder. Your scripts are copied
-                  back out of it first. The folder stays as it is, and this Mac
-                  keeps everything it has.
-                </p>
+                <p>{STOP_WORDS}</p>
               </Confirm>
             )
           }
@@ -653,12 +663,15 @@ export function OldCopy({
  */
 export function NoFolder({
   suggested,
+  usedBefore = false,
   disabled,
   onChoose,
   footer,
 }: {
   /** The folder Offlane suggests, as words. */
   suggested: string;
+  /** Whether a folder was in use on this Mac before. */
+  usedBefore?: boolean;
   disabled: boolean;
   onChoose: () => void;
   footer?: ReactNode;
@@ -667,7 +680,7 @@ export function NoFolder({
     <Section
       title={FOLDER_PLACE.name}
       anchor={FOLDER_PLACE.id}
-      intro={NO_FOLDER_WORDS.intro}
+      intro={noFolderIntro(usedBefore)}
       footer={footer}
     >
       <Row label={NO_FOLDER_WORDS.status} />

@@ -9,6 +9,10 @@ import { describe, test } from 'node:test';
 import { FOLDER_STATES } from 'offlane-core/shared/folder/saving';
 import {
   CARD_KEY,
+  CARD_WORDS,
+  cardWords,
+  USED_KEY,
+  createFolderUsed,
   type CardFacts,
   type CloseFacts,
   closeButton,
@@ -215,6 +219,63 @@ describe('Home’s card', () => {
     kept.set(CARD_KEY, 'answered');
     answer.forget();
     assert.equal(kept.size, 0);
+  });
+
+  test('says what a folder is for once one was in use', () => {
+    assert.equal(cardWords(false), CARD_WORDS.first);
+    assert.equal(
+      cardWords(true),
+      'Choose a folder to save your settings and everything you make, so you can copy it to another Mac.',
+    );
+    // Not as news, which it was only the first time.
+    assert.doesNotMatch(cardWords(true), /can now/);
+  });
+});
+
+describe('a folder in use before', () => {
+  test('is noted once, kept across launches, and only that', () => {
+    const { kept, storage } = memory();
+    const used = createFolderUsed(() => storage);
+    let told = 0;
+    used.subscribe(() => {
+      told += 1;
+    });
+    assert.equal(used.get(), false);
+    used.note();
+    used.note();
+    assert.equal(used.get(), true);
+    assert.equal(told, 1);
+    assert.deepEqual([...kept], [[USED_KEY, 'used']]);
+    assert.equal(createFolderUsed(() => storage).get(), true);
+  });
+
+  test('is apart from the card’s answer, which may be dropped', () => {
+    const { kept, storage } = memory();
+    const used = createFolderUsed(() => storage);
+    const answer = createCardAnswer(() => storage);
+    used.note();
+    answer.answer();
+    answer.forget();
+    assert.equal(used.get(), true);
+    assert.deepEqual([...kept], [[USED_KEY, 'used']]);
+  });
+
+  test('storage that fails reads as never used, and holds for the launch', () => {
+    const broken: CardStorage = {
+      getItem: () => {
+        throw new Error('No storage');
+      },
+      setItem: () => {
+        throw new Error('No storage');
+      },
+      removeItem: () => {
+        throw new Error('No storage');
+      },
+    };
+    const used = createFolderUsed(() => broken);
+    assert.equal(used.get(), false);
+    used.note();
+    assert.equal(used.get(), true);
   });
 });
 

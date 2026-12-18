@@ -822,12 +822,25 @@ export const passwordWaits = (
 };
 
 /** What Settings says while no folder is in use: nothing is saved to one
- *  yet, and results go where they always have. */
+ *  yet, or no longer, and results go where they always have. `intro` is for
+ *  a Mac that never used a folder; `usedIntro` for one that did, as "not
+ *  chosen yet" would be wrong there. */
 export const NO_FOLDER_WORDS = {
   status: 'Not in use',
   intro:
     'No folder chosen yet. Choose one to keep your settings and everything you make in one place you can copy to another Mac. Results keep saving to your Download Folder.',
+  usedIntro:
+    'No folder in use. Choose one to keep your settings and everything you make in one place you can copy to another Mac. Results keep saving to your Download Folder.',
 } as const;
+
+/** What Settings says with no folder in use, whether one was used before. */
+export const noFolderIntro = (usedBefore: boolean): string =>
+  usedBefore ? NO_FOLDER_WORDS.usedIntro : NO_FOLDER_WORDS.intro;
+
+/** The question before Stop Using: what stops, what stays, and that Home
+ *  offers a folder again, as it does once none is in use. */
+export const STOP_WORDS =
+  'Offlane stops saving to this folder. Your scripts are copied back out of it first. The folder stays as it is, and this Mac keeps everything it has. Home then offers to choose a folder again.';
 
 /** What the page says of what is in the folder, who can read it, and what
  *  never goes in: the same as the folder's README says. */

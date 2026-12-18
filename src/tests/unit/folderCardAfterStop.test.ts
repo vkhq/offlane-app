@@ -4,7 +4,9 @@
 // from the card answers it, so without more the card would never come back
 // once the folder is no longer used. Stop Using drops that answer: back on
 // Home the card asks again, once, and its Not Now closes it for good as
-// before. A Stop Using that fails leaves the answer as it was.
+// before. A Stop Using that fails leaves the answer as it was. Once a
+// folder was in use, both say so plainly: Settings that none is in use, not
+// that none was chosen yet, and the card what a folder is for.
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, test } from 'node:test';
 
@@ -12,9 +14,15 @@ import { act, createElement, Fragment } from 'react';
 import {
   folderDetailsView,
   type FolderDone,
+  NO_FOLDER_WORDS,
   type OfflaneFolderApi,
+  STOP_WORDS,
 } from '../../shared/offlaneFolder';
-import { CARD_KEY } from '../../renderer/settings/folder/steps';
+import {
+  CARD_KEY,
+  CARD_WORDS,
+  USED_KEY,
+} from '../../renderer/settings/folder/steps';
 import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
 
 const HOME = '/Users/someone';
@@ -89,12 +97,8 @@ async function backToHome() {
   await settle();
 }
 
-/** Home's card, by its words. */
-const card = () =>
-  findAll(
-    page.body,
-    'Offlane can now save your settings and everything you make to one folder, so you can copy it to another Mac.',
-  );
+/** Home's card, by its words once a folder was in use. */
+const card = () => findAll(page.body, CARD_WORDS.usedBefore);
 
 let draw: () => Promise<() => Promise<void>>;
 
@@ -198,6 +202,8 @@ describe('Home’s folder card after Stop Using', () => {
   beforeEach(() => {
     inUse = true;
     stopFails = false;
+    // Each test starts on a Mac whose folder was chosen from the card.
+    kept.set(CARD_KEY, 'answered');
   });
 
   test('a Stop Using that fails keeps the card’s answer', async () => {
@@ -231,6 +237,34 @@ describe('Home’s folder card after Stop Using', () => {
       assert.equal(kept.get(CARD_KEY), 'answered');
       await backToHome();
       assert.deepEqual(card(), [], 'and it stays closed');
+    } finally {
+      await close();
+    }
+  });
+
+  test('its question says Home offers a folder again', async () => {
+    const close = await draw();
+    try {
+      await press(findAll(page.body, 'Stop Using…')[0]);
+      assert.equal(findAll(page.body, STOP_WORDS)[0]?.tagName, 'P');
+      assert.match(STOP_WORDS, /Home then offers to choose a folder again\.$/);
+    } finally {
+      await close();
+    }
+  });
+
+  test('says no folder is in use, and the card says what one is for', async () => {
+    const close = await draw();
+    try {
+      assert.equal(kept.get(USED_KEY), 'used', 'a folder in use is noted');
+      await stopUsing();
+      assert.equal(findAll(page.body, NO_FOLDER_WORDS.usedIntro).length, 1);
+      assert.match(NO_FOLDER_WORDS.usedIntro, /^No folder in use\./);
+      assert.doesNotMatch(page.body.textContent, /No folder chosen yet/);
+      await backToHome();
+      assert.equal(card().length, 1);
+      assert.doesNotMatch(page.body.textContent, /Offlane can now save/);
+      assert.equal(kept.get(USED_KEY), 'used', 'and stays noted');
     } finally {
       await close();
     }

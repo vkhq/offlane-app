@@ -23,7 +23,9 @@ import { useSharing } from '../privacy/useSharing';
 import {
   changeLabel,
   closeButton,
+  cardWords,
   createCardAnswer,
+  createFolderUsed,
   firstFocus,
   folderCardShows,
   folderIntro,
@@ -75,7 +77,10 @@ export function useFolderKnown() {
     }
     bridge
       .state()
-      .then((view) => live && setKnown(view.state))
+      .then((view) => {
+        if (view.where !== null) noteFolderUsed();
+        if (live) setKnown(view.state);
+      })
       .catch((error: unknown) => {
         console.warn('How the Offlane folder stands was not read:', error);
         if (live) setKnown('unknown');
@@ -630,15 +635,30 @@ export const useFolderCardAnswered = () =>
  *  chosen: from Settings › Support, and once a folder is no longer used. */
 export const showFolderCardAgain = () => card.forget();
 
+/** One copy for the page, as for the card's answer. */
+const used = createFolderUsed(() => localStorage);
+
+/** Whether a folder was in use on this Mac before, so what is said while
+ *  none is says so. */
+export const useFolderUsedBefore = () =>
+  useSyncExternalStore(used.subscribe, used.get, used.get);
+
+/** Notes that a folder is in use, as the page is told of one. */
+export const noteFolderUsed = () => used.note();
+
 /** Opens Settings › Offlane Folder, where a folder can be chosen at any
  *  time: the card's last line says so, as Not Now closes it for good. */
 export const openFolderSettings = () => openSettings(FOLDER_GROUP);
 
 /** The card itself, as Home draws it while it asks. */
 export function FolderCardView({
+  usedBefore = false,
   onNotNow,
   onChoose,
 }: {
+  /** Whether a folder was in use on this Mac before, which the card's
+   *  words say plainly rather than as news. */
+  usedBefore?: boolean;
   onNotNow: () => void;
   onChoose: () => void;
 }) {
@@ -650,8 +670,7 @@ export function FolderCardView({
     >
       <div className="flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-2.5 rounded-2xl bg-canvas px-5 py-3.5 shadow-float">
         <p className="min-w-60 flex-1 text-[13px] text-ink">
-          Offlane can now save your settings and everything you make to one
-          folder, so you can copy it to another Mac.
+          {cardWords(usedBefore)}
         </p>
         <button
           type="button"
@@ -696,6 +715,7 @@ export function FolderCard() {
   const sharing = useSharing();
   const asking = askPlace(sharing.state, sharing.stage) === 'home';
   const answered = useFolderCardAnswered();
+  const usedBefore = useFolderUsedBefore();
   const [choosing, setChoosing] = useState(false);
   // Read once, as Home first shows: the card is for an install past its
   // first start, which has chosen its toolkits.
@@ -742,6 +762,7 @@ export function FolderCard() {
     <>
       {shows && (
         <FolderCardView
+          usedBefore={usedBefore}
           onNotNow={() => card.answer()}
           onChoose={() => setChoosing(true)}
         />

@@ -321,55 +321,97 @@ export const folderCardShows = ({
 export const CARD_KEY = 'folder-card';
 const ANSWERED = 'answered';
 
+/** Where it is kept that a folder was in use on this Mac, in this browser
+ *  profile only: once one was, the page with none says no folder is in
+ *  use, not that none was chosen yet, and the card asks again plainly. It
+ *  says that and nothing else, and goes with the rest of the page's
+ *  storage. */
+export const USED_KEY = 'folder-used';
+const USED = 'used';
+
 /** The part of the page's storage this uses. */
 export type CardStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** Whether the card was answered, remembered across launches. */
-export function createCardAnswer(storage: () => CardStorage) {
+/** One mark kept in the page's storage across launches, which the page
+ *  can watch: set, or dropped again. */
+function createMark(storage: () => CardStorage, key: string, value: string) {
   const read = (): boolean => {
     try {
-      return storage().getItem(CARD_KEY) === ANSWERED;
+      return storage().getItem(key) === value;
     } catch {
-      // Storage is unavailable: the card may show again, never less.
+      // Storage is unavailable: the mark reads as never set.
       return false;
     }
   };
 
-  let answered = read();
+  let set = read();
   const listeners = new Set<() => void>();
 
   return {
-    get: (): boolean => answered,
+    get: (): boolean => set,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
-    /** Not Now, or a folder chosen: the card isn't put again unless the
-     *  answer is dropped (see `forget`). */
-    answer(): void {
-      if (answered) return;
-      answered = true;
+    set(): void {
+      if (set) return;
+      set = true;
       try {
-        storage().setItem(CARD_KEY, ANSWERED);
+        storage().setItem(key, value);
       } catch {
         // Storage is full or unavailable; it still holds for this session.
       }
       listeners.forEach((listener) => listener());
     },
-    /** Settings › Support's Show the Offlane Folder Card Again, and Stop
-     *  Using in Settings › Offlane Folder: the answer is dropped, so Home
-     *  puts the card again while no folder is chosen. */
-    forget(): void {
+    drop(): void {
       try {
-        storage().removeItem(CARD_KEY);
+        storage().removeItem(key);
       } catch {
         // Storage is unavailable, so nothing was kept there to drop.
       }
-      if (!answered) return;
-      answered = false;
+      if (!set) return;
+      set = false;
       listeners.forEach((listener) => listener());
     },
   };
 }
+
+/** Whether the card was answered, remembered across launches. Storage that
+ *  fails reads as not answered: the card may show again, never less. */
+export function createCardAnswer(storage: () => CardStorage) {
+  const mark = createMark(storage, CARD_KEY, ANSWERED);
+  return {
+    get: mark.get,
+    subscribe: mark.subscribe,
+    /** Not Now, or a folder chosen: the card isn't put again unless the
+     *  answer is dropped (see `forget`). */
+    answer: mark.set,
+    /** Settings › Support's Show the Offlane Folder Card Again, and Stop
+     *  Using in Settings › Offlane Folder: the answer is dropped, so Home
+     *  puts the card again while no folder is chosen. */
+    forget: mark.drop,
+  };
+}
+
+/** Whether a folder was in use on this Mac, remembered across launches.
+ *  It is only ever noted: a folder no longer used was still used before. */
+export function createFolderUsed(storage: () => CardStorage) {
+  const mark = createMark(storage, USED_KEY, USED);
+  return { get: mark.get, subscribe: mark.subscribe, note: mark.set };
+}
+
+/** What Home's card says: the first time, that there is a folder to
+ *  choose now; once a folder was in use and no longer is, what one is for,
+ *  as the person knows it already. */
+export const CARD_WORDS = {
+  first:
+    'Offlane can now save your settings and everything you make to one folder, so you can copy it to another Mac.',
+  usedBefore:
+    'Choose a folder to save your settings and everything you make, so you can copy it to another Mac.',
+} as const;
+
+/** What the card says, whether a folder was in use before or not. */
+export const cardWords = (usedBefore: boolean): string =>
+  usedBefore ? CARD_WORDS.usedBefore : CARD_WORDS.first;

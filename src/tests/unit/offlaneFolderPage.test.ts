@@ -119,6 +119,26 @@ describe('the page with no folder in use', () => {
     assert.match(html, /~\/Offlane/);
     assert.match(html, />Choose Folder…<\/button>/);
   });
+
+  test('once a folder was in use, says none is in use now', () => {
+    const html = renderToStaticMarkup(
+      createElement(NoFolder, {
+        suggested: '~/Offlane',
+        usedBefore: true,
+        disabled: false,
+        onChoose: () => {},
+      }),
+    );
+    assert.ok(html.includes(NO_FOLDER_WORDS.usedIntro));
+    assert.match(NO_FOLDER_WORDS.usedIntro, /^No folder in use\./);
+    assert.match(NO_FOLDER_WORDS.usedIntro, /Download Folder/);
+    assert.doesNotMatch(html, /No folder chosen yet/);
+    // Only the first words differ.
+    assert.equal(
+      NO_FOLDER_WORDS.usedIntro.replace(/^[^.]*\./, ''),
+      NO_FOLDER_WORDS.intro.replace(/^[^.]*\./, ''),
+    );
+  });
 });
 
 describe('what is saved, as the page draws it', () => {
