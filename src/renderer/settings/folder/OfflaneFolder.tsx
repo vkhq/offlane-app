@@ -71,7 +71,8 @@ const fieldClass =
  *  started while anything else on the page is under way. The words and the
  *  buttons share one row while they fit, so a one-line question leaves no
  *  empty band under it; longer words wrap beside the buttons, and on a
- *  narrow page the buttons go under them. */
+ *  narrow page the buttons go under them. Escape in it is Cancel: it puts
+ *  the question away, and Settings behind it stays open. */
 export function Confirm({
   children,
   action,
@@ -88,7 +89,17 @@ export function Confirm({
   onCancel: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-group/70 px-3 py-2.5 text-xs text-ink-soft">
+    <div
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+        // Settings hears Escape on the window, after the page: stopped
+        // here, it closes only the question.
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }}
+      className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-group/70 px-3 py-2.5 text-xs text-ink-soft"
+    >
       <div className="min-w-0 flex-1 basis-64">{children}</div>
       <div className="flex shrink-0 gap-1">
         <button
