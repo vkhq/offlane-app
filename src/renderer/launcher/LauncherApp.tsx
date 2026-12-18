@@ -469,7 +469,7 @@ export function LauncherApp() {
   const [undoNext, setUndoNext] = useState<UndoNext>(NOTHING_TO_UNDO);
   /** Bumped to draw the page again when which card says ⌘Z undoes it may
    *  change by time alone, as the field lets go of ⌘Z after typing. */
-  const [, setUndoClock] = useState(0);
+  const [undoClock, setUndoClock] = useState(0);
   // What the card's button with the keys does, if a card's button has
   // them: the footer names it, and the list shows no row as having them.
   const [cardButton, setCardButton] = useState<string | null>(null);
@@ -2083,6 +2083,8 @@ export function LauncherApp() {
   });
   // Looked at again when that may change with nothing said or done: the
   // field letting go of ⌘Z after typing, or the run's time running out.
+  // Set again after each look, as a timer can come a little before the
+  // clock reaches its time, and the answer is then still the same.
   useEffect(() => {
     if (hint.recheckAt === null) return;
     const timer = setTimeout(
@@ -2090,7 +2092,7 @@ export function LauncherApp() {
       Math.max(0, hint.recheckAt - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [hint.recheckAt]);
+  }, [hint.recheckAt, undoClock]);
   useEffect(() => window.launcher.onKeptOpen(setKeptOpen), []);
 
   // An item's hotkey has something to show, or main shows one by its id.

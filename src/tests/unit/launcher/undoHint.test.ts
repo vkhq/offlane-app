@@ -2,6 +2,8 @@
 // Which run's card says "⌘Z to Undo": the one the core says ⌘Z would undo,
 // only while the search field wouldn't take ⌘Z for itself.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { createElement, createRef } from 'react';
@@ -220,6 +222,27 @@ describe('the card that says ⌘Z to Undo', () => {
       undoHint(facts({ next, now: T + UNDO_KEY_MS + 5 })).runId,
       null,
     );
+  });
+
+  test('the page looks again until the time has come by its clock', () => {
+    // A timer can fire a moment before Date.now() reaches its time: the
+    // answer is then the same, and a timer set only as `recheckAt` changes
+    // would never be set again, leaving the card as it was.
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    assert.match(app, /\[undoClock, setUndoClock\] = useState/);
+    assert.match(app, /\}, \[hint\.recheckAt, undoClock\]\);/);
+    // Just before its time, the answer and the time to look again are
+    // those of a moment earlier.
+    const next = runEnded('run-1', T);
+    const early = undoHint(facts({ next, now: T + UNDO_KEY_MS }));
+    assert.equal(early.recheckAt, T + UNDO_KEY_MS + 1);
+    assert.equal(early.runId, 'run-1');
   });
 
   test('looks again as soon as a hidden row’s time runs out', () => {
