@@ -37,6 +37,7 @@ import {
 } from '../../shared/folderOpening';
 import {
   folderPageView,
+  foundInsideWords,
   MAX_FOLDER_PASSWORD,
   OFFLANE_FOLDER_IPC,
   type OfflaneFolderApi,
@@ -683,6 +684,23 @@ describe('the screens as they render', () => {
     );
     assert.match(page, />~\/Copied\/Offlane</);
     assert.ok(page.includes(USED_BY_WORDS.other));
+  });
+
+  test('names the folder chosen, where the one shown was found inside it', () => {
+    assert.doesNotMatch(open(INSIDE), /Found inside/);
+    const page = renderToStaticMarkup(
+      createElement(OpenScreen, {
+        pick: { ...pick(INSIDE), chosen: '~/Copied' },
+        onBack: () => {},
+        onOpened: () => {},
+      }),
+    );
+    assert.ok(page.includes(foundInsideWords('~/Copied')));
+    // Under the folder it names, before which Mac used it.
+    assert.ok(
+      page.indexOf('~/Copied/Offlane<') < page.indexOf('Found inside') &&
+        page.indexOf('Found inside') < page.indexOf(USED_BY_WORDS.other),
+    );
   });
 
   test('lists what each part holds', () => {

@@ -12,6 +12,7 @@
 //
 // Electron values are passed in, so tests load this without it.
 import type { IpcMain, OpenDialogOptions, WebContents } from 'electron';
+import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -33,7 +34,7 @@ import {
   folderPathOf,
   type FolderSize,
   movedWords,
-  NOT_AN_OFFLANE_FOLDER,
+  notAnOfflaneFolder,
   NOTHING_TO_MOVE,
   NOTHING_TO_USE,
   OFFLANE_FOLDER_IPC,
@@ -43,9 +44,11 @@ import {
   pickOf,
   pickView,
   resultsHereRefusal,
+  severalOfflaneFolders,
   viewIn,
 } from '../shared/offlaneFolder';
 import { openChoiceParam } from '../shared/folderOpening';
+import { folderWords } from '../shared/recordings';
 import { DEV_DATA_NAME } from './core';
 import {
   callForPage,
@@ -129,6 +132,9 @@ export type OfflaneFolderIpcDeps = {
   ) => Promise<string | null>;
   /** Opens a folder in Finder; answers why it couldn't, or ''. */
   reveal: (folder: string) => Promise<string>;
+  /** The names of the folders right inside `folder`, as `subfoldersOf`
+   *  reads them; given by tests. */
+  subfolders?: (folder: string) => Promise<string[]>;
   /** Writes down what went wrong where nobody is waiting for it. */
   log?: (line: string) => void;
 };
@@ -140,6 +146,23 @@ export type OfflaneFolderIpcDeps = {
  */
 export const suggestedFolder = (home: string, development: boolean): string =>
   path.join(home, development ? DEV_DATA_NAME : FOLDER_NAME);
+
+/** The most folders inside a folder picked to open that are judged, to
+ *  find the Offlane folder the person copied into it. */
+export const MAX_LOOKED_IN = 64;
+
+/**
+ * The names of the folders right inside `folder`, by name: only folders,
+ * never a link to one, and none the Finder hides, as the person can't have
+ * meant one they can't see.
+ */
+export async function subfoldersOf(folder: string): Promise<string[]> {
+  const entries = await readdir(folder, { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b, 'en-GB'));
+}
 
 export interface OfflaneFolderIpc {
   /** Forgets what was kept for a page that went. */
@@ -184,14 +207,17 @@ export function registerOfflaneFolderIpc(
     if (pick === null) throw new Error('That folder can’t be used.');
     return pick;
   };
+  /** Keeps `pick` for the page, and tells it the pick. `chosen` is the
+   *  folder the person chose, where the pick was found inside it. */
   const keep = (
     page: WebContents,
     pick: FolderPick,
     use: Kept['for'],
     picked: string,
+    chosen?: string,
   ) => {
     shown.set(page.id, { for: use, pick, picked });
-    return pickView(pick, home);
+    return pickView(pick, home, chosen);
   };
   /** The place kept for this page for `use`, or null. */
   const kept = (page: WebContents, use: Kept['for']) => {
@@ -234,19 +260,47 @@ export function registerOfflaneFolderIpc(
     return keep(page, await judge(page, folder), 'use', folder);
   });
 
+  /**
+   * The Offlane folders among the folders right inside `folder`, each as
+   * the core judges it, for a folder picked that isn't one itself: the
+   * person may have chosen the folder they copied it into. Only folders the
+   * Finder shows are looked at, never a link, and only the first
+   * `MAX_LOOKED_IN` by name, so a folder full of others answers soon. One
+   * the core refuses, or can't judge, isn't one.
+   */
+  const offlaneInside = async (page: WebContents, folder: string) => {
+    const names = await (deps.subfolders ?? subfoldersOf)(folder).catch(
+      () => [] as string[],
+    );
+    const found: { pick: FolderPick; picked: string }[] = [];
+    for (const name of names.slice(0, MAX_LOOKED_IN)) {
+      const picked = path.join(folder, name);
+      const pick = await judge(page, picked).catch(() => null);
+      if (pick?.use === 'open') found.push({ pick, picked });
+    }
+    return found;
+  };
+
   // A folder copied from another Mac. One picked that holds an Offlane
-  // folder stands for it; anything else isn't one.
+  // folder stands for it, whether the core found it by its name or it is
+  // the only one inside; anything else isn't one, and is named as it is
+  // said so.
   handleFrom(OFFLANE_FOLDER_IPC.open, async (page) => {
     const folder = await deps.chooseFolder(page, 'existing', {});
     if (folder === null) return null;
-    let picked = folder;
-    let pick = await judge(page, picked);
+    const pick = await judge(page, folder);
+    if (pick.use === 'open') return keep(page, pick, 'use', folder);
     if (pick.use === 'inside' && pick.found !== undefined) {
-      picked = pick.found;
-      pick = await judge(page, picked);
+      const inside = await judge(page, pick.found);
+      if (inside.use === 'open') {
+        return keep(page, inside, 'use', pick.found, folder);
+      }
     }
-    if (pick.use !== 'open') throw new Error(NOT_AN_OFFLANE_FOLDER);
-    return keep(page, pick, 'use', picked);
+    const where = folderWords(folder, home);
+    const found = pick.use === 'make' ? [] : await offlaneInside(page, folder);
+    if (found.length > 1) throw new Error(severalOfflaneFolders(where));
+    if (found.length === 0) throw new Error(notAnOfflaneFolder(where));
+    return keep(page, found[0].pick, 'use', found[0].picked, folder);
   });
 
   // Uses the folder the page was shown, as it was judged: the core refuses
