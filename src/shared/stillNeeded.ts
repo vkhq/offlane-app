@@ -22,6 +22,7 @@ import {
   type StillNeededKind,
   type StillNeededPress,
 } from 'offlane-core/shared/folder/stillNeeded';
+import { quicklinkItemId } from 'offlane-core/shared/launcher/quicklinks';
 import { isToolkitId } from 'offlane-core/shared/toolkits';
 import { needSettingsUrl } from 'offlane-core/shared/tweaks/permissions';
 import { TWEAK_NEEDS, type TweakNeed } from 'offlane-core/shared/tweaks/types';
@@ -225,7 +226,7 @@ export const PRESS_LABELS: Readonly<Record<StillNeededPress['do'], string>> = {
 
 /**
  * Who carries out a press: main itself; the app's own launcher, which main
- * shows searching for the thing; or the page, which takes the person to one
+ * shows at the thing, by its id; or the page, which takes the person to one
  * of its own places. A script is approved as it first runs from the
  * launcher, and a folder named by a quicklink is chosen there, where
  * quicklinks are changed; one named by a rule or a recipe, on the Recipes
@@ -246,6 +247,20 @@ export function pressPlace(
     default:
       return 'main';
   }
+}
+
+/** What the core's `launcher.showItem` is asked, to show the thing a
+ *  press names in the app's own launcher: a script's row alone, or a
+ *  quicklink's form with its folder being chosen. Null for a press the
+ *  launcher doesn't show. */
+export function launcherShowOf(
+  press: StillNeededPress,
+): { itemId: string; chooseFolder?: true } | null {
+  if (press.do === 'review-script') return { itemId: press.itemId };
+  if (press.do === 'choose-folder' && press.owner === 'quicklink') {
+    return { itemId: quicklinkItemId(press.id), chooseFolder: true };
+  }
+  return null;
 }
 
 /** The App Store's search for an app named `name`, which the person

@@ -9,12 +9,12 @@
 //
 // A press does only what the core listed for that key, for that part:
 // downloading a toolkit, opening System Settings at the permission's own
-// pane, showing the app's own launcher searching for the thing, or
-// searching the App Store for an app. The rest (the Recipes page, Settings
-// › Keys and Names) is the page's to show, and main answers only where.
-// Nothing is done until the person presses. While the native launcher is
-// in use, which can't be told what to search for, nothing is offered that
-// would show the launcher.
+// pane, showing the app's own launcher at the thing (`launcher.showItem`:
+// a script's row alone, or a quicklink's form with its folder being
+// chosen), or searching the App Store for an app. The rest (the Recipes
+// page, Settings › Keys and Names) is the page's to show, and main answers
+// only where. Nothing is done until the person presses. While the native
+// launcher is in use, nothing is offered that would show the app's own.
 //
 // Electron values are passed in, so tests load this without it.
 import type { IpcMain, WebContents } from 'electron';
@@ -26,6 +26,7 @@ import {
   cursorParam,
   keyParam,
   LAUNCHER_NOT_SHOWN,
+  launcherShowOf,
   MAX_CALLERS,
   MAX_STILL_NEEDED,
   NOTHING_TO_PRESS,
@@ -47,9 +48,9 @@ export type StillNeededIpcDeps = {
   openExternal: (url: string) => Promise<void>;
   /** Whether the native launcher is the one in use. */
   nativeLauncher: () => boolean;
-  /** Shows the app's own launcher with `text` in its search field;
-   *  whether it could be shown. */
-  showLauncherSearching: (text: string) => boolean;
+  /** Whether the app's own launcher has a panel to show things in now:
+   *  it is on, and not stood down for the native one. */
+  launcherShowable: () => boolean;
 };
 
 export interface StillNeededIpc {
@@ -62,7 +63,7 @@ export interface StillNeededIpc {
 const DOWNLOAD_STARTS_MS = 1000;
 
 /** A thing's button, as kept for the page that was shown it, with its
- *  title, which an app's search is made with. */
+ *  title, which an app's search in the App Store is made with. */
 type Kept = { press: StillNeededPress; title: string };
 
 export function registerStillNeededIpc(
@@ -138,12 +139,23 @@ export function registerStillNeededIpc(
       const { press } = kept;
       const place = pressPlace(press);
       if (place === 'launcher') {
-        // Shown searching for the thing by its title, which finds it among
-        // the launcher's items. The native launcher may have been turned
-        // on since the list was asked for: it can't be, then.
-        if (deps.nativeLauncher() || !deps.showLauncherSearching(kept.title)) {
+        // Shown by the thing's id, which the core turns into the view its
+        // screen shows. The native launcher may have been turned on since
+        // the list was asked for: it isn't shown, then. One the core says
+        // isn't in the launcher any more is refused in its words, which
+        // the row says.
+        const asked = launcherShowOf(press);
+        if (asked === null) throw new Error(NOTHING_TO_PRESS);
+        if (deps.nativeLauncher() || !deps.launcherShowable()) {
           throw new Error(LAUNCHER_NOT_SHOWN);
         }
+        const answer = await callForPage<{ shown?: unknown } | null>(
+          registry,
+          page,
+          'launcher.showItem',
+          asked,
+        );
+        if (answer?.shown !== true) throw new Error(LAUNCHER_NOT_SHOWN);
         return { go: 'launcher' };
       }
       if (place !== 'main') return { go: place };

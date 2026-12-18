@@ -30,6 +30,7 @@ import {
   isStillNeededKey,
   keyParam,
   LAUNCHER_NOT_SHOWN,
+  launcherShowOf,
   MAX_CALLERS,
   NOTHING_TO_PRESS,
   PRESS_LABELS,
@@ -161,6 +162,27 @@ describe('what the page is told of the list', () => {
         ['main', 'recipes', 'keys', 'launcher'].includes(pressPlace(press)),
       );
     }
+  });
+
+  test('each press the launcher carries out names the item it shows', () => {
+    for (const item of ALL) {
+      const press = pressOf(item.press);
+      assert.ok(press, item.key);
+      // Every press done in the launcher can be asked of it, and no other.
+      assert.equal(
+        launcherShowOf(press) !== null,
+        pressPlace(press) === 'launcher',
+        item.key,
+      );
+    }
+    assert.deepEqual(
+      launcherShowOf({ do: 'choose-folder', owner: 'quicklink', id: 'a b' }),
+      { itemId: 'quicklink:a b', chooseFolder: true },
+    );
+    assert.equal(
+      launcherShowOf({ do: 'choose-folder', owner: 'recipe', id: 'r' }),
+      null,
+    );
   });
 
   test('System Settings is opened at the app’s own pane, never the core’s link', () => {
@@ -296,19 +318,28 @@ describe('main, the list and its buttons', () => {
   type Listener = (event: unknown, ...args: unknown[]) => Promise<unknown>;
   type Result = { ok: boolean; value?: unknown; error?: { message: string } };
 
+  /** What the core says of an item that isn't in the launcher any more. */
+  const NOT_THERE = 'That isn’t in the launcher any more';
+
   /** Main's handlers over a fake core that lists `items`. `launcher` is
-   *  which launcher is in use, and whether the app's own one is on, so it
-   *  can be shown; both may change between calls. */
+   *  which launcher is in use, whether the app's own one is on, so it can
+   *  be shown, whether the core finds a screen to show it on, and the ids
+   *  of items gone from it; each may change between calls. */
   function wired(
     items = ALL,
     install: () => Promise<unknown> = async () => ({ result: [] }),
-    launcher: { native: boolean; on: boolean } = { native: false, on: true },
+    launcher: {
+      native: boolean;
+      on: boolean;
+      screen?: boolean;
+      gone?: Set<string>;
+    } = { native: false, on: true },
   ) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: Record<string, unknown> }[] = [];
     const opened: string[] = [];
-    /** What the app's own launcher was shown searching for, each time. */
-    const searched: string[] = [];
+    /** What the core was asked to show in the launcher, each time. */
+    const shownItems: Record<string, unknown>[] = [];
     const registry = {
       has: () => true,
       call: async (method: string, _ctx: unknown, raw: unknown) => {
@@ -318,6 +349,13 @@ describe('main, the list and its buttons', () => {
           return { result: answerOf(items, params.cursor, params.limit) };
         }
         if (method === 'toolkits.install') return install();
+        if (method === 'launcher.showItem') {
+          shownItems.push(params);
+          if (launcher.gone?.has(String(params.itemId))) {
+            return { error: { code: -32000, message: NOT_THERE } };
+          }
+          return { result: { shown: launcher.screen ?? true } };
+        }
         return { error: { code: -32601, message: 'No such method' } };
       },
     };
@@ -330,11 +368,7 @@ describe('main, the list and its buttons', () => {
       appOrigin,
       openExternal: async (url) => void opened.push(url),
       nativeLauncher: () => launcher.native,
-      showLauncherSearching: (text) => {
-        if (launcher.native || !launcher.on) return false;
-        searched.push(text);
-        return true;
-      },
+      launcherShowable: () => !launcher.native && launcher.on,
     });
     const fromPage = (
       channel: string,
@@ -357,12 +391,12 @@ describe('main, the list and its buttons', () => {
       handlers,
       asked,
       opened,
-      searched,
+      shownItems,
       launcher,
       list,
       press,
       fromPage,
-      launcherShown: () => searched.length,
+      launcherShown: () => shownItems.length,
     };
   }
 
@@ -493,7 +527,7 @@ describe('main, the list and its buttons', () => {
     assert.deepEqual(main.opened, [appStoreSearch('Paint')]);
   });
 
-  test('the app’s own launcher shows a script, or a quicklink, by its title', async () => {
+  test('the app’s own launcher shows a script, or a quicklink’s folder choice, by its id', async () => {
     const main = wired();
     const view = (await main.list()).value as StillNeededPageView;
     for (const key of [
@@ -511,7 +545,10 @@ describe('main, the list and its buttons', () => {
     assert.deepEqual((await main.press('folder:quicklink:ql-1')).value, {
       go: 'launcher',
     });
-    assert.deepEqual(main.searched, ['Hello', 'Projects']);
+    assert.deepEqual(main.shownItems, [
+      { itemId: 'script:support/hello.sh' },
+      { itemId: 'quicklink:ql-1', chooseFolder: true },
+    ]);
     assert.deepEqual(main.opened, []);
   });
 
@@ -521,7 +558,44 @@ describe('main, the list and its buttons', () => {
     const answer = await main.press('script:script:support/hello.sh');
     assert.equal(answer.ok, false);
     assert.equal(answer.error?.message, LAUNCHER_NOT_SHOWN);
-    assert.deepEqual(main.searched, []);
+    // The core isn't asked while there is no panel to show it in.
+    assert.deepEqual(main.shownItems, []);
+  });
+
+  test('a show the core found no screen for is said, not answered as shown', async () => {
+    const main = wired(ALL, undefined, {
+      native: false,
+      on: true,
+      screen: false,
+    });
+    await main.list();
+    for (const key of [
+      'script:script:support/hello.sh',
+      'folder:quicklink:ql-1',
+    ]) {
+      const answer = await main.press(key);
+      assert.equal(answer.ok, false, key);
+      assert.equal(answer.error?.message, LAUNCHER_NOT_SHOWN, key);
+    }
+  });
+
+  test('a script or quicklink gone from the launcher is said, in the core’s words', async () => {
+    const main = wired(ALL, undefined, {
+      native: false,
+      on: true,
+      gone: new Set(['script:support/hello.sh', 'quicklink:ql-1']),
+    });
+    await main.list();
+    for (const key of [
+      'script:script:support/hello.sh',
+      'folder:quicklink:ql-1',
+    ]) {
+      const answer = await main.press(key);
+      assert.equal(answer.ok, false, key);
+      assert.equal(answer.error?.message, NOT_THERE, key);
+    }
+    // The rest still do what they do.
+    assert.equal((await main.press('app:com.example.paint')).ok, true);
   });
 
   test('with the native launcher, nothing is offered that would show the launcher', async () => {
@@ -544,7 +618,7 @@ describe('main, the list and its buttons', () => {
       view.items.find(({ key }) => key === 'folder:recipe:recipe-1')?.label,
     );
     assert.ok(view.items.find(({ key }) => key === 'toolkit:media')?.label);
-    assert.deepEqual(main.searched, []);
+    assert.deepEqual(main.shownItems, []);
   });
 
   test('the native launcher turned on after the list was asked shows nothing', async () => {
@@ -553,7 +627,7 @@ describe('main, the list and its buttons', () => {
     main.launcher.native = true;
     const answer = await main.press('script:script:support/hello.sh');
     assert.equal(answer.error?.message, LAUNCHER_NOT_SHOWN);
-    assert.deepEqual(main.searched, []);
+    assert.deepEqual(main.shownItems, []);
   });
 
   test('a caller that isn’t one is refused before the core is asked', async () => {
