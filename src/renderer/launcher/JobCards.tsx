@@ -26,6 +26,13 @@ export const JOB_CARDS_ID = 'launcher-jobs';
 /** A card's buttons that do something to it, not its title. */
 const BUTTONS = 'button:not([data-title])';
 
+/** Gives a card's main button the keys. Its ring shows only when asked:
+ *  keys that come to a card by themselves, as a run starts, would
+ *  otherwise show it after anything typed, and it reads as chosen. */
+export function focusMain(card: ParentNode | null, ring: boolean): void {
+  card?.querySelector<HTMLElement>(BUTTONS)?.focus({ focusVisible: ring });
+}
+
 /** Moves the keys to the first job's main button, if there is one. */
 export function focusJobs(): boolean {
   const button = document.querySelector<HTMLElement>(
@@ -165,12 +172,19 @@ function JobCard({
   /** Whether the keys were here, as they are lost with a button that goes. */
   const held = useRef(false);
 
+  /** Whether the button with the keys shows its ring, as they came to it
+   *  from the keyboard. */
+  const ring = useRef(false);
+
+  // A new card takes the keys without its ring, which shows once the
+  // person moves between buttons with the keys.
   useEffect(() => {
-    if (takesKeys) ref.current?.querySelector<HTMLElement>(BUTTONS)?.focus();
+    if (takesKeys) focusMain(ref.current, false);
   }, [takesKeys]);
-  // Its buttons change as it ends: the keys stay, on the new main one.
+  // Its buttons change as it ends: the keys stay, on the new main one, with
+  // its ring as it was.
   useEffect(() => {
-    if (held.current) ref.current?.querySelector<HTMLElement>(BUTTONS)?.focus();
+    if (held.current) focusMain(ref.current, ring.current);
   }, [main]);
   useEffect(
     () => () => {
@@ -185,8 +199,9 @@ function JobCard({
     <div
       ref={ref}
       data-job={job.id}
-      onFocus={() => {
+      onFocus={(event) => {
         held.current = true;
+        ring.current = event.target.matches(':focus-visible');
       }}
       onBlur={(event) => {
         // Not when its button is taken away: there is nowhere it went.
