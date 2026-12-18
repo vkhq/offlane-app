@@ -36,6 +36,7 @@ import {
   BACKGROUND_SEARCH,
   CONNECTED_APPS_SEARCH,
   ENGINES_SEARCH,
+  FOLDER_SEARCH,
   KEYS_SEARCH,
   PREFERENCES_SEARCH,
   SHORTCUTS_SEARCH,
@@ -227,6 +228,14 @@ test('a button’s own words find the section that draws it', () => {
     labelOf(SUPPORT_SEARCH, 'include diagnostics'),
     'Support › Send Feedback',
   );
+});
+
+test('the folder’s actions, by their rows’ names or buttons, find the folder’s page', () => {
+  // Folder Health is drawn only once a folder is chosen, so its row's name
+  // and its button's, Check Folder, open the group at its top.
+  for (const words of ['folder health', 'Check Folder']) {
+    assert.deepEqual(opens(searchGroup(FOLDER_SEARCH, words)), atTop, words);
+  }
 });
 
 test('a heading found ranks before other words, so it is listed first', () => {

@@ -515,8 +515,10 @@ export function OfflaneFolder() {
           }
         >
           <StillNeededRow disabled={disabled} />
+          {/* The row is named for what it looks after, as its button already
+              says Check Folder. */}
           <Row
-            label="Check Folder"
+            label="Folder Health"
             note="Compares this Mac, the folder and the launcher’s lists, and puts right what it can."
           >
             <button
