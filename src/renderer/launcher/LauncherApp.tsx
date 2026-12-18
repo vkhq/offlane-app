@@ -201,6 +201,7 @@ import { useLauncherCoreAway } from '../coreState';
 import { isProcessItemId } from 'offlane-core/shared/launcher/processRows';
 import { ActionPanel } from './ActionPanel';
 import { ConfirmDialog } from './ConfirmDialog';
+import { menuAsk, runAsked } from '../../shared/launcher/menuAsk';
 import {
   DELETE_ALL_ID,
   keptRowOf,
@@ -1250,7 +1251,8 @@ export function LauncherApp() {
   /** Asks main to do `action` (by default what ↵ does) to an item. Most
    *  actions hide the panel; one that doesn't (Reset Ranking) leaves a note,
    *  and the list re-ranks with what main now knows. A destructive one is
-   *  asked for again first, the ⌘K panel staying open for it. */
+   *  asked for again first, the ⌘K panel staying open for it, unless the
+   *  panel has already asked. */
   const run = (
     item: LauncherItem | undefined,
     action?: ActionId,
@@ -1261,6 +1263,9 @@ export function LauncherApp() {
     choice?: string,
     /** For one of a run's files: which. */
     index?: number,
+    /** Already said yes to in the ⌘K panel's dialog: main's own second ask
+     *  is answered at once. */
+    asked = false,
   ) => {
     const chosen = action ?? item?.actions[0];
     if (!item || !chosen) return;
@@ -1286,30 +1291,32 @@ export function LauncherApp() {
       !view && alias && quicklinkIdOf(item.id) === alias.link.id ? alias : null;
     // Asked for twice: the ⌘K panel stays for the second ↵. Anything done to
     // a process may be, so it stays until what came of it is known.
-    const stays = ASKS_TWICE.includes(chosen) || isProcessItemId(item.id);
+    const stays =
+      (!asked && ASKS_TWICE.includes(chosen)) || isProcessItemId(item.id);
     if (!stays) setActionPanel(null);
     // What was typed to find it, for ↑ another time.
     if (!view && !attached && typed.trim() && query.trim()) {
       window.launcher.searched(query);
       setPast((before) => addSearch(before, query));
     }
-    window.launcher
-      .run({
-        itemId: item.id,
-        action: chosen,
-        query: fromAlias?.link.alias ?? typed,
-        ...(fromAlias && { args: fromAlias.args }),
-        ...((chosen === 'open-in-tool' || chosen === 'quick-run') && {
-          toolId,
-        }),
-        // A capture's Run Recipe names its recipe the same way.
-        ...((chosen === 'quick-run' || keptRowOf(item.id) !== null) &&
-          choice && { choice }),
-        ...(index !== undefined && { index }),
-        ...(item.id === CALC_ANSWER_ID && calc && { calc }),
-        // A dial's row runs at the stop it shows.
-        ...(item.dial && { stop: runStop(item, dialHold, query) }),
-      })
+    const request = {
+      itemId: item.id,
+      action: chosen,
+      query: fromAlias?.link.alias ?? typed,
+      ...(fromAlias && { args: fromAlias.args }),
+      ...((chosen === 'open-in-tool' || chosen === 'quick-run') && {
+        toolId,
+      }),
+      // A capture's Run Recipe names its recipe the same way.
+      ...((chosen === 'quick-run' || keptRowOf(item.id) !== null) &&
+        choice && { choice }),
+      ...(index !== undefined && { index }),
+      ...(item.id === CALC_ANSWER_ID && calc && { calc }),
+      // A dial's row runs at the stop it shows.
+      ...(item.dial && { stop: runStop(item, dialHold, query) }),
+    };
+    const send = () => window.launcher.run(request);
+    (asked ? runAsked(send) : send())
       .then((result) => {
         // A run of what was held has let it go: what was typed to find the
         // row is done with too, and the run's card takes the keys. So with
@@ -2909,7 +2916,13 @@ export function LauncherApp() {
           actions={actionPanel.actions}
           confirming={confirming}
           onSelected={setPanelChoice}
-          onRun={(action) =>
+          ask={(action) =>
+            // A capture's row asks in main's own words, once, as it is run.
+            keptRowOf(actionPanel.item.id) === null
+              ? menuAsk(action, actionPanel.item.title)
+              : null
+          }
+          onRun={(action, asked) =>
             run(
               actionPanel.item,
               action.id,
@@ -2917,6 +2930,7 @@ export function LauncherApp() {
               undefined,
               action.choice,
               action.index,
+              asked,
             )
           }
           onClose={() => {
