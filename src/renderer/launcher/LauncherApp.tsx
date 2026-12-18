@@ -165,6 +165,7 @@ import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import { NOTHING_TO_UNDO } from '../../shared/launcher/undoNext';
 import { keysAt, undoHint } from '../../shared/launcher/undoHint';
 import {
+  pressFailed,
   type RunCard,
   runToUndo,
   undoNoteOf,
@@ -1428,6 +1429,11 @@ export function LauncherApp() {
           text: error instanceof Error ? error.message : String(error),
           slow: true,
         });
+        // Nothing was undone: the run's card may say ⌘Z undoes it again.
+        if (run) {
+          pressedFor.current = pressFailed(pressedFor.current, run.id);
+          setUndoClock((count) => count + 1);
+        }
       });
   };
 

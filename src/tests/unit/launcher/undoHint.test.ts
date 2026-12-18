@@ -17,7 +17,7 @@ import {
   type UndoHintFacts,
 } from '../../../shared/launcher/undoHint';
 import { NOTHING_TO_UNDO } from '../../../shared/launcher/undoNext';
-import { runToUndo } from '../../../shared/launcher/undoneRun';
+import { pressFailed, runToUndo } from '../../../shared/launcher/undoneRun';
 import { JobCards } from '../../../renderer/launcher/JobCards';
 
 const T = 1_766_000_000_000;
@@ -297,5 +297,40 @@ describe('the cards drawn', () => {
     assert.deepEqual(said(draw()), []);
     assert.deepEqual(said(draw(null)), []);
     assert.deepEqual(said(draw('run-3')), []);
+  });
+});
+
+describe('an Undo that fails', () => {
+  test('takes the run back out of those pressed for, so its card says so again', () => {
+    const next = runEnded('run-1', T);
+    // ⌘Z pressed for the run: its card says nothing while Undo is at work.
+    const pressed = ['run-0', 'run-1'];
+    assert.equal(undoHint(facts({ next, pressed })).runId, null);
+    // Undo failed: nothing was undone, and ⌘Z would still undo the run.
+    const after = pressFailed(pressed, 'run-1');
+    assert.deepEqual(after, ['run-0']);
+    assert.equal(undoHint(facts({ next, pressed: after })).runId, 'run-1');
+    // Another run's press is left as it was.
+    assert.deepEqual(pressFailed(pressed, 'run-2'), pressed);
+  });
+
+  test('is how the page answers a refused Undo', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    const failed =
+      /\.undo\(\)[\s\S]*?\.catch\(\(error\) => \{([\s\S]*?)\n {6}\}\);/.exec(
+        app,
+      );
+    assert.ok(failed, 'Undo’s refusal is caught');
+    assert.match(
+      failed[1]!,
+      /pressedFor\.current = pressFailed\(pressedFor\.current, run\.id\)/,
+    );
+    assert.match(failed[1]!, /setUndoClock\(/);
   });
 });

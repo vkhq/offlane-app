@@ -161,6 +161,16 @@ export function runToUndo(
   return undoableRun(notUndone(jobs, pressedFor), now)?.job;
 }
 
+/** The runs ⌘Z was pressed for, once Undo for `runId` failed: it undid
+ *  nothing, so the run is no longer taken as pressed for, and its card may
+ *  say ⌘Z undoes it again while the core still says so. */
+export function pressFailed(
+  pressedFor: readonly string[],
+  runId: string,
+): string[] {
+  return pressedFor.filter((id) => id !== runId);
+}
+
 /** The cards to draw: the core's, with the undone runs' on top, newest
  *  first, in place of any card of the core's for the same runs. */
 export function withUndone(
