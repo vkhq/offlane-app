@@ -20,7 +20,11 @@ version=8.30.1
 
 # What this run fetched or unpacked is removed before giving up, so a bad
 # download is never left behind to be trusted later. Files another commit
-# may be using at the same moment are left alone.
+# may be using at the same moment are left alone. The names it removes start
+# empty, so a variable of the same name in the environment is never deleted.
+tmp=
+unpack=
+dir=
 fail() {
   trap - HUP INT TERM
   [ -n "${tmp:-}" ] && rm -f "$tmp"
