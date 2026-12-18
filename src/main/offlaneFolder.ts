@@ -512,7 +512,11 @@ export function registerOfflaneFolderIpc(
   // stay where they are.
   handleFrom(OFFLANE_FOLDER_IPC.stop, async (page) => {
     shown.delete(page.id);
-    const folder = folderPathOf(await call(page, 'folder.state'));
+    // A folder whose state can't be read is still let go of: only where
+    // results go is then left as it was.
+    const folder = folderPathOf(
+      await call(page, 'folder.state').catch(() => null),
+    );
     const saved = folder === null ? null : await saveFolder(page);
     const answer = await call(page, 'folder.stop');
     if (folder === null || saved === null || !within(saved, folder)) {

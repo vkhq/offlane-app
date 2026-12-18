@@ -1565,6 +1565,15 @@ describe('Settings’ messages to main', () => {
     assert.ok(!methods().includes('settings.update'));
   });
 
+  test('a folder whose state can’t be read is still let go of', async () => {
+    const { fromPage, methods } = wired({
+      saveDir: path.join(FOLDER, 'data'),
+      refuse: { 'folder.state': 'The folder couldn’t be read.' },
+    });
+    await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.ok(methods().includes('folder.stop'));
+  });
+
   test('with no folder in use, Stop Using changes nothing of where results go', async () => {
     const { fromPage, methods } = wired({
       view: NONE,
