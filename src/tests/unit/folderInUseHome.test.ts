@@ -240,15 +240,28 @@ describe('a folder in use already, opened from Settings with Home behind', () =>
         ),
       ),
     );
-    await settle();
     try {
-      assert.equal(card().length, 1, 'Home asks for a folder');
+      // Each screen is waited for, not given a fixed time: main asks the
+      // core, which reads the folder, and with the whole suite running at
+      // once that can take far longer than it does alone.
+      await until(async () => {
+        await settle();
+        return card().length === 1;
+      }, 'Home asks for a folder');
 
       // Settings › Offlane Folder's Choose Folder…, then the folder copied.
       await act(async () => startFolderChoosing());
-      await settle();
+      await until(async () => {
+        await settle();
+        return (
+          findAll(page.body, 'I Already Have an Offlane Folder…').length > 0
+        );
+      }, 'Settings asks for a folder');
       await press(findAll(page.body, 'I Already Have an Offlane Folder…')[0]);
-      assert.match(page.body.textContent, /Open Your Offlane Folder/);
+      await until(async () => {
+        await settle();
+        return /Open Your Offlane Folder/.test(page.body.textContent ?? '');
+      }, 'the folder copied is shown');
       assert.match(page.body.textContent, /Last used on/);
 
       // Keep Both, as chosen already, and Open Folder.
