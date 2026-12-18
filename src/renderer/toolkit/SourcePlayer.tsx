@@ -4,6 +4,7 @@ import { cueClock } from 'offlane-core/shared/textResult';
 import { LoaderCircle, Play } from '../components/icons';
 import { type PlayerFile, usePlayback } from './PlayerModal';
 import { Pause } from './playerIcons';
+import { rangeFill } from './rangeFill';
 
 /** A request to play from `at` seconds in; a new `id` each time, so the
  *  same time pressed twice plays from there again. */
@@ -138,7 +139,8 @@ export function SourcePlayer({
           aria-label="Position"
           aria-valuetext={`${cueClock(time)} of ${cueClock(duration)}`}
           onChange={(event) => seek(Number(event.target.value))}
-          className="h-1 min-w-0 flex-1 accent-brand disabled:opacity-40"
+          style={rangeFill(time, 0, duration || 0)}
+          className="min-w-0 flex-1 range-brand disabled:opacity-40"
         />
         <span className="min-w-[4.5rem] shrink-0 text-right text-[11px] font-medium text-ink-soft tabular-nums">
           {cueClock(time)} / {duration ? cueClock(duration) : '–:––'}

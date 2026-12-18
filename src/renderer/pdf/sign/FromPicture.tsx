@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 
+import { rangeFill } from '../../toolkit/rangeFill';
 import { smallButton } from '../../toolkit/styles';
 import { canvasPng, trimmed } from './Draw';
 import {
@@ -278,7 +279,8 @@ export function FromPicture({
           onChange={(event) =>
             onPicture({ ...picture, level: Number(event.target.value) })
           }
-          className="min-w-0 flex-1 accent-brand"
+          style={rangeFill(picture.level, PAPER_LEAST, PAPER_MOST)}
+          className="min-w-0 flex-1 range-brand"
         />
         <button
           type="button"

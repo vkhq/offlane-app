@@ -138,6 +138,39 @@
   }
 }
 
+/* A range slider in the brand's red, drawn here rather than by Chromium,
+   whose empty track stays nearly white in Dark Mode whatever the page's
+   colours. The part up to the thumb is filled with the brand's red and the
+   rest is the theme's own empty track. How far along the thumb is comes
+   from the page, as --fill, a share from 0 to 1 (see rangeFill.ts); the
+   thumb's own width is kept out of it, so the red ends under the thumb's
+   middle. */
+@utility range-brand {
+  appearance: none;
+  height: 14px;
+  background: transparent;
+  accent-color: var(--color-brand);
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      var(--color-brand) 0 calc(7px + var(--fill, 0) * (100% - 14px)),
+      var(--color-track) 0
+    );
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 9999px;
+    background: var(--color-brand);
+  }
+}
+
 html,
 body,
 #root {

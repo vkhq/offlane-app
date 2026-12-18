@@ -269,6 +269,56 @@ describe('the shade behind a dialog', () => {
   });
 });
 
+describe('a range slider', () => {
+  test('has a dark empty track in Dark Mode, and the brand’s red up to its thumb', () => {
+    const track = channels(dark.get('--color-track'));
+    assert.ok(track, 'the dark track is a colour written out');
+    // Dark, as the surfaces it sits on are, not the nearly white track
+    // Chromium draws.
+    assert.ok(luminance(track) < 0.15, `${dark.get('--color-track')} is dark`);
+    assert.ok(channels(light.get('--color-track')), 'a light track too');
+    assert.equal(light.get('--color-brand'), '#e5432a');
+    assert.equal(dark.get('--color-brand'), '#e5432a');
+    const utility = blockAfter(indexCss, '@utility range-brand');
+    assert.match(utility, /appearance: none;/);
+    assert.match(utility, /var\(--color-brand\) 0 calc\([^;]*var\(--fill/);
+    assert.match(utility, /var\(--color-track\) 0/);
+  });
+
+  test('every one that shows is drawn by range-brand, filled to its value', () => {
+    // The speed's slider is unseen over a pill of its own, and the volume's
+    // sits on a video's dark controls in both looks.
+    const ownLook = new Set([
+      'toolkit/SpeedEditor.tsx',
+      'toolkit/PlayerModal.tsx',
+    ]);
+    const found = readdirSync(rendererDir, {
+      recursive: true,
+      encoding: 'utf8',
+    })
+      .filter((file) => file.endsWith('.tsx') && !ownLook.has(file))
+      .flatMap((file) =>
+        [
+          ...readFileSync(path.join(rendererDir, file), 'utf8').matchAll(
+            /<input\b(?:(?!<input\b)[\s\S])*?\/>/g,
+          ),
+        ]
+          .map(([input]) => ({ file, input }))
+          .filter(({ input }) => input.includes('type="range"')),
+      );
+    assert.ok(found.length >= 3, 'the sliders are found');
+    for (const { file, input } of found) {
+      assert.match(input, /\brange-brand\b/, `${file} draws with range-brand`);
+      assert.match(
+        input,
+        /style=\{rangeFill\(/,
+        `${file} says how far it fills`,
+      );
+      assert.doesNotMatch(input, /\baccent-brand\b/, file);
+    }
+  });
+});
+
 describe('words in light, as before', () => {
   test('ink and ink-soft read on the greys text sits on', () => {
     for (const back of ['canvas', 'panel', 'group', 'card', 'well']) {

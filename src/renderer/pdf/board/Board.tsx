@@ -66,6 +66,7 @@ import type { PagePriority } from 'offlane-core/shared/pdf/pageUrl';
 import { click, targetsOf, toggle } from '../../../shared/pdf/select';
 import { gapTargets, partOf } from '../../../shared/pdf/drag';
 import { type ThumbHeight, thumbHeights } from '../../../shared/pdf/thumb';
+import { rangeFill } from '../../toolkit/rangeFill';
 import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
 import { type PageMark, PageThumb } from '../PageThumb';
 import { type GapMode, Gaps, InsertLine } from './Gap';
@@ -907,7 +908,8 @@ export function SizeSlider({
           const next = thumbHeights[Number(event.target.value)];
           if (next !== undefined) onHeight(next);
         }}
-        className="w-20 accent-brand"
+        style={rangeFill(at, 0, thumbHeights.length - 1)}
+        className="w-20 range-brand"
       />
       <button
         type="button"

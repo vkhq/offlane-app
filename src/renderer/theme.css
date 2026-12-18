@@ -93,6 +93,9 @@
   /* The shade behind a dialog or a sheet, over the window: a light dimming
      in light, and black in Dark Mode, where ink would lighten the window. */
   --color-scrim: rgb(29 29 31 / 0.15);
+  /* A range slider's empty track (see range-brand in index.css), beside
+     the brand's red that fills it up to the thumb. */
+  --color-track: #d9d9d9;
   /* What went wrong or is about to go: on the canvas, and stronger on a
      tinted pill. */
   --color-danger: var(--color-red-600);
@@ -219,6 +222,7 @@
   --color-paper: #ffffff;
   --color-paper-ink: #1d1d1f;
   --color-scrim: rgb(0 0 0 / 0.45);
+  --color-track: #5a5a5f;
   --color-danger: #ff8a80;
   --color-danger-strong: #ff8a80;
   --color-warning: #f5c26b;
