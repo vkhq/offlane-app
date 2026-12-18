@@ -27,6 +27,9 @@ type FooterProps = {
   item: LauncherItem | undefined;
   /** A note of what an action did. */
   toast: string | null;
+  /** The note is why something can't be done, whole: it wraps in a small
+   *  card, taller than the bar, and is never cut short. */
+  whole?: boolean;
   /** The app it was opened over: what is pasted goes there. */
   frontApp?: string | null;
   /** How many file rows are chosen together, to hold with ⇥. */
@@ -58,30 +61,42 @@ type FooterProps = {
  *  terminal command the row stands for, as plain text that is never run;
  *  it is no news, so it isn't announced as the notes are. Where a held
  *  row's run will save is said beside the note, not announced either: it
- *  is read with ↵'s action, which names it in its description. */
+ *  is read with ↵'s action, which names it in its description. A note
+ *  drawn whole grows upwards from the bar's line, over the list's end, so
+ *  what is beside it keeps to that line. */
 function Said({
   text,
+  whole = false,
   command,
   savesTo,
   savesToId,
 }: {
   text: string | undefined;
+  whole?: boolean;
   command?: string;
   savesTo?: string | null;
   savesToId?: string;
 }) {
   return (
-    <span className="flex min-w-0 items-center text-launcher-small text-launcher-soft">
+    <span className="flex min-w-0 items-end text-launcher-small text-launcher-soft">
       {/* The note gives way first: where a run will save keeps its whole
           width, and is cut only when the bar's left part can't hold it.
           Then the note has no room at all, and what is left of its pill is
           hidden, not drawn under the line's. */}
       <span role="status" className="flex min-w-0 overflow-hidden">
-        {text && (
-          <span className="flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
-            <span className="truncate">{text}</span>
-          </span>
-        )}
+        {text &&
+          (whole ? (
+            // Why something can't be done: its end matters as much as its
+            // start, so it wraps onto more lines in a small card rather
+            // than being cut with "…".
+            <span className="flex min-h-launcher-bar min-w-0 items-center rounded-launcher-card-css squircle border border-launcher-line bg-launcher-menu px-3.5 py-2">
+              <span className="break-words whitespace-normal">{text}</span>
+            </span>
+          ) : (
+            <span className="flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
+              <span className="truncate">{text}</span>
+            </span>
+          ))}
       </span>
       {savesTo && (
         <span
@@ -117,6 +132,7 @@ function Said({
 export function Footer({
   item,
   toast,
+  whole = false,
   frontApp,
   ticked = 0,
   details,
@@ -143,8 +159,8 @@ export function Footer({
   if (card) {
     // The keys are on a card's button: ↵ presses it, not the row's action.
     return (
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
-        <Said text={said} />
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
+        <Said text={said} whole={whole && toast !== null} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1 max-w-60 truncate">{card}</span>
           <Kbd>↵</Kbd>
@@ -156,8 +172,8 @@ export function Footer({
   if (ticked > 1) {
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
     return (
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
-        <Said text={said} />
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
+        <Said text={said} whole={whole && toast !== null} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1">{ticked} files</span>
           {forTool ? (
@@ -176,9 +192,10 @@ export function Footer({
     );
   }
   return (
-    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
+    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
       <Said
         text={said}
+        whole={whole && toast !== null}
         command={command}
         savesTo={line}
         savesToId={savesToId}
@@ -264,7 +281,7 @@ export function GridFooter({
   const said = toast ?? (command ? undefined : cell);
   if (!said && !cell) return null;
   return (
-    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-2 pb-2">
+    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-2 pb-2">
       <Said text={said} command={command} />
       {cell && (
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">

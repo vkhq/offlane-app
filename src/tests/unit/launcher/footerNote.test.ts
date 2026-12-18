@@ -1,0 +1,132 @@
+// The launcher footer's note of what an action did: how long it stays, and
+// See Why's reason, which the core asks to be drawn whole, wrapping in a
+// small card rather than cut with "…". Drawn to markup, as the page would
+// draw it before any effect runs.
+import assert from 'node:assert/strict';
+import Module, { createRequire } from 'node:module';
+import { describe, test } from 'node:test';
+
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
+import {
+  NOTE_MS,
+  noteOf,
+  noteTime,
+  SLOW_NOTE_MS,
+} from '../../../shared/launcher/footerNote';
+
+const require = createRequire(import.meta.filename);
+
+// The tools' list is gathered by the page's bundler, which isn't here; the
+// footer needs only the word Compress Video's ↵ is said by.
+const toolsPath = require.resolve('../../../renderer/launcher/providers/tools');
+const tools = new Module(toolsPath);
+tools.filename = toolsPath;
+tools.loaded = true;
+tools.exports = {
+  toolEntries: new Map(),
+  toolLaunches: new Map([['compress-video', { action: 'Compress' }]]),
+};
+require.cache[toolsPath] = tools;
+
+const { Footer } =
+  require('../../../renderer/launcher/Footer') as typeof import('../../../renderer/launcher/Footer');
+
+const done = { kind: 'done', hide: false } as const;
+
+const reason =
+  'Word needs text to work with, and every page of this PDF is a picture: run Extract Text on it first.';
+
+describe('the note of a result', () => {
+  test('is its toast, with how the core asks it to be shown', () => {
+    assert.deepEqual(noteOf({ ...done, toast: 'Copied' }), { text: 'Copied' });
+    assert.deepEqual(noteOf({ ...done, toast: 'Moved', slow: true }), {
+      text: 'Moved',
+      slow: true,
+    });
+    assert.deepEqual(
+      noteOf({ ...done, toast: reason, slow: true, whole: true }),
+      { text: reason, slow: true, whole: true },
+    );
+  });
+
+  test('is none when there is nothing to say', () => {
+    assert.equal(noteOf(done), null);
+    assert.equal(noteOf({ ...done, toast: '', whole: true }), null);
+  });
+
+  test('stays longer when it takes reading, or is a reason drawn whole', () => {
+    assert.equal(noteTime({ text: 'Copied' }), NOTE_MS);
+    assert.equal(noteTime({ text: 'Moved', slow: true }), SLOW_NOTE_MS);
+    assert.equal(noteTime({ text: reason, whole: true }), SLOW_NOTE_MS);
+    assert.ok(SLOW_NOTE_MS > NOTE_MS);
+  });
+});
+
+describe('the footer’s note', () => {
+  const row: LauncherItem = {
+    id: 'held:h1:compress-video',
+    source: 'held',
+    title: 'Compress Video',
+    actions: ['do', 'adjust'],
+    does: 'run',
+  };
+  const footer = (props: Partial<Parameters<typeof Footer>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(Footer, { item: row, toast: null, ...props }),
+    );
+  /** The note's own box and what is written in it. */
+  const noteOfMarkup = (markup: string) =>
+    /<span role="status"[^>]*><span class="([^"]*)"><span class="([^"]*)">([^<]*)<\/span>/.exec(
+      markup,
+    );
+
+  test('is cut with "…" on the bar’s one line as it always was', () => {
+    const found = noteOfMarkup(footer({ toast: reason }));
+    assert.ok(found);
+    assert.match(found[1], /\bh-launcher-bar\b/);
+    assert.match(found[1], /\brounded-launcher-pill-css\b/);
+    assert.match(found[2], /\btruncate\b/);
+  });
+
+  test('See Why’s reason wraps whole in a small card, never cut', () => {
+    const found = noteOfMarkup(footer({ toast: reason, whole: true }));
+    assert.ok(found);
+    assert.equal(found[3], reason);
+    assert.doesNotMatch(found[2], /\btruncate\b/);
+    assert.match(found[2], /\bwhitespace-normal\b/);
+    // As tall as the bar at least, and taller as it wraps.
+    assert.match(found[1], /\bmin-h-launcher-bar\b/);
+    assert.doesNotMatch(found[1], /(^|\s)h-launcher-bar\b/);
+    // A card's corners, which a launcher token names, with the squircle.
+    assert.match(found[1], /\brounded-launcher-card-css\b/);
+    assert.match(found[1], /\bsquircle\b/);
+  });
+
+  test('is drawn whole beside a run card’s button and several files too', () => {
+    for (const markup of [
+      footer({ toast: reason, whole: true, card: 'Stop' }),
+      footer({ toast: reason, whole: true, ticked: 3 }),
+    ]) {
+      const found = noteOfMarkup(markup);
+      assert.ok(found);
+      assert.match(found[2], /\bwhitespace-normal\b/);
+    }
+  });
+
+  test('what ↵ does stays on the bar’s line beside a taller note', () => {
+    const markup = footer({ toast: reason, whole: true });
+    assert.match(
+      markup,
+      /^<div class="absolute inset-x-0 bottom-0 flex items-end /,
+    );
+  });
+
+  test('with no note, what is known of what is held is never drawn as a card', () => {
+    const markup = footer({ whole: true, details: '1 file · 2 MB' });
+    assert.doesNotMatch(markup, /rounded-launcher-card-css/);
+    assert.match(markup, /\btruncate\b/);
+  });
+});

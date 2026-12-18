@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import type { ExternalToolId } from 'offlane-core/shared/externalTools';
@@ -92,6 +99,11 @@ import {
 } from 'offlane-core/shared/launcher/quickJobs';
 import { CommandHold, rowOfKey } from '../../shared/launcher/commandHold';
 import { hideDelay, LaterHide } from '../../shared/launcher/laterHide';
+import {
+  type FooterNote,
+  noteOf,
+  noteTime,
+} from '../../shared/launcher/footerNote';
 import {
   type HeldPlace,
   holdAfterRerank,
@@ -450,8 +462,15 @@ export function LauncherApp() {
     action: ActionId;
     question: string;
   } | null>(null);
-  /** A short note of what an action did, shown in the footer for a moment. */
-  const [toast, setToast] = useState<string | null>(null);
+  /** A short note of what an action did, shown in the footer for a moment:
+   *  longer, and wrapping rather than cut, when the core asks. */
+  const [note, setNote] = useState<FooterNote | null>(null);
+  const toast = note?.text ?? null;
+  /** Shows `text` as the note, plainly; or takes the note away. */
+  const setToast = useCallback(
+    (text: string | null) => setNote(text === null ? null : { text }),
+    [],
+  );
   // The stop a row's dial was moved to, kept while the same text is typed.
   const [dialHold, setDialHold] = useState<DialHold | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -1096,7 +1115,7 @@ export function LauncherApp() {
     const delay = hideDelay(result);
     if (delay !== null) {
       setActionPanel(null);
-      setToast(result.toast ?? null);
+      setNote(noteOf(result));
       hideLater.arm(delay);
       return;
     }
@@ -1112,8 +1131,9 @@ export function LauncherApp() {
     // card's button. They go to the cards only as the person moves there.
     inputRef.current?.focus();
     if (result.job) return;
-    if (!result.toast) return;
-    setToast(result.toast);
+    const said = noteOf(result);
+    if (!said) return;
+    setNote(said);
     void refreshState();
   };
 
@@ -1746,12 +1766,12 @@ export function LauncherApp() {
     return () => clearTimeout(timer);
   }, [confirming]);
 
-  // A note fades after two seconds.
+  // A note fades after two seconds, or longer if it takes reading.
   useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 2000);
+    if (!note) return;
+    const timer = setTimeout(() => setNote(null), noteTime(note));
     return () => clearTimeout(timer);
-  }, [toast]);
+  }, [note]);
 
   /** What main knows now: which hidden-until-enabled tools are on, and
    *  what use has taught it, for ranking. */
@@ -2780,6 +2800,8 @@ export function LauncherApp() {
               }
               command={footerCommand(rows[selected], dialHold, query)}
               toast={coreAway ?? toast}
+              // Why a held row can't be run is drawn whole, never cut.
+              whole={coreAway === null && note?.whole === true}
               frontApp={frontApp}
               ticked={tickedInOrder(ticks, rows).length}
               details={attached?.details ?? runningSummary(jobs) ?? undefined}
