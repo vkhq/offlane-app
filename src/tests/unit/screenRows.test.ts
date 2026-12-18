@@ -18,7 +18,6 @@ import { CAPTURES_COMMAND } from '../../shared/capture/keptList';
 import { holdAfterRerank, rerankPlace } from '../../shared/launcher/rerankHold';
 import {
   atListTop,
-  enterStep,
   selectedRow,
   startingRows,
 } from '../../shared/launcher/screenRows';
@@ -375,20 +374,5 @@ describe('the row ↵ runs', () => {
     assert.equal(runs(rows, ''), made.id);
     // A key pressed: the run is one already seen, and passed over.
     assert.equal(runs(rows, '', -1, true), 'command:offlane-folder-settings');
-  });
-
-  test('↵ lists the rows for the text in the field first, when they differ', () => {
-    assert.equal(enterStep('capture window', 'capture window'), 'run');
-    assert.equal(enterStep('', ''), 'run');
-    // Text put in the field the page wasn't told of: on the rows drawn for
-    // nothing typed, ↵ would run Offlane Folder Settings.
-    assert.equal(enterStep('capture window', ''), 'list-first');
-    assert.equal(runs(suggested, ''), 'command:offlane-folder-settings');
-    assert.equal(
-      runs(listed('capture window'), 'capture window'),
-      'command:capture-window',
-    );
-    // And the other way: the field emptied, the starting row is safe again.
-    assert.equal(enterStep('', 'capture window'), 'list-first');
   });
 });

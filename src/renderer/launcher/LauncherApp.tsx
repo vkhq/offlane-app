@@ -123,11 +123,8 @@ import {
 } from 'offlane-core/shared/launcher/pastSearches';
 import type { TypedAnswer } from 'offlane-core/shared/launcher/params';
 import { toolsToSuggest } from '../../shared/launcher/suggestions';
-import {
-  atListTop,
-  enterStep,
-  selectedRow,
-} from '../../shared/launcher/screenRows';
+import { atListTop, selectedRow } from '../../shared/launcher/screenRows';
+import { WaitingReturn } from '../../shared/launcher/waitingReturn';
 import {
   accessKeyChoice,
   afterFileAccess,
@@ -381,9 +378,15 @@ export function LauncherApp() {
   /** What main read of what is typed as settings, for what is held. */
   const [typedAnswer, setTypedAnswer] = useState<TypedAnswer | null>(null);
   const typedLatest = useRef(0);
-  /** ↵ pressed before that answer came for the text typed: done once it
-   *  comes, on what is then selected, unless the text changes first. */
-  const waitingEnter = useRef<{ query: string; meta: boolean } | null>(null);
+  /** ↵ pressed before the rows for the text were in: before the answer
+   *  for the text typed with files held, or with text in the field the
+   *  page hadn't heard of. Done once they are, on what is then selected,
+   *  unless the text changes first. */
+  const [waitingReturn] = useState(() => new WaitingReturn());
+  /** The text the field was last taken as: the search, as it will be
+   *  drawn next, for an input event to be compared with before it is. */
+  const queryNow = useRef('');
+  queryNow.current = query;
   /** The ⌘K panel, while open: for which item, and its actions. */
   const [actionPanel, setActionPanel] = useState<{
     item: LauncherItem;
@@ -993,9 +996,8 @@ export function LauncherApp() {
   // not yet drawn for. Done now, on what is selected, if the text is as it
   // was.
   useEffect(() => {
-    const waiting = waitingEnter.current;
-    if (!waiting || waiting.query !== query || typedPending) return;
-    waitingEnter.current = null;
+    const waiting = waitingReturn.drawn(query, typedPending);
+    if (!waiting) return;
     pressReturn(rows[selected], waiting.meta);
     // Only when the answer comes, or the rows for the text are drawn: what
     // it runs is what is shown then.
@@ -1064,6 +1066,38 @@ export function LauncherApp() {
     void refreshState();
   };
 
+  /** Takes `text` as what is typed in the search field, however it got
+   *  there: typing, or text put in through accessibility that the page
+   *  heard of only as an input event, or only at ↵. What was chosen for
+   *  the text before goes with it: a tool's choices listed, files ticked,
+   *  the search recalled with ↑, and a ↵ still waiting (unless this is the
+   *  ↵ that waits, `keepWaiting`). */
+  const takeText = (text: string, keepWaiting = false) => {
+    if (!keepWaiting) waitingReturn.cancel();
+    queryNow.current = text;
+    setChoosing(null);
+    lastEdit.current = Date.now();
+    recall.current = null;
+    setQuery(text);
+    setSelectedId(null);
+    setTicks(NO_TICKS);
+  };
+  const takeTextNow = useRef(takeText);
+  takeTextNow.current = takeText;
+  // An input event in the search field that the field's own handler didn't
+  // take, as text put in through accessibility can come: its text is taken
+  // as typed. Heard on the document, after the page's own handlers, which
+  // have taken it already when they could.
+  useEffect(() => {
+    const onInput = (event: Event) => {
+      const field = inputRef.current;
+      if (!field || event.target !== field) return;
+      if (field.value !== queryNow.current) takeTextNow.current(field.value);
+    };
+    document.addEventListener('input', onInput);
+    return () => document.removeEventListener('input', onInput);
+  }, []);
+
   /** ↵, or ⌘↵ (`meta`), on the selected row, once the rows it is chosen
    *  from are those for what is typed. */
   const pressReturn = (item: LauncherItem | undefined, meta: boolean) => {
@@ -1078,7 +1112,7 @@ export function LauncherApp() {
     // What is typed is still being read as a setting: done once it is, so
     // ↵ does what was typed.
     if (typedPending) {
-      waitingEnter.current = { query, meta };
+      waitingReturn.wait(query, meta);
       return;
     }
     // Several chosen: they are held with ⇥, not opened.
@@ -1966,7 +2000,7 @@ export function LauncherApp() {
           lastEdit.current = 0;
           lastHide.current = null;
           setTypedAnswer(null);
-          waitingEnter.current = null;
+          waitingReturn.cancel();
           setToast(null);
           setRefused(null);
           setJobs([]);
@@ -2166,13 +2200,7 @@ export function LauncherApp() {
               onChange={(event) => {
                 // The start of the query's trace, when it is on.
                 launcherTrace().keyIn(eventAt(event.timeStamp));
-                waitingEnter.current = null;
-                setChoosing(null);
-                lastEdit.current = Date.now();
-                recall.current = null;
-                setQuery(event.target.value);
-                setSelectedId(null);
-                setTicks(NO_TICKS);
+                takeText(event.target.value);
               }}
               onPaste={(event) => {
                 // Anything into an empty field is main's to look at: files,
@@ -2451,18 +2479,16 @@ export function LauncherApp() {
                   event.preventDefault();
                   // Held down, ↵ repeats: not a second press.
                   if (event.repeat) return;
-                  // Text in the field the rows weren't drawn for: those
-                  // rows first, and ↵ on the one selected among them, so
-                  // the empty launcher's starting row never runs in place
-                  // of what was typed for.
+                  // Text in the field the rows weren't drawn for, put in
+                  // without the page hearing of it: taken as typed, and ↵
+                  // done on the row selected among its rows, so the empty
+                  // launcher's starting row never runs in place of what
+                  // was typed for.
                   const field = event.currentTarget.value;
-                  if (enterStep(field, query) === 'list-first') {
-                    waitingEnter.current = {
-                      query: field,
-                      meta: event.metaKey,
-                    };
-                    setQuery(field);
-                    setSelectedId(null);
+                  if (
+                    waitingReturn.press(field, query, event.metaKey) === 'wait'
+                  ) {
+                    takeText(field, true);
                     return;
                   }
                   pressReturn(item, event.metaKey);

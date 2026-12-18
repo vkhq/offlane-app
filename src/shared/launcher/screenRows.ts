@@ -54,22 +54,6 @@ export function selectedRow({
   return firstSelected(startingRows(rows, pressed), query, held);
 }
 
-/** What ↵ in the search field does: runs the row selected for the text
- *  the rows were drawn for, or first lists the rows for the text the field
- *  holds, where that differs, and runs the row selected among them. */
-export type EnterStep = 'run' | 'list-first';
-
-/**
- * What ↵ does, given the text in the search field as it is pressed
- * (`field`) and the text the rows were drawn for (`listed`). They differ
- * only where text reached the field without the page being told, as text
- * put in through accessibility can be: ↵ on the rows drawn for an empty
- * field would then run the empty launcher's starting row, not what the
- * person typed for. So the rows for the field's text are listed first.
- */
-export const enterStep = (field: string, listed: string): EnterStep =>
-  field === listed ? 'run' : 'list-first';
-
 /**
  * Whether ↑ leaves the list from `selected`, for the search recalled or the
  * cards above it: from the first row; and with nothing typed, also from the
