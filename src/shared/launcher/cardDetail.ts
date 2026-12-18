@@ -45,9 +45,11 @@ export function middleCut(name: string, most = CARD_NAME_LETTERS): string {
 }
 
 /** What a run saved, in size, as the core says it after the names: "(61
- *  MB)", "(2 files, 1.2 GB)" or "(61 MB, 75% smaller)". */
+ *  MB)", "(2 files, 1.2 GB)" or "(61 MB, 75% smaller)". It ends the
+ *  sentence or is followed by where it was saved, so a name that has a size
+ *  in it, such as "Lecture (720 MB).mov", isn't taken to end there. */
 const SIZES =
-  / \((?:\d+ files, )?\d+(?:\.\d+)? (?:bytes?|KB|MB|GB|TB)(?:, \d+% smaller)?\)/;
+  / \((?:\d+ files, )?\d+(?:\.\d+)? (?:bytes?|KB|MB|GB|TB)(?:, \d+% smaller)?\)(?=\.(?:\s|$)| in |$)/;
 
 const SAVED_AS = 'Saved as ';
 

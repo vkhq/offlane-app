@@ -146,6 +146,21 @@ describe('a long saved name, cut in the middle', () => {
     assert.equal(shortNames(REASON), REASON);
   });
 
+  test('a size in the name itself is not taken for the size after it', () => {
+    for (const name of [
+      `Lecture recording (720 MB) ${LONG}`,
+      `${LONG.slice(0, -4)} (720 MB).pdf`,
+    ]) {
+      const line = `Saved as ${name} (${SIZES}).`;
+      assert.equal(shortNames(line), `Saved as ${middleCut(name)} (${SIZES}).`);
+      const away = `Saved as ${name} (${SIZES}) in the Download Folder.`;
+      assert.equal(
+        shortNames(away),
+        `Saved as ${middleCut(name)} (${SIZES}) in the Download Folder.`,
+      );
+    }
+  });
+
   test('every size the core says marks where the names end', () => {
     for (const ran of [
       [{ outputSize: 1 }],
