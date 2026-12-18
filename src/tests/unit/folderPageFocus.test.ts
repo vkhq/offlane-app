@@ -393,6 +393,21 @@ describe('the focus, after a move and the list of what this Mac needs', () => {
     }
   });
 
+  test('goes to Move… where Move Here failed, though an old copy is offered', async () => {
+    core.moveFails = true;
+    // An earlier move's old copy, still offered.
+    core.old = `${HOME}/Documents/Offlane`;
+    const close = await draw();
+    try {
+      await moveHere();
+      assert.ok(button('Keep It'), 'the earlier old copy is still offered');
+      assert.match(page.body.textContent, /couldn’t be moved/);
+      assert.ok(focused(button('Move…')), 'not on the earlier copy’s Keep It');
+    } finally {
+      await close();
+    }
+  });
+
   test('goes back to Show List… as Done closes its screen', async () => {
     core.needs = true;
     const close = await draw();

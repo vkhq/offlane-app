@@ -89,8 +89,9 @@ const focusLost = () => {
   return at === null || at === document.body || !at.isConnected;
 };
 
-/** An action that ended, and what had the focus as it started. */
-type Ended = { which: string; from: Element | null };
+/** An action that ended, what had the focus as it started, and whether
+ *  it failed. */
+type Ended = { which: string; from: Element | null; failed: boolean };
 
 /** A button's look while its own action runs: not greyed out as the other
  *  buttons are meanwhile, as it is at work, not unavailable. */
@@ -379,12 +380,12 @@ export function OfflaneFolder() {
   // with the old copy's row, so the focus goes to the folder's first
   // button instead. Move Here goes with its question as it is answered:
   // the focus goes to Keep It, the old copy's first button, as what to
-  // do with the old copy is the next thing to decide; to Move… where no
-  // old copy is offered, as after a move that failed. Stop Using sends it
-  // on by itself, below.
+  // do with the old copy is the next thing to decide. A move that failed
+  // sends it to Move…, to try again, even where an earlier move's old copy
+  // is still offered. Stop Using sends it on by itself, below.
   useEffect(() => {
     if (ended === null || !focusLost()) return;
-    const { which, from } = ended;
+    const { which, from, failed } = ended;
     if (from instanceof HTMLElement && from.isConnected) {
       from.focus();
       if (!focusLost()) return;
@@ -393,7 +394,9 @@ export function OfflaneFolder() {
       which === 'keep'
         ? [revealButton]
         : which === 'moveHere'
-          ? [keepButton, moveButton, revealButton]
+          ? failed
+            ? [moveButton, revealButton]
+            : [keepButton, moveButton, revealButton]
           : [];
     for (const button of next) {
       button.current?.focus();
@@ -458,15 +461,17 @@ export function OfflaneFolder() {
     setError('');
     setSaid('');
     setSaidBy(SAID_BY_BUTTON.has(which) ? which : null);
-    const start: Ended = { which, from: document.activeElement };
+    const from = document.activeElement;
+    let failed = false;
     setBusy(which);
     try {
       take(await action());
     } catch (failure) {
+      failed = true;
       setError(errorText(failure));
     } finally {
       setBusy(null);
-      setEnded(start);
+      setEnded({ which, from, failed });
     }
   };
 
