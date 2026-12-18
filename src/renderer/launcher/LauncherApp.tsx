@@ -2568,8 +2568,9 @@ export function LauncherApp() {
               ].filter((note): note is string => !!note)}
             />
           )}
-          {/* The list runs on under the bar, fading out; a selected row always
-          stops clear of it. Slim, there is neither list nor bar. */}
+          {/* The list fades out just above the bar and ends there, however
+          much the run cards above take of the panel; a selected row always
+          stops clear of the fade. Slim, there is neither list nor bar. */}
           <div
             ref={listRef}
             hidden={slim}
@@ -2583,7 +2584,7 @@ export function LauncherApp() {
                   }
                 : undefined
             }
-            className={`min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-none mask-b-from-85% pb-14 ${holding ? '[overflow-anchor:none]' : ''} ${dragging && dropItems.length === 0 ? 'opacity-40' : coreAway ? 'opacity-50' : ''}`}
+            className={`min-h-0 flex-1 scroll-pb-launcher-list-end overflow-y-auto overscroll-none launcher-list-fade pb-launcher-list-end ${holding ? '[overflow-anchor:none]' : ''} ${dragging && dropItems.length === 0 ? 'opacity-40' : coreAway ? 'opacity-50' : ''}`}
           >
             {accessView && dropItems.length === 0 && (
               <FileAccess

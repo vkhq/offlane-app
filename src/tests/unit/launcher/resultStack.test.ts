@@ -1,8 +1,9 @@
-// The run cards under the search field and the list under them: the
-// cards' stack keeps to a height of its own and scrolls inside itself, and
-// the list's first heading is never left under it. Drawn to markup and
-// read from the page's classes and tokens, as there is no layout here to
-// measure.
+// The run cards under the search field, the list under them and the footer
+// over the list's end: the cards' stack keeps to a height of its own and
+// scrolls inside itself, the list's first heading is never left under it,
+// and the list ends above the footer however short the cards make it.
+// Drawn to markup and read from the page's classes and tokens, as there is
+// no layout here to measure.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
@@ -38,6 +39,7 @@ const launcherDir = path.join(
 );
 const css = readFileSync(path.join(launcherDir, 'launcher.css'), 'utf8');
 const app = readFileSync(path.join(launcherDir, 'LauncherApp.tsx'), 'utf8');
+const footer = readFileSync(path.join(launcherDir, 'Footer.tsx'), 'utf8');
 
 /** A launcher token's value, as launcher.css writes it. */
 const token = (name: string) =>
@@ -187,6 +189,47 @@ describe('the first section heading under the cards', () => {
     assert.match(
       markup,
       /<p id="[^"]*-heading-0" role="presentation" class="[^"]*\bh-launcher-heading\b/,
+    );
+  });
+});
+
+describe('the list’s end, above the footer', () => {
+  test('fades out over a fixed length just above the footer', () => {
+    const list = /ref=\{listRef\}[\s\S]*?className=\{`([^`]*)`\}/.exec(app);
+    assert.ok(list);
+    const [, classes = ''] = list;
+    assert.match(classes, /\blauncher-list-fade\b/);
+    // Not a share of the list, which reaches the footer only while the
+    // list is tall.
+    assert.doesNotMatch(classes, /\bmask-b-from-\d+%/);
+    // The last row, and the selected one, stop clear of the fade.
+    assert.match(classes, /\bpb-launcher-list-end\b/);
+    assert.match(classes, /\bscroll-pb-launcher-list-end\b/);
+    const fade = /@utility launcher-list-fade \{([^}]*)\}/.exec(css)?.[1];
+    assert.ok(fade);
+    assert.match(
+      fade.replace(/\s+/g, ' '),
+      /black calc\(100% - var\(--spacing-launcher-list-end\)\), transparent calc\(100% - var\(--spacing-launcher-footer\)\)/,
+    );
+    assert.equal(
+      token('spacing-launcher-list-end'),
+      'calc(var(--spacing-launcher-footer) + var(--spacing-launcher-list-fade))',
+    );
+  });
+
+  test('is where the footer begins: its bar and the space under it', () => {
+    // The footer lies over the list's foot, its bar on the space under it.
+    const bars = [
+      ...footer.matchAll(
+        /className="absolute inset-x-0 bottom-0 flex [^"]*\bpb-2\b[^"]*"/g,
+      ),
+    ];
+    assert.ok(bars.length >= 2);
+    assert.match(footer, /flex h-launcher-bar shrink-0 items-center/);
+    // pb-2 is 8px.
+    assert.equal(
+      pixels('spacing-launcher-footer'),
+      pixels('spacing-launcher-bar') + 8,
     );
   });
 });
