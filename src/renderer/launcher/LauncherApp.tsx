@@ -130,6 +130,7 @@ import {
   shownSelected,
   upToCards,
 } from '../../shared/launcher/resultStack';
+import { goneAfter, justNowActions } from '../../shared/launcher/justNow';
 import {
   atListTop,
   recallsFrom,
@@ -1211,6 +1212,15 @@ export function LauncherApp() {
       void pasteThings('');
       return;
     }
+    // Done here: the file made just now is put away until the panel shows
+    // again. Main never offers this for it.
+    if (item.id === justNow?.id && chosen === 'dismiss') {
+      setJustNow(null);
+      setActionPanel(null);
+      setConfirming(null);
+      inputRef.current?.focus();
+      return;
+    }
     // Done here: the files view, with what was typed carried over.
     if (item.id === SEARCH_FILES_ID) {
       setQuery(filesViewQuery(text));
@@ -1247,6 +1257,11 @@ export function LauncherApp() {
         ...(item.dial && { stop: runStop(item, dialHold, query) }),
       })
       .then((result) => {
+        // The file made just now, moved to the Trash: its row has nothing
+        // left to open, so it goes.
+        if (goneAfter(chosen, result)) {
+          setJustNow((current) => (current?.id === item.id ? null : current));
+        }
         // A run of what was held has let it go: what was typed to find the
         // row is done with too, and the run's card takes the keys. So with
         // a folder's row, which holds what is inside it instead, and a
@@ -1667,9 +1682,14 @@ export function LauncherApp() {
     window.launcher
       .actions(item.id)
       .then((all) => {
-        // In a list of them to change, only what it offers.
+        // In a list of them to change, only what it offers; the file made
+        // just now can be put away too.
         const actions =
-          view && item.source === 'quicklink' ? offered(item, all) : all;
+          view && item.source === 'quicklink'
+            ? offered(item, all)
+            : item.id === justNow?.id
+              ? justNowActions(all)
+              : all;
         // For an answer, the tool that does something about it.
         const follow =
           item.id === CALC_ANSWER_ID && calc?.tool
