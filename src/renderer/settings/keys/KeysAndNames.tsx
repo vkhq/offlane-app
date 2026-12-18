@@ -20,6 +20,7 @@ import {
   wholeKeysPage,
 } from '../../../shared/launcher/keysPage';
 import { Row, Section, softButton } from '../../components/settingsParts';
+import { takeKeysRow } from './askedRow';
 
 // Settings › Keys and Names: every short name and hotkey in the launcher,
 // by kind, each changed or removed in its row. The core says what is wrong
@@ -45,6 +46,8 @@ export function KeysAndNames() {
   // Only the newest answer is drawn: one that was asked for before a
   // change and comes back after it would show the row as it was.
   const asked = useRef(0);
+  /** Each row's hotkey button, by its item, to show one asked for. */
+  const hotkeyButtons = useRef(new Map<string, HTMLButtonElement>());
 
   /** Draws the page from its first part, once the rest of it is read. */
   const show = useCallback(
@@ -72,6 +75,18 @@ export function KeysAndNames() {
       if (recordingRef.current) void hotkeys?.stopRecording();
     };
   }, [api, hotkeys, show]);
+
+  // Opened for one item, from what this Mac still needs: its row is
+  // brought into view, with the focus on its hotkey's button, so the
+  // person can press it and type the new keys.
+  useEffect(() => {
+    if (!page) return;
+    const itemId = takeKeysRow(page.rows);
+    if (itemId === null) return;
+    const button = hotkeyButtons.current.get(itemId);
+    button?.scrollIntoView?.({ block: 'center' });
+    button?.focus();
+  }, [page]);
 
   if (!api || !page) {
     return error ? (
@@ -150,6 +165,10 @@ export function KeysAndNames() {
               row={row}
               refused={refused?.itemId === row.itemId ? refused.lines : []}
               recording={recording === row.itemId}
+              hotkeyRef={(button) => {
+                if (button) hotkeyButtons.current.set(row.itemId, button);
+                else hotkeyButtons.current.delete(row.itemId);
+              }}
               onChange={(asking) => change(row.itemId, asking)}
               onRecord={() =>
                 void (
@@ -186,6 +205,7 @@ function KeysRowLine({
   row,
   refused,
   recording,
+  hotkeyRef,
   onChange,
   onRecord,
   onStop,
@@ -193,6 +213,8 @@ function KeysRowLine({
   row: KeysRow;
   refused: string[];
   recording: boolean;
+  /** Told its hotkey's button, where it has one. */
+  hotkeyRef: (button: HTMLButtonElement | null) => void;
   onChange: (change: KeysChange) => void;
   onRecord: () => void;
   /** Ends recording; settled once every hotkey works again. */
@@ -234,6 +256,7 @@ function KeysRowLine({
       )}
       {row.can.hotkey ? (
         <button
+          ref={hotkeyRef}
           type="button"
           aria-label={
             hotkey

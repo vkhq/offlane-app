@@ -2,14 +2,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import type {
-  StillNeededPlace,
-  StillNeededView,
+import {
+  anythingNeeded,
+  scriptsOffWords,
+  type StillNeededPlace,
+  type StillNeededView,
+  stillNeededWords,
 } from '../../../shared/stillNeeded';
-import { stillNeededWords } from '../../../shared/stillNeeded';
 import { Row, softButton } from '../../components/settingsParts';
 import { closeSettings, openSettings } from '../../settingsModal';
+import { askKeysRow } from '../keys/askedRow';
 import { KEYS_GROUP } from '../keys/group';
+import { LAUNCHER_GROUP, LAUNCHER_SCRIPTS } from '../launcher/group';
 import {
   anyBusy,
   busyWords,
@@ -94,6 +98,38 @@ function Thing({
 }
 
 /**
+ * The folder's scripts, while script commands are off on this Mac: none of
+ * them is listed to approve, so how many there are is said here, with the
+ * way to Settings › Launcher's Script Commands, where they are turned on.
+ */
+function ScriptsOff({ count }: { count: number }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={`${id}-heading`} className="mt-1">
+      <h2 id={`${id}-heading`} className="text-[13px] font-semibold">
+        Scripts That Stay Off
+      </h2>
+      <p className="flex items-center gap-3 py-1.5">
+        <span
+          id={`${id}-words`}
+          className="min-w-0 flex-1 text-xs text-ink-soft"
+        >
+          {scriptsOffWords(count)}
+        </span>
+        <button
+          type="button"
+          aria-describedby={`${id}-words`}
+          onClick={() => openSettings(LAUNCHER_GROUP, LAUNCHER_SCRIPTS.id)}
+          className={quietButton}
+        >
+          Show Script Commands
+        </button>
+      </p>
+    </section>
+  );
+}
+
+/**
  * The list itself, as `list` holds it: each kind under its heading, and
  * how many there are. Drawn alone, so it can be tested without a window.
  */
@@ -113,8 +149,9 @@ export function NeedsList({
   return (
     <>
       <p role="status" className="text-xs text-ink-soft">
-        {stillNeededWords(list.total)}
+        {stillNeededWords(list.total, list.scriptsOff)}
       </p>
+      {list.scriptsOff > 0 && <ScriptsOff count={list.scriptsOff} />}
       {byKind(list.items).map(({ kind, heading, items }) => (
         <section key={kind} aria-labelledby={`${id}-${kind}`} className="mt-1">
           <h2 id={`${id}-${kind}`} className="text-[13px] font-semibold">
@@ -155,7 +192,8 @@ export function StillNeededScreen({
 }: {
   first?: StillNeededList | null;
   api?: CallerApi | null;
-  onGo: (place: StillNeededPlace) => void;
+  /** `item` is the launcher item a button names, for Keys and Names. */
+  onGo: (place: StillNeededPlace, item?: string) => void;
   onDone: () => void;
 }) {
   const [list, setList] = useState<StillNeededList | null>(first);
@@ -213,9 +251,9 @@ export function StillNeededScreen({
     setProblem('');
     sayIn(key, '');
     try {
-      const { go } = await turn.press(key);
+      const { go, item } = await turn.press(key);
       if (go !== null && go !== 'launcher') {
-        onGo(go);
+        onGo(go, item);
         return;
       }
       await refresh.current();
@@ -299,9 +337,11 @@ export function StillNeededDialog({
   onDone: () => void;
 }) {
   const navigate = useNavigate();
-  const go = (place: StillNeededPlace) => {
+  const go = (place: StillNeededPlace, item?: string) => {
     onDone();
     if (place === 'keys') {
+      // At the item's row, where main named one.
+      askKeysRow(item);
       openSettings(KEYS_GROUP);
       return;
     }
@@ -346,11 +386,11 @@ export function StillNeededRow({ disabled }: { disabled: boolean }) {
     <>
       <Row
         label="What This Mac Still Needs"
-        note={stillNeededWords(list.total)}
+        note={stillNeededWords(list.total, list.scriptsOff)}
       >
         <button
           type="button"
-          disabled={disabled || list.total === 0}
+          disabled={disabled || !anythingNeeded(list)}
           onClick={() => setShowing(true)}
           className={softButton}
         >
