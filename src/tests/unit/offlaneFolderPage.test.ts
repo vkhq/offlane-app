@@ -214,9 +214,10 @@ describe('the old copy of a moved folder', () => {
     });
   });
 
-  test('the question before the Trash says where, and that it can come back', () => {
-    const asked = OLD_COPY_WORDS.ask('~/Old/Offlane');
-    assert.match(asked, /~\/Old\/Offlane/);
+  test('the question before the Trash says it can come back, not the place again', () => {
+    const asked = OLD_COPY_WORDS.ask;
+    // The row above it says "Old copy at ~/Old/Offlane".
+    assert.doesNotMatch(asked, /~|\//);
     assert.match(asked, /take it back out/);
   });
 });

@@ -4,7 +4,8 @@
 // it suggests: Cancel from Settings or Home, Change… on a first start, and
 // never Use This Folder, which one stray Return would press. Also, the
 // folder's Change Password… form, which forgets what was typed in it once
-// a poll puts it away.
+// a poll puts it away, and both password forms, which go to the second
+// field when the two passwords typed differ.
 //
 // There is no browser here, so the screen is drawn into a small fake page
 // with only the parts React and the screen use.
@@ -278,6 +279,118 @@ describe('Change Password… when the folder changes under it', () => {
     await draw('saved');
     assert.equal(findAll(box, 'Change Password…').length > 0, true);
     assert.equal(field(box, 'Current password'), undefined);
+    await act(async () => root.unmount());
+    box.parentNode?.removeChild(box);
+  });
+});
+
+describe('two passwords that differ', () => {
+  /** The input whose label is `label`, by its aria-label or its <label>,
+   *  under `node`. */
+  function field(node: FakeNode, label: string): FakeElement | undefined {
+    const inputs = (node as FakeElement).querySelectorAll('input');
+    const by = inputs.find((one) => one.getAttribute('aria-label') === label);
+    if (by) return by;
+    const named = findAll(node, label).find((one) => one.nodeName === 'LABEL');
+    const id = named?.getAttribute('for');
+    return inputs.find((one) => one.getAttribute('id') === id);
+  }
+  /** Calls what React gave an element for `name`. */
+  async function fire(element: FakeElement, name: string, event: unknown) {
+    const props = Object.entries(element).find(([key]) =>
+      key.startsWith('__reactProps$'),
+    )?.[1] as Record<string, ((event: unknown) => void) | undefined>;
+    assert.ok(props?.[name], `the element has ${name}`);
+    await act(async () => props[name]?.(event));
+  }
+  const typeIn = (input: FakeElement, text: string) =>
+    fire(input, 'onChange', { target: { value: text } });
+  /** Sends the form an element is in. */
+  async function send(inside: FakeElement) {
+    let form: FakeNode | null = inside;
+    while (form && form.nodeName !== 'FORM') form = form.parentNode;
+    assert.ok(form, 'the field is in a form');
+    await fire(form as FakeElement, 'onSubmit', { preventDefault() {} });
+  }
+  /** Draws `element`, types the passwords and sends them; answers with
+   *  the second field, and where the focus is. */
+  async function differ(
+    element: ReturnType<typeof createElement>,
+    first: string,
+    second: string,
+  ) {
+    const { createRoot } = await import('react-dom/client');
+    const box = page.createElement('div');
+    page.body.appendChild(box);
+    const root = createRoot(box as never);
+    await act(async () => root.render(element));
+    // A step is drawn over the whole page, at its top.
+    const one = field(page.body, first)!;
+    const two = field(page.body, second)!;
+    await typeIn(one, 'a long new password');
+    await typeIn(two, 'a long new passwrod');
+    page.activeElement = one;
+    await send(one);
+    const said = page.body.textContent;
+    const focused = page.activeElement;
+    await act(async () => root.unmount());
+    box.parentNode?.removeChild(box);
+    return { two, said, focused };
+  }
+
+  test('go to the second field on the step that sets one', async () => {
+    const { PasswordScreen } =
+      await import('../../renderer/settings/folder/FolderSteps');
+    const { PASSWORDS_DIFFER } = await import('../../shared/offlaneFolder');
+    const { two, said, focused } = await differ(
+      createElement(PasswordScreen, { onDone: () => {} }),
+      'Password',
+      'Type It Again',
+    );
+    assert.ok(said.includes(PASSWORDS_DIFFER));
+    assert.equal(focused, two);
+    assert.equal(two.selected, true);
+  });
+
+  test('go to the second field in Settings', async () => {
+    const { Password } =
+      await import('../../renderer/settings/folder/OfflaneFolder');
+    const { PASSWORDS_DIFFER } = await import('../../shared/offlaneFolder');
+    const { two, said, focused } = await differ(
+      createElement(Password, {
+        view: { private: 'no-password', privateWords: 'Words.' } as never,
+        busy: false,
+        disabled: false,
+        onBusy: () => {},
+        onDone: () => {},
+      }),
+      'New password',
+      'New password again',
+    );
+    assert.ok(said.includes(PASSWORDS_DIFFER));
+    assert.equal(focused, two);
+    assert.equal(two.selected, true);
+  });
+
+  test('leave the focus where it is for any other problem', async () => {
+    const { PasswordScreen } =
+      await import('../../renderer/settings/folder/FolderSteps');
+    const { createRoot } = await import('react-dom/client');
+    const box = page.createElement('div');
+    page.body.appendChild(box);
+    const root = createRoot(box as never);
+    await act(async () =>
+      root.render(createElement(PasswordScreen, { onDone: () => {} })),
+    );
+    const one = field(page.body, 'Password')!;
+    const two = field(page.body, 'Type It Again')!;
+    // Too short, typed the same twice: the first is the one to change.
+    await typeIn(one, 'ab');
+    await typeIn(two, 'ab');
+    page.activeElement = one;
+    await send(one);
+    assert.equal(page.activeElement, one);
+    assert.equal(two.selected, false);
     await act(async () => root.unmount());
     box.parentNode?.removeChild(box);
   });

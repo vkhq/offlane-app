@@ -414,6 +414,10 @@ export function passwordChangeParam(raw: unknown): FolderPasswordChange {
   };
 }
 
+/** Said when a new password and its second typing differ; the second
+ *  field is the one to type again. */
+export const PASSWORDS_DIFFER = 'The two passwords aren’t the same.';
+
 /** Why a new password can't be set, said before it is sent: the core's
  *  own rules, and the two typings must match. Null when it can. */
 export function newPasswordProblem(
@@ -422,7 +426,7 @@ export function newPasswordProblem(
 ): string | null {
   const problem = folderPasswordProblem(password);
   if (problem !== null) return `${problem}.`;
-  return password === again ? null : 'The two passwords aren’t the same.';
+  return password === again ? null : PASSWORDS_DIFFER;
 }
 
 /** Said when a new password is asked for without the current one, where
@@ -735,8 +739,8 @@ export function oldNote(answer: unknown, fallback: string): string {
  *  it goes in the Trash. */
 export const OLD_COPY_WORDS = {
   note: 'Left as it was when your folder moved. Put it in the Trash once you’re sure you don’t need it.',
-  ask: (old: string) =>
-    `The old copy at ${old} goes in the Trash. You can take it back out until the Trash is emptied.`,
+  // Asked under the old copy's row, which names where it is already.
+  ask: 'This old copy goes in the Trash. You can take it back out until the Trash is emptied.',
 } as const;
 
 /** What the page says of a forgotten password: where this Mac keeps the

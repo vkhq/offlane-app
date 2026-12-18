@@ -1134,7 +1134,8 @@ describe('the words Settings shows', () => {
     ]) {
       assert.equal(oldNote(answer, OLD_NOTES.kept), OLD_NOTES.kept);
     }
-    assert.match(OLD_COPY_WORDS.ask('~/Old'), /^The old copy at ~\/Old /);
+    // The row it is asked under names the old copy's place already.
+    assert.match(OLD_COPY_WORDS.ask, /^This old copy goes in the Trash\./);
   });
 });
 
