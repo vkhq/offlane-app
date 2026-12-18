@@ -351,6 +351,15 @@ describe('main’s way to the schemes', () => {
     assert.equal(told, 2);
     assert.deepEqual(schemes.inUse(), { mode: 'light', colours: own.light });
   });
+
+  test('a launcher set to Dark is dark while macOS is light', async () => {
+    // The launcher's windows are made in this mode, so their glass is dark
+    // whatever macOS's appearance is.
+    const { schemes, system } = await started();
+    system.dark = false;
+    await schemes.setAppearance('dark');
+    assert.equal(schemes.mode(), 'dark');
+  });
 });
 
 describe('the schemes the app kept itself', () => {
