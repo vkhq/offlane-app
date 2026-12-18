@@ -65,7 +65,10 @@ const fieldClass =
   'h-7 w-52 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
 
 /** A question asked before a step, under the rows. Its step can't be
- *  started while anything else on the page is under way. */
+ *  started while anything else on the page is under way. The words and the
+ *  buttons share one row while they fit, so a one-line question leaves no
+ *  empty band under it; longer words wrap beside the buttons, and on a
+ *  narrow page the buttons go under them. */
 export function Confirm({
   children,
   action,
@@ -82,9 +85,9 @@ export function Confirm({
   onCancel: () => void;
 }) {
   return (
-    <div className="rounded-lg bg-group/70 px-3 py-2.5 text-xs text-ink-soft">
-      {children}
-      <div className="flex justify-end gap-1 pt-2">
+    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-group/70 px-3 py-2.5 text-xs text-ink-soft">
+      <div className="min-w-0 flex-1 basis-64">{children}</div>
+      <div className="flex shrink-0 gap-1">
         <button
           type="button"
           onClick={onCancel}

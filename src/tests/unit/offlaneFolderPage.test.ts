@@ -77,6 +77,21 @@ describe('a question on the page', () => {
       'Move Here': false,
     });
   });
+
+  test('its words and buttons share one row while they fit, leaving no band under a short question', () => {
+    const html = markup(false);
+    const box = /^<div class="([^"]*)">/.exec(html)?.[1] ?? '';
+    for (const name of ['flex', 'flex-wrap', 'items-center', 'justify-end']) {
+      assert.ok(box.split(' ').includes(name), name);
+    }
+    // The words take what room is left beside the buttons, which never
+    // shrink, and nothing pads the buttons down under them.
+    assert.match(
+      html,
+      /<div class="min-w-0 flex-1 basis-64">That folder has other things in it\.<\/div><div class="flex shrink-0 gap-1">/,
+    );
+    assert.doesNotMatch(html, /pt-2/);
+  });
 });
 
 describe('the page with no folder in use', () => {
