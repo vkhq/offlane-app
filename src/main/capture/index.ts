@@ -52,6 +52,8 @@ export interface CaptureScreen {
   stop: () => void;
   cardsShown: () => boolean;
   goToCards: () => boolean;
+  /** The launcher's panel opened, or closed: the cards stay while open. */
+  panelOpen: (open: boolean) => void;
 }
 
 const log = (line: string) => console.warn(`[capture] ${line}`);
@@ -111,6 +113,7 @@ export function startCaptureScreen(deps: CaptureScreenDeps): CaptureScreen {
     stop,
     cardsShown: () => cards.cardsShown(),
     goToCards: () => cards.reach(),
+    panelOpen: (open) => cards.panelOpen(open),
   };
 }
 

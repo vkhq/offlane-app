@@ -691,18 +691,45 @@ export function previewBounds(
 // ---- Who holds a card
 
 /**
- * Whether the pointer, the focus or the keyboard is on each card, as the
- * core is to be told: the core keeps one mark for them all, so a card is
- * held while any is on it, and let go only once all have left. Answers the
- * changes to tell.
+ * Whether the pointer, the focus or the keyboard is on each card, or the
+ * launcher's panel is open, as the core is to be told: the core keeps one
+ * mark for them all, so a card is held while any is on it, and let go only
+ * once all have left. Answers the changes to tell.
  */
 export class CardHolds {
   private readonly pointer = new Set<string>();
   private readonly focus = new Set<string>();
   private keys: string | null = null;
+  /** The launcher's panel is open: every card on screen stays, so one can
+   *  be gone to from the panel however long that takes. */
+  private panel = false;
+  /** The cards the panel holds, as told. */
+  private readonly panelHeld = new Set<string>();
 
   private on(id: string): boolean {
-    return this.pointer.has(id) || this.focus.has(id) || this.keys === id;
+    return (
+      this.pointer.has(id) ||
+      this.focus.has(id) ||
+      this.keys === id ||
+      this.panelHeld.has(id)
+    );
+  }
+
+  /** The launcher's panel opened, or closed, with these cards on screen. */
+  panelOn(
+    open: boolean,
+    ids: ReadonlySet<string>,
+  ): { id: string; on: boolean }[] {
+    this.panel = open;
+    const changes: { id: string; on: boolean }[] = [];
+    const touched = open ? [...ids] : [...this.panelHeld];
+    for (const id of touched) {
+      const before = this.on(id);
+      if (open) this.panelHeld.add(id);
+      else this.panelHeld.delete(id);
+      if (before !== this.on(id)) changes.push({ id, on: this.on(id) });
+    }
+    return changes;
   }
 
   /** The pointer came onto a card, or left it; or (`by` focus) the focus
@@ -731,11 +758,23 @@ export class CardHolds {
     );
   }
 
-  /** Cards that have gone are forgotten; nothing is told of them. */
-  keep(ids: ReadonlySet<string>): void {
+  /** Cards that have gone are forgotten; nothing is told of them. A card
+   *  that comes while the panel is open is held with the rest: told. */
+  keep(ids: ReadonlySet<string>): { id: string; on: boolean }[] {
     for (const id of this.pointer) if (!ids.has(id)) this.pointer.delete(id);
     for (const id of this.focus) if (!ids.has(id)) this.focus.delete(id);
+    for (const id of this.panelHeld)
+      if (!ids.has(id)) this.panelHeld.delete(id);
     if (this.keys !== null && !ids.has(this.keys)) this.keys = null;
+    if (!this.panel) return [];
+    const changes: { id: string; on: boolean }[] = [];
+    for (const id of ids) {
+      if (this.panelHeld.has(id)) continue;
+      const before = this.on(id);
+      this.panelHeld.add(id);
+      if (!before) changes.push({ id, on: true });
+    }
+    return changes;
   }
 }
 

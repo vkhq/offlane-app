@@ -183,6 +183,8 @@ export interface LauncherDeps {
   captureCards?: {
     shown(): boolean;
     goTo(): boolean;
+    /** The panel opened, or closed: while it is open the cards stay. */
+    panelOpen?(open: boolean): void;
   };
   /** Told when whether the panel can be shown, or the hotkey that shows
    *  it, may have changed: the app's own menu says both. */
@@ -821,6 +823,12 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       );
       deps.startTrace?.mark('panel');
       const made = panel;
+      // The capture cards stay while the panel is open, and go their time
+      // after it closes, so Go to Capture Cards can't vanish from under a
+      // person finding it.
+      made.window.on('show', () => deps.captureCards?.panelOpen?.(true));
+      made.window.on('hide', () => deps.captureCards?.panelOpen?.(false));
+      made.window.on('closed', () => deps.captureCards?.panelOpen?.(false));
       if (deps.startTrace) {
         made.window.webContents.once('did-finish-load', () =>
           deps.startTrace?.mark('pageLoaded'),

@@ -37,6 +37,7 @@ import {
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';
+const D = '44444444-4444-4444-8444-444444444444';
 
 const DOWNLOADS = '/Users/a/Downloads';
 
@@ -760,6 +761,53 @@ describe('the keyboard', () => {
     windows[0].keys(false);
     await settle();
     assert.deepEqual(core.of('capture.card.hold'), [{ id: A, on: true }]);
+  });
+});
+
+describe('the launcher’s panel open', () => {
+  test('holds every card on screen, and lets go as it closes', async () => {
+    await tell(stackOf([card(B), card(A)]));
+    cards.panelOpen(true);
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold'), [
+      { id: B, on: true },
+      { id: A, on: true },
+    ]);
+    // A capture taken meanwhile stays too.
+    await tell(stackOf([card(C), card(B), card(A)]));
+    assert.deepEqual(core.of('capture.card.hold').at(-1), { id: C, on: true });
+    cards.panelOpen(false);
+    await settle();
+    const letGo = core.of('capture.card.hold').slice(-3) as {
+      id: string;
+      on: boolean;
+    }[];
+    assert.deepEqual(
+      letGo.map(({ id }) => id).toSorted(),
+      [A, B, C].toSorted(),
+    );
+    assert.ok(letGo.every(({ on }) => !on));
+    // Closed, a new card isn't held.
+    const told = core.of('capture.card.hold').length;
+    await tell(stackOf([card(D), card(C), card(B), card(A)]));
+    assert.equal(core.of('capture.card.hold').length, told);
+  });
+
+  test('a card the pointer is on stays held as the panel closes', async () => {
+    await tell(stackOf([card(A)]));
+    cards.fromPage(windows[0].pageId, { do: 'hold', id: A, on: true });
+    cards.panelOpen(true);
+    cards.panelOpen(false);
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold'), [{ id: A, on: true }]);
+  });
+
+  test('stopped, tells the core nothing', async () => {
+    await tell(stackOf([card(A)]));
+    cards.stop();
+    cards.panelOpen(true);
+    await settle();
+    assert.deepEqual(core.of('capture.card.hold'), []);
   });
 });
 

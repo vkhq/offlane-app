@@ -382,7 +382,13 @@ export class CaptureCards {
     for (const id of this.notes.keys()) {
       if (id !== null && !present.has(id)) this.clearNote(id);
     }
-    this.holds.keep(new Set(stack.cards.map(({ id }) => id)));
+    // A card that comes while the launcher's panel is open stays with the
+    // rest.
+    for (const change of this.holds.keep(
+      new Set(stack.cards.map(({ id }) => id)),
+    )) {
+      this.call('capture.card.hold', change);
+    }
     this.syncKeys();
     for (const { id } of [...stack.cards, ...stack.pins]) this.learn(id);
     this.syncPins();
@@ -604,6 +610,18 @@ export class CaptureCards {
   }
 
   // ---- The keyboard
+
+  /** The launcher's panel opened, or closed. While it is open every card on
+   *  screen stays, so a keyboard user can open it, find Go to Capture Cards
+   *  and run it however long that takes; as it closes they let go, and each
+   *  goes its time later. */
+  panelOpen(open: boolean): void {
+    if (this.stopped) return;
+    const ids = new Set(this.stack.cards.map(({ id }) => id));
+    for (const change of this.holds.panelOn(open, ids)) {
+      this.call('capture.card.hold', change);
+    }
+  }
 
   /** Whether capture cards are on screen now. */
   cardsShown(): boolean {

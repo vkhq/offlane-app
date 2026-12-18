@@ -419,6 +419,27 @@ describe('who holds a card', () => {
     assert.deepEqual(holds.pointerOn(C, false, 'focus'), []);
     assert.deepEqual(holds.keysOn(null), []);
   });
+
+  test('the launcher’s panel open holds every card, and lets go as it closes', () => {
+    const holds = new CardHolds();
+    // The pointer was on B already: told once, and not let go of with the
+    // panel.
+    holds.pointerOn(B, true);
+    assert.deepEqual(holds.panelOn(true, new Set([A, B])), [
+      { id: A, on: true },
+    ]);
+    // A card that comes while it is open stays with the rest.
+    assert.deepEqual(holds.keep(new Set([A, B, C])), [{ id: C, on: true }]);
+    assert.deepEqual(holds.keep(new Set([A, B, C])), []);
+    // One that goes is forgotten, telling nothing.
+    assert.deepEqual(holds.keep(new Set([B, C])), []);
+    assert.deepEqual(holds.panelOn(false, new Set([B, C])), [
+      { id: C, on: false },
+    ]);
+    // Closed, a new card isn't held, and B is still the pointer's.
+    assert.deepEqual(holds.keep(new Set([A, B, C])), []);
+    assert.deepEqual(holds.pointerOn(B, false), [{ id: B, on: false }]);
+  });
 });
 
 describe('words and menus', () => {

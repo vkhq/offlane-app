@@ -2615,6 +2615,7 @@ const appReady = app.whenReady().then(async () => {
         captureCards: {
           shown: () => captureScreen?.cardsShown() ?? false,
           goTo: () => captureScreen?.goToCards() ?? false,
+          panelOpen: (open) => captureScreen?.panelOpen(open),
         },
         // Window › Show Launcher says whether there is a panel to show,
         // and its hotkey.
