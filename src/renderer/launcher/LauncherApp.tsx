@@ -197,7 +197,7 @@ import { ToolChip } from './ToolChip';
 import { useDrop } from './useDrop';
 import { useHeldSavesTo } from './useHeldSavesTo';
 import { withCommandSubtitles } from '../../shared/launcher/commandSubtitles';
-import { heldReselect } from '../../shared/launcher/heldRefusal';
+import { heldReselect, heldStart } from '../../shared/launcher/heldRefusal';
 import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
 import { focusedCardButton, focusedJob, focusJobs, JobCards } from './JobCards';
 import {
@@ -1950,13 +1950,17 @@ export function LauncherApp() {
             setQuery('');
             setSelectedId(null);
           }
-          // Held anew: what was done last to a file of this kind is
-          // selected, ready for ↵.
-          const last =
-            incoming && incoming.id !== heldRef.current?.id
-              ? incoming.rows.find((row) => row.last && !row.typed)
-              : undefined;
-          if (last) setSelectedId(last.id);
+          // Held anew: the row the core starts the files at, or else what
+          // was done last to a file of this kind, is selected, ready for
+          // ↵. A start the core names later, once it has looked at the
+          // files, takes the selection if the person hasn't moved it.
+          const start = heldStart(
+            heldRef.current,
+            incoming,
+            selectedItem.current,
+            typing,
+          );
+          if (start !== undefined) setSelectedId(start);
           // The same rows again, the one selected now refused for the
           // files (found to be a scan): ↵ would only say why, so the
           // selection moves to what can be run.

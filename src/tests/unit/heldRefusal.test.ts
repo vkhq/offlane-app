@@ -12,7 +12,11 @@ import {
   SEE_WHY,
 } from 'offlane-core/shared/launcher/held';
 import { heldStep } from 'offlane-core/shared/launcher/heldRows';
-import { heldReselect, heldRowLabel } from '../../shared/launcher/heldRefusal';
+import {
+  heldReselect,
+  heldRowLabel,
+  heldStart,
+} from '../../shared/launcher/heldRefusal';
 import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
 import { rowActionTitle } from '../../shared/launcher/rowAction';
 
@@ -233,5 +237,67 @@ describe('the selection when held rows are pushed again', () => {
     assert.equal(heldReselect(before, null, word.id), undefined);
     assert.equal(heldReselect(before, after, null), undefined);
     assert.equal(heldReselect(before, after, 'tool:other'), undefined);
+  });
+});
+
+describe('where the selection starts among held rows', () => {
+  const done = { ...pdfA, last: true as const };
+  const looked = { ...state([extract, word, done]), startAt: extract.id };
+
+  test('held anew: the row the core starts the files at, before what was done last', () => {
+    assert.equal(heldStart(null, looked, null), extract.id);
+    assert.equal(
+      heldStart(state([word], 'h0'), looked, word.id, true),
+      extract.id,
+    );
+  });
+
+  test('held anew with no start: what was done last, or nothing', () => {
+    assert.equal(heldStart(null, state([extract, word, done]), null), pdfA.id);
+    assert.equal(heldStart(null, state([extract, pdfA]), null), undefined);
+    assert.equal(heldStart(null, null, null), undefined);
+  });
+
+  test('a start the core can’t offer as it is, or doesn’t list, is passed over', () => {
+    const typedOnly = {
+      ...state([{ ...extract, typed: true as const }, done]),
+      startAt: extract.id,
+    };
+    assert.equal(heldStart(null, typedOnly, null), pdfA.id);
+    const refused = { ...state([word, done]), startAt: word.id };
+    assert.equal(heldStart(null, refused, null), pdfA.id);
+    const missing = { ...state([pdfA]), startAt: 'held:h1:gone' };
+    assert.equal(heldStart(null, missing, null), undefined);
+  });
+
+  test('a start named once the files are looked at takes the selection where it started', () => {
+    const shown = state([extract, word, done]);
+    // On what was done last, as the rows were held.
+    assert.equal(heldStart(shown, looked, pdfA.id), extract.id);
+    // With nothing done last, on the first row.
+    const plain = state([extract, pdfA]);
+    const plainLooked = { ...plain, startAt: extract.id };
+    assert.equal(heldStart(plain, plainLooked, extract.id), extract.id);
+    assert.equal(heldStart(plain, plainLooked, null), extract.id);
+  });
+
+  test('but not where the person moved it, nor while typing, nor for the same start', () => {
+    const shown = state([extract, word, done, row('rotate-pdf', 'Rotate')]);
+    const later = { ...shown, startAt: extract.id };
+    assert.equal(heldStart(shown, later, row('rotate-pdf', '').id), undefined);
+    assert.equal(heldStart(shown, later, pdfA.id, true), undefined);
+    assert.equal(heldStart(later, later, pdfA.id), undefined);
+    assert.equal(heldStart(later, shown, extract.id), undefined);
+  });
+});
+
+describe('the selection moving off a refused row, with a start', () => {
+  test('goes to the row the core starts the files at first', () => {
+    const before = state([pdfA, { ...word, blocked: undefined }, extract]);
+    const after = {
+      ...state([pdfA, word, extract, { ...pdfA, id: 'x', last: true }]),
+      startAt: extract.id,
+    };
+    assert.equal(heldReselect(before, after, word.id), extract.id);
   });
 });

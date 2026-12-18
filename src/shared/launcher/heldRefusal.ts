@@ -2,6 +2,8 @@
 // How the launcher's list shows a held row the core refuses for the files
 // (a scan offered to a tool that needs text): it says why in its row,
 // offers nothing to run, and doesn't keep the selection when it becomes so.
+// And where the selection starts among held rows: the row the core starts
+// them at (a scan's Extract Text), or what was done last.
 //
 // Pure: no Electron, Node or React here.
 import {
@@ -34,13 +36,55 @@ const runsAsIs = (row: HeldRow) =>
   row.does === 'run' && !row.blocked && !row.file && !row.typed;
 
 /**
+ * The row the core starts held rows at (`startAt`: the first one all the
+ * files need before anything else, a scan's Extract Text), where it is
+ * shown before anything is typed and offered as it is.
+ */
+const startAtRow = (state: HeldState): HeldRow | undefined =>
+  state.startAt === undefined
+    ? undefined
+    : state.rows.find(
+        (row) => row.id === state.startAt && !row.typed && !row.blocked,
+      );
+
+/** The row the selection starts on when held rows come: the core's start,
+ *  or else what was done last to a file of this kind. */
+const startOf = (state: HeldState): HeldRow | undefined =>
+  startAtRow(state) ?? state.rows.find((row) => row.last && !row.typed);
+
+/**
+ * Where the selection goes as held rows come, by row id. Held anew: to the
+ * row the core starts them at, or else what was done last, ready for ↵.
+ * The core may name its start only once it has looked at the files, after
+ * the rows are shown: the same rows pushed again with a new start move the
+ * selection there, unless the person has moved it from where the rows
+ * started, or is typing. Undefined leaves the selection as it is.
+ */
+export function heldStart(
+  before: HeldState | null,
+  incoming: HeldState | null,
+  selected: string | null,
+  typing = false,
+): string | undefined {
+  if (!incoming) return undefined;
+  if (!before || before.id !== incoming.id) return startOf(incoming)?.id;
+  if (typing || incoming.startAt === before.startAt) return undefined;
+  const to = startAtRow(incoming);
+  if (!to) return undefined;
+  // Where the rows started: their start, or the first of them shown.
+  const started =
+    startOf(before)?.id ?? before.rows.find((row) => !row.typed)?.id ?? null;
+  return selected === null || selected === started ? to.id : undefined;
+}
+
+/**
  * Where the selection goes when what is held is pushed again, with the same
  * rows, and the row selected has become refused for the files since: to
- * what was done last to a file of this kind, as when it is held anew and
- * if it is offered as it was, or else the first row that
- * runs as it is (null when there is none, so the list's first is). A row
- * the person moved to while it was already refused keeps the selection:
- * undefined leaves it as it is.
+ * the row the core starts them at, or what was done last to a file of this
+ * kind, as when it is held anew and if it is offered as it was, or else the
+ * first row that runs as it is (null when there is none, so the list's
+ * first is). A row the person moved to while it was already refused keeps
+ * the selection: undefined leaves it as it is.
  */
 export function heldReselect(
   before: HeldState | null,
@@ -56,6 +100,7 @@ export function heldReselect(
   // What was done last is taken as it is when held anew, one that opens
   // its tool too, so it is here, if it is offered as it was.
   const to =
+    startAtRow(incoming) ??
     incoming.rows.find((row) => row.last && !row.blocked && !row.typed) ??
     incoming.rows.find(runsAsIs);
   return to?.id ?? null;
