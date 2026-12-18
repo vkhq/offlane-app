@@ -67,3 +67,22 @@ export const listedCommands = (
       (now.clipboard || id !== 'command:clipboard-history') &&
       (now.captureCards || id !== GO_TO_CARDS.id),
   );
+
+/** The search Go to Capture Cards was last listed for, after a change:
+ *  the search now while cards are on screen; once they are gone, the same
+ *  for as long as the search is unchanged, and then none. */
+export const cardsRowFor = (
+  captureCards: boolean,
+  query: string,
+  listedFor: string | null,
+): string | null => (captureCards || listedFor === query ? query : null);
+
+/** Whether Go to Capture Cards is listed: while cards are on screen, and,
+ *  once listed for a search, until that search changes, so it never goes
+ *  from under a ↵ that would then run another row. Run with no cards, it
+ *  says so. */
+export const cardsRowListed = (
+  captureCards: boolean,
+  query: string,
+  listedFor: string | null,
+): boolean => captureCards || listedFor === query;

@@ -227,6 +227,8 @@ import { answerItem, useCalculator } from './providers/calculator';
 import {
   commandItems,
   launcherSettingsItem,
+  cardsRowFor,
+  cardsRowListed,
   listedCommands,
 } from './providers/commands';
 import {
@@ -353,13 +355,23 @@ export function LauncherApp() {
    *  and every show. */
   const [captureCards, setCaptureCards] = useState(false);
   useEffect(() => window.launcher.onCaptureCardsShown(setCaptureCards), []);
+  /** The search Go to Capture Cards was listed for: it stays listed until
+   *  that search changes, though the cards go meanwhile. */
+  const [cardsRowAt, setCardsRowAt] = useState<string | null>(null);
+  useEffect(() => {
+    setCardsRowAt((was) => cardsRowFor(captureCards, query, was));
+  }, [captureCards, query]);
+  const cardsRow = cardsRowListed(captureCards, query, cardsRowAt);
   const commands = useMemo(
     () =>
       withCommandSubtitles(
-        listedCommands(commandItems, { clipboard: clipboardOn, captureCards }),
+        listedCommands(commandItems, {
+          clipboard: clipboardOn,
+          captureCards: cardsRow,
+        }),
         commandSubtitles,
       ),
-    [clipboardOn, captureCards, commandSubtitles],
+    [clipboardOn, cardsRow, commandSubtitles],
   );
   /** The site of a web link on the clipboard, noticed as it showed. */
   const [copiedHost, setCopiedHost] = useState<string | null>(null);
@@ -2111,6 +2123,7 @@ export function LauncherApp() {
           setRefused(null);
           setJobs([]);
           setUndone([]);
+          setCardsRowAt(null);
           setFinished([]);
           if (!keep) clearViews();
         });
