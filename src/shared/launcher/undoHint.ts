@@ -77,6 +77,7 @@ const keyIsLaunchers = (facts: UndoHintFacts): boolean =>
       typed: facts.typed,
       sinceEditMs: facts.now - facts.lastEdit,
       sinceHideMs: facts.lastHide === null ? null : facts.now - facts.lastHide,
+      typedThisShow: facts.lastEdit !== 0,
     }));
 
 /**
