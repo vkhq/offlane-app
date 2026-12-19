@@ -2,6 +2,7 @@ import { Fragment, useId } from 'react';
 
 import { secondaryOf } from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
+import { savesLinePlace } from '../../shared/launcher/heldSavesTo';
 import { rowActionTitle } from '../../shared/launcher/rowAction';
 import { heldToolOf } from 'offlane-core/shared/launcher/held';
 import type {
@@ -90,8 +91,8 @@ function Said({
   savesToId?: string;
   /** Whether the note keeps the bar's left part to itself, as ⌘R's hint
    *  does, whose tool must be read to know what repeats. Where a run will
-   *  save is then not drawn, as there may be no room to read it whole; ↵'s
-   *  action still says it. */
+   *  save is then not drawn here, as there may be no room to read it whole:
+   *  the selected row says it instead, and ↵'s action still does. */
   noteFirst?: boolean;
 }) {
   const pill = savesTo && !noteFirst;
@@ -140,8 +141,8 @@ function Said({
         </span>
       )}
       {savesTo && !pill && (
-        // Not drawn, so nothing on the screen stands for it: it is only the
-        // words ↵'s action is described by.
+        // Not drawn here, where the row says it: it is only the words ↵'s
+        // action is described by.
         <span id={savesToId} hidden>
           {savesTo}
         </span>
@@ -209,8 +210,10 @@ export function Footer({
   const line = item && action && !wholeNote ? savesTo : null;
   // ⌘R's hint names the tool that repeats, and is often long ("Repeat:
   // Extract Text, Plain Text"): where a run will save is left out beside
-  // it rather than cut to nothing, and is read with ↵'s action.
-  const repeatFirst = toast === null && !!repeat && !!line;
+  // it rather than cut to nothing. The selected row says it instead (see
+  // savesLinePlace), and it is read with ↵'s action.
+  const repeatFirst =
+    savesLinePlace({ line, note: toast !== null, repeat: !!repeat }) === 'row';
   if (card) {
     // The keys are on a card's button: ↵ presses it, not the row's action.
     return (

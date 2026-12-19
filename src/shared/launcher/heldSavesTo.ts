@@ -45,6 +45,31 @@ export function shownLine(
   return answered.line;
 }
 
+/**
+ * Where the line is said. In the footer, beside whatever note is there,
+ * which gives way to it. While the footer shows ⌘R's hint, which names the
+ * tool that repeats and is often long, there may be no room to read both:
+ * the line is then said on the selected row itself, at its right, where
+ * there is room for it whole, and the footer is left to the hint. A note
+ * drawn in the hint's place (`note`) is short-lived and gives way, so the
+ * line is in the footer again. Null with no line to say.
+ */
+export function savesLinePlace({
+  line,
+  note,
+  repeat,
+}: {
+  /** The line, if one is known for the selected row. */
+  line: string | null | undefined;
+  /** A note is drawn at the footer's left, in the place of ⌘R's hint. */
+  note: boolean;
+  /** There is something for ⌘R to repeat, so its hint is offered. */
+  repeat: boolean;
+}): 'footer' | 'row' | null {
+  if (!line) return null;
+  return repeat && !note ? 'row' : 'footer';
+}
+
 /** Whether a row's id is one of a held row that runs a tool or a kept
  *  recipe: the rows whose runs save anything from the launcher. */
 function runsToSave(itemId: string): boolean {

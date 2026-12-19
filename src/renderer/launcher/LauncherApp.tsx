@@ -230,7 +230,10 @@ import { useDrop } from './useDrop';
 import { useHeldSavesTo } from './useHeldSavesTo';
 import { withCommandSubtitles } from '../../shared/launcher/commandSubtitles';
 import { heldReselect, heldStart } from '../../shared/launcher/heldRefusal';
-import { heldSavesAsk } from '../../shared/launcher/heldSavesTo';
+import {
+  heldSavesAsk,
+  savesLinePlace,
+} from '../../shared/launcher/heldSavesTo';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
 import { useKeysPlace } from './useKeysPlace';
 import {
@@ -2991,6 +2994,22 @@ export function LauncherApp() {
               undoRow={
                 hint.runId !== null && runRows.includes(hint.runId)
                   ? runItemId(hint.runId)
+                  : null
+              }
+              // Where the selected held row's run will save, said on the row
+              // while the footer shows ⌘R's hint and has no room for it. Not
+              // while a card's button has the keys: no row is then shown as
+              // selected, and ↵ isn't the row's.
+              savesTo={
+                savesTo !== null &&
+                rows[selected] !== undefined &&
+                !(cardButton !== null && jobs.length > 0) &&
+                savesLinePlace({
+                  line: savesTo,
+                  note: (coreAway ?? toast) !== null,
+                  repeat: !!attached && !adding && !!repeatRow(attached),
+                }) === 'row'
+                  ? { row: rows[selected].id, line: savesTo }
                   : null
               }
               dialOf={(item) => dialFace(item, dialHold, query)}

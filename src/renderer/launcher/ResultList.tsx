@@ -710,6 +710,10 @@ type ResultListProps = {
   /** The row of a run that ⌘Z would undo now, which says so: a run that
    *  ended as the panel was hidden, and so has a row and no card. */
   undoRow?: string | null;
+  /** The row that says where its run will save, and the line it says
+   *  ("Saves to: Download Folder"): the selected held row, while the footer
+   *  has no room for the line beside ⌘R's hint. */
+  savesTo?: { row: string; line: string } | null;
 };
 
 /**
@@ -733,6 +737,7 @@ export function ResultList({
   dialOf,
   onDial,
   undoRow = null,
+  savesTo = null,
 }: ResultListProps) {
   // What had the keys when a row that drags out was pressed: such a press
   // can't be cancelled, so the keys are given back after the click.
@@ -806,6 +811,12 @@ export function ResultList({
               // and how large it is. Other rows are read from what they
               // show.
               const undoable = !card && !dial && item.id === undoRow;
+              // Where this row's run will save, said here while the footer
+              // can't hold it.
+              const saves =
+                !card && !dial && item.id === savesTo?.row
+                  ? savesTo.line
+                  : null;
               const spoken = card
                 ? cardLabel(card)
                 : dial
@@ -1059,10 +1070,24 @@ export function ResultList({
                               {UNDO_HINT}
                             </span>
                           )}
+                          {saves && (
+                            // At the row's right, before its kind, as ⌘Z's
+                            // hint is: in the line's own colour and size. It
+                            // is cut before the row grows, and is there whole
+                            // under the pointer. Part of what the row shows,
+                            // so it is read with the row.
+                            <span
+                              data-saves-to
+                              title={saves}
+                              className={`${undoable ? '' : 'ml-auto '}min-w-0 truncate pl-3 launcher-saves-to`}
+                            >
+                              {saves}
+                            </span>
+                          )}
                           {/* The kind, or with ⌘ held its key, in one cell, as wide as
                       the wider, so the row never moves. */}
                           <span
-                            className={`${undoable ? '' : 'ml-auto '}grid shrink-0 pl-3 text-launcher-soft`}
+                            className={`${undoable || saves ? '' : 'ml-auto '}grid shrink-0 pl-3 text-launcher-soft`}
                           >
                             <span
                               aria-hidden={kindUnread(item) || undefined}

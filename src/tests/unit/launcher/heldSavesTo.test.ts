@@ -1,6 +1,7 @@
 // The launcher's footer says where a held row's run will save its results:
 // which rows are asked about, what the page may ask, and the line drawn at
-// the footer's left, which ↵'s action names in its description. Drawn to
+// the footer's left, which ↵'s action names in its description; and, while
+// the footer shows ⌘R's hint, the same line on the selected row. Drawn to
 // markup, as the page would draw it before any effect runs.
 import assert from 'node:assert/strict';
 import Module, { createRequire } from 'node:module';
@@ -13,6 +14,7 @@ import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   heldSavesAsk,
   heldSavesParams,
+  savesLinePlace,
   shownLine,
 } from '../../../shared/launcher/heldSavesTo';
 import { describedBy } from '../describedBy';
@@ -33,6 +35,9 @@ require.cache[toolsPath] = tools;
 
 const { Footer } =
   require('../../../renderer/launcher/Footer') as typeof import('../../../renderer/launcher/Footer');
+
+const { ResultList } =
+  require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 
 const recipeId = 'ab'.repeat(16);
 
@@ -331,5 +336,114 @@ describe('the footer’s line', () => {
       );
       assert.doesNotMatch(markup, /sr-only/);
     }
+  });
+});
+
+describe('where the line is said', () => {
+  const line = 'Saves to: Download Folder';
+
+  test('in the footer, beside a note or with nothing there', () => {
+    assert.equal(
+      savesLinePlace({ line, note: false, repeat: false }),
+      'footer',
+    );
+    assert.equal(savesLinePlace({ line, note: true, repeat: false }), 'footer');
+    // A note is drawn in the place of ⌘R's hint, and gives way to the line.
+    assert.equal(savesLinePlace({ line, note: true, repeat: true }), 'footer');
+  });
+
+  test('on the row, while the footer shows ⌘R’s hint', () => {
+    assert.equal(savesLinePlace({ line, note: false, repeat: true }), 'row');
+  });
+
+  test('nowhere with no line to say', () => {
+    for (const none of [null, undefined, '']) {
+      assert.equal(
+        savesLinePlace({ line: none, note: false, repeat: true }),
+        null,
+      );
+      assert.equal(
+        savesLinePlace({ line: none, note: false, repeat: false }),
+        null,
+      );
+    }
+  });
+});
+
+describe('the line on the selected row', () => {
+  const other = heldRow('mute-video', { title: 'Mute Video' });
+  const rowsWith = (savesTo?: { row: string; line: string } | null) =>
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [{ heading: 'Do Now', items: [toolRow, other] }],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+        ...(savesTo !== undefined && { savesTo }),
+      }),
+    );
+  /** One row's markup, by its item's id. */
+  const rowOf = (markup: string, id: string) => {
+    const from = markup.indexOf(`data-item="${id}"`);
+    assert.ok(from >= 0, id);
+    const next = markup.indexOf('data-item="', from + 1);
+    return markup.slice(from, next === -1 ? undefined : next);
+  };
+  const line = 'Saves to: Download Folder';
+
+  test('the row named says it whole, with its whole text as a tooltip', () => {
+    const markup = rowsWith({ row: toolRow.id, line });
+    const row = rowOf(markup, toolRow.id);
+    assert.match(
+      row,
+      /<span data-saves-to="true" title="Saves to: Download Folder" class="[^"]*">Saves to: Download Folder<\/span>/,
+    );
+    // No other row says it.
+    assert.doesNotMatch(rowOf(markup, other.id), /Saves to/);
+    assert.equal((markup.match(/data-saves-to/g) ?? []).length, 1);
+  });
+
+  test('in the line’s own colour and size, cut before the row grows', () => {
+    const row = rowOf(rowsWith({ row: toolRow.id, line }), toolRow.id);
+    const classes = /data-saves-to="true"[^>]*class="([^"]*)"/
+      .exec(row)?.[1]
+      .split(' ');
+    assert.ok(classes, row);
+    assert.ok(classes.includes('launcher-saves-to'));
+    assert.ok(classes.includes('truncate') && classes.includes('min-w-0'));
+    assert.ok(!classes.some((name) => name.startsWith('text-launcher')));
+    // It is pushed to the right, and the row's kind follows it there.
+    assert.ok(classes.includes('ml-auto'));
+    const kind = /<\/span><span class="([^"]*grid[^"]*)">/.exec(
+      row.slice(row.indexOf('data-saves-to')),
+    )?.[1];
+    assert.ok(kind, row);
+    assert.ok(!kind.split(' ').includes('ml-auto'), kind);
+  });
+
+  test('it is part of what the row shows, so it is read with the row', () => {
+    const row = rowOf(rowsWith({ row: toolRow.id, line }), toolRow.id);
+    const name = /aria-labelledby="([^"]+)"/.exec(row)?.[1];
+    assert.ok(name, row);
+    const shown = row.slice(row.indexOf(`<span id="${name}"`));
+    assert.match(shown, /compress-video.*Saves to: Download Folder/);
+  });
+
+  test('nothing is said with no row named, or one that isn’t listed', () => {
+    for (const markup of [
+      rowsWith(),
+      rowsWith(null),
+      rowsWith({ row: 'held:h2:compress-video', line }),
+    ]) {
+      assert.doesNotMatch(markup, /data-saves-to/);
+      assert.doesNotMatch(markup, /Saves to/);
+    }
+  });
+
+  test('a row without it is drawn as it was', () => {
+    assert.equal(
+      rowOf(rowsWith({ row: toolRow.id, line }), other.id),
+      rowOf(rowsWith(), other.id),
+    );
   });
 });
