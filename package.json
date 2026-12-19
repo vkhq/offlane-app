@@ -43,8 +43,8 @@
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "nativeLauncher": {
-    "version": "0.10.7",
-    "sha256": "dc0667d6b2af3e6abe9cfe2837a1837e1c6e5069babeb8e01d8783f5d60637b4"
+    "version": "0.10.8",
+    "sha256": "9073b3f1edfb3201c2a791a909413cfa6dedc73fae7b9576517a31f04bf2a5d9"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",
