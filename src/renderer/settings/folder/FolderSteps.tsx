@@ -356,10 +356,13 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
           <button
             type="submit"
             disabled={busy || waits !== null}
+            // Said to be at work while it says Setting…, as Settings ›
+            // Offlane Folder's own Set Password is.
+            aria-busy={busy || undefined}
             aria-describedby={waits === null ? undefined : `${id}-waits`}
             className={primaryButton}
           >
-            Set Password
+            {busy ? 'Setting…' : 'Set Password'}
           </button>
         </>
       }
