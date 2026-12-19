@@ -324,6 +324,14 @@ describe('what is typed, once a quicklink is saved', () => {
     );
   });
 
+  test('stays where the panel hides for it, so the form isn’t closed here', () => {
+    assert.equal(typedDoneAfterForm(form, { ...saved, hide: true }, 0), false);
+    assert.equal(
+      typedDoneAfterForm(form, { ...saved, toast: 'Saved', thenHide: true }, 0),
+      false,
+    );
+  });
+
   test('stays under a form opened from a list, which keeps its own', () => {
     assert.equal(typedDoneAfterForm(form, saved, 1), false);
   });

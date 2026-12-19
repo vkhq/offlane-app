@@ -45,7 +45,8 @@ export const SAVE_QUICKLINK = 'Save Quicklink';
  * closed, straight back to the search (`under`, the screens open beneath
  * it, is none: a list beneath keeps what is typed in it, which is its own).
  * A form with something wrong, one asked for again, or one that stays open
- * leaves what is typed alone.
+ * leaves what is typed alone; so does one the panel hides for, now or
+ * after its note, as the form is then not closed here.
  */
 export const typedDoneAfterForm = (
   form: { submit: string } | undefined,
@@ -56,6 +57,8 @@ export const typedDoneAfterForm = (
   under === 0 &&
   result.kind === 'done' &&
   result.pop === true &&
+  !result.hide &&
+  !result.thenHide &&
   !result.confirm &&
   !result.refused;
 
