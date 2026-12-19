@@ -192,6 +192,14 @@ export function registerOfflaneFolderIpc(
   });
   const view = (answer: unknown) => folderPageView(answer, home);
 
+  /** The folder Stop Using just let go of, for as long as no other is
+   *  used: it is the one suggested then, rather than the folder Offlane
+   *  suggests on a new install, as it is the one the person most likely
+   *  wants back. Kept here alone, and forgotten as a folder is used. */
+  let left: string | null = null;
+  /** The folder suggested now, as it is. */
+  const suggested = () => left ?? deps.suggested;
+
   /** The place each page was last shown, by its window's number. Only the
    *  last is kept: a page uses, or moves to, the place it is showing. */
   const shown = new Map<number, Kept>();
@@ -266,9 +274,18 @@ export function registerOfflaneFolderIpc(
     },
   );
 
-  handleFrom(OFFLANE_FOLDER_IPC.suggest, async (page) =>
-    keep(page, await judge(page, deps.suggested), 'use', deps.suggested),
-  );
+  // The folder just let go of, as the core judges it now. One it can't
+  // judge, as it was moved or deleted since, is suggested no more, and the
+  // usual one is suggested in its place.
+  handleFrom(OFFLANE_FOLDER_IPC.suggest, async (page) => {
+    const folder = suggested();
+    if (folder !== deps.suggested) {
+      const pick = await judge(page, folder).catch(() => null);
+      if (pick !== null) return keep(page, pick, 'use', folder);
+      left = null;
+    }
+    return keep(page, await judge(page, deps.suggested), 'use', deps.suggested);
+  });
 
   // A closed dialog keeps the folder shown before, which the page still
   // shows.
@@ -370,6 +387,7 @@ export function registerOfflaneFolderIpc(
       throw new Error('The Offlane folder couldn’t be used.');
     }
     shown.delete(page.id);
+    left = null;
     if (newInstall) {
       // The core has made `data` in it. Should the save folder not change,
       // results still go where they went, and Settings says where.
@@ -441,7 +459,7 @@ export function registerOfflaneFolderIpc(
   ): Promise<FolderDetailsView> =>
     folderDetailsView(answer, {
       home,
-      suggested: deps.suggested,
+      suggested: suggested(),
       saveFolder: folderPathOf(answer) === null ? null : await saveFolder(page),
     });
 
@@ -534,6 +552,7 @@ export function registerOfflaneFolderIpc(
     );
     const saved = folder === null ? null : await saveFolder(page);
     const answer = await call(page, 'folder.stop');
+    if (folder !== null) left = folder;
     if (folder === null || saved === null || !within(saved, folder)) {
       return done(page, answer);
     }

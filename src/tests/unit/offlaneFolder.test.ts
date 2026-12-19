@@ -1303,6 +1303,8 @@ describe('Settings’ messages to main', () => {
     // Where the core puts results back as it lets the folder go, as
     // offlane-core does from 1.62.0; left where they were when not given.
     givenBack = undefined as string | undefined,
+    // A folder the core can no longer judge, as it was moved or deleted.
+    gone = null as string | null,
   } = {}) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: unknown }[] = [];
@@ -1310,13 +1312,15 @@ describe('Settings’ messages to main', () => {
     const shown: string[] = [];
     const answers: Record<string, (params: never) => unknown> = {
       'folder.state': () => view,
-      'folder.choose': (params: { path: string; use?: string }) =>
-        params.use
+      'folder.choose': (params: { path: string; use?: string }) => {
+        if (params.path === gone) throw new Error('That folder isn’t there.');
+        return params.use
           ? { done: true, view: coreView({ path: params.path }) }
           : {
               done: false,
               pick: { use: 'make', path: params.path, notes: [] },
-            },
+            };
+      },
       // Asked to move, the core judges the place again, as it was judged
       // before, and refuses one that has changed.
       'folder.move': (params: { path: string; use?: string }) => {
@@ -1689,6 +1693,75 @@ describe('Settings’ messages to main', () => {
     await fromPage(OFFLANE_FOLDER_IPC.stop);
     assert.ok(!methods().includes('settings.get'));
     assert.ok(!methods().includes('settings.update'));
+  });
+
+  describe('after Stop Using', () => {
+    const left = path.join(HOME, 'Work', 'Offlane');
+    const suggestedNow = async (
+      fromPage: (channel: string) => Promise<Answer>,
+    ) =>
+      (
+        (await fromPage(OFFLANE_FOLDER_IPC.details)).value as {
+          suggested: string;
+        }
+      ).suggested;
+
+    test('the folder just left is the one suggested, not the usual one', async () => {
+      const { fromPage, asked } = wired({ view: coreView({ path: left }) });
+      assert.equal(await suggestedNow(fromPage), '~/Offlane');
+      const stopped = await fromPage(OFFLANE_FOLDER_IPC.stop);
+      assert.equal(
+        (stopped.value as { view: { suggested: string } }).view.suggested,
+        '~/Work/Offlane',
+      );
+      assert.equal(await suggestedNow(fromPage), '~/Work/Offlane');
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.suggest);
+      assert.equal((answer.value as { where: string }).where, '~/Work/Offlane');
+      assert.deepEqual(asked.at(-1), {
+        method: 'folder.choose',
+        params: { path: left },
+      });
+      // Never a path, only words.
+      assert.doesNotMatch(JSON.stringify(answer), new RegExp(HOME));
+    });
+
+    test('until a folder is used again', async () => {
+      const { fromPage } = wired({ view: coreView({ path: left }) });
+      await fromPage(OFFLANE_FOLDER_IPC.stop);
+      await fromPage(OFFLANE_FOLDER_IPC.suggest);
+      assert.equal((await fromPage(OFFLANE_FOLDER_IPC.use)).ok, true);
+      assert.equal(await suggestedNow(fromPage), '~/Offlane');
+    });
+
+    test('one the core can no longer judge gives way to the usual one', async () => {
+      const { fromPage } = wired({
+        view: coreView({ path: left }),
+        gone: left,
+      });
+      await fromPage(OFFLANE_FOLDER_IPC.stop);
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.suggest);
+      assert.equal(answer.ok, true);
+      assert.equal((answer.value as { where: string }).where, '~/Offlane');
+      assert.equal(await suggestedNow(fromPage), '~/Offlane');
+    });
+
+    test('a stop the core refuses changes nothing suggested', async () => {
+      const { fromPage } = wired({
+        view: coreView({ path: left }),
+        refuse: { 'folder.stop': FOLDER_REFUSALS.scriptsNotCopied },
+      });
+      await fromPage(OFFLANE_FOLDER_IPC.stop);
+      assert.equal(await suggestedNow(fromPage), '~/Offlane');
+    });
+
+    test('nor one whose folder couldn’t be read', async () => {
+      const { fromPage } = wired({
+        refuse: { 'folder.state': 'The folder couldn’t be read.' },
+      });
+      await fromPage(OFFLANE_FOLDER_IPC.stop);
+      const answer = await fromPage(OFFLANE_FOLDER_IPC.suggest);
+      assert.equal((answer.value as { where: string }).where, '~/Offlane');
+    });
   });
 
   test('a new password goes to the core with the current one, or without it where forgotten', async () => {
