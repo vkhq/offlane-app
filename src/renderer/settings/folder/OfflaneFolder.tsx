@@ -162,7 +162,10 @@ function ActionButton({
  *  buttons share one row while they fit, so a one-line question leaves no
  *  empty band under it; longer words wrap beside the buttons, and on a
  *  narrow page the buttons go under them. Escape in it is Cancel: it puts
- *  the question away, and Settings behind it stays open. */
+ *  the question away, and Settings behind it stays open. As it opens it is
+ *  brought whole into view: Cancel taking the focus would scroll only as
+ *  far as itself, leaving a last line of the words, such as where Stop
+ *  Using sends results, below the page's end. */
 export function Confirm({
   children,
   action,
@@ -178,8 +181,14 @@ export function Confirm({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const here = useRef<HTMLDivElement>(null);
+  // Only as it opens; the focus stays on Cancel.
+  useEffect(() => {
+    here.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
   return (
     <div
+      ref={here}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
         // Settings hears Escape on the window, after the page: stopped

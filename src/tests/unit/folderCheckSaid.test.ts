@@ -40,6 +40,7 @@ const details = () =>
       missingIn: [],
       notes: [],
       moving: null,
+      resultsGoBackTo: { path: `${HOME}/Downloads`, kind: 'downloads' },
     },
     {
       home: HOME,
@@ -228,6 +229,28 @@ describe('what Check Folder and Stop Using say, and where', () => {
         sectionOf(said[0]) === sectionOf(findAll(page.body, 'Stop Using…')[0]),
         'under the Folder section',
       );
+    } finally {
+      await close();
+    }
+  });
+
+  test('Stop Using’s question is brought whole into view, the focus on Cancel', async () => {
+    const close = await draw();
+    try {
+      await press(findAll(page.body, 'Stop Using…')[0]);
+      const cancel = findAll(page.body, 'Cancel').find(
+        (element) => element.tagName === 'BUTTON',
+      );
+      assert.ok(cancel, 'the question is open');
+      // The question itself, its words and its buttons, not just Cancel.
+      const question = cancel.parentNode?.parentNode;
+      assert.ok(question instanceof FakeElement);
+      assert.ok(
+        scrolled.some((element) => element === question),
+        'the whole question is brought into view',
+      );
+      assert.match(question.textContent, /Results go back to ~\/Downloads\./);
+      assert.ok(page.activeElement === cancel, 'the focus stays on Cancel');
     } finally {
       await close();
     }
