@@ -113,6 +113,57 @@ describe('a note said again in the same words', () => {
     assert.ok(status.childNodes[0] === before, 'not said again');
   });
 
+  test('each answer said afresh has a short pulse, never with Reduce Motion', async () => {
+    const { NOTE_PULSE } =
+      require('../../../renderer/launcher/Footer') as typeof import('../../../renderer/launcher/Footer');
+    // Only where motion is wanted.
+    assert.equal(NOTE_PULSE, 'motion-safe:animate-launcher-note-pulse');
+    const classOf = (status: FakeElement) =>
+      (status.childNodes[0] as FakeElement).getAttribute('class') ?? '';
+    const answer = (said: string, shown: FooterNote | null) =>
+      saidAfresh(undoNoteOf(said, shown), shown);
+    // A note drawn whole, as a refusal is, and a short one.
+    const first = answer(undoNote(0, 0), null);
+    assert.ok(
+      classOf(await draw(first))
+        .split(' ')
+        .includes(NOTE_PULSE),
+    );
+    // Said again in the same words, it is a new node, so it pulses again.
+    const second = answer(undoNote(0, 0), first);
+    const status = await draw(second);
+    assert.ok(classOf(status).split(' ').includes(NOTE_PULSE));
+    const moved = answer(undoNote(1, 0), second);
+    assert.ok(
+      classOf(await draw(moved))
+        .split(' ')
+        .includes(NOTE_PULSE),
+    );
+    // A note that answers no ⌘Z has no count, and doesn't pulse.
+    assert.ok(!classOf(await draw({ text: 'Copied' })).includes('pulse'));
+  });
+
+  test('the pulse is a launcher token, stilled by Reduce Motion', () => {
+    const css = readFileSync(
+      path.join(import.meta.dirname, '../../../renderer/launcher/launcher.css'),
+      'utf8',
+    );
+    const theme = css.slice(css.indexOf('@theme {'), css.indexOf('@utility'));
+    assert.match(
+      theme,
+      /--animate-launcher-note-pulse: launcher-note-pulse \d+ms ease-out;/,
+    );
+    assert.match(theme, /@keyframes launcher-note-pulse \{/);
+    // Made from the launcher's own colours, so a scheme changes it too.
+    const frames = theme.slice(theme.indexOf('@keyframes launcher-note-pulse'));
+    assert.match(frames, /var\(--color-launcher-ink\)/);
+    assert.match(frames, /var\(--color-launcher-menu\)/);
+    assert.doesNotMatch(frames, /#[0-9a-f]{3,8}\b|rgb\(/);
+    // And the page's rule for Reduce Motion stills every animation.
+    const reduce = css.slice(css.indexOf('@media (prefers-reduced-motion'));
+    assert.match(reduce, /animation-duration: 0\.01ms !important/);
+  });
+
   test('is how the launcher hands its note to the footer', () => {
     const app = readFileSync(
       path.join(

@@ -399,6 +399,24 @@
   --shadow-launcher-snap: inset 0 0 0 0.5px rgb(0 0 0 / 0.3);
   /* The frosted glass behind a form's bar. */
   --blur-launcher-glass: 24px;
+
+  /* The footer's note as an answer to ⌘Z is said: its ground starts
+     lighter, by this much of the ink over its own, and settles back at
+     once, so an answer in the same words as the one before is seen to be
+     a new one. With Reduce Motion it doesn't move (see below, and the
+     note's own motion-safe). */
+  --launcher-note-pulse-tint: 18%;
+  --animate-launcher-note-pulse: launcher-note-pulse 320ms ease-out;
+
+  @keyframes launcher-note-pulse {
+    from {
+      background-color: color-mix(
+        in srgb,
+        var(--color-launcher-ink) var(--launcher-note-pulse-tint),
+        var(--color-launcher-menu)
+      );
+    }
+  }
 }
 
 /* A continuous corner, as macOS draws it, for any launcher radius. */

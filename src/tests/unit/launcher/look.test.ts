@@ -136,6 +136,7 @@ describe('the launcher’s parts', () => {
       [/^shadow-/, ['shadow']],
       [/^backdrop-blur-/, ['blur']],
       [/^leading-/, ['leading']],
+      [/^animate-/, ['animate']],
     ];
     let named = 0;
     for (const { file, strings } of parts) {

@@ -59,6 +59,9 @@ type FooterProps = {
   card?: string;
 };
 
+/** The short pulse of a note said afresh, only where motion is wanted. */
+export const NOTE_PULSE = 'motion-safe:animate-launcher-note-pulse';
+
 /** What is said at the left, over the list's end: on the bar's own ground,
  *  so the rows under it don't show through. With nothing to say, the
  *  terminal command the row stands for, as plain text that is never run;
@@ -78,7 +81,8 @@ function Said({
 }: {
   text: string | undefined;
   /** Which saying of the note it is: each count is a node of its own in
-   *  the status region, so a note said again is announced again. */
+   *  the status region, so a note said again is announced again, and is
+   *  seen to be, by a short pulse. */
   count?: number;
   whole?: boolean;
   command?: string;
@@ -91,6 +95,10 @@ function Said({
   noteFirst?: boolean;
 }) {
   const pill = savesTo && !noteFirst;
+  // A counted note is an answer said afresh, as every answer to ⌘Z is: it
+  // is a new node each time, so the pulse plays each time, though the words
+  // are the same. Never with Reduce Motion.
+  const pulse = count === undefined ? '' : NOTE_PULSE;
   return (
     <span className="flex min-w-0 items-end text-launcher-small text-launcher-soft">
       {/* The note gives way first: where a run will save keeps its whole
@@ -105,14 +113,14 @@ function Said({
             // than being cut with "…".
             <span
               key={count}
-              className="flex min-h-launcher-bar min-w-0 items-center rounded-launcher-card-css squircle border border-launcher-line bg-launcher-menu px-3.5 py-2"
+              className={`flex min-h-launcher-bar min-w-0 items-center rounded-launcher-card-css squircle border border-launcher-line bg-launcher-menu px-3.5 py-2 ${pulse}`}
             >
               <span className="break-words whitespace-normal">{text}</span>
             </span>
           ) : (
             <span
               key={count}
-              className="flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5"
+              className={`flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5 ${pulse}`}
             >
               <span className="truncate">{text}</span>
             </span>
