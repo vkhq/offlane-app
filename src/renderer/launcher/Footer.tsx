@@ -3,7 +3,6 @@ import { Fragment, useId } from 'react';
 import { secondaryOf } from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
 import { rowActionTitle } from '../../shared/launcher/rowAction';
-import { savesToShort } from '../../shared/savesTo';
 import { heldToolOf } from 'offlane-core/shared/launcher/held';
 import type {
   ActionId,
@@ -70,7 +69,6 @@ function Said({
   whole = false,
   command,
   savesTo,
-  savesToShown = savesTo,
   savesToId,
   noteFirst = false,
 }: {
@@ -78,27 +76,21 @@ function Said({
   whole?: boolean;
   command?: string;
   savesTo?: string | null;
-  /** Where a run will save, as the bar shows it: shorter than `savesTo`
-   *  where the note comes first, which is read whole all the same. */
-  savesToShown?: string | null;
   savesToId?: string;
-  /** Whether the note keeps its width before where a run will save, as
-   *  for ⌘R's hint, whose tool must be read to know what repeats. */
+  /** Whether the note keeps the bar's left part to itself, as ⌘R's hint
+   *  does, whose tool must be read to know what repeats. Where a run will
+   *  save is then not drawn, as there may be no room to read it whole; ↵'s
+   *  action still says it. */
   noteFirst?: boolean;
 }) {
-  const shortened =
-    savesTo && savesToShown && savesToShown !== savesTo ? savesToShown : null;
+  const pill = savesTo && !noteFirst;
   return (
     <span className="flex min-w-0 items-end text-launcher-small text-launcher-soft">
       {/* The note gives way first: where a run will save keeps its whole
           width, and is cut only when the bar's left part can't hold it.
           Then the note has no room at all, and what is left of its pill is
-          hidden, not drawn under the line's. Where the note comes first,
-          it is the other way about. */}
-      <span
-        role="status"
-        className={`flex min-w-0 overflow-hidden ${noteFirst ? 'max-w-full shrink-0' : ''}`}
-      >
+          hidden, not drawn under the line's. */}
+      <span role="status" className="flex min-w-0 overflow-hidden">
         {text &&
           (whole ? (
             // Why something can't be done: its end matters as much as its
@@ -113,33 +105,24 @@ function Said({
             </span>
           ))}
       </span>
-      {savesTo && (
+      {pill && (
         <span
-          className={`flex h-launcher-bar items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5 ${noteFirst ? 'min-w-0 overflow-hidden' : 'max-w-full shrink-0'} ${text ? 'ml-1.5' : ''}`}
+          className={`flex h-launcher-bar max-w-full shrink-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5 ${text ? 'ml-1.5' : ''}`}
         >
-          {shortened ? (
-            // Shown by its place alone, and read whole with ↵'s action.
-            <>
-              <span id={savesToId} className="sr-only">
-                {savesTo}
-              </span>
-              <span
-                aria-hidden="true"
-                title={savesTo}
-                className="truncate launcher-saves-to"
-              >
-                {shortened}
-              </span>
-            </>
-          ) : (
-            <span
-              id={savesToId}
-              title={savesTo}
-              className="truncate launcher-saves-to"
-            >
-              {savesTo}
-            </span>
-          )}
+          <span
+            id={savesToId}
+            title={savesTo}
+            className="truncate launcher-saves-to"
+          >
+            {savesTo}
+          </span>
+        </span>
+      )}
+      {savesTo && !pill && (
+        // Not drawn, so nothing on the screen stands for it: it is only the
+        // words ↵'s action is described by.
+        <span id={savesToId} hidden>
+          {savesTo}
         </span>
       )}
       {!text && !savesTo && command && (
@@ -200,8 +183,9 @@ export function Footer({
   // Only with the action it describes, and while no note is drawn whole:
   // the line keeps its width, and would leave the note none.
   const line = item && action && !wholeNote ? savesTo : null;
-  // ⌘R's hint names the tool that repeats: it keeps its width, and where a
-  // run will save gives way, said by its place alone.
+  // ⌘R's hint names the tool that repeats, and is often long ("Repeat:
+  // Extract Text, Plain Text"): where a run will save is left out beside
+  // it rather than cut to nothing, and is read with ↵'s action.
   const repeatFirst = toast === null && !!repeat && !!line;
   if (card) {
     // The keys are on a card's button: ↵ presses it, not the row's action.
@@ -245,7 +229,6 @@ export function Footer({
         whole={wholeNote}
         command={command}
         savesTo={line}
-        savesToShown={line && repeatFirst ? savesToShort(line) : line}
         savesToId={savesToId}
         noteFirst={repeatFirst}
       />

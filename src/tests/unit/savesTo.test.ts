@@ -17,7 +17,6 @@ import {
   savesToAnswer,
   savesToLine,
   savesToSaveFolder,
-  savesToShort,
   saysWhere,
 } from '../../shared/savesTo';
 import {
@@ -424,50 +423,5 @@ describe('a run’s note that already says where its result went', () => {
     );
     assert.equal(noteWithoutFolder(undefined), undefined);
     assert.equal(noteWithoutFolder(''), '');
-  });
-});
-
-describe('where results will be saved, said by the place alone', () => {
-  test('each line by a Run button is cut down to its place', () => {
-    assert.equal(savesToShort('Saves to: Download Folder'), 'Download Folder');
-    assert.equal(savesToShort('Saves to: Offlane Folder'), 'Offlane Folder');
-    assert.equal(
-      savesToShort('Saves to the recipe’s folder'),
-      'The recipe’s folder',
-    );
-    assert.equal(
-      savesToShort('Saves beside the original'),
-      'Beside the original',
-    );
-    assert.equal(
-      savesToShort('Saves beside the originals'),
-      'Beside the originals',
-    );
-  });
-
-  test('a mixed line already starts with its place, and is kept', () => {
-    const mixed = 'Beside the originals; captures to the Download Folder';
-    assert.equal(savesToShort(mixed), mixed);
-  });
-
-  test('every line the core’s answers make is shorter, or kept', () => {
-    for (const summary of [
-      'download-folder',
-      'beside',
-      'recipe-folder',
-    ] as const) {
-      const to =
-        summary === 'beside'
-          ? 'beside'
-          : summary === 'download-folder'
-            ? 'download-folder'
-            : 'recipe-folder';
-      const line = savesToLine({ items: [{ to }], summary });
-      assert.ok(line);
-      const short = savesToShort(line);
-      assert.ok(short.length < line.length, short);
-      assert.doesNotMatch(short, /^Saves/);
-      assert.match(short, /^[A-Z]/);
-    }
   });
 });

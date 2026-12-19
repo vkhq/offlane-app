@@ -261,34 +261,30 @@ describe('the footer’s line', () => {
     assert.ok(status?.split(' ').includes('overflow-hidden'), status ?? '');
   });
 
-  test('⌘R’s hint keeps its width, and the line gives way, said by its place', () => {
+  test('beside ⌘R’s long hint, the line is left out, never cut to nothing', () => {
     const whole = 'Saves to: Download Folder';
     const markup = footer({
       savesTo: whole,
       details: '1 page · 706 bytes',
-      repeat: 'Repeat: Compress PDF',
+      repeat: 'Repeat: Extract Text, Plain Text',
     });
-    // The note, which names the tool ⌘R repeats, doesn't shrink; it is
-    // only ever as wide as the bar's left part.
-    const status = /<span role="status" class="([^"]*)"/
-      .exec(markup)?.[1]
-      ?.split(' ');
-    assert.ok(status?.includes('shrink-0'), status?.join(' ') ?? 'no status');
-    assert.ok(status?.includes('max-w-full'), status?.join(' ') ?? 'no status');
-    // The line's pill shrinks first, and shows the folder alone.
-    const linePill = /<span class="([^"]*)"><span id="[^"]+" class="sr-only">/
-      .exec(markup)?.[1]
-      ?.split(' ');
-    assert.ok(linePill?.includes('min-w-0'), linePill?.join(' ') ?? 'no pill');
-    assert.ok(
-      !linePill?.includes('shrink-0'),
-      linePill?.join(' ') ?? 'no pill',
-    );
+    // The hint, which names the tool ⌘R repeats, is said whole.
     assert.match(
       markup,
-      /<span aria-hidden="true" title="Saves to: Download Folder" class="truncate launcher-saves-to">Download Folder<\/span>/,
+      /<span class="truncate">1 page · 706 bytes · ⌘R Repeat: Extract Text, Plain Text<\/span>/,
     );
-    // ↵'s action is read with the whole line all the same.
+    // No pill is drawn for where the run will save: none to be cut to
+    // "Downloa…" or to an empty box, and nothing a screen reader would
+    // find as a tiny element of its own.
+    assert.doesNotMatch(markup, /launcher-saves-to/);
+    assert.doesNotMatch(markup, /sr-only/);
+    assert.equal((markup.match(/rounded-launcher-pill-css/g) ?? []).length, 2);
+    // ↵'s action is read with the whole line all the same, from words
+    // that aren't drawn.
+    assert.match(
+      markup,
+      /<span id="[^"]+" hidden="">Saves to: Download Folder<\/span>/,
+    );
     assert.equal(describedBy(markup, pill), whole);
   });
 
