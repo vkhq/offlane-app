@@ -25,6 +25,8 @@ import {
   undoHint,
 } from '../../../shared/launcher/undoHint';
 import { UNDONE_KIND, undoneRow } from '../../../shared/launcher/undoneRun';
+import { staysOnUndone } from '../../../shared/launcher/rerankHold';
+import { selectedRow } from '../../../shared/launcher/screenRows';
 import { otherArt } from '../../../renderer/launcher/rowArt';
 
 const require = createRequire(import.meta.filename);
@@ -122,6 +124,11 @@ describe('a Just Finished row ⌘Z would undo', () => {
     assert.match(
       row,
       /<span id="launcher-result-0-name" hidden="">[^<]*, ⌘Z to Undo<\/span>/,
+    );
+    // The note's own full stop is not read before the comma.
+    assert.match(
+      row,
+      /hidden="">Muted clip\.mov, Saved as clip muted\.mov \(4\.2 MB\), ⌘Z to Undo<\/span>/,
     );
     // Its button is described by its title and by the words.
     assert.match(
@@ -242,5 +249,63 @@ describe('a run’s row once Undo has moved what it saved', () => {
     assert.match(run, /undoneRowIds\.includes\(item\.id\)/);
     // Forgotten as the panel hides, with the undone cards.
     assert.match(page, /setUndone\(\[\]\);\s*setUndoneRows\(\[\]\);/);
+  });
+});
+
+describe('the selection once ⌘Z has undone a selected row’s run', () => {
+  const command = (id: string): LauncherItem => ({
+    id,
+    source: 'command',
+    title: id,
+    actions: ['run'],
+  });
+  const kept = undoneRow(ended(RUN), undoNote(1, 0))!;
+  // The undone row, three rows nothing may start on, then one ↵ opens.
+  const rows = [kept, command('a'), command('b'), command('c'), app];
+  const at = (selectedId: string | null) =>
+    selectedRow({
+      rows,
+      query: '',
+      chosen: rows.findIndex(({ id }) => id === selectedId),
+      pressed: true,
+      held: false,
+    });
+
+  test('stays on the undone row, where ↵ does nothing', () => {
+    const stays = staysOnUndone(runItemId(RUN), runItemId(RUN));
+    assert.equal(stays, kept.id);
+    assert.equal(at(stays), 0);
+    // Let go of, it would be the first row ↵ opens, further down.
+    assert.equal(at(null), 4);
+  });
+
+  test('is chosen afresh where another row was selected, or none', () => {
+    assert.equal(staysOnUndone(app.id, runItemId(RUN)), null);
+    assert.equal(staysOnUndone(null, runItemId(RUN)), null);
+    // ⌘Z that was for no row, as for a card's run or a hidden row.
+    assert.equal(staysOnUndone(runItemId(RUN), undefined), null);
+    assert.equal(staysOnUndone(null, undefined), null);
+  });
+
+  test('is kept by the page as Undo answers, outside a view', () => {
+    const page = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    const undo = page.slice(
+      page.indexOf('const undoLatest = () =>'),
+      page.indexOf('const cancelRun = () =>'),
+    );
+    assert.match(
+      undo,
+      /const stays = staysOnUndone\(selectedItem\.current, row\?\.id\);/,
+    );
+    assert.match(
+      undo,
+      /else if \(stays !== null\) \{\s*setPlace\(null\);\s*setSelectedId\(stays\);\s*\} else holdPlace\(\);/,
+    );
   });
 });

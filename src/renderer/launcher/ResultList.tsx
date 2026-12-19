@@ -822,9 +822,11 @@ export function ResultList({
                 : dial
                   ? dialLabel(dial)
                   : (keptRowSpoken(item) ?? runRowSpoken(item));
-              // Read with the row's name too, as the card says it.
+              // Read with the row's name too, as the card says it. The
+              // note's own full stop goes before the comma, as between any
+              // parts read one after another.
               const label =
-                undoable && spoken ? `${spoken}, ${UNDO_HINT}` : spoken;
+                undoable && spoken ? spokenList([spoken, UNDO_HINT]) : spoken;
               return (
                 <div
                   key={item.id}
