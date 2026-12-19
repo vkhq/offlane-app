@@ -473,9 +473,15 @@ describe('↑ in the search field with cards above', () => {
     assert.equal(upToCards(0), true);
     assert.equal(upToCards(-1), true);
     assert.equal(upToCards(2), false);
+    // To the stack's last row, so ↑ goes up through it in order.
     assert.match(
       app,
-      /jobs\.length > 0 && upToCards\(selected\) && focusJobs\(\)/,
+      /jobs\.length > 0 &&\s*upToCards\(selected\) &&\s*focusJobs\('foot'\)/,
+    );
+    // ↑ from the walkthrough's card, which is under the stack, too.
+    assert.match(
+      app,
+      /onAbove=\{\(\) => jobs\.length > 0 && focusJobs\('foot'\)\}/,
     );
   });
 });
@@ -516,23 +522,37 @@ describe('after a run starts', () => {
 });
 
 describe('moving the keys into the cards', () => {
-  test('gives the first card’s main button the keys, with its ring', () => {
-    const calls: (FocusOptions | undefined)[] = [];
+  test('gives the top card’s main button the keys, or the last row’s, with the ring', () => {
+    const calls: [string, FocusOptions | undefined][] = [];
     const selectors: string[] = [];
+    /** A row of the stack, whose first button but its title has `name`. */
+    const row = (name: string) => ({
+      querySelector: (selector: string) => {
+        selectors.push(selector);
+        return {
+          focus: (options?: FocusOptions) => calls.push([name, options]),
+        };
+      },
+    });
     const was = globalThis.document;
     globalThis.document = {
       querySelector: (selector: string) => {
         selectors.push(selector);
-        return { focus: (options?: FocusOptions) => calls.push(options) };
+        return { children: [row('top'), row('middle'), row('line')] };
       },
     } as unknown as Document;
     try {
       assert.equal(focusJobs(), true);
+      assert.equal(focusJobs('foot'), true);
     } finally {
       globalThis.document = was;
     }
-    assert.deepEqual(calls, [{ focusVisible: true }]);
-    assert.ok(selectors[0]?.startsWith('#launcher-jobs '));
+    assert.deepEqual(calls, [
+      ['top', { focusVisible: true }],
+      ['line', { focusVisible: true }],
+    ]);
+    assert.equal(selectors[0], '#launcher-jobs');
+    assert.equal(selectors[1], 'button:not([data-title])');
   });
 
   test('the footer then names that button, not the row', () => {

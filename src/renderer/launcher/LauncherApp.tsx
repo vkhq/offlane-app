@@ -2513,10 +2513,13 @@ export function LauncherApp() {
                   ((walkAt === 'card' && focusWalkCard()) ||
                     // Only from the first row: from a starting row further
                     // down, ↑ moves up the list.
-                    (jobs.length > 0 && upToCards(selected) && focusJobs()))
+                    (jobs.length > 0 &&
+                      upToCards(selected) &&
+                      focusJobs('foot')))
                 ) {
                   // Up from the first row: to the walkthrough's buttons, or
-                  // the jobs'.
+                  // the jobs' last row, the line over the folded cards
+                  // where there is one, so ↑ goes up through them in order.
                   event.preventDefault();
                 } else if (recalled) {
                   // ↑ in the empty field: what was searched before; ↓ back.
@@ -2809,7 +2812,7 @@ export function LauncherApp() {
               inputRef={inputRef}
               onNext={() => walkNext(walkthrough.step)}
               onSkip={walkSkip}
-              onAbove={() => jobs.length > 0 && focusJobs()}
+              onAbove={() => jobs.length > 0 && focusJobs('foot')}
             />
           )}
           {/* What the core says of what is listed, above it, so it is seen

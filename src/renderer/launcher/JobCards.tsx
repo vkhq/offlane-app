@@ -9,13 +9,14 @@ import {
 } from 'react';
 
 import {
-  jobAnnouncement,
   type QuickJob,
   type QuickJobAction,
   quickJobActions,
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
 import {
+  cardName,
+  cardTellers,
   detailLines,
   noteWarns,
   shortNames,
@@ -25,8 +26,11 @@ import { UNDO_HINT } from '../../shared/launcher/undoHint';
 import {
   drawnSince,
   foldedCards,
+  showMoreLabel,
+  shownAnnouncement,
   type StackEdges,
   stackEdges,
+  stackStep,
   stackToTop,
 } from '../../shared/launcher/resultStack';
 import { Check, CircleAlert, LoaderCircle, Undo2 } from '../components/icons';
@@ -60,12 +64,15 @@ export const keysLost = (
   body: Element | null,
 ): boolean => held && (!now || now === body);
 
-/** Moves the keys to the first job's main button, if there is one, with
- *  its ring: the person moved them there, as with ↑ from the first row. */
-export function focusJobs(): boolean {
-  const button = document.querySelector<HTMLElement>(
-    `#${JOB_CARDS_ID} ${BUTTONS}`,
-  );
+/** Moves the keys into the jobs, if there are any, with the ring: the
+ *  person moved them there. To the top card's main button (`top`), as ⇥
+ *  goes on into them, or to the stack's last row (`foot`), the line that
+ *  opens the folded cards or else the last card, as ↑ from the list's
+ *  first row goes up into them in order. */
+export function focusJobs(from: 'top' | 'foot' = 'top'): boolean {
+  const rows = document.querySelector(`#${JOB_CARDS_ID}`)?.children;
+  const row = rows?.[from === 'top' ? 0 : rows.length - 1];
+  const button = row?.querySelector<HTMLElement>(BUTTONS) ?? null;
   button?.focus({ focusVisible: true });
   return button !== null;
 }
@@ -98,13 +105,33 @@ export function JobCards({
   onUndo,
   undoHint = null,
 }: JobCardsProps) {
-  // Said once as each starts and ends, never each step of its progress.
+  // Cards never drawn since the panel showed, older ended ones, are folded
+  // behind a line until it is pressed, so the list keeps most of the panel.
+  // A card once drawn stays drawn, while it is one of the latest to end,
+  // until the panel hides and forgets them.
+  const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set());
+  // Whether the line was pressed, which draws every card until the panel
+  // hides.
+  const [open, setOpen] = useState(false);
+  const { shown: cards, more } = useMemo(
+    () => foldedCards(jobs, drawn, open),
+    [jobs, drawn, open],
+  );
+  // What tells apart the cards drawn that share a title.
+  const tellers = useMemo(() => cardTellers(cards), [cards]);
+  // Said once as each starts and ends, never each step of its progress,
+  // and only of the cards drawn, by the names they are drawn with.
   const [told] = useState(() => new Map<string, QuickJob['state']>());
   const [said, setSaid] = useState('');
   useEffect(() => {
-    const now = jobAnnouncement(told, jobs);
+    const now = shownAnnouncement(
+      told,
+      jobs,
+      new Set(cards.map(({ id }) => id)),
+      (job) => cardName(job.title, tellers.get(job.id)),
+    );
     if (now) setSaid(now);
-  }, [jobs, told]);
+  }, [jobs, cards, tellers, told]);
   const live = (
     <p aria-live="polite" className="sr-only">
       {said}
@@ -128,14 +155,6 @@ export function JobCards({
       was.above === now.above && was.below === now.below ? was : now,
     );
   };
-  // Cards never drawn since the panel showed, older ended ones, are folded
-  // behind a line until it is pressed, so the list keeps most of the panel.
-  // A card once drawn stays drawn until the panel hides and forgets them.
-  const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set());
-  const { shown: cards, more } = useMemo(
-    () => foldedCards(jobs, drawn),
-    [jobs, drawn],
-  );
   // The first card the line opened, whose main button takes the keys from
   // the line as it goes, rather than leaving them on nothing; with its ring
   // where the line was pressed from the keyboard.
@@ -156,6 +175,8 @@ export function JobCards({
     if (region && stackToTop(shown.current, ids, keysIn)) region.scrollTop = 0;
     shown.current = new Set(ids);
     setDrawn((was) => drawnSince(was, ids, jobs.length));
+    // The panel hid and forgot its cards: the next show folds afresh.
+    if (jobs.length === 0) setOpen(false);
     if (first && region) {
       [...region.querySelectorAll<HTMLElement>('[data-job]')]
         .find((card) => card.dataset.job === first.id)
@@ -234,8 +255,18 @@ export function JobCards({
               if (next && cards[card]?.contains(next)) next.focus();
             } else if (key === 'ArrowDown' || key === 'ArrowUp') {
               event.preventDefault();
-              const next = cards[card + (key === 'ArrowDown' ? 1 : -1)];
-              const button = next?.querySelector<HTMLElement>(BUTTONS);
+              // In order both ways: the cards, the line under them, then
+              // the list; and back up the same way.
+              const to = stackStep(
+                card,
+                cards.length,
+                key === 'ArrowDown' ? 1 : -1,
+              );
+              if (to === 'stay') return;
+              const button =
+                to === 'list'
+                  ? null
+                  : cards[to]?.querySelector<HTMLElement>(BUTTONS);
               if (button) button.focus();
               else toInput();
             } else if (key === 'Escape') {
@@ -260,6 +291,7 @@ export function JobCards({
               inputRef={inputRef}
               onAction={(action) => onAction(job.id, action)}
               undoable={job.id === undoHint}
+              teller={tellers.get(job.id)}
             />
           ))}
           {more > 0 && (
@@ -268,6 +300,7 @@ export function JobCards({
               <button
                 type="button"
                 data-says={SHOW_ALL}
+                aria-label={showMoreLabel(more)}
                 aria-expanded={false}
                 onClick={(event) => {
                   // A double click isn't meant for the card opened under it.
@@ -277,13 +310,7 @@ export function JobCards({
                   opened.current = first
                     ? { id: first.id, ring: event.detail === 0 }
                     : null;
-                  setDrawn((was) =>
-                    drawnSince(
-                      was,
-                      jobs.map(({ id }) => id),
-                      jobs.length,
-                    ),
-                  );
+                  setOpen(true);
                 }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && event.repeat) {
@@ -307,12 +334,15 @@ function JobCard({
   inputRef,
   onAction,
   undoable,
+  teller,
 }: {
   job: RunCard;
   inputRef: RefObject<HTMLInputElement | null>;
   onAction: (action: QuickJobAction) => void;
   /** ⌘Z would undo this run now, so the card says so. */
   undoable: boolean;
+  /** What tells it from another card of the same title, if one is drawn. */
+  teller?: string;
 }) {
   const actions = quickJobActions(job);
   const main = actions[0];
@@ -340,7 +370,8 @@ function JobCard({
     [inputRef],
   );
 
-  const { state, title, detail, progress } = job;
+  const { state, detail, progress } = job;
+  const title = cardName(job.title, teller);
   // What describes the card's buttons while ⌘Z would undo its run, so a
   // person on any of them hears that ⌘Z undoes it.
   const hintId = useId();

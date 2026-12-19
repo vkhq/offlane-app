@@ -213,23 +213,90 @@ export interface FoldedCards<Card> {
   more: number;
 }
 
+/** The most ended cards drawn at once, besides the runs under way: more
+ *  would take over half the panel after a burst of runs, and the list
+ *  under them is what the panel is for. */
+export const MOST_ENDED_DRAWN = 2;
+
 /**
- * The run cards drawn above the list, newest first as given: the newest,
- * every run still under way, so its progress and Cancel stay in sight, and
- * every card drawn already since the panel showed (`drawn`, by id), so a
- * run watched under way never folds away as it ends, nor a card opened
- * from the line. Only cards never drawn wait behind a line that says how
- * many there are, so the list keeps most of the panel.
+ * The run cards drawn above the list, newest first as given: every run
+ * still under way, so its progress and Cancel stay in sight, and of those
+ * that ended, the newest card and every card drawn already since the panel
+ * showed (`drawn`, by id), so a run watched under way doesn't fold away as
+ * it ends, but only the MOST_ENDED_DRAWN of them that ended last: an older
+ * one folds as another ends. Cards never drawn, and those older ones, wait
+ * behind a line that says how many there are, so the list keeps most of
+ * the panel. Once the line is pressed (`open`), every card is drawn.
  */
-export function foldedCards<Card extends { id: string; state: string }>(
+export function foldedCards<
+  Card extends { id: string; state: string; endedAt?: number },
+>(
   cards: readonly Card[],
   drawn: ReadonlySet<string>,
+  open = false,
 ): FoldedCards<Card> {
+  if (open) return { shown: [...cards], more: 0 };
+  const ended = cards
+    .filter(
+      (card, index) =>
+        card.state !== 'running' && (index === 0 || drawn.has(card.id)),
+    )
+    // The latest to end first; a sort keeps the core's order for a tie.
+    .toSorted((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
+    .slice(0, MOST_ENDED_DRAWN);
   const shown = cards.filter(
-    (card, index) =>
-      index === 0 || card.state === 'running' || drawn.has(card.id),
+    (card) => card.state === 'running' || ended.includes(card),
   );
   return { shown, more: cards.length - shown.length };
+}
+
+/** What the line that opens the folded cards is read as: its own words,
+ *  "2 more", say nothing of what it does or of what. */
+export const showMoreLabel = (more: number): string =>
+  `Show ${more} more ${more === 1 ? 'run' : 'runs'}`;
+
+/**
+ * Where ↑ or ↓ (`step`, -1 or 1) takes the keys from the row of the cards'
+ * stack at `at`, of `count` rows (each card, then the line that opens the
+ * folded ones): the next row, in order both ways; on down to the list from
+ * the last; and nowhere from the first, which has nothing above it.
+ */
+export function stackStep(
+  at: number,
+  count: number,
+  step: -1 | 1,
+): number | 'list' | 'stay' {
+  if (at < 0) return 'list';
+  const next = at + step;
+  if (next >= count) return 'list';
+  return next < 0 ? 'stay' : next;
+}
+
+/**
+ * What is announced as runs start and end, said once each, never each step
+ * of its progress: only of the cards drawn (`shown`, by id), as a card
+ * folded away can't be found where VoiceOver says it is. Every card's state
+ * is kept all the same, so one drawn later, as the line opens them, isn't
+ * announced then as if it had just ended. `named` is what a card is called,
+ * as it is drawn. Null when there is nothing new to say.
+ */
+export function shownAnnouncement<Job extends { id: string; state: string }>(
+  before: Map<string, string>,
+  jobs: readonly Job[],
+  shown: ReadonlySet<string>,
+  named: (job: Job) => string,
+): string | null {
+  const said: string[] = [];
+  for (const job of [...jobs].reverse()) {
+    if (before.get(job.id) === job.state) continue;
+    before.set(job.id, job.state);
+    if (!shown.has(job.id)) continue;
+    said.push(job.state === 'running' ? `Started: ${named(job)}` : named(job));
+  }
+  for (const id of before.keys()) {
+    if (!jobs.some((job) => job.id === id)) before.delete(id);
+  }
+  return said.length > 0 ? said.join('. ') : null;
 }
 
 /** The cards drawn since the panel showed, once `ids` are drawn too: the

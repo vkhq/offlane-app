@@ -176,6 +176,12 @@ export class FakeElement extends FakeNode {
   hasAttribute(name: string) {
     return this.attributes.has(name);
   }
+  /** The elements right under this one, in the page's order. */
+  get children(): FakeElement[] {
+    return this.childNodes.filter(
+      (node): node is FakeElement => node instanceof FakeElement,
+    );
+  }
   matches(selector: string) {
     if (selector === ':focus-visible') return this.ring;
     return matchesSimple(this, selector);
