@@ -629,6 +629,52 @@ describe('⌘Z after the newest run’s time has passed', () => {
     assert.equal(tooLateToUndo([], [], until, named, true), false);
   });
 
+  test('is said for such a run once the core has said ⌘Z undoes nothing', () => {
+    // The core says so as the run's time ends, so the page no longer has
+    // the run named: its row, the newest listed, still offers Undo.
+    const nothing: UndoNext = { what: null, until: null };
+    const id = '11111111-2222-4333-8444-555555555555';
+    const ran: FinishedRun = {
+      id,
+      title: 'Muted clip.mov',
+      detail: '',
+      state: 'done',
+      made: 1,
+      endedAt: NOW - 60_000,
+      carded: false,
+      seen: true,
+      retry: false,
+      undo: true,
+    };
+    const row = finishedItem(ran);
+    const late = (jobs: QuickJob[], pressed: string[], rows = [row]) =>
+      tooLateToUndo(jobs, pressed, NOW, nothing, false, rows);
+    assert.equal(late([], []), true);
+    // Never of one ⌘Z was pressed for, nor one with nothing to undo: it
+    // failed, saved nothing, or was undone from its row already.
+    assert.equal(late([], [id]), false);
+    for (const other of [
+      { ...ran, state: 'failed' as const },
+      { ...ran, made: 0, undo: false, nothing: true },
+      { ...ran, undo: false },
+    ]) {
+      assert.equal(late([], [], [finishedItem(other)]), false);
+    }
+    // Only the newest row is the run ⌘Z was for.
+    const failed = finishedItem({
+      ...ran,
+      id: id.replace(/1/g, '9'),
+      state: 'failed',
+    });
+    assert.equal(late([], [], [failed, row]), false);
+    // A card that has ended is newer than any row, and is what counts.
+    assert.equal(late([job('b', { state: 'failed' })], []), false);
+    assert.equal(late([job('b', { endedAt: NOW - 60_000 })], []), true);
+    // One still running has not ended: the row is the newest that has.
+    assert.equal(late([job('b', { state: 'running' })], []), true);
+    assert.equal(late([], [], []), false);
+  });
+
   test('the footer says so, and how the result is still reached', () => {
     assert.equal(
       TOO_LATE_TO_UNDO,
@@ -671,5 +717,10 @@ describe('⌘Z after the newest run’s time has passed', () => {
       /const late = tooLateToUndo\([\s\S]{0,400}\);\s+if \(run\) pressedFor\.current\.push\(run\.id\);/,
     );
     assert.match(app, /saidAfresh\(undoNoteOf\(said, shown, late\), shown\)/);
+    // With the rows under Just Finished, as the core lists them.
+    assert.match(
+      app,
+      /const late = tooLateToUndo\([^;]*,\s+coreFinished,\s+\);/,
+    );
   });
 });

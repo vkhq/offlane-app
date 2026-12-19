@@ -1514,6 +1514,7 @@ export function LauncherApp() {
       undoNext,
       undoNext.what === 'run' &&
         coreFinished.some(({ id }) => id === runItemId(undoNext.runId)),
+      coreFinished,
     );
     if (run) pressedFor.current.push(run.id);
     if (row && undoNext.what === 'run') pressedFor.current.push(undoNext.runId);

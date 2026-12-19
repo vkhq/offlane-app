@@ -14,6 +14,7 @@ import {
   type QuickJob,
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
+import { runIdOf } from 'offlane-core/shared/launcher/finished';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   UNDO_KEY_MS,
@@ -77,6 +78,12 @@ export function undoableRun(
  * (`next`) while its row is still listed (`rowListed`); never one ⌘Z was
  * pressed for already (`pressedFor`), which is undone or being undone.
  * While the core still offers anything to undo, it is not too late.
+ *
+ * The core says ⌘Z undoes nothing as a run's time ends, so a run whose
+ * card has gone is by then no longer named. It is known by its row: with
+ * no card that has ended, the run that ended last is the newest row under
+ * Just Finished (`rows`, as the core lists them, newest first), and it had
+ * something to undo while its row still offers Undo.
  */
 export function tooLateToUndo(
   jobs: readonly QuickJob[],
@@ -84,13 +91,22 @@ export function tooLateToUndo(
   now: number,
   next: UndoNext = NOTHING_TO_UNDO,
   rowListed = false,
+  rows: readonly LauncherItem[] = [],
 ): boolean {
   if (next.what !== null && now <= next.until) return false;
   if (next.what === 'run' && rowListed && !pressedFor.includes(next.runId)) {
     return true;
   }
   const newest = newestEnded(notUndone(jobs, pressedFor));
-  if (!newest || newest.endedAt === undefined) return false;
+  if (!newest || newest.endedAt === undefined) {
+    const row = rows.at(0);
+    const run = runIdOf(row?.id);
+    return (
+      run !== null &&
+      !pressedFor.includes(run) &&
+      row?.actions.includes('undo') === true
+    );
+  }
   if (newest.state !== 'done' || newest.made === 0) return false;
   return now > newest.endedAt + UNDO_KEY_MS;
 }
