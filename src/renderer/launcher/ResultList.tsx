@@ -22,6 +22,7 @@ import { rowShortcut } from '../../shared/launcher/commandHold';
 import { noteWarns } from '../../shared/launcher/cardDetail';
 import { heldRowLabel } from '../../shared/launcher/heldRefusal';
 import { UNDO_HINT } from '../../shared/launcher/undoHint';
+import { UNDONE_KIND } from '../../shared/launcher/undoneRun';
 import {
   DIAL_HINT,
   type DialFace,
@@ -155,10 +156,12 @@ const keepsTitle = (item: LauncherItem) =>
 
 /** Whether a row's kind is left out of what is read aloud: a run that saved
  *  what it made is under Just Finished already, so "Result" says nothing
- *  more, while how any other ended, as the core words it ("Failed",
+ *  more, and one undone says so first in its note ("Undone: moved to the
+ *  Trash"), while how any other ended, as the core words it ("Failed",
  *  "Nothing Saved"), is still read. */
 const kindUnread = (item: LauncherItem) =>
-  item.source === 'run' && item.label === undefined;
+  item.source === 'run' &&
+  (item.label === undefined || item.label === UNDONE_KIND);
 
 /** What a run's row is read as: its title, its note whole, however much of
  *  it is cut on screen, and its kind where that is read. Other rows are
@@ -172,10 +175,12 @@ const runRowSpoken = (item: LauncherItem): string | undefined =>
       ])
     : undefined;
 
-/** A run's row's picture: how it ended, as its card drew it: failed; ended
- *  well but with a note that warns part of it was left out or skipped; or
- *  a plain tick. */
+/** A run's row's picture: how it ended, as its card drew it: undone, with
+ *  a plain undo arrow, not the tick of a run that saved what it made;
+ *  failed; ended well but with a note that warns part of it was left out
+ *  or skipped; or a plain tick. */
 export function runArt(item: LauncherItem): RowArt {
+  if (item.label === UNDONE_KIND) return otherArt.undone;
   if (
     item.actions.includes('change-settings') &&
     !item.actions.includes('reveal')

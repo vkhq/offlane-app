@@ -261,6 +261,10 @@ export function placeKept<T extends { id: string; below?: readonly string[] }>(
   return [...out, ...left];
 }
 
+/** What a run's row once undone says it is, at its right, in place of the
+ *  "Result" of a run that saved what it made: it has nothing to show now. */
+export const UNDONE_KIND = 'Undone';
+
 /** A run's row under Just Finished, kept by the page once Undo has moved
  *  what the run saved to the Trash, as an undone run's card is: the core
  *  drops the row, which would otherwise just vanish with a note in the
@@ -271,10 +275,11 @@ export type UndoneRow = LauncherItem & { below?: readonly string[] };
 /**
  * The row kept for a run's row once Undo has answered: its title, and what
  * Undo did in place of what the run saved, in the words its card would say
- * ("Undone: clip muted.mov moved to the Trash"). It made nothing now, so
- * it offers only Dismiss, which the page does itself, as the core has no
- * such row any more. Null where Undo moved nothing, or for any row that
- * isn't a run's.
+ * ("Undone: clip muted.mov moved to the Trash"), and says it is undone
+ * where a run's row says how it ended. It made nothing now, so it offers
+ * only Dismiss, which the page does itself, as the core has no such row
+ * any more. Null where Undo moved nothing, or for any row that isn't a
+ * run's.
  */
 export function undoneRow(
   row: LauncherItem,
@@ -291,6 +296,7 @@ export function undoneRow(
     source: 'run',
     title: row.title,
     subtitle: line,
+    label: UNDONE_KIND,
     actions: ['dismiss'],
     ...(below !== undefined && { below }),
   };

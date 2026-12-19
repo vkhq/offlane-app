@@ -1887,6 +1887,18 @@ export const otherArt = {
       ['white', 'M11 16.25h.01', 2.9],
     ],
   },
+  // Undone: what the run saved went to the Trash. The undo arrow its card
+  // draws, on the quiet tile, as nothing ended well or badly.
+  undone: {
+    tile: 'quiet',
+    marks: [
+      [
+        'white',
+        'M8.25 12.5 4.5 8.75 8.25 5M4.5 8.75h8.25a4.25 4.25 0 0 1 0 8.5H10.5',
+        2.2,
+      ],
+    ],
+  },
   failed: {
     tile: 'pdf',
     marks: [

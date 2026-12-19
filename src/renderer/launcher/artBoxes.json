@@ -269,6 +269,7 @@
   "other/hint": [3.75, 3.75, 18.25, 18.25],
   "other/done": [4.565, 6.315, 17.435, 16.185],
   "other/warned": [9.955, 4.065, 12.055, 17.295],
+  "other/undone": [3.71, 4.21, 17.79, 18.04],
   "other/failed": [9.955, 4.065, 12.055, 17.295],
   "search-with/fallback:files": [3.5, 4.5, 18.5, 17.5],
   "search-with/fallback:google": [3.91, 3.91, 18.435, 18.435],

@@ -24,7 +24,8 @@ import {
   UNDO_HINT,
   undoHint,
 } from '../../../shared/launcher/undoHint';
-import { undoneRow } from '../../../shared/launcher/undoneRun';
+import { UNDONE_KIND, undoneRow } from '../../../shared/launcher/undoneRun';
+import { otherArt } from '../../../renderer/launcher/rowArt';
 
 const require = createRequire(import.meta.filename);
 
@@ -36,7 +37,7 @@ noTools.loaded = true;
 noTools.exports = { toolEntries: new Map(), toolLaunches: new Map() };
 require.cache[toolsPath] = noTools;
 
-const { ResultList, resultUndoId } =
+const { ResultList, resultUndoId, runArt } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 
 const T = 1_766_000_000_000;
@@ -183,6 +184,36 @@ describe('a run’s row once Undo has moved what it saved', () => {
     );
     assert.match(markup, />Muted clip\.mov</);
     assert.match(markup, />Undone: clip muted\.mov moved to the Trash</);
+  });
+
+  test('says it is undone, with a quiet undo arrow, not a result’s tick', () => {
+    const kept = undoneRow(ended(RUN), undoNote(1, 0));
+    assert.ok(kept);
+    assert.equal(kept.label, UNDONE_KIND);
+    assert.equal(UNDONE_KIND, 'Undone');
+    assert.equal(runArt(kept), otherArt.undone);
+    assert.equal(otherArt.undone.tile, 'quiet');
+    // The core's row it was, which saved what it made, has the tick.
+    assert.equal(runArt(ended(RUN)), otherArt.done);
+    const markup = renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [{ heading: 'Just Finished', items: [kept] }],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+        undoRow: null,
+      }),
+    );
+    // At its right: "Undone", never "Result".
+    assert.match(markup, />Undone<\/span>/);
+    assert.doesNotMatch(markup, />Result</);
+    // Its note says "Undone:" first, so the kind isn't read twice.
+    assert.match(markup, /<span aria-hidden="true"[^>]*>Undone<\/span>/);
+    // Its picture is the undo arrow, not the tick.
+    const [[, tick]] = otherArt.done.marks;
+    const [[, arrow]] = otherArt.undone.marks;
+    assert.ok(markup.includes(arrow));
+    assert.ok(!markup.includes(tick));
   });
 
   test('is kept by the page from ⌘Z, and from the row’s own Undo', () => {
