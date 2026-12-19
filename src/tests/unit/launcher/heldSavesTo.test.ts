@@ -421,12 +421,40 @@ describe('the line on the selected row', () => {
     assert.ok(!kind.split(' ').includes('ml-auto'), kind);
   });
 
+  /** The markup inside the element with this id, to where it closes. */
+  const insideOf = (markup: string, id: string) => {
+    const at = markup.indexOf(` id="${id}"`);
+    assert.ok(at >= 0, id);
+    const start = markup.indexOf('>', at) + 1;
+    let depth = 1;
+    for (const found of markup
+      .slice(start)
+      .matchAll(/<(\/?)(?!img|path|circle|rect|line)[a-z]+[^>]*?(\/?)>/g)) {
+      const [, close, selfClosed] = found;
+      if (selfClosed) continue;
+      depth += close ? -1 : 1;
+      if (depth === 0) return markup.slice(start, start + found.index);
+    }
+    return assert.fail(`${id} is never closed`);
+  };
+
   test('it is part of what the row shows, so it is read with the row', () => {
-    const row = rowOf(rowsWith({ row: toolRow.id, line }), toolRow.id);
+    const markup = rowsWith({ row: toolRow.id, line });
+    const row = rowOf(markup, toolRow.id);
     const name = /aria-labelledby="([^"]+)"/.exec(row)?.[1];
     assert.ok(name, row);
-    const shown = row.slice(row.indexOf(`<span id="${name}"`));
-    assert.match(shown, /compress-video.*Saves to: Download Folder/);
+    // Inside the element that names the row, after its title.
+    const shown = insideOf(markup, name);
+    assert.match(
+      shown,
+      /compress-video.*data-saves-to[^>]*>Saves to: Download Folder</,
+    );
+    // The other row's name says nothing of it.
+    const otherName = /aria-labelledby="([^"]+)"/.exec(
+      rowOf(markup, other.id),
+    )?.[1];
+    assert.ok(otherName);
+    assert.doesNotMatch(insideOf(markup, otherName), /Saves to/);
   });
 
   test('nothing is said with no row named, or one that isn’t listed', () => {

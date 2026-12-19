@@ -99,7 +99,7 @@ export const dragsOut = (item: LauncherItem) =>
  * held, asks which file (`tool-first`); otherwise it goes to the job
  * cards, if there are any, or does nothing, the keys staying in the field.
  * On a tool that takes its files only on its page, which can't be picked
- * first, it says so (`page-files`) rather than seem to do nothing.
+ * first, it says so (`page-files`) where it would otherwise do nothing.
  * ⇧⇥ goes back from a tool picked first, or lets go of what is held.
  */
 export function tabStep({
@@ -142,10 +142,11 @@ export function tabStep({
   if (item?.source === 'tool' && takesFiles && !held && !toolFirst) {
     return 'tool-first';
   }
+  if (jobs) return 'jobs';
   if (item?.source === 'tool' && filesOnPage && !held && !toolFirst) {
     return 'page-files';
   }
-  return jobs ? 'jobs' : 'stay';
+  return 'stay';
 }
 
 /**

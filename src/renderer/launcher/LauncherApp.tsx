@@ -2377,6 +2377,29 @@ export function LauncherApp() {
     };
   }, [hideLater]);
 
+  // What ⌘R does with what is held, as the footer's hint says it.
+  const againRow = attached && !adding ? repeatRow(attached) : null;
+  const repeatSaid = againRow ? repeatHint(againRow) : undefined;
+  // Where the selected held row's run will save is said on the row itself
+  // while the footer shows ⌘R's hint and has no room for it: only where
+  // the footer is drawn and ↵ is the row's own, which it isn't while files
+  // are dragged over, several rows are chosen, or a card's button has the
+  // keys.
+  const savesOnRow =
+    savesTo !== null &&
+    rows[selected] !== undefined &&
+    !dragging &&
+    !slim &&
+    tickedInOrder(ticks, rows).length <= 1 &&
+    !(cardButton !== null && jobs.length > 0) &&
+    savesLinePlace({
+      line: savesTo,
+      note: (coreAway ?? toast) !== null,
+      repeat: !!repeatSaid,
+    }) === 'row'
+      ? { row: rows[selected].id, line: savesTo }
+      : null;
+
   const dropOn = dropItems.find(({ id }) => id === dragging?.itemId);
   const dropNote = dropOn
     ? `Drop to open in ${dropOn.title}`
@@ -2996,22 +3019,7 @@ export function LauncherApp() {
                   ? runItemId(hint.runId)
                   : null
               }
-              // Where the selected held row's run will save, said on the row
-              // while the footer shows ⌘R's hint and has no room for it. Not
-              // while a card's button has the keys: no row is then shown as
-              // selected, and ↵ isn't the row's.
-              savesTo={
-                savesTo !== null &&
-                rows[selected] !== undefined &&
-                !(cardButton !== null && jobs.length > 0) &&
-                savesLinePlace({
-                  line: savesTo,
-                  note: (coreAway ?? toast) !== null,
-                  repeat: !!attached && !adding && !!repeatRow(attached),
-                }) === 'row'
-                  ? { row: rows[selected].id, line: savesTo }
-                  : null
-              }
+              savesTo={savesOnRow}
               dialOf={(item) => dialFace(item, dialHold, query)}
               onDial={(item, index, at) => {
                 select(index);
@@ -3061,11 +3069,7 @@ export function LauncherApp() {
                   : undefined
               }
               savesTo={savesTo}
-              repeat={
-                attached && !adding && repeatRow(attached)
-                  ? repeatHint(repeatRow(attached)!)
-                  : undefined
-              }
+              repeat={repeatSaid}
               forTool={
                 toolFirst && !attached
                   ? toolFirstVerb(

@@ -5,7 +5,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import {
-  ANY_FILE_TOOLS,
   deepLinkArg,
   DeepLinks,
   FOLDER_TOOLS,
@@ -16,6 +15,7 @@ import {
   MAX_FILES,
   parseDeepLink,
 } from '../../main/deepLink';
+import { ANY_FILE_TOOLS } from '../../shared/acceptFiles';
 import { catalog } from 'offlane-core/shared';
 import { schemeLink } from 'offlane-core/shared/launcher/scheme';
 import { BUILT_IN_SCHEMES } from 'offlane-core/shared/launcher/schemeBuiltIns';

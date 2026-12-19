@@ -28,10 +28,6 @@ import { schemeLinkPayload } from 'offlane-core/shared/launcher/scheme';
 
 import { ANY_FILE_TOOLS } from '../shared/acceptFiles';
 
-// A link may give these tools files all the same, as a drop on their page
-// may.
-export { ANY_FILE_TOOLS };
-
 /** The scheme the app is registered for. Forks: change it with the brand. */
 export const URL_SCHEME = 'offlane';
 

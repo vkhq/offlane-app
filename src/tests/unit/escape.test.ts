@@ -228,7 +228,8 @@ describe('⇥ and ⇧⇥', () => {
   test('a tool that takes its files only on its page says so', () => {
     const onPage = { filesOnPage: true };
     assert.equal(at(row('tool'), onPage), 'page-files');
-    assert.equal(at(row('tool'), { ...onPage, jobs: true }), 'page-files');
+    // The job cards are still reached from its row, as from any other.
+    assert.equal(at(row('tool'), { ...onPage, jobs: true }), 'jobs');
     // Only where another tool would be picked first.
     assert.equal(at(row('tool'), { ...onPage, held: true }), 'stay');
     assert.equal(at(row('tool'), { ...onPage, toolFirst: true }), 'stay');
