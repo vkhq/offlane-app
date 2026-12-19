@@ -3,6 +3,7 @@
 // again when main asks for that. No Electron, Node or React imports, so the
 // launcher page and the unit tests load it.
 import type { KeyPress } from 'offlane-core/shared/launcher/moveKeys';
+import type { RunResult } from 'offlane-core/shared/launcher/types';
 import type {
   FormField,
   FormOption,
@@ -31,6 +32,32 @@ export const sendsAgain = (press: KeyPress, asked: boolean): boolean =>
   !press.ctrlKey &&
   !press.altKey &&
   !press.shiftKey;
+
+/** The button that sends the form a quicklink is made or changed in, as
+ *  the core names it. */
+export const SAVE_QUICKLINK = 'Save Quicklink';
+
+/**
+ * Whether what is typed in the search field is done with once a form is
+ * sent. A quicklink's form is found by typing ("quicklink"), and once it is
+ * saved the launcher is back at the search with that still typed: new
+ * typing would run on to it. So it goes, where the form was saved and
+ * closed, straight back to the search (`under`, the screens open beneath
+ * it, is none: a list beneath keeps what is typed in it, which is its own).
+ * A form with something wrong, one asked for again, or one that stays open
+ * leaves what is typed alone.
+ */
+export const typedDoneAfterForm = (
+  form: { submit: string } | undefined,
+  result: RunResult,
+  under: number,
+): boolean =>
+  form?.submit === SAVE_QUICKLINK &&
+  under === 0 &&
+  result.kind === 'done' &&
+  result.pop === true &&
+  !result.confirm &&
+  !result.refused;
 
 /**
  * What is kept of a form while another screen is open over it, to fill it

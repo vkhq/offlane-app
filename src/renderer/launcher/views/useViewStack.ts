@@ -39,6 +39,6 @@ export function useViewStack() {
     }),
     [],
   );
-  /** The one on top, if any. */
-  return { top: stack.at(-1), ...actions };
+  /** The one on top, if any, and how many are open. */
+  return { top: stack.at(-1), depth: stack.length, ...actions };
 }

@@ -2,6 +2,8 @@
 // a list of ticks, where a menu of choices is ruled, the ↵ that sends it
 // again when main asks for that, and the button pressed as it shows.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import type { KeyPress } from 'offlane-core/shared/launcher/moveKeys';
@@ -16,7 +18,9 @@ import {
   pressOnShow,
   ruleCount,
   ruledAfter,
+  SAVE_QUICKLINK,
   sendsAgain,
+  typedDoneAfterForm,
   valuesToKeep,
 } from '../../../shared/launcher/formRules';
 
@@ -291,5 +295,60 @@ describe('Open With, as a quicklink’s link changes', () => {
       null,
     );
     assert.equal(defaultChangedWords(undefined, safari, ''), null);
+  });
+});
+
+describe('what is typed, once a quicklink is saved', () => {
+  const form = { submit: SAVE_QUICKLINK };
+  const saved = { kind: 'done', hide: false, pop: true } as const;
+
+  test('goes, so new typing doesn’t run on to what found the form', () => {
+    assert.equal(SAVE_QUICKLINK, 'Save Quicklink');
+    for (const toast of ['Quicklink created', 'Quicklink saved']) {
+      assert.equal(typedDoneAfterForm(form, { ...saved, toast }, 0), true);
+    }
+  });
+
+  test('stays while the form does: not closed, asked again, or refused', () => {
+    assert.equal(
+      typedDoneAfterForm(form, { kind: 'done', hide: false }, 0),
+      false,
+    );
+    assert.equal(
+      typedDoneAfterForm(form, { ...saved, confirm: true }, 0),
+      false,
+    );
+    assert.equal(
+      typedDoneAfterForm(form, { ...saved, refused: 'Not allowed.' }, 0),
+      false,
+    );
+  });
+
+  test('stays under a form opened from a list, which keeps its own', () => {
+    assert.equal(typedDoneAfterForm(form, saved, 1), false);
+  });
+
+  test('stays for any other form, and where there is none', () => {
+    assert.equal(
+      typedDoneAfterForm({ submit: 'Save Snippet' }, saved, 0),
+      false,
+    );
+    assert.equal(typedDoneAfterForm(undefined, saved, 0), false);
+  });
+
+  test('is what the launcher does as a form is sent, taken as typed', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    // After what came of it is settled, and by the same way typing takes
+    // text, so nothing chosen for the old text is left behind.
+    assert.match(
+      app,
+      /settle\(result\);[\s\S]{0,500}if \(typedDoneAfterForm\(form, result, views\.depth - 1\)\) takeText\(''\);/,
+    );
   });
 });

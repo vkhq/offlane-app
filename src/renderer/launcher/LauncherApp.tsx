@@ -113,7 +113,10 @@ import {
   keptScroll,
   rerankPlace,
 } from '../../shared/launcher/rerankHold';
-import type { FormAnswer } from '../../shared/launcher/formRules';
+import {
+  type FormAnswer,
+  typedDoneAfterForm,
+} from '../../shared/launcher/formRules';
 import {
   extendTicks,
   NO_TICKS,
@@ -1279,6 +1282,13 @@ export function LauncherApp() {
       const result = await window.launcher.submitForm(viewId, values);
       if (result.kind === 'errors') return { errors: result.errors };
       settle(result);
+      // A quicklink saved from the search: what was typed to find its form
+      // is done with, so new typing starts afresh and doesn't run on to it.
+      const form =
+        view?.viewId === viewId && view.view.type === 'form'
+          ? view.view
+          : undefined;
+      if (typedDoneAfterForm(form, result, views.depth - 1)) takeText('');
       return {
         errors: {},
         again: result.kind === 'done' && result.confirm === true,
