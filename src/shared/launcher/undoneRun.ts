@@ -67,14 +67,16 @@ const REFUSED = /^(?:Nothing to undo|Didn’t undo: .+)$/;
  * changed since the run." or "Moved 1 file to the Trash. 1 file has
  * changed since the run, so it was left.", the note says why, and takes
  * reading: the core answers ⌘Z with words alone, so the page marks it so,
- * and it stays as long as See Why's reason. Anything done whole is a short
+ * and it stays as long as See Why's reason. Its reason comes last, after
+ * a file's name that may be long, so it is drawn whole, as See Why's is,
+ * wrapping rather than cut short. Anything done whole is a short
  * note: files moved to the Trash, a row brought back ("Shown again"), or
  * what Quick Add added taken back.
  */
 export function undoNoteOf(said: string): FooterNote {
   const text = said.trim();
   const refused = REFUSED.test(text) || MOVED.exec(text)?.[2] !== undefined;
-  return refused ? { text: said, slow: true } : { text: said };
+  return refused ? { text: said, slow: true, whole: true } : { text: said };
 }
 
 /**

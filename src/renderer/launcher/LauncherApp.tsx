@@ -1468,9 +1468,11 @@ export function LauncherApp() {
       })
       .catch((error) => {
         console.error('[launcher] undo failed:', error);
+        // Why it failed, drawn whole as a refusal is.
         setNote({
           text: error instanceof Error ? error.message : String(error),
           slow: true,
+          whole: true,
         });
         // Nothing was undone: the run's card may say ⌘Z undoes it again.
         if (run) {

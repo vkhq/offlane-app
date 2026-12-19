@@ -17,6 +17,8 @@ import {
   SLOW_NOTE_LEAST_MS,
   SLOW_NOTE_MS,
 } from '../../../shared/launcher/footerNote';
+import { undoNoteOf } from '../../../shared/launcher/undoneRun';
+import { undoNote } from 'offlane-core/shared/launcher/undo';
 
 const require = createRequire(import.meta.filename);
 
@@ -107,6 +109,25 @@ describe('the footer’s note', () => {
     // A card's corners, which a launcher token names, with the squircle.
     assert.match(found[1], /\brounded-launcher-card-css\b/);
     assert.match(found[1], /\bsquircle\b/);
+  });
+
+  test('Undo’s refusal wraps whole, its reason after a long name never cut', () => {
+    const said = undoNote(
+      0,
+      1,
+      'photo-rotated (2) from the trip to the coast last summer.jpg',
+    );
+    const note = undoNoteOf(said);
+    assert.ok(noteTime(note) >= SLOW_NOTE_LEAST_MS);
+    const found = noteOfMarkup(
+      footer({ toast: note.text, whole: note.whole === true }),
+    );
+    assert.ok(found);
+    assert.equal(found[3], said);
+    assert.match(found[3], /has changed since the run\.$/);
+    assert.doesNotMatch(found[2], /\btruncate\b/);
+    assert.match(found[2], /\bwhitespace-normal\b/);
+    assert.match(found[1], /\brounded-launcher-card-css\b/);
   });
 
   test('is drawn whole beside a run card’s button and several files too', () => {

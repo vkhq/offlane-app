@@ -401,7 +401,7 @@ describe('the footer’s note of what ⌘Z did', () => {
       undoNote(1, 1, 'clip muted.mov'),
     ]) {
       const note = undoNoteOf(said);
-      assert.deepEqual(note, { text: said, slow: true }, said);
+      assert.deepEqual(note, { text: said, slow: true, whole: true }, said);
       assert.ok(noteTime(note) >= SLOW_NOTE_LEAST_MS, said);
     }
   });
@@ -434,7 +434,7 @@ describe('the footer’s note of what ⌘Z did', () => {
       app.indexOf('const cancelRun = () =>'),
     );
     assert.match(undo, /setNote\(undoNoteOf\(said\)\)/);
-    assert.match(undo, /setNote\(\{[^}]*slow: true,?\s*\}\)/);
+    assert.match(undo, /setNote\(\{[^}]*slow: true,\s*whole: true,?\s*\}\)/);
     assert.doesNotMatch(undo, /setToast\(/);
   });
 });
