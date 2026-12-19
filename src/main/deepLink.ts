@@ -26,6 +26,12 @@
 import { parseDeepLink as runLinkItem } from 'offlane-core/shared/launcher/deepLink';
 import { schemeLinkPayload } from 'offlane-core/shared/launcher/scheme';
 
+import { ANY_FILE_TOOLS } from '../shared/acceptFiles';
+
+// A link may give these tools files all the same, as a drop on their page
+// may.
+export { ANY_FILE_TOOLS };
+
 /** The scheme the app is registered for. Forks: change it with the brand. */
 export const URL_SCHEME = 'offlane';
 
@@ -49,17 +55,6 @@ const HAND_BACK = /^[A-Za-z0-9_-]{16,512}$/;
 
 /** The tools that are opened with a web link rather than files. */
 const LINK_TOOLS: ReadonlySet<string> = new Set(['download-video']);
-
-/**
- * Tools whose page takes any file, though their manifest names no kind of
- * file: a tool that names none isn't offered for every file the launcher
- * holds. A link may give them files all the same, as a drop on their page
- * may.
- */
-export const ANY_FILE_TOOLS: ReadonlySet<string> = new Set([
-  'create-archive',
-  'extract-archive',
-]);
 
 /**
  * Tools whose page takes a folder dropped on it as itself, to work on,

@@ -13,7 +13,11 @@ import {
 import type { Launch } from 'offlane-core/shared/launcher/launch';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { catalog, groups } from 'offlane-core/shared';
-import { fitsPicked, kindsToPick } from '../../../shared/acceptFiles';
+import {
+  fitsPicked,
+  kindsToPick,
+  takesFilesOnPage,
+} from '../../../shared/acceptFiles';
 import { WandSparkles } from '../../components/icons';
 import type { ToolManifest } from '../../toolkit/types';
 import { offeredCatalog, offeredGroups } from '../../tools/appTools';
@@ -218,6 +222,16 @@ export function finderItems(
 export function toolKindsOf(toolId: string): readonly FileKind[] {
   const manifest = toolEntries.get(`tool:${toolId}`)?.manifest;
   return kindsToPick(manifest?.accepts ?? [], manifest?.extensions);
+}
+
+/** Whether a tool takes its files only on its page (see takesFilesOnPage),
+ *  by its id: ⇥ can't pick it first. */
+export function toolFilesOnPage(toolId: string): boolean {
+  const manifest = toolEntries.get(`tool:${toolId}`)?.manifest;
+  return (
+    manifest !== undefined &&
+    takesFilesOnPage(toolId, manifest.accepts ?? [], manifest.extensions)
+  );
 }
 
 /** Whether a row found is a file the tool picked first takes (see

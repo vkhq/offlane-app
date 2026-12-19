@@ -6,10 +6,13 @@ import { FILE_KINDS } from 'offlane-core/shared/fileKinds';
 import type { ToolInfo } from 'offlane-core/shared/launcher/fileTools';
 import {
   fitsPicked,
+  ANY_FILE_TOOLS,
   kindsToPick,
   openInstead,
+  pageFilesNote,
   refusalNote,
   splitByKind,
+  takesFilesOnPage,
 } from '../../shared/acceptFiles';
 
 const name = (item: string) => (item.startsWith('http') ? null : item);
@@ -318,6 +321,56 @@ describe('a tool picked first in the launcher', () => {
     assert.equal(
       fitsPicked({ source: 'app', title: 'a.mov', kind: 'video' }, ['video']),
       false,
+    );
+  });
+});
+
+describe('tools ⇥ can and can’t pick first', () => {
+  const manifestOf = (id: string) => {
+    const entry = catalog.find(({ manifest }) => manifest.id === id);
+    assert.ok(entry, id);
+    return entry.manifest;
+  };
+  const kindsOf = (id: string) => {
+    const { accepts, extensions } = manifestOf(id);
+    return kindsToPick(accepts ?? [], extensions);
+  };
+  const onPage = (id: string) => {
+    const { accepts, extensions } = manifestOf(id);
+    return takesFilesOnPage(id, accepts ?? [], extensions);
+  };
+
+  test('an Images tool has kinds to look for; the archive tools have none', () => {
+    assert.deepEqual(kindsOf('compress-images'), ['image']);
+    // Why ⇥ did nothing on them: their manifests name no kind of file, so
+    // there is nothing to look for, and no row of theirs for a file held.
+    assert.deepEqual(kindsOf('create-archive'), []);
+    assert.deepEqual(kindsOf('extract-archive'), []);
+  });
+
+  test('the archive tools take their files on their page alone', () => {
+    assert.equal(onPage('create-archive'), true);
+    assert.equal(onPage('extract-archive'), true);
+    for (const id of ANY_FILE_TOOLS) assert.equal(onPage(id), true, id);
+  });
+
+  test('no other tool is said to, whether it takes files or not', () => {
+    for (const { manifest } of catalog) {
+      if (ANY_FILE_TOOLS.has(manifest.id)) continue;
+      assert.equal(onPage(manifest.id), false, manifest.id);
+    }
+    assert.equal(takesFilesOnPage('record-screen', []), false);
+  });
+
+  test('once such a tool names its kinds, it is picked first instead', () => {
+    assert.equal(takesFilesOnPage('create-archive', ['file']), false);
+    assert.equal(takesFilesOnPage('extract-archive', [], ['zip']), false);
+  });
+
+  test('the note says what to press instead', () => {
+    assert.equal(
+      pageFilesNote('Create Archive'),
+      'Press ↵ to open Create Archive, then add its files there',
     );
   });
 });

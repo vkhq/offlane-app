@@ -98,6 +98,8 @@ export const dragsOut = (item: LauncherItem) =>
  * holds a file or an output, and on a tool that takes files, with nothing
  * held, asks which file (`tool-first`); otherwise it goes to the job
  * cards, if there are any, or does nothing, the keys staying in the field.
+ * On a tool that takes its files only on its page, which can't be picked
+ * first, it says so (`page-files`) rather than seem to do nothing.
  * ⇧⇥ goes back from a tool picked first, or lets go of what is held.
  */
 export function tabStep({
@@ -108,6 +110,7 @@ export function tabStep({
   ticked = 0,
   toolFirst = false,
   takesFiles = false,
+  filesOnPage = false,
 }: {
   shift: boolean;
   /** The selected row. */
@@ -121,13 +124,26 @@ export function tabStep({
   toolFirst?: boolean;
   /** The selected row is a tool that takes files. */
   takesFiles?: boolean;
-}): 'fill' | 'hold' | 'jobs' | 'let-go' | 'leave-tool' | 'tool-first' | 'stay' {
+  /** The selected row is a tool that takes its files only on its page. */
+  filesOnPage?: boolean;
+}):
+  | 'fill'
+  | 'hold'
+  | 'jobs'
+  | 'let-go'
+  | 'leave-tool'
+  | 'tool-first'
+  | 'page-files'
+  | 'stay' {
   if (shift) return toolFirst ? 'leave-tool' : held ? 'let-go' : 'stay';
   if (ticked) return 'hold';
   if (item?.actions.includes('fill')) return 'fill';
   if (holdsFile(item)) return 'hold';
   if (item?.source === 'tool' && takesFiles && !held && !toolFirst) {
     return 'tool-first';
+  }
+  if (item?.source === 'tool' && filesOnPage && !held && !toolFirst) {
+    return 'page-files';
   }
   return jobs ? 'jobs' : 'stay';
 }

@@ -168,3 +168,32 @@ export function fitsPicked(
       takesExtensions([item.kind ?? 'file'], [item.title], extensions))
   );
 }
+
+/**
+ * Tools whose page takes any file, though their manifest names no kind of
+ * file: a tool that names none isn't offered for every file the launcher
+ * holds. Their page takes files dropped on it, or given by a link.
+ */
+export const ANY_FILE_TOOLS: ReadonlySet<string> = new Set([
+  'create-archive',
+  'extract-archive',
+]);
+
+/**
+ * Whether a tool takes its files only on its page: its page takes them,
+ * but its manifest names no kind (`accepts`), so the launcher has no kind
+ * of file to look for when it is picked first, and is offered no row of it
+ * for files held. ⇥ can't hold such a tool, and says so (see pageFilesNote)
+ * rather than do nothing.
+ */
+export const takesFilesOnPage = (
+  toolId: string,
+  accepts: readonly FileKind[],
+  extensions?: readonly string[],
+): boolean =>
+  ANY_FILE_TOOLS.has(toolId) && kindsToPick(accepts, extensions).length === 0;
+
+/** What ⇥ says on the row of a tool that takes its files only on its
+ *  page: what to press instead. */
+export const pageFilesNote = (tool: string): string =>
+  `Press ↵ to open ${tool}, then add its files there`;

@@ -215,6 +215,41 @@ describe('⇥ and ⇧⇥', () => {
     assert.equal(at(row('held', ['do']), { held: true, jobs: true }), 'jobs');
   });
 
+  test('a tool that takes files is picked first, with nothing held', () => {
+    const takes = { takesFiles: true };
+    assert.equal(at(row('tool'), takes), 'tool-first');
+    assert.equal(at(row('tool'), { ...takes, held: true }), 'stay');
+    assert.equal(at(row('tool'), { ...takes, toolFirst: true }), 'stay');
+    // One that takes none goes to the job cards, or does nothing.
+    assert.equal(at(row('tool')), 'stay');
+    assert.equal(at(row('tool'), { jobs: true }), 'jobs');
+  });
+
+  test('a tool that takes its files only on its page says so', () => {
+    const onPage = { filesOnPage: true };
+    assert.equal(at(row('tool'), onPage), 'page-files');
+    assert.equal(at(row('tool'), { ...onPage, jobs: true }), 'page-files');
+    // Only where another tool would be picked first.
+    assert.equal(at(row('tool'), { ...onPage, held: true }), 'stay');
+    assert.equal(at(row('tool'), { ...onPage, toolFirst: true }), 'stay');
+    assert.equal(at(row('app'), onPage), 'stay');
+    // A tool that names its kinds is picked first, whatever else is said.
+    assert.equal(
+      at(row('tool'), { ...onPage, takesFiles: true }),
+      'tool-first',
+    );
+    assert.equal(
+      tabStep({
+        shift: true,
+        item: row('tool'),
+        held: false,
+        jobs: false,
+        ...onPage,
+      }),
+      'stay',
+    );
+  });
+
   test('⇧⇥ lets go, and only of something held', () => {
     assert.equal(
       tabStep({ shift: true, item: row('file'), held: true, jobs: true }),

@@ -53,6 +53,7 @@ import {
   PROMISE_NOTE,
 } from '../../shared/launcher/dropped';
 import type { FinderContext } from 'offlane-core/shared/launcher/finder';
+import { pageFilesNote } from '../../shared/acceptFiles';
 import {
   backspaceStep,
   escapeStep,
@@ -256,6 +257,7 @@ import {
   finderItems,
   fitsToolFirst,
   listedToolItems,
+  toolFilesOnPage,
   toolKindsOf,
   toolLaunches,
   toolsForDrag,
@@ -2681,10 +2683,16 @@ export function LauncherApp() {
                     takesFiles:
                       item?.source === 'tool' &&
                       toolKindsOf(item.id.replace(/^tool:/, '')).length > 0,
+                    filesOnPage:
+                      item?.source === 'tool' &&
+                      toolFilesOnPage(item.id.replace(/^tool:/, '')),
                   });
                   if (action === 'fill' && item) run(item, 'fill');
                   else if (action === 'tool-first' && item) pickTool(item);
                   else if (action === 'leave-tool') leaveTool();
+                  // A tool that can't be picked first: what to press instead.
+                  else if (action === 'page-files' && item)
+                    setToast(pageFilesNote(item.title));
                   // For a tool picked first: held, and what it offers listed.
                   else if (action === 'hold' && toolFirst)
                     pickForTool(
