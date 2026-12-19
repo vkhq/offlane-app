@@ -503,6 +503,32 @@ describe('the footer’s note of what ⌘Z did', () => {
     }
   });
 
+  test('a refusal said again, as by a second ⌘Z, says there is nothing to undo', () => {
+    const nothing = { text: 'Nothing to undo', slow: true, whole: true };
+    assert.equal(undoNote(0, 0), nothing.text);
+    for (const said of [
+      undoNote(0, 1),
+      undoNote(0, 1, 'photo-rotated (2).jpg'),
+      undoNote(0, 3),
+    ]) {
+      const first = undoNoteOf(said);
+      assert.equal(first.text, said);
+      // The second ⌘Z, as the first's note still shows: never the same
+      // note again, which the footer and VoiceOver would leave unsaid.
+      assert.deepEqual(undoNoteOf(said, first), nothing, said);
+      // Once that note has gone, the refusal is said in full again.
+      assert.deepEqual(undoNoteOf(said, null), first, said);
+      assert.deepEqual(undoNoteOf(said, { text: 'Copied' }), first, said);
+    }
+    // Undo answering nothing at all says so too.
+    assert.deepEqual(undoNoteOf(''), nothing);
+    assert.deepEqual(undoNoteOf('  ', { text: 'Copied' }), nothing);
+    // What was done is said as it is, whatever note shows.
+    assert.deepEqual(undoNoteOf(undoNote(1, 0), { text: undoNote(1, 0) }), {
+      text: undoNote(1, 0),
+    });
+  });
+
   test('is what the page shows as ⌘Z answers, or fails', () => {
     const app = readFileSync(
       path.join(
@@ -515,7 +541,7 @@ describe('the footer’s note of what ⌘Z did', () => {
       app.indexOf('const undoLatest = () =>'),
       app.indexOf('const cancelRun = () =>'),
     );
-    assert.match(undo, /setNote\(undoNoteOf\(said\)\)/);
+    assert.match(undo, /setNote\(\(shown\) => undoNoteOf\(said, shown\)\)/);
     assert.match(undo, /setNote\(\{[^}]*slow: true,\s*whole: true,?\s*\}\)/);
     assert.doesNotMatch(undo, /setToast\(/);
   });

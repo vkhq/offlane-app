@@ -12,7 +12,11 @@
 import { CARD_WORDS } from 'offlane-core/shared/capture/card';
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
-import { UNDO_KEY_MS, type UndoNext } from 'offlane-core/shared/launcher/undo';
+import {
+  UNDO_KEY_MS,
+  type UndoNext,
+  undoNote,
+} from 'offlane-core/shared/launcher/undo';
 import { savedName } from './cardDetail';
 import type { FooterNote } from './footerNote';
 import { NOTHING_TO_UNDO } from './undoNext';
@@ -76,10 +80,21 @@ const REFUSED = /^(?:Nothing to undo|Didn’t undo: .+)$/;
  * wrapping rather than cut short. Anything done whole is a short
  * note: files moved to the Trash, a row brought back ("Shown again"), or
  * what Quick Add added taken back.
+ *
+ * A ⌘Z is never left unanswered: where Undo answers nothing, or refuses
+ * again in the very words still shown (`shown`, the note in the footer as
+ * it answers), the footer would not change and VoiceOver would say
+ * nothing, so it says "Nothing to undo", in the core's own words for it.
  */
-export function undoNoteOf(said: string): FooterNote {
+export function undoNoteOf(
+  said: string,
+  shown: FooterNote | null = null,
+): FooterNote {
   const text = said.trim();
   const refused = REFUSED.test(text) || MOVED.exec(text)?.[2] !== undefined;
+  if (text === '' || (refused && shown?.text.trim() === text)) {
+    return { text: undoNote(0, 0), slow: true, whole: true };
+  }
   return refused ? { text: said, slow: true, whole: true } : { text: said };
 }
 

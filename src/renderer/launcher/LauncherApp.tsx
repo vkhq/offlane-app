@@ -1508,8 +1508,10 @@ export function LauncherApp() {
     void window.launcher
       .undo()
       .then((said) => {
-        // What it couldn't undo, and why, is given time to be read.
-        setNote(undoNoteOf(said));
+        // What it couldn't undo, and why, is given time to be read. Said
+        // against the note still shown, so a refusal said again, as by a
+        // second ⌘Z, is never lost in a footer that doesn't change.
+        setNote((shown) => undoNoteOf(said, shown));
         // A run undone keeps its card, saying so, as a capture's does.
         const sameShow = hides.current === hidesBefore;
         setUndone((now) => undoneAfter(now, run, said, sameShow, below));
