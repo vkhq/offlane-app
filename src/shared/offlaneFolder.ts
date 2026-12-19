@@ -838,6 +838,23 @@ export const FORGOT_WORDS = {
 const BESIDE_STAYS = 'Results keep saving beside the original.';
 const NO_ORIGINAL = 'Those with no original, such as a download,';
 
+/** What the page says under where results are saved, while a folder is in
+ *  use: whether that place is inside the folder, and so comes along when it
+ *  is copied. While Save Results is Beside the Original, only results with
+ *  no original are saved there, and it says so first. Where the setting
+ *  isn't known, it speaks of the place alone, as before. */
+export function resultsPlaceWords(
+  inFolder: boolean,
+  saveResults: SaveResults = 'folder',
+): string {
+  const where = inFolder
+    ? 'are saved in your Offlane folder, so they come along when you copy it.'
+    : 'are saved outside your Offlane folder, so they don’t come along when you copy it.';
+  return saveResults === 'beside'
+    ? `Results are saved beside the original. ${NO_ORIGINAL} ${where}`
+    : `Results ${where}`;
+}
+
 /** Said once Stop Using has put results back in the Download Folder,
  *  named as words, as they were saved inside the folder no longer used.
  *  While Save Results is Beside the Original, only those with no original

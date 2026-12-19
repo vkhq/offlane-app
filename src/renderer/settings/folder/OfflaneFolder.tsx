@@ -35,6 +35,7 @@ import {
   PRIVACY_WORDS,
   READABLE_PARTS,
   resultsHereRefusal,
+  resultsPlaceWords,
   type SaveResults,
   savedWords,
   STOP_WORDS,
@@ -768,12 +769,11 @@ export function OfflaneFolder() {
               label={view.results.place}
               note={
                 view.results.inFolder ? (
-                  'Results are saved in your Offlane folder, so they come along when you copy it.'
+                  resultsPlaceWords(true, view.saveResults)
                 ) : (
                   <>
                     <span className="block">
-                      Results are saved outside your Offlane folder, so they
-                      don’t come along when you copy it.
+                      {resultsPlaceWords(false, view.saveResults)}
                     </span>
                     {resultsRefusal && (
                       <span className="block">{resultsRefusal}</span>

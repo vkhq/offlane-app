@@ -17,6 +17,7 @@ import {
   type FolderDone,
   NO_FOLDER_WORDS,
   type OfflaneFolderApi,
+  resultsPlaceWords,
   type SaveResults,
   STOP_WORDS,
   stopResultsWords,
@@ -330,6 +331,25 @@ describe('Home’s folder card after Stop Using', () => {
       assert.doesNotMatch(page.body.textContent, /beside the original/);
     } finally {
       await close();
+    }
+  });
+
+  test('results saved outside the folder are said so, as Save Results says', async () => {
+    for (const save of ['folder', 'beside'] as const) {
+      saveResults = save;
+      const close = await draw();
+      try {
+        const words = resultsPlaceWords(false, save);
+        assert.equal(findAll(page.body, words).length > 0, true, save);
+        assert.match(words, /outside your Offlane folder/);
+        assert.equal(
+          page.body.textContent.includes('beside the original'),
+          save === 'beside',
+          save,
+        );
+      } finally {
+        await close();
+      }
     }
   });
 

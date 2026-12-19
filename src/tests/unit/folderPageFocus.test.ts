@@ -27,6 +27,7 @@ import {
   type OfflaneFolderApi,
   resultsBackWords,
   resultsNotBackWords,
+  resultsPlaceWords,
   type SaveResults,
   stopResultsWords,
 } from '../../shared/offlaneFolder';
@@ -663,6 +664,52 @@ describe('where results go, with no folder in use', () => {
     } finally {
       await close();
     }
+  });
+
+  test('with a folder in use, the Results section follows Save Results', async () => {
+    // This page's results are saved inside the folder.
+    for (const save of ['folder', 'beside', null] as const) {
+      saveResults = save;
+      const close = await draw();
+      try {
+        const words = resultsPlaceWords(true, save);
+        assert.equal(findAll(page.body, words).length > 0, true, String(save));
+        assert.equal(
+          page.body.textContent.includes('beside the original'),
+          save === 'beside',
+          String(save),
+        );
+      } finally {
+        await close();
+      }
+    }
+  });
+
+  test('the Results section’s words say beside the original only where set', () => {
+    for (const inFolder of [true, false]) {
+      const plain = resultsPlaceWords(inFolder, 'folder');
+      // Left out, or not known, it speaks of the place alone, as before.
+      assert.equal(resultsPlaceWords(inFolder), plain);
+      assert.equal(resultsPlaceWords(inFolder, null), plain);
+      assert.doesNotMatch(plain, /beside the original/);
+      const beside = resultsPlaceWords(inFolder, 'beside');
+      assert.match(beside, /^Results are saved beside the original\. /);
+      // Only those with no original go to the save folder; whether that
+      // comes along with the folder is said of them alone.
+      assert.match(
+        beside,
+        /Those with no original, such as a download, are saved /,
+      );
+      assert.ok(beside.endsWith(plain.replace(/^Results /, '')));
+    }
+    assert.equal(
+      resultsPlaceWords(true),
+      'Results are saved in your Offlane folder, so they come along when you copy it.',
+    );
+    assert.equal(
+      resultsPlaceWords(false),
+      'Results are saved outside your Offlane folder, so they don’t come along when you copy it.',
+    );
   });
 
   test('the intro leaves out its sentence of it only where asked', () => {
