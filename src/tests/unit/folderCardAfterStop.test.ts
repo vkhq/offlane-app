@@ -191,7 +191,7 @@ before(async () => {
           Fragment,
           null,
           createElement(FolderCard, {
-            afterNotNow: () => searchField.focus(),
+            afterGone: () => searchField.focus(),
           }),
           createElement(OfflaneFolder),
         ),

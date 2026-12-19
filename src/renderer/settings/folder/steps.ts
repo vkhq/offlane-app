@@ -56,6 +56,10 @@ export function firstStep(
   return folder === 'none' ? 'folder' : 'toolkits';
 }
 
+/** What is said once the screens close after Set Password: the screen
+ *  goes with its button, so the page that had them says it instead. */
+export const PASSWORD_SET_WORDS = 'Password set';
+
 /** What is known of an Offlane folder already, from the screen that opened
  *  it, which offered a Password field: whether the folder has a password,
  *  and whether one was typed there. */

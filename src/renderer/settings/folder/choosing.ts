@@ -7,11 +7,12 @@ import { useSyncExternalStore } from 'react';
 // folder stands (Settings' page, Home's card) can look again once they end,
 // without drawing them.
 
-/** Whether the screens are open, and how many times they have ended, so
- *  a page can show what changed once they do. */
-type State = { open: boolean; ended: number };
+/** Whether the screens are open, how many times they have ended, so a
+ *  page can show what changed once they do, and what they said as they
+ *  last ended ("Password set"), for the page to say, as they have gone. */
+type State = { open: boolean; ended: number; said: string };
 
-let state: State = { open: false, ended: 0 };
+let state: State = { open: false, ended: 0, said: '' };
 const listeners = new Set<() => void>();
 
 const set = (next: State) => {
@@ -24,9 +25,10 @@ export const startFolderChoosing = () => {
   if (!state.open) set({ ...state, open: true });
 };
 
-/** Closes the screens: they are done, or put off. */
-export const endFolderChoosing = () =>
-  set({ open: false, ended: state.ended + 1 });
+/** Closes the screens: they are done, or put off, saying `said`, if
+ *  anything. */
+export const endFolderChoosing = (said = '') =>
+  set({ open: false, ended: state.ended + 1, said });
 
 export const useFolderChoosing = () =>
   useSyncExternalStore(

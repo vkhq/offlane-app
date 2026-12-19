@@ -18,9 +18,14 @@ export {
  * The screens, drawn by the window while they are open. Results stay where
  * they are, as for any install set up before. They stay open once the
  * folder is in use, which Settings shows behind them, until the person is
- * done with its password.
+ * done with its password; a password set is then said by Settings' page.
  */
 export function SettingsFolderSteps() {
   const { open } = useFolderChoosing();
-  return open ? <FolderSteps keepsResults onDone={endFolderChoosing} /> : null;
+  return open ? (
+    <FolderSteps
+      keepsResults
+      onDone={(_state, said) => endFolderChoosing(said)}
+    />
+  ) : null;
 }

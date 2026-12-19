@@ -31,6 +31,7 @@ import {
   folderIntro,
   type FolderKnown,
   type OpenedLock,
+  PASSWORD_SET_WORDS,
   passwordStep,
   resultsStay,
 } from './steps';
@@ -295,8 +296,14 @@ function FolderScreen({
   );
 }
 
-/** The second screen: a password that locks what's private in the folder. */
-export function PasswordScreen({ onDone }: { onDone: () => void }) {
+/** The second screen: a password that locks what's private in the folder.
+ *  It is done with what to say once it has closed: that the password was
+ *  set, or nothing where it was put off. */
+export function PasswordScreen({
+  onDone,
+}: {
+  onDone: (said?: string) => void;
+}) {
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
@@ -328,7 +335,7 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
       await bridge.setPassword(password);
       setPassword('');
       setAgain('');
-      onDone();
+      onDone(PASSWORD_SET_WORDS);
     } catch (error) {
       setProblem(errorText(error));
     } finally {
@@ -341,14 +348,14 @@ export function PasswordScreen({ onDone }: { onDone: () => void }) {
       title="Protect What’s Private"
       text="A password locks your snippets, notes, recipes, signatures and history in this folder. You’ll type it once on a new Mac. If you forget it, nobody can open them, us included."
       onSubmit={(event) => void submit(event)}
-      onEscape={busy ? undefined : onDone}
+      onEscape={busy ? undefined : () => onDone()}
       footer={
         <>
           <span className="flex-1" />
           <button
             type="button"
             disabled={busy}
-            onClick={onDone}
+            onClick={() => onDone()}
             className={quietButton}
           >
             Not Now
@@ -506,15 +513,20 @@ export function FolderSteps({
   /** Opened from Home, for an install set up before: it keeps its save
    *  folder, which the screen says, and can be closed at any time. */
   keepsResults: boolean;
-  onDone: (state: FolderKnown) => void;
+  /** The screens are over: how the folder stands, and what the page that
+   *  had them says now that they are gone ("Password set"), if anything. */
+  onDone: (state: FolderKnown, said?: string) => void;
 }) {
   const [screen, setScreen] = useState<
     'folder' | 'open' | 'opening' | 'password' | 'unlock' | 'needs'
   >('folder');
+  /** What is said once the screens close: a password set is said by the
+   *  page, as the screen that would say it goes. */
+  const said = useRef<string | undefined>(undefined);
   /** Tells whoever opened the screens that they are over. */
   const told = (state: FolderKnown) => {
     folderTrace('steps.done', state ?? undefined);
-    onDone(state);
+    onDone(state, said.current);
   };
   // Noted for the trace, which is off unless asked for: when the screens
   // are drawn and taken away, and each screen shown between.
@@ -591,7 +603,16 @@ export function FolderSteps({
       />
     );
   }
-  if (screen === 'password') return <PasswordScreen onDone={finish} />;
+  if (screen === 'password') {
+    return (
+      <PasswordScreen
+        onDone={(words) => {
+          said.current = words;
+          finish();
+        }}
+      />
+    );
+  }
   if (screen === 'unlock') return <UnlockScreen onDone={finish} />;
   if (screen === 'opening' && used) {
     return <OpeningScreen first={used} onDone={afterUse} />;
@@ -716,10 +737,13 @@ export function FolderCardView({
  * The card on Home for an install set up before: put once, and nothing
  * moves until the person chooses. Choose Folder… opens the same screens a
  * new install sees; Not Now only closes it, for good, so the line under
- * the buttons says where a folder can be chosen later. `afterNotNow` is
- * where the focus goes then, as the button that had it goes with the card.
+ * the buttons says where a folder can be chosen later. `afterGone` is
+ * where the focus goes then, as the button that had it goes with the card,
+ * and once the screens close with a folder chosen, which takes the card
+ * away too. What they say once closed ("Password set") is said here, as
+ * the screen that would say it has gone.
  */
-export function FolderCard({ afterNotNow }: { afterNotNow?: () => void }) {
+export function FolderCard({ afterGone }: { afterGone?: () => void }) {
   const [known, setKnown] = useFolderKnown();
   // One question on Home at a time: the one about usage data goes first.
   const sharing = useSharing();
@@ -727,6 +751,21 @@ export function FolderCard({ afterNotNow }: { afterNotNow?: () => void }) {
   const answered = useFolderCardAnswered();
   const usedBefore = useFolderUsedBefore();
   const [choosing, setChoosing] = useState(false);
+  /** What the screens said as they closed, and how many times they closed
+   *  with a folder chosen, each a reason to look for the focus. */
+  const [said, setSaid] = useState('');
+  const [chosen, setChosen] = useState(0);
+  // The card goes once a folder is chosen, and the screens' own Choose
+  // Folder… with it: the focus would drop to the page, so it goes where
+  // Not Now sends it. It is looked for once the screens have gone, which
+  // give it back to what opened them where that is still there.
+  const seenChosen = useRef(chosen);
+  useEffect(() => {
+    if (seenChosen.current === chosen) return;
+    seenChosen.current = chosen;
+    const at = document.activeElement;
+    if (at === null || at === document.body || !at.isConnected) afterGone?.();
+  }, [chosen, afterGone]);
   // Read once, as Home first shows: the card is for an install past its
   // first start, which has chosen its toolkits.
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
@@ -766,28 +805,36 @@ export function FolderCard({ afterNotNow }: { afterNotNow?: () => void }) {
     answered,
     asking,
   });
-  if (!shows && !choosing) return null;
 
   return (
     <>
+      {/* Always drawn while Home is, so what is put in it is announced. */}
+      <p role="status" className="sr-only">
+        {said}
+      </p>
       {shows && (
         <FolderCardView
           usedBefore={usedBefore}
           onNotNow={() => {
             card.answer();
-            afterNotNow?.();
+            afterGone?.();
           }}
-          onChoose={() => setChoosing(true)}
+          onChoose={() => {
+            setSaid('');
+            setChoosing(true);
+          }}
         />
       )}
       {choosing && (
         <FolderSteps
           keepsResults
-          onDone={(state) => {
+          onDone={(state, words) => {
             setChoosing(false);
+            setSaid(words ?? '');
             if (state !== null) {
               setKnown(state);
               card.answer();
+              setChosen((count) => count + 1);
             }
           }}
         />

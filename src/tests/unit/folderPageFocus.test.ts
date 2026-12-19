@@ -30,6 +30,7 @@ import {
 } from '../../shared/offlaneFolder';
 import type { StillNeededApi } from '../../shared/stillNeeded';
 import { STILL_NEEDED_LOOK_MS } from '../../renderer/settings/folder/stillNeededTurns';
+import { PASSWORD_SET_WORDS } from '../../renderer/settings/folder/steps';
 import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
 
 const HOME = '/Users/someone';
@@ -350,6 +351,33 @@ describe('the focus, as buttons are turned off or go', () => {
       assert.ok(focused(button('Show in Finder')), 'not left on the page');
     } finally {
       await close();
+    }
+  });
+
+  test('says a password the screens set, once, with the focus on Show in Finder', async () => {
+    core.inUse = false;
+    const close = await draw();
+    try {
+      await press(button('Choose Folder…'));
+      // Set Password's screen goes with its button, and the focus with it.
+      core.inUse = true;
+      page.activeElement = page.body;
+      await act(async () => choosing.endFolderChoosing(PASSWORD_SET_WORDS));
+      await settle();
+      assert.ok(focused(button('Show in Finder')), 'not left on the page');
+      const said = findAll(page.body, PASSWORD_SET_WORDS).filter(
+        (element) => element.getAttribute('role') === 'status',
+      );
+      assert.equal(said.length, 1, 'said once, as news');
+    } finally {
+      await close();
+    }
+    // A page drawn afterwards doesn't say it again.
+    const again = await draw();
+    try {
+      assert.equal(findAll(page.body, PASSWORD_SET_WORDS).length, 0);
+    } finally {
+      await again();
     }
   });
 

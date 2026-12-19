@@ -312,7 +312,11 @@ export function OfflaneFolder() {
   const [asking, setAsking] = useState<FolderPickView | null>(null);
   /** Whether the screens that choose a folder are open, which the window
    *  holds (see SettingsSteps.tsx), and how many times they have ended. */
-  const { open: choosing, ended: screensEnded } = useFolderChoosing();
+  const {
+    open: choosing,
+    ended: screensEnded,
+    said: screensSaid,
+  } = useFolderChoosing();
   const [stopping, setStopping] = useState(false);
   /** Whether the question before the old copy goes in the Trash is open. */
   const [trashing, setTrashing] = useState(false);
@@ -369,11 +373,18 @@ export function OfflaneFolder() {
   }, [api]);
 
   // Once the screens end, how the folder stands now, and its size. A page
-  // drawn after they ended reads both as it first draws.
+  // drawn after they ended reads both as it first draws. What they said
+  // as they closed ("Password set") is said at the top, as their screen
+  // has gone with its button; a page drawn later doesn't say it again.
   const seenEnd = useRef(screensEnded);
   useEffect(() => {
     if (!api || seenEnd.current === screensEnded) return;
     seenEnd.current = screensEnded;
+    if (screensSaid !== '') {
+      setError('');
+      setSaid(screensSaid);
+      setSaidBy(null);
+    }
     let live = true;
     api.details().then(
       (now) => {
@@ -387,7 +398,7 @@ export function OfflaneFolder() {
     return () => {
       live = false;
     };
-  }, [api, screensEnded]);
+  }, [api, screensEnded, screensSaid]);
 
   // The screens give the focus back to Choose Folder…, which opened them,
   // but a folder opened on them takes that button away with the part of

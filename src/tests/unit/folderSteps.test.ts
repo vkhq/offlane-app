@@ -301,7 +301,7 @@ describe('Home’s card', () => {
     );
     assert.match(
       home,
-      /<FolderCard afterNotNow=\{\(\) => searchField\.current\?\.focus\(\)\} \/>/,
+      /<FolderCard afterGone=\{\(\) => searchField\.current\?\.focus\(\)\} \/>/,
     );
   });
 });
