@@ -54,6 +54,7 @@ import {
   showFolderCardAgain,
   useFolderUsedBefore,
 } from './FolderSteps';
+import { PASSWORD_NEWS_MS } from './steps';
 import { StillNeededRow } from './StillNeeded';
 
 // Settings › Offlane Folder: the folder Offlane saves everything to, so it
@@ -254,10 +255,14 @@ function SaidHere({ error, said }: { error: string; said: string }) {
 function Said({
   error,
   said,
+  news = '',
   id,
 }: {
   error: string;
   said: string;
+  /** News drawn here only for the eye, while the page's own status says
+   *  it to VoiceOver (see PASSWORD_NEWS_MS). */
+  news?: string;
   /** The error's id, so the field it is about can point at it. */
   id?: string;
 }) {
@@ -268,9 +273,18 @@ function Said({
       </p>
     );
   }
-  return said ? (
-    <p role="status" className="text-xs text-ink-soft">
-      {said}
+  if (said) {
+    return (
+      <p role="status" className="text-xs text-ink-soft">
+        {said}
+      </p>
+    );
+  }
+  // Hidden from VoiceOver, which has the same words in the page's status:
+  // read here too, they would be met twice.
+  return news ? (
+    <p aria-hidden="true" data-news className="text-xs text-ink-soft">
+      {news}
     </p>
   ) : null;
 }
@@ -310,6 +324,21 @@ export function OfflaneFolder() {
    *  (`SAID_BY_BUTTON`), and is said by it; null when it is said at the
    *  top. */
   const [saidBy, setSaidBy] = useState<string | null>(null);
+  /** A password's news, said at the top for a while and then let go: a
+   *  new one each time, so the same words said again are given their time
+   *  again. */
+  const [news, setNews] = useState<{ words: string } | null>(null);
+  useEffect(() => {
+    if (news === null) return;
+    const timer = setTimeout(() => setNews(null), PASSWORD_NEWS_MS);
+    return () => clearTimeout(timer);
+  }, [news]);
+  /** Says a password's news at the top, in place of anything said there. */
+  const sayNews = (words: string) => {
+    setSaid('');
+    setSaidBy(null);
+    setNews(words === '' ? null : { words });
+  };
   /** Where the folder would move to, kept by main until Move Here. */
   const [asking, setAsking] = useState<FolderPickView | null>(null);
   /** Whether the screens that choose a folder are open, which the window
@@ -376,16 +405,16 @@ export function OfflaneFolder() {
 
   // Once the screens end, how the folder stands now, and its size. A page
   // drawn after they ended reads both as it first draws. What they said
-  // as they closed ("Password set") is said at the top, as their screen
-  // has gone with its button; a page drawn later doesn't say it again.
+  // as they closed ("Password set") is said at the top for a while, as
+  // their screen has gone with its button; a page drawn later doesn't say
+  // it again.
   const seenEnd = useRef(screensEnded);
   useEffect(() => {
     if (!api || seenEnd.current === screensEnded) return;
     seenEnd.current = screensEnded;
     if (screensSaid !== '') {
       setError('');
-      setSaid(screensSaid);
-      setSaidBy(null);
+      sayNews(screensSaid);
     }
     let live = true;
     api.details().then(
@@ -533,6 +562,7 @@ export function OfflaneFolder() {
   ) => {
     setError('');
     setSaid('');
+    setNews(null);
     setSaidBy(SAID_BY_BUTTON.has(which) ? which : null);
     const from = document.activeElement;
     let failed = false;
@@ -628,7 +658,7 @@ export function OfflaneFolder() {
             resultsSaid={said !== '' && saidBy === 'stop'}
             disabled={disabled || choosing}
             onChoose={startFolderChoosing}
-            footer={<Said error={error} said={said} />}
+            footer={<Said error={error} said={said} news={news?.words} />}
           />
           <WhatIsSaved view={view} size={undefined} />
         </>
@@ -656,7 +686,9 @@ export function OfflaneFolder() {
             <>
               {question}
               {trashQuestion}
-              {saidBy === null && <Said error={error} said={said} />}
+              {saidBy === null && (
+                <Said error={error} said={said} news={news?.words} />
+              )}
             </>
           }
         >
@@ -757,8 +789,9 @@ export function OfflaneFolder() {
           disabled={disabled}
           onBusy={(on) => setBusy(on ? 'password' : null)}
           onDone={(words) => {
-            setSaidBy(null);
-            setSaid(words);
+            // Said for a while: the section's own heading says a password
+            // is set from then on, and the two read as one thing twice.
+            sayNews(words);
             reload();
           }}
         />
@@ -923,7 +956,16 @@ export function OfflaneFolder() {
   // The screens a first start shows, the folder then its password, are
   // drawn by the window, not here (see SettingsSteps.tsx), so this page
   // drawn afresh never takes them away.
-  return page();
+  return (
+    <>
+      {/* Always drawn while the page is, so what is put in it is announced:
+      a line first drawn with its words in it is only text to VoiceOver. */}
+      <p role="status" className="sr-only">
+        {news?.words ?? ''}
+      </p>
+      {page()}
+    </>
+  );
 }
 
 /**

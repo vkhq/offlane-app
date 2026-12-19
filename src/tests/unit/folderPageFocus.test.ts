@@ -33,7 +33,10 @@ import {
 } from '../../shared/offlaneFolder';
 import type { StillNeededApi } from '../../shared/stillNeeded';
 import { STILL_NEEDED_LOOK_MS } from '../../renderer/settings/folder/stillNeededTurns';
-import { PASSWORD_SET_WORDS } from '../../renderer/settings/folder/steps';
+import {
+  PASSWORD_NEWS_MS,
+  PASSWORD_SET_WORDS,
+} from '../../renderer/settings/folder/steps';
 import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
 
 const HOME = '/Users/someone';
@@ -53,6 +56,8 @@ const core = {
   moveFails: false,
   /** Whether Move Here's answer is held until the test lets it go. */
   moveHeld: false,
+  /** Whether the folder has a password yet. */
+  password: true,
 };
 
 /** Where the folder dialog behind Move… says to move to. */
@@ -69,8 +74,10 @@ const details = () =>
       path: core.inUse ? FOLDER : null,
       state: core.inUse ? 'ready' : 'none',
       words: 'Saved to your Offlane folder.',
-      private: 'saved',
-      privateWords: 'What’s private is locked with your password.',
+      private: core.password ? 'saved' : 'no-password',
+      privateWords: core.password
+        ? 'What’s private is locked with your password.'
+        : 'Not saved to the folder until you set a password.',
       savedAt: 1_700_000_000_000,
       waiting: 0,
       newer: 0,
@@ -120,6 +127,20 @@ function findAll(node: FakeNode, text: string): FakeElement[] {
 const button = (text: string) =>
   findAll(page.body, text).find((element) => element.tagName === 'BUTTON');
 
+/** Every element under `node`. */
+const all = (node: FakeNode): FakeElement[] => [
+  ...(node instanceof FakeElement ? [node] : []),
+  ...node.childNodes.flatMap(all),
+];
+
+/** What React gave an element. */
+function propsOf<T>(element: FakeElement | undefined): T {
+  assert.ok(element, 'the element is there');
+  return Object.entries(element).find(([name]) =>
+    name.startsWith('__reactProps$'),
+  )?.[1] as T;
+}
+
 /** Waits for what the page asked main, and what it then drew. */
 const settle = async () => {
   for (let at = 0; at < 3; at += 1) {
@@ -157,7 +178,10 @@ before(async () => {
     change: never,
     open: never,
     use: never,
-    setPassword: never,
+    setPassword: async () => {
+      core.password = true;
+      return { view: details(), note: PASSWORD_SET_WORDS };
+    },
     unlock: never,
     details: async () => details(),
     size: async () => null,
@@ -270,6 +294,7 @@ beforeEach(() => {
   core.needs = false;
   core.moveFails = false;
   core.moveHeld = false;
+  core.password = true;
   movingNow = null;
   checking = null;
   choosingPlace = null;
@@ -399,6 +424,133 @@ describe('the focus, as buttons are turned off or go', () => {
       await act(async () => choosing.endFolderChoosing());
       await settle();
       assert.ok(focused(button('Choose Folder…')));
+    } finally {
+      await close();
+    }
+  });
+});
+
+/** The page's own status, which says a password's news to VoiceOver. */
+const newsStatus = () =>
+  all(page.body).filter(
+    (element) =>
+      element.tagName === 'P' &&
+      element.getAttribute('role') === 'status' &&
+      element.getAttribute('class') === 'sr-only',
+  );
+
+/** The lines that draw a password's news for the eye. */
+const newsDrawn = () =>
+  all(page.body).filter((element) => element.hasAttribute('data-news'));
+
+/** Waits as `settle` does, while the test holds the clock. */
+const settleHeld = async () => {
+  for (let at = 0; at < 3; at += 1) {
+    await act(async () => {
+      for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    });
+  }
+};
+
+describe('a password’s news at the top of the page', () => {
+  test('is put in a status drawn before it, and goes after a while', async () => {
+    core.inUse = false;
+    const close = await draw();
+    try {
+      await press(button('Choose Folder…'));
+      const [status] = newsStatus();
+      assert.ok(status, 'the status is drawn before anything is said');
+      assert.equal(status.textContent, '');
+      assert.equal(newsDrawn().length, 0);
+      core.inUse = true;
+      mock.timers.enable({ apis: ['setTimeout'] });
+      try {
+        await act(async () => choosing.endFolderChoosing(PASSWORD_SET_WORDS));
+        await settleHeld();
+        // The same status, though the page behind it has changed: only
+        // words put in a status already there are announced.
+        assert.equal(newsStatus().length, 1);
+        assert.ok(newsStatus()[0] === status, 'the status was not redrawn');
+        assert.equal(status.textContent, PASSWORD_SET_WORDS);
+        // Drawn for the eye, and not read a second time.
+        const [line] = newsDrawn();
+        assert.ok(line);
+        assert.equal(line.textContent, PASSWORD_SET_WORDS);
+        assert.equal(line.getAttribute('aria-hidden'), 'true');
+        assert.equal(line.getAttribute('role'), null);
+        // It stays for its time, then goes; the Password section's
+        // heading says a password is set from then on.
+        await act(async () => mock.timers.tick(PASSWORD_NEWS_MS - 1));
+        assert.equal(newsDrawn().length, 1, 'not before its time');
+        await act(async () => mock.timers.tick(1));
+        assert.equal(newsDrawn().length, 0);
+        assert.equal(status.textContent, '');
+        assert.equal(findAll(page.body, PASSWORD_SET_WORDS).length, 0);
+        assert.equal(findAll(page.body, 'Password Set').length > 0, true);
+      } finally {
+        mock.timers.reset();
+      }
+    } finally {
+      await close();
+    }
+  });
+
+  test('is said the same way by Set Password on the page itself', async () => {
+    core.password = false;
+    const close = await draw();
+    try {
+      const [status] = newsStatus();
+      assert.ok(status);
+      for (const name of ['New password', 'New password again']) {
+        const field = all(page.body).find(
+          (element) => element.getAttribute('aria-label') === name,
+        );
+        await act(async () =>
+          propsOf<{ onChange: (event: unknown) => void }>(field).onChange({
+            target: { value: 'a long enough secret' },
+          }),
+        );
+      }
+      const form = all(page.body).find((element) => element.tagName === 'FORM');
+      mock.timers.enable({ apis: ['setTimeout'] });
+      try {
+        await act(async () =>
+          propsOf<{ onSubmit: (event: unknown) => void }>(form).onSubmit({
+            preventDefault() {},
+          }),
+        );
+        await settleHeld();
+        assert.ok(newsStatus()[0] === status, 'the status was not redrawn');
+        assert.equal(status.textContent, PASSWORD_SET_WORDS);
+        assert.equal(newsDrawn().length, 1);
+        // Said once to VoiceOver: no other status has the words.
+        const statuses = findAll(page.body, PASSWORD_SET_WORDS).filter(
+          (element) => element.getAttribute('role') === 'status',
+        );
+        assert.equal(statuses.length, 1);
+        await act(async () => mock.timers.tick(PASSWORD_NEWS_MS));
+        assert.equal(newsDrawn().length, 0);
+        assert.equal(status.textContent, '');
+      } finally {
+        mock.timers.reset();
+      }
+    } finally {
+      await close();
+    }
+  });
+
+  test('goes at once as something else on the page is asked for', async () => {
+    core.password = false;
+    const close = await draw();
+    try {
+      await act(async () => choosing.endFolderChoosing(PASSWORD_SET_WORDS));
+      await settle();
+      assert.equal(newsDrawn().length, 1);
+      await press(button('Check Folder'));
+      assert.equal(newsDrawn().length, 0);
+      assert.equal(newsStatus()[0]?.textContent, '');
+      await act(async () => checking?.answer());
+      await settle();
     } finally {
       await close();
     }

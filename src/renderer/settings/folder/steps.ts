@@ -60,6 +60,12 @@ export function firstStep(
  *  goes with its button, so the page that had them says it instead. */
 export const PASSWORD_SET_WORDS = 'Password set';
 
+/** How long a password's news ("Password set") stays at the top of
+ *  Settings' page for the folder: long enough to read, then it goes, as
+ *  the Password section just below says the same from then on in its own
+ *  heading ("Password Set"). */
+export const PASSWORD_NEWS_MS = 8000;
+
 /** What is known of an Offlane folder already, from the screen that opened
  *  it, which offered a Password field: whether the folder has a password,
  *  and whether one was typed there. */
