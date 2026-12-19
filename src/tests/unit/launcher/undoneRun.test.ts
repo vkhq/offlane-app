@@ -562,7 +562,12 @@ describe('the footer’s note of what ⌘Z did', () => {
       undo,
       /setNote\(\(shown\) => saidAfresh\(undoNoteOf\(said, shown\), shown\)\)/,
     );
-    assert.match(undo, /setNote\(\{[^}]*slow: true,\s*whole: true,?\s*\}\)/);
+    // A failure is an answer too: the same one again is said afresh.
+    assert.match(
+      undo,
+      /const failed: FooterNote = \{[^}]*slow: true,\s*whole: true,?\s*\};\s*setNote\(\(shown\) => saidAfresh\(failed, shown\)\)/,
+    );
+    assert.doesNotMatch(undo, /setNote\(\{/);
     assert.doesNotMatch(undo, /setToast\(/);
   });
 });

@@ -1530,12 +1530,14 @@ export function LauncherApp() {
       })
       .catch((error) => {
         console.error('[launcher] undo failed:', error);
-        // Why it failed, drawn whole as a refusal is.
-        setNote({
+        // Why it failed, drawn whole as a refusal is; said afresh as any
+        // answer to ⌘Z is, so the same failure again is still read again.
+        const failed: FooterNote = {
           text: error instanceof Error ? error.message : String(error),
           slow: true,
           whole: true,
-        });
+        };
+        setNote((shown) => saidAfresh(failed, shown));
         // Nothing was undone: the run's card may say ⌘Z undoes it again.
         if (run) {
           pressedFor.current = pressFailed(pressedFor.current, run.id);
