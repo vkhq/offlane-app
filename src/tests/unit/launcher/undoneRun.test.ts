@@ -15,11 +15,16 @@ import {
   quickJobActions,
 } from 'offlane-core/shared/launcher/quickJobs';
 import { undoneNote } from 'offlane-core/shared/launcher/quickAdd';
+import {
+  type FinishedRun,
+  finishedItem,
+} from 'offlane-core/shared/launcher/finished';
 import { UNDO_KEY_MS, undoNote } from 'offlane-core/shared/launcher/undo';
 import {
   keptUndone,
   olderThan,
   notUndone,
+  placeKept,
   type RunCard,
   runToUndo,
   UNDONE_KEPT,
@@ -28,6 +33,8 @@ import {
   undoneCard,
   undoneLine,
   undoNoteOf,
+  undoneRow,
+  type UndoneRow,
   withUndone,
 } from '../../../shared/launcher/undoneRun';
 import {
@@ -386,6 +393,81 @@ describe('a run undone', () => {
     assert.doesNotMatch(undoneClass, /\btext-launcher-done\b/);
     // The core's own cards are never drawn as undone.
     assert.equal(withUndone([job('a')], [card])[1].undone, undefined);
+  });
+});
+
+describe('a run’s row under Just Finished, undone', () => {
+  const row = (id: string, extra: Partial<FinishedRun> = {}) =>
+    finishedItem({
+      id: `${id}0000000-0000-4000-8000-000000000000`,
+      title: 'Muted clip.mov',
+      detail: 'Saved as clip muted.mov (4.2 MB).',
+      state: 'done',
+      made: 1,
+      endedAt: NOW - 60_000,
+      carded: false,
+      seen: true,
+      retry: false,
+      undo: true,
+      ...extra,
+    });
+
+  test('keeps a row saying what Undo did, as its card would', () => {
+    const was = row('b');
+    const kept = undoneRow(was, undoNote(1, 0));
+    assert.ok(kept, 'a row is kept');
+    assert.equal(kept.id, was.id);
+    assert.equal(kept.source, 'run');
+    assert.equal(kept.title, 'Muted clip.mov');
+    assert.equal(kept.subtitle, 'Undone: clip muted.mov moved to the Trash');
+    // It made nothing now: Dismiss alone, and it takes no selection.
+    assert.deepEqual(kept.actions, ['dismiss']);
+    assert.equal(kept.fresh, undefined);
+    // Some left: the core's words of what was left and why, as a card's.
+    assert.equal(
+      undoneRow(
+        row('c', { made: 2, detail: 'Saved as a.mov, b.mov (2 files, 1 MB).' }),
+        undoNote(1, 1),
+      )?.subtitle,
+      CARD_WORDS.undone(1, 1),
+    );
+  });
+
+  test('keeps none where Undo moved nothing, or for a row that isn’t a run’s', () => {
+    assert.equal(undoneRow(row('b'), 'Nothing to undo'), null);
+    assert.equal(
+      undoneRow(row('b'), 'Didn’t undo: 1 file has changed since the run.'),
+      null,
+    );
+    assert.equal(
+      undoneRow({ ...row('b'), source: 'file' }, undoNote(1, 0)),
+      null,
+    );
+  });
+
+  test('takes the place of the core’s row, above the rows older than it', () => {
+    const newer = row('c');
+    const was = row('b');
+    const older = row('a');
+    const kept = undoneRow(
+      was,
+      undoNote(1, 0),
+      olderThan([newer, was, older], was.id),
+    )!;
+    // The core has dropped it: it stays between the two.
+    assert.deepEqual(
+      placeKept<UndoneRow>([newer, older], [kept]).map(({ id }) => id),
+      [newer.id, was.id, older.id],
+    );
+    // Drawn once, should the core still list it, and as the page keeps it.
+    const drawn = placeKept<UndoneRow>([newer, was, older], [kept]);
+    assert.equal(drawn.length, 3);
+    assert.equal(drawn[1].subtitle, kept.subtitle);
+    // A few, newest first, as cards are.
+    assert.deepEqual(
+      keptUndone([kept], undoneRow(newer, undoNote(1, 0))!).map(({ id }) => id),
+      [newer.id, was.id],
+    );
   });
 });
 

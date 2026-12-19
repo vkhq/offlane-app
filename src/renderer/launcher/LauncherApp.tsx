@@ -164,14 +164,18 @@ import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import { NOTHING_TO_UNDO } from '../../shared/launcher/undoNext';
 import { drawnRuns, keysAt, undoHint } from '../../shared/launcher/undoHint';
-import { runItemId } from 'offlane-core/shared/launcher/finished';
+import { runIdOf, runItemId } from 'offlane-core/shared/launcher/finished';
 import {
+  keptUndone,
   olderThan,
+  placeKept,
   pressFailed,
   type RunCard,
   runToUndo,
   undoNoteOf,
   undoneAfter,
+  type UndoneRow,
+  undoneRow,
   withUndone,
 } from '../../shared/launcher/undoneRun';
 import {
@@ -470,7 +474,18 @@ export function LauncherApp() {
   const undoneIds = useMemo(() => undone.map(({ id }) => id), [undone]);
   const jobs = useMemo(() => withUndone(coreJobs, undone), [coreJobs, undone]);
   /** Runs that ended lately, their cards gone: rows for a while. */
-  const [finished, setFinished] = useState<LauncherItem[]>([]);
+  const [coreFinished, setFinished] = useState<LauncherItem[]>([]);
+  /** The runs' rows Undo just undid, newest first, which the core has
+   *  dropped: kept, saying what Undo did, as an undone run's card is. */
+  const [undoneRows, setUndoneRows] = useState<readonly UndoneRow[]>([]);
+  const undoneRowIds = useMemo(
+    () => undoneRows.map(({ id }) => id),
+    [undoneRows],
+  );
+  const finished = useMemo(
+    () => placeKept<UndoneRow>(coreFinished, undoneRows),
+    [coreFinished, undoneRows],
+  );
   /** What ⌘Z with nothing typed would undo now, as the core last said it:
    *  the run it names says so on its card. */
   const [undoNext, setUndoNext] = useState<UndoNext>(NOTHING_TO_UNDO);
@@ -1295,6 +1310,13 @@ export function LauncherApp() {
   ) => {
     const chosen = action ?? item?.actions[0];
     if (!item || !chosen) return;
+    // The row of a run undone is the page's own: the core has none.
+    if (undoneRowIds.includes(item.id)) {
+      if (chosen === 'dismiss') {
+        setUndoneRows((now) => now.filter(({ id }) => id !== item.id));
+      }
+      return;
+    }
     // What follows from an answer: just that tool, opened.
     if (item.id === CALC_ANSWER_ID && chosen === 'open-in-tool') {
       const tool = items.find(({ id }) => id === `tool:${toolId}`);
@@ -1342,6 +1364,12 @@ export function LauncherApp() {
       ...(item.dial && { stop: runStop(item, dialHold, query) }),
     };
     const send = () => window.launcher.run(request);
+    // A run's row undone from ⌘K keeps a row saying so, as ⌘Z's does, in
+    // the show it was asked in, above the rows older than it.
+    const undoing =
+      item.source === 'run' && chosen === 'undo'
+        ? { hides: hides.current, below: olderThan(finished, item.id) }
+        : null;
     // Asked about in the ⌘K menu: once done, its note names what went.
     const menuAsked = asked
       ? menuAsk({ id: chosen, title: '', destructive: true }, item.title)
@@ -1349,6 +1377,15 @@ export function LauncherApp() {
     (asked ? runAsked(send) : send())
       .then((answer) => {
         const result = doneNote(answer, menuAsked);
+        if (
+          undoing &&
+          result.kind === 'done' &&
+          result.toast &&
+          hides.current === undoing.hides
+        ) {
+          const kept = undoneRow(item, result.toast, undoing.below);
+          if (kept) setUndoneRows((now) => keptUndone(now, kept));
+        }
         // A run of what was held has let it go: what was typed to find the
         // row is done with too, and the run's card takes the keys. So with
         // a folder's row, which holds what is inside it instead, and a
@@ -1446,10 +1483,22 @@ export function LauncherApp() {
       Date.now(),
       undoNext,
     );
+    // Or the run's row under Just Finished, where its card has gone: the
+    // run the core names, while it still would undo it.
+    const pressedAt = Date.now();
+    const row =
+      run === undefined &&
+      undoNext.what === 'run' &&
+      pressedAt <= undoNext.until &&
+      !pressedFor.current.includes(undoNext.runId)
+        ? coreFinished.find(({ id }) => id === runItemId(undoNext.runId))
+        : undefined;
     if (run) pressedFor.current.push(run.id);
+    if (row && undoNext.what === 'run') pressedFor.current.push(undoNext.runId);
     // The cards older than it, as ⌘Z is pressed: its card, once undone,
-    // stays under any run started since.
+    // stays under any run started since. So with a row.
     const below = run ? olderThan(coreJobs, run.id) : undefined;
+    const rowBelow = row ? olderThan(finished, row.id) : undefined;
     // Its card no longer says ⌘Z undoes it, though Undo hasn't answered.
     setUndoClock((count) => count + 1);
     // Whether the panel is still the one ⌘Z was pressed in when Undo answers.
@@ -1464,6 +1513,9 @@ export function LauncherApp() {
         // A run undone keeps its card, saying so, as a capture's does.
         const sameShow = hides.current === hidesBefore;
         setUndone((now) => undoneAfter(now, run, said, sameShow, below));
+        // So does a run's row, as its card would have.
+        const keptRow = row && sameShow ? undoneRow(row, said, rowBelow) : null;
+        if (keptRow) setUndoneRows((now) => keptUndone(now, keptRow));
         // What came back is listed again, with the list where it is.
         if (!view) holdPlace();
         void refreshState();
@@ -1482,6 +1534,10 @@ export function LauncherApp() {
         // Nothing was undone: the run's card may say ⌘Z undoes it again.
         if (run) {
           pressedFor.current = pressFailed(pressedFor.current, run.id);
+          setUndoClock((count) => count + 1);
+        }
+        if (row && undoNext.what === 'run') {
+          pressedFor.current = pressFailed(pressedFor.current, undoNext.runId);
           setUndoClock((count) => count + 1);
         }
       });
@@ -1811,6 +1867,8 @@ export function LauncherApp() {
     }
     if (!item || item.actions.length === 0) return;
     if (item.id === SEARCH_FILES_ID || item.id === PASTE_COPIED_ID) return;
+    // A run's row undone is the page's own, with Dismiss alone, on ↵.
+    if (undoneRowIds.includes(item.id)) return;
     window.launcher
       .actions(item.id)
       .then((all) => {
@@ -2118,7 +2176,11 @@ export function LauncherApp() {
     lastEdit: lastEdit.current,
     lastHide: lastHide.current,
     keys: keysAt(cardButton, keysInSearch, jobs.length > 0),
-    pressed: [...undoneIds, ...pressedFor.current],
+    pressed: [
+      ...undoneIds,
+      ...undoneRowIds.flatMap((id) => runIdOf(id) ?? []),
+      ...pressedFor.current,
+    ],
     shown: [...jobs.map(({ id }) => id), ...runRows],
   });
   // Looked at again when that may change with nothing said or done: the
@@ -2221,6 +2283,7 @@ export function LauncherApp() {
           setRefused(null);
           setJobs([]);
           setUndone([]);
+          setUndoneRows([]);
           setCardsRowAt(null);
           setFinished([]);
           // What ⌘Z would undo is kept: the core tells it only when it

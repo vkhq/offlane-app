@@ -11,6 +11,7 @@
 // Pure: no Electron, Node or React here.
 import { CARD_WORDS } from 'offlane-core/shared/capture/card';
 import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
+import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { UNDO_KEY_MS, type UndoNext } from 'offlane-core/shared/launcher/undo';
 import { savedName } from './cardDetail';
 import type { FooterNote } from './footerNote';
@@ -27,7 +28,10 @@ export type RunCard = QuickJob & {
 
 /** The core's cards older than the run `id`, as it lists them now, newest
  *  first: those after it. */
-export function olderThan(jobs: readonly QuickJob[], id: string): string[] {
+export function olderThan(
+  jobs: readonly { id: string }[],
+  id: string,
+): string[] {
   const at = jobs.findIndex((job) => job.id === id);
   return at === -1 ? [] : jobs.slice(at + 1).map((job) => job.id);
 }
@@ -89,7 +93,10 @@ export function undoNoteOf(said: string): FooterNote {
  * and are never said another way here. Null for any other answer: nothing
  * undone, a row brought back, or something else Undo did.
  */
-export function undoneLine(said: string, run?: QuickJob): string | null {
+export function undoneLine(
+  said: string,
+  run?: Pick<QuickJob, 'made' | 'detail'>,
+): string | null {
   const text = said.trim();
   const found = MOVED.exec(text);
   if (!found) return null;
@@ -134,10 +141,10 @@ export const UNDONE_KEPT = 3;
 
 /** The undone runs' cards once another is undone: it first, any older card
  *  of the same run's gone, and the oldest past UNDONE_KEPT let go. */
-export function keptUndone(
-  undone: readonly RunCard[],
-  card: RunCard,
-): RunCard[] {
+export function keptUndone<T extends { id: string }>(
+  undone: readonly T[],
+  card: T,
+): T[] {
   return [card, ...undone.filter(({ id }) => id !== card.id)].slice(
     0,
     UNDONE_KEPT,
@@ -164,10 +171,10 @@ export function undoneAfter(
 
 /** The core's cards without those of runs already undone, which the page
  *  draws itself: ⌘Z then undoes the run before them, as the core does. */
-export function notUndone(
-  jobs: readonly QuickJob[],
+export function notUndone<T extends { id: string }>(
+  jobs: readonly T[],
   undone: readonly string[],
-): QuickJob[] {
+): T[] {
   return jobs.filter(({ id }) => !undone.includes(id));
 }
 
@@ -210,23 +217,66 @@ export function pressFailed(
  * cards keep their own order among themselves, the last undone first; one
  * that doesn't know what was older is drawn on top.
  */
-export function withUndone(
+export const withUndone = (
   jobs: readonly QuickJob[],
   undone: readonly RunCard[],
-): RunCard[] {
-  const out: RunCard[] = [];
-  let left = [...undone];
-  const take = (fits: (card: RunCard) => boolean) => {
+): RunCard[] => placeKept<RunCard>(jobs, undone);
+
+/** The list `withUndone` draws, of cards or of Just Finished's rows: the
+ *  core's, with those the page keeps in place of any of the core's with the
+ *  same ids, each above the first of the core's it was newer than. */
+export function placeKept<T extends { id: string; below?: readonly string[] }>(
+  list: readonly T[],
+  kept: readonly T[],
+): T[] {
+  const out: T[] = [];
+  let left = [...kept];
+  const take = (fits: (card: T) => boolean) => {
     out.push(...left.filter(fits));
     left = left.filter((card) => !fits(card));
   };
   take((card) => card.below === undefined);
-  for (const job of notUndone(
-    jobs,
-    undone.map(({ id }) => id),
+  for (const one of notUndone(
+    list,
+    kept.map(({ id }) => id),
   )) {
-    take((card) => card.below?.includes(job.id) === true);
-    out.push(job);
+    take((card) => card.below?.includes(one.id) === true);
+    out.push(one);
   }
   return [...out, ...left];
+}
+
+/** A run's row under Just Finished, kept by the page once Undo has moved
+ *  what the run saved to the Trash, as an undone run's card is: the core
+ *  drops the row, which would otherwise just vanish with a note in the
+ *  footer. It knows the rows that were older than it as Undo was asked for
+ *  (`below`), and is placed above them, as a card is. */
+export type UndoneRow = LauncherItem & { below?: readonly string[] };
+
+/**
+ * The row kept for a run's row once Undo has answered: its title, and what
+ * Undo did in place of what the run saved, in the words its card would say
+ * ("Undone: clip muted.mov moved to the Trash"). It made nothing now, so
+ * it offers only Dismiss, which the page does itself, as the core has no
+ * such row any more. Null where Undo moved nothing, or for any row that
+ * isn't a run's.
+ */
+export function undoneRow(
+  row: LauncherItem,
+  said: string,
+  below?: readonly string[],
+): UndoneRow | null {
+  if (row.source !== 'run') return null;
+  // A row doesn't say how many files its run made; the name is read from
+  // its note only where the note names one file, and Undo moved one.
+  const line = undoneLine(said, { made: 1, detail: row.subtitle ?? '' });
+  if (line === null) return null;
+  return {
+    id: row.id,
+    source: 'run',
+    title: row.title,
+    subtitle: line,
+    actions: ['dismiss'],
+    ...(below !== undefined && { below }),
+  };
 }

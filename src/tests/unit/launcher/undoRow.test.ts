@@ -18,11 +18,13 @@ import {
 } from 'offlane-core/shared/launcher/finished';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import { UNDO_KEY_MS } from 'offlane-core/shared/launcher/undo';
+import { undoNote } from 'offlane-core/shared/launcher/undo';
 import {
   drawnRuns,
   UNDO_HINT,
   undoHint,
 } from '../../../shared/launcher/undoHint';
+import { undoneRow } from '../../../shared/launcher/undoneRun';
 
 const require = createRequire(import.meta.filename);
 
@@ -163,5 +165,51 @@ describe('a Just Finished row ⌘Z would undo', () => {
       app,
       /undoRow=\{\s*hint\.runId !== null && runRows\.includes\(hint\.runId\)\s*\? runItemId\(hint\.runId\)\s*: null\s*\}/,
     );
+  });
+});
+
+describe('a run’s row once Undo has moved what it saved', () => {
+  test('stays under Just Finished, saying so, with no ⌘Z of its own', () => {
+    const kept = undoneRow(ended(RUN), undoNote(1, 0));
+    assert.ok(kept);
+    const markup = renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [{ heading: 'Just Finished', items: [kept, ended(OTHER)] }],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+        undoRow: null,
+      }),
+    );
+    assert.match(markup, />Muted clip\.mov</);
+    assert.match(markup, />Undone: clip muted\.mov moved to the Trash</);
+  });
+
+  test('is kept by the page from ⌘Z, and from the row’s own Undo', () => {
+    const page = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    const undo = page.slice(
+      page.indexOf('const undoLatest = () =>'),
+      page.indexOf('const cancelRun = () =>'),
+    );
+    // ⌘Z for the run the core names, whose card has gone.
+    assert.match(undo, /runItemId\(undoNext\.runId\)/);
+    assert.match(undo, /undoneRow\(row, said, rowBelow\)/);
+    // ⌘K's Undo on the row.
+    const run = page.slice(
+      page.indexOf('const run = ('),
+      page.indexOf('const jobAction = ('),
+    );
+    assert.match(run, /chosen === 'undo'/);
+    assert.match(run, /undoneRow\(item, result\.toast, undoing\.below\)/);
+    // Its Dismiss is the page's own, as the core has no such row.
+    assert.match(run, /undoneRowIds\.includes\(item\.id\)/);
+    // Forgotten as the panel hides, with the undone cards.
+    assert.match(page, /setUndone\(\[\]\);\s*setUndoneRows\(\[\]\);/);
   });
 });
