@@ -325,7 +325,7 @@ export function OfflaneFolder() {
    *  top. */
   const [saidBy, setSaidBy] = useState<string | null>(null);
   /** A password's news, said at the top for a while and then let go: a
-   *  new one each time, so the same words said again are given their time
+   *  new one each time, so the same words drawn again are given their time
    *  again. */
   const [news, setNews] = useState<{ words: string } | null>(null);
   useEffect(() => {
@@ -333,8 +333,11 @@ export function OfflaneFolder() {
     const timer = setTimeout(() => setNews(null), PASSWORD_NEWS_MS);
     return () => clearTimeout(timer);
   }, [news]);
-  /** Says a password's news at the top, in place of anything said there. */
+  /** Says a password's news at the top, in place of anything said there:
+   *  an error left there by something earlier goes too, or the page would
+   *  still show it while VoiceOver hears the news. */
   const sayNews = (words: string) => {
+    if (words !== '') setError('');
     setSaid('');
     setSaidBy(null);
     setNews(words === '' ? null : { words });
@@ -412,10 +415,7 @@ export function OfflaneFolder() {
   useEffect(() => {
     if (!api || seenEnd.current === screensEnded) return;
     seenEnd.current = screensEnded;
-    if (screensSaid !== '') {
-      setError('');
-      sayNews(screensSaid);
-    }
+    if (screensSaid !== '') sayNews(screensSaid);
     let live = true;
     api.details().then(
       (now) => {
@@ -546,12 +546,25 @@ export function OfflaneFolder() {
   }, [api, inUse, measures]);
 
   if (!api) return null;
+  // Always drawn while the page is, even before how the folder stands is
+  // read, so what is put in it is announced: a line first drawn with its
+  // words in it is only text to VoiceOver.
+  const newsStatus = (
+    <p role="status" className="sr-only">
+      {news?.words ?? ''}
+    </p>
+  );
   if (!view) {
-    return loadError ? (
-      <p role="alert" className="px-1 text-[13px] text-brand-text">
-        {loadError}
-      </p>
-    ) : null;
+    return (
+      <>
+        {newsStatus}
+        {loadError ? (
+          <p role="alert" className="px-1 text-[13px] text-brand-text">
+            {loadError}
+          </p>
+        ) : null}
+      </>
+    );
   }
 
   /** Runs an action, showing it as busy, and takes in what it answers. */
@@ -958,11 +971,7 @@ export function OfflaneFolder() {
   // drawn afresh never takes them away.
   return (
     <>
-      {/* Always drawn while the page is, so what is put in it is announced:
-      a line first drawn with its words in it is only text to VoiceOver. */}
-      <p role="status" className="sr-only">
-        {news?.words ?? ''}
-      </p>
+      {newsStatus}
       {page()}
     </>
   );
