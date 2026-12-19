@@ -271,9 +271,11 @@ describe('the selection once ⌘Z has undone a selected row’s run', () => {
       held: false,
     });
 
-  test('stays on the undone row, where ↵ does nothing', () => {
+  test('stays on the undone row, which ↵ only dismisses', () => {
     const stays = staysOnUndone(runItemId(RUN), runItemId(RUN));
     assert.equal(stays, kept.id);
+    // Dismiss is all the kept row offers, so it is all ↵ does there.
+    assert.deepEqual(kept.actions, ['dismiss']);
     assert.equal(at(stays), 0);
     // Let go of, it would be the first row ↵ opens, further down.
     assert.equal(at(null), 4);
