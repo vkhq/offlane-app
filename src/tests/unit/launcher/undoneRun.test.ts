@@ -13,13 +13,18 @@ import { CARD_WORDS } from 'offlane-core/shared/capture/card';
 import {
   type QuickJob,
   quickJobActions,
+  quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
 import { undoneNote } from 'offlane-core/shared/launcher/quickAdd';
 import {
   type FinishedRun,
   finishedItem,
 } from 'offlane-core/shared/launcher/finished';
-import { UNDO_KEY_MS, undoNote } from 'offlane-core/shared/launcher/undo';
+import {
+  UNDO_KEY_MS,
+  type UndoNext,
+  undoNote,
+} from 'offlane-core/shared/launcher/undo';
 import {
   keptUndone,
   olderThan,
@@ -27,6 +32,8 @@ import {
   placeKept,
   type RunCard,
   runToUndo,
+  TOO_LATE_TO_UNDO,
+  tooLateToUndo,
   UNDONE_KEPT,
   undoableRun,
   undoneAfter,
@@ -560,7 +567,7 @@ describe('the footer’s note of what ⌘Z did', () => {
     );
     assert.match(
       undo,
-      /setNote\(\(shown\) => saidAfresh\(undoNoteOf\(said, shown\), shown\)\)/,
+      /setNote\(\(shown\) => saidAfresh\(undoNoteOf\(said, shown, late\), shown\)\)/,
     );
     // A failure is an answer too: the same one again is said afresh.
     assert.match(
@@ -569,5 +576,100 @@ describe('the footer’s note of what ⌘Z did', () => {
     );
     assert.doesNotMatch(undo, /setNote\(\{/);
     assert.doesNotMatch(undo, /setToast\(/);
+  });
+});
+
+describe('⌘Z after the newest run’s time has passed', () => {
+  const ended = job('a');
+  const until = ended.endedAt! + UNDO_KEY_MS;
+  const named: UndoNext = { what: 'run', runId: 'a', until };
+
+  test('is too late, not nothing: there was a run to undo', () => {
+    assert.equal(tooLateToUndo([ended], [], until), false);
+    assert.equal(tooLateToUndo([ended], [], until + 1), true);
+    // Whatever the core last said of it.
+    assert.equal(tooLateToUndo([ended], [], until + 1, named), true);
+  });
+
+  test('is nothing to undo where there never was anything', () => {
+    assert.equal(tooLateToUndo([], [], NOW), false);
+    assert.equal(
+      tooLateToUndo([job('b', { state: 'running' })], [], NOW),
+      false,
+    );
+    // The newest run saved nothing, or failed: ⌘Z never undid it.
+    const late = NOW + UNDO_KEY_MS * 2;
+    assert.equal(
+      tooLateToUndo([job('b', { made: 0 }), ended], [], late),
+      false,
+    );
+    const older = job('c', { endedAt: NOW - 60_000 });
+    assert.equal(
+      tooLateToUndo([job('b', { state: 'failed' }), older], [], late),
+      false,
+    );
+  });
+
+  test('is not said of a run already undone, or being undone', () => {
+    assert.equal(tooLateToUndo([ended], ['a'], until + 1), false);
+    assert.equal(tooLateToUndo([ended], ['a'], until + 1, named, true), false);
+  });
+
+  test('is not said while the core still offers something to undo', () => {
+    const hidden: UndoNext = { what: 'hide', until: until + 5000 };
+    assert.equal(tooLateToUndo([ended], [], until + 1, hidden), false);
+    // Once that has passed too, the run is what ⌘Z was too late for.
+    assert.equal(tooLateToUndo([ended], [], until + 5001, hidden), true);
+  });
+
+  test('is said for a run whose card has gone while its row is listed', () => {
+    assert.equal(tooLateToUndo([], [], until + 1, named, true), true);
+    // Its row gone too, there is nothing left to point to.
+    assert.equal(tooLateToUndo([], [], until + 1, named, false), false);
+    assert.equal(tooLateToUndo([], [], until, named, true), false);
+  });
+
+  test('the footer says so, and how the result is still reached', () => {
+    assert.equal(
+      TOO_LATE_TO_UNDO,
+      'Too late to undo. Use Show in Finder on the result.',
+    );
+    assert.ok(TOO_LATE_TO_UNDO.includes(quickJobTitles.reveal));
+    const late = { text: TOO_LATE_TO_UNDO, slow: true, whole: true };
+    assert.deepEqual(undoNoteOf(undoNote(0, 0), null, true), late);
+    assert.deepEqual(undoNoteOf('', null, true), late);
+    // Said again, by a second ⌘Z, in the same words: never "Nothing".
+    assert.deepEqual(undoNoteOf(undoNote(0, 0), late, true), late);
+    assert.ok(noteTime(late) >= SLOW_NOTE_LEAST_MS);
+    // Where there never was anything, it is nothing to undo, as before.
+    assert.equal(undoNoteOf(undoNote(0, 0), null, false).text, undoNote(0, 0));
+    assert.equal(undoNoteOf(undoNote(0, 0)).text, 'Nothing to undo');
+  });
+
+  test('anything Undo did, or refused for another reason, is said as it is', () => {
+    for (const said of [
+      undoNote(1, 0),
+      undoNote(0, 1),
+      undoNote(1, 1),
+      'Shown again',
+    ]) {
+      assert.deepEqual(undoNoteOf(said, null, true), undoNoteOf(said), said);
+    }
+  });
+
+  test('is how the launcher answers ⌘Z', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    // Judged as ⌘Z is pressed, before the press is noted for its run.
+    assert.match(
+      app,
+      /const late = tooLateToUndo\([\s\S]{0,400}\);\s+if \(run\) pressedFor\.current\.push\(run\.id\);/,
+    );
+    assert.match(app, /saidAfresh\(undoNoteOf\(said, shown, late\), shown\)/);
   });
 });

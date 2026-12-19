@@ -10,7 +10,10 @@
 //
 // Pure: no Electron, Node or React here.
 import { CARD_WORDS } from 'offlane-core/shared/capture/card';
-import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
+import {
+  type QuickJob,
+  quickJobTitles,
+} from 'offlane-core/shared/launcher/quickJobs';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   UNDO_KEY_MS,
@@ -40,6 +43,17 @@ export function olderThan(
   return at === -1 ? [] : jobs.slice(at + 1).map((job) => job.id);
 }
 
+/** The run that ended last, whatever came of it; null where none has
+ *  ended. */
+function newestEnded(jobs: readonly QuickJob[]): QuickJob | null {
+  let newest: QuickJob | null = null;
+  for (const job of jobs) {
+    if (job.state === 'running' || job.endedAt === undefined) continue;
+    if (!newest || job.endedAt > (newest.endedAt ?? 0)) newest = job;
+  }
+  return newest;
+}
+
 /** The run ⌘Z undoes at `now`, as the core picks it: the one that ended
  *  last, while it ended no more than UNDO_KEY_MS before. Null where that
  *  run saved nothing, as there is then nothing to undo. */
@@ -47,16 +61,44 @@ export function undoableRun(
   jobs: readonly QuickJob[],
   now: number,
 ): { job: QuickJob; until: number } | null {
-  let newest: QuickJob | null = null;
-  for (const job of jobs) {
-    if (job.state === 'running' || job.endedAt === undefined) continue;
-    if (!newest || job.endedAt > (newest.endedAt ?? 0)) newest = job;
-  }
+  const newest = newestEnded(jobs);
   if (!newest || newest.endedAt === undefined) return null;
   if (newest.state !== 'done' || newest.made === 0) return null;
   const until = newest.endedAt + UNDO_KEY_MS;
   return now <= until ? { job: newest, until } : null;
 }
+
+/**
+ * Whether ⌘Z at `now` comes too late: there is something it would have
+ * undone, the run that ended last, but its time has passed. That is told
+ * apart from there never having been anything, as the person pressed ⌘Z
+ * for that run and should hear why nothing came of it. The run is the
+ * newest card's, where it saved something, or the one the core last named
+ * (`next`) while its row is still listed (`rowListed`); never one ⌘Z was
+ * pressed for already (`pressedFor`), which is undone or being undone.
+ * While the core still offers anything to undo, it is not too late.
+ */
+export function tooLateToUndo(
+  jobs: readonly QuickJob[],
+  pressedFor: readonly string[],
+  now: number,
+  next: UndoNext = NOTHING_TO_UNDO,
+  rowListed = false,
+): boolean {
+  if (next.what !== null && now <= next.until) return false;
+  if (next.what === 'run' && rowListed && !pressedFor.includes(next.runId)) {
+    return true;
+  }
+  const newest = newestEnded(notUndone(jobs, pressedFor));
+  if (!newest || newest.endedAt === undefined) return false;
+  if (newest.state !== 'done' || newest.made === 0) return false;
+  return now > newest.endedAt + UNDO_KEY_MS;
+}
+
+/** Said where ⌘Z comes too late for the run that ended last: that it is
+ *  too late, and how the result is still reached, by the name its card and
+ *  its row give that. */
+export const TOO_LATE_TO_UNDO = `Too late to undo. Use ${quickJobTitles.reveal} on the result.`;
 
 /** The core's own words for what Undo did to a run: "Moved 2 files to the
  *  Trash", and, where some were kept, what was left and why: "1 file has
@@ -85,13 +127,22 @@ const REFUSED = /^(?:Nothing to undo|Didn’t undo: .+)$/;
  * again in the very words still shown (`shown`, the note in the footer as
  * it answers), the footer would not change and VoiceOver would say
  * nothing, so it says "Nothing to undo", in the core's own words for it.
+ *
+ * Where there was nothing to undo only because the newest run's time has
+ * passed (`late`, see tooLateToUndo), it says that instead, and how the
+ * result is still reached: "Nothing to undo" would read as if the run had
+ * never been.
  */
 export function undoNoteOf(
   said: string,
   shown: FooterNote | null = null,
+  late = false,
 ): FooterNote {
   const text = said.trim();
   const refused = REFUSED.test(text) || MOVED.exec(text)?.[2] !== undefined;
+  if (late && (text === '' || text === undoNote(0, 0))) {
+    return { text: TOO_LATE_TO_UNDO, slow: true, whole: true };
+  }
   if (text === '' || (refused && shown?.text.trim() === text)) {
     return { text: undoNote(0, 0), slow: true, whole: true };
   }

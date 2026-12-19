@@ -176,6 +176,7 @@ import {
   pressFailed,
   type RunCard,
   runToUndo,
+  tooLateToUndo,
   undoNoteOf,
   undoneAfter,
   type UndoneRow,
@@ -1504,6 +1505,16 @@ export function LauncherApp() {
       !pressedFor.current.includes(undoNext.runId)
         ? coreFinished.find(({ id }) => id === runItemId(undoNext.runId))
         : undefined;
+    // Whether the newest run's time for ⌘Z has passed, with nothing else
+    // to undo: said so, rather than as if there had never been a run.
+    const late = tooLateToUndo(
+      coreJobs,
+      [...undoneIds, ...pressedFor.current],
+      pressedAt,
+      undoNext,
+      undoNext.what === 'run' &&
+        coreFinished.some(({ id }) => id === runItemId(undoNext.runId)),
+    );
     if (run) pressedFor.current.push(run.id);
     if (row && undoNext.what === 'run') pressedFor.current.push(undoNext.runId);
     // The cards older than it, as ⌘Z is pressed: its card, once undone,
@@ -1524,7 +1535,7 @@ export function LauncherApp() {
         // second ⌘Z, is summed up as nothing to undo; and every answer is
         // said afresh, so one in the same words as the note shown is still
         // drawn and read again, never lost in a footer that doesn't change.
-        setNote((shown) => saidAfresh(undoNoteOf(said, shown), shown));
+        setNote((shown) => saidAfresh(undoNoteOf(said, shown, late), shown));
         // A run undone keeps its card, saying so, as a capture's does.
         const sameShow = hides.current === hidesBefore;
         setUndone((now) => undoneAfter(now, run, said, sameShow, below));
