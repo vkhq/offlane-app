@@ -163,7 +163,8 @@ import {
 import { TAGGED_HEADING, taggedRows } from '../../shared/launcher/tagged';
 import { undoKeyIsLaunchers } from '../../shared/launcher/undoKey';
 import { NOTHING_TO_UNDO } from '../../shared/launcher/undoNext';
-import { keysAt, undoHint } from '../../shared/launcher/undoHint';
+import { drawnRuns, keysAt, undoHint } from '../../shared/launcher/undoHint';
+import { runItemId } from 'offlane-core/shared/launcher/finished';
 import {
   pressFailed,
   type RunCard,
@@ -2096,6 +2097,9 @@ export function LauncherApp() {
 
   // The run whose card says "⌘Z to Undo": the one the core names, while
   // ⌘Z here would reach the core rather than take back what was typed.
+  // Runs drawn as rows of the list: one that ended as the panel was hidden
+  // has a row and no card, and ⌘Z undoes it all the same.
+  const runRows = dropItems.length > 0 ? [] : drawnRuns(rows);
   const hint = undoHint({
     next: undoNext,
     now: Date.now(),
@@ -2104,7 +2108,7 @@ export function LauncherApp() {
     lastHide: lastHide.current,
     keys: keysAt(cardButton, keysInSearch, jobs.length > 0),
     pressed: [...undoneIds, ...pressedFor.current],
-    shown: jobs.map(({ id }) => id),
+    shown: [...jobs.map(({ id }) => id), ...runRows],
   });
   // Looked at again when that may change with nothing said or done: the
   // field letting go of ⌘Z after typing, or the run's time running out.
@@ -2870,6 +2874,11 @@ export function LauncherApp() {
               onRun={(item) => run(item)}
               // The list is placed here, not by the list itself.
               follow={false}
+              undoRow={
+                hint.runId !== null && runRows.includes(hint.runId)
+                  ? runItemId(hint.runId)
+                  : null
+              }
               dialOf={(item) => dialFace(item, dialHold, query)}
               onDial={(item, index, at) => {
                 select(index);

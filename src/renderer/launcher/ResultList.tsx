@@ -20,6 +20,7 @@ import {
 } from 'offlane-core/shared/launcher/clipboard';
 import { rowShortcut } from '../../shared/launcher/commandHold';
 import { heldRowLabel } from '../../shared/launcher/heldRefusal';
+import { UNDO_HINT } from '../../shared/launcher/undoHint';
 import {
   DIAL_HINT,
   type DialFace,
@@ -99,6 +100,10 @@ export const resultId = (index: number) => `launcher-result-${index}`;
 
 /** The id of what names a row: its label, or else what it shows. */
 export const resultNameId = (index: number) => `launcher-result-${index}-name`;
+
+/** The id of what a run's row says while ⌘Z would undo it, which its
+ *  button is described by too. */
+export const resultUndoId = (index: number) => `launcher-result-${index}-undo`;
 
 /** The id of a row's title as drawn, which its button is described by. */
 export const resultTitleId = (index: number) =>
@@ -671,6 +676,9 @@ type ResultListProps = {
   dialOf?: (item: LauncherItem) => DialFace | null;
   /** A stop of a row's dial was pressed. */
   onDial?: (item: LauncherItem, index: number, at: number) => void;
+  /** The row of a run that ⌘Z would undo now, which says so: a run that
+   *  ended as the panel was hidden, and so has a row and no card. */
+  undoRow?: string | null;
 };
 
 /**
@@ -693,6 +701,7 @@ export function ResultList({
   follow = true,
   dialOf,
   onDial,
+  undoRow = null,
 }: ResultListProps) {
   // What had the keys when a row that drags out was pressed: such a press
   // can't be cancelled, so the keys are given back after the click.
@@ -765,11 +774,15 @@ export function ResultList({
               // move it; and a capture kept, what it is, when it was taken
               // and how large it is. Other rows are read from what they
               // show.
-              const label = card
+              const undoable = !card && !dial && item.id === undoRow;
+              const spoken = card
                 ? cardLabel(card)
                 : dial
                   ? dialLabel(dial)
                   : (keptRowSpoken(item) ?? runRowSpoken(item));
+              // Read with the row's name too, as the card says it.
+              const label =
+                undoable && spoken ? `${spoken}, ${UNDO_HINT}` : spoken;
               return (
                 <div
                   key={item.id}
@@ -891,7 +904,11 @@ export function ResultList({
                     type="button"
                     tabIndex={-1}
                     aria-label={pressTitle(item)}
-                    aria-describedby={pressDescribedBy(index, !card && !dial)}
+                    aria-describedby={
+                      undoable
+                        ? `${pressDescribedBy(index, true)} ${resultUndoId(index)}`
+                        : pressDescribedBy(index, !card && !dial)
+                    }
                     onFocus={(event) => {
                       // Given the keys through accessibility, it gives them
                       // back to where they were at the next key.
@@ -1000,9 +1017,22 @@ export function ResultList({
                                 {aliasOf(item, aliases)}
                               </span>
                             )}
+                          {undoable && (
+                            // At the row's right, before its kind: the row
+                            // keeps its height, and its note gives way.
+                            <span
+                              id={resultUndoId(index)}
+                              data-undo-hint
+                              className="ml-auto shrink-0 whitespace-nowrap pl-3 text-launcher-small text-launcher-soft"
+                            >
+                              {UNDO_HINT}
+                            </span>
+                          )}
                           {/* The kind, or with ⌘ held its key, in one cell, as wide as
                       the wider, so the row never moves. */}
-                          <span className="ml-auto grid shrink-0 pl-3 text-launcher-soft">
+                          <span
+                            className={`${undoable ? '' : 'ml-auto '}grid shrink-0 pl-3 text-launcher-soft`}
+                          >
                             <span
                               aria-hidden={kindUnread(item) || undefined}
                               className={`col-start-1 row-start-1 ${numbers && shortcut ? 'invisible' : ''}`}

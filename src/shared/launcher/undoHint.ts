@@ -6,6 +6,7 @@
 // said so then would promise what ⌘Z doesn't do. Pure: no Electron, Node or
 // React imports, so the launcher page and the unit tests load it.
 import { UNDO_KEY_MS, type UndoNext } from 'offlane-core/shared/launcher/undo';
+import { runIdOf } from 'offlane-core/shared/launcher/finished';
 import { undoKeyIsLaunchers } from './undoKey';
 
 /** What a card's line says while ⌘Z would undo its run. Undo is named as
@@ -36,6 +37,14 @@ export interface UndoHintFacts {
   /** The runs whose cards are drawn. */
   shown: readonly string[];
 }
+
+/** The runs drawn as rows of the list, by their own ids: a run that ended
+ *  as the panel was hidden has a row under Just Finished, and no card. */
+export const drawnRuns = (rows: readonly { id: string }[]): string[] =>
+  rows.flatMap(({ id }) => {
+    const run = runIdOf(id);
+    return run === null ? [] : [run];
+  });
 
 /** Where the keys are, for whose ⌘Z it is: a card while a card's button
  *  has them, the search field while it has them, or else another field. */
