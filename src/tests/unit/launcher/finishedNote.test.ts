@@ -249,6 +249,48 @@ describe('a run’s note on its card', () => {
   });
 });
 
+describe('a run card, as VoiceOver reads it', () => {
+  const job = (id: string, title: string): QuickJob => ({
+    id,
+    toolId: 'rotate-image',
+    label: 'photo.jpg',
+    title,
+    detail: 'Saved as photo-rotated.jpg (2 MB).',
+    state: 'done',
+    progress: null,
+    made: 1,
+    endedAt: 0,
+  });
+  const markup = (jobs: QuickJob[]) =>
+    renderToStaticMarkup(
+      createElement(JobCards, {
+        jobs,
+        inputRef: createRef<HTMLInputElement>(),
+        onAction: () => {},
+        onUndo: () => {},
+      }),
+    );
+
+  test('is a group named by its title', () => {
+    assert.match(
+      markup([job('job-1', 'Rotated photo.jpg')]),
+      /<div data-job="job-1"[^>]*role="group" aria-label="Rotated photo.jpg"/,
+    );
+  });
+
+  test('its Dismiss says which card it takes away, its words still Dismiss', () => {
+    const html = markup([job('job-1', 'Rotated photo.jpg')]);
+    assert.match(
+      html,
+      new RegExp(
+        `<button[^>]*data-says="${quickJobTitles.dismiss}"[^>]*aria-label="${quickJobTitles.dismiss} Rotated photo.jpg"[^>]*>${quickJobTitles.dismiss}</button>`,
+      ),
+    );
+    // Its other buttons keep their own names.
+    assert.doesNotMatch(html, /aria-label="Show in Finder/);
+  });
+});
+
 describe('Settings › Launcher › Save Results', () => {
   test('its help names captures and screen recordings among what always goes to the Download Folder', () => {
     const state = {

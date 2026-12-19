@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Two cards of the same title, as two runs on one file, are told apart by
-// what each saved, or else by when each ended, as drawn and as read.
+// when each ended, as drawn and as read: never by the name each saved,
+// which the line under the title says already.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { cardName, cardTellers } from '../../../shared/launcher/cardDetail';
+import {
+  cardName,
+  cardTellers,
+  endedTime,
+} from '../../../shared/launcher/cardDetail';
 
 describe('cards of the same title', () => {
-  const time = (at: number) => `at ${at}`;
+  const time = (at: number, seconds: boolean) =>
+    seconds ? `at ${at}s` : `at ${Math.floor(at / 60)}m`;
   const card = (id: string, detail: string, endedAt?: number) => ({
     id,
     title: 'Compressed short.mp4',
@@ -16,55 +22,58 @@ describe('cards of the same title', () => {
     ...(endedAt !== undefined && { endedAt }),
   });
 
-  test('are told apart by what each saved', () => {
+  test('are told apart by when each ended, not by what each saved', () => {
     const tellers = cardTellers(
       [
-        card('b', 'Saved as short 2.mp4 (2 MB).', 20),
-        card('a', 'Saved as short.mp4 (2 MB).', 10),
-      ],
-      time,
-    );
-    assert.equal(tellers.get('b'), 'short 2.mp4');
-    assert.equal(tellers.get('a'), 'short.mp4');
-    assert.equal(
-      cardName('Compressed short.mp4', tellers.get('b')),
-      'Compressed short.mp4 · short 2.mp4',
-    );
-  });
-
-  test('else by when each ended, where both saved the same name', () => {
-    const tellers = cardTellers(
-      [
-        card('b', 'Saved as short.mp4 (2 MB).', 20),
-        card('a', 'Saved as short.mp4 (2 MB).', 10),
+        card('b', 'Saved as short 2.mp4 (2 MB).', 180),
+        card('a', 'Saved as short.mp4 (2 MB).', 60),
       ],
       time,
     );
     assert.deepEqual(
       [...tellers],
       [
-        ['b', 'at 20'],
-        ['a', 'at 10'],
+        ['b', 'at 3m'],
+        ['a', 'at 1m'],
       ],
+    );
+    // The saved name is said once, by the line under the title.
+    assert.equal(
+      cardName('Compressed short.mp4', tellers.get('b')),
+      'Compressed short.mp4 · at 3m',
     );
   });
 
-  test('a long name is cut in the middle, its extension kept', () => {
-    const long = `${'a very long name for a video '.repeat(3)}.mp4`;
+  test('to the second where both ended in the same minute', () => {
     const tellers = cardTellers(
       [
-        card('b', `Saved as ${long} (2 MB).`),
-        card('a', 'Saved as short.mp4 (2 MB).'),
+        card('b', 'Saved as short 2.mp4 (2 MB).', 70),
+        card('a', 'Saved as short.mp4 (2 MB).', 65),
       ],
       time,
     );
-    assert.match(tellers.get('b') ?? '', /^a very long.*….*\.mp4$/);
+    assert.deepEqual(
+      [...tellers],
+      [
+        ['b', 'at 70s'],
+        ['a', 'at 65s'],
+      ],
+    );
   });
 
-  test('nothing where neither tells them apart, or the title is its own', () => {
+  test('by this Mac’s clock, its seconds only when asked', () => {
+    const at = new Date(2026, 11, 19, 14, 5, 12).getTime();
+    assert.equal(endedTime(at), '14:05');
+    assert.equal(endedTime(at, true), '14:05:12');
+  });
+
+  test('nothing where no time tells them apart, or the title is its own', () => {
     assert.equal(
       cardTellers(
-        [card('b', 'It couldn’t be read.', 5), card('a', 'Gone.', 5)],
+        [
+          card('b', 'Saved as short 2.mp4 (2 MB).', 5),
+          card('a', 'Saved as short.mp4 (2 MB).', 5),
+        ],
         time,
       ).size,
       0,

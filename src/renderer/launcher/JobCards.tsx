@@ -26,6 +26,7 @@ import { UNDO_HINT } from '../../shared/launcher/undoHint';
 import {
   drawnSince,
   foldedCards,
+  runStarted,
   showMoreLabel,
   shownAnnouncement,
   type StackEdges,
@@ -111,8 +112,16 @@ export function JobCards({
   // until the panel hides and forgets them.
   const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set());
   // Whether the line was pressed, which draws every card until the panel
-  // hides.
+  // hides or another run starts.
   const [open, setOpen] = useState(false);
+  // Each card's state as last seen, to tell a run that starts.
+  const [states] = useState(() => new Map<string, string>());
+  // A run that starts folds the cards again, before they are seen: its
+  // card comes with the line, as it would have before the line was
+  // pressed, rather than past every older card.
+  useLayoutEffect(() => {
+    if (runStarted(states, jobs)) setOpen(false);
+  }, [jobs, states]);
   const { shown: cards, more } = useMemo(
     () => foldedCards(jobs, drawn, open),
     [jobs, drawn, open],
@@ -392,6 +401,10 @@ function JobCard({
       // overflow is hidden) is squeezed below its lines once the stack runs
       // past its height, clipped top and bottom, rather than scrolled to.
       className="relative shrink-0 overflow-hidden rounded-launcher-card-css squircle border border-launcher-line bg-launcher-active px-3 py-2"
+      // Named by its title, so VoiceOver says whose buttons they are as the
+      // keys come into it.
+      role="group"
+      aria-label={title}
     >
       <div className="flex items-center gap-3">
         {state === 'running' ? (
@@ -488,6 +501,13 @@ function JobCard({
               key={action}
               type="button"
               data-says={quickJobTitles[action]}
+              // Dismiss is named with the card it takes away, as the cards'
+              // Dismiss buttons are alike else; ↵ on it still says Dismiss.
+              aria-label={
+                action === 'dismiss'
+                  ? `${quickJobTitles.dismiss} ${title}`
+                  : undefined
+              }
               aria-describedby={describedBy}
               onClick={(event) => {
                 // A double click, or ↵ held down, isn't meant for what its

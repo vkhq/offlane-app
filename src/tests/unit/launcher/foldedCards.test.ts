@@ -16,6 +16,7 @@ import type { QuickJob } from 'offlane-core/shared/launcher/quickJobs';
 import {
   drawnSince,
   foldedCards,
+  runStarted,
   showMoreLabel,
   shownAnnouncement,
   stackStep,
@@ -272,6 +273,68 @@ describe('three result cards on the page', () => {
     await draw([]);
     await draw(three);
     assert.deepEqual(drawn(), ['c']);
+  });
+
+  test('cards opened fold again as another run starts', async () => {
+    await draw([]);
+    await draw(three);
+    await press(line()!, 1);
+    assert.deepEqual(drawn(), ['c', 'b', 'a']);
+    // A new run: its card, the two that ended last, and the line again.
+    const running = { state: 'running', progress: 10 } as const;
+    await draw([card('d', running), ...three]);
+    assert.deepEqual(drawn(), ['d', 'c', 'b']);
+    assert.equal(line()?.textContent, '1 more');
+    assert.equal(line()?.getAttribute('aria-expanded'), 'false');
+    // As it ends, it is the newest of the two drawn.
+    await draw([card('d', { endedAt: 5 }), ...three]);
+    assert.deepEqual(drawn(), ['d', 'c']);
+    assert.equal(line()?.textContent, '2 more');
+  });
+
+  test('a run tried again folds them too, and nothing else does', async () => {
+    await press(line()!, 1);
+    const all = [card('d', { endedAt: 5 }), ...three];
+    assert.deepEqual(drawn(), ['d', 'c', 'b', 'a']);
+    // A card dismissed is no run starting: what was opened stays open.
+    await draw(all.slice(0, 3));
+    assert.deepEqual(drawn(), ['d', 'c', 'b']);
+    assert.equal(line(), null);
+    await draw([card('d', { state: 'running', progress: 0 }), ...three]);
+    assert.equal(line()?.textContent, '1 more');
+  });
+});
+
+describe('a run that starts', () => {
+  test('is a card new and under way, or one under way again', () => {
+    const seen = new Map<string, string>();
+    assert.equal(runStarted(seen, [card('a')]), false);
+    assert.equal(
+      runStarted(seen, [card('b', { state: 'running' }), card('a')]),
+      true,
+    );
+    // Its progress is no new start, nor its end.
+    assert.equal(
+      runStarted(seen, [
+        card('b', { state: 'running', progress: 50 }),
+        card('a'),
+      ]),
+      false,
+    );
+    assert.equal(runStarted(seen, [card('b'), card('a')]), false);
+    // Tried again: under way once more.
+    assert.equal(
+      runStarted(seen, [card('b'), card('a', { state: 'running' })]),
+      true,
+    );
+  });
+
+  test('forgets cards that are gone, so one back is new again', () => {
+    const seen = new Map<string, string>();
+    runStarted(seen, [card('a', { state: 'running' })]);
+    runStarted(seen, []);
+    assert.equal(seen.size, 0);
+    assert.equal(runStarted(seen, [card('a', { state: 'running' })]), true);
   });
 });
 
@@ -541,18 +604,48 @@ describe('the stack on the page, with the keys', () => {
       title: 'Compressed short.mp4',
       label: 'short.mp4',
     } as const;
-    const first = card('a', { ...same, detail: 'Saved as short.mp4 (2 MB).' });
-    await draw([first]);
+    // A minute apart, by this Mac's clock.
+    const early = new Date(2026, 11, 19, 14, 5).getTime();
+    const late = early + 60_000;
+    const a = card('a', {
+      ...same,
+      detail: 'Saved as short.mp4 (2 MB).',
+      endedAt: early,
+    });
+    await draw([a]);
     await draw([
-      card('b', { ...same, detail: 'Saved as short 2.mp4 (2 MB).' }),
-      card('a', { ...same, detail: 'Saved as short.mp4 (2 MB).' }),
+      card('b', {
+        ...same,
+        detail: 'Saved as short 2.mp4 (2 MB).',
+        endedAt: late,
+      }),
+      a,
     ]);
-    const titles = page.body
+    const lines = page.body
       .querySelectorAll('[data-job]')
-      .map((one) => one.querySelector('p')?.textContent);
-    assert.deepEqual(titles, [
-      'Compressed short.mp4 · short 2.mp4',
-      'Compressed short.mp4 · short.mp4',
+      .map((one) => one.querySelectorAll('p').map((p) => p.textContent));
+    // By the time each ended: the name each saved is said once, under it.
+    assert.deepEqual(lines, [
+      ['Compressed short.mp4 · 14:06', 'Saved as short 2.mp4 (2 MB).'],
+      ['Compressed short.mp4 · 14:05', 'Saved as short.mp4 (2 MB).'],
     ]);
+    // As read: each card's group, and the Dismiss that takes it away.
+    const cards = page.body.querySelectorAll('[data-job]');
+    assert.deepEqual(
+      cards.map((one) => one.getAttribute('aria-label')),
+      ['Compressed short.mp4 · 14:06', 'Compressed short.mp4 · 14:05'],
+    );
+    assert.deepEqual(
+      cards.map((one) =>
+        one
+          .querySelectorAll('button')
+          .find((button) => button.dataset.says === 'Dismiss')
+          ?.getAttribute('aria-label'),
+      ),
+      [
+        'Dismiss Compressed short.mp4 · 14:06',
+        'Dismiss Compressed short.mp4 · 14:05',
+      ],
+    );
   });
 });

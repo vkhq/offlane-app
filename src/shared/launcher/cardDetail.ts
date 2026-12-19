@@ -172,18 +172,19 @@ export function savedName(detail: string): string | null {
   return name === '' ? null : name;
 }
 
-/** The time a run ended, by this Mac's clock: "14:05", as a capture's. */
-export const endedTime = (at: number): string =>
+/** The time a run ended, by this Mac's clock: "14:05", as a capture's;
+ *  with its seconds, "14:05:12", where the minute alone tells nothing. */
+export const endedTime = (at: number, seconds = false): string =>
   new Date(at).toLocaleTimeString('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
+    ...(seconds && { second: '2-digit' }),
   });
 
 /** A card, as far as telling it from another goes. */
 interface NamedCard {
   id: string;
   title: string;
-  detail: string;
   state: string;
   endedAt?: number;
 }
@@ -203,31 +204,27 @@ function apart(
 
 /**
  * What tells apart the cards that share a title, as two runs on the same
- * file both read "Compressed short.mp4", by id: the name of what each
- * saved, where each of them saved one and no two the same, else the time
- * each ended, where no two ended in the same minute. A card whose title is
- * its own, a run still under way, and cards neither tells apart get
- * nothing. `time` words a time, as the tests give it.
+ * file both read "Compressed short.mp4", by id: the time each ended, to the
+ * minute where no two ended in the same one, else to the second. Never the
+ * name each saved: the line under the title says it already, and twice on
+ * one card reads as a fault. A card whose title is its own, a run still
+ * under way, and cards no time tells apart get nothing. `time` words a
+ * time, with its seconds or not, as the tests give it.
  */
 export function cardTellers(
   cards: readonly NamedCard[],
-  time: (at: number) => string = endedTime,
+  time: (at: number, seconds: boolean) => string = endedTime,
 ): Map<string, string> {
   const tellers = new Map<string, string>();
   const byTitle = Map.groupBy(
     cards.filter((card) => card.state !== 'running'),
     (card) => card.title,
   );
+  const when = (seconds: boolean) => (card: NamedCard) =>
+    card.endedAt === undefined ? null : time(card.endedAt, seconds);
   for (const same of byTitle.values()) {
     if (same.length < 2) continue;
-    const words =
-      apart(same, (card) => {
-        const name = savedName(card.detail);
-        return name === null ? null : middleCut(name);
-      }) ??
-      apart(same, (card) =>
-        card.endedAt === undefined ? null : time(card.endedAt),
-      );
+    const words = apart(same, when(false)) ?? apart(same, when(true));
     if (words === null) continue;
     same.forEach((card, index) => tellers.set(card.id, words[index]));
   }

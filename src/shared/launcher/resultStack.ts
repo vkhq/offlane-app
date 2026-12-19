@@ -250,6 +250,28 @@ export function foldedCards<
   return { shown, more: cards.length - shown.length };
 }
 
+/**
+ * Whether a run started since the cards were last seen (`before`, each
+ * card's state by id, which this brings up to date): a card that is new
+ * and under way, or one under way again, as Try Again starts it over. The
+ * cards the line opened then fold again, so the new run's card comes with
+ * the line rather than past every older card. Cards gone are forgotten.
+ */
+export function runStarted<Card extends { id: string; state: string }>(
+  before: Map<string, string>,
+  cards: readonly Card[],
+): boolean {
+  let started = false;
+  for (const { id, state } of cards) {
+    if (state === 'running' && before.get(id) !== 'running') started = true;
+    before.set(id, state);
+  }
+  for (const id of before.keys()) {
+    if (!cards.some((card) => card.id === id)) before.delete(id);
+  }
+  return started;
+}
+
 /** What the line that opens the folded cards is read as: its own words,
  *  "2 more", say nothing of what it does or of what. */
 export const showMoreLabel = (more: number): string =>
