@@ -1877,6 +1877,16 @@ export const otherArt = {
     tile: 'images',
     marks: [['white', 'M5.5 11.5l3.75 3.75 7.25-8', 2.6]],
   },
+  // Ended well, but its note says part of it was left out or skipped: the
+  // warning's mark on amber, as its card draws it, neither the tick nor
+  // the red of a failure.
+  warned: {
+    tile: 'clipboard',
+    marks: [
+      ['white', 'M11 5v7', 2.6],
+      ['white', 'M11 16.25h.01', 2.9],
+    ],
+  },
   failed: {
     tile: 'pdf',
     marks: [

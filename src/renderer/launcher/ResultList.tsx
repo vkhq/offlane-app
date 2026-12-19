@@ -19,6 +19,7 @@ import {
   type ClipKind,
 } from 'offlane-core/shared/launcher/clipboard';
 import { rowShortcut } from '../../shared/launcher/commandHold';
+import { noteWarns } from '../../shared/launcher/cardDetail';
 import { heldRowLabel } from '../../shared/launcher/heldRefusal';
 import { UNDO_HINT } from '../../shared/launcher/undoHint';
 import {
@@ -169,6 +170,19 @@ const runRowSpoken = (item: LauncherItem): string | undefined =>
         .join(', ')
     : undefined;
 
+/** A run's row's picture: how it ended, as its card drew it: failed; ended
+ *  well but with a note that warns part of it was left out or skipped; or
+ *  a plain tick. */
+export function runArt(item: LauncherItem): RowArt {
+  if (
+    item.actions.includes('change-settings') &&
+    !item.actions.includes('reveal')
+  ) {
+    return otherArt.failed;
+  }
+  return noteWarns(item.subtitle ?? '') ? otherArt.warned : otherArt.done;
+}
+
 /** The picture of a row, or the line icon the person chose for it. */
 type Look = RowArt | { Icon: AppIcon; tile: TileName };
 
@@ -267,12 +281,9 @@ function lookOf(item: LauncherItem): Look {
         item.actions.includes('allow-reminders')
         ? reminderArt
         : commandArt['command:agenda'];
-    // A run that ended lately: how it ended.
+    // A run that ended lately: how it ended, as its card said it.
     case 'run':
-      return item.actions.includes('change-settings') &&
-        !item.actions.includes('reveal')
-        ? otherArt.failed
-        : otherArt.done;
+      return runArt(item);
     case 'file':
     case 'output':
       return item.folder ? folderArt : fileArt[item.kind ?? 'file'];
