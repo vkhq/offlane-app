@@ -22,7 +22,12 @@ import { sizeText } from 'offlane-core/shared/launcher/held';
 import type { ListView } from 'offlane-core/shared/launcher/views';
 
 import { recipeChoice, type TrayRecipe } from '../launcher/edgeTray';
-import { captureOfWire, captureTitle, takenTime } from './cardScreen';
+import {
+  capturedOf,
+  captureOfWire,
+  captureTitle,
+  takenTime,
+} from './cardScreen';
 
 /** The launcher's command that opens the list. It is the app's own, not
  *  the core's, so only the panel lists it, and main answers it. */
@@ -149,8 +154,8 @@ export function lastsFor(seconds: number): string {
     : `${minutes}:${two(rest)}`;
 }
 
-/** What a capture is of: "Capture of Safari", or "Recording" where the app
- *  isn't known, as its card says it. */
+/** What a capture is of: "Capture of an area", "Capture of Safari", or
+ *  "Recording" where nothing is known of it, as its card says it. */
 export const keptTitle = (capture: Capture) => captureTitle(capture);
 
 /** A capture's name, as its row and its ⌘K panel say it: what it is of and
@@ -184,12 +189,14 @@ export const NO_CAPTURES_KEPT =
 /** Said when a capture is deleted that had gone already. */
 export const ALREADY_GONE = 'That capture was already gone.';
 
-/** What is asked before one capture is deleted, naming it: "Delete the
- *  capture of TextEdit from 14:07? It can’t be undone.", or "from
+/** What is asked before one capture is deleted, naming it as its row
+ *  does: "Delete the capture of TextEdit from 14:07? It can’t be undone.",
+ *  "Delete the capture of an area from 14:07? …", or "from
  *  yesterday at 09:12", or "from Mon 7 Dec at 10:00". */
 export function deleteOneQuestion(capture: Capture, now: number): string {
   const what = capture.kind === 'recording' ? 'recording' : 'capture';
-  const of = capture.app ? ` of ${capture.app}` : '';
+  const shows = capturedOf(capture);
+  const of = shows ? ` of ${shows}` : '';
   const day = takenDay(capture.at, now);
   const when =
     day === 'Today'

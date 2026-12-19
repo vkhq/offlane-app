@@ -279,6 +279,30 @@ describe('the cards', () => {
     assert.ok(!JSON.stringify(window.views).includes('/Users/'));
   });
 
+  test('name each card and pin by what was taken, where the core says it', async () => {
+    await tell(
+      stackOf(
+        [
+          { ...card(A), taken: 'area' },
+          { ...card(B), taken: 'window' },
+        ],
+        [{ ...capture(C), taken: 'screen' }],
+      ),
+    );
+    const time = takenTime(1_765_000_000_000);
+    assert.deepEqual(
+      windows[0].view?.cards.map(({ label }) => label),
+      [
+        `Capture of Safari window, ${time}, 1600 × 1000`,
+        `Capture of an area, ${time}, 1600 × 1000`,
+      ],
+    );
+    assert.equal(
+      pins[0].views.at(-1)?.label,
+      `Capture of the screen, ${time}, 1600 × 1000`,
+    );
+  });
+
   test('stack the newest by the corner', async () => {
     await tell(stackOf([card(B), card(A)]));
     assert.deepEqual(

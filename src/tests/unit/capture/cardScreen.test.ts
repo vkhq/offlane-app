@@ -203,6 +203,24 @@ describe('the core’s stack, as it is believed', () => {
     assert.deepEqual(cardStackOf(stack), stack);
   });
 
+  test('keeps what each capture was taken of, and drops a word it doesn’t know', () => {
+    const stack = {
+      cards: [
+        { ...card(A), taken: 'area' },
+        { ...card(B), taken: 'scrolling' },
+      ],
+      pins: [capture(C, { taken: 'screen' })],
+      keys: A,
+      tabbed: null,
+    };
+    const believed = cardStackOf(stack);
+    assert.equal(believed?.cards[0].taken, 'area');
+    // Not a reason to lose the card: only the word is left out.
+    assert.equal(believed?.cards.length, 2);
+    assert.equal('taken' in (believed?.cards[1] ?? {}), false);
+    assert.equal(believed?.pins[0].taken, 'screen');
+  });
+
   test('keeps where a card was sent, and the run it started', () => {
     const stack = {
       cards: [
@@ -456,6 +474,56 @@ describe('words and menus', () => {
     assert.equal(
       captureLabel({ ...capture(A), kind: 'recording', app: 'Keynote', at }),
       'Recording of Keynote, 18:46, 2880 × 1800',
+    );
+  });
+
+  test('a picture is named by what was taken, where the core says it', () => {
+    const at = new Date(2026, 11, 18, 3, 0).getTime();
+    const taken = (extra: object) => ({
+      ...capture(A),
+      kind: 'picture' as const,
+      width: 800,
+      height: 620,
+      at,
+      ...extra,
+    });
+    // An area isn't named by the app that was in front.
+    const area = taken({ app: 'Google Chrome', taken: 'area' });
+    assert.equal(captureTitle(area), 'Capture of an area');
+    assert.equal(captureLabel(area), 'Capture of an area, 03:00, 800 × 620');
+    const window = taken({ app: 'Google Chrome', taken: 'window' });
+    assert.equal(captureTitle(window), 'Capture of Google Chrome window');
+    assert.equal(
+      captureLabel(window),
+      'Capture of Google Chrome window, 03:00, 800 × 620',
+    );
+    const unnamed = taken({ taken: 'window' });
+    assert.equal(captureTitle(unnamed), 'Capture of a window');
+    assert.equal(
+      captureLabel(unnamed),
+      'Capture of a window, 03:00, 800 × 620',
+    );
+    const screen = taken({ app: 'Finder', taken: 'screen' });
+    assert.equal(captureTitle(screen), 'Capture of the screen');
+    assert.equal(
+      captureLabel(screen),
+      'Capture of the screen, 03:00, 800 × 620',
+    );
+    // What VoiceOver reads for a card starts with the same words.
+    assert.equal(
+      cardName({ label: captureLabel(area), sent: ['Sent to a Tool'] }),
+      'Capture of an area, 03:00, 800 × 620, Sent to a Tool',
+    );
+    // Without it, as before.
+    assert.equal(
+      captureLabel(taken({ app: 'Google Chrome' })),
+      'Capture of Google Chrome, 03:00, 800 × 620',
+    );
+    assert.equal(captureLabel(taken({})), 'Capture, 03:00, 800 × 620');
+    // A recording is named by its app, as before.
+    assert.equal(
+      captureTitle({ kind: 'recording', app: 'Keynote', taken: 'screen' }),
+      'Recording of Keynote',
     );
   });
 

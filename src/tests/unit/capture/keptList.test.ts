@@ -103,6 +103,30 @@ describe('the rows', () => {
     assert.deepEqual(row.actions, ['open', 'reveal', 'hold', 'delete']);
   });
 
+  test('a row and its question name a picture by what was taken', () => {
+    const [area, window] = keptCapturesOf({
+      captures: [
+        { ...picture(A), taken: 'area' },
+        { ...picture(B), taken: 'window' },
+      ],
+    });
+    const row = keptRow(area, NOW);
+    assert.equal(row.title, 'Capture of an area, 14:04');
+    assert.equal(
+      keptRowSpoken(row),
+      'Capture of an area, 14:04, Today, 2880 by 1800',
+    );
+    assert.equal(keptRow(window, NOW).title, 'Capture of Safari window, 14:04');
+    assert.equal(
+      deleteOneQuestion(area, NOW),
+      'Delete the capture of an area from 14:04? It can’t be undone.',
+    );
+    assert.equal(
+      deleteOneQuestion({ ...picture(A), taken: 'screen' }, NOW),
+      'Delete the capture of the screen from 14:04? It can’t be undone.',
+    );
+  });
+
   test('a recording’s row has no picture, and says how long it lasts', () => {
     const row = keptRow(recording(B), NOW);
     assert.equal(row.title, 'Recording, 09:12');

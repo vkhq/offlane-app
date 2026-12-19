@@ -23,6 +23,7 @@ import {
 import {
   type Capture,
   type CaptureOptions,
+  type CaptureTaken,
   isCaptureDelay,
   isCaptureId,
   MAX_SCALE,
@@ -258,10 +259,17 @@ export function keyNameOf(press: KeyPress): string | null {
 const isSide = (value: unknown) =>
   Number.isSafeInteger(value) && (value as number) >= 1;
 
+/** What a picture may have been taken of, as the core says it. */
+const TAKENS: ReadonlySet<unknown> = new Set<CaptureTaken>([
+  'area',
+  'window',
+  'screen',
+]);
+
 /** A capture as the core sent it, checked; null for one that doesn't fit. */
 export function captureOfWire(raw: unknown): Capture | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { id, kind, width, height, scale, app, at } = raw as Record<
+  const { id, kind, width, height, scale, app, taken, at } = raw as Record<
     string,
     unknown
   >;
@@ -279,6 +287,9 @@ export function captureOfWire(raw: unknown): Capture | null {
     height: height as number,
     scale,
     ...(typeof app === 'string' && app !== '' && { app: app.slice(0, 200) }),
+    // Left out where the core doesn't say it, or says something this
+    // doesn't know: the capture is then named by its app, as before.
+    ...(TAKENS.has(taken) && { taken: taken as CaptureTaken }),
     at: at as number,
   };
 }
@@ -398,11 +409,42 @@ export function cardStackOf(raw: unknown): CardStack | null {
 
 // ---- Words
 
-/** What a capture is of: "Capture of Safari", or "Recording" where the app
- *  isn't known. The same word on a card, a pin and the list of captures. */
-export function captureTitle(capture: Pick<Capture, 'kind' | 'app'>): string {
+/**
+ * What a capture shows, as its name says it after "of": for a picture, by
+ * what was taken where the core says it ("an area", "Safari window", "a
+ * window", "the screen"), else the app it shows; null where neither is
+ * known. An area is not named by its app: that is only the app in front
+ * when it was taken, which the area may not show at all. A recording is
+ * named by its app, as before.
+ */
+export function capturedOf(
+  capture: Pick<Capture, 'kind' | 'app' | 'taken'>,
+): string | null {
+  if (capture.kind === 'picture') {
+    switch (capture.taken) {
+      case 'area':
+        return 'an area';
+      case 'screen':
+        return 'the screen';
+      case 'window':
+        return capture.app ? `${capture.app} window` : 'a window';
+      case undefined:
+        break;
+    }
+  }
+  return capture.app ?? null;
+}
+
+/** What a capture is of: "Capture of an area", "Capture of Safari window",
+ *  "Capture of the screen", "Capture of Safari" where only the app is
+ *  known, or "Recording" where nothing is. The same word on a card, a pin
+ *  and the list of captures. */
+export function captureTitle(
+  capture: Pick<Capture, 'kind' | 'app' | 'taken'>,
+): string {
   const what = capture.kind === 'recording' ? 'Recording' : 'Capture';
-  return capture.app ? `${what} of ${capture.app}` : what;
+  const of = capturedOf(capture);
+  return of ? `${what} of ${of}` : what;
 }
 
 /** The time a capture was taken, by this Mac's clock: "14:05". */
