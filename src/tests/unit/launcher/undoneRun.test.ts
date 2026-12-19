@@ -38,7 +38,9 @@ import {
   withUndone,
 } from '../../../shared/launcher/undoneRun';
 import {
+  type FooterNote,
   noteTime,
+  saidAfresh,
   SLOW_NOTE_LEAST_MS,
 } from '../../../shared/launcher/footerNote';
 import { JobCards } from '../../../renderer/launcher/JobCards';
@@ -529,6 +531,21 @@ describe('the footer’s note of what ⌘Z did', () => {
     });
   });
 
+  test('a second ⌘Z after “Nothing to undo” changes what the footer shows', () => {
+    // As the page says each answer: against the note shown, afresh.
+    const answer = (said: string, shown: FooterNote | null) =>
+      saidAfresh(undoNoteOf(said, shown), shown);
+    const first = answer(undoNote(0, 1), null);
+    const second = answer(undoNote(0, 1), first);
+    const third = answer(undoNote(0, 0), second);
+    assert.equal(second.text, 'Nothing to undo');
+    assert.equal(third.text, 'Nothing to undo');
+    // The same words, but never the same note: each is drawn and read anew.
+    assert.notDeepEqual(third, second);
+    assert.notEqual(third.count, second.count);
+    assert.equal(answer(undoNote(0, 0), third).count, (third.count ?? 0) + 1);
+  });
+
   test('is what the page shows as ⌘Z answers, or fails', () => {
     const app = readFileSync(
       path.join(
@@ -541,7 +558,10 @@ describe('the footer’s note of what ⌘Z did', () => {
       app.indexOf('const undoLatest = () =>'),
       app.indexOf('const cancelRun = () =>'),
     );
-    assert.match(undo, /setNote\(\(shown\) => undoNoteOf\(said, shown\)\)/);
+    assert.match(
+      undo,
+      /setNote\(\(shown\) => saidAfresh\(undoNoteOf\(said, shown\), shown\)\)/,
+    );
     assert.match(undo, /setNote\(\{[^}]*slow: true,\s*whole: true,?\s*\}\)/);
     assert.doesNotMatch(undo, /setToast\(/);
   });

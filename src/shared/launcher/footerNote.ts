@@ -12,7 +12,19 @@ export interface FooterNote {
   /** Its end matters as much as its start, so it wraps and is never cut
    *  short (RunDone.whole: See Why's reason). */
   whole?: boolean;
+  /** Which saying of it this is: a note said again in the same words, as
+   *  a second ⌘Z answered as the first was, has another count, so it is
+   *  drawn afresh and VoiceOver reads it again. */
+  count?: number;
 }
+
+/** `note` said afresh after `shown`, the note in the footer now: with a
+ *  count of its own, so it is never taken for the one already there, even
+ *  in the same words. */
+export const saidAfresh = (
+  note: FooterNote,
+  shown: FooterNote | null,
+): FooterNote => ({ ...note, count: (shown?.count ?? 0) + 1 });
 
 /** How long a note stays: a short one, and one that takes reading. */
 export const NOTE_MS = 2000;

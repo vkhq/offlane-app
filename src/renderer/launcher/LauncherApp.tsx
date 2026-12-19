@@ -104,6 +104,7 @@ import {
   type FooterNote,
   noteOf,
   noteTime,
+  saidAfresh,
 } from '../../shared/launcher/footerNote';
 import {
   type HeldPlace,
@@ -1510,8 +1511,10 @@ export function LauncherApp() {
       .then((said) => {
         // What it couldn't undo, and why, is given time to be read. Said
         // against the note still shown, so a refusal said again, as by a
-        // second ⌘Z, is never lost in a footer that doesn't change.
-        setNote((shown) => undoNoteOf(said, shown));
+        // second ⌘Z, is summed up as nothing to undo; and every answer is
+        // said afresh, so one in the same words as the note shown is still
+        // drawn and read again, never lost in a footer that doesn't change.
+        setNote((shown) => saidAfresh(undoNoteOf(said, shown), shown));
         // A run undone keeps its card, saying so, as a capture's does.
         const sameShow = hides.current === hidesBefore;
         setUndone((now) => undoneAfter(now, run, said, sameShow, below));
@@ -2993,6 +2996,9 @@ export function LauncherApp() {
               }
               command={footerCommand(rows[selected], dialHold, query)}
               toast={coreAway ?? toast}
+              // Which saying of the note it is, so one said again in the
+              // same words, as ⌘Z's answer, is drawn and read again.
+              toastCount={coreAway === null ? note?.count : undefined}
               // Why a held row can't be run is drawn whole, never cut.
               whole={coreAway === null && note?.whole === true}
               frontApp={frontApp}

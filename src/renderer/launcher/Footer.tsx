@@ -27,6 +27,9 @@ type FooterProps = {
   item: LauncherItem | undefined;
   /** A note of what an action did. */
   toast: string | null;
+  /** Which saying of the note it is (FooterNote.count): a new count draws
+   *  it afresh, so VoiceOver reads it again in the same words. */
+  toastCount?: number;
   /** The note is why something can't be done, whole: it wraps in a small
    *  card, taller than the bar, and is never cut short. */
   whole?: boolean;
@@ -66,6 +69,7 @@ type FooterProps = {
  *  what is beside it keeps to that line. */
 function Said({
   text,
+  count,
   whole = false,
   command,
   savesTo,
@@ -73,6 +77,9 @@ function Said({
   noteFirst = false,
 }: {
   text: string | undefined;
+  /** Which saying of the note it is: each count is a node of its own in
+   *  the status region, so a note said again is announced again. */
+  count?: number;
   whole?: boolean;
   command?: string;
   savesTo?: string | null;
@@ -96,11 +103,17 @@ function Said({
             // Why something can't be done: its end matters as much as its
             // start, so it wraps onto more lines in a small card rather
             // than being cut with "…".
-            <span className="flex min-h-launcher-bar min-w-0 items-center rounded-launcher-card-css squircle border border-launcher-line bg-launcher-menu px-3.5 py-2">
+            <span
+              key={count}
+              className="flex min-h-launcher-bar min-w-0 items-center rounded-launcher-card-css squircle border border-launcher-line bg-launcher-menu px-3.5 py-2"
+            >
               <span className="break-words whitespace-normal">{text}</span>
             </span>
           ) : (
-            <span className="flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5">
+            <span
+              key={count}
+              className="flex h-launcher-bar min-w-0 items-center rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu px-3.5"
+            >
               <span className="truncate">{text}</span>
             </span>
           ))}
@@ -156,6 +169,7 @@ export const barPlace = (whole: boolean): string =>
 export function Footer({
   item,
   toast,
+  toastCount,
   whole = false,
   frontApp,
   ticked = 0,
@@ -191,7 +205,7 @@ export function Footer({
     // The keys are on a card's button: ↵ presses it, not the row's action.
     return (
       <div className={barPlace(wholeNote)}>
-        <Said text={said} whole={wholeNote} />
+        <Said text={said} count={toastCount} whole={wholeNote} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1 max-w-60 truncate">{card}</span>
           <Kbd>↵</Kbd>
@@ -204,7 +218,7 @@ export function Footer({
     // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
     return (
       <div className={barPlace(wholeNote)}>
-        <Said text={said} whole={wholeNote} />
+        <Said text={said} count={toastCount} whole={wholeNote} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1">{ticked} files</span>
           {forTool ? (
@@ -226,6 +240,7 @@ export function Footer({
     <div className={barPlace(wholeNote)}>
       <Said
         text={said}
+        count={toastCount}
         whole={wholeNote}
         command={command}
         savesTo={line}
