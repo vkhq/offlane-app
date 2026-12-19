@@ -31,6 +31,8 @@ import {
   menuAsk,
   runAsked,
 } from '../../../shared/launcher/menuAsk';
+import { NOTE_MS, noteOf, noteTime } from '../../../shared/launcher/footerNote';
+import { hideDelay } from '../../../shared/launcher/laterHide';
 import { FakeDocument, FakeElement } from '../fakePage';
 
 const require = createRequire(import.meta.filename);
@@ -330,8 +332,17 @@ describe('what the ⌘K menu asks', () => {
         'Deleted “example.com”',
         String(toast),
       );
-      // A short note, not one that takes reading.
-      assert.equal(result.kind === 'done' && result.slow, undefined);
+      // It takes reading, so it stays as long as a note that does: never
+      // gone in the two seconds of a short one, in the footer or before
+      // the panel hides after it.
+      assert.ok(result.kind === 'done' && result.slow === true);
+      const note = noteOf(result);
+      assert.ok(note);
+      assert.ok(noteTime(note) >= 4000 && noteTime(note) > NOTE_MS);
+      assert.ok(
+        (hideDelay({ ...result, thenHide: true }) ?? 0) >= 4000,
+        'seen at least four seconds before the panel hides',
+      );
     }
     // Main's words are kept where they say more, or nothing was done.
     const kept = (more: Partial<RunResult>) =>

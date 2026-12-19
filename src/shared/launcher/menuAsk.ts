@@ -80,9 +80,12 @@ const PLAIN_DELETED = /^(?:[A-Za-z]+ deleted|Deleted)\.?$/;
 /**
  * What was asked about in the menu, once done: main's answer with the
  * ask's own note (`done`, "Deleted “example.com”") where main says nothing,
- * or only that something was deleted, so the note names what went. Main's
- * own words are kept where they say more, such as how many went or why
- * nothing did, and so is any answer that isn't a plain done.
+ * or only that something was deleted, so the note names what went. It
+ * names what went for good, in a name that may be long, so it is given the
+ * time of a note that takes reading: in the footer, and before the panel
+ * hides after it. Main's own words are kept where they say more, such as
+ * how many went or why nothing did, and so is any answer that isn't a
+ * plain done.
  */
 export function doneNote(result: RunResult, ask: MenuAsk | null): RunResult {
   if (!ask?.done || result.kind !== 'done') return result;
@@ -90,7 +93,7 @@ export function doneNote(result: RunResult, ask: MenuAsk | null): RunResult {
     return result;
   }
   if (result.toast && !PLAIN_DELETED.test(result.toast.trim())) return result;
-  return { ...result, toast: ask.done };
+  return { ...result, toast: ask.done, slow: true };
 }
 
 /**
