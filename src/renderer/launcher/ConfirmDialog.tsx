@@ -4,6 +4,8 @@ import { ownsClick } from './pressStart';
 type ConfirmDialogProps = {
   /** What is asked: "Delete this capture? It can’t be undone." */
   question: string;
+  /** A line under the question: "This can’t be undone." */
+  detail?: string;
   /** The button that does it: "Delete". */
   confirm: string;
   onConfirm: () => void;
@@ -20,15 +22,18 @@ const BUTTON =
  * keys as it opens, so ↵ pressed out of habit does nothing, and ↵ held
  * down from what opened it presses neither button; Esc cancels, and Tab
  * moves between the two buttons only. VoiceOver reads it as an
- * alert, the question with it.
+ * alert, the question with it, and the line under it, if any, as its
+ * description.
  */
 export function ConfirmDialog({
   question,
+  detail,
   confirm,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const questionId = useId();
+  const detailId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
@@ -69,15 +74,23 @@ export function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={questionId}
+        aria-describedby={detail ? detailId : undefined}
         onKeyDown={onKeyDown}
         className="flex w-launcher-menu flex-col gap-3 rounded-launcher-menu-css squircle border border-launcher-line bg-launcher-menu p-4 shadow-launcher-menu motion-safe:animate-fade-in"
       >
-        <p
-          id={questionId}
-          className="text-launcher-body font-medium text-launcher-ink"
-        >
-          {question}
-        </p>
+        <div className="flex flex-col gap-1">
+          <p
+            id={questionId}
+            className="text-launcher-body font-medium text-launcher-ink"
+          >
+            {question}
+          </p>
+          {detail && (
+            <p id={detailId} className="text-launcher-small text-launcher-soft">
+              {detail}
+            </p>
+          )}
+        </div>
         <div className="flex justify-end gap-2">
           <button
             ref={cancelRef}

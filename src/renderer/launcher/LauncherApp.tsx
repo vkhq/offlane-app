@@ -203,7 +203,7 @@ import { useLauncherCoreAway } from '../coreState';
 import { isProcessItemId } from 'offlane-core/shared/launcher/processRows';
 import { ActionPanel } from './ActionPanel';
 import { ConfirmDialog } from './ConfirmDialog';
-import { menuAsk, runAsked } from '../../shared/launcher/menuAsk';
+import { doneNote, menuAsk, runAsked } from '../../shared/launcher/menuAsk';
 import { listenForPresses } from './pressStart';
 import {
   DELETE_ALL_ID,
@@ -1342,8 +1342,13 @@ export function LauncherApp() {
       ...(item.dial && { stop: runStop(item, dialHold, query) }),
     };
     const send = () => window.launcher.run(request);
+    // Asked about in the ⌘K menu: once done, its note names what went.
+    const menuAsked = asked
+      ? menuAsk({ id: chosen, title: '', destructive: true }, item.title)
+      : null;
     (asked ? runAsked(send) : send())
-      .then((result) => {
+      .then((answer) => {
+        const result = doneNote(answer, menuAsked);
         // A run of what was held has let it go: what was typed to find the
         // row is done with too, and the run's card takes the keys. So with
         // a folder's row, which holds what is inside it instead, and a

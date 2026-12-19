@@ -432,6 +432,7 @@ export function ActionPanel({
       {asking && (
         <ConfirmDialog
           question={asking.ask.question}
+          detail={asking.ask.detail}
           confirm={asking.ask.confirm}
           onConfirm={() => {
             setAsking(null);

@@ -9,6 +9,8 @@
 // There is no browser here, so the menu is drawn into a small fake page
 // with only the parts React and the menu use, its effects run.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import Module, { createRequire } from 'node:module';
 import { before, describe, test } from 'node:test';
 
@@ -24,6 +26,8 @@ import type {
 import {
   ASKED_NAME_MAX,
   askedName,
+  CANT_UNDO,
+  doneNote,
   menuAsk,
   runAsked,
 } from '../../../shared/launcher/menuAsk';
@@ -180,6 +184,14 @@ describe('Delete Quicklink in the ⌘K menu', () => {
           one.getAttribute('id') === dialog.getAttribute('aria-labelledby'),
       );
     assert.equal(question?.textContent, 'Delete “example.com”?');
+    // And under it, read as its description, that it is for good.
+    const detail = page.body
+      .querySelectorAll('p')
+      .find(
+        (one) =>
+          one.getAttribute('id') === dialog.getAttribute('aria-describedby'),
+      );
+    assert.equal(detail?.textContent, 'This can’t be undone.');
     // Cancel has the keys first, so ↵ pressed out of habit does nothing.
     assert.equal(page.activeElement, menu.button('Cancel'));
     await menu.dialogKey('Tab');
@@ -280,6 +292,8 @@ describe('what the ⌘K menu asks', () => {
     assert.deepEqual(menuAsk(quicklinkDelete, 'example.com'), {
       question: 'Delete “example.com”?',
       confirm: 'Delete',
+      detail: CANT_UNDO,
+      done: 'Deleted “example.com”',
     });
     const asked = (id: string, title = 'Report.pdf') =>
       menuAsk({ id, title: '', destructive: true } as never, title);
@@ -290,6 +304,10 @@ describe('what the ⌘K menu asks', () => {
     assert.equal(asked('delete-snippet', 'sig')?.question, 'Delete “sig”?');
     assert.equal(asked('delete-pad-page')?.confirm, 'Move to Bin');
     assert.equal(asked('delete-all-clips')?.confirm, 'Delete All');
+    assert.equal(asked('delete-all-clips')?.detail, CANT_UNDO);
+    // What the Trash or Pad's bin can give back isn't said to be for good.
+    assert.equal(asked('trash')?.detail, undefined);
+    assert.equal(asked('delete-pad-page')?.detail, undefined);
     assert.deepEqual(asked('force-quit-app', 'Safari'), {
       question: 'Force Quit “Safari”?',
       confirm: 'Force Quit',
@@ -298,6 +316,57 @@ describe('what the ⌘K menu asks', () => {
       question: 'Restart?',
       confirm: 'Restart',
     });
+  });
+
+  test('once deleted, a short note names what went', () => {
+    const ask = menuAsk(quicklinkDelete, 'example.com');
+    const done = (more: Partial<RunResult> = {}) =>
+      doneNote({ kind: 'done', hide: false, ...more } as RunResult, ask);
+    // Main says nothing of it, or only that something was deleted.
+    for (const toast of [undefined, 'Deleted', 'Quicklink deleted']) {
+      const result = done({ toast });
+      assert.equal(
+        result.kind === 'done' && result.toast,
+        'Deleted “example.com”',
+        String(toast),
+      );
+      // A short note, not one that takes reading.
+      assert.equal(result.kind === 'done' && result.slow, undefined);
+    }
+    // Main's words are kept where they say more, or nothing was done.
+    const kept = (more: Partial<RunResult>) =>
+      assert.deepEqual(done(more), { kind: 'done', hide: false, ...more });
+    kept({ toast: 'Deleted 3 copies' });
+    kept({ toast: 'The quicklink couldn’t be deleted.' });
+    kept({ confirm: true });
+    kept({ refused: 'Offlane isn’t allowed to.' });
+    kept({ hide: true });
+    // Nothing asked, or an ask with no note of its own.
+    const answer: RunResult = { kind: 'done', hide: false };
+    assert.equal(doneNote(answer, null), answer);
+    assert.equal(
+      doneNote(
+        answer,
+        menuAsk({ id: 'trash', title: '', destructive: true }, 'a.pdf'),
+      ),
+      answer,
+    );
+  });
+
+  test('is what the launcher says once a run asked in the menu answers', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    const run = app.slice(
+      app.indexOf('const run = ('),
+      app.indexOf('const undoLatest = () =>'),
+    );
+    assert.match(run, /asked\s*\?\s*menuAsk\(/);
+    assert.match(run, /const result = doneNote\(answer, menuAsked\)/);
   });
 
   test('one that can be undone asks nothing', () => {

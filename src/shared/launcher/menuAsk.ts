@@ -9,7 +9,14 @@ import type { ActionId, RunResult } from 'offlane-core/shared/launcher/types';
 export interface MenuAsk {
   question: string;
   confirm: string;
+  /** A line under the question: what can't be taken back. */
+  detail?: string;
+  /** The short note once it is done, naming what went (see doneNote). */
+  done?: string;
 }
+
+/** Said under a question about what is gone for good once done. */
+export const CANT_UNDO = 'This can’t be undone.';
 
 /** The longest name a question quotes: a copy's text can be a page long. */
 export const ASKED_NAME_MAX = 60;
@@ -49,6 +56,7 @@ export function menuAsk(
       return {
         question: 'Delete every copy, pinned ones too?',
         confirm: 'Delete All',
+        detail: CANT_UNDO,
       };
     case 'force-quit-app':
       return { question: `Force Quit ${name}?`, confirm: 'Force Quit' };
@@ -56,8 +64,33 @@ export function menuAsk(
     case 'run':
       return { question: `${askedName(title)}?`, confirm: askedName(title) };
     default:
-      return { question: `Delete ${name}?`, confirm: 'Delete' };
+      return {
+        question: `Delete ${name}?`,
+        confirm: 'Delete',
+        detail: CANT_UNDO,
+        done: `Deleted ${name}`,
+      };
   }
+}
+
+/** What main says once something is deleted that names nothing of it:
+ *  "Deleted", "Quicklink deleted". */
+const PLAIN_DELETED = /^(?:[A-Za-z]+ deleted|Deleted)\.?$/;
+
+/**
+ * What was asked about in the menu, once done: main's answer with the
+ * ask's own note (`done`, "Deleted “example.com”") where main says nothing,
+ * or only that something was deleted, so the note names what went. Main's
+ * own words are kept where they say more, such as how many went or why
+ * nothing did, and so is any answer that isn't a plain done.
+ */
+export function doneNote(result: RunResult, ask: MenuAsk | null): RunResult {
+  if (!ask?.done || result.kind !== 'done') return result;
+  if (result.confirm || result.refused || result.job || result.hide) {
+    return result;
+  }
+  if (result.toast && !PLAIN_DELETED.test(result.toast.trim())) return result;
+  return { ...result, toast: ask.done };
 }
 
 /**
