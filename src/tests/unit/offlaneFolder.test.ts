@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -34,7 +35,7 @@ import {
   FOLDER_STATE_WORDS,
   FOLDER_STATES,
 } from 'offlane-core/shared/folder/saving';
-import { chooseDownloadDir } from '../../main/downloadDir';
+import { chooseDownloadDir, settingsForPage } from '../../main/downloadDir';
 import { ipcAdapter } from '../../main/ipc/adapter';
 import { PAGE_CHANNELS } from '../../main/ipc/pages';
 import {
@@ -1992,6 +1993,51 @@ describe('choosing the save folder', () => {
       method: 'settings.update',
       params: { downloadDir: dir },
     });
+  });
+
+  test('Preferences is told the folder in use as the Offlane Folder pane says it', () => {
+    const dir = path.join(HOME, 'Downloads');
+    const told = settingsForPage(
+      { downloadDir: dir, maxConcurrent: 3, preferCompatible: true },
+      HOME,
+    );
+    assert.deepEqual(told, {
+      downloadDir: '~/Downloads',
+      maxConcurrent: 3,
+      preferCompatible: true,
+    });
+    // The same words as the Offlane Folder pane's for the same folder.
+    assert.equal(
+      (told as { downloadDir: string }).downloadDir,
+      folderDetailsView(coreView(), options(dir)).results?.place,
+    );
+    assert.doesNotMatch(JSON.stringify(told), new RegExp(HOME));
+    // Elsewhere, by its name alone, as the dialog's answer is.
+    assert.deepEqual(
+      settingsForPage({ downloadDir: '/Volumes/Backup/Results' }, HOME),
+      { downloadDir: 'Results' },
+    );
+    // Anything that isn't settings with a folder is passed on as it is.
+    for (const answer of [null, 7, 'x', {}, { downloadDir: 7 }]) {
+      assert.deepEqual(settingsForPage(answer, HOME), answer);
+    }
+  });
+
+  test('both of the settings’ channels tell the page the folder as words', () => {
+    const ipc = readFileSync(
+      path.join(import.meta.dirname, '../../main/ipc.ts'),
+      'utf8',
+    );
+    for (const channel of ['IPC.getSettings', 'IPC.updateSettings']) {
+      const at = ipc.indexOf(`${channel},`);
+      assert.ok(at > 0, channel);
+      const handler = ipc.slice(at, ipc.indexOf(');\n', at));
+      assert.match(
+        handler,
+        /settingsForPage\(settings, homedir\(\)\)/,
+        channel,
+      );
+    }
   });
 
   test('a dialog closed without a choice changes nothing', async () => {

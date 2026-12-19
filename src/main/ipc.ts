@@ -39,7 +39,7 @@ import { SILENCES_IPC } from '../shared/silences';
 import { SAVES_TO_IPC, savesToParams } from '../shared/savesTo';
 import { savesToAnswerHere } from './savesToPlace';
 import { historyList } from './ipc/historyList';
-import { chooseDownloadDir } from './downloadDir';
+import { chooseDownloadDir, settingsForPage } from './downloadDir';
 import { registerResults } from './results';
 import { registerReadAloud } from './readAloudIpc';
 import { registerPlaying } from './media/playing';
@@ -181,7 +181,10 @@ export function registerIpc(deps: IpcDeps): MainIpc {
 
   // Settings and what each tool was last run with are methods. Settings ›
   // Privacy and the folder dialog touch the screen, so they stay here.
-  ipcHandle(IPC.getSettings, 'settings.get');
+  // The save folder is told as words, as everywhere else on the page.
+  ipcHandle(IPC.getSettings, 'settings.get', undefined, (settings) =>
+    settingsForPage(settings, homedir()),
+  );
   ipcHandle(IPC.browsers, 'settings.browsers');
   ipcHandle(TOOL_SETTINGS_IPC.all, 'toolSettings.all');
   handle(IPC.openPrivacySettings, async () => {
@@ -192,11 +195,16 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   });
   // The folder changes only through chooseDownloadDir's native dialog, so
   // one a page names is let go of here.
-  ipcHandle(IPC.updateSettings, 'settings.update', (patch) => {
-    if (typeof patch !== 'object' || patch === null) return patch;
-    const { downloadDir: _, ...rest } = patch as Partial<Settings>;
-    return rest;
-  });
+  ipcHandle(
+    IPC.updateSettings,
+    'settings.update',
+    (patch) => {
+      if (typeof patch !== 'object' || patch === null) return patch;
+      const { downloadDir: _, ...rest } = patch as Partial<Settings>;
+      return rest;
+    },
+    (settings) => settingsForPage(settings, homedir()),
+  );
   // The page is told the folder chosen as words, never where it is.
   handleFrom(IPC.chooseDownloadDir, (page) =>
     chooseDownloadDir({

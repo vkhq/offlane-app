@@ -37,6 +37,26 @@ export async function chooseDownloadDir(
   const dir = await deps.choose(typeof now === 'string' ? now : undefined);
   if (!dir) return null;
   await deps.call('settings.update', { downloadDir: dir });
-  const words = folderWords(dir, deps.home);
+  return dirWords(dir, deps.home);
+}
+
+/** The save folder as the page is told it: as words from the home folder
+ *  ("~/Downloads"), as the Offlane Folder pane says it, or by its name
+ *  alone when it is elsewhere, so it is never a path. */
+export function dirWords(dir: string, home: string): string {
+  const words = folderWords(dir, home);
   return words.startsWith('~') ? words : path.basename(dir) || 'the disk';
+}
+
+/**
+ * The settings as the page is told them (`settings.get`, and the answer to
+ * `settings.update`): the core's, with the save folder as words
+ * (`dirWords`), never where it is. Preferences shows it, and changes it
+ * only through the folder dialog. Anything else is passed on as it is.
+ */
+export function settingsForPage(settings: unknown, home: string): unknown {
+  if (typeof settings !== 'object' || settings === null) return settings;
+  const { downloadDir } = settings as { downloadDir?: unknown };
+  if (typeof downloadDir !== 'string') return settings;
+  return { ...settings, downloadDir: dirWords(downloadDir, home) };
 }
