@@ -167,8 +167,9 @@ describe('the footer’s line', () => {
     renderToStaticMarkup(
       createElement(Footer, { item: toolRow, toast: null, ...props }),
     );
-  /** The pill that says what ↵ does. */
-  const pill = /<div[^>]*>(?=<span[^>]*>(?:Compress|Run)<\/span><kbd)/;
+  /** The element that says what ↵ does. */
+  const pill =
+    /<span role="group"[^>]*>(?=<span[^>]*>(?:Compress|Run)<\/span><kbd)/;
 
   test('a tool’s row says where it saves, cut short with its whole text as a tooltip', () => {
     const markup = footer({ savesTo: 'Saves beside the original' });
@@ -286,6 +287,33 @@ describe('the footer’s line', () => {
       /<span id="[^"]+" hidden="">Saves to: Download Folder<\/span>/,
     );
     assert.equal(describedBy(markup, pill), whole);
+  });
+
+  test('what ↵ does has a role and a name, so its description is heard', () => {
+    // A description on an element with no role is never exposed: VoiceOver
+    // would not say where the run saves, above all when the line is left
+    // out beside ⌘R's hint and nothing else on the screen says it.
+    const markup = footer({
+      savesTo: 'Saves beside the original',
+      repeat: 'Repeat: Compress Video',
+    });
+    const group = pill.exec(markup)?.[0] ?? '';
+    assert.match(group, /role="group"/);
+    const names = /aria-labelledby="([^"]+)"/.exec(group)?.[1].split(' ');
+    assert.ok(names, group);
+    const named = names.map(
+      (id) =>
+        new RegExp(`<(span|kbd)[^>]*id="${id}"[^>]*>([^<]*)</\\1>`).exec(
+          markup,
+        )?.[2],
+    );
+    assert.deepEqual(named, ['Compress', '↵']);
+    assert.equal(describedBy(markup, pill), 'Saves beside the original');
+    // Without a line to say, it is described by nothing.
+    assert.doesNotMatch(
+      pill.exec(footer({ savesTo: null }))?.[0] ?? '',
+      /aria-describedby/,
+    );
   });
 
   test('without ⌘R’s hint, or with a note in its place, the line is whole', () => {

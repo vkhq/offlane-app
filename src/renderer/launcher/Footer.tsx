@@ -182,6 +182,8 @@ export function Footer({
   card,
 }: FooterProps) {
   const savesToId = useId();
+  const enterId = useId();
+  const enterKeyId = useId();
   // Said at the left, after what is known of what is held.
   const said =
     toast ??
@@ -262,17 +264,24 @@ export function Footer({
       ) : (
         item &&
         action && (
-          <div
-            // Where ↵'s run will save is read with what ↵ does.
-            aria-describedby={line ? savesToId : undefined}
-            className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink"
-          >
-            <span className="mr-1 max-w-60 truncate">
-              {action === 'paste-clip' && frontApp
-                ? `Paste into ${frontApp}`
-                : (enterTitle ?? footerTitle(action, item))}
+          <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
+            {/* What ↵ does is an element of its own, named by its words, so
+                that where ↵'s run will save is read with it: a description
+                on an element with no role is never exposed, and VoiceOver
+                would not hear it, above all when the line isn't drawn. */}
+            <span
+              role="group"
+              aria-labelledby={`${enterId} ${enterKeyId}`}
+              aria-describedby={line ? savesToId : undefined}
+              className="flex items-center gap-1"
+            >
+              <span id={enterId} className="mr-1 max-w-60 truncate">
+                {action === 'paste-clip' && frontApp
+                  ? `Paste into ${frontApp}`
+                  : (enterTitle ?? footerTitle(action, item))}
+              </span>
+              <Kbd id={enterKeyId}>↵</Kbd>
             </span>
-            <Kbd>↵</Kbd>
             {second && (
               <>
                 <span className="mr-1 ml-3 max-w-44 truncate text-launcher-soft">
@@ -358,9 +367,12 @@ export function GridFooter({
 }
 
 /** A key, as the footer shows it. */
-export function Kbd({ children }: { children: string }) {
+export function Kbd({ children, id }: { children: string; id?: string }) {
   return (
-    <kbd className="flex size-launcher-keycap items-center justify-center rounded-launcher-keycap-css squircle border border-launcher-line font-sans text-launcher-caption text-launcher-soft">
+    <kbd
+      id={id}
+      className="flex size-launcher-keycap items-center justify-center rounded-launcher-keycap-css squircle border border-launcher-line font-sans text-launcher-caption text-launcher-soft"
+    >
       {children}
     </kbd>
   );
