@@ -19,6 +19,9 @@ let notes: typeof import('../../renderer/components/LauncherNotesFolder');
 let createRoot: typeof import('react-dom/client').createRoot;
 /** Turn Off's answer, held until the test lets it go. */
 let turningOff: (() => void) | null = null;
+/** Settings' own reload, as on the window's focus, finding the folder off
+ *  before Turn Off has answered. */
+let reloadedOff: () => Promise<void> = async () => {};
 
 const SCRIPTS = '~/Offlane/support/scripts';
 
@@ -117,6 +120,10 @@ async function drawScripts() {
   page.body.appendChild(box);
   const root = createRoot(box as never);
   redraw = async () => root.render(element());
+  reloadedOff = async () => {
+    state = scriptsState(false);
+    await redraw();
+  };
   await act(async () => root.render(element()));
   return async () => {
     await act(async () => root.unmount());
@@ -182,6 +189,27 @@ describe('Script Commands’ Turn Off', () => {
       await act(async () => turningOff?.());
       await act(async () => {});
       assert.ok(page.activeElement === elsewhere, 'it stays on Open Folder');
+    } finally {
+      await close();
+    }
+  });
+
+  test('gives the focus to Choose… when the page learns first that it is off', async () => {
+    const close = await drawScripts();
+    try {
+      await press(button('Turn Off'));
+      // Settings asks again (the window gained its focus, or the core said
+      // something changed) and hears the folder is off before Turn Off
+      // itself answers: Turn Off goes, and its focus with it.
+      await act(async () => reloadedOff());
+      assert.equal(button('Turn Off'), undefined);
+      if (!page.activeElement.isConnected) page.activeElement = page.body;
+      await act(async () => turningOff?.());
+      await act(async () => {});
+      assert.ok(
+        page.activeElement === button('Choose…'),
+        `the focus is on ${page.activeElement.tagName}`,
+      );
     } finally {
       await close();
     }

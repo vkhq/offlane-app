@@ -35,8 +35,8 @@ export function LauncherScripts({
   onError: (text: string) => void;
 }) {
   const choose = useRef<HTMLButtonElement>(null);
-  /** Turn Off, once the folder is off: what had the focus as it was
-   *  pressed. */
+  /** Turn Off, from its press until the folder is seen to be off: what
+   *  had the focus as it was pressed. */
   const turnedOff = useRef<{ from: Element | null } | null>(null);
   const failed = (failure: unknown) => onError(errorText(failure));
 
@@ -97,11 +97,23 @@ export function LauncherScripts({
           <button
             type="button"
             onClick={() => {
-              const from = document.activeElement;
-              api.turnOffScripts().then((next) => {
-                if (next.scriptsFolder === null) turnedOff.current = { from };
-                onState(next);
-              }, failed);
+              // Marked before it is asked: Settings may hear the folder is
+              // off from its own reload before Turn Off answers.
+              const asked = { from: document.activeElement };
+              turnedOff.current = asked;
+              const forget = () => {
+                if (turnedOff.current === asked) turnedOff.current = null;
+              };
+              api.turnOffScripts().then(
+                (next) => {
+                  if (next.scriptsFolder !== null) forget();
+                  onState(next);
+                },
+                (failure: unknown) => {
+                  forget();
+                  failed(failure);
+                },
+              );
             }}
             className={softButton}
           >
