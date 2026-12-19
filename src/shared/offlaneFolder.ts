@@ -155,6 +155,9 @@ export interface ResultsPlace {
 export interface FolderDetailsView extends FolderPageView {
   /** The folder Offlane suggests when there is none, as words. */
   suggested: string;
+  /** Whether that is the folder Stop Using just let go of, rather than
+   *  the one Offlane suggests on a new install, so its caption says so. */
+  suggestedLeft: boolean;
   /** When something was last saved (ms), or null. */
   savedAt: number | null;
   /** Changes not yet saved. */
@@ -613,11 +616,17 @@ export function resultsPlace(
  * What Settings is told of the core's `folder.state` answer: what the
  * first start is told, and besides it every count a count and every path
  * as words from the home folder. `suggested` is the folder Offlane
- * suggests, and `saveFolder` where results are saved, both as they are.
+ * suggests, and `saveFolder` where results are saved, both as they are;
+ * `suggestedLeft` whether the one suggested is the folder just let go of.
  */
 export function folderDetailsView(
   answer: unknown,
-  options: { home: string; suggested: string; saveFolder: string | null },
+  options: {
+    home: string;
+    suggested: string;
+    saveFolder: string | null;
+    suggestedLeft?: boolean;
+  },
 ): FolderDetailsView {
   const { home } = options;
   const page = folderPageView(answer, home);
@@ -629,6 +638,7 @@ export function folderDetailsView(
   return {
     ...page,
     suggested: folderWords(options.suggested, home),
+    suggestedLeft: options.suggestedLeft === true,
     savedAt:
       typeof view.savedAt === 'number' &&
       Number.isFinite(view.savedAt) &&
@@ -894,6 +904,15 @@ export const NO_FOLDER_WORDS = {
     'No folder chosen yet. Choose one to keep your settings and everything you make in one place you can copy to another Mac. Results keep saving to your Download Folder.',
   usedIntro:
     'No folder in use. Choose one to keep your settings and everything you make in one place you can copy to another Mac. Results keep saving to your Download Folder.',
+} as const;
+
+/** What is said under the folder suggested while none is in use: the one
+ *  Offlane suggests, or the one Stop Using just let go of, which is
+ *  suggested until another is used. */
+export const SUGGESTED_WORDS = {
+  usual:
+    'The folder Offlane suggests. You can choose another, or one you copied from another Mac.',
+  left: 'The folder you just stopped using. You can choose another, or one you copied from another Mac.',
 } as const;
 
 /** The intro's last sentence, of where results go. */

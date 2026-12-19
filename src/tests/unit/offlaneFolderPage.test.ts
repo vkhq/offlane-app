@@ -21,6 +21,7 @@ import {
   NOT_SAVED_UNLESS_ON,
   OLD_COPY_WORDS,
   PART_WORDS,
+  SUGGESTED_WORDS,
   passwordChangeOf,
   PRIVACY_WORDS,
   READABLE_PARTS,
@@ -118,6 +119,23 @@ describe('the page with no folder in use', () => {
     const html = page();
     assert.match(html, /~\/Offlane/);
     assert.match(html, />Choose Folder…<\/button>/);
+  });
+
+  test('says the folder suggested is the one just left, where it is', () => {
+    assert.ok(page().includes(`>${SUGGESTED_WORDS.usual}<`));
+    assert.match(SUGGESTED_WORDS.usual, /^The folder Offlane suggests\./);
+    const html = renderToStaticMarkup(
+      createElement(NoFolder, {
+        suggested: '~/Work/Offlane',
+        suggestedLeft: true,
+        usedBefore: true,
+        disabled: false,
+        onChoose: () => {},
+      }),
+    );
+    assert.ok(html.includes(`>${SUGGESTED_WORDS.left}<`));
+    assert.match(SUGGESTED_WORDS.left, /^The folder you just stopped using\./);
+    assert.doesNotMatch(html, /The folder Offlane suggests/);
   });
 
   test('once a folder was in use, says none is in use now', () => {

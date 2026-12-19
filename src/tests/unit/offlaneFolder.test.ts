@@ -1706,16 +1706,27 @@ describe('Settings’ messages to main', () => {
           suggested: string;
         }
       ).suggested;
+    /** Whether Settings is told the folder suggested is the one left. */
+    const leftNow = async (fromPage: (channel: string) => Promise<Answer>) =>
+      (
+        (await fromPage(OFFLANE_FOLDER_IPC.details)).value as {
+          suggestedLeft: boolean;
+        }
+      ).suggestedLeft;
 
     test('the folder just left is the one suggested, not the usual one', async () => {
       const { fromPage, asked } = wired({ view: coreView({ path: left }) });
       assert.equal(await suggestedNow(fromPage), '~/Offlane');
+      assert.equal(await leftNow(fromPage), false);
       const stopped = await fromPage(OFFLANE_FOLDER_IPC.stop);
-      assert.equal(
-        (stopped.value as { view: { suggested: string } }).view.suggested,
-        '~/Work/Offlane',
-      );
+      const view = (
+        stopped.value as { view: { suggested: string; suggestedLeft: boolean } }
+      ).view;
+      assert.equal(view.suggested, '~/Work/Offlane');
+      // So its caption says it is the folder just stopped using.
+      assert.equal(view.suggestedLeft, true);
       assert.equal(await suggestedNow(fromPage), '~/Work/Offlane');
+      assert.equal(await leftNow(fromPage), true);
       const answer = await fromPage(OFFLANE_FOLDER_IPC.suggest);
       assert.equal((answer.value as { where: string }).where, '~/Work/Offlane');
       assert.deepEqual(asked.at(-1), {
@@ -1732,6 +1743,16 @@ describe('Settings’ messages to main', () => {
       await fromPage(OFFLANE_FOLDER_IPC.suggest);
       assert.equal((await fromPage(OFFLANE_FOLDER_IPC.use)).ok, true);
       assert.equal(await suggestedNow(fromPage), '~/Offlane');
+      assert.equal(await leftNow(fromPage), false);
+    });
+
+    test('the usual folder, once left, is said to be the one left', async () => {
+      const { fromPage } = wired({
+        view: coreView({ path: path.join(HOME, 'Offlane') }),
+      });
+      await fromPage(OFFLANE_FOLDER_IPC.stop);
+      assert.equal(await suggestedNow(fromPage), '~/Offlane');
+      assert.equal(await leftNow(fromPage), true);
     });
 
     test('one the core can no longer judge gives way to the usual one', async () => {
@@ -1744,6 +1765,7 @@ describe('Settings’ messages to main', () => {
       assert.equal(answer.ok, true);
       assert.equal((answer.value as { where: string }).where, '~/Offlane');
       assert.equal(await suggestedNow(fromPage), '~/Offlane');
+      assert.equal(await leftNow(fromPage), false);
     });
 
     test('a stop the core refuses changes nothing suggested', async () => {
@@ -1753,6 +1775,7 @@ describe('Settings’ messages to main', () => {
       });
       await fromPage(OFFLANE_FOLDER_IPC.stop);
       assert.equal(await suggestedNow(fromPage), '~/Offlane');
+      assert.equal(await leftNow(fromPage), false);
     });
 
     test('nor one whose folder couldn’t be read', async () => {

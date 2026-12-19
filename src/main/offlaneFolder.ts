@@ -460,6 +460,7 @@ export function registerOfflaneFolderIpc(
     folderDetailsView(answer, {
       home,
       suggested: suggested(),
+      suggestedLeft: left !== null,
       saveFolder: folderPathOf(answer) === null ? null : await saveFolder(page),
     });
 

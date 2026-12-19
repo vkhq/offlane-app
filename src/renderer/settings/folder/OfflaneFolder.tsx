@@ -38,6 +38,7 @@ import {
   savedWords,
   STOP_WORDS,
   stopResultsWords,
+  SUGGESTED_WORDS,
   waitingWords,
 } from '../../../shared/offlaneFolder';
 import { formatBytes } from '../../downloads';
@@ -165,7 +166,10 @@ function ActionButton({
  *  the question away, and Settings behind it stays open. As it opens it is
  *  brought whole into view: Cancel taking the focus would scroll only as
  *  far as itself, leaving a last line of the words, such as where Stop
- *  Using sends results, below the page's end. */
+ *  Using sends results, below the page's end. It sits at the foot of its
+ *  section's panel, so the panel's own room under it, its padding and
+ *  border, is brought into view with it: the question then reads as the
+ *  end of its box, not cut off at the page's edge. */
 export function Confirm({
   children,
   action,
@@ -197,7 +201,9 @@ export function Confirm({
         event.stopPropagation();
         onCancel();
       }}
-      className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-group/70 px-3 py-2.5 text-xs text-ink-soft"
+      // The margin covers the footer's and the panel's padding under it and
+      // the panel's border (see `Section`), with a little to spare.
+      className="flex scroll-mb-6 flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-group/70 px-3 py-2.5 text-xs text-ink-soft"
     >
       <div className="min-w-0 flex-1 basis-64">{children}</div>
       <div className="flex shrink-0 gap-1">
@@ -599,6 +605,7 @@ export function OfflaneFolder() {
         <>
           <NoFolder
             suggested={view.suggested}
+            suggestedLeft={view.suggestedLeft}
             usedBefore={usedBefore}
             chooseRef={chooseButton}
             statusRef={noFolderStatus}
@@ -970,10 +977,12 @@ export function OldCopy({
 /**
  * The page while no folder is in use: it says so, and that results still
  * go to the Download Folder, where nothing under it says where they go
- * already, then offers the folder Offlane suggests.
+ * already, then offers the folder Offlane suggests, or the one Stop Using
+ * just let go of.
  */
 export function NoFolder({
   suggested,
+  suggestedLeft = false,
   usedBefore = false,
   resultsSaid = false,
   chooseRef,
@@ -984,6 +993,8 @@ export function NoFolder({
 }: {
   /** The folder Offlane suggests, as words. */
   suggested: string;
+  /** Whether that is the folder Stop Using just let go of. */
+  suggestedLeft?: boolean;
   /** Whether a folder was in use on this Mac before. */
   usedBefore?: boolean;
   /** Whether what is said under the section says where results go now. */
@@ -1014,7 +1025,7 @@ export function NoFolder({
       />
       <Row
         label={suggested}
-        note="The folder Offlane suggests. You can choose another, or one you copied from another Mac."
+        note={suggestedLeft ? SUGGESTED_WORDS.left : SUGGESTED_WORDS.usual}
       >
         <button
           ref={chooseRef}

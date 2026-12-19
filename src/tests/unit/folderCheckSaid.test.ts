@@ -251,6 +251,24 @@ describe('what Check Folder and Stop Using say, and where', () => {
       );
       assert.match(question.textContent, /Results go back to ~\/Downloads\./);
       assert.ok(page.activeElement === cancel, 'the focus stays on Cancel');
+      // The whole box, to the panel's own edge: the question keeps a margin
+      // as tall as the footer's and the panel's padding under it, and the
+      // panel's border, so they come into view with it.
+      const footer = question.parentNode;
+      const panel = footer?.parentNode;
+      assert.ok(footer instanceof FakeElement && panel instanceof FakeElement);
+      const px = (classes: string, pattern: RegExp) =>
+        Number(pattern.exec(classes)?.[1] ?? 0) * 4;
+      const under =
+        px(footer.getAttribute('class') ?? '', /\bpb-(\d+(?:\.\d+)?)\b/) +
+        px(panel.getAttribute('class') ?? '', /\bpy-(\d+(?:\.\d+)?)\b/) +
+        (/\bborder\b/.test(panel.getAttribute('class') ?? '') ? 1 : 0);
+      const margin = px(
+        question.getAttribute('class') ?? '',
+        /\bscroll-mb-(\d+(?:\.\d+)?)\b/,
+      );
+      assert.ok(under > 0, 'the panel has room under the question');
+      assert.ok(margin >= under, `a margin of ${margin}px covers ${under}px`);
     } finally {
       await close();
     }
