@@ -96,7 +96,18 @@ export function LauncherNotesFolder() {
             : `${view.folder}. Offlane only adds to the end of the day’s note, and never changes what is already in it. Turn Off leaves every note where it is.`
         }
       >
-        <button type="button" onClick={choose} className={softButton}>
+        <button
+          type="button"
+          onClick={choose}
+          // Read with the folder it chooses: Settings has another Choose…
+          // for a folder.
+          aria-label={
+            view.folder === null
+              ? 'Choose Notes Folder…'
+              : 'Change Notes Folder…'
+          }
+          className={softButton}
+        >
           {view.folder === null ? 'Choose…' : 'Change…'}
         </button>
         {view.folder !== null && (

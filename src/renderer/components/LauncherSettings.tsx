@@ -20,7 +20,6 @@ import type {
   LauncherSettingsState,
 } from 'offlane-core/shared/launcher/types';
 import type { LauncherKind, LauncherKindView } from '../../shared/launcherKind';
-import { scriptsSuggestedWords } from '../../shared/launcher/scriptsFolder';
 import {
   launcherKindChange,
   launcherSettingChanges,
@@ -43,6 +42,7 @@ import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherNotesFolder } from './LauncherNotesFolder';
 import { LauncherPins } from './LauncherPins';
 import { LauncherRecordingSearch } from './LauncherRecordingSearch';
+import { LauncherScripts } from './LauncherScripts';
 import { LauncherSpeakHistory } from './LauncherSpeakHistory';
 import { LauncherWindows } from './LauncherWindows';
 import { LauncherWorkSessions } from './LauncherWorkSessions';
@@ -55,7 +55,6 @@ import {
   LAUNCHER_LEARNING,
   LAUNCHER_MAIN,
   LAUNCHER_PERMISSIONS,
-  LAUNCHER_SCRIPTS,
 } from '../settings/launcher/group';
 
 const errorText = (error: unknown) =>
@@ -461,69 +460,13 @@ export function LauncherSettings() {
           </button>
         </Row>
       </Section>
-      <Section title={LAUNCHER_SCRIPTS.name} anchor={LAUNCHER_SCRIPTS.id}>
-        <Row
-          label="Scripts Folder"
-          note={[
-            state.scriptsFolder === null
-              ? 'Off. Your own scripts in one folder become launcher commands. Open Folder makes one in Offlane’s own folder; or choose one.'
-              : `${state.scriptsFolder}: ${
-                  state.scripts.count === 1
-                    ? '1 script'
-                    : `${state.scripts.count} scripts`
-                } listed. Only files in the folder itself are listed: executable, yours, and changeable by you alone. Each is asked about before it first runs, and again when it changes. Turning this off forgets which you approved.`,
-            // Where Choose… opens, with an Offlane folder in use.
-            scriptsSuggestedWords(
-              folder?.where ?? null,
-              folder?.scriptsInFolder,
-            ),
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          <button
-            type="button"
-            onClick={() =>
-              api
-                .openScriptsFolder()
-                .then(setState, (failure) => setError(errorText(failure)))
-            }
-            className={softButton}
-          >
-            Open Folder
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              api
-                .chooseScriptsFolder()
-                .then(setState, (failure) => setError(errorText(failure)))
-            }
-            className={softButton}
-          >
-            Choose…
-          </button>
-          {state.scriptsFolder !== null && (
-            <button
-              type="button"
-              onClick={() =>
-                api
-                  .turnOffScripts()
-                  .then(setState, (failure) => setError(errorText(failure)))
-              }
-              className={softButton}
-            >
-              Turn Off
-            </button>
-          )}
-        </Row>
-        {state.scripts.problem && (
-          <Row
-            label={<span className="text-danger">Scripts can’t be listed</span>}
-            note={state.scripts.problem}
-          />
-        )}
-      </Section>
+      <LauncherScripts
+        state={state}
+        api={api}
+        folder={folder}
+        onState={setState}
+        onError={setError}
+      />
       {state.databaseProblem && (
         <Section title="Encrypted Data">
           <Row
