@@ -712,6 +712,9 @@ export function FolderCardView({
         </button>
         <button
           type="button"
+          // Short beside the card's words; VoiceOver hears which folder it
+          // chooses, as from the same button in Settings.
+          aria-label="Choose Offlane Folder…"
           onClick={onChoose}
           className="h-7.5 shrink-0 rounded-lg bg-brand-strong px-3.5 font-semibold text-white"
         >

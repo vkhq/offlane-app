@@ -11,11 +11,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 let NoFolder: typeof import('../../renderer/settings/folder/OfflaneFolder').NoFolder;
+let FolderCardView: typeof import('../../renderer/settings/folder/FolderSteps').FolderCardView;
 
 before(async () => {
   // The page's modules read `window` as they load.
   Object.assign(globalThis, { window: { usage: {} } });
   ({ NoFolder } = await import('../../renderer/settings/folder/OfflaneFolder'));
+  ({ FolderCardView } =
+    await import('../../renderer/settings/folder/FolderSteps'));
 });
 
 // Settings' sections ask main for what they show as they are drawn, and
@@ -64,5 +67,17 @@ describe('a short button says what it does whole', () => {
       html,
       /<button[^>]*aria-label="Choose Offlane Folder…"[^>]*>Choose Folder…<\/button>/,
     );
+  });
+
+  test('Home’s card for the folder names its Choose Folder… the same way', () => {
+    const html = renderToStaticMarkup(
+      createElement(FolderCardView, { onNotNow: () => {}, onChoose: () => {} }),
+    );
+    assert.match(
+      html,
+      /<button[^>]*aria-label="Choose Offlane Folder…"[^>]*>Choose Folder…<\/button>/,
+    );
+    // Not Now keeps its own words as its name.
+    assert.match(html, /<button(?![^>]*aria-label)[^>]*>Not Now<\/button>/);
   });
 });
