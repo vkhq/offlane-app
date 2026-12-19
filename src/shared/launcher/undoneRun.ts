@@ -17,8 +17,20 @@ import type { FooterNote } from './footerNote';
 import { NOTHING_TO_UNDO } from './undoNext';
 
 /** A run's card as the launcher draws it: the core's, or the one the page
- *  keeps for a run ⌘Z undid, which says so (`undone`). */
-export type RunCard = QuickJob & { undone?: true };
+ *  keeps for a run ⌘Z undid, which says so (`undone`). Such a card knows
+ *  the core's cards that were older than its run as ⌘Z was pressed
+ *  (`below`), so a run that started since is drawn above it. */
+export type RunCard = QuickJob & {
+  undone?: true;
+  below?: readonly string[];
+};
+
+/** The core's cards older than the run `id`, as it lists them now, newest
+ *  first: those after it. */
+export function olderThan(jobs: readonly QuickJob[], id: string): string[] {
+  const at = jobs.findIndex((job) => job.id === id);
+  return at === -1 ? [] : jobs.slice(at + 1).map((job) => job.id);
+}
 
 /** The run ⌘Z undoes at `now`, as the core picks it: the one that ended
  *  last, while it ended no more than UNDO_KEY_MS before. Null where that
@@ -94,7 +106,11 @@ export function undoneLine(said: string, run?: QuickJob): string | null {
 /** A run's card once ⌘Z has undone it: its title, and what Undo did in
  *  place of what it saved. It made nothing now, so it offers only
  *  Dismiss. */
-export function undoneCard(job: QuickJob, line: string): RunCard {
+export function undoneCard(
+  job: QuickJob,
+  line: string,
+  below?: readonly string[],
+): RunCard {
   return {
     id: job.id,
     toolId: job.toolId,
@@ -106,6 +122,7 @@ export function undoneCard(job: QuickJob, line: string): RunCard {
     made: 0,
     ...(job.endedAt !== undefined && { endedAt: job.endedAt }),
     undone: true,
+    ...(below !== undefined && { below }),
   };
 }
 
@@ -135,9 +152,12 @@ export function undoneAfter(
   run: QuickJob | undefined,
   said: string,
   sameShow: boolean,
+  below?: readonly string[],
 ): readonly RunCard[] {
   const line = run && sameShow ? undoneLine(said, run) : null;
-  return run && line ? keptUndone(undone, undoneCard(run, line)) : undone;
+  return run && line
+    ? keptUndone(undone, undoneCard(run, line, below))
+    : undone;
 }
 
 /** The core's cards without those of runs already undone, which the page
@@ -179,17 +199,32 @@ export function pressFailed(
   return pressedFor.filter((id) => id !== runId);
 }
 
-/** The cards to draw: the core's, with the undone runs' on top, newest
- *  first, in place of any card of the core's for the same runs. */
+/**
+ * The cards to draw: the core's, with the undone runs' in place of any card
+ * of the core's for the same runs. The newest run's card stays on top: an
+ * undone card goes just above the first of the core's cards that was older
+ * than its run as ⌘Z was pressed, so a run started since is drawn above
+ * it, and after the core's cards where none of those is left. The undone
+ * cards keep their own order among themselves, the last undone first; one
+ * that doesn't know what was older is drawn on top.
+ */
 export function withUndone(
   jobs: readonly QuickJob[],
   undone: readonly RunCard[],
 ): RunCard[] {
-  return [
-    ...undone,
-    ...notUndone(
-      jobs,
-      undone.map(({ id }) => id),
-    ),
-  ];
+  const out: RunCard[] = [];
+  let left = [...undone];
+  const take = (fits: (card: RunCard) => boolean) => {
+    out.push(...left.filter(fits));
+    left = left.filter((card) => !fits(card));
+  };
+  take((card) => card.below === undefined);
+  for (const job of notUndone(
+    jobs,
+    undone.map(({ id }) => id),
+  )) {
+    take((card) => card.below?.includes(job.id) === true);
+    out.push(job);
+  }
+  return [...out, ...left];
 }

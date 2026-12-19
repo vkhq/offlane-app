@@ -18,6 +18,7 @@ import { undoneNote } from 'offlane-core/shared/launcher/quickAdd';
 import { UNDO_KEY_MS, undoNote } from 'offlane-core/shared/launcher/undo';
 import {
   keptUndone,
+  olderThan,
   notUndone,
   type RunCard,
   runToUndo,
@@ -156,6 +157,48 @@ describe('a run undone', () => {
     // Drawn once, should the core still list it.
     assert.deepEqual(withUndone([was, older], [card]), [card, older]);
     assert.deepEqual(withUndone([older], []), [older]);
+  });
+
+  test('a run started after the undo keeps its card on top', () => {
+    const was = job('b');
+    const older = job('a', { endedAt: NOW - 5_000 });
+    // As ⌘Z is pressed, the core lists the run and one older than it.
+    const below = olderThan([was, older], 'b');
+    assert.deepEqual(below, ['a']);
+    const card = undoneCard(was, 'Undone: moved to the Trash', below);
+    // Undone: its card where the run's was, over the older one.
+    assert.deepEqual(withUndone([older], [card]), [card, older]);
+    // A run started since, under way and then ended: on top.
+    const newer = job('n', { state: 'running', endedAt: undefined });
+    assert.deepEqual(withUndone([newer, older], [card]), [newer, card, older]);
+    const done = job('n', { endedAt: NOW + 3_000 });
+    assert.deepEqual(withUndone([done, older], [card]), [done, card, older]);
+    // With nothing older left, under every newer card.
+    assert.deepEqual(withUndone([done], [card]), [done, card]);
+  });
+
+  test('a run under way as ⌘Z was pressed stays over the undone card', () => {
+    // The core undoes the newest run to end; one started after it, still
+    // running, is newer, and keeps its place on top.
+    const running = job('r', { state: 'running', endedAt: undefined });
+    const was = job('b');
+    const older = job('a', { endedAt: NOW - 5_000 });
+    const below = olderThan([running, was, older], 'b');
+    assert.deepEqual(below, ['a']);
+    const card = undoneCard(was, 'Undone: moved to the Trash', below);
+    assert.deepEqual(withUndone([running, older], [card]), [
+      running,
+      card,
+      older,
+    ]);
+    // Two undone in a row stay together, the last undone first, under it.
+    const second = undoneCard(older, 'Undone: moved to the Trash', []);
+    assert.deepEqual(
+      withUndone([running], [second, card]).map(({ id }) => id),
+      ['r', 'a', 'b'],
+    );
+    // A run the page never saw listed has nothing older: none.
+    assert.deepEqual(olderThan([older], 'zz'), []);
   });
 
   test('its card says so, and ⌘Z undoes the run before it next', () => {

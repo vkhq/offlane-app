@@ -166,6 +166,7 @@ import { NOTHING_TO_UNDO } from '../../shared/launcher/undoNext';
 import { drawnRuns, keysAt, undoHint } from '../../shared/launcher/undoHint';
 import { runItemId } from 'offlane-core/shared/launcher/finished';
 import {
+  olderThan,
   pressFailed,
   type RunCard,
   runToUndo,
@@ -1441,6 +1442,9 @@ export function LauncherApp() {
       undoNext,
     );
     if (run) pressedFor.current.push(run.id);
+    // The cards older than it, as ⌘Z is pressed: its card, once undone,
+    // stays under any run started since.
+    const below = run ? olderThan(coreJobs, run.id) : undefined;
     // Its card no longer says ⌘Z undoes it, though Undo hasn't answered.
     setUndoClock((count) => count + 1);
     // Whether the panel is still the one ⌘Z was pressed in when Undo answers.
@@ -1454,7 +1458,7 @@ export function LauncherApp() {
         setNote(undoNoteOf(said));
         // A run undone keeps its card, saying so, as a capture's does.
         const sameShow = hides.current === hidesBefore;
-        setUndone((now) => undoneAfter(now, run, said, sameShow));
+        setUndone((now) => undoneAfter(now, run, said, sameShow, below));
         // What came back is listed again, with the list where it is.
         if (!view) holdPlace();
         void refreshState();
