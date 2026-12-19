@@ -465,14 +465,20 @@ export function registerOfflaneFolderIpc(
   const details = async (
     page: WebContents,
     answer: unknown,
-  ): Promise<FolderDetailsView> =>
-    folderDetailsView(answer, {
+  ): Promise<FolderDetailsView> => {
+    // Asked together, so the page waits for the slower of the two only.
+    const [folder, results] = await Promise.all([
+      folderPathOf(answer) === null ? null : saveFolder(page),
+      saveResults(page),
+    ]);
+    return folderDetailsView(answer, {
       home,
       suggested: suggested(),
       suggestedLeft: left !== null,
-      saveFolder: folderPathOf(answer) === null ? null : await saveFolder(page),
-      saveResults: await saveResults(page),
+      saveFolder: folder,
+      saveResults: results,
     });
+  };
 
   /** What an action answers. What is said may be worked out from Save
    *  Results as the view has it, so the two never say different things. */
