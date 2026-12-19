@@ -264,11 +264,12 @@ describe('a Just Finished row’s note', () => {
       names(markup, `Converted look-three-test (0).md, ${NOTE}`),
       markup,
     );
-    // A run that failed still says so.
+    // A run that failed still says so, the note's stop left out before
+    // the comma.
     assert.ok(
       names(
         draw(finished('failed')),
-        `Converted look-three-test (0).md, ${NOTE}, Failed`,
+        `Converted look-three-test (0).md, ${NOTE.slice(0, -1)}, Failed`,
       ),
     );
   });

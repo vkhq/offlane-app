@@ -44,7 +44,7 @@ settings.exports = {
 };
 require.cache[settingsPath] = settings;
 
-const { ResultList } =
+const { ResultList, spokenList } =
   require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 const { JobCards } =
   require('../../../renderer/launcher/JobCards') as typeof import('../../../renderer/launcher/JobCards');
@@ -128,10 +128,29 @@ describe('a run’s note on its Just Finished row', () => {
     assert.ok(
       spanOf(
         markup,
-        'Compressed small.pdf, Already as small as it gets., Nothing Saved',
+        'Compressed small.pdf, Already as small as it gets, Nothing Saved',
       ) !== undefined,
       'its name, as read, says so',
     );
+  });
+
+  test('its parts are read with no full stop before a comma', () => {
+    assert.equal(
+      spokenList([
+        'Compressed a.pdf',
+        'Already as small as it gets.',
+        'Nothing Saved',
+      ]),
+      'Compressed a.pdf, Already as small as it gets, Nothing Saved',
+    );
+    // The last part keeps its own stop; an ellipsis isn't a stop; parts
+    // left out add no comma.
+    assert.equal(
+      spokenList(['Converted a.md', undefined, 'Saved as b.docx.']),
+      'Converted a.md, Saved as b.docx.',
+    );
+    assert.equal(spokenList(['Working…', 'Result']), 'Working…, Result');
+    assert.equal(spokenList(['Wait...', 'Result']), 'Wait..., Result');
   });
 
   test('a run with only some of its results left is a result, saying what is left', () => {

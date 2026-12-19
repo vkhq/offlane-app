@@ -165,9 +165,11 @@ const kindUnread = (item: LauncherItem) =>
  *  read from what they show. */
 const runRowSpoken = (item: LauncherItem): string | undefined =>
   item.source === 'run'
-    ? [item.title, item.subtitle, kindUnread(item) ? undefined : labelOf(item)]
-        .filter(Boolean)
-        .join(', ')
+    ? spokenList([
+        item.title,
+        item.subtitle,
+        kindUnread(item) ? undefined : labelOf(item),
+      ])
     : undefined;
 
 /** A run's row's picture: how it ended, as its card drew it: failed; ended
@@ -182,6 +184,19 @@ export function runArt(item: LauncherItem): RowArt {
   }
   return noteWarns(item.subtitle ?? '') ? otherArt.warned : otherArt.done;
 }
+
+/** Parts read one after another, a comma between them. A part's own full
+ *  stop is left out before the comma ("Already as small as it gets,
+ *  Nothing Saved"), as it would be read as a sentence's end; the last
+ *  keeps its own. */
+export const spokenList = (parts: readonly (string | undefined)[]): string => {
+  const said = parts.filter((part): part is string => Boolean(part));
+  return said
+    .map((part, index) =>
+      index < said.length - 1 ? part.replace(/(?<!\.)\.\s*$/, '') : part,
+    )
+    .join(', ');
+};
 
 /** The picture of a row, or the line icon the person chose for it. */
 type Look = RowArt | { Icon: AppIcon; tile: TileName };
