@@ -300,6 +300,72 @@ describe('the cards drawn', () => {
   });
 });
 
+/** A run that saved a file with a long name: its "Saved as" line, which
+ *  wraps rather than being cut, needs the width of the card's text. */
+const longName: QuickJob = {
+  ...card('run-1'),
+  title: 'Converted Quarterly planning notes.md',
+  detail: `Saved as ${'Quarterly planning notes for the whole team '.repeat(2)}final.txt (13 KB).`,
+  opens: true,
+};
+
+const drawOne = (job: QuickJob, undoHint: string | null) =>
+  renderToStaticMarkup(
+    createElement(JobCards, {
+      jobs: [job],
+      inputRef: createRef<HTMLInputElement>(),
+      onAction: () => {},
+      onUndo: () => {},
+      undoHint,
+    }),
+  );
+
+/** The card as drawn, without the words and what they describe. */
+const withoutHint = (html: string) =>
+  html
+    .replace(/<span id="[^"]*" data-undo-hint="true"[^>]*>[^<]*<\/span>/, '')
+    .replace(/ aria-describedby="[^"]*"/g, '');
+
+describe('a card that says ⌘Z to Undo', () => {
+  test('says it on its title’s row, never narrowing a long saved name', () => {
+    assert.ok(longName.detail.length > 90);
+    const plain = drawOne(longName, null);
+    const hinted = drawOne(longName, 'run-1');
+    // The only change is the words and what they describe: the lines
+    // under the title, and the buttons beside them, are drawn as before,
+    // so the card's height can't change as they come and go.
+    assert.equal(withoutHint(hinted), plain);
+    // Right after the title, in its row, where the title gives way.
+    assert.match(
+      hinted,
+      /Converted Quarterly planning notes\.md<\/button><span id="[^"]+" data-undo-hint="true" class="[^"]*\bshrink-0\b[^"]*">⌘Z to Undo<\/span><\/div>/,
+    );
+    // The title is cut short for it; the line under it, as wide as the
+    // card's text, says the name as it was without the words.
+    assert.match(
+      hinted,
+      /<button[^>]*data-title[^>]*class="[^"]*\bmin-w-0 truncate\b/,
+    );
+    assert.match(
+      hinted,
+      /<\/div><p class="break-words [^"]*"><span aria-hidden="true">Saved as /,
+    );
+  });
+
+  test('is described by them on each of its buttons, title too', () => {
+    const hinted = drawOne(longName, 'run-1');
+    const id = /<span id="([^"]+)" data-undo-hint/.exec(hinted)?.[1];
+    assert.ok(id);
+    const buttons = [...hinted.matchAll(/<button[^>]*>/g)].map(([tag]) => tag);
+    assert.ok(buttons.length > 1);
+    for (const button of buttons) {
+      assert.ok(button.includes(`aria-describedby="${id}"`), button);
+    }
+    // Without the words, nothing describes them.
+    assert.doesNotMatch(drawOne(longName, null), /aria-describedby/);
+  });
+});
+
 describe('an Undo that fails', () => {
   test('takes the run back out of those pressed for, so its card says so again', () => {
     const next = runEnded('run-1', T);

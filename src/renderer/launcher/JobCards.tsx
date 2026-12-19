@@ -1,6 +1,7 @@
 import {
   type RefObject,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -340,6 +341,10 @@ function JobCard({
   );
 
   const { state, title, detail, progress } = job;
+  // What describes the card's buttons while ⌘Z would undo its run, so a
+  // person on any of them hears that ⌘Z undoes it.
+  const hintId = useId();
+  const describedBy = undoable ? hintId : undefined;
   return (
     <div
       data-job={job.id}
@@ -377,32 +382,48 @@ function JobCard({
           <CircleAlert size={18} className="shrink-0 text-launcher-error" />
         )}
         <div className="min-w-0 flex-1" title={detail}>
-          {job.opens ? (
-            // ↵ on it opens the run's tab in the main window.
-            <button
-              type="button"
-              data-title
-              data-says={quickJobTitles.session}
-              // It opens the run's own tab in the main window, so it is
-              // named as the core names that button.
-              aria-label={`${title}: ${quickJobTitles.session}`}
-              onClick={(event) => {
-                if (event.detail <= 1) onAction('session');
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && event.repeat) {
-                  event.preventDefault();
-                }
-              }}
-              className="block max-w-full truncate rounded-launcher-code-css squircle text-left text-launcher-body font-medium text-launcher-ink outline-none focus-visible:underline"
-            >
-              {title}
-            </button>
-          ) : (
-            <p className="truncate text-launcher-body font-medium text-launcher-ink">
-              {title}
-            </p>
-          )}
+          {/* The title's row: what ⌘Z would undo says so at its right, where
+          the title gives way to it, cut short. So it never narrows the
+          lines under it, whose saved name is never cut, and the card keeps
+          its height as it comes and goes. */}
+          <div className="flex min-w-0 items-baseline gap-2">
+            {job.opens ? (
+              // ↵ on it opens the run's tab in the main window.
+              <button
+                type="button"
+                data-title
+                data-says={quickJobTitles.session}
+                // It opens the run's own tab in the main window, so it is
+                // named as the core names that button.
+                aria-label={`${title}: ${quickJobTitles.session}`}
+                aria-describedby={describedBy}
+                onClick={(event) => {
+                  if (event.detail <= 1) onAction('session');
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && event.repeat) {
+                    event.preventDefault();
+                  }
+                }}
+                className="block min-w-0 truncate rounded-launcher-code-css squircle text-left text-launcher-body font-medium text-launcher-ink outline-none focus-visible:underline"
+              >
+                {title}
+              </button>
+            ) : (
+              <p className="min-w-0 truncate text-launcher-body font-medium text-launcher-ink">
+                {title}
+              </p>
+            )}
+            {undoable && (
+              <span
+                id={hintId}
+                data-undo-hint
+                className="ml-auto shrink-0 whitespace-nowrap text-launcher-small text-launcher-soft"
+              >
+                {UNDO_HINT}
+              </span>
+            )}
+          </div>
           {/* Each line the core broke it into on its own: where and why it
           was saved, then what, with the tool's own note (what a conversion
           couldn't keep). Each wraps onto as many lines as it needs and is
@@ -430,19 +451,13 @@ function JobCard({
             );
           })}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {/* Beside the buttons, not under the note, so the card keeps its
-          height as it comes and goes. VoiceOver reads it with the card. */}
-          {undoable && (
-            <p className="whitespace-nowrap pr-1 text-launcher-small text-launcher-soft">
-              {UNDO_HINT}
-            </p>
-          )}
+        <div className="flex shrink-0 gap-1.5">
           {actions.map((action) => (
             <button
               key={action}
               type="button"
               data-says={quickJobTitles[action]}
+              aria-describedby={describedBy}
               onClick={(event) => {
                 // A double click, or ↵ held down, isn't meant for what its
                 // buttons have become.
