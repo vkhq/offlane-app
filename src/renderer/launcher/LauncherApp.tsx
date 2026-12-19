@@ -429,9 +429,8 @@ export function LauncherApp() {
   const [choosing, setChoosing] = useState<string | null>(null);
   /** The run ⌘. was last pressed for, and when. */
   const lastCancel = useRef<{ id: string; at: number } | null>(null);
-  /** When what is typed was last changed by typing this show, or 0 where
-   *  nothing was: ⌘Z just after that, in an empty field, is the field's
-   *  own (to bring the text back). */
+  /** When what is typed was last changed by typing: ⌘Z just after that,
+   *  in an empty field, is the field's own (to bring the text back). */
   const lastEdit = useRef(0);
   /** When a row was last hidden or disabled from the ⌘K menu this show:
    *  ⌘Z just after brings it back, whatever is typed. */
@@ -2031,9 +2030,6 @@ export function LauncherApp() {
     return window.launcher.onShown((shown) => {
       // The show's first rows are timed from here, when the trace is on.
       launcherTrace().shown();
-      // Nothing is typed this show yet: ⌘Z is the launcher's from now, as
-      // typing before the panel hid is no longer the field's to take back.
-      lastEdit.current = 0;
       // What it is revealed with: what main knows now, and the rows found
       // for it, asked for side by side from here.
       paints.shown(shown.seq);
@@ -2734,13 +2730,11 @@ export function LauncherApp() {
                       lastHide.current === null
                         ? null
                         : Date.now() - lastHide.current,
-                    typedThisShow: lastEdit.current !== 0,
                   })
                 ) {
-                  // ⌘Z with nothing typed, or nothing typed yet this
-                  // show: undoes the run that just ended; and just after
-                  // hiding or disabling a row, brings it back. With text
-                  // typed otherwise, it is the field's own.
+                  // ⌘Z with nothing typed: undoes the run that just ended;
+                  // and just after hiding or disabling a row, brings it
+                  // back. With text otherwise, it is the field's own.
                   event.preventDefault();
                   if (!event.repeat) undoLatest();
                 } else if (isKey(event, 'cancel')) {
