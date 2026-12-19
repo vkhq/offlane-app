@@ -27,6 +27,8 @@ import {
   type OfflaneFolderApi,
   resultsBackWords,
   resultsNotBackWords,
+  type SaveResults,
+  stopResultsWords,
 } from '../../shared/offlaneFolder';
 import type { StillNeededApi } from '../../shared/stillNeeded';
 import { STILL_NEEDED_LOOK_MS } from '../../renderer/settings/folder/stillNeededTurns';
@@ -84,6 +86,7 @@ const details = () =>
       home: HOME,
       suggested: FOLDER,
       saveFolder: core.inUse ? `${FOLDER}/data` : null,
+      saveResults,
     },
   );
 
@@ -98,6 +101,9 @@ let choosingPlace: { answer: (pick: FolderPickView | null) => void } | null =
 let movingNow: { answer: () => void } | null = null;
 /** What Stop Using says once done. */
 let stopSaid: string | null = null;
+/** Where Settings › Launcher › Save Results puts results, as main reads
+ *  it. */
+let saveResults: SaveResults = 'folder';
 /** How many times what this Mac still needs was asked for. */
 let needsAsked = 0;
 
@@ -267,6 +273,7 @@ beforeEach(() => {
   checking = null;
   choosingPlace = null;
   stopSaid = null;
+  saveResults = 'folder';
   needsAsked = 0;
 });
 
@@ -594,7 +601,7 @@ describe('where results go, with no folder in use', () => {
       const said = page.body.textContent.match(/Download Folder/g) ?? [];
       assert.equal(said.length, 1, page.body.textContent);
       assert.ok(page.body.textContent.includes(stopSaid));
-      assert.ok(!page.body.textContent.includes(NO_FOLDER_RESULTS));
+      assert.ok(!page.body.textContent.includes(NO_FOLDER_RESULTS.folder));
     } finally {
       await close();
     }
@@ -609,7 +616,50 @@ describe('where results go, with no folder in use', () => {
         (page.body.textContent.match(/Download Folder/g) ?? []).length,
         1,
       );
-      assert.ok(page.body.textContent.includes(NO_FOLDER_RESULTS));
+      assert.ok(page.body.textContent.includes(NO_FOLDER_RESULTS.folder));
+    } finally {
+      await close();
+    }
+  });
+
+  test('follows Save Results: beside the original, no Download Folder is named', async () => {
+    saveResults = 'beside';
+    const close = await draw();
+    try {
+      await press(button('Stop Using…'));
+      await press(findAll(page.body, 'Stop Using').at(-1));
+      assert.match(page.body.textContent, /Not in use/);
+      assert.ok(page.body.textContent.includes(NO_FOLDER_RESULTS.beside));
+      assert.doesNotMatch(page.body.textContent, /Download Folder/);
+    } finally {
+      await close();
+    }
+  });
+
+  test('is said once after Stop Using, beside the original too', async () => {
+    saveResults = 'beside';
+    stopSaid = resultsBackWords('~/Downloads', 'beside');
+    const close = await draw();
+    try {
+      await press(button('Stop Using…'));
+      await press(findAll(page.body, 'Stop Using').at(-1));
+      const text = page.body.textContent;
+      assert.ok(text.includes(stopSaid));
+      assert.equal((text.match(/beside the original/g) ?? []).length, 1, text);
+      assert.equal((text.match(/Download Folder/g) ?? []).length, 1, text);
+    } finally {
+      await close();
+    }
+  });
+
+  test('nothing is said of it while Save Results isn’t known', async () => {
+    saveResults = null;
+    const close = await draw();
+    try {
+      await press(button('Stop Using…'));
+      await press(findAll(page.body, 'Stop Using').at(-1));
+      assert.match(page.body.textContent, /Not in use/);
+      assert.doesNotMatch(page.body.textContent, /Results keep saving/);
     } finally {
       await close();
     }
@@ -617,20 +667,43 @@ describe('where results go, with no folder in use', () => {
 
   test('the intro leaves out its sentence of it only where asked', () => {
     for (const used of [false, true]) {
-      const whole = noFolderIntro(used);
-      assert.equal(
-        whole,
-        used ? NO_FOLDER_WORDS.usedIntro : NO_FOLDER_WORDS.intro,
-      );
-      assert.ok(whole.endsWith(` ${NO_FOLDER_RESULTS}`));
-      const short = noFolderIntro(used, true);
-      assert.equal(`${short} ${NO_FOLDER_RESULTS}`, whole);
-      assert.doesNotMatch(short, /Download Folder/);
-      assert.match(short, /another Mac\.$/);
+      const plain = used ? NO_FOLDER_WORDS.usedIntro : NO_FOLDER_WORDS.intro;
+      assert.doesNotMatch(plain, /Results/);
+      assert.match(plain, /another Mac\.$/);
+      for (const save of ['folder', 'beside'] as const) {
+        const whole = noFolderIntro(used, save);
+        assert.equal(whole, `${plain} ${NO_FOLDER_RESULTS[save]}`);
+        assert.equal(noFolderIntro(used, save, true), plain);
+      }
+      // Not known: no place is said, rather than one that may be wrong.
+      assert.equal(noFolderIntro(used, null), plain);
     }
+    assert.match(NO_FOLDER_RESULTS.folder, /Download Folder/);
+    assert.doesNotMatch(NO_FOLDER_RESULTS.beside, /Download Folder/);
+    assert.match(NO_FOLDER_RESULTS.beside, /beside the original/);
     // Nor does the intro say the opposite of results that couldn't be
     // put back.
     assert.match(resultsNotBackWords('~/Offlane/data'), /^Results still save/);
+  });
+
+  test('every sentence of it says beside the original where Save Results does', () => {
+    const where = '~/Downloads';
+    for (const words of [
+      stopResultsWords,
+      resultsBackWords,
+      resultsNotBackWords,
+    ]) {
+      // Left out, or not known, it is the place the core named, as before.
+      assert.equal(words(where), words(where, 'folder'));
+      assert.equal(words(where, null), words(where, 'folder'));
+      assert.doesNotMatch(words(where, 'folder'), /beside the original/);
+      const beside = words(where, 'beside');
+      assert.match(beside, /^Results keep saving beside the original\. /);
+      // Only those with no original go to the place named.
+      assert.match(beside, /Those with no original, such as a download, /);
+      assert.ok(beside.includes(where));
+    }
+    assert.match(resultsBackWords(where, 'beside'), /Download Folder again/);
   });
 });
 

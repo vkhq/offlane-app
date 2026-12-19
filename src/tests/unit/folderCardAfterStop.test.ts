@@ -17,6 +17,7 @@ import {
   type FolderDone,
   NO_FOLDER_WORDS,
   type OfflaneFolderApi,
+  type SaveResults,
   STOP_WORDS,
   stopResultsWords,
 } from '../../shared/offlaneFolder';
@@ -32,6 +33,9 @@ const FOLDER = `${HOME}/Offlane`;
 
 /** Where the core says results go once the folder is stopped. */
 let goBack: { path: string; kind: string } | null = null;
+/** Where Settings › Launcher › Save Results puts results, as main reads
+ *  it. */
+let saveResults: SaveResults = null;
 
 /** How the core answers `folder.state`, with the folder in use or none. */
 const coreState = (inUse: boolean) => ({
@@ -57,6 +61,7 @@ const details = (inUse: boolean) =>
     home: HOME,
     suggested: FOLDER,
     saveFolder: `${HOME}/Downloads`,
+    saveResults,
   });
 
 let page: FakeDocument;
@@ -216,6 +221,7 @@ describe('Home’s folder card after Stop Using', () => {
     inUse = true;
     stopFails = false;
     goBack = null;
+    saveResults = null;
     // Each test starts on a Mac whose folder was chosen from the card.
     kept.set(CARD_KEY, 'answered');
   });
@@ -292,6 +298,36 @@ describe('Home’s folder card after Stop Using', () => {
       // Said after the question's own words, never in place of them.
       const text = page.body.textContent;
       assert.ok(text.indexOf(STOP_WORDS) < text.indexOf('Results go back'));
+    } finally {
+      await close();
+    }
+  });
+
+  test('its question says results stay beside the original where Save Results says so', async () => {
+    goBack = { path: `${HOME}/Downloads`, kind: 'downloads' };
+    saveResults = 'beside';
+    const close = await draw();
+    try {
+      await press(findAll(page.body, 'Stop Using…')[0]);
+      const words = stopResultsWords('~/Downloads', 'beside');
+      assert.equal(findAll(page.body, words)[0]?.tagName, 'P');
+      assert.match(words, /^Results keep saving beside the original\./);
+      // Only those with no original are said to go back there.
+      assert.equal(findAll(page.body, 'Results go back to').length, 0);
+    } finally {
+      await close();
+    }
+  });
+
+  test('its question names the place alone where results go to the Download Folder', async () => {
+    goBack = { path: `${HOME}/Downloads`, kind: 'downloads' };
+    saveResults = 'folder';
+    const close = await draw();
+    try {
+      await press(findAll(page.body, 'Stop Using…')[0]);
+      const said = findAll(page.body, 'Results go back to ~/Downloads.');
+      assert.equal(said[0]?.textContent, stopResultsWords('~/Downloads'));
+      assert.doesNotMatch(page.body.textContent, /beside the original/);
     } finally {
       await close();
     }

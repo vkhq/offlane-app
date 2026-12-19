@@ -47,6 +47,8 @@ import {
   resultsBackWords,
   resultsHereRefusal,
   resultsNotBackWords,
+  type SaveResults,
+  saveResultsOf,
   severalOfflaneFolders,
   viewIn,
 } from '../shared/offlaneFolder';
@@ -452,7 +454,14 @@ export function registerOfflaneFolderIpc(
     }
   };
 
-  /** What Settings is told of a folder view from the core. */
+  /** Where Settings › Launcher › Save Results puts results, as it is; not
+   *  known where it can't be read, or there is no launcher to say. */
+  const saveResults = async (page: WebContents): Promise<SaveResults> =>
+    saveResultsOf(await call(page, 'launcher.settings.get').catch(() => null));
+
+  /** What Settings is told of a folder view from the core. With Save
+   *  Results, read each time, so what the page says of where results go
+   *  follows it, with a folder in use and without one. */
   const details = async (
     page: WebContents,
     answer: unknown,
@@ -462,16 +471,22 @@ export function registerOfflaneFolderIpc(
       suggested: suggested(),
       suggestedLeft: left !== null,
       saveFolder: folderPathOf(answer) === null ? null : await saveFolder(page),
+      saveResults: await saveResults(page),
     });
 
+  /** What an action answers. What is said may be worked out from Save
+   *  Results as the view has it, so the two never say different things. */
   const done = async (
     page: WebContents,
     answer: unknown,
-    said: string | null = null,
-  ): Promise<FolderDone> => ({
-    view: await details(page, viewIn(answer)),
-    said,
-  });
+    said: string | null | ((saveResults: SaveResults) => string) = null,
+  ): Promise<FolderDone> => {
+    const view = await details(page, viewIn(answer));
+    return {
+      view,
+      said: typeof said === 'function' ? said(view.saveResults) : said,
+    };
+  };
 
   /** The folder in use, as it is; refused when there is none. */
   const folderNow = async (page: WebContents) => {
@@ -563,9 +578,13 @@ export function registerOfflaneFolderIpc(
     if (now === null) return done(page, answer);
     if (within(now, folder)) {
       log('Results still go to the stopped folder’s save folder.');
-      return done(page, answer, resultsNotBackWords(folderWords(now, home)));
+      return done(page, answer, (save) =>
+        resultsNotBackWords(folderWords(now, home), save),
+      );
     }
-    return done(page, answer, resultsBackWords(folderWords(now, home)));
+    return done(page, answer, (save) =>
+      resultsBackWords(folderWords(now, home), save),
+    );
   });
 
   // Shown as the launcher's Show Offlane Folder shows it: refused, in its

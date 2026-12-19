@@ -35,6 +35,7 @@ import {
   PRIVACY_WORDS,
   READABLE_PARTS,
   resultsHereRefusal,
+  type SaveResults,
   savedWords,
   STOP_WORDS,
   stopResultsWords,
@@ -618,6 +619,7 @@ export function OfflaneFolder() {
             suggested={view.suggested}
             suggestedLeft={view.suggestedLeft}
             usedBefore={usedBefore}
+            saveResults={view.saveResults}
             chooseRef={chooseButton}
             statusRef={noFolderStatus}
             // With no folder in use, only Stop Using's answer is said here,
@@ -852,7 +854,10 @@ export function OfflaneFolder() {
                     <p>{STOP_WORDS}</p>
                     {view.resultsGoBackTo !== null && (
                       <p className="mt-1">
-                        {stopResultsWords(view.resultsGoBackTo)}
+                        {stopResultsWords(
+                          view.resultsGoBackTo,
+                          view.saveResults,
+                        )}
                       </p>
                     )}
                   </Confirm>
@@ -987,14 +992,15 @@ export function OldCopy({
 
 /**
  * The page while no folder is in use: it says so, and that results still
- * go to the Download Folder, where nothing under it says where they go
- * already, then offers the folder Offlane suggests, or the one Stop Using
- * just let go of.
+ * go where Save Results says, to the Download Folder or beside the
+ * original, where nothing under it says where they go already, then offers
+ * the folder Offlane suggests, or the one Stop Using just let go of.
  */
 export function NoFolder({
   suggested,
   suggestedLeft = false,
   usedBefore = false,
+  saveResults = null,
   resultsSaid = false,
   chooseRef,
   statusRef,
@@ -1008,6 +1014,8 @@ export function NoFolder({
   suggestedLeft?: boolean;
   /** Whether a folder was in use on this Mac before. */
   usedBefore?: boolean;
+  /** Where Save Results puts results; null while that isn't known. */
+  saveResults?: SaveResults;
   /** Whether what is said under the section says where results go now. */
   resultsSaid?: boolean;
   /** Choose Folder… and the line saying none is in use, for the page to
@@ -1022,7 +1030,7 @@ export function NoFolder({
     <Section
       title={FOLDER_PLACE.name}
       anchor={FOLDER_PLACE.id}
-      intro={noFolderIntro(usedBefore, resultsSaid)}
+      intro={noFolderIntro(usedBefore, saveResults, resultsSaid)}
       footer={footer}
     >
       <Row

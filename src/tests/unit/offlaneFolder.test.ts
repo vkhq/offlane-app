@@ -76,6 +76,7 @@ import {
   resultsBackWords,
   resultsHereRefusal,
   resultsNotBackWords,
+  saveResultsOf,
   savedWords,
   severalOfflaneFolders,
   waitingWords,
@@ -1042,6 +1043,23 @@ describe('what Settings is told of the folder', () => {
     }
   });
 
+  test('Save Results is one of its two places, or not known', () => {
+    assert.equal(saveResultsOf({ saveResults: 'folder' }), 'folder');
+    assert.equal(saveResultsOf({ saveResults: 'beside' }), 'beside');
+    for (const not of [null, undefined, 'beside', [], {}, { saveResults: 1 }]) {
+      assert.equal(saveResultsOf(not), null);
+    }
+    assert.equal(saveResultsOf({ saveResults: 'elsewhere' }), null);
+    // Told only where given; left out, it isn't known.
+    const options = { home: HOME, suggested: SUGGESTED, saveFolder: null };
+    assert.equal(folderDetailsView(null, options).saveResults, null);
+    assert.equal(
+      folderDetailsView(null, { ...options, saveResults: 'beside' })
+        .saveResults,
+      'beside',
+    );
+  });
+
   test('results outside the folder are said to be', () => {
     const view = folderDetailsView(
       coreView(),
@@ -1306,6 +1324,9 @@ describe('Settings’ messages to main', () => {
     givenBack = undefined as string | undefined,
     // A folder the core can no longer judge, as it was moved or deleted.
     gone = null as string | null,
+    // What Settings › Launcher › Save Results is set to; with none, there
+    // is no launcher to say.
+    saveResults = 'folder' as 'folder' | 'beside' | null,
   } = {}) {
     const handlers = new Map<string, Listener>();
     const asked: { method: string; params: unknown }[] = [];
@@ -1359,6 +1380,9 @@ describe('Settings’ messages to main', () => {
         toolkitsOnboarded: true,
       }),
       'settings.update': () => ({}),
+      ...(saveResults !== null && {
+        'launcher.settings.get': () => ({ saveResults }),
+      }),
       'storage.report': () => ({
         dataFolder: '~/Library',
         total: 10,
@@ -1437,7 +1461,12 @@ describe('Settings’ messages to main', () => {
     const view = answer.value as ReturnType<typeof folderDetailsView>;
     assert.equal(view.where, '~/Offlane');
     assert.deepEqual(view.results, { place: '~/Downloads', inFolder: false });
-    assert.deepEqual(methods(), ['folder.state', 'settings.get']);
+    assert.equal(view.saveResults, 'folder');
+    assert.deepEqual(methods(), [
+      'folder.state',
+      'settings.get',
+      'launcher.settings.get',
+    ]);
     assert.doesNotMatch(JSON.stringify(answer), new RegExp(HOME));
   });
 
@@ -1449,7 +1478,8 @@ describe('Settings’ messages to main', () => {
     };
     assert.equal(view.where, null);
     assert.equal(view.suggested, '~/Offlane');
-    assert.deepEqual(methods(), ['folder.state']);
+    // Save Results is: the page says where results go without a folder.
+    assert.deepEqual(methods(), ['folder.state', 'launcher.settings.get']);
   });
 
   test('its size is the folder’s line of Storage, and nothing else', async () => {
@@ -1607,6 +1637,7 @@ describe('Settings’ messages to main', () => {
       'folder.state',
       'settings.get',
       'folder.stop',
+      'launcher.settings.get',
     ]);
     assert.equal((answer.value as { said: unknown }).said, null);
   });
@@ -1626,11 +1657,77 @@ describe('Settings’ messages to main', () => {
       'settings.get',
       'folder.stop',
       'settings.get',
+      // Save Results, read once for the view and what is said both.
+      'launcher.settings.get',
     ]);
     const done = answer.value as { said: string; view: { where: unknown } };
     assert.equal(done.view.where, null);
     assert.equal(done.said, resultsBackWords('~/Downloads'));
     assert.doesNotMatch(done.said, new RegExp(HOME));
+  });
+
+  test('Stop Using says results stay beside the original where Save Results says so', async () => {
+    const { fromPage } = wired({
+      saveDir: path.join(FOLDER, 'data'),
+      givenBack: path.join(HOME, 'Downloads'),
+      saveResults: 'beside',
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    const done = answer.value as {
+      said: string;
+      view: { saveResults: unknown };
+    };
+    assert.equal(done.view.saveResults, 'beside');
+    assert.equal(done.said, resultsBackWords('~/Downloads', 'beside'));
+    assert.match(done.said, /^Results keep saving beside the original\./);
+    assert.doesNotMatch(done.said, new RegExp(HOME));
+  });
+
+  test('results the core couldn’t put back are said beside the original too', async () => {
+    const { fromPage } = wired({
+      saveDir: path.join(FOLDER, 'data'),
+      saveResults: 'beside',
+    });
+    const answer = await fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.equal(
+      (answer.value as { said: string }).said,
+      resultsNotBackWords('~/Offlane/data', 'beside'),
+    );
+  });
+
+  test('Save Results is told as it is, and is not known where it can’t be read', async () => {
+    for (const save of ['folder', 'beside'] as const) {
+      for (const view of [coreView(), NONE]) {
+        const { fromPage } = wired({ view, saveResults: save });
+        const answer = await fromPage(OFFLANE_FOLDER_IPC.details);
+        assert.equal(
+          (answer.value as { saveResults: unknown }).saveResults,
+          save,
+        );
+      }
+    }
+    // No launcher to say: the page is still told how the folder stands.
+    const none = await wired({ saveResults: null }).fromPage(
+      OFFLANE_FOLDER_IPC.details,
+    );
+    assert.equal(none.ok, true);
+    assert.equal((none.value as { saveResults: unknown }).saveResults, null);
+    // One the core refuses to give, or gives as something else.
+    const refused = await wired({
+      refuse: { 'launcher.settings.get': 'Not now.' },
+    }).fromPage(OFFLANE_FOLDER_IPC.details);
+    assert.equal(refused.ok, true);
+    assert.equal((refused.value as { saveResults: unknown }).saveResults, null);
+    // Without it, Stop Using names the place the core gave, as before.
+    const stopped = await wired({
+      saveDir: path.join(FOLDER, 'data'),
+      givenBack: path.join(HOME, 'Downloads'),
+      saveResults: null,
+    }).fromPage(OFFLANE_FOLDER_IPC.stop);
+    assert.equal(
+      (stopped.value as { said: string }).said,
+      resultsBackWords('~/Downloads'),
+    );
   });
 
   test('where results were saved before the folder is the place said, not the Download Folder', async () => {

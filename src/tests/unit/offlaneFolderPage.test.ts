@@ -18,6 +18,7 @@ import {
   listSentence,
   LOCKED_PARTS,
   NO_FOLDER_WORDS,
+  noFolderIntro,
   NOT_SAVED_UNLESS_ON,
   OLD_COPY_WORDS,
   PART_WORDS,
@@ -110,9 +111,31 @@ describe('the page with no folder in use', () => {
     assert.match(html, />Not in use</);
     assert.ok(html.includes(NO_FOLDER_WORDS.intro));
     assert.match(NO_FOLDER_WORDS.intro, /^No folder chosen yet\./);
-    assert.match(NO_FOLDER_WORDS.intro, /Download Folder/);
+    // Where results go isn't known here, so no place is said.
+    assert.doesNotMatch(html, /Results keep saving/);
     // Nothing is said to be saved to a folder that isn't there.
     assert.doesNotMatch(html, /saved here/);
+  });
+
+  test('says where results go as Save Results says', () => {
+    const drawn = (saveResults: 'folder' | 'beside') =>
+      renderToStaticMarkup(
+        createElement(NoFolder, {
+          suggested: '~/Offlane',
+          saveResults,
+          disabled: false,
+          onChoose: () => {},
+        }),
+      );
+    const folder = drawn('folder');
+    assert.ok(folder.includes(noFolderIntro(false, 'folder')));
+    assert.match(folder, /Results keep saving to your Download Folder\./);
+    assert.doesNotMatch(folder, /beside the original/);
+    const beside = drawn('beside');
+    assert.ok(beside.includes(noFolderIntro(false, 'beside')));
+    assert.match(beside, /Results keep saving beside the original\./);
+    // Never the Download Folder while results are saved beside the original.
+    assert.doesNotMatch(beside, /Download Folder/);
   });
 
   test('offers the folder suggested, and Choose Folder…', () => {
@@ -149,7 +172,6 @@ describe('the page with no folder in use', () => {
     );
     assert.ok(html.includes(NO_FOLDER_WORDS.usedIntro));
     assert.match(NO_FOLDER_WORDS.usedIntro, /^No folder in use\./);
-    assert.match(NO_FOLDER_WORDS.usedIntro, /Download Folder/);
     assert.doesNotMatch(html, /No folder chosen yet/);
     // Only the first words differ.
     assert.equal(

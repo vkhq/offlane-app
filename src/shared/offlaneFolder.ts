@@ -143,6 +143,18 @@ export interface FolderPasswordView {
   note: string;
 }
 
+/** Where Settings › Launcher › Save Results puts every tool's results:
+ *  the save folder, or beside the file a tool ran on where it can; null
+ *  while that isn't known. */
+export type SaveResults = 'folder' | 'beside' | null;
+
+/** The setting as the launcher's settings give it; not known for anything
+ *  else, so nothing is said of a place that may be wrong. */
+export function saveResultsOf(settings: unknown): SaveResults {
+  const save = isRecord(settings) ? settings.saveResults : null;
+  return save === 'folder' || save === 'beside' ? save : null;
+}
+
 /** Where results are saved, as the page is told. */
 export interface ResultsPlace {
   /** The save folder, as words from the home folder. */
@@ -175,6 +187,9 @@ export interface FolderDetailsView extends FolderPageView {
   /** Where results are saved; null while there is no folder, or the
    *  setting couldn't be read. */
   results: ResultsPlace | null;
+  /** Where Settings › Launcher › Save Results puts results, with a folder
+   *  in use or without one; null while that isn't known. */
+  saveResults: SaveResults;
   /** Where the folder was before its last move, left whole there, as
    *  words; null when there is none to offer for the Trash. */
   old: string | null;
@@ -626,6 +641,7 @@ export function folderDetailsView(
     suggested: string;
     saveFolder: string | null;
     suggestedLeft?: boolean;
+    saveResults?: SaveResults;
   },
 ): FolderDetailsView {
   const { home } = options;
@@ -656,6 +672,7 @@ export function folderDetailsView(
         ? { from: folderWords(from, home), to: folderWords(to, home) }
         : null,
     results: resultsPlace(options.saveFolder, folder, home),
+    saveResults: options.saveResults ?? null,
     old: oldWords(folder, view.old, home),
     resultsGoBackTo: goBackWords(folder, view.resultsGoBackTo, home),
   };
@@ -815,15 +832,33 @@ export const FORGOT_WORDS = {
     'Forgotten it? Set a new one on a Mac where it was typed before, then type that here.',
 } as const;
 
+/** Said first of results while Save Results is Beside the Original: they
+ *  are saved there with a folder in use and without one, so only those
+ *  with no original, which always go to the save folder, change place. */
+const BESIDE_STAYS = 'Results keep saving beside the original.';
+const NO_ORIGINAL = 'Those with no original, such as a download,';
+
 /** Said once Stop Using has put results back in the Download Folder,
- *  named as words, as they were saved inside the folder no longer used. */
-export const resultsBackWords = (where: string): string =>
-  `Results save to your Download Folder again, at ${where}.`;
+ *  named as words, as they were saved inside the folder no longer used.
+ *  While Save Results is Beside the Original, only those with no original
+ *  went there, and it says so. */
+export const resultsBackWords = (
+  where: string,
+  saveResults: SaveResults = 'folder',
+): string =>
+  saveResults === 'beside'
+    ? `${BESIDE_STAYS} ${NO_ORIGINAL} save to your Download Folder again, at ${where}.`
+    : `Results save to your Download Folder again, at ${where}.`;
 
 /** Said where they couldn't be put back, with where they still go, as
  *  words, and where in Settings another place is chosen. */
-export const resultsNotBackWords = (where: string): string =>
-  `Results still save to ${where}. Choose where they go in Settings › Preferences › Downloads.`;
+export const resultsNotBackWords = (
+  where: string,
+  saveResults: SaveResults = 'folder',
+): string =>
+  saveResults === 'beside'
+    ? `${BESIDE_STAYS} ${NO_ORIGINAL} still save to ${where}. Choose where they go in Settings › Preferences › Downloads.`
+    : `Results still save to ${where}. Choose where they go in Settings › Preferences › Downloads.`;
 
 /** Said when Move Here comes with no place kept to move to. */
 export const NOTHING_TO_MOVE = 'Choose where to move it first.';
@@ -895,15 +930,15 @@ export const passwordWaits = (
 };
 
 /** What Settings says while no folder is in use: nothing is saved to one
- *  yet, or no longer, and results go where they always have. `intro` is for
- *  a Mac that never used a folder; `usedIntro` for one that did, as "not
- *  chosen yet" would be wrong there. */
+ *  yet, or no longer. `intro` is for a Mac that never used a folder;
+ *  `usedIntro` for one that did, as "not chosen yet" would be wrong there.
+ *  Where results go is said after either (see noFolderIntro). */
 export const NO_FOLDER_WORDS = {
   status: 'Not in use',
   intro:
-    'No folder chosen yet. Choose one to keep your settings and everything you make in one place you can copy to another Mac. Results keep saving to your Download Folder.',
+    'No folder chosen yet. Choose one to keep your settings and everything you make in one place you can copy to another Mac.',
   usedIntro:
-    'No folder in use. Choose one to keep your settings and everything you make in one place you can copy to another Mac. Results keep saving to your Download Folder.',
+    'No folder in use. Choose one to keep your settings and everything you make in one place you can copy to another Mac.',
 } as const;
 
 /** What is said under the folder suggested while none is in use: the one
@@ -915,18 +950,29 @@ export const SUGGESTED_WORDS = {
   left: 'The folder you just stopped using. You can choose another, or one you copied from another Mac.',
 } as const;
 
-/** The intro's last sentence, of where results go. */
-export const NO_FOLDER_RESULTS = 'Results keep saving to your Download Folder.';
+/** The intro's last sentence, of where results go, as Settings ›
+ *  Launcher › Save Results says: they go on as they did, to the Download
+ *  Folder or beside the original. */
+export const NO_FOLDER_RESULTS = {
+  folder: 'Results keep saving to your Download Folder.',
+  beside: BESIDE_STAYS,
+} as const;
 
-/** What Settings says with no folder in use, whether one was used before.
+/** What Settings says with no folder in use, whether one was used before,
+ *  and then where results go, as Save Results says. Where that isn't
+ *  known nothing is said of it, rather than a place that may be wrong.
  *  Where the page already says under it where results go now, as it does
  *  once Stop Using is done, the intro leaves its own sentence of that out,
  *  so it is said once, and never two ways. */
-export function noFolderIntro(usedBefore: boolean, resultsSaid = false) {
+export function noFolderIntro(
+  usedBefore: boolean,
+  saveResults: SaveResults,
+  resultsSaid = false,
+) {
   const intro = usedBefore ? NO_FOLDER_WORDS.usedIntro : NO_FOLDER_WORDS.intro;
-  return resultsSaid && intro.endsWith(` ${NO_FOLDER_RESULTS}`)
-    ? intro.slice(0, -NO_FOLDER_RESULTS.length - 1)
-    : intro;
+  return resultsSaid || saveResults === null
+    ? intro
+    : `${intro} ${NO_FOLDER_RESULTS[saveResults]}`;
 }
 
 /** The question before Stop Using, in the order things happen: the
@@ -937,9 +983,15 @@ export const STOP_WORDS =
 
 /** Said under the question before Stop Using where results saved inside
  *  the folder go elsewhere once it stops, named as words, as the core
- *  gives the place. */
-export const stopResultsWords = (where: string): string =>
-  `Results go back to ${where}.`;
+ *  gives the place. While Save Results is Beside the Original, only those
+ *  with no original go there, and it says so. */
+export const stopResultsWords = (
+  where: string,
+  saveResults: SaveResults = 'folder',
+): string =>
+  saveResults === 'beside'
+    ? `${BESIDE_STAYS} ${NO_ORIGINAL} go back to ${where}.`
+    : `Results go back to ${where}.`;
 
 /** What the page says of what is in the folder, who can read it, and what
  *  never goes in: the same as the folder's README says. */
