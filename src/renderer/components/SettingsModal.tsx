@@ -604,7 +604,14 @@ function Preferences() {
     <>
       <Section title={DOWNLOADS.name} anchor={DOWNLOADS.id}>
         <Row label="Download Folder" note={settings.downloadDir}>
-          <button type="button" onClick={chooseFolder} className={softButton}>
+          {/* Short beside its row's label; VoiceOver hears what it
+              changes whole. */}
+          <button
+            type="button"
+            aria-label="Change Download Folder…"
+            onClick={chooseFolder}
+            className={softButton}
+          >
             Change…
           </button>
         </Row>
@@ -764,6 +771,9 @@ function FoundPrograms() {
           <button
             type="button"
             disabled={busy}
+            // Short beside its row's label; VoiceOver hears which program
+            // it chooses.
+            aria-label={found.chosen ? undefined : 'Choose yt-dlp…'}
             onClick={() =>
               void act(found.chosen ? forgetChosenYtdlp : chooseYtdlp)
             }

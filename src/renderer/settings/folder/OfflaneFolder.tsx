@@ -1031,6 +1031,9 @@ export function NoFolder({
           ref={chooseRef}
           type="button"
           disabled={disabled}
+          // Short beside the folder suggested; VoiceOver hears which folder
+          // it chooses.
+          aria-label="Choose Offlane Folder…"
           onClick={onChoose}
           className={goButton}
         >
