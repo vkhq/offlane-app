@@ -55,6 +55,8 @@ import {
   targetLine,
 } from 'offlane-core/tools/pdf/compress-pdf/choices';
 import { options } from 'offlane-core/tools/pdf/compress-pdf/options';
+import { QualityChoice } from './QualityChoice';
+import { choiceLine } from './choiceWords';
 import { type Estimated, useComparison, useEstimates } from './useLooks';
 
 /**
@@ -333,36 +335,19 @@ function Presets({
         {PRESET_CHOICES.map((choice) => {
           const on = choice.title === title;
           return (
-            <label
+            <QualityChoice
               key={choice.name}
-              className={`flex gap-2.5 rounded-lg px-2.5 py-2 ${
-                on && !aiming ? 'bg-brand-soft ring-2 ring-brand' : ''
-              } ${aiming ? 'opacity-50' : ''}`}
-            >
-              <input
-                type="radio"
-                name={name}
-                checked={on}
-                disabled={aiming}
-                onChange={() => onTitle(choice.title)}
-                className="mt-0.5 accent-brand"
-              />
-              <span className="flex min-w-0 flex-col">
-                <span className="text-[13px] font-medium">
-                  {choice.title}
-                  <span className="pl-1.5 text-[12px] font-normal text-ink-soft">
-                    {choice.dpi} dpi
-                  </span>
-                </span>
-                <span className="text-[12px] text-ink-soft tabular-nums">
-                  {sizes
-                    ? savingLine(original, sizes[choice.name])
-                    : failed?.state === 'failed'
-                      ? failed.message
-                      : 'Working out its size…'}
-                </span>
-              </span>
-            </label>
+              group={name}
+              title={choice.title}
+              dpi={choice.dpi}
+              line={choiceLine(
+                sizes ? savingLine(original, sizes[choice.name]) : null,
+                failed?.state === 'failed' ? failed.message : null,
+              )}
+              on={on}
+              aiming={aiming}
+              onChoose={() => onTitle(choice.title)}
+            />
           );
         })}
       </div>
