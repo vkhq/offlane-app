@@ -14,7 +14,7 @@ import {
   type QuickJob,
   quickJobTitles,
 } from 'offlane-core/shared/launcher/quickJobs';
-import { runIdOf } from 'offlane-core/shared/launcher/finished';
+import { runIdOf, runItemId } from 'offlane-core/shared/launcher/finished';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   UNDO_KEY_MS,
@@ -22,7 +22,7 @@ import {
   undoNote,
 } from 'offlane-core/shared/launcher/undo';
 import { savedName } from './cardDetail';
-import type { FooterNote } from './footerNote';
+import { type FooterNote, saidAfresh } from './footerNote';
 import { NOTHING_TO_UNDO } from './undoNext';
 
 /** A run's card as the launcher draws it: the core's, or the one the page
@@ -124,6 +124,38 @@ export function tooLateToUndo(
  *  its row give that. */
 export const TOO_LATE_TO_UNDO = `Too late to undo. Use ${quickJobTitles.reveal} on the result.`;
 
+/** Said instead where the run's row still offers Undo in its ⌘K panel: it
+ *  is only the key that is too late, and sending the person to Finder
+ *  would send them the wrong way. */
+export const TOO_LATE_FOR_KEY =
+  'Too late for ⌘Z. Undo is still under ⌘K on the row.';
+
+/**
+ * Whether the run ⌘Z comes too late for (see tooLateToUndo, which picks it
+ * the same way) has a row under Just Finished (`rows`) that still offers
+ * Undo: the run the core last named, while its row is listed, or else the
+ * newest card's, or with no card that has ended the newest row's. A run
+ * shown as a card has no row, and a card has no Undo of its own, so it is
+ * false for one.
+ */
+export function lateRowOffersUndo(
+  jobs: readonly QuickJob[],
+  pressedFor: readonly string[],
+  next: UndoNext = NOTHING_TO_UNDO,
+  rows: readonly LauncherItem[] = [],
+): boolean {
+  const rowOf = (run: string) => rows.find(({ id }) => id === runItemId(run));
+  const named =
+    next.what === 'run' && rowOf(next.runId) !== undefined ? next.runId : null;
+  const run =
+    named !== null && !pressedFor.includes(named)
+      ? named
+      : (newestEnded(notUndone(jobs, pressedFor))?.id ??
+        runIdOf(rows.at(0)?.id));
+  if (run === null || pressedFor.includes(run)) return false;
+  return rowOf(run)?.actions.includes('undo') === true;
+}
+
 /** The core's own words for what Undo did to a run: "Moved 2 files to the
  *  Trash", and, where some were kept, what was left and why: "1 file has
  *  changed since the run, so it was left.", or the file by its name where
@@ -155,22 +187,53 @@ const REFUSED = /^(?:Nothing to undo|Didn’t undo: .+)$/;
  * Where there was nothing to undo only because the newest run's time has
  * passed (`late`, see tooLateToUndo), it says that instead, and how the
  * result is still reached: "Nothing to undo" would read as if the run had
- * never been.
+ * never been. Where that run's row still offers Undo (`onRow`, see
+ * lateRowOffersUndo), it says where Undo still is.
+ *
+ * Where there was nothing to undo while the footer still says what ⌘Z
+ * just moved to the Trash, as when ⌘Z is pressed twice quickly, that note
+ * is kept, the very one: "Nothing to undo" in its place, beside a card
+ * that says the run was undone, would contradict it.
  */
 export function undoNoteOf(
   said: string,
   shown: FooterNote | null = null,
   late = false,
+  onRow = false,
 ): FooterNote {
   const text = said.trim();
   const refused = REFUSED.test(text) || MOVED.exec(text)?.[2] !== undefined;
-  if (late && (text === '' || text === undoNote(0, 0))) {
-    return { text: TOO_LATE_TO_UNDO, slow: true, whole: true };
+  const nothing = text === '' || text === undoNote(0, 0);
+  if (nothing && shown !== null && MOVED.test(shown.text.trim())) return shown;
+  if (late && nothing) {
+    return {
+      text: onRow ? TOO_LATE_FOR_KEY : TOO_LATE_TO_UNDO,
+      slow: true,
+      whole: true,
+    };
   }
   if (text === '' || (refused && shown?.text.trim() === text)) {
     return { text: undoNote(0, 0), slow: true, whole: true };
   }
   return refused ? { text: said, slow: true, whole: true } : { text: said };
+}
+
+/**
+ * The footer's note once ⌘Z is answered (see undoNoteOf), after `shown`,
+ * the note there now. Every answer is said afresh, so one in the same
+ * words as the note shown is still drawn and read again; but the note of
+ * what was just moved to the Trash, kept through a second ⌘Z that had
+ * nothing to undo, stays as it is, the same note: said again, it would
+ * read as if something more had been moved.
+ */
+export function undoAnswered(
+  said: string,
+  shown: FooterNote | null,
+  late = false,
+  onRow = false,
+): FooterNote {
+  const note = undoNoteOf(said, shown, late, onRow);
+  return note === shown ? note : saidAfresh(note, shown);
 }
 
 /**

@@ -179,13 +179,14 @@ import { drawnRuns, keysAt, undoHint } from '../../shared/launcher/undoHint';
 import { runIdOf, runItemId } from 'offlane-core/shared/launcher/finished';
 import {
   keptUndone,
+  lateRowOffersUndo,
   olderThan,
   placeKept,
   pressFailed,
   type RunCard,
   runToUndo,
   tooLateToUndo,
-  undoNoteOf,
+  undoAnswered,
   undoneAfter,
   type UndoneRow,
   undoneRow,
@@ -1548,6 +1549,16 @@ export function LauncherApp() {
     );
     if (run) pressedFor.current.push(run.id);
     if (row && undoNext.what === 'run') pressedFor.current.push(undoNext.runId);
+    // Whether the row of that run still offers Undo in its ⌘K panel: the
+    // note then says so, rather than sending the person to Finder.
+    const lateOnRow =
+      late &&
+      lateRowOffersUndo(
+        coreJobs,
+        [...undoneIds, ...pressedFor.current],
+        undoNext,
+        coreFinished,
+      );
     // The cards older than it, as ⌘Z is pressed: its card, once undone,
     // stays under any run started since. So with a row.
     const below = run ? olderThan(coreJobs, run.id) : undefined;
@@ -1572,7 +1583,9 @@ export function LauncherApp() {
         // second ⌘Z, is summed up as nothing to undo; and every answer is
         // said afresh, so one in the same words as the note shown is still
         // drawn and read again, never lost in a footer that doesn't change.
-        setNote((shown) => saidAfresh(undoNoteOf(said, shown, late), shown));
+        // Only the note of what ⌘Z just moved to the Trash is kept as it
+        // is through a second ⌘Z that found nothing more.
+        setNote((shown) => undoAnswered(said, shown, late, lateOnRow));
         // A run undone keeps its card, saying so, as a capture's does.
         const sameShow = hides.current === hidesBefore;
         setUndone((now) => undoneAfter(now, run, said, sameShow, below));

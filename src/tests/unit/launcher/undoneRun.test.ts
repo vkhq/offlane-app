@@ -27,15 +27,18 @@ import {
 } from 'offlane-core/shared/launcher/undo';
 import {
   keptUndone,
+  lateRowOffersUndo,
   olderThan,
   notUndone,
   placeKept,
   type RunCard,
   runToUndo,
+  TOO_LATE_FOR_KEY,
   TOO_LATE_TO_UNDO,
   tooLateToUndo,
   UNDONE_KEPT,
   undoableRun,
+  undoAnswered,
   undoneAfter,
   undoneCard,
   undoneLine,
@@ -567,7 +570,7 @@ describe('the footer’s note of what ⌘Z did', () => {
     );
     assert.match(
       undo,
-      /setNote\(\(shown\) => saidAfresh\(undoNoteOf\(said, shown, late\), shown\)\)/,
+      /setNote\(\(shown\) => undoAnswered\(said, shown, late, lateOnRow\)\)/,
     );
     // A failure is an answer too: the same one again is said afresh.
     assert.match(
@@ -780,11 +783,148 @@ describe('⌘Z after the newest run’s time has passed', () => {
       app,
       /const late = tooLateToUndo\([\s\S]{0,400}\);\s+if \(run\) pressedFor\.current\.push\(run\.id\);/,
     );
-    assert.match(app, /saidAfresh\(undoNoteOf\(said, shown, late\), shown\)/);
+    assert.match(app, /undoAnswered\(said, shown, late, lateOnRow\)/);
+    // Whether its row still offers Undo is judged with the same rows.
+    assert.match(
+      app,
+      /const lateOnRow =\s+late &&\s+lateRowOffersUndo\([^;]*,\s+coreFinished,\s+\);/,
+    );
     // With the rows under Just Finished, as the core lists them.
     assert.match(
       app,
       /const late = tooLateToUndo\([^;]*,\s+coreFinished,\s+\);/,
     );
+  });
+});
+
+describe('⌘Z too late for a run whose row still offers Undo', () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  const ran: FinishedRun = {
+    id,
+    title: 'Rotated tarn.png',
+    detail: '',
+    state: 'done',
+    made: 1,
+    endedAt: NOW - 60_000,
+    carded: false,
+    seen: true,
+    retry: false,
+    undo: true,
+  };
+  const row = finishedItem(ran);
+  const nothing: UndoNext = { what: null, until: null };
+  const named: UndoNext = { what: 'run', runId: id, until: NOW - 1 };
+
+  test('the note says where Undo still is, not to go to Finder', () => {
+    assert.equal(
+      TOO_LATE_FOR_KEY,
+      'Too late for ⌘Z. Undo is still under ⌘K on the row.',
+    );
+    const late = { text: TOO_LATE_FOR_KEY, slow: true, whole: true };
+    assert.deepEqual(undoNoteOf(undoNote(0, 0), null, true, true), late);
+    assert.deepEqual(undoNoteOf('', null, true, true), late);
+    assert.ok(noteTime(late) >= SLOW_NOTE_LEAST_MS);
+    // Said again by a second ⌘Z, in the same words.
+    assert.deepEqual(undoNoteOf(undoNote(0, 0), late, true, true), late);
+  });
+
+  test('today’s words stay where the row offers no Undo', () => {
+    assert.equal(
+      undoNoteOf(undoNote(0, 0), null, true, false).text,
+      TOO_LATE_TO_UNDO,
+    );
+    assert.equal(undoNoteOf(undoNote(0, 0), null, true).text, TOO_LATE_TO_UNDO);
+    // And it is only ever said when ⌘Z was too late.
+    assert.equal(
+      undoNoteOf(undoNote(0, 0), null, false, true).text,
+      'Nothing to undo',
+    );
+    assert.equal(
+      undoNoteOf(undoNote(1, 0), null, true, true).text,
+      undoNote(1, 0),
+    );
+  });
+
+  test('the row is the one ⌘Z was too late for, while it lists Undo', () => {
+    assert.ok(row.actions.includes('undo'));
+    // The newest row, once the core names no run; or the run it named.
+    assert.equal(lateRowOffersUndo([], [], nothing, [row]), true);
+    assert.equal(lateRowOffersUndo([], [], named, [row]), true);
+    // Agreeing with what makes it too late at all.
+    assert.equal(tooLateToUndo([], [], NOW, nothing, false, [row]), true);
+  });
+
+  test('not a row with no Undo left, nor a run ⌘Z was pressed for', () => {
+    const without = finishedItem({ ...ran, undo: false });
+    assert.ok(!without.actions.includes('undo'));
+    assert.equal(lateRowOffersUndo([], [], nothing, [without]), false);
+    assert.equal(lateRowOffersUndo([], [], named, [without]), false);
+    assert.equal(lateRowOffersUndo([], [id], nothing, [row]), false);
+    assert.equal(lateRowOffersUndo([], [id], named, [row]), false);
+    assert.equal(lateRowOffersUndo([], [], nothing, []), false);
+  });
+
+  test('not a run shown as a card, which has no row and no Undo of its own', () => {
+    // The newest card is the run ⌘Z was for, whatever rows are older.
+    const card = job('b', { endedAt: NOW - 30_000 });
+    assert.equal(lateRowOffersUndo([card], [], nothing, [row]), false);
+    assert.equal(tooLateToUndo([card], [], NOW, nothing, false, [row]), true);
+    // A card still running has not ended: the row is the newest that has.
+    assert.equal(
+      lateRowOffersUndo([job('b', { state: 'running' })], [], nothing, [row]),
+      true,
+    );
+  });
+});
+
+describe('⌘Z pressed twice quickly', () => {
+  test('keeps the note of what the first moved to the Trash', () => {
+    for (const moved of [undoNote(1, 0), undoNote(2, 0), undoNote(1, 1)]) {
+      const first = undoAnswered(moved, null);
+      assert.equal(first.text, moved);
+      // The second finds nothing more: the core says so, or says nothing.
+      for (const second of [undoNote(0, 0), '']) {
+        assert.equal(undoNoteOf(second, first).text, moved, moved);
+        // The very note, not said afresh: nothing more was moved.
+        assert.equal(undoAnswered(second, first), first);
+      }
+    }
+  });
+
+  test('even where an older run’s time has passed', () => {
+    const first = undoAnswered(undoNote(1, 0), null);
+    assert.equal(undoAnswered(undoNote(0, 0), first, true), first);
+    assert.equal(undoAnswered(undoNote(0, 0), first, true, true), first);
+  });
+
+  test('only that note: after any other, or none, it is nothing to undo', () => {
+    assert.equal(undoNoteOf(undoNote(0, 0), null).text, 'Nothing to undo');
+    for (const shown of [
+      { text: 'Copied' },
+      { text: 'Shown again' },
+      { text: undoNote(0, 0), slow: true, whole: true },
+      { text: undoNote(0, 1), slow: true, whole: true },
+    ]) {
+      assert.equal(
+        undoNoteOf(undoNote(0, 0), shown).text,
+        'Nothing to undo',
+        shown.text,
+      );
+    }
+  });
+
+  test('a second ⌘Z that undoes another run says so afresh', () => {
+    const first = undoAnswered(undoNote(1, 0), null);
+    const second = undoAnswered(undoNote(1, 0), first);
+    assert.equal(second.text, undoNote(1, 0));
+    assert.notEqual(second, first);
+    assert.equal(second.count, (first.count ?? 0) + 1);
+  });
+
+  test('every other answer is still said afresh', () => {
+    const first = undoAnswered(undoNote(0, 0), null);
+    const again = undoAnswered(undoNote(0, 0), first);
+    assert.equal(again.text, 'Nothing to undo');
+    assert.equal(again.count, (first.count ?? 0) + 1);
   });
 });
