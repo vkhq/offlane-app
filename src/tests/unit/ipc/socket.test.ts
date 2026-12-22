@@ -41,7 +41,7 @@ import {
   socketMethods,
 } from '../../../main/ipc/adapter';
 import { historyList } from '../../../main/ipc/historyList';
-import { PAGE_CHANNELS, PAGE_EVENTS } from '../../../main/ipc/pages';
+import { APP_IPC, PAGE_CHANNELS, PAGE_EVENTS } from '../../../main/ipc/pages';
 import { inPieces, RECORDING_PIECE_BYTES } from '../../../main/ipc/pieces';
 import { ServedMedia } from '../../../main/media/served';
 import { ACCOUNT_IPC } from '../../../shared/account';
@@ -133,7 +133,8 @@ describe('what the core’s description offers', () => {
     // and tells the window without where its files are; and so is how a
     // screen recording stands, which main hears and tells without the
     // capture's id; and so is macOS's appearance, which main reads and
-    // tells the window itself.
+    // tells the window itself; and so is the save folder as words, which
+    // main tells the window as it changes it.
     const appsOwn: string[] = [
       APP_OPEN,
       CORE_STATE_IPC.main,
@@ -144,6 +145,7 @@ describe('what the core’s description offers', () => {
       RECIPES_IPC.runChanged,
       RECORD_SCREEN_IPC.changed,
       APP_LOOK_IPC.changed,
+      APP_IPC.saveFolderChanged,
     ];
     assert.deepEqual(
       [...topics].sort(),

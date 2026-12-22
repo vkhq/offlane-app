@@ -82,6 +82,9 @@ export type IpcDeps = {
   /** URL prefix our page is loaded from. */
   appOrigin: string;
   getMainWindow: () => BrowserWindow | null;
+  /** Tells the main window's page the save folder now in use, as words,
+   *  once the folder dialog has changed it. */
+  saveFolderChanged: (words: string) => void;
 };
 
 /** What Settings › Storage lists that only the app's window holds, which
@@ -222,6 +225,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
         return result.canceled ? null : (result.filePaths[0] ?? null);
       },
       home: homedir(),
+      changed: deps.saveFolderChanged,
     }),
   );
 

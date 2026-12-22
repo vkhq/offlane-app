@@ -24,6 +24,9 @@ interface Window {
     quit: () => void;
     /** This app's version, from package.json. */
     version: () => Promise<string>;
+    /** The save folder, as words ("~/Downloads"), each time it changes,
+     *  whichever pane changed it. Returns an unsubscribe. */
+    onSaveFolder: (cb: (words: string) => void) => () => void;
     /** Says whether a tool's canvas is on screen: while one is, Cmd +, −
      *  and 0 zoom it rather than the whole app. */
     setCanvasShown: (shown: boolean) => void;

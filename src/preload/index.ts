@@ -184,6 +184,16 @@ contextBridge.exposeInMainWorld('app', {
   quit: () => ipcRenderer.send('quit'),
   setCanvasShown: (shown: boolean) => ipcRenderer.send('canvas-shown', shown),
   version: (): Promise<string> => ipcRenderer.invoke('app-version'),
+  /** Calls `cb` with the save folder, as words, each time it changes.
+   *  Anything but words is dropped. Returns an unsubscribe. */
+  onSaveFolder: (cb: (words: string) => void): (() => void) => {
+    const listener = (_event: IpcRendererEvent, words: unknown) => {
+      if (typeof words === 'string') cb(words);
+    };
+    ipcRenderer.on('save-folder-changed', listener);
+    return () =>
+      void ipcRenderer.removeListener('save-folder-changed', listener);
+  },
   contextMenu: (lines: MenuLine[]): Promise<string | null> =>
     ipcRenderer.invoke('context-menu', lines),
   /** A page picked in the launcher; any that came before this is called

@@ -19,7 +19,16 @@ export type ChooseDownloadDirDeps = {
   choose: (from: string | undefined) => Promise<string | null>;
   /** The person's home folder, which the folder is told from as "~". */
   home: string;
+  /** Tells the main window's page the save folder now in use, as words. */
+  changed?: (words: string) => void;
 };
+
+/** What changing the save folder needs: the core, the home folder the
+ *  words are told from, and the page to tell. */
+export type SetDownloadDirDeps = Pick<
+  ChooseDownloadDirDeps,
+  'call' | 'home' | 'changed'
+>;
 
 /**
  * What the dialog shows, opened at `from`, the save folder in use. Left to
@@ -56,8 +65,27 @@ export async function chooseDownloadDir(
   const now = settings?.downloadDir;
   const dir = await deps.choose(typeof now === 'string' ? now : undefined);
   if (!dir) return null;
-  await deps.call('settings.update', { downloadDir: dir });
-  return dirWords(dir, deps.home);
+  return setDownloadDir(deps, dir);
+}
+
+/**
+ * Changes the save folder to `dir`, and answers it as words. Every change
+ * the app makes to it goes through here, whichever page asked: Preferences
+ * shows the folder, so the main window's page is told the new one as soon
+ * as the core has taken it, and never after a change the core refused. The
+ * words are of the folder the core answers it kept, where it says.
+ */
+export async function setDownloadDir(
+  deps: SetDownloadDirDeps,
+  dir: string,
+): Promise<string> {
+  const settings = (await deps.call('settings.update', {
+    downloadDir: dir,
+  })) as { downloadDir?: unknown } | null;
+  const kept = settings?.downloadDir;
+  const words = dirWords(typeof kept === 'string' ? kept : dir, deps.home);
+  deps.changed?.(words);
+  return words;
 }
 
 /** The save folder as the page is told it: as words from the home folder

@@ -96,6 +96,8 @@ export const APP_IPC = {
   /** page → main, one way: whether a tool's canvas is on screen. */
   canvasShown: 'canvas-shown',
   version: 'app-version',
+  /** main → page: the save folder changed, with the new one as words. */
+  saveFolderChanged: 'save-folder-changed',
   contextMenu: 'context-menu',
 } as const;
 
@@ -687,6 +689,9 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   // The colour schemes changed, and so may what the launcher is drawn by.
   [SCHEMES_IPC.changed]: 'main',
   [SCHEMES_IPC.inUseChanged]: 'launcher',
+  // The save folder changed, from Preferences or the Offlane Folder pane:
+  // the new one as words, never where it is.
+  [APP_IPC.saveFolderChanged]: 'main',
   [IPC.jobUpdated]: 'main',
   [IPC.jobRemoved]: 'main',
   [IPC.playbackProgress]: 'main',

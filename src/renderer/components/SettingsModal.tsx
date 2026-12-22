@@ -11,6 +11,7 @@ import { brand, officialBuild } from 'offlane-core/shared/brand';
 import { changelog } from '../changelog';
 import { appSettingChanges, settingsChanged } from '../usage/track';
 import { formatBytes } from '../downloads';
+import { chooseSaveFolder, withSaveFolder } from '../settings/saveFolder';
 import { useToolkits } from '../toolkits';
 import {
   closeSettings,
@@ -580,6 +581,11 @@ function Preferences() {
     void window.downloader.getSettings().then(setSettings);
     void window.downloader.browsers().then(setBrowsers);
   }, []);
+  const showSaveFolder = (words: string) =>
+    setSettings((now) => withSaveFolder(now, words));
+  // The Download Folder line follows the save folder while this is open:
+  // the Offlane Folder pane changes it too.
+  useEffect(() => window.app.onSaveFolder(showSaveFolder), []);
 
   if (!settings) return null;
 
@@ -594,10 +600,17 @@ function Preferences() {
     }
   };
 
+  // The folder chosen is told as words, which are shown as they come.
   const chooseFolder = async () => {
-    // Told only as words, so the setting is asked for again once changed.
-    const dir = await window.downloader.chooseDownloadDir();
-    if (dir) setSettings(await window.downloader.getSettings());
+    setError('');
+    try {
+      await chooseSaveFolder(
+        window.downloader.chooseDownloadDir,
+        showSaveFolder,
+      );
+    } catch (failure) {
+      setError(errorText(failure));
+    }
   };
 
   return (

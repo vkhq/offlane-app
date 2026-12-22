@@ -56,6 +56,7 @@ import { openChoiceParam } from '../shared/folderOpening';
 import { folderWords } from '../shared/recordings';
 import { scriptsInFolder } from '../shared/launcher/scriptsFolder';
 import { DEV_DATA_NAME } from './core';
+import { setDownloadDir } from './downloadDir';
 import {
   callForPage,
   type ipcAdapter,
@@ -143,6 +144,9 @@ export type OfflaneFolderIpcDeps = {
   subfolders?: (folder: string) => Promise<string[]>;
   /** Writes down what went wrong where nobody is waiting for it. */
   log?: (line: string) => void;
+  /** Tells the main window's page the save folder now in use, as words,
+   *  when it is changed here: Preferences shows it too. */
+  saveFolderChanged?: (words: string) => void;
 };
 
 /**
@@ -393,9 +397,14 @@ export function registerOfflaneFolderIpc(
     if (newInstall) {
       // The core has made `data` in it. Should the save folder not change,
       // results still go where they went, and Settings says where.
-      await callForPage(registry, page, 'settings.update', {
-        downloadDir: path.join(folder, DATA),
-      }).catch(() => log('Results still go to the save folder they had.'));
+      await setDownloadDir(
+        {
+          call: (method, params) => callForPage(registry, page, method, params),
+          home,
+          changed: deps.saveFolderChanged,
+        },
+        path.join(folder, DATA),
+      ).catch(() => log('Results still go to the save folder they had.'));
     }
     return view(chosen);
   });
@@ -623,9 +632,14 @@ export function registerOfflaneFolderIpc(
       moving !== null && moving !== undefined,
     );
     if (refusal !== null) throw new Error(refusal);
-    await call(page, 'settings.update', {
-      downloadDir: path.join(folder, DATA),
-    });
+    await setDownloadDir(
+      {
+        call: (method, params) => call(page, method, params),
+        home,
+        changed: deps.saveFolderChanged,
+      },
+      path.join(folder, DATA),
+    );
     return done(page, await call(page, 'folder.state'));
   });
 

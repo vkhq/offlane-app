@@ -1539,6 +1539,15 @@ work.onJobs(updateDockProgress);
 // over its socket.
 const { registry } = work;
 
+// The save folder changed, in Preferences or the Offlane Folder pane: the
+// main window's page is told the new one as words, so Preferences shows
+// it at once whichever of the two changed it.
+const saveFolderChanged = (words: string) => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(APP_IPC.saveFolderChanged, words);
+  }
+};
+
 const mainIpc = registerIpc({
   ipcMain: pageIpc,
   registry,
@@ -1546,6 +1555,7 @@ const mainIpc = registerIpc({
   storage: work.storage,
   appOrigin: pageOrigin,
   getMainWindow: () => mainWindow,
+  saveFolderChanged,
 });
 // What tools' pages are told of this Mac; Settings open from a fixed list.
 registerMacIpc({
@@ -1766,6 +1776,7 @@ const offlaneFolderIpc = registerOfflaneFolderIpc({
   registry,
   appOrigin: pageOrigin,
   home: app.getPath('home'),
+  saveFolderChanged,
   suggested: suggestedFolder(
     app.getPath('home'),
     devUserData(app.isPackaged, process.env, app.getPath('appData')) !== null,
