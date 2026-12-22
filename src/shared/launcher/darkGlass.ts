@@ -304,19 +304,13 @@ export const MORE_CONTRAST_MEDIA = '(prefers-contrast: more)';
 
 /** The declarations that draw `set` as it is over the glass: the colours
  *  that are stronger there, the fills that keep the set's own, and the
- *  dots. `always` writes the fills and dots even where no text changed. */
-function declarations(
-  set: SchemeColours,
-  mode: SchemeMode,
-  always: boolean,
-): string {
+ *  dots. The fills and dots are written even where no text changed. */
+function declarations(set: SchemeColours, mode: SchemeMode): string {
   const drawn = onGlass(set, mode);
   const changed = SCHEME_TOKENS.filter(
     (token) => drawn[token] !== set[token],
   ).map((token) => `--color-launcher-${token}:${drawn[token]};`);
   const dots = dotsOnGlass(set, drawn, mode);
-  const moved = DOTS.some(([dot, token]) => dots[dot] !== drawn[token]);
-  if (changed.length === 0 && !moved && !always) return '';
   return [
     ...changed,
     ...FILL_OF.map(
@@ -333,14 +327,16 @@ function declarations(
  * written, as the launcher's CSS has its own set's there, which would
  * otherwise be drawn under every other set. With Increase Contrast the
  * set's stronger tint and text stay as they are; only what still couldn't
- * be read is written. The colours are checked again here, as the text
- * becomes a stylesheet.
+ * be read is written, and the fills and dots again, always, as the
+ * launcher's CSS has its own set's there too. The colours are checked
+ * again here, as the text becomes a stylesheet.
  */
 export function glassCss(colours: SchemeColours, mode: SchemeMode): string {
   const checked = schemeColoursOf(colours, mode);
-  const more = declarations(moreContrast(checked), mode, false);
+  const media = (query: string, set: SchemeColours) =>
+    `@media ${query}{html:root{${declarations(set, mode)}}}`;
   return (
-    `@media ${GLASS_MEDIA}{html:root{${declarations(checked, mode, true)}}}` +
-    (more === '' ? '' : `@media ${MORE_CONTRAST_MEDIA}{html:root{${more}}}`)
+    media(GLASS_MEDIA, checked) +
+    media(MORE_CONTRAST_MEDIA, moreContrast(checked))
   );
 }

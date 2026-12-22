@@ -645,9 +645,8 @@ describe('Increase Contrast keeps its own tint and text', () => {
         const sheet = glassCss(drawn(state, mode, false).set, mode);
         assert.ok(sheet.startsWith(`@media ${GLASS_MEDIA}{html:root{`));
         assert.ok(sheet.endsWith('}}'));
-        const blocks = sheet.match(/@media/g)?.length ?? 0;
-        assert.ok(blocks === 1 || blocks === 2);
-        assert.equal(sheet.match(/[{}]/g)?.length, blocks * 4);
+        assert.equal(sheet.match(/@media/g)?.length, 2);
+        assert.equal(sheet.match(/[{}]/g)?.length, 8);
         assert.doesNotMatch(
           sheet.slice(1),
           /@media (?!\(prefers-contrast: more\)\{html:root\{)/,
@@ -826,6 +825,39 @@ describe('the glass’s colours, as they are drawn', () => {
     assert.equal(sheet['danger-fill'], '#ffd0d0');
     assert.equal(sheet['calc-unit-fill'], '#d0ffd0');
     assert.equal(sheet['state-end'], '#ffd0d0');
+  });
+
+  test('and with Increase Contrast too, where the launcher’s CSS has its own', () => {
+    // A set nothing of which needs to be stronger under Increase Contrast
+    // still writes its fills and dots there: the launcher's CSS sets its
+    // own dark set's under that query, and they would be drawn instead.
+    const strong = {
+      ...own.dark,
+      tint: '#000000f2',
+      danger: '#ffd0d0',
+      done: '#d0d0ff',
+      'calc-unit': '#d0ffd0',
+    };
+    const more = moreContrast(strong);
+    assert.deepEqual(onGlass(more, 'dark'), more);
+    const ours = declared(
+      css.slice(css.indexOf('/* Over the glass.')),
+      MORE_CONTRAST_MEDIA,
+    );
+    const sheet = declared(glassCss(strong, 'dark'), MORE_CONTRAST_MEDIA);
+    // Every fill and dot the launcher's CSS names there, the set names too.
+    for (const token of Object.keys(ours)) {
+      if (SCHEME_TOKENS.includes(token as SchemeToken)) continue;
+      assert.notEqual(sheet[token], undefined, token);
+    }
+    assert.equal(sheet['danger-fill'], '#ffd0d0');
+    assert.equal(sheet['calc-unit-fill'], '#d0ffd0');
+    assert.equal(sheet['state-end'], '#ffd0d0');
+    assert.equal(sheet['state-private'], '#d0d0ff');
+    // No text of it is written again: it is as Increase Contrast has it.
+    for (const token of SCHEME_TOKENS) {
+      assert.equal(sheet[token], undefined, token);
+    }
   });
 
   test('a colour written with its full alpha is no other colour', () => {
