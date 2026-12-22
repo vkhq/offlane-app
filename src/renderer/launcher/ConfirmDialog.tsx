@@ -14,7 +14,10 @@ type ConfirmDialogProps = {
 
 /** Each button: as the launcher's other buttons are. */
 const BUTTON =
-  'h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line bg-launcher-bar px-2.5 text-launcher-small font-medium outline-none hover:bg-launcher-line focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-line';
+  'h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line px-2.5 text-launcher-small font-medium outline-none focus-visible:border-launcher-focus-strong';
+const PLAIN_BUTTON = `${BUTTON} bg-launcher-bar text-launcher-ink hover:bg-launcher-press focus-visible:bg-launcher-press`;
+/** The one that can't be undone: its red is read on fills of its own. */
+const DANGER_BUTTON = `${BUTTON} bg-launcher-danger-bar text-launcher-danger hover:bg-launcher-danger-press focus-visible:bg-launcher-danger-press`;
 
 /**
  * A question asked once before something that can't be undone, over the
@@ -97,7 +100,7 @@ export function ConfirmDialog({
             type="button"
             autoFocus
             onClick={answer(onCancel)}
-            className={`${BUTTON} text-launcher-ink`}
+            className={PLAIN_BUTTON}
           >
             Cancel
           </button>
@@ -105,7 +108,7 @@ export function ConfirmDialog({
             ref={confirmRef}
             type="button"
             onClick={answer(onConfirm)}
-            className={`${BUTTON} text-launcher-danger`}
+            className={DANGER_BUTTON}
           >
             {confirm}
           </button>

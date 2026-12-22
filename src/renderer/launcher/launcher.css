@@ -74,6 +74,36 @@
      skipped: the amber of a calculation's operators, so a Colour Scheme
      sets it through that one. */
   --color-launcher-warning: var(--color-launcher-calc-operator);
+  /* The fills that give way to what is written on them, each as it is
+     drawn where nothing has to (see "Over the glass" below): a run's card
+     and a failed run's; the selected row of a missing held file and of
+     something that can't be undone, with the edge that marks each when
+     its fill is too faint to; a red button, and it and any other button
+     under the pointer or with the keys; the pill a calculation's card
+     names its amount in; a tag in a field; a heat map's strongest block;
+     and a note laid over a picture. An edge is its colour at none of its
+     strength until it is needed. */
+  --color-launcher-card: var(--color-launcher-active);
+  --color-launcher-card-failed: var(--color-launcher-active);
+  --color-launcher-row-missing: var(--color-launcher-active);
+  --color-launcher-row-missing-edge: color-mix(
+    in srgb,
+    var(--color-launcher-faint) 0%,
+    transparent
+  );
+  --color-launcher-danger-active: var(--color-launcher-active);
+  --color-launcher-danger-active-edge: color-mix(
+    in srgb,
+    var(--color-launcher-danger) 0%,
+    transparent
+  );
+  --color-launcher-danger-bar: var(--color-launcher-bar);
+  --color-launcher-press: var(--color-launcher-line);
+  --color-launcher-danger-press: var(--color-launcher-press);
+  --color-launcher-name-pill: var(--color-launcher-field);
+  --color-launcher-tag: var(--color-launcher-bar);
+  --color-launcher-heat-fill: var(--color-launcher-danger-fill);
+  --color-launcher-note: var(--color-launcher-tint);
   /* A cell or row asked for once already: the second press ends it. */
   --color-launcher-asks: color-mix(
     in srgb,
@@ -91,25 +121,25 @@
   --color-launcher-heat-0: var(--color-launcher-bar);
   --color-launcher-heat-1: color-mix(
     in srgb,
-    var(--color-launcher-danger-fill) 20%,
+    var(--color-launcher-heat-fill) 20%,
     var(--color-launcher-bar)
   );
   --color-launcher-heat-2: color-mix(
     in srgb,
-    var(--color-launcher-danger-fill) 40%,
+    var(--color-launcher-heat-fill) 40%,
     var(--color-launcher-bar)
   );
   --color-launcher-heat-3: color-mix(
     in srgb,
-    var(--color-launcher-danger-fill) 60%,
+    var(--color-launcher-heat-fill) 60%,
     var(--color-launcher-bar)
   );
   --color-launcher-heat-4: color-mix(
     in srgb,
-    var(--color-launcher-danger-fill) 80%,
+    var(--color-launcher-heat-fill) 80%,
     var(--color-launcher-bar)
   );
-  --color-launcher-heat-5: var(--color-launcher-danger-fill);
+  --color-launcher-heat-5: var(--color-launcher-heat-fill);
   /* The tile behind a quicklink's chosen icon. */
   --color-launcher-icon-tile: var(--color-indigo-500);
 
@@ -551,7 +581,17 @@
    dark set's, as shared/launcher/darkGlass.ts works them out; a Colour
    Scheme's are worked out the same way from its own colours and follow it
    in its stylesheet. Increase Contrast keeps its stronger tint and text,
-   above; under it only what still fell short of 4.5:1 is nudged. */
+   above; under it only what still fell short of 4.5:1 is nudged.
+
+   Where a text can't be read on a fill that marks something, it is the
+   fill that gives way, not the text, so that red stays red and a
+   placeholder stays softer than grey text: a failed run's card, a missing
+   file's selected row, a red row or button, a button under the pointer, a
+   cell asked for once, a list's bars, a heat map's blocks, a name's pill,
+   a tag and a note over a picture each have a fill of their own, which is
+   the one they were drawn with wherever everything on it can be read,
+   and otherwise as near it as can be. A selected row whose fill gave way is
+   marked by an edge as well. */
 @media (prefers-contrast: no-preference) {
   :root {
     --color-launcher-soft: #ffffffd2;
@@ -564,6 +604,21 @@
     --color-launcher-insert: #dbb1ff;
     --color-launcher-calc-unit: #aae5ff;
     --color-launcher-calc-operator: #ffd94f;
+    --color-launcher-card: #ffffff1a;
+    --color-launcher-card-failed: #ffffff00;
+    --color-launcher-row-missing: #ffffff0a;
+    --color-launcher-danger-active: #ffffff1a;
+    --color-launcher-danger-bar: #ffffff21;
+    --color-launcher-press: #ffffff1b;
+    --color-launcher-danger-press: #ffffff1b;
+    --color-launcher-meter: #4e8aa529;
+    --color-launcher-asks: #3f1e1f38;
+    --color-launcher-name-pill: #ffffff08;
+    --color-launcher-tag: #ffffff21;
+    --color-launcher-heat-fill: #a84446;
+    --color-launcher-note: #0c0c0c9d;
+    --color-launcher-row-missing-edge: #ffffffb0;
+    --color-launcher-danger-active-edge: #00000000;
     --color-launcher-danger-fill: #ff6467;
     --color-launcher-calc-unit-fill: #74d4ff;
     --color-launcher-state-end: #ff999b;
@@ -575,6 +630,21 @@
 @media (prefers-contrast: more) {
   :root {
     --color-launcher-calc-unit: #77d5ff;
+    --color-launcher-card: #ffffff2a;
+    --color-launcher-card-failed: #ffffff2a;
+    --color-launcher-row-missing: #ffffff38;
+    --color-launcher-danger-active: #ffffff03;
+    --color-launcher-danger-bar: #ffffff03;
+    --color-launcher-press: #ffffff2a;
+    --color-launcher-danger-press: #ffffff03;
+    --color-launcher-meter: #74d4ff29;
+    --color-launcher-asks: #cc525438;
+    --color-launcher-name-pill: #ffffff1a;
+    --color-launcher-tag: #ffffff40;
+    --color-launcher-heat-fill: #ac4648;
+    --color-launcher-note: #0c0c0cd9;
+    --color-launcher-row-missing-edge: #00000000;
+    --color-launcher-danger-active-edge: #ff6467;
     --color-launcher-danger-fill: #ff6467;
     --color-launcher-calc-unit-fill: #74d4ff;
     --color-launcher-state-end: #ff7d7f;

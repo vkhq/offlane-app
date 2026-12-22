@@ -22,7 +22,7 @@ export function ViewHeader({
         // The keys stay where they were.
         onMouseDown={(event) => event.preventDefault()}
         onClick={onBack}
-        className={`flex size-launcher-chip shrink-0 items-center justify-center rounded-launcher-button-css squircle ${plain ? 'hover:bg-launcher-active' : 'bg-launcher-bar hover:bg-launcher-line'}`}
+        className={`flex size-launcher-chip shrink-0 items-center justify-center rounded-launcher-button-css squircle ${plain ? 'hover:bg-launcher-active' : 'bg-launcher-bar hover:bg-launcher-press'}`}
       >
         <ChevronLeft size={plain ? 20 : 14} className="text-launcher-ink" />
       </button>

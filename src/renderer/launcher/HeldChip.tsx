@@ -56,7 +56,7 @@ export function HeldChip({
             event.preventDefault();
             onPreview();
           }}
-          className="flex h-full items-center gap-1.5 rounded-l-launcher-chip-css squircle pr-1.5 pl-1 hover:bg-launcher-line"
+          className="flex h-full items-center gap-1.5 rounded-l-launcher-chip-css squircle pr-1.5 pl-1 hover:bg-launcher-press"
         >
           {held.thumbnail ? (
             <img
@@ -81,7 +81,7 @@ export function HeldChip({
             event.preventDefault();
             onRelease();
           }}
-          className="flex h-full items-center rounded-r-launcher-chip-css squircle px-1 text-launcher-soft hover:bg-launcher-line hover:text-launcher-ink"
+          className="flex h-full items-center rounded-r-launcher-chip-css squircle px-1 text-launcher-soft hover:bg-launcher-press hover:text-launcher-ink"
         >
           <X size={12} />
         </button>
@@ -99,7 +99,7 @@ export function HeldChip({
             event.preventDefault();
             onAdd();
           }}
-          className={`flex size-launcher-chip shrink-0 items-center justify-center rounded-launcher-chip-css squircle border border-launcher-line hover:bg-launcher-line hover:text-launcher-ink ${adding ? 'bg-launcher-line text-launcher-ink' : 'bg-launcher-bar text-launcher-soft'}`}
+          className={`flex size-launcher-chip shrink-0 items-center justify-center rounded-launcher-chip-css squircle border border-launcher-line hover:bg-launcher-press hover:text-launcher-ink ${adding ? 'bg-launcher-press text-launcher-ink' : 'bg-launcher-bar text-launcher-soft'}`}
         >
           <Plus size={14} />
         </button>

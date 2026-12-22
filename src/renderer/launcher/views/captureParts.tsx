@@ -121,7 +121,7 @@ export function Note({ note }: { note: ScreenNote }) {
   return (
     <p
       role="status"
-      className="absolute inset-0 flex items-center justify-center gap-1 bg-launcher-tint px-3 text-center text-launcher-small text-launcher-ink"
+      className="absolute inset-0 flex items-center justify-center gap-1 bg-launcher-note px-3 text-center text-launcher-small text-launcher-ink"
     >
       {note.tone === 'error' && (
         <CircleAlert

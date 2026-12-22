@@ -280,7 +280,7 @@ export function GridView({
             // The keys stay in the search field.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setFiltering(true)}
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-launcher-button-css squircle border border-launcher-line bg-launcher-bar px-2.5 text-launcher-small font-medium text-launcher-ink hover:bg-launcher-line"
+            className="flex h-7 shrink-0 items-center gap-1.5 rounded-launcher-button-css squircle border border-launcher-line bg-launcher-bar px-2.5 text-launcher-small font-medium text-launcher-ink hover:bg-launcher-press"
           >
             {filterLabel}
             <ChevronDown size={11} strokeWidth={3} />
@@ -540,7 +540,7 @@ export function Cells({
                     <div
                       key={cell.id}
                       {...cellProps(cell, index)}
-                      className={`flex h-launcher-cell min-w-0 items-center justify-center overflow-hidden rounded-launcher-cell-css squircle p-1 ${cell.asks ? 'bg-launcher-asks' : active ? 'bg-launcher-active' : HOVER_TINT}`}
+                      className={`flex h-launcher-cell min-w-0 items-center justify-center overflow-hidden rounded-launcher-cell-css squircle p-1 ${cell.asks ? 'bg-launcher-asks ring-1 ring-launcher-danger ring-inset' : active ? 'bg-launcher-active' : HOVER_TINT}`}
                     >
                       {picture ? (
                         <img
@@ -645,7 +645,7 @@ function BarRow({
       {...props}
       className={`relative flex h-launcher-row min-w-0 items-center gap-3 overflow-hidden rounded-launcher-row-css squircle px-2 text-launcher-body font-medium ${
         cell.asks
-          ? 'bg-launcher-asks'
+          ? 'bg-launcher-asks ring-1 ring-launcher-danger ring-inset'
           : active
             ? 'bg-launcher-active'
             : HOVER_TINT

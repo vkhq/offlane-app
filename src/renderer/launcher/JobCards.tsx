@@ -326,7 +326,7 @@ export function JobCards({
                     event.preventDefault();
                   }
                 }}
-                className="h-launcher-card-button rounded-launcher-card-button-css squircle px-3 text-launcher-small font-medium text-launcher-soft outline-none hover:text-launcher-ink focus-visible:bg-launcher-line focus-visible:text-launcher-ink"
+                className="h-launcher-card-button rounded-launcher-card-button-css squircle px-3 text-launcher-small font-medium text-launcher-soft outline-none hover:text-launcher-ink focus-visible:bg-launcher-press focus-visible:text-launcher-ink"
               >
                 {more} more
               </button>
@@ -400,7 +400,8 @@ function JobCard({
       // Its own height, whatever the stack: a card that may shrink (as its
       // overflow is hidden) is squeezed below its lines once the stack runs
       // past its height, clipped top and bottom, rather than scrolled to.
-      className="relative shrink-0 overflow-hidden rounded-launcher-card-css squircle border border-launcher-line bg-launcher-active px-3 py-2"
+      // A failed run's card has a fill its red text can be read on.
+      className={`relative shrink-0 overflow-hidden rounded-launcher-card-css squircle border border-launcher-line px-3 py-2 ${state === 'failed' ? 'bg-launcher-card-failed' : 'bg-launcher-card'}`}
       // Named by its title, so VoiceOver says whose buttons they are as the
       // keys come into it.
       role="group"
@@ -519,7 +520,7 @@ function JobCard({
                   event.preventDefault();
                 }
               }}
-              className={`h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-line focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-line ${action === main ? 'bg-launcher-bar' : ''}`}
+              className={`h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-press focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-press ${action === main ? 'bg-launcher-bar' : ''}`}
             >
               {quickJobTitles[action]}
             </button>

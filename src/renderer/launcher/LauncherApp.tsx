@@ -2936,7 +2936,7 @@ export function LauncherApp() {
                   window.launcher.keepOpen(false);
                   inputRef.current?.focus();
                 }}
-                className="flex size-launcher-chip shrink-0 items-center justify-center rounded-launcher-chip-css squircle border border-launcher-line bg-launcher-line text-launcher-ink"
+                className="flex size-launcher-chip shrink-0 items-center justify-center rounded-launcher-chip-css squircle border border-launcher-line bg-launcher-press text-launcher-ink"
               >
                 <MapPin size={14} />
               </button>

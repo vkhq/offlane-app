@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The launcher's glass: the panel's tint is the set's own, whatever lies
 // behind, so what lies behind is seen through it; and what is read on it is
-// drawn as strong as the lightest and the darkest glass need. The
+// drawn as strong as the lightest and the darkest glass need, or, where a
+// fill marks something, the fill gives way to the text. The
 // arithmetic is done here again from the glass up (glass, tint, fill,
 // text), apart from the code that works the colours out and from the
 // stylesheet's own text, for every set, both appearances of macOS, every
 // ground, and with Increase Contrast and Reduce Transparency on and off.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -49,6 +50,7 @@ const read = (file: string) => readFileSync(path.join(here, file), 'utf8');
 const css = read('../../../renderer/launcher/launcher.css');
 const page = read('../../../renderer/launcher/scheme.ts');
 const grid = read('../../../renderer/launcher/views/GridView.tsx');
+const component = (file: string) => read(`../../../renderer/launcher/${file}`);
 
 const [own] = BUILT_IN_SCHEMES;
 const BUILT_IN = BUILT_IN_SCHEMES.length;
@@ -74,74 +76,298 @@ const GLASS: Record<SchemeMode, Record<string, string>> = {
   light: { 'a white window, whole': WHITE, 'a black window, whole': BLACK },
 };
 
-/** Every surface text is written on: the panel itself (which the pill, the
- *  edge tray, a note and a held file's row are too, each a window of the
- *  same page and tint), and each fill over it. */
-const SURFACES = {
-  'the panel': (set: SchemeColours, panel: Rgba) => panel,
-  'the selected row': (set: SchemeColours, panel: Rgba) =>
-    over(rgbaOf(set.active), panel),
-  'a row under the pointer': (set: SchemeColours, panel: Rgba) =>
-    over(rgbaOf(withAlpha(set.active, rgbaOf(set.active).a / 2)), panel),
-  'the footer’s bar': (set: SchemeColours, panel: Rgba) =>
-    over(rgbaOf(set.bar), panel),
-  'a field or a card': (set: SchemeColours, panel: Rgba) =>
-    over(rgbaOf(set.field), panel),
-  'the ⌘K menu': (set: SchemeColours, panel: Rgba) =>
-    over(rgbaOf(set.menu), panel),
-  'a form’s pill': (set: SchemeColours, panel: Rgba) =>
-    over(rgbaOf(withAlpha(set.menu, rgbaOf(set.menu).a * 0.9)), panel),
-} as const;
-type Surface = keyof typeof SURFACES;
-const EVERY_SURFACE = Object.keys(SURFACES) as Surface[];
+/** What a stylesheet gives the fills that are worked out for the glass,
+ *  by token; or, for a set as it was before any were, what each was drawn
+ *  with then. */
+type Sheet = Record<string, string>;
+const asItWas = (set: SchemeColours, own: SchemeColours = set): Sheet => ({
+  card: set.active,
+  'card-failed': set.active,
+  'row-missing': set.active,
+  'danger-active': set.active,
+  'danger-bar': set.bar,
+  press: set.line,
+  'danger-press': set.line,
+  'name-pill': set.field,
+  tag: set.bar,
+  meter: withAlpha(own['calc-unit'], rgbaOf(own['calc-unit']).a * 0.16),
+  asks: withAlpha(own.danger, rgbaOf(own.danger).a * 0.22),
+  'heat-fill': own.danger,
+  note: set.tint,
+});
 
-/** What is read, on which surfaces, and its target there: 4.5:1 for all
- *  text, 3:1 for the lines that say what has the keys. */
+/** CSS's color-mix in sRGB of this share of one colour with the rest of
+ *  another: each counts by what it covers. */
+function colourMix(one: Rgba, other: Rgba, share: number): Rgba {
+  const a = one.a * share + other.a * (1 - share);
+  const part = (x: number, y: number) =>
+    a === 0 ? 0 : (x * one.a * share + y * other.a * (1 - share)) / a;
+  return {
+    r: part(one.r, other.r),
+    g: part(one.g, other.g),
+    b: part(one.b, other.b),
+    a,
+  };
+}
+
+/** One fill of a surface, as the launcher's CSS draws it. */
+function fillOf(set: SchemeColours, sheet: Sheet, fill: string): Rgba {
+  if (fill === 'hover') {
+    return rgbaOf(withAlpha(set.active, rgbaOf(set.active).a / 2));
+  }
+  if (fill === 'menu-pill') {
+    return rgbaOf(withAlpha(set.menu, rgbaOf(set.menu).a * 0.9));
+  }
+  const heat = /^heat-([1-5])$/.exec(fill);
+  if (heat) {
+    return colourMix(
+      rgbaOf(sheet['heat-fill']),
+      rgbaOf(set.bar),
+      Number(heat[1]) / 5,
+    );
+  }
+  if ((SCHEME_TOKENS as readonly string[]).includes(fill)) {
+    return rgbaOf(set[fill as SchemeToken]);
+  }
+  assert.notEqual(sheet[fill], undefined, `no ${fill} in the stylesheet`);
+  return rgbaOf(sheet[fill]);
+}
+
+/**
+ * Every surface the launcher's page writes on, by the classes of its
+ * components: the fills it is made of, from the panel up. The panel itself
+ * is also the pill, the edge tray, the recording bar and a menu of
+ * choices, each a window of the same page and tint. A surface that is
+ * `bare` is in a window with no material, straight on what is behind.
+ */
+const SURFACES = {
+  'the panel': [],
+  'the selected row': ['active'],
+  'a row under the pointer': ['hover'],
+  'the footer’s bar': ['bar'],
+  'a field or a card': ['field'],
+  'the ⌘K menu': ['menu'],
+  'a form’s pill': ['menu-pill'],
+  'the menu’s selected row': ['menu', 'active'],
+  'a button in the menu': ['menu', 'bar'],
+  'a tag in a field': ['field', 'tag'],
+  'a card over a covered display': ['tint'],
+  'a card over a covered display’s cell': ['field', 'tint'],
+  'a card over a covered display’s chosen cells': ['active', 'tint'],
+  'a run’s card': ['card'],
+  'a failed run’s card': ['card-failed'],
+  'the main button of a run’s card': ['card', 'bar'],
+  'the main button of a failed run’s card': ['card-failed', 'bar'],
+  'a button under the pointer': ['press'],
+  'a chip’s half under the pointer': ['bar', 'press'],
+  'a card’s button under the pointer': ['card', 'press'],
+  'a failed card’s button under the pointer': ['card-failed', 'press'],
+  'a menu’s button under the pointer': ['menu', 'press'],
+  'a row’s share': ['meter'],
+  'the share of a row under the pointer': ['hover', 'meter'],
+  'the selected row’s share': ['active', 'meter'],
+  'a cell asked for once': ['asks'],
+  'the share of a row asked for once': ['asks', 'meter'],
+  'a heat map’s block, 1 of 5': ['heat-1'],
+  'a heat map’s block, 2 of 5': ['heat-2'],
+  'a heat map’s block, 3 of 5': ['heat-3'],
+  'a heat map’s block, 4 of 5': ['heat-4'],
+  'a heat map’s block, 5 of 5': ['heat-5'],
+  'a name’s pill on a card': ['field', 'name-pill'],
+  'a name’s pill on a card under the pointer': ['hover', 'name-pill'],
+  'a name’s pill on the selected card': ['active', 'name-pill'],
+  'a missing file’s selected row': ['row-missing'],
+  'a row’s button under the pointer': ['press'],
+  'a selected row’s button under the pointer': ['active', 'press'],
+  'a missing file’s button under the pointer': ['row-missing', 'press'],
+  'a red row selected in the menu': ['menu', 'danger-active'],
+  'a red button': ['menu', 'danger-bar'],
+  'a red button under the pointer': ['menu', 'danger-press'],
+  'a capture’s text on a window': ['bare', 'tint'],
+  'a note over a picture': ['bare', 'note'],
+} as const satisfies Record<string, readonly string[]>;
+type Surface = keyof typeof SURFACES;
+
+/** The surfaces made of a set's own fills, which names and grey text are
+ *  both written on. */
+const PLAIN_SURFACES: readonly Surface[] = [
+  'the panel',
+  'the selected row',
+  'a row under the pointer',
+  'the footer’s bar',
+  'a field or a card',
+  'the ⌘K menu',
+  'a form’s pill',
+  'the menu’s selected row',
+  'a card over a covered display',
+  'a card over a covered display’s cell',
+  'a card over a covered display’s chosen cells',
+];
+const HEAT_BLOCKS: readonly Surface[] = [
+  'a heat map’s block, 1 of 5',
+  'a heat map’s block, 2 of 5',
+  'a heat map’s block, 3 of 5',
+  'a heat map’s block, 4 of 5',
+  'a heat map’s block, 5 of 5',
+];
+
+/**
+ * Every pair of a text's colour and a surface the page draws, with its
+ * target there: 4.5:1 for all text, 3:1 for an icon that says something
+ * and the lines that say what has the keys. Found by reading where each
+ * text-launcher-… class of src/renderer/launcher is drawn.
+ */
 const READ: readonly {
   token: SchemeToken;
   on: readonly Surface[];
   target: number;
 }[] = [
-  { token: 'ink', on: EVERY_SURFACE, target: TEXT_CONTRAST },
-  { token: 'soft', on: EVERY_SURFACE, target: TEXT_CONTRAST },
+  {
+    token: 'ink',
+    on: [
+      ...PLAIN_SURFACES,
+      'a button in the menu',
+      'a tag in a field',
+      'a run’s card',
+      'a failed run’s card',
+      'the main button of a run’s card',
+      'the main button of a failed run’s card',
+      'a button under the pointer',
+      'a chip’s half under the pointer',
+      'a card’s button under the pointer',
+      'a failed card’s button under the pointer',
+      'a menu’s button under the pointer',
+      'a row’s share',
+      'the share of a row under the pointer',
+      'the selected row’s share',
+      'a cell asked for once',
+      'the share of a row asked for once',
+      ...HEAT_BLOCKS,
+      'a capture’s text on a window',
+      'a note over a picture',
+    ],
+    target: TEXT_CONTRAST,
+  },
+  {
+    token: 'soft',
+    on: [
+      ...PLAIN_SURFACES,
+      'a run’s card',
+      'a failed run’s card',
+      'a row’s share',
+      'the share of a row under the pointer',
+      'the selected row’s share',
+      'a cell asked for once',
+      'the share of a row asked for once',
+      ...HEAT_BLOCKS,
+      'a name’s pill on a card',
+      'a name’s pill on a card under the pointer',
+      'a name’s pill on the selected card',
+    ],
+    target: TEXT_CONTRAST,
+  },
+  {
+    // Grey icons: a tag's cross, a held file's own and its button.
+    token: 'soft',
+    on: [
+      'a tag in a field',
+      'a chip’s half under the pointer',
+      'a missing file’s selected row',
+      'a row’s button under the pointer',
+      'a selected row’s button under the pointer',
+      'a missing file’s button under the pointer',
+    ],
+    target: MARK_CONTRAST,
+  },
   {
     token: 'faint',
-    on: ['the panel', 'a field or a card'],
+    on: [
+      'the panel',
+      'a field or a card',
+      'the ⌘K menu',
+      'a missing file’s selected row',
+    ],
     target: TEXT_CONTRAST,
   },
   { token: 'focus', on: ['the panel'], target: MARK_CONTRAST },
   { token: 'focus-edge', on: ['the panel'], target: MARK_CONTRAST },
   { token: 'focus-strong', on: ['the panel'], target: MARK_CONTRAST },
   { token: 'error', on: ['the panel'], target: TEXT_CONTRAST },
-  { token: 'error-soft', on: ['the panel'], target: TEXT_CONTRAST },
-  { token: 'danger', on: ['the panel', 'the ⌘K menu'], target: TEXT_CONTRAST },
+  {
+    // A sign: of a failed run on its card, of a note over a picture.
+    token: 'error',
+    on: ['a failed run’s card', 'a note over a picture'],
+    target: MARK_CONTRAST,
+  },
+  {
+    token: 'error-soft',
+    on: [
+      'the panel',
+      'a failed run’s card',
+      'a cell asked for once',
+      'the share of a row asked for once',
+    ],
+    target: TEXT_CONTRAST,
+  },
+  {
+    token: 'danger',
+    on: [
+      'the panel',
+      'the ⌘K menu',
+      'a red row selected in the menu',
+      'a red button',
+      'a red button under the pointer',
+    ],
+    target: TEXT_CONTRAST,
+  },
   { token: 'done', on: ['the panel'], target: TEXT_CONTRAST },
+  { token: 'done', on: ['a run’s card'], target: MARK_CONTRAST },
   { token: 'insert', on: ['the panel'], target: TEXT_CONTRAST },
   { token: 'insert-hover', on: ['the panel'], target: TEXT_CONTRAST },
   {
     token: 'calc-unit',
-    on: ['the panel', 'the selected row'],
+    on: ['the panel', 'a row under the pointer', 'the selected row'],
     target: TEXT_CONTRAST,
   },
   {
     token: 'calc-operator',
-    on: ['the panel', 'the selected row'],
+    on: ['the panel', 'a row under the pointer', 'the selected row'],
     target: TEXT_CONTRAST,
   },
+  // The sign of a run that left something out, on its card.
+  { token: 'calc-operator', on: ['a run’s card'], target: MARK_CONTRAST },
 ];
 
+/** What can lie under a surface of a set: the glass, or for one in a
+ *  window with no material, any window whole. */
+const under = (surface: Surface, mode: SchemeMode): Record<string, string> =>
+  (SURFACES[surface] as readonly string[])[0] === 'bare'
+    ? { 'a white window, whole': WHITE, 'a black window, whole': BLACK }
+    : GLASS[mode];
+
 /** The contrast of a colour on a surface of a set, over this glass; with
- *  `solid`, on the tint's colour whole, as Reduce Transparency draws it. */
+ *  `solid`, on the tint's colour whole, as Reduce Transparency draws it.
+ *  `sheet` has the fills worked out for the glass. */
 const ratio = (
   set: SchemeColours,
   colour: string,
   surface: Surface,
   glass: string,
   solid = false,
+  sheet: Sheet = asItWas(set),
 ): number => {
+  const [first, ...rest] = SURFACES[surface] as readonly string[];
   const tint = rgbaOf(set.tint);
-  const panel = over(solid ? { ...tint, a: 1 } : tint, rgbaOf(glass));
-  return contrast(rgbaOf(colour), SURFACES[surface](set, panel));
+  const bare = first === 'bare';
+  const ground = (bare ? rest : first === undefined ? [] : [first, ...rest])
+    .map((fill) => fillOf(set, sheet, fill))
+    .reduce(
+      (below, fill) => over(fill, below),
+      bare
+        ? rgbaOf(glass)
+        : over(solid ? { ...tint, a: 1 } : tint, rgbaOf(glass)),
+    );
+  return contrast(rgbaOf(colour), ground);
 };
 
 /** Fails for any text of `set` under its target where it is written, with
@@ -151,11 +377,12 @@ function assertRead(
   mode: SchemeMode,
   what: string,
   solid = false,
+  sheet: Sheet = asItWas(set),
 ): void {
   for (const { token, on, target } of READ) {
     for (const surface of on) {
-      for (const [name, glass] of Object.entries(GLASS[mode])) {
-        const has = ratio(set, set[token], surface, glass, solid);
+      for (const [name, glass] of Object.entries(under(surface, mode))) {
+        const has = ratio(set, set[token], surface, glass, solid, sheet);
         assert.ok(
           has >= target,
           `${what}: ${token} on ${surface} over ${name} has ` +
@@ -432,8 +659,8 @@ describe('every set can be read over the glass, at 4.5:1 everywhere', () => {
         for (const { more, solid, name: setting } of SETTINGS) {
           const macos = systemDark ? 'Dark' : 'Light';
           test(`${name}, its ${mode} set, macOS ${macos}, ${setting}`, () => {
-            const { shown } = drawn(state, mode, systemDark, more);
-            assertRead(shown, mode, name, solid);
+            const { shown, sheet } = drawn(state, mode, systemDark, more);
+            assertRead(shown, mode, name, solid, sheet);
           });
         }
       }
@@ -477,7 +704,7 @@ describe('every set can be read over the glass, at 4.5:1 everywhere', () => {
   });
 
   test('grey text is the least that holds 4.5:1, and stays softer than names', () => {
-    const { set, shown } = drawn(DEFAULT_SCHEME_STATE, 'dark', false);
+    const { set, shown, sheet } = drawn(DEFAULT_SCHEME_STATE, 'dark', false);
     assert.equal(shown.soft, '#ffffffd2');
     assert.equal(shown.faint, '#ffffffb0');
     assert.equal(shown.ink, set.ink);
@@ -489,12 +716,12 @@ describe('every set can be read over the glass, at 4.5:1 everywhere', () => {
     // lightest ground it is written on; a placeholder, in a field.
     const fainter = { ...shown, soft: '#ffffffd1' };
     assert.throws(
-      () => assertRead(fainter, 'dark', 'fainter'),
+      () => assertRead(fainter, 'dark', 'fainter', false, sheet),
       /soft on the footer’s bar over the lightest glass/,
     );
     const marks = { ...shown, faint: '#ffffffaf' };
     assert.throws(
-      () => assertRead(marks, 'dark', 'fainter'),
+      () => assertRead(marks, 'dark', 'fainter', false, sheet),
       /faint on a field or a card over the lightest glass/,
     );
     // Every built-in dark set's grey text is well short of its ink, and
@@ -551,6 +778,401 @@ describe('every set can be read over the glass, at 4.5:1 everywhere', () => {
       const [before, after] = [rgbaOf(set[fill]), rgbaOf(shown[fill])];
       assert.ok(after.a < before.a, fill);
       assert.ok(after.a > 0, fill);
+    }
+  });
+});
+
+describe('a fill gives way where a text can’t be read on it, not the text', () => {
+  /** The fills worked out for the glass, with the fill each was drawn
+   *  with before. */
+  const FILLS = [
+    'card',
+    'card-failed',
+    'row-missing',
+    'danger-active',
+    'danger-bar',
+    'press',
+    'danger-press',
+    'meter',
+    'asks',
+    'name-pill',
+    'tag',
+    'heat-fill',
+    'note',
+  ] as const;
+
+  /** How far a colour's strongest channel is from its weakest. */
+  const chroma = (colour: string) => {
+    const { r, g, b } = rgbaOf(colour);
+    return Math.max(r, g, b) - Math.min(r, g, b);
+  };
+
+  /** The least any text has on the surfaces with this fill in them. */
+  const leastOn = (
+    set: SchemeColours,
+    sheet: Sheet,
+    mode: SchemeMode,
+    fill: string,
+  ) =>
+    Math.min(
+      ...READ.flatMap(({ token, on, target }) =>
+        on
+          .filter((surface) =>
+            (SURFACES[surface] as readonly string[]).some(
+              (part) =>
+                part === fill ||
+                (fill === 'heat-fill' && part.startsWith('heat-')),
+            ),
+          )
+          .flatMap((surface) =>
+            Object.values(under(surface, mode)).map(
+              (glass) =>
+                ratio(set, set[token], surface, glass, false, sheet) / target,
+            ),
+          ),
+      ),
+    );
+
+  test('every pair that fell short before is read now, in the launcher’s own sets', () => {
+    // As the page drew them: the texts as they are, each on the fill it
+    // had. A failed run's detail on its card, a cell asked for once, a
+    // missing file's name on its selected row, a button under the pointer
+    // on a card and in a chip, grey text over a row's share, and names on
+    // a heat map's strongest block.
+    const before: readonly [SchemeToken, Surface, string][] = [
+      ['error-soft', 'a failed run’s card', '3.41'],
+      ['error-soft', 'a cell asked for once', '3.67'],
+      ['faint', 'a missing file’s selected row', '3.93'],
+      ['ink', 'a card’s button under the pointer', '3.91'],
+      ['ink', 'a chip’s half under the pointer', '3.71'],
+      ['soft', 'the selected row’s share', '3.90'],
+      ['ink', 'a heat map’s block, 5 of 5', '2.89'],
+      ['soft', 'a heat map’s block, 5 of 5', '2.40'],
+    ];
+    const { set, shown, sheet } = drawn(DEFAULT_SCHEME_STATE, 'dark', false);
+    for (const [token, surface, was] of before) {
+      const at = (fills: Sheet) =>
+        ratio(shown, shown[token], surface, LIGHTEST_DARK_GLASS, false, fills);
+      assert.equal(at(asItWas(shown, set)).toFixed(2), was, surface);
+      assert.ok(at(sheet) >= TEXT_CONTRAST, surface);
+    }
+    // And with Increase Contrast: red on a selected row of the menu and
+    // on a confirmation's button, and a failed run's sign on its card.
+    const more = drawn(DEFAULT_SCHEME_STATE, 'dark', false, true);
+    const strong = moreContrast(set);
+    const least = (token: SchemeToken, surface: Surface, fills: Sheet) =>
+      Math.min(
+        ...Object.values(GLASS.dark).map((glass) =>
+          ratio(more.shown, more.shown[token], surface, glass, false, fills),
+        ),
+      );
+    for (const [token, surface, was, target] of [
+      ['danger', 'a red row selected in the menu', '2.32', TEXT_CONTRAST],
+      ['danger', 'a red button', '2.10', TEXT_CONTRAST],
+      ['error', 'a failed run’s card', '2.59', MARK_CONTRAST],
+    ] as const) {
+      assert.equal(
+        least(token, surface, asItWas(more.shown, strong)).toFixed(2),
+        was,
+        surface,
+      );
+      assert.ok(least(token, surface, more.sheet) >= target, surface);
+    }
+  });
+
+  test('no text is changed for it: red stays red, a placeholder softer than grey', () => {
+    // The launcher's own dark set's text is what it was before any fill
+    // gave way.
+    const { shown } = drawn(DEFAULT_SCHEME_STATE, 'dark', false);
+    assert.deepEqual(
+      [shown.soft, shown.faint, shown.error, shown['error-soft'], shown.danger],
+      ['#ffffffd2', '#ffffffb0', '#ffaaab', '#ffaaaa', '#ffaaab'],
+    );
+    for (const { state, name } of EVERY_SCHEME.slice(0, BUILT_IN)) {
+      for (const mode of SCHEME_MODES) {
+        for (const more of [false, true]) {
+          const { shown: is } = drawn(state, mode, false, more);
+          for (const token of ['error', 'error-soft', 'danger'] as const) {
+            const { r, g, b } = rgbaOf(is[token]);
+            assert.ok(r > g && r > b, `${name} ${mode} ${token}`);
+            assert.ok(chroma(is[token]) >= 60, `${name} ${mode}: ${is[token]}`);
+          }
+          const [soft, faint] = [rgbaOf(is.soft).a, rgbaOf(is.faint).a];
+          assert.ok(faint < soft - 0.02, `${name} ${mode}: ${faint}, ${soft}`);
+        }
+      }
+    }
+  });
+
+  test('a fill everything can be read on is exactly as it was', () => {
+    for (const { state, name } of EVERY_SCHEME) {
+      for (const mode of SCHEME_MODES) {
+        for (const more of [false, true]) {
+          const { set, shown, sheet } = drawn(state, mode, false, more);
+          const were = asItWas(shown, more ? moreContrast(set) : set);
+          for (const fill of FILLS) {
+            // With every other fill as it is drawn, and this one as it was.
+            const kept = { ...sheet, [fill]: were[fill] };
+            if (fill === 'press') kept['danger-press'] = sheet['danger-press'];
+            const reads = leastOn(shown, kept, mode, fill) >= 1;
+            const same =
+              hexOf(rgbaOf(sheet[fill])) === hexOf(rgbaOf(were[fill]));
+            if (fill === 'danger-press') {
+              // A red button's is the other buttons', wherever that reads.
+              const asTheOthers = { ...sheet, [fill]: sheet.press };
+              assert.equal(
+                sheet[fill] === sheet.press,
+                leastOn(shown, asTheOthers, mode, fill) >= 1,
+                `${name} ${mode} ${fill}`,
+              );
+              continue;
+            }
+            assert.equal(same, reads, `${name} ${mode} ${more} ${fill}`);
+          }
+        }
+      }
+    }
+  });
+
+  test('the launcher’s own dark set keeps the ordinary look, and gives way no further than it must', () => {
+    const { set, sheet } = drawn(DEFAULT_SCHEME_STATE, 'dark', false);
+    // A run's card, a red row and button, a tag and a button in the menu
+    // are as they were: the selected row's fill, and the bar's.
+    assert.equal(sheet.card, set.active);
+    assert.equal(sheet['danger-active'], set.active);
+    assert.equal(sheet['danger-bar'], set.bar);
+    assert.equal(sheet.tag, set.bar);
+    assert.equal(sheet['name-pill'], '#ffffff08');
+    assert.equal(sheet['danger-active-edge'], '#00000000');
+    // A failed run's card has no fill, only its line: its red text is
+    // drawn for the panel, with nothing to spare.
+    assert.equal(sheet['card-failed'], '#ffffff00');
+    // A missing file's row keeps what its name can be read on, and an
+    // edge in the name's colour.
+    assert.equal(sheet['row-missing'], '#ffffff0a');
+    assert.equal(sheet['row-missing-edge'], '#ffffffb0');
+    // A button under the pointer: about half the line it was.
+    assert.equal(set.line, '#ffffff33');
+    assert.equal(sheet.press, '#ffffff1b');
+    assert.equal(sheet['danger-press'], sheet.press);
+    // The coloured fills keep their strength and their hue, darker.
+    assert.deepEqual(
+      [sheet.meter, sheet.asks, sheet['heat-fill'], sheet.note],
+      ['#4e8aa529', '#3f1e1f38', '#a84446', '#0c0c0c9d'],
+    );
+    const heat = rgbaOf(sheet['heat-fill']);
+    assert.ok(heat.r > heat.g + 80 && heat.r > heat.b + 80);
+    // One step back towards what each was, and something can't be read.
+    const { shown } = drawn(DEFAULT_SCHEME_STATE, 'dark', false);
+    for (const [fill, less] of [
+      ['card-failed', '#ffffff01'],
+      ['row-missing', '#ffffff0b'],
+      ['press', '#ffffff1c'],
+      ['note', '#0c0c0c9c'],
+    ] as const) {
+      assert.throws(
+        () =>
+          assertRead(shown, 'dark', fill, false, { ...sheet, [fill]: less }),
+        fill,
+      );
+    }
+  });
+
+  test('a selected row whose fill gave way is marked by an edge that can be seen', () => {
+    for (const { state, name } of EVERY_SCHEME) {
+      for (const mode of SCHEME_MODES) {
+        for (const more of [false, true]) {
+          const { set, shown, sheet } = drawn(state, mode, false, more);
+          const were = asItWas(shown, more ? moreContrast(set) : set);
+          for (const [fill, token, surface] of [
+            ['row-missing', 'faint', 'the panel'],
+            ['danger-active', 'danger', 'the ⌘K menu'],
+          ] as const) {
+            const edge = sheet[`${fill}-edge`];
+            if (hexOf(rgbaOf(sheet[fill])) === hexOf(rgbaOf(were[fill]))) {
+              assert.equal(edge, '#00000000', `${name} ${mode} ${fill}`);
+              continue;
+            }
+            assert.equal(edge, shown[token], `${name} ${mode} ${fill}`);
+            for (const glass of Object.values(GLASS[mode])) {
+              assert.ok(
+                ratio(shown, edge, surface, glass) >= MARK_CONTRAST,
+                `${name} ${mode} ${fill}`,
+              );
+            }
+          }
+        }
+      }
+    }
+    // With Increase Contrast the launcher's own red row is such a one.
+    const { sheet } = drawn(DEFAULT_SCHEME_STATE, 'dark', false, true);
+    assert.equal(sheet['danger-active-edge'], '#ff6467');
+    assert.equal(sheet['row-missing-edge'], '#00000000');
+  });
+
+  test('each is a token of its own in the CSS, the fill it was until a set says more', () => {
+    const theme = css.slice(css.indexOf('@theme {'), css.indexOf('@utility'));
+    for (const [fill, from] of [
+      ['card', 'active'],
+      ['card-failed', 'active'],
+      ['row-missing', 'active'],
+      ['danger-active', 'active'],
+      ['danger-bar', 'bar'],
+      ['press', 'line'],
+      ['danger-press', 'press'],
+      ['name-pill', 'field'],
+      ['tag', 'bar'],
+      ['heat-fill', 'danger-fill'],
+      ['note', 'tint'],
+    ]) {
+      assert.ok(
+        theme.includes(
+          `--color-launcher-${fill}: var(--color-launcher-${from});`,
+        ),
+        fill,
+      );
+    }
+    // An edge is nothing until it is needed.
+    for (const edge of ['row-missing-edge', 'danger-active-edge']) {
+      const value = new RegExp(`--color-launcher-${edge}:([^;]+);`).exec(theme);
+      assert.match(value?.[1] ?? '', /0%,\s*transparent/, edge);
+    }
+    // A heat map's steps are mixed from its strongest block's fill.
+    for (const step of [1, 2, 3, 4]) {
+      const value = new RegExp(`--color-launcher-heat-${step}:([^;]+);`).exec(
+        theme,
+      );
+      assert.match(
+        (value?.[1] ?? '').replace(/\s+/g, ' '),
+        new RegExp(
+          `in srgb, var\\(--color-launcher-heat-fill\\) ${step * 20}%, var\\(--color-launcher-bar\\)`,
+        ),
+      );
+    }
+    assert.match(
+      theme,
+      /--color-launcher-heat-5: var\(--color-launcher-heat-fill\);/,
+    );
+    // Every scheme writes every one, with and without Increase Contrast.
+    for (const { state } of EVERY_SCHEME) {
+      for (const mode of SCHEME_MODES) {
+        for (const more of [false, true]) {
+          const { sheet } = drawn(state, mode, false, more);
+          for (const fill of [
+            ...FILLS,
+            'row-missing-edge',
+            'danger-active-edge',
+          ]) {
+            assert.match(
+              sheet[fill] ?? '',
+              /^#[0-9a-f]{6}([0-9a-f]{2})?$/,
+              fill,
+            );
+          }
+        }
+      }
+    }
+  });
+
+  test('the page draws each surface with its fill', () => {
+    const drawnBy: readonly (readonly [string, RegExp])[] = [
+      [
+        'JobCards.tsx',
+        /state === 'failed' \? 'bg-launcher-card-failed' : 'bg-launcher-card'/,
+      ],
+      ['Walkthrough.tsx', /border border-launcher-line bg-launcher-card /],
+      [
+        'views/EdgeTrayView.tsx',
+        /row\.missing\s*\? 'bg-launcher-row-missing ring-1 ring-launcher-row-missing-edge ring-inset'\s*: 'bg-launcher-active'/,
+      ],
+      [
+        'ActionPanel.tsx',
+        /action\.destructive\s*\? 'bg-launcher-danger-active ring-1 ring-launcher-danger-active-edge ring-inset'\s*: 'bg-launcher-active'/,
+      ],
+      [
+        'ConfirmDialog.tsx',
+        /bg-launcher-danger-bar text-launcher-danger hover:bg-launcher-danger-press focus-visible:bg-launcher-danger-press/,
+      ],
+      ['ResultList.tsx', /bg-launcher-name-pill [^'"`]*text-launcher-soft/],
+      ['views/form/TagsField.tsx', /bg-launcher-tag /],
+      ['views/captureParts.tsx', /bg-launcher-note [^'"`]*text-launcher-ink/],
+    ];
+    for (const [file, how] of drawnBy) assert.match(component(file), how, file);
+    // A cell asked for once is marked by a red edge, whatever its fill.
+    assert.equal(
+      grid.match(/'bg-launcher-asks ring-1 ring-launcher-danger ring-inset'/g)
+        ?.length,
+      3,
+    );
+  });
+
+  test('no component draws a ground that isn’t one of these', () => {
+    // What a surface can be filled with, and so what READ's surfaces are
+    // made of; and the fills nothing is written on: a line or a track, a
+    // dot, a knob, and a row's picture, which is the same in every set.
+    const grounds = new Set([
+      'active',
+      'hover',
+      'bar',
+      'field',
+      'menu',
+      'menu/90',
+      'tint',
+      'asks',
+      'meter',
+      'card',
+      'card-failed',
+      'row-missing',
+      'danger-active',
+      'danger-bar',
+      'press',
+      'danger-press',
+      'name-pill',
+      'tag',
+      'note',
+      'heat-0',
+      'heat-1',
+      'heat-2',
+      'heat-3',
+      'heat-4',
+      'heat-5',
+    ]);
+    const marks = /^(line|ink|faint|icon-tile|state-[a-z]+|tile-[a-z]+)$/;
+    const colours = new Set<string>(READ.map(({ token }) => token));
+    // Sizes, a row's picture, and the amber sign, which is a calculation's
+    // operators' colour by another name.
+    const notColours =
+      /^(answer|body|calc-card(-[a-z]+)?|caption|dial|heading|large|small|tile(-[a-z]+)?|title|glyph|warning)$/;
+    const files = readdirSync(path.join(here, '../../../renderer/launcher'), {
+      recursive: true,
+      encoding: 'utf8',
+    }).filter((file) => /\.tsx?$/.test(file));
+    assert.ok(files.length > 30);
+    for (const file of files) {
+      const source = component(file);
+      for (const [, fill] of source.matchAll(
+        /(?:bg|fill)-launcher-([a-z0-9-]+(?:\/\d+)?)/g,
+      )) {
+        assert.ok(grounds.has(fill) || marks.test(fill), `${file}: ${fill}`);
+      }
+      for (const [, text] of source.matchAll(/text-launcher-([a-z0-9-]+)/g)) {
+        assert.ok(
+          colours.has(text as SchemeToken) || notColours.test(text),
+          `${file}: ${text}`,
+        );
+      }
+      // A line is never the ground of a button or a chip again.
+      assert.doesNotMatch(
+        source,
+        /(hover|focus-visible):bg-launcher-line/,
+        file,
+      );
+      assert.doesNotMatch(source, /bg-launcher-line text-launcher-ink/, file);
+    }
+    // Every surface READ names is written on by something.
+    const read = new Set(READ.flatMap(({ on }) => on));
+    for (const surface of Object.keys(SURFACES)) {
+      assert.ok(read.has(surface as Surface), surface);
     }
   });
 });
@@ -715,9 +1337,15 @@ describe('a grid’s dots keep their hue', () => {
             colour: sheet[dot] ?? shown[token],
           }));
           for (const { dot, colour } of dots) {
-            for (const surface of ['the panel', 'the selected row'] as const) {
+            for (const surface of [
+              'the panel',
+              'the selected row',
+              'a row under the pointer',
+              'a field or a card',
+              'a cell asked for once',
+            ] as const) {
               for (const glass of Object.values(GLASS[mode])) {
-                const has = ratio(shown, colour, surface, glass);
+                const has = ratio(shown, colour, surface, glass, false, sheet);
                 assert.ok(
                   has >= MARK_CONTRAST,
                   `${name} ${mode}: ${dot} on ${surface}, ${has.toFixed(2)}`,

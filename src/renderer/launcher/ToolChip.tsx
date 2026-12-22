@@ -36,7 +36,7 @@ export function ToolChip({ tool, toolId, onBack }: ToolChipProps) {
           event.preventDefault();
           onBack();
         }}
-        className="flex h-full items-center rounded-r-launcher-chip-css squircle px-1 text-launcher-soft hover:bg-launcher-line hover:text-launcher-ink"
+        className="flex h-full items-center rounded-r-launcher-chip-css squircle px-1 text-launcher-soft hover:bg-launcher-press hover:text-launcher-ink"
       >
         <X size={12} />
       </button>

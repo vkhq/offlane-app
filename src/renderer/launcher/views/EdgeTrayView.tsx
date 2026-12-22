@@ -58,7 +58,15 @@ function Row({
         onSelect();
         act({ do: 'menu', id: row.id });
       }}
-      className={`group flex h-launcher-row items-center gap-3 rounded-launcher-row-css squircle px-3 ${selected ? 'bg-launcher-active' : ''}`}
+      className={`group flex h-launcher-row items-center gap-3 rounded-launcher-row-css squircle px-3 ${
+        // A missing file's name is fainter than a fill lets it be read
+        // on, so its row has a fill of its own and an edge to mark it.
+        !selected
+          ? ''
+          : row.missing
+            ? 'bg-launcher-row-missing ring-1 ring-launcher-row-missing-edge ring-inset'
+            : 'bg-launcher-active'
+      }`}
     >
       {row.icon ? (
         <img
@@ -86,7 +94,7 @@ function Row({
         title="Remove from Tray"
         onMouseDown={(event) => event.stopPropagation()}
         onClick={() => act({ do: 'remove', ids: [row.id] })}
-        className="flex size-launcher-icon-tile shrink-0 items-center justify-center rounded-launcher-button-css squircle text-launcher-soft opacity-0 group-hover:opacity-100 hover:bg-launcher-active focus-visible:opacity-100"
+        className="flex size-launcher-icon-tile shrink-0 items-center justify-center rounded-launcher-button-css squircle text-launcher-soft opacity-0 group-hover:opacity-100 hover:bg-launcher-press focus-visible:opacity-100"
       >
         <X size={12} />
       </button>

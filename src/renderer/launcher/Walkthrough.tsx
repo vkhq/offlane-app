@@ -30,7 +30,7 @@ const barButton =
 
 /** A button of the card, as a run's card has them. */
 const cardButton =
-  'h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-line focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-line';
+  'h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-press focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-press';
 
 type StepProps = {
   walkthrough: Walkthrough;
@@ -345,7 +345,7 @@ export function WalkCard({
         else if (action === 'to-field' || !onAbove()) toInput();
       }}
     >
-      <div className="rounded-launcher-card-css squircle border border-launcher-line bg-launcher-active px-3 py-2">
+      <div className="rounded-launcher-card-css squircle border border-launcher-line bg-launcher-card px-3 py-2">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <h2

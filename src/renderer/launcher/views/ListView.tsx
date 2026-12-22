@@ -150,7 +150,7 @@ export function ListView({
             // The keys stay in the search field.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setFiltering(true)}
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-launcher-button-css squircle border border-launcher-line bg-launcher-bar px-2.5 text-launcher-small font-medium text-launcher-ink hover:bg-launcher-line"
+            className="flex h-7 shrink-0 items-center gap-1.5 rounded-launcher-button-css squircle border border-launcher-line bg-launcher-bar px-2.5 text-launcher-small font-medium text-launcher-ink hover:bg-launcher-press"
           >
             {filterLabel}
             <ChevronDown size={11} strokeWidth={3} />

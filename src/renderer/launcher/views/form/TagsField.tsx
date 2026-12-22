@@ -38,7 +38,7 @@ export function TagsField({
       {tags.map((tag) => (
         <span
           key={tag}
-          className="flex h-launcher-tag items-center gap-1 rounded-launcher-chip-css squircle bg-launcher-bar pr-1 pl-2 text-launcher-small font-medium"
+          className="flex h-launcher-tag items-center gap-1 rounded-launcher-chip-css squircle bg-launcher-tag pr-1 pl-2 text-launcher-small font-medium"
         >
           {tag}
           <button

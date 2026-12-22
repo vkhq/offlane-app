@@ -7,7 +7,7 @@ import type {
 
 /** A button of the view, as a card's buttons are drawn. */
 const accessButton =
-  'flex h-launcher-card-button shrink-0 items-center gap-1.5 rounded-launcher-card-button-css squircle border border-launcher-line px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-line focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-line';
+  'flex h-launcher-card-button shrink-0 items-center gap-1.5 rounded-launcher-card-button-css squircle border border-launcher-line px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-press focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-press';
 
 /** A key as a button says it; wide enough for a word such as Esc. */
 const keyHint =

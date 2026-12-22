@@ -317,11 +317,19 @@ export function ActionPanel({
                             choose(action);
                           }
                         }}
+                        // Red is read on a fill of its own, which an
+                        // edge marks where it is too faint to be seen.
                         className={`${MENU_ROW} ${
                           action.destructive
                             ? 'text-launcher-danger'
                             : 'text-launcher-ink'
-                        } ${index === selected ? 'bg-launcher-active' : ''}`}
+                        } ${
+                          index !== selected
+                            ? ''
+                            : action.destructive
+                              ? 'bg-launcher-danger-active ring-1 ring-launcher-danger-active-edge ring-inset'
+                              : 'bg-launcher-active'
+                        }`}
                       >
                         <ActionIcon action={action} />
                         <span className="flex-1 truncate">

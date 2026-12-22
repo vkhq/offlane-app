@@ -525,7 +525,7 @@ function CardHalf({
       </span>
       {pills && (
         <span
-          className={`flex h-launcher-calc-name max-w-full items-center rounded-launcher-pill-css squircle bg-launcher-field px-2 text-launcher-caption font-medium text-launcher-soft ${name ? '' : 'invisible'}`}
+          className={`flex h-launcher-calc-name max-w-full items-center rounded-launcher-pill-css squircle bg-launcher-name-pill px-2 text-launcher-caption font-medium text-launcher-soft ${name ? '' : 'invisible'}`}
         >
           <span className="truncate">{name}</span>
         </span>

@@ -511,7 +511,7 @@ function LockScreen({ title, detail, until }: LockContent) {
       <button
         type="button"
         onClick={() => window.launcher.overlayPress(LOCK_UNLOCK_ID)}
-        className="h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line bg-launcher-bar px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-line focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-line"
+        className="h-launcher-card-button rounded-launcher-card-button-css squircle border border-launcher-line bg-launcher-bar px-2.5 text-launcher-small font-medium text-launcher-ink outline-none hover:bg-launcher-press focus-visible:border-launcher-focus-strong focus-visible:bg-launcher-press"
       >
         Unlock
       </button>
