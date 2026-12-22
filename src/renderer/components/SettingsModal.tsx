@@ -13,6 +13,7 @@ import { changelog } from '../changelog';
 import { appSettingChanges, settingsChanged } from '../usage/track';
 import { formatBytes } from '../downloads';
 import { chooseSaveFolder, withSaveFolder } from '../settings/saveFolder';
+import { SaveFolderNote } from '../settings/SaveFolderNote';
 import { useToolkits } from '../toolkits';
 import {
   closeSettings,
@@ -588,6 +589,9 @@ function Preferences() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [browsers, setBrowsers] = useState<BrowserChoice[]>([]);
   const [error, setError] = useState('');
+  /** Why the folder chosen last for Download Folder wasn't taken, said
+   *  under that row until the next choice. */
+  const [folderRefused, setFolderRefused] = useState('');
 
   useEffect(() => {
     void window.downloader.getSettings().then(setSettings);
@@ -612,23 +616,36 @@ function Preferences() {
     }
   };
 
-  // The folder chosen is told as words, which are shown as they come.
+  // The folder chosen is told as words, which are shown as they come. One
+  // the core refuses, as it does a folder that isn't the person's own, is
+  // said under the row itself, which keeps the old folder: at the foot of
+  // the Network section, far below, it wasn't seen. It goes at the next
+  // choice.
   const chooseFolder = async () => {
     setError('');
+    setFolderRefused('');
     try {
       await chooseSaveFolder(
         window.downloader.chooseDownloadDir,
         showSaveFolder,
       );
     } catch (failure) {
-      setError(errorText(failure));
+      setFolderRefused(errorText(failure));
     }
   };
 
   return (
     <>
       <Section title={DOWNLOADS.name} anchor={DOWNLOADS.id}>
-        <Row label="Download Folder" note={settings.downloadDir}>
+        <Row
+          label="Download Folder"
+          note={
+            <SaveFolderNote
+              words={settings.downloadDir}
+              refused={folderRefused}
+            />
+          }
+        >
           {/* Short beside its row's label; VoiceOver hears what it
               changes whole. */}
           <button
