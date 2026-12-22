@@ -519,6 +519,9 @@ describe('a password’s news at the top of the page', () => {
         // Beside the Password section's heading, where it adds no height:
         // nothing under it moves as it goes.
         assert.ok(inHeadingLine(line), 'in a line of fixed height');
+        // News to be read, not a heading's aside: in the ink that reads
+        // at 4.5:1 on the page, never the fainter one beside it.
+        assert.match(line.getAttribute('class') ?? '', /\btext-ink-soft\b/);
         assert.match(
           line.parentNode?.parentNode?.textContent ?? '',
           /^Password/,

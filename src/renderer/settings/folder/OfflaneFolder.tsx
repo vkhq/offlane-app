@@ -1229,9 +1229,11 @@ export function Password({
       title="Password"
       detail={
         // Hidden from VoiceOver, which has the same words in the page's
-        // status: read here too, they would be met twice.
+        // status: read here too, they would be met twice. In the ink
+        // that reads at 4.5:1 on the page, as it is news to be read, not
+        // the fainter one a heading's aside is drawn in.
         news ? (
-          <span aria-hidden="true" data-news>
+          <span aria-hidden="true" data-news className="text-ink-soft">
             {news}
           </span>
         ) : undefined
