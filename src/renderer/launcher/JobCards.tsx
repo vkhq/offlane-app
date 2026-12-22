@@ -24,6 +24,7 @@ import {
 import type { RunCard } from '../../shared/launcher/undoneRun';
 import { UNDO_HINT } from '../../shared/launcher/undoHint';
 import {
+  ANNOUNCED_MS,
   drawnSince,
   foldedCards,
   runStarted,
@@ -141,6 +142,14 @@ export function JobCards({
     );
     if (now) setSaid(now);
   }, [jobs, cards, tellers, told]);
+  // Once said, it is let go of, so the region never holds the news of a
+  // run long over: nothing is announced as it empties. News that comes
+  // meanwhile is given its own time.
+  useEffect(() => {
+    if (said === '') return;
+    const timer = setTimeout(() => setSaid(''), ANNOUNCED_MS);
+    return () => clearTimeout(timer);
+  }, [said]);
   const live = (
     <p aria-live="polite" className="sr-only">
       {said}

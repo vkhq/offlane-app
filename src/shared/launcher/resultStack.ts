@@ -321,6 +321,16 @@ export function shownAnnouncement<Job extends { id: string; state: string }>(
   return said.length > 0 ? said.join('. ') : null;
 }
 
+/**
+ * How long what was announced stays in the region that says it. A live
+ * region is read as its words change, and what it holds afterwards is still
+ * there to be found: left in place, "Rotated tarn.png" could be met and
+ * read again long after the run, out of place. So it is let go of once it
+ * has had time to be said. Emptying the region adds nothing to it, so
+ * nothing is announced as it goes.
+ */
+export const ANNOUNCED_MS = 5000;
+
 /** The cards drawn since the panel showed, once `ids` are drawn too: the
  *  same set where none of them is new, so nothing is drawn again for it.
  *  With no cards at all, as when the panel hides and forgets them, none:
