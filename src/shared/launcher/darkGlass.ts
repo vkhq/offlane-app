@@ -68,7 +68,14 @@ export const GLASS: Record<SchemeMode, readonly string[]> = {
 /** What can lie under a tint with no material: any window, whole. */
 const NO_GLASS: readonly string[] = [WHITE_WINDOW, BLACK_WINDOW];
 
-/** A fill of the set's own, as the launcher's CSS draws it. */
+/** The brand colour, as the theme has it (--color-brand): the ground of
+ *  the note a drag over the launcher shows, and of a chosen file's tick. */
+export const BRAND = '#e5432a';
+
+/** A fill of the set's own, as the launcher's CSS draws it. `menu-pulse`
+ *  is the footer's note at the height of its pulse; `ink` is a name lying
+ *  under a pill that floats over a form, the lightest (or darkest) thing
+ *  that can show through it. */
 const SET_FILLS = [
   'active',
   'hover',
@@ -76,7 +83,10 @@ const SET_FILLS = [
   'field',
   'menu',
   'menu-pill',
+  'menu-pulse',
   'tint',
+  'icon-tile',
+  'ink',
 ] as const;
 type SetFill = (typeof SET_FILLS)[number];
 
@@ -109,8 +119,13 @@ const GLASS_FILLS = [
   'tag',
   // The strongest block of a heat map; the steps to it are mixed in CSS.
   'heat-fill',
-  // A note laid over a picture, in a window with no material.
+  // A note laid over a picture, and the card of the grid that covers a
+  // display: each in a window with no material.
   'note',
+  // On the brand colour: the note shown while a file is dragged over the
+  // launcher, and the tick of a file chosen with others.
+  'drop-note',
+  'ticked',
 ] as const;
 export type GlassFill = (typeof GLASS_FILLS)[number];
 
@@ -128,6 +143,8 @@ export type GlassFills = Record<GlassFill, string>;
 
 /** How much of the ⌘K panel's colour a form's pill is drawn with. */
 const MENU_PILL = 0.9;
+/** How much of the ink the footer's note is mixed with as it pulses. */
+const NOTE_PULSE = 0.18;
 /** How much of its colour a cell asked for once is filled with, and a
  *  share behind a row, as the launcher's CSS mixes them. */
 const ASKS_SHARE = 0.22;
@@ -175,6 +192,8 @@ function fillsAsTheyWere(
     tag: colours.bar,
     'heat-fill': own.danger,
     note: colours.tint,
+    'drop-note': BRAND,
+    ticked: BRAND,
   };
 }
 
@@ -192,11 +211,15 @@ function layerOf(
       return fainter(rgbaOf(colours.active), 0.5);
     case 'menu-pill':
       return fainter(rgbaOf(colours.menu), MENU_PILL);
+    case 'menu-pulse':
+      return mixed(rgbaOf(colours.ink), rgbaOf(colours.menu), NOTE_PULSE);
     case 'active':
     case 'bar':
     case 'field':
     case 'menu':
     case 'tint':
+    case 'icon-tile':
+    case 'ink':
       return rgbaOf(colours[layer]);
     case 'heat-1':
     case 'heat-2':
@@ -236,9 +259,10 @@ const TEXT = TEXT_CONTRAST;
 const MARK = MARK_CONTRAST;
 
 /** The grounds made of the set's own fills alone, which names and grey
- *  text are written on: the panel, a row selected or under the pointer,
- *  the footer's bar, a field, the ⌘K menu and a form's pill; a row in the
- *  menu; a card over a covered display's grid. */
+ *  text are both written on: the panel, a row selected or under the
+ *  pointer, a chip or a button, a field, the ⌘K menu and the footer's
+ *  pills; a form's pill, over the panel and over a name under it; a row
+ *  in the menu; a confirmation, which lies on the panel's veil. */
 const PLAIN: readonly Ground[] = [
   [],
   ['active'],
@@ -247,10 +271,18 @@ const PLAIN: readonly Ground[] = [
   ['field'],
   ['menu'],
   ['menu-pill'],
+  ['ink', 'menu-pill'],
   ['menu', 'active'],
-  ['tint'],
-  ['field', 'tint'],
-  ['active', 'tint'],
+  ['tint', 'menu'],
+];
+
+/** The grounds of the card of a grid that covers a display, whose window
+ *  has no material: on the person's windows, on a cell of the grid, and
+ *  on the cells chosen. */
+const GRID_CARD: readonly Ground[] = [
+  ['window', 'note'],
+  ['window', 'field', 'note'],
+  ['window', 'active', 'note'],
 ];
 
 /** The grounds with a fill worked out here in them, which names are
@@ -264,7 +296,8 @@ const FITTED: readonly Ground[] = [
   ['bar', 'press'],
   ['card', 'press'],
   ['card-failed', 'press'],
-  ['menu', 'press'],
+  ['tint', 'menu', 'press'],
+  ['field', 'press'],
   ['meter'],
   ['hover', 'meter'],
   ['active', 'meter'],
@@ -272,7 +305,9 @@ const FITTED: readonly Ground[] = [
   ['asks', 'meter'],
   ...HEAT.map((step) => [step]),
   ['field', 'tag'],
-  ['window', 'note'],
+  ...GRID_CARD,
+  ['window', 'tint', 'note'],
+  ['drop-note'],
 ];
 
 /**
@@ -287,19 +322,36 @@ export const READ_ON_GLASS: readonly {
   on: readonly Ground[];
   least: number;
 }[] = [
-  // Names: everywhere. A button on the menu, and a window's own tint
-  // under a capture's text.
+  // Names: everywhere. A confirmation's button; a field's button under
+  // the pointer; and a capture's buttons, which lie on a picture or on the
+  // person's windows, under the pointer too.
   {
     token: 'ink',
-    on: [...PLAIN, ['menu', 'bar'], ['window', 'tint'], ...FITTED],
+    on: [
+      ...PLAIN,
+      ['tint', 'menu', 'bar'],
+      ['window', 'tint'],
+      ['window', 'menu'],
+      ...FITTED,
+    ],
     least: TEXT,
   },
-  // Grey text: all but the buttons, which are names. A name's pill lies
-  // on a calculation's card, selected, under the pointer or neither.
+  // A name's colour as a sign: a quicklink's icon on its tile, and the
+  // tick of a file chosen with others.
+  { token: 'ink', on: [['icon-tile'], ['ticked']], least: MARK },
+  // Grey text: a name's pill lies on a calculation's card, selected,
+  // under the pointer or neither; the footer's note pulses as it is said;
+  // a key's hint is written in a button, under the pointer too, and on a
+  // red row of the menu; "Not Found" on a missing file's row.
   {
     token: 'soft',
     on: [
       ...PLAIN,
+      ['menu-pulse'],
+      ['press'],
+      ['menu', 'danger-active'],
+      ['row-missing'],
+      ...GRID_CARD,
       ['active', 'name-pill'],
       ['field', 'name-pill'],
       ['hover', 'name-pill'],
@@ -320,8 +372,6 @@ export const READ_ON_GLASS: readonly {
     token: 'soft',
     on: [
       ['field', 'tag'],
-      ['row-missing'],
-      ['press'],
       ['bar', 'press'],
       ['active', 'press'],
       ['row-missing', 'press'],
@@ -335,12 +385,23 @@ export const READ_ON_GLASS: readonly {
     on: [[], ['field'], ['menu'], ['row-missing']],
     least: TEXT,
   },
+  // The placeholder's colour as a dot: of a tile that is macOS's own,
+  // selected, under the pointer, neither, or asked for once.
+  {
+    token: 'faint',
+    on: [['active'], ['hover'], ['asks']],
+    least: MARK,
+  },
   { token: 'focus', on: [[]], least: MARK },
   { token: 'focus-edge', on: [[]], least: MARK },
   { token: 'focus-strong', on: [[]], least: MARK },
   { token: 'error', on: [[]], least: TEXT },
   // A failed run's sign on its card, and a note's over a picture.
-  { token: 'error', on: [['card-failed'], ['window', 'note']], least: MARK },
+  {
+    token: 'error',
+    on: [['card-failed'], ['window', 'note'], ['window', 'tint', 'note']],
+    least: MARK,
+  },
   // What went wrong: on the panel, a failed run's card, a cell asked for.
   {
     token: 'error-soft',
@@ -354,8 +415,9 @@ export const READ_ON_GLASS: readonly {
       [],
       ['menu'],
       ['menu', 'danger-active'],
-      ['menu', 'danger-bar'],
-      ['menu', 'danger-press'],
+      ['tint', 'menu'],
+      ['tint', 'menu', 'danger-bar'],
+      ['tint', 'menu', 'danger-press'],
     ],
     least: TEXT,
   },
@@ -365,15 +427,43 @@ export const READ_ON_GLASS: readonly {
   { token: 'insert', on: [[]], least: TEXT },
   { token: 'insert-hover', on: [[]], least: TEXT },
   { token: 'calc-unit', on: [[], ['hover'], ['active']], least: TEXT },
-  { token: 'calc-operator', on: [[], ['hover'], ['active']], least: TEXT },
+  // A sum's operators, on a row and on a calculation's card.
+  {
+    token: 'calc-operator',
+    on: [[], ['hover'], ['active'], ['field']],
+    least: TEXT,
+  },
   // The sign of a run that left something out, on its card.
   { token: 'calc-operator', on: [['card']], least: MARK },
 ];
 
-/** Every ground names are written on. */
-const INK_ON = READ_ON_GLASS.filter(({ token }) => token === 'ink').flatMap(
-  ({ on }) => on,
-);
+/**
+ * What the page draws under its targets on purpose, and so isn't held
+ * here: each is named, with why.
+ */
+export const NOT_READ: readonly (readonly [string, string])[] = [
+  ['a dimmed row', 'It can’t be chosen now, and is drawn at 40% to say so.'],
+  [
+    'the list while a file is dragged over the launcher, or the core is away',
+    'Nothing in it can be chosen then; it is drawn at 40% or 50% to say so.',
+  ],
+  [
+    'the search field’s magnifier',
+    'A decoration at 40% of the ink: the field is known by its placeholder.',
+  ],
+  [
+    'the end of the list, where rows fade out above the footer',
+    'A row there is leaving the view, and is read once scrolled to.',
+  ],
+  [
+    'a row’s picture: the white glyph on its coloured tile',
+    'The same in every set, as an app’s icon is; no set draws it.',
+  ],
+  [
+    'a dial’s line in the brand colour',
+    'A line, not text: the stop chosen is said by its knob and its label.',
+  ],
+];
 
 /** Whether a ground is made of the set's own fills alone. */
 const plain = (ground: Ground): boolean =>
@@ -409,7 +499,7 @@ const DOTS_READ: typeof READ_ON_GLASS = DOTS.map(([, token]) => ({
 
 /** The fills text is written on, which a set that can't be read on them
  *  has made fainter. */
-const FILLS = ['active', 'bar', 'field'] as const;
+const FILLS = ['active', 'bar', 'field', 'icon-tile'] as const;
 
 /** A window with no material, whichever the set: any window, whole. */
 const glassUnder = (ground: Ground, glasses: readonly string[]) =>
@@ -514,15 +604,20 @@ export function onGlass(
   // A fill the ink itself can't be read on is made fainter until it can,
   // on every ground of the set's own fills that it is part of.
   for (const fill of FILLS) {
-    const grounds = INK_ON.filter(
-      (ground) =>
-        plain(ground) &&
-        (ground.includes(fill) ||
-          (fill === 'active' && ground.includes('hover'))),
+    const held = READ_ON_GLASS.filter(({ token }) => token === 'ink').map(
+      ({ on, least }) => ({
+        least,
+        grounds: on.filter(
+          (ground) =>
+            plain(ground) &&
+            (ground.includes(fill) ||
+              (fill === 'active' && ground.includes('hover'))),
+        ),
+      }),
     );
     drawn[fill] = first(weaker(colours[fill]), (tried) => {
       drawn[fill] = tried;
-      return reads(ink, grounds, TEXT_CONTRAST);
+      return held.every(({ grounds, least }) => reads(ink, grounds, least));
     });
   }
   // Then what is read, each on every ground of the set's own fills it is
@@ -593,6 +688,8 @@ const GIVES_WAY: readonly (readonly [
   ['tag', weaker],
   ['heat-fill', sunk],
   ['note', (was, tint) => stronger(was, tint)],
+  ['drop-note', sunk],
+  ['ticked', sunk],
 ];
 
 /** The layers a fill is drawn as: itself, or a heat map's steps. */

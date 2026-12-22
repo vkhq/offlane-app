@@ -3098,7 +3098,7 @@ export function LauncherApp() {
           role="status"
           className="pointer-events-none absolute inset-0 z-50 flex items-end justify-center rounded-launcher-panel-css squircle border-2 border-brand pb-3"
         >
-          <span className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle bg-brand px-4 text-launcher-small font-medium text-launcher-ink">
+          <span className="flex h-launcher-bar items-center rounded-launcher-pill-css squircle bg-launcher-drop-note px-4 text-launcher-small font-medium text-launcher-ink">
             {dropNote}
           </span>
         </div>

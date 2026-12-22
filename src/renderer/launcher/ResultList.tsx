@@ -1023,7 +1023,7 @@ export function ResultList({
                             <CalcSwatch swatch={swatch} />
                           ) : ticked ? (
                             // A file chosen with others.
-                            <span className="flex size-launcher-tile shrink-0 items-center justify-center rounded-launcher-tile-css squircle bg-brand">
+                            <span className="flex size-launcher-tile shrink-0 items-center justify-center rounded-launcher-tile-css squircle bg-launcher-ticked">
                               <Check size={14} className="text-launcher-ink" />
                             </span>
                           ) : 'marks' in look ? (

@@ -169,7 +169,9 @@ export function EdgeTrayView() {
         event.preventDefault();
         window.launcher.edgeTrayDrop([...event.dataTransfer.files]);
       }}
-      className={`flex h-full flex-col p-2 motion-safe:animate-fade-in ${dropping ? 'bg-launcher-active' : ''}`}
+      // A drop is marked by an edge, not a fill: a fill under every row
+      // would take from what each row's text is read on.
+      className={`flex h-full flex-col p-2 motion-safe:animate-fade-in ${dropping ? 'ring-2 ring-launcher-focus-strong ring-inset' : ''}`}
     >
       {rows.length === 0 ? (
         <p

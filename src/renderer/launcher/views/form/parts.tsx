@@ -137,7 +137,7 @@ export function BoxButton({
       onClick={(event) => onClick(event.currentTarget)}
       // Given the focus back once the panel it opened closes with nothing
       // chosen, it shows the ring the fields show.
-      className="flex size-launcher-field-button items-center justify-center rounded-launcher-button-css squircle text-launcher-soft outline-none hover:bg-launcher-active hover:text-launcher-ink focus-visible:ring-1 focus-visible:ring-launcher-focus"
+      className="flex size-launcher-field-button items-center justify-center rounded-launcher-button-css squircle text-launcher-soft outline-none hover:bg-launcher-press hover:text-launcher-ink focus-visible:ring-1 focus-visible:ring-launcher-focus"
     >
       {children}
     </button>

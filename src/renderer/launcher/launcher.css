@@ -81,8 +81,9 @@
      its fill is too faint to; a red button, and it and any other button
      under the pointer or with the keys; the pill a calculation's card
      names its amount in; a tag in a field; a heat map's strongest block;
-     and a note laid over a picture. An edge is its colour at none of its
-     strength until it is needed. */
+     and a note laid over a picture, or the card of a grid that covers a
+     display. An edge is its colour at none of its strength until it is
+     needed. */
   --color-launcher-card: var(--color-launcher-active);
   --color-launcher-card-failed: var(--color-launcher-active);
   --color-launcher-row-missing: var(--color-launcher-active);
@@ -104,6 +105,11 @@
   --color-launcher-tag: var(--color-launcher-bar);
   --color-launcher-heat-fill: var(--color-launcher-danger-fill);
   --color-launcher-note: var(--color-launcher-tint);
+  /* On the brand colour, which a row's brand tile has: the note shown
+     while a file is dragged over the launcher, and the tick of a file
+     chosen with others. */
+  --color-launcher-drop-note: var(--color-launcher-tile-brand);
+  --color-launcher-ticked: var(--color-launcher-tile-brand);
   /* A cell or row asked for once already: the second press ends it. */
   --color-launcher-asks: color-mix(
     in srgb,
@@ -588,8 +594,9 @@
    placeholder stays softer than grey text: a failed run's card, a missing
    file's selected row, a red row or button, a button under the pointer, a
    cell asked for once, a list's bars, a heat map's blocks, a name's pill,
-   a tag and a note over a picture each have a fill of their own, which is
-   the one they were drawn with wherever everything on it can be read,
+   a tag, a note over a picture and the note of a drag each have a fill of
+   their own, which is the one they were drawn with wherever everything on
+   it can be read,
    and otherwise as near it as can be. A selected row whose fill gave way is
    marked by an edge as well. */
 @media (prefers-contrast: no-preference) {
@@ -616,7 +623,9 @@
     --color-launcher-name-pill: #ffffff08;
     --color-launcher-tag: #ffffff21;
     --color-launcher-heat-fill: #a84446;
-    --color-launcher-note: #0c0c0c9d;
+    --color-launcher-note: #0c0c0ca1;
+    --color-launcher-drop-note: #d63f28;
+    --color-launcher-ticked: #e5432a;
     --color-launcher-row-missing-edge: #ffffffb0;
     --color-launcher-danger-active-edge: #00000000;
     --color-launcher-danger-fill: #ff6467;
@@ -643,6 +652,8 @@
     --color-launcher-tag: #ffffff40;
     --color-launcher-heat-fill: #ac4648;
     --color-launcher-note: #0c0c0cd9;
+    --color-launcher-drop-note: #d63f28;
+    --color-launcher-ticked: #e5432a;
     --color-launcher-row-missing-edge: #00000000;
     --color-launcher-danger-active-edge: #ff6467;
     --color-launcher-danger-fill: #ff6467;

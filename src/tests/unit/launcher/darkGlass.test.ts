@@ -42,7 +42,9 @@ import {
   LIGHTEST_DARK_GLASS,
   MEASURED_GLASS,
   MORE_CONTRAST_MEDIA,
+  NOT_READ,
   onGlass,
+  READ_ON_GLASS,
 } from '../../../shared/launcher/darkGlass';
 
 const here = import.meta.dirname;
@@ -58,6 +60,8 @@ const BUILT_IN = BUILT_IN_SCHEMES.length;
 /** A window let through whole, as nothing behind the panel ever is under
  *  a dark set, and as a window is under a card that has no material. */
 const WHITE = '#ffffff';
+/** The brand colour, as the theme has it. */
+const BRAND_COLOUR = '#e5432a';
 const BLACK = '#000000';
 
 /**
@@ -94,6 +98,8 @@ const asItWas = (set: SchemeColours, own: SchemeColours = set): Sheet => ({
   asks: withAlpha(own.danger, rgbaOf(own.danger).a * 0.22),
   'heat-fill': own.danger,
   note: set.tint,
+  'drop-note': BRAND_COLOUR,
+  ticked: BRAND_COLOUR,
 });
 
 /** CSS's color-mix in sRGB of this share of one colour with the rest of
@@ -117,6 +123,10 @@ function fillOf(set: SchemeColours, sheet: Sheet, fill: string): Rgba {
   }
   if (fill === 'menu-pill') {
     return rgbaOf(withAlpha(set.menu, rgbaOf(set.menu).a * 0.9));
+  }
+  if (fill === 'menu-pulse') {
+    // The footer's note at the height of its pulse, as its keyframes mix.
+    return colourMix(rgbaOf(set.ink), rgbaOf(set.menu), 0.18);
   }
   const heat = /^heat-([1-5])$/.exec(fill);
   if (heat) {
@@ -148,12 +158,19 @@ const SURFACES = {
   'a field or a card': ['field'],
   'the ⌘K menu': ['menu'],
   'a form’s pill': ['menu-pill'],
+  'a form’s pill over a name': ['ink', 'menu-pill'],
+  'the footer’s note as it pulses': ['menu-pulse'],
   'the menu’s selected row': ['menu', 'active'],
-  'a button in the menu': ['menu', 'bar'],
+  'a confirmation': ['tint', 'menu'],
+  'a confirmation’s button': ['tint', 'menu', 'bar'],
   'a tag in a field': ['field', 'tag'],
-  'a card over a covered display': ['tint'],
-  'a card over a covered display’s cell': ['field', 'tint'],
-  'a card over a covered display’s chosen cells': ['active', 'tint'],
+  'a field’s button under the pointer': ['field', 'press'],
+  'a quicklink’s tile': ['icon-tile'],
+  'a chosen file’s tick': ['ticked'],
+  'the note of a drag over the launcher': ['drop-note'],
+  'a grid’s card over the windows': ['bare', 'note'],
+  'a grid’s card over a cell': ['bare', 'field', 'note'],
+  'a grid’s card over the chosen cells': ['bare', 'active', 'note'],
   'a run’s card': ['card'],
   'a failed run’s card': ['card-failed'],
   'the main button of a run’s card': ['card', 'bar'],
@@ -162,7 +179,7 @@ const SURFACES = {
   'a chip’s half under the pointer': ['bar', 'press'],
   'a card’s button under the pointer': ['card', 'press'],
   'a failed card’s button under the pointer': ['card-failed', 'press'],
-  'a menu’s button under the pointer': ['menu', 'press'],
+  'a confirmation’s button under the pointer': ['tint', 'menu', 'press'],
   'a row’s share': ['meter'],
   'the share of a row under the pointer': ['hover', 'meter'],
   'the selected row’s share': ['active', 'meter'],
@@ -177,14 +194,15 @@ const SURFACES = {
   'a name’s pill on a card under the pointer': ['hover', 'name-pill'],
   'a name’s pill on the selected card': ['active', 'name-pill'],
   'a missing file’s selected row': ['row-missing'],
-  'a row’s button under the pointer': ['press'],
   'a selected row’s button under the pointer': ['active', 'press'],
   'a missing file’s button under the pointer': ['row-missing', 'press'],
   'a red row selected in the menu': ['menu', 'danger-active'],
-  'a red button': ['menu', 'danger-bar'],
-  'a red button under the pointer': ['menu', 'danger-press'],
+  'a red button': ['tint', 'menu', 'danger-bar'],
+  'a red button under the pointer': ['tint', 'menu', 'danger-press'],
   'a capture’s text on a window': ['bare', 'tint'],
+  'a capture’s button under the pointer': ['bare', 'menu'],
   'a note over a picture': ['bare', 'note'],
+  'a note in a capture’s card': ['bare', 'tint', 'note'],
 } as const satisfies Record<string, readonly string[]>;
 type Surface = keyof typeof SURFACES;
 
@@ -198,11 +216,18 @@ const PLAIN_SURFACES: readonly Surface[] = [
   'a field or a card',
   'the ⌘K menu',
   'a form’s pill',
+  'a form’s pill over a name',
   'the menu’s selected row',
-  'a card over a covered display',
-  'a card over a covered display’s cell',
-  'a card over a covered display’s chosen cells',
+  'a confirmation',
 ];
+const GRID_CARD: readonly Surface[] = [
+  'a grid’s card over the windows',
+  'a grid’s card over a cell',
+  'a grid’s card over the chosen cells',
+];
+/** How many pairs of a text's colour and a ground were found by reading
+ *  every coloured text of src/renderer/launcher where it is drawn. */
+const PAIRS = 113;
 const HEAT_BLOCKS: readonly Surface[] = [
   'a heat map’s block, 1 of 5',
   'a heat map’s block, 2 of 5',
@@ -226,8 +251,13 @@ const READ: readonly {
     token: 'ink',
     on: [
       ...PLAIN_SURFACES,
-      'a button in the menu',
+      ...GRID_CARD,
+      'a confirmation’s button',
       'a tag in a field',
+      'a field’s button under the pointer',
+      'the note of a drag over the launcher',
+      'a capture’s button under the pointer',
+      'a note in a capture’s card',
       'a run’s card',
       'a failed run’s card',
       'the main button of a run’s card',
@@ -236,7 +266,7 @@ const READ: readonly {
       'a chip’s half under the pointer',
       'a card’s button under the pointer',
       'a failed card’s button under the pointer',
-      'a menu’s button under the pointer',
+      'a confirmation’s button under the pointer',
       'a row’s share',
       'the share of a row under the pointer',
       'the selected row’s share',
@@ -249,9 +279,22 @@ const READ: readonly {
     target: TEXT_CONTRAST,
   },
   {
+    // A name's colour as a sign: a quicklink's icon, a chosen file's tick.
+    token: 'ink',
+    on: ['a quicklink’s tile', 'a chosen file’s tick'],
+    target: MARK_CONTRAST,
+  },
+  {
+    // Grey text: a key's hint in a button under the pointer and on a red
+    // row of the menu, and "Not Found" on a missing file's row, among it.
     token: 'soft',
     on: [
       ...PLAIN_SURFACES,
+      ...GRID_CARD,
+      'the footer’s note as it pulses',
+      'a button under the pointer',
+      'a red row selected in the menu',
+      'a missing file’s selected row',
       'a run’s card',
       'a failed run’s card',
       'a row’s share',
@@ -272,8 +315,6 @@ const READ: readonly {
     on: [
       'a tag in a field',
       'a chip’s half under the pointer',
-      'a missing file’s selected row',
-      'a row’s button under the pointer',
       'a selected row’s button under the pointer',
       'a missing file’s button under the pointer',
     ],
@@ -289,6 +330,16 @@ const READ: readonly {
     ],
     target: TEXT_CONTRAST,
   },
+  {
+    // The placeholder's colour as the dot of a tile that is macOS's own.
+    token: 'faint',
+    on: [
+      'the selected row',
+      'a row under the pointer',
+      'a cell asked for once',
+    ],
+    target: MARK_CONTRAST,
+  },
   { token: 'focus', on: ['the panel'], target: MARK_CONTRAST },
   { token: 'focus-edge', on: ['the panel'], target: MARK_CONTRAST },
   { token: 'focus-strong', on: ['the panel'], target: MARK_CONTRAST },
@@ -296,7 +347,11 @@ const READ: readonly {
   {
     // A sign: of a failed run on its card, of a note over a picture.
     token: 'error',
-    on: ['a failed run’s card', 'a note over a picture'],
+    on: [
+      'a failed run’s card',
+      'a note over a picture',
+      'a note in a capture’s card',
+    ],
     target: MARK_CONTRAST,
   },
   {
@@ -315,6 +370,7 @@ const READ: readonly {
       'the panel',
       'the ⌘K menu',
       'a red row selected in the menu',
+      'a confirmation',
       'a red button',
       'a red button under the pointer',
     ],
@@ -330,8 +386,14 @@ const READ: readonly {
     target: TEXT_CONTRAST,
   },
   {
+    // A sum's operators, on a row and on a calculation's card.
     token: 'calc-operator',
-    on: ['the panel', 'a row under the pointer', 'the selected row'],
+    on: [
+      'the panel',
+      'a row under the pointer',
+      'the selected row',
+      'a field or a card',
+    ],
     target: TEXT_CONTRAST,
   },
   // The sign of a run that left something out, on its card.
@@ -689,7 +751,7 @@ describe('every set can be read over the glass, at 4.5:1 everywhere', () => {
         // Worked out again from what it gave, nothing changes.
         assert.deepEqual(onGlass(shown, mode), shown);
         // Only what is read, and a fill it is read on, is ever changed.
-        for (const token of ['line', 'menu', 'icon-tile'] as const) {
+        for (const token of ['line', 'menu'] as const) {
           assert.equal(shown[token], set[token]);
         }
       }
@@ -799,6 +861,8 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
     'tag',
     'heat-fill',
     'note',
+    'drop-note',
+    'ticked',
   ] as const;
 
   /** How far a colour's strongest channel is from its weakest. */
@@ -958,8 +1022,12 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
     // The coloured fills keep their strength and their hue, darker.
     assert.deepEqual(
       [sheet.meter, sheet.asks, sheet['heat-fill'], sheet.note],
-      ['#4e8aa529', '#3f1e1f38', '#a84446', '#0c0c0c9d'],
+      ['#4e8aa529', '#3f1e1f38', '#a84446', '#0c0c0ca1'],
     );
+    // The tick of a chosen file keeps the brand colour; the note of a drag
+    // is the brand colour a little darker, as its small text needs.
+    assert.equal(sheet.ticked, BRAND_COLOUR);
+    assert.equal(sheet['drop-note'], '#d63f28');
     const heat = rgbaOf(sheet['heat-fill']);
     assert.ok(heat.r > heat.g + 80 && heat.r > heat.b + 80);
     // One step back towards what each was, and something can't be read.
@@ -968,7 +1036,7 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
       ['card-failed', '#ffffff01'],
       ['row-missing', '#ffffff0b'],
       ['press', '#ffffff1c'],
-      ['note', '#0c0c0c9c'],
+      ['note', '#0c0c0ca0'],
     ] as const) {
       assert.throws(
         () =>
@@ -1024,6 +1092,8 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
       ['tag', 'bar'],
       ['heat-fill', 'danger-fill'],
       ['note', 'tint'],
+      ['drop-note', 'tile-brand'],
+      ['ticked', 'tile-brand'],
     ]) {
       assert.ok(
         theme.includes(
@@ -1108,8 +1178,7 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
 
   test('no component draws a ground that isn’t one of these', () => {
     // What a surface can be filled with, and so what READ's surfaces are
-    // made of; and the fills nothing is written on: a line or a track, a
-    // dot, a knob, and a row's picture, which is the same in every set.
+    // made of.
     const grounds = new Set([
       'active',
       'hover',
@@ -1118,6 +1187,7 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
       'menu',
       'menu/90',
       'tint',
+      'icon-tile',
       'asks',
       'meter',
       'card',
@@ -1130,6 +1200,8 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
       'name-pill',
       'tag',
       'note',
+      'drop-note',
+      'ticked',
       'heat-0',
       'heat-1',
       'heat-2',
@@ -1137,7 +1209,23 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
       'heat-4',
       'heat-5',
     ]);
-    const marks = /^(line|ink|faint|icon-tile|state-[a-z]+|tile-[a-z]+)$/;
+    // The fills nothing is written on, each only where it is one: a line
+    // or a track, a dial's knob and its line in the brand colour, a
+    // chain's dot, a tile's dot, and a row's picture, which is the same in
+    // every set. Any other bg- class at all fails, a launcher's token or
+    // not: a ground that isn't a launcher's token can't be worked out.
+    const marks: readonly (readonly [RegExp, RegExp])[] = [
+      [
+        /^bg-launcher-line$/,
+        /^(JobCards|Pill|ResultList|views\/OverlayView)\.tsx$/,
+      ],
+      [/^bg-launcher-ink$/, /^ResultList\.tsx$/],
+      [/^bg-brand$/, /^ResultList\.tsx$/],
+      [/^bg-launcher-faint$/, /^views\/GridView\.tsx$/],
+      [/^bg-launcher-state-[a-z]+$/, /^views\/GridView\.tsx$/],
+      [/^bg-launcher-tile-[a-z]+$/, /^RowIcon\.tsx$/],
+      [/^bg-transparent$/, /./],
+    ];
     const colours = new Set<string>(READ.map(({ token }) => token));
     // Sizes, a row's picture, and the amber sign, which is a calculation's
     // operators' colour by another name.
@@ -1150,10 +1238,15 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
     assert.ok(files.length > 30);
     for (const file of files) {
       const source = component(file);
-      for (const [, fill] of source.matchAll(
-        /(?:bg|fill)-launcher-([a-z0-9-]+(?:\/\d+)?)/g,
+      for (const [, name] of source.matchAll(
+        /(?<![\w-])((?:bg|fill)-[a-z[][\w./[\]#%()-]*)/g,
       )) {
-        assert.ok(grounds.has(fill) || marks.test(fill), `${file}: ${fill}`);
+        const fill = /^(?:bg|fill)-launcher-(.+)$/.exec(name)?.[1];
+        assert.ok(
+          (fill !== undefined && grounds.has(fill)) ||
+            marks.some(([mark, where]) => mark.test(name) && where.test(file)),
+          `${file}: ${name}`,
+        );
       }
       for (const [, text] of source.matchAll(/text-launcher-([a-z0-9-]+)/g)) {
         assert.ok(
@@ -1168,12 +1261,256 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
         file,
       );
       assert.doesNotMatch(source, /bg-launcher-line text-launcher-ink/, file);
+      // Nothing is written on a mark: no class list has one with a text's
+      // colour beside it.
+      for (const [list] of source.matchAll(/(["'`])(?:(?!\1)[^\n])*\1/g)) {
+        if (/\bbg-(brand|launcher-(ink|faint|state-[a-z]+))\b/.test(list)) {
+          assert.doesNotMatch(list, /\btext-launcher-/, `${file}: ${list}`);
+        }
+      }
     }
+    // The brand colour is a ground nowhere: only a dial's line, twice.
+    const brand = files.flatMap((file) =>
+      [...component(file).matchAll(/[^\n]*\bbg-brand\b[^\n]*/g)].map(
+        ([line]) => line,
+      ),
+    );
+    assert.equal(brand.length, 2);
     // Every surface READ names is written on by something.
     const read = new Set(READ.flatMap(({ on }) => on));
     for (const surface of Object.keys(SURFACES)) {
       assert.ok(read.has(surface as Surface), surface);
     }
+    // And every fill a surface is made of is one a component can draw.
+    for (const fills of Object.values(
+      SURFACES,
+    ) as readonly (readonly string[])[]) {
+      for (const fill of fills) {
+        assert.ok(
+          grounds.has(fill) ||
+            ['bare', 'menu-pill', 'menu-pulse', 'ink'].includes(fill),
+          fill,
+        );
+      }
+    }
+  });
+
+  test('the code holds every pair listed here, each on the same ground', () => {
+    // A surface here is a ground there, fill for fill, with a window that
+    // has no material first where it is in one.
+    const key = (token: string, ground: readonly string[], least: number) =>
+      `${token} on ${ground.join(' > ') || 'the panel'} at ${least}`;
+    const here = new Set(
+      READ.flatMap(({ token, on, target }) =>
+        on.map((surface) =>
+          key(
+            token,
+            (SURFACES[surface] as readonly string[]).map((fill) =>
+              fill === 'bare' ? 'window' : fill,
+            ),
+            target,
+          ),
+        ),
+      ),
+    );
+    const there = new Set(
+      READ_ON_GLASS.flatMap(({ token, on, least }) =>
+        on.map((ground) => key(token, ground, least)),
+      ),
+    );
+    assert.deepEqual([...here].sort(), [...there].sort());
+    // No pair is listed twice in the code, and none is forgotten: as many
+    // as were found by reading each component.
+    assert.equal(
+      READ_ON_GLASS.reduce((count, { on }) => count + on.length, 0),
+      there.size,
+    );
+    assert.equal(there.size, PAIRS);
+  });
+
+  test('each surface is in the window it is drawn in', () => {
+    // The page marks the windows with no material: an outline or a grid
+    // over a display, and a capture's cards. A capture's pin is filled by
+    // its picture. Every other view is on the material, under the tint.
+    assert.match(
+      component('index.tsx'),
+      /hash === '#overlay-clear' \|\| hash === '#capture-cards'/,
+    );
+    assert.match(
+      read('../../../main/launcher/screen/overlayWindow.ts'),
+      /#\$\{material \? 'overlay' : 'overlay-clear'\}/,
+    );
+    const bare = Object.entries(SURFACES)
+      .filter(([, fills]) => (fills as readonly string[])[0] === 'bare')
+      .map(([name]) => name);
+    assert.deepEqual(bare, [
+      'a grid’s card over the windows',
+      'a grid’s card over a cell',
+      'a grid’s card over the chosen cells',
+      'a capture’s text on a window',
+      'a capture’s button under the pointer',
+      'a note over a picture',
+      'a note in a capture’s card',
+    ]);
+    // A grid's card is its own fill, laid on the windows and on the
+    // grid's cells; it is the page's tint nowhere.
+    const overlay = component('views/OverlayView.tsx');
+    assert.match(overlay, /squircle bg-launcher-note px-4 py-3/);
+    assert.doesNotMatch(overlay, /bg-launcher-tint/);
+  });
+
+  test('a grid’s card can be read over a white window, which it couldn’t', () => {
+    const { shown, sheet } = drawn(DEFAULT_SCHEME_STATE, 'dark', false);
+    const was = { ...sheet, note: shown.tint };
+    const at = (fills: Sheet) =>
+      ratio(
+        shown,
+        shown.soft,
+        'a grid’s card over the windows',
+        WHITE,
+        false,
+        fills,
+      );
+    assert.equal(at(was).toFixed(2), '4.11');
+    assert.ok(at(sheet) >= TEXT_CONTRAST);
+    for (const { state, name } of EVERY_SCHEME.slice(0, BUILT_IN)) {
+      const dark = drawn(state, 'dark', false);
+      assert.ok(
+        ratio(
+          dark.shown,
+          dark.shown.soft,
+          'a grid’s card over the windows',
+          WHITE,
+          false,
+          {
+            ...dark.sheet,
+            note: dark.shown.tint,
+          },
+        ) < TEXT_CONTRAST,
+        name,
+      );
+      assert.notEqual(dark.sheet.note, dark.shown.tint, name);
+      // Less see-through, the same colour.
+      assert.equal(dark.sheet.note.slice(0, 7), dark.shown.tint.slice(0, 7));
+    }
+  });
+
+  test('files dragged over the tray are marked by an edge, with no fill under its rows', () => {
+    const tray = component('views/EdgeTrayView.tsx');
+    assert.match(
+      tray,
+      /dropping \? 'ring-2 ring-launcher-focus-strong ring-inset' : ''/,
+    );
+    assert.doesNotMatch(tray, /dropping \? 'bg-/);
+    // So a row there is on the grounds it is on at any time; and "Not
+    // Found" is text, held as text on a missing file's row.
+    assert.match(
+      tray,
+      /text-launcher-small text-launcher-soft[^>]*>\s*Not Found/,
+    );
+    assert.ok(
+      READ.some(
+        ({ token, on, target }) =>
+          token === 'soft' &&
+          target === TEXT_CONTRAST &&
+          on.includes('a missing file’s selected row'),
+      ),
+    );
+  });
+
+  test('a key’s hint in a button under the pointer is read as text', () => {
+    assert.match(
+      component('FileAccess.tsx'),
+      /hover:bg-launcher-press[\s\S]*text-launcher-caption text-launcher-soft/,
+    );
+    // In the light sets it fell short on the line a button was filled
+    // with, and on the fill that took its place.
+    const { set, shown, sheet } = drawn(DEFAULT_SCHEME_STATE, 'light', false);
+    const at = (press: string) =>
+      Math.min(
+        ...Object.values(GLASS.light).map((glass) =>
+          ratio(shown, shown.soft, 'a button under the pointer', glass, false, {
+            ...sheet,
+            press,
+          }),
+        ),
+      );
+    assert.ok(at(set.line) < TEXT_CONTRAST);
+    assert.ok(at(sheet.press) >= TEXT_CONTRAST);
+  });
+
+  test('the note of a drag is the brand colour moved the least its text needs', () => {
+    assert.match(
+      component('LauncherApp.tsx'),
+      /bg-launcher-drop-note px-4 text-launcher-small font-medium text-launcher-ink/,
+    );
+    assert.match(
+      component('ResultList.tsx'),
+      /bg-launcher-ticked">\s*<Check size=\{14\} className="text-launcher-ink"/,
+    );
+    assert.match(
+      read('../../../renderer/theme.css'),
+      /--color-brand: #e5432a;/,
+    );
+    for (const { state, name } of EVERY_SCHEME) {
+      for (const mode of SCHEME_MODES) {
+        for (const more of [false, true]) {
+          const { shown, sheet } = drawn(state, mode, false, more);
+          const note = sheet['drop-note'];
+          const on = (fill: string) =>
+            contrast(rgbaOf(shown.ink), over(rgbaOf(fill), rgbaOf(WHITE)));
+          assert.equal(rgbaOf(note).a, 1, name);
+          assert.ok(on(note) >= TEXT_CONTRAST, `${name} ${mode}: ${on(note)}`);
+          // Still the brand's red, and no further from it than it must be.
+          const { r, g, b } = rgbaOf(note);
+          assert.ok(r > g + 100 && r > b + 100, `${name} ${mode}: ${note}`);
+          if (on(BRAND_COLOUR) >= TEXT_CONTRAST) {
+            assert.equal(note, BRAND_COLOUR, name);
+          } else {
+            assert.ok(on(note) < TEXT_CONTRAST + 0.25, `${name} ${mode}`);
+          }
+          // A tick is a sign, which the brand colour already carries.
+          if (on(BRAND_COLOUR) >= MARK_CONTRAST) {
+            assert.equal(sheet.ticked, BRAND_COLOUR, name);
+          }
+        }
+      }
+    }
+    // The launcher's own sets: white on it was 4.06:1, the light ink 4.14.
+    const dark = drawn(DEFAULT_SCHEME_STATE, 'dark', false);
+    const light = drawn(DEFAULT_SCHEME_STATE, 'light', false);
+    assert.equal(
+      contrast(rgbaOf(dark.shown.ink), rgbaOf(BRAND_COLOUR)).toFixed(2),
+      '4.06',
+    );
+    assert.equal(
+      contrast(rgbaOf(light.shown.ink), rgbaOf(BRAND_COLOUR)).toFixed(2),
+      '4.14',
+    );
+    assert.deepEqual(
+      [dark.sheet['drop-note'], light.sheet['drop-note']],
+      ['#d63f28', '#e7533c'],
+    );
+  });
+
+  test('what is drawn under the targets on purpose is named, with why', () => {
+    assert.equal(NOT_READ.length, 6);
+    for (const [what, why] of NOT_READ) {
+      assert.ok(what.length > 0 && why.length > 0);
+    }
+    // Each is where it is said to be, and nowhere else: a share of the
+    // whole drawn away, only on these.
+    const dimmed = (file: string) =>
+      [...component(file).matchAll(/(?<![\w:-])opacity-(?!0\b|100\b)\d+/g)]
+        .length;
+    const files = readdirSync(path.join(here, '../../../renderer/launcher'), {
+      recursive: true,
+      encoding: 'utf8',
+    }).filter((file) => /\.tsx?$/.test(file));
+    const counts = Object.fromEntries(
+      files.map((file) => [file, dimmed(file)]).filter(([, n]) => n !== 0),
+    );
+    assert.deepEqual(counts, { 'LauncherApp.tsx': 3, 'ResultList.tsx': 1 });
   });
 });
 

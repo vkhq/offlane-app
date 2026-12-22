@@ -446,7 +446,7 @@ function GridContent({ content }: { content: Grid }) {
         />
       </div>
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-1 rounded-launcher-card-css squircle bg-launcher-tint px-4 py-3">
+        <div className="flex flex-col items-center gap-1 rounded-launcher-card-css squircle bg-launcher-note px-4 py-3">
           <p className="text-launcher-body font-medium text-launcher-ink">
             {title}
           </p>

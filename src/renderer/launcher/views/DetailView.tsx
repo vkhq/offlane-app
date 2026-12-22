@@ -36,7 +36,8 @@ const components: Components = {
     </code>
   ),
   pre: ({ children }) => (
-    <pre className="my-2 overflow-x-auto rounded-launcher-code-block-css squircle bg-launcher-active p-3">
+    // The code in a block has the block's fill, not a second one over it.
+    <pre className="my-2 overflow-x-auto rounded-launcher-code-block-css squircle bg-launcher-active p-3 [&>code]:bg-transparent">
       {children}
     </pre>
   ),
