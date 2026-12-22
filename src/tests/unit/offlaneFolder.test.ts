@@ -35,7 +35,11 @@ import {
   FOLDER_STATE_WORDS,
   FOLDER_STATES,
 } from 'offlane-core/shared/folder/saving';
-import { chooseDownloadDir, settingsForPage } from '../../main/downloadDir';
+import {
+  chooseDownloadDir,
+  downloadDirDialogOptions,
+  settingsForPage,
+} from '../../main/downloadDir';
 import { ipcAdapter } from '../../main/ipc/adapter';
 import { PAGE_CHANNELS } from '../../main/ipc/pages';
 import {
@@ -2166,6 +2170,35 @@ describe('choosing the save folder', () => {
     assert.deepEqual(
       calls.map(({ method }) => method),
       ['settings.get'],
+    );
+  });
+
+  test('the dialog says what is chosen, and its button says Choose', () => {
+    const from = path.join(HOME, 'Downloads');
+    const options = downloadDirDialogOptions(from);
+    assert.equal(options.title, 'Choose a Folder for Results');
+    assert.equal(options.message, 'Your results and downloads are saved here.');
+    // As the Offlane folder's dialog says it, never macOS's own "Open".
+    assert.equal(options.buttonLabel, 'Choose');
+    assert.equal(
+      options.buttonLabel,
+      folderDialogOptions('new', {}, HOME).buttonLabel,
+    );
+    assert.equal(options.defaultPath, from);
+    assert.deepEqual(options.properties, ['openDirectory', 'createDirectory']);
+    // With no folder known, it opens where macOS would.
+    assert.equal('defaultPath' in downloadDirDialogOptions(undefined), false);
+  });
+
+  test('the window’s chooser is shown with those words', () => {
+    const ipc = readFileSync(
+      path.join(import.meta.dirname, '../../main/ipc.ts'),
+      'utf8',
+    );
+    const handler = ipc.slice(ipc.indexOf('handleFrom(IPC.chooseDownloadDir'));
+    assert.match(
+      handler.slice(0, 700),
+      /const options = downloadDirDialogOptions\(from\);[\s\S]*dialog\.showOpenDialog\(window, options\)[\s\S]*dialog\.showOpenDialog\(options\)/,
     );
   });
 });

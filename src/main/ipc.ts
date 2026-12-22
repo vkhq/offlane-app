@@ -39,7 +39,11 @@ import { SILENCES_IPC } from '../shared/silences';
 import { SAVES_TO_IPC, savesToParams } from '../shared/savesTo';
 import { savesToAnswerHere } from './savesToPlace';
 import { historyList } from './ipc/historyList';
-import { chooseDownloadDir, settingsForPage } from './downloadDir';
+import {
+  chooseDownloadDir,
+  downloadDirDialogOptions,
+  settingsForPage,
+} from './downloadDir';
 import { registerResults } from './results';
 import { registerReadAloud } from './readAloudIpc';
 import { registerPlaying } from './media/playing';
@@ -211,10 +215,7 @@ export function registerIpc(deps: IpcDeps): MainIpc {
       call: (method, params) => callForPage(registry, page, method, params),
       choose: async (from) => {
         const window = deps.getMainWindow();
-        const options: Electron.OpenDialogOptions = {
-          ...(from !== undefined && { defaultPath: from }),
-          properties: ['openDirectory', 'createDirectory'],
-        };
+        const options = downloadDirDialogOptions(from);
         const result = window
           ? await dialog.showOpenDialog(window, options)
           : await dialog.showOpenDialog(options);

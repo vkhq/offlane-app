@@ -6,6 +6,7 @@
 // is elsewhere, never where it is.
 //
 // Electron values are passed in, so tests load this without it.
+import type { OpenDialogOptions } from 'electron';
 import path from 'node:path';
 
 import { folderWords } from '../shared/recordings';
@@ -19,6 +20,25 @@ export type ChooseDownloadDirDeps = {
   /** The person's home folder, which the folder is told from as "~". */
   home: string;
 };
+
+/**
+ * What the dialog shows, opened at `from`, the save folder in use. Left to
+ * macOS it is a sheet with an Open button and no word of what is asked
+ * for, so it says what the folder chosen is for, and its button says
+ * Choose, as the Offlane folder's dialog does. The words fit both places
+ * it is opened from, as results and downloads are saved in the one folder.
+ */
+export function downloadDirDialogOptions(
+  from: string | undefined,
+): OpenDialogOptions {
+  return {
+    title: 'Choose a Folder for Results',
+    message: 'Your results and downloads are saved here.',
+    buttonLabel: 'Choose',
+    ...(from !== undefined && { defaultPath: from }),
+    properties: ['openDirectory', 'createDirectory'],
+  };
+}
 
 /**
  * Shows the dialog at the save folder in use, keeps the folder chosen, and
