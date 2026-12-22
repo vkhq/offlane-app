@@ -15,7 +15,7 @@ import {
   withSaveFolder,
 } from '../../renderer/settings/saveFolder';
 
-const HOME = '/Users/ada';
+const HOME = '/Users/someone';
 const source = (file: string) =>
   readFileSync(path.join(import.meta.dirname, '../..', file), 'utf8');
 
