@@ -18,10 +18,8 @@ import {
   type Rect,
   stillOnScreen,
 } from '../../shared/recordScreen';
-import {
-  setWindowAppearance,
-  keepInactive,
-} from '../launcher/screen/appearance';
+import { keepInactive } from '../launcher/screen/appearance';
+import type { Dress } from '../launcher/screen/glass';
 import { pageUrl } from '../launcher/screen/window';
 import type { BarWindow } from './follow';
 
@@ -36,7 +34,7 @@ export interface BarPlaces {
 
 /** The bar's window and its page's number, made hidden. */
 export function makeBarWindow(
-  dark: boolean,
+  dress: Dress,
   places: BarPlaces,
 ): BarWindow & { pageId: number } {
   const size = { width: PILL_WIDTH, height: PILL_HEIGHT };
@@ -68,7 +66,7 @@ export function makeBarWindow(
       spellcheck: false,
     },
   });
-  setWindowAppearance(window, dark ? 'dark' : 'light');
+  dress(window);
   // Left out of every picture and recording of the screen.
   window.setContentProtection(true);
   window.setAlwaysOnTop(true, 'pop-up-menu');

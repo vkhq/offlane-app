@@ -101,7 +101,12 @@ describe('the app’s native look', () => {
       // The main window follows the app's look, which follows macOS.
       if (file === 'index.ts') continue;
       const made = text.split('new BrowserWindow(').length - 1;
-      const given = text.split('setWindowAppearance(').length - 1;
+      // By itself, or by the launcher's glass, which keeps it to the set
+      // in use (see glass.ts).
+      const given =
+        text.split('setWindowAppearance(').length -
+        1 +
+        (text.split(/\bdress\(/).length - 1);
       assert.ok(given >= made, `${file}: ${given} of ${made} windows`);
     }
     // No window is only ever made dark, the old way.

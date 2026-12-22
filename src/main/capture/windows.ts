@@ -26,10 +26,8 @@ import {
   type PinView,
   type PreviewView,
 } from '../../shared/capture/cardScreen';
-import {
-  setWindowAppearance,
-  keepInactive,
-} from '../launcher/screen/appearance';
+import { keepInactive } from '../launcher/screen/appearance';
+import type { Dress } from '../launcher/screen/glass';
 import { pageUrl } from '../launcher/screen/window';
 import type { CardMenuItem, CardsWindow, PinWindow } from './cards';
 import type { Square } from './keptList';
@@ -158,7 +156,7 @@ export const loadFailed = (what: string) => (error: unknown) => {
  * card; `keys` is told as it takes them and loses them.
  */
 export function makeCardsWindow(
-  dark: boolean,
+  dress: Dress,
   keys: (on: boolean) => void,
 ): CardsWindow {
   const window = new BrowserWindow({
@@ -168,7 +166,7 @@ export function makeCardsWindow(
     hasShadow: false,
     transparent: true,
   });
-  setWindowAppearance(window, dark ? 'dark' : 'light');
+  dress(window);
   onTop(window, 'pop-up-menu');
   let wanted = false;
   const page = sender<CardsView>(window, CAPTURE_SCREEN_IPC.cards, () => {
@@ -212,7 +210,7 @@ export function makeCardsWindow(
  * shape. `closed` is told if it goes other than by `destroy`.
  */
 export function makePinWindow(
-  dark: boolean,
+  dress: Dress,
   capture: Capture,
   bounds: Box,
   closed: () => void,
@@ -227,7 +225,7 @@ export function makePinWindow(
     minWidth: MIN_PIN,
     minHeight: MIN_PIN,
   });
-  setWindowAppearance(window, dark ? 'dark' : 'light');
+  dress(window);
   onTop(window, 'floating');
   window.setAspectRatio(capture.width / capture.height);
   let destroying = false;
@@ -257,7 +255,7 @@ export function makePinWindow(
  * taking the keys or a click, and kept out of what the screen's pictures
  * hold as well as the core's own leaving out of Offlane's windows.
  */
-export function makePreviewWindow(dark: boolean): PreviewWindow {
+export function makePreviewWindow(dress: Dress): PreviewWindow {
   const window = new BrowserWindow({
     ...PANEL,
     focusable: false,
@@ -268,7 +266,7 @@ export function makePreviewWindow(dark: boolean): PreviewWindow {
     vibrancy: 'hud',
     visualEffectState: 'active',
   });
-  setWindowAppearance(window, dark ? 'dark' : 'light');
+  dress(window);
   onTop(window, 'pop-up-menu');
   window.setIgnoreMouseEvents(true);
   window.setContentProtection(true);

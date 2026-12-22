@@ -9,6 +9,7 @@ import type { RecordingView } from '../../shared/recordScreen';
 import { RECORD_SCREEN_IPC } from '../../shared/recordScreen';
 import { screenHandlers } from '../ipc/adapter';
 import { fromOrigin } from '../launcher/ipc';
+import type { Dress } from '../launcher/screen/glass';
 import { makeBarWindow } from './barWindow';
 import { RecordingFollower } from './follow';
 import { registerRecordScreenIpc } from './ipc';
@@ -23,8 +24,8 @@ export interface RecordScreenDeps {
   asApp: (method: string, params?: unknown) => Promise<unknown>;
   /** Carries out what the core handed back, in the launcher in use. */
   carryOut: (effects: Effect[]) => Promise<void>;
-  /** Whether the bar's glass is macOS's dark one, as the launcher's is. */
-  dark: () => boolean;
+  /** Gives the bar the launcher's glass, as the panel has. */
+  dress: Dress;
   /** Told what the core says on its recording topic. */
   onRecording: (listener: (data: unknown) => void) => void;
   /** Told each time the app's connection to the core is made again. */
@@ -48,7 +49,7 @@ export function startRecordScreen(deps: RecordScreenDeps): {
     carryOut: deps.carryOut,
     makeBar: () => {
       if (deps.hidden) return { show: () => {}, hide: () => {} };
-      const bar = makeBarWindow(deps.dark(), {
+      const bar = makeBarWindow(deps.dress, {
         moved: () => follower.barMoved(),
         movedTo: (place) => follower.movedTo(place),
       });

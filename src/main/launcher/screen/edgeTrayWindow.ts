@@ -20,7 +20,8 @@ import {
   type EdgeTrayView,
 } from '../../../shared/launcher/edgeTray';
 import { recoverPage } from '../../pageRecovery';
-import { setWindowAppearance, keepInactive } from './appearance';
+import { keepInactive } from './appearance';
+import type { Dress } from './glass';
 import type { EdgeTrayWindow } from './edgeTray';
 import { pageUrl } from './window';
 
@@ -51,7 +52,7 @@ const menuOf = (
  * when another window takes the keys from it while it shows.
  */
 export function makeEdgeTrayWindow(
-  dark: boolean,
+  dress: Dress,
   lostKeys: () => void,
 ): EdgeTrayWindow {
   const window = new BrowserWindow({
@@ -82,7 +83,7 @@ export function makeEdgeTrayWindow(
       spellcheck: false,
     },
   });
-  setWindowAppearance(window, dark ? 'dark' : 'light');
+  dress(window);
   window.setAlwaysOnTop(true, 'pop-up-menu');
   window.setVisibleOnAllWorkspaces(true, {
     visibleOnFullScreen: true,

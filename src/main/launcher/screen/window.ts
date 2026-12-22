@@ -33,9 +33,9 @@ import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import {
   canRoundCorners,
   setContinuousCorners,
-  setWindowAppearance,
   keepInactive,
 } from './appearance';
+import { type Dress, dressDark } from './glass';
 import { experimentOn } from '../../experiments';
 import { recoverPage } from '../../pageRecovery';
 import { logWindowLife } from '../../windowLog';
@@ -163,9 +163,10 @@ export function createPanel(
   dragState: () => DragLook | null = () => null,
   /** How it is drawn and kept, as it is set now. */
   look: () => PanelLook = () => PLAIN_LOOK,
-  /** Whether its glass is macOS's dark one, as the launcher's own colours
-   *  are drawn on, or the light one, for a colour scheme's light set. */
-  dark = true,
+  /** Gives it, and each menu it opens, the launcher's glass: macOS's dark
+   *  one, as the launcher's own colours are drawn on, or the light one, for
+   *  a colour scheme's light set, changed with the set while they live. */
+  dress: Dress = dressDark,
   /** Called each time the page drops its views: what main keeps for the
    *  rows they show can go with them. */
   forgot: () => void = () => {},
@@ -208,7 +209,7 @@ export function createPanel(
   });
   logWindowLife(window, 'launcher');
   // In the launcher's own appearance, light or dark, whatever macOS's is.
-  setWindowAppearance(window, dark ? 'dark' : 'light');
+  dress(window);
   // The panel's corner, as the native launcher's: its material and the page
   // are clipped to it, and its shadow follows.
   if (continuous) setContinuousCorners(window, PANEL_RADIUS);
@@ -290,7 +291,7 @@ export function createPanel(
     const before = menu;
     menu = child;
     before?.destroy();
-    setWindowAppearance(child, dark ? 'dark' : 'light');
+    dress(child);
     child.setAlwaysOnTop(true, 'pop-up-menu');
     child.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,

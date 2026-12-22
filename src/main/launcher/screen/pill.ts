@@ -18,7 +18,8 @@ import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import { experimentOn } from '../../experiments';
 import { recoverPage } from '../../pageRecovery';
 import { logWindowLife } from '../../windowLog';
-import { setWindowAppearance, keepInactive } from './appearance';
+import { keepInactive } from './appearance';
+import { type Dress, dressDark } from './glass';
 import { hiddenSaving, idleRelease, type HiddenSaving } from './hiddenSaving';
 import { pageUrl } from './window';
 
@@ -51,8 +52,8 @@ export class Pill {
     private readonly viewOf: (
       runId: string,
     ) => PillView | null | Promise<PillView | null>,
-    /** Whether its glass is macOS's dark one, as the panel's is. */
-    private readonly dark = true,
+    /** Gives its window the launcher's glass, as the panel has. */
+    private readonly dress: Dress = dressDark,
   ) {}
 
   /** Follows a run from now on, near the pointer, in place of any before;
@@ -182,7 +183,7 @@ export class Pill {
         if (!window.isDestroyed()) window.setVibrancy(on ? 'hud' : null);
       },
     });
-    setWindowAppearance(window, this.dark ? 'dark' : 'light');
+    this.dress(window);
     // Clicks and the pointer go through it, to what is under it.
     window.setIgnoreMouseEvents(true);
     window.setAlwaysOnTop(true, 'pop-up-menu');

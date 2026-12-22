@@ -14,6 +14,7 @@ import {
   type OverlayView,
 } from '../../../shared/launcher/overlay';
 import { setWindowAppearance, keepInactive } from './appearance';
+import type { Dress } from './glass';
 import type { OverlayWindow } from './overlay';
 import { pageUrl } from './window';
 
@@ -29,7 +30,7 @@ declare const LAUNCHER_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
  */
 export function makeOverlayWindow(
   kind: OverlayKind,
-  dark: boolean,
+  dress: Dress,
   lostKeys: () => void,
 ): OverlayWindow {
   const lock = kind === 'lock';
@@ -70,7 +71,9 @@ export function makeOverlayWindow(
       spellcheck: false,
     },
   });
-  setWindowAppearance(window, material && dark ? 'dark' : 'light');
+  // One on the material has the launcher's glass; a clear one is light.
+  if (material) dress(window);
+  else setWindowAppearance(window, 'light');
   // A lock is above the menu bar and the Dock too, as it covers them.
   window.setAlwaysOnTop(true, lock ? 'screen-saver' : 'pop-up-menu');
   window.setVisibleOnAllWorkspaces(true, {

@@ -15,6 +15,7 @@ import {
 } from '../../shared/capture/cardScreen';
 import type { ipcAdapter } from '../ipc/adapter';
 import { type ChannelIpc, fromOrigin } from '../launcher/ipc';
+import type { Dress } from '../launcher/screen/glass';
 import { launcherOrigin } from '../launcher/screen/window';
 import { CaptureCards } from './cards';
 import { recipesForCapture } from './recipes';
@@ -39,8 +40,8 @@ export interface CaptureScreenDeps {
   onRecipeRun: (listener: (view: unknown) => void) => void;
   /** Carries out what the core answered, as the launcher does. */
   carryOut: (effects: Effect[]) => Promise<boolean>;
-  /** Whether the windows are made in macOS's dark appearance. */
-  dark: boolean;
+  /** Gives each window the launcher's glass, as the panel has. */
+  dress: Dress;
   /** Told whether capture cards are on screen, as that changes. */
   cardsShown?: (on: boolean) => void;
 }
@@ -64,9 +65,9 @@ export function startCaptureScreen(deps: CaptureScreenDeps): CaptureScreen {
     screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const cards = new CaptureCards({
     call: deps.call,
-    makeCards: (keys) => makeCardsWindow(deps.dark, keys),
+    makeCards: (keys) => makeCardsWindow(deps.dress, keys),
     makePin: (capture, bounds, closed) =>
-      makePinWindow(deps.dark, capture, bounds, closed),
+      makePinWindow(deps.dress, capture, bounds, closed),
     workArea,
     picture: (file, width, height) =>
       pictureOf(file, width, height).catch(() => null),
@@ -86,7 +87,7 @@ export function startCaptureScreen(deps: CaptureScreenDeps): CaptureScreen {
   });
   const preview = new ScrollPreview({
     call: deps.call,
-    makeWindow: () => makePreviewWindow(deps.dark),
+    makeWindow: () => makePreviewWindow(deps.dress),
     workArea,
     log,
   });

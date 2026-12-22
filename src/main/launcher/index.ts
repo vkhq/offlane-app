@@ -83,6 +83,7 @@ import { trayRecipesFor, trayRecipesOf } from '../../shared/launcher/edgeTray';
 import type { RulesMenu } from '../../shared/rules/sentence';
 import { EdgeTray } from './screen/edgeTray';
 import { makeEdgeTrayWindow } from './screen/edgeTrayWindow';
+import { type Dress, dressDark } from './screen/glass';
 import { Overlays } from './screen/overlay';
 import { makeOverlayWindow } from './screen/overlayWindow';
 import { Pill } from './screen/pill';
@@ -156,10 +157,10 @@ export interface LauncherDeps {
    *  panel, menu bar icon or hotkey, and doesn't join the core until it
    *  steps in. */
   standingDown?: boolean;
-  /** Whether the launcher's windows are made in macOS's dark appearance,
-   *  as its colours have always been, or in the light one, for a light set
-   *  of a colour scheme. Dark unless said. */
-  dark?: boolean;
+  /** Gives each of the launcher's windows its glass as it is made: macOS's
+   *  dark one, as its colours have always been drawn on, or the light one,
+   *  for a light set of a colour scheme. Dark unless said. */
+  dress?: Dress;
   /** Shows a Pad page in Pad's window, rather than the main window: a
    *  page's row was opened. */
   openPad?: (id: string) => void;
@@ -424,13 +425,13 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     holdHistory: (on) => link.holdHistory(on),
   });
 
+  const dress = deps.dress ?? dressDark;
   // A hotkey's run, shown near the pointer while there is no panel.
-  const pill = new Pill((runId) => link.pillOf(runId), deps.dark !== false);
+  const pill = new Pill((runId) => link.pillOf(runId), dress);
   // What the service shows away from the panel: notes, outlines, lists,
   // grids, and the lock over every display while the keyboard is locked.
   const overlays = new Overlays({
-    make: (kind, lostKeys) =>
-      makeOverlayWindow(kind, deps.dark !== false, lostKeys),
+    make: (kind, lostKeys) => makeOverlayWindow(kind, dress, lostKeys),
     pointer: () => screen.getCursorScreenPoint(),
     workArea: (point) => screen.getDisplayNearestPoint(point).workArea,
     displays: () => {
@@ -449,7 +450,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   // The Top-Edge Tray: files dragged to the top centre of a display are let
   // go of in it, and held there by the core.
   const edgeTray = new EdgeTray({
-    make: (lostKeys) => makeEdgeTrayWindow(deps.dark !== false, lostKeys),
+    make: (lostKeys) => makeEdgeTrayWindow(dress, lostKeys),
     pointer: () => screen.getCursorScreenPoint(),
     display: (point) => {
       const { bounds, workArea } = screen.getDisplayNearestPoint(point);
@@ -826,7 +827,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
           const { interfaceSize, slimStart, returnAfter } = link.look();
           return { interfaceSize, slimStart, returnAfter };
         },
-        deps.dark !== false,
+        dress,
         // The captures' rows are kept as long as the page keeps their view.
         () => kept.forget(),
       );

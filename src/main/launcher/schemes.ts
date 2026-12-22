@@ -107,8 +107,9 @@ export interface SchemesDeps {
   call: (method: string, params?: unknown) => Promise<unknown>;
   /** Whether macOS is in its dark appearance now. */
   systemDark: () => boolean;
-  /** The appearance the launcher's windows were made in, once they have
-   *  been: their glass keeps it until they are next made. */
+  /** The appearance the launcher's windows' glass is in, once it has been
+   *  said: it follows the set in use where the windows can be changed, and
+   *  stays as they were made where they can't. */
   material?: () => SchemeMode | undefined;
   /** The schemes the app kept itself, before the core kept them: read
    *  (null for none), and forgotten once they are in the core. */

@@ -223,7 +223,6 @@ import {
 } from './launcher/screen/nativeLauncher';
 import type { LauncherKind } from '../shared/launcherKind';
 import { SCHEMES_TOPIC } from '../shared/launcher/schemeList';
-import type { SchemeMode } from 'offlane-core/shared/launcher/scheme';
 import { openPage } from './launcher/screen/electron';
 import type { OpenRequest } from 'offlane-core/shared/launcher/types';
 import { launcherOrigin } from './launcher/screen/window';
@@ -248,6 +247,7 @@ import {
 import { DockProgress, underWay } from './dockProgress';
 import { AppLookKeeper } from './appLook';
 import { canSetAppearance } from './launcher/screen/appearance';
+import { glassFollowsSchemes, LauncherGlass } from './launcher/screen/glass';
 import {
   commandQ,
   QUIT_NOTICE_FILE,
@@ -448,9 +448,9 @@ const launcherKindFile = path.join(userData, LAUNCHER_KIND_FILE);
 /** The launcher in use in this run, set as the app starts. */
 let launcherInUse: LauncherKind = 'classic';
 
-/** The appearance the launcher's windows are made in: the one its colour
- *  scheme is in as the app starts. Their glass keeps it for this run. */
-let launcherMaterial: SchemeMode | undefined;
+/** The glass of the launcher's windows: of the appearance its colour
+ *  scheme is in as the app starts, and of the set in use from then on. */
+const launcherGlass = new LauncherGlass();
 // The launcher's colour schemes, which the core keeps; those the app kept
 // in a file of its own, before the core did, are moved into it once. The
 // app's native look may be held light, so whether macOS is dark is read from
@@ -467,8 +467,11 @@ const schemes = new Schemes({
     forget: () => forgetOldSchemes(oldSchemesFile),
   },
   systemDark,
-  material: () => launcherMaterial,
+  material: () => launcherGlass.mode(),
 });
+// Before anything else listens to the schemes: the windows' glass has
+// changed by the time their pages are told what to draw by.
+glassFollowsSchemes(launcherGlass, schemes);
 
 // The main window's colours, which follow macOS's appearance whatever the
 // launcher's colour scheme is.
@@ -1910,7 +1913,7 @@ const recordScreen = startRecordScreen({
       console.warn('[launcher] What the core handed back failed:', error);
     });
   },
-  dark: () => launcherMaterial !== 'light',
+  dress: launcherGlass.dress,
   onRecording: (listener) => work.onRecording(listener),
   onBack: (listener) => work.onBack(listener),
   onAway: (listener) => awayListeners.push(listener),
@@ -2582,7 +2585,7 @@ const appReady = app.whenReady().then(async () => {
   // is made in the appearance it will be drawn in.
   await schemes.refresh();
   if (quitting) return;
-  launcherMaterial = schemes.mode();
+  launcherGlass.follow(schemes.mode());
   // macOS going dark or light, for a launcher that follows it.
   if (process.platform === 'darwin') {
     systemPreferences.subscribeNotification(
@@ -2631,7 +2634,7 @@ const appReady = app.whenReady().then(async () => {
         loginKind,
         windowShown,
         standingDown: launcherInUse === 'native',
-        dark: launcherMaterial !== 'light',
+        dress: launcherGlass.dress,
         openPad: (id) => pad.open(id),
         quitOfflane,
         captureCall: (method, params) => work.asApp(method, params),
@@ -2678,7 +2681,7 @@ const appReady = app.whenReady().then(async () => {
       onBack: (listener) => work.onBack(listener),
       onRecipeRun: (listener) => work.onRecipeRun(listener),
       carryOut: launcher.carryOut,
-      dark: launcherMaterial !== 'light',
+      dress: launcherGlass.dress,
       cardsShown: (on) => panel.cardsShown(on),
     });
   }
