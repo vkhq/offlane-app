@@ -468,6 +468,14 @@
   font-size: var(--text-launcher-saves-to);
 }
 
+/* What gives way first where a row is short of room: it is cut to nothing
+   before anything beside it loses a letter. The number only has to be far
+   greater than one, what the others give way by. */
+@utility launcher-gives-way-first {
+  min-width: 0;
+  flex-shrink: 100000;
+}
+
 /* The list's end: its rows fade out just above the footer and are gone
    under it, so the footer's pills never sit over a row, however short the
    list is made by what is above it. The fade is a fixed length from the

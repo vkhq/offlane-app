@@ -18,6 +18,8 @@ import {
   shownLine,
 } from '../../../shared/launcher/heldSavesTo';
 import { describedBy } from '../describedBy';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 const require = createRequire(import.meta.filename);
 
@@ -294,6 +296,55 @@ describe('the footer’s line', () => {
     assert.equal(describedBy(markup, pill), whole);
   });
 
+  test('with the ⌘K panel open, the line takes the place of ⌘R’s hint', () => {
+    const whole = 'Saves beside the original';
+    const markup = footer({
+      savesTo: whole,
+      details: '1 page · 706 bytes',
+      repeat: 'Repeat: Extract Text, Plain Text',
+      panel: true,
+    });
+    // The line is drawn, whole in its tooltip, and the hint is not.
+    assert.match(
+      markup,
+      /<span id="[^"]+" title="Saves beside the original" class="truncate launcher-saves-to">Saves beside the original<\/span>/,
+    );
+    assert.doesNotMatch(markup, /⌘R|Repeat:/);
+    // What is known of what is held stays beside it.
+    assert.match(markup, /<span class="truncate">1 page · 706 bytes<\/span>/);
+    assert.equal(describedBy(markup, pill), whole);
+    // Once, with its tooltip: never also as words that aren't drawn.
+    assert.equal((markup.match(/Saves beside the original/g) ?? []).length, 2);
+    assert.doesNotMatch(markup, /hidden=""/);
+    // With no line to say, the panel leaves the hint where it was.
+    assert.match(
+      footer({ repeat: 'Repeat: Compress PDF', panel: true }),
+      /⌘R Repeat: Compress PDF/,
+    );
+  });
+
+  test('beside a note drawn whole, it isn’t drawn, and ↵ is still read with it', () => {
+    const whole = 'Saves to: Download Folder';
+    const reason = 'Word needs text to work with: run Extract Text first.';
+    for (const repeat of [undefined, 'Repeat: Compress PDF']) {
+      const markup = footer({
+        savesTo: whole,
+        toast: reason,
+        whole: true,
+        repeat,
+      });
+      // The note keeps its side: no pill for the line beside it.
+      assert.doesNotMatch(markup, /launcher-saves-to/);
+      assert.match(markup, /whitespace-normal[^>]*>Word needs text/);
+      // The row says it meanwhile; ↵'s description is here all the same.
+      assert.match(
+        markup,
+        /<span id="[^"]+" hidden="">Saves to: Download Folder<\/span>/,
+      );
+      assert.equal(describedBy(markup, pill), whole);
+    }
+  });
+
   test('what ↵ does has a role and a name, so its description is heard', () => {
     // A description on an element with no role is never exposed: VoiceOver
     // would not say where the run saves, above all when the line is left
@@ -356,6 +407,54 @@ describe('where the line is said', () => {
     assert.equal(savesLinePlace({ line, note: false, repeat: true }), 'row');
   });
 
+  test('in the footer while the ⌘K panel lies over the rows', () => {
+    // In the place of ⌘R's hint, where it would else be on the row.
+    assert.equal(
+      savesLinePlace({ line, note: false, repeat: true, panel: true }),
+      'footer',
+    );
+    for (const note of [false, true]) {
+      for (const repeat of [false, true]) {
+        assert.equal(
+          savesLinePlace({ line, note, repeat, panel: true }),
+          'footer',
+        );
+      }
+    }
+  });
+
+  test('on the row during a note drawn whole, which keeps the footer’s side', () => {
+    for (const repeat of [false, true]) {
+      assert.equal(
+        savesLinePlace({ line, note: true, whole: true, repeat }),
+        'row',
+      );
+      // Even with the panel open: the footer has nowhere to put it.
+      assert.equal(
+        savesLinePlace({ line, note: true, whole: true, repeat, panel: true }),
+        'row',
+      );
+    }
+    // Only a note that is there is drawn whole.
+    assert.equal(
+      savesLinePlace({ line, note: false, whole: true, repeat: false }),
+      'footer',
+    );
+  });
+
+  test('always one place for a line, never two or none', () => {
+    for (const note of [false, true]) {
+      for (const whole of [false, true]) {
+        for (const repeat of [false, true]) {
+          for (const panel of [false, true]) {
+            const place = savesLinePlace({ line, note, whole, repeat, panel });
+            assert.ok(place === 'row' || place === 'footer');
+          }
+        }
+      }
+    }
+  });
+
   test('nowhere with no line to say', () => {
     for (const none of [null, undefined, '']) {
       assert.equal(
@@ -414,11 +513,141 @@ describe('the line on the selected row', () => {
     assert.ok(!classes.some((name) => name.startsWith('text-launcher')));
     // It is pushed to the right, and the row's kind follows it there.
     assert.ok(classes.includes('ml-auto'));
-    const kind = /<\/span><span class="([^"]*grid[^"]*)">/.exec(
+    const kind = /<span class="([^"]*\bgrid\b[^"]*)">/.exec(
       row.slice(row.indexOf('data-saves-to')),
     )?.[1];
     assert.ok(kind, row);
     assert.ok(!kind.split(' ').includes('ml-auto'), kind);
+  });
+
+  // Measured in the page's own engine with these same rows: the title and
+  // the note's start are to the hundredth of a point where they are
+  // without the line, and the row's kind and height too.
+  describe('beside a long note', () => {
+    const title = 'Pictures for the Web';
+    const steps = 'Resize Images, then Compress Images, then Remove Metadata';
+    const recipe = heldRow(`recipe-${recipeId}`, { title, subtitle: steps });
+    const drawn = (savesTo: { row: string; line: string } | null) =>
+      renderToStaticMarkup(
+        createElement(ResultList, {
+          sections: [{ heading: 'Do Now', items: [recipe, other] }],
+          selected: 0,
+          onSelect: () => {},
+          onRun: () => {},
+          savesTo,
+        }),
+      );
+    const plain = rowOf(drawn(null), recipe.id);
+    const withLine = rowOf(drawn({ row: recipe.id, line }), recipe.id);
+    /** The title's element, whole. */
+    const titleOf = (row: string) =>
+      /<span id="[^"]*" class="[^"]*">Pictures for the Web<\/span>/.exec(
+        row,
+      )?.[0];
+    /** The classes of the element that opens just before `inner`. */
+    const classesBefore = (row: string, inner: RegExp) => {
+      const found = new RegExp(
+        `<span[^>]*class="([^"]*)"[^>]*>(?=${inner.source})`,
+      ).exec(row);
+      assert.ok(found, String(inner));
+      return found[1].split(' ');
+    };
+
+    test('the title is whole, drawn just as it is without the line', () => {
+      assert.equal(title.length, 20);
+      assert.equal(steps.length, 57);
+      assert.ok(titleOf(plain));
+      assert.equal(titleOf(withLine), titleOf(plain));
+      // Nothing between the title and the note that could move the note.
+      assert.match(
+        withLine,
+        /Pictures for the Web<\/span><span class="[^"]*"><span aria-hidden="true"/,
+      );
+      assert.match(
+        plain,
+        /Pictures for the Web<\/span><span class="[^"]*">Resize/,
+      );
+    });
+
+    test('the note’s place is kept at the note’s own width, and reaches the kind', () => {
+      // A copy of the note that isn't drawn or read gives the width.
+      const copy = classesBefore(
+        withLine,
+        /Resize Images[^<]*<\/span><span class="absolute/,
+      );
+      assert.ok(copy.includes('invisible'), copy.join(' '));
+      assert.ok(copy.includes('whitespace-nowrap'), copy.join(' '));
+      assert.match(
+        withLine,
+        /<span aria-hidden="true" class="invisible[^"]*">Resize/,
+      );
+      // Its place never gives way, as the note never did, and grows to
+      // the row's kind, which so stays where it was.
+      const place = classesBefore(
+        withLine,
+        /<span aria-hidden="true" class="invisible/,
+      );
+      for (const name of ['relative', 'flex', 'grow', 'shrink-0']) {
+        assert.ok(place.includes(name), `${name} in ${place.join(' ')}`);
+      }
+      const kindOf = (row: string) =>
+        /<span class="([^"]*\bgrid\b[^"]*)">/.exec(
+          row.slice(row.indexOf('Resize')),
+        )?.[1];
+      assert.ok(kindOf(plain)?.split(' ').includes('ml-auto'));
+      assert.ok(kindOf(withLine)?.split(' ').includes('shrink-0'));
+    });
+
+    test('the note gives way first, whole under the pointer, then the line', () => {
+      const note = new RegExp(
+        `<span title="${steps}" class="([^"]*)">${steps}</span>`,
+      )
+        .exec(withLine)?.[1]
+        .split(' ');
+      assert.ok(note, withLine);
+      assert.ok(note.includes('truncate'));
+      assert.ok(note.includes('launcher-gives-way-first'));
+      assert.ok(!note.includes('shrink-0'));
+      // The note, its tooltip, and the copy that isn't drawn: no more.
+      assert.equal(withLine.split(steps).length - 1, 3);
+      const css = readFileSync(
+        path.join(
+          import.meta.dirname,
+          '../../../renderer/launcher/launcher.css',
+        ),
+        'utf8',
+      );
+      const rule =
+        /@utility launcher-gives-way-first \{\s*min-width: 0;\s*flex-shrink: (\d+);\s*\}/.exec(
+          css,
+        );
+      assert.ok(rule, 'the utility is defined');
+      // So far ahead of the line's own share that the line loses no
+      // letter until the note is gone.
+      assert.ok(Number(rule[1]) >= 10000);
+      const lineClasses = classesBefore(withLine, /Saves to: Download Folder/);
+      assert.ok(
+        lineClasses.includes('min-w-0') && lineClasses.includes('truncate'),
+      );
+      assert.ok(!lineClasses.includes('launcher-gives-way-first'));
+    });
+
+    test('the row keeps its height, and a row without the line is as it was', () => {
+      const rowClasses = (row: string) =>
+        /class="([^"]*h-launcher-row[^"]*)"/.exec(row)?.[1];
+      assert.ok(rowClasses(withLine));
+      assert.equal(
+        rowClasses(withLine)?.replace('bg-launcher-active', ''),
+        rowClasses(plain)?.replace('bg-launcher-active', ''),
+      );
+      assert.doesNotMatch(plain, /invisible|launcher-gives-way-first/);
+    });
+
+    test('a row with no note says the line at its right all the same', () => {
+      const row = rowOf(rowsWith({ row: toolRow.id, line }), toolRow.id);
+      assert.doesNotMatch(row, /invisible|launcher-gives-way-first/);
+      assert.match(row, /class="relative flex grow self-stretch shrink-0"/);
+    });
   });
 
   /** The markup inside the element with this id, to where it closes. */

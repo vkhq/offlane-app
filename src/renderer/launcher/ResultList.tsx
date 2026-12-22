@@ -1040,20 +1040,70 @@ export function ResultList({
                               parts={item.calc?.title}
                             />
                           </span>
-                          {subtitleOf(item) && (
+                          {saves ? (
+                            // A row that says where its run will save. The
+                            // title keeps the width it has without the line,
+                            // and nothing moves as the line arrives: this
+                            // takes the note's place at the note's own width,
+                            // which a copy of the note that isn't drawn
+                            // gives it, and reaches from there to the row's
+                            // kind. Inside it the note gives way first, cut
+                            // with its whole text under the pointer, and
+                            // then the line, which is whole there too.
                             <span
-                              // What is cut here is there whole under the
-                              // pointer.
-                              title={
-                                keepsTitle(item) ? item.subtitle : undefined
-                              }
-                              className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
+                              className={`relative flex grow self-stretch ${keepsTitle(item) ? 'min-w-0' : 'shrink-0'}`}
                             >
-                              <CalcLine
-                                line={item.subtitle!}
-                                parts={item.calc?.subtitle}
-                              />
+                              {subtitleOf(item) && (
+                                <span
+                                  aria-hidden
+                                  className="invisible flex items-center whitespace-nowrap"
+                                >
+                                  <CalcLine
+                                    line={item.subtitle!}
+                                    parts={item.calc?.subtitle}
+                                  />
+                                </span>
+                              )}
+                              <span className="absolute inset-0 flex items-center gap-3">
+                                {subtitleOf(item) && (
+                                  <span
+                                    title={item.subtitle}
+                                    className="truncate text-launcher-soft launcher-gives-way-first"
+                                  >
+                                    <CalcLine
+                                      line={item.subtitle!}
+                                      parts={item.calc?.subtitle}
+                                    />
+                                  </span>
+                                )}
+                                {/* In the line's own colour and size. Part
+                                    of what the row shows, so it is read
+                                    with the row. */}
+                                <span
+                                  data-saves-to
+                                  title={saves}
+                                  className="ml-auto min-w-0 truncate launcher-saves-to"
+                                >
+                                  {saves}
+                                </span>
+                              </span>
                             </span>
+                          ) : (
+                            subtitleOf(item) && (
+                              <span
+                                // What is cut here is there whole under the
+                                // pointer.
+                                title={
+                                  keepsTitle(item) ? item.subtitle : undefined
+                                }
+                                className={`text-launcher-soft ${keepsTitle(item) ? 'min-w-0 truncate' : 'shrink-0'}`}
+                              >
+                                <CalcLine
+                                  line={item.subtitle!}
+                                  parts={item.calc?.subtitle}
+                                />
+                              </span>
+                            )
                           )}
                           {aliasOf(item, aliases) &&
                             aliasOf(item, aliases) !== item.title && (
@@ -1070,20 +1120,6 @@ export function ResultList({
                               className="ml-auto shrink-0 whitespace-nowrap pl-3 text-launcher-small text-launcher-soft"
                             >
                               {UNDO_HINT}
-                            </span>
-                          )}
-                          {saves && (
-                            // At the row's right, before its kind, as ⌘Z's
-                            // hint is: in the line's own colour and size. It
-                            // is cut before the row grows, and is there whole
-                            // under the pointer. Part of what the row shows,
-                            // so it is read with the row.
-                            <span
-                              data-saves-to
-                              title={saves}
-                              className={`${undoable ? '' : 'ml-auto '}min-w-0 truncate pl-3 launcher-saves-to`}
-                            >
-                              {saves}
                             </span>
                           )}
                           {/* The kind, or with ⌘ held its key, in one cell, as wide as

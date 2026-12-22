@@ -46,27 +46,42 @@ export function shownLine(
 }
 
 /**
- * Where the line is said. In the footer, beside whatever note is there,
- * which gives way to it. While the footer shows ⌘R's hint, which names the
- * tool that repeats and is often long, there may be no room to read both:
- * the line is then said on the selected row itself, at its right, where
- * there is room for it whole, and the footer is left to the hint. A note
- * drawn in the hint's place (`note`) is short-lived and gives way, so the
- * line is in the footer again. Null with no line to say.
+ * Where the line is said, in one place and never two. In the footer, beside
+ * whatever note is there, which gives way to it. While the footer shows
+ * ⌘R's hint, which names the tool that repeats and is often long, there may
+ * be no room to read both: the line is then said on the selected row
+ * itself, at its right, and the footer is left to the hint. A short note
+ * drawn in the hint's place (`note`) gives way, so the line is in the
+ * footer again.
+ *
+ * While the ⌘K panel is open (`panel`) it lies over the rows, so the line
+ * is in the footer, where it takes the hint's place: what is selected in
+ * the panel may change where the run saves, and that must be seen. A note
+ * drawn whole (`whole`) keeps the footer's left part to itself, so the line
+ * is on the row then, whatever else: the footer has nowhere to put it.
+ * Null with no line to say.
  */
 export function savesLinePlace({
   line,
   note,
+  whole = false,
   repeat,
+  panel = false,
 }: {
   /** The line, if one is known for the selected row. */
   line: string | null | undefined;
   /** A note is drawn at the footer's left, in the place of ⌘R's hint. */
   note: boolean;
+  /** That note is drawn whole, in a card of its own. */
+  whole?: boolean;
   /** There is something for ⌘R to repeat, so its hint is offered. */
   repeat: boolean;
+  /** The ⌘K panel is open, over the rows. */
+  panel?: boolean;
 }): 'footer' | 'row' | null {
   if (!line) return null;
+  if (note && whole) return 'row';
+  if (panel) return 'footer';
   return repeat && !note ? 'row' : 'footer';
 }
 

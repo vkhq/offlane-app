@@ -58,6 +58,9 @@ type FooterProps = {
   /** What ↵ does with the run card's button that has the keys, if one
    *  has them: said in place of the selected row's actions. */
   card?: string;
+  /** The ⌘K panel is open, over the rows: where the run will save is then
+   *  said here, in the place of the hint for ⌘R. */
+  panel?: boolean;
 };
 
 /** The short pulse of a note said afresh, only where motion is wanted. */
@@ -189,15 +192,11 @@ export function Footer({
   command,
   savesTo,
   card,
+  panel = false,
 }: FooterProps) {
   const savesToId = useId();
   const enterId = useId();
   const enterKeyId = useId();
-  // Said at the left, after what is known of what is held.
-  const said =
-    toast ??
-    ([details, repeat && `⌘R ${repeat}`].filter(Boolean).join(' · ') ||
-      undefined);
   const action = item?.actions[0];
   // What ⌘↵ does, when the row has it.
   const second = item ? secondaryOf(item) : null;
@@ -205,15 +204,27 @@ export function Footer({
   const dial = (item?.dial?.stops.length ?? 0) > 0;
   // A note drawn whole: it must never be cut, so nothing shares its side.
   const wholeNote = whole && toast !== null;
-  // Only with the action it describes, and while no note is drawn whole:
-  // the line keeps its width, and would leave the note none.
-  const line = item && action && !wholeNote ? savesTo : null;
-  // ⌘R's hint names the tool that repeats, and is often long ("Repeat:
-  // Extract Text, Plain Text"): where a run will save is left out beside
-  // it rather than cut to nothing. The selected row says it instead (see
-  // savesLinePlace), and it is read with ↵'s action.
-  const repeatFirst =
-    savesLinePlace({ line, note: toast !== null, repeat: !!repeat }) === 'row';
+  // Only with the action it describes.
+  const line = item && action ? savesTo : null;
+  // Where the line is said (see savesLinePlace). Beside the hint for ⌘R, which
+  // names the tool that repeats and is often long ("Repeat: Extract Text,
+  // Plain Text"), it is left out here rather than cut to nothing, and so
+  // it is beside a note drawn whole, which keeps its side to itself: the
+  // selected row says it instead. It is read with what ↵ does all the same.
+  const place = savesLinePlace({
+    line,
+    note: toast !== null,
+    whole: wholeNote,
+    repeat: !!repeat,
+    panel,
+  });
+  const repeatFirst = place === 'row';
+  // While the ⌘K panel lies over the rows the line is drawn here, and
+  // takes the place of the hint for ⌘R, which has no room beside it.
+  const hint = repeat && !(panel && place === 'footer') && `⌘R ${repeat}`;
+  // Said at the left, after what is known of what is held.
+  const said =
+    toast ?? ([details, hint].filter(Boolean).join(' · ') || undefined);
   if (card) {
     // The keys are on a card's button: ↵ presses it, not the row's action.
     return (
