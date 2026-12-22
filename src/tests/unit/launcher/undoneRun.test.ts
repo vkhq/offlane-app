@@ -675,6 +675,70 @@ describe('⌘Z after the newest run’s time has passed', () => {
     assert.equal(late([], [], []), false);
   });
 
+  test('is not said of a run dismissed: there is nothing left to undo', () => {
+    // Dismiss, on a run's card or its row, has the core let go of the run:
+    // it is listed neither as a card nor as a row from then on, in this
+    // show of the panel or the next.
+    const nothing: UndoNext = { what: null, until: null };
+    const late = until + 1;
+    assert.equal(tooLateToUndo([], [], late, nothing, false, []), false);
+    // Whatever the core last said of it, should that not have changed yet.
+    assert.equal(tooLateToUndo([], [], late, named, false, []), false);
+    assert.equal(
+      undoNoteOf(undoNote(0, 0), null, false).text,
+      'Nothing to undo',
+    );
+    // Dismissed within its time, there is nothing to undo either.
+    assert.equal(tooLateToUndo([], [], until, nothing, false, []), false);
+    assert.equal(runToUndo([], [], until, nothing), undefined);
+    // An older run still shown is then the newest: it is too late for
+    // that one, by its card or by its row.
+    const older = job('c', { endedAt: ended.endedAt! - 60_000 });
+    assert.equal(tooLateToUndo([older], [], late, nothing, false, []), true);
+    const row = finishedItem({
+      id: '11111111-2222-4333-8444-555555555555',
+      title: 'Muted clip.mov',
+      detail: '',
+      state: 'done',
+      made: 1,
+      endedAt: ended.endedAt! - 60_000,
+      carded: false,
+      seen: true,
+      retry: false,
+      undo: true,
+    });
+    assert.equal(tooLateToUndo([], [], late, nothing, false, [row]), true);
+  });
+
+  test('a dismissed run is the core’s to let go of, not the page’s to keep', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    const action = app.slice(
+      app.indexOf('const jobAction = ('),
+      app.indexOf('const undoLatest = () =>'),
+    );
+    // Only the page's own card of an undone run is dismissed here; any
+    // other is the core's, which lists the run no more.
+    assert.match(
+      action,
+      /if \(undoneIds\.includes\(id\)\) \{[\s\S]*?return Promise\.resolve\(\);\s*\}\s*return \(\s*window\.launcher\s*\.jobAction\(id, action\)/,
+    );
+    // And ⌘Z is judged by what the core lists now, nothing kept aside.
+    const undo = app.slice(
+      app.indexOf('const undoLatest = () =>'),
+      app.indexOf('const cancelRun = () =>'),
+    );
+    assert.match(
+      undo,
+      /const late = tooLateToUndo\(\s*coreJobs,[\s\S]{0,300}coreFinished,\s*\);/,
+    );
+  });
+
   test('the footer says so, and how the result is still reached', () => {
     assert.equal(
       TOO_LATE_TO_UNDO,

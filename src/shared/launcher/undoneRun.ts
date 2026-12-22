@@ -84,6 +84,14 @@ export function undoableRun(
  * no card that has ended, the run that ended last is the newest row under
  * Just Finished (`rows`, as the core lists them, newest first), and it had
  * something to undo while its row still offers Undo.
+ *
+ * A run dismissed, from its card or from its row, is nothing left: the
+ * core lets go of it whole, so no card and no row is its, here or in the
+ * next show of the panel. ⌘Z after that is not too late for it but has
+ * nothing to undo, and says so: the person sent the run away, and "Use
+ * Show in Finder on the result" would point to a result the launcher no
+ * longer shows. It is too late only for a run still shown, such as an
+ * older one whose card or row is left.
  */
 export function tooLateToUndo(
   jobs: readonly QuickJob[],
