@@ -17,6 +17,7 @@ import {
   ADD_FILE,
   enterAdds,
   enterHolds,
+  returnAddsChosen,
 } from '../../../shared/launcher/returnOnFile';
 
 const require = createRequire(import.meta.filename);
@@ -64,6 +65,26 @@ describe('what ↵ does on a row in Add Files', () => {
     assert.equal(enterAdds(file({ source: 'app' }), true), false);
     assert.equal(enterAdds(file({ source: 'held' }), true), false);
     assert.equal(enterAdds(undefined, true), false);
+  });
+});
+
+describe('the rows chosen, in Add Files', () => {
+  const other = file({ id: 'file:2', title: 'fell.png' });
+
+  test('are what ↵ adds, as ⇥ does, even one alone', () => {
+    // ⌘-click chooses a row without selecting it: with the selected row
+    // added instead, a file the person didn't pick was added.
+    assert.equal(returnAddsChosen([other], true), true);
+    assert.equal(returnAddsChosen([file(), other], true), true);
+  });
+
+  test('with none chosen, ↵ is the selected row’s own', () => {
+    assert.equal(returnAddsChosen([], true), false);
+  });
+
+  test('never outside Add Files, where they are held with ⇥', () => {
+    assert.equal(returnAddsChosen([other], false), false);
+    assert.equal(returnAddsChosen([file(), other], false), false);
   });
 });
 
@@ -126,7 +147,7 @@ describe('the launcher’s ↵', () => {
   test('adds every file chosen, where it would else ask for ⇥', () => {
     assert.match(
       app,
-      /if \(chosen > 1 && addingFiles && !meta\) \{\s+holdRows\(ticked\);\s+return;/,
+      /if \(!meta && returnAddsChosen\(ticked, addingFiles\)\) \{\s+holdRows\(ticked\);\s+return;/,
     );
   });
 

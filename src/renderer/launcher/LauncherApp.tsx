@@ -50,6 +50,7 @@ import {
   ADD_FILE,
   enterAdds,
   enterHolds,
+  returnAddsChosen,
   SHOW_ACTIONS,
 } from '../../shared/launcher/returnOnFile';
 import {
@@ -1276,10 +1277,11 @@ export function LauncherApp() {
       return;
     }
     // Several chosen: they are held with ⇥, not opened. In Add Files ↵
-    // adds them, as it adds one.
+    // adds them, as it adds one; and one chosen alone, which may not be
+    // the selected row, is the one added, as ⇥ adds it.
     const ticked = tickedInOrder(ticks, rows);
     const chosen = ticked.length;
-    if (chosen > 1 && addingFiles && !meta) {
+    if (!meta && returnAddsChosen(ticked, addingFiles)) {
       holdRows(ticked);
       return;
     }

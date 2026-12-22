@@ -40,3 +40,13 @@ export const enterAdds = (
   !!item &&
   (item.source === 'file' || item.source === 'output') &&
   !item.folder;
+
+/** Whether ↵ in Add Files adds the rows chosen (⇧↓, ⌘-click) rather than
+ *  the selected row: whenever any are, as ⇥ adds them. One row chosen by
+ *  ⌘-click need not be the selected one, and it is the chosen one that is
+ *  marked and read as chosen, so adding the selected row instead would add
+ *  a file the person didn't pick. */
+export const returnAddsChosen = (
+  chosen: readonly LauncherItem[],
+  adding: boolean,
+): boolean => adding && chosen.length > 0;
