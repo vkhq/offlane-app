@@ -166,11 +166,14 @@ const SURFACES = {
   'a tag in a field': ['field', 'tag'],
   'a field’s button under the pointer': ['field', 'press'],
   'a quicklink’s tile': ['icon-tile'],
+  'a quicklink’s tile in a field': ['field', 'icon-tile'],
+  'a quicklink’s tile on the selected row': ['active', 'icon-tile'],
   'a chosen file’s tick': ['ticked'],
   'the note of a drag over the launcher': ['drop-note'],
   'a grid’s card over the windows': ['bare', 'note'],
   'a grid’s card over a cell': ['bare', 'field', 'note'],
   'a grid’s card over the chosen cells': ['bare', 'active', 'note'],
+  'a grid’s card over a chosen cell': ['bare', 'field', 'active', 'note'],
   'a run’s card': ['card'],
   'a failed run’s card': ['card-failed'],
   'the main button of a run’s card': ['card', 'bar'],
@@ -224,10 +227,11 @@ const GRID_CARD: readonly Surface[] = [
   'a grid’s card over the windows',
   'a grid’s card over a cell',
   'a grid’s card over the chosen cells',
+  'a grid’s card over a chosen cell',
 ];
 /** How many pairs of a text's colour and a ground were found by reading
  *  every coloured text of src/renderer/launcher where it is drawn. */
-const PAIRS = 113;
+const PAIRS = 117;
 const HEAT_BLOCKS: readonly Surface[] = [
   'a heat map’s block, 1 of 5',
   'a heat map’s block, 2 of 5',
@@ -279,9 +283,15 @@ const READ: readonly {
     target: TEXT_CONTRAST,
   },
   {
-    // A name's colour as a sign: a quicklink's icon, a chosen file's tick.
+    // A name's colour as a sign: a quicklink's icon, in a field's box and
+    // in the menu it is chosen from, and a chosen file's tick.
     token: 'ink',
-    on: ['a quicklink’s tile', 'a chosen file’s tick'],
+    on: [
+      'a quicklink’s tile',
+      'a quicklink’s tile in a field',
+      'a quicklink’s tile on the selected row',
+      'a chosen file’s tick',
+    ],
     target: MARK_CONTRAST,
   },
   {
@@ -1347,6 +1357,7 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
       'a grid’s card over the windows',
       'a grid’s card over a cell',
       'a grid’s card over the chosen cells',
+      'a grid’s card over a chosen cell',
       'a capture’s text on a window',
       'a capture’s button under the pointer',
       'a note over a picture',
@@ -1437,6 +1448,66 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
       );
     assert.ok(at(set.line) < TEXT_CONTRAST);
     assert.ok(at(sheet.press) >= TEXT_CONTRAST);
+  });
+
+  test('a quicklink’s icon is read on its tile where the tile is drawn', () => {
+    // The tile lies in a field's box, and on the rows of the menu it is
+    // chosen from, the selected one among them: never on the panel alone.
+    assert.match(
+      component('views/form/parts.tsx'),
+      /bg-launcher-icon-tile">\s*<Icon size=\{12\} className="text-launcher-ink"/,
+    );
+    assert.match(
+      component('views/FormView.tsx'),
+      /boxClass\(invalid\)\} flex h-launcher-field[\s\S]{0,600}\{trailing\}/,
+    );
+    assert.match(
+      component('views/form/Menu.tsx'),
+      /index === active \? 'bg-launcher-active' : ''[\s\S]{0,80}\{option\.icon\}/,
+    );
+    const TILES: readonly Surface[] = [
+      'a quicklink’s tile',
+      'a quicklink’s tile in a field',
+      'a quicklink’s tile on the selected row',
+    ];
+    const least = (shown: SchemeColours, mode: SchemeMode, tile: string) =>
+      Math.min(
+        ...TILES.flatMap((surface) =>
+          Object.values(GLASS[mode]).map((glass) =>
+            ratio({ ...shown, 'icon-tile': tile }, shown.ink, surface, glass),
+          ),
+        ),
+      );
+    // A tile fitted to the panel alone fell short in a field and on the
+    // selected row: Sand's dark set, as it was drawn.
+    const sand = EVERY_SCHEME.find(({ name }) => name === 'Sand');
+    assert.ok(sand);
+    const was = drawn(sand.state, 'dark', false);
+    assert.equal(least(was.shown, 'dark', '#c98a2bd8').toFixed(2), '2.91');
+    assert.equal(was.shown['icon-tile'], '#c98a2bce');
+    let gaveWay = 0;
+    for (const { state, name } of EVERY_SCHEME) {
+      for (const mode of SCHEME_MODES) {
+        for (const more of [false, true]) {
+          const { set, shown } = drawn(state, mode, false, more);
+          const tile = shown['icon-tile'];
+          assert.ok(least(shown, mode, tile) >= MARK_CONTRAST, name);
+          if (tile === set['icon-tile']) continue;
+          gaveWay += 1;
+          // Its own colour, only more see-through, and no more than it
+          // must be: one step back falls short somewhere.
+          assert.equal(tile.slice(0, 7), set['icon-tile'].slice(0, 7), name);
+          const back = withAlpha(tile, rgbaOf(tile).a + 1 / 255);
+          assert.ok(least(shown, mode, back) < MARK_CONTRAST, name);
+          // The fills under it are not what gave way for it: a tile that
+          // nothing is seen through would have taken them away whole.
+          const base = more ? moreContrast(set) : set;
+          assert.equal(shown.active, base.active, name);
+          assert.equal(shown.field, base.field, name);
+        }
+      }
+    }
+    assert.ok(gaveWay > 0);
   });
 
   test('the note of a drag is the brand colour moved the least its text needs', () => {

@@ -278,11 +278,12 @@ const PLAIN: readonly Ground[] = [
 
 /** The grounds of the card of a grid that covers a display, whose window
  *  has no material: on the person's windows, on a cell of the grid, and
- *  on the cells chosen. */
+ *  on the cells chosen, whose fill lies over the cells' and between them. */
 const GRID_CARD: readonly Ground[] = [
   ['window', 'note'],
   ['window', 'field', 'note'],
   ['window', 'active', 'note'],
+  ['window', 'field', 'active', 'note'],
 ];
 
 /** The grounds with a fill worked out here in them, which names are
@@ -336,9 +337,19 @@ export const READ_ON_GLASS: readonly {
     ],
     least: TEXT,
   },
-  // A name's colour as a sign: a quicklink's icon on its tile, and the
-  // tick of a file chosen with others.
-  { token: 'ink', on: [['icon-tile'], ['ticked']], least: MARK },
+  // A name's colour as a sign: a quicklink's icon on its tile, which lies
+  // in a field's box and on a row of the menu it is chosen from, selected
+  // or not; and the tick of a file chosen with others.
+  {
+    token: 'ink',
+    on: [
+      ['icon-tile'],
+      ['field', 'icon-tile'],
+      ['active', 'icon-tile'],
+      ['ticked'],
+    ],
+    least: MARK,
+  },
   // Grey text: a name's pill lies on a calculation's card, selected,
   // under the pointer or neither; the footer's note pulses as it is said;
   // a key's hint is written in a button, under the pointer too, and on a
@@ -602,17 +613,22 @@ export function onGlass(
     );
   });
   // A fill the ink itself can't be read on is made fainter until it can,
-  // on every ground of the set's own fills that it is part of.
+  // on every ground of the set's own fills that it is the top of. A fill
+  // under another is not what the ink is written on there: a quicklink's
+  // tile on the selected row is the tile's to answer for, and making the
+  // row's fill fainter under a tile nothing is seen through would only
+  // take the row's fill away.
   for (const fill of FILLS) {
     const held = READ_ON_GLASS.filter(({ token }) => token === 'ink').map(
       ({ on, least }) => ({
         least,
-        grounds: on.filter(
-          (ground) =>
+        grounds: on.filter((ground) => {
+          const top = ground.at(-1);
+          return (
             plain(ground) &&
-            (ground.includes(fill) ||
-              (fill === 'active' && ground.includes('hover'))),
-        ),
+            (top === fill || (fill === 'active' && top === 'hover'))
+          );
+        }),
       }),
     );
     drawn[fill] = first(weaker(colours[fill]), (tried) => {
