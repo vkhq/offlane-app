@@ -307,6 +307,24 @@ describe('the app’s windows and the glass', () => {
     assert.match(index, /launcherGlass\.follow\(schemes\.mode\(\)\);/);
   });
 
+  test('the launcher, the capture windows and the recording bar are handed the glass that follows', () => {
+    // Left without it, each falls back to the dark glass alone, which
+    // never changes, while the pages are told their glass has.
+    const starters = [
+      'startRecordScreen({',
+      'startLauncher({',
+      'startCaptureScreen({',
+    ];
+    const handed = 'dress: launcherGlass.dress,';
+    for (const [at, starter] of starters.entries()) {
+      const from = index.indexOf(starter);
+      const next = starters[at + 1];
+      const to = next ? index.indexOf(next) : index.length;
+      assert.ok(from > 0 && to > from, starter);
+      assert.ok(index.slice(from, to).includes(handed), starter);
+    }
+  });
+
   test('no launcher window is made in a glass it then keeps', () => {
     const files = readdirSync(mainDir, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts'))
