@@ -806,7 +806,7 @@ export function SidePane({ cell }: { cell: GridCell | undefined }) {
             {side.chain.map((link, at) => (
               <li key={at} className="flex items-center gap-2.5 py-1">
                 <span
-                  className={`size-launcher-dot shrink-0 rounded-launcher-pill-css squircle ${link.end ? 'bg-launcher-danger ring-2 ring-launcher-asks' : 'bg-launcher-faint'}`}
+                  className={`size-launcher-dot shrink-0 rounded-launcher-pill-css squircle ${link.end ? 'bg-launcher-state-end ring-2 ring-launcher-asks' : 'bg-launcher-faint'}`}
                 />
                 <span
                   className={`min-w-0 truncate ${link.end ? 'text-launcher-error-soft' : 'text-launcher-ink'}`}

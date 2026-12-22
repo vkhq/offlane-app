@@ -13,6 +13,7 @@ import {
   contrast,
   hexOf,
   MARK_CONTRAST,
+  moreContrast,
   over,
   type Rgba,
   rgbaOf,
@@ -24,46 +25,45 @@ import {
   TEXT_CONTRAST,
 } from 'offlane-core/shared/launcher/scheme';
 
-/** A window behind the panel at its lightest and its darkest, taken as
- *  let through whole: the material never makes white lighter or black
- *  darker, so whatever it does, the glass lies between these. */
+/** A window let through whole, with nothing of the material over it: what
+ *  lies under the tint of a clear window's cards and notes, which have no
+ *  material, and the most any glass could let through. */
 export const WHITE_WINDOW = '#ffffff';
 export const BLACK_WINDOW = '#000000';
 
-/** What the dark glass was measured to let through under the tint: with
- *  light windows behind it (the panel came out #5c5c5b under the
- *  launcher's own tint, #0c0c0c at 0.6) and with dark ones (#3c3c3a). */
-export const MEASURED_GLASS = { light: '#d4d4d4', dark: '#848484' } as const;
+/**
+ * What the dark glass lets through, as measured on a Mac (a dark set,
+ * macOS Light, the page's tint #0c0c0c at 0.85, the screen captured and
+ * converted to sRGB). Over a borderless pure white window the empty panel
+ * was #232323 at five spots and the selected row #393939, which is the
+ * panel under the row's fill (35 + 0.1 × 220 = 57), so these are the
+ * colours as composited; under the tint that is (35 − 10.2) / 0.15 ≈ 165,
+ * #a5a5a5, true to about ±7. Over a pure black window the panel was
+ * #0e0e0e and the row #272727: about #191919 under the tint. So the
+ * material darkens a white window a good deal; it is never let through
+ * whole.
+ */
+export const MEASURED_GLASS = { white: '#a5a5a5', black: '#191919' } as const;
+
+/** The lightest glass a dark set is drawn for: the measure over a white
+ *  window, with its error and a margin over that. */
+export const LIGHTEST_DARK_GLASS = '#b4b4b4';
 
 /**
- * What lies under the tint where text is written straight on the panel:
- * the worst of any window, and the measures between. The capture cards and
- * the notes of a clear window have no material at all, so a white window
- * under their tint is exactly what it is here.
+ * What can lie under the tint of a set, at its lightest and its darkest;
+ * everything read is held to both. Under a dark set the lightest is the
+ * glass above; its darkest is taken as black let through whole, darker
+ * than the measure, which only helps a dark set. The light glass under a
+ * light set has not been measured, so there both a white and a black
+ * window are taken as let through whole: the worst it could be.
  */
-export const PANEL_GLASS: readonly string[] = [
-  WHITE_WINDOW,
-  MEASURED_GLASS.light,
-  MEASURED_GLASS.dark,
-  BLACK_WINDOW,
-];
-
-/**
- * The glass that text on a fill, and text in a colour that says something,
- * is held to at 4.5:1. A fill (the selected row, the footer's bar, a field)
- * lightens a dark panel, so under a dark set there is no room for one over
- * a white window let through whole: at a tint of 0.6 the panel is #6d6d6d
- * there, on which white itself has 5.2:1, and a fill faint enough to keep
- * 4.5:1 can't be seen. A colour that says something (red for what went
- * wrong, green for what is done) would have to be all but white there, and
- * say nothing. Both are therefore held to the lightest glass measured under
- * a dark set, and over a white window let through whole to what large text
- * needs, 3:1. A light set, which has no measure, is held to any window.
- */
-export const KNOWN_GLASS: Record<SchemeMode, readonly string[]> = {
-  dark: [MEASURED_GLASS.light, MEASURED_GLASS.dark, BLACK_WINDOW],
-  light: PANEL_GLASS,
+export const GLASS: Record<SchemeMode, readonly string[]> = {
+  dark: [LIGHTEST_DARK_GLASS, BLACK_WINDOW],
+  light: [WHITE_WINDOW, BLACK_WINDOW],
 };
+
+/** What can lie under a tint with no material: any window, whole. */
+const NO_GLASS: readonly string[] = [WHITE_WINDOW, BLACK_WINDOW];
 
 /** What text is written on, over the panel's tint. */
 export const GROUNDS = [
@@ -113,80 +113,60 @@ export function groundOf(
   }
 }
 
-/** What is read, where, and how well it has to be: text at 4.5:1; what
- *  only marks a place (a placeholder, the search icon) and the lines that
- *  say what has the keys, at 3:1. `says` marks a colour that says
- *  something by its hue. */
+/** What is read, where, and how well it has to be: all text at 4.5:1,
+ *  a placeholder among it; the lines that say what has the keys at 3:1. */
 export const READ_ON_GLASS: readonly {
   token: SchemeToken;
   on: readonly Ground[];
   least: number;
-  says?: true;
 }[] = [
   { token: 'ink', on: GROUNDS, least: TEXT_CONTRAST },
   { token: 'soft', on: GROUNDS, least: TEXT_CONTRAST },
-  { token: 'faint', on: ['panel'], least: MARK_CONTRAST },
+  { token: 'faint', on: ['panel', 'field'], least: TEXT_CONTRAST },
   { token: 'focus', on: ['panel'], least: MARK_CONTRAST },
   { token: 'focus-edge', on: ['panel'], least: MARK_CONTRAST },
   { token: 'focus-strong', on: ['panel'], least: MARK_CONTRAST },
-  { token: 'error', on: ['panel'], least: TEXT_CONTRAST, says: true },
-  { token: 'error-soft', on: ['panel'], least: TEXT_CONTRAST, says: true },
-  { token: 'danger', on: ['panel', 'menu'], least: TEXT_CONTRAST, says: true },
-  { token: 'done', on: ['panel'], least: TEXT_CONTRAST, says: true },
-  { token: 'insert', on: ['panel'], least: TEXT_CONTRAST, says: true },
-  { token: 'insert-hover', on: ['panel'], least: TEXT_CONTRAST, says: true },
-  {
-    token: 'calc-unit',
-    on: ['panel', 'active'],
-    least: TEXT_CONTRAST,
-    says: true,
-  },
-  {
-    token: 'calc-operator',
-    on: ['panel', 'active'],
-    least: TEXT_CONTRAST,
-    says: true,
-  },
+  { token: 'error', on: ['panel'], least: TEXT_CONTRAST },
+  { token: 'error-soft', on: ['panel'], least: TEXT_CONTRAST },
+  { token: 'danger', on: ['panel', 'menu'], least: TEXT_CONTRAST },
+  { token: 'done', on: ['panel'], least: TEXT_CONTRAST },
+  { token: 'insert', on: ['panel'], least: TEXT_CONTRAST },
+  { token: 'insert-hover', on: ['panel'], least: TEXT_CONTRAST },
+  { token: 'calc-unit', on: ['panel', 'active'], least: TEXT_CONTRAST },
+  { token: 'calc-operator', on: ['panel', 'active'], least: TEXT_CONTRAST },
 ];
+
+/** A grid's dots, which say by their hue what a tile is: each is made from
+ *  a colour that is also text, and is its own token in the launcher's CSS
+ *  (--color-launcher-state-…). A dot needs what a mark needs, 3:1, which
+ *  leaves it far more of its hue than text's 4.5:1 would. */
+export const DOTS: readonly (readonly [string, SchemeToken])[] = [
+  ['state-end', 'danger'],
+  ['state-private', 'done'],
+  ['state-network', 'calc-operator'],
+];
+
+/** Where a dot is drawn: on a tile, selected or not. */
+const DOT_GROUNDS: readonly Ground[] = ['panel', 'active'];
 
 /** The fills text is written on, which a set that can't be read on them
  *  has made fainter. */
 const FILLS = ['active', 'bar', 'field'] as const;
 
-/**
- * The contrast something needs on `ground` with `glass` under the tint,
- * where `least` is what it needs at most. Text straight on the panel in
- * the set's own ink needs it over any window; on a fill, or in a colour
- * that says something, over the glass that is known, and what large text
- * needs over the rest.
- */
-export function needOn(
-  ground: Ground,
-  glass: string,
-  mode: SchemeMode,
-  least: number,
-  says = false,
-): number {
-  const held =
-    (ground === 'panel' && !says) || KNOWN_GLASS[mode].includes(glass);
-  return held ? least : Math.min(least, MARK_CONTRAST);
-}
-
-/** Whether `text` has the contrast it needs on each of these grounds of a
- *  set, over every glass. */
+/** Whether `text` has at least this contrast on each of these grounds of
+ *  a set, over the lightest and the darkest glass. */
 export function readOnGlass(
   text: string,
   colours: SchemeColours,
   on: readonly Ground[],
   mode: SchemeMode,
   least: number,
-  says = false,
+  glasses: readonly string[] = GLASS[mode],
 ): boolean {
   return on.every((ground) =>
-    PANEL_GLASS.every(
+    glasses.every(
       (glass) =>
-        contrast(rgbaOf(text), groundOf(colours, ground, glass)) >=
-        needOn(ground, glass, mode, least, says),
+        contrast(rgbaOf(text), groundOf(colours, ground, glass)) >= least,
     ),
   );
 }
@@ -242,12 +222,13 @@ function first(tries: Iterable<string>, passes: (tried: string) => boolean) {
 
 /**
  * A set as it is drawn over the glass: its own colours, each made only as
- * strong as it must be to be read on the worst of what can lie behind.
+ * strong as it must be to be read on the lightest and the darkest glass.
  * A colour that can be read already is left exactly as it is.
  *
  * The tint is the set's own. Only a set whose ink, at its strongest, can't
- * be read on its panel over some window has it made stronger, as little as
- * makes the ink readable: none of the sets Offlane comes with is one.
+ * be read on its tint has it made stronger, as little as makes the ink
+ * readable: over the glass, and over a window with no glass at all, as a
+ * capture's card lies on one. None of the sets Offlane comes with is one.
  */
 export function onGlass(
   colours: SchemeColours,
@@ -255,17 +236,16 @@ export function onGlass(
 ): SchemeColours {
   const drawn = { ...colours };
   const ink = solid(colours.ink);
-  const reads = (
-    text: string,
-    on: readonly Ground[],
-    least: number,
-    says?: true,
-  ) => readOnGlass(text, drawn, on, mode, least, says);
+  const reads = (text: string, on: readonly Ground[], least: number) =>
+    readOnGlass(text, drawn, on, mode, least);
 
   // The panel first: everything else lies on it.
   drawn.tint = first(stronger(colours.tint, solid(colours.tint)), (tint) => {
     drawn.tint = tint;
-    return reads(ink, ['panel'], TEXT_CONTRAST);
+    return (
+      reads(ink, ['panel'], TEXT_CONTRAST) &&
+      readOnGlass(ink, drawn, ['panel'], mode, TEXT_CONTRAST, NO_GLASS)
+    );
   });
   // A fill the ink itself can't be read on is made fainter until it can.
   for (const fill of FILLS) {
@@ -275,9 +255,9 @@ export function onGlass(
     });
   }
   // Then what is read, each on every ground it is written on.
-  for (const { token, on, least, says } of READ_ON_GLASS) {
+  for (const { token, on, least } of READ_ON_GLASS) {
     drawn[token] = first(stronger(colours[token], ink), (tried) =>
-      reads(tried, on, least, says),
+      reads(tried, on, least),
     );
   }
   // A colour that came out as it went in is the set's own, as it was
@@ -290,35 +270,77 @@ export function onGlass(
   return drawn;
 }
 
+/** A grid's dots for a set, by their token's name: the set's own colour
+ *  for each, made only as strong as a mark must be on the set as it is
+ *  drawn (`drawn`, from onGlass). */
+export function dotsOnGlass(
+  colours: SchemeColours,
+  drawn: SchemeColours,
+  mode: SchemeMode,
+): Record<string, string> {
+  const ink = solid(colours.ink);
+  return Object.fromEntries(
+    DOTS.map(([dot, token]) => [
+      dot,
+      first(stronger(colours[token], ink), (tried) =>
+        readOnGlass(tried, drawn, DOT_GROUNDS, mode, MARK_CONTRAST),
+      ),
+    ]),
+  );
+}
+
 /** The fills the launcher's CSS makes from a colour that is also text (a
  *  cell asked for once, a list's bars, a heat map's blocks): each keeps the
- *  set's own colour, by a token of its own, while the text is stronger.
- *  Always written for a set: the launcher's CSS has its own set's there,
- *  which would otherwise be drawn under every other set. */
+ *  set's own colour, by a token of its own, while the text is stronger. */
 const FILL_OF: readonly (readonly [SchemeToken, string])[] = [
   ['danger', 'danger-fill'],
   ['calc-unit', 'calc-unit-fill'],
 ];
 
-/** When the glass's colours are drawn: always, but under Increase
- *  Contrast, whose own stronger tint and text stay as they are. */
+/** When the glass's colours are drawn: without Increase Contrast, and
+ *  with it. */
 export const GLASS_MEDIA = '(prefers-contrast: no-preference)';
+export const MORE_CONTRAST_MEDIA = '(prefers-contrast: more)';
+
+/** The declarations that draw `set` as it is over the glass: the colours
+ *  that are stronger there, the fills that keep the set's own, and the
+ *  dots. `always` writes the fills and dots even where no text changed. */
+function declarations(
+  set: SchemeColours,
+  mode: SchemeMode,
+  always: boolean,
+): string {
+  const drawn = onGlass(set, mode);
+  const changed = SCHEME_TOKENS.filter(
+    (token) => drawn[token] !== set[token],
+  ).map((token) => `--color-launcher-${token}:${drawn[token]};`);
+  const dots = dotsOnGlass(set, drawn, mode);
+  const moved = DOTS.some(([dot, token]) => dots[dot] !== drawn[token]);
+  if (changed.length === 0 && !moved && !always) return '';
+  return [
+    ...changed,
+    ...FILL_OF.map(
+      ([token, fill]) => `--color-launcher-${fill}:${set[token]};`,
+    ),
+    ...DOTS.map(([dot]) => `--color-launcher-${dot}:${dots[dot]};`),
+  ].join('');
+}
 
 /**
  * The CSS that draws a set as it is over the glass, to follow the set's
- * own (see schemeCss): the colours that are stronger there, and the fills
- * that keep the set's own. The colours are checked again here, as
- * the text becomes a stylesheet.
+ * own (see schemeCss). Without Increase Contrast: the colours that are
+ * stronger there, the fills that keep the set's own, and the dots; always
+ * written, as the launcher's CSS has its own set's there, which would
+ * otherwise be drawn under every other set. With Increase Contrast the
+ * set's stronger tint and text stay as they are; only what still couldn't
+ * be read is written. The colours are checked again here, as the text
+ * becomes a stylesheet.
  */
 export function glassCss(colours: SchemeColours, mode: SchemeMode): string {
   const checked = schemeColoursOf(colours, mode);
-  const drawn = onGlass(checked, mode);
-  const changed = SCHEME_TOKENS.filter(
-    (token) => drawn[token] !== checked[token],
-  ).map((token) => `--color-launcher-${token}:${drawn[token]};`);
-  const fills = FILL_OF.map(
-    ([token, fill]) => `--color-launcher-${fill}:${checked[token]};`,
+  const more = declarations(moreContrast(checked), mode, false);
+  return (
+    `@media ${GLASS_MEDIA}{html:root{${declarations(checked, mode, true)}}}` +
+    (more === '' ? '' : `@media ${MORE_CONTRAST_MEDIA}{html:root{${more}}}`)
   );
-  const declarations = [...changed, ...fills].join('');
-  return `@media ${GLASS_MEDIA}{html:root{${declarations}}}`;
 }

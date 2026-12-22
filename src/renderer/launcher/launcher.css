@@ -64,7 +64,9 @@
   /* A grid's other looks. Each is made from a colour above, so it follows
      a Colour Scheme and Increase Contrast through that one. A tile's dot:
      a server only this Mac reaches, one open to the network, and macOS's
-     own. */
+     own; and the link a chain ends at. Over the glass each keeps its hue,
+     only as strong as a mark must be (see "Over the glass" below). */
+  --color-launcher-state-end: var(--color-launcher-danger);
   --color-launcher-state-private: var(--color-launcher-done);
   --color-launcher-state-network: var(--color-launcher-calc-operator);
   --color-launcher-state-system: var(--color-launcher-faint);
@@ -499,35 +501,6 @@
   box-shadow: var(--shadow-launcher-snap);
 }
 
-/* Over the glass. The panel's tint is the set's own, so what lies behind
-   the panel is seen, blurred, through it; over a white window the panel
-   then comes out mid grey (#6d6d6d at the launcher's own tint), on which
-   the soft whites above can't be read. So the tint is left as it is and
-   what is read is drawn stronger: each colour as strong as it has to be on
-   the worst of what can lie behind, and no stronger. These are the
-   launcher's own dark set's, as shared/launcher/darkGlass.ts works them
-   out; a Colour Scheme's are worked out the same way from its own colours
-   and follow it in its stylesheet. Increase Contrast has a stronger tint
-   and text of its own, below, and keeps them. */
-@media (prefers-contrast: no-preference) {
-  :root {
-    --color-launcher-soft: #ffffffef;
-    --color-launcher-faint: #ffffff9b;
-    --color-launcher-focus: #ffffff9b;
-    --color-launcher-focus-edge: #ffffff9b;
-    --color-launcher-error: #ffc6c7;
-    --color-launcher-error-soft: #ffc6c6;
-    --color-launcher-danger: #ffc6c7;
-    --color-launcher-done: #78e8c5;
-    --color-launcher-insert: #e7caff;
-    --color-launcher-insert-hover: #e5caff;
-    --color-launcher-calc-unit: #d8f3ff;
-    --color-launcher-calc-operator: #ffefb4;
-    --color-launcher-danger-fill: #ff6467;
-    --color-launcher-calc-unit-fill: #74d4ff;
-  }
-}
-
 /* Increase Contrast: the soft whites stronger and the lines plainer, as
    macOS does for its own materials. */
 @media (prefers-contrast: more) {
@@ -556,6 +529,57 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Over the glass. The panel's tint is the set's own, so what lies behind
+   the panel is seen, blurred, through it, and how light the panel is
+   depends on the window behind. Measured on a Mac under a dark set (page
+   tint #0c0c0c at 0.85, captures in sRGB): over a pure white window the
+   panel is #232323 and the selected row #393939, over a pure black one
+   #0e0e0e and #272727. Under the tint that is glass of about #a5a5a5
+   (±7) over white and #191919 over black: the material darkens a white
+   window, it never lets it through whole. A dark set is drawn for glass
+   as light as #b4b4b4, the measure with its error and a margin, on which
+   the panel is #4f4f4f at the launcher's own tint of 0.6.
+
+   So the tint is left as it is and what is read is drawn stronger: each
+   colour only as strong as it has to be for 4.5:1 there (3:1 for the
+   lines round what has the keys and for a grid's dots), on the panel and
+   on every fill. Grey text is the least that keeps 4.5:1 on the footer's
+   bar, the lightest ground it is written on. These are the launcher's own
+   dark set's, as shared/launcher/darkGlass.ts works them out; a Colour
+   Scheme's are worked out the same way from its own colours and follow it
+   in its stylesheet. Increase Contrast keeps its stronger tint and text,
+   above; under it only what still fell short of 4.5:1 is nudged. */
+@media (prefers-contrast: no-preference) {
+  :root {
+    --color-launcher-soft: #ffffffd2;
+    --color-launcher-faint: #ffffffb0;
+    --color-launcher-focus: #ffffff71;
+    --color-launcher-error: #ffaaab;
+    --color-launcher-error-soft: #ffaaaa;
+    --color-launcher-danger: #ffaaab;
+    --color-launcher-done: #21daa0;
+    --color-launcher-insert: #dbb1ff;
+    --color-launcher-calc-unit: #aae5ff;
+    --color-launcher-calc-operator: #ffd94f;
+    --color-launcher-danger-fill: #ff6467;
+    --color-launcher-calc-unit-fill: #74d4ff;
+    --color-launcher-state-end: #ff999b;
+    --color-launcher-state-private: #00d492;
+    --color-launcher-state-network: #ffd230;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-launcher-calc-unit: #77d5ff;
+    --color-launcher-danger-fill: #ff6467;
+    --color-launcher-calc-unit-fill: #74d4ff;
+    --color-launcher-state-end: #ff7d7f;
+    --color-launcher-state-private: #00d492;
+    --color-launcher-state-network: #ffd230;
   }
 }
 

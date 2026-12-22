@@ -391,7 +391,7 @@ describe('the switchboard', () => {
     assert.equal(markup.match(/<li/g)?.length, 4);
     assert.match(
       markup,
-      /bg-launcher-danger[^>]*><\/span><span[^>]*>npm<\/span><span[^>]*>Ends It<\/span>/,
+      /bg-launcher-state-end[^>]*><\/span><span[^>]*>npm<\/span><span[^>]*>Ends It<\/span>/,
     );
     // Empty for a cell with no chain.
     assert.doesNotMatch(
