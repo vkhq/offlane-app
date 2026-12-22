@@ -29,6 +29,7 @@ import {
   signShortcutsExtension,
 } from './src/build/shortcutsExtension';
 import { ASAR_UNPACK } from './src/build/asarUnpack';
+import { writeBuildCommit } from './src/build/buildCommit';
 import { FOLDER_REASONS, PRIVACY_REASONS } from './src/build/privacyReasons';
 import { usageConfigResources } from './src/build/usageConfig';
 import { contentSecurityPolicy } from './src/shared/csp';
@@ -240,6 +241,11 @@ const config: ForgeConfig = {
           path.join('build', CORE_AGENT_PLIST),
           path.join(agents, CORE_AGENT_PLIST),
         );
+        // The commit this build is made from, where the build knows it
+        // (GitHub's does), at Contents/Resources/build.json: Settings ›
+        // About says it after the version. Written before signing, which
+        // seals it; a local build writes none.
+        await writeBuildCommit(process.env, path.resolve(buildPath, '..'));
         // The native launcher, which Settings › Launcher may choose in
         // place of the app's own: the release pinned in package.json,
         // fetched once, checked against its SHA-256 and put in

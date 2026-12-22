@@ -415,6 +415,7 @@ describe('the table of channels', () => {
         APP_IPC.quit,
         APP_IPC.canvasShown,
         APP_IPC.version,
+        APP_IPC.commit,
         APP_IPC.contextMenu,
         APP_LOOK_IPC.now,
         IPC.cancelPlayback,

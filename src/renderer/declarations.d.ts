@@ -24,6 +24,9 @@ interface Window {
     quit: () => void;
     /** This app's version, from package.json. */
     version: () => Promise<string>;
+    /** The commit this app was built from, shortened ("83491142"), or ''
+     *  for an app whose build wrote none, as a development run. */
+    commit: () => Promise<string>;
     /** The save folder, as words ("~/Downloads"), each time it changes,
      *  whichever pane changed it. Returns an unsubscribe. */
     onSaveFolder: (cb: (words: string) => void) => () => void;

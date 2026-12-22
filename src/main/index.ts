@@ -42,7 +42,7 @@ import { contentSecurityPolicy } from '../shared/csp';
 
 import type { CoreClient } from 'offlane-core/client';
 import type { Core } from 'offlane-core/dist/core.js';
-import { IPC } from 'offlane-core/shared/ipc';
+import { IPC, type IpcResult } from 'offlane-core/shared/ipc';
 import { appLookBase } from 'offlane-core/shared/pdf/looks';
 import type { StorageItemId } from 'offlane-core/shared/storage';
 import {
@@ -131,6 +131,7 @@ import {
   settleLoginItem,
   startsInBackground,
 } from './loginItem';
+import { readBuildCommit } from './buildCommit';
 import { type IpcDeps, registerIpc } from './ipc';
 import { fromOrigin } from './launcher/ipc';
 import { registerActivityIpc } from './launcher/activityIpc';
@@ -2855,6 +2856,18 @@ app.on('will-quit', (event) => {
 pageIpc.on(APP_IPC.quit, closeWindows);
 
 pageIpc.handle(APP_IPC.version, () => app.getVersion());
+
+// The commit this app was built from, for Settings › About: read once from
+// the file the build wrote into the app, and '' where there is none, as in
+// a development run.
+let buildCommit: string | null = null;
+pageIpc.handle(APP_IPC.commit, (): IpcResult<string> => {
+  buildCommit ??= readBuildCommit({
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+  });
+  return { ok: true, value: buildCommit };
+});
 
 // Shows a native context menu at the pointer and answers with the id of the
 // chosen item, or null if it was dismissed. The page's lines are checked

@@ -96,6 +96,8 @@ export const APP_IPC = {
   /** page → main, one way: whether a tool's canvas is on screen. */
   canvasShown: 'canvas-shown',
   version: 'app-version',
+  /** The commit the app was built from, shortened; '' when not known. */
+  commit: 'app-commit',
   /** main → page: the save folder changed, with the new one as words. */
   saveFolderChanged: 'save-folder-changed',
   contextMenu: 'context-menu',
@@ -118,6 +120,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     [APP_IPC.quit]: main(null),
     [APP_IPC.canvasShown]: main(null),
     [APP_IPC.version]: main(null),
+    [APP_IPC.commit]: main(null),
     [APP_IPC.contextMenu]: main(null),
     // The look macOS is in, asked as the page loads.
     [APP_LOOK_IPC.now]: main(null),

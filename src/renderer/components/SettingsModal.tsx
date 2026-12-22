@@ -8,6 +8,7 @@ import type {
 } from 'offlane-core/shared/storage';
 import type { BrowserChoice, Settings } from 'offlane-core/shared/types';
 import { brand, officialBuild } from 'offlane-core/shared/brand';
+import { versionWords } from '../../shared/buildCommit';
 import { changelog } from '../changelog';
 import { appSettingChanges, settingsChanged } from '../usage/track';
 import { formatBytes } from '../downloads';
@@ -570,6 +571,17 @@ function useAppVersion() {
     void window.app.version().then(setVersion);
   }, []);
   return version;
+}
+
+/** The commit the app was built from, shortened; '' until known, and for
+ *  an app whose build wrote none. */
+function useBuildCommit() {
+  const [commit, setCommit] = useState('');
+  useEffect(() => {
+    // Not knowing it leaves the version said alone.
+    window.app.commit().then(setCommit, () => {});
+  }, []);
+  return commit;
 }
 
 function Preferences() {
@@ -1162,6 +1174,7 @@ const ExternalLink = ({
 
 function AboutOfflane() {
   const version = useAppVersion();
+  const commit = useBuildCommit();
   const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '');
 
   return (
@@ -1185,7 +1198,11 @@ function AboutOfflane() {
       }
     >
       <Row label="Version">
-        <Value>{version}</Value>
+        {/* With the commit the app was built from, to tell builds of one
+            version apart: selectable, so it can be copied. */}
+        <span className="truncate text-xs text-ink-soft select-text">
+          {versionWords(version, commit)}
+        </span>
       </Row>
       <Row
         label="Build"

@@ -42,6 +42,7 @@ import {
 } from '../shared/folderTrace';
 import { TWEAKS_IPC, type TweaksApi } from '../shared/tweaks';
 import { meetings } from './meetings';
+import { shortCommitOf } from '../shared/buildCommit';
 import type { PageRequest } from '../shared/usage';
 import { usage } from './usage';
 import { account } from './account';
@@ -184,6 +185,14 @@ contextBridge.exposeInMainWorld('app', {
   quit: () => ipcRenderer.send('quit'),
   setCanvasShown: (shown: boolean) => ipcRenderer.send('canvas-shown', shown),
   version: (): Promise<string> => ipcRenderer.invoke('app-version'),
+  /** The commit the app was built from, shortened, or '' when the build
+   *  wrote none. Anything else main answered is taken as none. */
+  commit: async (): Promise<string> => {
+    const answer = (await ipcRenderer.invoke(
+      'app-commit',
+    )) as IpcResult<unknown>;
+    return answer.ok ? shortCommitOf(answer.value) : '';
+  },
   /** Calls `cb` with the save folder, as words, each time it changes.
    *  Anything but words is dropped. Returns an unsubscribe. */
   onSaveFolder: (cb: (words: string) => void): (() => void) => {
