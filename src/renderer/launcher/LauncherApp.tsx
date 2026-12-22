@@ -2406,12 +2406,11 @@ export function LauncherApp() {
   // What ⌘R does with what is held, as the footer's hint says it.
   const againRow = attached && !adding ? repeatRow(attached) : null;
   const repeatSaid = againRow ? repeatHint(againRow) : undefined;
-  // Where the selected held row's run will save is said on the row itself
-  // while the footer shows ⌘R's hint or a note drawn whole and has no room
-  // for it, and the ⌘K panel doesn't lie over the rows: only where
-  // the footer is drawn and ↵ is the row's own, which it isn't while files
-  // are dragged over, several rows are chosen, or a card's button has the
-  // keys.
+  // Where the selected held row's run will save is said on the row itself,
+  // whatever the footer shows, but while the ⌘K panel lies over the rows:
+  // only where the footer is drawn and ↵ is the row's own, which it isn't
+  // while files are dragged over, several rows are chosen, or a card's
+  // button has the keys.
   const savesOnRow =
     savesTo !== null &&
     rows[selected] !== undefined &&
@@ -2421,9 +2420,7 @@ export function LauncherApp() {
     !(cardButton !== null && jobs.length > 0) &&
     savesLinePlace({
       line: savesTo,
-      note: (coreAway ?? toast) !== null,
       whole: coreAway === null && note?.whole === true,
-      repeat: !!repeatSaid,
       panel: actionPanel !== null,
     }) === 'row'
       ? { row: rows[selected].id, line: savesTo }

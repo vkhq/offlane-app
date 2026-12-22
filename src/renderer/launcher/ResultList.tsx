@@ -711,8 +711,8 @@ type ResultListProps = {
    *  ended as the panel was hidden, and so has a row and no card. */
   undoRow?: string | null;
   /** The row that says where its run will save, and the line it says
-   *  ("Saves to: Download Folder"): the selected held row, while the footer
-   *  has no room for the line beside ⌘R's hint. */
+   *  ("Saves to: Download Folder"): the selected held row, but while the
+   *  ⌘K panel lies over it, when the footer says it instead. */
   savesTo?: { row: string; line: string } | null;
 };
 
@@ -811,8 +811,8 @@ export function ResultList({
               // and how large it is. Other rows are read from what they
               // show.
               const undoable = !card && !dial && item.id === undoRow;
-              // Where this row's run will save, said here while the footer
-              // can't hold it.
+              // Where this row's run will save, said here whatever the
+              // footer shows.
               const saves =
                 !card && !dial && item.id === savesTo?.row
                   ? savesTo.line

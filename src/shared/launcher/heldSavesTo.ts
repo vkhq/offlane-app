@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The line in the launcher's footer that says where a held row's run will
-// save its results, before ↵ runs it. The core decides, by the same rules
+// The line in the launcher that says where a held row's run will save its
+// results, before ↵ runs it. The core decides, by the same rules
 // the run itself follows (`launcher.saveTargets`); this says which rows are
 // asked about, and checks what the page asks as untrusted. The line is
 // worded by `savesToLine` in ../savesTo.ts, as a tool's page words its own.
@@ -46,43 +46,33 @@ export function shownLine(
 }
 
 /**
- * Where the line is said, in one place and never two. In the footer, beside
- * whatever note is there, which gives way to it. While the footer shows
- * ⌘R's hint, which names the tool that repeats and is often long, there may
- * be no room to read both: the line is then said on the selected row
- * itself, at its right, and the footer is left to the hint. A short note
- * drawn in the hint's place (`note`) gives way, so the line is in the
- * footer again.
+ * Where the line is said, in one place and never two: on the selected row
+ * itself, at its right, whatever the footer shows. It was in the footer
+ * where the footer had room, so it moved from the row and back as notes
+ * came and went, and was in another place for a kind with nothing for ⌘R
+ * to repeat; in one place, it is found where it was last read.
  *
- * While the ⌘K panel is open (`panel`) it lies over the rows, so the line
- * is in the footer, where it takes the hint's place: what is selected in
- * the panel may change where the run saves, and that must be seen. A note
- * drawn whole (`whole`) keeps the footer's left part to itself, so the line
- * is on the row then, whatever else: the footer has nowhere to put it.
- * Null with no line to say.
+ * Only while the ⌘K panel is open (`panel`) is it in the footer, where it
+ * takes the place of ⌘R's hint: the panel lies over the rows, and what is
+ * selected in it may change where the run saves, which must be seen. A
+ * note drawn whole (`whole`) keeps the footer's left part to itself, so the
+ * line stays on the row then, panel or not: the footer has nowhere to put
+ * it. Null with no line to say.
  */
 export function savesLinePlace({
   line,
-  note,
   whole = false,
-  repeat,
   panel = false,
 }: {
   /** The line, if one is known for the selected row. */
   line: string | null | undefined;
-  /** A note is drawn at the footer's left, in the place of ⌘R's hint. */
-  note: boolean;
-  /** That note is drawn whole, in a card of its own. */
+  /** A note is drawn whole at the footer's left, in a card of its own. */
   whole?: boolean;
-  /** There is something for ⌘R to repeat, so its hint is offered. */
-  repeat: boolean;
   /** The ⌘K panel is open, over the rows. */
   panel?: boolean;
 }): 'footer' | 'row' | null {
   if (!line) return null;
-  if (note && whole) return 'row';
-  if (panel) return 'footer';
-  return repeat && !note ? 'row' : 'footer';
+  return panel && !whole ? 'footer' : 'row';
 }
 
 /** Whether a row's id is one of a held row that runs a tool or a kept

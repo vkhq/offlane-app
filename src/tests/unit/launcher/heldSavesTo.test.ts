@@ -169,6 +169,8 @@ describe('what the page may ask', () => {
   });
 });
 
+// The line is on the selected row; the footer draws it only while the ⌘K
+// panel lies over the rows, and holds the words ↵ is described by always.
 describe('the footer’s line', () => {
   const footer = (props: Partial<Parameters<typeof Footer>[0]> = {}) =>
     renderToStaticMarkup(
@@ -178,8 +180,11 @@ describe('the footer’s line', () => {
   const pill =
     /<span role="group"[^>]*>(?=<span[^>]*>(?:Compress|Run)<\/span><kbd)/;
 
-  test('a tool’s row says where it saves, cut short with its whole text as a tooltip', () => {
-    const markup = footer({ savesTo: 'Saves beside the original' });
+  test('with the ⌘K panel open, a tool’s row says where it saves, cut short with its whole text as a tooltip', () => {
+    const markup = footer({
+      savesTo: 'Saves beside the original',
+      panel: true,
+    });
     assert.match(
       markup,
       /<span id="[^"]+" title="Saves beside the original" class="truncate launcher-saves-to">Saves beside the original<\/span>/,
@@ -206,7 +211,11 @@ describe('the footer’s line', () => {
 
   test('a mixed answer is said whole, beside what is known of what is held', () => {
     const line = 'Beside the originals; captures to the Download Folder';
-    const markup = footer({ savesTo: line, details: '3 files · 48 MB' });
+    const markup = footer({
+      savesTo: line,
+      details: '3 files · 48 MB',
+      panel: true,
+    });
     // The note is announced; the line isn't, as it is read with ↵.
     assert.match(
       markup,
@@ -245,6 +254,7 @@ describe('the footer’s line', () => {
     const markup = footer({
       savesTo: 'Saves to: Download Folder',
       details: '1 page · 706 bytes',
+      panel: true,
     });
     /** The classes of the element that opens just before `inner`. */
     const classesBefore = (inner: RegExp) => {
@@ -269,7 +279,7 @@ describe('the footer’s line', () => {
     assert.ok(status?.split(' ').includes('overflow-hidden'), status ?? '');
   });
 
-  test('beside ⌘R’s long hint, the line is left out, never cut to nothing', () => {
+  test('beside ⌘R’s long hint, the line is left to the row, never cut to nothing', () => {
     const whole = 'Saves to: Download Folder';
     const markup = footer({
       savesTo: whole,
@@ -372,99 +382,83 @@ describe('the footer’s line', () => {
     );
   });
 
-  test('without ⌘R’s hint, or with a note in its place, the line is whole', () => {
+  test('the line is never drawn here while the row says it, whatever is at the left', () => {
+    // It was drawn here for a kind with nothing for ⌘R to repeat, and
+    // during any short note, so it moved from the row and back.
+    const whole = 'Saves to: Download Folder';
     for (const markup of [
-      footer({ savesTo: 'Saves to: Download Folder', details: '1 page' }),
+      footer({ savesTo: whole }),
+      footer({ savesTo: whole, details: '1 page' }),
+      footer({ savesTo: whole, toast: 'Copied' }),
       footer({
-        savesTo: 'Saves to: Download Folder',
+        savesTo: whole,
         toast: 'Copied',
         repeat: 'Repeat: Compress PDF',
       }),
     ]) {
+      assert.doesNotMatch(markup, /launcher-saves-to/);
+      assert.doesNotMatch(markup, /sr-only/);
+      // Only as the words ↵'s action is described by, which aren't drawn.
+      assert.equal(
+        (markup.match(/Saves to: Download Folder/g) ?? []).length,
+        1,
+      );
       assert.match(
         markup,
-        /<span id="[^"]+" title="Saves to: Download Folder" class="truncate launcher-saves-to">Saves to: Download Folder<\/span>/,
+        /<span id="[^"]+" hidden="">Saves to: Download Folder<\/span>/,
       );
-      assert.doesNotMatch(markup, /sr-only/);
+      assert.equal(describedBy(markup, pill), whole);
     }
+  });
+
+  test('with the ⌘K panel open, it is drawn beside a short note, which gives way', () => {
+    const markup = footer({
+      savesTo: 'Saves to: Download Folder',
+      toast: 'Copied',
+      repeat: 'Repeat: Compress PDF',
+      panel: true,
+    });
+    assert.match(
+      markup,
+      /<span id="[^"]+" title="Saves to: Download Folder" class="truncate launcher-saves-to">Saves to: Download Folder<\/span>/,
+    );
+    assert.doesNotMatch(markup, /hidden=""/);
   });
 });
 
 describe('where the line is said', () => {
   const line = 'Saves to: Download Folder';
 
-  test('in the footer, beside a note or with nothing there', () => {
-    assert.equal(
-      savesLinePlace({ line, note: false, repeat: false }),
-      'footer',
-    );
-    assert.equal(savesLinePlace({ line, note: true, repeat: false }), 'footer');
-    // A note is drawn in the place of ⌘R's hint, and gives way to the line.
-    assert.equal(savesLinePlace({ line, note: true, repeat: true }), 'footer');
+  test('on the row, whatever the footer shows', () => {
+    // With ⌘R's hint, with nothing for ⌘R to repeat, and during a note:
+    // none of these is asked about any more, so none can move the line.
+    assert.equal(savesLinePlace({ line }), 'row');
+    assert.equal(savesLinePlace({ line, whole: false, panel: false }), 'row');
   });
 
-  test('on the row, while the footer shows ⌘R’s hint', () => {
-    assert.equal(savesLinePlace({ line, note: false, repeat: true }), 'row');
-  });
-
-  test('in the footer while the ⌘K panel lies over the rows', () => {
-    // In the place of ⌘R's hint, where it would else be on the row.
-    assert.equal(
-      savesLinePlace({ line, note: false, repeat: true, panel: true }),
-      'footer',
-    );
-    for (const note of [false, true]) {
-      for (const repeat of [false, true]) {
-        assert.equal(
-          savesLinePlace({ line, note, repeat, panel: true }),
-          'footer',
-        );
-      }
-    }
+  test('in the footer only while the ⌘K panel lies over the rows', () => {
+    assert.equal(savesLinePlace({ line, panel: true }), 'footer');
   });
 
   test('on the row during a note drawn whole, which keeps the footer’s side', () => {
-    for (const repeat of [false, true]) {
-      assert.equal(
-        savesLinePlace({ line, note: true, whole: true, repeat }),
-        'row',
-      );
-      // Even with the panel open: the footer has nowhere to put it.
-      assert.equal(
-        savesLinePlace({ line, note: true, whole: true, repeat, panel: true }),
-        'row',
-      );
-    }
-    // Only a note that is there is drawn whole.
-    assert.equal(
-      savesLinePlace({ line, note: false, whole: true, repeat: false }),
-      'footer',
-    );
+    assert.equal(savesLinePlace({ line, whole: true }), 'row');
+    // Even with the panel open: the footer has nowhere to put it.
+    assert.equal(savesLinePlace({ line, whole: true, panel: true }), 'row');
   });
 
   test('always one place for a line, never two or none', () => {
-    for (const note of [false, true]) {
-      for (const whole of [false, true]) {
-        for (const repeat of [false, true]) {
-          for (const panel of [false, true]) {
-            const place = savesLinePlace({ line, note, whole, repeat, panel });
-            assert.ok(place === 'row' || place === 'footer');
-          }
-        }
+    for (const whole of [false, true]) {
+      for (const panel of [false, true]) {
+        const place = savesLinePlace({ line, whole, panel });
+        assert.ok(place === 'row' || place === 'footer');
       }
     }
   });
 
   test('nowhere with no line to say', () => {
     for (const none of [null, undefined, '']) {
-      assert.equal(
-        savesLinePlace({ line: none, note: false, repeat: true }),
-        null,
-      );
-      assert.equal(
-        savesLinePlace({ line: none, note: false, repeat: false }),
-        null,
-      );
+      assert.equal(savesLinePlace({ line: none }), null);
+      assert.equal(savesLinePlace({ line: none, panel: true }), null);
     }
   });
 });

@@ -208,9 +208,14 @@ describe('the footer’s note', () => {
       footer({ toast: reason, whole: true, savesTo: line }),
       /launcher-saves-to/,
     );
-    // A plain note keeps it beside.
+    // So it does with the ⌘K panel open, when it is else drawn here.
+    assert.doesNotMatch(
+      footer({ toast: reason, whole: true, savesTo: line, panel: true }),
+      /launcher-saves-to/,
+    );
+    // A plain note keeps it beside, while the panel lies over the rows.
     assert.match(
-      footer({ toast: 'Copied', savesTo: line }),
+      footer({ toast: 'Copied', savesTo: line, panel: true }),
       /launcher-saves-to/,
     );
   });

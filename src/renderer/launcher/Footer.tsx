@@ -54,7 +54,9 @@ type FooterProps = {
   command?: string;
   /** Where the selected held row's run will save its results, as the core
    *  answered ("Saves to: Download Folder"); none while it isn't known, or
-   *  for a row that saves nothing. */
+   *  for a row that saves nothing. The row itself shows it: here it is what
+   *  the action of ↵ is described by, and drawn only with the ⌘K panel
+   *  open. */
   savesTo?: string | null;
   /** What ↵ does with the run card's button that has the keys, if one
    *  has them: said in place of the selected row's actions. */
@@ -82,7 +84,7 @@ function Said({
   command,
   savesTo,
   savesToId,
-  noteFirst = false,
+  onRow = false,
 }: {
   text: string | undefined;
   /** Which saying of the note it is: each count is a node of its own in
@@ -93,13 +95,12 @@ function Said({
   command?: string;
   savesTo?: string | null;
   savesToId?: string;
-  /** Whether the note keeps the bar's left part to itself, as ⌘R's hint
-   *  does, whose tool must be read to know what repeats. Where a run will
-   *  save is then not drawn here, as there may be no room to read it whole:
-   *  the selected row says it instead, and ↵'s action still does. */
-  noteFirst?: boolean;
+  /** Whether the selected row says where its run will save, as it does
+   *  but while the ⌘K panel lies over it. The line is then not drawn here,
+   *  so it is never said in two places: ↵'s action is still read with it. */
+  onRow?: boolean;
 }) {
-  const pill = savesTo && !noteFirst;
+  const pill = savesTo && !onRow;
   // A counted note is an answer said afresh, as every answer to ⌘Z is: it
   // is a new node each time, so the pulse plays each time, though the words
   // are the same. Never with Reduce Motion.
@@ -207,19 +208,11 @@ export function Footer({
   const wholeNote = whole && toast !== null;
   // Only with the action it describes.
   const line = item && action ? savesTo : null;
-  // Where the line is said (see savesLinePlace). Beside the hint for ⌘R, which
-  // names the tool that repeats and is often long ("Repeat: Extract Text,
-  // Plain Text"), it is left out here rather than cut to nothing, and so
-  // it is beside a note drawn whole, which keeps its side to itself: the
-  // selected row says it instead. It is read with what ↵ does all the same.
-  const place = savesLinePlace({
-    line,
-    note: toast !== null,
-    whole: wholeNote,
-    repeat: !!repeat,
-    panel,
-  });
-  const repeatFirst = place === 'row';
+  // Where the line is said (see savesLinePlace): on the selected row, so it
+  // is left out here, but for the words that describe what ↵ does. Only
+  // while the ⌘K panel lies over the rows is it drawn here.
+  const place = savesLinePlace({ line, whole: wholeNote, panel });
+  const onRow = place === 'row';
   // While the ⌘K panel lies over the rows the line is drawn here, and
   // takes the place of the hint for ⌘R, which has no room beside it.
   const hint = repeat && !(panel && place === 'footer') && `⌘R ${repeat}`;
@@ -270,7 +263,7 @@ export function Footer({
         command={command}
         savesTo={line}
         savesToId={savesToId}
-        noteFirst={repeatFirst}
+        onRow={onRow}
       />
       {item && action && forTool && holdsFile(item) ? (
         // A file for a tool picked first: ↵ does the tool, ⌘↵ adjusts.
