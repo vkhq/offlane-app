@@ -93,6 +93,7 @@ import { keptArt } from './captureArt';
 import { LineIcon, RowIcon } from './RowIcon';
 import { ownsClick } from './pressStart';
 import { focusedElement, giveKeysBack, keysOwner, passKey } from './rowKeys';
+import { ADD_FILE } from '../../shared/launcher/returnOnFile';
 import { footerTitle } from './Footer';
 import { useIcons } from './useIcons';
 import { quicklinkIcons } from './views/form/parts';
@@ -691,6 +692,10 @@ type ResultListProps = {
   /** Runs a row's item: a double click on it, or a press through
    *  accessibility, as ↵ does. */
   onRun: (item: LauncherItem) => void;
+  /** Whether a press on this row adds its file to what is held, as it does
+   *  in Add Files: its button is then called Add, not by what the row does
+   *  first, so VoiceOver names what the press will do. */
+  adds?: (item: LauncherItem) => boolean;
   /** ⌘1…⌘9 run the first nine rows here. */
   numbered?: boolean;
   /** They show those keys, in place of what kind each row is (⌘ held). */
@@ -729,6 +734,7 @@ export function ResultList({
   aliases,
   onSelect,
   onRun,
+  adds,
   numbered = false,
   numbers = false,
   ticks,
@@ -947,7 +953,7 @@ export function ResultList({
                   <button
                     type="button"
                     tabIndex={-1}
-                    aria-label={pressTitle(item)}
+                    aria-label={adds?.(item) ? ADD_FILE : pressTitle(item)}
                     aria-describedby={
                       undoable
                         ? `${pressDescribedBy(index, true)} ${resultUndoId(index)}`

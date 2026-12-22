@@ -15,8 +15,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   ADD_FILE,
+  chosenFirst,
   enterAdds,
   enterHolds,
+  pressAdds,
   returnAddsChosen,
 } from '../../../shared/launcher/returnOnFile';
 
@@ -33,6 +35,9 @@ require.cache[toolsPath] = tools;
 
 const { Footer } =
   require('../../../renderer/launcher/Footer') as typeof import('../../../renderer/launcher/Footer');
+
+const { ResultList } =
+  require('../../../renderer/launcher/ResultList') as typeof import('../../../renderer/launcher/ResultList');
 
 /** A file found, as the core lists it. */
 const file = (extra: Partial<LauncherItem> = {}): LauncherItem => ({
@@ -164,5 +169,99 @@ describe('the launcher’s ↵', () => {
       /enterAdds\(rows\[selected\], addingFiles\)\s+\? ADD_FILE/,
     );
     assert.match(app, /adding=\{addingFiles\}/);
+  });
+});
+
+describe('a press on a row in Add Files: a click, or VoiceOver’s', () => {
+  const other = file({ id: 'file:2', title: 'fell.png' });
+  const third = file({ id: 'file:3', title: 'beck.png' });
+
+  test('adds the file pressed, where it used to open it', () => {
+    // The rows to add: main is asked to hold them, never to open one.
+    assert.deepEqual(pressAdds(file(), [], true), [file()]);
+    assert.deepEqual(pressAdds(file({ source: 'output' }), [], true), [
+      file({ source: 'output' }),
+    ]);
+  });
+
+  test('with rows chosen, adds those, by the rule ↵ follows', () => {
+    // One chosen by ⌘-click, which need not be the row pressed.
+    assert.deepEqual(pressAdds(file(), [other], true), [other]);
+    assert.deepEqual(pressAdds(file(), [other, third], true), [other, third]);
+    // Whatever row is pressed, as ↵ adds them whatever row is selected.
+    assert.deepEqual(pressAdds(file({ folder: true }), [other], true), [other]);
+    for (const chosen of [[], [other], [other, third]]) {
+      assert.equal(
+        pressAdds(file(), chosen, true)?.every((row) => chosen.includes(row)),
+        returnAddsChosen(chosen, true),
+      );
+    }
+  });
+
+  test('outside Add Files a press does what it did', () => {
+    assert.equal(pressAdds(file(), [], false), null);
+    assert.equal(pressAdds(file({ source: 'output' }), [], false), null);
+    assert.equal(pressAdds(file(), [other, third], false), null);
+  });
+
+  test('a row that is no file to add is pressed as before', () => {
+    assert.equal(pressAdds(file({ folder: true }), [], true), null);
+    assert.equal(pressAdds(file({ source: 'held' }), [], true), null);
+  });
+
+  const app = readFileSync(
+    path.join(
+      import.meta.dirname,
+      '../../../renderer/launcher/LauncherApp.tsx',
+    ),
+    'utf8',
+  );
+
+  test('is how the launcher takes a press: held, and only else run', () => {
+    assert.match(
+      app,
+      /onRun=\{\(item\) => \{\s+const added = pressAdds\(\s+item,\s+tickedInOrder\(ticks, rows\),\s+addingFiles,\s+\);\s+if \(added\) holdRows\(added\);\s+else run\(item\);\s+\}\}/,
+    );
+  });
+
+  test('the row’s button is called Add there, as the footer calls ↵', () => {
+    const rows = (adds?: (item: LauncherItem) => boolean) =>
+      renderToStaticMarkup(
+        createElement(ResultList, {
+          sections: [{ heading: 'Files', items: [file()] }],
+          selected: 0,
+          onSelect: () => {},
+          onRun: () => {},
+          ...(adds && { adds }),
+        }),
+      );
+    assert.match(rows(), /<button[^>]*aria-label="Open"/);
+    const adding = rows((item) => enterAdds(item, true));
+    assert.match(adding, /<button[^>]*aria-label="Add"/);
+    assert.doesNotMatch(adding, /aria-label="Open"/);
+    assert.match(
+      rows((item) => enterAdds(item, false)),
+      /aria-label="Open"/,
+    );
+    assert.match(app, /adds=\{\(item\) => enterAdds\(item, addingFiles\)\}/);
+  });
+});
+
+describe('⌘C with several rows chosen', () => {
+  test('names the key the footer offers for them', () => {
+    assert.equal(chosenFirst(3, true), 'Press ↵ to add the 3 files first');
+    assert.equal(chosenFirst(3, false), 'Press ⇥ to hold the 3 files first');
+  });
+
+  test('is what the launcher says', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    assert.match(app, /setToast\(chosenFirst\(chosen, addingFiles\)\);/);
+    assert.doesNotMatch(app, /files first`/);
   });
 });

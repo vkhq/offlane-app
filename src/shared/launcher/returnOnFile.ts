@@ -50,3 +50,30 @@ export const returnAddsChosen = (
   chosen: readonly LauncherItem[],
   adding: boolean,
 ): boolean => adding && chosen.length > 0;
+
+/**
+ * The rows a press on `item` adds to what is held in Add Files: a click on
+ * its row, or the press VoiceOver or another app makes on it. As ↵ does:
+ * the rows chosen whenever any are (see returnAddsChosen), or else the row
+ * pressed, where it is a file (see enterAdds). The footer there says ↵
+ * adds, so a press that opened the file instead would do another thing
+ * than the key. Null where the press does what it always did: outside Add
+ * Files, or on a row that is no file to add, such as a folder's.
+ */
+export function pressAdds(
+  item: LauncherItem,
+  chosen: readonly LauncherItem[],
+  adding: boolean,
+): LauncherItem[] | null {
+  if (returnAddsChosen(chosen, adding)) return [...chosen];
+  return enterAdds(item, adding) ? [item] : null;
+}
+
+/** The key the footer offers for several rows chosen, and what it does
+ *  with them: ↵ adds them in Add Files, ⇥ holds them elsewhere. Said where
+ *  a key that is for one row alone, as ⌘C is, is pressed with several
+ *  chosen. */
+export const chosenFirst = (count: number, adding: boolean): string =>
+  adding
+    ? `Press ↵ to add the ${count} files first`
+    : `Press ⇥ to hold the ${count} files first`;

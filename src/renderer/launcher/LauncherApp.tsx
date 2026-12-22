@@ -48,8 +48,10 @@ import {
 } from 'offlane-core/shared/launcher/confirm';
 import {
   ADD_FILE,
+  chosenFirst,
   enterAdds,
   enterHolds,
+  pressAdds,
   returnAddsChosen,
   SHOW_ACTIONS,
 } from '../../shared/launcher/returnOnFile';
@@ -2823,7 +2825,9 @@ export function LauncherApp() {
                   if (event.repeat) return;
                   const chosen = tickedInOrder(ticks, rows).length;
                   if (chosen > 1) {
-                    setToast(`Press ⇥ to hold the ${chosen} files first`);
+                    // By the key the footer offers for them: ↵ in Add
+                    // Files, ⇥ elsewhere.
+                    setToast(chosenFirst(chosen, addingFiles));
                   } else if (keyed === 'copy-file') run(item, keyed);
                   else if (copyRow) run(heldItem(copyRow), 'do');
                 } else if (keyed) {
@@ -3076,7 +3080,19 @@ export function LauncherApp() {
               ticks={ticks}
               onSelect={select}
               onToggle={(item) => setTicks((now) => toggleTick(now, item))}
-              onRun={(item) => run(item)}
+              // A press on a row, by a click or by VoiceOver: in Add Files
+              // it adds, as ↵ does there, the rows chosen or else the file
+              // pressed. Open is in the ⌘K panel.
+              onRun={(item) => {
+                const added = pressAdds(
+                  item,
+                  tickedInOrder(ticks, rows),
+                  addingFiles,
+                );
+                if (added) holdRows(added);
+                else run(item);
+              }}
+              adds={(item) => enterAdds(item, addingFiles)}
               // The list is placed here, not by the list itself.
               follow={false}
               undoRow={
