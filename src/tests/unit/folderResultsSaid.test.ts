@@ -196,6 +196,8 @@ async function press(button: FakeElement | undefined) {
 }
 
 let draw: () => Promise<() => Promise<void>>;
+/** Whether main can't say how the folder stands just now. */
+let detailsFail = false;
 
 before(async () => {
   page = new FakeDocument();
@@ -208,7 +210,10 @@ before(async () => {
     use: never,
     setPassword: never,
     unlock: never,
-    details: async () => details(),
+    details: async () => {
+      if (detailsFail) throw new Error('Offlane couldn’t reach its core.');
+      return details();
+    },
     size: async () => null,
     move: never,
     confirmMove: never,
@@ -269,6 +274,7 @@ before(async () => {
 beforeEach(() => {
   saveFolder = INSIDE;
   chooses = null;
+  detailsFail = false;
 });
 
 describe('the question before Stop Using, on the page', () => {
@@ -403,6 +409,22 @@ describe('what comes of the Results row’s button', () => {
       assert.ok(sectionOf(said[0]) === results, 'in the Results section');
       // The row is as it was.
       assert.equal(findAll(page.body, KEEP).length > 0, true);
+    } finally {
+      await close();
+    }
+  });
+
+  test('a folder taken never reads as refused, though the page can’t be read again', async () => {
+    chooses = OUTSIDE;
+    const close = await draw();
+    try {
+      detailsFail = true;
+      await press(findAll(page.body, KEEP)[0]);
+      assert.equal(
+        all(page.body).filter((one) => one.getAttribute('role') === 'alert')
+          .length,
+        0,
+      );
     } finally {
       await close();
     }

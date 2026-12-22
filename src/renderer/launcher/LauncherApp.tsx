@@ -1284,7 +1284,12 @@ export function LauncherApp() {
       return;
     }
     if (chosen > 1) {
-      setToast(`Press ⇥ to hold the ${chosen} files`);
+      // In Add Files it is ↵ that the footer offers for them.
+      setToast(
+        addingFiles
+          ? `Press ↵ to add the ${chosen} files`
+          : `Press ⇥ to hold the ${chosen} files`,
+      );
       return;
     }
     if (!meta) enter(item);

@@ -85,6 +85,13 @@ describe('Preferences’ Change…', () => {
     );
   });
 
+  test('lets go of it as a folder that was taken is told, from any pane', () => {
+    assert.match(
+      preferences,
+      /const showSaveFolder = \(words: string\) => \{\s+setFolderRefused\(''\);\s+setSettings\(\(now\) => withSaveFolder\(now, words\)\);\s+\};/,
+    );
+  });
+
   test('the row is given it, under the folder’s words', () => {
     assert.match(
       preferences,

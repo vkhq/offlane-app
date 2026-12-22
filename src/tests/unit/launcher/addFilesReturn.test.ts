@@ -130,6 +130,13 @@ describe('the launcher’s ↵', () => {
     );
   });
 
+  test('⌘↵ with several chosen names the key the footer offers there', () => {
+    assert.match(
+      app,
+      /addingFiles\s+\? `Press ↵ to add the \$\{chosen\} files`\s+: `Press ⇥ to hold the \$\{chosen\} files`/,
+    );
+  });
+
   test('the footer is told, so it says Add', () => {
     assert.match(
       app,

@@ -597,8 +597,12 @@ function Preferences() {
     void window.downloader.getSettings().then(setSettings);
     void window.downloader.browsers().then(setBrowsers);
   }, []);
-  const showSaveFolder = (words: string) =>
+  // A folder told is one that was taken, from here or from the Offlane
+  // Folder pane: a refusal said before it is no longer about the row.
+  const showSaveFolder = (words: string) => {
+    setFolderRefused('');
     setSettings((now) => withSaveFolder(now, words));
+  };
   // The Download Folder line follows the save folder while this is open:
   // the Offlane Folder pane changes it too.
   useEffect(() => window.app.onSaveFolder(showSaveFolder), []);

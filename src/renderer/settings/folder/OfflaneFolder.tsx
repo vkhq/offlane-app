@@ -873,13 +873,18 @@ export function OfflaneFolder() {
                       // was chosen, so the row can say when nothing changed
                       // for results: the one in use, or another still
                       // inside the Offlane folder.
+                      // Only the choice itself can fail here: a folder
+                      // that was taken must never read as refused because
+                      // the page couldn't be read again just then. The
+                      // page is read again shortly in any case.
                       async () => ({
                         chose:
                           (await window.downloader.chooseDownloadDir()) !==
                           null,
-                        now: await api.details(),
+                        now: await api.details().catch(() => null),
                       }),
                       ({ chose, now }) => {
+                        if (now === null) return;
                         setView(now);
                         setSaid(resultsChosenWords(chose, now));
                       },
