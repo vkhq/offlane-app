@@ -38,8 +38,9 @@ import {
   resultsPlaceWords,
   type SaveResults,
   savedWords,
+  resultsChosenWords,
   STOP_WORDS,
-  stopResultsWords,
+  stopResultsLine,
   SUGGESTED_WORDS,
   waitingWords,
 } from '../../../shared/offlaneFolder';
@@ -89,8 +90,15 @@ const fieldClass =
 
 /** The actions whose answer is said by their button, rather than under
  *  the folder's own section at the top, which may be scrolled out of view:
- *  Check Folder's under its row, Stop Using's under the section. */
-const SAID_BY_BUTTON: ReadonlySet<string> = new Set(['check', 'stop']);
+ *  Check Folder's under its row, Stop Using's under the section. And what
+ *  comes of the Results row's button is said in that row's note: said at
+ *  the top, under how the folder stands, a folder refused for results read
+ *  as if it were about the Offlane folder. */
+const SAID_BY_BUTTON: ReadonlySet<string> = new Set([
+  'check',
+  'stop',
+  'results',
+]);
 
 /** Whether the focus was lost: on the page itself, or on something that
  *  has gone from it, as when the button that had it was turned off while
@@ -194,6 +202,7 @@ export function Confirm({
   onCancel: () => void;
 }) {
   const here = useRef<HTMLDivElement>(null);
+  const wordsId = useId();
   // Only as it opens; the focus stays on Cancel.
   useEffect(() => {
     here.current?.scrollIntoView?.({ block: 'nearest' });
@@ -201,6 +210,11 @@ export function Confirm({
   return (
     <div
       ref={here}
+      // The question and its two buttons are one thing, described by the
+      // question: a description on an element with no role is never
+      // exposed.
+      role="group"
+      aria-describedby={wordsId}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
         // Settings hears Escape on the window, after the page: stopped
@@ -213,7 +227,9 @@ export function Confirm({
       // the panel's border (see `Section`), with a little to spare.
       className="flex scroll-mb-6 flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-group/70 px-3 py-2.5 text-xs text-ink-soft"
     >
-      <div className="min-w-0 flex-1 basis-64">{children}</div>
+      <div id={wordsId} className="min-w-0 flex-1 basis-64">
+        {children}
+      </div>
       <div className="flex shrink-0 gap-1">
         <button
           type="button"
@@ -221,6 +237,10 @@ export function Confirm({
           className={softButton}
           // Cancel is the default: ↵ changes nothing.
           autoFocus
+          // The focus lands here as the question opens, so the question is
+          // read with the button: "Cancel, button" alone says nothing of
+          // what is being asked.
+          aria-describedby={wordsId}
         >
           Cancel
         </button>
@@ -253,6 +273,21 @@ function SaidHere({ error, said }: { error: string; said: string }) {
     <div ref={here}>
       <Said error={error} said={said} />
     </div>
+  );
+}
+
+/** What came of the Results row's button, as lines of that row's note: a
+ *  folder refused for results, or that the one chosen changes nothing.
+ *  Each has its own role, so VoiceOver says it as it comes. */
+function ResultsSaid({ error, said }: { error: string; said: string }) {
+  return error ? (
+    <span role="alert" className="block text-brand-text">
+      {error}
+    </span>
+  ) : (
+    <span role="status" className="block">
+      {said}
+    </span>
   );
 }
 
@@ -677,6 +712,14 @@ export function OfflaneFolder() {
     // A folder in a state this app doesn't know is shown as one that needs
     // checking, which refuses as any state that writes nothing does.
     const resultsRefusal = resultsHereRefusal(view.state, moving !== null);
+    // What the question before Stop Using says of results: where they go
+    // back to, or that they keep saving where they are.
+    const stopResults = stopResultsLine(view);
+    // What came of the Results row's button, said in its own note.
+    const resultsSaid = saidBy === 'results' &&
+      (error !== '' || said !== '') && (
+        <ResultsSaid error={error} said={said} />
+      );
     const notes = [
       waitingWords(view.waiting),
       newerWords(view.newer, view.newerIn),
@@ -808,18 +851,15 @@ export function OfflaneFolder() {
             <Row
               label={view.results.place}
               note={
-                view.results.inFolder ? (
-                  resultsPlaceWords(true, view.saveResults)
-                ) : (
-                  <>
-                    <span className="block">
-                      {resultsPlaceWords(false, view.saveResults)}
-                    </span>
-                    {resultsRefusal && (
-                      <span className="block">{resultsRefusal}</span>
-                    )}
-                  </>
-                )
+                <>
+                  <span className="block">
+                    {resultsPlaceWords(view.results.inFolder, view.saveResults)}
+                  </span>
+                  {!view.results.inFolder && resultsRefusal && (
+                    <span className="block">{resultsRefusal}</span>
+                  )}
+                  {resultsSaid}
+                </>
               }
             >
               {view.results.inFolder ? (
@@ -829,8 +869,20 @@ export function OfflaneFolder() {
                   onClick={() =>
                     void act(
                       'results',
-                      () => window.downloader.chooseDownloadDir(),
-                      reload,
+                      // How the folder stands is asked again once a folder
+                      // was chosen, so the row can say when nothing changed
+                      // for results: the one in use, or another still
+                      // inside the Offlane folder.
+                      async () => ({
+                        chose:
+                          (await window.downloader.chooseDownloadDir()) !==
+                          null,
+                        now: await api.details(),
+                      }),
+                      ({ chose, now }) => {
+                        setView(now);
+                        setSaid(resultsChosenWords(chose, now));
+                      },
                     )
                   }
                   look={softButton}
@@ -892,13 +944,8 @@ export function OfflaneFolder() {
                     }}
                   >
                     <p>{STOP_WORDS}</p>
-                    {view.resultsGoBackTo !== null && (
-                      <p className="mt-1">
-                        {stopResultsWords(
-                          view.resultsGoBackTo,
-                          view.saveResults,
-                        )}
-                      </p>
+                    {stopResults !== null && (
+                      <p className="mt-1">{stopResults}</p>
                     )}
                   </Confirm>
                 )}

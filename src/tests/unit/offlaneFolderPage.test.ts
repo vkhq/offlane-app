@@ -82,7 +82,7 @@ describe('a question on the page', () => {
 
   test('its words and buttons share one row while they fit, leaving no band under a short question', () => {
     const html = markup(false);
-    const box = /^<div class="([^"]*)">/.exec(html)?.[1] ?? '';
+    const box = /^<div [^>]*class="([^"]*)">/.exec(html)?.[1] ?? '';
     for (const name of ['flex', 'flex-wrap', 'items-center', 'justify-end']) {
       assert.ok(box.split(' ').includes(name), name);
     }
@@ -90,7 +90,7 @@ describe('a question on the page', () => {
     // shrink, and nothing pads the buttons down under them.
     assert.match(
       html,
-      /<div class="min-w-0 flex-1 basis-64">That folder has other things in it\.<\/div><div class="flex shrink-0 gap-1">/,
+      /<div id="[^"]+" class="min-w-0 flex-1 basis-64">That folder has other things in it\.<\/div><div class="flex shrink-0 gap-1">/,
     );
     assert.doesNotMatch(html, /pt-2/);
   });

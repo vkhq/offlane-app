@@ -809,8 +809,11 @@ describe('where results go, with no folder in use', () => {
       await press(button('Stop Using…'));
       await press(findAll(page.body, 'Stop Using').at(-1));
       assert.match(page.body.textContent, /Not in use/);
-      const said = page.body.textContent.match(/Download Folder/g) ?? [];
+      // By its place alone, once: the place may be any folder the person
+      // picked, so nothing here calls it the Download Folder.
+      const said = page.body.textContent.match(/~\/Downloads/g) ?? [];
       assert.equal(said.length, 1, page.body.textContent);
+      assert.doesNotMatch(page.body.textContent, /Download Folder/);
       assert.ok(page.body.textContent.includes(stopSaid));
       assert.ok(!page.body.textContent.includes(NO_FOLDER_RESULTS.folder));
     } finally {
@@ -857,7 +860,8 @@ describe('where results go, with no folder in use', () => {
       const text = page.body.textContent;
       assert.ok(text.includes(stopSaid));
       assert.equal((text.match(/beside the original/g) ?? []).length, 1, text);
-      assert.equal((text.match(/Download Folder/g) ?? []).length, 1, text);
+      assert.equal((text.match(/~\/Downloads/g) ?? []).length, 1, text);
+      assert.doesNotMatch(text, /Download Folder/);
     } finally {
       await close();
     }
@@ -960,7 +964,22 @@ describe('where results go, with no folder in use', () => {
       assert.match(beside, /Those with no original, such as a download, /);
       assert.ok(beside.includes(where));
     }
-    assert.match(resultsBackWords(where, 'beside'), /Download Folder again/);
+  });
+
+  test('what Stop Using says once done names the place only', () => {
+    // A folder the person picked was called "your Download Folder".
+    const picked = '~/Pictures/results';
+    assert.equal(
+      resultsBackWords(picked),
+      'Results save to ~/Pictures/results again.',
+    );
+    assert.equal(
+      resultsBackWords(picked, 'beside'),
+      'Results keep saving beside the original. Those with no original, such as a download, save to ~/Pictures/results again.',
+    );
+    for (const save of ['folder', 'beside', null] as const) {
+      assert.doesNotMatch(resultsBackWords(picked, save), /Download Folder/);
+    }
   });
 });
 

@@ -855,17 +855,19 @@ export function resultsPlaceWords(
     : `Results ${where}`;
 }
 
-/** Said once Stop Using has put results back in the Download Folder,
- *  named as words, as they were saved inside the folder no longer used.
- *  While Save Results is Beside the Original, only those with no original
- *  went there, and it says so. */
+/** Said once Stop Using has put results back where they were saved before
+ *  the folder, as they were saved inside the folder no longer used. It
+ *  names the place only, as words: that place may be any folder the person
+ *  picked, so it is never called the Download Folder. While Save Results is
+ *  Beside the Original, only those with no original went there, and it
+ *  says so. */
 export const resultsBackWords = (
   where: string,
   saveResults: SaveResults = 'folder',
 ): string =>
   saveResults === 'beside'
-    ? `${BESIDE_STAYS} ${NO_ORIGINAL} save to your Download Folder again, at ${where}.`
-    : `Results save to your Download Folder again, at ${where}.`;
+    ? `${BESIDE_STAYS} ${NO_ORIGINAL} save to ${where} again.`
+    : `Results save to ${where} again.`;
 
 /** Said where they couldn't be put back, with where they still go, as
  *  words, and where in Settings another place is chosen. */
@@ -1009,6 +1011,53 @@ export const stopResultsWords = (
   saveResults === 'beside'
     ? `${BESIDE_STAYS} ${NO_ORIGINAL} go back to ${where}.`
     : `Results go back to ${where}.`;
+
+/** Said under the question instead where results are saved outside the
+ *  folder: stopping changes nothing for them, and the question says so,
+ *  with the place as words, rather than leave the person to wonder. While
+ *  Save Results is Beside the Original, it is those with no original that
+ *  are saved there. */
+export const stopResultsStayWords = (
+  where: string,
+  saveResults: SaveResults = 'folder',
+): string =>
+  saveResults === 'beside'
+    ? `${BESIDE_STAYS} ${NO_ORIGINAL} keep saving to ${where}.`
+    : `Results keep saving to ${where}.`;
+
+/**
+ * What the question before Stop Using says of results, from how the folder
+ * stands: where they go back to, while they are saved inside the folder
+ * and the core names the place it gives back; or that they keep saving
+ * where they are, while they are saved outside it. Null where neither can
+ * be told, so nothing is said that may be wrong.
+ */
+export function stopResultsLine(
+  view: Pick<FolderDetailsView, 'resultsGoBackTo' | 'results' | 'saveResults'>,
+): string | null {
+  if (view.resultsGoBackTo !== null) {
+    return stopResultsWords(view.resultsGoBackTo, view.saveResults);
+  }
+  return view.results !== null && !view.results.inFolder
+    ? stopResultsStayWords(view.results.place, view.saveResults)
+    : null;
+}
+
+/** Said in the Results row where Keep Results Somewhere Else… chose the
+ *  folder in use, or another still inside the Offlane folder: nothing has
+ *  changed for results, and the row says why, rather than nothing. */
+export const RESULTS_STILL_INSIDE =
+  'That’s inside your Offlane folder, so results still come along with it.';
+
+/** What the Results row says once a folder was chosen for results
+ *  (`chose`; not when the dialog was closed), from how the folder then
+ *  stands: that the place is still inside the Offlane folder, or nothing
+ *  where results are now saved outside it, as the row itself shows that. */
+export const resultsChosenWords = (
+  chose: boolean,
+  view: Pick<FolderDetailsView, 'results'>,
+): string =>
+  chose && view.results?.inFolder === true ? RESULTS_STILL_INSIDE : '';
 
 /** What the page says of what is in the folder, who can read it, and what
  *  never goes in: the same as the folder's README says. */
