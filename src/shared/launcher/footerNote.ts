@@ -4,6 +4,8 @@
 // launcher page and the unit tests load it.
 import type { RunDone } from 'offlane-core/shared/launcher/types';
 
+import { pageFilesNote } from '../acceptFiles';
+
 /** A note in the footer. */
 export interface FooterNote {
   text: string;
@@ -49,3 +51,14 @@ export function noteOf(result: RunDone): FooterNote | null {
  *  core didn't also say it takes reading. */
 export const noteTime = (note: FooterNote): number =>
   note.slow || note.whole ? SLOW_NOTE_MS : NOTE_MS;
+
+/**
+ * What ⇥ says on the row of a tool that takes its files only on its page
+ * (see pageFilesNote), as a note: drawn whole, as it is longer than the
+ * footer's pill beside what ↵ does, and its end says what to do. So it
+ * wraps, and stays long enough to read.
+ */
+export const pageFilesSaid = (tool: string): FooterNote => ({
+  text: pageFilesNote(tool),
+  whole: true,
+});

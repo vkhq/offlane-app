@@ -53,7 +53,6 @@ import {
   PROMISE_NOTE,
 } from '../../shared/launcher/dropped';
 import type { FinderContext } from 'offlane-core/shared/launcher/finder';
-import { pageFilesNote } from '../../shared/acceptFiles';
 import {
   backspaceStep,
   escapeStep,
@@ -105,6 +104,7 @@ import {
   type FooterNote,
   noteOf,
   noteTime,
+  pageFilesSaid,
   saidAfresh,
 } from '../../shared/launcher/footerNote';
 import {
@@ -2726,9 +2726,12 @@ export function LauncherApp() {
                   if (action === 'fill' && item) run(item, 'fill');
                   else if (action === 'tool-first' && item) pickTool(item);
                   else if (action === 'leave-tool') leaveTool();
-                  // A tool that can't be picked first: what to press instead.
+                  // A tool that can't be picked first: what to press instead,
+                  // drawn whole as it is long, and said afresh at each press.
                   else if (action === 'page-files' && item)
-                    setToast(pageFilesNote(item.title));
+                    setNote((shown) =>
+                      saidAfresh(pageFilesSaid(item.title), shown),
+                    );
                   // For a tool picked first: held, and what it offers listed.
                   else if (action === 'hold' && toolFirst)
                     pickForTool(

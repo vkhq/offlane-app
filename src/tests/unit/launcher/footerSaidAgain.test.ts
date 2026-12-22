@@ -17,6 +17,7 @@ import { act, createElement } from 'react';
 import { undoNote } from 'offlane-core/shared/launcher/undo';
 import {
   type FooterNote,
+  pageFilesSaid,
   saidAfresh,
 } from '../../../shared/launcher/footerNote';
 import { undoNoteOf } from '../../../shared/launcher/undoneRun';
@@ -105,6 +106,27 @@ describe('a note said again in the same words', () => {
     assert.ok(!before?.isConnected, 'the old saying is gone');
   });
 
+  test('⇥ on a tool that takes its files on its page is said again at each press', async () => {
+    // As the page says it: the note there now is what it is said after.
+    const press = (shown: FooterNote | null) =>
+      saidAfresh(pageFilesSaid('Create Archive'), shown);
+    const first = press(null);
+    const status = await draw(first);
+    const before = status.childNodes[0];
+    assert.equal(
+      status.textContent,
+      'Press ↵ to open Create Archive, then add its files there',
+    );
+    // A second ⇥ while it shows: the same words in a new node, so it
+    // pulses and is read again.
+    const second = press(first);
+    assert.notEqual(second.count, first.count);
+    const again = await draw(second);
+    assert.equal(again.textContent, status.textContent);
+    assert.ok(again.childNodes.length === 1);
+    assert.ok(again.childNodes[0] !== before, 'said afresh');
+  });
+
   test('drawn again as it is, the note is left as it was', async () => {
     const note = saidAfresh({ text: 'Copied' }, null);
     const status = await draw(note);
@@ -162,6 +184,22 @@ describe('a note said again in the same words', () => {
     // And the page's rule for Reduce Motion stills every animation.
     const reduce = css.slice(css.indexOf('@media (prefers-reduced-motion'));
     assert.match(reduce, /animation-duration: 0\.01ms !important/);
+  });
+
+  test('is how the launcher says ⇥’s note for a tool that takes files on its page', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    assert.match(
+      app,
+      /action === 'page-files' && item\)\s*setNote\(\(shown\) =>\s*saidAfresh\(pageFilesSaid\(item\.title\), shown\),?\s*\)/,
+    );
+    // Never as a short note, which is cut and isn't said again.
+    assert.doesNotMatch(app, /setToast\(pageFiles/);
   });
 
   test('is how the launcher hands its note to the footer', () => {

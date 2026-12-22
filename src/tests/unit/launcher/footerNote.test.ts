@@ -14,6 +14,7 @@ import {
   NOTE_MS,
   noteOf,
   noteTime,
+  pageFilesSaid,
   SLOW_NOTE_LEAST_MS,
   SLOW_NOTE_MS,
 } from '../../../shared/launcher/footerNote';
@@ -95,6 +96,36 @@ describe('the footer’s note', () => {
     assert.match(found[1], /\bh-launcher-bar\b/);
     assert.match(found[1], /\brounded-launcher-pill-css\b/);
     assert.match(found[2], /\btruncate\b/);
+  });
+
+  test('⇥’s note for a tool that takes files on its page is drawn whole', () => {
+    // Longer than the pill beside what ↵ does has room for, about 44
+    // letters, so as a short note its end, which says what to do, was cut.
+    for (const tool of ['Create Archive', 'Extract Archive']) {
+      const said = pageFilesSaid(tool);
+      assert.equal(
+        said.text,
+        `Press ↵ to open ${tool}, then add its files there`,
+      );
+      assert.ok(said.text.length > 44);
+      assert.equal(said.whole, true);
+      // It stays long enough to read.
+      assert.equal(noteTime(said), SLOW_NOTE_MS);
+      const toolRow: LauncherItem = {
+        id: 'tool:create-archive',
+        source: 'tool',
+        title: tool,
+        actions: ['open'],
+      };
+      const found = noteOfMarkup(
+        footer({ item: toolRow, toast: said.text, whole: said.whole }),
+      );
+      assert.ok(found);
+      assert.equal(found[3], said.text);
+      assert.doesNotMatch(found[2], /\btruncate\b/);
+      assert.match(found[2], /\bwhitespace-normal\b/);
+      assert.match(found[1], /\bmin-h-launcher-bar\b/);
+    }
   });
 
   test('See Why’s reason wraps whole in a small card, never cut', () => {
