@@ -113,6 +113,7 @@ import {
   holdsPlace,
   keptScroll,
   rerankPlace,
+  staysOnUndone,
 } from '../../shared/launcher/rerankHold';
 import {
   type FormAnswer,
@@ -1548,8 +1549,17 @@ export function LauncherApp() {
         // So does a run's row, as its card would have.
         const keptRow = row && sameShow ? undoneRow(row, said, rowBelow) : null;
         if (keptRow) setUndoneRows((now) => keptUndone(now, keptRow));
-        // What came back is listed again, with the list where it is.
-        if (!view) holdPlace();
+        // What came back is listed again, with the list where it is. A
+        // run's row that was selected stays so, by its id, as the row kept
+        // for it or as the core's own where nothing was undone: let go of,
+        // the selection would move to a row ↵ opens.
+        const stays = staysOnUndone(selectedItem.current, row?.id);
+        if (view) {
+          // A view's list is its own, and is left as it is.
+        } else if (stays !== null) {
+          setPlace(null);
+          setSelectedId(stays);
+        } else holdPlace();
         void refreshState();
         // The field has the keys back once what Undo changed is drawn.
         keysBack.current = { from: keysFrom, hides: hidesBefore };

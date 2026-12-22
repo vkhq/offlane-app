@@ -57,3 +57,17 @@ export const keptScroll = (
   scrollHeight: number,
   clientHeight: number,
 ): number => Math.max(0, Math.min(top, scrollHeight - clientHeight));
+
+/**
+ * The row that stays selected once ⌘Z has answered, by id, or null where
+ * the selection is chosen afresh as after any re-rank. The row of the run
+ * ⌘Z was pressed for (`undoRow`) keeps the selection it had as the answer
+ * came (`selected`): the row kept for it, saying what Undo did, has its
+ * id and does nothing on ↵, while a selection chosen afresh would land on
+ * a row further down that ↵ opens, which the person never chose.
+ */
+export const staysOnUndone = (
+  selected: string | null,
+  undoRow: string | undefined,
+): string | null =>
+  undoRow !== undefined && selected === undoRow ? undoRow : null;
