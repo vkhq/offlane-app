@@ -1240,7 +1240,7 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
     // Sizes, a row's picture, and the amber sign, which is a calculation's
     // operators' colour by another name.
     const notColours =
-      /^(answer|body|calc-card(-[a-z]+)?|caption|dial|heading|large|small|tile(-[a-z]+)?|title|glyph|warning)$/;
+      /^(answer|body|calc-card(-[a-z]+)?|caption|dial|heading|large|small|tile(-[a-z]+)?|title|cell-glyph|glyph|warning)$/;
     const files = readdirSync(path.join(here, '../../../renderer/launcher'), {
       recursive: true,
       encoding: 'utf8',

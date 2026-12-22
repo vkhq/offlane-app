@@ -3,7 +3,9 @@
 // these grids are made up here, as the core describes them; the looks are
 // drawn to markup, as the page would draw them before any effect runs.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { createElement } from 'react';
@@ -381,6 +383,25 @@ describe('the switchboard', () => {
     const markup = draw(switchboard, 'cells', 3);
     assert.match(markup, />3000<\/span>/);
     assert.doesNotMatch(markup, /launcher-tiles/);
+  });
+
+  test('a cell’s character is drawn at its own size, which no colour shares a name with', () => {
+    const markup = draw(switchboard, 'cells', 3);
+    const [, classes] = /<span[^>]*class="([^"]*)"[^>]*>3000<\/span>/.exec(
+      markup,
+    )!;
+    assert.ok(classes.split(' ').includes('text-launcher-cell-glyph'), classes);
+    const css = readFileSync(
+      path.join(import.meta.dirname, '../../../renderer/launcher/launcher.css'),
+      'utf8',
+    );
+    assert.match(css, /--text-launcher-cell-glyph: 28px;/);
+    // A colour of the same name would be what the class means instead, and
+    // the character would be drawn at the size of the text around it.
+    assert.doesNotMatch(css, /--color-launcher-cell-glyph:/);
+    // The rows' pictures keep their white, and no size takes its name.
+    assert.match(css, /--color-launcher-glyph: #ffffff;/);
+    assert.doesNotMatch(css, /--text-launcher-glyph:/);
   });
 
   test('the pane shows the chain, marking where ending it works in words too', () => {

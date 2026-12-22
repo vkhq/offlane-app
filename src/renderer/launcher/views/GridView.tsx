@@ -552,7 +552,7 @@ export function Cells({
                       ) : cell.icon ? null : (
                         <span
                           aria-hidden="true"
-                          className="truncate text-launcher-glyph leading-none text-launcher-ink"
+                          className="truncate text-launcher-cell-glyph leading-none text-launcher-ink"
                         >
                           {cell.glyph ?? ''}
                         </span>

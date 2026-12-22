@@ -176,7 +176,7 @@
   /* A tile's number, as the switchboard shows a port. */
   --text-launcher-tile: 20px;
   /* A character in a grid's cell. */
-  --text-launcher-glyph: 28px;
+  --text-launcher-cell-glyph: 28px;
   /* The lines of a field's note. */
   --leading-launcher-note: 14px;
 
