@@ -25,15 +25,12 @@ import {
 } from 'offlane-core/shared/launcher/scheme';
 import {
   modeOf,
+  type SchemeInUse,
   schemeInUse,
   schemeStateOf,
   schemeWithId,
   type SchemesView,
 } from 'offlane-core/shared/launcher/schemeList';
-import {
-  type DrawnScheme,
-  overLightDesk,
-} from '../../shared/launcher/darkGlass';
 import {
   FIRST_VIEW,
   schemeSavedOf,
@@ -168,18 +165,12 @@ export class Schemes {
     );
   }
 
-  /** What the launcher is drawn by now, and whether it is a dark set while
-   *  macOS is light, which the page draws with a stronger tint as its glass
-   *  is lighter then (see overLightDesk). */
-  inUse(): DrawnScheme {
-    const systemDark = this.deps.systemDark();
-    return overLightDesk(
-      schemeInUse(
-        stateOfView(this.current),
-        systemDark,
-        this.deps.material?.(),
-      ),
-      systemDark,
+  /** What the launcher is drawn by now. */
+  inUse(): SchemeInUse {
+    return schemeInUse(
+      stateOfView(this.current),
+      this.deps.systemDark(),
+      this.deps.material?.(),
     );
   }
 
@@ -250,11 +241,11 @@ export class Schemes {
     this.tell();
   }
 
-  /** macOS went dark or light: what the launcher is drawn by may have
-   *  changed with it, the set for a launcher that follows macOS, and the
-   *  tint of one set to Dark. Only a launcher set to Light stays as it is. */
+  /** macOS went dark or light: a launcher that follows it is drawn by its
+   *  other set. One set to Dark or to Light stays as it is: its tint and
+   *  its colours are the same whatever macOS is in. */
   systemChanged(): void {
-    if (this.current.appearance !== 'light') this.tell();
+    if (this.current.appearance === 'system') this.tell();
   }
 
   /** Calls `listener` after every change. Returns an unsubscribe. */

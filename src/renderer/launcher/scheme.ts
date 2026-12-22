@@ -4,21 +4,26 @@
 // that outweighs the launcher's CSS, so every part is redrawn by them with
 // nothing of its own to change. A menu's window copies the page's
 // stylesheets as it opens, this one among them.
+//
+// The set's own colours are followed by the ones it is drawn by over the
+// panel's glass, where what is read has to be stronger (see glassCss). The
+// launcher's own dark colours have theirs in the launcher's CSS already.
 import { schemeCss } from 'offlane-core/shared/launcher/scheme';
-import type { DrawnScheme } from '../../shared/launcher/darkGlass';
+import type { SchemeInUse } from 'offlane-core/shared/launcher/schemeList';
+import { glassCss } from '../../shared/launcher/darkGlass';
 
 /** The stylesheet's element, made the first time there is a set to draw by. */
 let sheet: HTMLStyleElement | null = null;
 
 /** Draws the page by `scheme`; with no colours, by the launcher's own. */
-function draw(scheme: DrawnScheme): void {
-  // A dark set while macOS is light: the CSS draws its tint stronger. Said
-  // whatever the colours, the launcher's own among them.
-  if (scheme.lightDesk) document.documentElement.dataset.launcherLightDesk = '';
-  else delete document.documentElement.dataset.launcherLightDesk;
+function draw(scheme: SchemeInUse): void {
   let css = '';
   try {
-    if (scheme.colours) css = schemeCss(scheme.colours, scheme.mode);
+    if (scheme.colours) {
+      css =
+        schemeCss(scheme.colours, scheme.mode) +
+        glassCss(scheme.colours, scheme.mode);
+    }
   } catch (error) {
     // Anything that isn't a whole set of colours leaves the launcher's own.
     console.error('[launcher] the colour scheme couldn’t be drawn:', error);
