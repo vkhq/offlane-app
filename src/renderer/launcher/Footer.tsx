@@ -4,6 +4,7 @@ import { secondaryOf } from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
 import { savesLinePlace } from '../../shared/launcher/heldSavesTo';
 import { rowActionTitle } from '../../shared/launcher/rowAction';
+import { isUndoneRow } from '../../shared/launcher/undoneRun';
 import { heldToolOf } from 'offlane-core/shared/launcher/held';
 import type {
   ActionId,
@@ -326,9 +327,14 @@ export function Footer({
                 <Kbd>⇥</Kbd>
               </>
             )}
-            <span className="mr-1 ml-3 text-launcher-soft">Actions</span>
-            <Kbd>⌘</Kbd>
-            <Kbd>K</Kbd>
+            {/* A run's row undone has no ⌘K menu: only what ↵ does. */}
+            {!isUndoneRow(item) && (
+              <>
+                <span className="mr-1 ml-3 text-launcher-soft">Actions</span>
+                <Kbd>⌘</Kbd>
+                <Kbd>K</Kbd>
+              </>
+            )}
           </div>
         )
       )}

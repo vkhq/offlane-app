@@ -59,15 +59,26 @@ export const keptScroll = (
 ): number => Math.max(0, Math.min(top, scrollHeight - clientHeight));
 
 /**
- * The row that stays selected once ⌘Z has answered, by id, or null where
- * the selection is chosen afresh as after any re-rank. The row of the run
- * ⌘Z was pressed for (`undoRow`) keeps the selection it had as the answer
- * came (`selected`): the row kept for it, saying what Undo did, has its
- * id and ↵ only dismisses it, while a selection chosen afresh would land
- * on a row further down that ↵ opens, which the person never chose.
+ * Whether the list keeps its place, as after any re-rank, once ⌘Z has
+ * answered: only with something typed, where ⌘Z brought back a row just
+ * hidden and the list was ranked again. With nothing typed the selection
+ * is left on the item the person had it on, by its id: the row kept for a
+ * run undone has its run's id, a result ⌘Z came too late for is still
+ * listed, and any other row is where it was. Let go of, it would land on
+ * the first row ↵ opens, which the person never chose.
  */
-export const staysOnUndone = (
-  selected: string | null,
-  undoRow: string | undefined,
-): string | null =>
-  undoRow !== undefined && selected === undoRow ? undoRow : null;
+export const undoHoldsPlace = (query: string): boolean => query.trim() !== '';
+
+/**
+ * Whether no row is selected for now, as the list is drawn between ⌘Z and
+ * Undo's answer: the core drops the run's row before Undo answers, and the
+ * row kept in its place comes with the answer. A selection that was on
+ * that row (`selectedId`, the row Undo is awaited for being `awaited`)
+ * finds it gone (`chosen` is -1) and waits for it, on no row, rather than
+ * moving to a row ↵ opens for the moment between the two.
+ */
+export const awaitsUndone = (
+  selectedId: string | null,
+  awaited: string | null,
+  chosen: number,
+): boolean => chosen === -1 && awaited !== null && selectedId === awaited;

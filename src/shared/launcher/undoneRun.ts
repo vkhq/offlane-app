@@ -340,6 +340,11 @@ export function placeKept<T extends { id: string; below?: readonly string[] }>(
  *  "Result" of a run that saved what it made: it has nothing to show now. */
 export const UNDONE_KIND = 'Undone';
 
+/** Whether a row is one the page keeps for a run undone (see undoneRow).
+ *  It has Dismiss alone, on ↵, and no ⌘K menu, so none is offered. */
+export const isUndoneRow = (item: LauncherItem): boolean =>
+  item.source === 'run' && item.label === UNDONE_KIND;
+
 /** A run's row under Just Finished, kept by the page once Undo has moved
  *  what the run saved to the Trash, as an undone run's card is: the core
  *  drops the row, which would otherwise just vanish with a note in the

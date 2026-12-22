@@ -109,11 +109,12 @@ import {
 } from '../../shared/launcher/footerNote';
 import {
   type HeldPlace,
+  awaitsUndone,
   holdAfterRerank,
   holdsPlace,
   keptScroll,
   rerankPlace,
-  staysOnUndone,
+  undoHoldsPlace,
 } from '../../shared/launcher/rerankHold';
 import {
   type FormAnswer,
@@ -489,6 +490,9 @@ export function LauncherApp() {
   /** The runs' rows Undo just undid, newest first, which the core has
    *  dropped: kept, saying what Undo did, as an undone run's card is. */
   const [undoneRows, setUndoneRows] = useState<readonly UndoneRow[]>([]);
+  /** The run's row ⌘Z was pressed for, until Undo answers: the core drops
+   *  it first, and a selection on it waits for the row kept in its place. */
+  const [undoAwaited, setUndoAwaited] = useState<string | null>(null);
   const undoneRowIds = useMemo(
     () => undoneRows.map(({ id }) => id),
     [undoneRows],
@@ -1084,13 +1088,17 @@ export function LauncherApp() {
     pressed: pressed.current,
     held: attached !== null,
   });
-  const selected = selectedRow({
-    rows,
-    query,
-    chosen: chosenRow,
-    pressed: pressed.current,
-    held: attached !== null,
-  });
+  // Between ⌘Z and Undo's answer the row it was pressed on is gone for a
+  // moment: no row is selected then, rather than one ↵ would open.
+  const selected = awaitsUndone(selectedId, undoAwaited, chosenRow)
+    ? -1
+    : selectedRow({
+        rows,
+        query,
+        chosen: chosenRow,
+        pressed: pressed.current,
+        held: attached !== null,
+      });
   const select = (index: number) => {
     setPlace(null);
     // Moved by the person, by a key or a click: the list is scrolled just
@@ -1528,6 +1536,12 @@ export function LauncherApp() {
     // stays under any run started since. So with a row.
     const below = run ? olderThan(coreJobs, run.id) : undefined;
     const rowBelow = row ? olderThan(finished, row.id) : undefined;
+    if (row) setUndoAwaited(row.id);
+    // The row selected as ⌘Z is pressed is the one that stays so, by its
+    // id, though no key chose it: by the time Undo answers the list has
+    // been drawn without the run's row, and would name another.
+    const selectedAtPress = selectedItem.current;
+    setSelectedId((current) => current ?? selectedAtPress);
     // Its card no longer says ⌘Z undoes it, though Undo hasn't answered.
     setUndoClock((count) => count + 1);
     // Whether the panel is still the one ⌘Z was pressed in when Undo answers.
@@ -1549,17 +1563,17 @@ export function LauncherApp() {
         // So does a run's row, as its card would have.
         const keptRow = row && sameShow ? undoneRow(row, said, rowBelow) : null;
         if (keptRow) setUndoneRows((now) => keptUndone(now, keptRow));
-        // What came back is listed again, with the list where it is. A
-        // run's row that was selected stays so, by its id, as the row kept
-        // for it or as the core's own where nothing was undone: let go of,
-        // the selection would move to a row ↵ opens.
-        const stays = staysOnUndone(selectedItem.current, row?.id);
-        if (view) {
-          // A view's list is its own, and is left as it is.
-        } else if (stays !== null) {
-          setPlace(null);
-          setSelectedId(stays);
-        } else holdPlace();
+        if (row) setUndoAwaited(null);
+        // What came back after something typed is listed again, with the
+        // list where it is. With nothing typed the selection is left on
+        // the item it was on as ⌘Z was pressed, by its id: the row kept
+        // for the run, a result it was too late for, or any other row.
+        // Let go of, it would move to a row ↵ opens. A view's list is its
+        // own, and is left as it is.
+        if (!view) {
+          if (undoHoldsPlace(query)) holdPlace();
+          else setPlace(null);
+        }
         void refreshState();
         // The field has the keys back once what Undo changed is drawn.
         keysBack.current = { from: keysFrom, hides: hidesBefore };
@@ -1584,6 +1598,7 @@ export function LauncherApp() {
           pressedFor.current = pressFailed(pressedFor.current, undoNext.runId);
           setUndoClock((count) => count + 1);
         }
+        if (row) setUndoAwaited(null);
       });
   };
 
@@ -2328,6 +2343,7 @@ export function LauncherApp() {
           setJobs([]);
           setUndone([]);
           setUndoneRows([]);
+          setUndoAwaited(null);
           setCardsRowAt(null);
           setFinished([]);
           // What ⌘Z would undo is kept: the core tells it only when it

@@ -24,8 +24,16 @@ import {
   UNDO_HINT,
   undoHint,
 } from '../../../shared/launcher/undoHint';
-import { UNDONE_KIND, undoneRow } from '../../../shared/launcher/undoneRun';
-import { staysOnUndone } from '../../../shared/launcher/rerankHold';
+import {
+  isUndoneRow,
+  UNDONE_KIND,
+  undoneRow,
+} from '../../../shared/launcher/undoneRun';
+import {
+  awaitsUndone,
+  rerankPlace,
+  undoHoldsPlace,
+} from '../../../shared/launcher/rerankHold';
 import { selectedRow } from '../../../shared/launcher/screenRows';
 import { otherArt } from '../../../renderer/launcher/rowArt';
 
@@ -252,44 +260,165 @@ describe('a run’s row once Undo has moved what it saved', () => {
   });
 });
 
-describe('the selection once ⌘Z has undone a selected row’s run', () => {
+describe('the footer under a run’s row once undone', () => {
+  const { Footer } =
+    require('../../../renderer/launcher/Footer') as typeof import('../../../renderer/launcher/Footer');
+  const foot = (item: LauncherItem) =>
+    renderToStaticMarkup(
+      createElement(Footer, {
+        item,
+        toast: null,
+        toastCount: 0,
+        whole: false,
+      }),
+    );
+
+  test('offers Dismiss on ↵ and no ⌘K, as the row has no menu', () => {
+    const kept = undoneRow(ended(RUN), undoNote(1, 0))!;
+    assert.equal(isUndoneRow(kept), true);
+    const html = foot(kept);
+    assert.match(html, />Dismiss</);
+    assert.doesNotMatch(html, />Actions</);
+    assert.doesNotMatch(html, />K</);
+  });
+
+  test('still offers ⌘K under the run’s own row', () => {
+    assert.equal(isUndoneRow(ended(RUN)), false);
+    assert.equal(isUndoneRow(app), false);
+    assert.match(foot(ended(RUN)), />Actions</);
+  });
+});
+
+describe('the selection through ⌘Z, in the order the page sees it', () => {
   const command = (id: string): LauncherItem => ({
     id,
     source: 'command',
     title: id,
     actions: ['run'],
   });
-  const kept = undoneRow(ended(RUN), undoNote(1, 0))!;
-  // The undone row, three rows nothing may start on, then one ↵ opens.
-  const rows = [kept, command('a'), command('b'), command('c'), app];
-  const at = (selectedId: string | null) =>
-    selectedRow({
-      rows,
-      query: '',
-      chosen: rows.findIndex(({ id }) => id === selectedId),
-      pressed: true,
-      held: false,
-    });
+  const result = ended(RUN);
+  const kept = undoneRow(result, undoNote(1, 0))!;
+  // Under the run's row: three rows nothing may start on, then one ↵ opens.
+  const under = [command('a'), command('b'), command('c'), app];
 
-  test('stays on the undone row, which ↵ only dismisses', () => {
-    const stays = staysOnUndone(runItemId(RUN), runItemId(RUN));
-    assert.equal(stays, kept.id);
-    // Dismiss is all the kept row offers, so it is all ↵ does there.
+  /** The page's selection, as it works it out each time it draws. */
+  interface Page {
+    rows: LauncherItem[];
+    selectedId: string | null;
+    awaited: string | null;
+    /** Whether a key was pressed this show. */
+    pressed: boolean;
+  }
+  const selected = ({ rows, selectedId, awaited, pressed }: Page) => {
+    const chosen = rows.findIndex(({ id }) => id === selectedId);
+    return awaitsUndone(selectedId, awaited, chosen)
+      ? -1
+      : selectedRow({ rows, query: '', chosen, pressed, held: false });
+  };
+  /** ⌘Z pressed: the row selected then is chosen by its id, and the run's
+   *  row, where it has one, is awaited. */
+  const press = (page: Page, row: string | null): Page => ({
+    ...page,
+    // As drawn before the key: the row a run just ended on is selected
+    // only until a key is pressed, unless it is then chosen by its id.
+    selectedId: page.selectedId ?? page.rows[selected(page)]?.id ?? null,
+    awaited: row,
+    pressed: true,
+  });
+  /** Undo answers: what the page does to the selection with `query`
+   *  typed, as `undoLatest` does it. */
+  const answer = (page: Page, rows: LauncherItem[], query = ''): Page => ({
+    rows,
+    pressed: true,
+    awaited: null,
+    selectedId:
+      undoHoldsPlace(query) && rerankPlace(selected(page), query) === null
+        ? null
+        : page.selectedId,
+  });
+
+  test('a real undo of the selected row leaves it on the Undone row', () => {
+    // The run's row is the starting row, chosen by no key yet.
+    let page: Page = {
+      rows: [{ ...result, fresh: true }, ...under],
+      selectedId: null,
+      awaited: null,
+      pressed: false,
+    };
+    assert.equal(selected(page), 0);
+    page = press(page, result.id);
+    assert.equal(page.selectedId, result.id);
+    // The core drops the row, and the list is drawn again, before Undo
+    // answers: no row is selected, never the one ↵ opens.
+    page = { ...page, rows: under };
+    assert.equal(selected(page), -1);
+    // Without waiting for the row, it would be that one.
+    assert.equal(selected({ ...page, awaited: null }), 3);
+    // Undo answers, and the row kept is drawn where the run's was.
+    page = answer(page, [kept, ...under]);
+    assert.equal(selected(page), 0);
+    assert.equal(page.rows[selected(page)], kept);
+    // ↵ there only dismisses it.
     assert.deepEqual(kept.actions, ['dismiss']);
-    assert.equal(at(stays), 0);
-    // Let go of, it would be the first row ↵ opens, further down.
-    assert.equal(at(null), 4);
   });
 
-  test('is chosen afresh where another row was selected, or none', () => {
-    assert.equal(staysOnUndone(app.id, runItemId(RUN)), null);
-    assert.equal(staysOnUndone(null, runItemId(RUN)), null);
-    // ⌘Z that was for no row, as for a card's run or a hidden row.
-    assert.equal(staysOnUndone(runItemId(RUN), undefined), null);
-    assert.equal(staysOnUndone(null, undefined), null);
+  test('with another row selected, it stays on that row', () => {
+    let page: Page = {
+      rows: [result, ...under],
+      selectedId: 'b',
+      awaited: null,
+      pressed: true,
+    };
+    page = press(page, result.id);
+    page = { ...page, rows: under };
+    assert.equal(page.rows[selected(page)]?.id, 'b');
+    page = answer(page, [kept, ...under]);
+    assert.equal(page.rows[selected(page)]?.id, 'b');
   });
 
-  test('is kept by the page as Undo answers, outside a view', () => {
+  test('after a refusal it stays on the result, which is still listed', () => {
+    // Too late: the core names no run, so no row is awaited, and the
+    // list is as it was when Undo answers.
+    let page: Page = {
+      rows: [result, ...under],
+      selectedId: result.id,
+      awaited: null,
+      pressed: true,
+    };
+    page = press(page, null);
+    assert.equal(selected(page), 0);
+    page = answer(page, [result, ...under]);
+    assert.equal(page.rows[selected(page)], result);
+  });
+
+  test('with no row selected, none is afterwards', () => {
+    let page: Page = {
+      rows: [result, command('a')],
+      selectedId: null,
+      awaited: null,
+      pressed: true,
+    };
+    page = press(page, result.id);
+    assert.equal(page.selectedId, null);
+    page = answer(page, [kept, command('a')]);
+    assert.equal(selected(page), -1);
+  });
+
+  test('only a selection on the awaited row waits for it', () => {
+    assert.equal(awaitsUndone('x', 'x', -1), true);
+    assert.equal(awaitsUndone('x', 'x', 2), false);
+    assert.equal(awaitsUndone('y', 'x', -1), false);
+    assert.equal(awaitsUndone('x', null, -1), false);
+    assert.equal(awaitsUndone(null, null, -1), false);
+  });
+
+  test('the list keeps its place only where something is typed', () => {
+    assert.equal(undoHoldsPlace(''), false);
+    assert.equal(undoHoldsPlace('  '), false);
+    assert.equal(undoHoldsPlace('saf'), true);
+  });
+
+  test('is what the page does: read as ⌘Z is pressed, not let go of after', () => {
     const page = readFileSync(
       path.join(
         import.meta.dirname,
@@ -297,17 +426,28 @@ describe('the selection once ⌘Z has undone a selected row’s run', () => {
       ),
       'utf8',
     );
+    assert.match(
+      page,
+      /const selected = awaitsUndone\(selectedId, undoAwaited, chosenRow\)\s*\? -1\s*: selectedRow\(/,
+    );
     const undo = page.slice(
       page.indexOf('const undoLatest = () =>'),
       page.indexOf('const cancelRun = () =>'),
     );
+    const [before, after] = undo.split('.undo()');
+    assert.ok(before && after);
+    // Before Undo is asked: the row awaited, and the selection by id.
+    assert.match(before, /if \(row\) setUndoAwaited\(row\.id\);/);
     assert.match(
-      undo,
-      /const stays = staysOnUndone\(selectedItem\.current, row\?\.id\);/,
+      before,
+      /const selectedAtPress = selectedItem\.current;\s*setSelectedId\(\(current\) => current \?\? selectedAtPress\);/,
     );
+    // As it answers: nothing reads the selection, or lets go of it.
+    assert.doesNotMatch(after, /selectedItem\.current|setSelectedId/);
     assert.match(
-      undo,
-      /else if \(stays !== null\) \{\s*setPlace\(null\);\s*setSelectedId\(stays\);\s*\} else holdPlace\(\);/,
+      after,
+      /if \(!view\) \{\s*if \(undoHoldsPlace\(query\)\) holdPlace\(\);\s*else setPlace\(null\);\s*\}/,
     );
+    assert.equal(after.match(/setUndoAwaited\(null\)/g)?.length, 2);
   });
 });
