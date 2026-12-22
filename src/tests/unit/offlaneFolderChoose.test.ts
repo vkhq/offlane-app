@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Choosing the Offlane folder from Settings › Offlane Folder, drawn as the
-// window draws it, with its effects run: Choose Folder… opens the folder's
+// window draws it, with its effects run: Choose Offlane Folder… opens the folder's
 // screen, and nothing else opens by itself while a folder is chosen. Once
 // Use This Folder has used it, the folder's screen closes and the
 // password's opens, once, and stays open, through the page's refresh
@@ -204,7 +204,7 @@ describe('choosing the folder from Settings', () => {
       assert.ok(findAll(page.body, 'Not in use').length > 0, 'no folder yet');
       assert.deepEqual(dialogs(page.body), []);
 
-      await press(findAll(page.body, 'Choose Folder…')[0]);
+      await press(findAll(page.body, 'Choose Offlane Folder…')[0]);
       // The folder's screen, with the folder suggested, and nothing more:
       // no password is asked for while a folder is chosen.
       assert.equal(dialogs(page.body).length, 1);
@@ -241,7 +241,7 @@ describe('choosing the folder from Settings', () => {
       assert.match(page.body.textContent, /~\/Offlane/);
       assert.match(page.body.textContent, /Saved to your Offlane folder\./);
       assert.equal(findAll(page.body, 'Not in use').length, 0);
-      assert.equal(findAll(page.body, 'Choose Folder…').length, 0);
+      assert.equal(findAll(page.body, 'Choose Offlane Folder…').length, 0);
     } finally {
       await close();
     }

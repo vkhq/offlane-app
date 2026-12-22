@@ -102,7 +102,7 @@ const status = () =>
 
 /** From Home's card to the password's screen. */
 async function toPassword() {
-  await press('Choose Folder…');
+  await press('Choose Offlane Folder…');
   await press('Use This Folder');
   assert.ok(find('Set Password'), 'the password’s screen is shown');
 }
@@ -187,7 +187,7 @@ describe('Set Password on the screens Home’s card opened', () => {
       assert.deepEqual(set, ['a long enough secret']);
       // The screens and the card have gone.
       assert.equal(find('Set Password'), undefined);
-      assert.equal(find('Choose Folder…'), undefined);
+      assert.equal(find('Choose Offlane Folder…'), undefined);
       assert.equal(status()?.textContent, PASSWORD_SET_WORDS);
       assert.ok(page.activeElement === searchField, 'not left on the page');
     } finally {

@@ -138,10 +138,10 @@ describe('the page with no folder in use', () => {
     assert.doesNotMatch(beside, /Download Folder/);
   });
 
-  test('offers the folder suggested, and Choose Folder…', () => {
+  test('offers the folder suggested, and Choose Offlane Folder…', () => {
     const html = page();
     assert.match(html, /~\/Offlane/);
-    assert.match(html, />Choose Folder…<\/button>/);
+    assert.match(html, />Choose Offlane Folder…<\/button>/);
   });
 
   test('says the folder suggested is the one just left, where it is', () => {
@@ -181,7 +181,7 @@ describe('the page with no folder in use', () => {
   });
 
   test('its status can take the focus from the page, but not by Tab', () => {
-    // Where Choose Folder… can't be pressed, the focus goes to the status
+    // Where Choose Offlane Folder… can't be pressed, the focus goes to the status
     // after Stop Using, rather than dropping to the page.
     assert.match(
       page(),

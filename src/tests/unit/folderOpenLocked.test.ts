@@ -256,7 +256,7 @@ describe('a folder with a password, opened with it typed', () => {
       }
     };
     try {
-      // Settings › Offlane Folder's Choose Folder…, then the folder copied.
+      // Settings › Offlane Folder's Choose Offlane Folder…, then the folder copied.
       await act(async () => startFolderChoosing());
       await settle();
       await press(findAll(page.body, 'I Already Have an Offlane Folder…')[0]);

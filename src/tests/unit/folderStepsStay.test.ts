@@ -324,7 +324,7 @@ before(async () => {
 /** Opens the screens from Settings, picks the folder copied from another
  *  Mac, and answers the screen for it, which is open. */
 async function openCopied(at: string): Promise<FakeElement> {
-  await press(findAll(page.body, 'Choose Folder…')[0]);
+  await press(findAll(page.body, 'Choose Offlane Folder…')[0]);
   await press(findAll(page.body, 'I Already Have an Offlane Folder…')[0]);
   await answer(COPIED);
   return theScreen(/Open Your Offlane Folder/, at);
@@ -357,19 +357,25 @@ describe('the folder’s screens opened from Settings', () => {
     assert.equal(theScreen(/Open Your Offlane Folder/, 'away'), screen);
     await show('folder');
     assert.equal(theScreen(/Open Your Offlane Folder/, 'back'), screen);
-    // Its Choose Folder… waits while the screens are open.
-    assert.equal(disabled(findAll(page.body, 'Choose Folder…')[0]), true);
+    // Its Choose Offlane Folder… waits while the screens are open.
+    assert.equal(
+      disabled(findAll(page.body, 'Choose Offlane Folder…')[0]),
+      true,
+    );
 
     // Never started again, nor ended.
     assert.equal(asked.filter((one) => one === 'suggest').length, suggested);
     assert.deepEqual(ends().slice(ended), []);
     await closeScreens();
-    assert.equal(disabled(findAll(page.body, 'Choose Folder…')[0]), false);
+    assert.equal(
+      disabled(findAll(page.body, 'Choose Offlane Folder…')[0]),
+      false,
+    );
   });
 
   test('aren’t closed by Cancel or Escape while macOS’s folder dialog is over the window', async () => {
     await show('folder');
-    await press(findAll(page.body, 'Choose Folder…')[0]);
+    await press(findAll(page.body, 'Choose Offlane Folder…')[0]);
     await press(findAll(page.body, 'I Already Have an Offlane Folder…')[0]);
     const ended = ends().length;
 

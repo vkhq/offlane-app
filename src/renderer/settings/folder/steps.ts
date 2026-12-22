@@ -60,10 +60,18 @@ export function firstStep(
  *  goes with its button, so the page that had them says it instead. */
 export const PASSWORD_SET_WORDS = 'Password set';
 
-/** How long a password's news ("Password set") stays at the top of
- *  Settings' page for the folder: long enough to read, then it goes, as
- *  the Password section just below says the same from then on in its own
- *  heading ("Password Set"). */
+/** What Settings says once a folder's password is changed there. */
+export const PASSWORD_CHANGED_WORDS = 'Password changed';
+
+/** The button that opens the screens for choosing the Offlane folder, on
+ *  Home's card and in Settings: which folder it chooses is in its words,
+ *  so what is seen and what VoiceOver reads are the same. */
+export const CHOOSE_FOLDER_WORDS = 'Choose Offlane Folder…';
+
+/** How long a password's news ("Password set") stays beside the Password
+ *  section's heading on Settings' page for the folder: long enough to
+ *  read, then it goes, as the section says the same from then on in its
+ *  own words ("Password Set"). */
 export const PASSWORD_NEWS_MS = 8000;
 
 /** What is known of an Offlane folder already, from the screen that opened

@@ -28,6 +28,7 @@ import {
   createFolderUsed,
   firstFocus,
   folderCardShows,
+  CHOOSE_FOLDER_WORDS,
   folderIntro,
   type FolderKnown,
   type OpenedLock,
@@ -582,7 +583,7 @@ export function FolderSteps({
     else end(view.state);
   };
   // Once the screens close, the focus goes back to what opened them
-  // (Choose Folder…), where that is still on the page. It is noted as they
+  // (Choose Offlane Folder…), where that is still on the page. It is noted as they
   // first draw, before a screen moves the focus into itself.
   const [opener] = useState(() =>
     typeof document === 'undefined' ? null : document.activeElement,
@@ -712,13 +713,12 @@ export function FolderCardView({
         </button>
         <button
           type="button"
-          // Short beside the card's words; VoiceOver hears which folder it
-          // chooses, as from the same button in Settings.
-          aria-label="Choose Offlane Folder…"
           onClick={onChoose}
           className="h-7.5 shrink-0 rounded-lg bg-brand-strong px-3.5 font-semibold text-white"
         >
-          Choose Folder…
+          {/* Which folder, in the words VoiceOver reads too: what is seen
+          and what is spoken are the same, here and in Settings. */}
+          {CHOOSE_FOLDER_WORDS}
         </button>
         <p id={later} className="basis-full text-xs text-ink-soft">
           You can choose a folder later in{' '}
@@ -738,7 +738,7 @@ export function FolderCardView({
 
 /**
  * The card on Home for an install set up before: put once, and nothing
- * moves until the person chooses. Choose Folder… opens the same screens a
+ * moves until the person chooses. Choose Offlane Folder… opens the same screens a
  * new install sees; Not Now only closes it, for good, so the line under
  * the buttons says where a folder can be chosen later. `afterGone` is
  * where the focus goes then, as the button that had it goes with the card,

@@ -57,7 +57,7 @@ describe('Home’s folder card', () => {
   test('says where a folder can be chosen later, under its buttons', () => {
     const page = card();
     const notNow = page.indexOf('>Not Now</button>');
-    const choose = page.indexOf('>Choose Folder…</button>');
+    const choose = page.indexOf('>Choose Offlane Folder…</button>');
     const later = page.indexOf('You can choose a folder later in');
     assert.ok(notNow > 0 && choose > notNow && later > choose);
     assert.match(

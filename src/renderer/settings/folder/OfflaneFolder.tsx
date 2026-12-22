@@ -54,7 +54,12 @@ import {
   showFolderCardAgain,
   useFolderUsedBefore,
 } from './FolderSteps';
-import { PASSWORD_NEWS_MS } from './steps';
+import {
+  CHOOSE_FOLDER_WORDS,
+  PASSWORD_CHANGED_WORDS,
+  PASSWORD_NEWS_MS,
+  PASSWORD_SET_WORDS,
+} from './steps';
 import { StillNeededRow } from './StillNeeded';
 
 // Settings › Offlane Folder: the folder Offlane saves everything to, so it
@@ -255,14 +260,10 @@ function SaidHere({ error, said }: { error: string; said: string }) {
 function Said({
   error,
   said,
-  news = '',
   id,
 }: {
   error: string;
   said: string;
-  /** News drawn here only for the eye, while the page's own status says
-   *  it to VoiceOver (see PASSWORD_NEWS_MS). */
-  news?: string;
   /** The error's id, so the field it is about can point at it. */
   id?: string;
 }) {
@@ -280,13 +281,7 @@ function Said({
       </p>
     );
   }
-  // Hidden from VoiceOver, which has the same words in the page's status:
-  // read here too, they would be met twice.
-  return news ? (
-    <p aria-hidden="true" data-news className="text-xs text-ink-soft">
-      {news}
-    </p>
-  ) : null;
+  return null;
 }
 
 /** The question before the folder is moved: where it goes, and what else
@@ -324,17 +319,17 @@ export function OfflaneFolder() {
    *  (`SAID_BY_BUTTON`), and is said by it; null when it is said at the
    *  top. */
   const [saidBy, setSaidBy] = useState<string | null>(null);
-  /** A password's news, said at the top for a while and then let go: a
-   *  new one each time, so the same words drawn again are given their time
-   *  again. */
+  /** A password's news, said beside the Password section's heading for a
+   *  while and then let go: a new one each time, so the same words drawn
+   *  again are given their time again. */
   const [news, setNews] = useState<{ words: string } | null>(null);
   useEffect(() => {
     if (news === null) return;
     const timer = setTimeout(() => setNews(null), PASSWORD_NEWS_MS);
     return () => clearTimeout(timer);
   }, [news]);
-  /** Says a password's news at the top, in place of anything said there:
-   *  an error left there by something earlier goes too, or the page would
+  /** Says a password's news, in place of anything said at the top: an
+   *  error left there by something earlier goes too, or the page would
    *  still show it while VoiceOver hears the news. */
   const sayNews = (words: string) => {
     if (words !== '') setError('');
@@ -408,7 +403,7 @@ export function OfflaneFolder() {
 
   // Once the screens end, how the folder stands now, and its size. A page
   // drawn after they ended reads both as it first draws. What they said
-  // as they closed ("Password set") is said at the top for a while, as
+  // as they closed ("Password set") is said for a while (see `news`), as
   // their screen has gone with its button; a page drawn later doesn't say
   // it again.
   const seenEnd = useRef(screensEnded);
@@ -431,11 +426,11 @@ export function OfflaneFolder() {
     };
   }, [api, screensEnded, screensSaid]);
 
-  // The screens give the focus back to Choose Folder…, which opened them,
+  // The screens give the focus back to Choose Offlane Folder…, which opened them,
   // but a folder opened on them takes that button away with the part of
   // the page that had it: the focus then goes to the folder's first
   // button, Show in Finder, rather than dropping to the page. Where no
-  // folder is in use still, it goes to Choose Folder…, or to the line
+  // folder is in use still, it goes to Choose Offlane Folder…, or to the line
   // saying none is in use where that can't be pressed.
   const seenRead = useRef(readAfterScreens);
   useEffect(() => {
@@ -516,7 +511,7 @@ export function OfflaneFolder() {
   }, [inUse]);
 
   // Once Stop Using is done the page offers a folder again: the focus goes
-  // to Choose Folder…, or to the line saying none is in use where that
+  // to Choose Offlane Folder…, or to the line saying none is in use where that
   // button can't be pressed, rather than dropping to the page. One that
   // failed sends it back to Stop Using…, under what went wrong.
   const seenStop = useRef(stops.count);
@@ -671,7 +666,7 @@ export function OfflaneFolder() {
             resultsSaid={said !== '' && saidBy === 'stop'}
             disabled={disabled || choosing}
             onChoose={startFolderChoosing}
-            footer={<Said error={error} said={said} news={news?.words} />}
+            footer={<Said error={error} said={said} />}
           />
           <WhatIsSaved view={view} size={undefined} />
         </>
@@ -699,9 +694,7 @@ export function OfflaneFolder() {
             <>
               {question}
               {trashQuestion}
-              {saidBy === null && (
-                <Said error={error} said={said} news={news?.words} />
-              )}
+              {saidBy === null && <Said error={error} said={said} />}
             </>
           }
         >
@@ -800,9 +793,10 @@ export function OfflaneFolder() {
           view={view}
           busy={busy === 'password'}
           disabled={disabled}
+          news={news?.words}
           onBusy={(on) => setBusy(on ? 'password' : null)}
           onDone={(words) => {
-            // Said for a while: the section's own heading says a password
+            // Said for a while: the section's own words say a password
             // is set from then on, and the two read as one thing twice.
             sayNews(words);
             reload();
@@ -1069,7 +1063,7 @@ export function NoFolder({
   saveResults?: SaveResults;
   /** Whether what is said under the section says where results go now. */
   resultsSaid?: boolean;
-  /** Choose Folder… and the line saying none is in use, for the page to
+  /** Choose Offlane Folder… and the line saying none is in use, for the page to
    *  send the focus to. */
   chooseRef?: Ref<HTMLButtonElement>;
   statusRef?: Ref<HTMLSpanElement>;
@@ -1101,13 +1095,10 @@ export function NoFolder({
           ref={chooseRef}
           type="button"
           disabled={disabled}
-          // Short beside the folder suggested; VoiceOver hears which folder
-          // it chooses.
-          aria-label="Choose Offlane Folder…"
           onClick={onChoose}
           className={goButton}
         >
-          Choose Folder…
+          {CHOOSE_FOLDER_WORDS}
         </button>
       </Row>
     </Section>
@@ -1126,10 +1117,15 @@ export function Password({
   view,
   busy,
   disabled,
+  news = '',
   onBusy,
   onDone,
 }: {
   view: FolderDetailsView;
+  /** A password's news ("Password set"), drawn for a while beside the
+   *  section's heading: in the heading's own line, whose height is fixed,
+   *  so nothing on the page moves as it comes or goes. */
+  news?: string;
   /** Whether a password is being set or typed now. */
   busy: boolean;
   /** Whether anything on the page is under way, this included. */
@@ -1203,12 +1199,15 @@ export function Password({
     onBusy(true);
     try {
       if (asked !== null && 'change' in asked) {
-        const { note } = await api.changePassword(asked.change);
+        // What the core notes of it, that a forgotten password opens
+        // nothing, is in the form already: said after, under the folder's
+        // own line, it read as if it were about the folder.
+        await api.changePassword(asked.change);
         closeChange();
-        onDone(note);
+        onDone(PASSWORD_CHANGED_WORDS);
       } else if (setting) {
-        const { note } = await api.setPassword(password);
-        onDone(note);
+        await api.setPassword(password);
+        onDone(PASSWORD_SET_WORDS);
       } else {
         const now = await api.unlock(password);
         // A password the folder doesn't take leaves it locked, and says so.
@@ -1228,6 +1227,15 @@ export function Password({
   return (
     <Section
       title="Password"
+      detail={
+        // Hidden from VoiceOver, which has the same words in the page's
+        // status: read here too, they would be met twice.
+        news ? (
+          <span aria-hidden="true" data-news>
+            {news}
+          </span>
+        ) : undefined
+      }
       footer={<Said id={errorId} error={error} said="" />}
     >
       <Row

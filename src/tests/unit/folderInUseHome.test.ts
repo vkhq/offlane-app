@@ -249,7 +249,7 @@ describe('a folder in use already, opened from Settings with Home behind', () =>
         return card().length === 1;
       }, 'Home asks for a folder');
 
-      // Settings › Offlane Folder's Choose Folder…, then the folder copied.
+      // Settings › Offlane Folder's Choose Offlane Folder…, then the folder copied.
       await act(async () => startFolderChoosing());
       await until(async () => {
         await settle();

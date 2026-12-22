@@ -210,7 +210,7 @@ describe('the focus after the folder’s first screen is left', () => {
 
   test('goes back to what opened the screen once it closes', async () => {
     const opener = page.createElement('button');
-    opener.textContent = 'Choose Folder…';
+    opener.textContent = 'Choose Offlane Folder…';
     page.body.appendChild(opener);
     opener.focus();
     const screen = await show(true);

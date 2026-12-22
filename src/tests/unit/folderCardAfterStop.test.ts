@@ -365,11 +365,11 @@ describe('Home’s folder card after Stop Using', () => {
     }
   });
 
-  test('the focus goes to Choose Folder…, not to the page', async () => {
+  test('the focus goes to Choose Offlane Folder…, not to the page', async () => {
     const close = await draw();
     try {
       await stopUsing();
-      const [choose] = findAll(page.body, 'Choose Folder…').filter(
+      const [choose] = findAll(page.body, 'Choose Offlane Folder…').filter(
         (element) => element.tagName === 'BUTTON',
       );
       assert.ok(choose, 'Settings offers a folder again');
@@ -379,19 +379,19 @@ describe('Home’s folder card after Stop Using', () => {
     }
   });
 
-  test('the focus goes to the status while Choose Folder… can’t be pressed', async () => {
+  test('the focus goes to the status while Choose Offlane Folder… can’t be pressed', async () => {
     const { endFolderChoosing, startFolderChoosing } =
       await import('../../renderer/settings/folder/choosing');
     const close = await draw();
     try {
       // The screens for choosing are open already, from Home's card, so
-      // Settings' Choose Folder… is off as Stop Using ends.
+      // Settings' Choose Offlane Folder… is off as Stop Using ends.
       await act(async () => startFolderChoosing());
       await stopUsing();
-      const [choose] = findAll(page.body, 'Choose Folder…').filter(
+      const [choose] = findAll(page.body, 'Choose Offlane Folder…').filter(
         (element) => element.tagName === 'BUTTON',
       );
-      assert.ok(choose?.disabled, 'Choose Folder… is off');
+      assert.ok(choose?.disabled, 'Choose Offlane Folder… is off');
       // Compared by identity: a failed deep comparison of two elements
       // walks the whole page.
       assert.ok(

@@ -34,6 +34,7 @@ import {
 import type { StillNeededApi } from '../../shared/stillNeeded';
 import { STILL_NEEDED_LOOK_MS } from '../../renderer/settings/folder/stillNeededTurns';
 import {
+  PASSWORD_CHANGED_WORDS,
   PASSWORD_NEWS_MS,
   PASSWORD_SET_WORDS,
 } from '../../renderer/settings/folder/steps';
@@ -42,6 +43,10 @@ import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
 const HOME = '/Users/someone';
 const FOLDER = `${HOME}/Offlane`;
 const MATCHED = 'Everything matched. Nothing needed putting right.';
+/** What the core notes as a password is set or changed: the form says it
+ *  already, so the page says only that it was done. */
+const CORE_NOTE =
+  'If you forget it, nobody can open what’s locked in this folder, us included.';
 
 /** How the core answers, as the test sets it. */
 const core = {
@@ -180,7 +185,7 @@ before(async () => {
     use: never,
     setPassword: async () => {
       core.password = true;
-      return { view: details(), note: PASSWORD_SET_WORDS };
+      return { view: details(), note: CORE_NOTE };
     },
     unlock: never,
     details: async () => details(),
@@ -212,7 +217,7 @@ before(async () => {
     },
     reveal: never,
     resultsHere: never,
-    changePassword: never,
+    changePassword: async () => ({ view: details(), note: CORE_NOTE }),
     trashOld: never,
     keepOld: async (): Promise<FolderDone> => {
       core.old = null;
@@ -372,15 +377,15 @@ describe('the focus, as buttons are turned off or go', () => {
     core.inUse = false;
     const close = await draw();
     try {
-      const choose = button('Choose Folder…');
+      const choose = button('Choose Offlane Folder…');
       await press(choose);
-      // The screens give the focus back to Choose Folder… as they close,
+      // The screens give the focus back to Choose Offlane Folder… as they close,
       // and the folder is in use by then.
       core.inUse = true;
       choose?.focus();
       await act(async () => choosing.endFolderChoosing());
       await settle();
-      assert.equal(button('Choose Folder…'), undefined);
+      assert.equal(button('Choose Offlane Folder…'), undefined);
       assert.ok(focused(button('Show in Finder')), 'not left on the page');
     } finally {
       await close();
@@ -391,7 +396,7 @@ describe('the focus, as buttons are turned off or go', () => {
     core.inUse = false;
     const close = await draw();
     try {
-      await press(button('Choose Folder…'));
+      await press(button('Choose Offlane Folder…'));
       // Set Password's screen goes with its button, and the focus with it.
       core.inUse = true;
       page.activeElement = page.body;
@@ -414,16 +419,16 @@ describe('the focus, as buttons are turned off or go', () => {
     }
   });
 
-  test('stays on Choose Folder… where the screens were closed with none chosen', async () => {
+  test('stays on Choose Offlane Folder… where the screens were closed with none chosen', async () => {
     core.inUse = false;
     const close = await draw();
     try {
-      const choose = button('Choose Folder…');
+      const choose = button('Choose Offlane Folder…');
       await press(choose);
       choose?.focus();
       await act(async () => choosing.endFolderChoosing());
       await settle();
-      assert.ok(focused(button('Choose Folder…')));
+      assert.ok(focused(button('Choose Offlane Folder…')));
     } finally {
       await close();
     }
@@ -443,6 +448,39 @@ const newsStatus = () =>
 const newsDrawn = () =>
   all(page.body).filter((element) => element.hasAttribute('data-news'));
 
+/** Whether a line is drawn in a section's heading line, whose height is
+ *  fixed, so that it adds none as it comes and takes none as it goes. */
+const inHeadingLine = (line: FakeElement) => {
+  for (let at: FakeNode | null = line; at; at = at.parentNode) {
+    if (at instanceof FakeElement && at.tagName === 'HEADER') {
+      return /(^| )h-7( |$)/.test(at.getAttribute('class') ?? '');
+    }
+  }
+  return false;
+};
+
+/** Types `text` into the field VoiceOver calls `name`. */
+async function type(name: string, text: string) {
+  const field = all(page.body).find(
+    (element) => element.getAttribute('aria-label') === name,
+  );
+  await act(async () =>
+    propsOf<{ onChange: (event: unknown) => void }>(field).onChange({
+      target: { value: text },
+    }),
+  );
+}
+
+/** Sends the password's form, as its button does. */
+async function send() {
+  const form = all(page.body).find((element) => element.tagName === 'FORM');
+  await act(async () =>
+    propsOf<{ onSubmit: (event: unknown) => void }>(form).onSubmit({
+      preventDefault() {},
+    }),
+  );
+}
+
 /** Waits as `settle` does, while the test holds the clock. */
 const settleHeld = async () => {
   for (let at = 0; at < 3; at += 1) {
@@ -457,7 +495,7 @@ describe('a password’s news at the top of the page', () => {
     core.inUse = false;
     const close = await draw();
     try {
-      await press(button('Choose Folder…'));
+      await press(button('Choose Offlane Folder…'));
       const [status] = newsStatus();
       assert.ok(status, 'the status is drawn before anything is said');
       assert.equal(status.textContent, '');
@@ -478,6 +516,13 @@ describe('a password’s news at the top of the page', () => {
         assert.equal(line.textContent, PASSWORD_SET_WORDS);
         assert.equal(line.getAttribute('aria-hidden'), 'true');
         assert.equal(line.getAttribute('role'), null);
+        // Beside the Password section's heading, where it adds no height:
+        // nothing under it moves as it goes.
+        assert.ok(inHeadingLine(line), 'in a line of fixed height');
+        assert.match(
+          line.parentNode?.parentNode?.textContent ?? '',
+          /^Password/,
+        );
         // It stays for its time, then goes; the Password section's
         // heading says a password is set from then on.
         await act(async () => mock.timers.tick(PASSWORD_NEWS_MS - 1));
@@ -501,28 +546,19 @@ describe('a password’s news at the top of the page', () => {
     try {
       const [status] = newsStatus();
       assert.ok(status);
-      for (const name of ['New password', 'New password again']) {
-        const field = all(page.body).find(
-          (element) => element.getAttribute('aria-label') === name,
-        );
-        await act(async () =>
-          propsOf<{ onChange: (event: unknown) => void }>(field).onChange({
-            target: { value: 'a long enough secret' },
-          }),
-        );
-      }
-      const form = all(page.body).find((element) => element.tagName === 'FORM');
+      await type('New password', 'a long enough secret');
+      await type('New password again', 'a long enough secret');
       mock.timers.enable({ apis: ['setTimeout'] });
       try {
-        await act(async () =>
-          propsOf<{ onSubmit: (event: unknown) => void }>(form).onSubmit({
-            preventDefault() {},
-          }),
-        );
+        await send();
         await settleHeld();
         assert.ok(newsStatus()[0] === status, 'the status was not redrawn');
         assert.equal(status.textContent, PASSWORD_SET_WORDS);
         assert.equal(newsDrawn().length, 1);
+        assert.equal(newsDrawn()[0].textContent, PASSWORD_SET_WORDS);
+        assert.ok(inHeadingLine(newsDrawn()[0]));
+        // The core's note of it, which the form said already, isn't said.
+        assert.doesNotMatch(page.body.textContent, /If you forget it, nobody/);
         // Said once to VoiceOver: no other status has the words.
         const statuses = findAll(page.body, PASSWORD_SET_WORDS).filter(
           (element) => element.getAttribute('role') === 'status',
@@ -534,6 +570,25 @@ describe('a password’s news at the top of the page', () => {
       } finally {
         mock.timers.reset();
       }
+    } finally {
+      await close();
+    }
+  });
+
+  test('says a password was changed, after Change Password…', async () => {
+    const close = await draw();
+    try {
+      const [status] = newsStatus();
+      await press(button('Change Password…'));
+      await type('Current password', 'the old secret, long');
+      await type('New password', 'a long enough secret');
+      await type('New password again', 'a long enough secret');
+      await send();
+      await settle();
+      assert.equal(status?.textContent, PASSWORD_CHANGED_WORDS);
+      assert.equal(PASSWORD_CHANGED_WORDS, 'Password changed');
+      assert.equal(newsDrawn()[0]?.textContent, PASSWORD_CHANGED_WORDS);
+      assert.doesNotMatch(page.body.textContent, /If you forget it, nobody/);
     } finally {
       await close();
     }

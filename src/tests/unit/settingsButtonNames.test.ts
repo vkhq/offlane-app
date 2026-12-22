@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings' buttons that are short beside their row's label ("Change…")
 // say what they do whole to VoiceOver: which folder they change, or which
-// program they choose. Their words on the screen stay short.
+// program they choose. Their words on the screen stay short. The button
+// that chooses the Offlane folder shows the whole of it instead, on Home
+// and in Settings, so what is seen and what is spoken are the same.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -55,7 +57,7 @@ describe('a short button says what it does whole', () => {
     assert.match(choose[0].words, /found\.chosen \? 'Find on Its Own'/);
   });
 
-  test('the Offlane Folder’s Choose Folder… chooses the Offlane folder', () => {
+  test('the Offlane Folder’s button shows the words it is named by', () => {
     const html = renderToStaticMarkup(
       createElement(NoFolder, {
         suggested: '~/Offlane',
@@ -65,17 +67,17 @@ describe('a short button says what it does whole', () => {
     );
     assert.match(
       html,
-      /<button[^>]*aria-label="Choose Offlane Folder…"[^>]*>Choose Folder…<\/button>/,
+      /<button(?![^>]*aria-label)[^>]*>Choose Offlane Folder…<\/button>/,
     );
   });
 
-  test('Home’s card for the folder names its Choose Folder… the same way', () => {
+  test('Home’s card for the folder shows the same words on its button', () => {
     const html = renderToStaticMarkup(
       createElement(FolderCardView, { onNotNow: () => {}, onChoose: () => {} }),
     );
     assert.match(
       html,
-      /<button[^>]*aria-label="Choose Offlane Folder…"[^>]*>Choose Folder…<\/button>/,
+      /<button(?![^>]*aria-label)[^>]*>Choose Offlane Folder…<\/button>/,
     );
     // Not Now keeps its own words as its name.
     assert.match(html, /<button(?![^>]*aria-label)[^>]*>Not Now<\/button>/);
