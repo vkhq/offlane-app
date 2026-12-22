@@ -3,6 +3,7 @@ import { Fragment, useId } from 'react';
 import { secondaryOf } from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
 import { savesLinePlace } from '../../shared/launcher/heldSavesTo';
+import { ADD_FILE } from '../../shared/launcher/returnOnFile';
 import { rowActionTitle } from '../../shared/launcher/rowAction';
 import { isUndoneRow } from '../../shared/launcher/undoneRun';
 import { heldToolOf } from 'offlane-core/shared/launcher/held';
@@ -49,6 +50,9 @@ type FooterProps = {
   /** What ↵ does instead of the row's first action (Settings ›
    *  Launcher's Return on a File). */
   enterTitle?: string;
+  /** Add Files is open: ↵ adds the file, or the files chosen, as ⇥ does,
+   *  so ⇥ is not offered beside it under another name. */
+  adding?: boolean;
   /** The terminal command the selected row stands for: shown at the left
    *  when there is nothing else to say there. */
   command?: string;
@@ -191,6 +195,7 @@ export function Footer({
   forTool,
   repeat,
   enterTitle,
+  adding = false,
   command,
   savesTo,
   card,
@@ -239,9 +244,11 @@ export function Footer({
         <Said text={said} count={toastCount} whole={wholeNote} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
           <span className="mr-1">{ticked} files</span>
-          {forTool ? (
+          {forTool || adding ? (
             <>
-              <span className="mr-1 text-launcher-soft">· {forTool}</span>
+              <span className="mr-1 text-launcher-soft">
+                · {forTool || ADD_FILE}
+              </span>
               <Kbd>↵</Kbd>
             </>
           ) : (
@@ -314,7 +321,7 @@ export function Footer({
                 <Kbd>→</Kbd>
               </>
             )}
-            {holdsFile(item) && !item.folder && (
+            {holdsFile(item) && !item.folder && !adding && (
               <>
                 <span className="mr-1 ml-3 text-launcher-soft">Hold</span>
                 <Kbd>⇥</Kbd>

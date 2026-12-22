@@ -46,7 +46,12 @@ import {
   confirmTime,
   setConfirmTime,
 } from 'offlane-core/shared/launcher/confirm';
-import { enterHolds, SHOW_ACTIONS } from '../../shared/launcher/returnOnFile';
+import {
+  ADD_FILE,
+  enterAdds,
+  enterHolds,
+  SHOW_ACTIONS,
+} from '../../shared/launcher/returnOnFile';
 import {
   type Dropped,
   fieldText,
@@ -1249,6 +1254,9 @@ export function LauncherApp() {
     return () => document.removeEventListener('input', onInput);
   }, []);
 
+  /** Add Files is open: files are searched for to add to what is held. */
+  const addingFiles = adding && attached !== null;
+
   /** ↵, or ⌘↵ (`meta`), on the selected row, once the rows it is chosen
    *  from are those for what is typed. */
   const pressReturn = (item: LauncherItem | undefined, meta: boolean) => {
@@ -1266,8 +1274,14 @@ export function LauncherApp() {
       waitingReturn.wait(query, meta);
       return;
     }
-    // Several chosen: they are held with ⇥, not opened.
-    const chosen = tickedInOrder(ticks, rows).length;
+    // Several chosen: they are held with ⇥, not opened. In Add Files ↵
+    // adds them, as it adds one.
+    const ticked = tickedInOrder(ticks, rows);
+    const chosen = ticked.length;
+    if (chosen > 1 && addingFiles && !meta) {
+      holdRows(ticked);
+      return;
+    }
     if (chosen > 1) {
       setToast(`Press ⇥ to hold the ${chosen} files`);
       return;
@@ -1281,9 +1295,11 @@ export function LauncherApp() {
   };
 
   /** What ↵ does to a row: what it does first, or, on a file found, what
-   *  Settings › Launcher says (shows what can be done with it, as ⇥). */
+   *  Settings › Launcher says (shows what can be done with it, as ⇥). In
+   *  Add Files it adds the file to what is held: Open is in the ⌘K panel. */
   const enter = (item: LauncherItem | undefined) => {
-    if (item && enterHolds(item, returnOnFile)) holdRows([item]);
+    if (item && enterAdds(item, addingFiles)) holdRows([item]);
+    else if (item && enterHolds(item, returnOnFile)) holdRows([item]);
     else run(item);
   };
 
@@ -3093,10 +3109,13 @@ export function LauncherApp() {
               ticked={tickedInOrder(ticks, rows).length}
               details={attached?.details ?? runningSummary(jobs) ?? undefined}
               enterTitle={
-                enterHolds(rows[selected], returnOnFile)
-                  ? SHOW_ACTIONS
-                  : undefined
+                enterAdds(rows[selected], addingFiles)
+                  ? ADD_FILE
+                  : enterHolds(rows[selected], returnOnFile)
+                    ? SHOW_ACTIONS
+                    : undefined
               }
+              adding={addingFiles}
               savesTo={savesTo}
               panel={actionPanel !== null}
               repeat={repeatSaid}

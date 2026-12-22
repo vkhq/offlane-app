@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What ↵ does on a file found, as Settings › Launcher says: opens it, or
 // shows what can be done with it, as ⇥ does. Only that: ⇥, ⌘↵ and every
-// other row are as they were. No Electron, Node or React imports, so the
+// other row are as they were. And what ↵ does on a file found in Add
+// Files: adds it to what is held. No Electron, Node or React imports, so the
 // launcher page and the unit tests load it.
 import type {
   LauncherItem,
@@ -19,6 +20,23 @@ export const enterHolds = (
   returnOnFile: LauncherSettings['returnOnFile'],
 ): boolean =>
   returnOnFile === 'actions' &&
+  !!item &&
+  (item.source === 'file' || item.source === 'output') &&
+  !item.folder;
+
+/** What the footer calls ↵ on a file in Add Files. */
+export const ADD_FILE = 'Add';
+
+/** Whether ↵ on this row adds its file to what is held, rather than opening
+ *  it: in Add Files (`adding`), whose field asks for files to add, on a file
+ *  found or one Offlane made. Whatever Settings › Launcher says ↵ does on a
+ *  file elsewhere: here the files are searched for to be added. Not a
+ *  folder's row, which isn't held so; ↵ opens it as before. */
+export const enterAdds = (
+  item: LauncherItem | undefined,
+  adding: boolean,
+): boolean =>
+  adding &&
   !!item &&
   (item.source === 'file' || item.source === 'output') &&
   !item.folder;
