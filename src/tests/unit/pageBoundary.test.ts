@@ -64,15 +64,17 @@ function Shell({ start }: { start: keyof typeof pages }) {
   return createElement(
     'div',
     null,
-    createElement('nav', null, [
-      ...Object.keys(pages).map((to) =>
+    createElement(
+      'nav',
+      null,
+      Object.keys(pages).map((to) =>
         createElement(
           'button',
           { key: to, onClick: () => setAt(to as keyof typeof pages) },
           to,
         ),
       ),
-    ]),
+    ),
     createElement(PageBoundary, {
       key: reloads,
       path: at,
