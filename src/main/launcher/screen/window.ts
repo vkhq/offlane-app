@@ -190,8 +190,8 @@ export function createPanel(
     hasShadow: true,
     roundedCorners: !continuous,
     // macOS's HUD material, translucent and blurring what lies behind, made
-    // dark below. Kept active, as the panel is shown while another app
-    // stays the active one.
+    // light or dark below, as the colour set in use is. Kept active, as the
+    // panel is shown while another app stays the active one.
     vibrancy: 'hud',
     visualEffectState: 'active',
     backgroundColor: '#00000000',

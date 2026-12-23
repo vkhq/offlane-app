@@ -677,11 +677,12 @@
   --font-sans: var(--font-feed);
 }
 
-/* The panel's own material (macOS's dark HUD, see main/launcher/window.ts)
-   blurs what lies behind it, and the page tints it darker. The tint is on
-   the page itself, so it covers the whole panel, never fades and is there
-   from the first frame. It is the set's own, whatever lies behind: what is
-   read on it is made stronger instead (see "Over the glass" above). */
+/* The panel's own material (macOS's HUD, light or dark as the set in use is,
+   see main/launcher/screen/glass.ts) blurs what lies behind it, and the page
+   tints it. The tint is on the page itself, so it covers the whole panel,
+   never fades and is there from the first frame. It is the set's own,
+   whatever lies behind: what is read on it is made stronger instead (see
+   "Over the glass" above). */
 html {
   height: 100%;
   background-color: var(--color-launcher-tint);
