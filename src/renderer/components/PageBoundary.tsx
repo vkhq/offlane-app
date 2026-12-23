@@ -49,8 +49,7 @@ export class PageBoundary extends Component<Props, State> {
           <div className="flex flex-col gap-1 text-[13px]">
             <p className="font-medium text-ink">{PAGE_FAILED}</p>
             <p className="text-ink-soft">
-              Your other tabs still work. Loading this one again starts it
-              afresh.
+              Your other tabs still work. You can load this one again.
             </p>
           </div>
           <button

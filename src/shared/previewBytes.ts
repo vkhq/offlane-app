@@ -43,7 +43,7 @@ export function previewFrom(
 ): ToolPreview | null {
   if (!isRecord(answer)) return null;
   const bytes = sent ?? bytesFromJson(answer.bytes);
-  if (!bytes) return null;
+  if (!bytes?.byteLength) return null;
   const { size, note } = answer;
   return {
     bytes,

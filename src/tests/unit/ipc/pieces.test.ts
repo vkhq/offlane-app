@@ -388,5 +388,13 @@ describe('a preview’s bytes', () => {
       });
     }
     await assert.rejects(answered(null), { message: PREVIEW_UNREADABLE });
+    // None at all, sent as bytes.
+    const none = new Uint8Array();
+    await assert.rejects(answered({ bytes: none, size: 0 }), {
+      message: PREVIEW_UNREADABLE,
+    });
+    await assert.rejects(answered({ binary: true, size: 0 }, none), {
+      message: PREVIEW_UNREADABLE,
+    });
   });
 });
