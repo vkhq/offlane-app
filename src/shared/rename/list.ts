@@ -30,9 +30,10 @@ export function rowsInView(
 }
 
 /** Room the window takes around the rows (its tabs, the page's title,
- *  the files' step, the list's controls and foot), in pixels, so the
- *  button stays in view. */
-const AROUND_ROWS = 340;
+ *  the files' step, the list's controls and foot), then the strip the zoom
+ *  buttons float in and the fade above it (see Canvas.tsx), in pixels, so
+ *  the button stays in view and clear of them. */
+const AROUND_ROWS = 340 + 52 + 24;
 
 /** How many rows the list shows before it scrolls in a window `height`
  *  pixels tall: as many as leave its button in view, from 4 to 12. */

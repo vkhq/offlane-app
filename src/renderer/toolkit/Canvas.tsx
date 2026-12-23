@@ -172,6 +172,9 @@ function zoomKeyAction(event: KeyboardEvent) {
  */
 export function Canvas({ children }: { children: ReactNode }) {
   const viewport = useRef<HTMLDivElement>(null);
+  /** What the content is drawn in: the window less the zoom buttons'
+   *  strip. */
+  const area = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   /** What the camera moves, drawn where it is now. */
   const lens = useRef<HTMLDivElement>(null);
@@ -293,7 +296,7 @@ export function Canvas({ children }: { children: ReactNode }) {
   // or scrolled into view) pans it instead, so the camera stays the one
   // place it is moved.
   useEffect(() => {
-    const view = viewport.current;
+    const view = area.current;
     if (!view) return;
     const onScroll = () => {
       const dx = view.scrollLeft;
@@ -381,7 +384,7 @@ export function Canvas({ children }: { children: ReactNode }) {
   const api = useMemo<CanvasApi>(
     () => ({
       reveal: (element, place = 'nearest') => {
-        const view = viewport.current;
+        const view = area.current;
         const drawn = lens.current;
         if (!view || !drawn) return;
         const v = view.getBoundingClientRect();
@@ -529,25 +532,33 @@ export function Canvas({ children }: { children: ReactNode }) {
           grabbing ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''
         }`}
       >
+        {/* The content ends above the strip the zoom buttons float in (their
+            height and the room under them), fading out as it goes under, so
+            they never cover any of it. */}
         <div
-          ref={lens}
-          // The camera: placed, then scaled from the content's top middle.
-          style={{
-            transform: camera
-              ? `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})`
-              : undefined,
-            visibility: camera ? undefined : 'hidden',
-            transition: gliding
-              ? `transform ${glideTime}ms cubic-bezier(0.22, 1, 0.36, 1)`
-              : undefined,
-          }}
-          className="absolute top-0 left-0 origin-top-left will-change-transform"
+          ref={area}
+          className="absolute inset-x-0 top-0 bottom-13 overflow-hidden mask-[linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)]"
         >
           <div
-            ref={content}
-            className="absolute top-0 left-0 w-max -translate-x-1/2 select-text"
+            ref={lens}
+            // The camera: placed, then scaled from the content's top middle.
+            style={{
+              transform: camera
+                ? `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})`
+                : undefined,
+              visibility: camera ? undefined : 'hidden',
+              transition: gliding
+                ? `transform ${glideTime}ms cubic-bezier(0.22, 1, 0.36, 1)`
+                : undefined,
+            }}
+            className="absolute top-0 left-0 origin-top-left will-change-transform"
           >
-            {children}
+            <div
+              ref={content}
+              className="absolute top-0 left-0 w-max -translate-x-1/2 select-text"
+            >
+              {children}
+            </div>
           </div>
         </div>
         <ZoomControls
