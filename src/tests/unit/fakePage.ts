@@ -126,6 +126,11 @@ export class FakeElement extends FakeNode {
   hasAttribute(name: string) {
     return this.attributes.has(name);
   }
+  toggleAttribute(name: string, on = !this.hasAttribute(name)) {
+    if (on) this.setAttribute(name, '');
+    else this.removeAttribute(name);
+    return on;
+  }
   /** The elements under this one, in the page's order. */
   get children(): FakeElement[] {
     return this.childNodes.filter(

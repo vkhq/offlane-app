@@ -4,7 +4,7 @@
 export * from '../renderer/components/icons';
 export { ToolLayout } from '../renderer/toolkit/ToolLayout';
 // The canvas a tool page is drawn on: `reveal` glides something into view.
-export { useCanvas } from '../renderer/toolkit/Canvas';
+export { CanvasFoot, useCanvas } from '../renderer/toolkit/Canvas';
 export {
   ClearButton,
   FlowLink,

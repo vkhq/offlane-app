@@ -49,3 +49,29 @@ export function revealShift(
       : 0;
   return { dx, dy };
 }
+
+/**
+ * How far up a card's foot is drawn from its own place, so that it stays
+ * in view while the rest of the card passes behind it, as `position:
+ * sticky` would have it if the canvas scrolled: 0 where it is in view as it
+ * is, and never further than the top of its card. All in the content's own
+ * pixels, down from its top: `foot` and `card` are where each is, and
+ * `seen` is as far down as the window shows.
+ */
+export function footShift(
+  foot: { top: number; height: number },
+  card: { top: number },
+  seen: number,
+): number {
+  const over = foot.top + foot.height - seen;
+  return over > 0 ? -Math.min(over, Math.max(0, foot.top - card.top)) : 0;
+}
+
+/** Whether a foot drawn from `top` to `bottom` is in the last `fade` pixels
+ *  before `seen`, where the content fades out: nothing fades there then, or
+ *  its button would. */
+export const footInFade = (
+  { top, bottom }: { top: number; bottom: number },
+  seen: number,
+  fade: number,
+) => top < seen && bottom > seen - fade;

@@ -13,7 +13,12 @@ import {
 
 import { Maximize2, Minus, Plus } from '../components/icons';
 import { useTabStash } from '../tabState';
-import { type ScreenBox, revealShift } from './canvasReveal';
+import {
+  type ScreenBox,
+  footInFade,
+  footShift,
+  revealShift,
+} from './canvasReveal';
 
 /**
  * Where the canvas is looked at from: `x` is where, across the window, the
@@ -36,12 +41,45 @@ type CanvasApi = {
     element: { getBoundingClientRect(): ScreenBox },
     place?: 'start' | 'end' | 'nearest',
   ) => void;
+  /** Keeps a card's foot in view (see CanvasFoot), until what it gives
+   *  back is called. */
+  holdFoot: (foot: HTMLElement) => () => void;
+  /** Puts the feet held where they go now: one of them may have moved. */
+  placeFeet: () => void;
 };
 
 const CanvasContext = createContext<CanvasApi | null>(null);
 
 /** The canvas a page is drawn on; null on a page without one. */
 export const useCanvas = () => useContext(CanvasContext);
+
+/**
+ * The foot of a card that can be taller than the window, with the button
+ * its page is for: it stays in view, just above the zoom buttons, while the
+ * rest of the card passes behind it. `position: sticky` does nothing here,
+ * as the canvas pans rather than scrolls. The card is its parent, whose
+ * corners it takes.
+ */
+export function CanvasFoot({ children }: { children: ReactNode }) {
+  const canvas = useCanvas();
+  const foot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    () => (foot.current ? canvas?.holdFoot(foot.current) : undefined),
+    [canvas],
+  );
+  // What is above it may have grown or shrunk with this drawing.
+  useLayoutEffect(() => canvas?.placeFeet());
+  return (
+    <div
+      ref={foot}
+      // While held, its ground runs on past where the content is cut off, and
+      // laps its edge: part way through a pixel, that would let a row show.
+      className="relative z-10 rounded-b-[inherit] bg-canvas data-held:after:absolute data-held:after:inset-x-0 data-held:after:-bottom-1 data-held:after:h-2 data-held:after:bg-canvas"
+    >
+      {children}
+    </div>
+  );
+}
 
 /** Said to the window when the canvas moves, so a menu floating by a
  *  button on it can close (see NextSteps' and SelectMenu's menus). */
@@ -56,8 +94,25 @@ const bottom = 96;
 /** Where the content's top sits, as on a page: a fifth of the way down,
  *  so a page of one stage is nearer the middle than the top. */
 const topOf = (height: number) => Math.max(48, height * 0.18);
+/** How much of the content's foot fades out, in px (see its mask). */
+const fade = 24;
 /** How long a glide to something revealed takes, in ms. */
 const glideTime = 380;
+const glide = `transform ${glideTime}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+
+/** Where the top of `element` is in `content`, in the content's pixels,
+ *  wherever it is drawn just now. */
+function topIn(element: HTMLElement, content: HTMLElement | null) {
+  let top = 0;
+  for (
+    let at: Element | null = element;
+    at instanceof HTMLElement && at !== content;
+    at = at.offsetParent
+  ) {
+    top += at.offsetTop;
+  }
+  return top;
+}
 
 /**
  * Keeps the content where it can be seen, as a page scrolls: across, in
@@ -196,8 +251,8 @@ export function Canvas({ children }: { children: ReactNode }) {
     };
   };
   /** Moves the camera, kept where the content can be seen. */
-  const move = (change: (camera: Camera) => Camera, glide = false) => {
-    setGliding(glide);
+  const move = (change: (camera: Camera) => Camera, glides = false) => {
+    setGliding(glides);
     setCamera((current) => {
       if (!current) return current;
       const { view, box } = measure();
@@ -207,6 +262,38 @@ export function Canvas({ children }: { children: ReactNode }) {
   // Stable across renders, for the listeners below and the context.
   const moveRef = useRef(move);
   moveRef.current = move;
+
+  /** The cards' feet kept in view, and how far each is from its place. */
+  const feet = useRef(new Map<HTMLElement, number>()).current;
+  const placeFeet = () => {
+    const seen = area.current;
+    if (!seen || !camera) return;
+    const end = (seen.clientHeight - camera.y) / camera.z;
+    let faded = true;
+    for (const foot of feet.keys()) {
+      const card = foot.parentElement;
+      if (!card) continue;
+      const top = topIn(foot, content.current);
+      const height = foot.offsetHeight;
+      const by = footShift(
+        { top, height },
+        { top: topIn(card, content.current) },
+        end,
+      );
+      feet.set(foot, by);
+      foot.style.transform = by ? `translateY(${by}px)` : '';
+      foot.toggleAttribute('data-held', by !== 0);
+      // With the canvas as it glides, so it keeps still in the window.
+      foot.style.transition = gliding ? glide : '';
+      const shownAt = { top: top + by, bottom: top + by + height };
+      if (footInFade(shownAt, end, fade / camera.z)) faded = false;
+    }
+    seen.toggleAttribute('data-whole', !faded);
+  };
+  const placeFeetRef = useRef(placeFeet);
+  placeFeetRef.current = placeFeet;
+  // Wherever the camera goes, before it is painted.
+  useLayoutEffect(() => placeFeetRef.current());
 
   // Placed before it is first painted: where it was, or at the start.
   useLayoutEffect(() => {
@@ -389,6 +476,23 @@ export function Canvas({ children }: { children: ReactNode }) {
         if (!view || !drawn) return;
         const v = view.getBoundingClientRect();
         const e = element.getBoundingClientRect();
+        let end = v.bottom;
+        for (const [foot, by] of feet) {
+          if (!(element instanceof Element)) break;
+          // Held in view already, wherever the canvas goes.
+          if (by && foot.contains(element)) return;
+          // What passes behind a foot is in view only above it.
+          if (!foot.contains(element) && foot.parentElement?.contains(element))
+            end -= foot.getBoundingClientRect().height;
+        }
+        const clear = {
+          top: v.top,
+          bottom: end,
+          left: v.left,
+          right: v.right,
+          width: v.width,
+          height: end - v.top,
+        };
         // Where the camera is drawn now, which a glide under way hasn't
         // yet carried as far as it is going.
         const shown = new DOMMatrixReadOnly(getComputedStyle(drawn).transform);
@@ -399,12 +503,21 @@ export function Canvas({ children }: { children: ReactNode }) {
             Math.abs(shown.a - c.z) < 0.001
               ? { x: c.x - shown.e, y: c.y - shown.f }
               : undefined;
-          const { dx, dy } = revealShift(v, e, place, side, ahead);
+          const { dx, dy } = revealShift(clear, e, place, side, ahead);
           return dx || dy ? { ...c, x: c.x + dx, y: c.y + dy } : c;
         }, true);
       },
+      holdFoot: (foot) => {
+        feet.set(foot, 0);
+        placeFeetRef.current();
+        return () => {
+          feet.delete(foot);
+          placeFeetRef.current();
+        };
+      },
+      placeFeet: () => placeFeetRef.current(),
     }),
-    [],
+    [feet],
   );
 
   // Focus moved (by Tab) onto something out of view brings it in.
@@ -534,10 +647,11 @@ export function Canvas({ children }: { children: ReactNode }) {
       >
         {/* The content ends above the strip the zoom buttons float in (their
             height and the room under them), fading out as it goes under, so
-            they never cover any of it. */}
+            they never cover any of it. Not while a card's foot is held
+            there: it is whole. */}
         <div
           ref={area}
-          className="absolute inset-x-0 top-0 bottom-13 overflow-hidden mask-[linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)]"
+          className="absolute inset-x-0 top-0 bottom-13 overflow-hidden mask-[linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)] data-whole:mask-none"
         >
           <div
             ref={lens}
@@ -547,9 +661,7 @@ export function Canvas({ children }: { children: ReactNode }) {
                 ? `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})`
                 : undefined,
               visibility: camera ? undefined : 'hidden',
-              transition: gliding
-                ? `transform ${glideTime}ms cubic-bezier(0.22, 1, 0.36, 1)`
-                : undefined,
+              transition: gliding ? glide : undefined,
             }}
             className="absolute top-0 left-0 origin-top-left will-change-transform"
           >

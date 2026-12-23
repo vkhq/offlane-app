@@ -178,8 +178,8 @@ describe('drawing the rename list', () => {
   });
 
   test('as many rows show as leave the button in view, from 4 to 12', () => {
-    assert.equal(rowsToShow(800, 36), 10);
-    assert.equal(rowsToShow(560, 36), 4);
+    assert.equal(rowsToShow(800, 36), 12);
+    assert.equal(rowsToShow(560, 36), 6);
     assert.equal(rowsToShow(200, 36), 4);
     assert.equal(rowsToShow(4000, 36), 12);
     assert.equal(rowsToShow(Number.NaN, 36), 12);

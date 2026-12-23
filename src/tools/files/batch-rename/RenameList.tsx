@@ -39,6 +39,7 @@ import {
 import { MAX_PAGE_FILES } from 'offlane-core/shared/pageInput';
 import {
   ArrowRight,
+  CanvasFoot,
   Check,
   ChevronDown,
   CircleAlert,
@@ -49,6 +50,7 @@ import {
   SelectMenu,
   type ToolListProps,
   X,
+  useCanvas,
 } from '../../ui';
 import {
   options,
@@ -251,16 +253,18 @@ export function RenameList({
         onMove={move}
         onRemove={remove}
       />
-      <Foot
-        line={countsLine(rows)}
-        note={locked ? null : (held ?? ownHold)}
-        action={renameAction(rows)}
-        canRun={!locked && !busy && !held && !ownHold}
-        locked={locked}
-        shortcut={shortcut}
-        onRun={onRun}
-        onAdd={(files) => onItemsChange([...items, ...files])}
-      />
+      <CanvasFoot>
+        <Foot
+          line={countsLine(rows)}
+          note={locked ? null : (held ?? ownHold)}
+          action={renameAction(rows)}
+          canRun={!locked && !busy && !held && !ownHold}
+          locked={locked}
+          shortcut={shortcut}
+          onRun={onRun}
+          onAdd={(files) => onItemsChange([...items, ...files])}
+        />
+      </CanvasFoot>
     </div>
   );
 }
@@ -483,6 +487,7 @@ function Rows({
   onMove: (from: number, to: number) => void;
   onRemove: (id: string) => void;
 }) {
+  const canvas = useCanvas();
   const box = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const shownRows = useRowsShown();
@@ -509,6 +514,9 @@ function Rows({
     if (row) {
       focusAfter.current = null;
       row.focus({ preventScroll: true });
+      // One moved with the keys had the focus already, so the canvas isn't
+      // told of it, and it may have gone behind the foot.
+      if (row.matches(':focus-visible')) canvas?.reveal(row);
     }
   });
 

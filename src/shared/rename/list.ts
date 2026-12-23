@@ -30,13 +30,13 @@ export function rowsInView(
 }
 
 /** Room the window takes around the rows (its tabs, the page's title,
- *  the files' step, the list's controls and foot), then the strip the zoom
- *  buttons float in and the fade above it (see Canvas.tsx), in pixels, so
- *  the button stays in view and clear of them. */
-const AROUND_ROWS = 340 + 52 + 24;
+ *  the files' step, the list's controls and foot), in pixels, so
+ *  most of the rows are in view. The button is, however many there are
+ *  (see CanvasFoot). */
+const AROUND_ROWS = 340;
 
 /** How many rows the list shows before it scrolls in a window `height`
- *  pixels tall: as many as leave its button in view, from 4 to 12. */
+ *  pixels tall: from 4 to 12. */
 export function rowsToShow(height: number, rowHeight: number): number {
   if (!Number.isFinite(height) || rowHeight <= 0) return 12;
   return Math.min(
