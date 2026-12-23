@@ -39,6 +39,14 @@ describe('the tray’s rows', () => {
     );
   });
 
+  test('the list takes the focus before any row’s button', () => {
+    const html = draw(file('a', LONG));
+    const first = /<(button|[^>]*tabindex="0")[^>]*>/.exec(html);
+    assert.match(first?.[0] ?? '', /^<div role="list"/);
+    // Its buttons can still be reached with Tab.
+    assert.doesNotMatch(html, /tabindex="-1"/);
+  });
+
   test('a long name is cut before its ending', () => {
     const html = draw(file('a', LONG));
     assert.match(html, /text-ellipsis[^>]*>Quarterly report for the boar</);

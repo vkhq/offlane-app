@@ -103,7 +103,11 @@ export function TrayRows({
     <div
       role="list"
       aria-label="Tray"
-      className="min-h-0 flex-1 overflow-y-auto"
+      // As its window is given the keys, the page's first part that takes
+      // them is focused: this list, and never the first row's Remove. Tab
+      // goes on from it to the buttons.
+      tabIndex={0}
+      className="min-h-0 flex-1 overflow-y-auto outline-none"
     >
       {rows.map((row) => (
         <Row
