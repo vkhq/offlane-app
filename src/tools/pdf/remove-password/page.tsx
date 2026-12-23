@@ -68,15 +68,16 @@ interface Pending {
  */
 export default function RemovePasswordPage({ tool }: ToolPageProps) {
   const documents = useDocuments();
+  const [name, setName] = useTabState('name', '');
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [name],
     action: 'Remove Password',
   });
   const typed = useSecretTexts(1);
   const [password] = typed.texts;
   const [mine, setMine] = useState(false);
-  const [name, setName] = useTabState('name', '');
   const [said, setSaid] = useState({ words: '', wrong: false });
   const [pending, setPending] = useState<Pending | null>(null);
   const field = useRef<HTMLInputElement>(null);

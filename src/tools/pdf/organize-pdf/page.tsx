@@ -79,9 +79,11 @@ export default function OrganizePdfPage({ tool }: ToolPageProps) {
   const board = useDeskBoard({ documents });
   const pages = board.history?.now.pages ?? NO_PAGES;
   const count = pages.length;
+  const [name, setName] = useTabState('name', '');
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [name],
     action: 'Save',
     summary: board.history ? counted(count, 'page') : '',
     unsaved: board.unsaved,
@@ -89,7 +91,6 @@ export default function OrganizePdfPage({ tool }: ToolPageProps) {
     onSaved: board.saved,
   });
   const [height, setHeight] = useThumbHeight();
-  const [name, setName] = useTabState('name', '');
   const [looking, setLooking] = useState<string | null>(null);
   const [moving, setMoving] = useState<string[] | null>(null);
   const [heard, setHeard] = useState('');

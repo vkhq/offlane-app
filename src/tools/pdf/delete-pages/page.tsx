@@ -82,6 +82,7 @@ export default function DeletePagesPage({ tool }: ToolPageProps) {
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [marking.field.value, name],
     // What a run does is save a new file: the strip says "Saved …", never
     // that what was made was deleted.
     action: 'Save',

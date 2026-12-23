@@ -240,6 +240,7 @@ function Signing({
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [name, flatten],
     action,
     summary: doneWords(things, filling.count),
     unsaved,

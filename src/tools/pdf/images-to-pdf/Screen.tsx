@@ -104,6 +104,7 @@ export function ImagesToPdf({
   const run = useDeskRun({
     tool,
     documents: pictures,
+    choices: [pageSize, orientation, margins, each, name],
     action,
     summary: counted(count, 'picture'),
     unsaved: board.unsaved,

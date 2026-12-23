@@ -45,6 +45,7 @@ export default function RemovePdfMetadataPage({ tool }: ToolPageProps) {
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [saved, name],
     action: 'Remove Metadata',
     summary: choiceSummary(choice),
   });

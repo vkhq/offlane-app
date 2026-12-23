@@ -187,6 +187,7 @@ export default function SplitPdfPage({ tool }: ToolPageProps) {
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [keptChoice, typed],
     action: 'Split',
     summary: board.history ? counted(parts, 'part') : '',
     unsaved: board.unsaved,

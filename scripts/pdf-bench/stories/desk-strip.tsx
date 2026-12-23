@@ -133,6 +133,7 @@ function Host() {
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [],
     summary: board.history
       ? counted(board.history.now.pages.length, 'page')
       : '',

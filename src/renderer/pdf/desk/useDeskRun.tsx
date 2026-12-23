@@ -28,6 +28,9 @@ import {
   readyDocs,
 } from 'offlane-core/shared/pdf/desk';
 import {
+  choicesText,
+  type DeskStart,
+  deskTouched,
   type FileSlot,
   type KeptBoard,
   type OpenFile,
@@ -36,6 +39,7 @@ import {
   idsMoved,
   keepBoard,
   restoreBoard,
+  startOf,
   workOf,
 } from '../../../shared/pdf/deskRun';
 import type { SettingValue, ToolJob } from 'offlane-core/shared/tools';
@@ -304,12 +308,14 @@ export interface DeskRun {
  * Runs a Desk's tool through the tool queue, as every tool's runs go: so
  * History, the launcher's cards, notifications and the tab's progress work
  * as they do for any tool. Keeps the runs with the tab, and starts the
- * session History saves once there are files. While `unsaved`, the tab
- * says so, and closing it asks first.
+ * session History saves once something was changed or run: a file only
+ * opened and looked at leaves nothing there. While `unsaved`, the tab says
+ * so, and closing it asks first.
  */
 export function useDeskRun({
   tool,
   documents,
+  choices,
   action = 'Save',
   summary = '',
   unsaved = false,
@@ -318,6 +324,10 @@ export function useDeskRun({
 }: {
   tool: Pick<Tool, 'id' | 'name'>;
   documents: Documents;
+  /** Everything the person can choose or type on the screen, as it is kept
+   *  with the tab: changing any of it starts the session. Never a password,
+   *  which is kept nowhere. */
+  choices: readonly unknown[];
   /** The verb of the main button: "Save", "Delete", "Split". */
   action?: string;
   /** What History says of the work, under its title: "12 pages". */
@@ -372,24 +382,37 @@ export function useDeskRun({
     Object.values(runs).join(),
   );
 
-  // Saved to History from the first file on, as other tools are: what was
-  // done to the pages is there to open again.
   const given = items.length > 0;
   const record = useRef(session.record);
   record.current = session.record;
   const reset = useRef(session.reset);
   reset.current = session.reset;
   useEffect(() => {
-    if (given) record.current();
-    else {
-      // Every file closed: the page starts over, and its next file starts
-      // a new session.
-      reset.current();
-      setOwn((now) => (now.length > 0 ? [] : now));
-      setRounds((now) => (now.length > 0 ? [] : now));
-      setShown(false);
-    }
+    if (given) return;
+    // Every file closed: the page starts over, and its next change starts
+    // a new session.
+    reset.current();
+    setOwn((now) => (now.length > 0 ? [] : now));
+    setRounds((now) => (now.length > 0 ? [] : now));
+    setShown(false);
   }, [given, setOwn, setRounds, setShown]);
+
+  // Saved to History from the first change on: what was done is there to
+  // open again, and a file only opened leaves no draft behind.
+  const files = docs.map((doc) => doc.key);
+  const chosen = choicesText(choices);
+  const first = useRef<DeskStart | null>(null);
+  useEffect(() => {
+    if (!given) {
+      first.current = null;
+      return;
+    }
+    const now = { files, choices: chosen };
+    first.current = startOf(first.current, now);
+    if (unsaved || deskTouched(first.current, now)) record.current();
+    // The keys' text stands for `files`, a new list each time it is drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [given, unsaved, chosen, files.join('\n')]);
 
   // The tab says it holds unsaved work, by what it is a change to.
   const title = deskTitle(docs);

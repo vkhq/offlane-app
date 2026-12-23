@@ -115,6 +115,7 @@ export function AddPageNumbers({
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [kept, name],
     action,
     summary: count === null ? '' : doneWords(numbers, count),
   });

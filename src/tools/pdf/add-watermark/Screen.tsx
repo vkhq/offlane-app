@@ -237,6 +237,7 @@ export function AddWatermark({
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [kept, picture?.name, name],
     action,
     summary: count === null ? '' : doneWords(watermark, count),
   });

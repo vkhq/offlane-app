@@ -204,6 +204,7 @@ function Cropping({
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [keptWhich, typed, kept, name],
     action,
     summary: doneWords(pages.length),
     unsaved,

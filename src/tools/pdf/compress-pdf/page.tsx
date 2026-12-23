@@ -83,6 +83,7 @@ function CompressPdf({ tool }: ToolPageProps) {
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [title, target, aiming],
     action: 'Compress',
     summary:
       aiming && aimBytes !== null ? `Under ${sizeWords(aimBytes)}` : title,

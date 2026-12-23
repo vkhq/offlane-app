@@ -105,6 +105,7 @@ export default function ExtractPagesPage({ tool }: ToolPageProps) {
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [marking.field.value, keptChoice, name],
     // What a run does is save new files: the strip says "Saved …".
     action: 'Save',
     summary: info ? `${counted(marked.length, 'page')} marked` : '',

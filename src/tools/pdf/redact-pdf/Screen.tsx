@@ -235,6 +235,7 @@ function Redacting({
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [name],
     action,
     summary: doneWords(marks.length),
     unsaved,

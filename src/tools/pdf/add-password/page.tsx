@@ -32,16 +32,17 @@ const stemOf = (name: string) => name.replace(/\.pdf$/i, '');
  */
 export default function AddPasswordPage({ tool }: ToolPageProps) {
   const documents = useDocuments({ single: true });
+  const [limits, setLimits] = useTabState<Limits>('limits', NO_LIMITS);
+  const [name, setName] = useTabState('name', '');
   const desk = useDeskRun({
     tool,
     documents,
+    choices: [limits, name],
     action: 'Add Password',
   });
   const typed = useSecretTexts(2);
   const [password, repeat] = typed.texts;
-  const [limits, setLimits] = useTabState<Limits>('limits', NO_LIMITS);
   const [more, setMore] = useTabState('more', false);
-  const [name, setName] = useTabState('name', '');
 
   const doc = readyDocs(documents.docs)[0];
   const stem = doc ? stemOf(doc.name) : '';

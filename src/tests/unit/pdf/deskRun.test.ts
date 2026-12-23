@@ -32,13 +32,16 @@ import {
   type OpenFile,
   type StripJob,
   STOPPED,
+  choicesText,
   deskTakes,
+  deskTouched,
   followFiles,
   historyMoved,
   idsMoved,
   keepBoard,
   madeNoun,
   restoreBoard,
+  startOf,
   stripHeard,
   stripOf,
   workOf,
@@ -720,6 +723,32 @@ describe('the strip', () => {
     assert.equal(madeNoun(['a.png', 'b.pdf']), 'files');
     assert.equal(madeNoun(['a.docx', 'b.md']), 'documents');
     assert.equal(madeNoun(['notes']), 'files');
+  });
+});
+
+describe('whether a Desk’s work is worth a draft', () => {
+  const at = (files: string[], ...choices: unknown[]) => ({
+    files,
+    choices: choicesText(choices),
+  });
+
+  test('not for files only opened, or one of several closed', () => {
+    assert.equal(deskTouched(at(['a', 'b']), at(['a', 'b'])), false);
+    assert.equal(deskTouched(at(['a', 'b', 'c']), at(['a', 'c'])), false);
+  });
+
+  test('for a choice, a file added or another order', () => {
+    assert.equal(deskTouched(at(['a'], ''), at(['a'], '1–3')), true);
+    assert.equal(deskTouched(at(['a']), at(['a', 'b'])), true);
+    assert.equal(deskTouched(at(['a', 'b']), at(['b', 'a'])), true);
+  });
+
+  test('a file put in place of all there were is a new start', () => {
+    const now = at(['b'], 'Copy');
+    assert.equal(startOf(at(['a'], ''), now), now);
+    assert.equal(startOf(null, now), now);
+    const first = at(['a'], '');
+    assert.equal(startOf(first, at(['a', 'b'], '')), first);
   });
 });
 

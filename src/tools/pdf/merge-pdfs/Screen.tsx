@@ -181,6 +181,7 @@ export function MergePdfs({
   const run = useDeskRun({
     tool,
     documents,
+    choices: [kept, name, perFile, odd],
     action,
     summary: docs.length > 0 ? counted(docs.length, 'PDF') : '',
     unsaved: onPages && board.unsaved,

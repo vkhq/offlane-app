@@ -63,7 +63,6 @@ export default withStep(PdfToImages, {
 function PdfToImages({ tool }: ToolPageProps) {
   const documents = useDocuments({ single: true });
   const board = useDeskBoard({ documents });
-  const desk = useDeskRun({ tool, documents, action: 'Export Images' });
   const [height, setHeight] = useThumbHeight();
   const [format, setFormat] = useTabState<string>(
     'format',
@@ -75,6 +74,12 @@ function PdfToImages({ tool }: ToolPageProps) {
   );
   // The pages chosen, as a range; empty is every page.
   const [pages, setPages] = useTabState('pages', '');
+  const desk = useDeskRun({
+    tool,
+    documents,
+    choices: [format, resolution, pages],
+    action: 'Export Images',
+  });
   // What is being typed in the range field, until it is left.
   const [typing, setTyping] = useState<string | null>(null);
 

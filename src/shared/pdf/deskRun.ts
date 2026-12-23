@@ -530,3 +530,33 @@ export function deskTakes({
 }): 'add' | 'offer' {
   return !several && open && holding ? 'offer' : 'add';
 }
+
+/** What a screen was given, and how it was set, when its files came. */
+export interface DeskStart {
+  /** The files, by key, in order. */
+  files: readonly string[];
+  /** What the person can choose there, as one text (see choicesText). */
+  choices: string;
+}
+
+/** A screen's choices as one text, to tell whether any was changed. */
+export const choicesText = (choices: readonly unknown[]): string =>
+  JSON.stringify(choices);
+
+/**
+ * Whether something was done on a screen since its files came, `first`, so
+ * that it is worth keeping in History: a choice made, a file added beside
+ * another, or the files put in another order. Only opening a file isn't,
+ * nor is closing one of several; a file put in place of every one there was
+ * is a new start (see startOf).
+ */
+export function deskTouched(first: DeskStart, now: DeskStart): boolean {
+  if (now.choices !== first.choices) return true;
+  const left = first.files.filter((key) => now.files.includes(key));
+  return left.join('\n') !== now.files.join('\n');
+}
+
+/** What to tell a change from: how things stood when the files came, or how
+ *  they stand now, where none of those files is there any more. */
+export const startOf = (first: DeskStart | null, now: DeskStart): DeskStart =>
+  first?.files.some((key) => now.files.includes(key)) ? first : now;
