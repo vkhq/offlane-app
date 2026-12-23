@@ -280,7 +280,7 @@ describe('History', () => {
     );
     assert.equal(
       asked.querySelector('p')?.textContent,
-      'Your files stay where they are.',
+      'Your files stay where they are. This can’t be undone.',
     );
     await click(asked, 'Cancel');
     assert.equal(question(), null);
@@ -290,6 +290,18 @@ describe('History', () => {
     await click(question()!, 'Clear History');
     assert.equal(question(), null);
     assert.deepEqual(cleared, ['all']);
+    await done();
+  });
+
+  test('a row has the focus ring its buttons have', async () => {
+    const { box, done } = await history();
+    // The browser's own, which none of them turns off.
+    const row = buttons(box).filter((one) => /clip\.mov/.test(one.textContent));
+    assert.equal(row.length, 1);
+    const small = buttons(box).filter((one) => one.getAttribute('aria-label'));
+    for (const one of [...row, ...small]) {
+      assert.doesNotMatch(one.getAttribute('class') ?? '', /outline|ring-/);
+    }
     await done();
   });
 
@@ -426,6 +438,7 @@ describe('a folder rule', () => {
           rule: { id: 'rule', folder: { folder: 'f', label: '~/Films' } },
         } as PageRuleView,
         onClose: () => void (closed += 1),
+        onDeleting: () => {},
         onDeleted: () => void (deleted += 1),
         onFailed: () => assert.fail('it is deleted'),
       }),
@@ -436,6 +449,70 @@ describe('a folder rule', () => {
     await click(asked, 'Delete');
     assert.deepEqual([closed, removed, deleted], [2, ['rule'], 1]);
     await shown.done();
+  });
+
+  /** The Folder Rules tab, with a rule for each of these folders. */
+  async function rules(folders: string[]) {
+    const { FolderRulesTab } =
+      await import('../../renderer/recipes/FolderRules');
+    const { blankDraft } = await import('../../shared/rules/editor');
+    const { id: _, ...draft } = blankDraft();
+    let kept = folders.map((name) => ({
+      rule: { ...draft, id: name, folder: { folder: name, label: name } },
+      state: 'on',
+      running: 0,
+      pending: 0,
+    }));
+    Object.assign(globalThis.window, {
+      rules: {
+        list: async () => ({ rules: kept, paused: false }),
+        log: async () => ({ actions: [], more: false }),
+        onChanged: () => () => {},
+        remove: async (id: string) => {
+          if (id === 'Stuck') throw new Error('It is stuck.');
+          kept = kept.filter(({ rule }) => rule.id !== id);
+        },
+      },
+    });
+    const { box, done } = await drawn(
+      createElement(FolderRulesTab, {
+        recipes: [],
+        editing: null,
+        setEditing: () => {},
+      }),
+    );
+    const remove = async (name: string) => {
+      const pressed = buttons(box).find(
+        (one) =>
+          one.getAttribute('aria-label') === `Delete the Rule for ${name}`,
+      );
+      assert.ok(pressed);
+      pressed.focus();
+      const props = Object.entries(pressed).find(([key]) =>
+        key.startsWith('__reactProps$'),
+      )?.[1] as { onClick: () => void };
+      await act(async () => props.onClick());
+      await click(question()!, 'Delete');
+      return page.activeElement;
+    };
+    return { remove, done };
+  }
+
+  test('once deleted, the focus is on the next, or on New Rule', async () => {
+    const { remove, done } = await rules(['Films', 'Music', 'Scans']);
+    assert.equal((await remove('Films')).getAttribute('data-row'), 'Music');
+    assert.equal((await remove('Scans')).textContent, 'New Rule');
+    assert.equal((await remove('Music')).textContent, 'New Rule');
+    await done();
+  });
+
+  test('one that couldn’t be deleted keeps the focus', async () => {
+    const { remove, done } = await rules(['Stuck', 'Music']);
+    assert.equal(
+      (await remove('Stuck')).getAttribute('aria-label'),
+      'Delete the Rule for Stuck',
+    );
+    await done();
   });
 });
 
@@ -471,12 +548,16 @@ describe('colour schemes', () => {
     builtIn: false,
   });
 
-  /** Settings' schemes, with these of the person's own, the last in use. */
-  async function schemes(own: ReturnType<typeof mine>[]) {
+  /** Settings' schemes, with these of the person's own, the last in use
+   *  unless said. */
+  async function schemes(
+    own: ReturnType<typeof mine>[],
+    inUse = own.at(-1)?.id,
+  ) {
     const calls: string[] = [];
     let view = {
       schemes: [{ ...first!, builtIn: true }, ...own],
-      chosen: own.at(-1)?.id ?? first!.id,
+      chosen: inUse ?? first!.id,
       appearance: 'dark',
     } as unknown as SchemesView;
     Object.assign(globalThis.window, {
@@ -549,6 +630,42 @@ describe('colour schemes', () => {
     await click(box, 'Edit');
     await click(box, 'Save');
     assert.deepEqual(calls, ['change a']);
+    await done();
+  });
+
+  /** The scheme whose row has the focus. */
+  const focused = () => page.activeElement.getAttribute('data-row');
+
+  test('once removed, the focus is on the next, or on the button for a new one', async () => {
+    // The one in use is the last here; there is none after it.
+    const { box, done } = await schemes([mine('a', 'Dune')]);
+    await click(box, 'Remove…');
+    await click(question()!, 'Remove');
+    assert.equal(page.activeElement.textContent, 'Duplicate and Edit');
+    await done();
+
+    const two = await schemes([mine('b', 'Moss'), mine('a', 'Dune')], 'b');
+    await click(two.box, 'Remove…');
+    await click(question()!, 'Remove');
+    assert.equal(focused(), 'a');
+    await two.done();
+  });
+
+  test('Save and Cancel in the editor leave the focus on its scheme', async () => {
+    const { box, done } = await schemes([mine('a', 'Dune')]);
+    await click(box, 'Edit');
+    await click(box, 'Cancel');
+    assert.equal(focused(), 'a');
+    await click(box, 'Edit');
+    await click(box, 'Save');
+    assert.equal(focused(), 'a');
+    // A copy: what it was made of, or itself once it is kept.
+    await click(box, 'Duplicate and Edit');
+    await click(box, 'Cancel');
+    assert.equal(focused(), 'a');
+    await click(box, 'Duplicate and Edit');
+    await click(box, 'Save');
+    assert.equal(focused(), 'new');
     await done();
   });
 

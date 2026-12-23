@@ -163,8 +163,8 @@ export class FakeElement extends FakeNode {
   focus() {
     // A window that isn't in front ignores the focus it is given.
     if (this.ownerDocument.ignoresFocus) return;
-    // Nor does a control that is off take it.
-    if (this.disabled) return;
+    // Nor does a control that is off take it, or one no longer on the page.
+    if (this.disabled || !this.isConnected) return;
     this.ownerDocument.activeElement = this;
   }
   blur() {

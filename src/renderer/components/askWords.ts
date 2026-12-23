@@ -7,7 +7,7 @@ const CANCEL = { keep: 'Cancel', focus: 'keep' } as const;
 /** Before History is cleared: only what it lists is forgotten. */
 export const CLEAR_HISTORY_ASK = {
   title: 'Clear History?',
-  body: 'Your files stay where they are.',
+  body: 'Your files stay where they are. This can’t be undone.',
   confirm: 'Clear History',
   ...CANCEL,
 } as const;

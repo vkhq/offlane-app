@@ -52,6 +52,7 @@ import {
 import { deleteRuleAsk } from '../components/askWords';
 import { ChevronLeft, FolderOpen, Plus } from '../components/icons';
 import { AskOver } from '../components/StopRunsDialog';
+import { focusRow } from '../focusRow';
 import { rowAction } from './RecipeList';
 import { mainButton, quietButton } from './SaveRecipeSheet';
 
@@ -138,6 +139,7 @@ export function RuleRows({
           )}
           <button
             type="button"
+            data-new-row
             onClick={onNew}
             className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-[13px] font-medium text-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
           >
@@ -185,6 +187,7 @@ export function RuleRows({
               >
                 <button
                   type="button"
+                  data-row={view.rule.id}
                   aria-label={`${sentence} ${state}.`}
                   onClick={() => onEdit(view)}
                   className="flex min-w-0 flex-1 items-start gap-3 rounded-[18px] p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
@@ -803,6 +806,23 @@ export function FolderRulesTab({
   }>({ actions: [], more: false });
   const [deleting, setDeleting] = useState<PageRuleView | null>(null);
 
+  const rows = useRef<HTMLDivElement>(null);
+  /** The rule being deleted and the one after it, until it has gone from
+   *  the list: the focus then goes to the next. */
+  const going = useRef<{ id: string; next: string | null } | null>(null);
+  useEffect(() => {
+    const left = going.current;
+    if (!left || !list || editing) return;
+    if (list.rules.some(({ rule: one }) => one.id === left.id)) return;
+    going.current = null;
+    focusRow(rows.current, [left.next]);
+  }, [list, editing]);
+  const deletes = ({ rule: { id } }: PageRuleView) => {
+    const kept = list?.rules ?? [];
+    const at = kept.findIndex(({ rule: one }) => one.id === id);
+    going.current = { id, next: kept[at + 1]?.rule.id ?? null };
+  };
+
   const reload = useCallback(() => {
     window.rules
       .list()
@@ -994,8 +1014,12 @@ export function FolderRulesTab({
           <DeleteRule
             view={deleting}
             onClose={() => setDeleting(null)}
+            onDeleting={() => deletes(deleting)}
             onDeleted={close}
-            onFailed={(error) => setProblem(wordsOf(error))}
+            onFailed={(error) => {
+              going.current = null;
+              setProblem(wordsOf(error));
+            }}
           />
         )}
       </>
@@ -1006,7 +1030,7 @@ export function FolderRulesTab({
     (list?.rules ?? []).map(({ rule: one }) => [one.id, one.folder.label]),
   );
   return (
-    <>
+    <div ref={rows}>
       <RuleRows
         list={list}
         recipes={recipes}
@@ -1068,11 +1092,15 @@ export function FolderRulesTab({
         <DeleteRule
           view={deleting}
           onClose={() => setDeleting(null)}
+          onDeleting={() => deletes(deleting)}
           onDeleted={reload}
-          onFailed={(error) => setNote(wordsOf(error))}
+          onFailed={(error) => {
+            going.current = null;
+            setNote(wordsOf(error));
+          }}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -1081,11 +1109,14 @@ export function FolderRulesTab({
 export function DeleteRule({
   view,
   onClose,
+  onDeleting,
   onDeleted,
   onFailed,
 }: {
   view: PageRuleView;
   onClose: () => void;
+  /** Told as it is sent to be deleted, before the list changes. */
+  onDeleting: () => void;
   onDeleted: () => void;
   onFailed: (error: unknown) => void;
 }) {
@@ -1094,6 +1125,7 @@ export function DeleteRule({
       {...deleteRuleAsk(folderName(view.rule.folder.label))}
       onConfirm={() => {
         onClose();
+        onDeleting();
         window.rules.remove(view.rule.id).then(onDeleted).catch(onFailed);
       }}
       onCancel={onClose}

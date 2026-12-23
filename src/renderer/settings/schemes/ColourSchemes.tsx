@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   hexOf,
@@ -21,6 +21,7 @@ import {
 import { removeSchemeAsk } from '../../components/askWords';
 import { Row, Section, softButton } from '../../components/settingsParts';
 import { AskOver } from '../../components/StopRunsDialog';
+import { focusRow } from '../../focusRow';
 import { goButton } from '../../toolkit/styles';
 import { SchemePreview } from './SchemePreview';
 import { APPEARANCE_OPTIONS, MODE_LABELS, TOKEN_LABELS } from './words';
@@ -51,6 +52,17 @@ export function ColourSchemes() {
   /** The scheme Remove… asked about: a link may change the list, or which
    *  is in use, while the question is open. */
   const [removing, setRemoving] = useState<ListedScheme | null>(null);
+
+  const list = useRef<HTMLDivElement>(null);
+  /** Where the focus goes once what had it (the editor, Remove…) has gone:
+   *  the first of these schemes still listed. */
+  const goTo = useRef<(string | null)[] | null>(null);
+  useEffect(() => {
+    // The rows take no focus while something is being done or changed.
+    if (!goTo.current || busy || draft) return;
+    focusRow(list.current, goTo.current);
+    goTo.current = null;
+  });
 
   useEffect(() => {
     if (!api) return undefined;
@@ -103,11 +115,14 @@ export function ColourSchemes() {
   const save = () =>
     doing(async () => {
       if (!draft) return;
-      setView(
-        draft.id === null
-          ? (await api.add(draft.body)).view
-          : await api.change(draft.id, draft.body),
-      );
+      if (draft.id === null) {
+        const added = await api.add(draft.body);
+        setView(added.view);
+        goTo.current = [added.id];
+      } else {
+        setView(await api.change(draft.id, draft.body));
+        goTo.current = [draft.id];
+      }
       setDraft(null);
     });
 
@@ -131,7 +146,7 @@ export function ColourSchemes() {
           }
         />
       </Row>
-      <div className="flex flex-col gap-3">
+      <div ref={list} className="flex flex-col gap-3">
         <div
           role="radiogroup"
           aria-label="Colour Scheme"
@@ -142,6 +157,7 @@ export function ColourSchemes() {
               key={scheme.id}
               type="button"
               role="radio"
+              data-row={scheme.id}
               aria-checked={scheme.id === view.chosen}
               disabled={busy || draft !== null}
               onClick={() =>
@@ -179,6 +195,7 @@ export function ColourSchemes() {
           <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
+              data-new-row
               disabled={busy}
               onClick={() => void duplicate()}
               className={softButton}
@@ -269,6 +286,9 @@ export function ColourSchemes() {
           {...removeSchemeAsk(removing.name)}
           onConfirm={() => {
             setRemoving(null);
+            // Itself, if it couldn't be removed; else the one after it.
+            const at = view.schemes.findIndex(({ id }) => id === removing.id);
+            goTo.current = [removing.id, view.schemes[at + 1]?.id ?? null];
             void doing(async () => {
               setView(await api.remove(removing.id));
               return `Removed “${removing.name}”.`;
@@ -284,6 +304,8 @@ export function ColourSchemes() {
           onChange={(body) => setDraft({ id: draft.id, body })}
           onSave={() => void save()}
           onCancel={() => {
+            // A copy that was never added goes back to what it was made of.
+            goTo.current = [draft.id ?? chosen.id];
             setDraft(null);
             setError('');
           }}

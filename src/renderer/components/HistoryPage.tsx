@@ -196,7 +196,8 @@ const rowButton =
  * worked on, and under that the tool and how it stands. Every row is the
  * same height, so the times, frames and titles line up. Pressing it opens
  * the session again; the ✕ that shows on hover, or once the keys are in the
- * row, forgets it.
+ * row, forgets it. The row and its buttons have the same focus ring, the
+ * browser's own.
  */
 function SessionRow({
   session,
@@ -248,7 +249,7 @@ function SessionRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-4 rounded-[22px] p-2 pr-20 text-left outline-none transition-colors duration-150 group-hover:bg-ink/[0.035] focus-visible:bg-ink/[0.035]"
+        className="flex w-full items-center gap-4 rounded-[22px] p-2 pr-20 text-left transition-colors duration-150 group-hover:bg-ink/[0.035] focus-visible:bg-ink/[0.035]"
       >
         <time
           dateTime={new Date(session.updatedAt).toISOString()}
