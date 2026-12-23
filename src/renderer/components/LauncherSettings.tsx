@@ -37,6 +37,7 @@ import { LauncherChoices } from './LauncherChoices';
 import { LauncherFileSearch } from './LauncherFileSearch';
 import { LauncherMacSwitches } from './LauncherMacSwitches';
 import { LauncherGauges } from './LauncherGauges';
+import { LauncherLearning } from './LauncherLearning';
 import { LauncherPanel } from './LauncherPanel';
 import { LauncherMoveKeys } from './LauncherMoveKeys';
 import { LauncherNotesFolder } from './LauncherNotesFolder';
@@ -52,7 +53,6 @@ import {
   LAUNCHER_CLIPBOARD,
   LAUNCHER_DISK_TIDY,
   LAUNCHER_FINDER,
-  LAUNCHER_LEARNING,
   LAUNCHER_MAIN,
   LAUNCHER_PERMISSIONS,
 } from '../settings/launcher/group';
@@ -530,29 +530,15 @@ export function LauncherSettings() {
           </Row>
         ))}
       </Section>
-      <Section title={LAUNCHER_LEARNING.name} anchor={LAUNCHER_LEARNING.id}>
-        <Row
-          label="Reset Learning"
-          note={
-            note ||
-            'Forget which tools and commands you use most, what you type to find them, and Calculator History. Results go back to their plain order.'
-          }
-        >
-          <button
-            type="button"
-            onClick={() =>
-              api.resetLearning().then(
-                () =>
-                  setNote('Forgotten. Results are back to their plain order.'),
-                (failure) => setError(errorText(failure)),
-              )
-            }
-            className={softButton}
-          >
-            Reset
-          </button>
-        </Row>
-      </Section>
+      <LauncherLearning
+        note={note}
+        onReset={() =>
+          api.resetLearning().then(
+            () => setNote('Forgotten. Results are back to their plain order.'),
+            (failure) => setError(errorText(failure)),
+          )
+        }
+      />
       {error && (
         <p role="alert" className="px-1 text-xs text-danger">
           {error}

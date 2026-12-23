@@ -52,6 +52,11 @@ export class FakeNode {
     return child;
   }
   removeChild(child: FakeNode) {
+    // As a page does, the focus goes to nothing with the element that had it.
+    const page = this.ownerDocument;
+    if (child instanceof FakeElement && child.contains(page.activeElement)) {
+      page.activeElement = page.body;
+    }
     this.childNodes = this.childNodes.filter((node) => node !== child);
     child.parentNode = null;
     return child;

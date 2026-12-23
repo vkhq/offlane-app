@@ -49,9 +49,11 @@ import {
   sizeParts,
   STATE_WORDS,
 } from '../../shared/rules/sentence';
+import { deleteRuleAsk } from '../components/askWords';
 import { ChevronLeft, FolderOpen, Plus } from '../components/icons';
+import { AskOver } from '../components/StopRunsDialog';
 import { rowAction } from './RecipeList';
-import { mainButton, quietButton, Sheet } from './SaveRecipeSheet';
+import { mainButton, quietButton } from './SaveRecipeSheet';
 
 /** Words for an error, as the page shows them. */
 const wordsOf = (error: unknown) =>
@@ -1074,8 +1076,9 @@ export function FolderRulesTab({
   );
 }
 
-/** Asks before a rule is deleted: what it did stays, with Undo. */
-function DeleteRule({
+/** Asks before a rule is deleted, over the whole window: the page it is on
+ *  scrolls and fades at its foot. */
+export function DeleteRule({
   view,
   onClose,
   onDeleted,
@@ -1087,28 +1090,13 @@ function DeleteRule({
   onFailed: (error: unknown) => void;
 }) {
   return (
-    <Sheet
-      title={`Delete the Rule for ${folderName(view.rule.folder.label)}?`}
-      onClose={onClose}
-    >
-      <p className="px-5 pt-1.5 text-[13px] text-ink-soft">
-        It stops watching the folder. What it did stays listed, with Undo.
-      </p>
-      <div className="flex justify-end gap-2 px-5 pt-5 pb-5">
-        <button type="button" onClick={onClose} className={quietButton}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            window.rules.remove(view.rule.id).then(onDeleted).catch(onFailed);
-          }}
-          className="h-8 rounded-lg bg-brand-strong px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
-        >
-          Delete
-        </button>
-      </div>
-    </Sheet>
+    <AskOver
+      {...deleteRuleAsk(folderName(view.rule.folder.label))}
+      onConfirm={() => {
+        onClose();
+        window.rules.remove(view.rule.id).then(onDeleted).catch(onFailed);
+      }}
+      onCancel={onClose}
+    />
   );
 }

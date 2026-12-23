@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { type ComponentProps, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { BusyRun } from '../busyTabs';
+import { holdTab } from '../focusTrap';
 import { closeWords } from './tabWork';
 
 /**
@@ -41,7 +43,7 @@ export function StopRunsDialog({
  * The button `focus` names starts with the focus, so Return or Space
  * presses it: the confirming one, unless going ahead can't be undone, as
  * removing a toolkit can't. Escape, `keep` or a press outside never goes
- * ahead.
+ * ahead. Tab stays between its buttons, as it is modal.
  */
 export function AskDialog({
   title,
@@ -62,18 +64,29 @@ export function AskDialog({
 }) {
   const confirm = useRef<HTMLButtonElement>(null);
   const kept = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // Kept aside, so that being drawn again while it is open never moves the
+  // focus back to the button it started on.
+  const cancel = useRef(onCancel);
+  useEffect(() => {
+    cancel.current = onCancel;
+  }, [onCancel]);
   useEffect(() => {
     (focus === 'keep' ? kept : confirm).current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onCancel();
+        cancel.current();
+      } else if (event.key === 'Tab' && panel.current) {
+        // Stopped here, or Settings behind it would take the focus back.
+        event.stopPropagation();
+        holdTab(event, panel.current, document.activeElement);
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [focus, onCancel]);
+  }, [focus]);
 
   return (
     <div
@@ -83,11 +96,12 @@ export function AskDialog({
       }}
     >
       <div
+        ref={panel}
         role="alertdialog"
         aria-modal
         aria-labelledby="stop-runs-title"
         aria-describedby="stop-runs-body"
-        className="w-full max-w-90 rounded-2xl bg-canvas/95 p-5 shadow-popup backdrop-blur-2xl backdrop-saturate-150"
+        className="w-full max-w-90 rounded-2xl bg-canvas p-5 shadow-popup"
       >
         <h2 id="stop-runs-title" className="text-[15px] font-semibold">
           {title}
@@ -122,4 +136,23 @@ export function AskDialog({
       </div>
     </div>
   );
+}
+
+/**
+ * The same question, drawn over the whole window from wherever it is asked:
+ * a page that scrolls, fades or blurs would hold it to its own bounds. Once
+ * it closes, the focus goes back to what had it, such as the button that
+ * asked, unless something else has taken it.
+ */
+export function AskOver(props: ComponentProps<typeof AskDialog>) {
+  const [before] = useState(() => document.activeElement);
+  useEffect(
+    () => () => {
+      const now = document.activeElement;
+      if (now && now !== document.body) return;
+      (before as HTMLElement | null)?.focus?.();
+    },
+    [before],
+  );
+  return createPortal(<AskDialog {...props} />, document.body);
 }

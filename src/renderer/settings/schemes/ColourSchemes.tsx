@@ -14,10 +14,13 @@ import {
 } from 'offlane-core/shared/launcher/scheme';
 import {
   copyName,
+  MAX_CUSTOM_SCHEMES,
   type ListedScheme,
   type SchemesView,
 } from 'offlane-core/shared/launcher/schemeList';
+import { removeSchemeAsk } from '../../components/askWords';
 import { Row, Section, softButton } from '../../components/settingsParts';
+import { AskOver } from '../../components/StopRunsDialog';
 import { goButton } from '../../toolkit/styles';
 import { SchemePreview } from './SchemePreview';
 import { APPEARANCE_OPTIONS, MODE_LABELS, TOKEN_LABELS } from './words';
@@ -26,8 +29,10 @@ import { LAUNCHER_SCHEMES } from '../launcher/group';
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** One of the person's schemes as it is being changed, not yet saved. */
-type Draft = { id: string; body: SchemeBody };
+/** One of the person's schemes as it is being changed, not yet saved. A new
+ *  copy has no id: it is added only by Save, so that Cancel, or closing
+ *  Settings, leaves nothing of it. */
+type Draft = { id: string | null; body: SchemeBody };
 
 /**
  * Settings › Launcher's colour schemes: which the launcher is drawn by,
@@ -43,6 +48,9 @@ export function ColourSchemes() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  /** The scheme Remove… asked about: a link may change the list, or which
+   *  is in use, while the question is open. */
+  const [removing, setRemoving] = useState<ListedScheme | null>(null);
 
   useEffect(() => {
     if (!api) return undefined;
@@ -55,6 +63,8 @@ export function ColourSchemes() {
 
   const chosen =
     view.schemes.find((scheme) => scheme.id === view.chosen) ?? view.schemes[0];
+
+  const own = view.schemes.filter((scheme) => !scheme.builtIn);
 
   /** Does one thing at a time, showing why it failed if it did. */
   const doing = async (work: () => Promise<string | void>) => {
@@ -76,22 +86,28 @@ export function ColourSchemes() {
 
   const duplicate = () =>
     doing(async () => {
+      // Said now, not at Save, when the changes would be lost to it.
+      if (own.length >= MAX_CUSTOM_SCHEMES) {
+        throw new Error(
+          `Offlane keeps up to ${MAX_CUSTOM_SCHEMES} colour schemes of your own. Remove one first.`,
+        );
+      }
       const { name, light, dark } = chosen;
       const taken = view.schemes.map((scheme) => scheme.name);
-      const added = await api.add({
-        name: copyName(taken, name),
-        light,
-        dark,
+      setDraft({
+        id: null,
+        body: { name: copyName(taken, name), light, dark },
       });
-      setView(added.view);
-      const copy = added.view.schemes.find((one) => one.id === added.id);
-      if (copy) edit(copy);
     });
 
   const save = () =>
     doing(async () => {
       if (!draft) return;
-      setView(await api.change(draft.id, draft.body));
+      setView(
+        draft.id === null
+          ? (await api.add(draft.body)).view
+          : await api.change(draft.id, draft.body),
+      );
       setDraft(null);
     });
 
@@ -182,15 +198,10 @@ export function ColourSchemes() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    void doing(async () => {
-                      setView(await api.remove(chosen.id));
-                      return `Removed “${chosen.name}”.`;
-                    })
-                  }
+                  onClick={() => setRemoving(chosen)}
                   className={softButton}
                 >
-                  Remove
+                  Remove…
                 </button>
               </>
             )}
@@ -253,6 +264,19 @@ export function ColourSchemes() {
           </p>
         )}
       </div>
+      {removing && (
+        <AskOver
+          {...removeSchemeAsk(removing.name)}
+          onConfirm={() => {
+            setRemoving(null);
+            void doing(async () => {
+              setView(await api.remove(removing.id));
+              return `Removed “${removing.name}”.`;
+            });
+          }}
+          onCancel={() => setRemoving(null)}
+        />
+      )}
       {draft && (
         <SchemeEditor
           draft={draft.body}

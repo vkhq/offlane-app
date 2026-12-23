@@ -15,6 +15,8 @@ import { tools } from '../tools';
 import { playlistSize, statusLabel } from './historyWords';
 import { Clock, ListVideo, Save, X } from './icons';
 import { ActionsFor } from './ActionsFor';
+import { CLEAR_HISTORY_ASK } from './askWords';
+import { AskOver } from './StopRunsDialog';
 import type { Draft } from '../../shared/recipes/draft';
 import { draftOfSession, SessionRecipeSheet } from '../recipes/SaveAsRecipe';
 
@@ -36,6 +38,17 @@ export function HistoryPage() {
   // Save as Recipe, for an entry that finished: its sheet, once its
   // session has been read.
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Clear History asks first: what it forgets can't be brought back.
+  const [asking, setAsking] = useState(false);
+  const clear = () => {
+    setAsking(false);
+    clearActivities();
+    window.sessions
+      .clear()
+      .catch((error: unknown) =>
+        console.warn('History couldn’t be cleared:', error),
+      );
+  };
   const saveRecipe = (id: string) => {
     draftOfSession(id)
       .then((made) => {
@@ -65,13 +78,10 @@ export function HistoryPage() {
             {sessions.length > 0 && (
               <button
                 type="button"
-                onClick={() => {
-                  clearActivities();
-                  void window.sessions.clear();
-                }}
+                onClick={() => setAsking(true)}
                 className="h-7.5 shrink-0 rounded-lg bg-group px-3 text-[13px] font-medium"
               >
-                Clear History
+                Clear History…
               </button>
             )}
           </div>
@@ -113,6 +123,13 @@ export function HistoryPage() {
         </div>
       </div>
       <ActionsFor />
+      {asking && (
+        <AskOver
+          {...CLEAR_HISTORY_ASK}
+          onConfirm={clear}
+          onCancel={() => setAsking(false)}
+        />
+      )}
       {draft && (
         <SessionRecipeSheet draft={draft} onClose={() => setDraft(null)} />
       )}
@@ -165,6 +182,12 @@ const statusLooks: Record<SessionState, { dot: string; text: string }> = {
   cancelled: { dot: 'bg-ink-faint', text: 'text-feed-meta' },
 };
 
+/** A row's small buttons at its end. They are see-through until they are
+ *  wanted, never hidden: Tab passes over what is hidden, so a hidden one
+ *  could never be reached to be shown. */
+const rowButton =
+  'absolute top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-feed-meta opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-ink/5 hover:text-feed-ink';
+
 /**
  * One session on the timeline, a single line across: the time it was last
  * worked on (24-hour), joined to the next row's by the line; a picture of
@@ -172,7 +195,8 @@ const statusLooks: Record<SessionState, { dot: string; text: string }> = {
  * middle; when there is none, a sound mark for a sound, else the tool's icon); then what it
  * worked on, and under that the tool and how it stands. Every row is the
  * same height, so the times, frames and titles line up. Pressing it opens
- * the session again; the ✕ that shows on hover forgets it.
+ * the session again; the ✕ that shows on hover, or once the keys are in the
+ * row, forgets it.
  */
 function SessionRow({
   session,
@@ -294,7 +318,7 @@ function SessionRow({
           aria-label={`Save ${session.title || tool.name} as a Recipe`}
           title="Save as Recipe"
           onClick={onSaveRecipe}
-          className="invisible absolute top-1/2 right-11 grid size-7 -translate-y-1/2 place-items-center rounded-full text-feed-meta group-hover:visible group-focus-within:visible hover:bg-ink/5 hover:text-feed-ink focus-visible:visible"
+          className={`${rowButton} right-11`}
         >
           <Save size={13} />
         </button>
@@ -303,8 +327,14 @@ function SessionRow({
         type="button"
         aria-label={`Remove ${session.title} from History`}
         title="Remove from History"
-        onClick={() => void window.sessions.remove(session.id)}
-        className="invisible absolute top-1/2 right-3 grid size-7 -translate-y-1/2 place-items-center rounded-full text-feed-meta group-hover:visible hover:bg-ink/5 hover:text-feed-ink focus-visible:visible"
+        onClick={() => {
+          window.sessions
+            .remove(session.id)
+            .catch((error: unknown) =>
+              console.warn('That session couldn’t be removed:', error),
+            );
+        }}
+        className={`${rowButton} right-3`}
       >
         <X size={13} />
       </button>
