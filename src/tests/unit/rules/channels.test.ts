@@ -63,7 +63,13 @@ function setup() {
     },
     'rules.runHere': { started: 1 },
     'rules.log': { actions: [action], more: false },
-    'rules.undo': { moved: 1, left: 0, restored: true, inTrash: false },
+    'rules.undo': {
+      moved: 1,
+      left: 2,
+      theirs: 1,
+      restored: true,
+      inTrash: false,
+    },
   };
   const registry: MethodTable = {
     has: () => true,
@@ -230,6 +236,18 @@ describe('the folder rules’ channels', () => {
     assert.deepEqual(one.results, ['Clip-small.mp4']);
     assert.equal(one.movedTo, '~/Movies/Done');
     assert.deepEqual(asked[0].params, { before: id, limit: 50 });
+  });
+
+  test('Undo’s answer says how many files left are another run’s', async () => {
+    const { invoke } = setup();
+    const answer = await invoke(RULES_IPC.undo, page, id);
+    assert.deepEqual(answer.value, {
+      moved: 1,
+      left: 2,
+      theirs: 1,
+      restored: true,
+      inTrash: false,
+    });
   });
 
   test('ids, pauses and names are checked before the core is asked', async () => {

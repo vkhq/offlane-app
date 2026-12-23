@@ -341,4 +341,28 @@ describe('what rules did', () => {
       'There was nothing to undo.',
     );
   });
+
+  test('says why Undo left results: changed since, or another run’s', () => {
+    const said = { restored: false, inTrash: false };
+    assert.equal(
+      undoWords({ ...said, moved: 2, left: 0 }),
+      '2 results moved to the Trash.',
+    );
+    assert.equal(
+      undoWords({ ...said, moved: 0, left: 2 }),
+      '2 results changed since, so left as they are.',
+    );
+    assert.equal(
+      undoWords({ ...said, moved: 1, left: 1, theirs: 1 }),
+      '1 result moved to the Trash. 1 result is also another run’s, so it was left.',
+    );
+    assert.equal(
+      undoWords({ ...said, moved: 0, left: 2, theirs: 2, restored: true }),
+      '2 results are also another run’s, so they were left. The original was put back.',
+    );
+    assert.equal(
+      undoWords({ ...said, moved: 1, left: 3, theirs: 2 }),
+      '1 result moved to the Trash. 1 result changed since, so left as they are. 2 results are also another run’s, so they were left.',
+    );
+  });
 });

@@ -114,7 +114,7 @@ function setup() {
       ],
     },
     'recipes.cancelRun': {},
-    'recipes.undoRun': { moved: 1, left: 0 },
+    'recipes.undoRun': { moved: 1, left: 2, theirs: 1 },
     'recipes.remove': {},
     'recipes.finder': { ids: [id] },
     'recipes.setFinder': {},
@@ -352,6 +352,12 @@ describe('the recipes’ channels', () => {
       '11111111-89ab-cdef-0123-456789abcdef',
     );
     assert.equal(gone.ok, false);
+  });
+
+  test('Undo’s answer says how many files left are another run’s', async () => {
+    const { invoke } = setup();
+    const answer = await invoke(RECIPES_IPC.undoRun, page, runId);
+    assert.deepEqual(answer.value, { moved: 1, left: 2, theirs: 1 });
   });
 
   test('Finder’s menu is switched for a recipe by its id alone', async () => {

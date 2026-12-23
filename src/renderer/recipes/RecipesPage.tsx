@@ -12,6 +12,7 @@ import {
   sameRecipe,
 } from '../../shared/recipes/editor';
 import type { PageRecipe, RecipeRunPage } from '../../shared/recipes/ipc';
+import { runUndoWords } from '../../shared/recipes/words';
 import { savesToLine } from '../../shared/savesTo';
 import { onBack } from '../settingsModal';
 import { useTabScroll, useTabState } from '../tabState';
@@ -383,12 +384,8 @@ export function RecipesPage({
               if (!run) return;
               window.recipes
                 .undoRun(run.id)
-                .then(({ moved, left }) => {
-                  setTryNote(
-                    left > 0
-                      ? `${moved} moved to the Trash. ${left} changed since, so left as they are.`
-                      : 'Moved to the Trash.',
-                  );
+                .then((said) => {
+                  setTryNote(runUndoWords(said));
                   setRun(null);
                 })
                 .catch((error: unknown) => setTryNote(wordsOf(error)));

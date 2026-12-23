@@ -11,6 +11,7 @@ import {
   type Options,
   summarizeOptions,
 } from 'offlane-core/shared/tools';
+import type { UndoneRun } from './ipc';
 
 /** Names joined as a sentence says them: "Start and End". */
 export function andList(names: readonly string[]): string {
@@ -46,4 +47,37 @@ export function stepWords(tools: RecipeTools, step: RecipeStep): string {
   return [stepSettings(tool.options, step), stepAsks(tool.options, step)]
     .filter(Boolean)
     .join(' · ');
+}
+
+/**
+ * Why Undo left files, a sentence for each reason: those changed since,
+ * and those (`theirs` of the `left`) another run also made or was run on,
+ * which haven't changed and are never said to have. The second is in the
+ * words the launcher's Undo has for it. `count` says how many, as the page
+ * names them: "2 results", or the number alone.
+ */
+export function leftWords(
+  { left, theirs = 0 }: Pick<UndoneRun, 'left' | 'theirs'>,
+  count: (files: number) => string,
+): string[] {
+  const shared = Math.min(Math.max(theirs, 0), left);
+  const changed = left - shared;
+  return [
+    ...(changed > 0
+      ? [`${count(changed)} changed since, so left as they are.`]
+      : []),
+    ...(shared > 0
+      ? [
+          `${count(shared)} ${shared === 1 ? 'is' : 'are'} also another run’s, so ${shared === 1 ? 'it was' : 'they were'} left.`,
+        ]
+      : []),
+  ];
+}
+
+/** What Undo of a recipe's run did, in words. */
+export function runUndoWords({ moved, ...kept }: UndoneRun): string {
+  const why = leftWords(kept, String);
+  return why.length > 0
+    ? [`${moved} moved to the Trash.`, ...why].join(' ')
+    : 'Moved to the Trash.';
 }

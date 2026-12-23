@@ -78,6 +78,15 @@ export type RecipeRunPage = Omit<RecipeRunView, 'results'> & {
   results: string[];
 };
 
+/** What Undo of a run did: how many files went to the Trash, and how many
+ *  were left. `theirs` of those left are unchanged, left only because
+ *  another run made them too or was run on them; not there when none are. */
+export interface UndoneRun {
+  moved: number;
+  left: number;
+  theirs?: number;
+}
+
 /** `window.recipes`: the Recipes page and Save as Recipe. */
 export interface RecipesApi {
   list(): Promise<{ recipes: RecipeSummary[] }>;
@@ -107,7 +116,7 @@ export interface RecipesApi {
   ): Promise<PageSaveTargets>;
   runs(): Promise<{ runs: RecipeRunPage[] }>;
   cancelRun(run: string): Promise<void>;
-  undoRun(run: string): Promise<{ moved: number; left: number }>;
+  undoRun(run: string): Promise<UndoneRun>;
   revealRun(run: string): Promise<void>;
   /** The ids of the recipes in Finder's right-click menu. */
   finder(): Promise<{ ids: string[] }>;

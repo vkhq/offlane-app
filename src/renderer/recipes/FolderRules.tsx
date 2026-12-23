@@ -13,6 +13,7 @@ import {
   MAX_NAME_PATTERN,
   type RuleUndo,
 } from 'offlane-core/shared/rules/types';
+import { leftWords } from '../../shared/recipes/words';
 import {
   blankDraft,
   draftOf,
@@ -666,11 +667,11 @@ export const canUndo = (action: PageRuleAction): boolean =>
 
 /** What Undo did, in words. */
 export function undoWords(said: RuleUndo): string {
+  const results = (count: number) =>
+    count === 1 ? '1 result' : `${count} results`;
   const parts = [
-    said.moved > 0 &&
-      `${said.moved === 1 ? '1 result' : `${said.moved} results`} moved to the Trash.`,
-    said.left > 0 &&
-      `${said.left === 1 ? '1 result' : `${said.left} results`} changed since, so left as they are.`,
+    said.moved > 0 && `${results(said.moved)} moved to the Trash.`,
+    ...leftWords(said, results),
     said.restored && 'The original was put back.',
     said.inTrash &&
       'The original is in the Trash: Put Back in Finder returns it.',
