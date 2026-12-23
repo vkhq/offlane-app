@@ -95,8 +95,9 @@ describe('what the core’s description offers', () => {
     assert.ok(shipped.methods.has('settings.get'));
     assert.ok(shipped.binary.has('pdf.picture'));
     assert.ok(shipped.binary.has('jobs.gifBytes'));
-    // Its answer's shape is one of those the description shares.
+    // The shapes of these answers are among those the description shares.
     assert.ok(shipped.binary.has('jobs.previewBytes'));
+    assert.ok(shipped.binary.has('pad.picture'));
     assert.equal(shipped.binary.has('jobs.makePreview'), false);
     assert.equal(shipped.binary.has('dl.list'), false);
     assert.ok(shipped.topics.has(IPC.toolJobUpdated));
@@ -780,6 +781,53 @@ describe('the released core, over its socket', () => {
       1,
     );
     assert.deepEqual(left(), []);
+    methods.closeAll();
+  });
+
+  test('a page gone between a preview’s pieces leaves nothing, and isn’t reached for again', async () => {
+    const methods = socketMethods({ api: shipped, open: reach });
+    const file = path.join(root, 'gone.mp4');
+    writeFileSync(file, 'x');
+    const { token } = await callForPage<{ token: string }>(
+      methods,
+      { id: 4 },
+      'sessions.addFile',
+      { path: file, file: { name: 'gone.mp4', size: 1, type: 'video/mp4' } },
+    );
+    const previews = path.join(data, 'previews');
+    let pieces = 0;
+    const pieced = inPieces({
+      has: methods.has,
+      call: async (name, ctx, params) => {
+        const answer = methods.call(name, ctx, params);
+        if (name !== 'jobs.previewBytes') return answer;
+        pieces += 1;
+        // The page goes while its second piece is on the way.
+        if (pieces === 2) {
+          assert.equal(readdirSync(previews).length, 1);
+          methods.forgetOwner(ctx.owner);
+        }
+        return answer;
+      },
+    });
+    await assert.rejects(
+      callForPage(pieced, { id: 4 }, 'jobs.makePreview', {
+        id: randomUUID(),
+        toolId: PREVIEW_TOOL,
+        media: { source: 'file', token },
+        values: {},
+        attachments: {},
+      }),
+    );
+    assert.equal(pieces, 2);
+    // No connection is opened for a page that is no longer there.
+    assert.equal(methods.size, 0);
+    // The core hears of it a moment later, long before the minute it keeps
+    // a preview nobody fetches.
+    for (let i = 0; i < 100 && readdirSync(previews).length > 0; i += 1) {
+      await new Promise((wait) => setTimeout(wait, 50));
+    }
+    assert.deepEqual(readdirSync(previews), []);
     methods.closeAll();
   });
 
