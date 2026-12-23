@@ -244,6 +244,7 @@ import { heldReselect, heldStart } from '../../shared/launcher/heldRefusal';
 import {
   heldSavesAsk,
   savesLinePlace,
+  toolFirstSavesAsk,
 } from '../../shared/launcher/heldSavesTo';
 import { focusedJob, focusJobs, JobCards } from './JobCards';
 import { useKeysPlace } from './useKeysPlace';
@@ -1165,16 +1166,25 @@ export function LauncherApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typedNow, query]);
 
-  // Where the selected held row's run will save, said in the footer: as ↵
+  // Where the selected held row's run will save, said on the row: as ↵
   // would run it, or as ⌘K's Run and Save Elsewhere would while that is
-  // selected in the panel opened for the row.
+  // selected in the panel opened for the row. With a tool picked first, it
+  // is where ↵ on the selected file listed for it would save.
   const savesTo = useHeldSavesTo(
-    heldSavesAsk(
-      rows[selected],
-      actionPanel !== null &&
-        actionPanel.item.id === rows[selected]?.id &&
-        panelChoice === 'save-elsewhere',
-    ),
+    toolFirst && !attached
+      ? toolFirstSavesAsk(
+          rows[selected],
+          toolFirst.toolId,
+          rows[selected] !== undefined &&
+            fitsToolFirst(rows[selected], toolFirst.toolId, toolFirst.kinds),
+          tickedInOrder(ticks, rows),
+        )
+      : heldSavesAsk(
+          rows[selected],
+          actionPanel !== null &&
+            actionPanel.item.id === rows[selected]?.id &&
+            panelChoice === 'save-elsewhere',
+        ),
   );
 
   // The list's scroll has one owner: placed as its selection moves, as
@@ -2444,7 +2454,7 @@ export function LauncherApp() {
   // What ⌘R does with what is held, as the footer's hint says it.
   const againRow = attached && !adding ? repeatRow(attached) : null;
   const repeatSaid = againRow ? repeatHint(againRow) : undefined;
-  // Where the selected held row's run will save is said on the row itself,
+  // Where the selected row's run will save is said on the row itself,
   // whatever the footer shows, but while the ⌘K panel lies over the rows:
   // only where the footer is drawn and ↵ is the row's own, which it isn't
   // while files are dragged over, several rows are chosen, or a card's
