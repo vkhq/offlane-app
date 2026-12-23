@@ -762,6 +762,24 @@ describe('when the tray opens and closes', () => {
     );
   });
 
+  test('in the hot zone of another display, it closes too, and opens there', () => {
+    const there = {
+      zone: trayZone(PLAIN),
+      dragZone: trayDragZone(PLAIN),
+      pointer: { x: 1512 + 960, y: -195 },
+    };
+    for (const pressed of [{}, drag]) {
+      const watch = dragged();
+      let step = null;
+      let ms = 100;
+      for (; step === null && ms < 5000; ms += 50) {
+        step = watch.look(look({ ...pressed, ...there, ms, tray }));
+      }
+      assert.equal(step, 'close');
+    }
+    assert.equal(dragged().look(look({ ...drag, ...there, ms: 100 })), 'open');
+  });
+
   test('a press with no drag (a window moved, text selected) doesn’t', () => {
     const watch = new EdgeTrayWatch();
     watch.look(look({ ms: 0, dragCount: 2 }));

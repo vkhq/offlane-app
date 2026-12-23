@@ -499,6 +499,11 @@ const withGap = (tray: TrayRect): TrayRect => ({
   height: tray.height + TRAY_GAP,
 });
 
+/** Whether the tray shows under this zone for a drag, rather than under
+ *  another display's: the middle of its top edge is in it. */
+const isUnder = (tray: TrayRect, dragZone: TrayRect) =>
+  isIn({ x: tray.x + tray.width / 2, y: tray.y }, dragZone);
+
 /** How often the drag is looked at while the tray is on: often while a
  *  button is down or the tray shows, seldom otherwise. */
 export const TRAY_TICK_MS = 50;
@@ -589,7 +594,10 @@ export class EdgeTrayWatch {
       }
       return null;
     }
-    if (now.held || inZone || isIn(now.pointer, withGap(now.tray))) {
+    // Only the zone over the tray keeps it: at the top of another display it
+    // closes, so it can open there.
+    const over = inZone && isUnder(now.tray, now.dragZone);
+    if (now.held || over || isIn(now.pointer, withGap(now.tray))) {
       this.awaySince = null;
       return null;
     }
