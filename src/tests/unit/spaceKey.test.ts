@@ -23,7 +23,7 @@ import { FakeElement } from './fakeEventPage';
 const require = createRequire(import.meta.filename);
 const { createRoot } =
   require('react-dom/client') as typeof import('react-dom/client');
-const { takesSpace, playsOnSpace } =
+const { takesSpace, playsOnSpace, watchFocus } =
   require('../../renderer/toolkit/spaceKey') as typeof import('../../renderer/toolkit/spaceKey');
 const { useEditorPlayback } =
   require('../../renderer/toolkit/editorVideo') as typeof import('../../renderer/toolkit/editorVideo');
@@ -54,6 +54,22 @@ const takes = (target: unknown, within?: FakeElement) =>
 const space = (target: FakeElement, more = {}) =>
   fire(target, 'keydown', { key: ' ', repeat: false, ...more });
 
+/** Reaches `control` with Tab, or clicks it. */
+async function reach(control: FakeElement, how: 'Tab' | 'click') {
+  if (how === 'Tab') {
+    await fire(page.activeElement, 'keydown', { key: 'Tab' });
+    control.focus({ focusVisible: true });
+  } else {
+    await fire(control, 'pointerdown', { button: 0 });
+    control.focus({ focusVisible: false });
+  }
+  // Chromium shows the focus at any key, before the page hears it, so by
+  // the time Space is heard a clicked control has its ring too.
+  control.ring = true;
+}
+
+/** Stops noting how the focus came. */
+let unwatch = () => {};
 let done: (() => Promise<void>)[] = [];
 /** Draws `what` in a box of its own, until the test is over. */
 async function draw(what: ReactNode) {
@@ -72,6 +88,7 @@ async function draw(what: ReactNode) {
 let plays = 0;
 beforeEach(() => {
   plays = 0;
+  unwatch = watchFocus(view as unknown as Window);
   Object.assign(FakeElement.prototype, {
     paused: true,
     play: async () => void plays++,
@@ -80,6 +97,8 @@ beforeEach(() => {
 afterEach(async () => {
   for (const undo of done) await undo();
   done = [];
+  unwatch();
+  page.activeElement.blur();
   for (const left of page.body.children) page.body.removeChild(left);
 });
 
@@ -182,6 +201,92 @@ describe('an editor’s film', () => {
       assert.equal(event.defaultPrevented, false);
     });
   }
+  // As it always was after a click: a film left to a real button would be
+  // played and the button not pressed, where the browser presses it.
+  for (const [name, tag, attributes, clicked] of [
+    ['a tab', 'div', { role: 'tab', tabindex: '0' }, 'the film'],
+    ['a drawn button', 'div', { role: 'button', tabindex: '0' }, 'the film'],
+    ['a menu item', 'div', { role: 'menuitem', tabindex: '0' }, 'the film'],
+    ['a button', 'button', {}, 'the control'],
+    ['a button that is a radio', 'button', { role: 'radio' }, 'the control'],
+    ['a slider', 'span', { role: 'slider', tabindex: '0' }, 'the control'],
+    ['a checkbox', 'span', { role: 'checkbox' }, 'the control'],
+    ['a field', 'input', {}, 'the control'],
+    ['a menu', 'select', {}, 'the control'],
+  ] as [string, string, Record<string, string>, string][]) {
+    test(`leaves Space to ${name} reached by keyboard; clicked, ${clicked} has it`, async () => {
+      await film();
+      const control = put(tag, attributes);
+      await reach(control, 'Tab');
+      assert.equal((await space(control)).defaultPrevented, false);
+      assert.equal(plays, 0);
+      control.blur();
+      await reach(control, 'click');
+      const film1 = clicked === 'the film' ? 1 : 0;
+      assert.equal((await space(control)).defaultPrevented, film1 === 1);
+      assert.equal(plays, film1);
+      // And again, to pause it: Space itself isn't moving about.
+      await space(control);
+      assert.equal(plays, film1 * 2);
+    });
+  }
+  test('a clicked tab counts as reached by keyboard from Tab or an arrow on', async () => {
+    await film();
+    const tab = put('div', { role: 'tab', tabindex: '0' });
+    for (const key of ['Tab', 'ArrowLeft', 'ArrowDown']) {
+      await reach(tab, 'click');
+      await space(tab);
+      assert.equal(plays, 1);
+      // Another key, or a shortcut, changes nothing.
+      await fire(tab, 'keydown', { key: 'm' });
+      await fire(tab, 'keydown', { key: 'Shift' });
+      await fire(tab, 'keydown', { key: 'Tab', ctrlKey: true });
+      await space(tab);
+      assert.equal(plays, 2);
+      await fire(tab, 'keydown', { key });
+      await space(tab);
+      assert.equal(plays, 2);
+      plays = 0;
+      tab.blur();
+    }
+  });
+  test('a tab reached by keyboard and then clicked is a clicked one', async () => {
+    await film();
+    const tab = put('div', { role: 'tab', tabindex: '0' });
+    await reach(tab, 'Tab');
+    await fire(tab, 'pointerdown', { button: 0 });
+    await space(tab);
+    assert.equal(plays, 1);
+  });
+  test('a click that leaves the focus on a tab gives the film Space', async () => {
+    await film();
+    const tab = put('div', { role: 'tab', tabindex: '0' });
+    const other = put('div', { role: 'tab', tabindex: '0' });
+    await reach(tab, 'Tab');
+    // The tab bar lets a press start a drag, so it moves no focus.
+    await fire(other, 'pointerdown', { button: 0 });
+    await space(tab);
+    assert.equal(plays, 1);
+    await fire(tab, 'keydown', { key: 'Tab' });
+    await space(tab);
+    assert.equal(plays, 1);
+  });
+  test('a clicked tab is still one after another app was in front', async () => {
+    await film();
+    const tab = put('div', { role: 'tab', tabindex: '0' });
+    await reach(tab, 'click');
+    // The window gone and back, the browser gives the tab its focus again.
+    tab.blur();
+    await fire(view, 'blur');
+    tab.focus({ focusVisible: true });
+    await space(tab);
+    assert.equal(plays, 1);
+    // The next time it is reached counts as any other.
+    tab.blur();
+    await reach(tab, 'Tab');
+    await space(tab);
+    assert.equal(plays, 1);
+  });
   test('plays with the focus on the film, and on nothing', async () => {
     const video = await film();
     await space(video);
@@ -191,6 +296,34 @@ describe('an editor’s film', () => {
     // Held down, it plays once.
     await space(page.body, { repeat: true });
     assert.equal(plays, 2);
+  });
+});
+
+describe('a page with no film', () => {
+  // The canvas alone, which Space held grabs: only what is on it, or
+  // nothing, leaves it Space.
+  test('its canvas has Space after a click on nothing it belongs to', async () => {
+    const one = toolPages.find(({ tool }) => tool.id === 'resize-images')!;
+    const shown = await open(one, 'space');
+    const grab = async (target: FakeElement) =>
+      (await space(target, { code: 'Space' })).defaultPrevented;
+    assert.equal(await grab(page.body), true);
+    const on = shown.box.querySelector('[data-canvas-node]') ?? shown.box;
+    for (const [tag, attributes, clicked] of [
+      ['div', { role: 'tab' }, true],
+      ['button', {}, false],
+      ['span', { role: 'slider' }, false],
+      ['input', {}, false],
+    ] as [string, Record<string, string>, boolean][]) {
+      const control = put(tag, attributes, on);
+      await reach(control, 'Tab');
+      assert.equal(await grab(control), false);
+      control.blur();
+      await reach(control, 'click');
+      assert.equal(await grab(control), clicked);
+      on.removeChild(control);
+    }
+    await shown.close();
   });
 });
 
@@ -254,6 +387,14 @@ test('a tab in the tab bar opens with Space, as with Return', async () => {
   await fire(last, 'keydown', { key: 'Enter' });
   await fire(last, 'keydown', { key: 'a' });
   assert.deepEqual(chosen, ['two', 'two']);
+  // Clicked, it leaves Space to the page, and still opens with Return.
+  await reach(last, 'click');
+  assert.equal((await space(last)).defaultPrevented, false);
+  assert.deepEqual(chosen, ['two', 'two']);
+  await fire(last, 'keydown', { key: 'Enter' });
+  await fire(last, 'keydown', { key: 'ArrowLeft' });
+  await space(last);
+  assert.deepEqual(chosen, ['two', 'two', 'two', 'two']);
 });
 
 describe('the player over the page', () => {

@@ -9,6 +9,7 @@ import {
   useSessions,
 } from '../sessions';
 import { FreshPage } from '../freshPage';
+import { watchFocus } from '../toolkit/spaceKey';
 import { OpenSeededContext, TabProvider } from '../tabState';
 import { pageOf, preloadPages, tools } from '../tools';
 import { HistoryPage } from './HistoryPage';
@@ -379,6 +380,8 @@ export function AppShell() {
   );
   // Tool pages load on first use; this fetches them while the app is idle.
   useEffect(preloadPages, []);
+  // Whether Space is a tab's or the film's goes by how the tab was reached.
+  useEffect(() => watchFocus(window), []);
   // A page picked in the launcher: Settings opens its modal; anything else
   // opens as a link does (a tool in a new tab, History in its own tab, Home
   // on the pinned tab). One picked for a file or a link opens with it added,

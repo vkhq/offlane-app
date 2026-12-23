@@ -9,6 +9,7 @@ import {
 import type { TabWork } from '../busyTabs';
 import { type Tab, describe, homeId, isPinned, pathOf } from './tabs';
 import type { Finished } from './tabWork';
+import { onlyClicked } from '../toolkit/spaceKey';
 import { type AppIcon, PanelLeft, Plus, X } from './icons';
 
 type TabBarProps = {
@@ -643,6 +644,8 @@ function TabItem({
             title={tip}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' && event.key !== ' ') return;
+              // Only clicked, the tab leaves Space to the page.
+              if (event.key === ' ' && onlyClicked(event.target)) return;
               // Space would scroll the page too.
               event.preventDefault();
               onSelect(tab.id);

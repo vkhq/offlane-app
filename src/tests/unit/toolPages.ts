@@ -122,6 +122,9 @@ Object.assign(FakeElement.prototype, {
     if (on) this.setAttribute(name, '');
     else this.removeAttribute(name);
   },
+  setPointerCapture() {},
+  releasePointerCapture() {},
+  hasPointerCapture: () => false,
   scrollIntoView() {},
   scrollTo() {},
   getContext: () => null,
