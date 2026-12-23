@@ -1407,7 +1407,7 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
     const tray = component('views/EdgeTrayView.tsx');
     assert.match(
       tray,
-      /dropping \? 'ring-2 ring-launcher-focus-strong ring-inset' : ''/,
+      /dropping \? 'rounded-launcher-snap-css squircle ring-2 ring-launcher-focus-strong ring-inset' : ''/,
     );
     assert.doesNotMatch(tray, /dropping \? 'bg-/);
   });

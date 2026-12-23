@@ -375,7 +375,8 @@
   --radius-launcher-icon-tile: 5px;
   /* A held picture's thumbnail. */
   --radius-launcher-thumb: 4px;
-  /* The snap preview: a window's own corner, about. */
+  /* The snap preview, and the edge round the tray as files are dragged over
+     it: a window's own corner, about. */
   --radius-launcher-snap: 11px;
   /* A run's card and a calculation's, and the buttons on a run's card. */
   --radius-launcher-card: 10px;
