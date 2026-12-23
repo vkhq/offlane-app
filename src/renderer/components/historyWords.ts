@@ -81,9 +81,16 @@ export function statusLabel(
     cancelled: 'cancelled',
     failed: 'failed',
   };
-  const others = (['paused', 'cancelled', 'failed'] as const)
-    .filter((state) => state !== lead[status] && count(state) > 0)
-    .map((state) => `${count(state)} ${state}`);
+  // A file that failed and was then run again well is done, not failed as
+  // well, so these are only ever among the files not done.
+  let left = total - done;
+  const others: string[] = [];
+  for (const state of ['paused', 'cancelled', 'failed'] as const) {
+    if (state === lead[status]) continue;
+    const said = Math.min(count(state), left);
+    if (said > 0) others.push(`${said} ${state}`);
+    left -= said;
+  }
   return [word, `${done} of ${total} ${finished}`, ...others]
     .filter(Boolean)
     .join(' · ');

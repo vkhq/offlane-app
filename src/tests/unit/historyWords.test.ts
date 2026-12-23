@@ -74,12 +74,12 @@ describe('what History says of several files', () => {
 
   test('never says more of them than there are', () => {
     assert.equal(
-      said(['done', 'done', 'done', 'failed'], { files: 2 }),
-      '2 of 2 extracted text · 1 failed',
+      said(['done', 'failed', 'done', 'done'], { files: 2 }),
+      '2 of 2 extracted text',
     );
     assert.equal(
       said(['done', 'failed', 'failed', 'failed'], { files: 2 }),
-      '1 of 2 extracted text · 2 failed',
+      '1 of 2 extracted text · 1 failed',
     );
   });
 });
