@@ -2,10 +2,11 @@
 // The Top-Edge Tray on screen: one window, at the top centre of the display
 // the pointer is on, opened by a drag that reaches the hot zone there or
 // rests just below it (or by the pointer resting on it while the tray holds
-// files) and closed once the pointer has gone. What it holds is the core's:
-// this draws it, and asks the core for whatever is done with a held file, by
-// its id. It learns where a file is only as the file is dragged out or
-// shared, which its own window does; its page never does.
+// files) and closed once the pointer has gone; a drag that opened it keeps
+// it until the button is let go. What it holds is the core's: this draws it,
+// and asks the core for whatever is done with a held file, by its id. It
+// learns where a file is only as the file is dragged out or shared, which
+// its own window does; its page never does.
 // No Electron import: the window, the displays, the drag and the core are
 // passed in, so unit tests drive this with fakes (see edgeTrayWindow.ts for
 // the real window).

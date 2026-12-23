@@ -851,6 +851,135 @@ describe('when the tray opens and closes', () => {
     }
   });
 
+  /** Looks every 50 ms from `from` to `to`, each to say nothing. */
+  const stays = (
+    watch: EdgeTrayWatch,
+    from: number,
+    to: number,
+    given: Partial<TrayLook>,
+  ) => {
+    for (let ms = from; ms <= to; ms += 50) {
+      assert.equal(watch.look(look({ tray, ...given, ms })), null, `${ms} ms`);
+    }
+  };
+  /** A watch whose drag opened the tray, at 100 ms. */
+  const openedByDrag = () => {
+    const watch = dragged();
+    assert.equal(
+      watch.look(look({ ...drag, ms: 100, pointer: inZone })),
+      'open',
+    );
+    return watch;
+  };
+  /** The top centre of the other display. */
+  const there = {
+    zone: trayZone(PLAIN),
+    dragZone: trayDragZone(PLAIN),
+    pointer: { x: 1512 + 960, y: -200 },
+  };
+
+  test('the drag that opened it keeps it, for as long as it is held', () => {
+    const watch = openedByDrag();
+    stays(watch, 150, 5150, drag);
+    // Back on it, let go of there: it stays as it does today.
+    stays(watch, 5200, 5300, { ...drag, pointer: inTray });
+    stays(watch, 5350, 7350, { dragCount: 1, pointer: inTray });
+  });
+
+  test('so does one that rested below the menu bar to open it', () => {
+    const watch = dragged();
+    watch.look(look({ ...drag, ms: 100, pointer: low }));
+    assert.equal(
+      watch.look(look({ ...drag, ms: 100 + TRAY_REST_MS, pointer: low })),
+      'open',
+    );
+    stays(watch, 300, 5300, drag);
+  });
+
+  test('let go of away from it, it closes a moment after that', () => {
+    const watch = openedByDrag();
+    stays(watch, 150, 3000, drag);
+    const up = { dragCount: 1 };
+    stays(watch, 3050, 3050 + TRAY_LEAVE_MS - 50, up);
+    assert.equal(
+      watch.look(look({ ...up, ms: 3050 + TRAY_LEAVE_MS, tray })),
+      'close',
+    );
+  });
+
+  test('a drag that touches the edge over an open tray keeps it', () => {
+    // Open already, as the pointer rested there before the drag.
+    const watch = dragged();
+    watch.look(look({ ...drag, ms: 100, tray, pointer: { x: 756, y: 0 } }));
+    stays(watch, 150, 5150, drag);
+  });
+
+  test('one that never came to its zone doesn’t', () => {
+    const watch = dragged();
+    stays(watch, 100, 100, { ...drag, pointer: inTray });
+    stays(watch, 150, 150 + TRAY_LEAVE_MS - 50, drag);
+    assert.equal(
+      watch.look(look({ ...drag, ms: 150 + TRAY_LEAVE_MS, tray })),
+      'close',
+    );
+  });
+
+  test('a drag turned away no longer keeps it', () => {
+    const watch = openedByDrag();
+    stays(watch, 150, 1000, drag);
+    watch.turnAway();
+    // Closed by then; were it not, nothing would keep it.
+    stays(watch, 1050, 1050 + TRAY_LEAVE_MS - 50, drag);
+    assert.equal(
+      watch.look(look({ ...drag, ms: 1050 + TRAY_LEAVE_MS, tray })),
+      'close',
+    );
+    assert.equal(
+      watch.look(look({ ...drag, ms: 2000, pointer: inZone })),
+      null,
+    );
+  });
+
+  test('taken on to the top of another display, it opens there, and is kept there', () => {
+    const watch = openedByDrag();
+    // Elsewhere on the other display, the tray stays where it is.
+    stays(watch, 150, 2000, {
+      ...drag,
+      ...there,
+      pointer: { x: 2400, y: 400 },
+    });
+    assert.equal(
+      watch.look(look({ ...drag, ...there, ms: 2050, tray })),
+      'open',
+    );
+    const moved = trayBounds(PLAIN, 1);
+    stays(watch, 2100, 4000, { ...drag, ...there, tray: moved });
+    stays(watch, 4050, 6000, { ...drag, tray: moved });
+    // And back again.
+    assert.equal(
+      watch.look(look({ ...drag, ms: 6050, tray: moved, pointer: inZone })),
+      'open',
+    );
+  });
+
+  test('below the menu bar of another display, it opens there only once rested', () => {
+    const watch = openedByDrag();
+    const lower = { ...there, pointer: { x: 1512 + 960, y: -200 + 25 + 40 } };
+    stays(watch, 150, 150, { ...drag, ...lower });
+    // Gone and come back: the rest starts again.
+    stays(watch, 200, 1000, drag);
+    stays(watch, 1050, 1050 + TRAY_REST_MS - 50, { ...drag, ...lower });
+    assert.equal(
+      watch.look(look({ ...drag, ...lower, ms: 1050 + TRAY_REST_MS, tray })),
+      'open',
+    );
+  });
+
+  test('a drag out of it stays with it, over the top of another display too', () => {
+    const watch = openedByDrag();
+    stays(watch, 150, 2000, { ...drag, ...there, held: true });
+  });
+
   test('it is looked at often only while something may happen', () => {
     const watch = new EdgeTrayWatch();
     assert.equal(watch.nextTick(look({})), TRAY_IDLE_TICK_MS);
@@ -1308,6 +1437,10 @@ describe('the tray on screen', () => {
   test('dragging out keeps it open until the button is let go', () => {
     t.tray.setState(holding(PDF));
     dragToZone();
+    // The drag that opened it is let go of, and a row is pressed.
+    t.drag.buttons = 0;
+    t.pointAt(t.inTray);
+    t.pass(100);
     t.drag.buttons = 1;
     t.tray.actFrom(9, { do: 'dragOut', ids: ['a'] });
     t.pointAt(t.away);
@@ -1321,6 +1454,9 @@ describe('the tray on screen', () => {
   test('a row’s menu does what was picked, of the tray as it is then', async () => {
     t.tray.setState(holding(PDF));
     dragToZone();
+    // The drag that opened it has been let go of.
+    t.drag.buttons = 0;
+    t.pass(100);
     t.tray.actFrom(9, { do: 'menu', id: 'a' });
     const [menu] = t.window().menus;
     assert.deepEqual(menu.choices, edgeTrayMenu());
@@ -1459,6 +1595,83 @@ describe('the tray on screen', () => {
     assert.equal(t.pending(), 0);
     t.tray.destroy();
     assert.equal(t.window().destroyed, true);
+  });
+
+  test('a file held against the top edge keeps it where it is, and is then taken', () => {
+    t.tray.setState(holding());
+    dragToZone();
+    const { bounds } = t.window();
+    t.pointAt({ x: 756, y: 0 });
+    t.pass(200);
+    t.pointAt(t.away);
+    t.pass(5000);
+    assert.equal(t.tray.isShown(), true);
+    assert.deepEqual(t.window().bounds, bounds);
+    // It is never drawn again meanwhile, nor closed.
+    assert.deepEqual(t.window().views, [{ rows: [] }]);
+    // Let go of there: the drop comes a little after.
+    t.drag.buttons = 0;
+    t.pass(100);
+    assert.equal(t.tray.droppedFrom(9, [PDF.path]), true);
+    assert.deepEqual(t.told, [`add:${PDF.path}`]);
+    t.pass(TRAY_LEAVE_MS + 100);
+    assert.equal(t.tray.isShown(), false);
+  });
+
+  test('text held after it opened the tray is out of its way until let go of', () => {
+    t.tray.setState(holding());
+    dragToZone();
+    t.pointAt(t.away);
+    t.pass(2000);
+    assert.equal(t.tray.isShown(), true);
+    assert.equal(t.tray.actFrom(9, { do: 'notFiles' }), true);
+    assert.equal(t.tray.isShown(), false);
+    t.pointAt(t.inZone);
+    t.pass(2000);
+    assert.equal(t.tray.isShown(), false);
+  });
+
+  test('a file taken on to another display’s top centre moves it there', () => {
+    let at = { x: 700, y: 500 };
+    const two = fakeTray({
+      pointer: () => at,
+      display: ({ x }) => (x < 1512 ? NOTCHED : PLAIN),
+    });
+    two.tray.setState(holding(PDF));
+    two.pass(250);
+    two.drag.buttons = 1;
+    two.pass(250);
+    two.drag.dragCount += 1;
+    at = two.inZone;
+    two.pass(100);
+    assert.deepEqual(two.window().bounds, trayBounds(NOTCHED, 1));
+    at = { x: 1512 + 960, y: 400 };
+    two.pass(2000);
+    assert.deepEqual(two.window().bounds, trayBounds(NOTCHED, 1));
+    at = { x: 1512 + 960, y: -200 };
+    two.pass(100);
+    assert.deepEqual(two.window().bounds, trayBounds(PLAIN, 1));
+    assert.equal(two.window().shown, true);
+    assert.equal(two.windows.length, 1);
+  });
+
+  test('the drag’s state lost while it is held, it closes as if let go of', () => {
+    let read = true;
+    const drag = { buttons: 0, dragCount: 0 };
+    const r = fakeTray({ dragState: () => (read ? { ...drag } : null) });
+    r.tray.setState(holding());
+    r.pass(250);
+    drag.buttons = 1;
+    r.pass(250);
+    drag.dragCount = 1;
+    r.pointAt(r.inZone);
+    r.pass(100);
+    r.pointAt(r.away);
+    r.pass(2000);
+    assert.equal(r.tray.isShown(), true);
+    read = false;
+    r.pass(TRAY_LEAVE_MS + 100);
+    assert.equal(r.tray.isShown(), false);
   });
 
   test('without the drag’s state, no drag opens it', () => {

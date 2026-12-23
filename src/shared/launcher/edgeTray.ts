@@ -548,7 +548,10 @@ const LEFT = 1;
  * tray, and so does one that rests a moment just below it; so does the
  * pointer resting in the zone, with no button down, while it holds files.
  * It closes once the pointer has been away from it and its zone for a
- * moment, unless something holds it open.
+ * moment, unless something holds it open. A drag that opened it, or reached
+ * the hot zone over it, does so until the button is let go: macOS opens
+ * Mission Control for a drag against the top edge, and the tray is then
+ * drawn somewhere other than where its window is.
  */
 export class EdgeTrayWatch {
   /** How many drags macOS had begun when the left button was last up. */
@@ -560,6 +563,8 @@ export class EdgeTrayWatch {
   private rest: { x: number; y: number; ms: number } | null = null;
   /** The drag under way carries nothing the tray takes. */
   private turnedAway = false;
+  /** The drag under way keeps the tray open, wherever it goes. */
+  private kept = false;
   private awaySince: number | null = null;
 
   /** Whether a drag is under way now: as of the last look. */
@@ -579,9 +584,13 @@ export class EdgeTrayWatch {
       this.turnedAway = false;
     }
     const inZone = isIn(now.pointer, now.zone);
+    // Whether it carries files is known only once it is over the tray, whose
+    // page then turns it away if it doesn't: until then it is taken to.
+    const carrying = this.dragging && !this.turnedAway;
+    if (!now.tray || !carrying) this.kept = false;
     if (!now.tray) {
       this.awaySince = null;
-      if (this.dragging && !this.turnedAway) {
+      if (carrying) {
         if (inZone || this.rested(now)) return this.opened();
       } else {
         this.rest = null;
@@ -596,7 +605,17 @@ export class EdgeTrayWatch {
     }
     // Only the zone over the tray keeps it: at the top of another display it
     // closes, so it can open there.
-    const over = inZone && isUnder(now.tray, now.dragZone);
+    const under = isUnder(now.tray, now.dragZone);
+    const over = inZone && under;
+    if (carrying && over) this.kept = true;
+    if (this.kept && !now.held) {
+      this.awaySince = null;
+      // Taken on to the top of another display, it opens the tray there, as
+      // it would have had the tray been closed.
+      if (!under && (inZone || this.rested(now))) return this.opened();
+      if (under) this.rest = null;
+      return null;
+    }
     if (now.held || over || isIn(now.pointer, withGap(now.tray))) {
       this.awaySince = null;
       return null;
@@ -611,6 +630,7 @@ export class EdgeTrayWatch {
    *  of it, until the button is let go. */
   turnAway(): void {
     this.turnedAway = true;
+    this.kept = false;
   }
 
   /** Whether a drag has rested long enough in its zone. */
@@ -638,6 +658,8 @@ export class EdgeTrayWatch {
   }
 
   private opened(): 'open' {
+    // Opened by a drag, it is that drag's until the button is let go.
+    this.kept = this.dragging;
     this.zoneSince = null;
     this.rest = null;
     this.awaySince = null;
