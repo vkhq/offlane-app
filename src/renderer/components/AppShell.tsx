@@ -35,6 +35,7 @@ import {
 import { useFinishedTabs, useTabNames } from '../tabNames';
 import { StopRunsDialog } from './StopRunsDialog';
 import { CoreAwayBar } from './CoreAwayBar';
+import { PageBoundary } from './PageBoundary';
 import { hasModifier } from './keys';
 import { QuickSearch } from './QuickSearch';
 import { useOpenLauncher } from './useOpenLauncher';
@@ -579,15 +580,20 @@ export function AppShell() {
             <TabProvider id={active.id}>
               <OpenSessionContext value={openSession}>
                 <OpenSeededContext value={openSeeded}>
-                  <Routes location={pathOf(active)}>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/today" element={<TodayPage />} />
-                    <Route path="/history" element={<HistoryPage />} />
-                    <Route path="/recordings" element={<RecordingsPage />} />
-                    <Route path="/recipes" element={<RecipesRoute />} />
-                    <Route path="/:toolId" element={<ToolRoute />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
+                  <PageBoundary
+                    path={pathOf(active)}
+                    onReload={() => reload(active.id)}
+                  >
+                    <Routes location={pathOf(active)}>
+                      <Route path="/" element={<HomePage />} />
+                      <Route path="/today" element={<TodayPage />} />
+                      <Route path="/history" element={<HistoryPage />} />
+                      <Route path="/recordings" element={<RecordingsPage />} />
+                      <Route path="/recipes" element={<RecipesRoute />} />
+                      <Route path="/:toolId" element={<ToolRoute />} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </PageBoundary>
                 </OpenSeededContext>
               </OpenSessionContext>
             </TabProvider>
