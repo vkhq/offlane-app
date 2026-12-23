@@ -156,15 +156,26 @@ export function lateRowOffersUndo(
   return rowOf(run)?.actions.includes('undo') === true;
 }
 
+/** The files Undo left for one reason, as the core says them: a count, or
+ *  the file by its name where only one was. */
+const LEFT = '(?:\\d+ files?|“.+”)';
+
+/** The core's two reasons for leaving files. One that is another run's too
+ *  hasn't changed, and is told apart from those that have. */
+const CHANGED = `${LEFT} (?:has|have) changed since the run`;
+const ANOTHERS = `${LEFT} (?:is|are) also another run’s`;
+
 /** The core's own words for what Undo did to a run: "Moved 2 files to the
  *  Trash", and, where some were kept, what was left and why: "1 file has
- *  changed since the run, so it was left.", or the file by its name where
- *  only one was ("“a.mov” has changed since the run, so it was left."). */
-const MOVED =
-  /^Moved (\d+) files? to the Trash(\. (?:(\d+) files?|“.+”) (?:has|have) changed since the run, so (?:it was|they were) left\.)?$/;
+ *  changed since the run, so it was left.", "“a.mov” is also another run’s,
+ *  so it was left.", or both reasons, joined by "and". */
+const MOVED = new RegExp(
+  `^Moved (\\d+) files? to the Trash(\\. (?:${CHANGED}(?:, and ${ANOTHERS})?|${ANOTHERS}), so (?:it was|they were) left\\.)?$`,
+);
 
 /** The core's own words for Undo refusing a run: nothing to undo, or
- *  nothing undone as what it made has changed since ("Didn’t undo: …"). */
+ *  nothing undone as what it made has changed since, or is another run's
+ *  too ("Didn’t undo: …"). */
 const REFUSED = /^(?:Nothing to undo|Didn’t undo: .+)$/;
 
 /**

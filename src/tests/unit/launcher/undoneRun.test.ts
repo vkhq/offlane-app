@@ -928,3 +928,98 @@ describe('⌘Z pressed twice quickly', () => {
     assert.equal(again.count, (first.count ?? 0) + 1);
   });
 });
+
+describe('a run undone in part, whichever way the core says why', () => {
+  // Every form of the core's own answer: what changed, what is another
+  // run's too, and both, each by count and by name.
+  const partly = [
+    undoNote(1, 1),
+    undoNote(2, 3),
+    undoNote(2, 1, 'clip.mov'),
+    undoNote(1, 1, undefined, { count: 1 }),
+    undoNote(2, 3, undefined, { count: 3 }),
+    undoNote(2, 1, undefined, { count: 1, name: 'Dr. “Who”.mov' }),
+    undoNote(1, 2, undefined, { count: 1 }),
+    undoNote(3, 5, undefined, { count: 2 }),
+    undoNote(1, 2, 'clip.mov', { count: 1 }),
+    undoNote(1, 2, undefined, { count: 1, name: 'b.mov' }),
+    undoNote(1, 2, 'clip.mov', { count: 1, name: 'b.mov' }),
+    undoNote(1, 4, 'clip.mov', { count: 3 }),
+    undoNote(1, 4, undefined, { count: 1, name: 'b.mov' }),
+  ];
+
+  test('each form is one of its own', () => {
+    assert.equal(new Set(partly).size, partly.length);
+  });
+
+  test('keeps the card and the row, in the core’s own words', () => {
+    const run = job('a', { made: 3 });
+    const row = finishedItem({
+      id: 'a0000000-0000-4000-8000-000000000000',
+      title: 'Muted clip.mov',
+      detail: 'Saved as clip muted.mov (4.2 MB).',
+      state: 'done',
+      made: 3,
+      endedAt: NOW - 60_000,
+      carded: false,
+      seen: true,
+      retry: false,
+      undo: true,
+    });
+    for (const said of partly) {
+      const line = `Undone: ${said.replace(/^Moved/, 'moved')}`;
+      assert.equal(undoneLine(said, run), line, said);
+      assert.equal(undoneAfter([], run, said, true)[0]?.detail, line, said);
+      assert.equal(undoneRow(row, said)?.subtitle, line, said);
+    }
+    // As a capture's card says the same thing.
+    assert.equal(
+      undoneLine(undoNote(1, 2, undefined, { count: 1 })),
+      CARD_WORDS.undone(1, 2, 1),
+    );
+  });
+
+  test('its note takes reading, and is kept through a quick second ⌘Z', () => {
+    for (const said of partly) {
+      const first = undoAnswered(said, null);
+      assert.deepEqual(
+        undoNoteOf(said),
+        { text: said, slow: true, whole: true },
+        said,
+      );
+      for (const second of [undoNote(0, 0), '']) {
+        assert.equal(undoAnswered(second, first), first, said);
+      }
+    }
+  });
+
+  test('a refusal over another run’s file is still a refusal', () => {
+    for (const said of [
+      undoNote(0, 1, undefined, { count: 1, name: 'b.mov' }),
+      undoNote(0, 2, undefined, { count: 2 }),
+      undoNote(0, 2, 'clip.mov', { count: 1, name: 'b.mov' }),
+    ]) {
+      assert.equal(undoneLine(said), null, said);
+      const first = undoNoteOf(said);
+      assert.deepEqual(first, { text: said, slow: true, whole: true }, said);
+      // Nothing was moved, so a second ⌘Z isn't answered with it again.
+      assert.equal(undoNoteOf(undoNote(0, 0), first).text, undoNote(0, 0));
+    }
+  });
+
+  test('nothing beyond the core’s own words is taken for them', () => {
+    for (const said of partly) {
+      for (const other of [
+        `${said} More.`,
+        `So: ${said}`,
+        said.replace(/, so .+$/, ''),
+        said.replace('to the Trash', 'to the Bin'),
+        // A reason the core doesn't give.
+        'Moved 1 file to the Trash. 1 file is in use, so it was left.',
+      ]) {
+        assert.equal(undoneLine(other), null, other);
+        assert.deepEqual(undoNoteOf(other), { text: other }, other);
+      }
+    }
+  });
+});
