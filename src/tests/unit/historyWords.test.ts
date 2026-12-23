@@ -72,11 +72,37 @@ describe('what History says of several files', () => {
     );
   });
 
-  test('never says more of them than there are', () => {
+  test('never reads as if all worked when a run did not', () => {
+    // One file run twice and well both times, the other not: the runs are
+    // counted, as which file each was on can't be told.
+    const two = { files: 2 };
     assert.equal(
-      said(['done', 'failed', 'done', 'done'], { files: 2 }),
-      '2 of 2 extracted text',
+      said(['done', 'done', 'failed'], two),
+      '2 of 3 extracted text · 1 failed',
     );
+    assert.equal(
+      said(['done', 'failed', 'done', 'done'], two),
+      '3 of 4 extracted text · 1 failed',
+    );
+    assert.equal(
+      said(['done', 'cancelled', 'done'], two),
+      'Cancelled · 2 of 3 extracted text',
+    );
+    assert.equal(
+      said(['done', 'done', 'cancelled', 'failed'], two),
+      'Cancelled · 2 of 4 extracted text · 1 failed',
+    );
+    assert.equal(
+      said(['paused', 'done', 'done', 'failed'], two),
+      'Paused · 2 of 4 extracted text · 1 failed',
+    );
+    assert.equal(
+      said(['running', 'done', 'done', 'failed'], two),
+      'Extracting text · 2 of 4 extracted text · 1 failed',
+    );
+  });
+
+  test('never says more of them than there are', () => {
     assert.equal(
       said(['done', 'failed', 'failed', 'failed'], { files: 2 }),
       '1 of 2 extracted text · 1 failed',

@@ -12,8 +12,9 @@ import type { SessionState } from '../sessions';
  * of 6 downloaded · 1 cancelled; Cancelled · 2 of 6 downloaded; All 6
  * downloaded; 5 of 6 downloaded · 1 failed.
  *
- * The number is of files, never of runs: one file run twice is one file,
- * and says the tool's word alone, as it does when run once.
+ * The number is of files, not of runs: one file run twice is one file, and
+ * says the tool's word alone, as it does when run once. Only where that
+ * would read as if every file worked, though a run didn't, is it of runs.
  */
 export function statusLabel(
   session: SessionSummary,
@@ -25,14 +26,22 @@ export function statusLabel(
   const runs = Object.values(meta.jobs ?? {});
   // Out of the files run on, or the videos queued (one removed no longer
   // counts), else all of the playlist's.
-  const total = filesCounted(meta) || playlist || 0;
-  // Which file each run was on isn't known here, so where files were run
-  // again a count of runs is held to the number of files: never 3 of 2.
+  const files = filesCounted(meta) || playlist || 0;
+  const several = Boolean(playlist) || files > 1;
+  // Which file each run was on isn't known here. With as many runs done as
+  // there are files, and another not, a file may never have worked (one run
+  // twice, the other failed), so the runs are counted: never 2 of 2.
+  const unsure =
+    several &&
+    runs.some((run) => run !== 'done') &&
+    runs.filter((run) => run === 'done').length >= files;
+  const total = unsure ? runs.length : files;
+  // Where files are counted, a count of runs is held to their number: never
+  // 3 of 2.
   const count = (state: SessionStatus) =>
     Math.min(runs.filter((run) => run === state).length, total);
   const done = count('done');
   const finished = (meta.done ?? 'done').toLowerCase();
-  const several = Boolean(playlist) || total > 1;
 
   let word: string;
   switch (status) {
