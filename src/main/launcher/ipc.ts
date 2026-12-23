@@ -562,8 +562,9 @@ export function registerLauncherIpc({
     );
   });
   // Where ↵ on a held row, or ⌘K's Run and Save Elsewhere, would save its
-  // results, said in the footer before it runs: the core decides, by the
-  // rules the run follows. The page names only the row. The core's answer
+  // results, said before it runs: the core decides, by the rules the run
+  // follows. The page names only the row, or, for a file listed under a
+  // tool picked first, the tool and the file's row. The core's answer
   // names each file again, which the page is not given: only where each
   // goes and why.
   ipcHandle(

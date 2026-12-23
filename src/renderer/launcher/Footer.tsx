@@ -56,7 +56,8 @@ type FooterProps = {
   /** The terminal command the selected row stands for: shown at the left
    *  when there is nothing else to say there. */
   command?: string;
-  /** Where the selected held row's run will save its results, as the core
+  /** Where the selected row's run will save its results (a held row's, or
+   *  a tool picked first's for a file listed under it), as the core
    *  answered ("Saves to: Download Folder"); none while it isn't known, or
    *  for a row that saves nothing. The row itself shows it: here it is what
    *  the action of ↵ is described by, and drawn only with the ⌘K panel
@@ -275,8 +276,19 @@ export function Footer({
       {item && action && forTool && holdsFile(item) ? (
         // A file for a tool picked first: ↵ does the tool, ⌘↵ adjusts.
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
-          <span className="mr-1 max-w-60 truncate">{forTool}</span>
-          <Kbd>↵</Kbd>
+          {/* Named and described as ↵ is for any other row (see below), so
+              that where the tool's run will save is read with it. */}
+          <span
+            role="group"
+            aria-labelledby={`${enterId} ${enterKeyId}`}
+            aria-describedby={line ? savesToId : undefined}
+            className="flex items-center gap-1"
+          >
+            <span id={enterId} className="mr-1 max-w-60 truncate">
+              {forTool}
+            </span>
+            <Kbd id={enterKeyId}>↵</Kbd>
+          </span>
           <span className="mr-1 ml-3 text-launcher-soft">Adjust</span>
           <Kbd>⌘</Kbd>
           <Kbd>↵</Kbd>

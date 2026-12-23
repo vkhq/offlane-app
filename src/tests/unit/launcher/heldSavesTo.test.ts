@@ -16,6 +16,7 @@ import {
   heldSavesParams,
   savesLinePlace,
   shownLine,
+  toolFirstSavesAsk,
 } from '../../../shared/launcher/heldSavesTo';
 import { describedBy } from '../describedBy';
 import { readFileSync } from 'node:fs';
@@ -59,6 +60,22 @@ const heldRow = (
 const toolRow = heldRow('compress-video');
 const recipeRow = heldRow(`recipe-${recipeId}`, { title: 'Web Pictures' });
 
+/** A file found, and one Offlane made, as listed for a tool picked first. */
+const found: LauncherItem = {
+  id: 'file:/Users/a/Movies/clip.mov',
+  source: 'file',
+  title: 'clip.mov',
+  subtitle: '~/Movies',
+  kind: 'video',
+  actions: ['open', 'reveal'],
+};
+const made: LauncherItem = {
+  ...found,
+  id: 'output:12',
+  source: 'output',
+  title: 'clip-small.mp4',
+};
+
 describe('which rows say where their run will save', () => {
   test('a held row that runs a tool, or a kept recipe', () => {
     assert.deepEqual(heldSavesAsk(toolRow, false), { row: toolRow.id });
@@ -98,6 +115,61 @@ describe('which rows say where their run will save', () => {
   });
 });
 
+describe('which files listed for a tool picked first say where its run will save', () => {
+  test('a file found, or one Offlane made, that the tool takes', () => {
+    assert.deepEqual(toolFirstSavesAsk(found, 'compress-video', true), {
+      tool: 'compress-video',
+      file: found.id,
+    });
+    assert.deepEqual(toolFirstSavesAsk(made, 'compress-video', true, []), {
+      tool: 'compress-video',
+      file: made.id,
+    });
+  });
+
+  test('the selected file when it is the one chosen, as ↵ takes what is chosen', () => {
+    assert.deepEqual(
+      toolFirstSavesAsk(found, 'compress-video', true, [found]),
+      {
+        tool: 'compress-video',
+        file: found.id,
+      },
+    );
+    // Another file is chosen, or several: ↵ isn't for this row alone.
+    assert.equal(
+      toolFirstSavesAsk(found, 'compress-video', true, [made]),
+      null,
+    );
+    assert.equal(
+      toolFirstSavesAsk(found, 'compress-video', true, [found, made]),
+      null,
+    );
+  });
+
+  test('no other row, and no file the tool doesn’t take', () => {
+    assert.equal(toolFirstSavesAsk(undefined, 'compress-video', true), null);
+    assert.equal(toolFirstSavesAsk(found, 'compress-video', false), null);
+    for (const item of [
+      { ...found, folder: true },
+      // What a run made lately is held as a run, not asked about.
+      { ...found, id: 'run:3', source: 'run', actions: ['open', 'hold'] },
+      { ...found, id: 'tool:compress-video', source: 'tool' },
+      toolRow,
+      // Its id isn't a listed file's.
+      { ...found, id: 'app:Finder' },
+      { ...found, id: `file:/${'a'.repeat(1100)}` },
+    ] as LauncherItem[]) {
+      assert.equal(
+        toolFirstSavesAsk(item, 'compress-video', true),
+        null,
+        JSON.stringify(item).slice(0, 200),
+      );
+    }
+    // Nor for what isn't a tool's id.
+    assert.equal(toolFirstSavesAsk(found, 'Compress Video', true), null);
+  });
+});
+
 describe('which answer is shown', () => {
   const line = 'Saves beside the original';
   const answer = { ask: { row: toolRow.id }, line };
@@ -129,6 +201,31 @@ describe('which answer is shown', () => {
     assert.equal(shownLine(answer, { row: 'held:h2:compress-video' }), null);
   });
 
+  test('an answer for a file under a tool is for that file and that tool only', () => {
+    const forFile = {
+      ask: { tool: 'compress-video', file: found.id },
+      line,
+    };
+    assert.equal(
+      shownLine(forFile, toolFirstSavesAsk(found, 'compress-video', true)),
+      line,
+    );
+    assert.equal(
+      shownLine(forFile, { tool: 'compress-video', file: made.id }),
+      null,
+    );
+    assert.equal(
+      shownLine(forFile, { tool: 'mute-video', file: found.id }),
+      null,
+    );
+    // Nor for a held row, nor a held row's for it.
+    assert.equal(shownLine(forFile, { row: toolRow.id }), null);
+    assert.equal(
+      shownLine(answer, { tool: 'compress-video', file: found.id }),
+      null,
+    );
+  });
+
   test('nothing for no row, or once forgotten', () => {
     assert.equal(shownLine(answer, null), null);
     assert.equal(shownLine(null, { row: toolRow.id }), null);
@@ -137,14 +234,66 @@ describe('which answer is shown', () => {
 
 describe('what the page may ask', () => {
   test('a held row that runs, and plainly whether it is for ⌘K’s choice', () => {
-    assert.deepEqual(heldSavesParams(toolRow.id, false), { row: toolRow.id });
-    assert.deepEqual(heldSavesParams(toolRow.id, undefined), {
+    assert.deepEqual(heldSavesParams({ row: toolRow.id, elsewhere: false }), {
       row: toolRow.id,
     });
-    assert.deepEqual(heldSavesParams(recipeRow.id, true), {
+    assert.deepEqual(heldSavesParams({ row: toolRow.id }), {
+      row: toolRow.id,
+    });
+    assert.deepEqual(heldSavesParams({ row: recipeRow.id, elsewhere: true }), {
       row: recipeRow.id,
       elsewhere: true,
     });
+  });
+
+  test('a tool and the row of a file listed for it, and nothing sent with them', () => {
+    assert.deepEqual(
+      heldSavesParams({ tool: 'compress-video', file: found.id }),
+      { tool: 'compress-video', file: found.id },
+    );
+    assert.deepEqual(
+      heldSavesParams({
+        tool: 'compress-images',
+        file: 'output:12',
+        elsewhere: true,
+        more: '/Users/a',
+      }),
+      { tool: 'compress-images', file: 'output:12', elsewhere: true },
+    );
+  });
+
+  test('never both forms, nor half of the second', () => {
+    for (const ask of [
+      { row: toolRow.id, tool: 'compress-video', file: found.id },
+      { row: toolRow.id, tool: 'compress-video' },
+      { row: toolRow.id, file: found.id },
+      { tool: 'compress-video' },
+      { file: found.id },
+      {},
+      null,
+      [],
+      'compress-video',
+      // Not a tool's id.
+      { tool: 'Compress Video', file: found.id },
+      { tool: '', file: found.id },
+      { tool: 'a/b', file: found.id },
+      { tool: `a${'-a'.repeat(60)}`, file: found.id },
+      { tool: 7, file: found.id },
+      // Not a listed file's row.
+      { tool: 'compress-video', file: '/Users/a/clip.mov' },
+      { tool: 'compress-video', file: 'file:' },
+      { tool: 'compress-video', file: 'run:3' },
+      { tool: 'compress-video', file: toolRow.id },
+      { tool: 'compress-video', file: `file:/${'a'.repeat(1100)}` },
+      { tool: 'compress-video', file: 7 },
+      { tool: 'compress-video', file: found.id, elsewhere: 1 },
+    ] as unknown[]) {
+      assert.throws(
+        () => heldSavesParams(ask),
+        /Invalid request/,
+        JSON.stringify(ask),
+      );
+    }
   });
 
   test('nothing else', () => {
@@ -161,7 +310,7 @@ describe('what the page may ask', () => {
       [toolRow.id, null],
     ] as [unknown, unknown][]) {
       assert.throws(
-        () => heldSavesParams(row, elsewhere),
+        () => heldSavesParams({ row, elsewhere }),
         /Invalid request/,
         JSON.stringify([row, elsewhere]),
       );
@@ -196,6 +345,65 @@ describe('the footer’s line', () => {
   test('↵’s action is read with it', () => {
     const markup = footer({ savesTo: 'Saves to: Download Folder' });
     assert.equal(describedBy(markup, pill), 'Saves to: Download Folder');
+  });
+
+  describe('for a file listed under a tool picked first', () => {
+    /** The element that says what ↵ does with the file. */
+    const forToolPill =
+      /<span role="group"[^>]*>(?=<span[^>]*>Compress<\/span><kbd)/;
+    const line = 'Saves to: Download Folder';
+
+    test('↵’s action is named by its words and its key, and read with the line', () => {
+      const markup = footer({
+        item: found,
+        forTool: 'Compress',
+        savesTo: line,
+      });
+      assert.equal(describedBy(markup, forToolPill), line);
+      const ids = /aria-labelledby="([^"]*)"/
+        .exec(forToolPill.exec(markup)?.[0] ?? '')?.[1]
+        .split(' ');
+      assert.equal(ids?.length, 2);
+      for (const id of ids ?? [])
+        assert.match(markup, new RegExp(`id="${id}"`));
+      // The row shows the line: here it is only the words ↵ is read with.
+      assert.doesNotMatch(markup, /launcher-saves-to/);
+      assert.match(
+        markup,
+        new RegExp(`<span id="[^"]+" hidden="">${line}</span>`),
+      );
+    });
+
+    test('drawn in the footer only while the ⌘K panel lies over the rows', () => {
+      const markup = footer({
+        item: found,
+        forTool: 'Compress',
+        savesTo: line,
+        panel: true,
+      });
+      assert.equal(
+        (markup.match(/Saves to: Download Folder<\/span>/g) ?? []).length,
+        1,
+      );
+      assert.match(markup, /class="truncate launcher-saves-to"/);
+      assert.equal(describedBy(markup, forToolPill), line);
+    });
+
+    test('with no line, ↵ is described by nothing', () => {
+      const markup = footer({ item: found, forTool: 'Choose', savesTo: null });
+      assert.doesNotMatch(markup, /aria-describedby/);
+      assert.doesNotMatch(markup, /Saves/);
+    });
+
+    test('with several files chosen, nothing is said of one', () => {
+      const markup = footer({
+        item: found,
+        forTool: 'Compress',
+        savesTo: line,
+        ticked: 2,
+      });
+      assert.doesNotMatch(markup, /Saves to/);
+    });
   });
 
   test('a recipe’s row says its Results choice, as the core words it', () => {
@@ -695,6 +903,50 @@ describe('the line on the selected row', () => {
     assert.equal(
       rowOf(rowsWith({ row: toolRow.id, line }), other.id),
       rowOf(rowsWith(), other.id),
+    );
+  });
+});
+
+describe('the line on a file listed for a tool picked first', () => {
+  const line = 'Saves beside the original';
+  const filesWith = (savesTo?: { row: string; line: string }) =>
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [{ heading: 'Which file?', items: [found, made] }],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+        ...(savesTo && { savesTo }),
+      }),
+    );
+  const rowOf = (markup: string, id: string) => {
+    const from = markup.indexOf(`data-item="${id}"`);
+    assert.ok(from >= 0, id);
+    const next = markup.indexOf('data-item="', from + 1);
+    return markup.slice(from, next === -1 ? undefined : next);
+  };
+
+  test('its row says it once, after its name and its folder, and no other row does', () => {
+    const markup = filesWith({ row: found.id, line });
+    const row = rowOf(markup, found.id);
+    assert.match(
+      row,
+      /clip\.mov.*~\/Movies.*<span data-saves-to="true" title="Saves beside the original" class="[^"]*">Saves beside the original<\/span>/,
+    );
+    assert.equal((markup.match(/data-saves-to/g) ?? []).length, 1);
+    assert.doesNotMatch(rowOf(markup, made.id), /Saves/);
+  });
+
+  test('its name keeps its place, and its folder gives way to the line', () => {
+    const row = rowOf(filesWith({ row: found.id, line }), found.id);
+    const plain = rowOf(filesWith(), found.id);
+    const title = (html: string) =>
+      /<span id="[^"]*" class="([^"]*)">(?:<[^>]*>)*clip\.mov/.exec(html)?.[1];
+    assert.ok(title(row));
+    assert.equal(title(row), title(plain));
+    assert.match(
+      row,
+      /<span title="~\/Movies" class="[^"]*launcher-gives-way-first[^"]*">/,
     );
   });
 });

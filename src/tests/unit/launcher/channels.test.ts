@@ -200,6 +200,17 @@ function standIn(service: object, calls: Calls): void {
       }
       return { items: [one('beside')], summary: 'beside' };
     }),
+    // Where a tool picked first would save for a file listed under it.
+    listedSaveTargets: answer('listedSaveTargets', async () => ({
+      items: [
+        {
+          input: { held: 0, name: 'clip.mov', path: '/Users/a/clip.mov' },
+          to: 'download-folder',
+          why: 'unwritable',
+        },
+      ],
+      summary: 'download-folder',
+    })),
     walkthroughNext: answer('walkthroughNext', (from: string) =>
       from === 'try' ? null : { step: 'accessibility', number: 2, count: 3 },
     ),
@@ -985,13 +996,13 @@ describe('the launcher’s channels', () => {
 
   describe('where a held row’s run will save', () => {
     const hold = 'h1';
-    const ask = async (row: unknown, elsewhere?: unknown) =>
-      (await w.invoke(
-        SAVES_TO_IPC.launcher,
-        launcherOrigin,
-        row,
-        elsewhere,
-      )) as { ok: boolean; value: Parameters<typeof savesToLine>[0] };
+    const askOf = async (...args: unknown[]) =>
+      (await w.invoke(SAVES_TO_IPC.launcher, launcherOrigin, ...args)) as {
+        ok: boolean;
+        value: Parameters<typeof savesToLine>[0];
+      };
+    const ask = (row: unknown, elsewhere?: unknown) =>
+      askOf(elsewhere === undefined ? { row } : { row, elsewhere });
     const recipe = (first: string) =>
       `held:${hold}:recipe-${first}${'0'.repeat(31)}`;
 
@@ -1051,6 +1062,7 @@ describe('the launcher’s channels', () => {
         [null, false],
         [42, false],
         [{ row: `held:${hold}:compress-video` }, false],
+        [[`held:${hold}:compress-video`], false],
         ['', false],
         ['tool:compress-video', false],
         [`held:${hold}`, false],
@@ -1074,14 +1086,76 @@ describe('the launcher’s channels', () => {
       assert.deepEqual(w.calls, []);
     });
 
+    test('a file listed for a tool picked first is asked about by the tool’s id and its row’s', async () => {
+      const file = 'file:/Users/a/clip.mov';
+      const answer = await askOf({ tool: 'compress-video', file });
+      // Where it goes and why, and nothing of the file.
+      assert.deepEqual(answer, {
+        ok: true,
+        value: {
+          items: [{ to: 'download-folder', why: 'unwritable' }],
+          summary: 'download-folder',
+        },
+      });
+      assert.deepEqual(w.calls, [
+        { name: 'listedSaveTargets', args: ['compress-video', file, false] },
+      ]);
+      w.calls.length = 0;
+      await askOf({
+        tool: 'compress-video',
+        file: 'output:7',
+        elsewhere: true,
+      });
+      assert.deepEqual(w.calls, [
+        {
+          name: 'listedSaveTargets',
+          args: ['compress-video', 'output:7', true],
+        },
+      ]);
+    });
+
+    test('half a question, both forms at once, or the old two arguments are refused and reach nothing', async () => {
+      const row = `held:${hold}:compress-video`;
+      const file = 'file:/Users/a/clip.mov';
+      for (const args of [
+        [],
+        [row, false],
+        [{}],
+        [{ tool: 'compress-video' }],
+        [{ file }],
+        [{ row, tool: 'compress-video', file }],
+        [{ row, file }],
+        [{ row, tool: 'compress-video' }],
+        [{ tool: 'Compress Video', file }],
+        [{ tool: '../compress-video', file }],
+        [{ tool: 'compress-video', file: '/Users/a/clip.mov' }],
+        [{ tool: 'compress-video', file: 'file:' }],
+        [{ tool: 'compress-video', file: 'app:Finder' }],
+        [{ tool: 'compress-video', file: row }],
+        [{ tool: 'compress-video', file: `file:/${'a'.repeat(1100)}` }],
+        [{ tool: 'compress-video', file: [file] }],
+        [{ tool: 'compress-video', file, elsewhere: 'yes' }],
+      ] as unknown[][]) {
+        assert.deepEqual(
+          await askOf(...args),
+          { ok: false, error: { message: 'Forbidden' } },
+          JSON.stringify(args),
+        );
+      }
+      assert.deepEqual(w.calls, []);
+    });
+
     test('only the launcher’s page may ask', async () => {
-      const answer = await w.invoke(
-        SAVES_TO_IPC.launcher,
-        appOrigin,
-        `held:${hold}:compress-video`,
-        false,
-      );
-      assert.deepEqual(answer, { ok: false, error: { message: 'Forbidden' } });
+      for (const ask of [
+        { row: `held:${hold}:compress-video` },
+        { tool: 'compress-video', file: 'file:/Users/a/clip.mov' },
+      ]) {
+        const answer = await w.invoke(SAVES_TO_IPC.launcher, appOrigin, ask);
+        assert.deepEqual(answer, {
+          ok: false,
+          error: { message: 'Forbidden' },
+        });
+      }
       assert.deepEqual(w.calls, []);
     });
   });

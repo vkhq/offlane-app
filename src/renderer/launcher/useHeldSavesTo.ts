@@ -7,13 +7,17 @@ import {
 } from '../../shared/launcher/heldSavesTo';
 import { savesToLine } from '../../shared/savesTo';
 
-/** One question, as a key: the same row run the same way gives the same. */
+/** One question, as a key: the same row, or the same file for the same
+ *  tool, run the same way gives the same. */
 const keyOf = (ask: HeldSavesAsk | null) =>
-  ask ? `${ask.row}\n${ask.elsewhere ? 'elsewhere' : ''}` : null;
+  ask
+    ? JSON.stringify([ask.row, ask.tool, ask.file, ask.elsewhere === true])
+    : null;
 
 /**
- * The footer's line that says where a held row's run will save its
- * results, as the core answers for it (see shared/launcher/heldSavesTo.ts):
+ * The line that says where a held row's run will save its results, or the
+ * run of a tool picked first for a file listed under it, as the core
+ * answers for it (see shared/launcher/heldSavesTo.ts):
  * null while it isn't known, for no row, or when it can't be told. A line
  * is only ever shown for the question it answers, so a row moved to never
  * shows the last row's place. Asked again as the row or the way it would
@@ -41,7 +45,7 @@ export function useHeldSavesTo(ask: HeldSavesAsk | null): string | null {
     if (!ask || key === null) return;
     let current = true;
     window.launcher
-      .savesTo(ask.row, ask.elsewhere === true)
+      .savesTo(ask)
       .then((targets) => {
         if (current) setAnswered({ ask, line: savesToLine(targets) });
       })

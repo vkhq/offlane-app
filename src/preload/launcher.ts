@@ -45,6 +45,7 @@ import { FILE_ACCESS_IPC } from '../shared/launcher/filesView';
 import { PREPARING_IPC } from '../shared/launcher/preparing';
 import type { UndoNext } from 'offlane-core/shared/launcher/undo';
 import { UNDO_NEXT_IPC, undoNextOf } from '../shared/launcher/undoNext';
+import type { HeldSavesAsk } from '../shared/launcher/heldSavesTo';
 import { type PageSaveTargets, SAVES_TO_IPC } from '../shared/savesTo';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 import {
@@ -140,17 +141,14 @@ const launcher = {
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
   },
-  /** Where ↵ on a held row would save its results, or (`elsewhere`) ⌘K's
-   *  Run and Save Elsewhere would, as the core answers: where each file's
-   *  results go and why, never the files. */
-  savesTo: async (
-    row: string,
-    elsewhere: boolean,
-  ): Promise<PageSaveTargets> => {
+  /** Where ↵ on a held row would save its results, or on a file listed for
+   *  a tool picked first, or (`elsewhere`) ⌘K's Run and Save Elsewhere
+   *  would, as the core answers: where each file's results go and why,
+   *  never the files. */
+  savesTo: async (ask: HeldSavesAsk): Promise<PageSaveTargets> => {
     const answer = (await ipcRenderer.invoke(
       SAVES_TO_IPC.launcher,
-      row,
-      elsewhere,
+      ask,
     )) as IpcResult<PageSaveTargets>;
     if (!answer.ok) throw new Error(answer.error.message);
     return answer.value;
