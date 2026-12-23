@@ -1,6 +1,6 @@
 import { type CSSProperties, useRef, useState } from 'react';
 
-import type { SessionStatus, SessionSummary } from 'offlane-core/shared/types';
+import type { SessionSummary } from 'offlane-core/shared/types';
 import { useDownloads } from '../downloads';
 import { clearActivities } from '../history';
 import {
@@ -12,6 +12,7 @@ import {
 import { useTabScroll } from '../tabState';
 import { useAllJobs } from '../toolkit/jobs';
 import { tools } from '../tools';
+import { playlistSize, statusLabel } from './historyWords';
 import { Clock, ListVideo, Save, X } from './icons';
 import { ActionsFor } from './ActionsFor';
 import type { Draft } from '../../shared/recipes/draft';
@@ -129,85 +130,6 @@ function useProgress() {
   }
   for (const job of jobs) progress.set(job.id, job.progress);
   return progress;
-}
-
-/**
- * The words for how a session stands: Draft, Downloading 45%, Compressed.
- *
- * One with several runs (a playlist) leads with how it stands as a whole,
- * then how many were saved, then any others that need a word: Paused · 2
- * of 6 downloaded · 1 cancelled; Cancelled · 2 of 6 downloaded; All 6
- * downloaded; 5 of 6 downloaded · 1 failed.
- */
-function statusLabel(
-  session: SessionSummary,
-  status: SessionState,
-  progress: Map<string, number | null>,
-) {
-  const { meta } = session;
-  const playlist = playlistSize(session);
-  const runs = Object.values(meta.jobs ?? {});
-  const count = (state: SessionStatus) =>
-    runs.filter((run) => run === state).length;
-  const done = count('done');
-  // Out of the videos queued (one removed no longer counts), else all of
-  // the playlist's.
-  const total = runs.length || playlist || 0;
-  const finished = (meta.done ?? 'done').toLowerCase();
-  const several = Boolean(playlist) || runs.length > 1;
-
-  let word: string;
-  switch (status) {
-    case 'draft':
-      return playlist ? `Draft · ${playlist} videos` : 'Draft';
-    case 'running': {
-      // The runs under way, on average, once any can tell.
-      const known = Object.entries(meta.jobs ?? {})
-        .filter(([, state]) => state === 'running')
-        .map(([id]) => progress.get(id))
-        .filter((value): value is number => typeof value === 'number');
-      const doing = meta.doing ?? 'In progress';
-      word =
-        known.length === 0
-          ? doing
-          : `${doing} ${Math.floor(
-              known.reduce((sum, value) => sum + value, 0) / known.length,
-            )}%`;
-      break;
-    }
-    case 'paused':
-      word = 'Paused';
-      break;
-    case 'done':
-      if (!several) return meta.done ?? 'Done';
-      return total === 1 ? `1 ${finished}` : `All ${total} ${finished}`;
-    case 'partial':
-      word = '';
-      break;
-    case 'failed':
-      if (several && total > 1 && count('failed') === total) {
-        return `All ${total} failed`;
-      }
-      word = 'Failed';
-      break;
-    case 'cancelled':
-      word = 'Cancelled';
-      break;
-  }
-  if (!several) return word;
-
-  // The others besides those saved, unless the lead word already says so.
-  const lead: Partial<Record<SessionState, SessionStatus>> = {
-    paused: 'paused',
-    cancelled: 'cancelled',
-    failed: 'failed',
-  };
-  const others = (['paused', 'cancelled', 'failed'] as const)
-    .filter((state) => state !== lead[status] && count(state) > 0)
-    .map((state) => `${count(state)} ${state}`);
-  return [word, `${done} of ${total} ${finished}`, ...others]
-    .filter(Boolean)
-    .join(' · ');
 }
 
 /** The shape of each finished download, by id, read from its file. */
@@ -388,17 +310,6 @@ function SessionRow({
       </button>
     </li>
   );
-}
-
-/**
- * How many videos a playlist session has, or undefined for anything else.
- * A session saved before History kept this still says so in its summary:
- * "Playlist · 6 videos · …".
- */
-function playlistSize({ meta, summary }: SessionSummary) {
-  if (meta.playlist) return meta.playlist;
-  const said = /^Playlist · (\d+) videos?/.exec(summary ?? '');
-  return said ? Number(said[1]) : undefined;
 }
 
 /** The sound mark's bars, as shares of its height: short at the ends,

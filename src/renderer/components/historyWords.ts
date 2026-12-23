@@ -1,0 +1,101 @@
+// The words History says of a session, apart from its page so the unit
+// tests load them without it.
+import { filesCounted } from 'offlane-core/shared/types';
+import type { SessionStatus, SessionSummary } from 'offlane-core/shared/types';
+import type { SessionState } from '../sessions';
+
+/**
+ * The words for how a session stands: Draft, Downloading 45%, Compressed.
+ *
+ * One with several runs (a playlist) leads with how it stands as a whole,
+ * then how many were saved, then any others that need a word: Paused · 2
+ * of 6 downloaded · 1 cancelled; Cancelled · 2 of 6 downloaded; All 6
+ * downloaded; 5 of 6 downloaded · 1 failed.
+ *
+ * The number is of files, never of runs: one file run twice is one file,
+ * and says the tool's word alone, as it does when run once.
+ */
+export function statusLabel(
+  session: SessionSummary,
+  status: SessionState,
+  progress: Map<string, number | null>,
+) {
+  const { meta } = session;
+  const playlist = playlistSize(session);
+  const runs = Object.values(meta.jobs ?? {});
+  // Out of the files run on, or the videos queued (one removed no longer
+  // counts), else all of the playlist's.
+  const total = filesCounted(meta) || playlist || 0;
+  // Which file each run was on isn't known here, so where files were run
+  // again a count of runs is held to the number of files: never 3 of 2.
+  const count = (state: SessionStatus) =>
+    Math.min(runs.filter((run) => run === state).length, total);
+  const done = count('done');
+  const finished = (meta.done ?? 'done').toLowerCase();
+  const several = Boolean(playlist) || total > 1;
+
+  let word: string;
+  switch (status) {
+    case 'draft':
+      return playlist ? `Draft · ${playlist} videos` : 'Draft';
+    case 'running': {
+      // The runs under way, on average, once any can tell.
+      const known = Object.entries(meta.jobs ?? {})
+        .filter(([, state]) => state === 'running')
+        .map(([id]) => progress.get(id))
+        .filter((value): value is number => typeof value === 'number');
+      const doing = meta.doing ?? 'In progress';
+      word =
+        known.length === 0
+          ? doing
+          : `${doing} ${Math.floor(
+              known.reduce((sum, value) => sum + value, 0) / known.length,
+            )}%`;
+      break;
+    }
+    case 'paused':
+      word = 'Paused';
+      break;
+    case 'done':
+      if (!several) return meta.done ?? 'Done';
+      return total === 1 ? `1 ${finished}` : `All ${total} ${finished}`;
+    case 'partial':
+      // One file run again, once well and once not: what was made of it is
+      // there, so it says so.
+      word = several ? '' : (meta.done ?? 'Done');
+      break;
+    case 'failed':
+      // Only when every run failed does a session stand as failed.
+      if (total > 1) return `All ${total} failed`;
+      word = 'Failed';
+      break;
+    case 'cancelled':
+      word = 'Cancelled';
+      break;
+  }
+  if (!several) return word;
+
+  // The others besides those saved, unless the lead word already says so.
+  const lead: Partial<Record<SessionState, SessionStatus>> = {
+    paused: 'paused',
+    cancelled: 'cancelled',
+    failed: 'failed',
+  };
+  const others = (['paused', 'cancelled', 'failed'] as const)
+    .filter((state) => state !== lead[status] && count(state) > 0)
+    .map((state) => `${count(state)} ${state}`);
+  return [word, `${done} of ${total} ${finished}`, ...others]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * How many videos a playlist session has, or undefined for anything else.
+ * A session saved before History kept this still says so in its summary:
+ * "Playlist · 6 videos · …".
+ */
+export function playlistSize({ meta, summary }: SessionSummary) {
+  if (meta.playlist) return meta.playlist;
+  const said = /^Playlist · (\d+) videos?/.exec(summary ?? '');
+  return said ? Number(said[1]) : undefined;
+}
