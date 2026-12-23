@@ -2,7 +2,8 @@
 // apart from the answer, but an older one puts them in it, and an answer is
 // JSON, which writes bytes as a plain object: {"0":71,"1":73,…}. Nothing
 // that draws a picture takes that, so they are made bytes again as the
-// answer comes in, once, and what isn't bytes is refused there. No Electron, Node or React import.
+// answer comes in, once, and what isn't bytes is refused there. No Electron,
+// Node or React import.
 import type { ToolPreview } from 'offlane-core/shared/tools';
 
 /** Said of an answer that held no bytes. The page says it in words of its

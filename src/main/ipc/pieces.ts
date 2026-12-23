@@ -231,8 +231,8 @@ async function wholePreview(
   };
   const outcome = await fetched();
   // The core keeps a preview until its last piece is read, so one given up
-  // here is let go of there. One cancelled or replaced already has been, and
-  // its id may be another's by now.
+  // here is let go of there. One cancelled already has been, and the id of
+  // one replaced is another's by now.
   const givenUp =
     ctx.signal.aborted || ('error' in outcome && outcome.error === unreadable);
   if (givenUp && !run.stopped) {

@@ -393,6 +393,18 @@ describe('A preview given up', async () => {
     assert.deepEqual(cancelled, []);
   });
 
+  test('one the core stopped itself says there is none, and stops waiting', async () => {
+    const { box, made, show, leave } = await drawn();
+    await show(8);
+    await settled();
+    await made[0]!.fail('Cancelled');
+    assert.equal(
+      box.textContent,
+      'The preview couldn’t be made. The GIF can still be saved.',
+    );
+    await leave();
+  });
+
   test('one too large is tried smaller, with an id of its own', async () => {
     const { box, made, cancelled, show, leave } = await drawn();
     await show(8);

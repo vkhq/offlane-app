@@ -18,6 +18,10 @@ export const TOO_LARGE = 'This preview is too large to show.';
 /** What an older core says of one too large for the answer it puts it in. */
 export const TOO_LARGE_TO_SEND = 'The answer was too large to send.';
 
+/** What the core says of one it stopped itself, as the page drops the answer
+ *  to any it cancelled. */
+export const STOPPED = 'Cancelled';
+
 /** Whether the core said a preview is too large, in either way. */
 const isTooLarge = (message: string) =>
   message === TOO_LARGE || message === TOO_LARGE_TO_SEND;
@@ -65,7 +69,9 @@ export const previewError = (
   error: string,
   what: Parameters<typeof noPreview>[0],
 ) =>
-  isTooLarge(error) || error === PREVIEW_UNREADABLE ? noPreview(what) : error;
+  isTooLarge(error) || error === PREVIEW_UNREADABLE || error === STOPPED
+    ? noPreview(what)
+    : error;
 
 /**
  * Makes a preview as chosen, or else the first of `tries` that isn't too

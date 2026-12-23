@@ -108,7 +108,6 @@ export function useToolPreview(
             // Given up: a newer one will answer instead, or the page is gone.
             if (!live) return;
             underWay.current = '';
-            if (message === 'Cancelled') return;
             setState((current) => ({
               ...current,
               busy: false,
