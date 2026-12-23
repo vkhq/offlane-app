@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Top-Edge Tray's rows, drawn to markup as its page draws them: what
+// VoiceOver is told of each, how a long name is cut, and a folder's picture.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import type { EdgeTrayRow } from '../../../shared/launcher/edgeTray';
+import { TrayRows } from '../../../renderer/launcher/views/EdgeTrayView';
+
+const LONG = 'Quarterly report for the board-v3.pdf';
+const draw = (...rows: EdgeTrayRow[]) =>
+  renderToStaticMarkup(
+    createElement(TrayRows, { rows, selectedId: 'a', onSelect: () => {} }),
+  );
+const file = (id: string, name: string): EdgeTrayRow => ({
+  id,
+  name,
+  kind: 'pdf',
+  folder: false,
+});
+
+describe('the tray’s rows', () => {
+  test('each is an item of a list, with one name', () => {
+    const html = draw(file('a', LONG), file('b', 'Short.pdf'));
+    assert.match(html, /^<div role="list" aria-label="Tray"/);
+    assert.equal(html.match(/role="listitem"/g)?.length, 2);
+    assert.doesNotMatch(html, /role="option"|role="listbox"/);
+    assert.equal(html.split(`aria-label="${LONG}"`).length - 1, 1);
+    // What is drawn of the name isn't read a second time.
+    const read = html.replace(/<p aria-hidden="true".*?<\/p>/g, '');
+    assert.doesNotMatch(read.replace(/<[^>]+>/g, ''), /\S/);
+    assert.equal(
+      html.split(`aria-label="Remove ${LONG}"`).length - 1,
+      1,
+      'its button still says which file it takes out',
+    );
+  });
+
+  test('a long name is cut before its ending', () => {
+    const html = draw(file('a', LONG));
+    assert.match(html, /text-ellipsis[^>]*>Quarterly report for the boar</);
+    assert.match(html, /shrink-0[^>]*>d-v3\.pdf</);
+  });
+
+  test('a folder is drawn on the folder’s tile, a file on none', () => {
+    const folder = draw({ id: 'a', name: 'Work', kind: 'file', folder: true });
+    assert.match(folder, /bg-launcher-tile-folder/);
+    assert.doesNotMatch(draw(file('a', LONG)), /bg-launcher-tile-folder/);
+  });
+});

@@ -87,6 +87,8 @@ const MAX_NAME = 255;
 const MAX_NOTE = 200;
 /** What the tray says when it is first asked to clear itself. */
 export const TRAY_CLEAR_NOTE = 'Click again to clear the tray';
+/** What it says when every file let go of on it is one it holds already. */
+export const TRAY_HELD_NOTE = 'Already in the tray';
 /** How long a note stays. */
 export const TRAY_NOTE_MS = 2_400;
 
@@ -131,11 +133,19 @@ export function edgeTrayStateOf(data: unknown): EdgeTrayState | null {
   return { items: held, full };
 }
 
-/** What the core says once files were put in the tray (how many, or that it
- *  is full), if its answer says anything. */
+/** What is said once files were put in the tray: the core's own note (how
+ *  many were added, or that it is full); or, where it took them and has
+ *  nothing to say, that the tray held them already. The core doesn't tell
+ *  apart a file it couldn't find among those. Null for an answer that isn't
+ *  the tray. */
 export function trayNoteOf(answer: unknown): string | null {
-  if (!isRecord(answer) || typeof answer.note !== 'string') return null;
-  return answer.note.trim().slice(0, MAX_NOTE) || null;
+  if (!isRecord(answer)) return null;
+  const note =
+    typeof answer.note === 'string'
+      ? answer.note.trim().slice(0, MAX_NOTE)
+      : '';
+  if (note) return note;
+  return edgeTrayStateOf(answer) ? TRAY_HELD_NOTE : null;
 }
 
 /** One row of the tray, as its page draws it. */
@@ -155,6 +165,47 @@ export interface EdgeTrayView {
 /** The tray's page's rows, from what the core said. */
 export const edgeTrayRows = (state: EdgeTrayState): EdgeTrayRow[] =>
   state.items.map(({ id, name, kind, folder }) => ({ id, name, kind, folder }));
+
+/** The row to bring into view as the tray is drawn again: the last of those
+ *  added since `before`, by their ids. None as it first shows. */
+export function addedRow(
+  before: readonly EdgeTrayRow[] | null,
+  now: readonly EdgeTrayRow[],
+): string | null {
+  if (!before) return null;
+  const had = new Set(before.map(({ id }) => id));
+  return now.findLast(({ id }) => !had.has(id))?.id ?? null;
+}
+
+/** The longest name always drawn in one piece: this many of the widest
+ *  letters, as Chinese ones are, fit a row. */
+const WHOLE_NAME = 16;
+/** A letter of Hebrew, Arabic or another script written from the right. */
+const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+/** How many letters before a name's ending stay with it: they often tell
+ *  one version from another. */
+const BEFORE_ENDING = 4;
+
+/**
+ * A name in two pieces, so a row too narrow for it cuts the first and
+ * keeps the second, its ending: "Quarterly report for the…s-v3.pdf". It is
+ * parted between letters as they are read, never between a letter and its
+ * accent, which macOS often keeps apart. A name with letters written from
+ * the right stays whole: its pieces would be drawn out of order. A line
+ * break is drawn as a space.
+ */
+export function nameParts(name: string): [start: string, end: string] {
+  const line = name.replace(/[\r\n]/g, ' ');
+  if (FROM_RIGHT.test(line)) return [line, ''];
+  const letters = Array.from(
+    new Intl.Segmenter().segment(line),
+    ({ segment }) => segment,
+  );
+  if (letters.length <= WHOLE_NAME) return [line, ''];
+  const ending = /\.[^.\s]{1,8}$/.exec(line)?.[0] ?? '';
+  const kept = Array.from(ending).length + BEFORE_ENDING;
+  return [letters.slice(0, -kept).join(''), letters.slice(-kept).join('')];
+}
 
 /**
  * The paths the tray's preload says were let go of on it, which are

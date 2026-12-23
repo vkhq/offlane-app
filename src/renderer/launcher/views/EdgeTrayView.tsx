@@ -5,14 +5,17 @@
 // once clicked twice.
 // Files let go of on it are handed to main by the preload; a row drags out
 // as its file, opens on a double click, and has its menu on a right click.
-import { type DragEvent, useEffect, useState } from 'react';
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 
-import type {
-  EdgeTrayRow,
-  EdgeTrayView as Tray,
+import {
+  addedRow,
+  type EdgeTrayAct,
+  type EdgeTrayRow,
+  type EdgeTrayView as Tray,
+  nameParts,
 } from '../../../shared/launcher/edgeTray';
 import { X } from '../../components/icons';
-import { fileArt, folderArt } from '../rowArt';
+import { fileArt, otherArt } from '../rowArt';
 import { RowIcon } from '../RowIcon';
 
 /** Whether a drag over the tray carries files. */
@@ -21,6 +24,9 @@ const hasFiles = (event: DragEvent) =>
 
 /** How many files, in words. */
 const countOf = (count: number) => `${count} ${count === 1 ? 'File' : 'Files'}`;
+
+/** A row's element, by its file's id. */
+const rowId = (id: string) => `tray-${id}`;
 
 function Row({
   row,
@@ -31,18 +37,15 @@ function Row({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const act = window.launcher.edgeTrayAct;
+  const act = (value: EdgeTrayAct) => window.launcher.edgeTrayAct(value);
+  const [start, end] = nameParts(row.name);
   return (
     <div
-      id={`tray-${row.id}`}
-      role="option"
-      aria-selected={selected}
+      id={rowId(row.id)}
+      // An item of a list, not a choice in a listbox: the tray never has the
+      // keys, and VoiceOver reads a choice with a button in it as text.
+      role="listitem"
       aria-label={row.name}
-      ref={
-        selected
-          ? (element) => element?.scrollIntoView({ block: 'nearest' })
-          : undefined
-      }
       draggable
       onDragStart={(event) => {
         // A drag of the file itself, which main begins.
@@ -60,9 +63,16 @@ function Row({
         selected ? 'bg-launcher-active' : ''
       }`}
     >
-      <RowIcon art={row.folder ? folderArt : fileArt[row.kind]} />
-      <p className="min-w-0 flex-1 truncate text-launcher-body text-launcher-ink">
-        {row.name}
+      <RowIcon art={row.folder ? otherArt.folder : fileArt[row.kind]} />
+      {/* Hidden from VoiceOver, which has the whole name from the row. */}
+      <p
+        aria-hidden
+        className="flex min-w-0 flex-1 text-launcher-body text-launcher-ink"
+      >
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
+          {start}
+        </span>
+        {end && <span className="shrink-0 whitespace-pre">{end}</span>}
       </p>
       <button
         type="button"
@@ -74,6 +84,34 @@ function Row({
       >
         <X size={12} />
       </button>
+    </div>
+  );
+}
+
+/** The tray's rows, in a list that scrolls. */
+export function TrayRows({
+  rows,
+  selectedId,
+  onSelect,
+}: {
+  rows: EdgeTrayRow[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div
+      role="list"
+      aria-label="Tray"
+      className="min-h-0 flex-1 overflow-y-auto"
+    >
+      {rows.map((row) => (
+        <Row
+          key={row.id}
+          row={row}
+          selected={row.id === selectedId}
+          onSelect={() => onSelect(row.id)}
+        />
+      ))}
     </div>
   );
 }
@@ -95,6 +133,18 @@ export function EdgeTrayView() {
       }),
     [],
   );
+
+  /** The rows as last drawn; null while it is closed. */
+  const drawn = useRef<EdgeTrayRow[] | null>(null);
+  useEffect(() => {
+    const added = tray && addedRow(drawn.current, tray.rows);
+    drawn.current = tray?.rows ?? null;
+    if (added) {
+      document
+        .getElementById(rowId(added))
+        ?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [tray]);
 
   const rows = tray?.rows ?? [];
   // The row selected, or else the first, as long as there is one.
@@ -134,22 +184,11 @@ export function EdgeTrayView() {
         </p>
       ) : (
         <>
-          <div
-            role="listbox"
-            aria-label="Tray"
-            tabIndex={-1}
-            aria-activedescendant={selected ? `tray-${selected.id}` : undefined}
-            className="min-h-0 flex-1 overflow-y-auto outline-none"
-          >
-            {rows.map((row) => (
-              <Row
-                key={row.id}
-                row={row}
-                selected={row === selected}
-                onSelect={() => setSelectedId(row.id)}
-              />
-            ))}
-          </div>
+          <TrayRows
+            rows={rows}
+            selectedId={selected?.id ?? null}
+            onSelect={setSelectedId}
+          />
           <div className="flex h-launcher-bar shrink-0 items-center justify-between px-3">
             <p role="status" className="text-launcher-small text-launcher-soft">
               {tray.note ?? countOf(rows.length)}

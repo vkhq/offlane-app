@@ -180,7 +180,8 @@ export interface LauncherLink {
    *  it then holds. */
   edgeTrayRefresh(): void;
   /** Files let go of on the tray, by their paths; what the service says of
-   *  it (how many were added, or that it is full), if anything. */
+   *  it (how many were added, that it is full, or that it held them all
+   *  already); null if they couldn't be put there. */
   edgeTrayAdd(paths: string[]): Promise<string | null>;
   /** Rows taken out of the tray. */
   edgeTrayRemove(ids: string[]): void;

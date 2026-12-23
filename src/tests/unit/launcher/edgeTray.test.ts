@@ -13,6 +13,7 @@ import {
 import { FILE_KINDS } from 'offlane-core/shared/fileKinds';
 import {
   addedNote,
+  addToTray,
   type EdgeTrayItem,
   type EdgeTrayState,
   MAX_TRAY_ITEMS,
@@ -36,6 +37,7 @@ import {
   MENU_BAR,
   NOTCH_WIDTH,
   TRAY_FOOT,
+  TRAY_HELD_NOTE,
   TRAY_HOVER_MS,
   TRAY_IDLE_TICK_MS,
   TRAY_LEAVE_MS,
@@ -48,6 +50,7 @@ import {
   type TrayDisplay,
   type TrayLook,
   ZONE_MARGIN,
+  addedRow,
   droppedPathsOf,
   edgeTrayActOf,
   edgeTrayMenu,
@@ -55,6 +58,7 @@ import {
   edgeTrayStateOf,
   isIn,
   menuBarHeight,
+  nameParts,
   recipeChoice,
   recipeOfChoice,
   TRAY_RECIPES,
@@ -146,7 +150,7 @@ describe('the core’s own word of the tray', () => {
       assert.equal(trayNoteOf(sent({ ...holding(PDF), note })), note);
     }
     for (const answer of [
-      holding(PDF),
+      { items: 'none', full: false },
       { note: 7 },
       { note: ' ' },
       null,
@@ -155,6 +159,22 @@ describe('the core’s own word of the tray', () => {
       assert.equal(trayNoteOf(answer), null);
     }
     assert.equal(trayNoteOf({ note: 'a'.repeat(5000) })?.length, 200);
+  });
+
+  test('files it held already are said to be, and of several only the new are counted', () => {
+    // As the core answers: it says nothing of files it had.
+    assert.equal(addedNote(0, 0), null);
+    assert.equal(trayNoteOf(sent(holding(PDF, MOVIE))), TRAY_HELD_NOTE);
+    // One held already, let go of with two that weren't.
+    const { items, added, left } = addToTray(
+      [PDF],
+      [{ ...PDF, id: 'z' }, MOVIE, WORK],
+    );
+    const note = addedNote(added, left);
+    assert.equal(
+      trayNoteOf(sent({ ...trayState(items), ...(note && { note }) })),
+      'Added 2 files',
+    );
   });
 });
 
@@ -218,6 +238,63 @@ describe('what the tray’s page is told', () => {
       { id: 'b', name: 'Clip.mov', kind: 'video', folder: false },
       { id: 'c', name: 'Work', kind: 'file', folder: true },
     ]);
+  });
+});
+
+describe('a name in a row', () => {
+  test('a long one is parted before its ending, which is never cut', () => {
+    assert.deepEqual(nameParts('Quarterly report for the board-v3.pdf'), [
+      'Quarterly report for the boar',
+      'd-v3.pdf',
+    ]);
+    assert.deepEqual(nameParts('A folder with rather a long name 2026'), [
+      'A folder with rather a long name ',
+      '2026',
+    ]);
+  });
+
+  test('a short one is whole', () => {
+    assert.deepEqual(nameParts('Report.pdf'), ['Report.pdf', '']);
+    assert.deepEqual(nameParts('a'.repeat(16)), ['a'.repeat(16), '']);
+  });
+
+  test('one with letters written from the right is whole, to keep its order', () => {
+    for (const name of [
+      '\u05d3\u05d5\u05d7 my-quarterly-report-v3.pdf',
+      `${'\u0645'.repeat(30)}.pdf`,
+    ]) {
+      assert.deepEqual(nameParts(name), [name, '']);
+    }
+  });
+
+  test('nothing is lost, no letter is parted from its accent, and it is one line', () => {
+    // An accent of its own, as macOS keeps one, right where it is parted.
+    const accented = `${'n'.repeat(30)}e\u0301abcd.pdf`;
+    for (const name of [
+      accented,
+      `${'n'.repeat(30)}e\u0301bcd.pdf`,
+      `${'🧑‍🧑‍🧒'.repeat(12)}.mov`,
+    ]) {
+      const [start, end] = nameParts(name);
+      assert.equal(start + end, name);
+      assert.doesNotMatch(end, /^[\u0301\u200d]/);
+    }
+    assert.deepEqual(nameParts('two\nlines.txt'), ['two lines.txt', '']);
+  });
+});
+
+describe('the row brought into view', () => {
+  const rows = (...items: EdgeTrayItem[]) => edgeTrayRows(holding(...items));
+
+  test('is the last one added', () => {
+    assert.equal(addedRow(rows(PDF), rows(PDF, MOVIE, WORK)), 'c');
+    assert.equal(addedRow([], rows(PDF)), 'a');
+  });
+
+  test('is none as the tray first shows, or when nothing was added', () => {
+    assert.equal(addedRow(null, rows(PDF, MOVIE)), null);
+    assert.equal(addedRow(rows(PDF, MOVIE), rows(PDF, MOVIE)), null);
+    assert.equal(addedRow(rows(PDF, MOVIE), rows(MOVIE)), null);
   });
 });
 

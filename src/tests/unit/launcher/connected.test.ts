@@ -1656,13 +1656,22 @@ describe('the Top-Edge Tray the core speaks of', () => {
   });
 
   test('what is dropped and done is told to the core', async () => {
+    // The core says nothing of a file it had.
+    let had = false;
     const { client, link } = await withTray({
-      [EDGE_TRAY_METHODS.add]: () => ({ ...HELD, note: 'Added 1 file' }),
+      [EDGE_TRAY_METHODS.add]: () =>
+        had ? HELD : { ...HELD, note: 'Added 1 file' },
     });
     assert.equal(await link.edgeTrayAdd(['/Users/a/one.pdf']), 'Added 1 file');
+    had = true;
+    assert.equal(
+      await link.edgeTrayAdd(['/Users/a/one.pdf']),
+      'Already in the tray',
+    );
     link.edgeTrayRemove(['t0']);
     link.edgeTrayClear();
     assert.deepEqual(client.of(EDGE_TRAY_METHODS.add), [
+      { paths: ['/Users/a/one.pdf'] },
       { paths: ['/Users/a/one.pdf'] },
     ]);
     assert.deepEqual(client.of(EDGE_TRAY_METHODS.remove), [{ ids: ['t0'] }]);
