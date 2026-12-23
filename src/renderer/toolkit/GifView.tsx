@@ -144,7 +144,16 @@ export function useGif(
       setFailed("GIFs can't be played here.");
       return;
     }
-    const gif = new ImageDecoder({ data: bytes, type: 'image/gif' });
+    let gif: ImageDecoder;
+    try {
+      gif = new ImageDecoder({ data: bytes, type: 'image/gif' });
+    } catch (error) {
+      // Thrown at once for what isn't bytes. Out of an effect, it would
+      // take the whole page away.
+      console.warn('A GIF couldn’t be read:', error);
+      setFailed("This GIF can't be read.");
+      return;
+    }
     decoder.current = gif;
     let live = true;
     void (async () => {

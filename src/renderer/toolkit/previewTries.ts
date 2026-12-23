@@ -3,6 +3,7 @@
 // itself is still saved as chosen, so each says what is different about
 // what is shown. Apart from the page so the unit tests load it without one.
 import type { SettingValue } from 'offlane-core/shared/tools';
+import { PREVIEW_UNREADABLE } from '../../shared/previewBytes';
 
 /** A smaller preview, made only when those before it are too large. */
 export type SmallerTry = {
@@ -14,9 +15,10 @@ export type SmallerTry = {
 /** What the core says of a preview too large to send. */
 export const TOO_LARGE = 'The answer was too large to send.';
 
-/** Said when even the smallest is too large. */
-export const NO_GIF_PREVIEW =
-  'The preview couldn’t be made. The GIF can still be saved.';
+/** Said when there is no preview to show, though the run itself can go
+ *  ahead: `what` is what it saves. */
+export const noPreview = (what: 'GIF' | 'video' | 'result') =>
+  `The preview couldn’t be made. The ${what} can still be saved.`;
 
 /** The smallest the tool offers. */
 const WIDTH = '320 px';
@@ -49,9 +51,14 @@ export function gifPreviewTries(
   return tries;
 }
 
-/** Why there is no preview, in words for the person. */
-export const gifPreviewError = (error: string) =>
-  error === TOO_LARGE ? NO_GIF_PREVIEW : error;
+/** Why there is no preview, in words for the person. One that only
+ *  couldn't be sent says nothing against the run; any other reason is the
+ *  tool's own, and stays as it is. */
+export const previewError = (
+  error: string,
+  what: Parameters<typeof noPreview>[0],
+) =>
+  error === TOO_LARGE || error === PREVIEW_UNREADABLE ? noPreview(what) : error;
 
 /**
  * Makes a preview as chosen, or else the first of `tries` that isn't too

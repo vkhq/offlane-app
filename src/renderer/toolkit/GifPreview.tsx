@@ -6,7 +6,7 @@ import { LoaderCircle, Maximize2 } from '../components/icons';
 import { PlayButton } from './editorVideo';
 import { GifPlayerModal, GifScrubber, gifTimes, useGif } from './GifView';
 import type { ToolPreviewProps } from './standardTool';
-import { gifPreviewError, gifPreviewTries } from './previewTries';
+import { gifPreviewTries, noPreview, previewError } from './previewTries';
 import { useToolPreview } from './toolPreview';
 
 /**
@@ -26,7 +26,7 @@ export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
     {},
     gifPreviewTries(values),
   );
-  const error = gifPreviewError(made.error);
+  const error = previewError(made.error, 'GIF');
   const canvas = useRef<HTMLCanvasElement>(null);
   const gif = useGif(preview?.bytes ?? null, canvas);
   const { info, index, playing, toggle, seek, stop } = gif;
@@ -57,7 +57,7 @@ export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
             {error && !busy ? (
               error
             ) : gif.failed ? (
-              gif.failed
+              noPreview('GIF')
             ) : (
               <span className="flex items-center gap-2">
                 <LoaderCircle size={14} className="animate-spin" />

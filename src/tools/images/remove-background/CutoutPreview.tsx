@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { BeforeAfter, useToolPreview } from '../../ui';
+import { BeforeAfter, noPreview, previewError, useToolPreview } from '../../ui';
 import type { ToolPreviewProps } from '../../ui';
 import { fitPicture } from 'offlane-core/shared/images/cutout';
 import { HALF } from '../../../shared/pdf/beforeAfter';
@@ -93,7 +93,7 @@ export function CutoutPreview({
         setFailed('');
       },
       () => {
-        if (live) setFailed('The preview couldn’t be shown.');
+        if (live) setFailed(noPreview('result'));
       },
     );
     return () => {
@@ -101,16 +101,27 @@ export function CutoutPreview({
     };
   }, [preview]);
 
-  // Until the first is made, a space of a photo's usual shape.
+  // Until the first is made, a space of a photo's usual shape, as large as
+  // there is room for: a picture is never shown larger than it is.
   const size = pair
     ? fitPicture(pair.width, pair.height, room, tallest)
-    : fitPicture(4, 3, room, tallest);
-  const problem = (!busy && error) || failed;
+    : fitPicture(4 * tallest, 3 * tallest, room, tallest);
+  const problem = busy ? '' : previewError(error, 'result') || failed;
   const others = files.length - 1;
 
   return (
     <div ref={box} className="flex w-full flex-col gap-2">
-      {room > 0 && (
+      {/* Said in a space of its own, or under the last pair: a small
+          picture has no room for it. */}
+      {!pair && problem && (
+        <p
+          role="status"
+          className="grid aspect-4/3 max-h-112 w-full place-items-center rounded-2xl bg-field px-6 text-center text-[13px] text-ink-soft"
+        >
+          {problem}
+        </p>
+      )}
+      {room > 0 && (pair || !problem) && (
         <BeforeAfter
           before={pair?.before ?? null}
           after={pair?.after ?? null}
@@ -118,11 +129,15 @@ export function CutoutPreview({
           at={at}
           onAt={setAt}
           drawing={busy}
-          failed={problem}
           label="The first picture, before and after"
           behindAfter={checkerboard}
           drawingWords="Cutting out…"
         />
+      )}
+      {pair && problem && (
+        <p role="status" className="px-1 text-center text-[12px] text-ink-soft">
+          {problem}
+        </p>
       )}
       {others > 0 && (
         <p className="px-1 text-center text-[12px] text-ink-soft">

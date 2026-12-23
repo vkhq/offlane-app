@@ -21,6 +21,7 @@ import {
   MAX_GIF_BYTES,
   RECORDING_PIECE_BYTES,
 } from '../../../main/ipc/pieces';
+import { PREVIEW_UNREADABLE } from '../../../shared/previewBytes';
 
 /** Bytes that differ from place to place, so a misplaced piece shows. */
 const bytesOfLength = (length: number) =>
@@ -327,5 +328,65 @@ describe('a GIF’s pieces', () => {
     ]);
     assert.equal(pieced.has('dl.list'), true);
     assert.equal(pieced.has('nothing'), false);
+  });
+});
+
+describe('a preview’s bytes', () => {
+  /** What the page is answered when the core says `result`, with `beside`
+   *  sent as binary, in the envelope's place. */
+  const answered = (result: unknown, beside?: Uint8Array) => {
+    const { calls, table } = recording((_call, ctx) => {
+      if (beside) ctx.binary?.(beside);
+      return { result };
+    });
+    const params = { id: 'one', toolId: 'video-to-gif' };
+    return callForPage<{ bytes: Uint8Array; size: number; note?: string }>(
+      inPieces(table),
+      { id: 4 },
+      'jobs.makePreview',
+      params,
+    ).finally(() =>
+      assert.deepEqual(calls, [{ name: 'jobs.makePreview', params }]),
+    );
+  };
+  const file = bytesOfLength(700);
+  const throughJson = (value: unknown) =>
+    JSON.parse(JSON.stringify(value)) as unknown;
+
+  test('are bytes again after JSON', async () => {
+    const made = await answered(
+      throughJson({ bytes: file, size: 700, note: 'A sample.' }),
+    );
+    assert.ok(made.bytes instanceof Uint8Array);
+    assert.deepEqual(made, { bytes: file, size: 700, note: 'A sample.' });
+  });
+
+  test('pass as they are where they came as bytes', async () => {
+    assert.equal((await answered({ bytes: file, size: 700 })).bytes, file);
+    // Beside the answer, as a finished GIF's come.
+    const made = await answered({ binary: true, size: 700 }, file);
+    assert.deepEqual(made, { bytes: file, size: 700 });
+  });
+
+  test('anything else is refused', async () => {
+    for (const bytes of [
+      undefined,
+      null,
+      'R0lGODlh',
+      71,
+      [71, 73],
+      {},
+      { 0: 71, 2: 70 },
+      { 0: 71, 1: 256 },
+      { 0: 71, 1: -1 },
+      { 0: 71, 1: 7.5 },
+      { 0: 71, 1: '73' },
+      { 0: 71, length: 1 },
+    ]) {
+      await assert.rejects(answered({ bytes, size: 2 }), {
+        message: PREVIEW_UNREADABLE,
+      });
+    }
+    await assert.rejects(answered(null), { message: PREVIEW_UNREADABLE });
   });
 });

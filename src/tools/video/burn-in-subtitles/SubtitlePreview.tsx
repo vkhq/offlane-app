@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { Captions, LoaderCircle, useToolPreview } from '../../ui';
+import { Captions, LoaderCircle, previewError, useToolPreview } from '../../ui';
 import type { ToolPreviewProps } from '../../ui';
 
 /** Bytes as base64, a part at a time, so a large picture never overflows
@@ -32,12 +32,13 @@ export function SubtitlePreview({
   const heard = values.subtitles === 'Transcribe';
   const chosen =
     heard || (values.subtitles === 'From File' && !!attachments.subtitleFile);
-  const { preview, busy, percent, error } = useToolPreview(
+  const { preview, busy, percent, ...made } = useToolPreview(
     toolId,
     chosen ? media : null,
     values,
     chosen && !heard ? { subtitleFile: attachments.subtitleFile } : {},
   );
+  const error = previewError(made.error, 'video');
   // Drawn as a data: address, which the page's policy allows for pictures.
   const picture = useMemo(
     () => (preview ? `data:image/jpeg;base64,${base64(preview.bytes)}` : null),

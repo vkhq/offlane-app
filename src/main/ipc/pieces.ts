@@ -5,13 +5,15 @@
 // frame of at most 16 MB, so a recording's pieces go as base64 text of at
 // most 512 KB each, and a GIF comes back piece by piece from where the last
 // one ended. The page sees no difference: it still sends a piece and gets
-// the whole GIF.
+// the whole GIF. A tool's preview comes in its answer, as JSON, and is made
+// bytes again here, so the page is given bytes however the core sent them.
 import {
   type CallOutcome,
   type CoreError,
   errorCodes,
 } from 'offlane-core/shared/core/errors';
 import type { CallContext } from 'offlane-core/dist/core.js';
+import { PREVIEW_UNREADABLE, previewFrom } from '../../shared/previewBytes';
 import type { MethodTable } from './adapter';
 
 /** The most bytes of a recording the core takes in one call: an even
@@ -139,13 +141,39 @@ async function wholeGif(
 }
 
 /**
+ * A tool's preview, its bytes as bytes: from its answer, where they came as
+ * JSON, or from beside it. One without any fails the call, rather than
+ * leave the page to draw what isn't a picture.
+ */
+async function wholePreview(
+  table: MethodTable,
+  ctx: CallContext,
+  params: unknown,
+): Promise<CallOutcome> {
+  let bytes: Uint8Array | undefined;
+  const outcome = await table.call(
+    'jobs.makePreview',
+    pieceContext(ctx, (sent) => {
+      bytes = sent;
+    }),
+    params,
+  );
+  if ('error' in outcome) return outcome;
+  const preview = previewFrom(outcome.result, bytes);
+  return preview
+    ? { result: preview }
+    : { error: { code: errorCodes.failed, message: PREVIEW_UNREADABLE } };
+}
+
+/**
  * The methods a page calls, with those that carry bytes carried in pieces
  * the core's socket can take. A recording's piece goes as base64 text, cut
  * to the most the core takes in one call, each written before the next is
  * sent, so the pieces stay in order; the first that fails ends it, as one
  * failed write would. A GIF asked for whole comes back in pieces and is
  * handed on whole. A meeting's piece is cut as a recording's is, each part
- * placed where the last ended. Everything else is called as it is.
+ * placed where the last ended. A preview's bytes are made bytes again.
+ * Everything else is called as it is.
  */
 export function inPieces(table: MethodTable): MethodTable {
   return {
@@ -190,6 +218,9 @@ export function inPieces(table: MethodTable): MethodTable {
         params.start === undefined
       ) {
         return wholeGif(table, ctx, params.id);
+      }
+      if (name === 'jobs.makePreview') {
+        return wholePreview(table, ctx, params);
       }
       return table.call(name, ctx, params);
     },

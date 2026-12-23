@@ -8,9 +8,9 @@ import { describe, test } from 'node:test';
 import { options } from 'offlane-core/tools/video/video-to-gif/options';
 import {
   firstThatFits,
-  gifPreviewError,
+  previewError,
   gifPreviewTries,
-  NO_GIF_PREVIEW,
+  noPreview,
   TOO_LARGE,
 } from '../../renderer/toolkit/previewTries';
 
@@ -88,9 +88,9 @@ describe('the first that fits', () => {
     await assert.rejects(firstThatFits(chosen, tries, maker(9).make), {
       message: TOO_LARGE,
     });
-    assert.equal(gifPreviewError(TOO_LARGE), NO_GIF_PREVIEW);
+    assert.equal(previewError(TOO_LARGE, 'GIF'), noPreview('GIF'));
     assert.equal(
-      NO_GIF_PREVIEW,
+      noPreview('GIF'),
       'The preview couldn’t be made. The GIF can still be saved.',
     );
   });
@@ -106,6 +106,6 @@ describe('the first that fits', () => {
       { message: words },
     );
     assert.equal(asked, 1);
-    assert.equal(gifPreviewError(words), words);
+    assert.equal(previewError(words, 'GIF'), words);
   });
 });

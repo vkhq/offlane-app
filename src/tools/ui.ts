@@ -100,6 +100,7 @@ export {
 } from '../renderer/cutWords/Waiting';
 // A tool's own preview step: what it will make, from the handler itself.
 export { useToolPreview } from '../renderer/toolkit/toolPreview';
+export { noPreview, previewError } from '../renderer/toolkit/previewTries';
 export type { Tool, ToolPage, ToolPageProps } from '../renderer/toolkit/types';
 export { ProgressBar } from '../renderer/components/ProgressBar';
 export { useTabState } from '../renderer/tabState';
