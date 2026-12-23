@@ -457,6 +457,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       return { bounds, workArea };
     },
     dragState: () => launcherNative()?.dragState() ?? null,
+    refresh: () => link.edgeTrayRefresh(),
     add: (paths) => link.edgeTrayAdd(paths),
     remove: (ids) => link.edgeTrayRemove(ids),
     clear: () => link.edgeTrayClear(),

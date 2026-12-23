@@ -176,6 +176,9 @@ export interface LauncherLink {
   /** Gives the Top-Edge Tray the service speaks of somewhere to show.
    *  Once. */
   edgeTray(screen: EdgeTrayScreen): void;
+  /** Has each of the tray's files looked for again, and the tray told what
+   *  it then holds. */
+  edgeTrayRefresh(): void;
   /** Files let go of on the tray, by their paths; what the service says of
    *  it (how many were added, or that it is full), if anything. */
   edgeTrayAdd(paths: string[]): Promise<string | null>;
@@ -330,6 +333,7 @@ export function localLink(
     overlayInput: () => {},
     // Nor the tray, whose files only the core's own process keeps.
     edgeTray: () => {},
+    edgeTrayRefresh: () => {},
     edgeTrayAdd: () => Promise.resolve(null),
     edgeTrayRemove: () => {},
     edgeTrayClear: () => {},

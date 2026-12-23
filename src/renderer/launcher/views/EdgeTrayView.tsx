@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Top-Edge Tray's page: the files it holds, one row each, with the
 // picture of their kind and their names (never where they are), and a foot
-// that says how many, or for a moment what was just added, and clears it.
+// that says how many, or for a moment what was just added, and clears it
+// once clicked twice.
 // Files let go of on it are handed to main by the preload; a row drags out
 // as its file, opens on a double click, and has its menu on a right click.
 import { type DragEvent, useEffect, useState } from 'react';

@@ -1592,6 +1592,23 @@ describe('the Top-Edge Tray the core speaks of', () => {
     assert.deepEqual(did('publish'), []);
   });
 
+  test('asked to look again, the core says what the tray holds now', async () => {
+    let now = HELD;
+    const { client, link, told, ask } = await withTray({
+      [EDGE_TRAY_METHODS.state]: () => now,
+    });
+    now = saying('/Users/a/Renamed.pdf');
+    link.edgeTrayRefresh();
+    await settle();
+    assert.deepEqual(told.at(-1), ['state', now]);
+    // Not with the launcher off.
+    await ask(TURN_OFF);
+    link.edgeTrayRefresh();
+    await settle();
+    assert.deepEqual(told.at(-1), ['off']);
+    assert.equal(client.of(EDGE_TRAY_METHODS.state).length, 2);
+  });
+
   test('with the launcher off it stays off, whatever is put in it', async () => {
     const { client, told, ask } = await withTray({}, topics, false);
     client.event(EDGE_TRAY_TOPIC, HELD);

@@ -20,6 +20,7 @@ import {
   type TrayDisplay,
   type TrayRect,
   TRAY_CHOICE,
+  TRAY_CLEAR_NOTE,
   TRAY_NOTE_MS,
   droppedPathsOf,
   edgeTrayActOf,
@@ -69,6 +70,9 @@ export interface EdgeTrayDeps {
   /** Which buttons are down and how many drags macOS has begun; null where
    *  that can't be read, and then no drag opens the tray. */
   dragState(): DragLook | null;
+  /** Has the core look for each file it holds again, and say what the tray
+   *  holds then. */
+  refresh(): void;
   /** Asks the core to put files in the tray, by their paths; what it says of
    *  it, if anything. */
   add(paths: string[]): Promise<string | null>;
@@ -109,7 +113,7 @@ export class EdgeTray {
   private window: EdgeTrayWindow | null = null;
   /** Where it shows; null while closed. */
   private shown: { bounds: TrayRect; display: TrayDisplay } | null = null;
-  /** What was just said of files put in it, and what stops it going. */
+  /** What it says for a moment, and what stops it going. */
   private note: { text: string; stop: () => void } | null = null;
   private watch = new EdgeTrayWatch();
   /** Stops the next look; null while nothing is watched. */
@@ -219,9 +223,21 @@ export class EdgeTray {
         this.deps.remove(act.ids);
         return;
       case 'clear':
-        this.deps.clear();
+        this.clear();
         return;
     }
+  }
+
+  /** Empties it once that is asked twice, the second time while it says to:
+   *  what it held can't be found by it again. */
+  private clear(): void {
+    if (this.note?.text !== TRAY_CLEAR_NOTE) {
+      this.say(TRAY_CLEAR_NOTE);
+      return;
+    }
+    this.endNote();
+    this.draw();
+    this.deps.clear();
   }
 
   /** Drags rows' files out, once the core has said where they are now. */
@@ -436,7 +452,11 @@ export class EdgeTray {
       held: this.menusOpen > 0 || this.draggingOut,
     };
     const step = this.watch.look(look);
-    if (step === 'open') this.place(display);
+    if (step === 'open') {
+      this.place(display);
+      // A file renamed or deleted since is drawn as it is now.
+      this.deps.refresh();
+    }
     if (step === 'close') this.hide();
     this.schedule(
       this.watch.nextTick({ ...look, tray: this.shown?.bounds ?? null }),

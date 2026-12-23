@@ -85,6 +85,8 @@ const MAX_FILE_NAME = 1024;
 const MAX_NAME = 255;
 /** The longest note of the core's shown. */
 const MAX_NOTE = 200;
+/** What the tray says when it is first asked to clear itself. */
+export const TRAY_CLEAR_NOTE = 'Click again to clear the tray';
 /** How long a note stays. */
 export const TRAY_NOTE_MS = 2_400;
 
@@ -145,7 +147,8 @@ export type EdgeTrayRow = Pick<
 /** What the tray's page draws. */
 export interface EdgeTrayView {
   rows: EdgeTrayRow[];
-  /** What was just said of files put in it, for a moment. */
+  /** What is said for a moment: of files put in it, or before it is
+   *  cleared. */
   note?: string;
 }
 
@@ -175,7 +178,7 @@ export type EdgeTrayAct =
   | { do: 'menu'; id: string }
   /** Takes rows out of the tray. */
   | { do: 'remove'; ids: string[] }
-  /** Takes everything out. */
+  /** Takes everything out, once asked twice. */
   | { do: 'clear' };
 
 /**

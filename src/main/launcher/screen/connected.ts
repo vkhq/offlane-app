@@ -322,15 +322,11 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     if (gauges.length > 0) setGauges([]);
   };
 
-  /** Turns the tray on with the launcher, empty until the core has said what
-   *  it holds; each change after comes on its topic. A core from before the
-   *  tray has none. */
-  const turnTrayOn = () => {
-    const known: readonly string[] = deps.topics;
-    if (!known.includes(SCREEN_TOPICS.edgeTray)) return;
+  /** Asks the core what the tray holds, each file looked for first, and
+   *  draws it. */
+  const askForTray = () => {
+    if (!trayOn) return;
     const mine = joining;
-    trayOn = true;
-    edgeTray?.setState(EDGE_TRAY_EMPTY);
     client
       .call(EDGE_TRAY_METHODS.state)
       .then((answer) => {
@@ -338,6 +334,17 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         if (given && trayOn && mine === joining) edgeTray?.setState(given);
       })
       .catch(failed('The tray couldn’t be asked for'));
+  };
+
+  /** Turns the tray on with the launcher, empty until the core has said what
+   *  it holds; each change after comes on its topic. A core from before the
+   *  tray has none. */
+  const turnTrayOn = () => {
+    const known: readonly string[] = deps.topics;
+    if (!known.includes(SCREEN_TOPICS.edgeTray)) return;
+    trayOn = true;
+    edgeTray?.setState(EDGE_TRAY_EMPTY);
+    askForTray();
   };
 
   /** Asks the core to do something with the tray's rows: what the screen is
@@ -773,6 +780,7 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
       if (edgeTray) throw new Error('The tray has a screen already.');
       edgeTray = screen;
     },
+    edgeTrayRefresh: askForTray,
     edgeTrayAdd: async (paths) => {
       if (client.state !== 'connected' || detached || left) return null;
       try {

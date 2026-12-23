@@ -660,6 +660,7 @@ class FakeWindow implements EdgeTrayWindow {
 function fakeTray(given: Partial<EdgeTrayDeps> = {}) {
   const told: string[] = [];
   const windows: FakeWindow[] = [];
+  let looks = 0;
   let clock = 0;
   const timers: { fn: () => void; at: number; stopped: boolean }[] = [];
   const drag = { buttons: 0, dragCount: 0 };
@@ -673,6 +674,9 @@ function fakeTray(given: Partial<EdgeTrayDeps> = {}) {
     pointer: () => pointer,
     display: () => NOTCHED,
     dragState: () => ({ ...drag }),
+    refresh: () => {
+      looks += 1;
+    },
     add: async (paths) => {
       told.push(`add:${paths.join(',')}`);
       return addedNote(paths.length, 0);
@@ -718,6 +722,7 @@ function fakeTray(given: Partial<EdgeTrayDeps> = {}) {
     pass,
     window: () => windows[0],
     windows,
+    looks: () => looks,
     pointAt: (at: { x: number; y: number }) => {
       pointer = at;
     },
@@ -815,6 +820,53 @@ describe('the tray on screen', () => {
     assert.deepEqual(t.window().last(), { rows: [] });
   });
 
+  test('each time it opens, the core looks for its files again', () => {
+    t.tray.setState(holding(PDF));
+    assert.equal(t.looks(), 0);
+    opened(t);
+    assert.equal(t.looks(), 1);
+    // What the core then says is drawn, and asks for nothing more.
+    t.tray.setState(holding());
+    t.pass(1000);
+    assert.equal(t.looks(), 1);
+    t.pointAt(t.away);
+    t.pass(TRAY_LEAVE_MS + 300);
+    assert.equal(t.tray.isShown(), false);
+    dragToZone();
+    assert.equal(t.looks(), 2);
+  });
+
+  test('it is cleared only when that is asked twice', () => {
+    const clear = () => t.tray.actFrom(9, { do: 'clear' });
+    t.tray.setState(holding(PDF, MOVIE));
+    opened(t);
+    assert.equal(clear(), true);
+    assert.deepEqual(t.told, []);
+    assert.equal(t.window().last()?.note, 'Click again to clear the tray');
+    // Asked again once that has gone, it is the first time again.
+    t.pass(TRAY_NOTE_MS);
+    assert.equal(t.window().last()?.note, undefined);
+    clear();
+    assert.deepEqual(t.told, []);
+    // So it is once what the tray holds has changed.
+    t.tray.setState(holding(PDF));
+    clear();
+    assert.deepEqual(t.told, []);
+    clear();
+    assert.deepEqual(t.told, ['clear']);
+    assert.equal(t.window().last()?.note, undefined);
+  });
+
+  test('another note isn’t taken for being asked to clear it', async () => {
+    t.tray.setState(holding(PDF));
+    opened(t);
+    t.tray.actFrom(9, { do: 'clear' });
+    t.tray.droppedFrom(9, ['/Users/a/one.pdf']);
+    await settle();
+    t.tray.actFrom(9, { do: 'clear' });
+    assert.deepEqual(t.told, ['add:/Users/a/one.pdf']);
+  });
+
   test('a note that comes once it has closed isn’t kept for its next show', async () => {
     t.tray.setState(holding(PDF));
     dragToZone();
@@ -862,8 +914,7 @@ describe('the tray on screen', () => {
     assert.equal(t.tray.actFrom(9, { do: 'open', id: 'a' }), true);
     assert.equal(t.tray.actFrom(9, { do: 'dragOut', ids: ['a', 'b'] }), true);
     assert.equal(t.tray.actFrom(9, { do: 'remove', ids: ['c'] }), true);
-    assert.equal(t.tray.actFrom(9, { do: 'clear' }), true);
-    assert.deepEqual(t.told, ['open:a', 'drag:a,b', 'remove:c', 'clear']);
+    assert.deepEqual(t.told, ['open:a', 'drag:a,b', 'remove:c']);
     // Dragged once the core has said where the files are.
     await settle();
     assert.deepEqual(
