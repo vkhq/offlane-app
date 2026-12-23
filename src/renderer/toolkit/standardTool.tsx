@@ -28,7 +28,7 @@ import type {
 } from 'offlane-core/shared/types';
 import { savedFileOf, useSession } from '../sessions';
 import { OpenSeededContext, useTabState, useTabView } from '../tabState';
-import { AskDialog } from '../components/StopRunsDialog';
+import { AskOver } from '../components/StopRunsDialog';
 import { startOverWords, UNSAVED_KEY } from '../components/tabWork';
 import { handBackShown } from 'offlane-core/shared/launcher/window';
 import { HandBack } from './HandBack';
@@ -1261,7 +1261,7 @@ export function standardTool<O extends Options>(
         )}
         <RevealResult run={runsStarted} settled={settled} />
         {askingStartOver && unsavedWork && (
-          <AskDialog
+          <AskOver
             {...startOverWords(unsavedWork)}
             onConfirm={() => {
               setAskingStartOver(null);

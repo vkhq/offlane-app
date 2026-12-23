@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What is forgotten or deleted for good asks first, over the whole window
-// and on a solid ground: Clear History, a folder rule, a colour scheme of
-// the person's own, Reset Learning. Cancel has the focus in each, and
-// nothing goes until the other button is pressed. A copy of a colour scheme
-// that is cancelled leaves nothing in the list.
+// and on a solid ground: Clear History, a recipe, a folder rule, a colour
+// scheme of the person's own, Reset Learning. Cancel has the focus in each,
+// and nothing goes until the other button is pressed. A copy of a colour
+// scheme that is cancelled leaves nothing in the list. Start Over asks in
+// the same place where it would lose changes.
 //
 // There is no browser here, so each is drawn into a small fake page with
 // only the parts React and the pages use, its effects run.
@@ -22,10 +23,12 @@ import {
 } from 'offlane-core/shared/launcher/schemeList';
 import {
   CLEAR_HISTORY_ASK,
+  deleteRecipeAsk,
   deleteRuleAsk,
   removeSchemeAsk,
   RESET_LEARNING_ASK,
 } from '../../renderer/components/askWords';
+import { startOverWords } from '../../renderer/components/tabWork';
 import type { PageRuleView } from '../../shared/rules/ipc';
 import { FakeDocument, FakeElement, type FakeNode } from './fakePage';
 
@@ -52,6 +55,7 @@ stand('../../renderer/tools', {
 stand('../../renderer/components/ActionsFor', { ActionsFor: () => null });
 stand('../../renderer/recipes/SaveAsRecipe', {
   draftOfSession: async () => null,
+  SaveAsRecipe: () => null,
   SessionRecipeSheet: () => null,
 });
 
@@ -151,6 +155,15 @@ async function click(under: FakeNode, text: string) {
 /** The question being asked, if one is. */
 const question = () => page.body.querySelector('[role="alertdialog"]');
 
+/** The question is on the page's body, not in what scrolls, fades or is
+ *  scaled. Compared here, as a failure that printed the page would take all
+ *  the memory there is. */
+const onBody = (shown: FakeElement) =>
+  assert.ok(
+    shown.parentNode?.parentNode === page.body,
+    'it is over the whole window',
+  );
+
 /** The question is `ask`, over the whole window, with Cancel in focus. */
 function asks(ask: { title: string; body: string; confirm: string }) {
   const shown = question();
@@ -160,8 +173,7 @@ function asks(ask: { title: string; body: string; confirm: string }) {
     ask.title,
   );
   assert.equal(shown.querySelector('p')?.textContent, ask.body);
-  // On the page's body, not in what scrolls or fades.
-  assert.equal(shown.parentNode?.parentNode, page.body);
+  onBody(shown);
   const classes = (shown.getAttribute('class') ?? '').split(' ');
   assert.ok(classes.includes('bg-canvas'), 'its ground is solid');
   assert.equal(page.activeElement.textContent, 'Cancel');
@@ -294,6 +306,107 @@ describe('History', () => {
       assert.ok(!classes.includes('invisible') && !classes.includes('hidden'));
       assert.ok(classes.includes('group-focus-within:opacity-100'));
     }
+    await done();
+  });
+});
+
+describe('a recipe', () => {
+  test('asks before it is deleted', async () => {
+    const { RecipesPage } = await import('../../renderer/recipes/RecipesPage');
+    const removed: string[] = [];
+    Object.assign(globalThis.window, {
+      recipes: {
+        list: async () => ({
+          recipes: [{ id: 'one', name: 'Small GIF', tools: [], used: 0 }],
+        }),
+        finder: async () => ({ ids: [] }),
+        onRun: () => () => {},
+        remove: async (id: string) => void removed.push(id),
+      },
+    });
+    const { box, done } = await drawn(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(RecipesPage, {
+          tools: {} as never,
+          look: () => ({ name: '', icon: () => null }) as never,
+          choices: [],
+          Bar: () => null,
+        }),
+      ),
+    );
+    await click(box, 'Delete');
+    await click(asks(deleteRecipeAsk('Small GIF')), 'Cancel');
+    assert.deepEqual([question(), removed.length], [null, 0]);
+    await click(box, 'Delete');
+    await click(question()!, 'Delete');
+    assert.deepEqual([question(), removed], [null, ['one']]);
+    await done();
+  });
+});
+
+describe('Start Over', () => {
+  test('asks over the whole window where changes would be lost', async () => {
+    Object.assign(globalThis, {
+      ResizeObserver: class {
+        observe() {}
+        disconnect() {}
+      },
+    });
+    Object.assign(globalThis.window, {
+      app: { setCanvasShown() {} },
+      setTimeout,
+      clearTimeout,
+      tools: {
+        connected: async () => [],
+        list: async () => [],
+        onJob: () => () => {},
+        onJobRemoved: () => () => {},
+      },
+      sessions: {
+        save: async () => {},
+        list: async () => [],
+        preview: async () => ({ thumbnail: null, duration: null }),
+        onChanged: () => () => {},
+      },
+    });
+    const { standardTool } =
+      await import('../../renderer/toolkit/standardTool');
+    const { dropVideos } = await import('../../renderer/toolkit/inputs');
+    const { seedTab } = await import('../../renderer/tabState');
+    const Page = standardTool({
+      input: dropVideos(),
+      options: {},
+      action: 'Trim',
+      editor: () => null,
+    });
+    seedTab('', '/start-over', {
+      items: [{ kind: 'saved-file', token: 't', name: 'clip.mov', size: 1 }],
+      unsaved: 'clip.mov',
+    });
+    const { box, done } = await drawn(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/start-over'] },
+        createElement(Page, {
+          tool: { id: 'start-over', name: 'Start', description: '' } as never,
+        }),
+      ),
+    );
+    await click(box, 'Start Over');
+    const words = startOverWords('clip.mov');
+    const asked = question();
+    assert.ok(asked, 'it asks');
+    assert.equal(asked.querySelector('p')?.textContent, words.body);
+    onBody(asked);
+    await click(asked, words.keep);
+    assert.equal(question(), null);
+    assert.match(box.textContent, /clip\.mov/);
+    await click(box, 'Start Over');
+    await click(question()!, words.confirm);
+    assert.equal(question(), null);
+    assert.doesNotMatch(box.textContent, /clip\.mov/);
     await done();
   });
 });

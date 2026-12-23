@@ -20,6 +20,14 @@ export const deleteRuleAsk = (folder: string) => ({
   ...CANCEL,
 });
 
+/** Before a recipe is deleted: what it made stays. */
+export const deleteRecipeAsk = (name: string) => ({
+  title: `Delete “${name}”?`,
+  body: 'It can’t be brought back, and any folder rule that runs it turns off. Files it made are kept.',
+  confirm: 'Delete',
+  ...CANCEL,
+});
+
 /** Before one of the person's own colour schemes is removed. It is the one
  *  in use, as only that one can be. */
 export const removeSchemeAsk = (name: string) => ({

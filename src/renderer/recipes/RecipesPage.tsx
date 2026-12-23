@@ -14,22 +14,20 @@ import {
 import type { PageRecipe, RecipeRunPage } from '../../shared/recipes/ipc';
 import { runUndoWords } from '../../shared/recipes/words';
 import { savesToLine } from '../../shared/savesTo';
+import { deleteRecipeAsk } from '../components/askWords';
+import { AskOver } from '../components/StopRunsDialog';
 import { onBack } from '../settingsModal';
 import { useTabScroll, useTabState } from '../tabState';
 import { FolderRulesTab, type RuleEditing } from './FolderRules';
 import { RecipeEditor, type StepBar, type ToolChoice } from './RecipeEditor';
 import { RecipeList } from './RecipeList';
 import { followSettingsSave, type SettingsSave } from './settingsSave';
-import { quietButton, Sheet, type ToolLook } from './SaveRecipeSheet';
+import type { ToolLook } from './SaveRecipeSheet';
 import { TryRecipe } from './TryRecipe';
 
 /** A recipe being made: as it is now, and as it was kept (null for one
  *  not kept yet). */
 type Editing = { recipe: PageRecipe; kept: PageRecipe | null };
-
-/** The button that deletes, in the brand's red, as Close Tabs is. */
-const dangerButton =
-  'h-8 rounded-lg bg-brand-strong px-3.5 text-[13px] font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-brand/25';
 
 /** How many runs' latest word is kept: more than are tried at once. */
 const LATELY = 8;
@@ -470,41 +468,21 @@ export function RecipesPage({
         </div>
       </div>
       {deleting && (
-        <Sheet
-          title={`Delete “${deleting.name}”?`}
-          onClose={() => setDeleting(null)}
-        >
-          <p className="px-5 pt-1.5 text-[13px] text-ink-soft">
-            It can’t be brought back, and any folder rule that runs it turns
-            off. Files it made are kept.
-          </p>
-          <div className="flex justify-end gap-2 px-5 pt-5 pb-5">
-            <button
-              type="button"
-              onClick={() => setDeleting(null)}
-              className={quietButton}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const { id } = deleting;
-                setDeleting(null);
-                window.recipes
-                  .remove(id)
-                  .then(() => {
-                    if (editing?.kept?.id === id) setEditing(null);
-                    reload();
-                  })
-                  .catch((error: unknown) => setNote(wordsOf(error)));
-              }}
-              className={dangerButton}
-            >
-              Delete
-            </button>
-          </div>
-        </Sheet>
+        <AskOver
+          {...deleteRecipeAsk(deleting.name)}
+          onConfirm={() => {
+            const { id } = deleting;
+            setDeleting(null);
+            window.recipes
+              .remove(id)
+              .then(() => {
+                if (editing?.kept?.id === id) setEditing(null);
+                reload();
+              })
+              .catch((error: unknown) => setNote(wordsOf(error)));
+          }}
+          onCancel={() => setDeleting(null)}
+        />
       )}
     </main>
   );
