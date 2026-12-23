@@ -126,6 +126,10 @@ export const OpenSeededContext = createContext<
   ) => void
 >(() => {});
 
+/** The page as it is drawn now, until it starts over (see FreshPage). Then
+ *  it is `over`: an answer still on its way to it isn't the next one's. */
+export const PageDrawnContext = createContext({ over: false });
+
 /** Marks the page below as the tab `id`'s, for `useTabState`. */
 export function TabProvider({
   id,

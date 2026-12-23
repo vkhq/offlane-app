@@ -938,6 +938,7 @@ export function standardTool<O extends Options>(
     const startAfresh = useContext(StartAfreshContext);
     const startOver = () => {
       session.reset();
+      recording.carryLeftover();
       startAfresh?.();
     };
 

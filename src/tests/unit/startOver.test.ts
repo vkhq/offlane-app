@@ -8,6 +8,7 @@ import { afterEach, describe, test } from 'node:test';
 
 import {
   type ToolPageHere,
+  answers,
   buttons,
   fire,
   loadFilm,
@@ -74,6 +75,7 @@ async function fresh(tool: ToolPageHere, values?: Record<string, unknown>) {
 afterEach(() => {
   menu.choose = () => null;
   saved.length = 0;
+  for (const name of Object.keys(answers)) delete answers[name];
 });
 
 test('every tool is of a kind tested here', () => {
@@ -324,6 +326,40 @@ describe('a file dropped on a tool whose editor has one', () => {
       await shown.close();
     });
   }
+});
+
+test('a recording left from before is still offered after Start Over', async () => {
+  const one = standard.find(({ config }) => config?.input.kind === 'record')!;
+  // Main tells of it once, and then has nothing more to tell.
+  const told = [{ id: 'left', when: Date.now() }];
+  answers.leftover = async () => told.pop() ?? null;
+  // It has run, and what it ran on is being changed, so the offer shows.
+  const shown = await open(one, newTab(), { jobs: ['run'], changing: true });
+  const offers = () => buttons(shown.box, 'Keep').length;
+  assert.equal(offers(), 1);
+  assert.equal(told.length, 0);
+  await press(buttons(shown.box, 'Start Over')[0]!);
+  assert.equal(offers(), 1);
+  await press(buttons(shown.box, 'Delete')[0]!);
+  assert.equal(offers(), 0);
+  await shown.close();
+});
+
+test('a link found after Clear isn’t given to the page there now', async () => {
+  const one = toolPages.find(({ tool }) => tool.id === 'download-video')!;
+  let answer = (_: unknown) => {};
+  answers.probe = () => new Promise((resolve) => (answer = resolve));
+  const as = await fresh(one);
+  const shown = await open(one, newTab(), { link: 'https://example.com/a' });
+  await fire(shown.box.querySelector('form')!, 'submit');
+  await press(buttons(shown.box, 'Clear')[0]!);
+  answer({
+    ok: true,
+    result: { kind: 'video', url: 'https://example.com/a', title: 'A' },
+  });
+  await settle();
+  assert.deepEqual(shown.kept(), as);
+  await shown.close();
 });
 
 test('a longer film after a short one has a new tab’s part chosen', async () => {

@@ -10,7 +10,12 @@ import {
 import { useLocation } from 'react-router-dom';
 
 import { useLeaveSession } from './sessions';
-import { TabContext, clearTabPage, seedTab } from './tabState';
+import {
+  PageDrawnContext,
+  TabContext,
+  clearTabPage,
+  seedTab,
+} from './tabState';
 
 /**
  * Starts the tab's page over, as a new tab would show it: everything it
@@ -25,8 +30,9 @@ export type StartAfresh = (values?: Record<string, unknown>) => void;
 export const StartAfreshContext = createContext<StartAfresh | null>(null);
 
 /** Of a page's kept values, those that aren't about its file: the app it
- *  was opened from, to go back to, and what is said as the new page shows. */
-const STAYS = ['view:handBack', 'view:notice'];
+ *  was opened from, to go back to, what is said as the new page shows, and
+ *  a recording left from before that hasn't been answered yet. */
+const STAYS = ['view:handBack', 'view:notice', 'view:leftover'];
 
 /** The control a page starts from, which takes the focus once it has
  *  started over: Browse, the link's field, Record, a file's own menu. */
@@ -48,20 +54,26 @@ export function FreshPage({ children }: { children: ReactNode }) {
   const [leaving, setLeaving] = useState<{
     values: Record<string, unknown>;
   } | null>(null);
+  const [drawn, setDrawn] = useState({ over: false });
   /** The new page's first control is to take the focus. */
   const focusFirst = useRef(false);
 
-  const startAfresh = useCallback<StartAfresh>((values) => {
-    // A file dropped while nothing had the focus leaves it so.
-    focusFirst.current ||= !values || !focusFree();
-    setLeaving({ values: values ?? {} });
-  }, []);
+  const startAfresh = useCallback<StartAfresh>(
+    (values) => {
+      drawn.over = true;
+      // A file dropped while nothing had the focus leaves it so.
+      focusFirst.current ||= !values || !focusFree();
+      setLeaving({ values: values ?? {} });
+    },
+    [drawn],
+  );
 
   useEffect(() => {
     if (!leaving) return;
     leaveSession();
     clearTabPage(tabId, pathname, STAYS);
     seedTab(tabId, pathname, leaving.values);
+    setDrawn({ over: false });
     setLeaving(null);
   }, [leaving, leaveSession, tabId, pathname]);
 
@@ -85,7 +97,9 @@ export function FreshPage({ children }: { children: ReactNode }) {
 
   return (
     <StartAfreshContext value={startAfresh}>
-      {leaving ? null : children}
+      <PageDrawnContext value={drawn}>
+        {leaving ? null : children}
+      </PageDrawnContext>
     </StartAfreshContext>
   );
 }

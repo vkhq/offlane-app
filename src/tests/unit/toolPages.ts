@@ -41,8 +41,10 @@ function quiet(given: Record<string, unknown> = {}, name = ''): unknown {
       if (typeof key !== 'string' || key === 'then') return undefined;
       return Object.hasOwn(given, key) ? given[key] : quiet({}, key);
     },
-    apply: () =>
-      /^on[A-Z]/.test(name) ? () => {} : new Promise<never>(() => {}),
+    apply: () => {
+      if (/^on[A-Z]/.test(name)) return () => {};
+      return answers[name]?.() ?? new Promise<never>(() => {});
+    },
   });
 }
 
@@ -61,6 +63,10 @@ Object.assign(page, { fonts: { load: async () => [] }, oninput: null });
 export const menu = { choose: (_ids: string[]): string | null => null };
 /** Every session saved, as History keeps it. */
 export const saved: { id: string; state: Record<string, unknown> }[] = [];
+
+/** What main answers with, by the name of what it is asked, where a test
+ *  says so. */
+export const answers: Record<string, () => Promise<unknown>> = {};
 
 let tokens = 0;
 Object.assign(view, {

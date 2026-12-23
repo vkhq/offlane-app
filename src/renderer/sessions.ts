@@ -17,6 +17,7 @@ import type {
   SessionSummary,
 } from 'offlane-core/shared/types';
 import {
+  PageDrawnContext,
   TabContext,
   clearTabPage,
   onTabStateChange,
@@ -363,6 +364,7 @@ export function useSession(
   const latest = useRef({ id, label });
   latest.current = { id, label };
   const timer = useRef<number>(undefined);
+  const drawn = useContext(PageDrawnContext);
 
   /** Makes `next` the page's session, or none, in its address too. */
   const point = useCallback(
@@ -420,11 +422,14 @@ export function useSession(
 
   /** Starts the session, if it hasn't started, and saves it. */
   const record = useCallback(() => {
+    // Something asked before the page started over, answered since: the page
+    // there now has a session of its own.
+    if (drawn.over) return;
     if (!latest.current.id) point(crypto.randomUUID());
     // The new id, and the action's own state, are saved once they settle.
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void save(), settle);
-  }, [point, save]);
+  }, [drawn, point, save]);
 
   /** Ends the session; the page's next action starts another. */
   const reset = useCallback(() => {

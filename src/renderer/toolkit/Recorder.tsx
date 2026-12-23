@@ -17,6 +17,7 @@ import type {
 } from 'offlane-core/shared/tools';
 import type { SavedFile } from 'offlane-core/shared/types';
 import { ChevronDown, Mic, Play, Square } from '../components/icons';
+import { useTabView } from '../tabState';
 import type { RecordInput } from './inputs';
 import { leftoverQuestion } from './leftover';
 import { Pause } from './playerIcons';
@@ -124,7 +125,11 @@ export function useRecording(
   const [state, setState] = useState<RecordState>('idle');
   const [file, setFile] = useState<SavedFile | null>(null);
   const [error, setError] = useState('');
-  const [leftover, setLeftover] = useState<LeftoverRecording | null>(null);
+  // Main offers it only once, so one not answered yet is carried to the page
+  // Start Over draws.
+  const carried = useTabView<LeftoverRecording | null>('leftover');
+  const [leftover, setLeftover] = useState(() => carried.read() ?? null);
+  useEffect(() => carried.write(null), [carried]);
   /** Why the Mac's own sound can't be recorded here, null when it can, and
    *  undefined until main has said. */
   const [systemReason, setSystemReason] = useState<string | null>();
@@ -146,7 +151,7 @@ export function useRecording(
   } | null>(null);
   /** Asked once for a recording left from before, however often the
    *  recorder is shown. */
-  const askedLeftover = useRef(false);
+  const askedLeftover = useRef(leftover !== null);
   /** The offer has been answered, Keep or Delete: a second press of
    *  either, however quick, does nothing. */
   const answered = useRef(false);
@@ -413,6 +418,9 @@ export function useRecording(
       .catch(() => {});
   }, []);
 
+  /** Has the page drawn next, as this one starts over, offer it too. */
+  const carryLeftover = () => carried.write(leftover);
+
   /** Keeps the recording left from before: it becomes this page's file,
    *  as one just recorded would. */
   const keepLeftover = async () => {
@@ -461,6 +469,7 @@ export function useRecording(
     reset,
     leftover,
     askLeftover,
+    carryLeftover,
     keepLeftover,
     deleteLeftover,
   };
